@@ -758,6 +758,8 @@ tie %__gsl_multilarge_linear_tsqr_hash,"Math::GSL::Multilarge::gsl_multilarge_li
 $gsl_multilarge_linear_tsqr= \%__gsl_multilarge_linear_tsqr_hash;
 bless $gsl_multilarge_linear_tsqr, Math::GSL::Multilarge::gsl_multilarge_linear_type;
 
+use Math::GSL::DLL;
+
 @EXPORT_OK = qw/
                gsl_multifit_linear_alloc
                gsl_multifit_linear_free

@@ -1,6 +1,6 @@
 package Log::Munger::RuleFileParser;
 
-use 5.006;
+use 5.010;
 use strict;
 use warnings;
 use YAML::XS qw(Load);
@@ -41,6 +41,12 @@ L<Log::Munger::WhichRuleFile>, the YAML is read in, anything under C<includes> i
 merged in with the file itself winning on a conflict (and an earlier include
 winning over a later one), and finally everything under C<vars_templated> is run
 through L<Template> and folded into C<vars>.
+
+A var is overridden whole. Defining a name under either C<vars> or
+C<vars_templated> replaces an include's definition of it, whichever of the two the
+include used, and a C<vars_tests> entry replaces the include's entry of the same
+name. The lists, which are C<rules>, C<geoip>, and C<decompose>, are not overridden.
+An include's entries are added after the file's own.
 
 That last step is why order matters: a templated var may reference another
 templated var, so L<Log::Munger::RulesTemplateOrder> sorts them by dependency
@@ -106,7 +112,11 @@ sub load {
 
 	my $template_order = Log::Munger::RulesTemplateOrder->order_for_rules_hash( 'rules' => $rules );
 
-	my $tt = Template->new;
+	# STRICT so a reference to something undefined dies. Without it Template
+	# renders one as an empty string, leaving a quietly wrong regexp. The ordering
+	# above catches a plain [% VAR %], and this catches the forms it does not read,
+	# such as [% VAR | html %]
+	my $tt = Template->new( 'STRICT' => 1 );
 
 	my $template_hash = 'vars_templated';
 	if ( defined( $rules->{$template_hash} ) ) {
@@ -196,7 +206,8 @@ sub load_no_templating {
 			# with an include, and an earlier include wins over a later one.
 			# Arrays merge by appending the include's entries, which is also what
 			# lets the loop below pick up an include's own includes as they are
-			# merged in
+			# merged in. That is wrong for a var, so those are settled by name
+			# before each merge
 			my $merger = Hash::Merge->new('LEFT_PRECEDENT');
 			my %included;
 			my $include_int = 0;
@@ -228,6 +239,29 @@ sub load_no_templating {
 								. $rules->{'includes'}[$include_int]
 								. '", could not be loaded... '
 								. $@ );
+					}
+
+					# a name already defined is dropped from the include, whether it
+					# is plain or templated on either side. Left to the merge, a
+					# value written as a list would have the include's value
+					# appended, and a templated override of a plain var would lose
+					# to the var it is overriding
+					my %defined_vars;
+					foreach my $section ( 'vars', 'vars_templated' ) {
+						next if ( ref( $rules->{$section} ) ne 'HASH' );
+						foreach my $var ( keys( %{ $rules->{$section} } ) ) {
+							$defined_vars{$var} = 1;
+						}
+					}
+					foreach my $section ( 'vars', 'vars_templated' ) {
+						next if ( ref( $rule_include->{$section} ) ne 'HASH' );
+						delete @{ $rule_include->{$section} }{ keys(%defined_vars) };
+					}
+
+					# the tests of an overridden var are replaced rather than having
+					# the include's cases appended to them
+					if ( ref( $rules->{'vars_tests'} ) eq 'HASH' && ref( $rule_include->{'vars_tests'} ) eq 'HASH' ) {
+						delete @{ $rule_include->{'vars_tests'} }{ keys( %{ $rules->{'vars_tests'} } ) };
 					}
 
 					$rules = $merger->merge( $rules, $rule_include );

@@ -36,14 +36,19 @@ vars_templated:
   # NAME(score) pairs with nested parentheses in the descriptions, which is not
   # something a regexp should be taking apart, and a consumer that wants the
   # individual symbols is better served splitting the field itself.
-  RSPAMD_TASK: '<(?<rspamd_id>[^>]*)>; (?<rspamd_module>[% NOTSPACE %]); rspamd_task_write_log: id: <(?<rspamd_task_id>[^>]*)>,(?: qid: <(?<rspamd_qid>[^>]*)>,)? ip: [% RSPAMD_SOURCE %], from: <(?<rspamd_from>[^>]*)>, \((?<rspamd_profile>[^:]*): (?<rspamd_verdict>[A-Z]) \((?<rspamd_action>[^)]*)\): \[(?<rspamd_score>[% RSPAMD_SCORE %])/(?<rspamd_required_score>[% RSPAMD_SCORE %])\] \[(?<rspamd_symbols>.*)\]\), len: (?<rspamd_len>[% INT %]), time: (?<rspamd_time>[% NOTSPACE %])(?:, (?<rspamd_detail>[% GREEDYDATA %]))?'
+  #
+  # The id is the message's own Message-Id and from is the envelope sender, so
+  # the sender writes on both sides of ip: and ahead of the verdict. A line with
+  # more than one ", ip: " or more than one verdict is therefore left to
+  # RSPAMD_TASK_MESSAGE, which takes neither from it.
+  RSPAMD_TASK: '<(?<rspamd_id>.*?)>; (?<rspamd_module>[% NOTSPACE %]); rspamd_task_write_log: (?!.*, ip: .*, ip: )(?!.*: [A-Z] \([^)]*\): \[.*: [A-Z] \([^)]*\): \[)id: <(?<rspamd_task_id>.*?)>,(?: qid: <(?<rspamd_qid>[^>]*)>,)? ip: [% RSPAMD_SOURCE %], from: <(?<rspamd_from>.*?)>, \((?<rspamd_profile>[^:]*): (?<rspamd_verdict>[A-Z]) \((?<rspamd_action>[^)]*)\): \[(?<rspamd_score>[% RSPAMD_SCORE %])/(?<rspamd_required_score>[% RSPAMD_SCORE %])\] \[(?<rspamd_symbols>.*)\]\), len: (?<rspamd_len>[% INT %]), time: (?<rspamd_time>[% NOTSPACE %])(?:, (?<rspamd_detail>[% GREEDYDATA %]))?'
   # "<id>; proxy; rspamd_proxy_handle_mirror: cannot connect to
   #  100.64.0.1:11333: Connection refused"
   #
   # Anything rspamd logged against a task that was not a result. Keeps the
   # module, which is what says whether this was the scanner, the proxy, or one
   # of the modules.
-  RSPAMD_TASK_MESSAGE: '<(?<rspamd_id>[^>]*)>; (?<rspamd_module>[% NOTSPACE %]); (?<rspamd_function>[A-Za-z0-9_]+): (?<rspamd_message>.+)'
+  RSPAMD_TASK_MESSAGE: '<(?<rspamd_id>.*?)>; (?<rspamd_module>[% NOTSPACE %]); (?<rspamd_function>[A-Za-z0-9_]+): (?<rspamd_message>.+)'
   # Lines with no task at all: startup, config reload, worker management.
   RSPAMD_MESSAGE: '(?:\((?<rspamd_worker>[^)]*)\): )?(?<rspamd_message>.+)'
 vars_tests:
@@ -160,6 +165,19 @@ rules:
           program: 'rspamd'
           result:
             rspamd_message: 'rspamd 3.7.5 is loading configuration'
+        # an address and a verdict planted in the Message-Id... neither is taken
+        - string: '<a>; proxy; rspamd_task_write_log: id: <a>, ip: 192.0.2.99, from: <x>, (default: F (no action): [0.0/15.0] [>, qid: <1rABCD>, ip: 203.0.113.7, from: <s@example.com>, (default: T (reject): [30.50/15.00] [BAYES_SPAM(4.50)]), len: 1234, time: 50.123ms'
+          enriched:
+            rspamd_function: 'rspamd_task_write_log'
+            rspamd_id: 'a'
+            rspamd_message: 'id: <a>, ip: 192.0.2.99, from: <x>, (default: F (no action): [0.0/15.0] [>, qid: <1rABCD>, ip: 203.0.113.7, from: <s@example.com>, (default: T (reject): [30.50/15.00] [BAYES_SPAM(4.50)]), len: 1234, time: 50.123ms'
+            rspamd_module: 'proxy'
+          program: 'rspamd'
+          result:
+            rspamd_function: 'rspamd_task_write_log'
+            rspamd_id: 'a'
+            rspamd_message: 'id: <a>, ip: 192.0.2.99, from: <x>, (default: F (no action): [0.0/15.0] [>, qid: <1rABCD>, ip: 203.0.113.7, from: <s@example.com>, (default: T (reject): [30.50/15.00] [BAYES_SPAM(4.50)]), len: 1234, time: 50.123ms'
+            rspamd_module: 'proxy'
       negative:
         - ''
         - string: '<a1b2c3>; proxy; rspamd_task_write_log: id: <a1b2c3>, qid: <1rABCD>, ip: 192.0.2.5, from: <sender@example.com>, (default: F (add header): [8.50/15.00] [BAYES_SPAM(4.50),MIME_HTML_ONLY(0.20)]), len: 1234, time: 50.123ms, dns req: 12'

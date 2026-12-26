@@ -17,7 +17,12 @@ use Image::Pixels qw(decode decode_file encode encode_file);
 # entries, by the words of the rules: every file written is that file, byte
 # for byte.
 
-eval { alarm 900 };
+# An alarm stands by for each part of this file and for each picture of the
+# two lists, and not for the whole of it. A machine some hundreds of times
+# slower than another is given the time it needs, and a call that never
+# ends is still stopped.
+sub stand_by { eval { alarm 900 }; return }
+stand_by();
 
 my %words     = Image::Pixels::_errors();
 my $no_memory = $words{IMGPIX_E_MEMORY};
@@ -343,6 +348,7 @@ sub complaints {
 
 my $small = decode_file('t/data/smoke/smoke.png') or die 'the small picture is not drawn';
 {
+    stand_by();
     my $gif = encode($small, format => 'gif');
     is(substr($gif, 0, 6), 'GIF89a', 'a picture is written as bytes that begin as a GIF does');
     ok(!utf8::is_utf8($gif), 'and they are plain bytes');
@@ -358,6 +364,7 @@ my $small = decode_file('t/data/smoke/smoke.png') or die 'the small picture is n
 # ---- every picture that is drawn ----------------------------------------------
 
 {
+    stand_by();
     my (%kinds, %sizes);
     my ($exact, $same, $cut, $held) = (0, 0, 0, 0);
     for my $set ([ pictures => 200 ], [ pixels => 170 ]) {
@@ -369,6 +376,7 @@ my $small = decode_file('t/data/smoke/smoke.png') or die 'the small picture is n
             next if $line =~ /^#/;
             my ($file, $kind, $verdict) = split ' ', $line;
             next unless defined $verdict && $verdict eq 'drawn';
+            stand_by();
             my $picture = decode_file("$dir/$file") or die "$dir/$file is not drawn";
             # What a file says beside its pixels is written again with them,
             # and t/78-meta-write.t holds that. Here it is set aside: this is
@@ -411,6 +419,7 @@ my $small = decode_file('t/data/smoke/smoke.png') or die 'the small picture is n
 # ---- F2: which pixels are clear ------------------------------------------------
 
 {
+    stand_by();
     my @solid   = (0, 1, 127, 128, 254, 255);
     my $six     = picture(6, 1, sub { (10 + $_[0], 20 + $_[0], 30 + $_[0], $solid[ $_[0] ]) });
     my $gif     = encode($six, format => 'gif');
@@ -428,6 +437,7 @@ my $small = decode_file('t/data/smoke/smoke.png') or die 'the small picture is n
 # ---- F3: the block that names a clear colour -----------------------------------
 
 {
+    stand_by();
     my $solid = picture(5, 4, sub { (colour($_[0] % 7), 255) });
     my $gif   = encode($solid, format => 'gif');
     my $read  = walked($gif);
@@ -450,6 +460,7 @@ my $small = decode_file('t/data/smoke/smoke.png') or die 'the small picture is n
 # ---- F4: how large the table is ------------------------------------------------
 
 {
+    stand_by();
     my (@sizes, @wrong, @past, @begin);
     for my $colours (1, 3, 5, 9, 17, 33, 65, 129) {
         my $picture = picture($colours, 2, sub { (colour($_[0] % $colours), 255) });
@@ -480,6 +491,7 @@ my $small = decode_file('t/data/smoke/smoke.png') or die 'the small picture is n
 # ---- F5: the order of the table ------------------------------------------------
 
 {
+    stand_by();
     my @a = (200, 10, 10);
     my @b = (10, 200, 10);
     my @c = (10, 10, 200);
@@ -509,6 +521,7 @@ my $small = decode_file('t/data/smoke/smoke.png') or die 'the small picture is n
 # ---- 256 colours and one more --------------------------------------------------
 
 {
+    stand_by();
     my $fills = picture(32, 16, sub { (colour($_[0] % 256), 255) });
     my $gif   = encode($fills, format => 'gif');
     is_deeply([ complaints($gif, $fills) ], [], 'a picture of exactly 256 colours is written with an entry for each');
@@ -566,6 +579,7 @@ sub further {
 }
 
 {
+    stand_by();
     # A colour that is unlike every other for as many as are asked for.
     my $apart = sub { my ($k) = @_; return (($k * 7) & 255, ($k >> 5) * 9 & 255, ($k * 3 + ($k >> 8) * 50) & 255) };
     my @made = (
@@ -592,6 +606,7 @@ sub further {
     );
     my (@wrong, @far, $with_clear, $level, $colours);
     for my $one (@made) {
+        stand_by();
         my ($what, $picture) = @$one;
         my $made = $tabled->($picture->{rgba});
         die "$what was to have more colours than a table holds" unless $made->{cut};
@@ -627,6 +642,7 @@ sub further {
 # ---- F7: the packing -------------------------------------------------------------
 
 {
+    stand_by();
     my $one = picture(400, 250, sub { (10, 200, 30, 255) });
     my $gif = encode($one, format => 'gif');
     my $read = walked($gif);
@@ -656,11 +672,13 @@ sub further {
 }
 
 {
+    stand_by();
     # Where a picture ends decides how its last codes are written, so
     # pictures are made that end at each place that matters. A row of
     # entries is packed here with a watch on it, which says of every pixel
     # what would be so had the picture ended there.
     for my $kind ([ 256, 8, 7000 ], [ 2, 2, 60000 ], [ 16, 4, 12000 ]) {
+        stand_by();
         my ($colours, $least, $long) = @$kind;
         $state = 1000 + $colours;
         my @row = map { any($colours) } 1 .. $long;
@@ -734,6 +752,7 @@ sub further {
     @row[ 0 .. 3 ] = 0 .. 3;
     my @wrong;
     for my $pixels (1 .. 400) {
+        stand_by();
         my $picture = picture($pixels, 1, sub { (colour($row[ $_[0] ]), 255) });
         push @wrong, map { "$pixels pixels: $_" } complaints(encode($picture, format => 'gif'), $picture);
     }
@@ -745,6 +764,7 @@ sub further {
 # ---- the sides ---------------------------------------------------------------------
 
 {
+    stand_by();
     for my $size ([ 1, 1 ], [ 1, 1000 ], [ 1000, 1 ], [ 7, 5 ], [ 255, 2 ], [ 257, 3 ], [ 65535, 1 ], [ 1, 65535 ]) {
         my ($wide, $high) = @$size;
         my $picture = { width => $wide, height => $high, rgba => pack('C4', 1, 2, 3, 255) x ($wide * $high) };
@@ -770,6 +790,7 @@ sub further {
 # ---- the same bytes, whatever the memory ---------------------------------------
 
 {
+    stand_by();
     my (@differ, @held);
     $state = 31;
     my @pictures = (
@@ -795,6 +816,7 @@ sub further {
 # ---- memory that runs out ------------------------------------------------------
 
 {
+    stand_by();
     my $dir = File::Temp::tempdir(CLEANUP => 1);
     my $to  = "$dir/starved.gif";
     $state = 41;
@@ -838,6 +860,7 @@ sub further {
 # ---- a file ----------------------------------------------------------------------
 
 {
+    stand_by();
     my $dir   = File::Temp::tempdir(CLEANUP => 1);
     my $clear = picture(9, 4, sub { (colour($_[0]), 255 - 7 * $_[0]) });
     my $gif   = encode($small, format => 'gif');
@@ -857,6 +880,7 @@ sub further {
 # ---- what a GIF has no use for ---------------------------------------------------
 
 {
+    stand_by();
     my $dir = File::Temp::tempdir(CLEANUP => 1);
     for my $setting ([ quality => 85 ], [ colour => 'full' ], [ over => [ 255, 255, 255 ] ]) {
         is(said(\&encode, $small, format => 'gif', @$setting), "died: encode: a gif has no use for $setting->[0]", "a GIF has no use for $setting->[0]: it has no setting at all");

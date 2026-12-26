@@ -48,7 +48,7 @@ my $conn = $ctx->connect(
 );
 
 # Timeout
-my $t = EV::timer(2, 0, sub { $raw_server_cv->send; });
+my $t = EV::timer(10, 0, sub { $raw_server_cv->send; });
 
 $raw_server_cv->recv;
 

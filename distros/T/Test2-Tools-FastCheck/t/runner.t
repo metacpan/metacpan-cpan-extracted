@@ -63,6 +63,34 @@ sub ref_is_or_eq ($got, $expected) {
         : is($got, $expected, 'error kept as is');
 }
 
+subtest 'modified arguments' => sub {
+    my $assigned = fc->check(fc->property(fc->constant(7), sub { $_[0] = 42; 0 }));
+    is $assigned->{counterexample}, [7], 'assigning to $_[0] only changes the argument';
+
+    my $runs   = 0;
+    my $mapped = fc->nat(50)->map(sub { my $n = $_[0]; $_[0] = 1000; $n });
+    my $small  = fc->property($mapped, sub ($n) { ++$runs > 1000 || $n < 10 });
+    is fc->check($small, seed => 42)->{counterexample}, [10], 'the same in the function of map';
+
+    my $chained = fc->chain_until(fc->constant(7), sub { $_[0] = 42; undef });
+    is [ fc->sample($chained, 1) ], [7], 'and in the one of chain_until';
+
+    # Containers are not copied: fast-check reports the same sorted array, with as many runs
+    $runs = 0;
+    my $sorting = fc->property(
+        fc->array(fc->integer),
+        sub ($numbers) {
+            ++$runs;
+            my @before = @$numbers;
+            @$numbers = sort { $a <=> $b } @$numbers;
+            return "@before" eq "@$numbers";
+        }
+    );
+    my $sorted = [ [ -246443128, 0, 0, 0, 0, 0, 0, 440518484 ] ];
+    is fc->check($sorting, seed => 42)->{counterexample}, $sorted, 'modified arrays are not copied';
+    is $runs, 251, 'number of runs';
+};
+
 subtest 'report' => sub {
     my $error = dies { fc->assert($lt50, seed => 9, num_runs => 1000) };
     isa_ok $error, 'Test2::Tools::FastCheck::Failure';

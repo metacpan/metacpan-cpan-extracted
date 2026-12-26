@@ -1,0 +1,224 @@
+=pod
+
+=encoding utf8
+
+=head1 NAME
+
+Parataxis::Monitor - Observe Fiber and Actor Terminations without Ownership
+
+=head1 SYNOPSIS
+
+    use v5.40;
+    use Parataxis qw[async fiber await_sleep];
+    use Parataxis::Monitor;
+
+    async {
+        my $worker = fiber {
+            await_sleep(50);
+            die "Worker failed catastrophically\n";
+        };
+
+        # Monitor the worker instead of awaiting it directly:
+        my $watch = Parataxis::Monitor->new($worker);
+
+        # Awaiting the monitor yields the exit error as a value; it does NOT rethrow:
+        if ( my $err = $watch->await ) {
+            say "Captured worker death: $err";
+        }
+
+        say "Scheduler run continues uninterrupted!";
+    };
+
+=head1 DESCRIPTION
+
+An L<Parataxis::Monitor> provides non-intrusive observation of another concurrent entity (a fiber, future, or actor),
+modeled after Erlang process monitors. It resolves exactly once when the target terminates: to C<undef> if the target
+exited cleanly, or to the target's fatal exception if it crashed.
+
+Crucially, a monitor delivers crashes as B<plain return values>, not rethrown exceptions. Direct awaiting of a failing
+fiber (via C<< $fiber->await >>) propagates the exception up the awaiting stack and aborts the scheduler unless wrapped
+in an C<eval>. Awaiting a monitor allows a coordinator fiber to inspect crashes safely without risking its own
+unwinding.
+
+Key characteristics:
+
+=over
+
+=item *
+
+B<No ownership>: A monitor does not manage or control the target's lifecycle; it has no C<stop()> method and cannot
+cancel the target.
+
+=item *
+
+B<Zero scheduler impact>: Monitors attach to existing completion hooks (C<on_ready> on fibers and futures; C<on_death>
+on actors).
+
+=item *
+
+B<Safe against race conditions>: Monitoring a target that has already terminated resolves the monitor immediately
+during C<new()>.
+
+=item *
+
+B<Weak back-references>: While the monitor retains a strong reference to the target, the target's internal callback
+list holds only a weak reference to the monitor. Dropping all references to a monitor lets it garbage-collect cleanly
+without lingering in the target's callback list.
+
+=back
+
+=head1 CONSTRUCTOR
+
+=head2 C<new( $target )>
+
+    my $m1 = Parataxis::Monitor->new($fiber);
+    my $m2 = Parataxis::Monitor->new( target => $actor );
+    my $m3 = Parataxis::Monitor->new( fid    => $fiber_id );
+
+Creates and activates a monitor. Accepts a blessed target object or a numeric fiber ID.
+
+=over
+
+=item * Target must be a blessed object implementing C<on_ready> (fibers, futures) or C<on_death> (actors).
+
+=item * If passing C<fid>, the ID must correspond to a live, currently registered fiber.
+
+=item * If the target has already completed, the monitor resolves immediately upon construction.
+
+=back
+
+Croaks if passed invalid arguments, an unknown fiber ID, or an unblessed reference.
+
+=head1 METHODS
+
+=head2 C<await( )>
+
+    my $err = $watch->await;
+
+Suspends the calling fiber until the watched target terminates.
+
+=over
+
+=item * If the target exited cleanly: returns C<undef>.
+
+=item * If the target crashed: returns the exception.
+
+=back
+
+Unlike standard Future C<await>, this method B<never throws>. Must be called from inside a scheduled fiber.
+
+=head2 C<result( )>
+
+    my $err = $watch->result;
+
+Returns the resolution error without parking. Croaks with C<"Future not ready"> if the target is still running.
+
+=head2 C<error( )>
+
+    my $err = $watch->error;
+
+Non-blocking inspection. Returns the target's fatal exception if it crashed, or C<undef> if the target exited cleanly
+I<or is still running>. Check L</"is_ready( )"> to distinguish between a running target and a clean exit.
+
+=head2 C<is_ready( )>
+
+    if ( $watch->is_ready ) {
+        say "Target has terminated";
+    }
+
+Returns true if the watched target has finished execution. C<is_done> is an alias.
+
+=head2 C<is_done( )>
+
+    if ( $watch->is_done ) {
+        say "Target has terminated";
+    }
+
+Returns true if the watched target has finished execution. Alias for C<is_ready( )>.
+
+=head2 C<target( )>
+
+Returns the underlying watched object (fiber, future, or actor).
+
+=head2 C<fid( )>
+
+Returns the numeric fiber ID of the target at the time the monitor was established, or C<undef> if the target is not a
+fiber.
+
+=head2 C<on_ready( sub ($monitor) { ... } )>
+
+    $watch->on_ready( sub ($m) {
+        say "Subject finished. Error: " . ( $m->result // 'none' );
+    } );
+
+Registers a callback to fire when the target terminates. The callback receives the monitor instance. If the target has
+already terminated, the callback runs immediately inline.
+
+=head1 Recipes
+
+=head2 Safely harvesting an untrusted pool of fibers
+
+    my @fibers = map { fiber { risky_operation($_) } } 1 .. 10;
+    my @monitors = map { Parataxis::Monitor->new($_) } @fibers;
+
+    my @crashes;
+    for my $m (@monitors) {
+        if ( my $err = $m->await ) {
+            push @crashes, $err;
+        }
+    }
+
+    say "Completed with ${\scalar @crashes} failures out of 10";
+
+=head2 Watching for worker actor death
+
+While supervised actors restart under supervisors, unmanaged actors can be monitored to trigger failover logic:
+
+    my $worker = Parataxis::Actor->spawn( sub ( $self, $msg ) { ... } );
+    my $mon    = Parataxis::Monitor->new($worker);
+
+    fiber {
+        my $err = $mon->await;
+        warn "Actor stopped unexpectedly: $err" if $err;
+    };
+
+=head1 Behavior Notes
+
+=over
+
+=item * Resolution is strictly the termination status
+
+A monitor has no concept of a "successful payload." Even if a watched fiber returns a meaningful value (such as C<42>),
+C<< $monitor->await >> resolves to C<undef>. Use C<< $fiber->await >> when you want the return value, and use a monitor
+when you want pure termination observation.
+
+=item * Actors survive message handler dies
+
+Unless spawned with C<supervised =E<gt> 1>, an actor survives exceptions thrown inside its handler; the error is
+returned to the caller's C<ask> future while the actor continues processing messages. Because the actor does not die, a
+monitor attached to it will not fire. A monitor on an actor only resolves when C<stop()> is called or the actor suffers
+a fatal crash.
+
+=item * Do not monitor the current fiber
+
+Attempting to monitor the calling fiber (e.g. C<< Monitor->new( fid => Parataxis->current_fid )->await >>) causes the
+fiber to wait on its own termination, triggering an immediate deadlock.
+
+=back
+
+=head1 SEE ALSO
+
+L<Parataxis>, L<Parataxis::Future>, L<Parataxis::Actor>, L<Parataxis::Nursery>
+
+=head1 AUTHOR
+
+Sanko Robinson L<https://github.com/sanko>
+
+=head1 LICENSE
+
+Copyright (C) Sanko Robinson.
+
+This library is free software; you can redistribute it and/or modify it under the terms found in the Artistic License
+2.
+
+=cut

@@ -5,7 +5,7 @@ use warnings;
 
 use Carp ();
 
-our $VERSION = '2.4.5';
+our $VERSION = '2.5.0';
 
 our @FLAGS = qw(
     is_vpn is_tor is_relay is_resproxy is_dcproxy is_mobproxy is_ispproxy is_pubproxy is_hosting is_cdn
@@ -53,11 +53,8 @@ my %KNOWN = map { $_ => 1 } 'ip', 'is_bogon', @FLAGS, @DETAILS, @OBJECTS, @VERDI
 sub from_wire {
     my ($class, $body) = @_;
     my %answer = (ip => $body->{ip});
-    # A served null stays undef, as a detail's does: read as 0 it would say the
-    # address is no hosting server, when nothing was said.
     for my $flag ('is_bogon', @FLAGS, @MARKERS) {
-        next unless exists $body->{$flag};
-        $answer{$flag} = defined $body->{$flag} ? ($body->{$flag} ? 1 : 0) : undef;
+        $answer{$flag} = $body->{$flag} ? 1 : 0 if exists $body->{$flag};
     }
     for my $detail (@DETAILS, @OBJECTS, @VERDICTS) {
         $answer{$detail} = $body->{$detail} if exists $body->{$detail};
@@ -188,10 +185,13 @@ day it was listed (C<first_seen>, C<last_seen>) and how sure we are
 served); it carries no hit counts, and is empty when C<is_ispproxy> is false.
 C<is_place> says the address's range serves a place, such as an airport, a hotel or
 a campus, on a paid plan that includes it, and C<place> names it (C<category>,
-C<name>, C<brand>, C<city>, C<country>, C<iata> and C<confidence>, and the
-place's own C<latitude> and C<longitude> on a paid plan that includes them). A
-point the API does not know is C<undef>, never C<0>; C<place> is empty when
-C<is_place> is false.
+C<name>, C<brand>, C<city>, C<region>, C<country>, C<iata> and C<confidence>,
+and its C<latitude> and C<longitude> on a paid plan that includes them).
+C<coord_precision> says what that point is: C<place>, the place itself;
+C<address>, its street address; C<postal_code> or C<city>, the center of either;
+empty for a place that moves. The coordinates of a place with no point, such as
+one that moves, are C<undef>, never C<0>. C<place> is empty when C<is_place> is
+false.
 
 =head2 location, asn, hostname
 

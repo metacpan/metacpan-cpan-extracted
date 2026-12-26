@@ -1,16 +1,20 @@
 ---
 # cron / crond job execution and session log enrichment.
 #
-# Gates on the syslog PROGRAM field being "cron", "crond", "CRON" or
+# Gates on the syslog PROGRAM field being "cron", "crond", "CRON", "crontab" or
 # "anacron", optionally with a leading path, since FreeBSD cron logs under its
 # full "/usr/sbin/cron" argv[0] rather than a bare name. Patterns are anchored
 # (each must match the whole MESSAGE) and first-match wins. Every capture is
 # namespaced with cron_ .
 #
-# Three shapes are handled:
+# These shapes are handled:
 #   * the CMD line, "(user) CMD (command ...)"
 #   * the pam_unix session open and close lines
-#   * the informational lines, "(user) INFO|RELOAD|STARTUP|LIST (...)"
+#   * the informational lines, "(user) INFO|RELOAD|STARTUP|LIST|... (...)", which
+#     take in crontab(1) being used to change a table
+#   * job output that could not be mailed, "(user) MAIL (...)"
+#   * errors, from a job, the mailer, or a crontab that will not parse
+#   * anacron starting and finishing a job
 includes:
 - base
 vars_templated:
@@ -60,9 +64,11 @@ vars_templated:
   # miss: the job still logs a clean CMD line, and only this says its output
   # went nowhere.
   CRON_MTA_ERROR: '(?<cron_mta>sendmail|postdrop|exim|msmtp|ssmtp|mail): (?<cron_mta_level>fatal|error|panic|warning): (?<cron_error>[% GREEDYDATA %])'
-  # "anacron[1234]: Job `cron.daily' started" and "... terminated". PROGRAM is
-  # "anacron", and the "[pid]:" prefix is anacron's own.
-  CRON_ANACRON: 'anacron\[(?<cron_anacron_pid>[% INT %])\]: Job `(?<cron_anacron_job>[^'']+)'' (?<cron_anacron_action>started|terminated)(?: [% GREEDYDATA %])?'
+  # "Job `cron.daily' started", "Job `cron.daily' terminated", and "Job
+  # `cron.daily' terminated (exit status: 1) (mailing output)". PROGRAM is
+  # "anacron". The "anacron[1234]: " head is syslog's and is only still there if
+  # whatever read the line did not take it off.
+  CRON_ANACRON: '(?:anacron\[(?<cron_anacron_pid>[% INT %])\]: )?Job `(?<cron_anacron_job>[^'']+)'' (?<cron_anacron_action>started|terminated)(?: \(exit status: (?<cron_exit_status>[% INT %])\))?(?: [% GREEDYDATA %])?'
 vars_tests:
   CRON_CMD:
     test_template: '^(?<TEST>[% TEST_VAR %])$'
@@ -157,14 +163,12 @@ vars_tests:
     test_template: '^(?<TEST>[% TEST_VAR %])$'
     positive:
       - string: "anacron[1234]: Job `cron.daily' started"
-        program: 'anacron'
-        program: 'anacron'
         result: "anacron[1234]: Job `cron.daily' started"
       - string: "anacron[1234]: Job `cron.weekly' terminated"
         result: "anacron[1234]: Job `cron.weekly' terminated"
     negative:
       - '(root) CMD (/usr/bin/foo --flag)'
-# Coerce the session uids to integers.
+# Coerce the uids, pids, byte count, and exit status to integers.
 convert:
   cron_uid: int
   cron_by_uid: int
@@ -195,6 +199,19 @@ rules:
       - CRON_ANACRON
     tests:
       positive:
+        - string: 'Job `cron.daily'' started'
+          program: 'anacron'
+          result:
+            cron_anacron_action: 'started'
+            cron_anacron_job: 'cron.daily'
+        - string: 'Job `cron.weekly'' terminated (exit status: 1) (mailing output)'
+          numeric:
+            - cron_exit_status
+          program: 'anacron'
+          result:
+            cron_anacron_action: 'terminated'
+            cron_anacron_job: 'cron.weekly'
+            cron_exit_status: '1'
         - string: '(root) CMD (/usr/bin/foo --flag)'
           program: 'CRON'
           result:

@@ -4,6 +4,7 @@ use strict;
 use warnings;
 use Test::More;
 use File::Temp ();
+use IO::Handle ();
 use FindBin    ();
 
 BEGIN { use_ok('Log::Munger') || print "Bail out!\n"; }
@@ -65,7 +66,7 @@ SKIP: {
 
 # ---- the remaining subcommands (also skipped if the app is not built) ----
 SKIP: {
-	skip 'built CLI (blib/script/log_munger) not present', 10 unless -f $script;
+	skip 'built CLI (blib/script/log_munger) not present', 18 unless -f $script;
 
 	my @inc = ( '-Ilib', '-Iblib/lib' );
 	my $run = sub {
@@ -97,6 +98,29 @@ SKIP: {
 	# test_rule_file (drives RulesTest, dumps a YAML results hash)
 	like( $run->( 'test_rule_file', '-f', 'postfix' ), qr/errors:/, 'CLI test_rule_file: dumps a results hash' );
 
+	is( $status->( 'test_rule_file', '-f', 'postfix' ), 0, 'CLI test_rule_file: exit 0 when clean' );
+	my ( $bfh, $bpath ) = File::Temp::tempfile( SUFFIX => '.yaml', UNLINK => 1 );
+	print {$bfh} "rules:\n  - patterns: ['a']\n    tests: { positive: [ { string: 'b' } ], negative: ['c'] }\n";
+	close($bfh);
+	is( $status->( 'test_rule_file', '-f', $bpath ), 1, 'CLI test_rule_file: exit 1 on an error' );
+	is( $status->( 'test_rule_file', '-f', 'no_such_rule_file_xyz' ), 1, 'CLI test_rule_file: exit 1 when it will not load' );
+
+	# --version
+	like( $run->('--version'), qr/version \Q$Log::Munger::VERSION\E /, 'CLI --version: prints the distribution version' );
+
+	# list_fields (two kv sources sharing a prefix)
+	my ( $kfh, $kpath ) = File::Temp::tempfile( SUFFIX => '.yaml', UNLINK => 1 );
+	print {$kfh} "decompose:\n  - { field: b, prefix: x_ }\n  - { field: a, prefix: x_ }\nrules:\n  - patterns: ['(?<raw>.*)']\n";
+	close($kfh);
+	like( $run->( 'list_fields', '-f', $kpath ), qr/x_\* \(from a, b\)/, 'CLI list_fields: lists every source of a prefix' );
+
+	# --raw has to come back out as the UTF-8 it went in as
+	my $cafe = "caf\xc3\xa9";
+	foreach my $command ( 'munge', 'explain' ) {
+		like( $run->( $command, '-r', $kpath, '--raw', '-s', $cafe ), qr/raw: \Q$cafe\E$/m, "CLI $command --raw: UTF-8 is not encoded twice" );
+	}
+	like( $run->( 'munge', '-r', $kpath, '--raw', '-s', "caf\xe9" ), qr/raw: \Q$cafe\E$/m, 'CLI munge --raw: a line that is not UTF-8 is read as Latin-1' );
+
 	# test_all (summary line over every discoverable rule file)
 	like( $run->('test_all'), qr/\d+ file\(s\), \d+ failed/, 'CLI test_all: prints a summary' );
 
@@ -117,7 +141,7 @@ SKIP: {
 
 # ---- enrich streams stdin -> stdout, so it needs its own runner ----
 SKIP: {
-	skip 'built CLI (blib/script/log_munger) not present', 1 unless -f $script;
+	skip 'built CLI (blib/script/log_munger) not present', 3 unless -f $script;
 	require IPC::Open2;
 
 	my @inc = ( '-Ilib', '-Iblib/lib' );
@@ -132,6 +156,25 @@ SKIP: {
 		waitpid( $pid, 0 );
 	};
 	like( $out, qr/postfix_queueid.*ABCDEF123456/, 'CLI enrich: nests extracted fields into NDJSON' );
+
+	# each record has to come out while stdin is still open. The alarm is there so a
+	# regression fails rather than hangs
+	my $first = '';
+	eval {
+		local $SIG{'ALRM'} = sub { die("timed out\n") };
+		my $pid = IPC::Open2::open2( my $rd, my $wr, $^X, @inc, $script, 'enrich', '-r', 'http_access_logs', '--raw' );
+		print {$wr} "caf\xc3\xa9\n";
+		$wr->flush;
+		alarm(30);
+		$first = <$rd>;
+		alarm(0);
+		close($wr);
+		close($rd);
+		waitpid( $pid, 0 );
+	};
+	alarm(0);
+	is( $@, '', 'CLI enrich: a record is written before stdin closes' );
+	is( $first, "{\"MESSAGE\":\"caf\xc3\xa9\"}\n", 'CLI enrich --raw: UTF-8 is not encoded twice' );
 }
 
 done_testing();

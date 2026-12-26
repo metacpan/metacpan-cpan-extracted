@@ -14,11 +14,11 @@ Net::Firewall::BlockerHelper::backends::hosts_deny - TCP wrappers hosts.deny bac
 
 =head1 VERSION
 
-Version 0.2.0
+Version 0.2.1
 
 =cut
 
-our $VERSION = '0.2.0';
+our $VERSION = '0.2.1';
 
 =head1 SYNOPSIS
 
@@ -587,8 +587,14 @@ sub ban {
 		return;
 	}
 
+	# the file is rendered from the ban list, so apply the change to a local copy
+	# first; a failure dies and leaves the real list as it was, so trying again
+	# is not taken as already done
+	{
+		local $self->{banned} = { %{ $self->{banned} }, $opts{ban} => 1 };
+		$self->_apply(13);
+	}
 	$self->{banned}{ $opts{ban} } = 1;
-	$self->_apply(13);
 } ## end sub ban
 
 =head2 unban
@@ -644,8 +650,15 @@ sub unban {
 		return;
 	}
 
+	# the file is rendered from the ban list, so apply the change to a local copy
+	# first; a failure dies and leaves the real list as it was, so trying again
+	# is not taken as already done
+	{
+		local $self->{banned} = { %{ $self->{banned} } };
+		delete( $self->{banned}{ $opts{ban} } );
+		$self->_apply(14);
+	}
 	delete( $self->{banned}{ $opts{ban} } );
-	$self->_apply(14);
 } ## end sub unban
 
 =head2 list
@@ -698,11 +711,10 @@ sub teardown {
 
 	$self->{inited} = 0;
 
-	# empty the ban list so _apply strips our region and writes nothing back
-	my %saved_banned = %{ $self->{banned} };
-	$self->{banned} = {};
+	# empty the ban list so _apply strips our region and writes nothing
+	# back, local so that it survives a failure, which dies, as well
+	local $self->{banned} = {};
 	$self->_apply(17);
-	$self->{banned} = \%saved_banned;
 } ## end sub teardown
 
 =head2 stop
@@ -768,8 +780,12 @@ sub flush {
 		return;
 	}
 
+	{
+		# local so that a failure, which dies, leaves the ban list as it was
+		local $self->{banned} = {};
+		$self->_apply(25);
+	}
 	$self->{banned} = {};
-	$self->_apply(25);
 } ## end sub flush
 
 =head2 ban_cidr

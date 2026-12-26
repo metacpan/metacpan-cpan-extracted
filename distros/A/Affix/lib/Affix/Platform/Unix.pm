@@ -1,4 +1,4 @@
-package Affix::Platform::Unix v1.4.6 {
+package Affix::Platform::Unix v1.5.0 {
     use v5.40;
     use Path::Tiny qw[path];
     use Config     qw[%Config];

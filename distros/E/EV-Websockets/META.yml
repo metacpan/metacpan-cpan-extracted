@@ -30,12 +30,18 @@ no_index:
 provides:
   EV::Websockets:
     file: lib/EV/Websockets.pm
-    version: '0.11'
+    version: '0.12'
+  EV::Websockets::Connection:
+    file: lib/EV/Websockets.pm
+    version: '0.12'
+  EV::Websockets::Context:
+    file: lib/EV/Websockets.pm
+    version: '0.12'
 requires:
   EV: '4'
   perl: '5.010'
 resources:
   bugtracker: https://github.com/vividsnow/perl5-ev-websockets/issues
   repository: https://github.com/vividsnow/perl5-ev-websockets.git
-version: '0.11'
+version: '0.12'
 x_serialization_backend: 'CPAN::Meta::YAML version 0.022'

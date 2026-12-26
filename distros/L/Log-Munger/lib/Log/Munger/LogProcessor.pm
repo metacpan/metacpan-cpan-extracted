@@ -1,6 +1,6 @@
 package Log::Munger::LogProcessor;
 
-use 5.006;
+use 5.010;
 use strict;
 use warnings;
 use Scalar::Util                qw(looks_like_number);
@@ -8,9 +8,9 @@ use JSON                        ();
 use Log::Munger::RuleFileParser ();
 use Log::Munger::RulesUsable    ();
 
-# the "json" decompose type decodes with JSON::decode_json (utf8-on, and backed
-# by JSON::XS when installed via the JSON front end) so it handles a raw-bytes
-# MESSAGE without a separate decode step.
+# the "json" decompose type goes through the JSON front end, which is backed by
+# JSON::XS when that is installed. It takes a MESSAGE that is still raw UTF-8 bytes
+# as well as one that has already been decoded to characters.
 
 =head1 NAME
 
@@ -42,7 +42,8 @@ library such as C<base>) is accepted and skipped for dispatch.
 A rule dispatches when B<all> of its gates pass B<and> one of its patterns matches
 the target field. A gate passes when its field matches any of the gate's values,
 patterns are first-match-wins, and rules are tried in load order (files in the
-order given, rules in file order).
+order given, rules in file order). The exception is a rule marked C<early>, which
+is tried ahead of every rule that is not.
 
 =head1 METHODS
 
@@ -158,6 +159,12 @@ sub new {
 		push( @{ $self->{'rule_files'} }, $name );
 		$rules_int++;
 	} ## end while ( defined( $opts{'rules'}[$rules_int] ))
+
+	# early rules go ahead of the rest whichever file they came from, with load
+	# order kept within each of the two
+	my @early_rules = grep { $_->{'early'} } @{ $self->{'rules'} };
+	my @other_rules = grep { !$_->{'early'} } @{ $self->{'rules'} };
+	$self->{'rules'} = [ @early_rules, @other_rules ];
 
 	return $self;
 } ## end sub new
@@ -431,6 +438,12 @@ sub _geoip_enrich {
 #                  "double" or 'single' quoted (quotes stripped, the separator
 #                  allowed inside them), and pairs are found by scanning for
 #                  key=value shapes rather than by splitting on field_split.
+#                  Adding escaped => true has a backslash inside "double"
+#                  quotes escape what follows it, so \" does not end the
+#                  value. \" and \\ are unescaped and other escapes are kept
+#                  as they are. Only for a source that does escape: with one
+#                  that does not, a value ending in a backslash would run on
+#                  into the pairs after it.
 #     - pattern :: re-match the field against a named var (or inline regexp),
 #                  anchored, and merge its named captures. Options: pattern,
 #                  remove.
@@ -448,9 +461,10 @@ sub _geoip_enrich {
 #                  whose value is not valid JSON, or is JSON for a bare scalar,
 #                  is left untouched.
 #
-# Every entry may set remove: true to drop the source field afterwards. An
-# entry may also carry a tests: [ { input, result }, ... ] list, which
-# Log::Munger::RulesTest runs in isolation; the tests key is ignored here.
+# Every entry may set remove: true to drop the source field afterwards. It is
+# kept if the entry got nothing out of it. An entry may also carry a
+# tests: [ { input, result }, ... ] list, which Log::Munger::RulesTest runs in
+# isolation; the tests key is ignored here.
 #
 # Args:
 #
@@ -493,6 +507,7 @@ sub _compile_decompose {
 			$c->{'field_split'} = defined( $d->{'field_split'} ) ? $d->{'field_split'} : ' ';
 			$c->{'value_split'} = defined( $d->{'value_split'} ) ? $d->{'value_split'} : '=';
 			$c->{'quoted'}      = ( $d->{'quoted'} ? 1 : 0 );
+			$c->{'escaped'}     = ( $d->{'escaped'} ? 1 : 0 );
 			if ( $c->{'field_split'} eq '' ) { die( '.decompose[' . $int . '].field_split is empty' ); }
 			if ( $c->{'value_split'} eq '' ) { die( '.decompose[' . $int . '].value_split is empty' ); }
 		} elsif ( $type eq 'pattern' ) {
@@ -537,14 +552,20 @@ sub _compile_decompose {
 # Applies a rule's compiled decompose entries to the captures hash, in order,
 # so a later entry can break down a field produced by an earlier one.
 #
+# An entry with remove set drops its source field, but only if it got something
+# out of it: a kv pair, a pattern match, or a JSON value. Otherwise the source is
+# the only copy of the text and is kept. A source that is empty or only
+# whitespace has nothing to lose and is dropped regardless.
+#
 # Args:
 #
 #     - $rule :: The compiled rule, read for its decompose list.
 #
 #     - $captures :: Hash ref of the captured fields. Modified in place. New
 #         fields never clobber an existing capture; the one overwrite is a
-#         nested json decompose with no prefix, which replaces its own source
-#         field with the decoded structure.
+#         nested json decompose whose key comes to the name of its own source
+#         field, as it does with no prefix, which replaces that field with the
+#         decoded structure.
 #
 # Returns nothing. Never dies.
 #
@@ -556,17 +577,25 @@ sub _decompose {
 		my $value = $captures->{ $d->{'field'} };
 		next if ( !defined($value) || ref($value) ne '' );
 
+		# set once the entry has got something out of the field
+		my $extracted = 0;
+
 		if ( $d->{'type'} eq 'kv' ) {
 			if ( $d->{'quoted'} ) {
 				# quote-aware: a value may be "double" or 'single' quoted (quotes
 				# stripped, the field separator allowed inside), else a bareword.
 				# pairs are found by scanning for key=value shapes (value_split
 				# joining key and value) rather than by splitting on field_split.
-				my $vs = quotemeta( $d->{'value_split'} );
-				while ( $value =~ /([\w.\-]+)$vs(?:"([^"]*)"|'([^']*)'|(\S*))/g ) {
+				my $vs            = quotemeta( $d->{'value_split'} );
+				my $double_quoted = $d->{'escaped'} ? qr/(?:[^"\\]|\\.)*+/s : qr/[^"]*/;
+				while ( $value =~ /([\w.\-]+)$vs(?:"($double_quoted)"|'([^']*)'|(\S*))/g ) {
 					my $key = $1;
 					my $val = defined($2) ? $2 : ( defined($3) ? $3 : $4 );
+					if ( $d->{'escaped'} && defined($2) ) {
+						$val =~ s/\\(["\\])/$1/g;
+					}
 					$self->_store_kv_pair( $d, $captures, $key, $val );
+					$extracted = 1;
 				}
 			} else {
 				my $fs = quotemeta( $d->{'field_split'} );
@@ -577,11 +606,13 @@ sub _decompose {
 					my $key = substr( $token, 0, $idx );
 					my $val = substr( $token, $idx + length( $d->{'value_split'} ) );
 					$self->_store_kv_pair( $d, $captures, $key, $val );
+					$extracted = 1;
 				}
 			} ## end else [ if ( $d->{'quoted'} ) ]
 		} elsif ( $d->{'type'} eq 'pattern' ) {
 			if ( $value =~ $d->{'regexp'} ) {
 				my %sub = %+;
+				$extracted = 1;
 				foreach my $key ( keys(%sub) ) {
 					next if ( exists( $captures->{$key} ) );
 					$captures->{$key} = $sub{$key};
@@ -590,9 +621,15 @@ sub _decompose {
 		} elsif ( $d->{'type'} eq 'json' ) {
 			my $decoded;
 			eval { $decoded = JSON::decode_json($value); };
+			if ($@) {
+				# decode_json wants UTF-8 bytes and dies on anything non-ASCII in a
+				# value that is already characters, which is what a record that
+				# itself came out of JSON holds. So try it as characters
+				eval { $decoded = JSON->new->decode($value); };
+			}
 			# a value that is not valid JSON (or decodes to a bare scalar) is left
 			# untouched -- skip this entry entirely so the raw field survives
-			next if ( $@ || !defined($decoded) || ref($decoded) eq '' );
+			next if ( !defined($decoded) || ref($decoded) eq '' );
 			if ( $d->{'nested'} ) {
 				my $key = $d->{'prefix'};
 				if ( $key ne '' ) {
@@ -606,13 +643,16 @@ sub _decompose {
 					$captures->{$key} = $decoded;
 					next;
 				}
-				$captures->{$key} = $decoded if ( !exists( $captures->{$key} ) );
+				if ( !exists( $captures->{$key} ) ) {
+					$captures->{$key} = $decoded;
+					$extracted = 1;
+				}
 			} else {
-				$self->_json_flatten( $decoded, '', $d->{'separator'}, $d->{'prefix'}, $captures );
+				$extracted = $self->_json_flatten( $decoded, '', $d->{'separator'}, $d->{'prefix'}, $captures );
 			}
 		} ## end elsif ( $d->{'type'} eq 'json' )
 
-		if ( $d->{'remove'} ) {
+		if ( $d->{'remove'} && ( $extracted || $value !~ /\S/ ) ) {
 			delete $captures->{ $d->{'field'} };
 		}
 	} ## end foreach my $d ( @{ $rule->{'decompose'} } )
@@ -675,9 +715,12 @@ sub _store_kv_pair {
 #     - $captures :: Hash ref the produced fields land in. Modified in place;
 #         an already-present capture is never clobbered.
 #
-# Returns nothing. Never dies.
+# Returns the number of leaves that had a value and a key to store it under,
+# including any not stored for being already captured. 0 means nothing usable was
+# in there. Never dies.
 #
-#     $self->_json_flatten( $decoded, '', '_', 'mongo_', \%captures );
+#     my $leaves = $self->_json_flatten( $decoded, '', '_', 'mongo_', \%captures );
+#     # { "a": 1, "b": { "c": 2, "d": null } } returns 2
 sub _json_flatten {
 	my ( $self, $data, $path, $sep, $prefix, $captures ) = @_;
 
@@ -687,36 +730,39 @@ sub _json_flatten {
 		if ( scalar(@keys) == 1 && $keys[0] =~ /\A\$/ ) {
 			return $self->_json_flatten( $data->{ $keys[0] }, $path, $sep, $prefix, $captures );
 		}
+		my $leaves = 0;
 		foreach my $key ( keys( %{$data} ) ) {
 			my $child = ( $path eq '' ) ? $key : $path . $sep . $key;
-			$self->_json_flatten( $data->{$key}, $child, $sep, $prefix, $captures );
+			$leaves += $self->_json_flatten( $data->{$key}, $child, $sep, $prefix, $captures );
 		}
-		return;
+		return $leaves;
 	} ## end if ( ref($data) eq 'HASH' )
 	if ( ref($data) eq 'ARRAY' ) {
-		my $index = 0;
+		my $leaves = 0;
+		my $index  = 0;
 		foreach my $element ( @{$data} ) {
 			my $child = ( $path eq '' ) ? $index : $path . $sep . $index;
-			$self->_json_flatten( $element, $child, $sep, $prefix, $captures );
+			$leaves += $self->_json_flatten( $element, $child, $sep, $prefix, $captures );
 			$index++;
 		}
-		return;
-	}
+		return $leaves;
+	} ## end if ( ref($data) eq 'ARRAY' )
 
 	# leaf
-	return if ( !defined($data) );    # skip JSON null
-	if ( JSON::is_bool($data) ) {     # backend-agnostic (JSON::XS or JSON::PP boolean)
+	return 0 if ( !defined($data) );    # skip JSON null
+	if ( JSON::is_bool($data) ) {       # backend-agnostic (JSON::XS or JSON::PP boolean)
 		$data = $data ? 1 : 0;
 	} elsif ( ref($data) ) {
-		$data = "$data";              # any other blessed leaf: stringify defensively
+		$data = "$data";                # any other blessed leaf: stringify defensively
 	}
-	return if ( $path eq '' );        # a top-level bare scalar has no key to store under
+	return 0 if ( $path eq '' );        # a top-level bare scalar has no key to store under
 
 	my $key = $prefix . $path;
-	return if ( exists( $captures->{$key} ) );    # do not clobber an existing capture
-	$captures->{$key} = $data;
+	if ( !exists( $captures->{$key} ) ) {    # do not clobber an existing capture
+		$captures->{$key} = $data;
+	}
 
-	return;
+	return 1;
 } ## end sub _json_flatten
 
 # Validates a convert: map (field => type) and returns a normalized copy.
@@ -729,9 +775,10 @@ sub _json_flatten {
 # Args:
 #
 #     - $convert :: The convert map as written in the rule file. A hash ref of
-#         field => type, where type is one of int, float, lc, uc, or mac.
+#         field => type, where type is one of int, float, lc, uc, mac, or hex.
 #         Aliases: integer for int; num/number for float; lower/lowercase and
-#         upper/uppercase for the case folds; macaddr/mac_address for mac.
+#         upper/uppercase for the case folds; macaddr/mac_address for mac;
+#         unhex/hexdecode for hex. Case does not matter.
 #
 # Returns a hash ref of field => canonical type. Dies on an unknown type.
 #
@@ -759,8 +806,10 @@ sub _compile_convert {
 			$normalized{$field} = 'uc';
 		} elsif ( $type =~ /\A(?:mac|macaddr|mac_address)\z/i ) {
 			$normalized{$field} = 'mac';
+		} elsif ( $type =~ /\A(?:hex|unhex|hexdecode)\z/i ) {
+			$normalized{$field} = 'hex';
 		} else {
-			die( '.convert.' . $field . ' type "' . $type . '" is unknown (expected int, float, lc, uc, or mac)' );
+			die( '.convert.' . $field . ' type "' . $type . '" is unknown (expected int, float, lc, uc, mac, or hex)' );
 		}
 	} ## end foreach my $field ( keys( %{$convert} ) )
 
@@ -769,7 +818,7 @@ sub _compile_convert {
 
 # Coerces the rule's convert fields in the captures hash: int/float to numbers
 # so they serialize as JSON numbers rather than strings, lc/uc to a case-folded
-# string, mac to lowercase colon-separated hex.
+# string, mac to lowercase colon-separated hex, hex to the text it encodes.
 #
 # Args:
 #
@@ -777,8 +826,9 @@ sub _compile_convert {
 #
 #     - $captures :: Hash ref of the captured fields. Modified in place. A
 #         field that is not present is left untouched, as is a numeric
-#         conversion of something that does not look like a number and a mac
-#         conversion of something that is not twelve hex digits.
+#         conversion of something that does not look like a number or is not a
+#         finite one, a mac conversion of something that is not twelve hex
+#         digits, and a hex conversion of something that is not whole hex bytes.
 #
 # Returns nothing. Never dies.
 #
@@ -804,14 +854,27 @@ sub _convert {
 		} elsif ( $type eq 'mac' ) {
 			$captures->{$field} = $self->_normalize_mac($value);
 			next;
+		} elsif ( $type eq 'hex' ) {
+			# "6C73202D6C61" -> "ls -la"; anything that is not whole hex bytes,
+			# such as auditd's "?" for an unknown value, is passed through
+			if ( $value =~ /\A(?:[0-9A-Fa-f]{2})+\z/ ) {
+				$captures->{$field} = pack( 'H*', $value );
+			}
+			next;
 		}
 
 		next if ( !looks_like_number($value) );
 
+		# "nan", "inf", and anything too big for a float, such as "1e400", look like
+		# numbers but have no JSON form, so they are left as strings. Taking one of
+		# those from itself gives nan, where any other number gives 0
+		my $number = $value + 0;
+		next if ( $number - $number != 0 );
+
 		if ( $type eq 'int' ) {
-			$captures->{$field} = int( $value + 0 );
+			$captures->{$field} = int($number);
 		} else {
-			$captures->{$field} = $value + 0;
+			$captures->{$field} = $number;
 		}
 	} ## end foreach my $field ( keys( %{ $rule->{'convert'}...}))
 
@@ -866,7 +929,8 @@ sub _normalize_mac {
 #         patterns  => [ qr//, ... ],
 #         geoip     => [ 'field_name', ... ],
 #         decompose => [ ... ],      # see _compile_decompose
-#         convert   => { field_name => 'int'|'float'|'lc'|'uc'|'mac', ... },
+#         convert   => { field_name => 'int'|'float'|'lc'|'uc'|'mac'|'hex', ... },
+#         early     => 0,            # 1 to be tried ahead of rules that are not
 #     }
 #
 # A rule may set anchored: true, in which case each pattern is wrapped as
@@ -919,6 +983,7 @@ sub _compile_rule {
 		'geoip'     => [],
 		'decompose' => [],
 		'convert'   => {},
+		'early'     => ( $rule->{'early'} ? 1 : 0 ),
 	};
 	if ( ref( $compiled->{'field'} ) ne '' ) {
 		die( '.field has a ref of "' . ref( $compiled->{'field'} ) . '" and not ""' );

@@ -8,12 +8,16 @@
 includes:
 - base
 vars_templated:
+  # A session id. A number, or a letter and a number such as "c1" when it did not
+  # come from the audit subsystem.
+  LOGIND_SESSION_ID: '[A-Za-z]?[% INT %]'
   # "New session 3 of user neti."
-  LOGIND_SESSION_NEW: 'New session (?<logind_session_id>[% INT %]) of user (?<logind_user>[% USERNAME %])\.'
+  # "New session '3' of user 'neti' with class 'user' and type 'tty'."
+  LOGIND_SESSION_NEW: 'New session (?:(?<logind_session_id>[% LOGIND_SESSION_ID %]) of user (?<logind_user>[% USERNAME %])|''(?<logind_session_id>[% LOGIND_SESSION_ID %])'' of user ''(?<logind_user>[^'']*)'' with class ''(?<logind_session_class>[^'']*)'' and type ''(?<logind_session_type>[^'']*)'')\.'
   # "Session 3 logged out. Waiting for processes to exit."
-  LOGIND_SESSION_LOGOUT: 'Session (?<logind_session_id>[% INT %]) logged out\. Waiting for processes to exit\.'
+  LOGIND_SESSION_LOGOUT: 'Session (?<logind_session_id>[% LOGIND_SESSION_ID %]) logged out\. Waiting for processes to exit\.'
   # "Removed session 3."
-  LOGIND_SESSION_REMOVED: 'Removed session (?<logind_session_id>[% INT %])\.'
+  LOGIND_SESSION_REMOVED: 'Removed session (?<logind_session_id>[% LOGIND_SESSION_ID %])\.'
   # "New seat seat0."
   LOGIND_SEAT_NEW: 'New seat (?<logind_seat>[% NOTSPACE %]?)\.'
   # "Removed seat seat0."
@@ -28,6 +32,15 @@ vars_templated:
   # "Failed to start user service, ignoring: ..."
   LOGIND_FAILED: 'Failed to (?<logind_action>[% GREEDYDATA %]?), ignoring: (?<logind_reason>[% GREEDYDATA %])'
 vars_tests:
+  LOGIND_SESSION_ID:
+    test_template: '^(?<TEST>[% TEST_VAR %])$'
+    positive:
+      - string: '12'
+        result: '12'
+      - string: 'c1'
+        result: 'c1'
+    negative:
+      - 'session'
   LOGIND_SESSION_NEW:
     test_template: '^(?<TEST>[% TEST_VAR %])$'
     positive:
@@ -134,6 +147,24 @@ rules:
       - LOGIND_EVENT
     tests:
       positive:
+        - string: 'New session c1 of user gdm.'
+          program: 'systemd-logind'
+          result:
+            logind_session_id: 'c1'
+            logind_user: 'gdm'
+        - string: 'New session ''12'' of user ''neti'' with class ''user'' and type ''tty''.'
+          numeric:
+            - logind_session_id
+          program: 'systemd-logind'
+          result:
+            logind_session_class: 'user'
+            logind_session_id: '12'
+            logind_session_type: 'tty'
+            logind_user: 'neti'
+        - string: 'Removed session c1.'
+          program: 'systemd-logind'
+          result:
+            logind_session_id: 'c1'
         - string: 'New session 3 of user neti.'
           numeric:
             - logind_session_id

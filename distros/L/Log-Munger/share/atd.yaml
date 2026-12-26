@@ -24,8 +24,8 @@ vars_templated:
   #   "Running job 5 as neti"
   #
   # The job identifier and the user are what every wording carries, so they are
-  # what is captured. Everything else is left alone.
-  ATD_JOB: '(?<atd_action>Starting|Running|Deleting) job (?<atd_job>[% NOTSPACE %])(?: \((?<atd_job_file>[^)]*)\))?(?: (?:for user|as) ''?(?<atd_user>[A-Za-z0-9._-]+)''?)?(?: \((?<atd_uid>[% INT %])\))?(?: [% GREEDYDATA %])?'
+  # what is captured. Anything after them is kept as atd_detail.
+  ATD_JOB: '(?<atd_action>Starting|Running|Deleting) job (?<atd_job>[% NOTSPACE %])(?: \((?<atd_job_file>[^)]*)\))?(?: (?:for user|as) ''?(?<atd_user>[A-Za-z0-9._-]+)''?)?(?: \((?<atd_uid>[% INT %])\))?(?: (?<atd_detail>[% GREEDYDATA %]))?'
   # "Exec failed for mail command: No such file or directory"
   ATD_EXEC_FAILED: 'Exec failed for (?<atd_failed_command>[^:]+): (?<atd_error>[% GREEDYDATA %])'
   # Anything else atd said, which given the above is most of it.
@@ -74,6 +74,17 @@ rules:
       - ATD_MESSAGE
     tests:
       positive:
+        - string: 'Starting job 5 (a000050192abc) for user ''neti'' (1000) in queue a'
+          numeric:
+            - atd_uid
+          program: 'atd'
+          result:
+            atd_action: 'Starting'
+            atd_detail: 'in queue a'
+            atd_job: '5'
+            atd_job_file: 'a000050192abc'
+            atd_uid: '1000'
+            atd_user: 'neti'
         - string: 'Starting job 5 (a000050192abc) for user ''neti'' (1000)'
           numeric:
             - atd_uid

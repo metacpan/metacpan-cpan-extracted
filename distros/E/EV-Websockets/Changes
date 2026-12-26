@@ -1,5 +1,9 @@
 Revision history for EV::Websockets
 
+0.12    2026-12-25
+        - Fixed "libwebsockets.so not found" when loading on BSD systems
+        - EV::Websockets::Context and ::Connection are indexed on CPAN again
+
 0.11    2026-12-24
         - Every established connection ends with one on_close, and adopt()
           closes fh with the connection; added $conn->abort

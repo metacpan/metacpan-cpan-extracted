@@ -313,6 +313,8 @@ package Math::GSL::Chebyshev;
 *GSL_PREC_APPROX = *Math::GSL::Chebyshevc::GSL_PREC_APPROX;
 *GSL_MODE_DEFAULT = *Math::GSL::Chebyshevc::GSL_MODE_DEFAULT;
 
+use Math::GSL::DLL;
+
 @EXPORT_OK = qw/
                gsl_cheb_alloc
                gsl_cheb_free

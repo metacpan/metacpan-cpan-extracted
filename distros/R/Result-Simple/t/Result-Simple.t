@@ -228,6 +228,29 @@ subtest 'Test `chain` function' => sub {
     }
 };
 
+subtest 'Test a type changing its argument' => sub {
+    my $Trimmed = TestType::Object->new(sub { $_[0] =~ s/^\s+// if defined $_[0]; length($_[0] // '') > 1 });
+
+    # Pass the value itself, as Type::Tiny does
+    no warnings 'redefine';
+    local *TestType::Object::check = sub { $_[0]{check}->($_[1]) };
+
+    sub test_padded_ok { ok('  foo') }
+    result_for test_padded_ok => $Trimmed, $Trimmed;
+    is [test_padded_ok()], ['  foo', undef], 'The value is returned as is';
+
+    sub test_padded_err { err('  bar') }
+    result_for test_padded_err => $Trimmed, $Trimmed;
+    is [test_padded_err()], [undef, '  bar'], 'The error is returned as is';
+
+    my $Defaulting = TestType::Object->new(sub { $_[0] //= ''; length($_[0]) > 1 });
+    my $Undef      = TestType::Object->new(sub { !defined $_[0] });
+
+    sub test_falsy { ok(1) }
+    result_for test_falsy => Int, $Defaulting;
+    like dies { result_for test_falsy => Int, $Undef }, qr/result_for E should not allow falsy values: \[undef\]/, 'The falsy values are not changed';
+};
+
 subtest 'Test `pipeline` function' => sub {
     sub pipeline_test {
         my $v = shift;
@@ -308,6 +331,16 @@ subtest 'Test `combine_with_all_errors` with pipeline' => sub {
 subtest 'Test `flatten` function' => sub {
     is [flatten(( [ok(1)], [ok(2)], [ok(3)] ))], [ok(1), ok(2), ok(3)];
     is [flatten(( [ok(1)], [err('foo')], [ok(3)] ))], [ok(1), err('foo'), ok(3)];
+
+    subtest 'Combine the results of the documentation' => sub {
+        my @result1 = ok(1);
+        my @result2 = ok(2);
+        my @result3 = ok(3);
+
+        my ($values, $error) = combine(flatten(\@result1, \@result2, \@result3));
+        is $values, [1, 2, 3];
+        is $error, undef;
+    };
 };
 
 subtest 'Test `match` function' => sub {

@@ -41,7 +41,7 @@ foreach my $input_file (@ARGV) {
 
 =head1 NAME
 
-B<Reader.pl and othe scripts> - Demo scripts implementing FASTX::Reader
+B<Loader.pl> - Demo scripts implementing FASTX::Reader
 
 =head1 USAGE
 

@@ -1,5 +1,15 @@
 Revision history for Perl extension HTTP-SecureHeaders
 
+v0.21.0 2026-12-25T06:39:35Z
+    - Versions are now like v1.2.3, and released by GitHub Actions with an attestation of where they come from
+    - Require Perl 5.24 or later
+    - Fix headers sent with an undefined value by Plack::Util::headers, when they are disabled by undef or OPT_OUT
+    - Fix content_security_policy refusing values of one character, such as "img-src *"
+    - Refuse line breaks, commas and invalid characters anywhere in content_security_policy
+    - Refuse a content_security_policy without any directive, such as "" or ";;"
+    - Accept upgrade-insecure-requests, block-all-mixed-content, require-trusted-types-for, trusted-types and fenced-frame-src in content_security_policy
+    - Accept sandbox without a value, spaces before a semicolon, and nothing between semicolons, in content_security_policy
+
 0.02 2025-02-16T09:05:09Z
     - Support above perl v5.14
     - Update deps

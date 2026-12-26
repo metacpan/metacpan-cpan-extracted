@@ -1,9 +1,15 @@
 This is the changelog for FASTX::Reader. Version prior to v 0.1 are preliminary (alpha) release, not to be used in production.
 Some APIs *can change* with the release of the first stable release (v 1.0).
-Version 0.61 has been available via BioConda
 
+1.13.0 2026-12-24
+  * Improved release toolchain
+  * Bug fixes
+  
+1.12.1 2023-09-28
+  * Add citation
+  * Suppress warnings in test
+  
 1.12.0 2023-09-24
-
   * 5.16 minimum Perl version required
   * minor updates to POD, tests
 

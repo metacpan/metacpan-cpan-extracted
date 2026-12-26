@@ -4,8 +4,9 @@
 # suricata_extract_submit takes the files Suricata carved out of the wire
 # (file-store / filenames JSON under the Suricata log directory) and submits
 # them to a malware sandbox. It runs from cron, so every invocation writes the
-# same short startup trace and then one "Run Stats" line, which is where all the
-# information actually is.
+# same short startup trace, a few lines for each file it handles, and then one
+# "Run Stats" line, which is what sums the run up. The per-file lines have no
+# pattern of their own and come back as ses_message.
 #
 # Gates on the syslog PROGRAM field being "suricata_extract_submit". Patterns
 # are anchored (each must match the whole MESSAGE) and first-match wins. Every
@@ -129,7 +130,7 @@ decompose:
           ses_sub_size: 920866106
           ses_timestamp: 1780440085
 # Coerce the counters that come from a pattern rather than from the JSON. The
-# JSON decode already yields numbers for everything under ses_json.
+# JSON decode already yields numbers for the ones under ses_json.
 convert:
   ses_webacl_count: int
 rules:
@@ -152,8 +153,8 @@ rules:
       - SES_MESSAGE
     tests:
       positive:
-        # the rule tests compare captures before decompose runs, so what is
-        # asserted here is the blob; the flattening is tested by the decompose
+        # result is the captures before decompose runs, so it has the blob, and
+        # enriched has what that flattens into
         - string: 'Run Stats: {"errors":0,"sub":845}'
           enriched:
             ses_errors: '0'
@@ -188,7 +189,7 @@ rules:
         - string: 'some future message'
           result:
             ses_message: 'some future message'
-        # a full run-stats payload, so every counter the JSON flatten produces is seen
+        # a payload with a total, its delta, a size, and the timestamp
         - string: 'Run Stats: {"sub":845,"sub_fail":8,"sub_fail_delta":3,"sub_size":920866106,"timestamp":1780440085}'
           numeric:
             - ses_sub_fail

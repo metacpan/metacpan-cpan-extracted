@@ -1,7 +1,7 @@
 package Curl::Impersonate;
 use v5.10; use strict; use warnings;
 use Carp ();
-our $VERSION = '0.04';
+our $VERSION = '0.05';
 require XSLoader;
 XSLoader::load('Curl::Impersonate', $VERSION);
 
@@ -48,6 +48,7 @@ Curl::Impersonate - HTTP client that impersonates a browser's TLS/HTTP2 fingerpr
     # synchronous
     my $c   = Curl::Impersonate->new(impersonate => 'chrome131', timeout => 20);
     my $res = $c->get('https://example.com/');
+    die $res->{error} if $res->{error};     # no response at all: DNS, TLS, timeout
     #   $res = { status => 200, headers => { 'content-type' => '...' }, body => '...' }
 
     my $post = $c->request(

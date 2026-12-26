@@ -4647,16 +4647,14 @@ XS(_wrap_gsl_bspline_proj_rhs) {
     result = (int)gsl_bspline_proj_rhs((struct gsl_function_struct const *)arg1,arg2,arg3);
     ST(argvi) = SWIG_From_int  SWIG_PERL_CALL_ARGS_1((int)(result)); argvi++ ;
     {
-      struct gsl_function_perl *p=(struct gsl_function_perl *) arg1->params;
-      gsl_function_perl_free(p);
+      if (arg1) gsl_function_perl_free((struct gsl_function_perl *) arg1->params);
     }
     
     
     XSRETURN(argvi);
     fail:;
     {
-      struct gsl_function_perl *p=(struct gsl_function_perl *) arg1->params;
-      gsl_function_perl_free(p);
+      if (arg1) gsl_function_perl_free((struct gsl_function_perl *) arg1->params);
     }
     
     

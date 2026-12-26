@@ -273,6 +273,10 @@ Anything it loads is loaded before the repository's modules, and can hide a use 
 
 =item *
 
+A runtime plugin's helper module can't be found with C<perl -I>, which perlc doesn't pass on to the script.  Put its directory in PERL5LIB instead.
+
+=item *
+
 The script is written to the shared temporary directory, so anything that shouldn't be saved there, such as a command's output, is worked out in on_runtime_setup rather than kept in its state.
 
 =back

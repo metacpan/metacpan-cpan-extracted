@@ -26,7 +26,7 @@ use EV::Telegram::TDLib::Business;
 use EV::Telegram::TDLib::Widgets;
 use EV::Telegram::TDLib::Schema;
 
-our $VERSION = '0.07';
+our $VERSION = '0.08';
 
 our @ISA = map { "EV::Telegram::TDLib::$_" }
     qw(Users Chats Messages Files Connection Bots WebApps Forum Folders Payments
@@ -3502,11 +3502,8 @@ answer with C<options>, an arrayref of
 C<< { id => ..., title => ..., prices => [...] } >>, or with an C<error>
 to refuse delivery there.
 
-The C<payload> in this handler is a plain string, while the one in
-L</on_pre_checkout_query($cb), answer_pre_checkout_query($id, %opt, $cb)>
-is TL C<bytes>. Both arrive already in their correct form; the
-difference is TDLib's, and is noted here only because it looks like an
-inconsistency worth double-checking rather than a bug.
+C<payload> arrives decoded, as bytes; before TDLib 1.8.73 it is a
+character string, which differs only when the payload is not ASCII.
 
 =head2 Secret mixin
 

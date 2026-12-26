@@ -30,6 +30,10 @@ die "fork: $!" unless defined $sup;
 if ($sup == 0) {
     quiet_child(stderr => $errfile);
     require Hyperman;
+    Hyperman->on_worker_start(sub {
+        open my $fh, '>', "$dir/$$.up" or return;
+        close $fh;
+    });
     Hyperman->run(
         app => sub {
             my $env = shift;
@@ -109,6 +113,14 @@ sub worker_pids {
     return sort keys %p;
 }
 
+# The workers that have started, by their own account, and still run.
+sub started {
+    opendir my $dh, $dir or return;
+    my @up = sort { $a <=> $b } grep { kill 0, $_ }
+             map { /\A(\d+)\.up\z/ ? $1 : () } readdir $dh;
+    return @up;
+}
+
 # ---- the server under test is ours ----------------------------------------
 # Before reading any pid off the wire, establish that the supervisor is alive
 # and that the thing answering on $port is the server this file started. A
@@ -170,20 +182,42 @@ cmp_ok(scalar @orig, '>=', 1, "serving from workers: @orig");
 
 # ---- respawn: kill -9 a worker, service continues, pool refills ----------
 {
+    wait_until(15, sub { started() >= 2 });
+    my %first = map { $_ => 1 } started();
     my ($victim) = @orig;
     kill 'KILL', $victim;
     Time::HiRes::sleep(0.2);
     my $ok = wait_until(15, sub { defined get('/') });
     ok($ok, 'service continues after a worker is killed -9');
 
-    my %orig = map { $_ => 1 } @orig;
-    my $newcomer = wait_until(15, sub {
+    # The replacement is known by its own start. This used to wait fifteen
+    # seconds for an answer carrying a new pid, and which worker takes a
+    # connection off the shared listening socket is the kernel's choice: a
+    # Haiku smoker saw no such answer in a run whose t/53 saw the respawn.
+    my @fresh;
+    wait_until(30, sub { @fresh = grep { !$first{$_} } started(); scalar @fresh });
+    ok(scalar @fresh, "supervisor respawned a replacement worker: @fresh")
+        or diag "killed $victim of " . join(' ', sort keys %first)
+            . "; started and alive now: " . join(' ', started())
+            . "; supervisor " . (server_status($sup) || 'alive')
+            . "; stderr: " . slurp($errfile);
+
+    # With no original worker left, whoever answers is a replacement.
+    kill 'KILL', $_ for grep { $_ != $victim } keys %first;
+    my (%answered, $silent);
+    my $served = wait_until(30, sub {
         my $b = get('/');
-        defined $b && $b =~ /^w(\d+)/ && !$orig{$1};
+        if (defined $b && $b =~ /^w(\d+)/) { $answered{$1}++; return !$first{$1} }
+        $silent++;
+        return 0;
     });
-    ok($newcomer, 'supervisor respawned a replacement worker')
-        or diag "killed $victim, still only @orig; supervisor "
-            . (server_status($sup) || 'alive')
+    ok($served, 'a replacement answers once no original worker is left')
+        or diag "originals " . join(' ', sort keys %first)
+            . "; answers by pid: "
+            . join(' ', map { "$_=$answered{$_}" } sort keys %answered)
+            . "; requests with no answer: " . ($silent || 0)
+            . "; started and alive now: " . join(' ', started())
+            . "; supervisor " . (server_status($sup) || 'alive')
             . "; stderr: " . slurp($errfile);
 }
 

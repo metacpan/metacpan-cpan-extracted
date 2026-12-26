@@ -5,7 +5,8 @@
 # are anchored (each must match the whole MESSAGE) and first-match wins. Every
 # capture is namespaced with samba_ .
 #
-# Samba indents most of its messages, so every pattern here opens with " *".
+# Samba indents most of its messages, so the patterns for them open with " *", or
+# with " +" where the indent is what marks the line as the text of a debug message.
 # The indent is a property of Samba's own log formatting rather than of the
 # message, and how much of it survives depends on what carried the line, so it
 # is stepped over rather than captured.
@@ -35,13 +36,25 @@ vars_templated:
   # Everything from "mapped to"/"became" onwards is left to the trailing
   # GREEDYDATA. Which of the two appears depends on whether the attempt
   # succeeded, and the account is already captured at the front of the line.
-  SAMBA_AUTH: ' *Auth: \[(?<samba_auth_service>[^\]]*)\] user [% SAMBA_ACCOUNT %] at \[(?<samba_auth_time>[^\]]*)\] with \[(?<samba_auth_type>[^\]]*)\] status \[(?<samba_status>[^\]]*)\] workstation \[(?<samba_workstation>[^\]]*)\] remote host \[(?<samba_remote>[^\]]*)\](?:[ .] *[% GREEDYDATA %])?'
+  #
+  # The account and workstation are the client's, are not escaped, and sit on
+  # both sides of the status and remote host, so a "] status [NT_STATUS_OK] ...
+  # remote host [...]" typed as a user name can not be told from the real one by
+  # its position. A line holding either twice is therefore refused, and
+  # SAMBA_AUTH_UNTRUSTED takes it.
+  SAMBA_AUTH: ' *Auth: (?!.*\] status \[.*\] status \[)(?!.*\] remote host \[.*\] remote host \[)\[(?<samba_auth_service>[^\]]*)\] user \[(?<samba_domain>.*?)\]\\\[(?<samba_user>.*)\] at \[(?<samba_auth_time>[^\]]*)\] with \[(?<samba_auth_type>[^\]]*)\] status \[(?<samba_status>[^\]]*)\] workstation \[(?<samba_workstation>.*?)\] remote host \[(?<samba_remote>[^\]]*)\](?:[ .] *[% GREEDYDATA %])?'
   # "Authorization: [SMB2] user [DOM]\[neti] [S-1-5-21-...] at [...]
   #  Remote host [ipv4:192.0.2.5:49152] local host [ipv4:192.0.2.1:445]"
   #
+  # Newer versions open it with "Successful AuthZ: [SMB2,NTLMSSP]" instead.
+  #
   # Logged once a session has been authorized, after the Auth: line that got it
-  # there. Carries the SID, which the Auth: line does not.
-  SAMBA_AUTHZ: ' *Authorization: \[(?<samba_auth_service>[^\]]*)\] user [% SAMBA_ACCOUNT %] \[(?<samba_sid>[^\]]*)\] at \[(?<samba_auth_time>[^\]]*)\] Remote host \[(?<samba_remote>[^\]]*)\](?:[ .] *[% GREEDYDATA %])?'
+  # there. Carries the SID, which the Auth: line does not. Held to one remote
+  # host for the same reason as SAMBA_AUTH.
+  SAMBA_AUTHZ: ' *(?:Authorization|Successful AuthZ): (?!.*\] Remote host \[.*\] Remote host \[)\[(?<samba_auth_service>[^\]]*)\] user [% SAMBA_ACCOUNT %] \[(?<samba_sid>[^\]]*)\] at \[(?<samba_auth_time>[^\]]*)\] Remote host \[(?<samba_remote>[^\]]*)\](?:[ .] *[% GREEDYDATA %])?'
+  # Either of the above when there is no telling which remote host or status is
+  # the real one. The text is kept and neither is taken from it.
+  SAMBA_AUTH_UNTRUSTED: ' *(?<samba_message>(?:Auth|Authorization|Successful AuthZ): [% GREEDYDATA %])'
   # The "ipv4:192.0.2.5:49152" form Samba writes a peer as. Used by the
   # decompose below to get at the bare address, since the combined token is no
   # use to a geoip lookup.
@@ -58,13 +71,19 @@ vars_templated:
   SAMBA_NTLM_OK: ' *check_ntlm_password: +[Aa]uthentication for user \[(?<samba_user>[^\]]*)\] -> \[(?<samba_mapped_user>[^\]]*)\](?: -> \[(?<samba_effective_user>[^\]]*)\])? succeeded(?:[,.] *[% GREEDYDATA %])?'
   # "connect to service data initially as user neti (uid=1000, gid=1000)
   #  (pid 1234)"
-  SAMBA_CONNECT: ' *[Cc]onnect(?:ion)? to service (?<samba_service>[% NOTSPACE %]) initially as user (?<samba_user>[% USERNAME %]) \(uid=(?<samba_uid>[% INT %]), *gid=(?<samba_gid>[% INT %])\) \(pid (?<samba_pid>[% INT %])\)(?: [% GREEDYDATA %])?'
+  # "client (ipv4:192.0.2.5:49152) signed connect to service data initially as user
+  #  DOMAIN\neti (uid=1000, gid=1000) (pid 1234)"
+  SAMBA_CONNECT: ' *(?:(?<samba_remote_host>[% NOTSPACE %]) \((?<samba_remote>[^)]*)\) )?(?:signed )?[Cc]onnect(?:ion)? to service (?<samba_service>[% NOTSPACE %]) initially as user (?<samba_user>.+?) \(uid=(?<samba_uid>[% INT %]), *gid=(?<samba_gid>[% INT %])\) \(pid (?<samba_pid>[% INT %])\)(?: [% GREEDYDATA %])?'
   # "Denied connection from  (192.0.2.5)"
   #
   # A host turned away by hosts allow/hosts deny before any account was named.
   # The hostname before the parenthesis is empty whenever the reverse lookup
   # failed, which on an internet-facing share is most of the time.
-  SAMBA_DENIED: ' *Denied connection from *(?<samba_remote_host>[^(]*?) *\((?<samba_remote_ip>[% IP %])\)(?: [% GREEDYDATA %])?'
+  #
+  # The spaces around the hostname are taken possessively. With three loose runs
+  # of them side by side a line of nothing but spaces took time cubic in its
+  # length.
+  SAMBA_DENIED: ' *Denied connection from *+(?<samba_remote_host>(?:[^( ]+(?: +[^( ]+)*+)?) *+\((?<samba_remote_ip>[% IP %])\)(?: [% GREEDYDATA %])?'
   # ---- the debug-log envelope ----
   #
   # Everything Samba logs at debug level 0 and above comes out as a pair of
@@ -88,6 +107,13 @@ vars_templated:
   # Samba Team 1992-2024". Last of the patterns, so the named shapes above win.
   SAMBA_DEBUG_MESSAGE: ' +(?<samba_message>[% GREEDYDATA %])'
 vars_tests:
+  SAMBA_AUTH_UNTRUSTED:
+    test_template: '^(?<TEST>[% TEST_VAR %])$'
+    positive:
+      - string: '  Auth: [SMB2,(null)] user [D]\[x] remote host [a] remote host [b]'
+        result: '  Auth: [SMB2,(null)] user [D]\[x] remote host [a] remote host [b]'
+    negative:
+      - '  check_ntlm_password: x'
   SAMBA_ACCOUNT:
     test_template: '^(?<TEST>[% TEST_VAR %])$'
     positive:
@@ -237,6 +263,8 @@ rules:
     patterns:
       - SAMBA_AUTH
       - SAMBA_AUTHZ
+      # after the two it is the fallback for
+      - SAMBA_AUTH_UNTRUSTED
       - SAMBA_NTLM_FAILED
       - SAMBA_NTLM_OK
       - SAMBA_CONNECT
@@ -249,6 +277,53 @@ rules:
       - SAMBA_DEBUG_MESSAGE
     tests:
       positive:
+        - string: 'Successful AuthZ: [SMB2,NTLMSSP] user [EXAMPLE]\[neti] [S-1-5-21-1-2-3-1000] at [Wed, 15 Jul 2026 10:00:00.000000 UTC] Remote host [ipv4:192.0.2.5:49152] local host [ipv4:192.0.2.1:445]'
+          enriched:
+            samba_auth_service: 'SMB2,NTLMSSP'
+            samba_auth_time: 'Wed, 15 Jul 2026 10:00:00.000000 UTC'
+            samba_domain: 'EXAMPLE'
+            samba_remote: 'ipv4:192.0.2.5:49152'
+            samba_remote_ip: '192.0.2.5'
+            samba_remote_port: '49152'
+            samba_remote_proto: 'ipv4'
+            samba_sid: 'S-1-5-21-1-2-3-1000'
+            samba_user: 'neti'
+          numeric:
+            - samba_remote_port
+          program: 'smbd'
+          result:
+            samba_auth_service: 'SMB2,NTLMSSP'
+            samba_auth_time: 'Wed, 15 Jul 2026 10:00:00.000000 UTC'
+            samba_domain: 'EXAMPLE'
+            samba_remote: 'ipv4:192.0.2.5:49152'
+            samba_sid: 'S-1-5-21-1-2-3-1000'
+            samba_user: 'neti'
+        - string: 'client1 (ipv4:192.0.2.5:49152) signed connect to service data initially as user EXAMPLE\neti (uid=1000, gid=1000) (pid 1234)'
+          enriched:
+            samba_gid: '1000'
+            samba_pid: '1234'
+            samba_remote: 'ipv4:192.0.2.5:49152'
+            samba_remote_host: 'client1'
+            samba_remote_ip: '192.0.2.5'
+            samba_remote_port: '49152'
+            samba_remote_proto: 'ipv4'
+            samba_service: 'data'
+            samba_uid: '1000'
+            samba_user: 'EXAMPLE\neti'
+          numeric:
+            - samba_gid
+            - samba_pid
+            - samba_remote_port
+            - samba_uid
+          program: 'smbd'
+          result:
+            samba_gid: '1000'
+            samba_pid: '1234'
+            samba_remote: 'ipv4:192.0.2.5:49152'
+            samba_remote_host: 'client1'
+            samba_service: 'data'
+            samba_uid: '1000'
+            samba_user: 'EXAMPLE\neti'
         - string: '  Auth: [SMB2,(null)] user [DOMAIN]\[admin] at [Tue, 15 Jul 2026 10:00:00 UTC] with [NTLMv2] status [NT_STATUS_NO_SUCH_USER] workstation [WORKSTATION] remote host [ipv4:192.0.2.5:49152] mapped to [DOMAIN]\[admin]. local host [ipv4:192.0.2.1:445]'
           enriched:
             samba_auth_service: 'SMB2,(null)'
@@ -332,6 +407,48 @@ rules:
         - string: '  Copyright Andrew Tridgell and the Samba Team 1992-2024'
           result:
             samba_message: 'Copyright Andrew Tridgell and the Samba Team 1992-2024'
+        # a remote host and a status planted in the account... neither is taken
+        - string: '  Auth: [SMB2,(null)] user [D]\[x] at [t] with [NTLMv2] status [NT_STATUS_OK] workstation [W] remote host [ipv4:192.0.2.99:1] y] at [Tue, 15 Jul 2026 10:00:00 UTC] with [NTLMv2] status [NT_STATUS_NO_SUCH_USER] workstation [WS] remote host [ipv4:203.0.113.7:49152] mapped to [D]\[x]. local host [ipv4:192.0.2.1:445]'
+          enriched:
+            samba_message: 'Auth: [SMB2,(null)] user [D]\[x] at [t] with [NTLMv2] status [NT_STATUS_OK] workstation [W] remote host [ipv4:192.0.2.99:1] y] at [Tue, 15 Jul 2026 10:00:00 UTC] with [NTLMv2] status [NT_STATUS_NO_SUCH_USER] workstation [WS] remote host [ipv4:203.0.113.7:49152] mapped to [D]\[x]. local host [ipv4:192.0.2.1:445]'
+          program: 'smbd'
+          result:
+            samba_message: 'Auth: [SMB2,(null)] user [D]\[x] at [t] with [NTLMv2] status [NT_STATUS_OK] workstation [W] remote host [ipv4:192.0.2.99:1] y] at [Tue, 15 Jul 2026 10:00:00 UTC] with [NTLMv2] status [NT_STATUS_NO_SUCH_USER] workstation [WS] remote host [ipv4:203.0.113.7:49152] mapped to [D]\[x]. local host [ipv4:192.0.2.1:445]'
+        # a "]" alone does not hide the attempt
+        - string: '  Auth: [SMB2,(null)] user [D]\[a]b] at [Tue, 15 Jul 2026 10:00:00 UTC] with [NTLMv2] status [NT_STATUS_NO_SUCH_USER] workstation [WS] remote host [ipv4:203.0.113.7:49152] mapped to [D]\[x]. local host [ipv4:192.0.2.1:445]'
+          enriched:
+            samba_auth_service: 'SMB2,(null)'
+            samba_auth_time: 'Tue, 15 Jul 2026 10:00:00 UTC'
+            samba_auth_type: 'NTLMv2'
+            samba_domain: 'D'
+            samba_remote: 'ipv4:203.0.113.7:49152'
+            samba_remote_ip: '203.0.113.7'
+            samba_remote_port: '49152'
+            samba_remote_proto: 'ipv4'
+            samba_status: 'NT_STATUS_NO_SUCH_USER'
+            samba_user: 'a]b'
+            samba_workstation: 'WS'
+          numeric:
+            - samba_remote_port
+          program: 'smbd'
+          result:
+            samba_auth_service: 'SMB2,(null)'
+            samba_auth_time: 'Tue, 15 Jul 2026 10:00:00 UTC'
+            samba_auth_type: 'NTLMv2'
+            samba_domain: 'D'
+            samba_remote: 'ipv4:203.0.113.7:49152'
+            samba_status: 'NT_STATUS_NO_SUCH_USER'
+            samba_user: 'a]b'
+            samba_workstation: 'WS'
+        # no reverse DNS, so no name
+        - string: 'Denied connection from  (192.0.2.5)'
+          enriched:
+            samba_remote_host: ''
+            samba_remote_ip: '192.0.2.5'
+          program: 'smbd'
+          result:
+            samba_remote_host: ''
+            samba_remote_ip: '192.0.2.5'
       negative:
         - 'this is not a samba line at all'
         - 'Jul 15 10:00:00 host cron[123]: session opened for user root'

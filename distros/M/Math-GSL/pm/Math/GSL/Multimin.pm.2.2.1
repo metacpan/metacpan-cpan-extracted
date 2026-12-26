@@ -453,6 +453,8 @@ tie %__gsl_multimin_fminimizer_nmsimplex2rand_hash,"Math::GSL::Multimin::gsl_mul
 $gsl_multimin_fminimizer_nmsimplex2rand= \%__gsl_multimin_fminimizer_nmsimplex2rand_hash;
 bless $gsl_multimin_fminimizer_nmsimplex2rand, Math::GSL::Multimin::gsl_multimin_fminimizer_type;
 
+use Math::GSL::DLL;
+
 
 @EXPORT_OK = qw/
                 gsl_multimin_fdfminimizer_alloc

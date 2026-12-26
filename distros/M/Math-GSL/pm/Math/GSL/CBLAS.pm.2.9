@@ -255,6 +255,8 @@ package Math::GSL::CBLAS;
 *CblasLeft = *Math::GSL::CBLASc::CblasLeft;
 *CblasRight = *Math::GSL::CBLASc::CblasRight;
 
+use Math::GSL::DLL;
+
 @EXPORT_OK = qw/
                cblas_sdsdot
                cblas_dsdot

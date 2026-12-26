@@ -22,7 +22,8 @@ vars_templated:
   # "<unit>.service: Deactivated successfully." / "<unit>.timer: Deactivated successfully."
   SYSTEMD_DEACTIVATED: '(?<systemd_unit>[% NOTSPACE %]): Deactivated successfully\.(?: [% GREEDYDATA %])?'
   # "Reached target multi-user.target."
-  SYSTEMD_REACHED_TARGET: 'Reached target (?<systemd_target>[% GREEDYDATA %])\.'
+  # "Reached target multi-user.target - Multi-User System.", from v248 on
+  SYSTEMD_REACHED_TARGET: 'Reached target (?:(?<systemd_target>[% SYSTEMD_UNIT %]) - (?<systemd_desc>[% GREEDYDATA %])|(?<systemd_target>[% GREEDYDATA %]))\.'
   # "Failed to start <unit> - <desc>." (unit prefix optional on older systemd)
   SYSTEMD_FAILED_TO_START: 'Failed to start (?:(?<systemd_unit>[% SYSTEMD_UNIT %]) - )?(?<systemd_desc>[% GREEDYDATA %])\.'
   # "Reloading.", "Reloading..." and "Reloading finished in 12 ms."
@@ -32,12 +33,14 @@ vars_templated:
   SYSTEMD_RELOADING: 'Reloading(?: [% GREEDYDATA %])?\.*'
   # "<unit>: Consumed 3.100s CPU time." and, on newer systemd,
   # "<unit>: Consumed 2min 35.058s CPU time, 1.2G memory peak, 0B memory swap peak."
+  # "<unit>: Consumed 1.5s CPU time over 2min wall clock time, 12M memory peak, 4K read from disk."
   #
   # The resource epitaph systemd writes when a unit stops. The CPU time is kept
   # as the string systemd printed ("3.100s", "2min 35.058s", "3h 45min
   # 11.052s") rather than normalized to seconds, since the format varies with
-  # magnitude and guessing at a unit would produce wrong numbers.
-  SYSTEMD_CONSUMED: '(?<systemd_unit>[% NOTSPACE %]): Consumed (?<systemd_cpu_time>.+?) CPU time(?:, (?<systemd_memory_peak>[% NOTSPACE %]) memory peak)?(?:, (?<systemd_swap_peak>[% NOTSPACE %]) memory swap peak)?\.?'
+  # magnitude and guessing at a unit would produce wrong numbers. The disk and
+  # network figures, where accounting is on, are kept together as systemd_io.
+  SYSTEMD_CONSUMED: '(?<systemd_unit>[% NOTSPACE %]): Consumed (?<systemd_cpu_time>.+?) CPU time(?: over (?<systemd_wall_time>.+?) wall clock time)?(?:, (?<systemd_memory_peak>[% NOTSPACE %]) memory peak)?(?:, (?<systemd_swap_peak>[% NOTSPACE %]) memory swap peak)?(?:, (?<systemd_io>.+?))?\.?'
   # "Listening on dbus.socket - D-Bus User Message Bus Socket." and the matching
   # "Closed dbus.socket - ...". The socket-unit counterpart of Started/Stopped.
   SYSTEMD_SOCKET: '(?<systemd_socket_action>Listening on|Closed) (?:(?<systemd_unit>[% SYSTEMD_UNIT %]) - )?(?<systemd_desc>[% GREEDYDATA %])\.'
@@ -305,6 +308,25 @@ rules:
       - SYSTEMD_UNIT_MESSAGE
     tests:
       positive:
+        - string: 'Reached target multi-user.target - Multi-User System.'
+          program: 'systemd'
+          result:
+            systemd_desc: 'Multi-User System'
+            systemd_target: 'multi-user.target'
+        - string: 'foo.service: Consumed 1.500s CPU time over 2min 3s wall clock time, 12M memory peak, 4K read from disk, 8K written to disk.'
+          program: 'systemd'
+          result:
+            systemd_cpu_time: '1.500s'
+            systemd_io: '4K read from disk, 8K written to disk'
+            systemd_memory_peak: '12M'
+            systemd_unit: 'foo.service'
+            systemd_wall_time: '2min 3s'
+        - string: 'foo.service: Consumed 1.500s CPU time, 4K incoming IP traffic, 2K outgoing IP traffic.'
+          program: 'systemd'
+          result:
+            systemd_cpu_time: '1.500s'
+            systemd_io: '4K incoming IP traffic, 2K outgoing IP traffic'
+            systemd_unit: 'foo.service'
         - string: 'nginx.service: Main process exited, code=exited, status=1/FAILURE'
           numeric:
             - systemd_status

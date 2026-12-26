@@ -18,6 +18,8 @@ share {
     };
     # The plugin brings in Alien::cmake3, which refuses an installed cmake 4.
     plugin 'Build::CMake' unless $cmake_ok->($cmake_version->('cmake'));
+    requires 'Alien::Ninja' => 0
+        unless grep { -x "$_/ninja" || -x "$_/ninja-build" } split /:/, $ENV{PATH} // '';
     # Build::CMake turns destdir on, which makes %{.install.prefix} the FINAL
     # install location. ExternalProject_Add creates its INSTALL_DIR at configure
     # time, so cmake then tries to mkdir the perl site directory during the
@@ -27,30 +29,6 @@ share {
     meta->prop->{destdir} = 0;
 
     build [
-        # The curl subproject forces -GNinja, BoringSSL runs go, deps are
-        # patched, and libidn2 is fetched and built outside cmake with curl and
-        # make. None of that is cmake's to find.
-        sub {
-            my ($build) = @_;
-            my @path = grep { length } split /:/, ($ENV{PATH} // '');
-            my $have = sub {
-                my $name = shift;
-                for my $dir (@path) { return 1 if -x "$dir/$name" }
-                return 0;
-            };
-            my @missing;
-            for my $alt ([qw(git)], [qw(ninja ninja-build)], [qw(go)], [qw(patch)],
-                         [qw(curl)], [qw(gmake make)]) {
-                push @missing, join('/', @$alt) unless grep { $have->($_) } @$alt;
-            }
-            return unless @missing;
-            die "Alien::curlimpersonate: cannot build, missing: @missing\n"
-              . "curl-impersonate builds BoringSSL (Go + Ninja) and curl from\n"
-              . "source. Install the toolchain and try again:\n"
-              . "  Debian/Ubuntu  apt-get install git ninja-build golang-go patch curl build-essential\n"
-              . "  Fedora/RHEL    dnf install git ninja-build golang patch curl gcc gcc-c++ make\n"
-              . "  macOS          brew install ninja go\n";
-        },
         # Alien::cmake3 promises only 3.x, and the version it reports is recorded
         # at its install time, so it can lag the binary. Ask the binary.
         sub {

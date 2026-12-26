@@ -3,7 +3,7 @@ use strict;
 use warnings;
 use lib 't/lib';
 use Test::More;
-use HMTest qw(free_ports quiet_child server_reap can_lower_nofile);
+use HMTest qw(free_ports quiet_child server_reap can_lower_nofile has_arena);
 use IO::Socket::INET;
 use Time::HiRes ();
 use File::Temp ();
@@ -82,7 +82,10 @@ my $app = sub {
     my @w = pids_of($pb, 2);
     ok(scalar @w >= 1, 'the pool to be wedged answers');
     kill 'STOP', $w[0];
-    like(wait_for("$dir/wedge.err", qr/wedged/, 14), qr/worker $w[0] is alive but has not updated its scoreboard row for 9 seconds: wedged\?/, 'a worker whose row stops moving is reported after three ticks');
+    SKIP: {
+        skip 'no arena on this platform (no atomics, or no Shared::Arena)', 1 unless has_arena();
+        like(wait_for("$dir/wedge.err", qr/wedged/, 14), qr/worker $w[0] is alive but has not updated its scoreboard row for 9 seconds: wedged\?/, 'a worker whose row stops moving is reported after three ticks');
+    }
     kill 'CONT', $w[0];
     my $st = server_reap($pid);
     is($st & 127, 14, 'the alarm met on a tick drains the pool and is then delivered');

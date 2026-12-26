@@ -6,6 +6,7 @@ README.md
 cpanfile
 example/README.md
 example/app.pl
+example/cpanfile
 example/index.html
 example/package.json
 example/src/Pages/Dashboard.tsx
@@ -33,5 +34,7 @@ t/04_asset_versioning.t
 t/05_lazy_props.t
 t/06_history_encryption.t
 t/07_plugin_config.t
+t/08_named_layout.t
+t/property.t
 META.yml
 MANIFEST

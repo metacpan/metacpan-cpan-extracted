@@ -28,6 +28,7 @@ examples/HTTP/API/Core/Example/Jira.pm
 examples/HTTP/API/Core/Example/Slack.pm
 examples/HTTP/API/Core/Example/Stripe.pm
 examples/HTTP/API/Core/Example/TransportAdapters.pm
+bin/http-api-core
 lib/HTTP/API/Core.pm
 lib/HTTP/API/Core/Auth.pm
 lib/HTTP/API/Core/Error.pm
@@ -45,6 +46,7 @@ t/auth-placement.t
 t/auth-query-equivalent.t
 t/auth-query-fragment.t
 t/client.t
+t/cli-offset.t
 t/conflicting-response-headers.t
 t/contracts.t
 t/error-model.t

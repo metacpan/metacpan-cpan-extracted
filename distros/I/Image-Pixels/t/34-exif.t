@@ -53,8 +53,11 @@ sub read_as {
     return 'not a hash' unless ref $tags eq 'HASH';
     my @odd = grep { !$KNOWN{$_} || !defined $tags->{$_} || ref $tags->{$_} } sort keys %$tags;
     return "odd: @odd" if @odd;
-    return join ' | ', map { "$_=" . ($tags->{$_} =~ /\A-?\d+\.\d+\z/ ? sprintf('%.9f', $tags->{$_}) =~ s/0+\z//r =~ s/\.\z//r : $tags->{$_}) } sort keys %$tags;
+    return join ' | ', map { "$_=" . ($tags->{$_} =~ /\A-?\d+\.\d+\z/ ? shortened(sprintf '%.9f', $tags->{$_}) : $tags->{$_}) } sort keys %$tags;
 }
+
+# A number written to nine places, less the noughts it ends in.
+sub shortened { my ($number) = @_; $number =~ s/0+\z//; $number =~ s/\.\z//; return $number }
 
 # ---- three blocks that say everything ------------------------------------------
 

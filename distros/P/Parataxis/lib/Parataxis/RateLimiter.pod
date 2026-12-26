@@ -1,0 +1,228 @@
+=pod
+
+=encoding utf8
+
+=head1 NAME
+
+Parataxis::RateLimiter - Token-Bucket Rate Limiter for Fibers
+
+=head1 SYNOPSIS
+
+    use v5.40;
+    use Parataxis qw[async fiber];
+    use Parataxis::RateLimiter;
+
+    async {
+        my $limiter = Parataxis::RateLimiter->new( rate => 5, burst => 10 );
+
+        my @workers = map {
+            my $url = $_;
+            fiber {
+                $limiter->acquire;    # parks when tokens are exhausted
+                fetch_url($url);
+            };
+        } @urls;
+
+        $_->await for @workers;
+
+        $limiter->stop;               # required, or the run will never finish
+    };
+
+=head1 DESCRIPTION
+
+C<Parataxis::RateLimiter> provides an application-wide speed limit for operations interacting with external,
+rate-limited services. Built on the classic token-bucket algorithm, the limiter starts holding C<burst> tokens. Each
+request consumes tokens (one by default), while a background loop continuously refills the bucket at C<rate> tokens per
+second up to the configured ceiling. When the bucket is depleted, calling C<acquire> parks the calling fiber until the
+next token is credited.
+
+The bucket itself is an L<Parataxis::Semaphore>, meaning C<acquire> is a standard C<down> operation. This architecture
+guarantees zero polling overhead: parked fibers suspend cleanly in the scheduler, inherit
+L<with_timeout|Parataxis/with_timeout> and cancellation token support, and automatically unregister if interrupted.
+
+Refills are driven by an internal L<Parataxis::Ticker> waking C<rate> times per second. Each tick calculates the
+wall-clock duration elapsed since the last wake and credits all accrued whole tokens (carrying fractional remainders
+over). Tokens only accumulate while the bucket is below C<burst>; an idle limiter stops topping up once full and will
+never burst beyond its ceiling.
+
+B<Crucial Lifecycle Rule>: Because a running limiter maintains background refill fibers, an unstopped limiter keeps the
+scheduler run open indefinitely. Always call C<stop()> when the limiter is no longer needed.
+
+=head1 BURST VS. SUSTAINED RATE
+
+The C<burst> parameter governs how much traffic can be dispatched instantaneously:
+
+=over
+
+=item *
+
+The bucket starts full. With C<< burst => 10 >>, the first 10 requests pass through instantly without waiting. Only the
+11th request will park for a refill.
+
+=item *
+
+C<burst> addresses front-end latency, not sustained throughput. Over any time window C<T> (in seconds), the maximum
+number of permits granted is strictly bounded by:
+
+    rate * T + burst
+
+=item *
+
+Setting C<< burst => 1 >> produces strict, uniform pacing where requests are spaced evenly by C<1000 / rate>
+milliseconds. Setting C<burst> higher allows bursts to absorb concurrency spikes (e.g. initial fan-outs) up to the
+limit permitted by the upstream service.
+
+=back
+
+=head1 METHODS
+
+=head2 C<new( rate =E<gt> $per_second, burst =E<gt> $int )>
+
+    my $rl = Parataxis::RateLimiter->new( rate => 10, burst => 20 );
+
+Constructs a new rate limiter. Both arguments are keyword-only and required:
+
+=over
+
+=item * C<rate>: Permits generated per second. Must be positive. Fractional rates are supported (e.g. C<0.5> generates
+one token every two seconds).
+
+=item * C<burst>: Maximum bucket capacity. Must be an integer C<E<gt>= 1>.
+
+=back
+
+=head2 C<acquire( [$n = 1] )>
+
+    $rl->acquire;        # acquire 1 token
+    $rl->acquire(5);     # acquire 5 tokens
+
+Consumes C<$n> tokens from the bucket, parking the calling fiber if the bucket cannot currently fulfill the request.
+Tokens are reserved sequentially: an C<acquire(5)> against a bucket with 2 available tokens consumes those 2
+immediately and parks until the remaining 3 are refilled.
+
+Returns true on completion. Croaks if called outside a scheduled fiber, if C<$n> is not a positive integer, or if the
+limiter has already been stopped.
+
+=head2 C<stop( )>
+
+    $rl->stop;
+
+Halts background refills and stops the internal ticker. Any fibers currently parked in C<acquire> are immediately
+released through to prevent deadlocking an exiting run. Subsequent calls to C<acquire> croak immediately. Idempotent.
+
+=head2 C<tokens( )>
+
+Returns the number of tokens currently available to spend (between C<0> and C<burst>).
+
+=head2 C<waiters( )>
+
+Returns the number of fibers currently parked waiting for tokens.
+
+=head2 C<running( )>
+
+Returns true if the limiter is active and refilling; false if C<stop()> has been called.
+
+=head2 C<rate( )> / C<burst( )>
+
+Read-only accessors returning the initial configuration values.
+
+=head1 Recipes
+
+=head2 Scoped lifetime with C<defer>
+
+Ensure the limiter stops when the enclosing block exits, even if an exception is thrown:
+
+    use v5.40;
+    use experimental 'defer';
+    use Parataxis qw[async fiber];
+    use Parataxis::RateLimiter;
+
+    async {
+        my $limiter = Parataxis::RateLimiter->new( rate => 20, burst => 5 );
+        defer { $limiter->stop };
+
+        # Worker tasks can safely acquire permits...
+    };
+
+=head2 Bounded batch reservations
+
+To ensure an entire batch of requests dispatches simultaneously without trickling:
+
+    async {
+        my $rl = Parataxis::RateLimiter->new( rate => 10, burst => 5 );
+        defer { $rl->stop };
+
+        fiber {
+            # Reserves 15 tokens; parks until the entire batch quota is accrued:
+            $rl->acquire(15);
+            dispatch_batch(@items);
+        };
+    };
+
+=head2 Deterministic mock testing
+
+Rate limiter refills consult C<mock_time>, allowing timing-sensitive logic to be verified instantly under virtual clock
+runs:
+
+    use Parataxis;
+
+    Parataxis->run(
+        virtual => 1,
+        code    => sub {
+            my $rl = Parataxis::RateLimiter->new( rate => 10, burst => 1 );
+            $rl->acquire;    # spend initial burst token; bucket now empty
+
+            my $unblocked = 0;
+            fiber {
+                $rl->acquire;
+                $unblocked = 1;
+            };
+            Parataxis->yield;
+
+            # Step the virtual clock by 100ms (1 token refill):
+            Parataxis->advance(100);
+            Parataxis->yield;
+
+            say "Unblocked: $unblocked";    # 1
+            $rl->stop;
+        }
+    );
+
+=head1 Behavior Notes
+
+=over
+
+=item * Unstopped limiters prevent run completion
+
+The background refill fiber remains parked waiting on ticker boundaries. If C<stop()> is omitted, C<run()> or C<async>
+will never observe an idle state and will hang waiting for all fibers to exit.
+
+=item * Stop within the scheduler run
+
+C<stop()> coordinates with the scheduler. Do not attempt to call C<stop()> on an active limiter from outside a running
+fiber session.
+
+=item * Non-atomic multi-token acquisitions
+
+Because C<< acquire($n) >> consumes tokens as they become available, an acquisition cut short by C<with_timeout> will
+have already spent any partial tokens accumulated prior to the timeout. The bucket recovers naturally via scheduled
+refills.
+
+=back
+
+=head1 SEE ALSO
+
+L<Parataxis>, L<Parataxis::Semaphore>, L<Parataxis::Ticker>
+
+=head1 AUTHOR
+
+Sanko Robinson L<https://github.com/sanko>
+
+=head1 LICENSE
+
+Copyright (C) Sanko Robinson.
+
+This library is free software; you can redistribute it and/or modify it under the terms found in the Artistic License
+2.
+
+=cut

@@ -240,6 +240,8 @@ package Math::GSL::Statistics;
 *GSL_ETOLG = *Math::GSL::Statisticsc::GSL_ETOLG;
 *GSL_EOF = *Math::GSL::Statisticsc::GSL_EOF;
 
+use Math::GSL::DLL;
+
 @EXPORT_OK = qw/
                gsl_stats_mean
                gsl_stats_variance

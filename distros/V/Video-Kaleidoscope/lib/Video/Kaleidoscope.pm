@@ -7,7 +7,7 @@ use warnings;
 use Ex::Op;
 use Video::Frames ();
 
-our $VERSION = '0.04';
+our $VERSION = '0.05';
 
 our (@EXPORT_OK, %EXPORT_TAGS);
 
@@ -29,7 +29,7 @@ Video::Kaleidoscope - colours and a seed made into a looping kaleidoscope video
 
 =head1 VERSION
 
-Version 0.04
+Version 0.05
 
 =head1 SYNOPSIS
 

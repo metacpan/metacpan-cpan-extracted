@@ -6,7 +6,7 @@
 # namespaced with opendmarc_ .
 #
 # Like opendkim.yaml, every result line opens with the MTA's queue id, so these
-# join onto the postfix and exim delivery records for the same message.
+# join onto the postfix and sendmail delivery records for the same message.
 #
 # DMARC is the verdict the other two feed into: it takes the SPF and DKIM
 # results, checks whether either aligns with the From: domain, and applies

@@ -4,7 +4,7 @@
       "kfly8 <kfly@cpan.org>"
    ],
    "dynamic_config" : 0,
-   "generated_by" : "Minilla/v3.1.12",
+   "generated_by" : "Minilla/v3.3.2",
    "license" : [
       "perl_5"
    ],
@@ -47,7 +47,7 @@
             "Sub::Util" : "0",
             "Sub::WrapInType" : "0.07",
             "namespace::autoclean" : "0",
-            "perl" : "v5.14.0"
+            "perl" : "v5.24.0"
          }
       },
       "test" : {
@@ -59,7 +59,7 @@
    "provides" : {
       "Sub::WrapInType::Attribute" : {
          "file" : "lib/Sub/WrapInType/Attribute.pm",
-         "version" : "0.02"
+         "version" : "v0.21.0"
       }
    },
    "release_status" : "stable",
@@ -69,12 +69,16 @@
       },
       "homepage" : "https://github.com/kfly8/p5-Sub-WrapInType-Attribute",
       "repository" : {
-         "url" : "git://github.com/kfly8/p5-Sub-WrapInType-Attribute.git",
+         "type" : "git",
+         "url" : "https://github.com/kfly8/p5-Sub-WrapInType-Attribute.git",
          "web" : "https://github.com/kfly8/p5-Sub-WrapInType-Attribute"
       }
    },
-   "version" : "0.02",
+   "version" : "v0.21.0",
    "x_authority" : "cpan:KFLY",
-   "x_serialization_backend" : "JSON::PP version 4.04",
+   "x_contributors" : [
+      "kobaken <kentafly88@gmail.com>"
+   ],
+   "x_serialization_backend" : "JSON::PP version 4.16",
    "x_static_install" : 1
 }

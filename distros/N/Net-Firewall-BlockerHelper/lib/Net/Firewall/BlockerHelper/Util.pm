@@ -12,11 +12,11 @@ Net::Firewall::BlockerHelper::Util - Shared internal helpers mixed into the fron
 
 =head1 VERSION
 
-Version 0.0.1
+Version 0.0.2
 
 =cut
 
-our $VERSION = '0.0.1';
+our $VERSION = '0.0.2';
 
 =head1 SYNOPSIS
 
@@ -54,10 +54,10 @@ of being duplicated per backend.
 # speaks a JSON REST API wants it, used both to encode request bodies and to
 # decode responses.
 #
-# JSON is used rather than JSON::PP directly because it picks JSON::XS as its
-# backend when that is installed and only falls back to the pure perl JSON::PP
-# when it is not, so the fast path is taken wherever it is available. The
-# object interface used here is the same either way.
+# JSON::MaybeXS is used rather than JSON::PP directly because it picks
+# Cpanel::JSON::XS or JSON::XS when one is installed and only falls back to the
+# pure perl JSON::PP when neither is, so the fast path is taken wherever it is
+# available. The object interface used here is the same either way.
 #
 # Two options are set. canonical makes the encoder sort object keys, so the
 # same data always encodes to the same string; without it the key order follows
@@ -66,16 +66,16 @@ of being duplicated per backend.
 # emit UTF-8 encoded octets and the decoder expect them, which is what wants to
 # be handed to and taken from an HTTP layer.
 #
-# JSON is pulled in with require at call time rather than use at compile time,
-# matching how the HTTP backends load LWP::UserAgent. Only the JSON speaking
-# backends ever need it, so it stays off the path of the many backends that do
-# not and is a recommends rather than a hard prereq.
+# JSON::MaybeXS is pulled in with require at call time rather than use at
+# compile time, matching how the HTTP backends load LWP::UserAgent. Only the
+# JSON speaking backends ever need it, so it stays off the path of the many
+# backends that do not.
 #
 # Takes no arguments.
 #
-# Returns a JSON object. A new object is built on every call and nothing is
-# cached, so the caller may reconfigure the returned object freely without
-# affecting anything else.
+# Returns a JSON encoder/decoder object of whichever class was picked. A new
+# object is built on every call and nothing is cached, so the caller may
+# reconfigure the returned object freely without affecting anything else.
 #
 #     my $body = $self->_json->encode( { name => $name, ip => $ip } );
 #
@@ -84,8 +84,8 @@ of being duplicated per backend.
 sub _json {
 	my ($self) = @_;
 
-	require JSON;
-	return JSON->new->canonical->utf8;
+	require JSON::MaybeXS;
+	return JSON::MaybeXS->new->canonical->utf8;
 }
 
 # Internal helper. Returns the conntrack commands that tear down the passed

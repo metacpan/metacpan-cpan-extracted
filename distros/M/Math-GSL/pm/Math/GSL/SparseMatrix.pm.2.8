@@ -1869,6 +1869,8 @@ package Math::GSL::SparseMatrix;
 *GSL_SPMATRIX_FLG_GROW = *Math::GSL::SparseMatrixc::GSL_SPMATRIX_FLG_GROW;
 *GSL_SPMATRIX_FLG_FIXED = *Math::GSL::SparseMatrixc::GSL_SPMATRIX_FLG_FIXED;
 
+use Math::GSL::DLL;
+
 @EXPORT_OK = qw/
                gsl_spmatrix_alloc
                gsl_spmatrix_get

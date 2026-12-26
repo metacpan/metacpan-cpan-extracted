@@ -3,12 +3,17 @@ use 5.006;
 use strict;
 use warnings;
 use Test::More;
+use FindBin ();
 use File::Temp qw(tempfile);
 
 BEGIN {
 	use_ok('Log::Munger')                 || print "Bail out!\n";
 	use_ok('Log::Munger::LogProcessor')   || print "Bail out!\n";
 }
+
+# test the working tree's rule files rather than whatever copy happens to be
+# installed; without this a stale installed share dir shadows the tree
+$ENV{'LOG_MUNGER_RULES_DIR'} = $FindBin::Bin . '/../share' if ( -d $FindBin::Bin . '/../share' );
 
 #
 # A self-contained rule file exercising gates, patterns, and edge cases with
@@ -182,6 +187,43 @@ $r = $pm->process_item(
 	}
 );
 is( $r, undef, 'anchored rule rejects a message with trailing garbage' );
+
+#
+# an early rule is tried ahead of every other, whichever file it came from, and
+# the rest keep their order
+#
+{
+	my @paths;
+	foreach my $yaml (
+		"rules:\n  - { name: first_any, patterns: ['(?<first>.+)'] }\n",
+		"rules:\n  - { name: second_any, patterns: ['(?<second>.+)'] }\n  - { name: second_early, early: true, patterns: ['(?<early>claimed)'] }\n",
+		)
+	{
+		my ( $fh, $path ) = tempfile( 'lm_early_XXXXXX', SUFFIX => '.yaml', TMPDIR => 1, UNLINK => 1 );
+		print {$fh} $yaml;
+		close($fh);
+		push( @paths, $path );
+	}
+	my $early = Log::Munger::LogProcessor->new( 'rules' => \@paths );
+	is( $early->explain_item( 'item' => 'claimed' )->{'rule'},
+		'second_early', 'early: goes ahead of a catch-all in a file loaded before it' );
+	is( $early->explain_item( 'item' => 'anything else' )->{'rule'},
+		'first_any', 'early: the other rules stay in load order' );
+}
+
+#
+# a load that fails must not break the munger it was called on
+#
+{
+	require Log::Munger;
+	my $munger = Log::Munger->new( 'rules' => ['postfix'] );
+	eval { $munger->load( 'file' => 'no_such_rule_file_xyz' ); };
+	like( $@, qr/no_such_rule_file_xyz/, 'load: a missing file dies naming it' );
+	my %removed = ( 'program' => 'postfix/qmgr', 'message' => 'ABCDEF123456: removed' );
+	ok( defined( $munger->process_item(%removed) ), 'load: the rules already loaded still match after a failed load' );
+	eval { $munger->load( 'file' => 'sshd' ); };
+	is( $@, '', 'load: a good file still loads after a failed one' );
+}
 
 #
 # message/program/priority/facility convenience args: a caller with the syslog

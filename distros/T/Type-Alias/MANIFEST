@@ -7,6 +7,7 @@ cpanfile
 lib/Type/Alias.pm
 minil.toml
 t/Type-Alias/basic.t
+t/Type-Alias/declaration_errors.t
 t/Type-Alias/generate_type_alias.t
 t/Type-Alias/import.t
 t/Type-Alias/synopsis.t
@@ -33,5 +34,6 @@ t/externals/Type-Params/basic.t
 t/externals/Type-Tiny/basic.t
 t/externals/Type-Tiny/lib/Sample.pm
 t/externals/Type-Utils/basic.t
+t/property.t
 META.yml
 MANIFEST

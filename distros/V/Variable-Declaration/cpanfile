@@ -1,4 +1,4 @@
-requires 'perl', '5.12.0';
+requires 'perl', '5.024000';
 
 requires 'Keyword::Simple', '0.04';
 requires 'PPR', '0.001006';

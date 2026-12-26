@@ -80,7 +80,7 @@
             "Math::GMPz" : "0.48",
             "Math::MPC" : "1.09",
             "Math::MPFR" : "3.36",
-            "Math::Prime::Util::GMP" : "0.53",
+            "Math::Prime::Util::GMP" : "0.54",
             "Memoize" : "0",
             "Scalar::Util" : "1.45",
             "Socket" : "0",
@@ -103,7 +103,7 @@
    "provides" : {
       "Sidef" : {
          "file" : "lib/Sidef.pm",
-         "version" : "26.09"
+         "version" : "26.12"
       },
       "Sidef::Deparse::Perl" : {
          "file" : "lib/Sidef/Deparse/Perl.pm"
@@ -119,6 +119,9 @@
       },
       "Sidef::Module::OO" : {
          "file" : "lib/Sidef/Module/OO.pm"
+      },
+      "Sidef::Object::Class" : {
+         "file" : "lib/Sidef/Object/Class.pm"
       },
       "Sidef::Object::Convert" : {
          "file" : "lib/Sidef/Object/Convert.pm"
@@ -139,6 +142,9 @@
          "file" : "lib/Sidef/Optimizer.pm"
       },
       "Sidef::Parser" : {
+         "file" : "lib/Sidef/Parser.pm"
+      },
+      "Sidef::Parser::Error" : {
          "file" : "lib/Sidef/Parser.pm"
       },
       "Sidef::Sys::Sig" : {
@@ -286,7 +292,7 @@
          "web" : "https://github.com/trizen/sidef"
       }
    },
-   "version" : "26.09",
+   "version" : "26.12",
    "x_authority" : "cpan:TRIZEN",
    "x_contributors" : [
       "Daniel Șuteu",

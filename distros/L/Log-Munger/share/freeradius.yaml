@@ -25,17 +25,31 @@ vars_templated:
   # The client is the NAS as named in clients.conf, not the end user. cli is
   # the calling station -- the supplicant's MAC on 802.1X -- and is absent on
   # transports that have no such thing.
-  RADIUS_CLIENT: '(?: \(from client (?<radius_client>[% NOTSPACE %]) port (?<radius_nas_port>[% INT %])(?: cli (?<radius_calling_station>[% NOTSPACE %]))?\))?'
+  #
+  # A login carried inside another request ends in how it got there. For PEAP and
+  # TTLS that is "via TLS tunnel", and the user on that line is the real one, the
+  # outer request often giving only "anonymous".
+  RADIUS_CLIENT: '(?: \(from client (?<radius_client>[% NOTSPACE %]) port (?<radius_nas_port>[% INT %])(?: cli (?<radius_calling_station>[% NOTSPACE %]))?(?: via (?<radius_via>TLS tunnel|proxy to virtual server))?\))?'
+  # The "[user/credential]" of the two patterns below.
+  RADIUS_ACCOUNT: '\[(?:(?<radius_user>[^\]]*)/(?<radius_credential><(?:via Auth-Type = [^>\]]*|no User-Password attribute|CHAP-Password)>)|(?<radius_user>(?:host/)?[^\]/]*)(?:/(?<radius_credential>[^\]]*))?)\]'
   # "Login OK: [neti/<via Auth-Type = mschap>] (from client wifi port 0)"
   # "Login incorrect (mschap: MS-CHAP2-Response is incorrect): [admin/pw] (...)"
   #
   # The bracketed field is user/credential, and the credential half is either
   # the password as sent or a note about how it was checked, depending on how
   # much FreeRADIUS was willing to say.
-  RADIUS_LOGIN: '[% RADIUS_REQUEST %]Login (?<radius_result>OK|incorrect)(?: \((?<radius_reason>.*)\))?: \[(?<radius_user>[^\]/]*)(?:/(?<radius_credential>[^\]]*))?\][% RADIUS_CLIENT %]'
+  #
+  # A user name can hold a "/" of its own, and nothing marks which one ends it.
+  # Two cases can be told apart: a note about how the credential was checked is in
+  # angle brackets, and "host/" opens the name of a machine account. Otherwise the
+  # name ends at the first.
+  #
+  # The reason is lazy so it ends at the first "): [". The user name after it is
+  # the client's, and one of "a): [root" would otherwise be read as root.
+  RADIUS_LOGIN: '[% RADIUS_REQUEST %]Login (?<radius_result>OK|incorrect)(?: \((?<radius_reason>.*?)\))?: [% RADIUS_ACCOUNT %][% RADIUS_CLIENT %]'
   # "Invalid user (mschap: External script says Logon failure): [admin/pw]
   #  (from client wifi port 0)"
-  RADIUS_INVALID_USER: '[% RADIUS_REQUEST %]Invalid user(?: \((?<radius_reason>.*)\))?: \[(?<radius_user>[^\]/]*)(?:/(?<radius_credential>[^\]]*))?\][% RADIUS_CLIENT %]'
+  RADIUS_INVALID_USER: '[% RADIUS_REQUEST %]Invalid user(?: \((?<radius_reason>.*?)\))?: [% RADIUS_ACCOUNT %][% RADIUS_CLIENT %]'
   # "Ignoring request to auth address 192.0.2.1 port 1812 bound to server
   #  default from unknown client 203.0.113.7 port 45678 proto udp"
   #
@@ -43,10 +57,20 @@ vars_templated:
   # port this is a scan; on a working network it is a NAS someone forgot to
   # add.
   RADIUS_UNKNOWN_CLIENT: '[% RADIUS_REQUEST %]Ignoring request to (?<radius_socket>[% GREEDYDATA %]) from unknown client (?<radius_src_ip>[% IP %]) port (?<radius_src_port>[% INT %])(?: [% GREEDYDATA %])?'
-  # "Login incorrect: [neti] (from client wifi port 0)" without the reason,
-  # and everything else radiusd says.
+  # Everything else radiusd says.
   RADIUS_MESSAGE: '[% RADIUS_REQUEST %](?<radius_message>.+)'
 vars_tests:
+  RADIUS_ACCOUNT:
+    test_template: '^(?<TEST>[% TEST_VAR %])$'
+    positive:
+      - string: '[neti]'
+        result: '[neti]'
+      - string: '[neti/pw]'
+        result: '[neti/pw]'
+      - string: '[host/pc1.example.com/<via Auth-Type = eap>]'
+        result: '[host/pc1.example.com/<via Auth-Type = eap>]'
+    negative:
+      - 'neti'
   RADIUS_REQUEST:
     test_template: '^(?<TEST>[% TEST_VAR %])x$'
     positive:
@@ -62,6 +86,8 @@ vars_tests:
     positive:
       - string: ' (from client wifi port 0 cli aa-bb-cc-dd-ee-ff)'
         result: ' (from client wifi port 0 cli aa-bb-cc-dd-ee-ff)'
+      - string: ' (from client wifi port 0 via TLS tunnel)'
+        result: ' (from client wifi port 0 via TLS tunnel)'
       - string: ' (from client localhost port 0)'
         result: ' (from client localhost port 0)'
       # the whole clause is optional
@@ -123,6 +149,70 @@ rules:
       - RADIUS_MESSAGE
     tests:
       positive:
+        - string: '(12) Login OK: [neti] (from client wifi port 0 cli aa-bb-cc-dd-ee-ff via TLS tunnel)'
+          numeric:
+            - radius_nas_port
+            - radius_request
+          program: 'radiusd'
+          result:
+            radius_calling_station: 'aa-bb-cc-dd-ee-ff'
+            radius_client: 'wifi'
+            radius_nas_port: '0'
+            radius_request: '12'
+            radius_result: 'OK'
+            radius_user: 'neti'
+            radius_via: 'TLS tunnel'
+        - string: 'Login incorrect (mschap: MS-CHAP2-Response is incorrect): [neti] (from client wifi port 0 via TLS tunnel)'
+          numeric:
+            - radius_nas_port
+          program: 'radiusd'
+          result:
+            radius_client: 'wifi'
+            radius_nas_port: '0'
+            radius_reason: 'mschap: MS-CHAP2-Response is incorrect'
+            radius_result: 'incorrect'
+            radius_user: 'neti'
+            radius_via: 'TLS tunnel'
+        - string: 'Login OK: [neti] (from client wifi port 0 via proxy to virtual server)'
+          numeric:
+            - radius_nas_port
+          program: 'radiusd'
+          result:
+            radius_client: 'wifi'
+            radius_nas_port: '0'
+            radius_result: 'OK'
+            radius_user: 'neti'
+            radius_via: 'proxy to virtual server'
+        - string: 'Login OK: [host/pc1.example.com/<via Auth-Type = eap>] (from client wifi port 0 cli aa-bb-cc-dd-ee-ff)'
+          numeric:
+            - radius_nas_port
+          program: 'radiusd'
+          result:
+            radius_calling_station: 'aa-bb-cc-dd-ee-ff'
+            radius_client: 'wifi'
+            radius_credential: '<via Auth-Type = eap>'
+            radius_nas_port: '0'
+            radius_result: 'OK'
+            radius_user: 'host/pc1.example.com'
+        - string: 'Login incorrect: [EXAMPLE/neti/<no User-Password attribute>] (from client wifi port 0)'
+          numeric:
+            - radius_nas_port
+          program: 'radiusd'
+          result:
+            radius_client: 'wifi'
+            radius_credential: '<no User-Password attribute>'
+            radius_nas_port: '0'
+            radius_result: 'incorrect'
+            radius_user: 'EXAMPLE/neti'
+        - string: 'Login incorrect: [host/pc1.example.com] (from client wifi port 0)'
+          numeric:
+            - radius_nas_port
+          program: 'radiusd'
+          result:
+            radius_client: 'wifi'
+            radius_nas_port: '0'
+            radius_result: 'incorrect'
+            radius_user: 'host/pc1.example.com'
         - string: 'Login OK: [neti/<via Auth-Type = mschap>] (from client wifi port 0 cli aa-bb-cc-dd-ee-ff)'
           program: 'freeradius'
           result:
@@ -169,6 +259,42 @@ rules:
           program: 'radiusd'
           result:
             radius_message: 'Ready to process requests'
+        # a user name made to look like the end of the reason
+        - string: 'Login incorrect (mschap: bad): [a): [root/pw] (from client wifi port 0)'
+          enriched:
+            radius_client: 'wifi'
+            radius_credential: 'pw'
+            radius_nas_port: '0'
+            radius_reason: 'mschap: bad'
+            radius_result: 'incorrect'
+            radius_user: 'a): [root'
+          numeric:
+            - radius_nas_port
+          program: 'radiusd'
+          result:
+            radius_client: 'wifi'
+            radius_credential: 'pw'
+            radius_nas_port: '0'
+            radius_reason: 'mschap: bad'
+            radius_result: 'incorrect'
+            radius_user: 'a): [root'
+        # the same on an unknown user
+        - string: 'Invalid user (mschap: bad): [a): [root/pw] (from client wifi port 0)'
+          enriched:
+            radius_client: 'wifi'
+            radius_credential: 'pw'
+            radius_nas_port: '0'
+            radius_reason: 'mschap: bad'
+            radius_user: 'a): [root'
+          numeric:
+            - radius_nas_port
+          program: 'radiusd'
+          result:
+            radius_client: 'wifi'
+            radius_credential: 'pw'
+            radius_nas_port: '0'
+            radius_reason: 'mschap: bad'
+            radius_user: 'a): [root'
       negative:
         - ''
         - string: 'Login OK: [neti/<via Auth-Type = mschap>] (from client wifi port 0 cli aa-bb-cc-dd-ee-ff)'

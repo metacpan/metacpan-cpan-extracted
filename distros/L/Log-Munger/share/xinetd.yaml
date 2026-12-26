@@ -10,20 +10,23 @@
 # allowed to. That makes it an access log for everything behind it, including
 # services that keep no log of their own.
 #
-# FAIL is the line to watch. Its second word is the reason -- "address" for a
-# no_access/only_from refusal, "libwrap" for a hosts.allow one, "service" for
-# an instance limit -- which separates being turned away from being turned away
-# for the wrong reason.
+# FAIL is the line to watch. Its second word is the reason: "address" for a
+# no_access/only_from refusal, "libwrap" for a hosts.allow one, and others for
+# the limits on how many connections a service takes. That separates a client
+# that was not allowed in from one that was, but found the service full.
 includes:
 - base
 vars_templated:
   # "START: ftp pid=1234 from=192.0.2.5"
-  XINETD_START: 'START: (?<xinetd_service>[% NOTSPACE %]) pid=(?<xinetd_pid>[% INT %]) from=(?<xinetd_src_ip>[% IP %])(?: [% GREEDYDATA %])?'
+  XINETD_START: 'START: (?<xinetd_service>[% NOTSPACE %])(?: pid=(?<xinetd_pid>[% INT %]))?(?: from=(?<xinetd_src_ip>[% IP %]))?(?: [% GREEDYDATA %])?'
   # "EXIT: ftp status=0 pid=1234 duration=5(sec)"
+  # "EXIT: ftp signal=9 pid=1234 duration=5(sec)"
+  #
+  # log_on_success picks which of these are logged, so none can be counted on.
   #
   # duration is written with its unit stuck to the number, so the number is
   # captured separately from the "(sec)" that follows it.
-  XINETD_EXIT: 'EXIT: (?<xinetd_service>[% NOTSPACE %]) status=(?<xinetd_status>[-0-9]+) pid=(?<xinetd_pid>[% INT %])(?: duration=(?<xinetd_duration>[% INT %])\((?<xinetd_duration_unit>[a-z]+)\))?(?: [% GREEDYDATA %])?'
+  XINETD_EXIT: 'EXIT: (?<xinetd_service>[% NOTSPACE %])(?: status=(?<xinetd_status>[-0-9]+)| signal=(?<xinetd_signal>[% INT %]))?(?: pid=(?<xinetd_pid>[% INT %]))?(?: duration=(?<xinetd_duration>[% INT %])\((?<xinetd_duration_unit>[a-z]+)\))?(?: [% GREEDYDATA %])?'
   # "FAIL: ftp address from=203.0.113.7"
   # "FAIL: telnet libwrap from=203.0.113.7"
   XINETD_FAIL: 'FAIL: (?<xinetd_service>[% NOTSPACE %]) (?<xinetd_fail_reason>[% NOTSPACE %])(?: from=(?<xinetd_src_ip>[% IP %]))?(?: [% GREEDYDATA %])?'
@@ -67,6 +70,7 @@ geoip:
 convert:
   xinetd_pid: int
   xinetd_status: int
+  xinetd_signal: int
   xinetd_duration: int
 rules:
   - name: xinetd
@@ -84,6 +88,31 @@ rules:
       - XINETD_MESSAGE
     tests:
       positive:
+        - string: 'EXIT: ftp signal=9 pid=1234 duration=5(sec)'
+          numeric:
+            - xinetd_duration
+            - xinetd_pid
+            - xinetd_signal
+          program: 'xinetd'
+          result:
+            xinetd_duration: '5'
+            xinetd_duration_unit: 'sec'
+            xinetd_pid: '1234'
+            xinetd_service: 'ftp'
+            xinetd_signal: '9'
+        - string: 'START: ftp from=192.0.2.5'
+          program: 'xinetd'
+          result:
+            xinetd_service: 'ftp'
+            xinetd_src_ip: '192.0.2.5'
+        - string: 'EXIT: ftp duration=5(sec)'
+          numeric:
+            - xinetd_duration
+          program: 'xinetd'
+          result:
+            xinetd_duration: '5'
+            xinetd_duration_unit: 'sec'
+            xinetd_service: 'ftp'
         - string: 'START: ftp pid=1234 from=192.0.2.5'
           program: 'xinetd'
           result:

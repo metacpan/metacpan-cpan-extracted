@@ -37,15 +37,22 @@ assert(EXPR)
 assert(EXPR, MESSAGE)
 ```
 
+EXPR can be any scalar expression, including one that uses `and`, `or` or `xor`.
+
+As in any call, an operator that takes a list, such as `not` or `grep`, takes the comma after it too, so the message is read as part of its arguments. Put such an expression in parentheses: `assert((grep { $_ } @items), "no item")`.
+
 If EXPR is truthy in scalar context, then happens nothing. Otherwise, it dies with a user-friendly error message.
 
 Here are some examples:
 
 ```perl
-assert("apple" eq "banana");  # => Assertion failed ("apple" eq "banana")
-assert(123 != 123);           # => Assertion failed (123 != 123)
-assert(1 > 10);               # => Assertion failed (1 > 10)
+my ($fruit, $count, $x) = ("apple", 123, 1);
+assert($fruit eq "banana");  # => Assertion failed ("apple" eq "banana")
+assert($count != 123);       # => Assertion failed (123 != 123)
+assert($x > 10);             # => Assertion failed (1 > 10)
 ```
+
+Perl folds a comparison of two literals before `assert` sees it, so the message of `assert(1 > 10)` shows the folded result, such as `false`, instead of the operands.
 
 You can provide a custom error message as the second argument:
 

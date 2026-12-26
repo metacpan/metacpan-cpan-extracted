@@ -9,5 +9,7 @@ minil.toml
 t/00_compile.t
 t/basic.t
 t/cleanee.t
+t/property.t
+t/wide_names.t
 META.yml
 MANIFEST

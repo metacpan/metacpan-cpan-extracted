@@ -1,5 +1,9 @@
 Revision history for Perl extension Acme-Onion
 
+v0.41.0 2026-12-25T13:37:06Z
+    - Load an onion module when the requested name is a UTF-8 flagged string.
+    - Require Perl 5.24, use versions like v1.2.3, and publish releases via GitHub Actions.
+
 0.04 2025-12-29T05:44:57Z
     - Test on Perl 5.42 #2
 

@@ -32,6 +32,9 @@ t/12-ipv6-spellings.t
 t/13-address-text.t
 t/14-cache-options.t
 t/15-base-url.t
+t/16-shared-answers.t
+t/17-served-null.t
+t/18-printed.t
 t/lib/InternetDataTest.pm
 t/lib/InternetDataTest/Origin.pm
 testdata/bogons.json

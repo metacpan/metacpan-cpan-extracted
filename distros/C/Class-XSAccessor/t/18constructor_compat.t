@@ -1,8 +1,9 @@
 use strict;
 use warnings;
 
-use Test::More tests => 31;
+use Test::More tests => 36;
 use Class::XSAccessor ();
+use Class::XSAccessor::Array ();
 
 {
   package TrackedCtorVal;
@@ -117,4 +118,38 @@ use Class::XSAccessor ();
   my $ret2 = $c2->acc_x('x1', 'x2', 'x3');
   is_deeply($ret2, ['x1', 'x2', 'x3'], 'compat accessor 3 args returns arrayref');
   is_deeply($c2->acc_x(), ['x1', 'x2', 'x3'], 'compat accessor read returns stored arrayref');
+}
+
+# Magical $class ($1) and dying key stringification in constructor
+{
+  package CtorKeyBoom;
+  use overload '""' => sub { die "key_boom\n" }, fallback => 1;
+  sub new { bless {}, $_[0] }
+
+  package CtorValSentinel;
+  our $DESTROYED = 0;
+  sub new { bless {}, $_[0] }
+  sub DESTROY { $DESTROYED++ }
+
+  package CtorMagicTarget;
+  Class::XSAccessor->import(constructor => 'new');
+  Class::XSAccessor::Array->import(
+    constructor            => 'new_a',
+    positional_constructor => 'new_pa',
+  );
+}
+
+{
+  'CtorMagicTarget' =~ /(.*)/;
+  my $oh = CtorMagicTarget::new($1, a => 1);
+  isa_ok($oh, 'CtorMagicTarget', 'hash constructor accepts magical $1 class');
+  my $oa = CtorMagicTarget::new_a($1);
+  isa_ok($oa, 'CtorMagicTarget', 'array constructor accepts magical $1 class');
+  my $opa = CtorMagicTarget::new_pa($1, 42);
+  isa_ok($opa, 'CtorMagicTarget', 'array positional_constructor accepts magical $1 class');
+
+  local $CtorValSentinel::DESTROYED = 0;
+  eval { CtorMagicTarget->new(CtorKeyBoom->new => CtorValSentinel->new) };
+  like($@, qr/key_boom/, 'hash constructor croaks on dying key stringification');
+  is($CtorValSentinel::DESTROYED, 1, 'hash constructor does not leak value SV when key stringification croaks');
 }

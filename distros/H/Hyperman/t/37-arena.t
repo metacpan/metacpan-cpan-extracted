@@ -3,7 +3,7 @@ use strict;
 use warnings;
 use lib "t/lib";
 use Test::More;
-use HMTest qw(free_ports quiet_child server_reap);
+use HMTest qw(free_ports quiet_child server_reap has_arena);
 use IO::Socket::INET;
 use Time::HiRes ();
 use Hyperman;
@@ -16,9 +16,8 @@ use Hyperman;
 # and without the table the server runs exactly as it did before.
 
 plan skip_all => 'prefork workers are POSIX-only' if $^O eq 'MSWin32';
-plan skip_all => 'Shared::Arena is not available to this Hyperman '
-              . '(HYPERMAN_NO_SA_ABI, or not installed)'
-    if $ENV{HYPERMAN_NO_SA_ABI} || !eval { require Shared::Arena; 1 };
+plan skip_all => 'no arena on this platform (no atomics, or no Shared::Arena)'
+    unless has_arena();
 
 my @ports = free_ports(4);
 plan skip_all => 'no free loopback ports' unless @ports == 4;

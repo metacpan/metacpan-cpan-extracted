@@ -3,6 +3,7 @@ use 5.010;
 use strict;
 use warnings;
 use Test::More;
+use Config;
 use File::Basename ();
 use File::Spec ();
 use File::Temp ();
@@ -137,8 +138,11 @@ for my $seed (SceneText::seeds()) {
 }
 
 # Under -T a tainted seed, a tainted colour and a tainted path are read as
-# any other.
-{
+# any other. A perl built with no taint support refuses -T or marks nothing
+# under it.
+SKIP: {
+    skip 'this perl was built with no taint support', 2
+        if $Config{ccflags} =~ /NO_TAINT_SUPPORT/ || exists $Config{taint_support} && !$Config{taint_support};
     my $script = path('taint.pl');
     open my $out, '>', $script or die;
     print {$out} <<'PERL';
@@ -147,6 +151,7 @@ use warnings;
 use Video::Kaleidoscope qw(kaleidoscope);
 require Scalar::Util;
 my ($path, $seed, @colours) = @ARGV;
+unless (${^TAINT}) { print "nothing is tainted\n"; exit }
 die "the seed is not tainted\n" unless Scalar::Util::tainted($seed);
 die "a colour is not tainted\n" unless Scalar::Util::tainted($colours[0]);
 die "the path is not tainted\n" unless Scalar::Util::tainted($path);
@@ -175,6 +180,10 @@ PERL
         local $/;
         <$from>;
     };
+    if ($said eq "nothing is tainted\n") {
+        unlink $script;
+        skip 'this perl marks nothing as tainted under -T', 2;
+    }
     is($said, "30 read back the same\n", 'under -T a tainted seed, tainted colours and a tainted path make a video that is read back, however perl holds them');
     open my $in, '<:raw', path('tainted.mp4.rgba') or die "the frame was not written: $!";
     my $frame = do { local $/; <$in> };

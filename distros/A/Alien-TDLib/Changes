@@ -1,5 +1,9 @@
 Revision history for Alien-TDLib
 
+0.03    2026-12-25
+        Retry a download when the server is briefly unavailable
+        Documentation cleanup
+
 0.02    2026-12-24
         Fix the source build when gperf is missing or CMake is version 4
         Offline fallback is TDLib 1.8.72

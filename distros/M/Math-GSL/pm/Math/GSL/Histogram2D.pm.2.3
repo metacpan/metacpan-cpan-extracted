@@ -243,6 +243,8 @@ package Math::GSL::Histogram2D;
 *GSL_ETOLG = *Math::GSL::Histogram2Dc::GSL_ETOLG;
 *GSL_EOF = *Math::GSL::Histogram2Dc::GSL_EOF;
 
+use Math::GSL::DLL;
+
 @EXPORT_OK = qw/
                gsl_histogram2d_alloc
                gsl_histogram2d_calloc

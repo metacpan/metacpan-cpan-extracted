@@ -1,6 +1,7 @@
 package Math::GSL::Spline::Test;
 use base 'Test::Class';
-use Test::More  tests => 38;
+use Test::More  tests => 39;
+use Math::GSL         qw/gsl_version/;
 use Math::GSL::Errno  qw/:all/;
 use Math::GSL::Test   qw/:all/;
 use Math::GSL::Spline qw/:all/;
@@ -46,6 +47,10 @@ sub TEST_ALLOC : Tests {
                $gsl_interp_cspline_periodic,
                $gsl_interp_akima,
                $gsl_interp_akima_periodic);
+  SKIP: {
+    skip 'gsl_interp_steffen requires GSL 2.0', 1 if gsl_version() < v2.0;
+    isa_ok(gsl_spline_alloc($gsl_interp_steffen,100), 'Math::GSL::Spline');
+  }
 }
 
 sub MULTIPLE_TESTS : Tests {

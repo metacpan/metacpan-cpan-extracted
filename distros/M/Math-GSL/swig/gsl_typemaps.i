@@ -1,6 +1,11 @@
 %include "system.i"
 %include "gsl/gsl_nan.h"
 
+/* "use" is done at compile time, so before the bootstrap that loads GSL */
+%perlcode %{
+use Math::GSL::DLL;
+%}
+
 #if defined GSL_MAJOR_VERSION
 # if GSL_MAJOR_VERSION == 1
 #  if defined GSL_MINOR_VERSION && (GSL_MINOR_VERSION >= 12)
@@ -708,11 +713,14 @@ void array_wrapper_free(array_wrapper * daw){
     $1 = &(w_gsl_function->C_gsl_function);
 };
 
+/* The freearg typemaps also run when the arguments are rejected before $1 is set */
 %typemap(freearg) gsl_monte_function * {
-    struct gsl_monte_function_perl *p=(struct gsl_monte_function_perl *) $1->params;
-    SvREFCNT_dec(p->f);
-    SvREFCNT_dec(p->dim);
-    SvREFCNT_dec(p->params);
+    if ($1) {
+        struct gsl_monte_function_perl *p=(struct gsl_monte_function_perl *) $1->params;
+        SvREFCNT_dec(p->f);
+        SvREFCNT_dec(p->dim);
+        SvREFCNT_dec(p->params);
+    }
 };
 
 %{
@@ -805,13 +813,11 @@ void array_wrapper_free(array_wrapper * daw){
 };
 
 %typemap(freearg) gsl_function_fdf * {
-    struct gsl_function_fdf_perl *p=(struct gsl_function_fdf_perl *) $1->params;
-    gsl_function_fdf_perl_free(p);
+    if ($1) gsl_function_fdf_perl_free((struct gsl_function_fdf_perl *) $1->params);
 };
 
 %typemap(freearg) gsl_function * {
-    struct gsl_function_perl *p=(struct gsl_function_perl *) $1->params;
-    gsl_function_perl_free(p);
+    if ($1) gsl_function_perl_free((struct gsl_function_perl *) $1->params);
 };
 
 %typemap(in) (const gsl_qrng * q, double x[]) (void *argp = 0, int res) {

@@ -6,7 +6,7 @@ use warnings;
 
 use Ex::Op;
 
-our $VERSION = '0.06';
+our $VERSION = '0.07';
 
 our (@EXPORT_OK, %EXPORT_TAGS);
 
@@ -28,7 +28,7 @@ Video::Frames - frames of pixels written as an H.264 video in an MP4 file
 
 =head1 VERSION
 
-Version 0.06
+Version 0.07
 
 =head1 SYNOPSIS
 

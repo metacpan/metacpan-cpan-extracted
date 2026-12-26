@@ -53,7 +53,7 @@ vars_templated:
   # The count says how many devices on this host the freshly downloaded
   # metadata covers. Zero means the refresh ran but there is nothing here it
   # can ever update.
-  FWUPD_METADATA: '[% FWUPD_PREFIX %]Successfully downloaded new metadata: (?<fwupd_supported_devices>[% INT %]) local devices supported'
+  FWUPD_METADATA: '[% FWUPD_PREFIX %]Successfully downloaded new metadata: (?<fwupd_supported_devices>[% INT %]) local devices? supported'
   # Anything else. The gate is a short list of exact program names, and the
   # prefix is still peeled off, so fwupd_domain survives on unclaimed lines.
   # That is what makes a particular plugin's output findable.
@@ -159,6 +159,12 @@ rules:
       - FWUPD_MESSAGE
     tests:
       positive:
+        - string: 'Successfully downloaded new metadata: 1 local device supported'
+          numeric:
+            - fwupd_supported_devices
+          program: 'fwupdmgr'
+          result:
+            fwupd_supported_devices: '1'
         - string: '00:40:52.210 FuMain               fwupd 1.9.34 ready for requests (locale en_US.UTF-8)'
           program: 'fwupd'
           result:

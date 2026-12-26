@@ -21,7 +21,9 @@ vars_templated:
   # "[15-Jul-2026 10:00:00] WARNING: " -- the timestamp and severity every line
   # opens with. Note the day-month-year with dashes, which is PHP's own format
   # and not one of the base timestamp primitives.
-  PHP_HEAD: '\[(?<php_timestamp>[^\]]*)\] (?<php_level>[A-Z]+): '
+  #
+  # With error_log = syslog the head is just "[WARNING] ".
+  PHP_HEAD: '(?:\[(?<php_timestamp>[^\]]*)\] (?<php_level>[A-Z]+): |\[(?<php_level>DEBUG|NOTICE|WARNING|ERROR|ALERT)\] )'
   # "[pool www] child 1234 exited on signal 11 (SIGSEGV) after 100.123456
   #  seconds from start"
   PHP_CHILD_EXIT: '[% PHP_HEAD %]\[pool (?<php_pool>[^\]]*)\] child (?<php_pid>[% INT %]) exited (?:on signal (?<php_signal>[% INT %])(?: \((?<php_signal_name>[^)]*)\))?|with code (?<php_exit_code>[% INT %]))(?: after (?<php_uptime>[% NUMBER %]) seconds from start)?(?: [% GREEDYDATA %])?'
@@ -31,9 +33,11 @@ vars_templated:
   # The process manager saying it is out of workers. Under load this is what
   # precedes the requests that never get answered.
   PHP_POOL_BUSY: '[% PHP_HEAD %]\[pool (?<php_pool>[^\]]*)\] seems busy (?<php_pool_advice>[% GREEDYDATA %])'
-  # "[pool www] script ''/srv/www/index.php'' (request: "GET /index.php")
+  # "[pool www] script '/srv/www/index.php' (request: "GET /index.php")
   #  executing too slow (5.123456 sec), logging"
-  PHP_SLOW: '[% PHP_HEAD %]\[pool (?<php_pool>[^\]]*)\] script ''(?<php_script>[^'']*)''(?: \(request: "(?<php_request>[^"]*)"\))? executing too slow \((?<php_duration>[% NUMBER %]) sec\)(?:, (?<php_slow_action>[% GREEDYDATA %]))?'
+  # "[pool www] child 1234, script '/srv/www/index.php' (request: ...", which is how
+  # later versions open it.
+  PHP_SLOW: '[% PHP_HEAD %]\[pool (?<php_pool>[^\]]*)\] (?:child (?<php_pid>[% INT %]), )?script ''(?<php_script>[^'']*)''(?: \(request: "(?<php_request>[^"]*)"\))? executing too slow \((?<php_duration>[% NUMBER %]) sec\)(?:, (?<php_slow_action>[% GREEDYDATA %]))?'
   # "[pool www] child 1234 said into stderr: "PHP Fatal error: ...""
   PHP_CHILD_OUTPUT: '[% PHP_HEAD %]\[pool (?<php_pool>[^\]]*)\] child (?<php_pid>[% INT %]) said into (?<php_stream>stderr|stdout): "(?<php_output>.*)"(?:, and (?<php_output_detail>[% GREEDYDATA %]))?'
   # Anything else that named a pool.
@@ -132,6 +136,58 @@ rules:
       - PHP_PLAIN
     tests:
       positive:
+        - string: '[WARNING] [pool www] child 1234, script ''/srv/www/index.php'' (request: "GET /index.php?a=1") executing too slow (5.123456 sec), logging'
+          enriched:
+            php_duration: '5.123456'
+            php_level: 'warning'
+            php_pid: '1234'
+            php_pool: 'www'
+            php_request: 'GET /index.php?a=1'
+            php_script: '/srv/www/index.php'
+            php_slow_action: 'logging'
+          numeric:
+            - php_duration
+            - php_pid
+          program: 'php-fpm'
+          result:
+            php_duration: '5.123456'
+            php_level: 'WARNING'
+            php_pid: '1234'
+            php_pool: 'www'
+            php_request: 'GET /index.php?a=1'
+            php_script: '/srv/www/index.php'
+            php_slow_action: 'logging'
+        - string: '[NOTICE] ready to handle connections'
+          enriched:
+            php_level: 'notice'
+            php_message: 'ready to handle connections'
+          program: 'php-fpm'
+          result:
+            php_level: 'NOTICE'
+            php_message: 'ready to handle connections'
+        - string: '[15-Jul-2026 10:00:00] WARNING: [pool www] child 1234, script ''/srv/www/index.php'' (request: "GET /index.php") executing too slow (5.123456 sec), logging'
+          enriched:
+            php_duration: '5.123456'
+            php_level: 'warning'
+            php_pid: '1234'
+            php_pool: 'www'
+            php_request: 'GET /index.php'
+            php_script: '/srv/www/index.php'
+            php_slow_action: 'logging'
+            php_timestamp: '15-Jul-2026 10:00:00'
+          numeric:
+            - php_duration
+            - php_pid
+          program: 'php-fpm'
+          result:
+            php_duration: '5.123456'
+            php_level: 'WARNING'
+            php_pid: '1234'
+            php_pool: 'www'
+            php_request: 'GET /index.php'
+            php_script: '/srv/www/index.php'
+            php_slow_action: 'logging'
+            php_timestamp: '15-Jul-2026 10:00:00'
         - string: '[15-Jul-2026 10:00:00] WARNING: [pool www] child 1234 exited on signal 11 (SIGSEGV) after 100.123456 seconds from start'
           numeric:
             - php_pid

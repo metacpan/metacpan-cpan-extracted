@@ -1,5 +1,17 @@
 Revision history for MIME-Lite
 
+3.039     2026-12-25 10:54:16-05:00 America/New_York
+        - SECURITY: these issues were reported by the CPAN Security Group
+        - CVE-2026-118507: delete CR and LF from MIME attribute values like
+          Filename and Type, which allowed header injection, and escape quotes
+          and backslashes in quoted parameters
+        - CVE-2026-118506: multipart boundaries are now 128 random bits, from
+          Crypt::SysRandom (a new prerequisite), not time, pid, and a counter
+        - CVE-2026-118509: when Mail::Address is not used, a "<...>" inside a
+          quoted display name is no longer taken as the address
+        - CVE-2026-118508: a Type without a "/" is no longer passed to
+          MIME::Types, which would compile it into a regex
+
 3.038     2026-02-16 16:15:46-05:00 America/New_York
         - fix metdata/doc errors introduced during conversion to Dist::Zilla
 

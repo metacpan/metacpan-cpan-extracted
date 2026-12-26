@@ -1,5 +1,9 @@
 Revision history for Alien::libwebsockets
 
+0.06    2026-12-25
+        - Build with an installed CMake 4.
+        - Documentation: correct linking example, build requirements.
+
 0.05    2026-12-24
         - Fixed building libwebsockets 5.1 from source (HTTP/3 is off), also
           with musl and BSD make.

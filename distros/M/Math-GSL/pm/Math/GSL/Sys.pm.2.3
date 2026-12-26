@@ -122,6 +122,8 @@ package Math::GSL::Sys;
 *GSL_ETOLG = *Math::GSL::Sysc::GSL_ETOLG;
 *GSL_EOF = *Math::GSL::Sysc::GSL_EOF;
 
+use Math::GSL::DLL;
+
 our @EXPORT = qw();
 our @EXPORT_OK = qw/
                gsl_log1p

@@ -29,7 +29,12 @@ use Image::Pixels qw(decode decode_file info encode encode_file);
 #
 # And the pixels its own reader gets are the pixels that went in.
 
-eval { alarm 600 };
+# An alarm stands by for each part of this file and for each picture of the
+# two lists, and not for the whole of it. A machine some hundreds of times
+# slower than another is given the time it needs, and a call that never
+# ends is still stopped.
+sub stand_by { eval { alarm 900 }; return }
+stand_by();
 
 my %words     = Image::Pixels::_errors();
 my $no_memory = $words{IMGPIX_E_MEMORY};
@@ -472,6 +477,7 @@ sub ruled {
 
 my $small = decode_file('t/data/smoke/smoke.png') or die 'the small picture is not drawn';
 {
+    stand_by();
     my $webp = encode($small, format => 'webp');
     is(substr($webp, 0, 4) . substr($webp, 8, 8), 'RIFFWEBPVP8L', 'a picture is written as bytes that begin as a lossless WebP does');
     ok(!utf8::is_utf8($webp), 'and they are plain bytes');
@@ -485,6 +491,7 @@ my $small = decode_file('t/data/smoke/smoke.png') or die 'the small picture is n
 # ---- every picture that is drawn ----------------------------------------------
 
 {
+    stand_by();
     my (%changes, %kinds, $backs, $bytes, $as_png, @unchosen, @untabled, @either, $ruled, $left);
     for my $set ([ pictures => 200 ], [ pixels => 170 ]) {
         my ($name, $least) = @$set;
@@ -495,6 +502,7 @@ my $small = decode_file('t/data/smoke/smoke.png') or die 'the small picture is n
             next if $line =~ /^#/;
             my ($file, $kind, $verdict) = split ' ', $line;
             next unless defined $verdict && $verdict eq 'drawn';
+            stand_by();
             my $picture = decode_file("$dir/$file") or die "$dir/$file is not drawn";
             # What a file says beside its pixels is written again with them,
             # and t/78-meta-write.t holds that. Here it is set aside: this is
@@ -543,6 +551,7 @@ my $small = decode_file('t/data/smoke/smoke.png') or die 'the small picture is n
 # ---- a table of colours, or green taken from red and blue ---------------------
 
 {
+    stand_by();
     # So many colours, each a pixel of its own kind, in a picture of 40 by
     # 30. The table stops at 256, and the numbers of a table share a pixel
     # up to 16.
@@ -584,6 +593,7 @@ my $small = decode_file('t/data/smoke/smoke.png') or die 'the small picture is n
 # ---- guessing a pixel from its neighbours ---------------------------------------
 
 {
+    stand_by();
     # A picture made for each of the fourteen ways, in which that way leaves
     # next to nothing of most pixels. Each is written with its pixels
     # guessed, the way of every block is the one the rule gives, made here a
@@ -593,6 +603,7 @@ my $small = decode_file('t/data/smoke/smoke.png') or die 'the small picture is n
     # guessed, and is the one that encode writes with no pixel guessed.
     my (@wrong, %chosen, @other);
     for my $i (0 .. $#$by_way) {
+        stand_by();
         my ($name, $picture) = @{ $by_way->[$i] };
         my @ways = ways_of($picture);
         push @wrong, "$name has a table" if defined $ways[0];
@@ -683,6 +694,7 @@ my $small = decode_file('t/data/smoke/smoke.png') or die 'the small picture is n
 # ---- whether a pixel is not solid ---------------------------------------------
 
 {
+    stand_by();
     my $solid = made(30, 20, sub { (draw(256), draw(256), draw(256), 255) });
     my @said;
     for my $place (0, 299, 599) {
@@ -698,6 +710,7 @@ my $small = decode_file('t/data/smoke/smoke.png') or die 'the small picture is n
 # ---- pointing back --------------------------------------------------------------
 
 {
+    stand_by();
     # Rows that are all the same row: after the first, nearly all of it is
     # pointing back, and the file is a small part of what the pixels are.
     my @row = map { [ draw(256), draw(256), draw(256), 255 ] } 1 .. 300;
@@ -758,6 +771,7 @@ my $small = decode_file('t/data/smoke/smoke.png') or die 'the small picture is n
 # ---- sizes -----------------------------------------------------------------------
 
 for my $size ([ 1, 1 ], [ 2, 1 ], [ 1, 2 ], [ 3, 3 ], [ 7, 5 ], [ 8, 8 ], [ 9, 9 ], [ 17, 31 ], [ 1, 300 ], [ 300, 1 ]) {
+    stand_by();
     my ($wide, $high) = @$size;
     my @wrong;
     for my $kind ([ 'in two colours' => sub { ($_[0] + $_[1]) & 1 ? (255, 0, 255, 255) : (0, 255, 0, 255) } ],
@@ -768,6 +782,7 @@ for my $size ([ 1, 1 ], [ 2, 1 ], [ 1, 2 ], [ 3, 3 ], [ 7, 5 ], [ 8, 8 ], [ 9, 9
     is_deeply(\@wrong, [], "a picture of $wide by $high is written and comes back");
 }
 {
+    stand_by();
     my $long = { width => 16384, height => 1, rgba => join '', map { pack 'C4', $_ & 255, $_ >> 8, 7, 255 } 0 .. 16383 };
     my $webp = encode($long, format => 'webp');
     is_deeply([ decode($webp)->{rgba} eq $long->{rgba} ? () : 'other pixels', (unpack('V', substr $webp, 21, 4) & 0x3FFF) + 1 ], [16384],
@@ -788,6 +803,7 @@ for my $size ([ 1, 1 ], [ 2, 1 ], [ 1, 2 ], [ 3, 3 ], [ 7, 5 ], [ 8, 8 ], [ 9, 9
 # ---- an odd length and an even ------------------------------------------------
 
 {
+    stand_by();
     my (%seen, @wrong);
     for my $n (1 .. 40) {
         my $picture = made($n, 3, sub { (draw(256), draw(256), draw(256), 255) });
@@ -805,6 +821,7 @@ for my $size ([ 1, 1 ], [ 2, 1 ], [ 1, 2 ], [ 3, 3 ], [ 7, 5 ], [ 8, 8 ], [ 9, 9
 # ---- the same bytes, whatever the memory ---------------------------------------
 
 {
+    stand_by();
     my (@differ, @held);
     for my $picture (made(33, 17, sub { (draw(256), draw(256), draw(256), 255) }), made(33, 17, sub { (draw(4) * 80, 3, 9, draw(2) * 255) }),
                      made(33, 17, sub { my $c = draw(40); ($c * 6, ($c * 37) & 255, 9, 255) }), $small) {
@@ -823,6 +840,7 @@ for my $size ([ 1, 1 ], [ 2, 1 ], [ 1, 2 ], [ 3, 3 ], [ 7, 5 ], [ 8, 8 ], [ 9, 9
 # ---- memory that runs out ------------------------------------------------------
 
 {
+    stand_by();
     my $dir = File::Temp::tempdir(CLEANUP => 1);
     my $to  = "$dir/starved.webp";
     for my $case ([ 'of 5 colours, which is written the one way' => made(40, 30, sub { (draw(5) * 50, 9, 200, 255) }) ],
@@ -861,6 +879,7 @@ for my $size ([ 1, 1 ], [ 2, 1 ], [ 1, 2 ], [ 3, 3 ], [ 7, 5 ], [ 8, 8 ], [ 9, 9
 # ---- a file ----------------------------------------------------------------------
 
 {
+    stand_by();
     my $dir  = File::Temp::tempdir(CLEANUP => 1);
     my $webp = encode($small, format => 'webp');
 
@@ -877,6 +896,7 @@ for my $size ([ 1, 1 ], [ 2, 1 ], [ 1, 2 ], [ 3, 3 ], [ 7, 5 ], [ 8, 8 ], [ 9, 9
 # ---- what a WebP has no use for --------------------------------------------------
 
 {
+    stand_by();
     my $dir = File::Temp::tempdir(CLEANUP => 1);
     for my $setting ([ quality => 85 ], [ colour => 'full' ], [ over => [ 255, 255, 255 ] ]) {
         is(said(\&encode, $small, format => 'webp', @$setting), "died: encode: a webp has no use for $setting->[0]", "a WebP has no use for $setting->[0]: it keeps every pixel, and has nothing to choose");
@@ -888,6 +908,7 @@ for my $size ([ 1, 1 ], [ 2, 1 ], [ 1, 2 ], [ 3, 3 ], [ 7, 5 ], [ 8, 8 ], [ 9, 9
 # ---- every kind is written now ---------------------------------------------------
 
 {
+    stand_by();
     my @not = grep { said(\&encode, $small, format => $_) !~ /\Agave / } qw(png jpeg gif bmp webp);
     is_deeply(\@not, [], 'each of the five kinds that are read is a kind that is written');
     my %back = map { $_ => decode(encode($small, format => $_)) } qw(png jpeg gif bmp webp);

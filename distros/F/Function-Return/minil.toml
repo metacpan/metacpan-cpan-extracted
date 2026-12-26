@@ -1,7 +1,15 @@
 name = "Function-Return"
-badges = ["travis", "coveralls", "metacpan"]
+badges = ["github-actions/test", "coveralls", "metacpan"]
 authority="cpan:KFLY"
 
 module_maker="ModuleBuildTiny"
+static_install = "auto"
 markdown_maker = "Pod::Markdown::Github"
 
+[release]
+branch = "main"
+# Published by GitHub Actions: https://github.com/kfly8/cpan-workflows#release-a-module
+do_not_upload_to_cpan = true
+
+[FileGatherer]
+exclude_match = ['^\.github/']

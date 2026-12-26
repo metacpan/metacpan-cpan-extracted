@@ -4,7 +4,7 @@
       "Kenta, Kobayashi <kentafly88@gmail.com>"
    ],
    "dynamic_config" : 0,
-   "generated_by" : "Minilla/v3.0.13",
+   "generated_by" : "Minilla/v3.3.2",
    "license" : [
       "perl_5"
    ],
@@ -35,7 +35,7 @@
          "requires" : {
             "Test::CPAN::Meta" : "0",
             "Test::MinimumVersion::Fast" : "0.04",
-            "Test::PAUSE::Permissions" : "0.04",
+            "Test::PAUSE::Permissions" : "0.07",
             "Test::Pod" : "1.41",
             "Test::Spellunker" : "v0.2.7"
          }
@@ -44,7 +44,7 @@
          "requires" : {
             "Parse::ErrorString::Perl" : "0",
             "Term::ANSIColor" : "0",
-            "perl" : "5.008001"
+            "perl" : "5.024000"
          }
       },
       "test" : {
@@ -56,19 +56,22 @@
    "provides" : {
       "App::PPE" : {
          "file" : "lib/App/PPE.pm",
-         "version" : "0.04"
+         "version" : "v0.41.0"
       }
    },
    "release_status" : "stable",
    "resources" : {
       "bugtracker" : {
-         "web" : "https://github.com/kfly8/App-PPE/issues"
+         "web" : "https://github.com/kfly8/p5-App-PPE/issues"
       },
-      "homepage" : "https://github.com/kfly8/App-PPE",
+      "homepage" : "https://github.com/kfly8/p5-App-PPE",
       "repository" : {
-         "url" : "git://github.com/kfly8/App-PPE.git",
-         "web" : "https://github.com/kfly8/App-PPE"
+         "type" : "git",
+         "url" : "https://github.com/kfly8/p5-App-PPE.git",
+         "web" : "https://github.com/kfly8/p5-App-PPE"
       }
    },
-   "version" : "0.04"
+   "version" : "v0.41.0",
+   "x_serialization_backend" : "JSON::PP version 4.16",
+   "x_static_install" : 1
 }

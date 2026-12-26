@@ -102,6 +102,8 @@ package Math::GSL::Errno;
 *GSL_ETOLG = *Math::GSL::Errnoc::GSL_ETOLG;
 *GSL_EOF = *Math::GSL::Errnoc::GSL_EOF;
 
+use Math::GSL::DLL;
+
 @EXPORT_OK = qw/
                 gsl_error gsl_stream_printf gsl_strerror gsl_set_error_handler
                 gsl_set_error_handler_off gsl_set_stream_handler gsl_set_stream

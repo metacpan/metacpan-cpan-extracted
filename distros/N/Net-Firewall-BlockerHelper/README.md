@@ -165,7 +165,7 @@ cpanm.
 Regexp::IPv4 is not ported, so cpanm is used for the final step.
 
 ```shell
-pkg install perl5 p5-App-cpanminus p5-Error-Helper p5-Regexp-IPv6 p5-libwww p5-LWP-Protocol-https
+pkg install perl5 p5-App-cpanminus p5-Error-Helper p5-JSON-MaybeXS p5-Regexp-IPv6 p5-libwww p5-LWP-Protocol-https
 cpanm Net::Firewall::BlockerHelper
 ```
 
@@ -175,6 +175,6 @@ Regexp::IPv4 and Error::Helper are not packaged, so cpanm is used for the
 final step.
 
 ```shell
-apt-get install perl make cpanminus libregexp-ipv6-perl libwww-perl liblwp-protocol-https-perl
+apt-get install perl make cpanminus libjson-maybexs-perl libregexp-ipv6-perl libwww-perl liblwp-protocol-https-perl
 cpanm Net::Firewall::BlockerHelper
 ```

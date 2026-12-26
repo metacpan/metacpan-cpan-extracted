@@ -10,7 +10,9 @@
 # the line. How much of that prefix is present depends on the version --
 # MariaDB and MySQL 5.7 write "<date> <thread> [<level>] ", MySQL 8 writes
 # "<date> <thread> [<level>] [<code>] [<subsystem>] " -- so the whole prefix is
-# optional here and the message is matched on its own text.
+# optional here and the message is matched on its own text. MySQL 5.5 and
+# MariaDB up to 10.0 write no thread id at all, and an older date form; see
+# MYSQL_TIMESTAMP.
 #
 # "Access denied" is the line to count. A database reachable from somewhere it
 # should not be says so here first, naming both the account and the host that
@@ -18,24 +20,48 @@
 includes:
 - base
 vars_templated:
-  # The server's own prefix: timestamp, thread id, severity, and on MySQL 8 an
-  # error code and subsystem in further brackets.
-  MYSQL_PREFIX: '(?:(?<mysql_timestamp>[% TIMESTAMP_ISO8601 %]) +(?<mysql_thread>[% INT %]) \[(?<mysql_level>[A-Za-z]+)\] (?:\[(?<mysql_code>[A-Za-z0-9-]+)\] )?(?:\[(?<mysql_subsystem>[^\]]+)\] )?)?'
-  # "Access denied for user ''root''@''192.0.2.5'' (using password: YES)"
+  # The three dates the server has written over the years:
   #
-  # The host is whatever MySQL resolved the peer to, so it is an address only
+  #   2026-07-15T10:00:00.123456Z   MySQL 5.7+, MariaDB with log_timestamps
+  #   2026-07-15  8:25:38           MariaDB 10.1+, hour padded with a space
+  #   130324  0:04:00               MySQL 5.5 and MariaDB up to 10.0 (YYMMDD)
+  #
+  # The padded hour leaves two spaces before a single-digit hour, which the
+  # ISO8601 form does not allow, so both older forms are spelled out.
+  MYSQL_TIMESTAMP: '(?:[% TIMESTAMP_ISO8601 %]|[0-9]{4}-[0-9]{2}-[0-9]{2} +[0-9]{1,2}:[0-9]{2}:[0-9]{2}|[0-9]{6} +[0-9]{1,2}:[0-9]{2}:[0-9]{2})'
+  # The server's own prefix: timestamp, thread id, severity, and on MySQL 8 an
+  # error code and subsystem in further brackets. The thread id is missing on
+  # the YYMMDD-dated versions.
+  MYSQL_PREFIX: '(?:(?<mysql_timestamp>[% MYSQL_TIMESTAMP %])(?: +(?<mysql_thread>[% INT %]))? \[(?<mysql_level>[A-Za-z]+)\] (?:\[(?<mysql_code>[A-Za-z0-9-]+)\] )?(?:\[(?<mysql_subsystem>[^\]]+)\] )?)?'
+  # The peer, which is whatever MySQL resolved it to, so it is an address only
   # when reverse DNS did not answer. It is matched as an address first and
   # anything else second, which keeps a real address in the field the geoip
   # lookup reads instead of in a field that is sometimes a name.
-  MYSQL_ACCESS_DENIED: '[% MYSQL_PREFIX %]Access denied for user ''(?<mysql_user>[^'']*)''@''(?:(?<mysql_src_ip>[% IP %])|(?<mysql_src_host>[^'']*))''(?: \(using password: (?<mysql_used_password>YES|NO)\))?(?: [% GREEDYDATA %])?'
-  # "Aborted connection 5 to db: ''unconnected'' user: ''root'' host: ''192.0.2.5''
+  MYSQL_PEER: '(?:(?<mysql_src_ip>[% IP %])|(?<mysql_src_host>[^'']*))'
+  # "Access denied for user 'root'@'192.0.2.5' (using password: YES)"
+  # "Access denied for user 'root'@'192.0.2.5' to database 'mydb'"
+  #
+  # The user is the client's to write and is not escaped, so one of
+  # "x'@'8.8.8.8' " puts a peer of its own ahead of the real one. With the
+  # password clause ending the line nothing after the peer is the client's, so
+  # the user is greedy and the last peer is the server's. Any other ending may
+  # hold a database name, which is the client's too, so there the line may hold
+  # only the one peer. MYSQL_UNTRUSTED takes what that refuses.
+  MYSQL_ACCESS_DENIED: '[% MYSQL_PREFIX %]Access denied for user ''(?:(?<mysql_user>.*)''@''[% MYSQL_PEER %]'' \(using password: (?<mysql_used_password>YES|NO)\)|(?<mysql_user>[^'']*)''@''[% MYSQL_PEER %]''(?: \(using password: (?<mysql_used_password>YES|NO)\))?(?:[ .](?:(?!''@'').)*)?)'
+  # "Aborted connection 5 to db: 'unconnected' user: 'root' host: '192.0.2.5'
   #  (This connection closed normally without authentication)"
   #
   # A connection that opened and went away without completing. In bulk this is
   # what a port scanner or a misconfigured pooler looks like.
-  MYSQL_ABORTED: '[% MYSQL_PREFIX %]Aborted connection (?<mysql_connection_id>[% INT %]) to db: ''(?<mysql_db>[^'']*)'' user: ''(?<mysql_user>[^'']*)'' host: ''(?:(?<mysql_src_ip>[% IP %])|(?<mysql_src_host>[^'']*))''(?: \((?<mysql_abort_reason>[^)]*)\))?(?: [% GREEDYDATA %])?'
-  # "Host ''scanner.example.net'' is blocked because of many connection errors;
-  #  unblock with ''mysqladmin flush-hosts''"
+  #
+  # The database and user both come before the host and may hold a "' host: '"
+  # of their own, so the user is greedy and the last host is the server's.
+  MYSQL_ABORTED: '[% MYSQL_PREFIX %]Aborted connection (?<mysql_connection_id>[% INT %]) to db: ''(?<mysql_db>.*?)'' user: ''(?<mysql_user>.*)'' host: ''[% MYSQL_PEER %]''(?: \((?<mysql_abort_reason>[^)]*)\))?(?: (?:(?!'' host: '').)*)?'
+  # Either of the above when there is no telling which peer is the real one. The
+  # text is kept and no address is taken from it.
+  MYSQL_UNTRUSTED: '[% MYSQL_PREFIX %](?<mysql_message>(?:Access denied for user|Aborted connection) .+)'
+  # "Host 'scanner.example.net' is blocked because of many connection errors;
+  #  unblock with 'mysqladmin flush-hosts'"
   #
   # max_connect_errors tripped: the server has stopped answering that host
   # entirely.
@@ -43,8 +69,39 @@ vars_templated:
   # Anything else the server logged, keeping the severity so a consumer can at
   # least sort by it. Requires the prefix, so this only claims lines the
   # server actually stamped.
-  MYSQL_MESSAGE: '(?<mysql_timestamp>[% TIMESTAMP_ISO8601 %]) +(?<mysql_thread>[% INT %]) \[(?<mysql_level>[A-Za-z]+)\] (?:\[(?<mysql_code>[A-Za-z0-9-]+)\] )?(?:\[(?<mysql_subsystem>[^\]]+)\] )?(?<mysql_message>.+)'
+  MYSQL_MESSAGE: '(?<mysql_timestamp>[% MYSQL_TIMESTAMP %])(?: +(?<mysql_thread>[% INT %]))? \[(?<mysql_level>[A-Za-z]+)\] (?:\[(?<mysql_code>[A-Za-z0-9-]+)\] )?(?:\[(?<mysql_subsystem>[^\]]+)\] )?(?<mysql_message>.+)'
 vars_tests:
+  MYSQL_PEER:
+    test_template: '^(?<TEST>[% TEST_VAR %])$'
+    positive:
+      - string: '192.0.2.5'
+        result: '192.0.2.5'
+      - string: 'db.example.net'
+        result: 'db.example.net'
+    negative:
+      - 'a''b'
+  MYSQL_UNTRUSTED:
+    test_template: '^(?<TEST>[% TEST_VAR %])$'
+    positive:
+      - string: 'Access denied for user ''bob''@''203.0.113.7'' to database ''a''@''192.0.2.99'''
+        result: 'Access denied for user ''bob''@''203.0.113.7'' to database ''a''@''192.0.2.99'''
+    negative:
+      - 'Host ''192.0.2.5'' is blocked because of many connection errors'
+  MYSQL_TIMESTAMP:
+    test_template: '^(?<TEST>[% TEST_VAR %])$'
+    positive:
+      - string: '2026-07-15T10:00:00.123456Z'
+        result: '2026-07-15T10:00:00.123456Z'
+      - string: '2026-07-15  8:25:38'
+        result: '2026-07-15  8:25:38'
+      - string: '2026-07-15 13:16:50'
+        result: '2026-07-15 13:16:50'
+      - string: '130324  0:04:00'
+        result: '130324  0:04:00'
+      - string: '130916 21:30:26'
+        result: '130916 21:30:26'
+    negative:
+      - '15-07-2026 10:00:00'
   MYSQL_PREFIX:
     test_template: '^(?<TEST>[% TEST_VAR %])$'
     positive:
@@ -52,6 +109,10 @@ vars_tests:
         result: '2026-07-15T10:00:00.123456Z 12 [Warning] '
       - string: '2026-07-15T10:00:00.123456Z 12 [Note] [MY-010926] [Server] '
         result: '2026-07-15T10:00:00.123456Z 12 [Note] [MY-010926] [Server] '
+      - string: '2026-07-15  8:25:38 139845235329792 [Warning] '
+        result: '2026-07-15  8:25:38 139845235329792 [Warning] '
+      - string: '130324  0:04:00 [Warning] '
+        result: '130324  0:04:00 [Warning] '
       # the whole prefix is optional, so nothing at all is a match
       - string: ''
         result: ''
@@ -110,6 +171,8 @@ rules:
     patterns:
       - MYSQL_ACCESS_DENIED
       - MYSQL_ABORTED
+      # after the two it is the fallback for
+      - MYSQL_UNTRUSTED
       - MYSQL_HOST_BLOCKED
       # last: matches any prefixed line, so the named messages go first
       - MYSQL_MESSAGE
@@ -123,6 +186,25 @@ rules:
             mysql_level: 'Warning'
             mysql_user: 'root'
             mysql_src_ip: '192.0.2.5'
+            mysql_used_password: 'YES'
+        # MySQL 5.5: YYMMDD date, padded hour, no thread id
+        - string: '130324  0:04:00 [Warning] Access denied for user ''root''@''203.0.113.7'' (using password: NO)'
+          result:
+            mysql_timestamp: '130324  0:04:00'
+            mysql_level: 'Warning'
+            mysql_user: 'root'
+            mysql_src_ip: '203.0.113.7'
+            mysql_used_password: 'NO'
+        # MariaDB 10.1+: padded hour
+        - string: '2026-07-15  8:25:38 139845235329792 [Warning] Access denied for user ''neti''@''203.0.113.7'' (using password: YES)'
+          numeric:
+            - mysql_thread
+          result:
+            mysql_timestamp: '2026-07-15  8:25:38'
+            mysql_thread: '139845235329792'
+            mysql_level: 'Warning'
+            mysql_user: 'neti'
+            mysql_src_ip: '203.0.113.7'
             mysql_used_password: 'YES'
         # the peer resolved to a name, so it does not land in mysql_src_ip
         - string: 'Access denied for user ''admin''@''scanner.example.net'' (using password: NO)'
@@ -156,6 +238,57 @@ rules:
             mysql_thread: '0'
             mysql_level: 'ERROR'
             mysql_message: 'InnoDB: Cannot open datafile'
+        # a peer planted in the account... the last one is the server's
+        - string: 'Access denied for user ''x''@''192.0.2.99'' ''@''203.0.113.7'' (using password: YES)'
+          enriched:
+            mysql_src_ip: '203.0.113.7'
+            mysql_used_password: 'YES'
+            mysql_user: 'x''@''192.0.2.99'' '
+          program: 'mysqld'
+          result:
+            mysql_src_ip: '203.0.113.7'
+            mysql_used_password: 'YES'
+            mysql_user: 'x''@''192.0.2.99'' '
+        # a refused database, whose name is the client's as well
+        - string: 'Access denied for user ''bob''@''203.0.113.7'' to database ''mydb'''
+          enriched:
+            mysql_src_ip: '203.0.113.7'
+            mysql_user: 'bob'
+          program: 'mysqld'
+          result:
+            mysql_src_ip: '203.0.113.7'
+            mysql_user: 'bob'
+        # ...so with a peer planted in it no address is taken at all
+        - string: 'Access denied for user ''bob''@''203.0.113.7'' to database ''a''@''192.0.2.99'''
+          enriched:
+            mysql_message: 'Access denied for user ''bob''@''203.0.113.7'' to database ''a''@''192.0.2.99'''
+          program: 'mysqld'
+          result:
+            mysql_message: 'Access denied for user ''bob''@''203.0.113.7'' to database ''a''@''192.0.2.99'''
+        # a host planted in the account
+        - string: '2026-07-15T10:00:00.123456Z 5 [Warning] Aborted connection 5 to db: ''unconnected'' user: ''x'' host: ''192.0.2.99'' '' host: ''203.0.113.7'' (Got an error reading communication packets)'
+          enriched:
+            mysql_abort_reason: 'Got an error reading communication packets'
+            mysql_connection_id: '5'
+            mysql_db: 'unconnected'
+            mysql_level: 'warning'
+            mysql_src_ip: '203.0.113.7'
+            mysql_thread: '5'
+            mysql_timestamp: '2026-07-15T10:00:00.123456Z'
+            mysql_user: 'x'' host: ''192.0.2.99'' '
+          numeric:
+            - mysql_connection_id
+            - mysql_thread
+          program: 'mysqld'
+          result:
+            mysql_abort_reason: 'Got an error reading communication packets'
+            mysql_connection_id: '5'
+            mysql_db: 'unconnected'
+            mysql_level: 'Warning'
+            mysql_src_ip: '203.0.113.7'
+            mysql_thread: '5'
+            mysql_timestamp: '2026-07-15T10:00:00.123456Z'
+            mysql_user: 'x'' host: ''192.0.2.99'' '
       negative:
         - 'this is not a mysql line at all'
         - 'Jul 15 10:00:00 host cron[123]: session opened for user root'

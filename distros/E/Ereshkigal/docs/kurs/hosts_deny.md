@@ -67,13 +67,14 @@ region, re-render it from the ban book, write the file back:
 | `ban`      | region re-rendered including the new IP                          |
 | `unban`    | region re-rendered without it                                     |
 | `list`     | no file access — the kur's own ban book                           |
-| `check`    | with ≥1 ban: file contains the BEGIN marker and a `"<daemon> : <ip>"` line per banned IP; with none, passes without touching the file |
+| `check`    | with ≥1 ban: file contains the BEGIN marker and the rendered line for each banned IP; with none, passes without touching the file |
 | `flush`    | region emptied (removed)                                          |
 | `re_init`  | region re-rendered from the ban book                              |
 | `teardown` | region removed; ban book kept for re_init                         |
 
-Both IPv4 and IPv6 render the same way (`<daemon> : <ip>`), which
-libwrap accepts for both families.
+IPv4 renders as `<daemon> : 1.2.3.4`. IPv6 gets brackets,
+`<daemon> : [2001:db8::1]`, so its colons are not read as field
+separators.
 
 ## self_heal
 

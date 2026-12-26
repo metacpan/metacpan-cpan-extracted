@@ -12,21 +12,21 @@
 #
 #   E [15/Jul/2026:10:00:00 +0000] [Job 123] The printer is not responding.
 #
-# access_log is Common Log Format with the IPP operation in place of the HTTP
-# request, close enough to an apache line to reuse the same shape. That is why
-# the access rule here is gated rather than gateless: an ungated CLF pattern
-# would compete with http_access_logs for every raw line.
+# access_log is Common Log Format with the IPP operation and its status added on
+# the end, close enough to an apache line to reuse the same shape. That is why
+# the access lines are matched by a gated rule rather than a gateless one: an
+# ungated CLF pattern would compete with http_access_logs for every raw line.
 includes:
 - base
 vars_templated:
-  # The severity letter: Emergency, Alert, Critical, Error, Warning, Notice,
-  # Info, Debug.
-  CUPS_LEVEL: '[EACWNIDacd]'
+  # The severity letter: X for an emergency, then Alert, Critical, Error, Warning,
+  # Notice, Info, Debug, and d for debug2.
+  CUPS_LEVEL: '[XEACWNIDacd]'
   # "E [15/Jul/2026:10:00:00 +0000] [Job 123] "
   CUPS_ERROR_HEAD: '(?<cups_level>[% CUPS_LEVEL %]) \[(?<cups_timestamp>[^\]]*)\] (?:\[(?<cups_scope>[^\]]*)\] )?'
   # A full error_log line.
   CUPS_ERROR: '[% CUPS_ERROR_HEAD %](?<cups_message>.+)'
-  # The access_log form, which is CLF with the IPP operation where the request goes:
+  # The access_log form, which is CLF with two fields added on the end:
   #
   #   localhost - neti [15/Jul/2026:10:00:00 +0000] "POST /printers/laser
   #   HTTP/1.1" 200 1234 Print-Job successful-ok
@@ -99,6 +99,12 @@ rules:
       - CUPS_MESSAGE
     tests:
       positive:
+        - string: 'X [15/Jul/2026:10:00:00 +0000] Unable to allocate memory for clients - Cannot allocate memory'
+          program: 'cupsd'
+          result:
+            cups_level: 'X'
+            cups_message: 'Unable to allocate memory for clients - Cannot allocate memory'
+            cups_timestamp: '15/Jul/2026:10:00:00 +0000'
         - string: 'E [15/Jul/2026:10:00:00 +0000] [Job 123] The printer is not responding.'
           program: 'cups'
           result:

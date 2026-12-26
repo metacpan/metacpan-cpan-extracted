@@ -14,6 +14,8 @@ t/05_deep_nested.t
 t/06_syntax_variations.t
 t/07_apply_plugin.t
 t/08_hub_without_meta.t
+t/09_parsing.t
+t/10_parsing_perl.t
 t/examples/README.md
 t/examples/basic.t
 t/examples/complicated.t
@@ -22,6 +24,7 @@ t/examples/edge_cases.t
 t/examples/emoji.t
 t/examples/hub_without_meta.t
 t/examples/japanese.t
+t/examples/parsing.t
 t/examples/syntax_variations.t
 t/integrations/Import-Into/TestSugar.pm
 t/integrations/Import-Into/basic.t
@@ -30,5 +33,6 @@ t/integrations/StringEval/TestSugar.pm
 t/integrations/StringEval/basic.t
 t/integrations/StringEval/example.pl
 t/lib/TestHelper.pm
+t/property.t
 META.yml
 MANIFEST

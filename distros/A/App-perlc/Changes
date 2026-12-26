@@ -1,5 +1,60 @@
 Revision history for App-perlc
 
+0.060  2026-12-26
+    [Fixed]
+      - Security: perlc no longer potentially loads modules from the temp
+        directory, when PERL5LIB has a relative directory or on Perl before
+        5.26 (#600, #613).
+      - Security: perlc writes the generated script to a new file only its owner
+        can read, never through a link at its name. This affects anyone whose
+        temp directory is shared with untrusted users (#601).
+      - Security: without --lib, perlc no longer uses a .perlcrc that another user
+        put in or beside a directory above the current one. This affects anyone on
+        a machine shared with untrusted users who runs perlc outside a git
+        repository, or in one with a directory those users can write to (#634).
+      - perlc fails when the lib directory has no packages to check, such as from
+        a wrong --lib, unless it has a .perlcrc (#606).
+      - Without --lib, perlc stops with an error naming the lib directory it found
+        when that or its .perlcrc has a different owner than the current
+        directory, rather than search further (#639).
+      - Without --lib, perlc finds a .perlcrc saved at the root of a git
+        repository, as perlc config add --lib . does there, rather than asking
+        again which lib directory to use (#640).
+      - Without --lib, perlc no longer looks for a lib directory in the "." that
+        Perl before 5.26 has in @INC, as it has already searched the current
+        directory (#636).
+      - perlc no longer warns on every run about other users' old generated
+        scripts in a shared temp directory, which also made perlc_ok fail (#602).
+      - A dependency loads from the same place as with perl -c, not from an older
+        copy in the directory perlc is installed in (#599).
+      - A plugin found with perl -I loads in the compile check from the same file,
+        rather than failing or loading an older copy in PERL5LIB (#628).
+      - A relative directory in PERL5LIB works as it does with perl -c, also for a
+        module loaded by PERL5OPT (#600, #613).
+      - A --setup-do file can change directory (#600).
+      - perlc fails when it can't write all of the generated script, such as on a
+        full disk, rather than checking only part of it (#626).
+      - perlc fails when --setup-do is given a directory, rather than ignoring it
+        (#643).
+      - --setup-eval-cmd accepts printed code that returns early, rather than
+        failing without a reason (#645).
+      - perlc works when started as ./perl on an old Perl, rather than failing to
+        find perl (#647).
+      - perlc's output keeps its order in a pipe or CI log: --verbose prints each
+        package before its warnings, and before one that kills the check (#629).
+      - --fake-missing-cpan fakes a module used with a version, such as
+        use New::Module 1.2, rather than failing perl's version check (#604).
+      - A --setup-do file can undefine $/ without breaking the check (#632).
+      - perlc's documentation no longer says what each non-zero exit status
+        means: a failed compile check exits with whatever status perl gave (#603).
+      - App::perlc::Plugin::UseStrict has documentation (#607).
+    [Internal]
+      - Test App::perlc::Plugin::UseStrict (#607).
+      - Classes declare fields with has, from use App::perlc::OO (#614).
+      - The generated script sets all its configuration at the top (#616).
+      - App::perlc, not the perlc script, checks whether exec works as needed
+        (#618).
+
 0.059  2026-12-24
     [Changed]
       - Promoting 0.058 trial to a full release (#577).

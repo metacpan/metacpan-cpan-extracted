@@ -1,5 +1,15 @@
 Revision history for Perl extension Plack-Middleware-SecureHeaders
 
+v0.11.0 2026-12-25T14:34:56Z
+    - Support delayed and streaming responses.
+    - Do not require a Content-Type for a status without a body, such as 204 and 304.
+    - Read the parameters of text/html: accept "Charset" and a quoted value, and do not
+      accept another parameter such as "x-charset".
+    - Remove a security header set to undef from the response.
+    - Require Plack at runtime.
+
+    - Require Perl 5.24, use version numbers like v1.2.3, and publish releases via GitHub Actions.
+
 0.01 2022-05-06T11:28:38Z
 
     - original version

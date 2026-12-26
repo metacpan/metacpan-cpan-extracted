@@ -3,7 +3,7 @@ use strict;
 use warnings;
 use lib "t/lib";
 use Test::More;
-use HMTest qw(free_ports quiet_child);
+use HMTest qw(free_ports quiet_child has_arena);
 use IO::Socket::INET;
 use Time::HiRes ();
 use File::Temp ();
@@ -75,7 +75,10 @@ sub stderr_log { open my $f, '<', $err or return ''; local $/; return scalar <$f
 
 ok wait_for(sub { (get('/') // '') =~ /^v=1/ }, 15), 'the first generation serves v=1';
 is pidfile(), $first, 'the pid file holds the first supervisor';
-is get('/arena'), 'created', 'the first supervisor created the arena';
+SKIP: {
+    skip 'no arena on this platform (no atomics, or no Shared::Arena)', 1 unless has_arena();
+    is get('/arena'), 'created', 'the first supervisor created the arena';
+}
 
 # ---- USR2: a new version takes over with no refused connection ------------
 set_version(2);
@@ -95,7 +98,10 @@ waitpid $first, 0;
 is $? >> 8, 0, 'the first supervisor drained and exited cleanly';
 # Only now: until the old supervisor has drained, its workers still accept
 # on the shared listen socket and would answer 'created' (seen on Linux).
-is get('/arena'), 'attached', 'the successor attached the same arena by name';
+SKIP: {
+    skip 'no arena on this platform (no atomics, or no Shared::Arena)', 1 unless has_arena();
+    is get('/arena'), 'attached', 'the successor attached the same arena by name';
+}
 ok wait_for(sub { (get('/') // '') =~ /^v=2/ }, 5), 'v=2 still serving after the old pool went';
 like stderr_log(), qr/successor \d+ started/, 'the old supervisor logged the successor';
 like stderr_log(), qr/sockets adopted from supervisor $first/, 'the successor logged the adoption';

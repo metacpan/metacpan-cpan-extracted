@@ -5,7 +5,7 @@ use warnings;
 
 use Carp ();
 
-our $VERSION = '2.4.5';
+our $VERSION = '2.5.0';
 
 our @FLAGS = qw(is_registered is_disposable has_a has_aaaa has_mx has_ns has_cname);
 # Copied as served, and paid: absent from an answer whose plan leaves them out.
@@ -21,8 +21,7 @@ sub from_wire {
     my ($class, $body) = @_;
     my %answer = (domain => $body->{domain});
     for my $flag (@FLAGS, @MARKERS) {
-        next unless exists $body->{$flag};
-        $answer{$flag} = defined $body->{$flag} ? ($body->{$flag} ? 1 : 0) : undef;
+        $answer{$flag} = $body->{$flag} ? 1 : 0 if exists $body->{$flag};
     }
     for my $member (@MEMBERS) {
         $answer{$member} = $body->{$member} if exists $body->{$member};

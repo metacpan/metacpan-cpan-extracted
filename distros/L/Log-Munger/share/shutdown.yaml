@@ -1,5 +1,5 @@
 ---
-# shutdown(8) / reboot(8) / halt(8) log enrichment.
+# shutdown(8) / reboot(8) / halt(8) / poweroff(8) log enrichment.
 #
 # Gates on the syslog PROGRAM field being one of those binaries. Patterns are
 # anchored (each must match the whole MESSAGE) and first-match wins. Every
@@ -21,7 +21,9 @@ vars_templated:
   # reboot(8) and halt(8) log without the colon or a message:
   #   "rebooted by root"
   #   "halted by neti"
-  SHUTDOWN_DONE: '(?<shutdown_action>[a-z][a-z-]*) by (?<shutdown_user>[% USERNAME %])'
+  #   "powered off by root"
+  #   "power cycled by root"
+  SHUTDOWN_DONE: '(?<shutdown_action>[a-z][a-z-]*(?: off| cycled)?) by (?<shutdown_user>[% USERNAME %])'
 vars_tests:
   SHUTDOWN_BY:
     test_template: '^(?<TEST>[% TEST_VAR %])$'
@@ -52,16 +54,29 @@ rules:
     gate:
       - field: PROGRAM
         values:
-          - '//^(?:shutdown|reboot|halt|poweroff)$//'
+          - '//^(?:shutdown|reboot|reroot|halt|poweroff)$//'
     field: MESSAGE
     anchored: true
     patterns:
-      # the colon-bearing form first; without it SHUTDOWN_DONE would claim the
-      # action and user and leave the message behind
       - SHUTDOWN_BY
       - SHUTDOWN_DONE
     tests:
       positive:
+        - string: 'powered off by root'
+          program: 'reboot'
+          result:
+            shutdown_action: 'powered off'
+            shutdown_user: 'root'
+        - string: 'rerooted by root'
+          program: 'reroot'
+          result:
+            shutdown_action: 'rerooted'
+            shutdown_user: 'root'
+        - string: 'power cycled by root'
+          program: 'reboot'
+          result:
+            shutdown_action: 'power cycled'
+            shutdown_user: 'root'
         - string: 'power-down by neti: '
           program: 'shutdown'
           result:

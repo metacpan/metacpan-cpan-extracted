@@ -19,11 +19,11 @@
 # they are captured as a device, a pid and a message and no further: there is
 # nothing consistent underneath.
 #
-# The interface-level lines an OpenWRT router emits -- "Interface 'wan' is now
-# up", the DHCP and PPP protocol handlers, the hotplug calls -- are not covered.
-# The logs this was written against come from a bridged access point, which has
-# no managed interfaces and emits none of them. They fall to the catch-all and
-# keep their text.
+# The interface-level lines an OpenWRT router emits, such as "Interface 'wan' is
+# now up", are not covered. The logs this was written against come from a bridged
+# access point, which has no managed interfaces and emits none of them. They fall
+# to the catch-all and keep their text. What the DHCP and PPP protocol handlers
+# print comes out as helper output, like any other.
 includes:
 - base
 vars_templated:

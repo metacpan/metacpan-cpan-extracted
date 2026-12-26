@@ -63,6 +63,19 @@ sub fallback {
              commit => $FALLBACK_COMMIT, fallback => 1 };
 }
 
+# 599 is HTTP::Tiny's own status for no connection; waiting does not help there
+sub fetch {
+    my ($url, $http, $pause) = @_;
+    my $res;
+    for my $try (1 .. 3) {
+        $res = $http->get($url);
+        my $status = $res->{status};
+        last unless $status == 429 || ($status >= 500 && $status < 599);
+        sleep $try * ($pause // 3) if $try < 3;
+    }
+    return $res;
+}
+
 sub resolve {
     my ($spec_string, $platform, $log) = @_;
     $log ||= sub {};
@@ -74,7 +87,7 @@ sub resolve {
     my $meta = eval {
         require HTTP::Tiny;
         require JSON::PP;
-        my $r = HTTP::Tiny->new(timeout => 60)->get($url);
+        my $r = fetch($url, HTTP::Tiny->new(timeout => 60));
         die "$r->{status} $r->{reason}\n" unless $r->{success};
         JSON::PP->new->decode($r->{content});
     };

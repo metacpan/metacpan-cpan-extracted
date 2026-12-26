@@ -13,11 +13,11 @@ Net::Firewall::BlockerHelper::backends::linux_ip_route - Blackhole route backend
 
 =head1 VERSION
 
-Version 0.2.0
+Version 0.2.1
 
 =cut
 
-our $VERSION = '0.2.0';
+our $VERSION = '0.2.1';
 
 =head1 SYNOPSIS
 
@@ -822,9 +822,16 @@ sub flush {
 		return;
 	}
 
-	my @commands;
+	my @removals;
 	foreach my $item ( keys( %{ $self->{banned} } ) ) {
-		push( @commands, $self->_route_command( 'del', $item ) );
+		push(
+			@removals,
+			{
+				list    => 'banned',
+				item    => $item,
+				command => $self->_route_command( 'del', $item ),
+			}
+		);
 	}
 
 	# CIDR ranges are removed the same way, but the family must be taken from
@@ -832,21 +839,31 @@ sub flush {
 	foreach my $item ( keys( %{ $self->{banned_cidr} } ) ) {
 		my ($addr) = ( $item =~ m!\A(.+)/[0-9]+\z! );
 		my $family = ( $addr =~ /\A$IPv4_re\z/ ) ? '' : ' -6';
-		push( @commands, 'ip' . $family . ' route del ' . $self->{options}{blocktype} . ' ' . $item );
+		push(
+			@removals,
+			{
+				list    => 'banned_cidr',
+				item    => $item,
+				command => 'ip' . $family . ' route del ' . $self->{options}{blocktype} . ' ' . $item,
+			}
+		);
 	}
 
 	if ( $self->{testing} ) {
-		$self->{frontend_obj}->{test_data} = \@commands;
+		$self->{frontend_obj}->{test_data} = [ map { $_->{command} } @removals ];
 	} else {
-		foreach my $item (@commands) {
-			my $output = `$item 2>&1`;
+		foreach my $removal (@removals) {
+			my $command = $removal->{command};
+			my $output  = `$command 2>&1`;
 			if ( $? != 0 ) {
 				$self->{error} = 25;
 				$self->{errorString}
-					= 'flush failed. non-zero exit code for the command... "' . $item . '"... output... ' . $output;
+					= 'flush failed. non-zero exit code for the command... "' . $command . '"... output... ' . $output;
 				$self->warn;
 			}
-		}
+			# dropped as it goes, so a flush failing part way through can be run again
+			delete( $self->{ $removal->{list} }{ $removal->{item} } );
+		} ## end foreach my $removal (@removals)
 	} ## end else [ if ( $self->{testing} ) ]
 
 	$self->{banned}      = {};

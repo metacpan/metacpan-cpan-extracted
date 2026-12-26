@@ -1,4 +1,4 @@
-[![Build Status](https://travis-ci.org/kfly8/App-PPE.svg?branch=master)](https://travis-ci.org/kfly8/App-PPE)
+[![Actions Status](https://github.com/kfly8/p5-App-PPE/actions/workflows/test.yml/badge.svg?branch=master)](https://github.com/kfly8/p5-App-PPE/actions?workflow=test)
 # NAME
 
 ppe - Prettify Perl Error messages
@@ -23,7 +23,7 @@ When you are writing such as following:
 This code outputs following result:
 
 <div>
-    <div><img src="https://raw.github.com/kfly8/App-PPE/master/img/example-warnings.png"></div>
+    <div><img src="https://raw.githubusercontent.com/kfly8/p5-App-PPE/master/img/example-warnings.png"></div>
 </div>
 
 When you are writing such as following:
@@ -36,7 +36,7 @@ When you are writing such as following:
 This code outputs following result:
 
 <div>
-    <div><img src="https://raw.github.com/kfly8/App-PPE/master/img/example-critical.png"></div>
+    <div><img src="https://raw.githubusercontent.com/kfly8/p5-App-PPE/master/img/example-critical.png"></div>
 </div>
 
 # SEE ALSO

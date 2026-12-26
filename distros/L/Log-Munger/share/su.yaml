@@ -1,15 +1,17 @@
 ---
-# util-linux su (switch-user) log enrichment.
+# su (switch-user) log enrichment, for util-linux and FreeBSD.
 #
 # Gates on the syslog PROGRAM field being "su". Patterns are anchored (each
 # must match the whole MESSAGE) and first-match wins. Every capture is
 # namespaced with su_ .
 #
-# Three shapes are handled:
+# These shapes are handled:
 #   * the classic "(to TARGET) BYUSER on TTY" line, optionally prefixed with
 #     "FAILED SU " (a failed switch, su_result=FAILED) or "su: ".
 #   * the pam/auth style success line: "+ TTY BYUSER:TARGET"
-#   * the pam/auth style failure line: "- TTY BYUSER:TARGET"
+#   * the pam/auth style failure line: "- TTY BYUSER:TARGET" (su_result=-)
+#   * FreeBSD's "BYUSER to TARGET on TTY", with "BAD SU " ahead of it on a
+#     failed switch
 #
 # The generic pam_unix(su:...) session/auth lines are handled by pam.yaml.
 includes:
@@ -21,14 +23,17 @@ vars_templated:
   # success: "+ pts/0 neti:root"
   SU_SUCCESS: '\+ (?<su_tty>[% NOTSPACE %]) (?<su_by_user>[% USERNAME %]):(?<su_target_user>[% USERNAME %])'
   # failure: "- pts/0 neti:root"
-  SU_FAILURE: '- (?<su_tty>[% NOTSPACE %]) (?<su_by_user>[% USERNAME %]):(?<su_target_user>[% USERNAME %])'
+  #
+  # The "-" is all that tells this from a success, so it is kept as su_result.
+  SU_FAILURE: '(?<su_result>-) (?<su_tty>[% NOTSPACE %]) (?<su_by_user>[% USERNAME %]):(?<su_target_user>[% USERNAME %])'
   # ---- FreeBSD su(1) ----
   # "neti to root on /dev/pts/3" and the failure "BAD SU neti to postgres on
   # /dev/pts/3". Note the argument order is the reverse of SU_TO above: FreeBSD
   # names the invoking user first, util-linux names the target first.
   #
   # su_result carries the tool's own word for a failed switch, so it reads
-  # "BAD SU" here and "FAILED" from SU_TO. Both mean the same thing.
+  # "BAD SU" here, "FAILED" from SU_TO, and "-" from SU_FAILURE. All three mean
+  # the same thing, and it is absent on a switch that worked.
   SU_FBSD: '(?:(?<su_result>BAD SU) )?(?<su_by_user>[% USERNAME %]) to (?<su_target_user>[% USERNAME %]) on (?<su_tty>[% NOTSPACE %])'
 vars_tests:
   SU_TO:
@@ -105,6 +110,7 @@ rules:
             su_target_user: 'root'
         - string: '- pts/0 neti:root'
           result:
+            su_result: '-'
             su_tty: 'pts/0'
             su_by_user: 'neti'
             su_target_user: 'root'

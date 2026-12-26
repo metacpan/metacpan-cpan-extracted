@@ -1,4 +1,4 @@
-requires 'perl', '5.016000';
+requires 'perl', '5.024';
 
 requires 'Sub::Util', '1.40';
 

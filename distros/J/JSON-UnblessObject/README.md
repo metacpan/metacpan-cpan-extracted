@@ -1,4 +1,4 @@
-[![Actions Status](https://github.com/kfly8/p5-JSON-UnblessObject/actions/workflows/test.yml/badge.svg)](https://github.com/kfly8/p5-JSON-UnblessObject/actions) [![Coverage Status](http://codecov.io/github/kfly8/p5-JSON-UnblessObject/coverage.svg?branch=main)](https://codecov.io/github/kfly8/p5-JSON-UnblessObject?branch=main) [![MetaCPAN Release](https://badge.fury.io/pl/JSON-UnblessObject.svg)](https://metacpan.org/release/JSON-UnblessObject)
+[![Actions Status](https://github.com/kfly8/p5-JSON-UnblessObject/actions/workflows/test.yml/badge.svg?branch=main)](https://github.com/kfly8/p5-JSON-UnblessObject/actions?workflow=test) [![Coverage Status](https://img.shields.io/coveralls/kfly8/p5-JSON-UnblessObject/main.svg?style=flat)](https://coveralls.io/r/kfly8/p5-JSON-UnblessObject?branch=main) [![MetaCPAN Release](https://badge.fury.io/pl/JSON-UnblessObject.svg)](https://metacpan.org/release/JSON-UnblessObject)
 # NAME
 
 JSON::UnblessObject - unbless object using JSON spec like Cpanel::JSON::XS::Type

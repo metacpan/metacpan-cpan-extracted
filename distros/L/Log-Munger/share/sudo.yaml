@@ -5,14 +5,18 @@
 # must match the whole MESSAGE) and first-match wins. Every capture is
 # namespaced with sudo_ .
 #
-# Two shapes are handled:
+# These shapes are handled:
 #   * the classic command line:
 #       <user> : TTY=... ; PWD=... ; USER=... ; COMMAND=...
 #     The "KEY=VALUE ; KEY=VALUE" blob is captured whole as sudo_kv and then
 #     split into sudo_TTY / sudo_PWD / sudo_USER / sudo_COMMAND by the
-#     file-level decompose (kv, field_split ' ; ').
+#     file-level decompose, with SUDO_KV.
 #   * the pam_unix session line:
 #       pam_unix(sudo:session): session opened for user root(uid=0) by neti(uid=1000)
+#   * the refusals, which are the command line with a reason ahead of it:
+#       <user> : user NOT in sudoers ; TTY=... ; PWD=... ; USER=... ; COMMAND=...
+#   * a failed or impossible authentication: pam_unix's failure line, and sudo's
+#     own when it could not ask for a password
 includes:
 - base
 # Additional primitives used below that are not in base.yaml.
@@ -35,8 +39,20 @@ vars_templated:
   # classic sudo command line -- the invoking user, then the KEY=VALUE ; ...
   # blob (captured whole for the decompose step below).
   SUDO_COMMAND: '[% SUDO_USER_PAD %](?<sudo_user>[% USERNAME %]) : (?<sudo_kv>[% SUDO_KV_START %][% GREEDYDATA %])'
-  # pam_unix session open/close line.
-  SUDO_SESSION: 'pam_unix\(sudo:session\): session (?<sudo_session_action>opened|closed) for user (?<sudo_target_user>[% USERNAME %])(?:\(uid=(?<sudo_target_uid>[% INT %])\))?(?: by (?<sudo_by_user>[% USERNAME %])\(uid=(?<sudo_by_uid>[% INT %])\))?'
+  # The blob taken apart in sudo's own key order, for the decompose below.
+  #
+  # The values are not escaped and two of them are the invoking user's to choose:
+  # the directory sudo was run from and the command's arguments. Splitting on
+  # " ; " cuts "sh -c id ; rm -rf /srv" short, and lets a directory named
+  # "x ; USER=nobody ; COMMAND=/bin/true" stand in for the real user and
+  # command. Here COMMAND= takes the rest of the line. USER= sits between the
+  # two, so with more than one there is no telling which is sudo's, and the same
+  # goes for COMMAND= after an ENV=. Those are refused, which leaves the blob
+  # whole in sudo_kv.
+  SUDO_KV: '(?!.* ; USER=.* ; USER=)(?!.* ; ENV=.* ; COMMAND=.* ; COMMAND=)(?:TTY=(?<sudo_TTY>\S+) ; )?(?:CHROOT=(?<sudo_CHROOT>.*?) ; )?(?:PWD=(?<sudo_PWD>.*?) ; )?USER=(?<sudo_USER>[^;]*?)(?: ; GROUP=(?<sudo_GROUP>[^;]*?))?(?: ; TSID=(?<sudo_TSID>\S+))?(?: ; ENV=(?<sudo_ENV>.*?))? ; COMMAND=(?<sudo_COMMAND>.*)'
+  # pam_unix session open/close line. The invoking user is empty when there was no
+  # login to take it from: "... for user root(uid=0) by (uid=0)".
+  SUDO_SESSION: 'pam_unix\(sudo:session\): session (?<sudo_session_action>opened|closed) for user (?<sudo_target_user>[% USERNAME %])(?:\(uid=(?<sudo_target_uid>[% INT %])\))?(?: by (?<sudo_by_user>[% USERNAME %])?\(uid=(?<sudo_by_uid>[% INT %])\))?'
   # --- security-relevant DENIALS -------------------------------------------
   # These share the "<user> : <reason> ; TTY=... ; PWD=... ; USER=... ;
   # COMMAND=..." shape. The reason is captured as sudo_error and the trailing
@@ -47,10 +63,12 @@ vars_templated:
   SUDO_NOT_IN_SUDOERS: '[% SUDO_USER_PAD %](?<sudo_user>[% USERNAME %]) : (?<sudo_error>user NOT in sudoers) ; (?<sudo_kv>[% SUDO_KV_START %][% GREEDYDATA %])'
   # "<user> : command not allowed ; TTY=... ; ..."
   SUDO_COMMAND_NOT_ALLOWED: '[% SUDO_USER_PAD %](?<sudo_user>[% USERNAME %]) : (?<sudo_error>command not allowed) ; (?<sudo_kv>[% SUDO_KV_START %][% GREEDYDATA %])'
-  # "<user> : user NOT allowed to execute '\''...'\'' as root ; TTY=... ; ..."
+  # "<user> : user NOT allowed to execute '...' as root ; TTY=... ; ..."
   # (some distros) -- the reason (including the quoted command + "as <user>")
-  # runs up to the " ; TTY=" that starts the kv blob.
-  SUDO_NOT_ALLOWED_EXECUTE: '[% SUDO_USER_PAD %](?<sudo_user>[% USERNAME %]) : (?<sudo_error>user NOT allowed to execute [% GREEDYDATA_NO_SEMICOLON %]) ; (?<sudo_kv>[% SUDO_KV_START %][% GREEDYDATA %])'
+  # runs up to the " ; TTY=" or " ; PWD=" that starts the kv blob. The command may
+  # hold a ";", and if it holds one of those as well then the blob starts early and
+  # has a second USER=, which SUDO_KV refuses.
+  SUDO_NOT_ALLOWED_EXECUTE: '[% SUDO_USER_PAD %](?<sudo_user>[% USERNAME %]) : (?<sudo_error>user NOT allowed to execute .*?) ; (?<sudo_kv>[% SUDO_KV_START %][% GREEDYDATA %])'
   # "<user> : N incorrect password attempts ; TTY=... ; ..."
   SUDO_INCORRECT_PASSWORD: '[% SUDO_USER_PAD %](?<sudo_user>[% USERNAME %]) : (?<sudo_error>(?<sudo_pw_attempts>[% INT %]) incorrect password attempts?) ; (?<sudo_kv>[% SUDO_KV_START %][% GREEDYDATA %])'
   # "<user> : sorry, you must have a tty to run sudo ; ..."
@@ -68,6 +86,16 @@ vars_templated:
   # it lives here behind the sudo gate rather than in the gateless pam.yaml.
   SUDO_PASSWORD_FAILED: 'failed to get password: (?<sudo_error>[% GREEDYDATA %])'
 vars_tests:
+  SUDO_KV:
+    test_template: '^(?<TEST>[% TEST_VAR %])$'
+    positive:
+      - string: 'TTY=pts/0 ; PWD=/home/neti ; USER=root ; COMMAND=/bin/ls -la'
+        result: 'TTY=pts/0 ; PWD=/home/neti ; USER=root ; COMMAND=/bin/ls -la'
+      - string: 'PWD=/ ; USER=root ; GROUP=wheel ; TSID=000001 ; ENV=A=1 ; COMMAND=/bin/sh -c id ; ls'
+        result: 'PWD=/ ; USER=root ; GROUP=wheel ; TSID=000001 ; ENV=A=1 ; COMMAND=/bin/sh -c id ; ls'
+    negative:
+      - 'TTY=pts/0 ; PWD=/tmp/x ; USER=nobody ; COMMAND=/bin/true ; USER=root ; COMMAND=/bin/sh'
+      - 'PWD=/ ; USER=root ; ENV=A=1 ; COMMAND=/bin/true ; COMMAND=/bin/sh'
   SUDO_COMMAND:
     test_template: '^(?<TEST>[% TEST_VAR %])$'
     positive:
@@ -171,7 +199,7 @@ vars_tests:
         result: 'PWD='
     negative:
       - 'USER='
-# Coerce the session uids to integers.
+# Coerce the uids and the count of password attempts to integers.
 convert:
   sudo_target_uid: int
   sudo_by_uid: int
@@ -179,12 +207,12 @@ convert:
   sudo_uid: int
   sudo_euid: int
 # Split the classic "KEY=VALUE ; KEY=VALUE" command blob (captured as sudo_kv)
-# into per-key fields, namespaced with sudo_ .
+# into per-key fields, namespaced with sudo_ . See SUDO_KV for why this is a
+# pattern and not a kv split.
 decompose:
   - field: sudo_kv
-    type: kv
-    field_split: ' ; '
-    prefix: 'sudo_'
+    type: pattern
+    pattern: SUDO_KV
     remove: true
     tests:
       - input: 'TTY=pts/0 ; PWD=/home/neti ; USER=root ; COMMAND=/bin/ls -la'
@@ -198,6 +226,18 @@ decompose:
           sudo_PWD: '/'
           sudo_USER: 'root'
           sudo_COMMAND: '/usr/local/etc/snmp-extends/bind'
+      # a command holding the separator is kept whole
+      - input: 'TTY=pts/0 ; PWD=/home/neti ; USER=root ; GROUP=wheel ; COMMAND=/bin/sh -c id ; rm -rf /srv'
+        result:
+          sudo_TTY: 'pts/0'
+          sudo_PWD: '/home/neti'
+          sudo_USER: 'root'
+          sudo_GROUP: 'wheel'
+          sudo_COMMAND: '/bin/sh -c id ; rm -rf /srv'
+      # a directory named to pass for the rest of the blob... nothing is taken
+      - input: 'TTY=pts/0 ; PWD=/tmp/x ; USER=nobody ; COMMAND=/bin/true ; USER=root ; COMMAND=/bin/sh'
+        result:
+          sudo_kv: 'TTY=pts/0 ; PWD=/tmp/x ; USER=nobody ; COMMAND=/bin/true ; USER=root ; COMMAND=/bin/sh'
   # pam_unix auth-failure blob (space-separated) -> sudo_logname / sudo_uid /
   # sudo_euid / sudo_tty / sudo_ruser / sudo_rhost / sudo_user. Empty values
   # (e.g. "rhost= ") yield empty-string fields.
@@ -236,6 +276,36 @@ rules:
       - SUDO_PASSWORD_FAILED
     tests:
       positive:
+        - string: 'pam_unix(sudo:session): session opened for user root(uid=0) by (uid=0)'
+          numeric:
+            - sudo_by_uid
+            - sudo_target_uid
+          program: 'sudo'
+          result:
+            sudo_by_uid: '0'
+            sudo_session_action: 'opened'
+            sudo_target_uid: '0'
+            sudo_target_user: 'root'
+        - string: 'neti : user NOT allowed to execute ''/bin/sh -c id ; ls'' as root ; TTY=pts/0 ; PWD=/home/neti ; USER=root ; COMMAND=/bin/sh -c id ; ls'
+          enriched:
+            sudo_COMMAND: '/bin/sh -c id ; ls'
+            sudo_PWD: '/home/neti'
+            sudo_TTY: 'pts/0'
+            sudo_USER: 'root'
+            sudo_error: 'user NOT allowed to execute ''/bin/sh -c id ; ls'' as root'
+            sudo_user: 'neti'
+          program: 'sudo'
+          result:
+            sudo_error: 'user NOT allowed to execute ''/bin/sh -c id ; ls'' as root'
+            sudo_kv: 'TTY=pts/0 ; PWD=/home/neti ; USER=root ; COMMAND=/bin/sh -c id ; ls'
+            sudo_user: 'neti'
+        # a blob planted in the command, which leaves two of USER= and so stays whole
+        - string: 'neti : user NOT allowed to execute ''/bin/x ; PWD=/ ; USER=nobody ; COMMAND=/bin/true'' as root ; TTY=pts/0 ; PWD=/ ; USER=root ; COMMAND=/bin/x'
+          program: 'sudo'
+          result:
+            sudo_error: 'user NOT allowed to execute ''/bin/x'
+            sudo_kv: 'PWD=/ ; USER=nobody ; COMMAND=/bin/true'' as root ; TTY=pts/0 ; PWD=/ ; USER=root ; COMMAND=/bin/x'
+            sudo_user: 'neti'
         - string: 'neti : TTY=pts/0 ; PWD=/home/neti ; USER=root ; COMMAND=/bin/ls -la'
           enriched:
             sudo_COMMAND: '/bin/ls -la'
@@ -325,6 +395,28 @@ rules:
         - string: 'failed to get password: Conversation failure'
           result:
             sudo_error: 'Conversation failure'
+        # a command holding the separator is kept whole
+        - string: 'neti : TTY=pts/0 ; PWD=/home/neti ; USER=root ; ENV=A=1 B=2 ; COMMAND=/bin/sh -c id ; rm -rf /srv'
+          enriched:
+            sudo_COMMAND: '/bin/sh -c id ; rm -rf /srv'
+            sudo_ENV: 'A=1 B=2'
+            sudo_PWD: '/home/neti'
+            sudo_TTY: 'pts/0'
+            sudo_USER: 'root'
+            sudo_user: 'neti'
+          program: 'sudo'
+          result:
+            sudo_kv: 'TTY=pts/0 ; PWD=/home/neti ; USER=root ; ENV=A=1 B=2 ; COMMAND=/bin/sh -c id ; rm -rf /srv'
+            sudo_user: 'neti'
+        # a directory named to pass for the rest of the line... nothing is taken
+        - string: 'neti : TTY=pts/0 ; PWD=/tmp/x ; USER=nobody ; COMMAND=/bin/true ; USER=root ; COMMAND=/bin/sh'
+          enriched:
+            sudo_kv: 'TTY=pts/0 ; PWD=/tmp/x ; USER=nobody ; COMMAND=/bin/true ; USER=root ; COMMAND=/bin/sh'
+            sudo_user: 'neti'
+          program: 'sudo'
+          result:
+            sudo_kv: 'TTY=pts/0 ; PWD=/tmp/x ; USER=nobody ; COMMAND=/bin/true ; USER=root ; COMMAND=/bin/sh'
+            sudo_user: 'neti'
       negative:
         - 'this is not a valid sudo line at all'
         - string: 'neti : TTY=pts/0 ; PWD=/home/neti ; USER=root ; COMMAND=/bin/ls -la'

@@ -1,4 +1,4 @@
-[![Actions Status](https://github.com/kfly8/Result-Simple/actions/workflows/test.yml/badge.svg)](https://github.com/kfly8/Result-Simple/actions) [![Coverage Status](https://img.shields.io/coveralls/kfly8/Result-Simple/main.svg?style=flat)](https://coveralls.io/r/kfly8/Result-Simple?branch=main) [![MetaCPAN Release](https://badge.fury.io/pl/Result-Simple.svg)](https://metacpan.org/release/Result-Simple)
+[![Actions Status](https://github.com/kfly8/Result-Simple/actions/workflows/test.yml/badge.svg?branch=main)](https://github.com/kfly8/Result-Simple/actions?workflow=test) [![Coverage Status](https://img.shields.io/coveralls/kfly8/Result-Simple/main.svg?style=flat)](https://coveralls.io/r/kfly8/Result-Simple?branch=main) [![MetaCPAN Release](https://badge.fury.io/pl/Result-Simple.svg)](https://metacpan.org/release/Result-Simple)
 # NAME
 
 Result::Simple - A dead simple perl-ish Result like F#, Rust, Go, etc.
@@ -149,7 +149,7 @@ sub half ($n) {
     When a function never returns an error, you can set type E to `undef`:
 
     ```perl
-    result_for bar => Int, undef;
+    result_for double => Int, undef;
     sub double ($n) { ok($n * 2) }
     ```
 
@@ -184,7 +184,7 @@ Example:
 
 ```perl
 state $code = pipeline qw( validate_name validate_age );
-my ($req, $err) = $code->($input);
+my ($req, $err) = $code->(ok($input));
 ```
 
 This allows you to describe multiple processes concisely as a single flow.
@@ -266,11 +266,11 @@ my @result1 = ok(1);
 my @result2 = ok(2);
 my @result3 = ok(3);
 
-my @all_results = flatten([\@result1], [\@result2], [\@result3]);
+my @all_results = flatten(\@result1, \@result2, \@result3);
 # @all_results is now (1,undef, 2,undef, 3,undef)
 
 # You can use it with combine:
-my ($values, $error) = combine(flatten([\@result1], [\@result2], [\@result3]));
+my ($values, $error) = combine(flatten(\@result1, \@result2, \@result3));
 # $values is [1, 2, 3], $error is undef
 ```
 

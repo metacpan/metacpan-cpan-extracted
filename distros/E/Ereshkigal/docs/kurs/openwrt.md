@@ -124,9 +124,8 @@ what lets one pair of sets hold single addresses and ranges alike.
   `PATH`, with the privileges to use them. This means the kur runs on
   the router, which in turn means perl on the router.
 - **Remote mode** — [LWP::UserAgent](https://metacpan.org/pod/LWP::UserAgent)
-  and [JSON](https://metacpan.org/pod/JSON) where the kur runs, plus
-  [LWP::Protocol::https](https://metacpan.org/pod/LWP::Protocol::https)
-  when `http_proto = "https"`; all loaded only at runtime. On the
+  where the kur runs, plus [LWP::Protocol::https](https://metacpan.org/pod/LWP::Protocol::https)
+  when `http_proto = "https"`; both loaded only at runtime. On the
   router, the setup above.
 - `kill = 1` additionally needs the `conntrack` package on the router
   (`apk add conntrack` — the tool is packaged under that name, not
@@ -275,5 +274,3 @@ a much cheaper ban path.
   [`Net::Firewall::BlockerHelper::backends::openwrt`](https://metacpan.org/pod/Net::Firewall::BlockerHelper::backends::openwrt)
   has the full table, along with the backend's own account of the
   router-side setup.
-</content>
-</invoke>

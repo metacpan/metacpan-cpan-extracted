@@ -1,4 +1,4 @@
-requires 'perl', '5.020000';
+requires 'perl', '5.024000';
 
 requires 'Type::Tiny', '1.010002';
 requires 'Types::Equal', '0.02';

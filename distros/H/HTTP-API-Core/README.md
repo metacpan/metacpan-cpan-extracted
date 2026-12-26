@@ -55,8 +55,8 @@ The core handles the policy around that request.
 
 ## Perl requirements
 
-HTTP::API::Core 1.19 supports Perl 5.8.8 and later. On Perl 5.8.8 install
-HTTP::Tiny, JSON::PP and Time::Local 1.1901 or later from CPAN.
+HTTP::API::Core 1.20 supports Perl 5.8.8 and later. On Perl 5.8.8 install
+HTTP::Tiny 0.056+, JSON::PP and Time::Local 1.1901 or later from CPAN.
 The newer Time::Local handles post-2038 Retry-After dates on 64-bit builds.
 Building requires ExtUtils::MakeMaker
 6.64 or later. The tests use Test::More 0.98 or later and parent.
@@ -203,6 +203,29 @@ my $api = HTTP::API::Core->new(
 Bearer tokens, HTTP Basic authentication, API-key headers, and API-key query parameters are supported. OAuth token acquisition and refresh deliberately remain outside the core.
 
 See [docs/AUTHENTICATION.md](docs/AUTHENTICATION.md).
+
+### Shell command
+
+Installing HTTP::API::Core also installs [http-api-core](bin/http-api-core).
+Check the installed version with `http-api-core --version`. HTTPS needs
+IO::Socket::SSL and Net::SSLeay. Use an already encoded URL
+without pagination keys. For authenticated HTTPS requests, supply the full
+Authorization header value through HTTP_API_CORE_AUTHORIZATION in the
+environment. TLS verification is enabled and redirects are disabled.
+
+```bash
+set -o pipefail
+http-api-core get "$URL" --paginate offset \
+    --offset-param startAt --limit-param maxResults --limit 100 \
+    --items issues --total total | jq-lite -Rr 'fromjson | .fields.summary'
+```
+
+Each item is one UTF-8 JSON line. Use dotted object paths for nested fields.
+Supply --total if the server caps page sizes. Without it, a short page ends
+iteration. The default --max-pages is 1000. Exit codes are 0 for success,
+1 for runtime failure and 2 for usage errors. Earlier pages can already be
+on stdout when a later page fails. Check pipeline status before using output.
+Run with --help for the available options.
 
 ### Pagination
 

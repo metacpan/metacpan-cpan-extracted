@@ -7,7 +7,7 @@ build_requires:
 configure_requires:
   Module::Build::Tiny: '0.035'
 dynamic_config: 0
-generated_by: 'Minilla/v3.1.12, CPAN::Meta::Converter version 2.150010'
+generated_by: 'Minilla/v3.3.2, CPAN::Meta::Converter version 2.150010'
 license: perl
 meta-spec:
   url: http://module-build.sourceforge.net/META-spec-v1.4.html
@@ -26,22 +26,24 @@ no_index:
 provides:
   CDD:
     file: lib/CDD.pm
-    version: '0.04'
+    version: v0.41.0
   Contextual::Diag:
     file: lib/Contextual/Diag.pm
-    version: '0.04'
+    version: v0.41.0
   Contextual::Diag::Value:
     file: lib/Contextual/Diag/Value.pm
-    version: '0.04'
+    version: v0.41.0
 requires:
   Carp: '0'
   Exporter: '0'
-  perl: '5.010001'
+  perl: '5.024'
 resources:
   bugtracker: https://github.com/kfly8/p5-Contextual-Diag/issues
   homepage: https://github.com/kfly8/p5-Contextual-Diag
-  repository: git://github.com/kfly8/p5-Contextual-Diag.git
-version: '0.04'
+  repository: https://github.com/kfly8/p5-Contextual-Diag.git
+version: v0.41.0
 x_authority: cpan:KFLY
-x_serialization_backend: 'CPAN::Meta::YAML version 0.018'
+x_contributors:
+  - 'kobaken <kentafly88@gmail.com>'
+x_serialization_backend: 'CPAN::Meta::YAML version 0.020'
 x_static_install: 1

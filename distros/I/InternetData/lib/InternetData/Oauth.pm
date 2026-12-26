@@ -17,7 +17,7 @@ use Scalar::Util ();
 use InternetData::Error;
 use InternetData::OauthError;
 
-our $VERSION = '2.4.5';
+our $VERSION = '2.5.0';
 
 use constant DEVICE_CODE_GRANT => 'urn:ietf:params:oauth:grant-type:device_code';
 # The only PKCE method the server accepts.
@@ -271,7 +271,6 @@ sub _new {
     my ($class, $client) = @_;
     return bless {
         client => $client,
-        base_url => _issuer_base($client->{base_url}),
         # The poll's clock and its wait, replaced together in tests.
         now => \&Mojo::Util::steady_time,
         sleep_p => sub { Mojo::Promise->timer(shift) },
@@ -291,7 +290,9 @@ sub _issuer_base {
 
 sub _url {
     my ($self, $path) = @_;
-    return Mojo::URL->new($self->{base_url} . $path);
+    # Read off the client each time, so this object holds no base URL a dump would
+    # show, a login in it included.
+    return Mojo::URL->new(_issuer_base($self->{client}->_hidden->{base_url}) . $path);
 }
 
 # One wait, then one exchange. Recurses through $self rather than a
@@ -356,7 +357,7 @@ sub _send_p {
     my $client = $self->{client};
     my $url = $self->_url($path);
     return $client->_retry_p($retries, sub {
-        my $ua = $client->{ua};
+        my $ua = $client->_hidden->{ua};
         my %headers = (Accept => 'application/json');
         # Mojo's form generator sends a `+` in a value as %2B and a space as `+`.
         my $tx = defined $json ? $ua->build_tx(POST => $url => \%headers => json => $json)

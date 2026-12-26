@@ -1,5 +1,5 @@
 ---
-# Dovecot (IMAP/POP3) login-line enrichment.
+# Dovecot (IMAP/POP3) login and auth log enrichment.
 #
 # Dovecot's login processes emit lines of the shape:
 #   <service>-login: <Event>: key=value, key=value, ...
@@ -12,6 +12,12 @@
 # into dovecot_user, dovecot_method, dovecot_rip, dovecot_lip, dovecot_mpid,
 # dovecot_session, etc. dovecot_rip (the remote IP) is fed to geoip and
 # dovecot_mpid is converted to an int.
+#
+# The auth process logs passdb results (unknown user, password mismatch) as
+# "<backend>(user,rip): reason", see DOVECOT_AUTH_FAIL and DOVECOT_AUTH_REQUEST.
+# These, with the login-process "auth failed" lines, are what a brute force
+# looks like. pam_unix lines written under the dovecot PROGRAM are left to
+# pam.yaml.
 includes:
 - base
 # Additional primitives used below that are not in base.yaml.
@@ -23,18 +29,46 @@ vars_templated:
   # The (user)<pid><session> triplet a post-login process stamps on every line
   # it writes, e.g. "lda(neti)<40961><NjSbCOQgcmoBoAAAHlxYLA>: ". lmtp writes
   # the same shape with a numeric connection id where the user goes, and drops
-  # the <pid><session> half on its earliest lines, so both are optional.
-  DOVECOT_SESSION_PREFIX: '(?<dovecot_service>[% WORD %])\((?<dovecot_user>[^)]*)\)(?:<(?<dovecot_pid>[% INT %])><(?<dovecot_session>[^>]*)>)?'
+  # the <pid><session> half on its earliest lines, so both are optional. The
+  # service may be hyphenated, as indexer-worker is. What auth-worker puts in the
+  # parentheses is a pid or an account with an address, so it is left to the
+  # patterns that know those.
+  DOVECOT_SESSION_PREFIX: '(?<dovecot_service>(?!auth-worker\()[% DOVECOT_SERVICE_NAME %])\((?<dovecot_user>[^)]*)\)(?:<(?<dovecot_pid>[% INT %])><(?<dovecot_session>[^>]*)>)?'
   # The severity keywords dovecot prefixes a message with. Info is included
   # because the auth process uses it, but most lines carry no keyword at all.
+  # Writing to its own log_path rather than syslog, dovecot puts "Info: " on
+  # login lines too, which is why the login patterns take it as optional.
   DOVECOT_LEVEL: '(?<dovecot_level>Debug|Info|Warning|Error|Fatal|Panic)'
+  # The last rip= on a login line and the lip= after it, captured straight off
+  # the line so the kv decompose (first value wins, and it never overwrites a
+  # capture) can not take a forged pair instead. user=<...> ends at the first
+  # ">", so an account of "a>, rip=8.8.8.8, lip=9.9.9.9" reads as further
+  # fields ahead of dovecot's own. Nothing the client chooses comes after the
+  # real pair, so the greedy lookahead lands on it. Optional, since not every
+  # login line names an address.
+  DOVECOT_KV_ADDRS: '(?:(?=(?:.*, )?rip=(?<dovecot_rip>[% IP %])(?:, lip=(?<dovecot_lip>[% IP %]))?(?:,|$)))?'
+  # The ", "-separated key=value tail of a login-process line, for the shapes
+  # that can end in a TLS error. Since 2.3 a failed handshake is appended as
+  # prose before the session:
+  #
+  #   user=<>, rip=203.0.113.7, lip=192.0.2.1, TLS: read(size=653) failed: Connection reset by peer, session=<q>
+  #   user=<>, rip=203.0.113.7, lip=192.0.2.1, TLS handshaking: SSL_accept() failed: ..., session=<q>
+  #
+  # Left in dovecot_kv, the kv decompose turns "TLS: read(size=653) ..." into
+  # a field named "dovecot_TLS: read(size". So the error is taken out as
+  # dovecot_tls_state / dovecot_tls_error, and the session after it is
+  # captured directly. Without a TLS error the whole tail, session included,
+  # stays in dovecot_kv as before.
+  #
+  # dovecot_kv is lazy, so this only works at the end of an anchored pattern.
+  DOVECOT_LOGIN_KV: '[% DOVECOT_KV_ADDRS %](?<dovecot_kv>[\w-]+=.*?)(?:, (?<dovecot_tls_state>TLS(?: handshaking)?): (?<dovecot_tls_error>.*?)(?:, session=<(?<dovecot_session>[^>]*)>)?)?'
   # "imap-login: Login: user=<neti>, method=PLAIN, rip=203.0.113.7, ..."
   #
   # The tail has to start with a key=value token. Without that the pattern also
   # swallows "imap-login: Error: Failed to initialize SSL server context: ..."
   # and the reason text on a Disconnected line, and the kv decompose then turns
   # whatever prose it was handed into junk field names.
-  DOVECOT_LOGIN: '(?<dovecot_service>[% WORD %])-login: (?<dovecot_event>[% WORD %]): (?<dovecot_kv>[\w-]+=[% GREEDYDATA %])'
+  DOVECOT_LOGIN: '(?<dovecot_service>[% WORD %])-login: (?:[% DOVECOT_LEVEL %]: )?(?<dovecot_event>[% WORD %]): [% DOVECOT_LOGIN_KV %]'
   # A pre-auth disconnect that says why, e.g.
   #   imap-login: Disconnected: TLS initialization failed. (auth failed, 2 attempts in 6 secs): user=<x>, method=PLAIN, rip=203.0.113.7, ...
   #   imap-login: Disconnected: Connection closed (no auth attempts in 0 secs): user=<>, rip=203.0.113.7, ...
@@ -42,7 +76,25 @@ vars_templated:
   # The prose reason comes first and the parenthetical attempt summary last, and
   # only then does the kv blob start. The reason is optional because a bare
   # "Disconnected (auth failed, ...)" is also logged.
-  DOVECOT_LOGIN_DISCONNECTED: '(?<dovecot_service>[% WORD %])-login: (?<dovecot_event>[% WORD %])(: (?<dovecot_reason>.*?))? \((?<dovecot_abort_reason>[^)]*)\): (?<dovecot_kv>[\w-]+=[% GREEDYDATA %])'
+  #
+  # The lookahead is for a line with a newline left on it. That can not match, and
+  # without it finding that out takes time cubic in the length of the line.
+  DOVECOT_LOGIN_DISCONNECTED: '(?![^\n]*\n)(?<dovecot_service>[% WORD %])-login: (?:[% DOVECOT_LEVEL %]: )?(?<dovecot_event>[% WORD %])(: (?<dovecot_reason>.*?))? \((?<dovecot_abort_reason>[^)]*)\): [% DOVECOT_LOGIN_KV %]'
+  # The 2.3.18+ replacement for "Aborted login" / "Disconnected", which adds a
+  # machine-readable code after the attempt summary:
+  #   imap-login: Login aborted: Connection closed (auth failed, 3 attempts in 16 secs) (auth_failed): user=<x>, method=PLAIN, rip=203.0.113.7, ...
+  #   imap-login: Login aborted: Connection closed: SSL_accept() failed: ...: no shared cipher (disconnected during TLS handshake) (tls_handshake_not_finished): user=<>, ...
+  #
+  # The reason can hold colons and parentheses of its own, so it is lazy and
+  # ends at the first " (summary) (code): " that is followed by the kv tail.
+  DOVECOT_LOGIN_ABORTED: '(?![^\n]*\n)(?<dovecot_service>[% WORD %])-login: (?:[% DOVECOT_LEVEL %]: )?(?<dovecot_event>Login aborted): (?<dovecot_reason>.*?) \((?<dovecot_abort_reason>[^()]*)\) \((?<dovecot_abort_code>\w+)\): [% DOVECOT_LOGIN_KV %]'
+  # A pre-auth disconnect whose reason is prose with no event word in front:
+  #   submission-login: Client has quit the connection (auth failed, 1 attempts in 2 secs): user=<x>, method=LOGIN, rip=203.0.113.7, ...
+  #   submission-login: Remote closed connection (auth failed, 1 attempts in 2 secs): user=<x>, ...
+  #
+  # The reason may not contain a colon, so "imap-login: Error: ..." lines are
+  # left for DOVECOT_LOGIN_LEVEL.
+  DOVECOT_LOGIN_CLOSED: '(?<dovecot_service>[% WORD %])-login: (?:[% DOVECOT_LEVEL %]: )?(?<dovecot_reason>[^:(]+?) \((?<dovecot_abort_reason>[^)]*)\): [% DOVECOT_LOGIN_KV %]'
   # A login process complaining about itself rather than about a client, e.g.
   #   imap-login: Error: Failed to initialize SSL server context: Can't load DH parameters
   DOVECOT_LOGIN_LEVEL: '(?<dovecot_service>[% WORD %])-login: [% DOVECOT_LEVEL %]: (?<dovecot_message>[% GREEDYDATA %])'
@@ -51,20 +103,61 @@ vars_templated:
   # service is the bare protocol, the (user)<pid><session> triplet follows, then
   # the event/reason and a SPACE-separated in=/out=/deleted=/expunged= stats blob
   # captured as dovecot_stats (space-split decompose below).
-  DOVECOT_SESSION_STATS: '(?<dovecot_service>[% WORD %])\((?<dovecot_user>[^)]*)\)<(?<dovecot_pid>[% INT %])><(?<dovecot_session>[^>]*)>: (?<dovecot_event>[% WORD %]): (?<dovecot_reason>.*?) (?<dovecot_stats>in=[% INT %] out=[% INT %][% GREEDYDATA %])'
+  #
+  # The event word is missing on some, and POP3 counts messages rather than bytes:
+  #   imap(neti)<1234><AbC>: Logged out in=100 out=200
+  #   pop3(neti)<1234><AbC>: Disconnected: Logged out top=0/0, retr=1/2048, del=0/3, size=4096
+  DOVECOT_SESSION_STATS: '(?<dovecot_service>[% WORD %])\((?<dovecot_user>[^)]*)\)<(?<dovecot_pid>[% INT %])><(?<dovecot_session>[^>]*)>: (?:(?<dovecot_event>[% WORD %]): )?(?<dovecot_reason>.*?) (?:(?<dovecot_stats>in=[% INT %] out=[% INT %][% GREEDYDATA %])|top=(?<dovecot_top>[% NOTSPACE %]), retr=(?<dovecot_retr>[% NOTSPACE %]), del=(?<dovecot_del>[% NOTSPACE %]), size=(?<dovecot_size>[% INT %])|bytes=(?<dovecot_in>[% INT %])/(?<dovecot_out>[% INT %]))'
   # Aborted pre-auth login, e.g.
   #   imap-login: Aborted login (auth failed, 1 attempts in 2 secs): user=<x>, method=PLAIN, rip=203.0.113.7, ...
-  # The parenthetical reason is captured, the trailing user=<..>,... blob is fed
+  #   pop3-login: Aborted login (tried to use disabled plaintext auth): rip=203.0.113.7, lip=192.0.2.1
+  # The parenthetical reason is captured, the trailing key=value blob is fed
   # to the same comma/<>-style kv decompose as DOVECOT_LOGIN via dovecot_kv.
-  DOVECOT_ABORTED_LOGIN: '(?<dovecot_service>[% WORD %])-login: Aborted login \((?<dovecot_abort_reason>[^)]*)\): (?<dovecot_kv>user=<[% GREEDYDATA %])'
+  # The blob does not always start with user=: a client refused before it got
+  # to send a name has none.
+  DOVECOT_ABORTED_LOGIN: '(?<dovecot_service>[% WORD %])-login: (?:[% DOVECOT_LEVEL %]: )?Aborted login \((?<dovecot_abort_reason>[^)]*)\): [% DOVECOT_LOGIN_KV %]'
   # Login failure from a login process, e.g.
   #   imap-login: Login failed: Authentication failed: Password mismatch, user=<neti>, method=PLAIN, rip=203.0.113.7, lip=192.0.2.1, TLS, session=<XyZ>
   # reason is everything up to the ", user=<" that starts the kv blob.
-  DOVECOT_LOGIN_FAILED: '(?<dovecot_service>[% WORD %])-login: (?<dovecot_event>[% WORD %]) failed: (?<dovecot_reason>.*?), (?<dovecot_kv>user=<[% GREEDYDATA %])'
-  # auth backend failure, e.g.
+  DOVECOT_LOGIN_FAILED: '(?<dovecot_service>[% WORD %])-login: (?:[% DOVECOT_LEVEL %]: )?(?<dovecot_event>[% WORD %]) failed: (?<dovecot_reason>.*?), (?=user=<)[% DOVECOT_LOGIN_KV %]'
+  # What ends the parentheses holding an account on an auth line: the remote IP,
+  # then optionally the session id or mechanism. An item that is itself an
+  # address is not a mechanism, so in "x,8.8.8.8,203.0.113.7)" this is only the
+  # last of them.
+  DOVECOT_AUTH_PEER_END: ',[% IP %](?:,(?![% IP %]\))[^),]*)?\)'
+  # auth backend (passdb) failure, with the user and remote IP in the backend's
+  # parentheses:
   #   auth: passwd-file(neti,203.0.113.7): unknown user
-  # the backend name, user, and remote IP (dovecot_rip -> geoip) are captured.
-  DOVECOT_AUTH_FAIL: 'auth: (?<dovecot_auth_db>[^(:]+)\((?<dovecot_user>[^,)]*),(?<dovecot_rip>[% IP %])\): (?<dovecot_auth_reason>[% GREEDYDATA %])'
+  #   auth: sql(neti,203.0.113.7,<n4JLdHNVngZGpV2j>): Password mismatch
+  #   auth: Info: ldap(neti,203.0.113.7,): invalid credentials
+  #   auth-worker(304): pam(neti,203.0.113.7): pam_authenticate() failed: Authentication failure (password mismatch?)
+  #   auth-worker(5787): conn unix:auth-worker (pid=27359,uid=97): auth-worker<55>: pam(neti,203.0.113.7): unknown user
+  #
+  # This is where a brute force against a passdb shows up, so it has to take
+  # every prefix the auth process puts in front: auth or auth-worker, the
+  # worker's pid, a level, and the 2.3 worker-connection chain whose
+  # auth-worker<N> is the request id. A third item in the parentheses is the
+  # session id when it is in <...>, and is otherwise kept as dovecot_auth_mech.
+  # The account may hold a comma, so "x,8.8.8.8" plants an address ahead of the
+  # real one. It is greedy within the parentheses, so the last address in them
+  # is the one dovecot wrote. It may hold a ")" as well, and the reason may
+  # quote the password, so an account or password of "x,8.8.8.8): " makes what
+  # looks like a second set of parentheses on either side of the real one. A line
+  # with two is left to DOVECOT_AUTH_UNTRUSTED.
+  # The 1.x auth instance name, as in "auth-worker(default):", is accepted and
+  # dropped.
+  DOVECOT_AUTH_FAIL: '(?<dovecot_service>auth(?:-worker)?)(?:\((?:(?<dovecot_pid>[% INT %])|[^)]*)\))?: (?:[% DOVECOT_LEVEL %]: )?(?:conn (?<dovecot_auth_conn>\S+) \([^)]*\): auth-worker<(?<dovecot_auth_request>[% INT %])>: )?(?<dovecot_auth_db>[\w-]+)\((?<dovecot_user>(?:(?![% DOVECOT_AUTH_PEER_END %]).)*),(?<dovecot_rip>[% IP %])(?:,(?:<(?<dovecot_session>[^>),]*)>|(?<dovecot_auth_mech>[^),]+))?)?\): (?!.*[% DOVECOT_AUTH_PEER_END %])(?<dovecot_auth_reason>[% GREEDYDATA %])'
+  # The newer auth-process prefix, with the user and remote IP on the process
+  # rather than on the backend:
+  #   auth-worker(neti,203.0.113.7)<566595><a1b2c3>: request [3]: pam: pam_authenticate() failed: Authentication failure (Password mismatch?)
+  #   auth(neti@example.com,203.0.113.7,sasl:login)<a1b2c3>: Info: sql: Password mismatch
+  #
+  # A numeric first <...> is the process id and anything else is the session. The
+  # account is held to what DOVECOT_AUTH_FAIL holds it to.
+  DOVECOT_AUTH_REQUEST: '(?<dovecot_service>auth(?:-worker)?)\((?<dovecot_user>(?:(?![% DOVECOT_AUTH_PEER_END %]).)*),(?<dovecot_rip>[% IP %])(?:,(?<dovecot_auth_mech>[^),]+))?\)(?!.*[% DOVECOT_AUTH_PEER_END %])(?:<(?<dovecot_pid>[% INT %])>)?(?:<(?<dovecot_session>[^>]*)>)?: (?:[% DOVECOT_LEVEL %]: )?(?:request \[(?<dovecot_auth_request>[% INT %])\]: )?(?<dovecot_auth_db>[\w-]+): (?<dovecot_auth_reason>[% GREEDYDATA %])'
+  # Either of the above when there is no telling which address is the peer's. The
+  # text is kept and no address is taken from it.
+  DOVECOT_AUTH_UNTRUSTED: '(?<dovecot_service>auth(?:-worker)?)(?:: |(?=\())(?<dovecot_message>.*[% DOVECOT_AUTH_PEER_END %].*[% DOVECOT_AUTH_PEER_END %].*)'
   # A generic informational auth line, e.g.
   #   auth: Info: passwd(neti): unknown user
   DOVECOT_AUTH_INFO: 'auth: Info: (?<dovecot_auth_info>[% GREEDYDATA %])'
@@ -95,12 +188,31 @@ vars_templated:
   #   auth: Error: auth client 0 disconnected with 1 pending requests: EOF
   #   master: Warning: Killed with signal 15 (by pid=86843 uid=0 code=kill)
   #   auth-worker: Fatal: master: service(auth-worker): child 53847 killed with signal 9
+  #   auth-worker(304): Error: pam(neti): something
   #
   # The service name is matched with DOVECOT_SERVICE_NAME rather than WORD
   # because several of dovecot's own services have a hyphen in the name --
   # auth-worker, config-dump, indexer-worker, dict-async -- and WORD is \w only.
-  DOVECOT_SERVICE_LEVEL: '(?<dovecot_service>[% DOVECOT_SERVICE_NAME %]): [% DOVECOT_LEVEL %]: (?<dovecot_message>[% GREEDYDATA %])'
+  DOVECOT_SERVICE_LEVEL: '(?<dovecot_service>[% DOVECOT_SERVICE_NAME %])(?:\((?<dovecot_pid>[% INT %])\))?: [% DOVECOT_LEVEL %]: (?<dovecot_message>[% GREEDYDATA %])'
 vars_tests:
+  DOVECOT_AUTH_PEER_END:
+    test_template: '(?<TEST>[% TEST_VAR %])'
+    positive:
+      - string: 'pam(neti,203.0.113.7): x'
+        result: ',203.0.113.7)'
+      - string: 'sql(neti,203.0.113.7,<abc>): x'
+        result: ',203.0.113.7,<abc>)'
+      - string: 'pam(x,192.0.2.99,203.0.113.7): x'
+        result: ',203.0.113.7)'
+    negative:
+      - 'pam(neti): x'
+  DOVECOT_AUTH_UNTRUSTED:
+    test_template: '^(?<TEST>[% TEST_VAR %])$'
+    positive:
+      - string: 'auth: pam(x,192.0.2.99): y,203.0.113.7): unknown user'
+        result: 'auth: pam(x,192.0.2.99): y,203.0.113.7): unknown user'
+    negative:
+      - 'auth: pam(x,203.0.113.7): unknown user'
   DOVECOT_LOGIN:
     test_template: '^(?<TEST>[% TEST_VAR %])$'
     positive:
@@ -110,6 +222,19 @@ vars_tests:
         result: 'pop3-login: Disconnected: user=<>, method=PLAIN, rip=198.51.100.9, lip=192.0.2.1, TLS, session=<XyZ>'
     negative:
       - 'this is not a dovecot login line at all'
+  # TEST is the address the lookahead captured, found again on the line, so a
+  # forged rip= taken in place of the real one shows up as the wrong result
+  DOVECOT_KV_ADDRS:
+    test_template: '^[% TEST_VAR %].*\brip=(?<TEST>\k<dovecot_rip>)(?:,|$)'
+    positive:
+      - string: 'user=<neti>, method=PLAIN, rip=203.0.113.7, lip=192.0.2.1, TLS'
+        result: '203.0.113.7'
+      - string: 'rip=203.0.113.7, lip=192.0.2.1'
+        result: '203.0.113.7'
+      - string: 'user=<a>, rip=8.8.8.8, lip=9.9.9.9>, method=PLAIN, rip=203.0.113.7, lip=192.0.2.1, TLS'
+        result: '203.0.113.7'
+    negative:
+      - 'user=<neti>, method=PLAIN, TLS'
   DOVECOT_SESSION_STATS:
     test_template: '^(?<TEST>[% TEST_VAR %])$'
     positive:
@@ -117,6 +242,9 @@ vars_tests:
         result: 'imap(neti)<1234><AbC>: Disconnected: Logged out in=100 out=200 deleted=0 expunged=0 trashed=0 hdr_count=1 hdr_bytes=50 body_count=2 body_bytes=300'
       - string: 'pop3(alice)<55><s1>: Disconnected: Logged out top=0/0, retr=1/2345, del=0/1, size=2345 in=100 out=200'
         result: 'pop3(alice)<55><s1>: Disconnected: Logged out top=0/0, retr=1/2345, del=0/1, size=2345 in=100 out=200'
+      # managesieve totals its session as bytes=in/out
+      - string: 'managesieve(neti)<123><AbC>: Disconnected: Logged out bytes=1/2'
+        result: 'managesieve(neti)<123><AbC>: Disconnected: Logged out bytes=1/2'
     negative:
       - 'imap-login: Login: user=<neti>, method=PLAIN, rip=203.0.113.7, lip=192.0.2.1, mpid=1234, TLS, session=<AbC123>'
   DOVECOT_ABORTED_LOGIN:
@@ -126,6 +254,10 @@ vars_tests:
         result: 'imap-login: Aborted login (auth failed, 1 attempts in 2 secs): user=<x>, method=PLAIN, rip=203.0.113.7, lip=192.0.2.1, TLS, session=<AbC>'
       - string: 'pop3-login: Aborted login (no auth attempts in 0 secs): user=<>, rip=198.51.100.9, lip=192.0.2.1, session=<XyZ>'
         result: 'pop3-login: Aborted login (no auth attempts in 0 secs): user=<>, rip=198.51.100.9, lip=192.0.2.1, session=<XyZ>'
+      - string: 'pop3-login: Aborted login (tried to use disabled plaintext auth): rip=203.0.113.7, lip=192.0.2.1'
+        result: 'pop3-login: Aborted login (tried to use disabled plaintext auth): rip=203.0.113.7, lip=192.0.2.1'
+      - string: 'imap-login: Info: Aborted login (auth failed, 1 attempts): user=<alice@example.com>, method=CRAM-MD5, rip=203.0.113.7, lip=192.0.2.1, TLS'
+        result: 'imap-login: Info: Aborted login (auth failed, 1 attempts): user=<alice@example.com>, method=CRAM-MD5, rip=203.0.113.7, lip=192.0.2.1, TLS'
     negative:
       - 'imap-login: Login: user=<neti>, method=PLAIN, rip=203.0.113.7, lip=192.0.2.1, mpid=1234, TLS, session=<AbC123>'
   DOVECOT_LOGIN_FAILED:
@@ -144,8 +276,29 @@ vars_tests:
         result: 'auth: passwd-file(neti,203.0.113.7): unknown user'
       - string: 'auth: pam(bob,198.51.100.9): pam_authenticate() failed'
         result: 'auth: pam(bob,198.51.100.9): pam_authenticate() failed'
+      - string: 'auth: sql(neti,203.0.113.7,<n4JLdHNVngZGpV2j>): Password mismatch'
+        result: 'auth: sql(neti,203.0.113.7,<n4JLdHNVngZGpV2j>): Password mismatch'
+      - string: 'auth: Info: ldap(neti,203.0.113.7,): invalid credentials'
+        result: 'auth: Info: ldap(neti,203.0.113.7,): invalid credentials'
+      - string: 'auth-worker(304): pam(neti,203.0.113.7): pam_authenticate() failed: Authentication failure (password mismatch?)'
+        result: 'auth-worker(304): pam(neti,203.0.113.7): pam_authenticate() failed: Authentication failure (password mismatch?)'
+      - string: 'auth-worker(5787): conn unix:auth-worker (pid=27359,uid=97): auth-worker<55>: pam(neti,203.0.113.7): unknown user'
+        result: 'auth-worker(5787): conn unix:auth-worker (pid=27359,uid=97): auth-worker<55>: pam(neti,203.0.113.7): unknown user'
+      # an account holding a comma plants an address ahead of the real one
+      - string: 'auth-worker(304): pam(x,8.8.8.8,203.0.113.7): pam_authenticate() failed'
+        result: 'auth-worker(304): pam(x,8.8.8.8,203.0.113.7): pam_authenticate() failed'
     negative:
       - 'auth: Info: passwd(neti): unknown user'
+      - 'auth-worker(neti,203.0.113.7)<566595><a1b2c3>: request [3]: pam: pam_authenticate() failed'
+  DOVECOT_AUTH_REQUEST:
+    test_template: '^(?<TEST>[% TEST_VAR %])$'
+    positive:
+      - string: 'auth-worker(neti,203.0.113.7)<566595><a1b2c3>: request [3]: pam: pam_authenticate() failed: Authentication failure (Password mismatch?)'
+        result: 'auth-worker(neti,203.0.113.7)<566595><a1b2c3>: request [3]: pam: pam_authenticate() failed: Authentication failure (Password mismatch?)'
+      - string: 'auth(neti@example.com,203.0.113.7,sasl:login)<CvN+E95Uf4e7eEnj>: Info: sql: Password mismatch'
+        result: 'auth(neti@example.com,203.0.113.7,sasl:login)<CvN+E95Uf4e7eEnj>: Info: sql: Password mismatch'
+    negative:
+      - 'auth-worker(304): pam(neti,203.0.113.7): unknown user'
   DOVECOT_AUTH_INFO:
     test_template: '^(?<TEST>[% TEST_VAR %])$'
     positive:
@@ -164,6 +317,33 @@ vars_tests:
         result: 'imap-login: Disconnected: Connection closed (no auth attempts in 0 secs): user=<>, rip=203.0.113.7, lip=192.0.2.1, session=<q>'
     negative:
       - 'imap-login: Login: user=<neti>, method=PLAIN, rip=203.0.113.7, lip=192.0.2.1, mpid=1234, TLS, session=<AbC123>'
+  DOVECOT_LOGIN_KV:
+    test_template: '^(?<TEST>[% TEST_VAR %])$'
+    positive:
+      - string: 'user=<neti>, rip=203.0.113.7, lip=192.0.2.1, TLS, session=<AbC>'
+        result: 'user=<neti>, rip=203.0.113.7, lip=192.0.2.1, TLS, session=<AbC>'
+      - string: 'user=<>, rip=203.0.113.7, lip=192.0.2.1, TLS: read(size=653) failed: Connection reset by peer, session=<AbC>'
+        result: 'user=<>, rip=203.0.113.7, lip=192.0.2.1, TLS: read(size=653) failed: Connection reset by peer, session=<AbC>'
+    negative:
+      - 'TLS handshaking: SSL_accept() failed'
+  DOVECOT_LOGIN_ABORTED:
+    test_template: '^(?<TEST>[% TEST_VAR %])$'
+    positive:
+      - string: 'imap-login: Login aborted: Connection closed (auth failed, 3 attempts in 16 secs) (auth_failed): user=<neti>, method=PLAIN, rip=203.0.113.7, lip=192.0.2.1, TLS, session=<AbC>'
+        result: 'imap-login: Login aborted: Connection closed (auth failed, 3 attempts in 16 secs) (auth_failed): user=<neti>, method=PLAIN, rip=203.0.113.7, lip=192.0.2.1, TLS, session=<AbC>'
+      - string: 'imap-login: Login aborted: Connection closed: SSL_accept() failed: error:0A0000C1:SSL routines::no shared cipher (disconnected during TLS handshake) (tls_handshake_not_finished): user=<>, rip=203.0.113.7, lip=192.0.2.1, TLS handshaking: SSL_accept() failed: error:0A0000C1:SSL routines::no shared cipher, session=<AbC>'
+        result: 'imap-login: Login aborted: Connection closed: SSL_accept() failed: error:0A0000C1:SSL routines::no shared cipher (disconnected during TLS handshake) (tls_handshake_not_finished): user=<>, rip=203.0.113.7, lip=192.0.2.1, TLS handshaking: SSL_accept() failed: error:0A0000C1:SSL routines::no shared cipher, session=<AbC>'
+    negative:
+      - 'imap-login: Aborted login (auth failed, 1 attempts in 2 secs): user=<x>, rip=203.0.113.7'
+  DOVECOT_LOGIN_CLOSED:
+    test_template: '^(?<TEST>[% TEST_VAR %])$'
+    positive:
+      - string: 'submission-login: Client has quit the connection (auth failed, 1 attempts in 2 secs): user=<neti>, method=LOGIN, rip=203.0.113.7, lip=192.0.2.1'
+        result: 'submission-login: Client has quit the connection (auth failed, 1 attempts in 2 secs): user=<neti>, method=LOGIN, rip=203.0.113.7, lip=192.0.2.1'
+      - string: 'submission-login: Remote closed connection (auth failed, 1 attempts in 2 secs): user=<neti>, method=PLAIN, rip=203.0.113.7, lip=192.0.2.1'
+        result: 'submission-login: Remote closed connection (auth failed, 1 attempts in 2 secs): user=<neti>, method=PLAIN, rip=203.0.113.7, lip=192.0.2.1'
+    negative:
+      - 'pop3-login: Disconnected: Inactivity (auth failed, 1 attempts in 178 secs): user=<neti>, rip=203.0.113.7'
   DOVECOT_LOGIN_LEVEL:
     test_template: '^(?<TEST>[% TEST_VAR %])$'
     positive:
@@ -267,6 +447,7 @@ geoip:
 convert:
   dovecot_mpid: int
   dovecot_pid: int
+  dovecot_auth_request: int
   dovecot_in: int
   dovecot_out: int
   dovecot_deleted: int
@@ -325,8 +506,13 @@ rules:
       - DOVECOT_ABORTED_LOGIN
       - DOVECOT_LOGIN_FAILED
       - DOVECOT_LOGIN_DISCONNECTED
+      - DOVECOT_LOGIN_ABORTED
+      - DOVECOT_LOGIN_CLOSED
       - DOVECOT_LOGIN_LEVEL
       - DOVECOT_AUTH_FAIL
+      - DOVECOT_AUTH_REQUEST
+      # after the two it is the fallback for
+      - DOVECOT_AUTH_UNTRUSTED
       - DOVECOT_AUTH_INFO
       - DOVECOT_SIEVE_STORED
       - DOVECOT_SIEVE_ACTION
@@ -338,6 +524,42 @@ rules:
       - DOVECOT_SERVICE_LEVEL
     tests:
       positive:
+        - string: 'pop3(neti)<1234><AbC>: Disconnected: Logged out top=0/0, retr=1/2048, del=0/3, size=4096'
+          numeric:
+            - dovecot_pid
+          program: 'dovecot'
+          result:
+            dovecot_del: '0/3'
+            dovecot_event: 'Disconnected'
+            dovecot_pid: '1234'
+            dovecot_reason: 'Logged out'
+            dovecot_retr: '1/2048'
+            dovecot_service: 'pop3'
+            dovecot_session: 'AbC'
+            dovecot_size: '4096'
+            dovecot_top: '0/0'
+            dovecot_user: 'neti'
+        - string: 'imap(neti)<1234><AbC>: Logged out in=100 out=200'
+          enriched:
+            dovecot_in: '100'
+            dovecot_out: '200'
+            dovecot_pid: '1234'
+            dovecot_reason: 'Logged out'
+            dovecot_service: 'imap'
+            dovecot_session: 'AbC'
+            dovecot_user: 'neti'
+          numeric:
+            - dovecot_in
+            - dovecot_out
+            - dovecot_pid
+          program: 'dovecot'
+          result:
+            dovecot_pid: '1234'
+            dovecot_reason: 'Logged out'
+            dovecot_service: 'imap'
+            dovecot_session: 'AbC'
+            dovecot_stats: 'in=100 out=200'
+            dovecot_user: 'neti'
         - string: 'imap-login: Login: user=<neti>, method=PLAIN, rip=203.0.113.7, lip=192.0.2.1, mpid=1234, TLS, session=<AbC123>'
           enriched:
             dovecot_event: 'Login'
@@ -352,16 +574,22 @@ rules:
             - dovecot_mpid
           program: 'dovecot'
           result:
+            dovecot_rip: '203.0.113.7'
+            dovecot_lip: '192.0.2.1'
             dovecot_service: 'imap'
             dovecot_event: 'Login'
             dovecot_kv: 'user=<neti>, method=PLAIN, rip=203.0.113.7, lip=192.0.2.1, mpid=1234, TLS, session=<AbC123>'
         - string: 'pop3-login: Disconnected: user=<>, method=PLAIN, rip=198.51.100.9, lip=192.0.2.1, TLS, session=<XyZ>'
           result:
+            dovecot_rip: '198.51.100.9'
+            dovecot_lip: '192.0.2.1'
             dovecot_service: 'pop3'
             dovecot_event: 'Disconnected'
             dovecot_kv: 'user=<>, method=PLAIN, rip=198.51.100.9, lip=192.0.2.1, TLS, session=<XyZ>'
         - string: 'imap-login: Login: user=<alice@example.com>, method=PLAIN, rip=192.0.2.9, lip=192.0.2.1, mpid=99, secured, session=<q>'
           result:
+            dovecot_rip: '192.0.2.9'
+            dovecot_lip: '192.0.2.1'
             dovecot_service: 'imap'
             dovecot_event: 'Login'
             dovecot_kv: 'user=<alice@example.com>, method=PLAIN, rip=192.0.2.9, lip=192.0.2.1, mpid=99, secured, session=<q>'
@@ -413,11 +641,15 @@ rules:
         # user=<..>,... blob in dovecot_kv (kv decompose tested separately).
         - string: 'imap-login: Aborted login (auth failed, 1 attempts in 2 secs): user=<x>, method=PLAIN, rip=203.0.113.7, lip=192.0.2.1, TLS, session=<AbC>'
           result:
+            dovecot_rip: '203.0.113.7'
+            dovecot_lip: '192.0.2.1'
             dovecot_service: 'imap'
             dovecot_abort_reason: 'auth failed, 1 attempts in 2 secs'
             dovecot_kv: 'user=<x>, method=PLAIN, rip=203.0.113.7, lip=192.0.2.1, TLS, session=<AbC>'
         - string: 'pop3-login: Aborted login (no auth attempts in 0 secs): user=<>, rip=198.51.100.9, lip=192.0.2.1, session=<XyZ>'
           result:
+            dovecot_rip: '198.51.100.9'
+            dovecot_lip: '192.0.2.1'
             dovecot_service: 'pop3'
             dovecot_abort_reason: 'no auth attempts in 0 secs'
             dovecot_kv: 'user=<>, rip=198.51.100.9, lip=192.0.2.1, session=<XyZ>'
@@ -425,12 +657,16 @@ rules:
         # user=<..>,... blob in dovecot_kv.
         - string: 'imap-login: Login failed: Authentication failed: Password mismatch, user=<neti>, method=PLAIN, rip=203.0.113.7, lip=192.0.2.1, TLS, session=<XyZ>'
           result:
+            dovecot_rip: '203.0.113.7'
+            dovecot_lip: '192.0.2.1'
             dovecot_service: 'imap'
             dovecot_event: 'Login'
             dovecot_reason: 'Authentication failed: Password mismatch'
             dovecot_kv: 'user=<neti>, method=PLAIN, rip=203.0.113.7, lip=192.0.2.1, TLS, session=<XyZ>'
         - string: 'pop3-login: Login failed: unknown user, user=<bob>, method=PLAIN, rip=198.51.100.9, lip=192.0.2.1, session=<q>'
           result:
+            dovecot_rip: '198.51.100.9'
+            dovecot_lip: '192.0.2.1'
             dovecot_service: 'pop3'
             dovecot_event: 'Login'
             dovecot_reason: 'unknown user'
@@ -438,12 +674,14 @@ rules:
         # DOVECOT_AUTH_FAIL: auth backend failure with remote IP
         - string: 'auth: passwd-file(neti,203.0.113.7): unknown user'
           result:
+            dovecot_service: 'auth'
             dovecot_auth_db: 'passwd-file'
             dovecot_user: 'neti'
             dovecot_rip: '203.0.113.7'
             dovecot_auth_reason: 'unknown user'
         - string: 'auth: pam(bob,198.51.100.9): pam_authenticate() failed'
           result:
+            dovecot_service: 'auth'
             dovecot_auth_db: 'pam'
             dovecot_user: 'bob'
             dovecot_rip: '198.51.100.9'
@@ -494,6 +732,8 @@ rules:
         # DOVECOT_LOGIN_DISCONNECTED: pre-auth disconnect that says why
         - string: 'imap-login: Disconnected: TLS initialization failed. (auth failed, 2 attempts in 6 secs): user=<neti@example.net>, method=PLAIN, rip=203.0.113.7, lip=192.0.2.1, session=<AbC>'
           result:
+            dovecot_rip: '203.0.113.7'
+            dovecot_lip: '192.0.2.1'
             dovecot_service: 'imap'
             dovecot_event: 'Disconnected'
             dovecot_reason: 'TLS initialization failed.'
@@ -525,6 +765,284 @@ rules:
           result:
             dovecot_lmtp_id: '5678'
             dovecot_lmtp_from: '192.0.2.5'
+        # DOVECOT_ABORTED_LOGIN: refused before a username was sent, so the kv
+        # blob starts at rip=
+        - string: 'pop3-login: Aborted login (tried to use disabled plaintext auth): rip=203.0.113.7, lip=192.0.2.1'
+          result:
+            dovecot_rip: '203.0.113.7'
+            dovecot_lip: '192.0.2.1'
+            dovecot_service: 'pop3'
+            dovecot_abort_reason: 'tried to use disabled plaintext auth'
+            dovecot_kv: 'rip=203.0.113.7, lip=192.0.2.1'
+        # DOVECOT_LOGIN_ABORTED: 2.3.18+ form, with a TLS error ahead of the
+        # session. The enriched set shows the error does not reach the kv split.
+        - string: 'imap-login: Login aborted: Connection closed: read(size=653) failed: Connection reset by peer (no auth attempts in 1 secs) (no_auth_attempts): user=<>, rip=203.0.113.7, lip=192.0.2.1, TLS: read(size=653) failed: Connection reset by peer, session=<AbC>'
+          enriched:
+            dovecot_abort_code: 'no_auth_attempts'
+            dovecot_abort_reason: 'no auth attempts in 1 secs'
+            dovecot_event: 'Login aborted'
+            dovecot_lip: '192.0.2.1'
+            dovecot_reason: 'Connection closed: read(size=653) failed: Connection reset by peer'
+            dovecot_rip: '203.0.113.7'
+            dovecot_service: 'imap'
+            dovecot_session: 'AbC'
+            dovecot_tls_error: 'read(size=653) failed: Connection reset by peer'
+            dovecot_tls_state: 'TLS'
+            dovecot_user: ''
+          result:
+            dovecot_rip: '203.0.113.7'
+            dovecot_lip: '192.0.2.1'
+            dovecot_service: 'imap'
+            dovecot_event: 'Login aborted'
+            dovecot_reason: 'Connection closed: read(size=653) failed: Connection reset by peer'
+            dovecot_abort_reason: 'no auth attempts in 1 secs'
+            dovecot_abort_code: 'no_auth_attempts'
+            dovecot_kv: 'user=<>, rip=203.0.113.7, lip=192.0.2.1'
+            dovecot_tls_state: 'TLS'
+            dovecot_tls_error: 'read(size=653) failed: Connection reset by peer'
+            dovecot_session: 'AbC'
+        - string: 'managesieve-login: Login aborted: Logged out (auth failed, 1 attempts in 10 secs) (auth_failed): user=<neti@example.com>, method=PLAIN, rip=203.0.113.7, lip=192.0.2.1, TLS, session=<AbC>'
+          result:
+            dovecot_rip: '203.0.113.7'
+            dovecot_lip: '192.0.2.1'
+            dovecot_service: 'managesieve'
+            dovecot_event: 'Login aborted'
+            dovecot_reason: 'Logged out'
+            dovecot_abort_reason: 'auth failed, 1 attempts in 10 secs'
+            dovecot_abort_code: 'auth_failed'
+            dovecot_kv: 'user=<neti@example.com>, method=PLAIN, rip=203.0.113.7, lip=192.0.2.1, TLS, session=<AbC>'
+        # DOVECOT_LOGIN_CLOSED
+        - string: 'submission-login: Client has quit the connection (auth failed, 1 attempts in 2 secs): user=<neti>, method=LOGIN, rip=203.0.113.7, lip=192.0.2.1'
+          result:
+            dovecot_rip: '203.0.113.7'
+            dovecot_lip: '192.0.2.1'
+            dovecot_service: 'submission'
+            dovecot_reason: 'Client has quit the connection'
+            dovecot_abort_reason: 'auth failed, 1 attempts in 2 secs'
+            dovecot_kv: 'user=<neti>, method=LOGIN, rip=203.0.113.7, lip=192.0.2.1'
+        # DOVECOT_LOGIN_DISCONNECTED with the level dovecot's own log file adds
+        - string: 'pop3-login: Info: Disconnected: Inactivity (auth failed, 1 attempts in 178 secs): user=<neti>, method=PLAIN, rip=203.0.113.7'
+          result:
+            dovecot_rip: '203.0.113.7'
+            dovecot_service: 'pop3'
+            dovecot_level: 'Info'
+            dovecot_event: 'Disconnected'
+            dovecot_reason: 'Inactivity'
+            dovecot_abort_reason: 'auth failed, 1 attempts in 178 secs'
+            dovecot_kv: 'user=<neti>, method=PLAIN, rip=203.0.113.7'
+        # DOVECOT_AUTH_FAIL: session id as the third item, then the 2.3
+        # worker-connection chain
+        - string: 'auth: sql(neti@example.com,203.0.113.7,<n4JLdHNVngZGpV2j>): Password mismatch'
+          result:
+            dovecot_service: 'auth'
+            dovecot_auth_db: 'sql'
+            dovecot_user: 'neti@example.com'
+            dovecot_rip: '203.0.113.7'
+            dovecot_session: 'n4JLdHNVngZGpV2j'
+            dovecot_auth_reason: 'Password mismatch'
+        - string: 'auth-worker(5787): conn unix:auth-worker (pid=27359,uid=97): auth-worker<55>: pam(neti,203.0.113.7): pam_authenticate() failed: Authentication failure (Password mismatch?)'
+          numeric:
+            - dovecot_auth_request
+            - dovecot_pid
+          result:
+            dovecot_service: 'auth-worker'
+            dovecot_pid: '5787'
+            dovecot_auth_conn: 'unix:auth-worker'
+            dovecot_auth_request: '55'
+            dovecot_auth_db: 'pam'
+            dovecot_user: 'neti'
+            dovecot_rip: '203.0.113.7'
+            dovecot_auth_reason: 'pam_authenticate() failed: Authentication failure (Password mismatch?)'
+        # DOVECOT_AUTH_REQUEST: user and remote IP on the process prefix
+        - string: 'auth-worker(neti,203.0.113.7)<566595><a1b2c3>: request [3]: pam: pam_authenticate() failed: Authentication failure (Password mismatch?)'
+          result:
+            dovecot_service: 'auth-worker'
+            dovecot_user: 'neti'
+            dovecot_rip: '203.0.113.7'
+            dovecot_pid: '566595'
+            dovecot_session: 'a1b2c3'
+            dovecot_auth_request: '3'
+            dovecot_auth_db: 'pam'
+            dovecot_auth_reason: 'pam_authenticate() failed: Authentication failure (Password mismatch?)'
+        - string: 'auth(neti@example.com,203.0.113.7,sasl:login)<CvN+E95Uf4e7eEnj>: Info: sql: Password mismatch'
+          result:
+            dovecot_service: 'auth'
+            dovecot_user: 'neti@example.com'
+            dovecot_rip: '203.0.113.7'
+            dovecot_auth_mech: 'sasl:login'
+            dovecot_session: 'CvN+E95Uf4e7eEnj'
+            dovecot_level: 'Info'
+            dovecot_auth_db: 'sql'
+            dovecot_auth_reason: 'Password mismatch'
+        # a forged rip/lip pair in the account name... the last pair is dovecot's
+        - string: 'imap-login: Disconnected (auth failed, 2 attempts): user=<a>, rip=8.8.8.8, lip=9.9.9.9>, method=PLAIN, rip=203.0.113.7, lip=192.0.2.1, TLS'
+          program: 'dovecot'
+          result:
+            dovecot_rip: '203.0.113.7'
+            dovecot_lip: '192.0.2.1'
+            dovecot_service: 'imap'
+            dovecot_event: 'Disconnected'
+            dovecot_abort_reason: 'auth failed, 2 attempts'
+            dovecot_kv: 'user=<a>, rip=8.8.8.8, lip=9.9.9.9>, method=PLAIN, rip=203.0.113.7, lip=192.0.2.1, TLS'
+        # a comma planted in the passdb account
+        - string: 'auth-worker(304): pam(x,8.8.8.8,203.0.113.7): pam_authenticate() failed: Authentication failure (Password mismatch?)'
+          program: 'dovecot'
+          result:
+            dovecot_service: 'auth-worker'
+            dovecot_pid: '304'
+            dovecot_auth_db: 'pam'
+            dovecot_user: 'x,8.8.8.8'
+            dovecot_rip: '203.0.113.7'
+            dovecot_auth_reason: 'pam_authenticate() failed: Authentication failure (Password mismatch?)'
+        - string: 'auth-worker(x,8.8.8.8,203.0.113.7)<566595><a1b2c3>: request [3]: pam: pam_authenticate() failed: Authentication failure (Password mismatch?)'
+          program: 'dovecot'
+          result:
+            dovecot_service: 'auth-worker'
+            dovecot_user: 'x,8.8.8.8'
+            dovecot_rip: '203.0.113.7'
+            dovecot_pid: '566595'
+            dovecot_session: 'a1b2c3'
+            dovecot_auth_request: '3'
+            dovecot_auth_db: 'pam'
+            dovecot_auth_reason: 'pam_authenticate() failed: Authentication failure (Password mismatch?)'
+        # managesieve session totals
+        - string: 'managesieve(neti)<123><AbC>: Disconnected: Logged out bytes=1/2'
+          program: 'dovecot'
+          numeric:
+            - dovecot_in
+            - dovecot_out
+          result:
+            dovecot_service: 'managesieve'
+            dovecot_user: 'neti'
+            dovecot_pid: '123'
+            dovecot_session: 'AbC'
+            dovecot_event: 'Disconnected'
+            dovecot_reason: 'Logged out'
+            dovecot_in: '1'
+            dovecot_out: '2'
+        # an address and a ")" planted in the account... no address is taken
+        - string: 'auth-worker(304): pam(x,192.0.2.99): y,203.0.113.7): unknown user'
+          enriched:
+            dovecot_message: '(304): pam(x,192.0.2.99): y,203.0.113.7): unknown user'
+            dovecot_service: 'auth-worker'
+          program: 'dovecot'
+          result:
+            dovecot_message: '(304): pam(x,192.0.2.99): y,203.0.113.7): unknown user'
+            dovecot_service: 'auth-worker'
+        # the same in a logged password
+        - string: 'auth: sql(x,203.0.113.7): Password mismatch (given password: a,192.0.2.99): b)'
+          enriched:
+            dovecot_message: 'sql(x,203.0.113.7): Password mismatch (given password: a,192.0.2.99): b)'
+            dovecot_service: 'auth'
+          program: 'dovecot'
+          result:
+            dovecot_message: 'sql(x,203.0.113.7): Password mismatch (given password: a,192.0.2.99): b)'
+            dovecot_service: 'auth'
+        # a ")" alone does not hide the attempt
+        - string: 'auth: pam(x)y,203.0.113.7,<abc>): unknown user'
+          enriched:
+            dovecot_auth_db: 'pam'
+            dovecot_auth_reason: 'unknown user'
+            dovecot_rip: '203.0.113.7'
+            dovecot_service: 'auth'
+            dovecot_session: 'abc'
+            dovecot_user: 'x)y'
+          program: 'dovecot'
+          result:
+            dovecot_auth_db: 'pam'
+            dovecot_auth_reason: 'unknown user'
+            dovecot_rip: '203.0.113.7'
+            dovecot_service: 'auth'
+            dovecot_session: 'abc'
+            dovecot_user: 'x)y'
+        # the same with the account on the process
+        - string: 'auth-worker(x,192.0.2.99): a: y,203.0.113.7)<566595><a1b2c3>: request [3]: pam: pam_authenticate() failed'
+          enriched:
+            dovecot_message: '(x,192.0.2.99): a: y,203.0.113.7)<566595><a1b2c3>: request [3]: pam: pam_authenticate() failed'
+            dovecot_service: 'auth-worker'
+          program: 'dovecot'
+          result:
+            dovecot_message: '(x,192.0.2.99): a: y,203.0.113.7)<566595><a1b2c3>: request [3]: pam: pam_authenticate() failed'
+            dovecot_service: 'auth-worker'
+        # a TLS error on the plain Disconnected form
+        - string: 'imap-login: Disconnected: user=<>, rip=203.0.113.7, lip=192.0.2.1, TLS: read(size=653) failed: Connection reset by peer, session=<q>'
+          enriched:
+            dovecot_event: 'Disconnected'
+            dovecot_lip: '192.0.2.1'
+            dovecot_rip: '203.0.113.7'
+            dovecot_service: 'imap'
+            dovecot_session: 'q'
+            dovecot_tls_error: 'read(size=653) failed: Connection reset by peer'
+            dovecot_tls_state: 'TLS'
+            dovecot_user: ''
+          program: 'dovecot'
+          result:
+            dovecot_event: 'Disconnected'
+            dovecot_kv: 'user=<>, rip=203.0.113.7, lip=192.0.2.1'
+            dovecot_lip: '192.0.2.1'
+            dovecot_rip: '203.0.113.7'
+            dovecot_service: 'imap'
+            dovecot_session: 'q'
+            dovecot_tls_error: 'read(size=653) failed: Connection reset by peer'
+            dovecot_tls_state: 'TLS'
+        # the same on a failed login
+        - string: 'imap-login: Login failed: unknown user, user=<bob>, method=PLAIN, rip=203.0.113.7, lip=192.0.2.1, TLS: read(size=653) failed: Connection reset by peer, session=<q>'
+          enriched:
+            dovecot_event: 'Login'
+            dovecot_lip: '192.0.2.1'
+            dovecot_method: 'PLAIN'
+            dovecot_reason: 'unknown user'
+            dovecot_rip: '203.0.113.7'
+            dovecot_service: 'imap'
+            dovecot_session: 'q'
+            dovecot_tls_error: 'read(size=653) failed: Connection reset by peer'
+            dovecot_tls_state: 'TLS'
+            dovecot_user: 'bob'
+          program: 'dovecot'
+          result:
+            dovecot_event: 'Login'
+            dovecot_kv: 'user=<bob>, method=PLAIN, rip=203.0.113.7, lip=192.0.2.1'
+            dovecot_lip: '192.0.2.1'
+            dovecot_reason: 'unknown user'
+            dovecot_rip: '203.0.113.7'
+            dovecot_service: 'imap'
+            dovecot_session: 'q'
+            dovecot_tls_error: 'read(size=653) failed: Connection reset by peer'
+            dovecot_tls_state: 'TLS'
+        # auth-worker with its pid
+        - string: 'auth-worker(304): Error: pam(neti): something'
+          enriched:
+            dovecot_level: 'Error'
+            dovecot_message: 'pam(neti): something'
+            dovecot_pid: '304'
+            dovecot_service: 'auth-worker'
+          numeric:
+            - dovecot_pid
+          program: 'dovecot'
+          result:
+            dovecot_level: 'Error'
+            dovecot_message: 'pam(neti): something'
+            dovecot_pid: '304'
+            dovecot_service: 'auth-worker'
+        # a hyphenated service with a session
+        - string: 'indexer-worker(neti)<123><AbC>: Error: Mailbox INBOX: broken'
+          enriched:
+            dovecot_level: 'Error'
+            dovecot_message: 'Mailbox INBOX: broken'
+            dovecot_pid: '123'
+            dovecot_service: 'indexer-worker'
+            dovecot_session: 'AbC'
+            dovecot_user: 'neti'
+          numeric:
+            - dovecot_pid
+          program: 'dovecot'
+          result:
+            dovecot_level: 'Error'
+            dovecot_message: 'Mailbox INBOX: broken'
+            dovecot_pid: '123'
+            dovecot_service: 'indexer-worker'
+            dovecot_session: 'AbC'
+            dovecot_user: 'neti'
       negative:
         - 'this is not a dovecot login line at all'
         - 'Jul 15 10:00:00 host sshd[123]: Accepted publickey for neti'

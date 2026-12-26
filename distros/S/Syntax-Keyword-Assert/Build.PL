@@ -24,7 +24,7 @@ my %args = (
 
     requires => {
         'XS::Parse::Keyword' => '0.36',
-        'perl' => '5.016000',
+        'perl' => 'v5.24.0',
     },
 
     recommends => {

@@ -27,6 +27,8 @@ the rules, and emits NDJSON. The extracted fields are nested under a key, 'enric
 Records that matched nothing pass through unchanged unless --drop-unmatched is given. A line
 that will not decode as JSON is warned about and passed through, so nothing is ever dropped
 silently.
+
+Each record is written out as soon as it is done, so this can sit on the end of a tail -f.
 ";
 } ## end sub description
 
@@ -46,6 +48,9 @@ sub execute {
 	my $json = JSON->new->utf8->canonical;
 	my $into = $opts->{'into'};
 
+	# flush per record, or output to a pipe would sit in the buffer until it fills
+	local $| = 1;
+
 	while ( defined( my $line = <STDIN> ) ) {
 		chomp($line);
 		next if ( $line eq '' );
@@ -53,6 +58,9 @@ sub execute {
 		# build the base record + the item handed to the munger
 		my ( $record, $item );
 		if ( $opts->{'raw'} ) {
+			# to characters, since the output is encoded as UTF-8 and bytes would
+			# be encoded a second time. A line that is not UTF-8 is left as it is
+			utf8::decode($line);
 			$record = { 'MESSAGE' => $line };
 			$item   = $line;
 		} else {

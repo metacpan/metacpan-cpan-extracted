@@ -19,14 +19,18 @@ includes:
 vars_templated:
   # "UDP: [192.0.2.5]:12345->[192.0.2.1]:161"
   #
-  # The local half after the arrow is optional: older Net-SNMP omitted it.
-  SNMPD_PEER: '(?<snmpd_transport>UDP|TCP|UDP6|TCP6): \[(?<snmpd_src_ip>[% IP %])\]:(?<snmpd_src_port>[% INT %])(?:->\[(?<snmpd_dst_ip>[% IP %])\]:(?<snmpd_dst_port>[% INT %]))?'
+  # The local half after the arrow is optional: older Net-SNMP omitted it. A v6 peer
+  # is "UDP/IPv6: [2001:db8::1]:12345", with a "%em0" on a link-local address.
+  SNMPD_PEER: '(?<snmpd_transport>(?:UDP|TCP)(?:6|/IPv6)?): \[(?<snmpd_src_ip>[% IP %])(?:%[^\]]*)?\]:(?<snmpd_src_port>[% INT %])(?:->\[(?<snmpd_dst_ip>[% IP %])(?:%[^\]]*)?\]:(?<snmpd_dst_port>[% INT %]))?'
   # "Connection from UDP: [192.0.2.5]:12345->[192.0.2.1]:161"
-  SNMPD_CONNECTION: 'Connection from [% SNMPD_PEER %](?: [% GREEDYDATA %])?'
+  # "Connection from UDP: [203.0.113.7]:12345->[192.0.2.1]:161 REFUSED"
+  #
+  # The second is a peer hosts.allow/hosts.deny turned away, and the one word is
+  # the only difference, so it is kept as snmpd_refusal.
+  SNMPD_CONNECTION: 'Connection from [% SNMPD_PEER %](?: (?<snmpd_refusal>REFUSED))?(?: [% GREEDYDATA %])?'
   # "Received SNMP packet(s) from UDP: [192.0.2.5]:12345->[192.0.2.1]:161"
   SNMPD_PACKET: 'Received SNMP packet\(s\) from [% SNMPD_PEER %](?: [% GREEDYDATA %])?'
-  # "Connection from UDP: [192.0.2.5]:12345->[192.0.2.1]:161" refused by the
-  # access control list:
+  # A request refused by snmpd's own access control:
   #   "refused (by com2sec) from UDP: [203.0.113.7]:12345"
   SNMPD_REFUSED: '(?<snmpd_refusal>refused[^:]*) from [% SNMPD_PEER %](?: [% GREEDYDATA %])?'
   # Anything else: startup, MIB loading, subagent problems, statfs complaints.
@@ -94,6 +98,25 @@ rules:
       - SNMPD_MESSAGE
     tests:
       positive:
+        - string: 'Connection from UDP/IPv6: [2001:db8::5]:12345->[2001:db8::1]:161'
+          numeric:
+            - snmpd_dst_port
+            - snmpd_src_port
+          program: 'snmpd'
+          result:
+            snmpd_dst_ip: '2001:db8::1'
+            snmpd_dst_port: '161'
+            snmpd_src_ip: '2001:db8::5'
+            snmpd_src_port: '12345'
+            snmpd_transport: 'UDP/IPv6'
+        - string: 'Connection from UDP/IPv6: [fe80::1%em0]:12345'
+          numeric:
+            - snmpd_src_port
+          program: 'snmpd'
+          result:
+            snmpd_src_ip: 'fe80::1'
+            snmpd_src_port: '12345'
+            snmpd_transport: 'UDP/IPv6'
         - string: 'Connection from UDP: [192.0.2.5]:12345->[192.0.2.1]:161'
           numeric:
             - snmpd_dst_port
@@ -121,6 +144,26 @@ rules:
           program: 'snmpd'
           result:
             snmpd_message: 'NET-SNMP version 5.9.3'
+        # a peer hosts.deny turned away
+        - string: 'Connection from UDP: [203.0.113.7]:12345->[192.0.2.1]:161 REFUSED'
+          enriched:
+            snmpd_dst_ip: '192.0.2.1'
+            snmpd_dst_port: '161'
+            snmpd_refusal: 'REFUSED'
+            snmpd_src_ip: '203.0.113.7'
+            snmpd_src_port: '12345'
+            snmpd_transport: 'UDP'
+          numeric:
+            - snmpd_dst_port
+            - snmpd_src_port
+          program: 'snmpd'
+          result:
+            snmpd_dst_ip: '192.0.2.1'
+            snmpd_dst_port: '161'
+            snmpd_refusal: 'REFUSED'
+            snmpd_src_ip: '203.0.113.7'
+            snmpd_src_port: '12345'
+            snmpd_transport: 'UDP'
       negative:
         - ''
         - string: 'Connection from UDP: [192.0.2.5]:12345->[192.0.2.1]:161'

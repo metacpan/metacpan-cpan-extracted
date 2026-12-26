@@ -66,6 +66,7 @@ t/rt_181461.t
 t/sendmail.t
 t/sendmail_async.t
 t/sendmail_digest.t
+t/sendmail_dkim.t
 t/structured_fields.t
 t/subclass.t
 t/syslog.t

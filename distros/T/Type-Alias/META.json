@@ -4,7 +4,7 @@
       "kobaken <kfly@cpan.org>"
    ],
    "dynamic_config" : 0,
-   "generated_by" : "Minilla/v3.1.22",
+   "generated_by" : "Minilla/v3.3.2",
    "license" : [
       "perl_5"
    ],
@@ -44,7 +44,7 @@
          "requires" : {
             "Type::Tiny" : "1.010002",
             "Types::Equal" : "0.02",
-            "perl" : "5.020000"
+            "perl" : "v5.24.0"
          }
       },
       "test" : {
@@ -57,7 +57,7 @@
    "provides" : {
       "Type::Alias" : {
          "file" : "lib/Type/Alias.pm",
-         "version" : "0.06"
+         "version" : "v0.61.0"
       }
    },
    "release_status" : "stable",
@@ -72,7 +72,7 @@
          "web" : "https://github.com/kfly8/Type-Alias"
       }
    },
-   "version" : "0.06",
+   "version" : "v0.61.0",
    "x_authority" : "cpan:KFLY",
    "x_contributors" : [
       "kobaken <kentafly88@gmail.com>"

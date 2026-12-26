@@ -160,6 +160,8 @@ package Math::GSL::DHT;
 *GSL_ETOLG = *Math::GSL::DHTc::GSL_ETOLG;
 *GSL_EOF = *Math::GSL::DHTc::GSL_EOF;
 
+use Math::GSL::DLL;
+
 @EXPORT_OK = qw/
                gsl_dht_alloc
                gsl_dht_new

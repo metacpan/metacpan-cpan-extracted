@@ -2507,8 +2507,7 @@ XS(_wrap_gsl_diff_central) {
       ST(argvi) = SWIG_NewPointerObj((void*)(arg4), SWIGTYPE_p_double, new_flags); argvi++  /*@SWIG@*/;
     }
     {
-      struct gsl_function_perl *p=(struct gsl_function_perl *) arg1->params;
-      gsl_function_perl_free(p);
+      if (arg1) gsl_function_perl_free((struct gsl_function_perl *) arg1->params);
     }
     
     
@@ -2516,8 +2515,7 @@ XS(_wrap_gsl_diff_central) {
     XSRETURN(argvi);
     fail:;
     {
-      struct gsl_function_perl *p=(struct gsl_function_perl *) arg1->params;
-      gsl_function_perl_free(p);
+      if (arg1) gsl_function_perl_free((struct gsl_function_perl *) arg1->params);
     }
     
     
@@ -2620,8 +2618,7 @@ XS(_wrap_gsl_diff_backward) {
       ST(argvi) = SWIG_NewPointerObj((void*)(arg4), SWIGTYPE_p_double, new_flags); argvi++  /*@SWIG@*/;
     }
     {
-      struct gsl_function_perl *p=(struct gsl_function_perl *) arg1->params;
-      gsl_function_perl_free(p);
+      if (arg1) gsl_function_perl_free((struct gsl_function_perl *) arg1->params);
     }
     
     
@@ -2629,8 +2626,7 @@ XS(_wrap_gsl_diff_backward) {
     XSRETURN(argvi);
     fail:;
     {
-      struct gsl_function_perl *p=(struct gsl_function_perl *) arg1->params;
-      gsl_function_perl_free(p);
+      if (arg1) gsl_function_perl_free((struct gsl_function_perl *) arg1->params);
     }
     
     
@@ -2733,8 +2729,7 @@ XS(_wrap_gsl_diff_forward) {
       ST(argvi) = SWIG_NewPointerObj((void*)(arg4), SWIGTYPE_p_double, new_flags); argvi++  /*@SWIG@*/;
     }
     {
-      struct gsl_function_perl *p=(struct gsl_function_perl *) arg1->params;
-      gsl_function_perl_free(p);
+      if (arg1) gsl_function_perl_free((struct gsl_function_perl *) arg1->params);
     }
     
     
@@ -2742,8 +2737,7 @@ XS(_wrap_gsl_diff_forward) {
     XSRETURN(argvi);
     fail:;
     {
-      struct gsl_function_perl *p=(struct gsl_function_perl *) arg1->params;
-      gsl_function_perl_free(p);
+      if (arg1) gsl_function_perl_free((struct gsl_function_perl *) arg1->params);
     }
     
     

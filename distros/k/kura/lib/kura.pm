@@ -2,9 +2,10 @@ package kura;
 use strict;
 use warnings;
 
-our $VERSION = "0.10";
+our $VERSION = "v0.101.0";
 
 use Carp ();
+use overload ();
 use Sub::Util ();
 use Scalar::Util ();
 
@@ -16,6 +17,17 @@ my %FORBIDDEN_NAME = map { $_ => 1 } qw{
 my @ALLOWED_CONSTRAINT_CLASSES = qw(
     Data::Validator
     Poz::Types
+);
+
+# What a Type::Tiny object builds when it is needed, from its id or its name.
+my @TYPETINY_CACHES = qw(
+    _default_message
+    _overload_coderef
+    _overload_coderef_no_rebuild
+    _util
+    complementary_type
+    moose_type
+    mouse_type
 );
 
 sub import {
@@ -47,7 +59,7 @@ sub import_into {
 sub create_constraint {
     my ($constraint, $opts) = @_;
 
-    if (my $blessed = Scalar::Util::blessed($constraint)) {
+    if (defined(my $blessed = Scalar::Util::blessed($constraint))) {
         return _create_constraint_from_typetiny($constraint, $opts) if $constraint->isa('Type::Tiny');
         return ($constraint, undef) if $constraint->can('check');
         return ($constraint, undef) if grep { $constraint->isa($_) } @ALLOWED_CONSTRAINT_CLASSES;
@@ -69,9 +81,46 @@ sub create_constraint {
 sub _create_constraint_from_typetiny {
     my ($type, $opts) = @_;
 
-    $type->{name} = $opts->{name} if $type->is_anon;
+    return ($type, undef) unless $type->is_anon;
 
-    return ($type, undef);
+    # Name a copy, because an anonymous type can be shared: Type::Tiny caches types such as StrLength[1, 255].
+    return (_copy_typetiny($type, $opts->{name}), undef);
+}
+
+# Copy a Type::Tiny object under another name.
+#
+# A child type would not do: it loses the class of the type, and its methods such as Type::Tiny::Enum's `values`.
+sub _copy_typetiny {
+    my ($type, $name) = @_;
+
+    # Types sharing their compiled check are equal, so the copy is equal to the original.
+    $type->compiled_check;
+
+    # A new type is registered in Type::Tiny with an id of its own.
+    my $copy = Type::Tiny->new;
+
+    # The original has to live as long as the copy: a recursive type can refer to itself weakly.
+    %$copy = (%$type, uniq => $copy->{uniq}, name => $name, kura_original => $type);
+
+    # Forget what the original has cached with its id or its name.
+    delete @{$copy}{@TYPETINY_CACHES};
+    delete $copy->{display_name} if ($copy->{display_name} // '') eq '__ANON__';
+
+    # Moo finds the registered types by class and address, so register the copy again under its class.
+    my $types = do { no warnings 'once'; \%Moo::HandleMoose::TYPE_MAP };
+    my $entry = delete $types->{ overload::StrVal($copy) };
+    bless $copy, ref $type;
+    $types->{ overload::StrVal($copy) } = $entry;
+
+    # A coercion usually refers to its type, but it can refer to another one, or to none.
+    my $coercion = $copy->{coercion};
+    if ($coercion && Scalar::Util::refaddr($coercion->type_constraint // \0) == Scalar::Util::refaddr($type)) {
+        my %args = %$coercion;
+        delete @args{qw(_overload_coderef compiled_coercion moose_coercion)};
+        $copy->{coercion} = (ref $coercion)->new(%args, type_constraint => $copy);
+    }
+
+    return $copy;
 }
 
 # Create a constraint object from a code reference.
@@ -80,10 +129,11 @@ sub _create_constraint_from_coderef {
 
     require Type::Tiny;
 
-    my $args = {};
-    $args->{name} = $opts->{name};
+    my $name = $opts->{name};
+
+    my $args = { name => $name };
     $args->{constraint} = sub { !!eval { $coderef->($_[0]) } };
-    $args->{message} = sub { sprintf('%s did not pass the constraint "%s"', Type::Tiny::_dd($_[0]), $args->{name}) };
+    $args->{message} = sub { sprintf('%s did not pass the constraint "%s"', Type::Tiny::_dd($_[0]), $name) };
 
     return (Type::Tiny->new(%$args), undef);
 }
@@ -91,6 +141,9 @@ sub _create_constraint_from_coderef {
 # Create a constraint object from a hash reference.
 sub _create_constraint_from_hashref {
     my ($args, $opts) = @_;
+
+    # Do not change the hash of the caller, who can use it again.
+    $args = { %$args };
 
     my $blessed = delete $args->{blessed} || 'Type::Tiny';
     eval "require $blessed" or die $@;

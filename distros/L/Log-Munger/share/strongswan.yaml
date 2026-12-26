@@ -1,9 +1,9 @@
 ---
 # strongSwan (charon) IPsec/IKE log enrichment.
 #
-# Gates on the syslog PROGRAM field being "charon" or "ipsec". Patterns are
-# anchored (each must match the whole MESSAGE) and first-match wins. Every
-# capture is namespaced with ipsec_ .
+# Gates on the syslog PROGRAM field being "charon", "charon-systemd", "ipsec" or
+# "strongswan". Patterns are anchored (each must match the whole MESSAGE) and
+# first-match wins. Every capture is namespaced with ipsec_ .
 #
 # charon prefixes every line with the worker thread that wrote it and the
 # subsystem it came from:
@@ -28,25 +28,43 @@ vars_templated:
   # A tunnel came up. Both ends are named as address[identity], and the
   # identity is whatever the peer authenticated as -- a certificate subject, an
   # EAP username, or a bare address when there was nothing better.
-  IPSEC_SA_ESTABLISHED: '[% IPSEC_HEAD %](?<ipsec_sa_kind>IKE_SA|CHILD_SA) (?<ipsec_sa_name>[^\[\s]+)(?:\[(?<ipsec_sa_unique>[% INT %])\])? established between (?<ipsec_local_ip>[% IP %])\[(?<ipsec_local_id>[^\]]*)\]\.\.\.(?<ipsec_remote_ip>[% IP %])\[(?<ipsec_remote_id>[^\]]*)\](?: [% GREEDYDATA %])?'
+  #
+  # The "]..." between the two ends may be on the line only once. Both identities
+  # can be the peer's choice, so one holding a "]...8.8.8.8[" would otherwise
+  # stand in for the real remote end. IPSEC_MESSAGE takes a line with two.
+  IPSEC_SA_ESTABLISHED: '[% IPSEC_HEAD %](?!.*\]\.\.\..*\]\.\.\.)(?<ipsec_sa_kind>IKE_SA|CHILD_SA) (?<ipsec_sa_name>[^\[\s]+)(?:\[(?<ipsec_sa_unique>[% INT %])\])? established between (?<ipsec_local_ip>[% IP %])\[(?<ipsec_local_id>[^\]]*)\]\.\.\.(?<ipsec_remote_ip>[% IP %])\[(?<ipsec_remote_id>[^\]]*)\](?: [% GREEDYDATA %])?'
+  # "CHILD_SA net{4} established with SPIs c1a2b3c4_i d5e6f7a8_o and TS 192.0.2.0/24 === 198.51.100.0/24"
+  #
+  # The tunnel proper, inside an IKE_SA. It has traffic selectors rather than ends,
+  # and its number is in braces.
+  IPSEC_CHILD_ESTABLISHED: '[% IPSEC_HEAD %](?:(?<ipsec_child_direction>inbound|outbound) )?(?<ipsec_sa_kind>CHILD_SA) (?<ipsec_sa_name>[^{\s]+)\{(?<ipsec_sa_unique>[% INT %])\} established with SPIs (?<ipsec_spi_in>[0-9a-f]+)_i (?<ipsec_spi_out>[0-9a-f]+)_o and TS (?<ipsec_local_ts>.+?) === (?<ipsec_remote_ts>.+)'
   # "received packet: from 203.0.113.7[500] to 192.0.2.1[500] (464 bytes)"
   # "sending packet: from 192.0.2.1[500] to 203.0.113.7[500] (336 bytes)"
   IPSEC_PACKET: '[% IPSEC_HEAD %](?<ipsec_packet_direction>received|sending) packet: from (?<ipsec_src_ip>[% IP %])\[(?<ipsec_src_port>[% INT %])\] to (?<ipsec_dst_ip>[% IP %])\[(?<ipsec_dst_port>[% INT %])\](?: \((?<ipsec_packet_bytes>[% INT %]) bytes\))?'
   # "no matching peer config found for 192.0.2.1[%any]...203.0.113.7[client]"
   #
   # Something spoke IKE at the host and nothing on it was willing to answer.
-  # On an exposed port this is the scan signature.
-  IPSEC_NO_CONFIG: '[% IPSEC_HEAD %]no matching (?<ipsec_missing>peer config|CHILD_SA config|proposal) found(?: for (?<ipsec_local_ip>[% IP %])\[(?<ipsec_local_id>[^\]]*)\]\.\.\.(?<ipsec_remote_ip>[% IP %])\[(?<ipsec_remote_id>[^\]]*)\])?(?:, (?<ipsec_detail>[% GREEDYDATA %]))?'
-  # "authentication of ''client'' with EAP successful"
+  # On an exposed port this is the scan signature. The local identity is the one
+  # the peer asked for, so this is held to one "]..." as IPSEC_SA_ESTABLISHED is.
+  IPSEC_NO_CONFIG: '[% IPSEC_HEAD %](?!.*\]\.\.\..*\]\.\.\.)no matching (?<ipsec_missing>peer config|CHILD_SA config|proposal) found(?: for (?<ipsec_local_ip>[% IP %])\[(?<ipsec_local_id>[^\]]*)\]\.\.\.(?<ipsec_remote_ip>[% IP %])\[(?<ipsec_remote_id>[^\]]*)\])?(?:, (?<ipsec_detail>[% GREEDYDATA %]))?'
+  # "authentication of 'client' with EAP successful"
   # "EAP-MSCHAPV2 verification failed, retry (0) left"
   IPSEC_AUTH: '[% IPSEC_HEAD %](?<ipsec_auth_message>(?:authentication of |EAP-|RSA |initiating |peer didn''t )[% GREEDYDATA %])'
   # "IKE_SA remote[1] state change: CONNECTING => ESTABLISHED"
-  IPSEC_STATE: '[% IPSEC_HEAD %](?<ipsec_sa_kind>IKE_SA|CHILD_SA) (?<ipsec_sa_name>[^\[\s]+)(?:\[(?<ipsec_sa_unique>[% INT %])\])? state change: (?<ipsec_state_from>[A-Z_]+) => (?<ipsec_state_to>[A-Z_]+)'
+  # "CHILD_SA net{4} state change: CREATED => INSTALLING"
+  IPSEC_STATE: '[% IPSEC_HEAD %](?<ipsec_sa_kind>IKE_SA|CHILD_SA) (?<ipsec_sa_name>[^\[{\s]+)(?:\[(?<ipsec_sa_unique>[% INT %])\]|\{(?<ipsec_sa_unique>[% INT %])\})? state change: (?<ipsec_state_from>[A-Z_]+) => (?<ipsec_state_to>[A-Z_]+)'
   # Anything else, keeping the thread and subsystem.
   IPSEC_MESSAGE: '[% IPSEC_HEAD %](?<ipsec_message>.+)'
   # Lines with no thread prefix at all: startup, plugin loading.
   IPSEC_PLAIN: '(?<ipsec_message>.+)'
 vars_tests:
+  IPSEC_CHILD_ESTABLISHED:
+    test_template: '^(?<TEST>[% TEST_VAR %])$'
+    positive:
+      - string: '07[IKE] inbound CHILD_SA net{4} established with SPIs c1a2b3c4_i d5e6f7a8_o and TS 192.0.2.0/24 === 198.51.100.0/24'
+        result: '07[IKE] inbound CHILD_SA net{4} established with SPIs c1a2b3c4_i d5e6f7a8_o and TS 192.0.2.0/24 === 198.51.100.0/24'
+    negative:
+      - '07[IKE] IKE_SA net[1] established between 192.0.2.1[a]...203.0.113.7[b]'
   IPSEC_HEAD:
     test_template: '^(?<TEST>[% TEST_VAR %])$'
     positive:
@@ -132,6 +150,7 @@ rules:
     anchored: true
     patterns:
       - IPSEC_SA_ESTABLISHED
+      - IPSEC_CHILD_ESTABLISHED
       - IPSEC_STATE
       - IPSEC_PACKET
       - IPSEC_NO_CONFIG
@@ -141,6 +160,52 @@ rules:
       - IPSEC_PLAIN
     tests:
       positive:
+        - string: '07[IKE] CHILD_SA net{4} established with SPIs c1a2b3c4_i d5e6f7a8_o and TS 192.0.2.0/24 === 198.51.100.0/24'
+          enriched:
+            ipsec_local_ts: '192.0.2.0/24'
+            ipsec_remote_ts: '198.51.100.0/24'
+            ipsec_sa_kind: 'CHILD_SA'
+            ipsec_sa_name: 'net'
+            ipsec_sa_unique: '4'
+            ipsec_spi_in: 'c1a2b3c4'
+            ipsec_spi_out: 'd5e6f7a8'
+            ipsec_subsystem: 'IKE'
+            ipsec_thread: '7'
+          numeric:
+            - ipsec_sa_unique
+            - ipsec_thread
+          program: 'charon'
+          result:
+            ipsec_local_ts: '192.0.2.0/24'
+            ipsec_remote_ts: '198.51.100.0/24'
+            ipsec_sa_kind: 'CHILD_SA'
+            ipsec_sa_name: 'net'
+            ipsec_sa_unique: '4'
+            ipsec_spi_in: 'c1a2b3c4'
+            ipsec_spi_out: 'd5e6f7a8'
+            ipsec_subsystem: 'IKE'
+            ipsec_thread: '07'
+        - string: '07[CHD] CHILD_SA net{4} state change: CREATED => INSTALLING'
+          enriched:
+            ipsec_sa_kind: 'CHILD_SA'
+            ipsec_sa_name: 'net'
+            ipsec_sa_unique: '4'
+            ipsec_state_from: 'CREATED'
+            ipsec_state_to: 'INSTALLING'
+            ipsec_subsystem: 'CHD'
+            ipsec_thread: '7'
+          numeric:
+            - ipsec_sa_unique
+            - ipsec_thread
+          program: 'charon'
+          result:
+            ipsec_sa_kind: 'CHILD_SA'
+            ipsec_sa_name: 'net'
+            ipsec_sa_unique: '4'
+            ipsec_state_from: 'CREATED'
+            ipsec_state_to: 'INSTALLING'
+            ipsec_subsystem: 'CHD'
+            ipsec_thread: '07'
         - string: '12[IKE] IKE_SA remote[1] established between 192.0.2.1[server]...203.0.113.7[client]'
           numeric:
             - ipsec_sa_unique
@@ -204,6 +269,19 @@ rules:
           program: 'charon'
           result:
             ipsec_message: 'charon stopped after 200 ms'
+        # a remote end planted in the identity asked for... no address is taken
+        - string: '12[CFG] no matching peer config found for 192.0.2.1[x]...192.0.2.99[z], y]...203.0.113.7[client]'
+          enriched:
+            ipsec_message: 'no matching peer config found for 192.0.2.1[x]...192.0.2.99[z], y]...203.0.113.7[client]'
+            ipsec_subsystem: 'CFG'
+            ipsec_thread: '12'
+          numeric:
+            - ipsec_thread
+          program: 'charon'
+          result:
+            ipsec_message: 'no matching peer config found for 192.0.2.1[x]...192.0.2.99[z], y]...203.0.113.7[client]'
+            ipsec_subsystem: 'CFG'
+            ipsec_thread: '12'
       negative:
         - ''
         - string: '12[IKE] IKE_SA remote[1] established between 192.0.2.1[server]...203.0.113.7[client]'

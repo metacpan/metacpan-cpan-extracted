@@ -1,4 +1,4 @@
-[![Build Status](https://travis-ci.org/kfly8/p5-Function-Return.svg?branch=master)](https://travis-ci.org/kfly8/p5-Function-Return) [![Coverage Status](https://img.shields.io/coveralls/kfly8/p5-Function-Return/master.svg?style=flat)](https://coveralls.io/r/kfly8/p5-Function-Return?branch=master) [![MetaCPAN Release](https://badge.fury.io/pl/Function-Return.svg)](https://metacpan.org/release/Function-Return)
+[![Actions Status](https://github.com/kfly8/p5-Function-Return/actions/workflows/test.yml/badge.svg?branch=main)](https://github.com/kfly8/p5-Function-Return/actions?workflow=test) [![Coverage Status](https://img.shields.io/coveralls/kfly8/p5-Function-Return/main.svg?style=flat)](https://coveralls.io/r/kfly8/p5-Function-Return?branch=main) [![MetaCPAN Release](https://badge.fury.io/pl/Function-Return.svg)](https://metacpan.org/release/Function-Return)
 # NAME
 
 Function::Return - specify a function return type
@@ -31,63 +31,88 @@ Function::Return allows you to specify a return type for your functions.
 
 ## SUPPORT
 
-This module supports all perl versions starting from v5.14.
+This module requires Perl 5.24 or later.
 
 ## IMPORT OPTIONS
 
-### name
-
-you can change `Return` to your own name:
-
-```perl
-use Function::Return name => 'MyReturn';
-
-sub foo :MyReturn(Str) { }
-```
-
 ### no\_check
 
-you can switch off type check:
+You can switch off type check.
+If you change globally, use `<$ENV{FUNCTION_RETURN_NO_CHECK}`>:
 
 ```perl
-use Function::Return no_check => 1;
-
+BEGIN {
+    $ENV{FUNCTION_RETURN_NO_CHECK} = 1;
+}
+use Function::Return;
 sub foo :Return(Int) { 3.14 }
 foo(); # NO ERROR!
 ```
 
-## METHODS
+And If you want to switch by a package, it is better to use the no\_check option:
 
-### Function::Return::info($coderef)
+```perl
+use Function::Return no_check => 1;
+sub foo :Return(Int) { 3.14 }
+foo(); # NO ERROR!
+```
 
-The function `Function::Return::info` lets you introspect return values like [Function::Parameters::Info](https://metacpan.org/pod/Function::Parameters::Info):
+### pkg
+
+Function::Return automatically exports a return type by caller.
+
+Or you can specify a package name:
+
+```perl
+use Function::Return pkg => 'MyClass';
+```
+
+## ATTRIBUTES
+
+### Return
+
+`:Return` attribute is available.
+
+## FUNCTIONS
+
+### meta
+
+This function lets you introspect return values:
 
 ```perl
 use Function::Return;
+use Types::Standard -types;
 
 sub baz() :Return(Str) { 'hello' }
 
-my $rinfo = Function::Return::info \&baz;
-
-$rinfo->types; # [Str]
-$rinfo->isa('Function::Return::Info');
+my $meta = Function::Return::meta \&baz; # Sub::Meta
+$meta->returns->list; # [Str]
 ```
 
-In addition, it can be used with [Function::Parameters](https://metacpan.org/pod/Function::Parameters):
+In addition, it can be used with [Function::Parameters](https://metacpan.org/pod/Function%3A%3AParameters):
 
 ```perl
 use Function::Parameters;
 use Function::Return;
+use Types::Standard -types;
 
-fun baz() :Return(Str) { 'hello' }
+fun hello(Str $msg) :Return(Str) { 'hello' . $msg }
 
-my $pinfo = Function::Parameters::info \&baz;
-my $rinfo = Function::Return::info \&baz;
+my $meta = Function::Return::meta \&hello; # Sub::Meta
+$meta->returns->list; # [Str]
+
+$meta->args->[0]->type; # Str
+$meta->args->[0]->name; # $msg
+
+# Note
+Function::Parameters::info \&hello; # undef
 ```
 
 This makes it possible to know both type information of function arguments and return value at compile time, making it easier to use for testing etc.
 
-### Function::Return->wrap\_sub($coderef)
+## METHODS
+
+### wrap\_sub($coderef)
 
 This interface is for power-user. Rather than using the `:Return` attribute, it's possible to wrap a coderef like this:
 
@@ -109,27 +134,27 @@ my $a = foo(); # => LIST!!
 
 The specified type checks against the value the original function was called in the list context.
 
-`wantarray` is convenient, but it sometimes causes confusion. So, in this module, we prioritized that the expected type of function return value becomes easy to understand.
+`wantarray` is convenient, but it sometimes causes confusion. So, in this module, we prioritize that it easy to understand the type of function return value.
 
 ## requirements of type constraint
 
-The requirements of type constraint of `Function::Return` is the same as for `Function::Parameters`. Specific requirements are as follows:
+The requirements of type constraint of `Function::Return` is the same as for [Function::Parameters](https://metacpan.org/pod/Function%3A%3AParameters). Specific requirements are as follows:
 
 \> The only requirement is that the returned value (here referred to as $tc, for "type constraint") is an object that provides $tc->check($value) and $tc->get\_message($value) methods. check is called to determine whether a particular value is valid; it should return a true or false value. get\_message is called on values that fail the check test; it should return a string that describes the error.
 
 ## compare Return::Type
 
-Both `Return::Type` and `Function::Return` perform type checking on the return value of the function, but there are some differences.
+Both [Return::Type](https://metacpan.org/pod/Return%3A%3AType) and `Function::Return` perform type checking on function return value, but have some differences.
 
-1\. `Function::Return` is not possible to specify different type constraints for scalar and list context.
+1\. `Function::Return` is not possible to specify different type constraints for scalar and list context, but `Return::Type` is possible.
 
-2\. `Function::Return` check type constraint for void context.
+2\. `Function::Return` check type constraint for void context, but `Return::Type` doesn't.
 
-3\. `Function::Return::info` and `Function::Parameters::info` can be used together.
+3\. `Function::Return` can be used together with `Function::Parameters::Info`, but `Return::Type` seems a bit difficult.
 
 # SEE ALSO
 
-[Function::Parameters](https://metacpan.org/pod/Function::Parameters), [Return::Type](https://metacpan.org/pod/Return::Type)
+[Sub::Meta](https://metacpan.org/pod/Sub%3A%3AMeta)
 
 # LICENSE
 

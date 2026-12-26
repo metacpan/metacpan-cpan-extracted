@@ -8,7 +8,7 @@ use Rocket::Touchdown::CLI::Craft ();
 use Rocket::Touchdown::CLI::Raster ();
 use Rocket::Touchdown::CLI::Scene ();
 
-our $VERSION = '0.03';
+our $VERSION = '0.04';
 
 use constant APART => 4;                # of the states remembered, one in so many is shown
 
@@ -198,7 +198,7 @@ Rocket::Touchdown::CLI::Panel - what is beside the picture
 
 =head1 VERSION
 
-Version 0.03
+Version 0.04
 
 =head1 SYNOPSIS
 

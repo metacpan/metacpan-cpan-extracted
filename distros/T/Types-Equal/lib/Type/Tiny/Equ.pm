@@ -1,10 +1,13 @@
 package Type::Tiny::Equ;
+use 5.024000;
 use strict;
 use warnings;
 
-our $VERSION = "0.03";
+our $VERSION = "v0.31.0";
 
 use parent qw( Type::Tiny );
+
+use B ();
 
 sub _croak ($;@) { require Error::TypeTiny; goto \&Error::TypeTiny::croak }
 
@@ -70,7 +73,7 @@ sub inline_check {
     my $value = $self->value;
     my $code;
     if (defined $value) {
-        $code = "(defined($_[0]) && $_[0] eq '$value')";
+        $code = "(defined($_[0]) && $_[0] eq @{[ B::perlstring($value) ]})";
     }
     else {
         $code = "!defined($_[0])";

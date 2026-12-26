@@ -5,11 +5,11 @@
 # (each must match the whole MESSAGE) and first-match wins. Every capture is
 # namespaced with opendkim_ .
 #
-# Every line opens with the MTA's queue id, which is the same id postfix and
-# exim log, so these join straight onto the delivery records in postfix.yaml
-# and exim.yaml. That join is the point of the file: a message's signing or
-# verification result is useless on its own and tells you a lot next to who
-# sent it and where it went.
+# Every line about a message opens with the MTA's queue id, which is the same id
+# postfix and sendmail log, so these join straight onto the delivery records in
+# postfix.yaml and sendmail.yaml. That join is the point of the file: a
+# message's signing or verification result is useless on its own and tells you a
+# lot next to who sent it and where it went.
 #
 # A verification failure is not by itself an attack, since forwarding and
 # mailing lists break signatures routinely. A "bad signature data" on a domain
@@ -18,7 +18,7 @@
 includes:
 - base
 vars_templated:
-  # The queue id every line carries.
+  # The queue id every line about a message carries.
   OPENDKIM_QID: '(?<opendkim_qid>[A-Za-z0-9]+): '
   # "1rABCD: DKIM verification successful"
   # "1rABCD: bad signature data"
@@ -26,8 +26,8 @@ vars_templated:
   OPENDKIM_VERIFY: '[% OPENDKIM_QID %](?<opendkim_result>DKIM verification successful|bad signature data|no signature data|signature data not usable|key retrieval failed|no key for signature)(?: [% GREEDYDATA %])?'
   # "1rABCD: s=default d=example.com SSL"
   #
-  # The selector and domain of the signature that was checked, and the
-  # transport it arrived over. d= is the domain claiming responsibility for
+  # The selector and domain of the signature that was checked, and whatever
+  # opendkim had to say about it. d= is the domain claiming responsibility for
   # the message, which is the field a reputation view keys on.
   OPENDKIM_SIGNATURE: '[% OPENDKIM_QID %]s=(?<opendkim_selector>[% NOTSPACE %]) d=(?<opendkim_domain>[% NOTSPACE %])(?: (?<opendkim_detail>[% GREEDYDATA %]))?'
   # "1rABCD: [192.0.2.5] not internal"

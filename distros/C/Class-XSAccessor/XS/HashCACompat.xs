@@ -1,54 +1,6 @@
-#include "ppport.h"
-
-#ifndef croak_xs_usage
-#define croak_xs_usage(cv,msg) croak("Usage: %s(%s)", GvNAME(CvGV(cv)), msg)
-#endif
-
 MODULE = Class::XSAccessor        PACKAGE = Class::XSAccessor
 PROTOTYPES: DISABLE
 
-
-void
-array_setter_init(self, ...)
-    SV* self;
-  INIT:
-    /* NOTE: This method is for Class::Accessor compatibility only. It's not
-     *       part of the normal API! */
-    SV* newvalue = NULL; /* squelch may-be-used-uninitialized warning that doesn't apply */
-    SV ** hashAssignRes;
-    /* Get the const hash key struct from the global storage */
-    const autoxs_hashkey * readfrom = CXAH_GET_HASHKEY;
-  PPCODE:
-    CXA_CHECK_HASH(self);
-    CXAH_OPTIMIZE_ENTERSUB(array_setter);
-    if (items == 2) {
-      newvalue = newSVsv(ST(1));
-    }
-    else if (items > 2) {
-      I32 i;
-      AV* tmp = newAV();
-      av_extend(tmp, items-1);
-      for (i = 1; i < items; ++i) {
-        newvalue = newSVsv(ST(i));
-        if (!av_store(tmp, i-1, newvalue)) {
-          SvREFCNT_dec(newvalue);
-          croak("Failure to store value in array");
-        }
-      }
-      newvalue = newRV_noinc((SV*) tmp);
-    }
-    else {
-      croak_xs_usage(cv, "self, newvalue(s)");
-    }
-
-    if ((hashAssignRes = hv_store((HV*)SvRV(self), readfrom->key, readfrom->len, newvalue, readfrom->hash))) {
-      sp = PL_stack_base + ax - 1;
-      PUSHs(*hashAssignRes);
-    }
-    else {
-      SvREFCNT_dec(newvalue);
-      croak("Failed to write new value to hash.");
-    }
 
 void
 array_setter(self, ...)
@@ -56,89 +8,40 @@ array_setter(self, ...)
   INIT:
     /* NOTE: This method is for Class::Accessor compatibility only. It's not
      *       part of the normal API! */
-    SV* newvalue = NULL; /* squelch may-be-used-uninitialized warning that doesn't apply */
-    SV ** hashAssignRes;
-    /* Get the const hash key struct from the global storage */
     const autoxs_hashkey * readfrom = CXAH_GET_HASHKEY;
   PPCODE:
+    CXSA_CHECK_NOT_LVALUE();
     CXA_CHECK_HASH(self);
+    CXAH_OPTIMIZE_ENTERSUB(array_setter);
     if (items == 2) {
-      newvalue = newSVsv(ST(1));
+      SV * const newvalue = ST(1);
+      CXSA_HASH_STORE((HV *)SvRV(self), readfrom, newvalue);
+      if (GIMME_V == G_VOID)
+        XSRETURN_EMPTY;
+      ST(0) = newvalue;
+      XSRETURN(1);
     }
     else if (items > 2) {
       I32 i;
-      AV* tmp = newAV();
-      av_extend(tmp, items-1);
+      AV * const tmp = newAV();
+      SV * const arr_ref = sv_2mortal(newRV_noinc((SV *)tmp));
+      av_extend(tmp, items - 2);
       for (i = 1; i < items; ++i) {
-        newvalue = newSVsv(ST(i));
-        if (!av_store(tmp, i-1, newvalue)) {
-          SvREFCNT_dec(newvalue);
+        SV * const val = newSVsv(ST(i));
+        if (UNLIKELY(!av_store(tmp, i - 1, val))) {
+          SvREFCNT_dec(val);
           croak("Failure to store value in array");
         }
       }
-      newvalue = newRV_noinc((SV*) tmp);
+      CXSA_HASH_STORE((HV *)SvRV(self), readfrom, arr_ref);
+      if (GIMME_V == G_VOID)
+        XSRETURN_EMPTY;
+      ST(0) = arr_ref;
+      XSRETURN(1);
     }
     else {
       croak_xs_usage(cv, "self, newvalue(s)");
     }
-
-    if ((hashAssignRes = hv_store((HV*)SvRV(self), readfrom->key, readfrom->len, newvalue, readfrom->hash))) {
-      sp = PL_stack_base + ax - 1;
-      PUSHs(*hashAssignRes);
-    }
-    else {
-      SvREFCNT_dec(newvalue);
-      croak("Failed to write new value to hash.");
-    }
-
-void
-array_accessor_init(self, ...)
-    SV* self;
-  INIT:
-    /* NOTE: This method is for Class::Accessor compatibility only. It's not
-     *       part of the normal API! */
-    SV ** hashAssignRes;
-    /* Get the const hash key struct from the global storage */
-    const autoxs_hashkey * readfrom = CXAH_GET_HASHKEY;
-  PPCODE:
-    CXA_CHECK_HASH(self);
-    CXAH_OPTIMIZE_ENTERSUB(array_accessor);
-    if (items == 1) {
-      SV** svp;
-      if ((svp = CXSA_HASH_FETCH((HV *)SvRV(self), readfrom->key, readfrom->len, readfrom->hash))) {
-        sp = PL_stack_base + ax - 1;
-        PUSHs(*svp);
-      }
-      else
-        XSRETURN_UNDEF;
-    }
-    else { /* writing branch */
-      SV* newvalue;
-      if (items == 2) {
-        newvalue = newSVsv(ST(1));
-      }
-      else { /* items > 2 */
-        I32 i;
-        AV* tmp = newAV();
-        av_extend(tmp, items-1);
-        for (i = 1; i < items; ++i) {
-          newvalue = newSVsv(ST(i));
-          if (!av_store(tmp, i-1, newvalue)) {
-            SvREFCNT_dec(newvalue);
-            croak("Failure to store value in array");
-          }
-        }
-        newvalue = newRV_noinc((SV*) tmp);
-      }
-
-      if ((hashAssignRes = hv_store((HV*)SvRV(self), readfrom->key, readfrom->len, newvalue, readfrom->hash))) {
-        PUSHs(*hashAssignRes);
-      }
-      else {
-        SvREFCNT_dec(newvalue);
-        croak("Failed to write new value to hash.");
-      }
-    } /* end writing branch */
 
 void
 array_accessor(self, ...)
@@ -146,77 +49,60 @@ array_accessor(self, ...)
   INIT:
     /* NOTE: This method is for Class::Accessor compatibility only. It's not
      *       part of the normal API! */
-    SV ** hashAssignRes;
-    /* Get the const hash key struct from the global storage */
     const autoxs_hashkey * readfrom = CXAH_GET_HASHKEY;
   PPCODE:
+    CXSA_CHECK_NOT_LVALUE();
     CXA_CHECK_HASH(self);
+    CXAH_OPTIMIZE_ENTERSUB(array_accessor);
     if (items == 1) {
-      SV** svp;
-      if ((svp = CXSA_HASH_FETCH((HV *)SvRV(self), readfrom->key, readfrom->len, readfrom->hash))) {
-        sp = PL_stack_base + ax - 1;
-        PUSHs(*svp);
+      SV ** const svp = cxsa_hash_fetch_fast(aTHX_ (HV *)SvRV(self), readfrom);
+      if (GIMME_V == G_VOID)
+        XSRETURN_EMPTY;
+      if (LIKELY(svp != NULL)) {
+        ST(0) = *svp;
+        XSRETURN(1);
       }
-      else
-        XSRETURN_UNDEF;
+      XSRETURN_UNDEF;
     }
-    else { /* writing branch */
-      SV* newvalue;
-      if (items == 2) {
-        newvalue = newSVsv(ST(1));
-      }
-      else { /* items > 2 */
-        I32 i;
-        AV* tmp = newAV();
-        av_extend(tmp, items-1);
-        for (i = 1; i < items; ++i) {
-          newvalue = newSVsv(ST(i));
-          if (!av_store(tmp, i-1, newvalue)) {
-            SvREFCNT_dec(newvalue);
-            croak("Failure to store value in array");
-          }
+    else if (items == 2) {
+      SV * const newvalue = ST(1);
+      CXSA_HASH_STORE((HV *)SvRV(self), readfrom, newvalue);
+      if (GIMME_V == G_VOID)
+        XSRETURN_EMPTY;
+      ST(0) = newvalue;
+      XSRETURN(1);
+    }
+    else { /* items > 2 */
+      I32 i;
+      AV * const tmp = newAV();
+      SV * const arr_ref = sv_2mortal(newRV_noinc((SV *)tmp));
+      av_extend(tmp, items - 2);
+      for (i = 1; i < items; ++i) {
+        SV * const val = newSVsv(ST(i));
+        if (UNLIKELY(!av_store(tmp, i - 1, val))) {
+          SvREFCNT_dec(val);
+          croak("Failure to store value in array");
         }
-        newvalue = newRV_noinc((SV*) tmp);
       }
-
-      if ((hashAssignRes = hv_store((HV*)SvRV(self), readfrom->key, readfrom->len, newvalue, readfrom->hash))) {
-        PUSHs(*hashAssignRes);
-      }
-      else {
-        SvREFCNT_dec(newvalue);
-        croak("Failed to write new value to hash.");
-      }
-    } /* end writing branch */
+      CXSA_HASH_STORE((HV *)SvRV(self), readfrom, arr_ref);
+      if (GIMME_V == G_VOID)
+        XSRETURN_EMPTY;
+      ST(0) = arr_ref;
+      XSRETURN(1);
+    }
 
 void
 _newxs_compat_setter(namesv, keysv)
     SV *namesv;
     SV *keysv;
-  PREINIT:
-    char *name;
-    char *key;
-    STRLEN namelen, keylen;
-    bool is_utf8;
-  PPCODE:
-    name = SvPV(namesv, namelen);
-    key = SvPV(keysv, keylen);
-    is_utf8 = cBOOL(SvUTF8(keysv));
+  CODE:
     /* WARNING: If this is called in your code, you're doing it WRONG! */
-    INSTALL_NEW_CV_HASH_OBJ(name, CXAH(array_setter_init), key, keylen, is_utf8);
+    (void)cxsa_install_hash_xsub(aTHX_ namesv, CXAH(array_setter), keysv);
 
 void
 _newxs_compat_accessor(namesv, keysv)
     SV *namesv;
     SV *keysv;
-  PREINIT:
-    char *name;
-    char *key;
-    STRLEN namelen, keylen;
-    bool is_utf8;
-  PPCODE:
-    name = SvPV(namesv, namelen);
-    key = SvPV(keysv, keylen);
-    is_utf8 = cBOOL(SvUTF8(keysv));
+  CODE:
     /* WARNING: If this is called in your code, you're doing it WRONG! */
-    INSTALL_NEW_CV_HASH_OBJ(name, CXAH(array_accessor_init), key, keylen, is_utf8);
-
+    (void)cxsa_install_hash_xsub(aTHX_ namesv, CXAH(array_accessor), keysv);

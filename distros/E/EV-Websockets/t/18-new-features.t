@@ -348,6 +348,7 @@ SKIP: {
         on_connect => sub { }, on_message => sub { },
         on_close   => sub { }, on_error => sub { EV::break },
     );
+    EV::now_update;
     my $to = EV::timer(5, 0, sub { diag "Timeout!"; EV::break });
     EV::run;
 

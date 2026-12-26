@@ -458,6 +458,8 @@ package Math::GSL::Linalg;
 *GSL_LINALG_MOD_TRANSPOSE = *Math::GSL::Linalgc::GSL_LINALG_MOD_TRANSPOSE;
 *GSL_LINALG_MOD_CONJUGATE = *Math::GSL::Linalgc::GSL_LINALG_MOD_CONJUGATE;
 
+use Math::GSL::DLL;
+
 @EXPORT_OK = qw/$GSL_LINALG_MOD_NONE $GSL_LINALG_MOD_TRANSPOSE $GSL_LINALG_MOD_CONJUGATE
                 gsl_linalg_matmult gsl_linalg_matmult_mod
                 gsl_linalg_exponential_ss

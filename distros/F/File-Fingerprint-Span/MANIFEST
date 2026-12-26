@@ -1,0 +1,11 @@
+CHANGELOG			Changes
+README				A readme file
+MANIFEST			This file
+MANIFEST.SKIP			Files left out of the tarball
+Makefile.PL			Makefile maker
+lib/File/Fingerprint/Span.pm	The module
+LICENSE				This modules LICENSE policy
+t/00use.t			Load the module
+t/01span.t			Fingerprint behavior
+META.yml			Module YAML meta-data (added by MakeMaker)
+META.json			Module JSON meta-data (added by MakeMaker)

@@ -1,5 +1,16 @@
 =head1 Math::GSL Changes
 
+=head1 v0.51 - December 2026
+
+    - Find a GSL built by Math::GSL::Alien when the modules are loaded, also on Windows.
+      Previously, the modules compiled but failed to load with "libgsl not found"
+    - Build with a Math::GSL::Alien that is used from blib, before it is installed
+    - Require Math::GSL::Alien 1.05
+    - Math::GSL::Interp and Math::GSL::Spline: support Steffen interpolation
+      ($gsl_interp_steffen, GSL 2.0 and later). Fixes issue #44
+    - Fix a segmentation fault when a function that takes a callback was called with wrong
+      arguments. Fixes issue #49
+
 =head1 v0.50 - December 2026
 
     - Added support for GSL 2.9. Fixes issue #45, reported by bokutin

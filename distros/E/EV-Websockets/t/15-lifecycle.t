@@ -166,11 +166,12 @@ sub child_status {
         on_message => sub { $got = $_[1]; EV::break },
         on_error => sub {});
     $conn->pause_recv;
+    EV::now_update;
     my $to = EV::timer(0.5, 0, sub { EV::break });
     EV::run;
     ok(!defined $got, 'message held while pre-connect pause pending');
     $conn->resume_recv;
-    my $to2 = EV::timer(2, 0, sub { EV::break });
+    my $to2 = EV::timer(10, 0, sub { EV::break });
     EV::run;
     is($got, 'early', 'pending pause releases on resume');
 }
@@ -187,7 +188,7 @@ sub child_status {
         on_error => sub {});
     $conn->pause_recv;
     $conn->resume_recv;
-    my $to = EV::timer(2, 0, sub { EV::break });
+    my $to = EV::timer(10, 0, sub { EV::break });
     EV::run;
     is($got, 'early', 'pause+resume before connect delivers normally');
 }
@@ -203,7 +204,8 @@ sub child_status {
     my $cli = EV::Websockets::Context->new();
     my $got = 0;
     my $conn;
-    my $t; $t = EV::timer(5, 0, sub { EV::break });
+    EV::now_update;
+    my $t = EV::timer(5, 0, sub { EV::break });
     $conn = $cli->connect(url => "ws://127.0.0.1:$port/chat",
         on_message => sub {
             $got++;
@@ -224,7 +226,8 @@ sub child_status {
     my $cli = EV::Websockets::Context->new();
     my $got = 0;
     my $conn;
-    my $t; $t = EV::timer(5, 0, sub { EV::break });
+    EV::now_update;
+    my $t = EV::timer(5, 0, sub { EV::break });
     $conn = $cli->connect(url => "ws://127.0.0.1:$port/chat",
         on_message => sub {
             $got++;

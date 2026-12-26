@@ -2,7 +2,7 @@ package Result::Simple;
 use strict;
 use warnings;
 
-our $VERSION = "0.07";
+our $VERSION = "v0.71.0";
 
 use Exporter::Shiny qw(
     ok
@@ -93,7 +93,7 @@ sub result_for {
             croak "result_for E requires `check` method, got: @{[ _ddf($E) ]} at $filename line $line\n";
         }
 
-        if (my @f = grep { $E->check($_) } @{ FALSY_VALUES() }) {
+        if (my @f = grep { _check($E, $_) } @{ FALSY_VALUES() }) {
             croak "result_for E should not allow falsy values: @{[ _ddf(\@f) ]} at $filename line $line\n";
         }
     }
@@ -117,7 +117,7 @@ sub wrap_code {
 
         if ($err) {
             if (defined $E) {
-                if (!$E->check($err) || defined $data) {
+                if (!_check($E, $err) || defined $data) {
                     Carp::confess "Invalid failure result in `$name`: @{[ _ddf([$data, $err]) ]}";
                 }
             } else {
@@ -125,7 +125,7 @@ sub wrap_code {
                 Carp::confess "Never return error in `$name`: @{[ _ddf([$data, $err]) ]}";
             }
         } else {
-            if (!$T->check($data) || defined $err) {
+            if (!_check($T, $data) || defined $err) {
                 Carp::confess "Invalid success result in `$name`: @{[ _ddf([$data, $err]) ]}";
             }
         }
@@ -144,6 +144,13 @@ sub wrap_code {
     no strict qw(refs);
     no warnings qw(redefine);
     *{$fullname} = $wrapped;
+}
+
+# Check a copy of the value, because `check` can change its argument.
+# Otherwise, enabling the checks would change what the function returns.
+sub _check {
+    my ($type, $value) = @_;
+    return $type->check($value);
 }
 
 # `chain` takes a function name and a result tuple (T, E) and returns a new result tuple (T, E).
@@ -461,7 +468,7 @@ Additionally, type E must be truthy value to distinguish between success and fai
 
 When a function never returns an error, you can set type E to C<undef>:
 
-    result_for bar => Int, undef;
+    result_for double => Int, undef;
     sub double ($n) { ok($n * 2) }
 
 =back
@@ -494,7 +501,7 @@ and if an error occurs during the process, it immediately halts processing as a 
 Example:
 
     state $code = pipeline qw( validate_name validate_age );
-    my ($req, $err) = $code->($input);
+    my ($req, $err) = $code->(ok($input));
 
 This allows you to describe multiple processes concisely as a single flow.
 Each function in the pipeline needs to return C<(T, E)>.
@@ -570,11 +577,11 @@ Example:
     my @result2 = ok(2);
     my @result3 = ok(3);
 
-    my @all_results = flatten([\@result1], [\@result2], [\@result3]);
+    my @all_results = flatten(\@result1, \@result2, \@result3);
     # @all_results is now (1,undef, 2,undef, 3,undef)
 
     # You can use it with combine:
-    my ($values, $error) = combine(flatten([\@result1], [\@result2], [\@result3]));
+    my ($values, $error) = combine(flatten(\@result1, \@result2, \@result3));
     # $values is [1, 2, 3], $error is undef
 
 =head3 match($on_success, $on_failure)

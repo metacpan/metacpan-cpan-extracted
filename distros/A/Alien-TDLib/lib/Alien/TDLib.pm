@@ -4,7 +4,7 @@ use strict;
 use warnings;
 use parent 'Alien::Base';
 
-our $VERSION = '0.02';
+our $VERSION = '0.03';
 
 sub commit { shift->runtime_prop->{commit} }
 
@@ -25,6 +25,7 @@ In the Makefile.PL of an XS consumer:
 
     WriteMakefile(
         ...
+        CONFIGURE_REQUIRES => { 'Alien::TDLib' => 0 },
         INC  => Alien::TDLib->cflags,
         LIBS => [ Alien::TDLib->libs ],
     );
@@ -48,12 +49,10 @@ At install time the system is probed first: C<pkg-config tdjson>,
 then a compile-link-and-run test against C<-ltdjson> for
 distributions that ship the shared library without a pkg-config
 file. The probe asks the library its own version and accepts it only
-at 1.8.66 or newer, the oldest release this family has been checked
-against; anything older is rejected with a log line naming the
-version and the install falls through to the share path. There is
-deliberately no upper bound: capping it would start rejecting
-installs the day TDLib ships a new minor, which is the maintenance
-this design exists to avoid.
+at 1.8.66 or newer, the oldest release L<EV::Telegram::TDLib> has been
+checked against; anything older is rejected with a log line naming
+the version and the install falls through to the share path. There
+is no upper bound.
 
 If neither probe finds a usable library, TDLib is installed into the
 Alien share directory: built from source by default, or fetched as a
@@ -113,10 +112,9 @@ free.
 Set to 1 to skip the source build in favour of the prebuilt shared
 library published as C<@prebuilt-tdlib> on npm (the offline fallback
 is version 0.1008072.0, which is TDLib 1.8.72). The source build stays
-the default. The
-opt-in takes precedence over a system libtdjson: when a prebuilt
-package exists for the platform, the system is not probed at all.
-Platforms with a prebuilt package:
+the default. The opt-in takes precedence over a system libtdjson: when
+a prebuilt package exists for the platform, the system is not probed
+at all. Platforms with a prebuilt package:
 
     linux-x64-glibc   linux-x64-musl   linux-arm64-glibc
     linux-arm64-musl  darwin-x64       darwin-arm64
@@ -141,8 +139,7 @@ the pinned source;
 =item * its statically linked OpenSSL never picks up system OpenSSL
 security updates;
 
-=item * there are no BSD builds, so the source build remains
-necessary for this family's FreeBSD/OpenBSD/NetBSD CI.
+=item * there are no BSD builds.
 
 =back
 
@@ -155,11 +152,7 @@ commit, which is built from source unless prebuilt-tdlib happens to
 have published a package for it.
 
 Pin this if reproducible installs matter to you: without it, two
-installs a month apart can get different TDLib versions. The
-trade-off is the other way round from most Aliens, and deliberate --
-an unattended pin rots into shipping a years-old TDLib, whereas
-floating keeps up with a library that releases roughly every three
-weeks.
+installs a month apart can get different TDLib versions.
 
 If the npm registry cannot be reached, the install falls back to a
 known-good release rather than failing, and logs that it did so.
@@ -185,29 +178,12 @@ for installs that used this.
 
 =back
 
-=head1 WATCHING FOR SCHEMA DRIFT
+=head1 SEE ALSO
 
-Following the newest release means TDLib's API can move underneath a
-consumer without anyone editing this distribution. What matters is
-not which version arrived but whether the types that consumer uses
-still look the same.
+L<EV::Telegram::TDLib>, a client built on this library.
 
-F<maint/bump-tdlib.pl> (in the repository; not shipped) answers
-exactly that:
-
-    perl maint/bump-tdlib.pl --consumer ../EV-Telegram-TDLib
-
-It resolves the newest published release, then diffs F<td_api.tl>
-restricted to the types named anywhere in that consumer's sources,
-field by field. A release that touches none of them cannot change a
-wire shape the consumer hardcodes. C<--master> compares against
-tdlib/td master instead, which is built and smoke-tested nowhere.
-
-Two things stay manual: the fallback release in
-F<inc/Alien/TDLib/Resolve.pm>, used when npm is unreachable and worth
-advancing occasionally, and the vendored F<prebuilt/tdjson_export.h>
-(CMake GenerateExportHeader boilerplate -- generic, but worth
-re-checking against a newer tree).
+F<maint/bump-tdlib.pl> in the repository shows which of the TDLib types
+a consumer uses change in a newer release.
 
 =head1 LICENSE OF TDLIB
 

@@ -62,6 +62,17 @@ sub skip_unless_available {
         unless _browser_starts();
 }
 
+use constant PROXY_NEEDS => 'needs Proxy::Impersonate 0.01 and Curl::Impersonate 0.04';
+
+# Asks for versions, not for the profiles' targets: a mistyped target must fail.
+sub have_proxy {
+    return eval {
+        require Proxy::Impersonate; Proxy::Impersonate->VERSION('0.01');
+        require Curl::Impersonate;  Curl::Impersonate->VERSION('0.04');
+        1;
+    };
+}
+
 sub run_with_timeout {
     my ($secs) = @_;
     my $t = EV::timer($secs, 0, sub { fail("timeout after ${secs}s"); EV::break });

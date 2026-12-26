@@ -68,7 +68,7 @@ sub execute {
 	my $vars  = ( ref( $rules->{'vars'} ) eq 'HASH' ) ? $rules->{'vars'} : {};
 
 	my %fields;    # static capture names
-	my %kv;        # prefix => source field (dynamic)
+	my %kv;        # prefix => { source field => 1 } (dynamic)
 	my %geoip;     # field => 1
 
 	my @rulelist = ( ref( $rules->{'rules'} ) eq 'ARRAY' ) ? @{ $rules->{'rules'} } : ();
@@ -90,7 +90,7 @@ sub execute {
 				my $type = defined( $d->{'type'} ) ? $d->{'type'} : 'kv';
 				if ( $type eq 'kv' ) {
 					my $prefix = defined( $d->{'prefix'} ) ? $d->{'prefix'} : '';
-					$kv{$prefix} = $d->{'field'};
+					$kv{$prefix}{ $d->{'field'} } = 1;
 				} elsif ( $type eq 'pattern' ) {
 					my $string = exists( $vars->{ $d->{'pattern'} } ) ? $vars->{ $d->{'pattern'} } : $d->{'pattern'};
 					_captures( $string, \%fields ) if ( defined($string) );
@@ -111,7 +111,7 @@ sub execute {
 	if (%kv) {
 		print "\nkv-decompose (dynamic keys):\n";
 		foreach my $prefix ( sort keys %kv ) {
-			print "  ${prefix}* (from " . $kv{$prefix} . ")\n";
+			print "  ${prefix}* (from " . join( ', ', sort keys %{ $kv{$prefix} } ) . ")\n";
 		}
 	}
 

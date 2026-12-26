@@ -1,9 +1,9 @@
 package Sub::Meta::Parameters;
-use 5.010;
+use 5.024;
 use strict;
 use warnings;
 
-our $VERSION = "0.15";
+our $VERSION = "v0.151.0";
 
 use Carp ();
 use Scalar::Util ();
@@ -189,7 +189,7 @@ sub is_relaxed_same_interface {
     return unless Scalar::Util::blessed($other) && $other->isa('Sub::Meta::Parameters');
 
     if ($self->has_slurpy) {
-        return unless $self->slurpy->is_same_interface($other->slurpy)
+        return unless $self->slurpy->is_relaxed_same_interface($other->slurpy)
     }
 
     return unless $self->nshift == $other->nshift;
@@ -283,7 +283,7 @@ sub relaxed_error_message {
 
     if ($self->has_slurpy) {
         return sprintf('invalid slurpy. got: %s, expected: %s', $other->has_slurpy ? $other->slurpy->display : '', $self->slurpy->display)
-            unless $self->slurpy->is_same_interface($other->slurpy)
+            unless $self->slurpy->is_relaxed_same_interface($other->slurpy)
     }
 
     return sprintf('nshift is not equal. got: %d, expected: %d', $other->nshift, $self->nshift)

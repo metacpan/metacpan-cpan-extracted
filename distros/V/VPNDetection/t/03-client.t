@@ -402,6 +402,7 @@ subtest 'database responses are unwrapped at the right depth' => sub {
     my $family = {
         base => 'vpn_ip', name => 'VPN IP', summary => 'IP ranges observed as VPN infrastructure.',
         license_type => 'standard', starts => '2026-09-04T07:49:45.118Z', expires => undef,
+        renews_at => undef, notice_due_at => undef,
         in_term => Mojo::JSON::true, standing => 'licensed', open => Mojo::JSON::false,
         versions => [{
             id => 'vpn_ip_v1', version => 1, summary => 'IP ranges observed as VPN infrastructure.',
@@ -801,6 +802,30 @@ subtest 'a member of the wrong type or a null is a retried server_error' => sub 
         ['my_entitlement, requests of "1"', 'my_entitlement', { %$entitlement, usage => { %{ $entitlement->{usage} }, requests => '1' } }],
         ['my_entitlement, a null CIDR', 'my_entitlement', { %$entitlement, apikey => { %{ $entitlement->{apikey} }, allowed_cidrs => [undef] } }],
         ['my_entitlement, an empty object', 'my_entitlement', {}],
+        # Required, and nullable: left out is not the same as null.
+        (map {
+            my ($object, $member) = @$_;
+            my %cut = %{ $entitlement->{$object} };
+            delete $cut{$member};
+            ["my_entitlement, $object without $member", 'my_entitlement', { %$entitlement, $object => \%cut }];
+        } [apikey => 'expires'], [usage => 'hard_limit']),
+        (map {
+            my $member = $_;
+            my %cut = %$family;
+            delete $cut{$member};
+            ["list, a family without $member", 'list', { databases => [\%cut] }];
+        } qw(license_type starts expires renews_at notice_due_at)),
+        ['list, a format without bytes', 'list', { databases => [{ %$family, versions => [{ %$version, formats => [{ format => 'csvgz' }] }] }] }],
+        (map {
+            my $member = $_;
+            my %row = (
+                dataset_id => 'vpn_ip_v1', format => 'csvgz', outcome => 'ok', sample => \0, open => \0, bytes => 10,
+                http_status => 302, apikey_id => undef, client_ip => undef, user_agent => undef,
+                created => '2026-09-02T10:00:00Z',
+            );
+            delete $row{$member};
+            ["downloads, a row without $member", 'downloads', { downloads => [\%row] }];
+        } qw(bytes http_status apikey_id client_ip user_agent)),
         ['list, a version of "3"', 'list', { databases => [{ %$family, versions => [{ %$version, version => '3' }] }] }],
         ['list, a version of "x"', 'list', { databases => [{ %$family, versions => [{ %$version, version => 'x' }] }] }],
         ['list, in_term of "yes"', 'list', { databases => [{ %$family, in_term => 'yes' }] }],
@@ -1124,6 +1149,7 @@ subtest 'a date or date-time member that is not RFC 3339 is a retried server_err
         metadata => { id => 'vpn_ip_v1', updated => '2026-10-05', entries => 1, schema => {} },
         downloads => { downloads => [{
             dataset_id => 'vpn_ip_v1', format => 'mmdb', outcome => 'ok', sample => \0, open => \0,
+            bytes => undef, http_status => undef, apikey_id => undef, client_ip => undef, user_agent => undef,
             created => '2026-10-05T10:00:00Z',
         }] },
     );

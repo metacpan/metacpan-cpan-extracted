@@ -911,6 +911,8 @@ package Math::GSL::Eigen;
 *GSL_EIGEN_SORT_ABS_ASC = *Math::GSL::Eigenc::GSL_EIGEN_SORT_ABS_ASC;
 *GSL_EIGEN_SORT_ABS_DESC = *Math::GSL::Eigenc::GSL_EIGEN_SORT_ABS_DESC;
 
+use Math::GSL::DLL;
+
 
 @EXPORT_OK = qw/
                 gsl_eigen_symm_alloc gsl_eigen_symm_free

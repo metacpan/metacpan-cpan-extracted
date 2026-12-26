@@ -1,6 +1,6 @@
 package Log::Munger::WhichRuleFile;
 
-use 5.006;
+use 5.010;
 use strict;
 use warnings;
 use File::ShareDir ();
@@ -174,15 +174,21 @@ Takes no arguments.
 sub available_rule_files {
 	my %found;    # name => path (first, highest-precedence wins)
 	foreach my $rules_dir ( Log::Munger::WhichRuleFile->search_dirs ) {
-		next if ( !-d $rules_dir );
-		foreach my $file ( sort( glob( $rules_dir . '/*.yaml' ) ) ) {
-			my ($name) = $file =~ m{([^/]+)\.yaml\z};
-			next if ( !defined($name) );
-			if ( !exists( $found{$name} ) ) {
-				$found{$name} = $file;
+		# read rather than globbed, since glob splits its pattern on whitespace and
+		# so finds nothing in a directory with a space in its path
+		opendir( my $dir_handle, $rules_dir ) || next;
+		foreach my $file ( readdir($dir_handle) ) {
+			# no leading dot, as an editor's hidden backup is not a rule file
+			next if ( $file !~ /\A([^.].*)\.yaml\z/s );
+			my $name = $1;
+			if ( !exists( $found{$name} ) && -f $rules_dir . '/' . $file ) {
+				$found{$name} = $rules_dir . '/' . $file;
 			}
 		}
+		closedir($dir_handle);
 	} ## end foreach my $rules_dir ( Log::Munger::WhichRuleFile...)
 
 	return \%found;
 } ## end sub available_rule_files
+
+1;    # End of Log::Munger::WhichRuleFile

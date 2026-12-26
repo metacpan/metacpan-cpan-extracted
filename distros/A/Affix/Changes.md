@@ -5,6 +5,16 @@ All notable changes to Affix.pm will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [v1.5.0] - 2026-12-25
+
+### Fixed
+
+- `Affix::strdup()` now checks for length overflow and zero-terminates `sizeof(wchar_t)` trailing bytes instead of a single byte, preventing out-of-bounds reads and trailing garbage when duplicating encoded wide-string byte buffers (e.g. `UTF-16LE` on Windows). Resolves https://github.com/sanko/Affix.pm/issues/229
+
+### Added
+
+- `Affix::wcsdup()` duplicates a Perl string directly into a managed, platform-correct `wchar_t*` buffer (UTF-16LE with surrogate pairs on Windows, UTF-32 elsewhere).
+
 ## [v1.4.6] - 2026-12-25
 
 ### Fixed
@@ -509,7 +519,8 @@ Based on infix v0.1.3
 
 - Affix.pm is born
 
-[Unreleased]: https://github.com/sanko/Affix.pm/compare/v1.4.6...HEAD
+[Unreleased]: https://github.com/sanko/Affix.pm/compare/v1.5.0...HEAD
+[v1.5.0]: https://github.com/sanko/Affix.pm/compare/v1.4.6...v1.5.0
 [v1.4.6]: https://github.com/sanko/Affix.pm/compare/v1.4.5...v1.4.6
 [v1.4.5]: https://github.com/sanko/Affix.pm/compare/v1.4.4...v1.4.5
 [v1.4.4]: https://github.com/sanko/Affix.pm/compare/v1.4.3...v1.4.4

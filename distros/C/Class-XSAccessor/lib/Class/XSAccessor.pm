@@ -6,7 +6,7 @@ use Carp qw/croak/;
 use Class::XSAccessor::Heavy;
 use XSLoader;
 
-our $VERSION = '1.24';
+our $VERSION = '1.27';
 
 XSLoader::load('Class::XSAccessor', $VERSION);
 
@@ -24,6 +24,103 @@ sub _make_hash {
   return $ref;
 }
 
+my %BACKEND = (
+  module           => __PACKAGE__,
+  slot_key         => 'key',
+  normalize_bucket => \&_make_hash,
+  capabilities     => {
+    getters            => 1,
+    setters            => 1,
+    accessors          => 1,
+    lvalue_accessors   => 1,
+    defined_predicates => 1,
+    exists_predicates  => 1,
+    chained            => 1,
+    true               => 1,
+    false              => 1,
+    constructors       => 1,
+    per_method_spec    => 1,
+    clearers           => 1,
+    weak_ref           => 1,
+    lazy_default       => 1,
+    lazy_builder       => 1,
+  },
+  slot_types       => [
+    [ getter          => 'getters' ],
+    [ setter          => 'setters' ],
+    [ accessor        => 'accessors' ],
+    [ lvalue_accessor => 'lvalue_accessors' ],
+    [ test            => '__tests__' ],
+    [ ex_predicate    => 'exists_predicates' ],
+    [ def_predicate   => 'defined_predicates' ],
+    [ def_predicate   => 'predicates' ],
+    [ clearer         => 'clearers' ],
+  ],
+  list_types => [
+    [ constructor => 'constructors', 'constructor' ],
+    [ true        => 'true' ],
+    [ false       => 'false' ],
+  ],
+  validate_slot => sub {
+    my ($hashkey, $type, $subname) = @_;
+    croak("Cannot use undef as a hash key for generating an XS $type accessor. (Sub: $subname)")
+      if not defined $hashkey;
+    croak("Hash key length exceeds maximum supported length (10000000). (Sub: $subname)")
+      if length($hashkey) > 10_000_000;
+  },
+  install => do {
+    no warnings 'redefine'; # don't warn about an explicitly requested redefine
+    my %INSTALLERS = (
+      getter => sub {
+        my ($subname, $spec) = @_;
+        if ($spec->{lazy_mode}) {
+          newxs_lazy_getter($subname, $spec->{slot}, $spec->{lazy_mode}, $spec->{lazy_spec},
+            Class::XSAccessor::Heavy::_spec_flags($spec));
+        }
+        else {
+          newxs_getter($subname, $spec->{slot});
+        }
+      },
+      lvalue_accessor => sub { newxs_lvalue_accessor($_[0], $_[1]{slot}) },
+      setter          => sub {
+        newxs_setter($_[0], $_[1]{slot}, $_[1]{chained}, Class::XSAccessor::Heavy::_spec_flags($_[1]));
+      },
+      accessor => sub {
+        my ($subname, $spec) = @_;
+        my $flags = Class::XSAccessor::Heavy::_spec_flags($spec);
+        if ($spec->{lazy_mode}) {
+          newxs_lazy_accessor($subname, $spec->{slot}, $spec->{lazy_mode}, $spec->{lazy_spec}, $flags);
+        }
+        else {
+          newxs_accessor($subname, $spec->{slot}, $spec->{chained}, $flags);
+        }
+      },
+      def_predicate => sub { newxs_defined_predicate($_[0], $_[1]{slot}) },
+      ex_predicate  => sub { newxs_exists_predicate($_[0], $_[1]{slot}) },
+      clearer       => sub { newxs_clearer($_[0], $_[1]{slot}) },
+      constructor   => sub { newxs_constructor($_[0]) },
+      true          => sub { newxs_boolean($_[0], 1) },
+      false         => sub { newxs_boolean($_[0], 0) },
+      test          => sub { newxs_test($_[0], $_[1]{slot}) },
+    );
+    sub {
+      my ($type, $subname, $spec) = @_;
+      my $fn = $INSTALLERS{$type} or croak("Unknown accessor type '$type'");
+      no warnings 'redefine'; # don't warn about an explicitly requested redefine
+      $fn->($subname, $spec);
+    };
+  },
+);
+
+sub capabilities {
+  return Class::XSAccessor::Heavy::capabilities_for($BACKEND{capabilities});
+}
+
+sub has_capability {
+  my ($class, @caps) = @_;
+  return Class::XSAccessor::Heavy::has_capability($BACKEND{capabilities}, @caps);
+}
+
 sub import {
   my $own_class = shift;
   my ($caller_pkg) = caller();
@@ -31,96 +128,7 @@ sub import {
   # Support both { getters => ... } and plain getters => ...
   my %opts = ref($_[0]) eq 'HASH' ? %{$_[0]} : @_;
 
-  $caller_pkg = $opts{class} if defined $opts{class};
-
-  # TODO: Refactor. Move more duplicated code to ::Heavy
-  my $read_subs      = _make_hash($opts{getters} || {});
-  my $set_subs       = _make_hash($opts{setters} || {});
-  my $acc_subs       = _make_hash($opts{accessors} || {});
-  my $lvacc_subs     = _make_hash($opts{lvalue_accessors} || {});
-  my $pred_subs      = _make_hash($opts{predicates} || {});
-  my $ex_pred_subs   = _make_hash($opts{exists_predicates} || {});
-  my $def_pred_subs  = _make_hash($opts{defined_predicates} || {});
-  my $test_subs      = _make_hash($opts{__tests__} || {});
-  my $construct_subs = $opts{constructors} || [defined($opts{constructor}) ? $opts{constructor} : ()];
-  my $true_subs      = $opts{true} || [];
-  my $false_subs     = $opts{false} || [];
-
-  foreach my $subtype ( ["getter", $read_subs],
-                        ["setter", $set_subs],
-                        ["accessor", $acc_subs],
-                        ["lvalue_accessor", $lvacc_subs],
-                        ["test", $test_subs],
-                        ["ex_predicate", $ex_pred_subs],
-                        ["def_predicate", $def_pred_subs],
-                        ["def_predicate", $pred_subs] )
-  {
-    my $subs = $subtype->[1];
-    foreach my $subname (keys %$subs) {
-      my $hashkey = $subs->{$subname};
-      _generate_method($caller_pkg, $subname, $hashkey, \%opts, $subtype->[0]);
-    }
-  }
-
-  foreach my $subtype ( ["constructor", $construct_subs],
-                        ["true", $true_subs],
-                        ["false", $false_subs] )
-  {
-    foreach my $subname (@{$subtype->[1]}) {
-      _generate_method($caller_pkg, $subname, "", \%opts, $subtype->[0]);
-    }
-  }
-}
-
-sub _generate_method {
-  my ($caller_pkg, $subname, $hashkey, $opts, $type) = @_;
-
-  croak("Cannot use undef as a hash key for generating an XS $type accessor. (Sub: $subname)")
-    if not defined $hashkey;
-
-  croak("Hash key length exceeds maximum supported length (10000000). (Sub: $subname)")
-    if length($hashkey) > 10_000_000;
-
-  if (index($subname, "\0") != -1) {
-    croak("Subroutine name contains embedded NUL byte");
-  }
-
-  $subname = "${caller_pkg}::$subname" if $subname !~ /::/ && $subname !~ /'/;
-  $subname =~ s/'/::/g;
-
-  Class::XSAccessor::Heavy::check_sub_existence($subname) if not $opts->{replace};
-  no warnings 'redefine'; # don't warn about an explicitly requested redefine
-
-  if ($type eq 'getter') {
-    newxs_getter($subname, $hashkey);
-  }
-  elsif ($type eq 'lvalue_accessor') {
-    newxs_lvalue_accessor($subname, $hashkey);
-  }
-  elsif ($type eq 'setter') {
-    newxs_setter($subname, $hashkey, $opts->{chained}||0);
-  }
-  elsif ($type eq 'def_predicate') {
-    newxs_defined_predicate($subname, $hashkey);
-  }
-  elsif ($type eq 'ex_predicate') {
-    newxs_exists_predicate($subname, $hashkey);
-  }
-  elsif ($type eq 'constructor') {
-    newxs_constructor($subname);
-  }
-  elsif ($type eq 'true') {
-    newxs_boolean($subname, 1);
-  }
-  elsif ($type eq 'false') {
-    newxs_boolean($subname, 0);
-  }
-  elsif ($type eq 'test') {
-    newxs_test($subname, $hashkey);
-  }
-  else {
-    newxs_accessor($subname, $hashkey, $opts->{chained}||0);
-  }
+  Class::XSAccessor::Heavy::install_methods($caller_pkg, \%opts, \%BACKEND);
 }
 
 1;
@@ -157,6 +165,9 @@ Class::XSAccessor - Generate fast XS accessors without runtime compilation
     exists_predicates => {
       has_foo => 'foo',
       has_bar => 'bar',
+    },
+    clearers => {
+      clear_foo => 'foo',
     },
     lvalue_accessors => { # see below
       baz => 'baz', # ...
@@ -232,6 +243,32 @@ C<predicates> is an alias for C<defined_predicates> for compatibility with
 older versions of C<Class::XSAccessor>. C<exists_predicates> checks
 whether the given attribute exists in the object using C<exists>.
 
+C<clearers> delete the attribute from the object hash (equivalent to
+C<delete $self-E<gt>{$key}>). In void context the value is discarded;
+in scalar or list context the deleted value (or C<undef>) is returned.
+
+Slot-based methods (C<getters>, C<setters>, C<accessors>, C<clearers>,
+C<predicates>, C<lvalue_accessors>) also accept a per-method hashref
+specification of the form C<< { key =E<gt> $key, ... } >> to override
+options or configure lazy initialization:
+
+  use Class::XSAccessor
+    getters => {
+      get_a => { key => 'a', default => 'fallback' },
+      get_b => { key => 'b', default => sub { [] } },
+      get_c => { key => 'c', builder => '_build_c' },
+    },
+    accessors => {
+      parent => { key => 'parent', weak_ref => 1 },
+      cache  => { key => 'cache',  builder => '_build_cache', chained => 1 },
+    };
+
+Lazy C<default> (a non-reference scalar or C<CODE> reference) and
+C<builder> (a method name called as C<< $self-E<gt>$builder >>) are
+triggered on read only when the key does not C<exists> in the object
+hash; subsequent reads hit the ~25ns fast path directly. Both compose
+with C<weak_ref> and (for C<accessors>) C<chained>.
+
 =head1 OPTIONS
 
 In addition to specifying the types and names of accessors, additional options
@@ -260,7 +297,21 @@ return the object. Mutators called without an argument still
 return the value of the associated attribute.
 
 As with the other options, C<chained> affects all methods generated
-in the same C<use Class::XSAccessor ...> statement.
+in the same C<use Class::XSAccessor ...> statement unless overridden
+per method:
+
+  use Class::XSAccessor
+    setters => {
+      set_foo => 'foo',
+      set_bar => { key => 'bar', chained => 1 },
+    };
+
+=head2 weak_ref
+
+Set this to a true value (top-level or per-method) so C<setters>,
+C<accessors>, and lazy C<getters> weaken any reference stored in the
+attribute slot (matching C<Scalar::Util::weaken>). Storing C<undef> or
+a non-reference scalar is a silent no-op.
 
 =head2 class
 
@@ -286,6 +337,50 @@ The following example demonstrates an lvalue accessor:
   print $address->zip_code, "\n"; # prints 2
   $address->zip_code = 76135; # <--- This is it!
   print $address->zip_code, "\n"; # prints 76135
+
+=head1 ADVANCED / FRAMEWORK USERS
+
+Framework authors (such as C<Moo>, C<MooseX::XSAccessor>, or
+C<Class::Accessor::Grouped>) can query supported features at runtime
+without hardcoding fragile version checks:
+
+  if (Class::XSAccessor->can('has_capability')
+      && Class::XSAccessor->has_capability('per_method_spec')) {
+    # safe to pass { key => ..., chained => ... } specs
+  }
+
+  my $caps = Class::XSAccessor->capabilities; # fresh hashref copy
+
+C<has_capability(@caps)> returns true only when I<all> listed
+capabilities are supported.
+
+To support older installed versions of C<Class::XSAccessor> that
+predate C<capabilities()> / C<has_capability()> alongside newer ones,
+use C<can('has_capability')> for any newly introduced feature (since
+new capabilities only exist in versions that implement
+C<has_capability>), or snapshot capabilities once at C<BEGIN> time:
+
+  my %XS_CAPS = Class::XSAccessor->can('capabilities')
+    ? %{ Class::XSAccessor->capabilities }
+    : do {
+        my $v = eval { Class::XSAccessor->VERSION } || 0;
+        (
+          ($v >= 1.07 ? map { $_ => 1 } qw(getters setters accessors chained constructors) : ()),
+          ($v >= 1.08 ? (lvalue_accessors => 1) : ()),
+          ($v >= 1.17 ? (exists_predicates => 1, defined_predicates => 1) : ()),
+        );
+      };
+
+Distinct low-level XS installers (C<newxs_*>) can also be checked
+directly with C<< Class::XSAccessor->can('newxs_...') >>.
+
+Version-to-capability history:
+
+  1.07  getters, setters, accessors, chained, constructors
+  1.08  lvalue_accessors
+  1.17  exists_predicates, defined_predicates
+  1.25+ capabilities / has_capability, per_method_spec, clearers,
+        weak_ref, lazy_default, lazy_builder
 
 =head1 CAVEATS
 

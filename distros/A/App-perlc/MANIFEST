@@ -6,6 +6,7 @@ lib/App/perlc/CLI.pm
 lib/App/perlc/Git.pm
 lib/App/perlc/LibEntry.pm
 lib/App/perlc/LibPath.pm
+lib/App/perlc/OO.pm
 lib/App/perlc/OO/Class.pm
 lib/App/perlc/OO/Field.pm
 lib/App/perlc/OO/Object.pm
@@ -48,19 +49,25 @@ t/component/perlcrc.t
 t/component/plugins.t
 t/component/relative_file.t
 t/component/script_id.t
+t/component/search_cwd_stops.t
 t/e2e/build.t
 t/e2e/compile_check.t
 t/e2e/config.t
 t/e2e/config_custom_options.t
 t/e2e/config_value_token.t
+t/e2e/fake_missing_cpan.t
 t/e2e/find_lib_dir.t
 t/e2e/find_lib_dir_errors.t
+t/e2e/generated_script.t
 t/e2e/help.t
+t/e2e/inc_order.t
 t/e2e/install.t
 t/e2e/isolated_namespace_require.t
 t/e2e/lib_path.t
 t/e2e/lib_print.t
 t/e2e/namespaces.t
+t/e2e/no_packages.t
+t/e2e/old_generated_scripts.t
 t/e2e/on_runtime_require.t
 t/e2e/package_count.t
 t/e2e/progress_bar.t
@@ -70,7 +77,9 @@ t/e2e/setup_eval.t
 t/e2e/sort_most_used.t
 t/e2e/sort_shuffle.t
 t/e2e/test_perlc.t
+t/e2e/use_strict.t
 t/e2e/verbose.t
+t/e2e/working_dir.t
 t/lib/Local/NamedArgs.pm
 t/lib/Local/PerlcTest.pm
 t/unit/lib_entry.t
@@ -84,6 +93,7 @@ t/unit/util_all_any.t
 t/unit/util_args_for_spawn.t
 t/unit/util_cmd_output.t
 t/unit/util_perl_literal.t
+t/unit/util_running_perl.t
 t/unit/util_throw_usage_error.t
 META.yml                                 Module YAML meta-data (added by MakeMaker)
 META.json                                Module JSON meta-data (added by MakeMaker)

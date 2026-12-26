@@ -2482,6 +2482,28 @@ SWIGCLASS_STATIC int _wrap_gsl_interp_akima_periodic_get(pTHX_ SV *sv, MAGIC *SW
 }
 
 
+SWIGCLASS_STATIC int _wrap_gsl_interp_steffen_set(pTHX_ SV* sv, MAGIC * SWIGUNUSEDPARM(mg)) {
+  MAGIC_PPERL
+  {
+    void *argp = 0;
+    int res = SWIG_ConvertPtr(sv, &argp, SWIGTYPE_p_gsl_interp_type,  0 );  
+    if (!SWIG_IsOK(res)) {
+      SWIG_exception_fail(SWIG_ArgError(res), "in variable '""gsl_interp_steffen""' of type '""gsl_interp_type const *""'");
+    }
+    gsl_interp_steffen = (gsl_interp_type *)(argp);
+  }
+fail:
+  return 1;
+}
+
+
+SWIGCLASS_STATIC int _wrap_gsl_interp_steffen_get(pTHX_ SV *sv, MAGIC *SWIGUNUSEDPARM(mg)) {
+  MAGIC_PPERL
+  sv_setiv(SvRV(sv),PTR2IV(gsl_interp_steffen));
+  return 1;
+}
+
+
 
 #ifdef __cplusplus
 }
@@ -4732,6 +4754,7 @@ static swig_variable_info swig_variables[] = {
     { "Math::GSL::Interpc::gsl_interp_cspline_periodic", MAGIC_CLASS _wrap_gsl_interp_cspline_periodic_set, MAGIC_CLASS _wrap_gsl_interp_cspline_periodic_get,&SWIGTYPE_p_gsl_interp_type },
     { "Math::GSL::Interpc::gsl_interp_akima", MAGIC_CLASS _wrap_gsl_interp_akima_set, MAGIC_CLASS _wrap_gsl_interp_akima_get,&SWIGTYPE_p_gsl_interp_type },
     { "Math::GSL::Interpc::gsl_interp_akima_periodic", MAGIC_CLASS _wrap_gsl_interp_akima_periodic_set, MAGIC_CLASS _wrap_gsl_interp_akima_periodic_get,&SWIGTYPE_p_gsl_interp_type },
+    { "Math::GSL::Interpc::gsl_interp_steffen", MAGIC_CLASS _wrap_gsl_interp_steffen_set, MAGIC_CLASS _wrap_gsl_interp_steffen_get,&SWIGTYPE_p_gsl_interp_type },
 {0,0,0,0}
 };
 static swig_command_info swig_commands[] = {

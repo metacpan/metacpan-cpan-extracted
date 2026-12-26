@@ -14,7 +14,9 @@
     #include "gsl/gsl_interp.h"
 %}
 
-%ignore gsl_interp_steffen;
+#if MG_GSL_NUM_VERSION < 2000
+    %ignore gsl_interp_steffen;
+#endif
 %ignore gsl_interp_type;
 
 %include "gsl/gsl_inline.h"

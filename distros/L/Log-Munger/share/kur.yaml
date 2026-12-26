@@ -25,8 +25,11 @@ vars_templated:
   # A ban going in, e.g.:
   #   banned 192.0.2.7 expires=1785727347
   #   banned cidr 192.0.2.0/24 expires=0
-  KUR_BAN_IP: '(?<kur_action>banned) (?<kur_ip>[% IP %]) expires=(?<kur_expires>[% INT %])'
-  KUR_BAN_CIDR: '(?<kur_action>banned) cidr (?<kur_cidr>[% KUR_CIDR %]) expires=(?<kur_expires>[% INT %])'
+  # One made while an earlier unban of the same thing was still being retried
+  # says that as well:
+  #   banned 192.0.2.7 expires=1785727347, cancelling pending unban retry
+  KUR_BAN_IP: '(?<kur_action>banned) (?<kur_ip>[% IP %]) expires=(?<kur_expires>[% INT %])(?:, (?<kur_ban_note>cancelling pending unban retry))?'
+  KUR_BAN_CIDR: '(?<kur_action>banned) cidr (?<kur_cidr>[% KUR_CIDR %]) expires=(?<kur_expires>[% INT %])(?:, (?<kur_ban_note>cancelling pending unban retry))?'
   # An existing ban having its clock pushed back because the offender came back,
   # e.g.:
   #   refreshed ban of 192.0.2.7 expires=1785727347
@@ -38,12 +41,18 @@ vars_templated:
   # A ban whose clock ran out while the daemon was down is reaped at startup and
   # says so, which is worth telling apart from an ordinary expiry:
   #   ban of 192.0.2.7 expired while not running
+  # Either may be of a network:
+  #   cidr ban of 192.0.2.0/24 expired
   KUR_EXPIRED: 'ban of (?<kur_ip>[% IP %]) (?<kur_action>expired)(?: (?<kur_expire_note>while not running))?'
-  # A ban request Kur refused because the address would not parse, e.g.:
+  KUR_EXPIRED_CIDR: 'cidr ban of (?<kur_cidr>[% KUR_CIDR %]) (?<kur_action>expired)(?: (?<kur_expire_note>while not running))?'
+  # A ban request that failed. Usually Kur refused it because the address would not
+  # parse, e.g.:
   #   ban of "not-an-ip" failed... does not appear to be a IPv4 or IPv6 IP
   #   cidr ban of "not-a-cidr" failed... does not appear to be a IPv4 or IPv6 CIDR
-  # kur_target is whatever was asked for and is deliberately not an IP -- if it
-  # had been one there would be no error.
+  # but a firewall backend that would not take a perfectly good address is logged
+  # the same way. So kur_target is whatever was asked for, address or not. It is
+  # kept apart from kur_ip so that a ban that failed is not taken for one that
+  # went in.
   KUR_BAN_FAILED: '(?:(?<kur_ban_kind>cidr) )?ban of "(?<kur_target>[^"]*)" failed\.\.\. (?<kur_error>[% GREEDYDATA %])'
   # A ban coming back off, e.g.:
   #   unbanned 192.0.2.7
@@ -68,6 +77,13 @@ vars_templated:
   # gated on PROGRAM.
   KUR_MESSAGE: '(?<kur_message>.+)'
 vars_tests:
+  KUR_EXPIRED_CIDR:
+    test_template: '^(?<TEST>[% TEST_VAR %])$'
+    positive:
+      - string: 'cidr ban of 192.0.2.0/24 expired'
+        result: 'cidr ban of 192.0.2.0/24 expired'
+    negative:
+      - 'ban of 192.0.2.7 expired'
   KUR_CIDR:
     test_template: '^(?<TEST>[% TEST_VAR %])$'
     positive:
@@ -218,6 +234,7 @@ rules:
       - KUR_REFRESH_IP
       - KUR_REFRESH_CIDR
       - KUR_EXPIRED
+      - KUR_EXPIRED_CIDR
       - KUR_BAN_FAILED
       - KUR_UNBAN_IP
       - KUR_UNBAN_CIDR
@@ -229,6 +246,17 @@ rules:
       - KUR_MESSAGE
     tests:
       positive:
+        - string: 'cidr ban of 192.0.2.0/24 expired'
+          program: 'kur-sshd'
+          result:
+            kur_action: 'expired'
+            kur_cidr: '192.0.2.0/24'
+        - string: 'cidr ban of 2001:db8::/32 expired while not running'
+          program: 'kur-sshd'
+          result:
+            kur_action: 'expired'
+            kur_cidr: '2001:db8::/32'
+            kur_expire_note: 'while not running'
         - string: 'banned 192.0.2.7 expires=1785727347'
           numeric:
             - kur_expires
@@ -309,6 +337,35 @@ rules:
         - string: 'some future kur message'
           result:
             kur_message: 'some future kur message'
+        # a ban made while an unban was being retried
+        - string: 'banned 192.0.2.7 expires=1785727347, cancelling pending unban retry'
+          enriched:
+            kur_action: 'banned'
+            kur_ban_note: 'cancelling pending unban retry'
+            kur_expires: '1785727347'
+            kur_ip: '192.0.2.7'
+          numeric:
+            - kur_expires
+          program: 'kur-sshd'
+          result:
+            kur_action: 'banned'
+            kur_ban_note: 'cancelling pending unban retry'
+            kur_expires: '1785727347'
+            kur_ip: '192.0.2.7'
+        - string: 'banned cidr 192.0.2.0/24 expires=0, cancelling pending unban retry'
+          enriched:
+            kur_action: 'banned'
+            kur_ban_note: 'cancelling pending unban retry'
+            kur_cidr: '192.0.2.0/24'
+            kur_expires: '0'
+          numeric:
+            - kur_expires
+          program: 'kur-sshd'
+          result:
+            kur_action: 'banned'
+            kur_ban_note: 'cancelling pending unban retry'
+            kur_cidr: '192.0.2.0/24'
+            kur_expires: '0'
       negative:
         - ''
         - string: 'banned 192.0.2.7 expires=1785727347'

@@ -120,14 +120,18 @@ my %size = (width => 32, height => 16);
     unlink path('wide.mp4');
 }
 
-# Under -T, a tainted frame and a tainted path are read as any other.
-{
+# Under -T, a tainted frame and a tainted path are read as any other. A perl
+# built with no taint support refuses -T or marks nothing under it.
+SKIP: {
+    skip 'this perl was built with no taint support', 1
+        if $Config{ccflags} =~ /NO_TAINT_SUPPORT/ || exists $Config{taint_support} && !$Config{taint_support};
     my $script = path('taint.pl');
     open my $out, '>', $script or die;
     print {$out} <<'PERL';
 use strict;
 use warnings;
 use Video::Frames qw(writer reader);
+unless (${^TAINT}) { print "nothing is tainted\n"; exit }
 my ($path, $frame_file) = @ARGV;
 open my $in, '<:raw', $frame_file or die "cannot read the frame: $!";
 my $frame = do { local $/; <$in> };
@@ -165,8 +169,9 @@ PERL
         local $/;
         <$from>;
     };
-    is($said, "2 2 2048\n", 'under -T a tainted frame and a tainted path are read as any other');
     unlink path($_) for 'taint.pl', 'frame.rgba', 'tainted.mp4';
+    skip 'this perl marks nothing as tainted under -T', 1 if $said eq "nothing is tainted\n";
+    is($said, "2 2 2048\n", 'under -T a tainted frame and a tainted path are read as any other');
 }
 
 # Two writers at once, each its own video.

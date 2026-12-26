@@ -220,6 +220,9 @@ sub jpeg    { return "\xFF\xD8" . join('', @_) . "\xFF\xD9" }
 
 sub blocks { my ($bytes) = @_; return join('', map { chr(length $_) . $_ } unpack '(a255)*', $bytes) . "\0" }
 sub gif    { return 'GIF89a' . pack('v v C3', 1, 1, 0, 0, 0) . join('', @_) . ';' }
+
+# A file with other bytes where its own end was.
+sub ended { my ($file, $end, $with) = @_; $file =~ s/$end/$with/ or die 'the file has no such end'; return $file }
 my $trail = "\x01" . join('', map { chr(255 - $_) } 0 .. 254) . "\0\0";
 
 sub riff_chunk { my ($name, $data) = @_; return $name . pack('V', length $data) . $data . (length($data) & 1 ? "\0" : '') }
@@ -285,7 +288,7 @@ my @cases = (
     [ 'one that is the six bytes of a JPEG and no more holds nothing', png(chunk('eXIf', "Exif\0\0"), $after), 'After=still read' ],
     [ 'a chunk that is none of these is passed over, whatever is in it', png(chunk('tIME', 'Title' . "\0" . 'words'), chunk('teXt', "Title\0words"), $after), 'After=still read' ],
     [ 'a chunk that says it is longer than the file ends the walk, and what was found is kept',
-      png(text('Title', 'sound')) =~ s/\x00\x00\x00\x00IEND.{4}\z/pack('N', 1000) . "tEXtAfter\0not all here"/sre, 'Title=sound' ],
+      ended(png(text('Title', 'sound')), qr/\x00\x00\x00\x00IEND.{4}\z/s, pack('N', 1000) . "tEXtAfter\0not all here"), 'Title=sound' ],
     [ 'nothing is looked at after the chunk that ends the file', png(text('Title', 'sound')) . text('After', 'the end'), 'Title=sound' ],
     [ 'a PNG that stops in the middle of the four bytes of a length says what it said before', substr(png(text('Title', 'sound'), $after), 0, 8 + 25 + 23 + 2), 'Title=sound' ],
 
@@ -321,11 +324,11 @@ my @cases = (
       'GIF89a' . pack('v v C3', 1, 1, 0x81, 0, 0) . ("\x21\xFE\0" x 4) . "\x21\xFE" . blocks('after twelve bytes of colours') . ';', 'Comment=after twelve bytes of colours' ],
     [ 'a picture is stepped over by its blocks, and its own table of colours with it',
       gif("\x2C" . pack('v4 C', 0, 0, 1, 1, 0x80) . ("\x21\xFE\x01" x 2) . "\x02" . blocks("\x21\xFE\x05never"), "\x21\xFE" . blocks('after the picture')), 'Comment=after the picture' ],
-    [ 'a block that says it is longer than the file ends the walk', gif("\x21\xFE" . blocks('sound')) =~ s/;\z/\x21\xFE\x40short/r, 'Comment=sound' ],
-    [ 'and so does a run of blocks with no end', gif("\x21\xFE" . blocks('sound')) =~ s/;\z/\x21\xFE\x05short/r, 'Comment=sound' ],
+    [ 'a block that says it is longer than the file ends the walk', ended(gif("\x21\xFE" . blocks('sound')), qr/;\z/, "\x21\xFE\x40short"), 'Comment=sound' ],
+    [ 'and so does a run of blocks with no end', ended(gif("\x21\xFE" . blocks('sound')), qr/;\z/, "\x21\xFE\x05short"), 'Comment=sound' ],
     [ 'and a byte that begins nothing a GIF has', gif("\x21\xFE" . blocks('sound'), "\x99", "\x21\xFE" . blocks('not reached')), 'Comment=sound' ],
-    [ 'and a picture that is cut off in what is said of it', gif("\x21\xFE" . blocks('sound')) =~ s/;\z/\x2C\0\0\0\0/r, 'Comment=sound' ],
-    [ 'and a picture whose table of colours is not all there', gif("\x21\xFE" . blocks('sound')) =~ s/;\z/"\x2C" . pack('v4 C', 0, 0, 1, 1, 0x87) . 'few'/re, 'Comment=sound' ],
+    [ 'and a picture that is cut off in what is said of it', ended(gif("\x21\xFE" . blocks('sound')), qr/;\z/, "\x2C\0\0\0\0"), 'Comment=sound' ],
+    [ 'and a picture whose table of colours is not all there', ended(gif("\x21\xFE" . blocks('sound')), qr/;\z/, "\x2C" . pack('v4 C', 0, 0, 1, 1, 0x87) . 'few'), 'Comment=sound' ],
     [ 'nothing is looked at after the byte that ends the file', gif("\x21\xFE" . blocks('sound')) . "\x21\xFE" . blocks('after the end'), 'Comment=sound' ],
     [ 'an extension that is none of these is passed over', gif("\x21\xF9" . blocks("\0\0\0\0"), "\x21\x01" . blocks('plain text'), "\x21\xFF" . blocks('NETSCAPE2.0') . "\x21\xFE" . blocks('still read')), 'Comment=still read' ],
     [ 'a packet is what lies before the 258 bytes', gif("\x21\xFF\x0BXMP DataXMP<x/>$trail"), 'xmp: <x/>' ],

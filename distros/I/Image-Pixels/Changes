@@ -1,5 +1,11 @@
 Revision history for Image-Pixels
 
+0.04    2026-12-26
+        - Fix t/34-exif.t, t/35-meta-hostile.t, t/78-meta-write.t and t/83-meta-arguments.t before perl 5.14.
+        - Fix t/83-meta-arguments.t on perl 5.18 and 5.20.
+        - Fix t/72-encode-file.t on Cygwin.
+        - Fix t/75-gif-write.t and t/76-webp-write.t on slow machines.
+
 0.03    2026-12-06
         - Configure through ExtUtils::Configure in place of ExtUtils::Depends.
         - Read what a file says beside its pixels: an Exif block, a colour

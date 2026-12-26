@@ -7,6 +7,7 @@ cpanfile
 examples/lib/Hello.pm
 lib/Acme/Onion.pm
 minil.toml
+t/property.t
 t/synopsis.t
 META.yml
 MANIFEST

@@ -19,7 +19,8 @@ vars_templated:
   # "ntpd exiting on signal 15 (Terminated)".
   NTPD_SIGNAL: 'ntpd exiting on signal (?<ntpd_signal>[% INT %])(?: \([% GREEDYDATA %]\))?(?: [% GREEDYDATA %])?'
   # "Listen normally on 3 eth0 192.0.2.1:123".
-  NTPD_LISTEN: 'Listen normally on (?<ntpd_listen_iface>[% INT %] [% NOTSPACE %]) (?<ntpd_listen_ip>[% IP %]):(?<ntpd_listen_port>[% INT %])(?: [% GREEDYDATA %])?'
+  # "Listen normally on 4 lo0 [::1]:123".
+  NTPD_LISTEN: 'Listen normally on (?<ntpd_listen_iface>[% INT %] [% NOTSPACE %]) (?:\[(?<ntpd_listen_ip>[% IPv6 %])(?:%[^\]]*)?\]|(?<ntpd_listen_ip>[% IPv4 %])):(?<ntpd_listen_port>[% INT %])(?: [% GREEDYDATA %])?'
   # "synchronized to 192.0.2.2, stratum 2" — peer identified by IP.
   NTPD_SYNC_IP: 'synchronized to (?<ntpd_peer_ip>[% IP %]), stratum (?<ntpd_stratum>[% INT %])(?: [% GREEDYDATA %])?'
   # "synchronized to LOCAL(0), stratum 10" — peer identified by name/refclock.
@@ -27,13 +28,16 @@ vars_templated:
   # "time reset +0.123456 s" / "time reset -1.500000 s".
   NTPD_TIME_RESET: 'time reset (?<ntpd_offset>[-+]?[% FLOAT %]) s(?: [% GREEDYDATA %])?'
   # "time correction of 3 seconds exceeds sanity limit (1000); set clock manually ...".
-  NTPD_TIME_CORRECTION: 'time correction of (?<ntpd_correction>[% INT %]) seconds exceeds sanity limit(?: [% GREEDYDATA %])?'
+  NTPD_TIME_CORRECTION: 'time correction of (?<ntpd_correction>-?[% INT %]) seconds exceeds sanity limit(?: [% GREEDYDATA %])?'
   # "no servers reachable" — a simple event with no captures.
   NTPD_NO_SERVERS: 'no servers reachable(?: [% GREEDYDATA %])?'
   # "kernel time sync status change 0001".
   NTPD_STATUS: 'kernel time sync status change (?<ntpd_status>[% NOTSPACE %])(?: [% GREEDYDATA %])?'
   # "frequency error 1024 PPM exceeds tolerance 500 PPM".
   NTPD_FREQ_ERROR: 'frequency error (?<ntpd_freq_error>[-+]?[% INTorFLOAT %]) PPM exceeds tolerance (?<ntpd_freq_tolerance>[% INT %]) PPM(?: [% GREEDYDATA %])?'
+  # "proto: precision = 0.076 usec (-24)": how finely the clock can be read, and the
+  # same as a power of two seconds.
+  NTPD_PRECISION: 'proto: precision = (?<ntpd_precision_usec>[% INTorFLOAT %]) usec \((?<ntpd_precision>-?[% INT %])\)'
   # The leap-second table, e.g.:
   #   leapsecond file ('/var/db/ntpd.leap-seconds.list'): good hash signature
   #   leapsecond file ('/var/db/ntpd.leap-seconds.list'): loaded, expire=2025-06-28T00:00:00Z last=2017-01-01T00:00:00Z ofs=37
@@ -55,6 +59,13 @@ vars_templated:
   # prints around it, and any message a future release adds.
   NTPD_MESSAGE: '(?<ntpd_message>.+)'
 vars_tests:
+  NTPD_PRECISION:
+    test_template: '^(?<TEST>[% TEST_VAR %])$'
+    positive:
+      - string: 'proto: precision = 0.076 usec (-24)'
+        result: 'proto: precision = 0.076 usec (-24)'
+    negative:
+      - 'proto: fuzz beneath 0.076 usec'
   NTPD_VERSION:
     test_template: '^(?<TEST>[% TEST_VAR %])$'
     positive:
@@ -207,6 +218,8 @@ convert:
   ntpd_stratum: int
   ntpd_listen_port: int
   ntpd_offset: float
+  ntpd_precision_usec: float
+  ntpd_precision: int
   ntpd_source_line: int
 rules:
   - name: ntpd
@@ -227,6 +240,7 @@ rules:
       - NTPD_NO_SERVERS
       - NTPD_STATUS
       - NTPD_FREQ_ERROR
+      - NTPD_PRECISION
       - NTPD_LEAPSECOND
       - NTPD_COMMAND_LINE
       - NTPD_SYSCALL_ERROR
@@ -236,6 +250,34 @@ rules:
       - NTPD_MESSAGE
     tests:
       positive:
+        - string: 'Listen normally on 4 lo0 [::1]:123'
+          numeric:
+            - ntpd_listen_port
+          program: 'ntpd'
+          result:
+            ntpd_listen_iface: '4 lo0'
+            ntpd_listen_ip: '::1'
+            ntpd_listen_port: '123'
+        - string: 'Listen normally on 5 em0 [fe80::1%1]:123'
+          numeric:
+            - ntpd_listen_port
+          program: 'ntpd'
+          result:
+            ntpd_listen_iface: '5 em0'
+            ntpd_listen_ip: 'fe80::1'
+            ntpd_listen_port: '123'
+        - string: 'time correction of -3600 seconds exceeds sanity limit (1000); set clock manually to the correct UTC time.'
+          program: 'ntpd'
+          result:
+            ntpd_correction: '-3600'
+        - string: 'proto: precision = 0.076 usec (-24)'
+          numeric:
+            - ntpd_precision
+            - ntpd_precision_usec
+          program: 'ntpd'
+          result:
+            ntpd_precision: '-24'
+            ntpd_precision_usec: '0.076'
         - string: 'ntpd 4.2.8p15@1.3728-o starting'
           result:
             ntpd_version: '4.2.8p15@1.3728-o'

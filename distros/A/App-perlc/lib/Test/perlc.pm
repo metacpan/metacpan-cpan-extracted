@@ -19,7 +19,10 @@ use File::Temp;
 use IPC::Open3 qw(open3);
 use Test::Builder;
 
-use App::perlc::Util qw(args_for_spawn);
+use App::perlc::Util qw(
+    args_for_spawn
+    running_perl
+);
 
 my $TEST_BUILDER = Test::Builder->new;
 
@@ -27,17 +30,8 @@ my $TEST_BUILDER = Test::Builder->new;
 # installed beside it, whatever PERL5LIB says
 my $INSTALLED_LIB_DIR = File::Spec->rel2abs( dirname( dirname( $INC{'Test/perlc.pm'} ) ) );
 
-# Perl running the test, by full path: $^X can be a bare perl, found on a PATH
-# the test may change before the perlc run
-my $PERL = do {
-    my $is_bare_name = ( File::Spec->splitpath($^X) )[1] eq '';
-    my ($perl_on_path)
-        = $is_bare_name
-        ? grep {-f} map { File::Spec->catfile( $_, $^X ) } File::Spec->path
-        : ();
-
-    $perl_on_path || File::Spec->rel2abs($^X);
-};
+# Found now, as the test may change directory or PATH before the perlc run
+my $PERL = running_perl();
 
 sub perlc_ok {
     my %args = @_;

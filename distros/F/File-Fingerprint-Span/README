@@ -1,0 +1,145 @@
+NAME
+    File::Fingerprint::Span
+
+DESCRIPTION
+    File::Fingerprint::Span builds a stable identity for one file. A short
+    file is hashed in full. A large file is hashed from its size, both ends,
+    and a few small windows in the middle, so the read stays small.
+
+    This is the successor to File::Fingerprint::Huge. That module reads 100
+    fixed 8-byte spots and collides for short files, for same-size files
+    that differ only in a gap, and for every file whose sampled bytes are
+    the same value. A Span fingerprint is not comparable to a Huge
+    fingerprint.
+
+    Identical files match. Two files of different lengths match only if the
+    digest of those bytes collides. On a large file, a change outside the
+    head, the tail, and the middle windows does not change the fingerprint.
+
+SYNOPSIS
+     #!/usr/bin/perl
+     use File::Fingerprint::Span;
+
+     my $fp = File::Fingerprint::Span->new("/largefile");
+     my $md5 = $fp->fp_md5hex;
+
+     print $md5 . "\n";
+
+     exit;
+
+ALGORITHM
+    The fingerprint is a digest of one buffer. The buffer always starts with
+    the file size, then the bytes that were read.
+
+    The size is stored as two little-endian 32-bit words, low word then high
+    word. A sampled file would otherwise hash the same bytes for every
+    length of identical fill, so two zero-filled files of different sizes
+    would share one fingerprint. The size word stops that.
+
+    A missing path, a short read, or a failed seek returns undef from every
+    fingerprint method. An empty file is a real file: its buffer is the size
+    word and nothing else.
+
+    When the file is at or under "FULL_LIMIT" (the head plus the tail,
+    266240 bytes), or at or under the configured head plus tail, the whole
+    file is read once from the start. One sequential read is cheaper than
+    seeking, and both ends would cover the file anyway. Every byte is in the
+    digest, so any change changes the fingerprint.
+
+    Above that limit the read is:
+
+    1.  The first "head" bytes. The default is 262144 (256 KiB). Tag and
+        container headers live here, and one sequential read picks them up.
+
+    2.  "windows" distinct windows of "window" bytes from the middle. The
+        defaults are 8 windows of 8 bytes. The middle starts at "head" and
+        stops "tail" bytes before the end. Indexes are chosen with a partial
+        Fisher-Yates shuffle over a Mersenne Twister seeded with both 32-bit
+        halves of the file size, so a size 4 GiB larger does not reuse the
+        low half's pattern. The indexes are sorted and the windows are read
+        in file order. When the middle has fewer windows than requested,
+        every window is read and the generator is not used.
+
+    3.  The tail, from the first byte after the last full window through
+        EOF. That is the last "tail" bytes (default 4096) plus any partial
+        window that did not fill "window" bytes. Those leftover bytes sit
+        just in front of the tail, and reading them with the tail leaves no
+        gap there.
+
+    The three digest methods hash that same buffer. "fp_md5hex" is the one
+    to store. "fp_crc32" and "fp_crc64" are the same bytes under a shorter
+    digest.
+
+    Nothing here reads the path, the name, or the inode. Two copies of the
+    same bytes produce the same fingerprint. A change that falls only in a
+    middle window that was not selected does not.
+
+    Options on "new" replace the defaults. They are positive integers. The
+    defaults are the values above.
+
+METHODS
+  new(file, \%opt)
+    Create an object for file. The file is not opened until a fingerprint is
+    requested. The second argument is optional.
+
+    Options, all positive integers:
+
+    full_limit
+        Hash the whole file at this size or below. Default 266240, the head
+        plus the tail.
+
+    head
+        Bytes always read from the start of a larger file. Default 262144.
+
+    tail
+        Bytes always read from the end of a larger file. Default 4096. A
+        partial window left in front of the tail is read with it.
+
+    window
+        Bytes in one middle sample. Default 8.
+
+    windows
+        How many middle samples to read. Default 8. Fewer are read when the
+        middle has fewer windows, and the file is then covered in full.
+
+    Dies when an option is missing or not a positive integer.
+
+  fp_file(filename)
+    Fingerprint filename on the next call. Returns 1.
+
+  fp_plan()
+    Return the reads the next fingerprint will make, or undef when the path
+    cannot be stat'd.
+
+    The hash has "mode", "size", and "reads". "mode" is "full" or "sample".
+    "reads" is a list of "[offset, length]" pairs in file order. The pairs
+    do not overlap. In "sample" mode the first pair is the head, the last
+    pair is the tail, and the pairs between them are the middle windows.
+
+  fp_sample()
+    Return the bytes that are hashed: the 8-byte size word, then each
+    planned read. Undef when the file cannot be read in full at those
+    offsets.
+
+  fp_md5hex()
+    MD5 hex digest of "fp_sample()", or undef. This is the fingerprint to
+    store. It is 32 hexadecimal characters.
+
+  fp_crc32()
+    CRC32 of "fp_sample()", or undef. Same bytes as "fp_md5hex()", shorter
+    digest.
+
+  fp_crc64()
+    CRC64 of "fp_sample()", or undef. Same bytes as "fp_md5hex()", shorter
+    digest.
+
+AUTHOR
+    Colin Faber <cfaber@fpsn.net>
+
+SEE ALSO
+    File::Fingerprint::Huge
+
+LICENSE
+    (C) Colin Faber. All rights reserved. This license may be used under the
+    terms of Perl itself.
+

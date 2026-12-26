@@ -1,4 +1,4 @@
-[![Actions Status](https://github.com/kfly8/p5-HTTP-SecureHeaders/actions/workflows/test.yml/badge.svg)](https://github.com/kfly8/p5-HTTP-SecureHeaders/actions) [![Coverage Status](https://img.shields.io/coveralls/kfly8/p5-HTTP-SecureHeaders/main.svg?style=flat)](https://coveralls.io/r/kfly8/p5-HTTP-SecureHeaders?branch=main) [![MetaCPAN Release](https://badge.fury.io/pl/HTTP-SecureHeaders.svg)](https://metacpan.org/release/HTTP-SecureHeaders)
+[![Actions Status](https://github.com/kfly8/p5-HTTP-SecureHeaders/actions/workflows/test.yml/badge.svg?branch=main)](https://github.com/kfly8/p5-HTTP-SecureHeaders/actions?workflow=test) [![Coverage Status](https://img.shields.io/coveralls/kfly8/p5-HTTP-SecureHeaders/main.svg?style=flat)](https://coveralls.io/r/kfly8/p5-HTTP-SecureHeaders?branch=main) [![MetaCPAN Release](https://badge.fury.io/pl/HTTP-SecureHeaders.svg)](https://metacpan.org/release/HTTP-SecureHeaders)
 # NAME
 
 HTTP::SecureHeaders - manage security headers with many safe defaults
@@ -59,6 +59,7 @@ my $secure_headers = HTTP::SecureHeaders->new(
 
 Apply the HTTP headers set in HTTP::SecureHeaders to $headers.
 $headers must be HTTP::Headers or Plack::Util::headers ( HasMethods\['exists', 'get', 'set'\] ).
+If $headers has a `remove` method, it is used to remove the headers set to OPT\_OUT. Otherwise, they are set to undef.
 
 **NOTE**: HTTP header already set in $headers are not applied:
 

@@ -5,11 +5,11 @@
 #define PERL_NO_GET_CONTEXT
 #endif
 
-#include "cxsa_memory.h"
-
 #include "EXTERN.h"
-#include "ppport.h"
 #include "perl.h"
+#include "ppport.h"
+
+#include "cxsa_memory.h"
 
 typedef struct HashTableEntry {
     struct HashTableEntry* next;
@@ -25,7 +25,6 @@ typedef struct {
     NV threshold;
 } HashTable;
 
-/* void * CXSA_HashTable_delete(pTHX_ HashTable* table, const char* key, I32 len); */
 void * CXSA_HashTable_fetch(HashTable* table, const char* key, I32 len);
 void * CXSA_HashTable_store(pTHX_ HashTable* table, const char* key, I32 len, void * value);
 HashTableEntry* CXSA_HashTable_find(HashTable* table, const char* key, I32 len);

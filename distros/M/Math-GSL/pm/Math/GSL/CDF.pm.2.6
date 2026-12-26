@@ -188,6 +188,8 @@ package Math::GSL::CDF;
 *GSL_ETOLG = *Math::GSL::CDFc::GSL_ETOLG;
 *GSL_EOF = *Math::GSL::CDFc::GSL_EOF;
 
+use Math::GSL::DLL;
+
 
 our @EXPORT_OK = qw/ gsl_cdf_ugaussian_P gsl_cdf_ugaussian_Q gsl_cdf_ugaussian_Pinv
 gsl_cdf_ugaussian_Qinv gsl_cdf_gaussian_P gsl_cdf_gaussian_Q

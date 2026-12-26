@@ -24,11 +24,15 @@ vars_templated:
   ERESH_SPAWNED: '(?<eresh_action>spawned) kur "(?<eresh_kur>[^"]*)" as PID (?<eresh_pid>[% INT %])\.\.\. (?<eresh_command>[% GREEDYDATA %])'
   # A child reaped, e.g.:
   #   kur "sshd" PID 97452 exited with 0
-  # A non-zero eresh_exit_status is the interesting case.
-  ERESH_EXITED: 'kur "(?<eresh_kur>[^"]*)" PID (?<eresh_pid>[% INT %]) (?<eresh_action>exited) with (?<eresh_exit_status>[% INT %])'
+  #   kur "sshd" PID 97452 was killed by signal 9
+  # A non-zero eresh_exit_status is the interesting case, or a signal at all.
+  ERESH_EXITED: 'kur "(?<eresh_kur>[^"]*)" PID (?<eresh_pid>[% INT %]) (?:(?<eresh_action>exited) with (?<eresh_exit_status>[% INT %])|was (?<eresh_action>killed) by signal (?<eresh_exit_signal>[% INT %]))'
   # A child that will be brought back, e.g.:
+  #   kur "sshd" exited with 1, restarting in 1 seconds
+  #   kur "sshd" was killed by signal 9, restarting in 1 seconds
   #   kur "sshd" died, restarting in 1 seconds
-  ERESH_DIED: 'kur "(?<eresh_kur>[^"]*)" (?<eresh_action>died), restarting in (?<eresh_restart_delay>[% INT %]) seconds'
+  # The last is what versions before the status was logged have to say.
+  ERESH_DIED: 'kur "(?<eresh_kur>[^"]*)" (?:(?<eresh_action>died)|(?<eresh_action>exited) with (?<eresh_exit_status>[% INT %])|was (?<eresh_action>killed) by signal (?<eresh_exit_signal>[% INT %])), restarting in (?<eresh_restart_delay>[% INT %]) seconds'
   # A child that would not shut down cleanly over its own socket and had to be
   # signalled instead, e.g.:
   #   stopping kur "down" via it's socket failed, sending TERM... Failed to connect to "/var/run/kur/down.sock"
@@ -141,6 +145,34 @@ rules:
       - ERESH_MESSAGE
     tests:
       positive:
+        - string: 'kur "sshd" PID 97452 was killed by signal 9'
+          numeric:
+            - eresh_pid
+          program: 'ereshkigal'
+          result:
+            eresh_action: 'killed'
+            eresh_exit_signal: '9'
+            eresh_kur: 'sshd'
+            eresh_pid: '97452'
+        - string: 'kur "sshd" was killed by signal 9, restarting in 1 seconds'
+          numeric:
+            - eresh_restart_delay
+          program: 'ereshkigal'
+          result:
+            eresh_action: 'killed'
+            eresh_exit_signal: '9'
+            eresh_kur: 'sshd'
+            eresh_restart_delay: '1'
+        - string: 'kur "sshd" exited with 1, restarting in 2 seconds'
+          numeric:
+            - eresh_exit_status
+            - eresh_restart_delay
+          program: 'ereshkigal'
+          result:
+            eresh_action: 'exited'
+            eresh_exit_status: '1'
+            eresh_kur: 'sshd'
+            eresh_restart_delay: '2'
         - string: 'started... socket=/var/run/ereshkigal/socket kurs=recidive,sshd,suricata'
           result:
             eresh_action: 'started'

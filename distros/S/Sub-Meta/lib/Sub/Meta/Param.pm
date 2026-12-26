@@ -1,10 +1,11 @@
 package Sub::Meta::Param;
-use 5.010;
+use 5.024;
 use strict;
 use warnings;
 
-our $VERSION = "0.15";
+our $VERSION = "v0.151.0";
 
+use B ();
 use Scalar::Util ();
 
 use overload
@@ -68,14 +69,14 @@ sub is_same_interface {
     return unless Scalar::Util::blessed($other) && $other->isa('Sub::Meta::Param');
 
     if ($self->has_name) {
-        return unless $self->name eq $other->name
+        return unless $other->has_name && $self->name eq $other->name
     }
     else {
         return if $other->has_name
     }
 
     if ($self->has_type) {
-        return unless $self->type eq ($other->type // '');
+        return unless $other->has_type && $self->type eq $other->type;
     }
     else {
         return if $other->has_type
@@ -114,10 +115,10 @@ sub is_same_interface_inlined {
     my @src;
     push @src => sprintf("Scalar::Util::blessed(%s) && %s->isa('Sub::Meta::Param')", $v, $v);
 
-    push @src => $self->has_name ? sprintf("'%s' eq %s->name", $self->name, $v)
+    push @src => $self->has_name ? sprintf('%s->has_name && %s eq %s->name', $v, B::perlstring(sprintf('%s', $self->name)), $v)
                                  : sprintf('!%s->has_name', $v);
 
-    push @src => $self->has_type ? sprintf("'%s' eq (%s->type // '')", "@{[$self->type]}", $v)
+    push @src => $self->has_type ? sprintf('%s->has_type && %s eq %s->type', $v, B::perlstring(sprintf('%s', $self->type)), $v)
                                  : sprintf('!%s->has_type', $v);
 
     push @src => sprintf("'%s' eq %s->optional", $self->optional, $v);
@@ -133,9 +134,9 @@ sub is_relaxed_same_interface_inlined {
     my @src;
     push @src => sprintf("Scalar::Util::blessed(%s) && %s->isa('Sub::Meta::Param')", $v, $v);
 
-    push @src => sprintf("'%s' eq %s->name", $self->name, $v) if $self->has_name;
+    push @src => sprintf("%s eq %s->name", B::perlstring(sprintf('%s', $self->name)), $v) if $self->has_name;
 
-    push @src => sprintf("'%s' eq (%s->type // '')", "@{[$self->type]}", $v) if $self->has_type;
+    push @src => sprintf("%s eq (%s->type // '')", B::perlstring(sprintf('%s', $self->type)), $v) if $self->has_type;
 
     push @src => sprintf("'%s' eq %s->optional", $self->optional, $v);
 

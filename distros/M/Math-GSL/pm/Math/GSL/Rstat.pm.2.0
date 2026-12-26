@@ -222,6 +222,8 @@ package Math::GSL::Rstat;
 *GSL_ETOLG = *Math::GSL::Rstatc::GSL_ETOLG;
 *GSL_EOF = *Math::GSL::Rstatc::GSL_EOF;
 
+use Math::GSL::DLL;
+
 @EXPORT_OK = qw/
     gsl_rstat_quantile_alloc
     gsl_rstat_quantile_free

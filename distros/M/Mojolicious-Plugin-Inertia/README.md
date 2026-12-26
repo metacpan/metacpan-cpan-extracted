@@ -1,4 +1,4 @@
-[![Actions Status](https://github.com/kfly8/Mojolicious-Plugin-Inertia/actions/workflows/test.yml/badge.svg)](https://github.com/kfly8/Mojolicious-Plugin-Inertia/actions) [![MetaCPAN Release](https://badge.fury.io/pl/Mojolicious-Plugin-Inertia.svg)](https://metacpan.org/release/Mojolicious-Plugin-Inertia)
+[![Actions Status](https://github.com/kfly8/Mojolicious-Plugin-Inertia/actions/workflows/test.yml/badge.svg?branch=main)](https://github.com/kfly8/Mojolicious-Plugin-Inertia/actions?workflow=test) [![MetaCPAN Release](https://badge.fury.io/pl/Mojolicious-Plugin-Inertia.svg)](https://metacpan.org/release/Mojolicious-Plugin-Inertia)
 # NAME
 
 Mojolicious::Plugin::Inertia - Inertia.js adapter for Mojolicious

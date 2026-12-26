@@ -76,7 +76,14 @@ sub property (@args) {
     is_arbitrary($_) || fail('fc->property expects to receive only arbitraries') for @args;
     my @arbs = map { Test2::Tools::FastCheck::Arbitrary::AlwaysShrinkable->new($_) } @args;
 
-    return __PACKAGE__->new(tuple(@arbs), sub ($values) { scalar $predicate->(@$values) });
+    # @_ aliases the arguments: without a copy, assigning to $_[0] changes the values to shrink
+    return __PACKAGE__->new(
+        tuple(@arbs),
+        sub ($values) {
+            my @arguments = @$values;
+            return scalar $predicate->(@arguments);
+        }
+    );
 }
 
 1;

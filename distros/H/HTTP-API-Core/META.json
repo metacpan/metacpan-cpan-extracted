@@ -32,7 +32,8 @@
       },
       "runtime" : {
          "requires" : {
-            "HTTP::Tiny" : "0",
+            "Getopt::Long" : "0",
+            "HTTP::Tiny" : "0.056",
             "JSON::PP" : "0",
             "MIME::Base64" : "0",
             "Scalar::Util" : "0",
@@ -60,6 +61,6 @@
          "web" : "https://github.com/kawamurashingo/HTTP-API-Core"
       }
    },
-   "version" : "1.19",
+   "version" : "1.20",
    "x_serialization_backend" : "JSON::PP version 4.16"
 }

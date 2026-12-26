@@ -13,11 +13,11 @@ Net::Firewall::BlockerHelper::backends::azure - Azure NSG backend via the az CLI
 
 =head1 VERSION
 
-Version 0.2.0
+Version 0.2.1
 
 =cut
 
-our $VERSION = '0.2.0';
+our $VERSION = '0.2.1';
 
 =head1 SYNOPSIS
 
@@ -364,9 +364,13 @@ sub _show_command {
 # the errorString rather than being lost to the terminal. The output is only
 # used for that; nothing parses it.
 #
-# Nothing here dies. A failure sets the error to the passed code, sets
-# errorString with the command and its output, and warns, leaving the caller
-# to check the error state.
+# The ban and unban paths change the internal ban list before the command
+# runs, since the command is built from that list. They pass a rollback that
+# undoes the change if the command fails. Without it a retry would find the
+# list already as wanted and report success without running anything.
+#
+# The rollback runs before warn, as errors are fatal by default and nothing
+# after warn would execute.
 #
 # Note this does not itself check testing mode despite what the callers'
 # structure might suggest. Callers decide whether to run or to record, and
@@ -385,18 +389,26 @@ sub _show_command {
 #                  matching themselves, such as 13 from ban or 17 from
 #                  teardown.
 #
+#     rollback   - Optional coderef, called with no arguments if and only if
+#                  the command fails, before the error is raised. Expected to
+#                  undo whatever change was made to the ban list in
+#                  anticipation of the command succeeding. Omitted by callers
+#                  that have nothing to undo.
+#
 # Returns nothing, on success and on failure alike.
 #
-#     # from ban, so a failure reads as banFailed
-#     $self->_run( $self->_update_command, 13 );
+#     # from ban, so a failure reads as banFailed and the add is undone
+#     $self->_run( $self->_update_command, 13, sub { delete( $self->{banned}{ $opts{ban} } ) } );
 #
 #     # from init, verifying the rule is there
 #     $self->_run( $self->_show_command, 12 );
 sub _run {
-	my ( $self, $command, $error_flag ) = @_;
+	my ( $self, $command, $error_flag, $rollback ) = @_;
 
 	my $output = `$command 2>&1`;
 	if ( $? != 0 ) {
+		# errors are fatal, so any state rollback has to happen before warn
+		$rollback->() if ( defined($rollback) );
 		$self->{error}       = $error_flag;
 		$self->{errorString} = 'command "' . $command . '" failed... ' . $output;
 		$self->warn;
@@ -494,7 +506,7 @@ sub ban {
 	if ( $self->{testing} ) {
 		$self->{frontend_obj}->{test_data} = $command;
 	} else {
-		$self->_run( $command, 13 );
+		$self->_run( $command, 13, sub { delete( $self->{banned}{ $opts{ban} } ) } );
 	}
 } ## end sub ban
 
@@ -556,7 +568,7 @@ sub unban {
 	if ( $self->{testing} ) {
 		$self->{frontend_obj}->{test_data} = $command;
 	} else {
-		$self->_run( $command, 14 );
+		$self->_run( $command, 14, sub { $self->{banned}{ $opts{ban} } = 1 } );
 	}
 } ## end sub unban
 
@@ -615,7 +627,7 @@ sub ban_cidr {
 	if ( $self->{testing} ) {
 		$self->{frontend_obj}->{test_data} = $command;
 	} else {
-		$self->_run( $command, 33 );
+		$self->_run( $command, 33, sub { delete( $self->{banned_cidr}{ $opts{ban} } ) } );
 	}
 } ## end sub ban_cidr
 
@@ -675,7 +687,7 @@ sub unban_cidr {
 	if ( $self->{testing} ) {
 		$self->{frontend_obj}->{test_data} = $command;
 	} else {
-		$self->_run( $command, 34 );
+		$self->_run( $command, 34, sub { $self->{banned_cidr}{ $opts{ban} } = 1 } );
 	}
 } ## end sub unban_cidr
 
@@ -837,15 +849,22 @@ sub flush {
 	}
 
 	# the rule is re-rendered from both sets, so clear both to empty it
-	$self->{banned}      = {};
-	$self->{banned_cidr} = {};
-
-	my $command = $self->_update_command;
+	my $command;
+	{
+		# render the update with nothing banned; the ban list itself is only emptied
+		# once the command has worked
+		local $self->{banned}      = {};
+		local $self->{banned_cidr} = {};
+		$command = $self->_update_command;
+	}
 	if ( $self->{testing} ) {
 		$self->{frontend_obj}->{test_data} = [$command];
 	} else {
 		$self->_run( $command, 25 );
 	}
+
+	$self->{banned}      = {};
+	$self->{banned_cidr} = {};
 } ## end sub flush
 
 =head1 ERROR CODES / FLAGS

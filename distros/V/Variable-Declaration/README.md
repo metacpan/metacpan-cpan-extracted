@@ -1,4 +1,4 @@
-[![Actions Status](https://github.com/kfly8/p5-Variable-Declaration/workflows/test/badge.svg)](https://github.com/kfly8/p5-Variable-Declaration/actions) [![Coverage Status](https://img.shields.io/coveralls/kfly8/p5-Variable-Declaration/master.svg?style=flat)](https://coveralls.io/r/kfly8/p5-Variable-Declaration?branch=master) [![MetaCPAN Release](https://badge.fury.io/pl/Variable-Declaration.svg)](https://metacpan.org/release/Variable-Declaration)
+[![Actions Status](https://github.com/kfly8/p5-Variable-Declaration/actions/workflows/test.yml/badge.svg?branch=master)](https://github.com/kfly8/p5-Variable-Declaration/actions?workflow=test) [![Coverage Status](https://img.shields.io/coveralls/kfly8/p5-Variable-Declaration/master.svg?style=flat)](https://coveralls.io/r/kfly8/p5-Variable-Declaration?branch=master) [![MetaCPAN Release](https://badge.fury.io/pl/Variable-Declaration.svg)](https://metacpan.org/release/Variable-Declaration)
 # NAME
 
 Variable::Declaration - declare with type constraint

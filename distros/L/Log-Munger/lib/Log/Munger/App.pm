@@ -1,6 +1,6 @@
 package Log::Munger::App;
 
-use 5.006;
+use 5.010;
 use strict;
 use warnings;
 use App::Cmd::Setup -app;
@@ -11,7 +11,9 @@ Log::Munger::App - The App::Cmd application behind the log_munger command.
 
 =cut
 
-our $VERSION = '0.0.1';
+# what log_munger --version prints, so it has to be kept the same as the version of
+# the distribution in Log::Munger. t/00-load.t checks that it is
+our $VERSION = '0.1.0';
 
 # The options every subcommand accepts, as App::Cmd wants them.
 #

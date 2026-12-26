@@ -1,8 +1,8 @@
 package namespace::allclean;
-use strict;
+use v5.24;
 use warnings;
 
-our $VERSION = "0.04";
+our $VERSION = "v0.41.0";
 
 use B::Hooks::EndOfScope;
 use namespace::clean;
@@ -14,8 +14,14 @@ sub import {
     on_scope_end {
         my $subs = namespace::clean->get_functions($cleanee);
  
-        my @clean = keys %$subs;
- 
+        # Package::Stash::XS returns a name with wide characters as its UTF-8 bytes
+        no strict 'refs';
+        my @clean = map {
+            my $name = $_;
+            utf8::decode($name) unless exists &{"${cleanee}::$name"};
+            $name;
+        } keys %$subs;
+
         namespace::clean->clean_subroutines($cleanee, @clean);
     };
 }

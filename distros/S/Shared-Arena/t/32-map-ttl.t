@@ -16,7 +16,7 @@ use Shared::Arena ();
 #
 # TIMING IS A RANGE, NEVER A POINT. A sleep is a lower bound on elapsed time
 # and nothing more, so the tests below say "before the deadline it is present,
-# after it is gone", with the sleep comfortably past the ttl.
+# after it is gone", and wait for "after" on the clock the deadline is on.
 #
 # AND A CHECK THAT MUST LAND BEFORE THE DEADLINE IS ONLY A CHECK WHEN IT DID.
 # A smoker running a dozen builds can park this process for longer than any
@@ -26,6 +26,32 @@ use Shared::Arena ();
 # stores, runs the checks, and accepts their answers only when the whole of it
 # fitted inside the ttl. A window that overran says nothing about the map and
 # is run again with a fresh store, a few times, before it is called a failure.
+#
+# THE WINDOW IS A TICK SHORTER THAN THE TTL. Where Makefile.PL finds the coarse
+# clock the deadline is stamped from the kernel's last tick, up to ten
+# milliseconds behind the clock this file times with, so the entry can lapse
+# that much before the measured window says so.
+#
+# "AFTER THE DEADLINE" IS THE WALL CLOCK'S WORD. The deadline is a moment on
+# the wall clock and a sleep is a lower bound on real time only, so `lapse`
+# naps until that clock reads past the mark and no check after a deadline
+# trusts a bare sleep.
+#
+# A DEADLINE NOBODY WAITS OUT IS A MINUTE LONG. A check that only needs a
+# counter to be live says nothing better with a 60ms ttl than with a 60s one,
+# and the short one turns a parked process into a wrong count.
+
+my $TICK_MS = 10;
+
+sub lapse {
+    my ($since, $ms) = @_;
+    my $until = $since + $ms / 1000;
+    for (1 .. 500) {
+        my $left = $until - Time::HiRes::time();
+        return if $left <= 0;
+        select undef, undef, undef, $left > 0.05 ? 0.05 : $left;
+    }
+}
 
 plan skip_all => 'no atomics in this build' unless Shared::Arena::have_atomics();
 
@@ -45,7 +71,7 @@ sub live {
         $store->($try);
         @r = $check->($try);
         my $took = (Time::HiRes::time() - $t0) * 1000;
-        return @r if $took < $ttl_ms;
+        return @r if $took < $ttl_ms - $TICK_MS;
         note sprintf 'the live window took %.0fms against a %dms ttl (try %d): '
                    . 'it says nothing, so again', $took, $ttl_ms, $try;
     }
@@ -63,12 +89,13 @@ my $arena = Shared::Arena->create(size => 2 * 1024 * 1024);
     my ($val, $there) = live(40,
         sub { $m->store('temp', 'briefly', ttl_ms => 40) },
         sub { (($m->fetch('temp'))[0], $m->exists('temp') ? 1 : 0) });
+    my $seen = Time::HiRes::time();
 
     is(($m->fetch('perm'))[0], 'forever', 'a key with no ttl is stored');
     is($val, 'briefly', 'a key with a ttl is present before it');
     ok($there, 'exists agrees while it is live');
 
-    select undef, undef, undef, 0.12;
+    lapse($seen, 70);
 
     is(scalar($m->fetch('temp')), undef, 'and absent once the deadline passes');
     ok(!$m->exists('temp'), 'exists agrees it is gone');
@@ -82,8 +109,9 @@ my $arena = Shared::Arena->create(size => 2 * 1024 * 1024);
     my ($there) = live(30,
         sub { $m->store('k', 'v', ttl => 0.03) },      # 30ms
         sub { $m->exists('k') ? 1 : 0 });
+    my $seen = Time::HiRes::time();
     ok($there, 'ttl in seconds stores');
-    select undef, undef, undef, 0.10;
+    lapse($seen, 60);
     ok(!$m->exists('k'), '...and lapses');
 }
 
@@ -92,11 +120,12 @@ my $arena = Shared::Arena->create(size => 2 * 1024 * 1024);
 {
     my $m = $arena->map('lazy', slots => 64, slot_size => 128);
     $m->store("k$_", 'x', ttl_ms => 30) for 1 .. 10;
+    my $stored = Time::HiRes::time();
     my %before = $m->stats;
     is($before{used}, 10, 'ten live keys');
     is($before{expired}, 0, 'none collected yet');
 
-    select undef, undef, undef, 0.09;
+    lapse($stored, 60);
 
     # Reading each expired key is what collects it.
     is(scalar($m->fetch("k$_")), undef, "k$_ reads as absent") for 1 .. 10;
@@ -140,9 +169,10 @@ my $arena = Shared::Arena->create(size => 2 * 1024 * 1024);
     my ($read) = live(30,
         sub { $m->store('win', $five, ttl_ms => 30) },   # an 8-byte counter with a ttl
         sub { $m->counter('win') });
+    my $seen = Time::HiRes::time();
     is($read, 5, 'a stored 8-byte value reads as a counter');
 
-    select undef, undef, undef, 0.09;
+    lapse($seen, 60);
 
     # The lapsed counter is gone: incr must start it fresh at $by, not add to 5.
     is($m->incr('win', 3), 3, 'an expired counter resets to zero before adding');
@@ -158,34 +188,44 @@ my $arena = Shared::Arena->create(size => 2 * 1024 * 1024);
 
 {
     my $m = $arena->map('win', slots => 64, slot_size => 128);
-    is($m->incr('w', 1, ttl_ms => 60), 1, 'a counter created with a ttl starts at one');
-    is($m->incr('w', 1, ttl_ms => 60), 2, '...and climbs inside its window');
+
+    # These three only need the counter live, so its window is a minute. At
+    # 60ms a FreeBSD smoker parked the process between the second hit and the
+    # third: the counter had lapsed, the hit with no ttl restarted it at five
+    # with no deadline at all, and the two checks at the foot of this block
+    # then read eight and nine off a counter that could never lapse.
+    is($m->incr('w', 1, ttl_ms => 60_000), 1, 'a counter created with a ttl starts at one');
+    is($m->incr('w', 1, ttl_ms => 60_000), 2, '...and climbs inside its window');
     is($m->incr('w', 5), 7, 'an incr with no ttl adds to the same live counter');
 
     # A KEY PER ATTEMPT: these two increments are not idempotent, so a retried
     # window must not land on the counter the last one left behind. The key the
     # winning attempt used is what the assertions after it have to ask about.
-    my $slide;
+    my ($slide, $opened);
     my ($late) = live(60,
         sub {
             $slide = "slide$_[0]";
             $m->incr($slide, 1, ttl_ms => 60);            # the window opens: t0
+            $opened = Time::HiRes::time();
             select undef, undef, undef, 0.03;             # t0 + 30ms
             $m->incr($slide, 1, ttl_ms => 60);            # 2; MUST NOT re-arm
         },
         sub { $m->counter($slide) });
     is($late, 2, 'two hits inside the window count two');
 
-    select undef, undef, undef, 0.05;                     # t0 + 80ms: past 60,
+    lapse($opened, 75);                                   # t0 + 75ms: past 60,
                                                           # before a slid 90
     is($m->incr($slide, 1, ttl_ms => 60), 1,
        'the counter lapsed at the FIRST deadline: the second hit did not '
      . 'slide the window');
 
-    select undef, undef, undef, 0.09;
-    is($m->incr('w', 3, ttl_ms => 60), 3,
+    # A counter of its own, left to lapse, then restarted on a window a minute
+    # long: the hit after it shows the fresh deadline without racing it.
+    $m->incr('next', 9, ttl_ms => 60);
+    lapse(Time::HiRes::time(), 90);
+    is($m->incr('next', 3, ttl_ms => 60_000), 3,
        'after the deadline a hit starts the next window at $by');
-    is($m->incr('w', 1), 4, '...with a fresh deadline: still live');
+    is($m->incr('next', 1), 4, '...with a fresh deadline: still live');
 }
 
 # ---- four workers on one window counter, across the deadline ---------------
@@ -198,67 +238,99 @@ SKIP: {
     skip 'fork is POSIX-only here', 3 if $^O eq 'MSWin32';
     my $m = $arena->map('pool-win', slots => 64, slot_size => 128);
 
-    # A key per attempt, for the reason the `live` helper gives: these bursts
-    # INCREMENT, so a retry that reused the key would add to what the last
-    # attempt left behind and read as a wrong answer rather than a retry.
+    # FORKING IS NOT PART OF THE WINDOW. Four children forked one after another
+    # used to be timed inside the 100ms ttl their hits are counted in, and a
+    # Cygwin smoker forks slower than that: each child found the counter the
+    # one before it had started already lapsed, so the box read 25 of 100 on
+    # every attempt. The children are all up and held on a pipe before the
+    # clock starts, the window runs from their release to the read that follows
+    # their last hit, and they are reaped after it.
+    #
     # A HIT THAT WAS REFUSED IS NOT A HIT, so each one is retried rather than
     # lost: incr answers undef when another process held the key through the
     # whole wait, and a burst that discarded that answer would count short on a
     # loaded box and blame the deadline for it.
+    my $heard = sub {
+        my ($fh, $want) = @_;
+        my $got = 0;
+        while ($got < $want) {
+            my $n = sysread $fh, my $buf, $want - $got;
+            next if !defined $n && $!{EINTR};
+            last unless $n;
+            $got += $n;
+        }
+        return $got;
+    };
+
     my $burst = sub {
-        my ($key, $n) = @_;
+        my ($key, $hits, $ttl_ms) = @_;
+        pipe(my $up_r,   my $up_w)   or die "pipe: $!";
+        pipe(my $go_r,   my $go_w)   or die "pipe: $!";
+        pipe(my $done_r, my $done_w) or die "pipe: $!";
         my @kids;
         for (1 .. 4) {
             my $pid = fork;
             die "fork: $!" unless defined $pid;
             if (!$pid) {
-                for (1 .. $n) {
+                close $_ for $up_r, $go_w, $done_r;
+                syswrite $up_w, 'u';
+                sysread $go_r, my $go, 1;
+                for (1 .. $hits) {
                     my $try = 0;
-                    $try++ while !defined($m->incr($key, 1, ttl_ms => 100))
+                    $try++ while !defined($m->incr($key, 1, ttl_ms => $ttl_ms))
                               && $try < 1000;
                 }
+                syswrite $done_w, 'd';
                 exit 0;
             }
             push @kids, $pid;
         }
-        waitpid $_, 0 for @kids;
-    };
-
-    # BOTH BURSTS ARE WINDOWS, AND A WINDOW THAT OVERRAN SAYS NOTHING. The
-    # second one used to run unmeasured, and that is what the FreeBSD smoker
-    # caught: forking four children and landing forty hits has to finish inside
-    # the 100ms ttl the hits are being counted inside, or the counter lapses
-    # MID-BURST, resets to one, and the total comes out short by however many
-    # hits preceded the reset. The box read 38 of 40 - a reset two hits in -
-    # and the map was correct every time. So the whole of each burst is timed,
-    # and only a run that fitted is allowed to assert.
-    my ($before, $after, $pre_ok, $post_ok);
-    for my $try (1 .. 5) {
-        my $k = "pw$try";
+        close $_ for $up_w, $go_r, $done_w;
+        my $up = $heard->($up_r, 4);
 
         my $t0 = Time::HiRes::time();
-        $burst->($k, 25);
-        $before = $m->counter($k);
-        $pre_ok = (Time::HiRes::time() - $t0) * 1000 < 100;
+        close $go_w;
+        my $done  = $heard->($done_r, 4);
+        my $count = $m->counter($key);
+        my $end   = Time::HiRes::time();
 
-        select undef, undef, undef, 0.15;   # past the deadline: all 100 lapse
+        waitpid $_, 0 for @kids;
+        diag "only $up of 4 children came up and $done finished" if $up + $done < 8;
+        return ($count, ($end - $t0) * 1000, $end);
+    };
 
-        my $t1 = Time::HiRes::time();
-        $burst->($k, 10);
-        $after = $m->counter($k);
-        $post_ok = (Time::HiRes::time() - $t1) * 1000 < 100;
+    # THE FIRST BURST IS A WINDOW, AND A WINDOW THAT OVERRAN SAYS NOTHING. Its
+    # hundred hits and the read have to fit the ttl they are counted inside, or
+    # the counter lapses MID-BURST and the total comes out short. An attempt
+    # that overran runs again on a key of its own, since these bursts
+    # INCREMENT, with the ttl doubled: 100ms to 1.6s. The second burst is not
+    # a window at all. Its first hit restarts the lapsed counter, so it carries
+    # a minute and only has to start past the first deadline.
+    my ($before, $after, $fitted, $ttl_ms);
+    for my $try (1 .. 5) {
+        my $k = "pw$try";
+        $ttl_ms = 100 * 2 ** ($try - 1);
 
-        last if $pre_ok && $post_ok;
-        note sprintf 'a burst overran the 100ms ttl it counts inside '
-                   . '(try %d: pre %s, post %s): it says nothing, so again',
-                   $try, $pre_ok ? 'ok' : 'late', $post_ok ? 'ok' : 'late';
+        ($before, my $took, my $end) = $burst->($k, 25, $ttl_ms);
+        $fitted = $took < $ttl_ms - $TICK_MS;
+        if (!$fitted) {
+            note sprintf 'the burst took %.0fms against a %dms ttl (try %d): '
+                       . 'it says nothing, so again', $took, $ttl_ms, $try;
+            next;
+        }
+
+        lapse($end, $ttl_ms + 30);
+        ($after) = $burst->($k, 10, 60_000);
+        last;
     }
-    diag 'five bursts in a row overran the ttl; these counts ran late'
-        unless $pre_ok && $post_ok;
 
-    is($before, 100, 'four children put a hundred hits into the window');
-    is($after, 40,
-       'after the deadline the count is exactly the forty hits that followed it');
+    SKIP: {
+        skip "no burst fitted its window, the last one ${ttl_ms}ms long", 2
+            unless $fitted;
+        is($before, 100, 'four children put a hundred hits into the window');
+        is($after, 40,
+           'after the deadline the count is exactly the forty hits that followed it');
+    }
 
     # AND A REFUSED WRITE IS NOT A WRONG COUNT. Before 0.14 a writer that lost
     # its stripe for the whole wait dropped the write and answered "full", so a

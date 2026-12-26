@@ -20,14 +20,15 @@ vars_templated:
   #
   # The path appears twice: the requested path and, in parentheses, the export
   # it resolved to. They differ when a subdirectory of an export was asked for,
-  # so both are captured.
-  NFS_MOUNT_OK: 'authenticated (?<nfs_request_kind>mount|unmount) request from (?<nfs_src_ip>[% IP %])(?::(?<nfs_src_port>[% INT %]))? for (?<nfs_path>[% NOTSPACE %])(?: \((?<nfs_export>[^)]*)\))?(?: [% GREEDYDATA %])?'
+  # so both are captured. The first is the client's to choose and may hold
+  # spaces, so it runs to the parenthesised one that ends the clause.
+  NFS_MOUNT_OK: 'authenticated (?<nfs_request_kind>mount|unmount) request from (?<nfs_src_ip>[% IP %])(?::(?<nfs_src_port>[% INT %]))? for (?:(?<nfs_path>.+) \((?<nfs_export>[^()]*)\)|(?<nfs_path>.+))'
   # "refused mount request from 203.0.113.7 for /export (/export): illegal port"
-  NFS_MOUNT_REFUSED: 'refused (?<nfs_request_kind>mount|unmount) request from (?<nfs_src_ip>[% IP %])(?::(?<nfs_src_port>[% INT %]))? for (?<nfs_path>[% NOTSPACE %])(?: \((?<nfs_export>[^)]*)\))?: (?<nfs_refusal_reason>[% GREEDYDATA %])'
+  NFS_MOUNT_REFUSED: 'refused (?<nfs_request_kind>mount|unmount) request from (?<nfs_src_ip>[% IP %])(?::(?<nfs_src_port>[% INT %]))? for (?:(?<nfs_path>.+) \((?<nfs_export>[^()]*)\)|(?<nfs_path>.+?)): (?<nfs_refusal_reason>[% GREEDYDATA %])'
   # "export request from 192.0.2.5"
   #
-  # A client asking what is exported, before mounting anything. On an exposed
-  # server this is the enumeration step.
+  # A client asking what is exported, before mounting anything, or with "dump" what
+  # is mounted and by whom. On an exposed server this is the enumeration step.
   NFS_EXPORT_REQUEST: '(?<nfs_request_kind>export|dump) request from (?<nfs_src_ip>[% IP %])(?::(?<nfs_src_port>[% INT %]))?(?: [% GREEDYDATA %])?'
   # "Cannot export /export, possibly unsupported filesystem or fsid= required"
   NFS_EXPORT_ERROR: 'Cannot export (?<nfs_path>[^,]+), (?<nfs_export_error>[% GREEDYDATA %])'
@@ -120,8 +121,8 @@ rules:
           result:
             nfs_request_kind: 'export'
             nfs_src_ip: '192.0.2.5'
-        # the gate covers the whole NFS server side, not just mountd. Neither of
-        # these has a pattern of its own, so both land on the catch-all -- which
+        # the gate covers the whole NFS server side, not just mountd. None of the
+        # rest has a pattern of its own, so these land on the catch-all -- which
         # is the point: gated as they are, their lines are kept rather than
         # dropped, and only a test naming the program says so.
         - string: 'nfssvc: Function not implemented'
@@ -144,6 +145,37 @@ rules:
           program: 'rpc.mountd'
           result:
             nfs_message: 'Version 1.3.4 starting'
+        # a path with a space in it
+        - string: 'refused mount request from 203.0.113.7 for /a b (/): unmatched host'
+          enriched:
+            nfs_export: '/'
+            nfs_path: '/a b'
+            nfs_refusal_reason: 'unmatched host'
+            nfs_request_kind: 'mount'
+            nfs_src_ip: '203.0.113.7'
+          program: 'rpc.mountd'
+          result:
+            nfs_export: '/'
+            nfs_path: '/a b'
+            nfs_refusal_reason: 'unmatched host'
+            nfs_request_kind: 'mount'
+            nfs_src_ip: '203.0.113.7'
+        - string: 'authenticated mount request from 192.0.2.5:1023 for /a b/c (/a b)'
+          enriched:
+            nfs_export: '/a b'
+            nfs_path: '/a b/c'
+            nfs_request_kind: 'mount'
+            nfs_src_ip: '192.0.2.5'
+            nfs_src_port: '1023'
+          numeric:
+            - nfs_src_port
+          program: 'rpc.mountd'
+          result:
+            nfs_export: '/a b'
+            nfs_path: '/a b/c'
+            nfs_request_kind: 'mount'
+            nfs_src_ip: '192.0.2.5'
+            nfs_src_port: '1023'
       negative:
         - ''
         - string: 'authenticated mount request from 192.0.2.5:1023 for /export (/export)'

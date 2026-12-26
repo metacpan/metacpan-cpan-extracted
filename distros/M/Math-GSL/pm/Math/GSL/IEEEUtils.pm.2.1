@@ -220,6 +220,8 @@ package Math::GSL::IEEEUtils;
 *GSL_IEEE_MASK_ALL = *Math::GSL::IEEEUtilsc::GSL_IEEE_MASK_ALL;
 *GSL_IEEE_TRAP_INEXACT = *Math::GSL::IEEEUtilsc::GSL_IEEE_TRAP_INEXACT;
 
+use Math::GSL::DLL;
+
 @EXPORT_OK = qw/
                gsl_ieee_printf_float
                gsl_ieee_printf_double

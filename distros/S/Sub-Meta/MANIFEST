@@ -67,6 +67,7 @@ t/20-unit/Sub-Meta/is_same_interface.t
 t/20-unit/Sub-Meta/new.t
 t/20-unit/Sub-Meta/parameters.t
 t/20-unit/Sub-Meta/refcount_sub.t
+t/20-unit/Sub-Meta/regressions.t
 t/20-unit/Sub-Meta/returns.t
 t/20-unit/Sub-Meta/sub.t
 t/20-unit/Sub-Meta/subinfo.t
@@ -81,5 +82,6 @@ t/lib/MySubMeta/Finder.pm
 t/lib/MySubMeta/Param.pm
 t/lib/MySubMeta/Parameters.pm
 t/lib/MySubMeta/Returns.pm
+t/property.t
 META.yml
 MANIFEST

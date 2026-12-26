@@ -21,9 +21,8 @@
 includes:
 - base
 vars_templated:
-  # A logrus line. Anchored on the leading time= key, which every one carries
-  # and which is what separates this from free text that happens to contain an
-  # equals sign.
+  # A logrus line. Anchored on the leading time= key, which most carry and which is
+  # what separates this from free text that happens to contain an equals sign.
   DOCKER_LOGFMT: '(?<docker_kv>time="[% GREEDYDATA %])'
   # containerd sometimes leads with the severity instead:
   #   level=info msg="starting containerd" revision=... version=v1.7.2
@@ -54,15 +53,17 @@ vars_tests:
     negative:
       - ''
 convert:
-  # logrus already writes lower case, but containerd and some plugins do not,
-  # so the case is folded to keep the severity groupable.
+  # logrus writes lower case. It is folded all the same, so that the severity stays
+  # groupable should a plugin with a logger of its own not do so.
   docker_level: lc
 # Split the logfmt blob. Quote-aware, because msg= and error= values are
-# quoted and hold spaces, which is why a plain space split will not do.
+# quoted and hold spaces, which is why a plain space split will not do. logrus
+# escapes a quote inside of one, so that has to be allowed for as well.
 decompose:
   - field: docker_kv
     type: kv
     quoted: true
+    escaped: true
     prefix: 'docker_'
     remove: true
     tests:
@@ -88,8 +89,19 @@ rules:
       - DOCKER_MESSAGE
     tests:
       positive:
-        # The logfmt blob is still whole here. Rule tests check raw captures,
-        # before the decompose above splits it.
+        # logrus escapes a quote in a value, and what reads as a pair past it is not one
+        - string: 'time="2026-07-15T10:00:00Z" level=error msg="open \"level=info\" in C:\\dir failed" error="no such \"file\"" container=abc123'
+          enriched:
+            docker_container: 'abc123'
+            docker_error: 'no such "file"'
+            docker_level: 'error'
+            docker_msg: 'open "level=info" in C:\dir failed'
+            docker_time: '2026-07-15T10:00:00Z'
+          program: 'dockerd'
+          result:
+            docker_kv: 'time="2026-07-15T10:00:00Z" level=error msg="open \"level=info\" in C:\\dir failed" error="no such \"file\"" container=abc123'
+        # The logfmt blob is still whole in result, which is the raw captures.
+        # enriched is what the decompose above makes of it.
         - string: 'time="2026-07-15T10:00:00.123456789Z" level=error msg="Handler for GET /v1.43/containers/json returned error" error="No such container"'
           enriched:
             docker_error: 'No such container'

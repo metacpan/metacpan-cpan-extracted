@@ -1,0 +1,34 @@
+Changes
+LICENSE
+Makefile.PL
+MANIFEST
+README.md
+lib/Log/Parser.pm
+lib/Log/Parser/ApacheError.pm
+lib/Log/Parser/BSDSyslog.pm
+lib/Log/Parser/HTTPAccess.pm
+lib/Log/Parser/IETFSyslog.pm
+lib/Log/Parser/JSON.pm
+lib/Log/Parser/JSONSyslog.pm
+lib/Log/Parser/Journal.pm
+lib/Log/Parser/NginxError.pm
+lib/Log/Parser/Raw.pm
+lib/Log/Parser/Syslog.pm
+t/00-load.t
+t/manifest.t
+t/parser-apache-error.t
+t/parser-bsd.t
+t/parser-http-access.t
+t/parser-ietf.t
+t/parser-joined.t
+t/parser-journal.t
+t/parser-json-syslog.t
+t/parser-json.t
+t/parser-nginx-error.t
+t/parser-raw.t
+t/parser-syslog.t
+t/pod-coverage.t
+t/pod.t
+t/utf8-bytes.t
+META.yml                                 Module YAML meta-data (added by MakeMaker)
+META.json                                Module JSON meta-data (added by MakeMaker)

@@ -8,6 +8,7 @@ SYNOPSIS
         # synchronous
         my $c   = Curl::Impersonate->new(impersonate => 'chrome131', timeout => 20);
         my $res = $c->get('https://example.com/');
+        die $res->{error} if $res->{error};     # no response at all: DNS, TLS, timeout
         #   $res = { status => 200, headers => { 'content-type' => '...' }, body => '...' }
 
         my $post = $c->request(

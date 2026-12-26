@@ -1,0 +1,220 @@
+=pod
+
+=encoding utf8
+
+=head1 NAME
+
+Parataxis::Supervisor - OTP-Style Restart Supervision for Actors and Nested Subtrees
+
+=head1 SYNOPSIS
+
+    use v5.40;
+    use Parataxis qw[async fiber await_sleep];
+    use Parataxis::Actor;
+    use Parataxis::Supervisor;
+
+    async {
+        my $sup = Parataxis::Supervisor->new(
+            strategy     => 'OneForOne',    # OneForOne | OneForAll | RestForOne
+            max_restarts => 3,
+            within       => 30,             # seconds
+        );
+
+        # Supervise an actor factory:
+        $sup->supervise(
+            sub {
+                Parataxis::Actor->spawn(
+                    sub ( $self, $msg ) {
+                        die "Crash requested\n" if $msg eq 'crash';
+                        return "Handled: $msg";
+                    },
+                    16,
+                    supervised => 1         # supervised => 1 is required for supervision!
+                );
+            },
+            name => 'worker'
+        );
+
+        fiber {
+            await_sleep(20);
+            say $sup->child('worker')->ask('hello')->await;    # Handled: hello
+
+            # Provoke a crash; the supervisor transparently replaces the worker:
+            $sup->child('worker')->send('crash');
+            await_sleep(20) until $sup->restarts('worker') > 0;
+
+            say "Restarts observed: " . $sup->restarts('worker');
+            say $sup->child('worker')->ask('ping')->await;     # Handled: ping
+
+            $sup->stop;
+        };
+
+        $sup->run;    # supervises workers until stop() or restart budget exhaustion
+    };
+
+=head1 DESCRIPTION
+
+While structured concurrency (via L<Parataxis::Nursery>) provides fail-fast semantics by tearing down a group of fibers
+on the first error, an L<Parataxis::Supervisor> implements the Erlang/OTP I<heal-fast> pattern. It runs a supervision
+fiber that monitors long-lived child workers and automatically restarts them according to a predefined restart strategy
+when they fail.
+
+Supervised children can be L<Parataxis::Actor>s or nested C<Parataxis::Supervisor> instances.
+
+=head2 Restart Strategies
+
+=over
+
+=item *
+
+B<OneForOne> (default): When a child dies, only that specific child is restarted. Sibling workers continue running
+uninterrupted.
+
+=item *
+
+B<OneForAll>: When any child dies, all supervised children are stopped and restarted. Use this when workers share
+in-memory state that could be corrupted by a sibling crash.
+
+=item *
+
+B<RestForOne>: When a child dies, that child and any siblings started I<after> it in registration order are restarted.
+Earlier workers are left alone.
+
+=back
+
+=head2 The Restart Budget
+
+To prevent infinite crash loops when a resource or dependency is permanently broken, restarts are rate-limited: if more
+than C<max_restarts> occur within C<within> seconds, the supervisor gives up, shuts down all surviving children, and
+croaks out of C<run()> with an L<Parataxis::Error::Supervisor> exception.
+
+=head1 METHODS
+
+=head2 C<new( [%opts] )>
+
+    my $sup = Parataxis::Supervisor->new(
+        strategy     => 'OneForOne',
+        max_restarts => 5,
+        within       => 60,
+    );
+
+Constructs a new supervisor.
+
+=over
+
+=item * C<strategy>: C<'OneForOne'>, C<'OneForAll'>, or C<'RestForOne'> (default C<'OneForOne'>).
+
+=item * C<max_restarts>: Maximum permitted restarts inside the tracking window before the supervisor aborts (default
+C<5>).
+
+=item * C<within>: Sliding time window in seconds (default C<60>). Set to C<0> for an infinite budget that never trips.
+
+=back
+
+=head2 C<supervise( $factory_or_child, [name =E<gt> $name] )>
+
+    $sup->supervise( sub {
+        Parataxis::Actor->spawn( $handler, 16, supervised => 1 );
+    }, name => 'worker' );
+
+Registers a child under supervision. Returns C<$self> to support method chaining. Must be called before C<run()>.
+
+C<$factory_or_child> should ideally be a B<CODE reference factory> returning an L<Parataxis::Actor> or a nested
+C<Supervisor>. A factory allows the supervisor to construct a completely fresh instance (with a clean mailbox) upon
+each restart.
+
+C<name> must be unique within the supervisor; if omitted, defaults to C<child_1>, C<child_2>, etc.
+
+=head2 C<run( )>
+
+    $sup->run;
+
+Starts the tree, spawns all initial children, and supervises them until C<stop()> is invoked or the restart budget
+trips. Must be called from inside a scheduled fiber. If the budget is exhausted, shuts down all children and throws
+L<Parataxis::Error::Supervisor>.
+
+=head2 C<stop( )>
+
+    $sup->stop;
+
+Signals the supervisor to shut down. Safe to invoke from any fiber (including from within a child actor's handler).
+Stops all child instances, drains their teardown hooks, and causes C<run()> to return cleanly.
+
+=head2 C<child( $name )>
+
+    my $actor = $sup->child('worker');
+
+Returns the live instance currently running for the named child. Returns C<undef> before C<run()> has started. Croaks
+if C<$name> is unregistered.
+
+=head2 C<children( )>
+
+Returns the list of registered child names in start order.
+
+=head2 C<restarts( [$name] )>
+
+    my $worker_restarts = $sup->restarts('worker');
+    my $total_restarts  = $sup->restarts;
+
+Returns the restart count for a specific child, or the aggregated total across the entire tree if called without
+arguments.
+
+=head2 C<running( )>
+
+Returns true if C<run()> is actively executing.
+
+=head2 C<strategy( )> / C<max_restarts( )> / C<within( )>
+
+Read-only configuration accessors.
+
+=head1 Recipes
+
+=head2 Building a multi-level supervision tree
+
+Supervisors can supervise other supervisors. Inner supervisors heal local failures within their own budget; the outer
+supervisor only steps in if the entire inner subtree collapses:
+
+    async {
+        my $db_tree = Parataxis::Supervisor->new( max_restarts => 2, within => 10 );
+        $db_tree->supervise( sub { spawn_db_worker() }, name => 'primary' );
+
+        my root_tree = Parataxis::Supervisor->new( max_restarts => 5, within => 60 );
+        $root_tree->supervise( $db_tree, name => 'database_subsystem' );
+        $root_tree->supervise( sub { spawn_api_worker() }, name => 'api' );
+
+        fiber {
+            await_sleep(50);
+            $root_tree->stop;
+        };
+
+        $root_tree->run;
+    };
+
+=head1 Behavior Notes
+
+=over
+
+=item * C<supervised =E<gt> 1> is required on actors
+
+By default, an actor swallows exceptions in its message handler and continues running. To enable supervision, actors
+B<must> be spawned with C<supervised =E<gt> 1>; this tells the actor to terminate when its handler dies, triggering the
+supervisor's restart mechanism.
+
+=item * Restarts replace instances
+
+A restarted actor is a completely new object with a fresh mailbox. Callers holding a reference to the old actor object
+will find it stopped. Retrieve the active instance via C<< $sup->child('name') >> or use registered named actors.
+
+=item * Manual stops count as crashes
+
+The supervisor detects child termination via death hooks without judging intent. If you call C<< $actor->stop >> on a
+supervised child directly, the supervisor interprets this as a termination and restarts it. To permanently retire a
+child, stop the enclosing supervisor.
+
+=back
+
+=head1 SEE ALSO
+
+L<Parataxis>, L<Parataxis::Actor>, L<Parataxis::Nursery>, L<Parataxis::Error>
+
+=cut

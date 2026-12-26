@@ -1,5 +1,15 @@
 Revision history for Perl extension Test2-Tools-FastCheck
 
+v0.0.4 2026-12-25T23:58:19Z
+    - Document what happens when a property modifies the values it receives
+    - Assigning to $_[0] in a property, or in the function of map or chain_until, no longer changes
+      the values
+    - Calling an arbitrary without its arguments, such as fc->array(), reports the line of the call
+
+v0.0.3 2026-12-25T15:00:57Z
+    - Document what a property must not do with its values, how constant_from shrinks, examples and
+      num_runs, and recursion with memo.
+
 v0.0.2 2026-12-25T05:12:15Z
 
     - property reads the default number of runs from the environment variable FAST_CHECK_NUM_RUNS

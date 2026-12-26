@@ -216,6 +216,9 @@ package Math::GSL::Interp;
 *gsl_interp_cspline_periodic = *Math::GSL::Interpc::gsl_interp_cspline_periodic;
 *gsl_interp_akima = *Math::GSL::Interpc::gsl_interp_akima;
 *gsl_interp_akima_periodic = *Math::GSL::Interpc::gsl_interp_akima_periodic;
+*gsl_interp_steffen = *Math::GSL::Interpc::gsl_interp_steffen;
+
+use Math::GSL::DLL;
 
 @EXPORT_OK = qw/
                gsl_interp_accel_alloc
@@ -242,6 +245,7 @@ package Math::GSL::Interp;
                $gsl_interp_cspline_periodic
                $gsl_interp_akima
                $gsl_interp_akima_periodic
+               $gsl_interp_steffen
              /;
 %EXPORT_TAGS = ( all => \@EXPORT_OK  );
 
@@ -411,6 +415,13 @@ non-rounded corner algorithm of Wodicka.
 
 Non-rounded Akima spline with periodic boundary conditions. This method uses
 the non-rounded corner algorithm of Wodicka.
+
+=item C<$gsl_interp_steffen>
+
+Steffen's method, which guarantees the monotonicity of the interpolating
+function between the given data points. Minima and maxima can only occur
+exactly at the data points, so there are no spurious oscillations. The first
+derivative is continuous. Requires GSL 2.0 or later.
 
 =back
 

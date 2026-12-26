@@ -1,9 +1,9 @@
 package Sub::WrapInType::Attribute;
-use v5.14.0;
+use v5.24.0;
 use strict;
 use warnings;
 
-our $VERSION = "0.02";
+our $VERSION = "v0.21.0";
 
 use Attribute::Handlers;
 use B::Hooks::EndOfScope;
@@ -25,16 +25,63 @@ sub import {
     {
         # allow importing package to use attribute
         no strict qw(refs);
-        my $MODIFY_CODE_ATTRIBUTES = \&Attribute::Handlers::UNIVERSAL::MODIFY_CODE_ATTRIBUTES;
-        *{"${pkg}::MODIFY_CODE_ATTRIBUTES"} = $MODIFY_CODE_ATTRIBUTES;
+        _install_attribute_handler($pkg);
         *{"${pkg}::_ATTR_CODE_WrapSub"} = $class->can('WrapSub');
         *{"${pkg}::_ATTR_CODE_WrapMethod"} = $class->can('WrapMethod');
     }
 
-    on_scope_end {
-        while (my $args = shift @INSTALL_ARGS) {
-            $class->_install(@$args);
+    on_scope_end { _install_declared() };
+    return;
+}
+
+my %HANDLER;
+
+sub _install_attribute_handler {
+    my ($pkg) = @_;
+    my $handler = \&Attribute::Handlers::UNIVERSAL::MODIFY_CODE_ATTRIBUTES;
+    my $own = $pkg->can('MODIFY_CODE_ATTRIBUTES') // $handler;
+    return if $HANDLER{$own} && $own != $handler; # imported again
+
+    # A package may have its own handler, which keeps receiving the other attributes
+    my $installed = $own == $handler ? $handler : sub {
+        my ($target, $code, @attrs) = @_;
+        my @ours = grep { /\AWrap(?:Sub|Method)\b/ } @attrs;
+        my @others = grep { !/\AWrap(?:Sub|Method)\b/ } @attrs;
+        unless (@ours) {
+            @_ = ($target, $code, @others);
+            goto &$own; # it sees the same caller as without this module
         }
+        @others = $own->($target, $code, @others) if @others;
+        @_ = ($target, $code, @ours, @others);
+        goto &$handler; # it reads the place of the declaration from its caller
+    };
+    $HANDLER{$installed} = 1;
+
+    no strict qw(refs);
+    no warnings qw(redefine);
+    *{"${pkg}::MODIFY_CODE_ATTRIBUTES"} = $installed;
+    return;
+}
+
+sub _install_declared {
+    while (my $args = shift @INSTALL_ARGS) {
+        __PACKAGE__->_install(@$args);
+    }
+    return;
+}
+
+sub _declare {
+    my ($declared) = @_;
+    push @INSTALL_ARGS => $declared;
+
+    on_scope_end {
+        my (undef, undef, undef, $code) = @$declared;
+        # A forward declaration has no body yet, and waits for the scope of the import
+        return unless defined &$code;
+        my @rest = grep { $_ != $declared } @INSTALL_ARGS;
+        return if @rest == @INSTALL_ARGS; # installed by the scope of the import
+        @INSTALL_ARGS = @rest;
+        __PACKAGE__->_install(@$declared);
     };
     return;
 }
@@ -46,7 +93,7 @@ sub WrapSub :ATTR(CODE,BEGIN) {
         check => $CHECK{$pkg} // $DEFAULT_CHECK,
         skip_invocant => 0,
     };
-    push @INSTALL_ARGS => [$opts, $pkg, @args];
+    _declare([$opts, $pkg, @args]);
     return;
 }
 
@@ -57,7 +104,7 @@ sub WrapMethod :ATTR(CODE,BEGIN) {
         check => $CHECK{$pkg} // $DEFAULT_CHECK,
         skip_invocant => 1,
     };
-    push @INSTALL_ARGS => [$opts, $pkg, @args];
+    _declare([$opts, $pkg, @args]);
     return;
 }
 

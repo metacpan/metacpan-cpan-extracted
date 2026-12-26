@@ -1,0 +1,198 @@
+=pod
+
+=encoding utf8
+
+=head1 NAME
+
+Parataxis::Compat - Transparent Gevent-Style Cooperative Unblocking of Builtins
+
+=head1 SYNOPSIS
+
+    use v5.40;
+    use Parataxis qw[async fiber];
+
+    # Must be installed at compile time, in a BEGIN block, above affected code:
+    BEGIN { Parataxis->enable_transparent_unblocking() }
+
+    async {
+        my $sock = IO::Socket::INET->new( PeerAddr => 'example.com:80' ) or die $!;
+
+        # Standard blocking builtins are now cooperative inside fibers:
+        my $napper = fiber {
+            sleep 0.05;    # yields to the scheduler; does not block the OS thread
+            say 'f1: finished sleep';
+        };
+
+        my $reader = fiber {
+            my $buf = q{};
+            read( $sock, $buf, 64 );    # frames onto await_read; yields while waiting
+            say "f2: read ${\length($buf)} bytes";
+        };
+
+        $napper->await;
+        $reader->await;
+    };
+
+=head1 DESCRIPTION
+
+C<Parataxis::Compat> provides an opt-in, C<gevent>-style compatibility layer for legacy synchronous code. By installing
+C<CORE::GLOBAL> overrides for C<sleep>, C<read>, and C<sysread>, existing modules and synchronous loops run
+cooperatively inside fibers without freezing the entire process:
+
+=over
+
+=item * C<sleep> becomes L<await_sleep|Parataxis/await_sleep>
+
+The calling fiber yields for the requested duration while other fibers proceed. Fractional seconds are honored with
+millisecond precision (C<sleep 0.05> sleeps 50ms, whereas C<CORE::sleep> truncates this to 0). When called outside a
+fiber, it falls back immediately to C<CORE::sleep>. The C<$_> default argument is supported.
+
+=item * C<read> and C<sysread> become non-blocking reads framed on L<await_read|Parataxis/await_read>
+
+The fiber parks until the filehandle is reported readable, flips the handle non-blocking, reads available bytes, and
+restores the original handle mode. B<It can return fewer bytes than requested>, exactly like a non-blocking socket
+read; callers needing an exact byte count should loop.
+
+=item * Everything else remains untouched
+
+C<select>, C<alarm>, C<connect>, and C-level extensions like C<DBI> are not intercepted and remain blocking. Use
+L<await_read|Parataxis/await_read>, L<await_write|Parataxis/await_write>, or L<Parataxis::Blocking> for those.
+
+=back
+
+Nothing is modified unless you explicitly invoke C<enable_transparent_unblocking()>, and only code I<compiled after>
+the call is affected. Perl resolves C<CORE::GLOBAL> overrides at parse time, so installation must take place within a
+C<BEGIN> block placed above the target code. Outside of a running fiber, all three overrides delegate directly to the
+native C<CORE::> builtins.
+
+=head1 METHODS
+
+=head2 C<< Parataxis->enable_transparent_unblocking( ) >>
+
+    BEGIN { Parataxis->enable_transparent_unblocking() }
+    # or:
+    BEGIN { Parataxis::Compat->install() }
+
+Installs the C<CORE::GLOBAL> overrides and returns C<1>. Idempotent.
+
+=head2 C<< Parataxis->disable_transparent_unblocking( ) >>
+
+    Parataxis->disable_transparent_unblocking();
+    # or:
+    Parataxis::Compat->disable();
+
+Restores the global symbols to their pre-installation state. Safely clears internal subroutine depth tracking so Perl's
+subroutine finalization does not trigger "Can't undef active subroutine" errors. Only code compiled I<after> this call
+reverts to the builtins.
+
+=head2 C<< Parataxis->transparent_unblocking( ) >>
+
+    say 'Active' if Parataxis->transparent_unblocking();
+    # or:
+    say 'Active' if Parataxis::Compat->installed();
+
+Returns true if the transparent unblocking overrides are currently installed.
+
+=head1 Recipes
+
+=head2 Enabling unblocking for a single file or script
+
+    package My::Worker;
+    use v5.40;
+    use Parataxis qw[async fiber];
+
+    BEGIN { Parataxis->enable_transparent_unblocking() }
+
+    use Net::FTP;    # compiled AFTER the overrides; its internal reads and sleeps cooperate!
+
+    async {
+        my $ftp = fiber { Net::FTP->new('ftp.example.com', Timeout => 10) };
+        $ftp->await;
+    };
+
+=head2 Reading an exact number of bytes safely
+
+Because non-blocking reads return as soon as data arrives, wrap reads in a loop when a fixed payload size is required:
+
+    sub read_exact ( $fh, $len ) {
+        my $buf = q{};
+        my $got = 0;
+        while ( $got < $len ) {
+            my $n = read( $fh, $buf, $len - $got, $got );
+            last if !defined($n) || $n == 0;    # error or EOF
+            $got += $n;
+        }
+        return $buf;
+    }
+
+The C<OFFSET> parameter places each chunk at the correct offset in the buffer without extra string copies.
+
+=head2 Scoped testing and cleanup
+
+    use Test2::V1;
+    use Parataxis;
+
+    subtest 'sleep restores truncation outside overrides' => sub {
+        Parataxis->disable_transparent_unblocking();
+        my $rc = eval 'sleep(0.05)';    # eval forces compilation after disable()
+        is $rc, 0, 'raw CORE::sleep truncated fractional seconds';
+        Parataxis->enable_transparent_unblocking();
+    };
+
+=head1 Behavior Notes
+
+=over
+
+=item * Short reads are normal
+
+Perl's builtin C<read()> blocks the entire OS thread until the requested buffer is completely filled. C<Compat::read>
+cannot do this without freezing sibling fibers. Instead, it waits for readiness and returns whatever bytes have
+arrived. Always loop if your protocol requires a fixed frame length.
+
+=item * Waiting remains fully cancellable
+
+Waiting for a handle to become readable parks the fiber in the scheduler. Deadlines from
+L<with_timeout|Parataxis/with_timeout>, cancellations from L<Parataxis::CancellationToken>, and nursery abort signals
+will interrupt the wait cleanly.
+
+=item * Original handle modes are restored
+
+The override switches the filehandle to non-blocking mode (via C<< IO::Handle::blocking($fh, 0) >>) only for the
+duration of the read, and restores the original mode before returning. Code compiled before installation that shares
+the handle continues to observe standard blocking semantics.
+
+=item * Bareword filehandles stop compiling
+
+Because C<CORE::GLOBAL> overrides cannot reproduce the compiler's specialized grammar rules for bareword filehandles,
+code compiled under C<use strict> after installation will fail to compile bareword handles:
+
+    BEGIN { Parataxis->enable_transparent_unblocking() }
+    read( FILEHANDLE, $buf, 128 );    # syntax error under strict subs
+
+Always use lexical filehandles (C<my $fh>) or indirect handles (C<\*STDIN>) in code compiled with unblocking enabled.
+
+=item * Windows non-socket fallback
+
+Windows C<select()> only operates on network sockets; attempting to wait on a pipe or disk filehandle returns an
+immediate error. When C<Compat> detects a descriptor on Windows that completes its probe in less than 90% of the wait
+budget, it recognizes the handle as unwatchable and performs an immediate direct read. If a pipe has no data buffered,
+this direct read will block the host thread until data arrives.
+
+=back
+
+=head1 SEE ALSO
+
+L<Parataxis>, L<Parataxis::CancellationToken>, L<IO::Handle>
+
+=head1 AUTHOR
+
+Sanko Robinson L<https://github.com/sanko>
+
+=head1 LICENSE
+
+Copyright (C) Sanko Robinson.
+
+This library is free software; you can redistribute it and/or modify it under the terms found in the Artistic License
+2.
+
+=cut

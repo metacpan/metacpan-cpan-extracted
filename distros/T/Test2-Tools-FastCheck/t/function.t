@@ -183,4 +183,11 @@ subtest 'stateful values' => sub {
     }, qr/^Counterexample: \[\{"logs"=>\["n=3"\]\},3\]$/m, 'logs of the context';
 };
 
+subtest 'cloner called in list context' => sub {
+    my $arb = fc->constant(fc->set_clone_method([], sub { wantarray ? (1, 2) : [3] }));
+    my ($f) = fc->sample(fc->func($arb), 1);
+    my @output = $f->(0);
+    is \@output, [ [3] ], 'one value';
+};
+
 done_testing;

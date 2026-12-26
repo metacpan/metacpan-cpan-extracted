@@ -3,7 +3,7 @@ package Hyperman::Loop;
 use strict;
 use warnings;
 
-our $VERSION = '0.72';
+our $VERSION = '0.74';
 
 require Hyperman;   # all methods are XS (xs/loop.xs, include/hyperman/)
 

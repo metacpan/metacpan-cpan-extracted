@@ -45,8 +45,9 @@ vars_templated:
   #   sighted 192.0.2.11 (detection)
   #   sighted alice (detection)
   # The subject is an address when the rule matched on one and an arbitrary
-  # token (a username, say) otherwise.
-  GALLA_SIGHTED: '(?<galla_action>sighted) (?:(?<galla_ip>[% IP %])|(?<galla_subject>[% NOTSPACE %])) \((?<galla_rule>[^)]*)\)'
+  # token (a username, say) otherwise. The word in parentheses is the kind of rule
+  # that fired rather than its name, which the line does not give.
+  GALLA_SIGHTED: '(?<galla_action>sighted) (?:(?<galla_ip>[% IP %])|(?<galla_subject>[% NOTSPACE %])) \((?<galla_rule_kind>[^)]*)\)'
   # A watched file being picked up, resumed mid-file after a restart, or noticed
   # to have shrunk, e.g.:
   #   following "/var/log/auth.log" for the watcher "authlog"
@@ -66,8 +67,9 @@ vars_templated:
   GALLA_TOO_MANY_ADDRS: '"(?<galla_hostname>[^"]*)" resolves to (?<galla_address_count>[% INT %]) addresses, past usedns_max_addrs\.\.\. (?<galla_warning_detail>[% GREEDYDATA %])'
   # Configuration that will silently do nothing, reported at startup, e.g.:
   #   usedns is configured on w but enable_dns is off... treated as no, hostname offenders banish nobody
+  #   usedns is configured on a, b but Net::DNS or POE::Component::Client::DNS is not loadable... Can't locate Net/DNS.pm... treated as no, hostname offenders banish nobody
   #   reverse_dns-gated rules are configured but enable_rdns is off... those gates fail closed and will count nothing
-  GALLA_USEDNS_WARNING: '(?<galla_warning>usedns is configured) on (?<galla_rule>[% NOTSPACE %]) but enable_dns is off\.\.\. (?<galla_warning_detail>[% GREEDYDATA %])'
+  GALLA_USEDNS_WARNING: '(?<galla_warning>usedns is configured) on (?<galla_watchers>.+?) but (?<galla_warning_reason>enable_dns is off|Net::DNS or POE::Component::Client::DNS is not loadable\.\.\. .*)\.\.\. (?<galla_warning_detail>treated as no[% GREEDYDATA %])'
   GALLA_RDNS_WARNING: '(?<galla_warning>reverse_dns-gated rules are configured) but enable_rdns is off\.\.\. (?<galla_warning_detail>[% GREEDYDATA %])'
   # A detection rule that also writes Suricata-style EVE records, e.g.:
   #   a detection rule is loaded... EVE output enabled to /var/log/baphomet/eve.json
@@ -292,6 +294,13 @@ rules:
       - GALLA_MESSAGE
     tests:
       positive:
+        - string: 'usedns is configured on web, mail but Net::DNS or POE::Component::Client::DNS is not loadable... Can''t locate Net/DNS.pm in @INC... treated as no, hostname offenders banish nobody'
+          program: 'galla-sshd'
+          result:
+            galla_warning: 'usedns is configured'
+            galla_warning_detail: 'treated as no, hostname offenders banish nobody'
+            galla_warning_reason: 'Net::DNS or POE::Component::Client::DNS is not loadable... Can''t locate Net/DNS.pm in @INC'
+            galla_watchers: 'web, mail'
         - string: 'banished 192.0.2.7 to Kur ban_time=300'
           numeric:
             - galla_ban_time
@@ -328,12 +337,12 @@ rules:
           result:
             galla_action: 'sighted'
             galla_ip: '192.0.2.11'
-            galla_rule: 'detection'
+            galla_rule_kind: 'detection'
         - string: 'sighted neti (detection)'
           result:
             galla_action: 'sighted'
             galla_subject: 'neti'
-            galla_rule: 'detection'
+            galla_rule_kind: 'detection'
         - string: 'following "/var/log/auth.log" for the watcher "authlog"'
           result:
             galla_action: 'following'
@@ -371,7 +380,8 @@ rules:
         - string: 'usedns is configured on w but enable_dns is off... treated as no, hostname offenders banish nobody'
           result:
             galla_warning: 'usedns is configured'
-            galla_rule: 'w'
+            galla_watchers: 'w'
+            galla_warning_reason: 'enable_dns is off'
             galla_warning_detail: 'treated as no, hostname offenders banish nobody'
         - string: 'a detection rule is loaded... EVE output enabled to /var/log/baphomet/eve.json'
           result:

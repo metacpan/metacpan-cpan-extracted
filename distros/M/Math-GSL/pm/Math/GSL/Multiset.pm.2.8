@@ -162,6 +162,8 @@ package Math::GSL::Multiset;
 *GSL_ETOLG = *Math::GSL::Multisetc::GSL_ETOLG;
 *GSL_EOF = *Math::GSL::Multisetc::GSL_EOF;
 
+use Math::GSL::DLL;
+
 
 use Math::GSL           qw/gsl_version/;
 

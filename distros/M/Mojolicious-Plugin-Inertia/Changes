@@ -1,5 +1,17 @@
 Revision history for Perl extension Mojolicious-Plugin-Inertia
 
+v0.11.0 2026-12-25T13:46:21Z
+
+    - Preserve Unicode props in the HTML data-page attribute.
+    - Apply partial reloads only when the component name matches exactly.
+    - Ignore unknown partial reload keys while preserving explicit nulls.
+    - Accept "0" as a partial reload prop key.
+    - Accept "0" as a partial reload component name.
+    - Trigger a reload for a stale client asset version of "0".
+    - Allow "0" as the configured asset version.
+    - Render named layout templates such as layouts/inertia.html.ep.
+    - Require Perl 5.24, use versions like v1.2.3, and publish releases via GitHub Actions.
+
 0.01 2025-09-15T05:14:38Z
 
     - original version

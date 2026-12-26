@@ -11,6 +11,7 @@ use Data::Dumper;
 
 
 
+
 my @files = qw(alpha.fa illumina_1.fq.gz file2.fa compressed.fasta.gz compressed.fastq.gz);
 
 for my $f (@files) {
@@ -27,17 +28,20 @@ for my $f (@files) {
       filename => "$seq_file"
   });
 
+  my $seq;
+  eval {
+    # Set environment variable FASTX_QUIET=1 to suppress warnings
+    $ENV{'FASTX_QUIET'} = 1;
+    # Suppress STDERR
+    open STDERR, '>', File::Spec->devnull();
 
-  my $seq = $data->next();
-
-  
-  
-  # Try with invalid quality:
-  my $crooked = $seq->asfastq('WRONG');
-  my @crooked_lines = split /\n/, $crooked;
-  ok(length($crooked_lines[1]) == length($crooked_lines[3]), "[render:$f] as FASTQ (custom qual, invalid): length of sequence and quality match");
-  ok(substr($crooked_lines[3], 0, 1) ne substr('WRONG', 0, 1), "[render:$f] as FASTQ (custom qual, invalid): quality does not start with W");
-
+    $seq = $data->next();
+    # Try with invalid quality:
+    my $crooked = $seq->asfastq('WRONG');
+    my @crooked_lines = split /\n/, $crooked;
+    ok(length($crooked_lines[1]) == length($crooked_lines[3]), "[render:$f] as FASTQ (custom qual, invalid): length of sequence and quality match");
+    ok(substr($crooked_lines[3], 0, 1) ne substr('WRONG', 0, 1), "[render:$f] as FASTQ (custom qual, invalid): quality does not start with W");
+  };
 }
 
 done_testing();

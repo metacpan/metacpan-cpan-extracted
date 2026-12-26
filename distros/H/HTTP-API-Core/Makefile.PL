@@ -3,6 +3,7 @@ use ExtUtils::MakeMaker 6.64;
 
 WriteMakefile(
   NAME             => 'HTTP::API::Core',
+  EXE_FILES        => ['bin/http-api-core'],
   VERSION_FROM     => 'lib/HTTP/API/Core.pm',
   ABSTRACT_FROM    => 'lib/HTTP/API/Core.pm',
   AUTHOR           => 'SHINGO <shingo@cpan.org>',
@@ -14,7 +15,8 @@ WriteMakefile(
     'parent'     => 0,
   },
   PREREQ_PM => {
-    'HTTP::Tiny'    => 0,
+    'HTTP::Tiny'    => '0.056',
+    'Getopt::Long'  => 0,
     'JSON::PP'      => 0,
     'MIME::Base64'  => 0,
     'Scalar::Util'  => 0,

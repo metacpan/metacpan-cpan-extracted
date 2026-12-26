@@ -3,8 +3,8 @@
 #
 # With "log-queries: yes" set, unbound emits one line per query of the shape:
 #   info: <client-ip> <query-name> <query-type> <query-class>
-# e.g. "info: 192.0.2.5 example.com. A IN". After the syslog header the
-# MESSAGE is that "info: ..." tail.
+# e.g. "info: 192.0.2.5 example.com. A IN". Unbound puts its own pid and thread
+# number ahead of that, "[1234:0] info: ...", see UNBOUND_HEAD.
 #
 # The rule gates on the "unbound" PROGRAM and matches the whole MESSAGE.
 # Every capture is namespaced with unbound_ , and any client or source address
@@ -17,34 +17,48 @@
 includes:
 - base
 vars_templated:
-  UNBOUND_QUERY: 'info: (?<unbound_client_ip>[% IP %]) (?<unbound_query_name>[% NOTSPACE %]) (?<unbound_query_type>[% WORD %]) (?<unbound_query_class>[% WORD %])'
+  # "[1234:0] " -- the pid and thread number unbound opens every line with. The
+  # thread is in hex. Optional, for a reader that strips it.
+  UNBOUND_HEAD: '(?:\[(?<unbound_pid>[% INT %]):(?<unbound_tid>[0-9a-f]+)\] )?'
+  UNBOUND_QUERY: '[% UNBOUND_HEAD %]info: (?<unbound_client_ip>[% IP %]) (?<unbound_query_name>[% NOTSPACE %]) (?<unbound_query_type>[% WORD %]) (?<unbound_query_class>[% WORD %])'
   # Reply/response line carrying an rcode/status word plus timing, e.g.
   #   "info: 203.0.113.7 example.com. A IN NOERROR 0.084232 0 44"
   # The trailing numbers are: response time (float, seconds), a flag/count and
   # the answer size. rcode + timing are captured; the trailing counts optional.
-  UNBOUND_REPLY_RCODE: 'info: (?<unbound_client_ip>[% IP %]) (?<unbound_query_name>[% NOTSPACE %]) (?<unbound_query_type>[% WORD %]) (?<unbound_query_class>[% WORD %]) (?<unbound_rcode>NOERROR|NXDOMAIN|SERVFAIL|REFUSED|FORMERR|NOTIMP|YXDOMAIN|YXRRSET|NXRRSET|NOTAUTH|NOTZONE)(?: (?<unbound_response_time>[% NUMBER %]))?(?: (?<unbound_flag>[% INT %]))?(?: (?<unbound_answer_size>[% INT %]))?(?: [% GREEDYDATA %])?'
+  UNBOUND_REPLY_RCODE: '[% UNBOUND_HEAD %]info: (?<unbound_client_ip>[% IP %]) (?<unbound_query_name>[% NOTSPACE %]) (?<unbound_query_type>[% WORD %]) (?<unbound_query_class>[% WORD %]) (?<unbound_rcode>NOERROR|NXDOMAIN|SERVFAIL|REFUSED|FORMERR|NOTIMP|YXDOMAIN|YXRRSET|NXRRSET|NOTAUTH|NOTZONE)(?: (?<unbound_response_time>[% NUMBER %]))?(?: (?<unbound_flag>[% INT %]))?(?: (?<unbound_answer_size>[% INT %]))?(?: [% GREEDYDATA %])?'
   # "refused" response line, e.g. "info: 203.0.113.7 refused example.com. A IN"
-  UNBOUND_REFUSED: 'info: (?<unbound_client_ip>[% IP %]) (?<unbound_rcode>refused|REFUSED) (?<unbound_query_name>[% NOTSPACE %]) (?<unbound_query_type>[% WORD %]) (?<unbound_query_class>[% WORD %])(?: [% GREEDYDATA %])?'
+  UNBOUND_REFUSED: '[% UNBOUND_HEAD %]info: (?<unbound_client_ip>[% IP %]) (?<unbound_rcode>refused|REFUSED) (?<unbound_query_name>[% NOTSPACE %]) (?<unbound_query_type>[% WORD %]) (?<unbound_query_class>[% WORD %])(?: [% GREEDYDATA %])?'
   # SERVFAIL notice, e.g.
   #   "info: SERVFAIL <example.com. A IN>: all the configured stub or forward servers failed ..."
-  UNBOUND_SERVFAIL: 'info: (?<unbound_rcode>SERVFAIL) <(?<unbound_query_name>[% NOTSPACE %]) (?<unbound_query_type>[% WORD %]) (?<unbound_query_class>[% WORD %])>: (?<unbound_reason>[% GREEDYDATA %])'
+  UNBOUND_SERVFAIL: '[% UNBOUND_HEAD %]info: (?<unbound_rcode>SERVFAIL) <(?<unbound_query_name>[% NOTSPACE %]) (?<unbound_query_type>[% WORD %]) (?<unbound_query_class>[% WORD %])>: (?<unbound_reason>[% GREEDYDATA %])'
   # DNSSEC validation failure, e.g.
   #   "info: validation failure <example.com. A IN>: no signatures from 192.0.2.2 for key example.com. while building chain of trust"
-  UNBOUND_VALIDATION_FAILURE: 'info: (?<unbound_event>validation failure) <(?<unbound_query_name>[% NOTSPACE %]) (?<unbound_query_type>[% WORD %]) (?<unbound_query_class>[% WORD %])>: (?<unbound_reason>[% GREEDYDATA %])'
+  UNBOUND_VALIDATION_FAILURE: '[% UNBOUND_HEAD %]info: (?<unbound_event>validation failure) <(?<unbound_query_name>[% NOTSPACE %]) (?<unbound_query_type>[% WORD %]) (?<unbound_query_class>[% WORD %])>: (?<unbound_reason>[% GREEDYDATA %])'
   # Per-thread server statistics, e.g.
   #   "info: server stats for thread 0: 1000 queries, 800 answers from cache, 200 recursions, 0 prefetch, 0 rejected by ip ratelimiting"
-  UNBOUND_SERVER_STATS: 'info: server stats for thread (?<unbound_thread>[% INT %]): (?<unbound_queries>[% INT %]) queries, (?<unbound_cache_answers>[% INT %]) answers from cache, (?<unbound_recursions>[% INT %]) recursions, (?<unbound_prefetch>[% INT %]) prefetch, (?<unbound_ratelimited>[% INT %]) rejected by ip ratelimiting(?: [% GREEDYDATA %])?'
+  UNBOUND_SERVER_STATS: '[% UNBOUND_HEAD %]info: server stats for thread (?<unbound_thread>[% INT %]): (?<unbound_queries>[% INT %]) queries, (?<unbound_cache_answers>[% INT %]) answers from cache, (?<unbound_recursions>[% INT %]) recursions, (?<unbound_prefetch>[% INT %]) prefetch, (?<unbound_ratelimited>[% INT %]) rejected by ip ratelimiting(?: [% GREEDYDATA %])?'
   # Module init notice, e.g. "notice: init module 0: validator"
-  UNBOUND_INIT_MODULE: 'notice: init module (?<unbound_module_num>[% INT %]): (?<unbound_module>[% NOTSPACE %])'
+  UNBOUND_INIT_MODULE: '[% UNBOUND_HEAD %]notice: init module (?<unbound_module_num>[% INT %]): (?<unbound_module>[% NOTSPACE %])'
   # Startup notice, e.g. "info: start of service (unbound 1.17.1)."
-  UNBOUND_START: 'info: start of service \(unbound (?<unbound_version>[% NOTSPACE %])\)\.?(?: [% GREEDYDATA %])?'
+  UNBOUND_START: '[% UNBOUND_HEAD %]info: start of service \(unbound (?<unbound_version>[% NOTSPACE %])\)\.?(?: [% GREEDYDATA %])?'
   # Error line for a connect failure carrying a server IP + port, e.g.
   #   "error: udp connect failed: Connection refused for 192.0.2.2 port 53"
-  UNBOUND_ERROR_CONNECT: 'error: (?<unbound_error>[% GREEDYDATA_NO_COLON %]): (?<unbound_reason>[% DATA %]) for (?<unbound_src_ip>[% IP %]) port (?<unbound_src_port>[% INT %])(?: [% GREEDYDATA %])?'
+  UNBOUND_ERROR_CONNECT: '[% UNBOUND_HEAD %]error: (?<unbound_error>[% GREEDYDATA_NO_COLON %]): (?<unbound_reason>[% DATA %]) for (?<unbound_src_ip>[% IP %]) port (?<unbound_src_port>[% INT %])(?: [% GREEDYDATA %])?'
   # Generic error line, e.g. "error: SERVFAIL <example.com. A IN>: ..." or any
   # other "error: ..." tail. Kept last so the more specific error above wins.
-  UNBOUND_ERROR: 'error: (?<unbound_error>[% GREEDYDATA %])'
+  UNBOUND_ERROR: '[% UNBOUND_HEAD %]error: (?<unbound_error>[% GREEDYDATA %])'
 vars_tests:
+  UNBOUND_HEAD:
+    test_template: '^(?<TEST>[% TEST_VAR %])info'
+    positive:
+      - string: '[1234:0] info'
+        result: '[1234:0] '
+      - string: '[1234:1f] info'
+        result: '[1234:1f] '
+      - string: 'info'
+        result: ''
+    negative:
+      - '[1234] info'
   UNBOUND_QUERY:
     test_template: '^(?<TEST>[% TEST_VAR %])$'
     positive:
@@ -127,6 +141,7 @@ geoip:
   - unbound_src_ip
 # Coerce numeric stats / timings / ports captured as top-level fields.
 convert:
+  unbound_pid: int
   unbound_response_time: float
   unbound_flag: int
   unbound_answer_size: int
@@ -262,6 +277,25 @@ rules:
         - string: 'error: SERVFAIL <example.com. A IN>: all servers failed'
           result:
             unbound_error: 'SERVFAIL <example.com. A IN>: all servers failed'
+        # with the pid and thread unbound puts in front
+        - string: '[1234:0] info: 192.0.2.5 example.com. A IN'
+          enriched:
+            unbound_client_ip: '192.0.2.5'
+            unbound_pid: '1234'
+            unbound_query_class: 'IN'
+            unbound_query_name: 'example.com.'
+            unbound_query_type: 'A'
+            unbound_tid: '0'
+          numeric:
+            - unbound_pid
+          program: 'unbound'
+          result:
+            unbound_client_ip: '192.0.2.5'
+            unbound_pid: '1234'
+            unbound_query_class: 'IN'
+            unbound_query_name: 'example.com.'
+            unbound_query_type: 'A'
+            unbound_tid: '0'
       negative:
         - 'this is not an unbound query line at all'
         - 'Jul 15 10:00:00 host sshd[123]: Accepted publickey for neti'

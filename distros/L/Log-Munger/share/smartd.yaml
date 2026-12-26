@@ -22,8 +22,9 @@ includes:
 vars_templated:
   # "Device: /dev/sda [SAT], " -- the head every per-device message shares.
   # The bracketed type is the access method smartd used (SAT, NVMe, megaraid_disk_00
-  # and so on) and is absent on some controllers.
-  SMARTD_DEVICE: 'Device: (?<smartd_device>[% NOTSPACE %])(?: \[(?<smartd_device_type>[^\]]*)\])?, '
+  # and so on) and is absent on some controllers. A disk behind a RAID controller can
+  # have two, "/dev/bus/0 [megaraid_disk_00] [SAT]", the first being which disk.
+  SMARTD_DEVICE: 'Device: (?<smartd_device>[% NOTSPACE %])(?:(?: \[(?<smartd_device_disk>[^\]]*)\])? \[(?<smartd_device_type>[^\]]*)\])?, '
   # "SMART Usage Attribute: 194 Temperature_Celsius changed from 118 to 117"
   # "SMART Prefailure Attribute: 5 Reallocated_Sector_Ct changed from 100 to 99"
   #
@@ -33,8 +34,9 @@ vars_templated:
   #
   # The values are the NORMALISED attribute values, not raw counts: they start
   # near 100 or 200 and fall towards the threshold, so a drop is bad news even
-  # though the number went down.
-  SMARTD_ATTRIBUTE: '[% SMARTD_DEVICE %]SMART (?<smartd_attribute_kind>Usage|Prefailure) Attribute: (?<smartd_attribute_id>[% INT %]) (?<smartd_attribute_name>[% NOTSPACE %]) changed from (?<smartd_value_from>[% INT %]) to (?<smartd_value_to>[% INT %])(?: [% GREEDYDATA %])?'
+  # though the number went down. With -R smartd adds the raw one, as "118 [Raw 32]",
+  # and an attribute with no normalised value has only that, as "32 (Raw)".
+  SMARTD_ATTRIBUTE: '[% SMARTD_DEVICE %]SMART (?<smartd_attribute_kind>Usage|Prefailure) Attribute: (?<smartd_attribute_id>[% INT %]) (?<smartd_attribute_name>[% NOTSPACE %]) changed from (?:(?<smartd_value_from>[% INT %])(?: \[Raw (?<smartd_raw_from>[^\]]*)\])? to (?<smartd_value_to>[% INT %])(?: \[Raw (?<smartd_raw_to>[^\]]*)\])?(?: [% GREEDYDATA %])?|(?<smartd_raw_from>.+?) \(Raw\) to (?<smartd_raw_to>.+?) \(Raw\))'
   # "1 Currently unreadable (pending) sectors"
   # "2 Offline uncorrectable sectors"
   #
@@ -44,7 +46,8 @@ vars_templated:
   # "FAILED SMART self-check. BACK UP DATA NOW!"
   SMARTD_SELFCHECK_FAILED: '[% SMARTD_DEVICE %]FAILED SMART self-check\.?(?: (?<smartd_selfcheck_detail>[% GREEDYDATA %]))?'
   # "ATA error count increased from 0 to 1"
-  SMARTD_ERROR_COUNT: '[% SMARTD_DEVICE %](?<smartd_error_kind>ATA|Self-Test) error count increased from (?<smartd_value_from>[% INT %]) to (?<smartd_value_to>[% INT %])(?: [% GREEDYDATA %])?'
+  # "Self-Test Log error count increased from 0 to 1"
+  SMARTD_ERROR_COUNT: '[% SMARTD_DEVICE %](?<smartd_error_kind>ATA|NVMe|Self-Test)(?: Log)? error count increased from (?<smartd_value_from>[% INT %]) to (?<smartd_value_to>[% INT %])(?: [% GREEDYDATA %])?'
   # "Temperature 45 Celsius reached limit of 40 Celsius (Min/Max 20/46)"
   SMARTD_TEMPERATURE: '[% SMARTD_DEVICE %]Temperature (?<smartd_temperature>[% INT %]) Celsius reached (?<smartd_temperature_kind>limit|critical limit) of (?<smartd_temperature_limit>[% INT %]) Celsius(?: [% GREEDYDATA %])?'
   # Anything else smartd said about a device: "not capable of SMART
@@ -146,11 +149,61 @@ rules:
       - SMARTD_ERROR_COUNT
       - SMARTD_TEMPERATURE
       # last two: SMARTD_OTHER takes anything that carried a device head, and
-      # SMARTD_DAEMON anything that did not
+      # SMARTD_DAEMON the things smartd is known to say without one
       - SMARTD_OTHER
       - SMARTD_DAEMON
     tests:
       positive:
+        - string: 'Device: /dev/bus/0 [megaraid_disk_00] [SAT], SMART Usage Attribute: 194 Temperature_Celsius changed from 118 [Raw 32] to 117 [Raw 33 (Min/Max 20/46)]'
+          numeric:
+            - smartd_attribute_id
+            - smartd_value_from
+            - smartd_value_to
+          program: 'smartd'
+          result:
+            smartd_attribute_id: '194'
+            smartd_attribute_kind: 'Usage'
+            smartd_attribute_name: 'Temperature_Celsius'
+            smartd_device: '/dev/bus/0'
+            smartd_device_disk: 'megaraid_disk_00'
+            smartd_device_type: 'SAT'
+            smartd_raw_from: '32'
+            smartd_raw_to: '33 (Min/Max 20/46)'
+            smartd_value_from: '118'
+            smartd_value_to: '117'
+        - string: 'Device: /dev/sda [SAT], SMART Usage Attribute: 194 Temperature_Celsius changed from 32 (Raw) to 33 (Raw)'
+          numeric:
+            - smartd_attribute_id
+          program: 'smartd'
+          result:
+            smartd_attribute_id: '194'
+            smartd_attribute_kind: 'Usage'
+            smartd_attribute_name: 'Temperature_Celsius'
+            smartd_device: '/dev/sda'
+            smartd_device_type: 'SAT'
+            smartd_raw_from: '32'
+            smartd_raw_to: '33'
+        - string: 'Device: /dev/sda [SAT], Self-Test Log error count increased from 0 to 1'
+          numeric:
+            - smartd_value_from
+            - smartd_value_to
+          program: 'smartd'
+          result:
+            smartd_device: '/dev/sda'
+            smartd_device_type: 'SAT'
+            smartd_error_kind: 'Self-Test'
+            smartd_value_from: '0'
+            smartd_value_to: '1'
+        - string: 'Device: /dev/nvme0, NVMe error count increased from 3 to 5 (2 new, 0 ignored, 0 unknown)'
+          numeric:
+            - smartd_value_from
+            - smartd_value_to
+          program: 'smartd'
+          result:
+            smartd_device: '/dev/nvme0'
+            smartd_error_kind: 'NVMe'
+            smartd_value_from: '3'
+            smartd_value_to: '5'
         - string: 'Device: /dev/sda [SAT], SMART Prefailure Attribute: 5 Reallocated_Sector_Ct changed from 100 to 99'
           numeric:
             - smartd_attribute_id

@@ -238,6 +238,11 @@ sub slurp {
 		ok( $@, 'a failing reload at ban dies' );
 		is( $Error::Helper::error, 13, 'ban reload failure raises 13 banFailed' );
 	}
+
+	# the failed ban was not kept, so there needs to be a working one to unban
+	$b->{options}{reload} = 'echo reloaded';
+	$b->ban( ban => '192.0.2.9' );
+	$b->{options}{reload} = 'false';
 	{
 		local $@;
 		eval { $b->unban( ban => '192.0.2.9' ); };

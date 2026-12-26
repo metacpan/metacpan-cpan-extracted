@@ -1,8 +1,9 @@
 package Type::Tiny::NumEq;
+use 5.024000;
 use strict;
 use warnings;
 
-our $VERSION = "0.03";
+our $VERSION = "v0.31.0";
 
 use parent qw( Type::Tiny );
 
@@ -60,7 +61,11 @@ sub _build_constraint {
 }
 
 sub can_be_inlined {
-    !!1;
+    my $value = $_[0]->value;
+
+    # The inlined check writes the number into the code: not possible for Inf and NaN,
+    # nor for a number which does not survive being written in decimal
+    return $value - $value == 0 && "$value" + 0 == $value;
 }
 
 sub inline_check {

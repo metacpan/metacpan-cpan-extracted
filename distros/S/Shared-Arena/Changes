@@ -1,5 +1,9 @@
 Revision history for Shared::Arena
 
+0.17	2026-12-26
+        - FIXES t/32-map-ttl.t on a loaded FreeBSD smoker and on Cygwin: no check
+          races a short ttl and no fork is timed inside one.
+
 0.16	2026-10-11
         - Builds on 5.10.0: mXPUSHs is defined where perl lacks it.
         - FIXES the Windows build: GetTickCount64 did not link under MSVC or

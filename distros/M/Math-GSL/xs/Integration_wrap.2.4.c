@@ -5107,8 +5107,7 @@ XS(_wrap_gsl_integration_qk15) {
       ST(argvi) = SWIG_NewPointerObj((void*)(arg5), SWIGTYPE_p_double, new_flags); argvi++  /*@SWIG@*/;
     }
     {
-      struct gsl_function_perl *p=(struct gsl_function_perl *) arg1->params;
-      gsl_function_perl_free(p);
+      if (arg1) gsl_function_perl_free((struct gsl_function_perl *) arg1->params);
     }
     
     
@@ -5119,8 +5118,7 @@ XS(_wrap_gsl_integration_qk15) {
     XSRETURN(argvi);
     fail:;
     {
-      struct gsl_function_perl *p=(struct gsl_function_perl *) arg1->params;
-      gsl_function_perl_free(p);
+      if (arg1) gsl_function_perl_free((struct gsl_function_perl *) arg1->params);
     }
     
     
@@ -5249,8 +5247,7 @@ XS(_wrap_gsl_integration_qk21) {
       ST(argvi) = SWIG_NewPointerObj((void*)(arg5), SWIGTYPE_p_double, new_flags); argvi++  /*@SWIG@*/;
     }
     {
-      struct gsl_function_perl *p=(struct gsl_function_perl *) arg1->params;
-      gsl_function_perl_free(p);
+      if (arg1) gsl_function_perl_free((struct gsl_function_perl *) arg1->params);
     }
     
     
@@ -5261,8 +5258,7 @@ XS(_wrap_gsl_integration_qk21) {
     XSRETURN(argvi);
     fail:;
     {
-      struct gsl_function_perl *p=(struct gsl_function_perl *) arg1->params;
-      gsl_function_perl_free(p);
+      if (arg1) gsl_function_perl_free((struct gsl_function_perl *) arg1->params);
     }
     
     
@@ -5391,8 +5387,7 @@ XS(_wrap_gsl_integration_qk31) {
       ST(argvi) = SWIG_NewPointerObj((void*)(arg5), SWIGTYPE_p_double, new_flags); argvi++  /*@SWIG@*/;
     }
     {
-      struct gsl_function_perl *p=(struct gsl_function_perl *) arg1->params;
-      gsl_function_perl_free(p);
+      if (arg1) gsl_function_perl_free((struct gsl_function_perl *) arg1->params);
     }
     
     
@@ -5403,8 +5398,7 @@ XS(_wrap_gsl_integration_qk31) {
     XSRETURN(argvi);
     fail:;
     {
-      struct gsl_function_perl *p=(struct gsl_function_perl *) arg1->params;
-      gsl_function_perl_free(p);
+      if (arg1) gsl_function_perl_free((struct gsl_function_perl *) arg1->params);
     }
     
     
@@ -5533,8 +5527,7 @@ XS(_wrap_gsl_integration_qk41) {
       ST(argvi) = SWIG_NewPointerObj((void*)(arg5), SWIGTYPE_p_double, new_flags); argvi++  /*@SWIG@*/;
     }
     {
-      struct gsl_function_perl *p=(struct gsl_function_perl *) arg1->params;
-      gsl_function_perl_free(p);
+      if (arg1) gsl_function_perl_free((struct gsl_function_perl *) arg1->params);
     }
     
     
@@ -5545,8 +5538,7 @@ XS(_wrap_gsl_integration_qk41) {
     XSRETURN(argvi);
     fail:;
     {
-      struct gsl_function_perl *p=(struct gsl_function_perl *) arg1->params;
-      gsl_function_perl_free(p);
+      if (arg1) gsl_function_perl_free((struct gsl_function_perl *) arg1->params);
     }
     
     
@@ -5675,8 +5667,7 @@ XS(_wrap_gsl_integration_qk51) {
       ST(argvi) = SWIG_NewPointerObj((void*)(arg5), SWIGTYPE_p_double, new_flags); argvi++  /*@SWIG@*/;
     }
     {
-      struct gsl_function_perl *p=(struct gsl_function_perl *) arg1->params;
-      gsl_function_perl_free(p);
+      if (arg1) gsl_function_perl_free((struct gsl_function_perl *) arg1->params);
     }
     
     
@@ -5687,8 +5678,7 @@ XS(_wrap_gsl_integration_qk51) {
     XSRETURN(argvi);
     fail:;
     {
-      struct gsl_function_perl *p=(struct gsl_function_perl *) arg1->params;
-      gsl_function_perl_free(p);
+      if (arg1) gsl_function_perl_free((struct gsl_function_perl *) arg1->params);
     }
     
     
@@ -5817,8 +5807,7 @@ XS(_wrap_gsl_integration_qk61) {
       ST(argvi) = SWIG_NewPointerObj((void*)(arg5), SWIGTYPE_p_double, new_flags); argvi++  /*@SWIG@*/;
     }
     {
-      struct gsl_function_perl *p=(struct gsl_function_perl *) arg1->params;
-      gsl_function_perl_free(p);
+      if (arg1) gsl_function_perl_free((struct gsl_function_perl *) arg1->params);
     }
     
     
@@ -5829,8 +5818,7 @@ XS(_wrap_gsl_integration_qk61) {
     XSRETURN(argvi);
     fail:;
     {
-      struct gsl_function_perl *p=(struct gsl_function_perl *) arg1->params;
-      gsl_function_perl_free(p);
+      if (arg1) gsl_function_perl_free((struct gsl_function_perl *) arg1->params);
     }
     
     
@@ -5931,8 +5919,7 @@ XS(_wrap_gsl_integration_qcheb) {
     gsl_integration_qcheb(arg1,arg2,arg3,arg4,arg5);
     ST(argvi) = &PL_sv_undef;
     {
-      struct gsl_function_perl *p=(struct gsl_function_perl *) arg1->params;
-      gsl_function_perl_free(p);
+      if (arg1) gsl_function_perl_free((struct gsl_function_perl *) arg1->params);
     }
     
     
@@ -5941,8 +5928,7 @@ XS(_wrap_gsl_integration_qcheb) {
     XSRETURN(argvi);
     fail:;
     {
-      struct gsl_function_perl *p=(struct gsl_function_perl *) arg1->params;
-      gsl_function_perl_free(p);
+      if (arg1) gsl_function_perl_free((struct gsl_function_perl *) arg1->params);
     }
     
     
@@ -6162,8 +6148,7 @@ XS(_wrap_gsl_integration_qk) {
     
     
     {
-      struct gsl_function_perl *p=(struct gsl_function_perl *) arg7->params;
-      gsl_function_perl_free(p);
+      if (arg7) gsl_function_perl_free((struct gsl_function_perl *) arg7->params);
     }
     
     
@@ -6186,8 +6171,7 @@ XS(_wrap_gsl_integration_qk) {
     
     
     {
-      struct gsl_function_perl *p=(struct gsl_function_perl *) arg7->params;
-      gsl_function_perl_free(p);
+      if (arg7) gsl_function_perl_free((struct gsl_function_perl *) arg7->params);
     }
     
     
@@ -6331,8 +6315,7 @@ XS(_wrap_gsl_integration_qng) {
       ST(argvi) = SWIG_NewPointerObj((void*)(arg8), SWIGTYPE_p_size_t, new_flags); argvi++  /*@SWIG@*/;
     }
     {
-      struct gsl_function_perl *p=(struct gsl_function_perl *) arg1->params;
-      gsl_function_perl_free(p);
+      if (arg1) gsl_function_perl_free((struct gsl_function_perl *) arg1->params);
     }
     
     
@@ -6344,8 +6327,7 @@ XS(_wrap_gsl_integration_qng) {
     XSRETURN(argvi);
     fail:;
     {
-      struct gsl_function_perl *p=(struct gsl_function_perl *) arg1->params;
-      gsl_function_perl_free(p);
+      if (arg1) gsl_function_perl_free((struct gsl_function_perl *) arg1->params);
     }
     
     
@@ -6500,8 +6482,7 @@ XS(_wrap_gsl_integration_qag) {
       ST(argvi) = SWIG_NewPointerObj((void*)(arg10), SWIGTYPE_p_double, new_flags); argvi++  /*@SWIG@*/;
     }
     {
-      struct gsl_function_perl *p=(struct gsl_function_perl *) arg1->params;
-      gsl_function_perl_free(p);
+      if (arg1) gsl_function_perl_free((struct gsl_function_perl *) arg1->params);
     }
     
     
@@ -6515,8 +6496,7 @@ XS(_wrap_gsl_integration_qag) {
     XSRETURN(argvi);
     fail:;
     {
-      struct gsl_function_perl *p=(struct gsl_function_perl *) arg1->params;
-      gsl_function_perl_free(p);
+      if (arg1) gsl_function_perl_free((struct gsl_function_perl *) arg1->params);
     }
     
     
@@ -6649,8 +6629,7 @@ XS(_wrap_gsl_integration_qagi) {
       ST(argvi) = SWIG_NewPointerObj((void*)(arg7), SWIGTYPE_p_double, new_flags); argvi++  /*@SWIG@*/;
     }
     {
-      struct gsl_function_perl *p=(struct gsl_function_perl *) arg1->params;
-      gsl_function_perl_free(p);
+      if (arg1) gsl_function_perl_free((struct gsl_function_perl *) arg1->params);
     }
     
     
@@ -6661,8 +6640,7 @@ XS(_wrap_gsl_integration_qagi) {
     XSRETURN(argvi);
     fail:;
     {
-      struct gsl_function_perl *p=(struct gsl_function_perl *) arg1->params;
-      gsl_function_perl_free(p);
+      if (arg1) gsl_function_perl_free((struct gsl_function_perl *) arg1->params);
     }
     
     
@@ -6800,8 +6778,7 @@ XS(_wrap_gsl_integration_qagiu) {
       ST(argvi) = SWIG_NewPointerObj((void*)(arg8), SWIGTYPE_p_double, new_flags); argvi++  /*@SWIG@*/;
     }
     {
-      struct gsl_function_perl *p=(struct gsl_function_perl *) arg1->params;
-      gsl_function_perl_free(p);
+      if (arg1) gsl_function_perl_free((struct gsl_function_perl *) arg1->params);
     }
     
     
@@ -6813,8 +6790,7 @@ XS(_wrap_gsl_integration_qagiu) {
     XSRETURN(argvi);
     fail:;
     {
-      struct gsl_function_perl *p=(struct gsl_function_perl *) arg1->params;
-      gsl_function_perl_free(p);
+      if (arg1) gsl_function_perl_free((struct gsl_function_perl *) arg1->params);
     }
     
     
@@ -6953,8 +6929,7 @@ XS(_wrap_gsl_integration_qagil) {
       ST(argvi) = SWIG_NewPointerObj((void*)(arg8), SWIGTYPE_p_double, new_flags); argvi++  /*@SWIG@*/;
     }
     {
-      struct gsl_function_perl *p=(struct gsl_function_perl *) arg1->params;
-      gsl_function_perl_free(p);
+      if (arg1) gsl_function_perl_free((struct gsl_function_perl *) arg1->params);
     }
     
     
@@ -6966,8 +6941,7 @@ XS(_wrap_gsl_integration_qagil) {
     XSRETURN(argvi);
     fail:;
     {
-      struct gsl_function_perl *p=(struct gsl_function_perl *) arg1->params;
-      gsl_function_perl_free(p);
+      if (arg1) gsl_function_perl_free((struct gsl_function_perl *) arg1->params);
     }
     
     
@@ -7114,8 +7088,7 @@ XS(_wrap_gsl_integration_qags) {
       ST(argvi) = SWIG_NewPointerObj((void*)(arg9), SWIGTYPE_p_double, new_flags); argvi++  /*@SWIG@*/;
     }
     {
-      struct gsl_function_perl *p=(struct gsl_function_perl *) arg1->params;
-      gsl_function_perl_free(p);
+      if (arg1) gsl_function_perl_free((struct gsl_function_perl *) arg1->params);
     }
     
     
@@ -7128,8 +7101,7 @@ XS(_wrap_gsl_integration_qags) {
     XSRETURN(argvi);
     fail:;
     {
-      struct gsl_function_perl *p=(struct gsl_function_perl *) arg1->params;
-      gsl_function_perl_free(p);
+      if (arg1) gsl_function_perl_free((struct gsl_function_perl *) arg1->params);
     }
     
     
@@ -7277,8 +7249,7 @@ XS(_wrap_gsl_integration_qagp) {
       ST(argvi) = SWIG_NewPointerObj((void*)(arg9), SWIGTYPE_p_double, new_flags); argvi++  /*@SWIG@*/;
     }
     {
-      struct gsl_function_perl *p=(struct gsl_function_perl *) arg1->params;
-      gsl_function_perl_free(p);
+      if (arg1) gsl_function_perl_free((struct gsl_function_perl *) arg1->params);
     }
     
     
@@ -7291,8 +7262,7 @@ XS(_wrap_gsl_integration_qagp) {
     XSRETURN(argvi);
     fail:;
     {
-      struct gsl_function_perl *p=(struct gsl_function_perl *) arg1->params;
-      gsl_function_perl_free(p);
+      if (arg1) gsl_function_perl_free((struct gsl_function_perl *) arg1->params);
     }
     
     
@@ -7448,8 +7418,7 @@ XS(_wrap_gsl_integration_qawc) {
       ST(argvi) = SWIG_NewPointerObj((void*)(arg10), SWIGTYPE_p_double, new_flags); argvi++  /*@SWIG@*/;
     }
     {
-      struct gsl_function_perl *p=(struct gsl_function_perl *) arg1->params;
-      gsl_function_perl_free(p);
+      if (arg1) gsl_function_perl_free((struct gsl_function_perl *) arg1->params);
     }
     
     
@@ -7463,8 +7432,7 @@ XS(_wrap_gsl_integration_qawc) {
     XSRETURN(argvi);
     fail:;
     {
-      struct gsl_function_perl *p=(struct gsl_function_perl *) arg1->params;
-      gsl_function_perl_free(p);
+      if (arg1) gsl_function_perl_free((struct gsl_function_perl *) arg1->params);
     }
     
     
@@ -7621,8 +7589,7 @@ XS(_wrap_gsl_integration_qaws) {
       ST(argvi) = SWIG_NewPointerObj((void*)(arg10), SWIGTYPE_p_double, new_flags); argvi++  /*@SWIG@*/;
     }
     {
-      struct gsl_function_perl *p=(struct gsl_function_perl *) arg1->params;
-      gsl_function_perl_free(p);
+      if (arg1) gsl_function_perl_free((struct gsl_function_perl *) arg1->params);
     }
     
     
@@ -7636,8 +7603,7 @@ XS(_wrap_gsl_integration_qaws) {
     XSRETURN(argvi);
     fail:;
     {
-      struct gsl_function_perl *p=(struct gsl_function_perl *) arg1->params;
-      gsl_function_perl_free(p);
+      if (arg1) gsl_function_perl_free((struct gsl_function_perl *) arg1->params);
     }
     
     
@@ -7786,8 +7752,7 @@ XS(_wrap_gsl_integration_qawo) {
       ST(argvi) = SWIG_NewPointerObj((void*)(arg9), SWIGTYPE_p_double, new_flags); argvi++  /*@SWIG@*/;
     }
     {
-      struct gsl_function_perl *p=(struct gsl_function_perl *) arg1->params;
-      gsl_function_perl_free(p);
+      if (arg1) gsl_function_perl_free((struct gsl_function_perl *) arg1->params);
     }
     
     
@@ -7800,8 +7765,7 @@ XS(_wrap_gsl_integration_qawo) {
     XSRETURN(argvi);
     fail:;
     {
-      struct gsl_function_perl *p=(struct gsl_function_perl *) arg1->params;
-      gsl_function_perl_free(p);
+      if (arg1) gsl_function_perl_free((struct gsl_function_perl *) arg1->params);
     }
     
     
@@ -7949,8 +7913,7 @@ XS(_wrap_gsl_integration_qawf) {
       ST(argvi) = SWIG_NewPointerObj((void*)(arg9), SWIGTYPE_p_double, new_flags); argvi++  /*@SWIG@*/;
     }
     {
-      struct gsl_function_perl *p=(struct gsl_function_perl *) arg1->params;
-      gsl_function_perl_free(p);
+      if (arg1) gsl_function_perl_free((struct gsl_function_perl *) arg1->params);
     }
     
     
@@ -7963,8 +7926,7 @@ XS(_wrap_gsl_integration_qawf) {
     XSRETURN(argvi);
     fail:;
     {
-      struct gsl_function_perl *p=(struct gsl_function_perl *) arg1->params;
-      gsl_function_perl_free(p);
+      if (arg1) gsl_function_perl_free((struct gsl_function_perl *) arg1->params);
     }
     
     
@@ -8420,8 +8382,7 @@ XS(_wrap_gsl_integration_glfixed) {
     result = (double)gsl_integration_glfixed((struct gsl_function_struct const *)arg1,arg2,arg3,(gsl_integration_glfixed_table const *)arg4);
     ST(argvi) = SWIG_From_double  SWIG_PERL_CALL_ARGS_1((double)(result)); argvi++ ;
     {
-      struct gsl_function_perl *p=(struct gsl_function_perl *) arg1->params;
-      gsl_function_perl_free(p);
+      if (arg1) gsl_function_perl_free((struct gsl_function_perl *) arg1->params);
     }
     
     
@@ -8429,8 +8390,7 @@ XS(_wrap_gsl_integration_glfixed) {
     XSRETURN(argvi);
     fail:;
     {
-      struct gsl_function_perl *p=(struct gsl_function_perl *) arg1->params;
-      gsl_function_perl_free(p);
+      if (arg1) gsl_function_perl_free((struct gsl_function_perl *) arg1->params);
     }
     
     
@@ -9590,8 +9550,7 @@ XS(_wrap_gsl_integration_cquad) {
       ST(argvi) = SWIG_NewPointerObj((void*)(arg8), SWIGTYPE_p_double, new_flags); argvi++  /*@SWIG@*/;
     }
     {
-      struct gsl_function_perl *p=(struct gsl_function_perl *) arg1->params;
-      gsl_function_perl_free(p);
+      if (arg1) gsl_function_perl_free((struct gsl_function_perl *) arg1->params);
     }
     
     
@@ -9604,8 +9563,7 @@ XS(_wrap_gsl_integration_cquad) {
     XSRETURN(argvi);
     fail:;
     {
-      struct gsl_function_perl *p=(struct gsl_function_perl *) arg1->params;
-      gsl_function_perl_free(p);
+      if (arg1) gsl_function_perl_free((struct gsl_function_perl *) arg1->params);
     }
     
     
@@ -11126,16 +11084,14 @@ XS(_wrap_gsl_integration_fixed) {
       ST(argvi) = SWIG_NewPointerObj((void*)(arg2), SWIGTYPE_p_double, new_flags); argvi++  /*@SWIG@*/;
     }
     {
-      struct gsl_function_perl *p=(struct gsl_function_perl *) arg1->params;
-      gsl_function_perl_free(p);
+      if (arg1) gsl_function_perl_free((struct gsl_function_perl *) arg1->params);
     }
     
     
     XSRETURN(argvi);
     fail:;
     {
-      struct gsl_function_perl *p=(struct gsl_function_perl *) arg1->params;
-      gsl_function_perl_free(p);
+      if (arg1) gsl_function_perl_free((struct gsl_function_perl *) arg1->params);
     }
     
     

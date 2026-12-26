@@ -4,7 +4,7 @@ use warnings;
 use feature 'signatures';
 no warnings 'experimental::args_array_with_signatures';    ## no critic (ProhibitNoWarnings)
 
-our $VERSION = '2.20261213';
+our $VERSION = '2.20261225';
 
 use Carp;
 use Config::Tiny;
@@ -74,7 +74,10 @@ sub get_config( $self, $file = undef ) {
         croak "unable to find requested config file $file\n";
     }
 
-    carp "no mail-dmarc.ini found; using bundled defaults.\n";
+    # once per process: a mail filter that makes a new object for each
+    # message would otherwise log this for every message
+    carp "no mail-dmarc.ini found; using bundled defaults"
+        if !$Mail::DMARC::Base::_warned_no_ini++;
     return Config::Tiny->read( $self->get_sharefile('mail-dmarc.ini') );
 }
 
@@ -356,7 +359,7 @@ Mail::DMARC::Base - DMARC utility functions
 
 =head1 VERSION
 
-version 2.20261213
+version 2.20261225
 
 =head1 METHODS
 

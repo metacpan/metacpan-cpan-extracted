@@ -1,9 +1,9 @@
 package Types::Sub;
-use 5.010;
+use 5.024;
 use strict;
 use warnings;
 
-our $VERSION = "0.15";
+our $VERSION = "v0.151.0";
 
 use Sub::Meta;
 use Sub::Meta::Type;

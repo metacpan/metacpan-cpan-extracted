@@ -5,7 +5,7 @@ use warnings;
 use Carp ();
 use Scalar::Util ();
 
-our $VERSION = "0.02";
+our $VERSION = "v0.21.0";
 
 our %DEFAULT_HEADERS = (
     content_security_policy           => "default-src 'self' https:; font-src 'self' https: data:; img-src 'self' https: data:; object-src 'none'; script-src https:; style-src 'self' https: 'unsafe-inline'",
@@ -89,10 +89,11 @@ sub _apply {
     elsif ($headers->can('exists') && $headers->can('get') && $headers->can('set')) {
         if (defined $headers->get($http_field)) {
             if ($headers->get($http_field) eq OPT_OUT) {
-                $headers->set($http_field, undef);
+                # Plack::Util::headers keeps the header when its value is set to undef
+                $headers->can('remove') ? $headers->remove($http_field) : $headers->set($http_field, undef);
             }
         }
-        elsif (!$headers->exists($http_field)) {
+        elsif (defined $self->{$field} && !$headers->exists($http_field)) {
             $headers->set($http_field, $self->{$field})
         }
     }
@@ -130,7 +131,27 @@ sub _apply {
         'navigate-to'     => sub { 1 }, # serialized-source-list
         'report-uri'      => sub { 1 }, # uri-reference *( required-ascii-whitespace uri-reference )
         'report-to'       => sub { 1 }, # token
+
+        # refs https://wicg.github.io/fenced-frame/#new-csp-directive
+        'fenced-frame-src' => sub { 1 }, # serialized-source-list
+
+        # refs https://w3c.github.io/trusted-types/dist/spec/#integration-with-content-security-policy
+        'require-trusted-types-for' => sub { $_[0] eq "'script'" }, # the only trusted-types-sink-group
+        'trusted-types'             => sub { 1 }, # "" / tt-expression *( required-ascii-whitespace tt-expression )
+
+        # refs https://w3c.github.io/webappsec-upgrade-insecure-requests/#delivery
+        'upgrade-insecure-requests' => sub { !defined $_[0] }, # ""
+
+        # refs https://www.w3.org/TR/mixed-content/#strict-checking
+        'block-all-mixed-content' => sub { !defined $_[0] }, # "", deprecated
     };
+
+    my %value_is_optional = map { $_ => 1 } qw(
+        sandbox
+        trusted-types
+        upgrade-insecure-requests
+        block-all-mixed-content
+    );
 
     sub check_content_security_policy {
         # serialized-directive *( optional-ascii-whitespace ";" [ optional-ascii-whitespace serialized-directive ] )
@@ -143,10 +164,18 @@ sub _apply {
         #                        ; above represents all VCHAR characters (%x21-%x7E)
         #                        ; without ";" and "," (%x3B and %x2C respectively)
 
-        my @directives = split ';', $_[0];
+        # Nothing is required between semicolons: browsers skip empty directives
+        my @directives = grep { !m!\A[\t ]*\z! } split ';', $_[0];
+        return !!0 unless @directives;
+
+        my $word = qr/[\x21-\x2B\x2D-\x3A\x3C-\x7E]+/;
         for my $directive (@directives) {
-            my ($name, $value) = $directive =~ m!\s?([A-Za-z0-9\-]+)\s([^\s;,][^;,]+)!;
-            unless ($name && $value) {
+            # Match the whole directive: a line break would let another header in, and a comma would start another policy
+            my ($name, $value) = $directive =~ m!\A[\t ]*([A-Za-z0-9\-]+)(?:[\t ]($word(?:[\t ]+$word)*))?[\t ]*\z!;
+            unless (defined $name) {
+                return !!0
+            }
+            unless (defined $value or $value_is_optional{$name}) {
                 return !!0
             }
             my $checker = $directive_map->{$name};
@@ -279,6 +308,7 @@ Create an object that is a collection of secure headers that you wish to apply t
 
 Apply the HTTP headers set in HTTP::SecureHeaders to $headers.
 $headers must be HTTP::Headers or Plack::Util::headers ( HasMethods['exists', 'get', 'set'] ).
+If $headers has a C<remove> method, it is used to remove the headers set to OPT_OUT. Otherwise, they are set to undef.
 
 B<NOTE>: HTTP header already set in $headers are not applied:
 

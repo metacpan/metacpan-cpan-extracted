@@ -889,6 +889,8 @@ bless $gsl_integration_fixed_chebyshev2, Math::GSL::Integration::gsl_integration
 *M_LNPI = *Math::GSL::Integrationc::M_LNPI;
 *M_EULER = *Math::GSL::Integrationc::M_EULER;
 
+use Math::GSL::DLL;
+
 @EXPORT_OK = qw/
                gsl_integration_workspace_alloc
                gsl_integration_workspace_free

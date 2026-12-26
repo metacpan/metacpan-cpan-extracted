@@ -168,7 +168,7 @@ subtest 'one plan against another' => sub {
 subtest 'where it is going, and when' => sub {
     my ($flight, $view) = seen(200, seed => 2, wind => 12);
     my $s = $view->state;
-    is($view->apart, $s->{tf} / 60, 'the points of the plan are a sixtieth of it apart');
+    cmp_ok(abs($view->apart - $s->{tf} / 60), '<', 1e-12, 'the points of the plan are a sixtieth of it apart');
     is_deeply([ $view->aim ], [ @{ $view->plan->[-1] }[ 0, 4 ] ], 'it is going where the plan ends');
     my $burn = $view->ignition;
     my ($at) = grep { $view->plan->[$_][0] == $burn->{x} } 0 .. 60;

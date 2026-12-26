@@ -186,13 +186,13 @@ BEGIN {
 
     package Local::Shelf;
 
-    use parent 'App::perlc::OO::Object';
+    use App::perlc::OO;
 
-    __PACKAGE__->has( label   => ( required => 1, writable => 1 ) );
-    __PACKAGE__->has( books   => ( writable => 1, default  => sub { [] } ) );
-    __PACKAGE__->has( width   => ( default  => 80 ) );
-    __PACKAGE__->has( summary => ( default  => sub { 'Shelf of ' . $_[0]->label } ) );
-    __PACKAGE__->has( note    => () );
+    has label   => ( required => 1, writable => 1 );
+    has books   => ( writable => 1, default  => sub { [] } );
+    has width   => ( default  => 80 );
+    has summary => ( default  => sub { 'Shelf of ' . $_[0]->label } );
+    has note    => ();
 }
 
 BEGIN {
@@ -201,9 +201,9 @@ BEGIN {
 
     use Carp qw(confess);
 
-    use parent 'App::perlc::OO::Object';
+    use App::perlc::OO;
 
-    __PACKAGE__->has( number => ( required => 1 ) );
+    has number => ( required => 1 );
 
     sub new {
         my ( $class, %args ) = @_;
@@ -220,47 +220,39 @@ BEGIN {
 
     package Local::Backup;    ## no critic (ProhibitMultiplePackages) test class, beside the others
 
-    use parent 'App::perlc::OO::Object';
+    use App::perlc::OO;
 
-    __PACKAGE__->has( started => () );
+    has started => ();
 
-    __PACKAGE__->has(
-        to => (
-            is_option     => 1,
-            type          => 'string',
-            value_name    => '<dir>',
-            documentation => 'Where to copy to.',
-        ),
+    has to => (
+        is_option     => 1,
+        type          => 'string',
+        value_name    => '<dir>',
+        documentation => 'Where to copy to.',
     );
 
-    __PACKAGE__->has(
-        skip => (
-            is_option     => 1,
-            type          => 'list',
-            savable       => 1,
-            plugin_module => 'Local::Skip',
-            value_name    => '<file>',
-            documentation => 'Skip a file.',
-        ),
+    has skip => (
+        is_option     => 1,
+        type          => 'list',
+        savable       => 1,
+        plugin_module => 'Local::Skip',
+        value_name    => '<file>',
+        documentation => 'Skip a file.',
     );
 
-    __PACKAGE__->has(
-        quiet => (
-            is_option          => 1,
-            type               => 'flag',
-            savable            => 1,
-            cmd_aliases        => ['q'],
-            hidden_cmd_aliases => ['silent'],
-            documentation      => 'Print nothing.',
-        ),
+    has quiet => (
+        is_option          => 1,
+        type               => 'flag',
+        savable            => 1,
+        cmd_aliases        => ['q'],
+        hidden_cmd_aliases => ['silent'],
+        documentation      => 'Print nothing.',
     );
 
-    __PACKAGE__->has(
-        dry_run => (
-            is_option     => 1,
-            type          => 'flag',
-            cmd_flag      => 'dry-run',
-            documentation => 'Only say what would be copied.',
-        ),
+    has dry_run => (
+        is_option     => 1,
+        type          => 'flag',
+        cmd_flag      => 'dry-run',
+        documentation => 'Only say what would be copied.',
     );
 }

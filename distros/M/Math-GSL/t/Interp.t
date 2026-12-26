@@ -1,6 +1,6 @@
 package Math::GSL::Interp::Test;
 use base q{Test::Class};
-use Test::More tests => 35;
+use Test::More tests => 45;
 use Math::GSL         qw/:all/;
 use Math::GSL::Interp qw/:all/;
 use Math::GSL::Errno  qw/:all/;
@@ -83,5 +83,36 @@ sub MULTIPLE_TESTS : Tests {
     }
   gsl_interp_accel_free ($a);
   gsl_interp_free ($interp);
+}
+
+sub STEFFEN : Tests {
+  SKIP: {
+    skip 'gsl_interp_steffen requires GSL 2.0', 10 if gsl_version() < v2.0;
+    my $x = [ 0, 1, 2, 3, 4 ];
+    my $y = [ 0, 0, 0, 1, 1 ];
+    my $acc = gsl_interp_accel_alloc();
+    my $interp = gsl_interp_alloc($gsl_interp_steffen, 5);
+    is(gsl_interp_name($interp), 'steffen', 'name');
+    is(gsl_interp_min_size($interp), 3, 'min_size');
+    ok_status(gsl_interp_init($interp, $x, $y, 5));
+
+    # The slope is 0 at every data point
+    my @eval = map { gsl_interp_eval($interp, $x, $y, $_, $acc) } (1.5, 2, 2.25, 2.5, 3, 3.5);
+    ok_similar(\@eval, [0, 0, 0.15625, 0.5, 1, 1], 'eval', 1e-12);
+    ok_similar([gsl_interp_eval_deriv($interp, $x, $y, 2.5, $acc)], [1.5], 'eval_deriv', 1e-12);
+    ok_similar([gsl_interp_eval_integ($interp, $x, $y, 0, 4, $acc)], [1.5], 'eval_integ', 1e-12);
+
+    # A natural cubic spline overshoots the same data
+    my @grid = map { $_ / 20 } 0 .. 80;
+    my $cspline = gsl_interp_alloc($gsl_interp_cspline, 5);
+    ok_status(gsl_interp_init($cspline, $x, $y, 5));
+    my @s = map { gsl_interp_eval($interp, $x, $y, $_, $acc) } @grid;
+    my @c = map { gsl_interp_eval($cspline, $x, $y, $_, $acc) } @grid;
+    is(scalar(grep { $_ < 0 || $_ > 1 } @s), 0, 'steffen stays within the data');
+    cmp_ok(scalar(grep { $_ < 0 || $_ > 1 } @c), '>', 0, 'cspline does not');
+    is(scalar(grep { $s[$_] < $s[$_-1] } 1 .. $#s), 0, 'monotonic');
+    gsl_interp_free($_) for $interp, $cspline;
+    gsl_interp_accel_free($acc);
+  }
 }
 Test::Class->runtests;

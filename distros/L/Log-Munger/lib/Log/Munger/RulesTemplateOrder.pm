@@ -1,6 +1,6 @@
 package Log::Munger::RulesTemplateOrder;
 
-use 5.006;
+use 5.010;
 use strict;
 use warnings;
 use Algorithm::Dependency::Ordered;
@@ -58,8 +58,9 @@ references this reads have been substituted away.
 
 Plain C<vars> are treated as already resolved: a templated var may reference any
 of them, but they do not appear in the returned schedule. A name defined under
-both C<vars> and C<vars_templated> resolves as the plain var, which is what lets
-a file shadow an include's templated var with a plain one.
+both C<vars> and C<vars_templated> resolves as the plain var. That only happens
+when one file defines it both ways, since L<Log::Munger::RuleFileParser> settles a
+name defined in both a file and its include before this is called.
 
     - rules :: The rules hash ref to process.
         Default :: undef
@@ -100,8 +101,7 @@ sub order_for_rules_hash {
 
 	# every plain var becomes a dependency-less, already-selected entry so a
 	# templated var may reference it. A name defined under both vars and
-	# vars_templated is taken as the plain var, which is what lets a file
-	# shadow an include's templated var with a plain one
+	# vars_templated is taken as the plain var
 	foreach my $var (@vars) {
 		$depends_info->{$var} = [];
 	}
@@ -147,7 +147,8 @@ Returns the raw dependency map behind L</order_for_rules_hash>, for when you wan
 to see what references what rather than just the resulting order.
 
 Each templated var is scanned for C<[% VAR %]> references and gets an entry
-listing the names it mentions. A var that references nothing gets an empty list.
+listing the names it mentions. The spaces are optional, so C<[%VAR%]> counts too.
+A var that references nothing gets an empty list.
 Nothing is checked for existence here, so a reference to a var that was never
 defined shows up in the map the same as any other; L</order_for_rules_hash> is
 what dies on it.
@@ -205,7 +206,9 @@ sub depends_for_rules_hash {
 		my @has_vars;
 		my %seen;
 		my $string = $rules->{'vars_templated'}{$var};
-		while ( $string =~ /\[\% +([A-Za-z0-9_]+) +\%\]/g ) {
+		# the whitespace is optional to Template, as is a chomp flag (one of -+=~)
+		# just inside either delimiter, so both have to be allowed for here
+		while ( $string =~ /\[\%[-+=~]?\s*([A-Za-z0-9_]+)\s*[-+=~]?\%\]/g ) {
 			push( @has_vars, $1 ) if ( !$seen{$1}++ );
 		}
 		$template_depends->{$var} = \@has_vars;
@@ -297,3 +300,5 @@ sub _load_no_templating {
 
 	return $rules;
 } ## end sub _load_no_templating
+
+1;    # End of Log::Munger::RulesTemplateOrder

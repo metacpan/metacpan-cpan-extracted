@@ -14,6 +14,12 @@ eval {
     }
 };
 
+# lld, the BSDs' linker, ignores the LD_RUN_PATH environment variable
+my %rpath;
+if ($^O =~ /linux|bsd|dragonfly/ && eval { Alien::libwebsockets->install_type eq 'share' }) {
+    %rpath = (dynamic_lib => { OTHERLDFLAGS => '-Wl,-rpath,$(LD_RUN_PATH)' });
+}
+
 WriteMakefile(Alien::Base::Wrapper->new('Alien::libwebsockets')->mm_args2(ev_args(
     NAME         => 'EV::Websockets',
     VERSION_FROM => 'lib/EV/Websockets.pm',
@@ -47,6 +53,7 @@ WriteMakefile(Alien::Base::Wrapper->new('Alien::libwebsockets')->mm_args2(ev_arg
     },
 
     OBJECT => '$(O_FILES)',
+    %rpath,
 
     META_MERGE => {
         'meta-spec' => { version => 2 },
@@ -63,10 +70,12 @@ WriteMakefile(Alien::Base::Wrapper->new('Alien::libwebsockets')->mm_args2(ev_arg
             },
         },
         provides => {
-            'EV::Websockets' => {
-                file    => 'lib/EV/Websockets.pm',
-                version => MM->parse_version('lib/EV/Websockets.pm'),
-            },
+            map {
+                $_ => {
+                    file    => 'lib/EV/Websockets.pm',
+                    version => MM->parse_version('lib/EV/Websockets.pm'),
+                }
+            } qw(EV::Websockets EV::Websockets::Context EV::Websockets::Connection)
         },
         resources => {
             repository => {

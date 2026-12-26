@@ -3,7 +3,7 @@ use strict;
 use warnings;
 use lib "t/lib";
 use Test::More;
-use HMTest qw(free_ports quiet_child);
+use HMTest qw(free_ports quiet_child has_arena);
 use IO::Socket::INET;
 use Time::HiRes ();
 use Hyperman;
@@ -170,10 +170,13 @@ sub http_get {
     is(scalar @seen, 4, 'four requests counted');
 
     my $allowed = grep { $_->[0] } @seen;
-    is($allowed, 3, 'exactly three of the four were allowed');
+    SKIP: {
+        skip 'no arena on this platform (no atomics, or no Shared::Arena)', 2 unless has_arena();
+        is($allowed, 3, 'exactly three of the four were allowed');
 
-    my @rem = sort { $b <=> $a } map { $_->[1] } @seen;
-    is_deeply(\@rem, [2, 1, 0, 0], 'and remaining counted down once per hit');
+        my @rem = sort { $b <=> $a } map { $_->[1] } @seen;
+        is_deeply(\@rem, [2, 1, 0, 0], 'and remaining counted down once per hit');
+    }
 
     my %workers = map { $_->[2] => 1 } @seen;
     note "answered by " . scalar(keys %workers) . " worker(s)"
@@ -185,14 +188,20 @@ sub http_get {
 # a denylist entry written by one request is visible to the next, whichever
 # worker serves it
 {
-    like(http_get('/deny'), qr/added=1/, 'deny_add from inside a request took');
-    like(http_get('/deny'), qr/added=1/, 'and is still there for the next one');
+    SKIP: {
+        skip 'no arena on this platform (no atomics, or no Shared::Arena)', 2 unless has_arena();
+        like(http_get('/deny'), qr/added=1/, 'deny_add from inside a request took');
+        like(http_get('/deny'), qr/added=1/, 'and is still there for the next one');
+    }
     like(http_get('/undeny'), qr/still=0/, 'deny_remove takes it away again');
 }
 
 # a ban with a ttl lapses on its own, read through the accept-path idiom
 {
-    like(http_get('/ban1'), qr/banned=1/, 'a one-second ban is in force');
+    SKIP: {
+        skip 'no arena on this platform (no atomics, or no Shared::Arena)', 1 unless has_arena();
+        like(http_get('/ban1'), qr/banned=1/, 'a one-second ban is in force');
+    }
     select undef, undef, undef, 2.1;
     like(http_get('/check11'), qr/banned=0/,
          'and has lapsed two seconds later, with nobody sweeping');
@@ -209,7 +218,10 @@ sub http_get {
     }
     my $first = $h{remaining};
     my %h2 = http_get('/win') =~ /(\w+)=(-?\d+)/g;
-    is($h2{remaining}, $first - 1, 'a second hit inside the window counts down');
+    SKIP: {
+        skip 'no arena on this platform (no atomics, or no Shared::Arena)', 1 unless has_arena();
+        is($h2{remaining}, $first - 1, 'a second hit inside the window counts down');
+    }
     select undef, undef, undef, ($h2{reset} - time) + 0.2;
     my %h3 = http_get('/win') =~ /(\w+)=(-?\d+)/g;
     is($h3{remaining}, 99, 'past the boundary the count starts again at one');
@@ -221,7 +233,10 @@ sub http_get {
     like(http_get('/fill'), qr/held=(\d+)/, 'twelve adds into a table of eight');
     my ($held) = http_get('/fill') =~ /held=(\d+)/;
     cmp_ok($held, '<', 12, 'the overflow was refused rather than evicting');
-    cmp_ok($held, '>=', 6, 'and most of the table is in use');
+    SKIP: {
+        skip 'no arena on this platform (no atomics, or no Shared::Arena)', 1 unless has_arena();
+        cmp_ok($held, '>=', 6, 'and most of the table is in use');
+    }
 }
 
 kill 'TERM', $pid;

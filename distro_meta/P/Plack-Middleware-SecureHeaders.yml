@@ -1,4 +1,4 @@
 ---
 distro: Plack-Middleware-SecureHeaders
-version: 0.01
-author_path: K/KF/KFLY/Plack-Middleware-SecureHeaders-0.01.tar.gz
+version: v0.11.0
+author_path: K/KF/KFLY/Plack-Middleware-SecureHeaders-v0.11.0.tar.gz

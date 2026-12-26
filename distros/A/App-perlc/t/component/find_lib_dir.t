@@ -117,6 +117,24 @@ my @cases = (
         from     => 'lib',
         expected => [ undef, 'lib' ],
     },
+    {   name  => 'a .perlcrc at the git root, over the lib directory holding the modules',
+        files => {
+            '.perlcrc' => '',
+            'lib/A.pm' => module('A'),
+            'lib/B.pm' => module('B'),
+        },
+        from     => 'lib',
+        expected => [ undef, '.' ],
+    },
+    {   name  => 'a .perlcrc in a child of the git root, over one at the root',
+        files => {
+            '.perlcrc'     => '',
+            'lib/.perlcrc' => '',
+            'Foo.pm'       => module('Foo'),
+        },
+        from     => '.',
+        expected => [ undef, 'lib' ],
+    },
 );
 
 subtest 'lib directories found from the cwd' => sub {

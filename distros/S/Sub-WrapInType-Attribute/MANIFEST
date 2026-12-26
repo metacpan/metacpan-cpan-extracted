@@ -11,5 +11,7 @@ t/01_attribute.t
 t/02_import_option_pkg.t
 t/03_import_option_check.t
 t/04_import_option_check_by_env.t
+t/05_declarations.t
+t/property.t
 META.yml
 MANIFEST

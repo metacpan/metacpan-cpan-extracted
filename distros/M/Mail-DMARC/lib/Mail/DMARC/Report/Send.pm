@@ -3,15 +3,9 @@ use strict;
 use warnings;
 use feature 'signatures';
 
-our $VERSION = '2.20261213';
+our $VERSION = '2.20261225';
 
 use parent 'Mail::DMARC::Base';
-
-sub http($self) {
-    return $self->{http} if ref $self->{http};
-    require Mail::DMARC::Report::Send::HTTP;
-    return $self->{http} = Mail::DMARC::Report::Send::HTTP->new();
-}
 
 sub smtp($self) {
     return $self->{smtp} if ref $self->{smtp};
@@ -60,11 +54,11 @@ Mail::DMARC::Report::Send - report sending dispatch class
 
 =head1 VERSION
 
-version 2.20261213
+version 2.20261225
 
 =head1 DESCRIPTION
 
-Send DMARC reports, via SMTP or HTTP.
+Send DMARC reports via SMTP.
 
 =head2 Report Sender
 
@@ -81,10 +75,6 @@ This class and subclasses provide methods used by L<dmarc_send_reports>.
 =head1 12.2.1 Email
 
 L<Mail::DMARC::Report::Send::SMTP>
-
-=head1 12.2.2. HTTP
-
-L<Mail::DMARC::Report::Send::HTTP>
 
 =head1 12.2.3. Other Methods
 

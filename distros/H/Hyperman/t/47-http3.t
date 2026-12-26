@@ -3,7 +3,7 @@ use strict;
 use warnings;
 use lib "t/lib";
 use Test::More;
-use HMTest qw(free_ports quiet_child server_reap);
+use HMTest qw(free_ports quiet_child server_reap server_status slurp);
 use Time::HiRes ();
 use Hyperman;
 
@@ -84,7 +84,7 @@ my $FILESIZE  = 32 * 1024 * 1024;
 my $pid = fork;
 die "fork: $!" unless defined $pid;
 if ($pid == 0) {
-    quiet_child();
+    quiet_child(stderr => "$dir/server.err");
     require Hyperman;
     Hyperman->run(
         app => sub {
@@ -172,6 +172,11 @@ if ($pid == 0) {
 
 my $CURL = "$curl -s -k --max-time 10";
 
+sub server_says {
+    return sprintf 'server: %s; its stderr: %s', server_status($pid) // 'alive',
+        slurp("$dir/server.err") || '(empty)';
+}
+
 sub h3 {
     my ($path, @extra) = @_;
     return `$CURL --http3-only @extra https://127.0.0.1:$port$path 2>&1`;
@@ -254,7 +259,8 @@ SKIP: {
 
     is($rc, 0, "$n concurrent large HTTP/3 responses completed within the deadline")
         or diag sprintf('curl exited %d after %.1fs - a stream that lost its '
-                      . 'flow-control window was never unblocked', $rc, $took);
+                      . 'flow-control window was never unblocked', $rc, $took),
+                server_says();
 
     my @sizes = do {
         open my $s, '<', "$dir/sizes.txt" or ();
@@ -333,7 +339,7 @@ SKIP: {
     is($m[3], 'SUCCESS',
        'a client certificate presented over HTTP/3 is verified and reported, '
      . 'exactly as it is over HTTP/1.1 and HTTP/2')
-        or diag "got: @m";
+        or diag "got: @m", server_says();
     like($m[4] || '', qr/test-client/,
          '...and its subject reaches $env as SSL_CLIENT_S_DN');
 }
@@ -365,6 +371,6 @@ SKIP: {
 
 kill 'TERM', $pid;
 server_reap($pid);
-unlink $cert, $key, $BIGFILE, $ca, $cakey, $ccert, $ckey;
+unlink $cert, $key, $BIGFILE, $ca, $cakey, $ccert, $ckey, "$dir/server.err";
 rmdir $dir;
 done_testing();

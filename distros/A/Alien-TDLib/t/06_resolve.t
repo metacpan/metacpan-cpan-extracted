@@ -69,4 +69,30 @@ ok($fb->{fallback}, 'the fallback is flagged as such');
 is($fb->{version}, $Alien::TDLib::Resolve::FALLBACK_VERSION, 'fallback reports its version');
 like($fb->{commit}, qr/^[0-9a-f]{40}$/, 'fallback carries a real commit');
 
+# --- fetch -----------------------------------------------------------------
+
+{
+    package FakeHTTP;
+    sub new { my ($class, @status) = @_; bless { status => \@status, calls => 0 }, $class }
+    sub get {
+        my ($self) = @_;
+        $self->{calls}++;
+        my $status = shift @{ $self->{status} };
+        return { status => $status, success => $status == 200 };
+    }
+}
+
+for my $case ([ [ 200 ], 1, 200, 'a success is not repeated' ],
+              [ [ 503, 200 ], 2, 200, 'a 503 is retried' ],
+              [ [ 429, 502, 200 ], 3, 200, 'so are 429 and 502' ],
+              [ [ 503, 503, 503, 200 ], 3, 503, 'at most three attempts' ],
+              [ [ 404, 200 ], 1, 404, 'a 404 is final' ],
+              [ [ 599, 200 ], 1, 599, 'no connection fails at once' ]) {
+    my ($status, $calls, $want, $name) = @$case;
+    my $http = FakeHTTP->new(@$status);
+    my $res = Alien::TDLib::Resolve::fetch('http://x/', $http, 0);
+    is($res->{status}, $want, "$name: status");
+    is($http->{calls}, $calls, "$name: attempts");
+}
+
 done_testing;

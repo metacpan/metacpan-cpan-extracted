@@ -23,9 +23,12 @@ vars_templated:
   # "luci: accepted login on /admin/system/package-manager for root from 192.0.2.5"
   # "[info] luci: failed login on / for root from 203.0.113.7"
   #
-  # uhttpd prefixes a syslog level in brackets and the ucode dispatcher does
-  # not, so the level is optional.
-  LUCI_LOGIN: '(?:\[(?<luci_level>[% WORD %])\] )?luci: (?<luci_result>accepted|failed) login on (?<luci_path>[% NOTSPACE %]) for (?<luci_user>[% USERNAME %]) from (?<luci_src_ip>[% IP %])'
+  # Some of what logs these prefixes a syslog level in brackets and some does not,
+  # so the level is optional.
+  #
+  # The user is whatever was typed into the login form, spaces and all, so it is
+  # taken as it comes. The address ends the line, so the last " from " is LuCI's.
+  LUCI_LOGIN: '(?:\[(?<luci_level>[% WORD %])\] )?luci: (?<luci_result>accepted|failed) login on (?<luci_path>[% NOTSPACE %]) for (?<luci_user>.*) from (?<luci_src_ip>[% IP %])'
   # Anything else LuCI logged about itself, still behind the "luci: " prefix.
   LUCI_MESSAGE: '(?:\[(?<luci_level>[% WORD %])\] )?luci: (?<luci_message>.+)'
 vars_tests:
@@ -92,6 +95,31 @@ rules:
         - string: 'luci: session expired for root'
           result:
             luci_message: 'session expired for root'
+        # a user with a space, and one with a forged address
+        - string: 'luci: failed login on / for a b from 203.0.113.7'
+          enriched:
+            luci_path: '/'
+            luci_result: 'failed'
+            luci_src_ip: '203.0.113.7'
+            luci_user: 'a b'
+          program: 'uhttpd'
+          result:
+            luci_path: '/'
+            luci_result: 'failed'
+            luci_src_ip: '203.0.113.7'
+            luci_user: 'a b'
+        - string: 'luci: failed login on / for x from 192.0.2.99 from 203.0.113.7'
+          enriched:
+            luci_path: '/'
+            luci_result: 'failed'
+            luci_src_ip: '203.0.113.7'
+            luci_user: 'x from 192.0.2.99'
+          program: 'uhttpd'
+          result:
+            luci_path: '/'
+            luci_result: 'failed'
+            luci_src_ip: '203.0.113.7'
+            luci_user: 'x from 192.0.2.99'
       negative:
         - 'this is not a luci line at all'
         - "Runtime error: Unable to dlopen file '/usr/lib/ucode/ubus.so'"

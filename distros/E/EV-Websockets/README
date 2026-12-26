@@ -243,8 +243,8 @@ CLASSES
 
    send_ping([$payload])
     Queue a Ping frame. $payload is optional; if supplied it is silently
-    truncated to 125 bytes per RFC 6455 §5.5. Croaks if the connection is
-    not open.
+    truncated to 125 bytes (RFC 6455, section 5.5). Croaks if the connection
+    is not open.
 
    send_pong([$payload])
     Queue a Pong frame. Same payload rules as "send_ping". Most peers send
@@ -263,7 +263,7 @@ CLASSES
 
     $is_binary is honoured only on the first fragment, which fixes the
     message type; it is ignored on continuation frames (they are always sent
-    as continuations), per RFC 6455 §5.4.
+    as continuations; RFC 6455, section 5.4).
 
     Use this only if you need to interleave outbound writes with other I/O
     while streaming a single message. For ordinary sends, prefer
@@ -317,7 +317,9 @@ CLASSES
     "connect_timeout" to bound the handshake or "abort" to cancel it.
 
     With data queued for a peer that does not read, "on_close" can take most
-    of a minute to come. Use "abort" to stop waiting.
+    of a minute to come, and up to 15 seconds if the peer does not hang up.
+    Sending croaks meanwhile, so check "is_connected" before a broadcast.
+    Use "abort" to stop waiting.
 
    abort
     Drop the connection now: discard pending sends, send no Close frame and

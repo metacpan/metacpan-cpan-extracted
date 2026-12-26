@@ -1,5 +1,50 @@
 Revision history for Perl extension Function-Return
 
+v0.151.0 2026-12-25T13:57:47Z
+    - Accept a type whose name has characters such as "!", and die if the wrapper cannot be built.
+    - Require Perl 5.24, use versions like v1.2.3, and release via GitHub Actions.
+
+0.15 2023-03-26T05:31:00Z
+    - [BUGFIX] An error occurred if the type takes string parameters #28 (Thanks @ybrliiu)
+
+0.14 2021-09-06T14:59:02Z
+    - rerelease #26
+
+0.13 2021-09-03T14:46:29Z
+    - improve: types not only list #26
+
+0.12 2021-05-03T13:58:16Z
+    - rafactor: not use Sub::Meta::Creator #25
+
+0.11 2021-03-21T02:01:44Z
+    - fix comment
+
+0.10 2021-03-20T11:39:36Z
+    - [BUGFIX] Fix @ISA bugs #22
+    - [IMCOMPATIBLE CHANGE] Delete Meta class #22
+
+0.09 2021-03-16T13:35:42Z
+    - improve Function::Return#Return attribute #18
+
+0.08 2021-03-15T05:39:29Z
+    - improve wrap_sub #17
+    - [IMCOMPATIBLE CHANGE] use Sub::Meta #15
+    - [BUGFIX] Fix attributes #14, #16
+
+0.07 2019-06-19T13:15:07Z
+    - [BUGFIX] Fix check_sub #11
+    - Support `no_check` option globally #12
+
+0.06 2019-06-16T22:11:25Z
+    - Support lazy load #7 #6
+    - [BUGFIX] Fix no_check option #8
+    - [IMCOMPATIBLE CHANGE] remove name option #9
+    - add attributes tests #10
+
+0.05 2019-02-18T01:06:31Z
+    - Add import option `pkg` (bayashi) #5
+    - Fix document
+
 0.041 2019-02-11T13:11:00Z
     - Fix document
 

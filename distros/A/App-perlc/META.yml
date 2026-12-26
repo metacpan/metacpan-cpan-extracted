@@ -34,5 +34,5 @@ requires:
 resources:
   bugtracker: https://github.com/tmhall/perlc/issues
   repository: https://github.com/tmhall/perlc.git
-version: '0.059'
+version: '0.060'
 x_serialization_backend: 'CPAN::Meta::YAML version 0.018'

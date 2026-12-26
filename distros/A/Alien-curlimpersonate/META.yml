@@ -29,7 +29,7 @@ no_index:
 provides:
   Alien::curlimpersonate:
     file: lib/Alien/curlimpersonate.pm
-    version: '0.05'
+    version: '0.06'
 requires:
   Alien::Base: '0'
   Alien::Build: '0.25'
@@ -37,7 +37,7 @@ requires:
 resources:
   bugtracker: https://github.com/vividsnow/perl5-alien-curlimpersonate/issues
   repository: https://github.com/vividsnow/perl5-alien-curlimpersonate.git
-version: '0.05'
+version: '0.06'
 x_alienfile:
   generated_by: 'Alien::Build::MM version 2.88'
   requires:

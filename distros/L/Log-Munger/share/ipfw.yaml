@@ -7,26 +7,97 @@
 #   "ipfw: 1000 Deny TCP 203.0.113.7:44321 192.0.2.1:22 in via em0"
 # i.e. rule number, action, protocol, source (ip:port for TCP/UDP), destination
 # (ip:port), direction (in|out) and "via <iface>". ICMP lines omit the ports
-# and carry the protocol as "ICMP" with an optional ":type.code". IPv6
-# endpoints are bracketed literals ("[2001:db8::1]:1234").
+# and carry the protocol as "ICMP" with an optional ":type.code". There are no
+# ports on the later fragments of a TCP or UDP packet either, nor on any other
+# protocol, which is written by number. IPv6 endpoints are bracketed literals
+# ("[2001:db8::1]:1234").
 #
-# Patterns are anchored and first-match-wins. The ports-bearing TCP/UDP shape
-# is listed before the port-less ICMP shape so it cannot swallow ICMP lines.
-# Every capture is namespaced with ipfw_ .
+# Patterns are anchored and first-match-wins. The shapes differ in their
+# protocols or in having ports, so none can take another's lines. Every capture
+# is namespaced with ipfw_ .
 includes:
 - base
 vars_templated:
+  # What the rule did, as ipfw words it. Some name what they act on: the ICMP code
+  # of an "Unreach 13", the rule of a "SkipTo 2000", the port of a "Divert 8668",
+  # or the address of a "Forward to 192.0.2.9". That goes in ipfw_action_arg.
+  IPFW_ACTION: '(?:(?<ipfw_action>Deny|Accept|Refuse|Reject|Reset|Abort|Count|Nat|Reass|UNKNOWN)|(?<ipfw_action>Unreach|Divert|Tee|Pipe|Queue|SkipTo|Skipto|SetFib|SetDscp|SetMark|Altq|Netgraph|Ngtee|Call|Return|Eaction|Forward)(?: to)?(?: (?<ipfw_action_arg>[% NOTSPACE %]))?)'
+  # The rule number, which is -1 for a packet ipfw refused before any rule saw it.
+  IPFW_RULE: 'ipfw: (?<ipfw_rule>-?[% INT %])'
+  # The addresses of a packet with no ports.
+  IPFW_ENDS: '(?:\[(?<ipfw_src_ip>[% IPv6 %])\]|(?<ipfw_src_ip>[% IPv4 %])) (?:\[(?<ipfw_dst_ip>[% IPv6 %])\]|(?<ipfw_dst_ip>[% IPv4 %]))'
+  # What ends every verdict: " in via em0", with a " mark:0x10" ahead of it when the
+  # packet has one, and " (frag 4660:1480@2960+)" after it on a fragment. That is the
+  # packet's ID, the length, the offset, and a "+" when there are more to come.
+  IPFW_TAIL: '(?: mark:(?<ipfw_mark>[% NOTSPACE %]))? (?<ipfw_direction>in|out) via (?<ipfw_iface>[% NOTSPACE %])(?: \(frag (?<ipfw_frag>[^)]*)\))?(?: [% GREEDYDATA %])?'
   # TCP/UDP verdict: "ipfw: 1000 Deny TCP 203.0.113.7:44321 192.0.2.1:22 in via em0".
   # Source/destination are "ip:port"; IPv6 endpoints are bracketed and the
   # brackets are stripped (the v6 literal alone lands in ipfw_src_ip/ipfw_dst_ip).
-  IPFW_VERDICT: 'ipfw: (?<ipfw_rule>[% INT %]) (?<ipfw_action>Deny|Accept|Reject|Unreach|Count|Divert|Pipe|Queue|Nat|Skipto|Reass) (?<ipfw_proto>TCP|UDP) (?:\[(?<ipfw_src_ip>[% IPv6 %])\]|(?<ipfw_src_ip>[% IPv4 %])):(?<ipfw_src_port>[% INT %]) (?:\[(?<ipfw_dst_ip>[% IPv6 %])\]|(?<ipfw_dst_ip>[% IPv4 %])):(?<ipfw_dst_port>[% INT %]) (?<ipfw_direction>in|out) via (?<ipfw_iface>[% NOTSPACE %])(?: [% GREEDYDATA %])?'
+  IPFW_VERDICT: '[% IPFW_RULE %] [% IPFW_ACTION %] (?<ipfw_proto>TCP|UDP|UDPLite) (?:\[(?<ipfw_src_ip>[% IPv6 %])\]|(?<ipfw_src_ip>[% IPv4 %])):(?<ipfw_src_port>[% INT %]) (?:\[(?<ipfw_dst_ip>[% IPv6 %])\]|(?<ipfw_dst_ip>[% IPv4 %])):(?<ipfw_dst_port>[% INT %])[% IPFW_TAIL %]'
   # ICMP verdict (no ports): "ipfw: 1000 Deny ICMP:8.0 203.0.113.7 192.0.2.1 in via em0".
   # The protocol may carry an optional ":type.code" suffix captured into
   # ipfw_icmp_type. Endpoints are bare IPs (bracketed for IPv6).
-  IPFW_ICMP: 'ipfw: (?<ipfw_rule>[% INT %]) (?<ipfw_action>Deny|Accept|Reject|Unreach|Count|Divert|Pipe|Queue|Nat|Skipto|Reass) (?<ipfw_proto>ICMP|ICMPV6|IPV6-ICMP)(?::(?<ipfw_icmp_type>[0-9]+\.[0-9]+))? (?:\[(?<ipfw_src_ip>[% IPv6 %])\]|(?<ipfw_src_ip>[% IPv4 %])) (?:\[(?<ipfw_dst_ip>[% IPv6 %])\]|(?<ipfw_dst_ip>[% IPv4 %])) (?<ipfw_direction>in|out) via (?<ipfw_iface>[% NOTSPACE %])(?: [% GREEDYDATA %])?'
+  IPFW_ICMP: '[% IPFW_RULE %] [% IPFW_ACTION %] (?<ipfw_proto>ICMP|ICMPv6|ICMPV6|IPV6-ICMP)(?::(?<ipfw_icmp_type>[0-9]+\.[0-9]+))? [% IPFW_ENDS %][% IPFW_TAIL %]'
+  # A verdict on anything else, with no ports to give:
+  #
+  #   ipfw: 1000 Deny TCP 203.0.113.7 192.0.2.1 in via em0 (frag 4660:1480@2960+)
+  #   ipfw: 1000 Deny P:89 203.0.113.7 192.0.2.1 in via em0
+  #   ipfw: 1000 Deny MAC in via em0
+  #
+  # A fragment of a TCP or UDP packet past the first, a protocol ipfw writes by its
+  # number, which is then what ipfw_proto holds, and a frame that is not IP.
+  IPFW_PORTLESS: '[% IPFW_RULE %] [% IPFW_ACTION %] (?:(?:(?<ipfw_proto>TCP|UDP|UDPLite)|P:(?<ipfw_proto>[% INT %])) [% IPFW_ENDS %]|(?<ipfw_proto>MAC))[% IPFW_TAIL %]'
   # Limit reached: "ipfw: limit 100 reached on entry 5000".
   IPFW_LIMIT: 'ipfw: limit (?<ipfw_limit>[% INT %]) reached on entry (?<ipfw_limit_entry>[% INT %])(?: [% GREEDYDATA %])?'
 vars_tests:
+  IPFW_ENDS:
+    test_template: '^(?<TEST>[% TEST_VAR %])$'
+    positive:
+      - string: '203.0.113.7 192.0.2.1'
+        result: '203.0.113.7 192.0.2.1'
+      - string: '[2001:db8::1] [2001:db8::2]'
+        result: '[2001:db8::1] [2001:db8::2]'
+    negative:
+      - '203.0.113.7:1 192.0.2.1:22'
+  IPFW_PORTLESS:
+    test_template: '^(?<TEST>[% TEST_VAR %])$'
+    positive:
+      - string: 'ipfw: 1000 Deny P:89 203.0.113.7 192.0.2.1 in via em0'
+        result: 'ipfw: 1000 Deny P:89 203.0.113.7 192.0.2.1 in via em0'
+      - string: 'ipfw: 1000 Count MAC in via em0'
+        result: 'ipfw: 1000 Count MAC in via em0'
+    negative:
+      - 'ipfw: 1000 Deny TCP 203.0.113.7:44321 192.0.2.1:22 in via em0'
+      - 'ipfw: 1000 Deny ICMP 203.0.113.7 192.0.2.1 in via em0'
+  IPFW_RULE:
+    test_template: '^(?<TEST>[% TEST_VAR %])$'
+    positive:
+      - string: 'ipfw: 1000'
+        result: 'ipfw: 1000'
+      - string: 'ipfw: -1'
+        result: 'ipfw: -1'
+    negative:
+      - 'ipfw: limit'
+  IPFW_TAIL:
+    test_template: '^(?<TEST>[% TEST_VAR %])$'
+    positive:
+      - string: ' in via em0'
+        result: ' in via em0'
+      - string: ' mark:0x10 out via em0 (frag 7:1480@0+)'
+        result: ' mark:0x10 out via em0 (frag 7:1480@0+)'
+    negative:
+      - 'in via em0'
+  IPFW_ACTION:
+    test_template: '^(?<TEST>[% TEST_VAR %])$'
+    positive:
+      - string: 'Deny'
+        result: 'Deny'
+      - string: 'Unreach 13'
+        result: 'Unreach 13'
+      - string: 'Forward to 192.0.2.9'
+        result: 'Forward to 192.0.2.9'
+    negative:
+      - 'Dropped'
   IPFW_VERDICT:
     test_template: '^(?<TEST>[% TEST_VAR %])$'
     positive:
@@ -78,9 +149,215 @@ rules:
     patterns:
       - IPFW_VERDICT
       - IPFW_ICMP
+      - IPFW_PORTLESS
       - IPFW_LIMIT
     tests:
       positive:
+        - string: 'ipfw: 1000 Deny TCP 203.0.113.7 192.0.2.1 in via em0 (frag 4660:1480@2960+)'
+          numeric:
+            - ipfw_rule
+          program: 'kernel'
+          result:
+            ipfw_action: 'Deny'
+            ipfw_direction: 'in'
+            ipfw_dst_ip: '192.0.2.1'
+            ipfw_frag: '4660:1480@2960+'
+            ipfw_iface: 'em0'
+            ipfw_proto: 'TCP'
+            ipfw_rule: '1000'
+            ipfw_src_ip: '203.0.113.7'
+        - string: 'ipfw: 1000 Deny UDP [2001:db8::1] [2001:db8::2] in via em0 (frag 0000abcd:1448@1448)'
+          numeric:
+            - ipfw_rule
+          program: 'kernel'
+          result:
+            ipfw_action: 'Deny'
+            ipfw_direction: 'in'
+            ipfw_dst_ip: '2001:db8::2'
+            ipfw_frag: '0000abcd:1448@1448'
+            ipfw_iface: 'em0'
+            ipfw_proto: 'UDP'
+            ipfw_rule: '1000'
+            ipfw_src_ip: '2001:db8::1'
+        - string: 'ipfw: 1000 Deny P:89 203.0.113.7 192.0.2.1 in via em0'
+          numeric:
+            - ipfw_rule
+          program: 'kernel'
+          result:
+            ipfw_action: 'Deny'
+            ipfw_direction: 'in'
+            ipfw_dst_ip: '192.0.2.1'
+            ipfw_iface: 'em0'
+            ipfw_proto: '89'
+            ipfw_rule: '1000'
+            ipfw_src_ip: '203.0.113.7'
+        - string: 'ipfw: 1000 Deny TCP 203.0.113.7:44321 192.0.2.1:22 mark:0x10 in via em0'
+          numeric:
+            - ipfw_dst_port
+            - ipfw_rule
+            - ipfw_src_port
+          program: 'kernel'
+          result:
+            ipfw_action: 'Deny'
+            ipfw_direction: 'in'
+            ipfw_dst_ip: '192.0.2.1'
+            ipfw_dst_port: '22'
+            ipfw_iface: 'em0'
+            ipfw_mark: '0x10'
+            ipfw_proto: 'TCP'
+            ipfw_rule: '1000'
+            ipfw_src_ip: '203.0.113.7'
+            ipfw_src_port: '44321'
+        - string: 'ipfw: 1000 Deny UDPLite 203.0.113.7:53 192.0.2.1:1234 out via em0'
+          numeric:
+            - ipfw_dst_port
+            - ipfw_rule
+            - ipfw_src_port
+          program: 'kernel'
+          result:
+            ipfw_action: 'Deny'
+            ipfw_direction: 'out'
+            ipfw_dst_ip: '192.0.2.1'
+            ipfw_dst_port: '1234'
+            ipfw_iface: 'em0'
+            ipfw_proto: 'UDPLite'
+            ipfw_rule: '1000'
+            ipfw_src_ip: '203.0.113.7'
+            ipfw_src_port: '53'
+        - string: 'ipfw: 1000 Deny ICMP:8.0 203.0.113.7 192.0.2.1 mark:0x10 in via em0 (frag 7:1480@0+)'
+          numeric:
+            - ipfw_rule
+          program: 'kernel'
+          result:
+            ipfw_action: 'Deny'
+            ipfw_direction: 'in'
+            ipfw_dst_ip: '192.0.2.1'
+            ipfw_frag: '7:1480@0+'
+            ipfw_icmp_type: '8.0'
+            ipfw_iface: 'em0'
+            ipfw_mark: '0x10'
+            ipfw_proto: 'ICMP'
+            ipfw_rule: '1000'
+            ipfw_src_ip: '203.0.113.7'
+        - string: 'ipfw: 1000 Unreach 13 P:47 203.0.113.7 192.0.2.1 in via em0'
+          numeric:
+            - ipfw_rule
+          program: 'kernel'
+          result:
+            ipfw_action: 'Unreach'
+            ipfw_action_arg: '13'
+            ipfw_direction: 'in'
+            ipfw_dst_ip: '192.0.2.1'
+            ipfw_iface: 'em0'
+            ipfw_proto: '47'
+            ipfw_rule: '1000'
+            ipfw_src_ip: '203.0.113.7'
+        - string: 'ipfw: 1000 Count MAC in via em0'
+          numeric:
+            - ipfw_rule
+          program: 'kernel'
+          result:
+            ipfw_action: 'Count'
+            ipfw_direction: 'in'
+            ipfw_iface: 'em0'
+            ipfw_proto: 'MAC'
+            ipfw_rule: '1000'
+        - string: 'ipfw: -1 Refuse TCP 203.0.113.7:1 192.0.2.1:22 in via em0'
+          numeric:
+            - ipfw_dst_port
+            - ipfw_rule
+            - ipfw_src_port
+          program: 'kernel'
+          result:
+            ipfw_action: 'Refuse'
+            ipfw_direction: 'in'
+            ipfw_dst_ip: '192.0.2.1'
+            ipfw_dst_port: '22'
+            ipfw_iface: 'em0'
+            ipfw_proto: 'TCP'
+            ipfw_rule: '-1'
+            ipfw_src_ip: '203.0.113.7'
+            ipfw_src_port: '1'
+        - string: 'ipfw: 1000 Unreach 13 TCP 203.0.113.7:44321 192.0.2.1:22 in via em0'
+          numeric:
+            - ipfw_dst_port
+            - ipfw_rule
+            - ipfw_src_port
+          program: 'kernel'
+          result:
+            ipfw_action: 'Unreach'
+            ipfw_action_arg: '13'
+            ipfw_direction: 'in'
+            ipfw_dst_ip: '192.0.2.1'
+            ipfw_dst_port: '22'
+            ipfw_iface: 'em0'
+            ipfw_proto: 'TCP'
+            ipfw_rule: '1000'
+            ipfw_src_ip: '203.0.113.7'
+            ipfw_src_port: '44321'
+        - string: 'ipfw: 1000 SkipTo 2000 UDP 203.0.113.7:53 192.0.2.1:1234 in via em0'
+          numeric:
+            - ipfw_dst_port
+            - ipfw_rule
+            - ipfw_src_port
+          program: 'kernel'
+          result:
+            ipfw_action: 'SkipTo'
+            ipfw_action_arg: '2000'
+            ipfw_direction: 'in'
+            ipfw_dst_ip: '192.0.2.1'
+            ipfw_dst_port: '1234'
+            ipfw_iface: 'em0'
+            ipfw_proto: 'UDP'
+            ipfw_rule: '1000'
+            ipfw_src_ip: '203.0.113.7'
+            ipfw_src_port: '53'
+        - string: 'ipfw: 1000 Reset TCP 203.0.113.7:44321 192.0.2.1:22 in via em0'
+          numeric:
+            - ipfw_dst_port
+            - ipfw_rule
+            - ipfw_src_port
+          program: 'kernel'
+          result:
+            ipfw_action: 'Reset'
+            ipfw_direction: 'in'
+            ipfw_dst_ip: '192.0.2.1'
+            ipfw_dst_port: '22'
+            ipfw_iface: 'em0'
+            ipfw_proto: 'TCP'
+            ipfw_rule: '1000'
+            ipfw_src_ip: '203.0.113.7'
+            ipfw_src_port: '44321'
+        - string: 'ipfw: 1000 Forward to 192.0.2.9:8080 TCP 203.0.113.7:44321 192.0.2.1:80 in via em0'
+          numeric:
+            - ipfw_dst_port
+            - ipfw_rule
+            - ipfw_src_port
+          program: 'kernel'
+          result:
+            ipfw_action: 'Forward'
+            ipfw_action_arg: '192.0.2.9:8080'
+            ipfw_direction: 'in'
+            ipfw_dst_ip: '192.0.2.1'
+            ipfw_dst_port: '80'
+            ipfw_iface: 'em0'
+            ipfw_proto: 'TCP'
+            ipfw_rule: '1000'
+            ipfw_src_ip: '203.0.113.7'
+            ipfw_src_port: '44321'
+        - string: 'ipfw: 1000 Deny ICMPv6:128.0 [2001:db8::1] [2001:db8::2] in via em0'
+          numeric:
+            - ipfw_rule
+          program: 'kernel'
+          result:
+            ipfw_action: 'Deny'
+            ipfw_direction: 'in'
+            ipfw_dst_ip: '2001:db8::2'
+            ipfw_icmp_type: '128.0'
+            ipfw_iface: 'em0'
+            ipfw_proto: 'ICMPv6'
+            ipfw_rule: '1000'
+            ipfw_src_ip: '2001:db8::1'
         # TCP/UDP verdict.
         - string: 'ipfw: 1000 Deny TCP 203.0.113.7:44321 192.0.2.1:22 in via em0'
           numeric:

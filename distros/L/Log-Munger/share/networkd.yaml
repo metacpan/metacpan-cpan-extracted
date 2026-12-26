@@ -5,8 +5,7 @@
 # anchored (each must match the whole MESSAGE) and first-match wins. Every
 # capture is namespaced with networkd_ .
 #
-# Named after the daemon's suffix the way logind.yaml is, since that is what
-# systemd puts in PROGRAM.
+# The file is named after the daemon's suffix, the way logind.yaml is.
 #
 # Almost every line is "<interface>: <what happened>", so the interface comes
 # from one shared fragment. Carrier transitions and DHCP leases are the two to
@@ -24,9 +23,9 @@ vars_templated:
   NETWORKD_DHCP_ADDRESS: '[% NETWORKD_LINK %]DHCPv(?<networkd_dhcp_family>[46]) address (?<networkd_address>[% IP %])(?:/(?<networkd_prefix_length>[% INT %]))?(?: via (?<networkd_gateway>[% IP %]))?(?: [% GREEDYDATA %])?'
   # "eth0: Link UP" / "eth0: Link DOWN"
   NETWORKD_LINK_STATE: '[% NETWORKD_LINK %]Link (?<networkd_link_state>UP|DOWN)(?: [% GREEDYDATA %])?'
-  # "eth0: Gained IPv6LL" / "eth0: Configuring with /etc/systemd/network/10-eth.network"
+  # "eth0: Configuring with /etc/systemd/network/10-eth.network"
   NETWORKD_CONFIGURING: '[% NETWORKD_LINK %]Configuring with (?<networkd_config_file>[% NOTSPACE %])(?: [% GREEDYDATA %])?'
-  # Anything else about a named interface.
+  # Anything else about a named interface, such as "eth0: Gained IPv6LL".
   NETWORKD_LINK_MESSAGE: '[% NETWORKD_LINK %](?<networkd_message>.+)'
   # Daemon-level messages with no interface: startup, state file writes.
   NETWORKD_MESSAGE: '(?<networkd_message>.+)'

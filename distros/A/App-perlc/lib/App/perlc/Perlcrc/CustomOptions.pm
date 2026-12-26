@@ -6,11 +6,10 @@ use warnings;
 use Carp qw(confess);
 use List::Util qw(first);
 
+use App::perlc::OO;
 use App::perlc::Perlcrc::CustomOption;
 use App::perlc::UsageError;
 use App::perlc::Util qw(any);
-
-use parent 'App::perlc::OO::Object';
 
 # Custom options saved in .perlcrc with perlc config add <name>: a list of
 # App::perlc::Perlcrc::CustomOption, each name once, saved sorted by name:
@@ -22,7 +21,7 @@ use parent 'App::perlc::OO::Object';
 #       description: Skip the slow Soap modules
 #       name: no-soap
 
-__PACKAGE__->has( _custom_options => ( default => sub { [] } ) );
+has _custom_options => ( default => sub { [] } );
 
 # True if no custom option is saved
 sub is_empty {

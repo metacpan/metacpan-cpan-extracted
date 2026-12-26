@@ -197,6 +197,8 @@ package Math::GSL::Permutation;
 *GSL_ETOLG = *Math::GSL::Permutationc::GSL_ETOLG;
 *GSL_EOF = *Math::GSL::Permutationc::GSL_EOF;
 
+use Math::GSL::DLL;
+
 @EXPORT_OK = qw/
                 gsl_permutation_alloc
                 gsl_permutation_calloc

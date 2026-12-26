@@ -6,7 +6,7 @@ use warnings;
 
 use Video::Frames ();
 
-our $VERSION = '0.06';
+our $VERSION = '0.07';
 
 1;
 
@@ -18,7 +18,7 @@ Video::Frames::Writer - a video as it is written, a frame at a time
 
 =head1 VERSION
 
-Version 0.06
+Version 0.07
 
 =head1 SYNOPSIS
 

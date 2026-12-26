@@ -1,15 +1,17 @@
 package JSON::UnblessObject;
+use 5.024000;
 use strict;
 use warnings;
 
 use parent qw(Exporter);
 
-our $VERSION = "0.02";
+our $VERSION = "v0.21.0";
 
 our @EXPORT_OK = qw(
     unbless_object
 );
 
+use Carp ();
 use Scalar::Util qw(blessed);
 use List::Util qw(any);
 use overload ();
@@ -23,9 +25,9 @@ use constant JSON_TYPE_ANYOF_CLASS   => 'Cpanel::JSON::XS::Type::AnyOf';
 sub unbless_object {
     my ($object, $spec) = @_;
 
-    return $object unless blessed($object);
+    return $object unless defined blessed($object);
 
-    if (blessed $spec) {
+    if (defined blessed($spec)) {
         return resolve_json_type_arrayof($object, $spec) if $spec->isa(JSON_TYPE_ARRAYOF_CLASS);
         return resolve_json_type_hashof($object, $spec)  if $spec->isa(JSON_TYPE_HASHOF_CLASS);
         return resolve_json_type_anyof($object, $spec)   if $spec->isa(JSON_TYPE_ANYOF_CLASS);
@@ -48,7 +50,7 @@ sub list {
     my ($object) = @_;
 
     if (my $to_list = overload::Method($object,'@{}')) {
-        return $to_list->($object);
+        return $to_list->($object, undef, !!0); # the arguments Perl gives to an overload
     }
 
     if ($object->can('next')) {

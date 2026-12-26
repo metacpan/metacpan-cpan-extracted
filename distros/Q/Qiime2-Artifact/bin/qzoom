@@ -12,7 +12,7 @@ use File::Path qw(make_path);
 use Term::ANSIColor qw(:constants);
 use File::Spec;
 use Carp;
-my $VERSION = '0.14.0';
+my $VERSION = '0.15.0';
 
 # Command line options
 my $opt = {
@@ -45,7 +45,7 @@ GetOptions(
 
 pod2usage(-verbose => 2, -exitval => 0) if $opt->{help};
 if ($opt->{version}) {
-    say "qzoom.pl v$VERSION";
+    say "qzoom v$VERSION";
     exit 0;
 }
 
@@ -129,7 +129,7 @@ sub process_artifact {
         
         # Create target directory if it doesn't exist
         if (!-d $target_dir) {
-            make_path($target_dir) or confess "Failed to create directory $target_dir: $!";
+            make_path($target_dir);
             say "Created directory: $target_dir" if $opt->{verbose};
         }
         
@@ -169,13 +169,10 @@ sub process_artifact {
     # Handle citations
     if ($opt->{cite}) {
         my $citation = $artifact->get_bib();
-        
+
         if (!defined $citation || $citation eq '') {
             say YELLOW, "No citation information found in artifact: $basename", RESET;
-            return;
-        }
-        
-        if ($opt->{bibtex}) {
+        } elsif ($opt->{bibtex}) {
             # Append citations to bibtex file
             eval {
                 open my $fh, '>>', $opt->{bibtex};
@@ -208,7 +205,7 @@ qzoom - A script to print metadata from Qiime2 artifacts
 
 =head1 VERSION
 
-version 0.14.0
+version 0.15.0
 
 =head1 SYNOPSIS
 

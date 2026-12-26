@@ -1,5 +1,10 @@
 Revision history for Ereshkigal
 
+0.0.2   2026-12-25/19:45
+        - Require Net::Firewall::BlockerHelper 0.3.0, which fixes failed bans,
+          unbans, and flushes being taken as done when retried.
+        - Assorted corrections to the docs for the backends.
+
 0.0.1   2026-08-09/03:45
         - init
 

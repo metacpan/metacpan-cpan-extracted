@@ -1,7 +1,7 @@
 use strict;
 use warnings;
 
-use Test::More tests => 40;
+use Test::More tests => 42;
 use Class::XSAccessor ();
 use Class::XSAccessor::Array ();
 
@@ -161,4 +161,33 @@ use Class::XSAccessor::Array ();
 
   my @at = ($a->is_true, $a->is_false);
   ok($at[0] && !$at[1], 'array: true/false constants');
+}
+
+# Void-context comma expression stack cleanup / timely DESTROY
+{
+  my $destroyed = 0;
+  {
+    package VoidCtxSentinel;
+    sub new { bless {}, $_[0] }
+    sub DESTROY { $destroyed++ }
+
+    package VoidCtxObj;
+    Class::XSAccessor->import(
+      constructor => 'new',
+      getters     => {
+        g  => 'x',
+        lg => { key => 'lx', default => 'd' },
+      },
+      clearers    => { c => 'x', lc => 'lx' },
+    );
+  }
+
+  my $o = VoidCtxObj->new(x => VoidCtxSentinel->new);
+  $o->g, $o->c;
+  is($destroyed, 1, 'void getter before clearer does not delay DESTROY');
+
+  $destroyed = 0;
+  $o->{lx} = VoidCtxSentinel->new;
+  $o->lg, $o->lc;
+  is($destroyed, 1, 'void lazy_getter before clearer does not delay DESTROY');
 }

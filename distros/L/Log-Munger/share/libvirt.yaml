@@ -22,8 +22,6 @@
 includes:
 - base
 vars:
-  # A libvirt object name: no whitespace, no quotes.
-  LIBVIRT_NAME: '[^''\s]+'
   # The leading token of libvirt's error prose: "internal error", "operation
   # failed", "Cannot get interface flags on ...". Matched as far as the first
   # colon.
@@ -34,8 +32,9 @@ vars_templated:
   #
   # One line per taint flag, so a domain with three of them produces three
   # lines sharing an id and uuid. The uuid is the stable key, since the numeric
-  # id is reassigned on every start.
-  LIBVIRT_TAINT: 'Domain id=(?<libvirt_domain_id>[% INT %]) name=''(?<libvirt_domain>[% LIBVIRT_NAME %])'' uuid=(?<libvirt_domain_uuid>[% UUID %]) is tainted: (?<libvirt_taint>[% GREEDYDATA %])'
+  # id is reassigned on every start. The name may hold spaces and quotes, and the
+  # uuid after it is what ends it.
+  LIBVIRT_TAINT: 'Domain id=(?<libvirt_domain_id>[% INT %]) name=''(?<libvirt_domain>.*?)'' uuid=(?<libvirt_domain_uuid>[% UUID %]) is tainted: (?<libvirt_taint>[% GREEDYDATA %])'
   # "libvirt version: 11.1.0" and "libvirt version: 9.0.0, package: 10.el9"
   #
   # Part of the three-line banner libvirt writes ahead of its first error after
@@ -61,15 +60,6 @@ vars_templated:
   # nothing else can land here.
   LIBVIRT_MESSAGE: '(?<libvirt_message>.+)'
 vars_tests:
-  LIBVIRT_NAME:
-    test_template: "^'(?<TEST>[% TEST_VAR %])'$"
-    positive:
-      - string: "'cuckoo70'"
-        result: 'cuckoo70'
-      - string: "'virbr0'"
-        result: 'virbr0'
-    negative:
-      - "'two words'"
   LIBVIRT_ERROR_KIND:
     test_template: '^(?<TEST>[% TEST_VAR %]): '
     positive:
@@ -132,7 +122,7 @@ rules:
     gate:
       - field: PROGRAM
         values:
-          - '//^(?:libvirtd|virt(?:qemud|networkd|storaged|logd|proxyd|secretd|nodedevd|interfaced|nwfilterd))$//'
+          - '//^(?:libvirtd|virt(?:qemud|networkd|storaged|logd|lockd|proxyd|secretd|nodedevd|interfaced|nwfilterd|lxcd|xend|vboxd|vzd|bhyved|chd))$//'
     field: MESSAGE
     anchored: true
     patterns:
@@ -146,6 +136,19 @@ rules:
       - LIBVIRT_MESSAGE
     tests:
       positive:
+        - string: 'libvirt version: 11.1.0'
+          program: 'virtlockd'
+          result:
+            libvirt_version: '11.1.0'
+        - string: 'Domain id=17 name=''web o''brien 2'' uuid=4886ce36-05ed-4f35-bfbf-a6950de14804 is tainted: high-privileges'
+          numeric:
+            - libvirt_domain_id
+          program: 'virtqemud'
+          result:
+            libvirt_domain: 'web o''brien 2'
+            libvirt_domain_id: '17'
+            libvirt_domain_uuid: '4886ce36-05ed-4f35-bfbf-a6950de14804'
+            libvirt_taint: 'high-privileges'
         - string: "Domain id=17 name='cuckoo70' uuid=4886ce36-05ed-4f35-bfbf-a6950de14804 is tainted: high-privileges"
           numeric:
             - libvirt_domain_id

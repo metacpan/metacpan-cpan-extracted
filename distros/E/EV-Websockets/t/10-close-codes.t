@@ -62,18 +62,21 @@ ok(!defined $ir, 'client-initiated: initiator has no reason');
 {
     require IO::Socket::INET;
     my $ctx = EV::Websockets::Context->new();
-    my %keep; my ($code, $reason);
+    my %keep; my ($code, $reason, $sock);
     my $port = $ctx->listen(port => 0,
-        on_connect => sub { $keep{srv} = $_[0] },
+        on_connect => sub {
+            $keep{srv} = $_[0];
+            $keep{vanish} = EV::timer(0.1, 0, sub { shutdown($sock, 2) });
+        },
         on_close => sub {
             ($code, $reason) = ($_[1], $_[2]);
             delete $keep{srv}; EV::break;
         });
-    my $sock = IO::Socket::INET->new(PeerAddr => "127.0.0.1:$port") or die $!;
+    $sock = IO::Socket::INET->new(PeerAddr => "127.0.0.1:$port") or die $!;
     print $sock "GET / HTTP/1.1\r\nHost: x\r\nUpgrade: websocket\r\nConnection: Upgrade\r\n"
         . "Sec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==\r\nSec-WebSocket-Version: 13\r\n\r\n";
-    my $t0 = EV::timer(0.5, 0, sub { shutdown($sock, 2) });
-    my $t1 = EV::timer(5, 0, sub { EV::break });
+    EV::now_update;
+    my $t1 = EV::timer(10, 0, sub { EV::break });
     EV::run;
     is($code, 1006, 'vanished peer reports 1006');
     ok(!defined $reason, 'vanished peer has no reason');
@@ -85,17 +88,17 @@ ok(!defined $ir, 'client-initiated: initiator has no reason');
 {
     require IO::Socket::INET;
     my $ctx = EV::Websockets::Context->new();
-    my %keep; my (@codes, @reasons);
+    my %keep; my (@codes, @reasons, $dial);
+    my @frames = ("\x88\x80\x01\x02\x03\x04", "\x88\x81\x01\x02\x03\x04\x05");
     my $port = $ctx->listen(port => 0,
         on_connect => sub { $keep{srv} = $_[0] },
         on_close => sub {
             push @codes, $_[1]; push @reasons, $_[2];
             delete $keep{srv};
-            EV::break if @codes == 2;
+            @codes < @frames ? $dial->($frames[@codes]) : EV::break;
         });
-    my @frames = ("\x88\x80\x01\x02\x03\x04", "\x88\x81\x01\x02\x03\x04\x05");
     my @dial_watch; # anchor watchers+sockets past $dial's return
-    my $dial; $dial = sub {
+    $dial = sub {
         my ($frame) = @_;
         my $sock = IO::Socket::INET->new(PeerAddr => "127.0.0.1:$port")
             or die $!;
@@ -117,9 +120,9 @@ ok(!defined $ir, 'client-initiated: initiator has no reason');
         });
         push @dial_watch, [$io, $sock];
     };
-    my $t0 = EV::timer(0.1, 0, sub { $dial->($frames[0]) });
-    my $t1 = EV::timer(1.0, 0, sub { $dial->($frames[1]) });
-    my $t2 = EV::timer(5, 0, sub { EV::break });
+    $dial->($frames[0]);
+    EV::now_update;
+    my $t2 = EV::timer(10, 0, sub { EV::break });
     EV::run;
     is_deeply(\@codes, [1005, 1002], 'codeless reports 1005, 1-byte 1002');
     ok(!(grep { defined } @reasons), 'neither carries a reason');
@@ -135,7 +138,9 @@ ok(!defined $ir, 'client-initiated: initiator has no reason');
     my $lsn = IO::Socket::INET->new(LocalAddr => '127.0.0.1:0', Listen => 5,
         Proto => 'tcp', ReuseAddr => 1) or die "setup: $!";
     my $port = $lsn->sockport;
-    my ($acc, $req, $r, $frame, $aw);
+    my ($acc, $req, $r, $frame, $aw, $next);
+    my $mb = "\x{e9}" x 100; utf8::upgrade($mb);
+    my @long = ($mb, "B" x 200);
     my @captured;
     $aw = EV::io($lsn, EV::READ, sub {
         $acc = $lsn->accept or return;
@@ -163,26 +168,23 @@ ok(!defined $ir, 'client-initiated: initiator has no reason');
                         $payload ^= substr($mask x 40, 0, length($payload));
                         push @captured, substr($payload, 2);
                         undef $r;
-                        EV::break if @captured == 2;
+                        @captured < @long ? $next->() : EV::break;
                     }
                 }
             }
         });
     });
-    my $mb = "\x{e9}" x 100; utf8::upgrade($mb);
     my $ctx = EV::Websockets::Context->new();
     my @keep;
-    my $t0 = EV::timer(0.1, 0, sub {
+    $next = sub {
+        my $reason = $long[@captured];
         push @keep, $ctx->connect(url => "ws://127.0.0.1:$port/",
-            on_connect => sub { $_[0]->close(4000, $mb) },
+            on_connect => sub { $_[0]->close(4000, $reason) },
             on_error => sub {});
-    });
-    my $t1 = EV::timer(1.0, 0, sub {
-        push @keep, $ctx->connect(url => "ws://127.0.0.1:$port/",
-            on_connect => sub { $_[0]->close(4000, "B" x 200) },
-            on_error => sub {});
-    });
-    my $t2 = EV::timer(5, 0, sub { EV::break });
+    };
+    $next->();
+    EV::now_update;
+    my $t2 = EV::timer(10, 0, sub { EV::break });
     EV::run;
     is($captured[0], "\xc3\xa9" x 61, 'multibyte reason cut at char boundary');
     ok(eval { Encode::decode('UTF-8', $captured[0], Encode::FB_CROAK()); 1 },

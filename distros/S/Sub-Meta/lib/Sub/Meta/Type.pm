@@ -1,5 +1,5 @@
 package Sub::Meta::Type;
-use 5.010;
+use 5.024;
 use strict;
 use warnings;
 

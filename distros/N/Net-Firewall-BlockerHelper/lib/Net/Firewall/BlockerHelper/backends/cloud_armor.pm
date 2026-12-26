@@ -13,11 +13,11 @@ Net::Firewall::BlockerHelper::backends::cloud_armor - Google Cloud Armor backend
 
 =head1 VERSION
 
-Version 0.2.0
+Version 0.2.1
 
 =cut
 
-our $VERSION = '0.2.0';
+our $VERSION = '0.2.1';
 
 =head1 SYNOPSIS
 
@@ -330,10 +330,10 @@ sub _describe_command {
 # fatal by default: warn may not return, and anything after it would never
 # execute.
 #
-# Only the paths that add something pass a rollback. Unbanning removes from
-# the list before the command too, but leaving an address out of the list
-# after a failed unban is the safer of the two wrong answers, so those callers
-# pass nothing.
+# The unban paths have the mirror image of this. They remove the address
+# before the command runs, so their rollback puts it back. Without that a
+# retried unban would find nothing to remove and report success while the rule
+# still held the address.
 #
 # stderr is folded into stdout so that whatever gcloud complained about ends
 # up in the errorString. The output is only used for that; nothing parses it.
@@ -528,7 +528,7 @@ sub unban {
 	if ( $self->{testing} ) {
 		$self->{frontend_obj}->{test_data} = $command;
 	} else {
-		$self->_run( $command, 14 );
+		$self->_run( $command, 14, sub { $self->{banned}{ $opts{ban} } = 1 } );
 	}
 } ## end sub unban
 
@@ -647,7 +647,7 @@ sub unban_cidr {
 	if ( $self->{testing} ) {
 		$self->{frontend_obj}->{test_data} = $command;
 	} else {
-		$self->_run( $command, 32 );
+		$self->_run( $command, 32, sub { $self->{banned_cidr}{ $opts{ban} } = 1 } );
 	}
 } ## end sub unban_cidr
 
@@ -808,15 +808,22 @@ sub flush {
 	}
 
 	# the single update below rewrites the rule with both sets empty at once
-	$self->{banned}      = {};
-	$self->{banned_cidr} = {};
-
-	my $command = $self->_update_command;
+	my $command;
+	{
+		# render the update with nothing banned; the ban list itself is only emptied
+		# once the command has worked
+		local $self->{banned}      = {};
+		local $self->{banned_cidr} = {};
+		$command = $self->_update_command;
+	}
 	if ( $self->{testing} ) {
 		$self->{frontend_obj}->{test_data} = [$command];
 	} else {
 		$self->_run( $command, 25 );
 	}
+
+	$self->{banned}      = {};
+	$self->{banned_cidr} = {};
 } ## end sub flush
 
 =head1 ERROR CODES / FLAGS

@@ -1,4 +1,4 @@
-package Affix::Platform::Windows v1.4.6 {
+package Affix::Platform::Windows v1.5.0 {
     use v5.40;
     use DynaLoader;
     use Win32;    # Core on Windows

@@ -11,28 +11,36 @@
 includes:
 - base
 vars_templated:
+  # A remote host, by name or address. Captured as login_from, and as
+  # login_src_ip as well when it is an address so it can be geoip-enriched.
+  LOGIN_HOST: '(?<login_from>(?<login_src_ip>[% IP %])|[% NOTSPACE %])'
+  # What follows "FROM" on a failure. util-linux names the remote host if there
+  # is one and the terminal if there is not, with nothing to say which it is, so
+  # a terminal is recognised by name and anything else is a host.
+  LOGIN_ORIGIN: '(?:(?<login_tty>(?:\S*/)?(?:tty|pts/|hvc|hvsi|xvc|sclp|vc/|console)[^\s.:]*)|[% LOGIN_HOST %])'
   # "FAILED LOGIN 3 FROM 203.0.113.7 FOR root, Authentication failure"
-  # The "FROM" token may be a tty (e.g. tty1) or a remote host / IP. Capture
-  # it into login_from; when it is an IP also capture it into login_src_ip so
-  # it can be geoip-enriched. Most specific first: IP variant before generic.
+  # Most specific first: IP variant before generic.
   LOGIN_FAILED_COUNT_IP: 'FAILED LOGIN (?<login_count>[% INT %]) FROM (?<login_from>(?<login_src_ip>[% IP %])) FOR (?<login_user>[% USERNAME %]), (?<login_reason>[% GREEDYDATA %])'
   # "FAILED LOGIN 1 FROM tty1 FOR root, Authentication failure"
-  LOGIN_FAILED_COUNT: 'FAILED LOGIN (?<login_count>[% INT %]) FROM (?<login_tty>[% NOTSPACE %]) FOR (?<login_user>[% USERNAME %]), (?<login_reason>[% GREEDYDATA %])'
+  # "FAILED LOGIN 1 FROM host.example.net FOR root, Authentication failure"
+  LOGIN_FAILED_COUNT: 'FAILED LOGIN (?<login_count>[% INT %]) FROM [% LOGIN_ORIGIN %] FOR (?<login_user>[% USERNAME %]), (?<login_reason>[% GREEDYDATA %])'
   # "FAILED LOGIN SESSION FROM tty1 FOR root, Authentication failure"
-  LOGIN_FAILED_SESSION: 'FAILED LOGIN SESSION FROM (?<login_tty>[% NOTSPACE %]) FOR (?<login_user>[% USERNAME %]), (?<login_reason>[% GREEDYDATA %])'
+  LOGIN_FAILED_SESSION: 'FAILED LOGIN SESSION FROM [% LOGIN_ORIGIN %] FOR (?<login_user>[% USERNAME %]), (?<login_reason>[% GREEDYDATA %])'
   # "TOO MANY LOGIN TRIES (3) FROM tty1 FOR root, Authentication failure"
-  LOGIN_TOO_MANY: 'TOO MANY LOGIN TRIES \((?<login_count>[% INT %])\) FROM (?<login_tty>[% NOTSPACE %]) FOR (?<login_user>[% USERNAME %]), (?<login_reason>[% GREEDYDATA %])'
+  LOGIN_TOO_MANY: 'TOO MANY LOGIN TRIES \((?<login_count>[% INT %])\) FROM [% LOGIN_ORIGIN %] FOR (?<login_user>[% USERNAME %]), (?<login_reason>[% GREEDYDATA %])'
   # "ROOT LOGIN  on '/dev/tty1'" (note the doubled space + quoted device) and
-  # "ROOT LOGIN ON tty1". Tolerate the quoting and either "on"/"ON".
-  LOGIN_ROOT: 'ROOT LOGIN +(?:on|ON) (?:''(?<login_tty>[% NOTSPACE %])''|(?<login_tty>[% NOTSPACE %]))(?: [% GREEDYDATA %])?'
-  # "LOGIN ON tty1 BY root"
-  LOGIN_ON_BY: 'LOGIN ON (?<login_tty>[% NOTSPACE %]) BY (?<login_user>[% USERNAME %])(?: [% GREEDYDATA %])?'
+  # "ROOT LOGIN ON tty1". Tolerate the quoting and either "on"/"ON". A remote one
+  # has the host after it, "ROOT LOGIN ON pts/0 FROM 203.0.113.7".
+  LOGIN_ROOT: 'ROOT LOGIN +(?:on|ON) (?:''(?<login_tty>[% NOTSPACE %])''|(?<login_tty>[% NOTSPACE %]))(?: FROM [% LOGIN_HOST %])?(?: [% GREEDYDATA %])?'
+  # "LOGIN ON tty1 BY root" / "LOGIN ON pts/0 BY neti FROM 203.0.113.7"
+  LOGIN_ON_BY: 'LOGIN ON (?<login_tty>[% NOTSPACE %]) BY (?<login_user>[% USERNAME %])(?: FROM [% LOGIN_HOST %])?(?: [% GREEDYDATA %])?'
   # ---- FreeBSD login(1) ----
-  # A different set of messages from util-linux, not spellings of the ones
-  # above, so they are separate patterns rather than alternations. Each has an
-  # "ON <tty>" form and a "FROM <host>" form, the latter used when login was
-  # invoked with -h. login_from carries whichever was given; login_src_ip is
-  # also set when it parses as an address, so it can be geoip-enriched.
+  # A different set of messages from util-linux, not spellings of the ones above,
+  # so they are separate patterns rather than alternations. They name the tty
+  # with "ON <tty>", the host with "FROM <host>" when login was invoked with -h,
+  # or both. The tty goes in login_tty and the
+  # host in login_from, with login_src_ip also set when it parses as an address,
+  # so it can be geoip-enriched.
   # "ROOT LOGIN (root) ON ttyv0" / "ROOT LOGIN (root) ON ttyv0 FROM workstation"
   LOGIN_FBSD_ROOT: 'ROOT LOGIN \((?<login_user>[% USERNAME %])\) ON (?<login_tty>[% NOTSPACE %])(?: FROM (?<login_from>(?<login_src_ip>[% IP %])|[% HOSTNAME %]))?'
   # "login on ttyv0 as root"
@@ -48,6 +56,32 @@ vars_templated:
   # "LOGIN root REFUSED (UNKNOWN) FROM workstation ON TTY ttyv0"
   LOGIN_FBSD_REFUSED: 'LOGIN (?<login_user>[% USERNAME %]) REFUSED \((?<login_reason>[^)]*)\)(?: FROM (?<login_from>(?<login_src_ip>[% IP %])|[% HOSTNAME %]))? ON TTY (?<login_tty>[% NOTSPACE %])'
 vars_tests:
+  LOGIN_HOST:
+    test_template: '^(?<TEST>[% TEST_VAR %])$'
+    positive:
+      - string: '203.0.113.7'
+        result: '203.0.113.7'
+      - string: 'host.example.net'
+        result: 'host.example.net'
+    negative:
+      - 'a b'
+  LOGIN_ORIGIN:
+    test_template: '^(?<TEST>[% TEST_VAR %])$'
+    positive:
+      - string: 'tty1'
+        result: 'tty1'
+      - string: 'pts/3'
+        result: 'pts/3'
+      - string: '/dev/ttyS0'
+        result: '/dev/ttyS0'
+      - string: 'console'
+        result: 'console'
+      - string: '203.0.113.7'
+        result: '203.0.113.7'
+      - string: 'tty1.example.net'
+        result: 'tty1.example.net'
+    negative:
+      - 'a b'
   LOGIN_FAILED_COUNT_IP:
     test_template: '^(?<TEST>[% TEST_VAR %])$'
     positive:
@@ -251,6 +285,70 @@ rules:
             login_reason: 'UNKNOWN'
             login_from: 'workstation'
             login_tty: 'ttyv0'
+        # a remote host after FROM, by address and by name
+        - string: 'TOO MANY LOGIN TRIES (3) FROM 203.0.113.7 FOR root, Authentication failure'
+          enriched:
+            login_count: '3'
+            login_from: '203.0.113.7'
+            login_reason: 'Authentication failure'
+            login_src_ip: '203.0.113.7'
+            login_user: 'root'
+          numeric:
+            - login_count
+          program: 'login'
+          result:
+            login_count: '3'
+            login_from: '203.0.113.7'
+            login_reason: 'Authentication failure'
+            login_src_ip: '203.0.113.7'
+            login_user: 'root'
+        - string: 'FAILED LOGIN SESSION FROM 203.0.113.7 FOR root, Authentication failure'
+          enriched:
+            login_from: '203.0.113.7'
+            login_reason: 'Authentication failure'
+            login_src_ip: '203.0.113.7'
+            login_user: 'root'
+          program: 'login'
+          result:
+            login_from: '203.0.113.7'
+            login_reason: 'Authentication failure'
+            login_src_ip: '203.0.113.7'
+            login_user: 'root'
+        - string: 'FAILED LOGIN 1 FROM host.example.net FOR root, Authentication failure'
+          enriched:
+            login_count: '1'
+            login_from: 'host.example.net'
+            login_reason: 'Authentication failure'
+            login_user: 'root'
+          numeric:
+            - login_count
+          program: 'login'
+          result:
+            login_count: '1'
+            login_from: 'host.example.net'
+            login_reason: 'Authentication failure'
+            login_user: 'root'
+        # a remote login that worked
+        - string: 'ROOT LOGIN ON pts/0 FROM 203.0.113.7'
+          enriched:
+            login_from: '203.0.113.7'
+            login_src_ip: '203.0.113.7'
+            login_tty: 'pts/0'
+          program: 'login'
+          result:
+            login_from: '203.0.113.7'
+            login_src_ip: '203.0.113.7'
+            login_tty: 'pts/0'
+        - string: 'LOGIN ON pts/0 BY neti FROM host.example.net'
+          enriched:
+            login_from: 'host.example.net'
+            login_tty: 'pts/0'
+            login_user: 'neti'
+          program: 'login'
+          result:
+            login_from: 'host.example.net'
+            login_tty: 'pts/0'
+            login_user: 'neti'
       negative:
         - 'this is not a login line at all'
         - 'Jul 15 10:00:00 host cron[123]: session opened for user root'

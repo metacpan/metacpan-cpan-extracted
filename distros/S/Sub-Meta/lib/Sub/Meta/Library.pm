@@ -1,9 +1,9 @@
 package Sub::Meta::Library;
-use 5.010;
+use 5.024;
 use strict;
 use warnings;
 
-our $VERSION = "0.15";
+our $VERSION = "v0.151.0";
 
 use Scalar::Util ();
 use Sub::Identify;
@@ -74,7 +74,7 @@ sub remove {
 
     my $id = Scalar::Util::refaddr $sub;
     my ($stash, $subname) = Sub::Identify::get_code_info($sub);
-    delete $INDEX{$stash}{$subname};
+    delete $INDEX{$stash}{$subname} if ($INDEX{$stash}{$subname} // 0) == $id;
     return delete $INFO{$id}
 }
 

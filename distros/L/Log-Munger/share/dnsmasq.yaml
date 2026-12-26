@@ -25,7 +25,8 @@ vars_templated:
   # --- DNS ---
   #
   # "query[A] example.com from 192.0.2.5"
-  DNSMASQ_QUERY: 'query\[(?<dnsmasq_query_type>[% WORD %])\] (?<dnsmasq_name>[% NOTSPACE %]) from (?<dnsmasq_client_ip>[% IP %])'
+  # "query[type=65] example.com from 192.0.2.5", for a type dnsmasq has no name for
+  DNSMASQ_QUERY: 'query\[(?<dnsmasq_query_type>[\w=-]+)\] (?<dnsmasq_name>[% NOTSPACE %]) from (?<dnsmasq_client_ip>[% IP %])'
   # "forwarded example.com to 8.8.8.8"
   DNSMASQ_FORWARDED: 'forwarded (?<dnsmasq_name>[% NOTSPACE %]) to (?<dnsmasq_server_ip>[% IP %])'
   # "reply example.com is 93.184.216.34"
@@ -109,8 +110,10 @@ vars_templated:
   # is absent on a DISCOVER that did not request one.
   #
   # "DHCPACK(eth0) 192.0.2.50 aa:bb:cc:dd:ee:ff myhost"
-  # "DHCPDISCOVER(eth0) aa:bb:cc:dd:ee:ff"
-  DNSMASQ_DHCP: '(?<dnsmasq_dhcp_type>DHCPACK|DHCPOFFER|DHCPREQUEST|DHCPDISCOVER|DHCPINFORM|DHCPRELEASE|DHCPDECLINE)\((?<dnsmasq_dhcp_iface>[% NOTSPACE %])\)(?: (?<dnsmasq_dhcp_ip>[% IP %]))? (?<dnsmasq_dhcp_mac>[% MAC %])(?: (?<dnsmasq_dhcp_hostname>[% NOTSPACE %]))?'
+  #
+  # Only an ACK names the client. On the types in DNSMASQ_DHCP_REASON what follows
+  # the MAC is something else.
+  DNSMASQ_DHCP: '(?<dnsmasq_dhcp_type>DHCPACK|DHCPOFFER)\((?<dnsmasq_dhcp_iface>[% NOTSPACE %])\)(?: (?<dnsmasq_dhcp_ip>[% IP %]))? (?<dnsmasq_dhcp_mac>[% MAC %])(?: (?<dnsmasq_dhcp_hostname>[% NOTSPACE %]))?'
   # The pool dnsmasq announces at start-up, one line per configured range:
   # "DHCP, IP range 192.0.2.2 -- 192.0.2.254, lease time 1h".
   DNSMASQ_DHCP_RANGE: 'DHCP, IP range (?<dnsmasq_dhcp_range_start>[% IP %]) -- (?<dnsmasq_dhcp_range_end>[% IP %]), lease time (?<dnsmasq_dhcp_lease_time>[% GREEDYDATA %])'
@@ -118,9 +121,10 @@ vars_templated:
   # anywhere else: "DHCP, sockets bound exclusively to interface virbr0".
   DNSMASQ_DHCP_BOUND: 'DHCP, sockets bound exclusively to interface (?<dnsmasq_dhcp_iface>[% NOTSPACE %])'
   # "DHCPNAK(eth0) 192.0.2.50 aa:bb:cc:dd:ee:ff wrong network"
-  # NAK gets its own pattern because the trailing text is a refusal reason
-  # rather than the client hostname that position carries on every other type.
-  DNSMASQ_DHCP_NAK: '(?<dnsmasq_dhcp_type>DHCPNAK)\((?<dnsmasq_dhcp_iface>[% NOTSPACE %])\) (?<dnsmasq_dhcp_ip>[% IP %]) (?<dnsmasq_dhcp_mac>[% MAC %])(?: (?<dnsmasq_dhcp_reason>[% GREEDYDATA %]))?'
+  # "DHCPDISCOVER(eth0) aa:bb:cc:dd:ee:ff no address available"
+  # These get their own pattern because the trailing text, where there is any, is
+  # why dnsmasq would not do as asked rather than the client's hostname.
+  DNSMASQ_DHCP_REASON: '(?<dnsmasq_dhcp_type>DHCPNAK|DHCPREQUEST|DHCPDISCOVER|DHCPINFORM|DHCPRELEASE|DHCPDECLINE)\((?<dnsmasq_dhcp_iface>[% NOTSPACE %])\)(?: (?<dnsmasq_dhcp_ip>[% IP %]))? (?<dnsmasq_dhcp_mac>[% MAC %])(?: (?<dnsmasq_dhcp_reason>[% GREEDYDATA %]))?'
   #
   # --- TFTP ---
   #
@@ -314,6 +318,17 @@ vars_tests:
     positive:
       - string: 'DHCPACK(eth0) 192.0.2.50 aa:bb:cc:dd:ee:ff myhost'
         result: 'DHCPACK(eth0) 192.0.2.50 aa:bb:cc:dd:ee:ff myhost'
+    negative:
+      # NAK is handled separately so its trailing reason is not read as a name.
+      - 'DHCPNAK(eth0) 192.0.2.50 aa:bb:cc:dd:ee:ff wrong network'
+      - 'query[A] example.com from 192.0.2.5'
+  DNSMASQ_DHCP_REASON:
+    test_template: '^(?<TEST>[% TEST_VAR %])$'
+    positive:
+      - string: 'DHCPNAK(eth0) 192.0.2.50 aa:bb:cc:dd:ee:ff wrong network'
+        result: 'DHCPNAK(eth0) 192.0.2.50 aa:bb:cc:dd:ee:ff wrong network'
+      - string: 'DHCPNAK(eth0) 192.0.2.50 aa:bb:cc:dd:ee:ff'
+        result: 'DHCPNAK(eth0) 192.0.2.50 aa:bb:cc:dd:ee:ff'
       - string: 'DHCPDISCOVER(eth0) aa:bb:cc:dd:ee:ff'
         result: 'DHCPDISCOVER(eth0) aa:bb:cc:dd:ee:ff'
       - string: 'DHCPDISCOVER(eth0) 192.0.2.50 aa:bb:cc:dd:ee:ff'
@@ -322,17 +337,6 @@ vars_tests:
         result: 'DHCPREQUEST(br-lan) 192.0.2.50 aa:bb:cc:dd:ee:ff'
       - string: 'DHCPRELEASE(eth0) 192.0.2.50 aa:bb:cc:dd:ee:ff'
         result: 'DHCPRELEASE(eth0) 192.0.2.50 aa:bb:cc:dd:ee:ff'
-    negative:
-      # NAK is handled separately so its trailing reason is not read as a name.
-      - 'DHCPNAK(eth0) 192.0.2.50 aa:bb:cc:dd:ee:ff wrong network'
-      - 'query[A] example.com from 192.0.2.5'
-  DNSMASQ_DHCP_NAK:
-    test_template: '^(?<TEST>[% TEST_VAR %])$'
-    positive:
-      - string: 'DHCPNAK(eth0) 192.0.2.50 aa:bb:cc:dd:ee:ff wrong network'
-        result: 'DHCPNAK(eth0) 192.0.2.50 aa:bb:cc:dd:ee:ff wrong network'
-      - string: 'DHCPNAK(eth0) 192.0.2.50 aa:bb:cc:dd:ee:ff'
-        result: 'DHCPNAK(eth0) 192.0.2.50 aa:bb:cc:dd:ee:ff'
     negative:
       - 'DHCPACK(eth0) 192.0.2.50 aa:bb:cc:dd:ee:ff myhost'
   DNSMASQ_TFTP:
@@ -380,7 +384,7 @@ rules:
       - DNSMASQ_REPLY
       - DNSMASQ_CACHED
       - DNSMASQ_LOCAL
-      - DNSMASQ_DHCP_NAK
+      - DNSMASQ_DHCP_REASON
       - DNSMASQ_DHCP
       - DNSMASQ_DHCP_RANGE
       - DNSMASQ_DHCP_BOUND
@@ -401,10 +405,32 @@ rules:
       - DNSMASQ_EXITING
     tests:
       positive:
+        - string: 'query[type=65] example.com from 192.0.2.5'
+          program: 'dnsmasq'
+          result:
+            dnsmasq_client_ip: '192.0.2.5'
+            dnsmasq_name: 'example.com'
+            dnsmasq_query_type: 'type=65'
+        - string: 'DHCPDISCOVER(eth0) aa:bb:cc:dd:ee:ff no address available'
+          program: 'dnsmasq-dhcp'
+          result:
+            dnsmasq_dhcp_iface: 'eth0'
+            dnsmasq_dhcp_mac: 'aa:bb:cc:dd:ee:ff'
+            dnsmasq_dhcp_reason: 'no address available'
+            dnsmasq_dhcp_type: 'DHCPDISCOVER'
+        - string: 'DHCPRELEASE(eth0) 192.0.2.50 aa:bb:cc:dd:ee:ff unknown lease'
+          program: 'dnsmasq-dhcp'
+          result:
+            dnsmasq_dhcp_iface: 'eth0'
+            dnsmasq_dhcp_ip: '192.0.2.50'
+            dnsmasq_dhcp_mac: 'aa:bb:cc:dd:ee:ff'
+            dnsmasq_dhcp_reason: 'unknown lease'
+            dnsmasq_dhcp_type: 'DHCPRELEASE'
         # dnsmasq is three services sharing a process, and under journald it
-        # splits its output between dnsmasq, dnsmasq-dhcp and dnsmasq-tftp. The
-        # gate has to cover all three or every DHCP line on a systemd host is a
-        # miss, so each is named on the case that arrives under it.
+        # splits its output between dnsmasq, dnsmasq-dhcp and dnsmasq-tftp, with
+        # dnsmasq-script for the script it runs. The gate has to cover them all or
+        # every DHCP line on a systemd host is a miss, so the first three are each
+        # named on a case that arrives under them.
         - string: 'query[A] example.com from 192.0.2.5'
           program: 'dnsmasq'
           result:

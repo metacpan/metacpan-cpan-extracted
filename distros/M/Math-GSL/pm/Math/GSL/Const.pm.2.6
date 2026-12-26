@@ -654,6 +654,8 @@ package Math::GSL::Const;
 *GSL_CONST_NUM_ZEPTO = *Math::GSL::Constc::GSL_CONST_NUM_ZEPTO;
 *GSL_CONST_NUM_YOCTO = *Math::GSL::Constc::GSL_CONST_NUM_YOCTO;
 
+use Math::GSL::DLL;
+
 @EXPORT_math = qw/
                $M_E
                $M_LOG2E

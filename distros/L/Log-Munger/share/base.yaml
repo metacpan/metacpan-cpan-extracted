@@ -10,10 +10,10 @@ vars:
   GREEDYDATA_NO_SEMICOLON: '[^;]*'
   GREEDYDATA_NO_BRACKET: '[^<>]*'
   STATUS_WORD: '[\w-]*'
-  INTorFLOAT: '[0-9]+([.][0-9]+)*'
+  INTorFLOAT: '[0-9]+([.][0-9]+)?'
   USERNAME: '[a-zA-Z0-9._-]+'
-  EMAILLOCALPART: '[a-zA-Z][a-zA-Z0-9_.+-=:]+'
-  EMAILADDRESS: '[a-zA-Z][a-zA-Z0-9_.+-=:]+@(?![0-9A-Za-z.-]{256})[0-9A-Za-z](?:(?:[0-9A-Za-z]|-){0,61}[0-9A-Za-z])?(?:\.[0-9A-Za-z](?:(?:[0-9A-Za-z]|-){0,61}[0-9A-Za-z])?)*\.?'
+  EMAILLOCALPART: '[a-zA-Z][a-zA-Z0-9_.+/=:-]+'
+  EMAILADDRESS: '[a-zA-Z][a-zA-Z0-9_.+/=:-]+@(?![0-9A-Za-z.-]{256})[0-9A-Za-z](?:(?:[0-9A-Za-z]|-){0,61}[0-9A-Za-z])?(?:\.[0-9A-Za-z](?:(?:[0-9A-Za-z]|-){0,61}[0-9A-Za-z])?)*\.?'
   BASE10NUM: '(?<![0-9.+-])(?>[+-]?(?:(?:[0-9]+(?:\.[0-9]+)?)|(?:\.[0-9]+)))'
   BASE16NUM: '(?<![0-9A-Fa-f])(?:[+-]?(?:0x)?(?:[0-9A-Fa-f]+))'
   BASE16FLOAT: '\b(?<![0-9A-Fa-f.])(?:[+-]?(?:0x)?(?:(?:[0-9A-Fa-f]+(?:\.[0-9A-Fa-f]*)?)|(?:\.[0-9A-Fa-f]+)))\b'
@@ -33,11 +33,14 @@ vars:
   TTY: '(?:/dev/(pts|tty([pq])?)(\w+)?/?(?:[0-9]+))'
   # TODO: does not reject characters that are invalid in a Windows path.
   WINPATH: '(?>[A-Za-z]+:|\\)(?:\\[^\\?*]*)+'
-  # TODO: a simpler variant is wanted for the cases this one breaks on.
-  UNIXPATH: "(/|./|../)[^\0]+"
+  # TODO: runs to the end of the string, since a path may hold spaces, so any
+  # text after the path is taken as part of it.
+  UNIXPATH: "(/|[.]/|[.][.]/)[^\0]+"
   URIPROTO: '[A-Za-z]([A-Za-z0-9+\-.]+)+'
   URIPATH: (?:/[A-Za-z0-9$.+!*'(){},~:;=@#%&_\-]*)+
-  # TODO: known to be wrong in places, and has no tests.
+  # TODO: looser than a real query string. It runs through a "#", taking the
+  # fragment with it, and accepts characters such as "|", "<", and ">" that
+  # should be percent-encoded.
   URIPARAM: \?[A-Za-z0-9$.+!*'|(){},~@#%&/=:;_?\-\[\]<>]*
   MONTH: '\b(?:[Jj]an(?:uary|uar)?|[Ff]eb(?:ruary|ruar)?|[Mm](?:a|ä)?r(?:ch|z)?|[Aa]pr(?:il)?|[Mm]a(?:y|i)?|[Jj]un(?:e|i)?|[Jj]ul(?:y|i)?|[Aa]ug(?:ust)?|[Ss]ep(?:tember)?|[Oo](?:c|k)?t(?:ober)?|[Nn]ov(?:ember)?|[Dd]e(?:c|z)(?:ember)?)\b'
   MONTHNUM: '(?:1[0-2]|0*[1-9])'
@@ -72,13 +75,13 @@ vars_templated:
   HOSTmaybePORT: '(?:[% HOSTNAMEorIP %](:[% POSINT %])?)'
   PATH: '(?:[% UNIXPATH %]|[% WINPATH %])'
   URIPATHPARAM: '[% URIPATH %](?:[% URIPARAM %])?'
-  TIME: '(?!<[0-9])[% HOUR %]:[% MINUTE %](?::[% SECOND %])(?![0-9])'
+  TIME: '(?<![0-9])[% HOUR %]:[% MINUTE %](?::[% SECOND %])(?![0-9])'
   DATE_US: '[% MONTHNUM %][/-][% MONTHDAY %][/-][% YEAR %]'
   DATE_EU: '[% MONTHDAY %][./-][% MONTHNUM %][./-][% YEAR %]'
   ISO8601_TIMEZONE: '(?:Z|[+-][% HOUR %](?::?[% MINUTE %]))'
   ISO8601_SECOND: '(?:60|[% SECOND %])'
   DATESTAMP_EVENTLOG: '[% YEAR %][% MONTHNUM2 %][% MONTHDAY %][% HOUR %][% MINUTE %][% SECOND %]'
-  DATESTAMP_RFC822: '[% DAY %] [% MONTH%] [% MONTHDAY %] [% YEAR %] [% TIME %] [% TZ %]'
+  DATESTAMP_RFC822: '[% DAY %] [% MONTH %] [% MONTHDAY %] [% YEAR %] [% TIME %] [% TZ %]'
   DATESTAMP_OTHER: '[% DAY %] [% MONTH %] [% MONTHDAY %] [% TIME %] [% TZ %] [% YEAR %]'
   # the timezone offset is signed ("-0700"), and INT here is unsigned, so the
   # sign has to be spelled out separately. Without it this matched the shape
@@ -281,6 +284,9 @@ vars_tests:
         result: '1'
       - string: '  a b c=341; d'
         result: '341'
+      # only one fractional part is taken
+      - string: '  a b c=1.2.3.4 d'
+        result: '1.2'
     negative:
       - '  a b c=A d'
       - '  a b c=@1.1 d'
@@ -439,6 +445,14 @@ vars_tests:
         result: 'a130d8'
       - string: '  a b c=a1=3 d'
         result: 'a1=3'
+      - string: '  a b c=a1/3 d'
+        result: 'a1/3'
+      - string: '  a b c=a1;3 d'
+        result: 'a1'
+      - string: '  a b c=a1<3 d'
+        result: 'a1'
+      - string: '  a b c=a1,3 d'
+        result: 'a1'
     negative:
       - '  a b c a1.3 d'
       - '  a b c=@a1.3 d'
@@ -462,7 +476,12 @@ vars_tests:
         result: 'a130d8@foo.bar'
       - string: '  a b c=a130d8@foo d'
         result: 'a130d8@foo'
+      - string: '  a b c=a/f-b@foo.bar d'
+        result: 'a/f-b@foo.bar'
     negative:
+      - '  a b c=ab;cd@foo.bar d'
+      - '  a b c=ab<cd@foo.bar d'
+      - '  a b c=ab,cd@foo.bar d'
       -  '  a b c=a130d8%foo d'
       -  '  a b c=^a130d8@foo d'
   QUOTEDSTRING:
@@ -636,6 +655,8 @@ vars_tests:
         result: '../dev/ttyv4 d'
     negative:
       - '  a b c=dev/pts/3 d'
+      - '  a b c=a/b d'
+      - '  a b c=a./b d'
       - '  a b c /dev/pts/3 d'
   URIPROTO:
     test_template: 'c=(?<TEST>[% TEST_VAR %])'
@@ -980,6 +1001,8 @@ vars_tests:
       - '  a b c=c\\a\\bb\\ccc d'
       - '  a b c c:\\a\\bb\\ccc d'
       - '  a b c=dev/pts/3 d'
+      - '  a b c=a/b d'
+      - '  a b c=a./b d'
       - '  a b c /dev/pts/3 d'
   URIPATHPARAM:
     test_template: 'c=(?<TEST>[% TEST_VAR %])'
@@ -996,7 +1019,7 @@ vars_tests:
       - '  a b c= /foo d'
       - '  a b c=@/foo d'
   TIME:
-    test_template: 'c=(?<TEST>[% TEST_VAR %])'
+    test_template: '(?<TEST>[% TEST_VAR %])'
     positive:
       - string: '  a b c=01:23:44 d'
         result: '01:23:44'
@@ -1006,6 +1029,7 @@ vars_tests:
       - '  a b c=01:23: d'
       - '  a b c=01:2:33 d'
       - '  a b c=01:33 d'
+      - '  a b c=99912:34:56 d'
   DATE_US:
     test_template: 'c=(?<TEST>[% TEST_VAR %])'
     positive:
@@ -1441,6 +1465,9 @@ vars_tests:
         result: '1'
       - string: '  a b c=341; d'
         result: '341'
+      # only one fractional part is taken
+      - string: '  a b c=1.2.3.4 d'
+        result: '1.2'
     negative:
       - '  a b c=A d'
       - '  a b c=@1.1 d'

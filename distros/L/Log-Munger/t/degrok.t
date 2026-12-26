@@ -97,6 +97,21 @@ SKIP: {
 	ok( exists( $inc->{'vars'}{'MYINT'} ), 'grok2rules: names not in the include still pass through' );
 }
 
+#
+# yes has to hold once the skeleton is loaded, not just in what is emitted. WORD is
+# plain in base and templated here
+#
+my $override = write_grok("WORD own%{INT}\n");
+my ( $sfh, $skeleton ) = tempfile( SUFFIX => '.yaml', UNLINK => 1 );
+print {$sfh} Log::Munger::Degrok->grok2rules( 'file' => $override, 'includes' => ['base'], 'overwrite' => 'yes' );
+close($sfh);
+is( Log::Munger::RuleFileParser->new->load( 'file' => $skeleton )->{'vars'}{'WORD'},
+	'own[0-9]+', 'grok2rules: overwrite=yes wins over the include once loaded' );
+
+# indentation is not part of the name
+my $indented = Load( Log::Munger::Degrok->grok2rules( 'file' => write_grok("  NAME a b\n\t# a comment\n  \nPLAIN c\n") ) );
+is_deeply( $indented->{'vars'}, { 'NAME' => 'a b', 'PLAIN' => 'c' }, 'grok2rules: indentation is ignored' );
+
 # a missing grok file dies
 eval { Log::Munger::Degrok->grok2rules( 'file' => '/this/does/not/exist_xyz' ); };
 like( $@, qr/Failed to read/, 'grok2rules: unreadable file dies' );

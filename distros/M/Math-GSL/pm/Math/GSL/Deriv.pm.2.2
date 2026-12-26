@@ -249,6 +249,8 @@ package Math::GSL::Deriv;
 *M_LNPI = *Math::GSL::Derivc::M_LNPI;
 *M_EULER = *Math::GSL::Derivc::M_EULER;
 
+use Math::GSL::DLL;
+
 @EXPORT_OK = qw/
                gsl_deriv_central
                gsl_deriv_backward

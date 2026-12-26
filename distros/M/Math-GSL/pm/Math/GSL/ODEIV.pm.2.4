@@ -461,6 +461,8 @@ bless $gsl_odeiv_step_gear2, Math::GSL::ODEIV::gsl_odeiv_step_type;
 *GSL_ODEIV_HADJ_NIL = *Math::GSL::ODEIVc::GSL_ODEIV_HADJ_NIL;
 *GSL_ODEIV_HADJ_DEC = *Math::GSL::ODEIVc::GSL_ODEIV_HADJ_DEC;
 
+use Math::GSL::DLL;
+
     package Math::GSL::ODEIV::gsl_odeiv_system;
 
     sub new {

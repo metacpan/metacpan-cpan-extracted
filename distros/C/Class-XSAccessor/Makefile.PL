@@ -25,8 +25,16 @@ if ($ENV{DEBUG}) {
 WriteMakefile1(
     MIN_PERL_VERSION => '5.008',
     META_MERGE => {
+        'meta-spec' => { version => 2 },
         resources => {
-            repository => 'git://github.com/tsee/Class-XSAccessor.git'
+            repository => {
+                type => 'git',
+                url  => 'https://github.com/tsee/Class-XSAccessor.git',
+                web  => 'https://github.com/tsee/Class-XSAccessor',
+            },
+            bugtracker => {
+                web => 'https://github.com/tsee/Class-XSAccessor/issues',
+            },
         },
     },
     BUILD_REQUIRES => {
@@ -62,7 +70,7 @@ sub WriteMakefile1 {  #Written by Alexandr Ciornii, version 0.20. Added by eumm-
     }
     delete $params{CONFIGURE_REQUIRES} if $eumm_version < 6.52;
     delete $params{MIN_PERL_VERSION} if $eumm_version < 6.48;
-    delete $params{META_MERGE} if $eumm_version < 6.46;
+    delete $params{META_MERGE} if $eumm_version < 6.58;
     delete $params{META_ADD} if $eumm_version < 6.46;
     delete $params{LICENSE} if $eumm_version < 6.31;
     delete $params{AUTHOR} if $] < 5.005;

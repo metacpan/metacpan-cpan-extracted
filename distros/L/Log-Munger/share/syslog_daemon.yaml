@@ -1,7 +1,8 @@
 ---
 # rsyslog and syslog-ng internal-message enrichment.
 #
-# Gates on the syslog PROGRAM field being one of the two daemons. Patterns are
+# Gates on the syslog PROGRAM field being one of the two daemons, except for the
+# "message repeated" lines, which a second and gateless rule takes. Patterns are
 # anchored (each must match the whole MESSAGE) and first-match wins. Every
 # capture is namespaced with syslogd_ .
 #
@@ -23,39 +24,48 @@ vars_templated:
   # The bracketed part is RFC 5424 structured data, and the trailing word is
   # the event: start, or exiting on signal N.
   SYSLOGD_ORIGIN: '\[origin (?<syslogd_kv>software="[% GREEDYDATA %])\] (?<syslogd_event>[% GREEDYDATA %])'
+  # What is being rate-limited, which for imuxsock may name the process, in
+  # different ways over the years: "imuxsock", "imuxsock[pid 1234]", and
+  # "imuxsock from <pid: 1234, name: /usr/bin/x>".
+  SYSLOGD_LIMITED: '(?<syslogd_module>[a-z]+)(?:\[pid:? (?<syslogd_source_pid>[% INT %])(?:, name: (?<syslogd_source_name>[^\]]*))?\]| from <(?:pid: (?<syslogd_source_pid>[% INT %])(?:, name: (?<syslogd_source_name>[^>]*))?|(?<syslogd_source_name>[^>]*))>)?'
   # "imuxsock: begin to drop messages due to rate-limiting"
   # "imjournal: begin to drop messages due to rate-limiting"
   #
   # Messages are being thrown away. rsyslog says this once and then stays quiet
   # until it stops, so a single occurrence covers an unknown span.
-  SYSLOGD_RATELIMIT_BEGIN: '(?<syslogd_module>[a-z]+): begin to drop messages due to rate-limiting(?: [% GREEDYDATA %])?'
+  SYSLOGD_RATELIMIT_BEGIN: '[% SYSLOGD_LIMITED %]: begin to drop messages due to rate-limiting(?: [% GREEDYDATA %])?'
   # "imuxsock: 1234 messages lost due to rate-limiting"
   #
   # The count, logged when the dropping stops.
-  SYSLOGD_RATELIMIT_LOST: '(?<syslogd_module>[a-z]+): (?<syslogd_lost>[% INT %]) messages lost due to rate-limiting(?: [% GREEDYDATA %])?'
-  # "action ''action-3-builtin:omfwd'' suspended (module ''builtin:omfwd''),
+  SYSLOGD_RATELIMIT_LOST: '[% SYSLOGD_LIMITED %]: (?<syslogd_lost>[% INT %]) messages lost due to rate-limiting(?: [% GREEDYDATA %])?'
+  # "action 'action-3-builtin:omfwd' suspended (module 'builtin:omfwd'),
   #  retry 0. There should be messages before this one giving the reason for
   #  suspension. [v8.2302.0 try https://www.rsyslog.com/e/2007 ]"
   #
+  # The sentence in the middle is not always there, and the version in brackets then
+  # follows directly.
+  #
   # An output stopped working. If it is the remote destination, nothing after
   # this is reaching the collector.
-  SYSLOGD_ACTION_SUSPENDED: 'action ''(?<syslogd_action>[^'']*)'' (?<syslogd_action_state>suspended|resumed)(?: \(module ''(?<syslogd_module>[^'']*)''\))?(?:, retry (?<syslogd_retry>[% INT %]))?(?:[.] (?<syslogd_action_detail>[% GREEDYDATA %]))?'
+  SYSLOGD_ACTION_SUSPENDED: 'action ''(?<syslogd_action>[^'']*)'' (?<syslogd_action_state>suspended|resumed)(?: \(module ''(?<syslogd_module>[^'']*)''\))?(?:, retry (?<syslogd_retry>[% INT %]))?(?:[.]? (?<syslogd_action_detail>[% GREEDYDATA %]))?'
   # syslog-ng's own statistics line:
-  #   Log statistics; processed=''src.internal(s_local#0)=123'',
-  #   stamp=''src.internal(s_local#0)=1626345600''
+  #   Log statistics; processed='src.internal(s_local#0)=123',
+  #   stamp='src.internal(s_local#0)=1626345600'
   #
   # The counters are one long quoted kv run, kept whole rather than split,
   # since the key names embed the source instance and are not a fixed set.
   SYSLOGD_STATS: 'Log statistics; (?<syslogd_stats>[% GREEDYDATA %])'
-  # "syslog-ng starting up; version=''4.0.1''"
-  # "syslog-ng shutting down; version=''4.0.1''"
+  # "syslog-ng starting up; version='4.0.1'"
+  # "syslog-ng shutting down; version='4.0.1'"
   SYSLOGD_LIFECYCLE: 'syslog-ng (?<syslogd_event>starting up|shutting down); (?<syslogd_kv>[% GREEDYDATA %])'
   # "message repeated 11 times: [ failed to send packet: Operation not permitted]"
   #
   # Repeat suppression. This is the syslog daemon speaking, but under the
   # identity of whichever program was repeating itself, so it cannot be gated
   # on the daemon's own PROGRAM the way everything above is. It gets its own
-  # gateless rule at the bottom of this file.
+  # gateless rule at the bottom of this file, which is marked early so that it is
+  # tried ahead of every other rule. Most rule files end in a catch-all, and any
+  # of those loaded first would otherwise take the line.
   #
   # Without it the suppressed events are invisible: eleven send failures become
   # one line that no dnsmasq pattern matches, and a consumer counting failures
@@ -66,6 +76,17 @@ vars_templated:
   # Anything else either daemon said.
   SYSLOGD_MESSAGE: '(?<syslogd_message>.+)'
 vars_tests:
+  SYSLOGD_LIMITED:
+    test_template: '^(?<TEST>[% TEST_VAR %])$'
+    positive:
+      - string: 'imuxsock'
+        result: 'imuxsock'
+      - string: 'imuxsock[pid 1234]'
+        result: 'imuxsock[pid 1234]'
+      - string: 'imuxsock from <pid: 1234, name: /usr/bin/x>'
+        result: 'imuxsock from <pid: 1234, name: /usr/bin/x>'
+    negative:
+      - 'imuxsock:'
   SYSLOGD_ORIGIN:
     test_template: '^(?<TEST>[% TEST_VAR %])$'
     positive:
@@ -173,6 +194,41 @@ rules:
       - SYSLOGD_MESSAGE
     tests:
       positive:
+        - string: 'imuxsock[pid 1234]: begin to drop messages due to rate-limiting'
+          program: 'rsyslogd'
+          result:
+            syslogd_module: 'imuxsock'
+            syslogd_source_pid: '1234'
+        - string: 'imuxsock from <pid: 1234, name: /usr/bin/x>: begin to drop messages due to rate-limiting'
+          program: 'rsyslogd'
+          result:
+            syslogd_module: 'imuxsock'
+            syslogd_source_name: '/usr/bin/x'
+            syslogd_source_pid: '1234'
+        - string: 'imuxsock: 55 messages lost due to rate-limiting (200 allowed within 5 seconds) [v8.2302.0]'
+          numeric:
+            - syslogd_lost
+          program: 'rsyslogd'
+          result:
+            syslogd_lost: '55'
+            syslogd_module: 'imuxsock'
+        - string: 'action ''action-3-builtin:omfwd'' resumed (module ''builtin:omfwd'') [v8.2302.0 try https://www.rsyslog.com/e/2359 ]'
+          program: 'rsyslogd'
+          result:
+            syslogd_action: 'action-3-builtin:omfwd'
+            syslogd_action_detail: '[v8.2302.0 try https://www.rsyslog.com/e/2359 ]'
+            syslogd_action_state: 'resumed'
+            syslogd_module: 'builtin:omfwd'
+        - string: 'action ''action-3-builtin:omfwd'' suspended (module ''builtin:omfwd''), retry 0 [v8.2302.0 try https://www.rsyslog.com/e/2007 ]'
+          numeric:
+            - syslogd_retry
+          program: 'rsyslogd'
+          result:
+            syslogd_action: 'action-3-builtin:omfwd'
+            syslogd_action_detail: '[v8.2302.0 try https://www.rsyslog.com/e/2007 ]'
+            syslogd_action_state: 'suspended'
+            syslogd_module: 'builtin:omfwd'
+            syslogd_retry: '0'
         # The structured-data blob is still whole here. Rule tests check raw
         # captures, before the decompose above splits it.
         - string: '[origin software="rsyslogd" swVersion="8.2302.0" x-pid="1234" x-info="https://www.rsyslog.com"] start'
@@ -222,9 +278,11 @@ rules:
           program: 'syslog_daemon-extra'
   # Repeat suppression, which arrives under the repeating program's identity
   # rather than the syslog daemon's, so this rule is deliberately gateless.
-  # It sits after the gated rule above so that a "message repeated ..." line
-  # from the daemon itself is still attributed to the daemon.
+  # Being early puts it ahead of the catch-all of whichever file that program
+  # belongs to, and of the one above. The pattern has to match the whole of a
+  # fixed sentence, so there is nothing else for it to take.
   - name: syslog_repeated
+    early: true
     field: MESSAGE
     anchored: true
     patterns:

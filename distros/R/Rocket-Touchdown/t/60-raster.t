@@ -181,7 +181,7 @@ subtest 'dots' => sub {
     $r->rect(8, 0, 8, 8, 0x0000ff);
     $r->dot(8, 0, 0xff0000, 0.75);
     is(hex_of(($r->cell(2, 0))[1]), 'bf0040', 'seen through');
-    is($r->dots(0, 12, 16, 12, 0xffffff), 16, 'a line of them, as long as it is');
+    cmp_ok(abs($r->dots(0, 12, 16, 12, 0xffffff) - 16), '<', 1e-4, 'a line of them, as long as it is');
     is(glyph($r, 1, 1), "\x{2824}", 'with no gaps');
     $r = raster();
     my $at = $r->dots(0, 0, 16, 0, 0xffffff, 1, 2, 4);

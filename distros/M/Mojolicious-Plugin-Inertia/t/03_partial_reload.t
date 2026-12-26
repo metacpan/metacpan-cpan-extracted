@@ -55,4 +55,26 @@ $t->get_ok('/dashboard' => {'X-Inertia' => 'true'})
   ->json_is('/props/users/0/name' => 'User 1')
   ->json_is('/props/settings/theme' => 'dark');
 
+get '/zero' => sub {
+    shift->inertia('0', { name => 'Zero', extra => 1 });
+};
+
+get '/keys' => sub {
+    shift->inertia('Keys', { '0' => 'zero', empty => undef, extra => 1 });
+};
+
+sub partial {
+    my ($url, $component, $keys) = @_;
+    return $t->get_ok($url => {
+        'X-Inertia' => 'true',
+        'X-Inertia-Partial-Component' => $component,
+        'X-Inertia-Partial-Data' => $keys,
+    })->status_is(200);
+}
+
+partial('/keys', 'Old/Keys', 'extra')->json_is('/props' => { '0' => 'zero', empty => undef, extra => 1 });
+partial('/keys', 'Keys', 'empty,unknown')->json_is('/props' => { empty => undef });
+partial('/keys', 'Keys', '0')->json_is('/props' => { '0' => 'zero' });
+partial('/zero', '0', 'name')->json_is('/props' => { name => 'Zero' });
+
 done_testing();

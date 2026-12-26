@@ -78,6 +78,7 @@ Pagaltzis
 Path
 Philippe
 Poletti
+Regina
 Ricardo
 Rochelemagne
 Rolsky
@@ -96,6 +97,7 @@ Tatsuhiko
 Tiny
 Toby
 UNC
+Verbae
 Williams
 Yanick
 autarch
@@ -126,6 +128,7 @@ james
 kB
 keedi
 lib
+ls
 lstat
 madcityzen
 mark
@@ -149,7 +152,6 @@ realpath
 regina
 rivy
 rjbs
-rochelemagne
 rwp
 shlomif
 si

@@ -1,8 +1,19 @@
 Revision history for Perl extension Sub-Meta
 
-0.15 2022-06-07T00:49:58Z
+v0.151.0 2026-12-25T14:22:50Z
+    - Default nshift to one for nested method parameter hashes.
+    - Show the subroutine name "0" in signatures.
+    - Distinguish missing and empty subnames, parameter names and types in strict checks.
+    - Compare slurpy parameters with relaxed rules in relaxed checks and diagnostics.
+    - Escape names and types in inlined checks, including array return elements.
+    - Preserve empty prototypes when reading and applying metadata.
+    - Allow apply_meta to skip unspecified attributes.
+    - Keep replacement subroutines accessible by name when removing older ones.
+    - Require Perl 5.24, use versions like v1.2.3, and release via GitHub Actions.
+
+0.15 2022-06-07T02:47:36Z
     [IMPROVEMENTS]
-    - support perl 5.36
+    - support 5.36
 
 0.14 2021-09-18T11:46:38Z
     [IMPROVEMENTS]

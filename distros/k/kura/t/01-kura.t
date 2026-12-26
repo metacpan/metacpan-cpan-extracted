@@ -62,6 +62,11 @@ subtest 'Test `kura` exceptions' => sub {
         like $@, qr/^Invalid constraint. Object must have a `check` method or allowed constraint class: SomeObject/;
     };
 
+    subtest 'Class which cannot be loaded' => sub {
+        eval "use kura Bar => { blessed => 'NoSuchClass' }";
+        like $@, qr/^Can't locate NoSuchClass\.pm/;
+    };
+
     subtest 'Invalid orders' => sub {
         eval "
             use kura B => A;

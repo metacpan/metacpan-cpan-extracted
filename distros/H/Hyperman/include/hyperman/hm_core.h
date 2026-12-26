@@ -7816,11 +7816,21 @@ static void hm_drop_privileges(pTHX_ const hm_worker_cfg *cfg) {
 #ifndef O_NOFOLLOW
 #define O_NOFOLLOW 0
 #endif
+/* The temporary is the path, a dot, an unsigned long in hex and ".tmp". The
+ * longest path that leaves room for all of that is refused by length in
+ * hm_check_pidfile, before any bind, so the refusal never depends on a port
+ * being free or on how many digits the random suffix came to. */
+#define HM_PIDFILE_TMP 1024
+#define HM_PIDFILE_MAX (HM_PIDFILE_TMP - 6 - 2 * (int)sizeof(unsigned long))
+static void hm_check_pidfile(pTHX_ const hm_worker_cfg *cfg) {
+    if (cfg->pid_path && strlen(cfg->pid_path) > (size_t)HM_PIDFILE_MAX)
+        croak("Hyperman->run: pid_file path too long");
+}
 /* loud: a failure croaks (boot). Quiet: -1 and a log line, for the
  * supervisor re-asserting its own pid after a successor died. */
 static int hm_write_pidfile_(pTHX_ const hm_worker_cfg *cfg, int loud) {
     const char *path = cfg->pid_path;
-    char tmp[1024], num[32];
+    char tmp[HM_PIDFILE_TMP], num[32];
     int fd = -1, n, tries, in_place = 0;
     if (!path) return 0;
     /* The temporary is created EXCLUSIVELY and never through a symlink: it
@@ -7831,8 +7841,12 @@ static int hm_write_pidfile_(pTHX_ const hm_worker_cfg *cfg, int loud) {
     for (tries = 0; tries < 8 && fd < 0; tries++) { /* # uncoverable condition right count:1 class:ignore_covered_err */
         unsigned long r = (unsigned long)(hm_now_ns() ^ ((uint64_t)hm_os_getpid() << 20));
         n = snprintf(tmp, sizeof(tmp), "%s.%lx.tmp", path, r + (unsigned long)tries * 7919UL);
-        if (n <= 0 || n >= (int)sizeof(tmp)) /* # uncoverable condition left count:1 class:ignore_covered_err */
-            croak("Hyperman->run: pid_file path too long");
+        /* hm_check_pidfile has already refused a path this long.
+         # uncoverable branch true
+         # uncoverable condition left count:1
+         # uncoverable condition right count:1 */
+        if (n <= 0 || n >= (int)sizeof(tmp))
+            croak("Hyperman->run: pid_file path too long"); /* # uncoverable statement */
         fd = hm_os_open_file(tmp, O_WRONLY | O_CREAT | O_EXCL | O_NOFOLLOW | O_CLOEXEC, 0644);
         if (fd < 0 && errno != EEXIST) break; /* # uncoverable condition right count:2 class:ignore_covered_err */
     }
@@ -8544,6 +8558,8 @@ static void hm_run_server(pTHX_ hm_worker_cfg *cfg) {
             croak("Hyperman: open access_log '%s': %s",
                   cfg->log_path, strerror(errno));
     }
+
+    hm_check_pidfile(aTHX_ cfg);
 
     /* Under reuseport the workers rebind their ports themselves, which
      * needs the privilege for a port below 1024 that a dropped user no

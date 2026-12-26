@@ -396,8 +396,6 @@ rules:
       - VIRANI_ONLY_ONE_PCAP
       - VIRANI_ALREADY_CACHED
       - VIRANI_CREATING_META
-      # ahead of VIRANI_GET_PCAP_LOCAL so the failure is not read as the
-      # ordinary finish
       - VIRANI_GET_PCAP_LOCAL_FAILED
       - VIRANI_GET_PCAP_LOCAL
       - VIRANI_BAD_REQUEST

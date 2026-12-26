@@ -127,12 +127,25 @@ is scalar @pre, 1, 'on_pre_checkout_query fired';
 is $pre[0]{payload}, 'order-42', 'and the bytes payload was decoded';
 is $pre[0]{total_amount}, 100, 'with the amount';
 
-# but it is a plain string in the shipping query, so decoding would corrupt it
-$td->inject_raw($J->encode({ '@type' => 'updateNewShippingQuery',
-    id => '56', sender_user_id => 42, invoice_payload => 'order-42',
-    shipping_address => { country_code => 'DE' } }));
-is scalar @ship, 1, 'on_shipping_query fired';
-is $ship[0]{payload}, 'order-42', 'the string payload is passed through undecoded';
+# the shipping query had a plain string there until TDLib 1.8.73 made it bytes
+sub ship_payload {
+    my ($version, $wire) = @_;
+    local $EV::Telegram::TDLib::TDLIB_VERSION = $version;
+    @ship = ();
+    $td->inject_raw($J->encode({ '@type' => 'updateNewShippingQuery',
+        id => '56', sender_user_id => 42, invoice_payload => $wire,
+        shipping_address => { country_code => 'DE' } }));
+    return $ship[0]{payload};
+}
+for my $version ('1.8.66', '1.8.72', '') {
+    is ship_payload($version, 'order-42'), 'order-42',
+        "TDLib '$version': the string payload is passed through undecoded";
+}
+for my $version ('1.8.73', '1.8.100', '1.9.0', '2.0.0') {
+    is ship_payload($version, encode_base64('order-42', '')), 'order-42',
+        "TDLib $version: the bytes payload is decoded";
+}
+is scalar @ship, 1, 'on_shipping_query fired once';
 is $ship[0]{shipping_address}{country_code}, 'DE', 'with the address';
 
 done_testing;

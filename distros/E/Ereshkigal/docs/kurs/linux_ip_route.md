@@ -91,7 +91,9 @@ walks them all.
 
 An externally flushed routing table (`ip route flush`, a network
 manager restart that rebuilds routes) is caught: `check` notices any
-missing route and re_init re-adds them all. Teardown tolerating
+missing single IP route and re_init re-adds everything, ranges
+included. Range routes are not probed themselves, so one going missing
+on its own stays gone until `ereshkigal re-init`. Teardown tolerating
 already-removed routes exists for exactly this — cleaning up after an
 external wipe should not error.
 

@@ -13,11 +13,11 @@ Net::Firewall::BlockerHelper::backends::ufw - ufw backend for Net::Firewall::Blo
 
 =head1 VERSION
 
-Version 0.2.0
+Version 0.2.1
 
 =cut
 
-our $VERSION = '0.2.0';
+our $VERSION = '0.2.1';
 
 =head1 SYNOPSIS
 
@@ -1073,30 +1073,32 @@ sub flush {
 		return;
 	}
 
-	my @commands;
+	my @removals;
 	foreach my $item ( keys( %{ $self->{banned} } ) ) {
-		foreach my $spec ( $self->_rule_specs($item) ) {
-			push( @commands, 'ufw delete ' . $self->{options}{type} . ' ' . $spec );
-		}
+		my @commands = map { 'ufw delete ' . $self->{options}{type} . ' ' . $_ } $self->_rule_specs($item);
+		push( @removals, { list => 'banned', item => $item, commands => \@commands } );
 	}
 	foreach my $item ( keys( %{ $self->{banned_cidr} } ) ) {
-		foreach my $spec ( $self->_rule_specs($item) ) {
-			push( @commands, 'ufw delete ' . $self->{options}{type} . ' ' . $spec );
-		}
+		my @commands = map { 'ufw delete ' . $self->{options}{type} . ' ' . $_ } $self->_rule_specs($item);
+		push( @removals, { list => 'banned_cidr', item => $item, commands => \@commands } );
 	}
 
 	if ( $self->{testing} ) {
-		$self->{frontend_obj}->{test_data} = \@commands;
+		$self->{frontend_obj}->{test_data} = [ map { @{ $_->{commands} } } @removals ];
 	} else {
-		foreach my $item (@commands) {
-			my $output = `$item 2>&1`;
-			if ( $? != 0 ) {
-				$self->{error} = 25;
-				$self->{errorString}
-					= 'flush failed. non-zero exit code for the command... "' . $item . '"... output... ' . $output;
-				$self->warn;
+		foreach my $removal (@removals) {
+			foreach my $command ( @{ $removal->{commands} } ) {
+				my $output = `$command 2>&1`;
+				if ( $? != 0 ) {
+					$self->{error} = 25;
+					$self->{errorString}
+						= 'flush failed. non-zero exit code for the command... "' . $command . '"... output... ' . $output;
+					$self->warn;
+				}
 			}
-		}
+			# dropped as it goes, so a flush failing part way through can be run again
+			delete( $self->{ $removal->{list} }{ $removal->{item} } );
+		} ## end foreach my $removal (@removals)
 	} ## end else [ if ( $self->{testing} ) ]
 
 	$self->{banned}      = {};

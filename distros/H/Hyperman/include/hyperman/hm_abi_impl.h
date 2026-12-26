@@ -217,7 +217,10 @@ static int hm_abi_bus_dispatch(pTHX) {
 /* ---- v9: the arena and the scoreboard ------------------------------------ */
 
 static void       *hm_abi_arena_region(void) { return (void *)hm_sa_region; }
-static const void *hm_abi_arena_table(void)  { return (const void *)HM_SA; }
+/* The table goes out with the region or not at all: a provider that loads
+ * and then refuses to make a region (a build with no atomics) has a table
+ * and nothing for a consumer to use it on. */
+static const void *hm_abi_arena_table(void)  { return hm_sa_region ? (const void *)HM_SA : NULL; }
 
 static int hm_abi_pool_sum(hm_abi_pool_stats *out) {
     hm_sa_pool_stats p;
@@ -793,6 +796,10 @@ static int hm_abi_selftest(pTHX) {
         /* The Shared::Arena and its two maps, with the defaults: Punk's
          * no-server tests get Hyperman->arena and a working ratelimit_hit
          * from this call. Idempotent. */
+        /* Asked before the arena is opened too: with no region yet, no table.
+         # uncoverable branch true
+         # uncoverable condition left count:1 class:ignore_covered_err */
+        if ((A->arena_region() != NULL) != (A->arena_table() != NULL)) ok = 0;
         hm_sa_open(aTHX_ NULL, 0, hm_sa_bytes(0, 0, 0, 0));
         (void)hm_sa_abuse_open(0, 0, NULL, NULL);
         /*

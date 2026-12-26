@@ -20,6 +20,7 @@
 #include "XSUB.h"
 
 #define NEED_croak_xs_usage
+#define NEED_sv_unmagicext
 #include "ppport.h"
 
 #include "cxsa_main.h"
@@ -93,10 +94,13 @@ STMT_START {                                                            \
       hv_common_key_len((hv), (key), (len), (HV_FETCH_JUST_SV|HV_FETCH_LVALUE), NULL, (hash))
 #  define CXSA_HASH_EXISTS(hv, key, len, hash) \
       hv_common_key_len((hv), (key), (len), HV_FETCH_ISEXISTS, NULL, (hash))
+#  define CXSA_HASH_DELETE(hv, key, len, hash, flags) \
+      ((SV *)hv_common_key_len((hv), (key), (len), (HV_DELETE | (flags)), NULL, (hash)))
 #else
 #  define CXSA_HASH_FETCH(hv, key, len, hash) hv_fetch((hv), (key), (len), 0)
 #  define CXSA_HASH_FETCH_LVALUE(hv, key, len, hash) hv_fetch((hv), (key), (len), 1)
 #  define CXSA_HASH_EXISTS(hv, key, len, hash) hv_exists((hv), (key), (len))
+#  define CXSA_HASH_DELETE(hv, key, len, hash, flags) hv_delete((hv), (key), (len), (flags))
 #endif
 
 #if (PERL_BCDVERSION >= 0x5008001) && defined(HvARRAY) && defined(HvMAX) \
@@ -170,7 +174,26 @@ cxsa_hash_exists_fast(pTHX_ HV *hv, const autoxs_hashkey *readfrom) {
     return cBOOL(CXSA_HASH_EXISTS(hv, readfrom->key, readfrom->len, readfrom->hash));
 }
 
+PERL_STATIC_INLINE SV **
+cxsa_hash_fetch_if_exists_fast(pTHX_ HV *hv, const autoxs_hashkey *readfrom) {
+    if (LIKELY(CXSA_HV_FAST_OK(hv))) {
+        HE * const entry = cxsa_hv_find_he(hv, readfrom);
+        if (LIKELY(entry != NULL)) {
+            return LIKELY(HeVAL(entry) != &PL_sv_placeholder)
+                ? &HeVAL(entry)
+                : NULL;
+        }
+        if (LIKELY(!SvREADONLY(hv)))
+            return NULL;
+    }
+    if (!CXSA_HASH_EXISTS(hv, readfrom->key, readfrom->len, readfrom->hash))
+        return NULL;
+    return CXSA_HASH_FETCH(hv, readfrom->key, readfrom->len, readfrom->hash);
+}
+
 #else
+
+#define CXSA_HV_FAST_OK(hv) (!SvMAGICAL(hv))
 
 PERL_STATIC_INLINE SV **
 cxsa_hash_fetch_fast(pTHX_ HV *hv, const autoxs_hashkey *readfrom) {
@@ -187,14 +210,83 @@ cxsa_hash_exists_fast(pTHX_ HV *hv, const autoxs_hashkey *readfrom) {
     return cBOOL(CXSA_HASH_EXISTS(hv, readfrom->key, readfrom->len, readfrom->hash));
 }
 
+PERL_STATIC_INLINE SV **
+cxsa_hash_fetch_if_exists_fast(pTHX_ HV *hv, const autoxs_hashkey *readfrom) {
+    if (!CXSA_HASH_EXISTS(hv, readfrom->key, readfrom->len, readfrom->hash))
+        return NULL;
+    return CXSA_HASH_FETCH(hv, readfrom->key, readfrom->len, readfrom->hash);
+}
+
 #endif
 
-#define CXSA_HASH_STORE(hv, readfrom, newvalue) STMT_START {     \
-  SV **cxsa_svp = cxsa_hash_fetch_lvalue_fast(aTHX_ (hv), (readfrom)); \
-  if (UNLIKELY(cxsa_svp == NULL))                                \
-    cxsa_croak_hash_store_failed(aTHX);                          \
-  SvSetMagicSV_nosteal(*cxsa_svp, (newvalue));                   \
+#define CXSA_FLAG_CHAINED  1
+#define CXSA_FLAG_WEAK_REF 2
+
+#define CXSA_HASH_STORE(hv, readfrom, newvalue) STMT_START {                \
+  SV ** const cxsa_svp = cxsa_hash_fetch_lvalue_fast(aTHX_ (hv), (readfrom)); \
+  SV *cxsa_slot;                                                            \
+  SV * const cxsa_nv = (newvalue);                                          \
+  if (UNLIKELY(cxsa_svp == NULL))                                           \
+    cxsa_croak_hash_store_failed(aTHX);                                     \
+  cxsa_slot = *cxsa_svp;                                                    \
+  if (LIKELY(!SvROK(cxsa_slot) && !SvMAGICAL(cxsa_slot) && !SvMAGICAL(cxsa_nv))) { \
+    SvSetMagicSV_nosteal(cxsa_slot, cxsa_nv);                               \
+  }                                                                         \
+  else {                                                                    \
+    ENTER;                                                                  \
+    SvREFCNT_inc(cxsa_slot);                                                \
+    SAVEFREESV(cxsa_slot);                                                  \
+    SvSetMagicSV_nosteal(cxsa_slot, cxsa_nv);                               \
+    LEAVE;                                                                  \
+  }                                                                         \
 } STMT_END
+
+PERL_STATIC_INLINE SV *
+cxsa_hash_store_weak(pTHX_ HV * const hv, const autoxs_hashkey *readfrom, SV * const newvalue) {
+  SV **svp = cxsa_hash_fetch_lvalue_fast(aTHX_ hv, readfrom);
+  SV *slot;
+  if (UNLIKELY(svp == NULL))
+    cxsa_croak_hash_store_failed(aTHX);
+  slot = *svp;
+  if (UNLIKELY(SvRMAGICAL(hv) && mg_find((SV *)hv, PERL_MAGIC_tied) != NULL)) {
+    ENTER;
+    SvREFCNT_inc(slot);
+    SAVEFREESV(slot);
+    SvSetMagicSV_nosteal(slot, newvalue);
+    if (SvROK(slot) && !SvWEAKREF(slot))
+      sv_rvweaken(slot);
+    LEAVE;
+    return slot;
+  }
+  if (LIKELY(!SvROK(slot) && !SvMAGICAL(slot) && !SvMAGICAL(newvalue) && !SvMAGICAL(hv))) {
+    SvSetMagicSV_nosteal(slot, newvalue);
+    if (SvROK(slot) && !SvWEAKREF(slot))
+      sv_rvweaken(slot);
+    return slot;
+  }
+  {
+    SV *out_sv;
+    ENTER;
+    SvREFCNT_inc((SV *)hv);
+    SAVEFREESV((SV *)hv);
+    SvREFCNT_inc(slot);
+    SAVEFREESV(slot);
+    SvSetMagicSV_nosteal(slot, newvalue);
+    svp = cxsa_hash_fetch_fast(aTHX_ hv, readfrom);
+    if (LIKELY(svp != NULL)) {
+      if (SvROK(*svp) && !SvWEAKREF(*svp))
+        sv_rvweaken(*svp);
+      out_sv = *svp;
+      if (UNLIKELY(SvREFCNT((SV *)hv) == 1))
+        out_sv = sv_mortalcopy(out_sv);
+    }
+    else {
+      out_sv = &PL_sv_undef;
+    }
+    LEAVE;
+    return out_sv;
+  }
+}
 
 PERL_STATIC_INLINE SV **
 cxsa_array_fetch_fast(pTHX_ AV *av, const I32 index) {
@@ -215,6 +307,26 @@ cxsa_array_fetch_fast(pTHX_ AV *av, const I32 index) {
 }
 
 PERL_STATIC_INLINE SV **
+cxsa_array_fetch_if_exists_fast(pTHX_ AV *av, const I32 index) {
+    if (LIKELY(!SvRMAGICAL(av))) {
+        const SSize_t size = AvFILLp(av) + 1;
+        if (LIKELY((Size_t)index < (Size_t)size)) {
+            SV ** const svp = &AvARRAY(av)[index];
+#if PERL_BCDVERSION < 0x5020000
+            if (LIKELY(*svp != NULL && *svp != &PL_sv_undef))
+#else
+            if (LIKELY(*svp != NULL))
+#endif
+                return svp;
+        }
+        return NULL;
+    }
+    if (!av_exists(av, index))
+        return NULL;
+    return av_fetch(av, index, 0);
+}
+
+PERL_STATIC_INLINE SV **
 cxsa_array_fetch_lvalue_fast(pTHX_ AV *av, const I32 index) {
     if (LIKELY(!SvRMAGICAL(av))) {
         const SSize_t size = AvFILLp(av) + 1;
@@ -227,12 +339,106 @@ cxsa_array_fetch_lvalue_fast(pTHX_ AV *av, const I32 index) {
     return av_fetch(av, index, 1);
 }
 
-#define CXSA_ARRAY_STORE(av, index, newvalue) STMT_START {     \
-  SV **cxsa_svp = cxsa_array_fetch_lvalue_fast(aTHX_ (av), (index)); \
-  if (UNLIKELY(cxsa_svp == NULL))                              \
-    cxsa_croak_array_store_failed(aTHX);                       \
-  SvSetMagicSV_nosteal(*cxsa_svp, (newvalue));                 \
+#define CXSA_ARRAY_STORE(av, index, newvalue) STMT_START {                  \
+  SV ** const cxsa_svp = cxsa_array_fetch_lvalue_fast(aTHX_ (av), (index)); \
+  SV *cxsa_slot;                                                            \
+  SV * const cxsa_nv = (newvalue);                                          \
+  if (UNLIKELY(cxsa_svp == NULL))                                           \
+    cxsa_croak_array_store_failed(aTHX);                                    \
+  cxsa_slot = *cxsa_svp;                                                    \
+  if (LIKELY(!SvROK(cxsa_slot) && !SvMAGICAL(cxsa_slot) && !SvMAGICAL(cxsa_nv))) { \
+    SvSetMagicSV_nosteal(cxsa_slot, cxsa_nv);                               \
+  }                                                                         \
+  else {                                                                    \
+    ENTER;                                                                  \
+    SvREFCNT_inc(cxsa_slot);                                                \
+    SAVEFREESV(cxsa_slot);                                                  \
+    SvSetMagicSV_nosteal(cxsa_slot, cxsa_nv);                               \
+    LEAVE;                                                                  \
+  }                                                                         \
 } STMT_END
+
+PERL_STATIC_INLINE SV *
+cxsa_array_store_weak(pTHX_ AV * const av, const I32 index, SV * const newvalue) {
+  SV **svp = cxsa_array_fetch_lvalue_fast(aTHX_ av, index);
+  SV *slot;
+  if (UNLIKELY(svp == NULL))
+    cxsa_croak_array_store_failed(aTHX);
+  slot = *svp;
+  if (UNLIKELY(SvRMAGICAL(av) && mg_find((SV *)av, PERL_MAGIC_tied) != NULL)) {
+    ENTER;
+    SvREFCNT_inc(slot);
+    SAVEFREESV(slot);
+    SvSetMagicSV_nosteal(slot, newvalue);
+    if (SvROK(slot) && !SvWEAKREF(slot))
+      sv_rvweaken(slot);
+    LEAVE;
+    return slot;
+  }
+  if (LIKELY(!SvROK(slot) && !SvMAGICAL(slot) && !SvMAGICAL(newvalue) && !SvRMAGICAL(av))) {
+    SvSetMagicSV_nosteal(slot, newvalue);
+    if (SvROK(slot) && !SvWEAKREF(slot))
+      sv_rvweaken(slot);
+    return slot;
+  }
+  {
+    SV *out_sv;
+    ENTER;
+    SvREFCNT_inc((SV *)av);
+    SAVEFREESV((SV *)av);
+    SvREFCNT_inc(slot);
+    SAVEFREESV(slot);
+    SvSetMagicSV_nosteal(slot, newvalue);
+    svp = cxsa_array_fetch_fast(aTHX_ av, index);
+    if (LIKELY(svp != NULL)) {
+      if (SvROK(*svp) && !SvWEAKREF(*svp))
+        sv_rvweaken(*svp);
+      out_sv = *svp;
+      if (UNLIKELY(SvREFCNT((SV *)av) == 1))
+        out_sv = sv_mortalcopy(out_sv);
+    }
+    else {
+      out_sv = &PL_sv_undef;
+    }
+    LEAVE;
+    return out_sv;
+  }
+}
+
+PERL_STATIC_INLINE int
+cxsa_sv_is_defined(pTHX_ SV * const val) {
+  if (UNLIKELY(SvGMAGICAL(val))) {
+    int res;
+    ENTER;
+    SvREFCNT_inc(val);
+    SAVEFREESV(val);
+    mg_get(val);
+    res = cBOOL(SvOK(val));
+    LEAVE;
+    return res;
+  }
+  return cBOOL(SvOK(val));
+}
+
+static HV *
+cxsa_resolve_ctor_stash(pTHX_ SV * const class_sv) {
+  HV *stash;
+  SvGETMAGIC(class_sv);
+  if (UNLIKELY(!SvOK(class_sv)))
+    croak("Can't call constructor on an undefined value");
+  if (SvROK(class_sv)) {
+    SV * const referent = SvRV(class_sv);
+    if (UNLIKELY(!SvOBJECT(referent)))
+      croak("Can't call constructor on an unblessed reference");
+    stash = SvSTASH(referent);
+  }
+  else {
+    stash = gv_stashsv(class_sv, GV_ADD);
+  }
+  if (UNLIKELY(!stash))
+    croak("Can't bless into an invalid package");
+  return stash;
+}
 
 /*
  * chocolateboy: 2009-09-06 - 2009-11-14:
@@ -353,18 +559,20 @@ cxsa_array_fetch_lvalue_fast(pTHX_ AV *av, const I32 index) {
 /* see t/08hash_entersub.t */
 #define CXAH_OPTIMIZE_ENTERSUB_TEST(name)                                     \
 STMT_START {                                                                  \
-    /* print op_spare so that we get failing tests if perl starts using it */ \
-    warn("cxah: accessor: op_spare: %u", PL_op->op_spare);                    \
+    if (PL_op != NULL) {                                                      \
+        /* print op_spare so that we get failing tests if perl starts using it */ \
+        warn("cxah: accessor: op_spare: %u", PL_op->op_spare);                \
                                                                               \
-    if (PL_op->op_ppaddr == CXA_DEFAULT_ENTERSUB) {                           \
-        if (CXA_OPTIMIZATION_OK(PL_op)) {                                     \
-            warn("cxah: accessor: optimizing entersub");                      \
-            PL_op->op_ppaddr = cxah_entersub_ ## name;                        \
-        } else {                                                              \
-            warn("cxah: accessor: entersub optimization has been disabled");  \
+        if (PL_op->op_ppaddr == CXA_DEFAULT_ENTERSUB) {                       \
+            if (CXA_OPTIMIZATION_OK(PL_op)) {                                 \
+                warn("cxah: accessor: optimizing entersub");                  \
+                PL_op->op_ppaddr = cxah_entersub_ ## name;                    \
+            } else {                                                          \
+                warn("cxah: accessor: entersub optimization has been disabled"); \
+            }                                                                 \
+        } else if (PL_op->op_ppaddr == cxah_entersub_ ## name) {              \
+            warn("cxah: accessor: entersub has been optimized");              \
         }                                                                     \
-    } else if (PL_op->op_ppaddr == cxah_entersub_ ## name) {                  \
-        warn("cxah: accessor: entersub has been optimized");                  \
     }                                                                         \
 } STMT_END
 
@@ -423,8 +631,18 @@ STMT_START {                                                                 \
 #define Class__XSAccessor_array_accessor Cs_XSAcesor_ary_accessor
 #define Class__XSAccessor_chained_setter Clas_XSAcesor_chained_seter
 #define Class__XSAccessor_chained_accessor Clas_XSAcesor_chained_acesor
+#define Class__XSAccessor_weak_setter Clas_XSAcesor_weak_seter
+#define Class__XSAccessor_weak_chained_setter Clas_XSAcesor_wk_cid_seter
+#define Class__XSAccessor_weak_accessor Clas_XSAcesor_weak_acesor
+#define Class__XSAccessor_weak_chained_accessor Clas_XSAcesor_wk_cid_acesor
+#define Class__XSAccessor_lazy_getter Clas_XSAcesor_lazy_geter
+#define Class__XSAccessor_lazy_accessor Clas_XSAcesor_lazy_acesor
+#define Class__XSAccessor_lazy_chained_accessor Clas_XSAcesor_lz_cid_acesor
+#define Class__XSAccessor_lazy_weak_accessor Clas_XSAcesor_lz_wk_acesor
+#define Class__XSAccessor_lazy_weak_chained_accessor Clas_XSAcesor_lz_wk_cid_ac
 #define Class__XSAccessor_exists_predicate Clas_XSAcesor_eprdicate
 #define Class__XSAccessor_defined_predicate Clas_XSAcesor_dprdicate
+#define Class__XSAccessor_clearer Clas_XSAcesor_clearer
 #define Class__XSAccessor_constructor Class_XSAccessor_constructor
 #define Class__XSAccessor_constant_false Clas_XSAcesor_constant_false
 #define Class__XSAccessor_constant_true Clas_XSAcesor_constant_true
@@ -434,21 +652,236 @@ STMT_START {                                                                 \
 #define Class__XSAccessor__Array_chained_setter Cs_XSAs_Ay_cid_seter
 #define Class__XSAccessor__Array_accessor Clas_XSAcesor_Aray_acesor
 #define Class__XSAccessor__Array_chained_accessor Cs_XSAs_Ay_cid_acesor
+#define Class__XSAccessor__Array_weak_setter Cs_XSAs_Ay_wk_seter
+#define Class__XSAccessor__Array_weak_chained_setter Cs_XSAs_Ay_wk_cid_seter
+#define Class__XSAccessor__Array_weak_accessor Cs_XSAs_Ay_wk_acesor
+#define Class__XSAccessor__Array_weak_chained_accessor Cs_XSAs_Ay_wk_cid_acesor
+#define Class__XSAccessor__Array_lazy_getter Cs_XSAs_Ay_lazy_geter
+#define Class__XSAccessor__Array_lazy_accessor Cs_XSAs_Ay_lazy_acesor
+#define Class__XSAccessor__Array_lazy_chained_accessor Cs_XSAs_Ay_lz_cid_acesor
+#define Class__XSAccessor__Array_lazy_weak_accessor Cs_XSAs_Ay_lz_wk_acesor
+#define Class__XSAccessor__Array_lazy_weak_chained_accessor Cs_XSAs_Ay_lz_wk_cid_ac
 #define Class__XSAccessor__Array_predicate Clas_XSAcesor_Aray_predicate
+#define Class__XSAccessor__Array_clearer Clas_XSAcesor_Aray_clearer
 #define Class__XSAccessor__Array_constructor Cs_XSAs_Ay_constructor
 #define Class__XSAccessor__Array_positional_constructor Cs_XSAs_Ay_pos_ctor
 #endif
+
+#define CXSA_LAZY_STATIC  1
+#define CXSA_LAZY_CODE    2
+#define CXSA_LAZY_BUILDER 3
+
+static MGVTBL cxsa_lazy_mg_vtbl;
+
+static void
+cxsa_detach_lazy_spec(pTHX_ CV *cv) {
+    if (!SvMAGIC((SV *)cv))
+        return;
+#ifdef sv_unmagicext
+    sv_unmagicext((SV *)cv, PERL_MAGIC_ext, &cxsa_lazy_mg_vtbl);
+#else
+    {
+        MAGIC **mgp = &SvMAGIC((SV *)cv);
+        while (*mgp) {
+            MAGIC * const mg = *mgp;
+            if (mg->mg_type == PERL_MAGIC_ext && mg->mg_virtual == &cxsa_lazy_mg_vtbl) {
+                *mgp = mg->mg_moremagic;
+                if (mg->mg_flags & MGf_REFCOUNTED)
+                    SvREFCNT_dec(mg->mg_obj);
+                Safefree(mg);
+            }
+            else {
+                mgp = &mg->mg_moremagic;
+            }
+        }
+        mg_magical((SV *)cv);
+    }
+#endif
+}
+
+static AV *
+cxsa_build_lazy_spec_av(pTHX_ IV mode, SV *spec_sv, UV flags) {
+    AV *av;
+    SV *copy;
+    SvGETMAGIC(spec_sv);
+    if (mode == CXSA_LAZY_STATIC) {
+        if (SvROK(spec_sv))
+            croak("Invalid 'default' for XS lazy accessor: expected non-reference scalar");
+    }
+    else if (mode == CXSA_LAZY_CODE) {
+        if (!SvROK(spec_sv) || SvTYPE(SvRV(spec_sv)) != SVt_PVCV)
+            croak("Invalid 'default' for XS lazy accessor: expected CODE reference");
+    }
+    else if (mode == CXSA_LAZY_BUILDER) {
+        STRLEN len;
+        const char *pv;
+        if (!SvOK(spec_sv) || SvROK(spec_sv))
+            croak("Invalid 'builder' for XS lazy accessor: expected non-empty method name");
+        pv = SvPV_nomg(spec_sv, len);
+        if (len == 0)
+            croak("Invalid 'builder' for XS lazy accessor: expected non-empty method name");
+        if (strlen(pv) != (size_t)len)
+            croak("Builder method name contains embedded NUL byte");
+    }
+    else {
+        croak("Invalid lazy mode %" IVdf, mode);
+    }
+
+    av = (AV *)sv_2mortal((SV *)newAV());
+    av_extend(av, 2);
+    copy = newSV(0);
+    sv_setsv_nomg(copy, spec_sv);
+    if (UNLIKELY(!av_store(av, 0, newSViv(mode))
+                 || !av_store(av, 1, copy)
+                 || !av_store(av, 2, newSVuv(flags)))) {
+        if (AvFILLp(av) < 1)
+            SvREFCNT_dec(copy);
+        croak("Failed to store lazy accessor specification");
+    }
+    return av;
+}
+
+static void
+cxsa_attach_lazy_spec_av(pTHX_ CV *cv, AV *av) {
+    cxsa_detach_lazy_spec(aTHX_ cv);
+    sv_magicext((SV *)cv, (SV *)av, PERL_MAGIC_ext, &cxsa_lazy_mg_vtbl, NULL, 0);
+}
+
+PERL_STATIC_INLINE AV *
+cxsa_find_lazy_av(CV *cv) {
+    MAGIC *mg;
+    for (mg = SvMAGIC((SV *)cv); mg; mg = mg->mg_moremagic) {
+        if (mg->mg_type == PERL_MAGIC_ext && mg->mg_virtual == &cxsa_lazy_mg_vtbl)
+            return (AV *)mg->mg_obj;
+    }
+    return NULL;
+}
+
+static SV *
+cxsa_build_lazy_value(pTHX_ CV *cv, SV *self, UV *out_flags) {
+    AV * const av = cxsa_find_lazy_av(cv);
+    IV mode;
+    SV *spec_sv;
+    SV **svp;
+
+    if (UNLIKELY(av == NULL))
+        croak("Class::XSAccessor: missing lazy specification on CV");
+
+    svp = av_fetch(av, 0, 0);
+    mode = svp ? SvIV(*svp) : 0;
+    svp = av_fetch(av, 1, 0);
+    spec_sv = svp ? *svp : &PL_sv_undef;
+    svp = av_fetch(av, 2, 0);
+    *out_flags = svp ? SvUV(*svp) : 0;
+
+    if (mode == CXSA_LAZY_STATIC)
+        return spec_sv;
+
+    if (mode != CXSA_LAZY_CODE && mode != CXSA_LAZY_BUILDER)
+        croak("Invalid lazy mode %" IVdf, mode);
+
+    {
+        dSP;
+        SV *res;
+        SvREFCNT_inc(spec_sv);
+        SAVEFREESV(spec_sv);
+        PUSHMARK(SP);
+        XPUSHs(self);
+        PUTBACK;
+        call_sv(spec_sv, (mode == CXSA_LAZY_BUILDER) ? (G_SCALAR | G_METHOD) : G_SCALAR);
+        SPAGAIN;
+        res = POPs;
+        SvREFCNT_inc(res);
+        SAVEFREESV(res);
+        PUTBACK;
+        return res;
+    }
+}
+
+static SV *
+cxsa_hash_lazy_miss(pTHX_ CV *cv, SV *self, const autoxs_hashkey *readfrom, I32 gimme) {
+    HV * const hv = (HV *)SvRV(self);
+    SV *out_sv = NULL;
+    UV flags = 0;
+
+    ENTER;
+    SvREFCNT_inc((SV *)hv);
+    SAVEFREESV((SV *)hv);
+
+    {
+        SV *val;
+        ENTER;
+        SAVETMPS;
+        val = cxsa_build_lazy_value(aTHX_ cv, self, &flags);
+        if (flags & CXSA_FLAG_WEAK_REF) {
+            (void)cxsa_hash_store_weak(aTHX_ hv, readfrom, val);
+        }
+        else {
+            CXSA_HASH_STORE(hv, readfrom, val);
+        }
+        FREETMPS;
+        LEAVE;
+    }
+
+    if (gimme != G_VOID) {
+        SV ** const svp = cxsa_hash_fetch_fast(aTHX_ hv, readfrom);
+        out_sv = svp ? *svp : &PL_sv_undef;
+        if (UNLIKELY(SvREFCNT((SV *)hv) == 1))
+            out_sv = sv_mortalcopy(out_sv);
+    }
+
+    LEAVE;
+    return out_sv;
+}
+
+static SV *
+cxsa_array_lazy_miss(pTHX_ CV *cv, SV *self, const I32 index, I32 gimme) {
+    AV * const av = (AV *)SvRV(self);
+    SV *out_sv = NULL;
+    UV flags = 0;
+
+    ENTER;
+    SvREFCNT_inc((SV *)av);
+    SAVEFREESV((SV *)av);
+
+    {
+        SV *val;
+        ENTER;
+        SAVETMPS;
+        val = cxsa_build_lazy_value(aTHX_ cv, self, &flags);
+        if (flags & CXSA_FLAG_WEAK_REF) {
+            (void)cxsa_array_store_weak(aTHX_ av, index, val);
+        }
+        else {
+            CXSA_ARRAY_STORE(av, index, val);
+        }
+        FREETMPS;
+        LEAVE;
+    }
+
+    if (gimme != G_VOID) {
+        SV ** const svp = cxsa_array_fetch_fast(aTHX_ av, index);
+        out_sv = svp ? svp[0] : &PL_sv_undef;
+        if (UNLIKELY(SvREFCNT((SV *)av) == 1))
+            out_sv = sv_mortalcopy(out_sv);
+    }
+
+    LEAVE;
+    return out_sv;
+}
 
 #ifdef CXA_ENABLE_ENTERSUB_OPTIMIZATION
 
 #ifdef PERL_RC_STACK
 #  define CXSA_RPP_POP_CV()          rpp_popfree_1_NN()
+#  define CXSA_RPP_POP_1()           rpp_popfree_1_NN()
 #  define CXSA_RPP_POP_2()           rpp_popfree_2_NN()
 #  define CXSA_RPP_REPLACE_1_1(sv)   rpp_replace_1_1_NN(sv)
 #  define CXSA_RPP_REPLACE_1_IMM(sv) rpp_replace_1_IMM_NN(sv)
 #  define CXSA_RPP_REPLACE_2_1(sv)   rpp_replace_2_1_NN(sv)
 #else
 #  define CXSA_RPP_POP_CV()          (PL_stack_sp--)
+#  define CXSA_RPP_POP_1()           (PL_stack_sp--)
 #  define CXSA_RPP_POP_2()           (PL_stack_sp -= 2)
 #  define CXSA_RPP_REPLACE_1_1(sv)   (*PL_stack_sp = (sv))
 #  define CXSA_RPP_REPLACE_1_IMM(sv) (*PL_stack_sp = (sv))
@@ -467,9 +900,11 @@ cxsa_deoptimize_entersub(pTHX) {
 static CXSA_NOINLINE OP *
 cxsa_invoke_xsub(pTHX_ CV *cv) {
 #ifdef PERL_RC_STACK
+    ENTER;
     (void)rpp_pop_1_norc();
+    SAVEFREESV((SV *)cv);
     rpp_invoke_xs(cv);
-    SvREFCNT_dec_NN(cv);
+    LEAVE;
 #else
     PL_stack_sp--;
     (void)CvXSUB(cv)(aTHX_ cv);
@@ -529,65 +964,76 @@ static OP * cxaa_entersub_ ## name(pTHX) {                                     \
 
 #endif /* CXA_ENABLE_ENTERSUB_OPTIMIZATION */
 
-/* Install a new XSUB under 'name' and automatically set the file name */
-#define INSTALL_NEW_CV(name, xsub)                                            \
-STMT_START {                                                                  \
-  if (strlen(name) != (size_t)namelen)                                        \
-    croak("Subroutine name contains embedded NUL byte");                      \
-  if (newXS(name, xsub, (char*)__FILE__) == NULL)                             \
-    croak("ARG! Something went really wrong while installing a new XSUB!");   \
-} STMT_END
+#if PERL_BCDVERSION >= 0x5016000
+static void
+cxsa_set_subname(pTHX_ const char * const name, const STRLEN namelen, SV * const rv) {
+  dSP;
+  PUSHMARK(SP);
+  EXTEND(SP, 2);
+  mPUSHs(newSVpvn_utf8(name, namelen, TRUE));
+  PUSHs(rv);
+  PUTBACK;
+  call_pv("Class::XSAccessor::Heavy::_set_subname", G_VOID | G_DISCARD);
+}
+#endif
 
-/* Install a new XSUB under 'name' and set the function index attribute
- * Requires a previous declaration of a CV* cv!
- * TODO: Once the array case has been migrated to storing pointers instead
- *       of indexes, this macro can probably go away.
- **/
-#define INSTALL_NEW_CV_WITH_INDEX(name, xsub, function_index)               \
-STMT_START {                                                                \
-  if (strlen(name) != (size_t)namelen)                                      \
-    croak("Subroutine name contains embedded NUL byte");                    \
-  cv = newXS(name, xsub, (char*)__FILE__);                                  \
-  if (cv == NULL)                                                           \
-    croak("ARG! Something went really wrong while installing a new XSUB!"); \
-  XSANY.any_i32 = function_index;                                           \
-} STMT_END
+static CV *
+cxsa_install_xsub(pTHX_ SV * const namesv, XSUBADDR_t xsub) {
+  STRLEN namelen;
+  const char * const name = SvPV(namesv, namelen);
+  CV *installed;
+  if (strlen(name) != (size_t)namelen)
+    croak("Subroutine name contains embedded NUL byte");
+#if PERL_BCDVERSION >= 0x5016000
+  if (UNLIKELY(SvUTF8(namesv))) {
+    GV * const gv = gv_fetchpvn_flags(name, namelen, GV_ADD | SVf_UTF8, SVt_PVCV);
+    SV *rv;
+    if (gv == NULL)
+      croak("ARG! Something went really wrong while installing a new XSUB!");
+    installed = newXS(NULL, xsub, (char *)__FILE__);
+    if (installed == NULL)
+      croak("ARG! Something went really wrong while installing a new XSUB!");
+    ENTER;
+    SAVETMPS;
+    rv = sv_2mortal(newRV_noinc((SV *)installed));
+    cxsa_set_subname(aTHX_ name, namelen, rv);
+    sv_setsv((SV *)gv, rv);
+    FREETMPS;
+    LEAVE;
+    return installed;
+  }
+#endif
+  installed = newXS((char *)name, xsub, (char *)__FILE__);
+  if (installed == NULL)
+    croak("ARG! Something went really wrong while installing a new XSUB!");
+  cxsa_detach_lazy_spec(aTHX_ installed);
+  return installed;
+}
 
-/* Install a new XSUB under 'name' and set the function index attribute
- * Requires a previous declaration of a CV* cv!
- **/
-#define INSTALL_NEW_CV_WITH_PTR(name, xsub, user_pointer)                   \
-STMT_START {                                                                \
-  if (strlen(name) != (size_t)namelen)                                      \
-    croak("Subroutine name contains embedded NUL byte");                    \
-  cv = newXS(name, xsub, (char*)__FILE__);                                  \
-  if (cv == NULL)                                                           \
-    croak("ARG! Something went really wrong while installing a new XSUB!"); \
-  XSANY.any_ptr = (void *)user_pointer;                                     \
-} STMT_END
+static CV *
+cxsa_install_hash_xsub(pTHX_ SV * const namesv, XSUBADDR_t xsub, SV * const keysv) {
+  STRLEN keylen;
+  const char * const key = SvPV(keysv, keylen);
+  const bool is_utf8 = cBOOL(SvUTF8(keysv));
+  autoxs_hashkey *hk_ptr;
+  CV *installed;
+  if ((size_t)keylen > 10000000)
+    croak("Hash key length exceeds maximum supported length (10000000)");
+  hk_ptr = get_hashkey(aTHX_ key, keylen, is_utf8);
+  installed = cxsa_install_xsub(aTHX_ namesv, xsub);
+  CvXSUBANY(installed).any_ptr = (void *)hk_ptr;
+  return installed;
+}
 
-/* Install a new XSUB under 'name' and set the function index attribute
- * for array-based objects. Requires a previous declaration of a CV* cv!
- **/
-#define INSTALL_NEW_CV_ARRAY_OBJ(name, xsub, obj_array_index)                \
-STMT_START {                                                                 \
-  if ((IV)(obj_array_index) < 0 || (IV)(obj_array_index) > 10000000)         \
-    croak("Invalid array index %" IVdf ": must be between 0 and 10000000", (IV)(obj_array_index)); \
-  INSTALL_NEW_CV_WITH_INDEX(name, xsub, (I32)(obj_array_index));             \
-} STMT_END
-
-/* Install a new XSUB under 'name' and set the function index attribute
- * for hash-based objects. Requires a previous declaration of a CV* cv!
- **/
-#define INSTALL_NEW_CV_HASH_OBJ(name, xsub, obj_hash_key, obj_hash_key_len, is_utf8) \
-STMT_START {                                                                         \
-  if ((size_t)(obj_hash_key_len) > 10000000)                                         \
-    croak("Hash key length exceeds maximum supported length (10000000)");            \
-  {                                                                                  \
-    autoxs_hashkey *hk_ptr = get_hashkey(aTHX_ obj_hash_key, obj_hash_key_len, is_utf8); \
-    INSTALL_NEW_CV_WITH_PTR(name, xsub, hk_ptr);                                     \
-  }                                                                                  \
-} STMT_END
+static CV *
+cxsa_install_array_xsub(pTHX_ SV * const namesv, XSUBADDR_t xsub, const IV index) {
+  CV *installed;
+  if (index < 0 || index > 10000000)
+    croak("Invalid array index %" IVdf ": must be between 0 and 10000000", index);
+  installed = cxsa_install_xsub(aTHX_ namesv, xsub);
+  CvXSUBANY(installed).any_i32 = (I32)index;
+  return installed;
+}
 
 #ifdef CXA_ENABLE_ENTERSUB_OPTIMIZATION
 
@@ -613,8 +1059,18 @@ XS(CXAH(setter));
 XS(CXAH(chained_setter));
 XS(CXAH(accessor));
 XS(CXAH(chained_accessor));
+XS(CXAH(weak_setter));
+XS(CXAH(weak_chained_setter));
+XS(CXAH(weak_accessor));
+XS(CXAH(weak_chained_accessor));
+XS(CXAH(lazy_getter));
+XS(CXAH(lazy_accessor));
+XS(CXAH(lazy_chained_accessor));
+XS(CXAH(lazy_weak_accessor));
+XS(CXAH(lazy_weak_chained_accessor));
 XS(CXAH(exists_predicate));
 XS(CXAH(defined_predicate));
+XS(CXAH(clearer));
 XS(CXAH(constant_true));
 XS(CXAH(constant_false));
 
@@ -624,167 +1080,72 @@ XS(CXAA(setter));
 XS(CXAA(chained_setter));
 XS(CXAA(accessor));
 XS(CXAA(chained_accessor));
+XS(CXAA(weak_setter));
+XS(CXAA(weak_chained_setter));
+XS(CXAA(weak_accessor));
+XS(CXAA(weak_chained_accessor));
+XS(CXAA(lazy_getter));
+XS(CXAA(lazy_accessor));
+XS(CXAA(lazy_chained_accessor));
+XS(CXAA(lazy_weak_accessor));
+XS(CXAA(lazy_weak_chained_accessor));
 XS(CXAA(predicate));
+XS(CXAA(clearer));
 
-static OP *
-cxah_entersub_getter(pTHX) {
+PERL_STATIC_INLINE OP *
+cxah_entersub_rw_impl(pTHX_ XSUBADDR_t expected_xsub,
+                      int allow_read, int allow_write,
+                      int is_chained, int is_weak, int is_lvalue)
+{
     SV * const sv = *PL_stack_sp;
 
-    if (LIKELY(sv && SvTYPE(sv) == SVt_PVCV && CvXSUB((CV *)sv) == CXAH(getter))) {
+    if (LIKELY(sv && SvTYPE(sv) == SVt_PVCV && CvXSUB((CV *)sv) == expected_xsub)) {
         CV * const cv = (CV *)sv;
         const SSize_t items = (PL_stack_sp - 1) - (PL_stack_base + TOPMARK);
-        const autoxs_hashkey *readfrom;
-        SV *self;
-        SV **svp;
 
-        if (UNLIKELY(items != 1))
-            return cxsa_invoke_xsub(aTHX_ cv);
-
-        CXSA_CHECK_NOT_LVALUE();
-        readfrom = (const autoxs_hashkey *)CvXSUBANY(cv).any_ptr;
-        (void)POPMARK;
-        CXSA_RPP_POP_CV();
-        self = *PL_stack_sp;
-        CXA_CHECK_HASH(self);
-        svp = cxsa_hash_fetch_fast(aTHX_ (HV *)SvRV(self), readfrom);
-        if (LIKELY(svp != NULL))
-            CXSA_RPP_REPLACE_1_1(*svp);
-        else
-            CXSA_RPP_REPLACE_1_IMM(&PL_sv_undef);
-        return NORMAL;
-    }
-    return cxsa_deoptimize_entersub(aTHX);
-}
-
-static OP *
-cxah_entersub_lvalue_accessor(pTHX) {
-    SV * const sv = *PL_stack_sp;
-
-    if (LIKELY(sv && SvTYPE(sv) == SVt_PVCV && CvXSUB((CV *)sv) == CXAH(lvalue_accessor))) {
-        CV * const cv = (CV *)sv;
-        const SSize_t items = (PL_stack_sp - 1) - (PL_stack_base + TOPMARK);
-        const autoxs_hashkey *readfrom;
-        SV *self;
-        SV **svp;
-
-        if (UNLIKELY(items != 1))
-            return cxsa_invoke_xsub(aTHX_ cv);
-
-        readfrom = (const autoxs_hashkey *)CvXSUBANY(cv).any_ptr;
-        (void)POPMARK;
-        CXSA_RPP_POP_CV();
-        self = *PL_stack_sp;
-        CXA_CHECK_HASH(self);
-        svp = cxsa_hash_fetch_lvalue_fast(aTHX_ (HV *)SvRV(self), readfrom);
-        if (LIKELY(svp != NULL))
-            CXSA_RPP_REPLACE_1_1(*svp);
-        else
-            CXSA_RPP_REPLACE_1_IMM(&PL_sv_undef);
-        return NORMAL;
-    }
-    return cxsa_deoptimize_entersub(aTHX);
-}
-
-static OP *
-cxah_entersub_setter(pTHX) {
-    SV * const sv = *PL_stack_sp;
-
-    if (LIKELY(sv && SvTYPE(sv) == SVt_PVCV && CvXSUB((CV *)sv) == CXAH(setter))) {
-        CV * const cv = (CV *)sv;
-        const SSize_t items = (PL_stack_sp - 1) - (PL_stack_base + TOPMARK);
-        const autoxs_hashkey *readfrom;
-        SV *newvalue;
-        SV *self;
-
-        if (UNLIKELY(items != 2))
-            return cxsa_invoke_xsub(aTHX_ cv);
-
-        CXSA_CHECK_NOT_LVALUE();
-        readfrom = (const autoxs_hashkey *)CvXSUBANY(cv).any_ptr;
-        (void)POPMARK;
-        CXSA_RPP_POP_CV();
-        newvalue = *PL_stack_sp;
-        self = PL_stack_sp[-1];
-        CXA_CHECK_HASH(self);
-        CXSA_HASH_STORE((HV *)SvRV(self), readfrom, newvalue);
-        if (GIMME_V == G_VOID)
-            CXSA_RPP_POP_2();
-        else
-            CXSA_RPP_REPLACE_2_1(newvalue);
-        return NORMAL;
-    }
-    return cxsa_deoptimize_entersub(aTHX);
-}
-
-static OP *
-cxah_entersub_chained_setter(pTHX) {
-    SV * const sv = *PL_stack_sp;
-
-    if (LIKELY(sv && SvTYPE(sv) == SVt_PVCV && CvXSUB((CV *)sv) == CXAH(chained_setter))) {
-        CV * const cv = (CV *)sv;
-        const SSize_t items = (PL_stack_sp - 1) - (PL_stack_base + TOPMARK);
-        const autoxs_hashkey *readfrom;
-        SV *newvalue;
-        SV *self;
-
-        if (UNLIKELY(items != 2))
-            return cxsa_invoke_xsub(aTHX_ cv);
-
-        CXSA_CHECK_NOT_LVALUE();
-        readfrom = (const autoxs_hashkey *)CvXSUBANY(cv).any_ptr;
-        (void)POPMARK;
-        CXSA_RPP_POP_CV();
-        newvalue = *PL_stack_sp;
-        self = PL_stack_sp[-1];
-        CXA_CHECK_HASH(self);
-        CXSA_HASH_STORE((HV *)SvRV(self), readfrom, newvalue);
-        if (GIMME_V == G_VOID)
-            CXSA_RPP_POP_2();
-        else
-            CXSA_RPP_REPLACE_2_1(self);
-        return NORMAL;
-    }
-    return cxsa_deoptimize_entersub(aTHX);
-}
-
-static OP *
-cxah_entersub_accessor(pTHX) {
-    SV * const sv = *PL_stack_sp;
-
-    if (LIKELY(sv && SvTYPE(sv) == SVt_PVCV && CvXSUB((CV *)sv) == CXAH(accessor))) {
-        CV * const cv = (CV *)sv;
-        const SSize_t items = (PL_stack_sp - 1) - (PL_stack_base + TOPMARK);
-        const autoxs_hashkey *readfrom = (const autoxs_hashkey *)CvXSUBANY(cv).any_ptr;
-
-        if (LIKELY(items == 1)) {
+        if (allow_read && LIKELY(items == 1)) {
+            const autoxs_hashkey * const readfrom = (const autoxs_hashkey *)CvXSUBANY(cv).any_ptr;
             SV *self;
             SV **svp;
-            CXSA_CHECK_NOT_LVALUE();
+            if (!is_lvalue)
+                CXSA_CHECK_NOT_LVALUE();
             (void)POPMARK;
             CXSA_RPP_POP_CV();
             self = *PL_stack_sp;
             CXA_CHECK_HASH(self);
-            svp = cxsa_hash_fetch_fast(aTHX_ (HV *)SvRV(self), readfrom);
-            if (LIKELY(svp != NULL))
+            svp = is_lvalue
+                ? cxsa_hash_fetch_lvalue_fast(aTHX_ (HV *)SvRV(self), readfrom)
+                : cxsa_hash_fetch_fast(aTHX_ (HV *)SvRV(self), readfrom);
+            if (!is_lvalue && GIMME_V == G_VOID) {
+                CXSA_RPP_POP_1();
+            }
+            else if (LIKELY(svp != NULL)) {
                 CXSA_RPP_REPLACE_1_1(*svp);
-            else
+            }
+            else {
                 CXSA_RPP_REPLACE_1_IMM(&PL_sv_undef);
+            }
             return NORMAL;
         }
-        else if (LIKELY(items == 2)) {
+        if (allow_write && LIKELY(items == 2)) {
+            const autoxs_hashkey * const readfrom = (const autoxs_hashkey *)CvXSUBANY(cv).any_ptr;
             SV *newvalue;
             SV *self;
+            SV *out_sv = NULL;
             CXSA_CHECK_NOT_LVALUE();
             (void)POPMARK;
             CXSA_RPP_POP_CV();
             newvalue = *PL_stack_sp;
             self = PL_stack_sp[-1];
             CXA_CHECK_HASH(self);
-            CXSA_HASH_STORE((HV *)SvRV(self), readfrom, newvalue);
+            if (is_weak)
+                out_sv = cxsa_hash_store_weak(aTHX_ (HV *)SvRV(self), readfrom, newvalue);
+            else
+                CXSA_HASH_STORE((HV *)SvRV(self), readfrom, newvalue);
             if (GIMME_V == G_VOID)
                 CXSA_RPP_POP_2();
             else
-                CXSA_RPP_REPLACE_2_1(newvalue);
+                CXSA_RPP_REPLACE_2_1(is_chained ? self : (is_weak ? out_sv : newvalue));
             return NORMAL;
         }
         return cxsa_invoke_xsub(aTHX_ cv);
@@ -792,50 +1153,87 @@ cxah_entersub_accessor(pTHX) {
     return cxsa_deoptimize_entersub(aTHX);
 }
 
-static OP *
-cxah_entersub_chained_accessor(pTHX) {
+#define CXAH_DEFINE_RW_ENTERSUB(name, r, w, ch, wk, lv)                \
+static OP * cxah_entersub_ ## name(pTHX) {                             \
+    return cxah_entersub_rw_impl(aTHX_ CXAH(name), r, w, ch, wk, lv);  \
+}
+
+CXAH_DEFINE_RW_ENTERSUB(getter,                1, 0, 0, 0, 0)
+CXAH_DEFINE_RW_ENTERSUB(lvalue_accessor,       1, 0, 0, 0, 1)
+CXAH_DEFINE_RW_ENTERSUB(setter,                0, 1, 0, 0, 0)
+CXAH_DEFINE_RW_ENTERSUB(chained_setter,        0, 1, 1, 0, 0)
+CXAH_DEFINE_RW_ENTERSUB(accessor,              1, 1, 0, 0, 0)
+CXAH_DEFINE_RW_ENTERSUB(chained_accessor,      1, 1, 1, 0, 0)
+CXAH_DEFINE_RW_ENTERSUB(weak_setter,           0, 1, 0, 1, 0)
+CXAH_DEFINE_RW_ENTERSUB(weak_chained_setter,   0, 1, 1, 1, 0)
+CXAH_DEFINE_RW_ENTERSUB(weak_accessor,         1, 1, 0, 1, 0)
+CXAH_DEFINE_RW_ENTERSUB(weak_chained_accessor, 1, 1, 1, 1, 0)
+
+PERL_STATIC_INLINE OP *
+cxah_entersub_lazy_impl(pTHX_ XSUBADDR_t expected_xsub,
+                        int allow_write, int is_chained, int is_weak)
+{
     SV * const sv = *PL_stack_sp;
 
-    if (LIKELY(sv && SvTYPE(sv) == SVt_PVCV && CvXSUB((CV *)sv) == CXAH(chained_accessor))) {
+    if (LIKELY(sv && SvTYPE(sv) == SVt_PVCV && CvXSUB((CV *)sv) == expected_xsub)) {
         CV * const cv = (CV *)sv;
         const SSize_t items = (PL_stack_sp - 1) - (PL_stack_base + TOPMARK);
-        const autoxs_hashkey *readfrom = (const autoxs_hashkey *)CvXSUBANY(cv).any_ptr;
 
         if (LIKELY(items == 1)) {
             SV *self;
-            SV **svp;
             CXSA_CHECK_NOT_LVALUE();
-            (void)POPMARK;
-            CXSA_RPP_POP_CV();
-            self = *PL_stack_sp;
-            CXA_CHECK_HASH(self);
-            svp = cxsa_hash_fetch_fast(aTHX_ (HV *)SvRV(self), readfrom);
-            if (LIKELY(svp != NULL))
-                CXSA_RPP_REPLACE_1_1(*svp);
-            else
-                CXSA_RPP_REPLACE_1_IMM(&PL_sv_undef);
-            return NORMAL;
+            self = PL_stack_sp[-1];
+            if (LIKELY(self && SvROK(self) && SvTYPE(SvRV(self)) == SVt_PVHV
+                       && CXSA_HV_FAST_OK((HV *)SvRV(self)))) {
+                const autoxs_hashkey * const readfrom = (const autoxs_hashkey *)CvXSUBANY(cv).any_ptr;
+                SV ** const svp = cxsa_hash_fetch_if_exists_fast(aTHX_ (HV *)SvRV(self), readfrom);
+                if (LIKELY(svp != NULL)) {
+                    (void)POPMARK;
+                    CXSA_RPP_POP_CV();
+                    if (GIMME_V == G_VOID)
+                        CXSA_RPP_POP_1();
+                    else
+                        CXSA_RPP_REPLACE_1_1(*svp);
+                    return NORMAL;
+                }
+            }
         }
-        else if (LIKELY(items == 2)) {
+        else if (allow_write && LIKELY(items == 2)) {
+            const autoxs_hashkey * const readfrom = (const autoxs_hashkey *)CvXSUBANY(cv).any_ptr;
             SV *newvalue;
             SV *self;
+            SV *out_sv = NULL;
             CXSA_CHECK_NOT_LVALUE();
             (void)POPMARK;
             CXSA_RPP_POP_CV();
             newvalue = *PL_stack_sp;
             self = PL_stack_sp[-1];
             CXA_CHECK_HASH(self);
-            CXSA_HASH_STORE((HV *)SvRV(self), readfrom, newvalue);
+            if (is_weak)
+                out_sv = cxsa_hash_store_weak(aTHX_ (HV *)SvRV(self), readfrom, newvalue);
+            else
+                CXSA_HASH_STORE((HV *)SvRV(self), readfrom, newvalue);
             if (GIMME_V == G_VOID)
                 CXSA_RPP_POP_2();
             else
-                CXSA_RPP_REPLACE_2_1(self);
+                CXSA_RPP_REPLACE_2_1(is_chained ? self : (is_weak ? out_sv : newvalue));
             return NORMAL;
         }
         return cxsa_invoke_xsub(aTHX_ cv);
     }
     return cxsa_deoptimize_entersub(aTHX);
 }
+
+#define CXAH_DEFINE_LAZY_ENTERSUB(name, w, ch, wk)                \
+static OP * cxah_entersub_ ## name(pTHX) {                        \
+    return cxah_entersub_lazy_impl(aTHX_ CXAH(name), w, ch, wk);  \
+}
+
+CXAH_DEFINE_LAZY_ENTERSUB(lazy_getter,                0, 0, 0)
+CXAH_DEFINE_LAZY_ENTERSUB(lazy_accessor,              1, 0, 0)
+CXAH_DEFINE_LAZY_ENTERSUB(lazy_chained_accessor,      1, 1, 0)
+CXAH_DEFINE_LAZY_ENTERSUB(lazy_weak_accessor,         1, 0, 1)
+CXAH_DEFINE_LAZY_ENTERSUB(lazy_weak_chained_accessor, 1, 1, 1)
 
 static OP *
 cxah_entersub_exists_predicate(pTHX) {
@@ -856,11 +1254,17 @@ cxah_entersub_exists_predicate(pTHX) {
         CXSA_RPP_POP_CV();
         self = *PL_stack_sp;
         CXA_CHECK_HASH(self);
-        CXSA_RPP_REPLACE_1_IMM(
-            cxsa_hash_exists_fast(aTHX_ (HV *)SvRV(self), readfrom)
-                ? &PL_sv_yes
-                : &PL_sv_no
-        );
+        if (GIMME_V == G_VOID) {
+            (void)cxsa_hash_exists_fast(aTHX_ (HV *)SvRV(self), readfrom);
+            CXSA_RPP_POP_1();
+        }
+        else {
+            CXSA_RPP_REPLACE_1_IMM(
+                cxsa_hash_exists_fast(aTHX_ (HV *)SvRV(self), readfrom)
+                    ? &PL_sv_yes
+                    : &PL_sv_no
+            );
+        }
         return NORMAL;
     }
     return cxsa_deoptimize_entersub(aTHX);
@@ -887,15 +1291,75 @@ cxah_entersub_defined_predicate(pTHX) {
         self = *PL_stack_sp;
         CXA_CHECK_HASH(self);
         svp = cxsa_hash_fetch_fast(aTHX_ (HV *)SvRV(self), readfrom);
-        if (svp != NULL) {
-            SV * const val = *svp;
-            SvGETMAGIC(val);
-            if (SvOK(val)) {
-                CXSA_RPP_REPLACE_1_IMM(&PL_sv_yes);
-                return NORMAL;
-            }
+        if (GIMME_V == G_VOID) {
+            if (svp != NULL)
+                (void)cxsa_sv_is_defined(aTHX_ *svp);
+            CXSA_RPP_POP_1();
+            return NORMAL;
+        }
+        if (svp != NULL && cxsa_sv_is_defined(aTHX_ *svp)) {
+            CXSA_RPP_REPLACE_1_IMM(&PL_sv_yes);
+            return NORMAL;
         }
         CXSA_RPP_REPLACE_1_IMM(&PL_sv_no);
+        return NORMAL;
+    }
+    return cxsa_deoptimize_entersub(aTHX);
+}
+
+static OP *
+cxah_entersub_clearer(pTHX) {
+    SV * const sv = *PL_stack_sp;
+
+    if (LIKELY(sv && SvTYPE(sv) == SVt_PVCV && CvXSUB((CV *)sv) == CXAH(clearer))) {
+        CV * const cv = (CV *)sv;
+        const SSize_t items = (PL_stack_sp - 1) - (PL_stack_base + TOPMARK);
+        const autoxs_hashkey *readfrom;
+        SV *self;
+
+        if (UNLIKELY(items != 1))
+            return cxsa_invoke_xsub(aTHX_ cv);
+
+        CXSA_CHECK_NOT_LVALUE();
+        readfrom = (const autoxs_hashkey *)CvXSUBANY(cv).any_ptr;
+        (void)POPMARK;
+        CXSA_RPP_POP_CV();
+        self = *PL_stack_sp;
+        CXA_CHECK_HASH(self);
+        if (GIMME_V == G_VOID) {
+            (void)CXSA_HASH_DELETE((HV *)SvRV(self), readfrom->key, readfrom->len, readfrom->hash, G_DISCARD);
+            CXSA_RPP_POP_1();
+        }
+        else {
+            SV * const deleted = CXSA_HASH_DELETE((HV *)SvRV(self), readfrom->key, readfrom->len, readfrom->hash, 0);
+            if (deleted != NULL)
+                CXSA_RPP_REPLACE_1_1(deleted);
+            else
+                CXSA_RPP_REPLACE_1_IMM(&PL_sv_undef);
+        }
+        return NORMAL;
+    }
+    return cxsa_deoptimize_entersub(aTHX);
+}
+
+PERL_STATIC_INLINE OP *
+cxah_entersub_const_impl(pTHX_ XSUBADDR_t expected_xsub, SV * const const_sv) {
+    SV * const sv = *PL_stack_sp;
+
+    if (LIKELY(sv && SvTYPE(sv) == SVt_PVCV && CvXSUB((CV *)sv) == expected_xsub)) {
+        CV * const cv = (CV *)sv;
+        const SSize_t items = (PL_stack_sp - 1) - (PL_stack_base + TOPMARK);
+
+        if (UNLIKELY(items != 1))
+            return cxsa_invoke_xsub(aTHX_ cv);
+
+        CXSA_CHECK_NOT_LVALUE();
+        (void)POPMARK;
+        CXSA_RPP_POP_CV();
+        if (GIMME_V == G_VOID)
+            CXSA_RPP_POP_1();
+        else
+            CXSA_RPP_REPLACE_1_IMM(const_sv);
         return NORMAL;
     }
     return cxsa_deoptimize_entersub(aTHX);
@@ -903,203 +1367,68 @@ cxah_entersub_defined_predicate(pTHX) {
 
 static OP *
 cxah_entersub_constant_true(pTHX) {
-    SV * const sv = *PL_stack_sp;
-
-    if (LIKELY(sv && SvTYPE(sv) == SVt_PVCV && CvXSUB((CV *)sv) == CXAH(constant_true))) {
-        CV * const cv = (CV *)sv;
-        const SSize_t items = (PL_stack_sp - 1) - (PL_stack_base + TOPMARK);
-
-        if (UNLIKELY(items != 1))
-            return cxsa_invoke_xsub(aTHX_ cv);
-
-        CXSA_CHECK_NOT_LVALUE();
-        (void)POPMARK;
-        CXSA_RPP_POP_CV();
-        CXSA_RPP_REPLACE_1_IMM(&PL_sv_yes);
-        return NORMAL;
-    }
-    return cxsa_deoptimize_entersub(aTHX);
+    return cxah_entersub_const_impl(aTHX_ CXAH(constant_true), &PL_sv_yes);
 }
 
 static OP *
 cxah_entersub_constant_false(pTHX) {
-    SV * const sv = *PL_stack_sp;
-
-    if (LIKELY(sv && SvTYPE(sv) == SVt_PVCV && CvXSUB((CV *)sv) == CXAH(constant_false))) {
-        CV * const cv = (CV *)sv;
-        const SSize_t items = (PL_stack_sp - 1) - (PL_stack_base + TOPMARK);
-
-        if (UNLIKELY(items != 1))
-            return cxsa_invoke_xsub(aTHX_ cv);
-
-        CXSA_CHECK_NOT_LVALUE();
-        (void)POPMARK;
-        CXSA_RPP_POP_CV();
-        CXSA_RPP_REPLACE_1_IMM(&PL_sv_no);
-        return NORMAL;
-    }
-    return cxsa_deoptimize_entersub(aTHX);
+    return cxah_entersub_const_impl(aTHX_ CXAH(constant_false), &PL_sv_no);
 }
 
-static OP *
-cxaa_entersub_getter(pTHX) {
+PERL_STATIC_INLINE OP *
+cxaa_entersub_rw_impl(pTHX_ XSUBADDR_t expected_xsub,
+                      int allow_read, int allow_write,
+                      int is_chained, int is_weak, int is_lvalue)
+{
     SV * const sv = *PL_stack_sp;
 
-    if (LIKELY(sv && SvTYPE(sv) == SVt_PVCV && CvXSUB((CV *)sv) == CXAA(getter))) {
+    if (LIKELY(sv && SvTYPE(sv) == SVt_PVCV && CvXSUB((CV *)sv) == expected_xsub)) {
         CV * const cv = (CV *)sv;
         const SSize_t items = (PL_stack_sp - 1) - (PL_stack_base + TOPMARK);
-        I32 index;
-        SV *self;
-        SV **svp;
 
-        if (UNLIKELY(items != 1))
-            return cxsa_invoke_xsub(aTHX_ cv);
-
-        CXSA_CHECK_NOT_LVALUE();
-        index = CvXSUBANY(cv).any_i32;
-        (void)POPMARK;
-        CXSA_RPP_POP_CV();
-        self = *PL_stack_sp;
-        CXA_CHECK_ARRAY(self);
-        svp = cxsa_array_fetch_fast(aTHX_ (AV *)SvRV(self), index);
-        if (LIKELY(svp != NULL))
-            CXSA_RPP_REPLACE_1_1(*svp);
-        else
-            CXSA_RPP_REPLACE_1_IMM(&PL_sv_undef);
-        return NORMAL;
-    }
-    return cxsa_deoptimize_entersub(aTHX);
-}
-
-static OP *
-cxaa_entersub_lvalue_accessor(pTHX) {
-    SV * const sv = *PL_stack_sp;
-
-    if (LIKELY(sv && SvTYPE(sv) == SVt_PVCV && CvXSUB((CV *)sv) == CXAA(lvalue_accessor))) {
-        CV * const cv = (CV *)sv;
-        const SSize_t items = (PL_stack_sp - 1) - (PL_stack_base + TOPMARK);
-        I32 index;
-        SV *self;
-        SV **svp;
-
-        if (UNLIKELY(items != 1))
-            return cxsa_invoke_xsub(aTHX_ cv);
-
-        index = CvXSUBANY(cv).any_i32;
-        (void)POPMARK;
-        CXSA_RPP_POP_CV();
-        self = *PL_stack_sp;
-        CXA_CHECK_ARRAY(self);
-        svp = cxsa_array_fetch_lvalue_fast(aTHX_ (AV *)SvRV(self), index);
-        if (LIKELY(svp != NULL))
-            CXSA_RPP_REPLACE_1_1(*svp);
-        else
-            CXSA_RPP_REPLACE_1_IMM(&PL_sv_undef);
-        return NORMAL;
-    }
-    return cxsa_deoptimize_entersub(aTHX);
-}
-
-static OP *
-cxaa_entersub_setter(pTHX) {
-    SV * const sv = *PL_stack_sp;
-
-    if (LIKELY(sv && SvTYPE(sv) == SVt_PVCV && CvXSUB((CV *)sv) == CXAA(setter))) {
-        CV * const cv = (CV *)sv;
-        const SSize_t items = (PL_stack_sp - 1) - (PL_stack_base + TOPMARK);
-        I32 index;
-        SV *newvalue;
-        SV *self;
-
-        if (UNLIKELY(items != 2))
-            return cxsa_invoke_xsub(aTHX_ cv);
-
-        CXSA_CHECK_NOT_LVALUE();
-        index = CvXSUBANY(cv).any_i32;
-        (void)POPMARK;
-        CXSA_RPP_POP_CV();
-        newvalue = *PL_stack_sp;
-        self = PL_stack_sp[-1];
-        CXA_CHECK_ARRAY(self);
-        CXSA_ARRAY_STORE((AV *)SvRV(self), index, newvalue);
-        if (GIMME_V == G_VOID)
-            CXSA_RPP_POP_2();
-        else
-            CXSA_RPP_REPLACE_2_1(newvalue);
-        return NORMAL;
-    }
-    return cxsa_deoptimize_entersub(aTHX);
-}
-
-static OP *
-cxaa_entersub_chained_setter(pTHX) {
-    SV * const sv = *PL_stack_sp;
-
-    if (LIKELY(sv && SvTYPE(sv) == SVt_PVCV && CvXSUB((CV *)sv) == CXAA(chained_setter))) {
-        CV * const cv = (CV *)sv;
-        const SSize_t items = (PL_stack_sp - 1) - (PL_stack_base + TOPMARK);
-        I32 index;
-        SV *newvalue;
-        SV *self;
-
-        if (UNLIKELY(items != 2))
-            return cxsa_invoke_xsub(aTHX_ cv);
-
-        CXSA_CHECK_NOT_LVALUE();
-        index = CvXSUBANY(cv).any_i32;
-        (void)POPMARK;
-        CXSA_RPP_POP_CV();
-        newvalue = *PL_stack_sp;
-        self = PL_stack_sp[-1];
-        CXA_CHECK_ARRAY(self);
-        CXSA_ARRAY_STORE((AV *)SvRV(self), index, newvalue);
-        if (GIMME_V == G_VOID)
-            CXSA_RPP_POP_2();
-        else
-            CXSA_RPP_REPLACE_2_1(self);
-        return NORMAL;
-    }
-    return cxsa_deoptimize_entersub(aTHX);
-}
-
-static OP *
-cxaa_entersub_accessor(pTHX) {
-    SV * const sv = *PL_stack_sp;
-
-    if (LIKELY(sv && SvTYPE(sv) == SVt_PVCV && CvXSUB((CV *)sv) == CXAA(accessor))) {
-        CV * const cv = (CV *)sv;
-        const SSize_t items = (PL_stack_sp - 1) - (PL_stack_base + TOPMARK);
-        const I32 index = CvXSUBANY(cv).any_i32;
-
-        if (LIKELY(items == 1)) {
+        if (allow_read && LIKELY(items == 1)) {
+            const I32 index = CvXSUBANY(cv).any_i32;
             SV *self;
             SV **svp;
-            CXSA_CHECK_NOT_LVALUE();
+            if (!is_lvalue)
+                CXSA_CHECK_NOT_LVALUE();
             (void)POPMARK;
             CXSA_RPP_POP_CV();
             self = *PL_stack_sp;
             CXA_CHECK_ARRAY(self);
-            svp = cxsa_array_fetch_fast(aTHX_ (AV *)SvRV(self), index);
-            if (LIKELY(svp != NULL))
+            svp = is_lvalue
+                ? cxsa_array_fetch_lvalue_fast(aTHX_ (AV *)SvRV(self), index)
+                : cxsa_array_fetch_fast(aTHX_ (AV *)SvRV(self), index);
+            if (!is_lvalue && GIMME_V == G_VOID) {
+                CXSA_RPP_POP_1();
+            }
+            else if (LIKELY(svp != NULL)) {
                 CXSA_RPP_REPLACE_1_1(*svp);
-            else
+            }
+            else {
                 CXSA_RPP_REPLACE_1_IMM(&PL_sv_undef);
+            }
             return NORMAL;
         }
-        else if (LIKELY(items == 2)) {
+        if (allow_write && LIKELY(items == 2)) {
+            const I32 index = CvXSUBANY(cv).any_i32;
             SV *newvalue;
             SV *self;
+            SV *out_sv = NULL;
             CXSA_CHECK_NOT_LVALUE();
             (void)POPMARK;
             CXSA_RPP_POP_CV();
             newvalue = *PL_stack_sp;
             self = PL_stack_sp[-1];
             CXA_CHECK_ARRAY(self);
-            CXSA_ARRAY_STORE((AV *)SvRV(self), index, newvalue);
+            if (is_weak)
+                out_sv = cxsa_array_store_weak(aTHX_ (AV *)SvRV(self), index, newvalue);
+            else
+                CXSA_ARRAY_STORE((AV *)SvRV(self), index, newvalue);
             if (GIMME_V == G_VOID)
                 CXSA_RPP_POP_2();
             else
-                CXSA_RPP_REPLACE_2_1(newvalue);
+                CXSA_RPP_REPLACE_2_1(is_chained ? self : (is_weak ? out_sv : newvalue));
             return NORMAL;
         }
         return cxsa_invoke_xsub(aTHX_ cv);
@@ -1107,50 +1436,87 @@ cxaa_entersub_accessor(pTHX) {
     return cxsa_deoptimize_entersub(aTHX);
 }
 
-static OP *
-cxaa_entersub_chained_accessor(pTHX) {
+#define CXAA_DEFINE_RW_ENTERSUB(name, r, w, ch, wk, lv)                \
+static OP * cxaa_entersub_ ## name(pTHX) {                             \
+    return cxaa_entersub_rw_impl(aTHX_ CXAA(name), r, w, ch, wk, lv);  \
+}
+
+CXAA_DEFINE_RW_ENTERSUB(getter,                1, 0, 0, 0, 0)
+CXAA_DEFINE_RW_ENTERSUB(lvalue_accessor,       1, 0, 0, 0, 1)
+CXAA_DEFINE_RW_ENTERSUB(setter,                0, 1, 0, 0, 0)
+CXAA_DEFINE_RW_ENTERSUB(chained_setter,        0, 1, 1, 0, 0)
+CXAA_DEFINE_RW_ENTERSUB(accessor,              1, 1, 0, 0, 0)
+CXAA_DEFINE_RW_ENTERSUB(chained_accessor,      1, 1, 1, 0, 0)
+CXAA_DEFINE_RW_ENTERSUB(weak_setter,           0, 1, 0, 1, 0)
+CXAA_DEFINE_RW_ENTERSUB(weak_chained_setter,   0, 1, 1, 1, 0)
+CXAA_DEFINE_RW_ENTERSUB(weak_accessor,         1, 1, 0, 1, 0)
+CXAA_DEFINE_RW_ENTERSUB(weak_chained_accessor, 1, 1, 1, 1, 0)
+
+PERL_STATIC_INLINE OP *
+cxaa_entersub_lazy_impl(pTHX_ XSUBADDR_t expected_xsub,
+                        int allow_write, int is_chained, int is_weak)
+{
     SV * const sv = *PL_stack_sp;
 
-    if (LIKELY(sv && SvTYPE(sv) == SVt_PVCV && CvXSUB((CV *)sv) == CXAA(chained_accessor))) {
+    if (LIKELY(sv && SvTYPE(sv) == SVt_PVCV && CvXSUB((CV *)sv) == expected_xsub)) {
         CV * const cv = (CV *)sv;
         const SSize_t items = (PL_stack_sp - 1) - (PL_stack_base + TOPMARK);
-        const I32 index = CvXSUBANY(cv).any_i32;
 
         if (LIKELY(items == 1)) {
             SV *self;
-            SV **svp;
             CXSA_CHECK_NOT_LVALUE();
-            (void)POPMARK;
-            CXSA_RPP_POP_CV();
-            self = *PL_stack_sp;
-            CXA_CHECK_ARRAY(self);
-            svp = cxsa_array_fetch_fast(aTHX_ (AV *)SvRV(self), index);
-            if (LIKELY(svp != NULL))
-                CXSA_RPP_REPLACE_1_1(*svp);
-            else
-                CXSA_RPP_REPLACE_1_IMM(&PL_sv_undef);
-            return NORMAL;
+            self = PL_stack_sp[-1];
+            if (LIKELY(self && SvROK(self) && SvTYPE(SvRV(self)) == SVt_PVAV
+                       && !SvRMAGICAL(SvRV(self)))) {
+                const I32 index = CvXSUBANY(cv).any_i32;
+                SV ** const svp = cxsa_array_fetch_if_exists_fast(aTHX_ (AV *)SvRV(self), index);
+                if (LIKELY(svp != NULL)) {
+                    (void)POPMARK;
+                    CXSA_RPP_POP_CV();
+                    if (GIMME_V == G_VOID)
+                        CXSA_RPP_POP_1();
+                    else
+                        CXSA_RPP_REPLACE_1_1(*svp);
+                    return NORMAL;
+                }
+            }
         }
-        else if (LIKELY(items == 2)) {
+        else if (allow_write && LIKELY(items == 2)) {
+            const I32 index = CvXSUBANY(cv).any_i32;
             SV *newvalue;
             SV *self;
+            SV *out_sv = NULL;
             CXSA_CHECK_NOT_LVALUE();
             (void)POPMARK;
             CXSA_RPP_POP_CV();
             newvalue = *PL_stack_sp;
             self = PL_stack_sp[-1];
             CXA_CHECK_ARRAY(self);
-            CXSA_ARRAY_STORE((AV *)SvRV(self), index, newvalue);
+            if (is_weak)
+                out_sv = cxsa_array_store_weak(aTHX_ (AV *)SvRV(self), index, newvalue);
+            else
+                CXSA_ARRAY_STORE((AV *)SvRV(self), index, newvalue);
             if (GIMME_V == G_VOID)
                 CXSA_RPP_POP_2();
             else
-                CXSA_RPP_REPLACE_2_1(self);
+                CXSA_RPP_REPLACE_2_1(is_chained ? self : (is_weak ? out_sv : newvalue));
             return NORMAL;
         }
         return cxsa_invoke_xsub(aTHX_ cv);
     }
     return cxsa_deoptimize_entersub(aTHX);
 }
+
+#define CXAA_DEFINE_LAZY_ENTERSUB(name, w, ch, wk)                \
+static OP * cxaa_entersub_ ## name(pTHX) {                        \
+    return cxaa_entersub_lazy_impl(aTHX_ CXAA(name), w, ch, wk);  \
+}
+
+CXAA_DEFINE_LAZY_ENTERSUB(lazy_getter,                0, 0, 0)
+CXAA_DEFINE_LAZY_ENTERSUB(lazy_accessor,              1, 0, 0)
+CXAA_DEFINE_LAZY_ENTERSUB(lazy_chained_accessor,      1, 1, 0)
+CXAA_DEFINE_LAZY_ENTERSUB(lazy_weak_accessor,         1, 0, 1)
+CXAA_DEFINE_LAZY_ENTERSUB(lazy_weak_chained_accessor, 1, 1, 1)
 
 static OP *
 cxaa_entersub_predicate(pTHX) {
@@ -1173,15 +1539,52 @@ cxaa_entersub_predicate(pTHX) {
         self = *PL_stack_sp;
         CXA_CHECK_ARRAY(self);
         svp = cxsa_array_fetch_fast(aTHX_ (AV *)SvRV(self), index);
-        if (svp != NULL) {
-            SV * const val = *svp;
-            SvGETMAGIC(val);
-            if (SvOK(val)) {
-                CXSA_RPP_REPLACE_1_IMM(&PL_sv_yes);
-                return NORMAL;
-            }
+        if (GIMME_V == G_VOID) {
+            if (svp != NULL)
+                (void)cxsa_sv_is_defined(aTHX_ *svp);
+            CXSA_RPP_POP_1();
+            return NORMAL;
+        }
+        if (svp != NULL && cxsa_sv_is_defined(aTHX_ *svp)) {
+            CXSA_RPP_REPLACE_1_IMM(&PL_sv_yes);
+            return NORMAL;
         }
         CXSA_RPP_REPLACE_1_IMM(&PL_sv_no);
+        return NORMAL;
+    }
+    return cxsa_deoptimize_entersub(aTHX);
+}
+
+static OP *
+cxaa_entersub_clearer(pTHX) {
+    SV * const sv = *PL_stack_sp;
+
+    if (LIKELY(sv && SvTYPE(sv) == SVt_PVCV && CvXSUB((CV *)sv) == CXAA(clearer))) {
+        CV * const cv = (CV *)sv;
+        const SSize_t items = (PL_stack_sp - 1) - (PL_stack_base + TOPMARK);
+        I32 index;
+        SV *self;
+
+        if (UNLIKELY(items != 1))
+            return cxsa_invoke_xsub(aTHX_ cv);
+
+        CXSA_CHECK_NOT_LVALUE();
+        index = CvXSUBANY(cv).any_i32;
+        (void)POPMARK;
+        CXSA_RPP_POP_CV();
+        self = *PL_stack_sp;
+        CXA_CHECK_ARRAY(self);
+        if (GIMME_V == G_VOID) {
+            (void)av_delete((AV *)SvRV(self), index, G_DISCARD);
+            CXSA_RPP_POP_1();
+        }
+        else {
+            SV * const deleted = av_delete((AV *)SvRV(self), index, 0);
+            if (deleted != NULL)
+                CXSA_RPP_REPLACE_1_1(deleted);
+            else
+                CXSA_RPP_REPLACE_1_IMM(&PL_sv_undef);
+        }
         return NORMAL;
     }
     return cxsa_deoptimize_entersub(aTHX);
@@ -1197,21 +1600,8 @@ BOOT:
 CXA_DEFAULT_ENTERSUB = PL_ppaddr[OP_ENTERSUB];
 #endif
 #ifdef USE_ITHREADS
-_init_cxsa_lock(aTHX_ &CXSAccessor_lock); /* cf. cxsa_locking.h */
+cxsa_init_lock_once(aTHX); /* cf. cxsa_locking.h */
 #endif /* USE_ITHREADS */
-/*
- * testing the hashtable implementation...
- */
-/*
-{
-  HashTable* tb = CXSA_HashTable_new(16, 0.9);
-  CXSA_HashTable_store(tb, "test", 4, 12);
-  CXSA_HashTable_store(tb, "test5", 5, 199);
-  warn("12==%u\n", CXSA_HashTable_fetch(tb, "test", 4));
-  warn("199==%u\n", CXSA_HashTable_fetch(tb, "test5", 5));
-  warn("0==%u\n", CXSA_HashTable_fetch(tb, "test123", 7));
-}
-*/
 
 void
 __entersub_optimized__()

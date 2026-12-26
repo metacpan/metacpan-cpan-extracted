@@ -1,5 +1,8 @@
 Revision history for Video-Frames
 
+0.07    2026-12-26
+        - Tests pass on a perl built with quadmath and on one built with no taint support
+
 0.06    2026-12-13
         - Tests take the reason Windows gives for a directory that is opened
 

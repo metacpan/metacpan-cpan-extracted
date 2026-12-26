@@ -13,11 +13,11 @@ Net::Firewall::BlockerHelper::backends::aws_wafv2 - AWS WAFv2 IP set backend via
 
 =head1 VERSION
 
-Version 0.2.0
+Version 0.2.1
 
 =cut
 
-our $VERSION = '0.2.0';
+our $VERSION = '0.2.1';
 
 =head1 SYNOPSIS
 
@@ -498,8 +498,13 @@ sub _update_command {
 # which AWS will reject, so a parse failure surfaces as the update failing
 # rather than as a silent write of the wrong thing.
 #
-# Nothing here dies. A failure of either command sets the error to the passed
-# code, sets errorString with the command and its output, and warns.
+# The ban and unban paths change the internal ban list before the command
+# runs, since the command is built from that list. They pass a rollback that
+# undoes the change if the command fails. Without it a retry would find the
+# list already as wanted and report success without running anything.
+#
+# The rollback runs before warn, as errors are fatal by default and nothing
+# after warn would execute.
 #
 # Args:
 #
@@ -518,6 +523,12 @@ sub _update_command {
 #                  outside testing mode, but still expected to be a valid
 #                  arrayref.
 #
+#     rollback   - Optional coderef, called with no arguments if and only if
+#                  the command fails, before the error is raised. Expected to
+#                  undo whatever change was made to the ban list in
+#                  anticipation of the command succeeding. Omitted by callers
+#                  that have nothing to undo.
+#
 # Returns nothing, on success and on failure alike. The caller checks the
 # error state rather than a return value.
 #
@@ -534,7 +545,7 @@ sub _update_command {
 #     aws wafv2 get-ip-set --scope REGIONAL --name blocklist-v4 --id a1b2c3d4-...
 #     aws wafv2 update-ip-set --scope REGIONAL --name blocklist-v4 --id a1b2c3d4-... --addresses 10.0.0.1/32 --lock-token <lock-token>
 sub _apply_family {
-	my ( $self, $fam, $error_flag, $acc ) = @_;
+	my ( $self, $fam, $error_flag, $acc, $rollback ) = @_;
 
 	my ( $name, $id ) = $self->_conf_for_family($fam);
 	my $addresses = $self->_render_family($fam);
@@ -547,6 +558,8 @@ sub _apply_family {
 
 	my $get_out = `$get 2>&1`;
 	if ( $? != 0 ) {
+		# errors are fatal, so any state rollback has to happen before warn
+		$rollback->() if ( defined($rollback) );
 		$self->{error}       = $error_flag;
 		$self->{errorString} = 'command "' . $get . '" failed... ' . $get_out;
 		$self->warn;
@@ -559,6 +572,8 @@ sub _apply_family {
 	my $update     = $self->_update_command( $name, $id, $addresses, $token );
 	my $update_out = `$update 2>&1`;
 	if ( $? != 0 ) {
+		# errors are fatal, so any state rollback has to happen before warn
+		$rollback->() if ( defined($rollback) );
 		$self->{error}       = $error_flag;
 		$self->{errorString} = 'command "' . $update . '" failed... ' . $update_out;
 		$self->warn;
@@ -676,7 +691,7 @@ sub ban {
 	$self->{banned}{ $opts{ban} } = 1;
 
 	my @commands;
-	$self->_apply_family( $fam, 13, \@commands );
+	$self->_apply_family( $fam, 13, \@commands, sub { delete( $self->{banned}{ $opts{ban} } ) } );
 	if ( $self->{testing} ) {
 		$self->{frontend_obj}->{test_data} = \@commands;
 	}
@@ -738,7 +753,7 @@ sub unban {
 	delete( $self->{banned}{ $opts{ban} } );
 
 	my @commands;
-	$self->_apply_family( $fam, 14, \@commands );
+	$self->_apply_family( $fam, 14, \@commands, sub { $self->{banned}{ $opts{ban} } = 1 } );
 	if ( $self->{testing} ) {
 		$self->{frontend_obj}->{test_data} = \@commands;
 	}
@@ -807,7 +822,7 @@ sub ban_cidr {
 	$self->{banned_cidr}{ $opts{ban} } = 1;
 
 	my @commands;
-	$self->_apply_family( $fam, 31, \@commands );
+	$self->_apply_family( $fam, 31, \@commands, sub { delete( $self->{banned_cidr}{ $opts{ban} } ) } );
 	if ( $self->{testing} ) {
 		$self->{frontend_obj}->{test_data} = \@commands;
 	}
@@ -868,7 +883,7 @@ sub unban_cidr {
 	delete( $self->{banned_cidr}{ $opts{ban} } );
 
 	my @commands;
-	$self->_apply_family( $fam, 32, \@commands );
+	$self->_apply_family( $fam, 32, \@commands, sub { $self->{banned_cidr}{ $opts{ban} } = 1 } );
 	if ( $self->{testing} ) {
 		$self->{frontend_obj}->{test_data} = \@commands;
 	}
@@ -968,18 +983,15 @@ sub teardown {
 
 	# render updates against an empty ban set without disturbing the retained
 	# lists; both single IPs and CIDR ranges live in the same IP sets
-	my %saved      = %{ $self->{banned} };
-	my %saved_cidr = %{ $self->{banned_cidr} };
-	$self->{banned}      = {};
-	$self->{banned_cidr} = {};
+	#
+	# local so that they come back on a failure, which dies, as well
+	local $self->{banned}      = {};
+	local $self->{banned_cidr} = {};
 
 	my @commands;
 	foreach my $fam ( $self->_configured_families ) {
 		$self->_apply_family( $fam, 17, \@commands );
 	}
-
-	$self->{banned}      = \%saved;
-	$self->{banned_cidr} = \%saved_cidr;
 
 	if ( $self->{testing} ) {
 		$self->{frontend_obj}->{test_data} = \@commands;
@@ -1057,16 +1069,21 @@ sub flush {
 	}
 
 	# the IP sets are emptied at once, dropping both single IPs and CIDR ranges
-	$self->{banned}      = {};
-	$self->{banned_cidr} = {};
-
 	my @commands;
-	foreach my $fam ( $self->_configured_families ) {
-		$self->_apply_family( $fam, 25, \@commands );
+	{
+		# local so that a failure, which dies, leaves the ban list as it was
+		local $self->{banned}      = {};
+		local $self->{banned_cidr} = {};
+		foreach my $fam ( $self->_configured_families ) {
+			$self->_apply_family( $fam, 25, \@commands );
+		}
 	}
 	if ( $self->{testing} ) {
 		$self->{frontend_obj}->{test_data} = \@commands;
 	}
+
+	$self->{banned}      = {};
+	$self->{banned_cidr} = {};
 } ## end sub flush
 
 =head1 ERROR CODES / FLAGS

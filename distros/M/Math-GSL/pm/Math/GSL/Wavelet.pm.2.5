@@ -275,6 +275,8 @@ tie %__gsl_wavelet_bspline_centered_hash,"Math::GSL::Wavelet::gsl_wavelet_type",
 $gsl_wavelet_bspline_centered= \%__gsl_wavelet_bspline_centered_hash;
 bless $gsl_wavelet_bspline_centered, Math::GSL::Wavelet::gsl_wavelet_type;
 
+use Math::GSL::DLL;
+
 
 @EXPORT_OK = qw/
     gsl_wavelet_alloc

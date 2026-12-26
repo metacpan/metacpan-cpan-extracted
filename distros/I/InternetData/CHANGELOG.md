@@ -2,6 +2,22 @@
 
 What each release changed for you, newest first. Each line is a commit's summary, linked to its full description and diff. Releases before 1.6.1 are described by their release commits.
 
+## 2.5.0 - 2026-12-26
+
+### Features
+
+- Spec 2026.12.25: a place's region, and how precise its point is ([`4cad201`](https://github.com/internetdata/sdk-perl/commit/4cad20146ddcdc533365c7fc372de3738896a493))
+
+### Fixes
+
+- Refuse a base URL with an @ in its query or fragment too ([`40f898d`](https://github.com/internetdata/sdk-perl/commit/40f898d857eac1424cd47aed187b82357eee6f23))
+- Refuse a base URL whose login holds an unescaped @, /, ? or # ([`8e7b52d`](https://github.com/internetdata/sdk-perl/commit/8e7b52d0e6ba6162026369c155426da14ff86620))
+- A dump of the client shows neither the API key nor a base URL's login ([`904efa0`](https://github.com/internetdata/sdk-perl/commit/904efa02da6394d603c60475ce2258f252063e4c))
+- Lookup: a null anywhere but a place's coordinates is a server_error ([`a5e5009`](https://github.com/internetdata/sdk-perl/commit/a5e5009da183e4b13f8ebab61da24d648ecc674d))
+- Batch: an entry holding a NUL no longer reads another address's cached answer ([`7c21715`](https://github.com/internetdata/sdk-perl/commit/7c21715cc91f2e25408e7b37dafa5c35226ced81))
+- lookup: the refusal of text that is no IP address no longer repeats it ([`67958be`](https://github.com/internetdata/sdk-perl/commit/67958be60681a41f0ac48036190bd5df7eedbbf4))
+- is_bogon: text holding a NUL is no address ([`6d93d7e`](https://github.com/internetdata/sdk-perl/commit/6d93d7e2e7503cf9a9e0735626b6ca6a1871a2f2))
+
 ## 2.4.5 - 2026-12-25
 
 ### Fixes

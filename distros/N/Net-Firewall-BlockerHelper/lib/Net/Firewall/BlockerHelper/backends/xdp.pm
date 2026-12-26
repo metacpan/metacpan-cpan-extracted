@@ -13,11 +13,11 @@ Net::Firewall::BlockerHelper::backends::xdp - XDP/eBPF backend for Net::Firewall
 
 =head1 VERSION
 
-Version 0.2.0
+Version 0.2.1
 
 =cut
 
-our $VERSION = '0.2.0';
+our $VERSION = '0.2.1';
 
 =head1 SYNOPSIS
 
@@ -672,23 +672,32 @@ sub flush {
 		return;
 	}
 
-	my @commands;
+	my @removals;
 	foreach my $item ( keys( %{ $self->{banned} } ) ) {
-		push( @commands,
-			$self->{options}{xdp_filter_cmd} . ' ip ' . $item . ' -m ' . $self->{options}{mode} . ' -r' );
+		push(
+			@removals,
+			{
+				list    => 'banned',
+				item    => $item,
+				command => $self->{options}{xdp_filter_cmd} . ' ip ' . $item . ' -m ' . $self->{options}{mode} . ' -r',
+			}
+		);
 	}
 
 	if ( $self->{testing} ) {
-		$self->{frontend_obj}->{test_data} = \@commands;
+		$self->{frontend_obj}->{test_data} = [ map { $_->{command} } @removals ];
 	} else {
-		foreach my $command (@commands) {
-			my $output = `$command 2>&1`;
+		foreach my $removal (@removals) {
+			my $command = $removal->{command};
+			my $output  = `$command 2>&1`;
 			if ( $? != 0 ) {
 				$self->{error}       = 25;
 				$self->{errorString} = 'Flush failed... command "' . $command . '" resulted in... ' . $output;
 				$self->warn;
 			}
-		}
+			# dropped as it goes, so a flush failing part way through can be run again
+			delete( $self->{ $removal->{list} }{ $removal->{item} } );
+		} ## end foreach my $removal (@removals)
 	}
 
 	$self->{banned} = {};

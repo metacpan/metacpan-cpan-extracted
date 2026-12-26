@@ -19,7 +19,13 @@ use Image::Pixels qw(decode encode);
 
 eval { alarm 300 };
 
-sub said { my ($code, @given) = @_; my $got; return eval { $got = $code->(@given); 1 } ? $got : "died: $@" =~ s/ at \S+ line \d+\.\n\z//r }
+sub said {
+    my ($code, @given) = @_;
+    my $got;
+    return $got if eval { $got = $code->(@given); 1 };
+    (my $why = "died: $@") =~ s/ at \S+ line \d+\.\n\z//;
+    return $why;
+}
 
 my $block   = "II\x2A\x00" . pack('V v', 8, 1) . pack('v v V v v', 0x0112, 3, 1, 6, 0) . pack('V', 0);
 my $profile = pack('N', 132) . ("\0" x 12) . 'RGB XYZ ' . ("\0" x 12) . 'acsp' . ("\0" x 88) . pack('N', 0);
@@ -115,9 +121,13 @@ isnt($want, encode(\%dot, format => 'png'), 'a picture of two pixels that says a
     tie my $whole, 'Image::Pixels::CountedScalar', \%plain, \%seen, 'meta';
     is(encode(\%dot, format => 'png', meta => $whole), $want, 'a meta that is itself a tied scalar is fetched');
     is_deeply(\%seen, { meta => 1 }, 'once');
-    tie my $list, 'Image::Pixels::CountedScalar', \@pieces, \%seen, 'text';
+    # The scalar is tied where it stands in the hash, so that the fetch
+    # counted is the writer's own. One copied into a new hash is fetched by
+    # perl as it is copied, and by perl 5.18 and 5.20 twice.
+    my %listed = %plain;
+    tie $listed{text}, 'Image::Pixels::CountedScalar', \@pieces, \%seen, 'text';
     %seen = ();
-    is(encode(\%dot, format => 'png', meta => { %plain, text => $list }), $want, 'and so is text that is one');
+    is(encode(\%dot, format => 'png', meta => \%listed), $want, 'and so is text that is one');
     is_deeply(\%seen, { text => 1 }, 'once');
 }
 

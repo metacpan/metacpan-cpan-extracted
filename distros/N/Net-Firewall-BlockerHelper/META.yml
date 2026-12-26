@@ -19,15 +19,15 @@ no_index:
     - t
     - inc
 recommends:
-  JSON: '0'
   LWP::Protocol::https: '0'
   LWP::UserAgent: '0'
 requires:
   Error::Helper: v2.0.0
+  JSON::MaybeXS: '0'
   Regexp::IPv4: '0'
   Regexp::IPv6: '0'
   perl: '5.006'
 resources:
   repository: https://github.com/LilithSec/Net-Firewall-BlockerHelper.git
-version: v0.2.0
+version: v0.3.0
 x_serialization_backend: 'CPAN::Meta::YAML version 0.020'

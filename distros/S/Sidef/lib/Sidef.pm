@@ -3,13 +3,14 @@ package Sidef {
     use utf8;
     use 5.016;
 
-    our $VERSION = '26.09';
+    our $VERSION = '26.12';
 
     our $SPACES      = 0;    # the current number of indentation spaces
     our $SPACES_INCR = 4;    # the number of indentation spaces
 
     our %INCLUDED;           # will keep track of included modules
     our %EVALS;              # will contain info required for eval()
+    our @HISTORY;            # the results of the evaluated lines (interactive mode): #1, #2, ...
 
     use constant {
                   UPDATE_SEC   => 5 * 60 * 60,         # 5 hours
@@ -42,6 +43,11 @@ package Sidef {
         my ($self, $code) = @_;
 
         local %INCLUDED;
+
+        # A string that is not flagged as UTF-8 is faster to parse (the offsets of the
+        # regular expression matches are byte offsets). This is done only when the code
+        # contains no wide characters (the characters are not changed).
+        utf8::downgrade($code, 1);
 
         $self->{parser} //= Sidef::Parser->new(
                                                opt         => $self->{opt},
@@ -91,6 +97,7 @@ package Sidef {
         my ($self, $code) = @_;
         local $Sidef::PARSER   = $self->{parser};
         local $Sidef::DEPARSER = $self->{Perl}{deparser};
+        utf8::upgrade($code);
         eval($code);
     }
 
@@ -98,14 +105,17 @@ package Sidef {
         my ($self) = @_;
 
         $self->{sidef_config_dir} //= $ENV{SIDEF_CONFIG_DIR}
+          || (
+                ($^O eq 'MSWin32' and ($ENV{APPDATA} || $ENV{LOCALAPPDATA})) ? File::Spec->catdir(($ENV{APPDATA} || $ENV{LOCALAPPDATA}), 'sidef')
+              : ()
+             )
           || File::Spec->catdir(
                                 $ENV{XDG_CONFIG_DIR}
                                   || (
                                          $ENV{HOME}
                                       || $ENV{LOGDIR}
                                       || (
-                                          $^O eq 'MSWin32'
-                                          ? '\Local Settings\Application Data'
+                                          $^O eq 'MSWin32' ? '\Local Settings\Application Data'
                                           : eval { ((getpwuid($<))[7] || `echo -n ~`) }
                                          )
                                       || File::Spec->curdir()
@@ -150,7 +160,13 @@ package Sidef {
 
     sub _init_db {
         my ($self, $hash, $db_file) = @_;
-        dbmopen(%$hash, $db_file, 0640);
+
+        if (not dbmopen(%$hash, $db_file, 0640)) {
+            warn "[WARNING] Can't open the cache database <<$db_file>>: $!\n";
+            warn "[WARNING] The compiled code won't be cached on the disk.\n";
+        }
+
+        return;
     }
 
     sub _init_time_db {
@@ -193,8 +209,32 @@ package Sidef {
             my $compressed_code = $self->{$lang}{_code_hash}{$md5};
 
             state $_x = require IO::Uncompress::RawInflate;
-            IO::Uncompress::RawInflate::rawinflate(\$compressed_code => \my $decompressed_code)
-              or die "rawinflate failed: $IO::Uncompress::RawInflate::RawInflateError";
+
+            my $decompressed_code;
+
+            # The entries have a header with a checksum, which is used for detecting corrupted data
+            # (the entries without a header were created by older versions and they are not verified)
+            my $valid = defined($compressed_code);
+
+            if ($valid and substr($compressed_code, 0, 3) eq "SC\x01") {
+                state $_md5 = require Digest::MD5;
+                my $checksum = substr($compressed_code, 3, 4);
+                $compressed_code = substr($compressed_code, 7);
+                $valid = (substr(Digest::MD5::md5($compressed_code), 0, 4) eq $checksum);
+            }
+
+            if (   not $valid
+                or not IO::Uncompress::RawInflate::rawinflate(\$compressed_code => \$decompressed_code)) {
+
+                # A corrupted entry in the cache: ignore it (the code will be compiled again)
+                warn "[WARNING] Ignoring a corrupted entry from the cache database ($md5): "
+                  . ($valid ? ($IO::Uncompress::RawInflate::RawInflateError || 'unknown error') : 'the checksum does not match') . "\n";
+
+                delete $self->{$lang}{_time_hash}{$md5};
+                delete $self->{$lang}{_code_hash}{$md5};
+
+                return;
+            }
 
             return Encode::decode_utf8($decompressed_code);
         }
@@ -228,10 +268,15 @@ package Sidef {
 
         state $_x = require IO::Compress::RawDeflate;
         IO::Compress::RawDeflate::rawdeflate(\$code => \my $compressed_code)
-          or die "rawdeflate failed: $IO::Compress::RawDeflate::RawDeflateError";
+          or do {
+            warn "[WARNING] Can't store the compiled code in the cache: $IO::Compress::RawDeflate::RawDeflateError\n";
+            return;
+          };
+
+        state $_md5 = require Digest::MD5;
 
         $self->{$lang}{_time_hash}{$md5} = time;
-        $self->{$lang}{_code_hash}{$md5} = $compressed_code;
+        $self->{$lang}{_code_hash}{$md5} = "SC\x01" . substr(Digest::MD5::md5($compressed_code), 0, 4) . $compressed_code;
     }
 
     sub compile_code {
@@ -308,6 +353,52 @@ package Sidef {
                                                 environment_name => $self->{environment_name} // '',);
 
         scalar $self->{$lang}{deparser}->deparse($ast);
+    }
+
+    # Compiles the AST of a line of the interactive mode (REPL) into Perl code.
+    #
+    # Unlike compile_code(), the deparser is kept between the lines, and all the top-level
+    # declarations are stored in the package of the session. This allows the next lines to reuse
+    # the functions and the classes that were defined before.
+    sub compile_interactive {
+        my ($self, $ast) = @_;
+
+        state $instances = 0;
+        $self->{environment_name} //= 'Sidef::Runtime::REPL' . ++$instances;
+
+        my $deparser = (
+            $self->{Perl}{deparser} //= do {
+                require Sidef::Deparse::Perl;
+                Sidef::Deparse::Perl->new(
+                                          opt              => $self->{opt},
+                                          environment_name => $self->{environment_name},
+                                          persistent       => 1,
+                                         );
+            }
+        );
+
+        my $checkpoint = $deparser->checkpoint;
+        my $code       = eval { $deparser->deparse($ast) };
+
+        if ($@) {
+            my $error = $@;
+            $deparser->rollback($checkpoint);
+            die $error;
+        }
+
+        $self->{checkpoint} = $checkpoint;
+        return "package $self->{environment_name} {$code}\n";
+    }
+
+    # Forgets what the last line has declared (called when the evaluation of the line has failed)
+    sub rollback_interactive {
+        my ($self) = @_;
+
+        if (my $checkpoint = delete $self->{checkpoint}) {
+            $self->{Perl}{deparser}->rollback($checkpoint);
+        }
+
+        return;
     }
 
     #

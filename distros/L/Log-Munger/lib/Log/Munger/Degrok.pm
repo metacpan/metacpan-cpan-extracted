@@ -1,9 +1,8 @@
 package Log::Munger::Degrok;
 
-use 5.006;
+use 5.010;
 use strict;
 use warnings;
-use Scalar::Util                qw(looks_like_number);
 use File::Slurp                 qw(read_file);
 use Hash::Merge                 ();
 use YAML::XS                    qw(Dump);
@@ -39,10 +38,14 @@ C<< (?<VAR>[% TEMPLATE %]) >>. This module does that rewrite.
 
 Only the delimiters change. The primitive names in F<base.yaml> deliberately track
 grok's, so a pattern that referenced C<%{IP}> before goes on referencing the same
-thing afterwards, and most patterns work straight after conversion. What the
-rewrite cannot fix is a capture name Perl will not accept, since grok is happy
-with names like C<src-ip> and Perl is not. Those come across unchanged and are
-caught later, either at load time or by L<Log::Munger::RulesTest>.
+thing afterwards, and most patterns work straight after conversion.
+
+Two things grok takes have no equivalent here, and a reference using either is left
+as it is. One is a capture name Perl will not accept, such as the ones in
+C<%{IP:src-ip}> and C<%{IP:[source][ip]}>. The other is a type after the name, as in
+C<%{NUMBER:bytes:int}>, which is what C<convert> in a rule file is for. The leftover
+C<%{...}> is caught later, at load time if a rule uses it and by
+L<Log::Munger::RulesTest> either way.
 
 =head1 METHODS
 
@@ -50,8 +53,9 @@ caught later, either at load time or by L<Log::Munger::RulesTest>.
 
 Rewrites the grok templating in a string and returns the result.
 
-Every C<%{...}> reference is rewritten, however many there are, and anything that
-is not one is left exactly as it was.
+Every C<%{TEMPLATE}> and C<%{TEMPLATE:VAR}> is rewritten, however many there are, and
+anything else is left exactly as it was. Both names have to be made up of letters,
+digits, and underscores.
 
     - string :: The string to convert. Required.
         Default :: undef
@@ -139,7 +143,7 @@ Turns a grok patterns file into the skeleton of a Log::Munger rule file.
 A grok patterns file is a list of C<NAME regexp> lines. Each one becomes a var:
 plain lines go under C<vars>, and lines that reference other patterns go under
 C<vars_templated> once they have been through L</string>. Comments and blank lines
-are dropped.
+are dropped, and any indentation is ignored.
 
 Naming what you already have as C<includes> is worth doing. Most grok patterns
 files start with their own copies of C<IP>, C<WORD>, C<HOSTNAME> and the rest, and
@@ -254,9 +258,13 @@ sub grok2rules {
 	# chomp before anything else so the regexp half of a line never carries its
 	# newline into the emitted YAML
 	chomp(@lines);
+	# an indented line would otherwise split into an empty name and the rest
+	foreach my $line (@lines) {
+		$line =~ s/^\s+//;
+	}
 	# drop comments and blank lines. A name with no regexp after it is kept so
 	# it hits the die below rather than vanishing silently
-	@lines = grep( !/^#/ && !/^\s*$/, @lines );
+	@lines = grep( !/^#/ && $_ ne '', @lines );
 
 	foreach my $line (@lines) {
 		my ( $var, $regexp ) = split( /[\ \t]+/, $line, 2 );

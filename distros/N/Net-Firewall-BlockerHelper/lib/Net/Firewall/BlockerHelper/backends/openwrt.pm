@@ -13,11 +13,11 @@ Net::Firewall::BlockerHelper::backends::openwrt - OpenWrt fw4 backend for Net::F
 
 =head1 VERSION
 
-Version 0.2.0
+Version 0.2.1
 
 =cut
 
-our $VERSION = '0.2.0';
+our $VERSION = '0.2.1';
 
 =head1 SYNOPSIS
 
@@ -85,7 +85,7 @@ Local mode requires C<uci>, C<fw4>, and C<nft> in the C<PATH> of a process
 with sufficient privileges.
 
 Remote mode requires C<uhttpd-mod-ubus> and C<rpcd-mod-file> on the router,
-L<LWP::UserAgent> and L<JSON> locally, and an rpcd ACL granting the
+L<LWP::UserAgent> and L<JSON::MaybeXS> locally, and an rpcd ACL granting the
 configured user the calls this makes. Nothing grants C<file> C<exec> by
 default, so without an ACL every C<nft> and C<fw4> call comes back as ubus
 permission denied. Drop the following in

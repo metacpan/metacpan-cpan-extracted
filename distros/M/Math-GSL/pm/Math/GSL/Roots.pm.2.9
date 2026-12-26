@@ -337,6 +337,8 @@ my %__gsl_root_fdfsolver_steffenson_hash;
 tie %__gsl_root_fdfsolver_steffenson_hash,"Math::GSL::Roots::gsl_root_fdfsolver_type", $Math::GSL::Rootsc::gsl_root_fdfsolver_steffenson;
 $gsl_root_fdfsolver_steffenson= \%__gsl_root_fdfsolver_steffenson_hash;
 bless $gsl_root_fdfsolver_steffenson, Math::GSL::Roots::gsl_root_fdfsolver_type;
+
+use Math::GSL::DLL;
  @EXPORT_OK = qw/
                gsl_root_fsolver_alloc
                gsl_root_fsolver_free

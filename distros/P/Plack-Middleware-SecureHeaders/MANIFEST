@@ -11,5 +11,7 @@ t/01_default_headers.t
 t/02_options.t
 t/03_content_type.t
 t/04_remove_header.t
+t/05_responses.t
+t/property.t
 META.yml
 MANIFEST

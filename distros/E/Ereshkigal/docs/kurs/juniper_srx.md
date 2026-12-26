@@ -55,9 +55,7 @@ address-set.)
   fatal error at kur startup. Scoping lives on the policy.
 - `enable_cidr` — supported; a banned range becomes its own address
   object (the `/` flattened to `-` in the object name) in the same
-  address-set. Needs Net::Firewall::BlockerHelper newer than 0.1.0's
-  2026-07-13 release, where CIDR object names were invalid Junos
-  identifiers.
+  address-set.
 - `prefix` — builds the default address-set name and per-IP object
   names.
 
@@ -105,8 +103,10 @@ idempotent, Junos being Junos).
   sitting. Give ops a heads-up that the ban system commits.
 - The commit-per-change pace makes this kur wrong for high-churn ban
   sources; it shines for modest, longer sentences.
-- Failed commits leave the kur's book ahead of the device until the
-  next successful mutation or `re_init`.
+- A failed commit fails the ban or unban, and the backend's ban list is
+  left as it was. The load ahead of it may already have gone through,
+  though, so that change can sit in the candidate config until a later
+  commit picks it up.
 - Errors carry Error::Helper flags (`hostNotDefined`,
   `userNotDefined`, `passwordNotDefined`, …) — [`Net::Firewall::BlockerHelper::backends::juniper_srx`](https://metacpan.org/pod/Net::Firewall::BlockerHelper::backends::juniper_srx) has the full
   table.

@@ -18,6 +18,7 @@ use App::perlc::Util qw(
 # hooks
 #
 #     my $perlc = App::perlc::Runtime->new(
+#         script_file   => $script_file,
 #         lib_dir       => $lib_dir,
 #         given_lib_dir => $given_lib_dir,
 #         package_count => $package_count,
@@ -43,6 +44,7 @@ sub RUNTIME_HOOKS {
     );
 }
 
+# script_file: generated script's full path, as the check changes directory.
 # lib_dir: real path, as the build found it; given_lib_dir: as given, for
 # messages.  hooks: those the plugins list, as the build found them, since their classes
 # load only here.  plugins: instances the build stored, in hook call order;
@@ -50,6 +52,7 @@ sub RUNTIME_HOOKS {
 sub new {
     my ( $class, %args ) = @_;
 
+    my $script_file   = delete $args{script_file}   or lazy_confess('script_file is required');
     my $lib_dir       = delete $args{lib_dir}       or lazy_confess('lib_dir is required');
     my $given_lib_dir = delete $args{given_lib_dir} or lazy_confess('given_lib_dir is required');
     my $hooks         = delete $args{hooks}         or lazy_confess('hooks is required');
@@ -61,13 +64,13 @@ sub new {
 
     lazy_confess("Unrecognized parameters: @{[ keys %args ]}") if keys %args;
 
+    # Unbuffer STDOUT, so it keeps its order with STDERR in a pipe or CI log
+    $| = 1;    ## no critic (ProhibitPunctuationVars RequireLocalizedPunctuationVars) for the whole process
+
     App::perlc::LibPath::set_lib_path( given_lib_path => $given_lib_dir, lib_path => $lib_dir );
 
     # Lib dir in @INC, so custom plugins load
     lib->import( App::perlc::LibPath::lib_path() );
-
-    # Called from generated script's BEGIN block
-    my ( undef, $script_file ) = caller;
 
     my $runtime = bless {    #
         script_file      => $script_file,
@@ -210,7 +213,11 @@ sub script_lines {
         open my $fh, '<', $script_file
             or die "Can't read $script_file: $!";
 
-        my @lines = <$fh>;
+        my @lines = do {
+            local $/ = "\n";
+            <$fh>;
+        };
+
         close $fh
             or die "Can't close $script_file: $!";
 

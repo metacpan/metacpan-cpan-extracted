@@ -42,13 +42,14 @@ vars_templated:
   # "Opening Socks listener on 127.0.0.1:9050"
   # "Opened Transparent pf/netfilter listener connection (ready) on 192.0.2.1:9040"
   # "Opening Control listener on /run/tor/control"
+  # "Closing no-longer-configured Socks listener on 127.0.0.1:9050"
   #
   # Tor logs the intent and then the result. The listener kind is prose with
   # spaces in it ("Transparent pf/netfilter"), so it is matched up to the word
   # "listener" rather than as one token. The address is either host:port or a
   # unix socket path and is kept verbatim, since splitting a port off a path
   # would be wrong half the time.
-  TOR_LISTENER: '[% TOR_PREFIX %](?<tor_listener_action>Opening|Opened|Closing|Closed) (?<tor_listener_type>[% GREEDYDATA %]) listener(?: connection \((?<tor_listener_state>[^)]*)\))? on (?<tor_listener_addr>[% NOTSPACE %])'
+  TOR_LISTENER: '[% TOR_PREFIX %](?<tor_listener_action>Opening|Opened|Closing|Closed) (?:(?<tor_listener_reason>no-longer-configured) )?(?<tor_listener_type>[% GREEDYDATA %]) listener(?: connection \((?<tor_listener_state>[^)]*)\))? on (?<tor_listener_addr>[% NOTSPACE %])'
   # "New control connection opened from 127.0.0.1."
   #
   # Something opened Tor's control port. Routine where the port is
@@ -219,6 +220,13 @@ rules:
       - TOR_MESSAGE
     tests:
       positive:
+        - string: 'Closing no-longer-configured Socks listener on 127.0.0.1:9050'
+          program: 'Tor'
+          result:
+            tor_listener_action: 'Closing'
+            tor_listener_addr: '127.0.0.1:9050'
+            tor_listener_reason: 'no-longer-configured'
+            tor_listener_type: 'Socks'
         - string: 'Bootstrapped 75% (enough_dirinfo): Loaded enough directory info to build circuits'
           numeric:
             - tor_bootstrap_percent

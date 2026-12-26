@@ -2,7 +2,7 @@ NAME
     Path::Tiny - File path utility
 
 VERSION
-    version 0.150
+    version 0.152
 
 SYNOPSIS
       use Path::Tiny;
@@ -1223,15 +1223,13 @@ CONTRIBUTORS
 
     *   NATARAJ (Nikolay Shaplov) <dhyan@nataraj.su>
 
-    *   Nicolas R <nicolas@atoomic.org>
-
-    *   Nicolas Rochelemagne <rochelemagne@cpanel.net>
+    *   Nicolas Rochelemagne <nicolas@atoomic.org>
 
     *   Nigel Gregoire <nigelgregoire@gmail.com>
 
     *   Philippe Bruhat (BooK) <book@cpan.org>
 
-    *   regina-verbae <regina-verbae@users.noreply.github.com>
+    *   Regina Verbae <regina-verbae@users.noreply.github.com>
 
     *   Ricardo Signes <rjbs@semiotic.systems>
 

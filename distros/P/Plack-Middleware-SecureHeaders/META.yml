@@ -3,13 +3,12 @@ abstract: 'manage security headers middleware'
 author:
   - 'kfly8 <kfly@cpan.org>'
 build_requires:
-  Module::Build::Tiny: '0.035'
   Plack::Test: '0'
   Test::More: '0.98'
 configure_requires:
   Module::Build::Tiny: '0.035'
 dynamic_config: 0
-generated_by: 'Minilla/v3.1.17, CPAN::Meta::Converter version 2.150010'
+generated_by: 'Minilla/v3.3.2, CPAN::Meta::Converter version 2.150010'
 license: perl
 meta-spec:
   url: http://module-build.sourceforge.net/META-spec-v1.4.html
@@ -28,15 +27,19 @@ no_index:
 provides:
   Plack::Middleware::SecureHeaders:
     file: lib/Plack/Middleware/SecureHeaders.pm
-    version: '0.01'
+    version: v0.11.0
 requires:
   HTTP::SecureHeaders: '0'
-  perl: '5.008001'
+  List::Util: '1.29'
+  Plack: '0'
+  perl: v5.24.0
 resources:
   bugtracker: https://github.com/kfly8/p5-Plack-Middleware-SecureHeaders/issues
   homepage: https://github.com/kfly8/p5-Plack-Middleware-SecureHeaders
   repository: https://github.com/kfly8/p5-Plack-Middleware-SecureHeaders.git
-version: '0.01'
+version: v0.11.0
 x_authority: cpan:KFLY
-x_serialization_backend: 'CPAN::Meta::YAML version 0.018'
+x_contributors:
+  - 'kobaken <kentafly88@gmail.com>'
+x_serialization_backend: 'CPAN::Meta::YAML version 0.020'
 x_static_install: 1

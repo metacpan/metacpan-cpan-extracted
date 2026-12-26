@@ -6,7 +6,7 @@ use warnings;
 
 use parent 'Log::Abstraction::Backend';
 
-our $VERSION = '0.43';
+our $VERSION = '0.44';
 
 =head1 NAME
 
@@ -14,7 +14,7 @@ Log::Abstraction::Backend::Sendmail - email messages
 
 =head1 VERSION
 
-0.43
+0.44
 
 =head1 DESCRIPTION
 
@@ -22,7 +22,9 @@ Built for the C<sendmail> key of a C<logger> hash.  Each message (or, with
 a C<format>, the formatted line) is emailed, unless C<min_interval> seconds
 have not passed since the last email; then it is dropped, or with
 C<digest> held for the next email.  Log::Abstraction does the sending and
-holds the throttle and digest state, which C<flush()> also uses.
+holds the throttle and digest state, which C<flush()> also uses.  Emails are
+DKIM-signed when the C<sendmail> hash has a C<dkim> sub-hash; see
+L<Log::Abstraction>.
 
 For use by L<Log::Abstraction> only; see L<Log::Abstraction::Backend>.
 

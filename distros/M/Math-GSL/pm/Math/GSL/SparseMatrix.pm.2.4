@@ -234,6 +234,8 @@ package Math::GSL::SparseMatrix;
 *GSL_SPMATRIX_CCS = *Math::GSL::SparseMatrixc::GSL_SPMATRIX_CCS;
 *GSL_SPMATRIX_CRS = *Math::GSL::SparseMatrixc::GSL_SPMATRIX_CRS;
 
+use Math::GSL::DLL;
+
 @EXPORT_OK = qw/
                gsl_spmatrix_alloc
                gsl_spmatrix_get

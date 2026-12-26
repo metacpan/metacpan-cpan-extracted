@@ -16,6 +16,8 @@ lib/Sidef/Module/Func.pm
 lib/Sidef/Module/Func.pod
 lib/Sidef/Module/OO.pm
 lib/Sidef/Module/OO.pod
+lib/Sidef/Object/Class.pm
+lib/Sidef/Object/Class.pod
 lib/Sidef/Object/Convert.pm
 lib/Sidef/Object/Convert.pod
 lib/Sidef/Object/Enumerator.pm
@@ -123,6 +125,7 @@ META.json
 META.yml
 NUMBER_THEORY_CHEATSHEET.md
 NUMBER_THEORY_GUIDE.md
+NUMBER_THEORY_INTRODUCTION.md
 NUMBER_THEORY_REFERENCE.md
 README.md
 scripts/absolute_string.sf
@@ -398,6 +401,7 @@ scripts/RosettaCode/count_in_factors.sf
 scripts/RosettaCode/count_occurrences_of_a_substring.sf
 scripts/RosettaCode/count_the_coins.sf
 scripts/RosettaCode/create_an_html_table.sf
+scripts/RosettaCode/cuban_primes.sf
 scripts/RosettaCode/cumulative_standard_deviation.sf
 scripts/RosettaCode/currency.sf
 scripts/RosettaCode/date_format.sf
@@ -481,6 +485,7 @@ scripts/RosettaCode/infinity.sf
 scripts/RosettaCode/inheritance_multiple.sf
 scripts/RosettaCode/inheritance_single.sf
 scripts/RosettaCode/intersection_of_two_lines.sf
+scripts/RosettaCode/jordan_polya_numbers.sf
 scripts/RosettaCode/kaprekar_numbers.sf
 scripts/RosettaCode/knapsack_problem_continuous.sf
 scripts/RosettaCode/knight_s_tour.sf
@@ -753,6 +758,8 @@ scripts/Tests/binary_search_recursive.sf
 scripts/Tests/binomialmod.sf
 scripts/Tests/binomialmod_2.sf
 scripts/Tests/bitonic_sorter.sf
+scripts/Tests/blake2b-v2.sf
+scripts/Tests/blake2b.sf
 scripts/Tests/block_identities.sf
 scripts/Tests/block_return.sf
 scripts/Tests/box_the_compass.sf
@@ -771,11 +778,16 @@ scripts/Tests/chebyshev_factorization_method.sf
 scripts/Tests/chebyshev_polynomials.sf
 scripts/Tests/class_attr_inheritance.sf
 scripts/Tests/class_attributes.sf
+scripts/Tests/class_bug_79.sf
+scripts/Tests/class_def_method.sf
 scripts/Tests/class_field_inheritance.sf
+scripts/Tests/class_fields.sf
 scripts/Tests/class_global_variables.sf
 scripts/Tests/class_has_variables_with_prefix_methods.sf
 scripts/Tests/class_inheritance.sf
+scripts/Tests/class_inheritance_2.sf
 scripts/Tests/class_inside_module.sf
+scripts/Tests/class_multiple_inheritance.sf
 scripts/Tests/class_redefinition.sf
 scripts/Tests/class_slurpy_attributes.sf
 scripts/Tests/class_var_inheritance.sf
@@ -882,6 +894,7 @@ scripts/Tests/integer_division.sf
 scripts/Tests/integer_limits.sf
 scripts/Tests/integers_binary_encoding.sf
 scripts/Tests/interactive_mode_bug.sf
+scripts/Tests/interpolated_strings.sf
 scripts/Tests/inverse_of_factorial.sf
 scripts/Tests/inverted_syntax.sf
 scripts/Tests/irootrem.sf
@@ -900,6 +913,7 @@ scripts/Tests/leap_year.sf
 scripts/Tests/lev_fast.sf
 scripts/Tests/levenshtein_distance.sf
 scripts/Tests/levenshtein_distance_cached.sf
+scripts/Tests/linear_forms_primes.sf
 scripts/Tests/Lingua/RO/Numbers.sm
 scripts/Tests/lingua_ro.sf
 scripts/Tests/lingua_ro_numbers.sf
@@ -924,6 +938,8 @@ scripts/Tests/matrix_class.sf
 scripts/Tests/matrix_determinant.sf
 scripts/Tests/matrix_multiplication.sf
 scripts/Tests/matrix_operations.sf
+scripts/Tests/md5-v2.sf
+scripts/Tests/md5.sf
 scripts/Tests/median.sf
 scripts/Tests/merge_sort.sf
 scripts/Tests/merge_sort_2.sf
@@ -1063,6 +1079,8 @@ scripts/Tests/set_consolidation.sf
 scripts/Tests/set_operations.sf
 scripts/Tests/sets_1.sf
 scripts/Tests/sets_2.sf
+scripts/Tests/sha256-v2.sf
+scripts/Tests/sha256.sf
 scripts/Tests/sidef_executor.sf
 scripts/Tests/sidef_keywords.sf
 scripts/Tests/sierpinski_alphabet.sf
@@ -1080,6 +1098,7 @@ scripts/Tests/smart_match_operator.sf
 scripts/Tests/smooth_numbers.sf
 scripts/Tests/smooth_rough.sf
 scripts/Tests/solve_modular_congruences.sf
+scripts/Tests/solve_thue.sf
 scripts/Tests/sort_disjoint_sublist.sf
 scripts/Tests/sort_with_custom_cmp.sf
 scripts/Tests/soundex.sf
@@ -1104,6 +1123,7 @@ scripts/Tests/sum_remainders.sf
 scripts/Tests/swap.sf
 scripts/Tests/sylvesters_sequence.sf
 scripts/Tests/symbolic_fractions.sf
+scripts/Tests/symbolic_math.sf
 scripts/Tests/symmetric_difference.sf
 scripts/Tests/sysopen_and_sysread.sf
 scripts/Tests/tennis_tournament.sf
@@ -1174,7 +1194,9 @@ t/accumulator_factory_oo.t
 t/ackermann_function.t
 t/bernoulli_numbers_rec.t
 t/best_shuffle.t
+t/class_features.t
 t/currying.t
+t/deparse_sidef.t
 t/eval.t
 t/factors_of_a_mersenne.t
 t/fast_fourier_transform.t

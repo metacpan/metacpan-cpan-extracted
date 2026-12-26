@@ -218,6 +218,8 @@ package Math::GSL::Sum;
 *GSL_ETOLG = *Math::GSL::Sumc::GSL_ETOLG;
 *GSL_EOF = *Math::GSL::Sumc::GSL_EOF;
 
+use Math::GSL::DLL;
+
 @EXPORT_OK = qw/
                gsl_sum_levin_u_alloc
                gsl_sum_levin_u_free

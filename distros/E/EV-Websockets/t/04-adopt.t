@@ -72,6 +72,16 @@ $cv->recv;
     like($err, qr/already adopted/, 'second adopt of the same fd croaks');
 }
 
+# A fixed delay would count from the loop's stale clock and end too early on a
+# slow machine.
+sub run_until {
+    my ($cond) = @_;
+    EV::now_update;
+    my $poll  = EV::timer(0.02, 0.02, sub { EV::break if $cond->() });
+    my $guard = EV::timer(10, 0, sub { EV::break });
+    EV::run;
+}
+
 # A closed adopted connection releases its fd number while still retained,
 # so a recycled fd number can be adopted again (no slot poisoning).
 {
@@ -82,8 +92,7 @@ $cv->recv;
     my $c1 = $ctx->adopt(fh => $a, on_close => sub {}, on_error => sub {});
     my $n = fileno($a);
     close $b;  # peer EOF before handshake; $c1 retained below
-    my $t0 = EV::timer(0.5, 0, sub { EV::break });
-    EV::run;
+    run_until(sub { $c1->state eq 'closed' });
     is($c1->state, 'closed', 'adopted conn is closed after peer EOF');
     socketpair(my $c, my $d, AF_UNIX, SOCK_STREAM, PF_UNSPEC)
         or die "socketpair: $!";
@@ -146,13 +155,12 @@ sub hang_up_at_eof {
     my $closed = 0;
     my $c1 = $ctx->adopt(fh => $a, initial_data => $valid_upgrade,
         on_connect => sub {},
-        on_close => sub { $closed = 1; EV::break },
+        on_close => sub { $closed = 1 },
         on_error => sub {});
     my $n = fileno($a);
     syswrite($b, $masked_close_1000) // die "write: $!";
     my $w = hang_up_at_eof($b);
-    my $t0 = EV::timer(2, 0, sub { EV::break });
-    EV::run;
+    run_until(sub { $closed });
     is($closed, 1, 'adopted conn closed on peer close frame');
     is($c1->state, 'closed', '... and reports closed');
     undef $w;

@@ -46,10 +46,7 @@ my @OK = (
         q!Variable::Declaration::register_info(\$foo, {'declaration', 'static', 'attributes', undef, 'type', undef});!,
     ],
     'static $foo:Good'  => [
-        $] =~ m{^5.012} ? (
-            # https://rt.perl.org/Public/Bug/Display.html?id=68658
-            q!'attributes'->import('main', \$foo, 'Good'), my $foo;!,
-        ) : $] > 5.026003 ? (
+        $] > 5.026003 ? (
             q!state $foo :Good;!,
         ) : (
             q!'attributes'->import('main', \$foo, 'Good'), state $foo;!,
@@ -68,8 +65,14 @@ my @OK = (
     'static Str $foo' => [
         q!state $foo;!,
         q!Variable::Declaration::register_info(\$foo, {'declaration', 'static', 'attributes', undef, 'type', Str});!,
-        q!Variable::Declaration::croak(Str->get_message($foo)) unless Str->check($foo);!,
-        q!&Variable::Declaration::type_tie(\$foo, Str, $foo);!,
+        q!do {!,
+        q!    state $checked;!,
+        q!    unless ($checked) {!,
+        q!        Variable::Declaration::croak(Str->get_message($foo)) unless Str->check($foo);!,
+        q!        &Variable::Declaration::type_tie(\$foo, Str, $foo);!,
+        q!        $checked = 1;!,
+        q!    }!,
+        q!};!,
     ],
     'const $foo = 123' => [
         q!my $foo = 123;!,

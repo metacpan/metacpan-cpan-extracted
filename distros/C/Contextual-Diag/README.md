@@ -1,4 +1,4 @@
-[![Actions Status](https://github.com/kfly8/p5-Contextual-Diag/workflows/test/badge.svg)](https://github.com/kfly8/p5-Contextual-Diag/actions) [![Coverage Status](https://img.shields.io/coveralls/kfly8/p5-Contextual-Diag/master.svg?style=flat)](https://coveralls.io/r/kfly8/p5-Contextual-Diag?branch=master) [![MetaCPAN Release](https://badge.fury.io/pl/Contextual-Diag.svg)](https://metacpan.org/release/Contextual-Diag)
+[![Actions Status](https://github.com/kfly8/p5-Contextual-Diag/actions/workflows/test.yml/badge.svg?branch=main)](https://github.com/kfly8/p5-Contextual-Diag/actions?workflow=test) [![Coverage Status](https://img.shields.io/coveralls/kfly8/p5-Contextual-Diag/main.svg?style=flat)](https://coveralls.io/r/kfly8/p5-Contextual-Diag?branch=main) [![MetaCPAN Release](https://badge.fury.io/pl/Contextual-Diag.svg)](https://metacpan.org/release/Contextual-Diag)
 # NAME
 
 Contextual::Diag - diagnosing perl context

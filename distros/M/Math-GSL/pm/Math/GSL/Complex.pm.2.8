@@ -282,6 +282,8 @@ package Math::GSL::Complex;
 *GSL_ETOLG = *Math::GSL::Complexc::GSL_ETOLG;
 *GSL_EOF = *Math::GSL::Complexc::GSL_EOF;
 
+use Math::GSL::DLL;
+
 use Scalar::Util 'blessed';
 use Math::GSL::Errno qw/$GSL_SUCCESS gsl_strerror/;
 use Data::Dumper;

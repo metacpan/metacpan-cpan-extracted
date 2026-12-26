@@ -1811,11 +1811,8 @@ METHODS
     title => ..., prices => [...] }", or with an "error" to refuse delivery
     there.
 
-    The "payload" in this handler is a plain string, while the one in
-    "on_pre_checkout_query($cb), answer_pre_checkout_query($id, %opt, $cb)"
-    is TL "bytes". Both arrive already in their correct form; the difference
-    is TDLib's, and is noted here only because it looks like an
-    inconsistency worth double-checking rather than a bug.
+    "payload" arrives decoded, as bytes; before TDLib 1.8.73 it is a
+    character string, which differs only when the payload is not ASCII.
 
   Secret mixin
     End-to-end encrypted chats. A secret chat is a separate object from the

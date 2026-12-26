@@ -708,6 +708,8 @@ package Math::GSL::FFT;
 *gsl_fft_forward = *Math::GSL::FFTc::gsl_fft_forward;
 *gsl_fft_backward = *Math::GSL::FFTc::gsl_fft_backward;
 
+use Math::GSL::DLL;
+
 @EXPORT_complex = qw/
                gsl_fft_complex_radix2_forward
                gsl_fft_complex_radix2_backward

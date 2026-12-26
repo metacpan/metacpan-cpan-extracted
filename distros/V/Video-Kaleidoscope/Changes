@@ -1,5 +1,8 @@
 Revision history for Video-Kaleidoscope
 
+0.05    2026-12-26
+        - A test passes on a perl built with no taint support
+
 0.04    2026-12-13
         - write takes meta, recipe and chapters, and the program --tag, --cover, --recipe and --chapters
 

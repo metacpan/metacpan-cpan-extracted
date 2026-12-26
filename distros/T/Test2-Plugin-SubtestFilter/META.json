@@ -4,7 +4,7 @@
       "kobaken <kentafly88@gmail.com>"
    ],
    "dynamic_config" : 0,
-   "generated_by" : "Minilla/v3.1.28",
+   "generated_by" : "Minilla/v3.3.2",
    "license" : [
       "perl_5"
    ],
@@ -43,7 +43,7 @@
       "runtime" : {
          "requires" : {
             "Test2::API" : "0",
-            "perl" : "5.016"
+            "perl" : "5.024"
          }
       },
       "test" : {
@@ -56,7 +56,7 @@
    "provides" : {
       "Test2::Plugin::SubtestFilter" : {
          "file" : "lib/Test2/Plugin/SubtestFilter.pm",
-         "version" : "0.07"
+         "version" : "v0.71.0"
       }
    },
    "release_status" : "stable",
@@ -71,7 +71,7 @@
          "web" : "https://github.com/kfly8/Test2-Plugin-SubtestFilter"
       }
    },
-   "version" : "0.07",
+   "version" : "v0.71.0",
    "x_serialization_backend" : "JSON::PP version 4.16",
    "x_static_install" : 1
 }

@@ -30,10 +30,10 @@ includes:
 - base
 # Additional primitives used below that are not in base.yaml.
 vars:
-  # The request token nslcd stamps on a line, without its angle brackets. The
-  # type is a map name and may carry a "/" ("group/member"); the argument is
-  # quoted for a string key and bare for a numeric one, and is absent entirely
-  # for a whole-map enumeration.
+  # The type half of the request token nslcd stamps on a line: "passwd" out of
+  # <passwd="neti">. It is a map name and may carry a "/" ("group/member"). The
+  # argument after it, which NSLCD_PREFIX takes, is quoted for a string key and
+  # bare for a numeric one, and is absent entirely for a whole-map enumeration.
   NSLCD_REQUEST_TYPE: '[a-z]+(?:/[a-z]+)?'
   # A distinguished name, matched only as far as the ": " that ends it. Values
   # in a DN may contain almost anything except the colon that separates the DN
@@ -48,7 +48,10 @@ vars_templated:
   # "[045836] <authc="neti"> " -- the session id and the request being served.
   # Both halves are optional: nslcd logs neither before it starts serving, and
   # the client-I/O errors below carry the session but no request.
-  NSLCD_PREFIX: '(?:\[(?<nslcd_session>[0-9a-f]+)\] )?(?:<(?<nslcd_request>(?<nslcd_request_type>[% NSLCD_REQUEST_TYPE %])(?:\((?<nslcd_request_scope>[^)]*)\))?(?:="?(?<nslcd_request_arg>[^">]*)"?)?)> )?'
+  #
+  # A quoted argument is the name being looked up and may hold a quote or a ">", so
+  # it ends at the first '"> ' that lets the rest of the pattern match.
+  NSLCD_PREFIX: '(?:\[(?<nslcd_session>[0-9a-f]+)\] )?(?:<(?<nslcd_request>(?<nslcd_request_type>[% NSLCD_REQUEST_TYPE %])(?:\((?<nslcd_request_scope>[^)]*)\))?(?:="(?<nslcd_request_arg>.*?)"|=(?<nslcd_request_arg>[^">]*))?)> )?'
   # A per-entry failure, reported against the DN it happened on, e.g.
   #   uid=neti,ou=users,dc=example,dc=com: Invalid credentials
   # This is how a wrong password appears, and on a host with a service account
@@ -77,11 +80,11 @@ vars_templated:
   # "error reading from client: Operation timed out" -- the socket to the NSS
   # or PAM module, not to LDAP.
   NSLCD_CLIENT_IO: '[% NSLCD_PREFIX %]error (?<nslcd_io_direction>reading from|writing to) client: (?<nslcd_error>[% GREEDYDATA %])'
-  # "version 0.9.12 starting" / "version 0.9.12 NSLCD_STARTED" -- the startup
-  # banner, which carries no session id.
+  # "version 0.9.12 starting" / "version 0.9.12 started" -- the startup banner,
+  # which carries no session id.
   NSLCD_VERSION: 'version (?<nslcd_version>[% NOTSPACE %]) (?<nslcd_state>starting|started)(?: [% GREEDYDATA %])?'
-  # "accepting connections" / "caught signal SIGTERM (15), shutting down" and
-  # the rest of the lifecycle chatter.
+  # "caught signal SIGTERM (15), shutting down". The rest of the lifecycle chatter,
+  # such as "accepting connections", is left to NSLCD_MESSAGE.
   NSLCD_SIGNAL: 'caught signal (?<nslcd_signal_name>[% NOTSPACE %]) \((?<nslcd_signal>[% INT %])\)(?:, (?<nslcd_message>[% GREEDYDATA %]))?'
   # Anything else nslcd said. Matching anything is only safe because the rule
   # is gated on PROGRAM being nslcd. The prefix is still peeled off first, so
@@ -254,6 +257,21 @@ rules:
       - NSLCD_MESSAGE
     tests:
       positive:
+        - string: '[984e61] <passwd="a"b>c"> request denied by validnames option'
+          program: 'nslcd'
+          result:
+            nslcd_denied_by: 'validnames'
+            nslcd_request: 'passwd="a"b>c"'
+            nslcd_request_arg: 'a"b>c'
+            nslcd_request_type: 'passwd'
+            nslcd_session: '984e61'
+        - string: '[984e61] <passwd=1004> no available LDAP server found'
+          program: 'nslcd'
+          result:
+            nslcd_request: 'passwd=1004'
+            nslcd_request_arg: '1004'
+            nslcd_request_type: 'passwd'
+            nslcd_session: '984e61'
         - string: '[045836] <authc="neti"> uid=neti,ou=users,dc=example,dc=com: Invalid credentials'
           result:
             nslcd_session: '045836'

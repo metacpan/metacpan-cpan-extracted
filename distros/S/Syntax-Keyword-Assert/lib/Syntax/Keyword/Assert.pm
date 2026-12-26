@@ -1,12 +1,14 @@
-package Syntax::Keyword::Assert 0.20;
+package Syntax::Keyword::Assert;
 
-use v5.14;
+use v5.24;
 use warnings;
 
 use Carp ();
 
+our $VERSION = "v0.201.0";
+
 require XSLoader;
-XSLoader::load( __PACKAGE__, our $VERSION );
+XSLoader::load( __PACKAGE__, $VERSION );
 
 sub import {
    my $pkg = shift;
@@ -74,13 +76,20 @@ When assertions are disabled, the C<assert> are completely ignored at compile ph
     assert(EXPR)
     assert(EXPR, MESSAGE)
 
+EXPR can be any scalar expression, including one that uses C<and>, C<or> or C<xor>.
+
+As in any call, an operator that takes a list, such as C<not> or C<grep>, takes the comma after it too, so the message is read as part of its arguments. Put such an expression in parentheses: C<< assert((grep { $_ } @items), "no item") >>.
+
 If EXPR is truthy in scalar context, then happens nothing. Otherwise, it dies with a user-friendly error message.
 
 Here are some examples:
 
-    assert("apple" eq "banana");  # => Assertion failed ("apple" eq "banana")
-    assert(123 != 123);           # => Assertion failed (123 != 123)
-    assert(1 > 10);               # => Assertion failed (1 > 10)
+    my ($fruit, $count, $x) = ("apple", 123, 1);
+    assert($fruit eq "banana");  # => Assertion failed ("apple" eq "banana")
+    assert($count != 123);       # => Assertion failed (123 != 123)
+    assert($x > 10);             # => Assertion failed (1 > 10)
+
+Perl folds a comparison of two literals before C<assert> sees it, so the message of C<< assert(1 > 10) >> shows the folded result, such as C<false>, instead of the operands.
 
 You can provide a custom error message as the second argument:
 

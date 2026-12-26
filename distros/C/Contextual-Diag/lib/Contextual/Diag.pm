@@ -1,9 +1,9 @@
 package Contextual::Diag;
-use 5.010;
+use 5.024;
 use strict;
 use warnings;
 
-our $VERSION = "0.04";
+our $VERSION = "v0.41.0";
 
 use Exporter;
 our @ISA = qw/Exporter/;
@@ -27,8 +27,8 @@ sub contextual_diag {
 
         return Contextual::Diag::Value->new($_[0],
             BOOL      => sub { _diag('evaluated as BOOL in SCALAR context');  return $_[0] },
-            NUM       => sub { _diag('evaluated as NUM in SCALAR context');   return $_[0] || 0   },
-            STR       => sub { _diag('evaluated as STR in SCALAR context');   return $_[0] || ""  },
+            NUM       => sub { _diag('evaluated as NUM in SCALAR context');   return $_[0] // 0   },
+            STR       => sub { _diag('evaluated as STR in SCALAR context');   return $_[0] // ""  },
             SCALARREF => sub { _diag('scalar ref is evaluated as SCALARREF'); return defined $_[0] ? $_[0] : \"" },
             ARRAYREF  => sub { _diag('scalar ref is evaluated as ARRAYREF');  return defined $_[0] ? $_[0] : [] },
             HASHREF   => sub { _diag('scalar ref is evaluated as HASHREF');   return defined $_[0] ? $_[0] : {} },

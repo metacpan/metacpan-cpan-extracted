@@ -21,7 +21,20 @@ share {
 
     plugin 'Extract' => 'tar.gz';
 
-    plugin 'Build::CMake';
+    # Build::CMake requires Alien::cmake3, which refuses an installed cmake 4.
+    my @cmake_args;
+    if ($^O ne 'MSWin32' && `cmake --version 2>/dev/null` =~ /cmake version (\d+)/ && $1 >= 4) {
+        meta->prop->{destdir} = 1;
+        @cmake_args = (
+            -G => 'Unix Makefiles',
+            '-DCMAKE_INSTALL_LIBDIR:PATH=lib',
+            '-DCMAKE_MAKE_PROGRAM:PATH=%{make}',
+        );
+    }
+    else {
+        plugin 'Build::CMake';
+        @cmake_args = @{ meta->prop->{plugin_build_cmake}->{args} };
+    }
 
     my $has_libev = !system($^O eq 'darwin'
         ? 'test -f "$(brew --prefix libev 2>/dev/null)/include/ev.h" 2>/dev/null'
@@ -31,7 +44,7 @@ share {
     # dependency cycle that BSD make refuses.
     build [
         ['%{cmake}', '-S', '.', '-B', '_build',
-            @{ meta->prop->{plugin_build_cmake}->{args} },
+            @cmake_args,
             '-DCMAKE_INSTALL_PREFIX:PATH=%{.install.prefix}',
             '-DCMAKE_POSITION_INDEPENDENT_CODE:BOOL=ON',
             '-DCMAKE_BUILD_TYPE=Release',

@@ -1,5 +1,16 @@
 Revision history for Hyperman
 
+0.74	2026-12-26
+        - A pid_file path too long to write is refused before any bind.
+        - ABI: arena_table is NULL whenever arena_region is, as documented.
+        - TEST: t/64 holds a port of its own for the pid_file refusals.
+        - TEST: the arena tests skip where a Shared::Arena cannot be made (no atomics).
+        - TEST: t/18 and t/47 name curl's error and the server's state when a client certificate or the HTTP/3 load fails.
+
+0.73	2026-12-06
+        - TEST: t/27 hands over a connection once the server has answered a ping on it, and skips the growth check where ps prints no resident size (Haiku).
+        - TEST: t/14 knows a respawned worker by its own start, and asks it for an answer once no original worker is left.
+
 0.72	2026-12-06
         - TEST: t/65 asks has_compression before it expects a gzip ETag, as t/31 and t/56 do.
 

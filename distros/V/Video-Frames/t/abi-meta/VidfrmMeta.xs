@@ -78,7 +78,7 @@ static SV *item_said(pTHX_ const vidfrm_abi_item *item)
     sv_catpvs(made, "|");
     if (item->bytes)
         sv_catpvn(made, (const char *)item->bytes, item->len);
-    sv_catpvf(made, "|%.0f|%.0f", (double)item->number, (double)item->second);
+    sv_catpvf(made, "|%.0" NVff "|%.0" NVff, (NV)item->number, (NV)item->second);
     return made;
 }
 

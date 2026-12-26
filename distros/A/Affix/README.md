@@ -85,11 +85,11 @@ Attaches a symbol from a library to a named Perl subroutine in the current names
 # Standard: Load from library
 affix $lib, 'pow', [ Double, Double ] => Double;
 
-# Rename: Load 'pow', install as 'power' in Perl
+# Rename: Load 'pow' but name it power( ... ) in Perl
 affix $lib, [ pow => 'power' ], [ Double, Double ] => Double;
 
 # Raw pointer: Bind a specific memory address (e.g., from dlsym or JIT)
-affix undef,[ $ptr => 'my_func' ], [Int] => Void;
+affix undef, [ $ptr => 'my_func' ], [Int] => Void;
 ```
 
 On success, installs the subroutine and returns the generated code reference.
@@ -535,11 +535,22 @@ $ptr = realloc( $ptr, 2048 );
 
 ### `strdup( $string )`
 
-Allocates managed memory and copies the Perl string (along with a `NULL` terminator) into it. Returns a managed
-`Pointer[Char]` pin.
+Allocates managed memory and copies the Perl string into it, zero-terminated with `sizeof(wchar_t)` `NULL` bytes so
+both `char*` strings and platform-encoded wide-string byte buffers are safely terminated. Returns a managed
+`Pointer[Void]` pin.
 
 ```perl
-my $str_ptr = strdup("Hello C!");
+my $str_ptr = strdup("Hello, World!");
+```
+
+### `wcsdup( $string )`
+
+Wide-character equivalent of `strdup( $string )`. Allocates managed memory and converts the Perl string into a
+`NULL`-terminated wide string (`UTF-16LE` with surrogate pairs on Windows, `UTF-32` elsewhere) matching the
+platform's `wchar_t` width. Returns a managed `Pointer[Void]` pin.
+
+```perl
+my $str_ptr = wcsdup( "好世界!" );
 ```
 
 ### `free( $ptr )`

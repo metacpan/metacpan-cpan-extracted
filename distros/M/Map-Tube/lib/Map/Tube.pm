@@ -4,7 +4,7 @@ use strict;
 use warnings;
 use version;
 
-our $VERSION   = qv('v5.2.1');
+our $VERSION   = qv('v5.2.2');
 our $AUTHORITY = 'cpan:MANWAR';
 
 =head1 NAME
@@ -13,7 +13,7 @@ Map::Tube - Lightweight Routing Framework.
 
 =head1 VERSION
 
-Version v5.2.1
+Version v5.2.2
 
 =cut
 
@@ -81,6 +81,14 @@ documented in L<Map::Tube::Cookbook>.
     +----------------------+-----------+------------------------------------------+
     | Author               | PAUSE ID  | Map Count (City)                         |
     +----------------------+-----------+------------------------------------------+
+    | Gisbert W Selke      | GWS       | 25 (Algiers, Beijing, Bremen, Brussels,  |
+    |                      |           | Cairo, Chicago, Dresden, Glasgow,        |
+    |                      |           | Hamburg, Hannover, KoelnBonn, Lagos,     |
+    |                      |           | Lyon, Magdeburg, Medelllin, Muenchen,    |
+    |                      |           | Napoli, Oslo, Paris, RheinRuhr,Rostock,  |
+    |                      |           | San Francisco, Stockholm, Stuttgart,     |
+    |                      |           | Toulouse)                                |
+    |                      |           |                                          |
     | Michal Josef Spacek  | SKIM      | 22 (Bucharest, Budapest, Dnipropetrovsk, |
     |                      |           | Kazan, Kharkiv, Kiev, KualaLumpur,       |
     |                      |           | Malaga, Minsk, Moscow, Nanjing,          |
@@ -88,13 +96,6 @@ documented in L<Map::Tube::Cookbook>.
     |                      |           | SaintPetersburg, Samara, Singapore,      |
     |                      |           | Sofia, Tbilisi, Vienna, Warsaw,          |
     |                      |           | Yekaterinburg)                           |
-    |                      |           |                                          |
-    | Gisbert W Selke      | GWS       | 22 (Beijing, Bremen, Brussels, Chicago,  |
-    |                      |           | Dresden, Glasgow, Hamburg, Hannover,     |
-    |                      |           | KoelnBonn, Lyon, Magdeburg, Medelllin,   |
-    |                      |           | Muenchen, Napoli, Oslo, Paris, RheinRuhr,|
-    |                      |           | Rostock, San Francisco, Stockholm,       |
-    |                      |           | Stuttgart,Toulouse)                      |
     |                      |           |                                          |
     | Mohammad Sajid Anwar | MANWAR    | 8 (Barcelona, Delhi, Kolkatta, Leipzig,  |
     |                      |           | London, Madrid, NYC, Tokyo)              |

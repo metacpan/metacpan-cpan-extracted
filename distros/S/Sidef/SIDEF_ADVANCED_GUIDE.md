@@ -581,28 +581,27 @@ say c.area.round(-4)                    # 78.5398
 say c.scale(2).circumference.round(-4)  # 62.8319
 ```
 
-### Method Overriding and `super`
+### Class inheritance
 
 ```ruby
 class Shape {
     method area { 0 }
-    method describe { "Shape with area #{self.area.round(2)}" }
+    method describe { "#{self.class} with area #{self.area}" }
 }
 
 class Rectangle(Number w, Number h) < Shape {
     method area { w * h }
 }
 
-class Square(Number side) < Rectangle {
-    method init {
-        # a square is a rectangle with equal sides
-    }
-
+class Square(Number side) < Shape {
     method area { side**2 }
 }
 
 var s = Square(5)
-say s.describe    # Shape with area 25
+var r = Rectangle(3,4)
+
+say r.describe    # Rectangle with area 12
+say s.describe    # Square with area 25
 ```
 
 ### Subsets for Type Refinement
@@ -623,27 +622,22 @@ say next_odd(7)       # 9
 say log_safe(Num.e)   # 1
 ```
 
-### Mixins with Modules
-
-Modules are first-class namespaces that can be used as mixins:
+### Multiple class inheritance
 
 ```ruby
-module Printable {
+class Printable {
     method print_info {
         say "#{self.class}: #{self}"
     }
 }
 
-module Serializable {
+class Serializable {
     method to_string {
         self.class + "(" + self.to_a.join(", ") + ")"
     }
 }
 
-class Point(Number x, Number y) {
-    include Printable
-    include Serializable
-
+class Point(Number x, Number y) < Printable, Serializable {
     method to_a { [x, y] }
     method to_s { "(#{x}, #{y})" }
 }
@@ -739,7 +733,7 @@ say p.eval(1)                # 0   (1 is a root)
 say p.eval(2)                # 0   (2 is a root)
 
 # Polynomial from roots
-say Poly.from_roots([1, 2, 3])    # x³ - 6x² + 11x - 6
+say Poly.from_roots(1, 2, 3)    # x³ - 6x² + 11x - 6
 
 # Derivative
 say p.derivative    # 2x - 3
@@ -1828,7 +1822,7 @@ model.keys.sort.each { |c|
 |----------|-------------|
 | 📘 [Sidef GitBook](https://trizen.gitbook.io/sidef-lang/) | The complete language reference — covers everything |
 | 📄 [Beginner's Guide](https://github.com/trizen/sidef/blob/master/SIDEF_BEGINNER_GUIDE.md) | Start here if you're new to Sidef |
-| 📕 [Full PDF Documentation](https://github.com/trizen/sidef/releases/download/26.09/sidef-documentation.pdf) | Offline PDF version of the complete language documentation |
+| 📕 [Full PDF Documentation](https://github.com/trizen/sidef/releases/download/26.12/sidef-documentation.pdf) | Offline PDF version of the complete language documentation |
 | 📑 [Number Theory Cheatsheet](https://github.com/trizen/sidef/blob/master/NUMBER_THEORY_CHEATSHEET.md) | Quick reference for Sidef's number theory functions |
 | 📚 [Number Theory Guide](https://github.com/trizen/sidef/blob/master/NUMBER_THEORY_GUIDE.md) | Deep dive into Sidef's mathematical superpowers |
 | 🔢 [Number Theory Reference](https://github.com/trizen/sidef/blob/master/NUMBER_THEORY_REFERENCE.md) | Complete function reference for number theory |

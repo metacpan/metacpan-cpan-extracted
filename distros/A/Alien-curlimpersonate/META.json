@@ -54,7 +54,7 @@
    "provides" : {
       "Alien::curlimpersonate" : {
          "file" : "lib/Alien/curlimpersonate.pm",
-         "version" : "0.05"
+         "version" : "0.06"
       }
    },
    "release_status" : "stable",
@@ -68,7 +68,7 @@
          "web" : "https://github.com/vividsnow/perl5-alien-curlimpersonate"
       }
    },
-   "version" : "0.05",
+   "version" : "0.06",
    "x_alienfile" : {
       "generated_by" : "Alien::Build::MM version 2.88",
       "requires" : {

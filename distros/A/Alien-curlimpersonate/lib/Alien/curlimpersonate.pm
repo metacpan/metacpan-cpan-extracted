@@ -1,7 +1,7 @@
 package Alien::curlimpersonate;
 use v5.10; use strict; use warnings;
 use parent 'Alien::Base';
-our $VERSION = '0.05';
+our $VERSION = '0.06';
 1;
 
 __END__
@@ -68,7 +68,7 @@ superbuild. L<Alien::cmake3> supplies one where the installed one is missing or
 too old.
 
 =item * C<ninja> (or C<ninja-build>) -- the curl subproject forces the Ninja
-generator
+generator. L<Alien::Ninja> supplies one where none is installed.
 
 =item * C<go> -- BoringSSL's build generates sources with it
 
@@ -79,8 +79,8 @@ separately from CMake, because CMake requires it prebuilt and will not build it
 
 =back
 
-The build checks for these before it starts and names anything missing,
-rather than failing deep inside a compile. On Debian or Ubuntu:
+F<Makefile.PL> stops and names what is missing, before anything is
+downloaded. On Debian or Ubuntu:
 
     apt-get install git cmake ninja-build golang-go patch curl build-essential
 
@@ -134,9 +134,7 @@ example.
 The version is pinned exactly. That is deliberate -- the whole point of this
 Alien is a reproducible fingerprint, and the set of impersonation targets
 changes between releases -- but it means a newer curl-impersonate needs a new
-release of this dist rather than a rebuild. It is also load-bearing: upstream
-2.0.0 replaced the autotools build with CMake outright, so a floating pin would
-have broken the build the moment that tag was cut.
+release of this dist rather than a rebuild.
 
 =head1 SEE ALSO
 

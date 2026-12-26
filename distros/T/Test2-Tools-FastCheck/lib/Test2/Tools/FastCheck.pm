@@ -2,7 +2,7 @@ package Test2::Tools::FastCheck;
 
 use v5.36;
 
-our $VERSION = "v0.0.2";
+our $VERSION = "v0.0.4";
 
 use Exporter 'import';
 use Test2::API ();
@@ -207,6 +207,12 @@ any tool based on Test2, L<Test::More> included.
 C<$code> may be an C<async sub>, see L</ASYNCHRONOUS CODE>. Otherwise, what it returns is ignored. On the other hand, at least one assertion must have been
 executed by the runs. See L</PARAMETERS> for C<%parameters>. Returns true if the property holds.
 
+C<$code> must not modify the arrays, hashes and objects it receives: shrinking starts from them, so the counterexample can
+be wrong, and the search may never end. Work on a copy, such as C<my @copy = @$numbers>. The same goes for the functions
+given to C<map>, C<chain>, C<chain_until> and C<filter>, and for the values coming from C<fc-E<gt>gen>, from the functions
+of C<fc-E<gt>func> and from C<fc-E<gt>iterator>. fast-check works the same way, see
+L<dubzzz/fast-check#3237|https://github.com/dubzzz/fast-check/issues/3237>.
+
 =head2 fc
 
 Gives access to everything else, as methods: C<< fc->integer >>, C<< fc->pre >>...
@@ -252,6 +258,7 @@ Report the first failure, without shrinking it.
 =item examples
 
 Array reference of lists of values to be executed first: C<< examples => [ [ 1, 'a' ], [ 2, 'b' ] ] >>.
+They count among the C<num_runs> runs.
 
 =item verbose
 
@@ -421,6 +428,8 @@ C<string_unit>, C<with_big_int>, C<with_date>, C<with_object_string> and C<with_
     fc->oneof({ weight => 5, arbitrary => fc->nat }, { weight => 1, arbitrary => fc->string })
     fc->oneof({ with_cross_shrink => 1 }, fc->constant(undef), $complex)
 
+C<constant_from> shrinks to its first value, so put the simplest one first.
+
 The optional first parameter of C<oneof> accepts C<max_depth>, C<depth_size>, C<depth_identifier> and
 C<with_cross_shrink>: shrink towards the first arbitrary, whatever the one the value comes from.
 
@@ -448,7 +457,15 @@ C<examples>, or from C<mixed_case>. It must die when receiving something C<map> 
         };
     })->{tree};
 
-C<< fc->memo(sub ($n) { ... }) >> returns a function building an arbitrary given a maximal depth.
+C<< fc->memo(sub ($n) { ... }) >> returns a function building an arbitrary given a maximal depth. Called from itself
+without argument, it builds the level below:
+
+    my $nested;
+    $nested = fc->memo(sub ($n) {
+        my $leaf = fc->nat;
+        return $n <= 1 ? $leaf : fc->oneof($leaf, fc->tuple($nested->(), $nested->()));
+    });
+    my $up_to_three_levels = $nested->(3);
 
     my $graph = fc->entity_graph(
         { employee => { name => fc->string }, team => { name => fc->string } },

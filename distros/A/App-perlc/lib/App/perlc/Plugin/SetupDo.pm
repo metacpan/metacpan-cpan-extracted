@@ -16,8 +16,9 @@ sub on_runtime_setup {
     for my $file ( @{ $self->config } ) {
         my $path = File::Spec->rel2abs( $file, $self->runtime->lib_path );
 
-        -r $path    #
-            or die "--setup-do $file is not a readable file\n";
+        if ( !-r $path || -d $path ) {
+            die "--setup-do $file is not a readable file\n";
+        }
 
         do $path;
         die "--setup-do $file failed: $@" if $@;

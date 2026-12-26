@@ -1,5 +1,11 @@
 Revision history for Perl extension JSON-UnblessObject
 
+v0.21.0 2026-12-25T14:29:11Z
+    - Load without Carp being loaded by another module.
+    - Call an @{} overload with the arguments Perl gives to it.
+    - Treat an object of the package "0" as an object.
+    - Require Perl 5.24, use versions like v1.2.3, and release via GitHub Actions.
+
 0.02 2022-06-07T00:33:25Z
     - improve docs
     - add integration tests

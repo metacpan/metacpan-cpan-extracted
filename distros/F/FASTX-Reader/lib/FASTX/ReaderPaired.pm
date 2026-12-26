@@ -76,7 +76,7 @@ sub new {
 
         if (defined $self->{tag1} and defined $self->{tag2}) {
           $rev =~s/$self->{tag1}/$self->{tag2}/;
-          $rev = dirname($self->{basename}) . $rev;
+          $rev = dirname($self->{filename}) . '/' . $rev;
         } else {
 
           $rev =~s/_R1/_R2/;
@@ -201,7 +201,7 @@ FASTX::ReaderPaired - Warning, Experimental Paired-End FASTQ files reader, based
 
 =head1 VERSION
 
-version 1.12.0
+version 1.13.0
 
 =head1 SYNOPSIS
 
@@ -284,18 +284,6 @@ quality for the first and the second pair, respectively
 The FASTA/FASTQ parser this module is based on.
 
 =back
-
-=head1 AUTHOR
-
-Andrea Telatin <andrea@telatin.com>
-
-=head1 COPYRIGHT AND LICENSE
-
-This software is Copyright (c) 2019 by Andrea Telatin.
-
-This is free software, licensed under:
-
-  The MIT (X11) License
 
 =head1 AUTHOR
 

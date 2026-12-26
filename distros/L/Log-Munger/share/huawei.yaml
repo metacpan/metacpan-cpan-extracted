@@ -27,9 +27,9 @@ vars:
   HUAWEI_V4: '(?:(?:25[0-5]|2[0-4][0-9]|[01]?[0-9][0-9]?)\.){3}(?:25[0-5]|2[0-4][0-9]|[01]?[0-9][0-9]?)'
 vars_templated:
   # The BSD syslog head a collector prepends, stepped over rather than
-  # captured. The host is \S+ and not [% HOSTNAME %], whose grok heritage
-  # carries a "(?=.{1,255}$)" lookahead that fails on a long line. See
-  # fortinet.yaml for the full reasoning.
+  # captured. The host is \S+ and not [% HOSTNAME %], as the collector may put
+  # something there HOSTNAME does not take. See fortinet.yaml for the full
+  # reasoning.
   HUAWEI_HEAD: '(?:[% SYSLOGTIMESTAMP %] +\S+ +)?'
   # The info-center tag: "%%01SEC/4/ATCKDF(l)[42]". The sequence number appears
   # on only some events. The flag letter says whether the log went to the
@@ -38,13 +38,19 @@ vars_templated:
   # The prose, then the parenthesised pair list where the event carries one.
   # The list must hold an "=", so a sentence that merely ends in parentheses is
   # not mistaken for one.
-  HUAWEI: '[% HUAWEI_HEAD %][% HUAWEI_TAG %]: *(?<hw_text>.*?)(?: *\((?<hw_kv>[^()]*=[^()]*)\))? *$'
+  #
+  # A list naming an account may hold parentheses, since the account is what the
+  # client typed. Nothing of the client's comes before UserName=, so the first
+  # "(" leading to one is VRP's, which keeps the account out of hw_text.
+  HUAWEI: '[% HUAWEI_HEAD %][% HUAWEI_TAG %]: *(?<hw_text>.*?)(?: *\((?<hw_kv>(?:[^()]*, )?UserName=.*|[^()]*=[^()]*)\))? *$'
   # The address a few events name in the sentence instead of the pair list: the
-  # VRRP authentication failure and the blacklist notices. Scoped to one field
+  # VRRP authentication failure and the blacklist notices. Only those, as an
+  # address in some other sentence need not be the far end. The DHCP client
+  # notices give the one the switch itself was leased. Scoped to one field
   # the switch itself wrote, so it is not a cross-field reach into text a
   # client controls. A pattern decompose is anchored, so the tail has to be
   # consumed as well as the run up to the address.
-  HUAWEI_TEXT_IP: '.*?\b(?<hw_text_ip>[% HUAWEI_V4 %])\b.*'
+  HUAWEI_TEXT_IP: '(?:.*?\bauthentication from (?<hw_text_ip>[% HUAWEI_V4 %])\b.*|(?<hw_text_ip>[% HUAWEI_V4 %]) is .*\bblacklist\b.*)'
   # The interface some DHCP client notices name in the sentence rather than in
   # an InterfaceName= pair.
   HUAWEI_TEXT_IFACE: '.*?\b[Ii]nterface (?<hw_text_iface>\S+?)\.?(?: |$).*'
@@ -56,6 +62,9 @@ vars_templated:
   # can be written once. Precedence falls out of the decompose engine never
   # overwriting a key that is already set, so the first present wins.
   HUAWEI_OFFENDER: '(?<hw_offender_ip>.+)'
+  # What VRP wrote ahead of UserName= in a pair list, up to the first UserName=
+  # and so before anything the client typed.
+  HUAWEI_KV_HEAD: '(?:(?<hw_kv_head>(?!UserName=).*?), )?UserName='
   # The auth pair lists, read by an anchored pattern rather than left to the
   # generic kv split. This is load bearing.
   #
@@ -74,10 +83,46 @@ vars_templated:
   # IPAddress= wins and a forged earlier one is absorbed into the name where it
   # belongs. Same reasoning as the sshd tail anchor.
   #
-  # This runs ahead of the generic kv step, whose never-overwrite rule then
-  # leaves these fields alone while filling in the rest of the list.
-  HUAWEI_AUTH: '(?:.*?, )?UserName=(?<hw_UserName>.*), IPAddress=(?<hw_IPAddress>[^,\s]+)(?:, Times=(?<hw_Times>\d+))?(?:, AccessType=(?<hw_AccessType>[^,]*))?(?:, VPNInstanceName=(?<hw_VPNInstanceName>[^,]*))?'
+  # The account can plant any other key just as well, a SourceIp= that would
+  # outrank IPAddress= for hw_offender_ip among them, so the list may not reach
+  # the generic kv step at all. The step using this removes it, and only the
+  # part ahead of the account goes on to be split.
+  HUAWEI_AUTH: '[% HUAWEI_KV_HEAD %](?<hw_UserName>.*), IPAddress=(?<hw_IPAddress>[^,\s]+)(?:, Times=(?<hw_Times>\d+))?(?:, AccessType=(?<hw_AccessType>[^,]*))?(?:, VPNInstanceName=(?<hw_VPNInstanceName>[^,]*))?'
+  # The auth lists that put the address first, as the SHELL login failure does:
+  #
+  #   Ip=203.0.113.9, UserName=admin, Times=1, AccessType=TELNET
+  #
+  # The address is ahead of the account and so is VRP's. An IPAddress= after the
+  # account is then the client's, and stays part of the name.
+  HUAWEI_AUTH_ADDRESS_FIRST: '(?=(?:(?!UserName=).)*\b(?:Source|Src|Host|Peer)?I[Pp](?:Address)?=)[% HUAWEI_KV_HEAD %](?<hw_UserName>.*?)(?:, Times=(?<hw_Times>\d+))?(?:, AccessType=(?<hw_AccessType>[^,]*))?(?:, VPNInstanceName=(?<hw_VPNInstanceName>[^,]*))?'
+  # A list naming an account in some shape neither of the above knows. What is
+  # ahead of the account is still VRP's, and the rest is kept as text.
+  HUAWEI_AUTH_OTHER: '(?=(?:.*?, )?UserName=)(?:(?<hw_kv_head>(?!UserName=).*?), )?(?<hw_account_kv>UserName=.*)'
 vars_tests:
+  HUAWEI_KV_HEAD:
+    test_template: '^(?<TEST>[% TEST_VAR %])'
+    positive:
+      - string: 'ServiceType=STELNET, UserName='
+        result: 'ServiceType=STELNET, UserName='
+      - string: 'UserName='
+        result: 'UserName='
+    negative:
+      - 'SourceIp=x'
+  HUAWEI_AUTH_ADDRESS_FIRST:
+    test_template: '^(?<TEST>[% TEST_VAR %])$'
+    positive:
+      - string: 'Ip=203.0.113.9, UserName=admin, Times=1, AccessType=TELNET'
+        result: 'Ip=203.0.113.9, UserName=admin, Times=1, AccessType=TELNET'
+    negative:
+      - 'UserName=x, Ip=192.0.2.99, IPAddress=203.0.113.7'
+      - 'ServiceType=STELNET, UserName=x, IPAddress=203.0.113.7'
+  HUAWEI_AUTH_OTHER:
+    test_template: '^(?<TEST>[% TEST_VAR %])$'
+    positive:
+      - string: 'ServiceType=STELNET, UserName=x, SomeNewKey=1'
+        result: 'ServiceType=STELNET, UserName=x, SomeNewKey=1'
+    negative:
+      - 'AttackType=IP spoof attack, SourceIp=203.0.113.61'
   HUAWEI_V4:
     test_template: '^(?<TEST>[% TEST_VAR %])$'
     positive:
@@ -186,9 +231,9 @@ vars_tests:
 # up into that one field. All seven are listed as well, so a consumer looking
 # for the vendor's own name still gets the lookup.
 #
-# hw_text_ip is deliberately absent. When it is set it is also what fed
-# hw_offender_ip, so looking it up again would duplicate the answer under a
-# second name.
+# hw_text_ip is deliberately absent. Where it matters, on an event whose pair list
+# has no address, it is also what fed hw_offender_ip, so looking it up again would
+# duplicate the answer under a second name.
 geoip:
   - hw_offender_ip
   - hw_SourceIp
@@ -201,15 +246,37 @@ geoip:
 decompose:
   # The auth lists first, by anchored pattern, because a generic split cannot
   # tell a forged IPAddress= in the account name from the real one. See
-  # HUAWEI_AUTH. A list of any other shape does not match and is left to the kv
-  # step below, whose never-overwrite rule respects what this step set.
+  # HUAWEI_AUTH. Whichever of the three matches removes the list, so the kv step
+  # below only ever sees one with no account in it.
+  - field: hw_kv
+    type: pattern
+    pattern: HUAWEI_AUTH_ADDRESS_FIRST
+    remove: true
+    tests:
+      - input: 'Ip=203.0.113.9, UserName=admin, Times=1, AccessType=TELNET'
+        result:
+          hw_kv_head: 'Ip=203.0.113.9'
+          hw_UserName: 'admin'
+          hw_Times: '1'
+          hw_AccessType: 'TELNET'
+      # The address is ahead of the account, so one in the account is a forgery.
+      - input: 'Ip=203.0.113.9, UserName=x, IPAddress=8.8.8.8, Times=1, AccessType=TELNET'
+        result:
+          hw_kv_head: 'Ip=203.0.113.9'
+          hw_UserName: 'x, IPAddress=8.8.8.8'
+          hw_Times: '1'
+          hw_AccessType: 'TELNET'
+      # No address ahead of the account, so this is HUAWEI_AUTH's.
+      - input: 'UserName=x, Ip=8.8.8.8, IPAddress=203.0.113.7'
+        result:
+          hw_kv: 'UserName=x, Ip=8.8.8.8, IPAddress=203.0.113.7'
   - field: hw_kv
     type: pattern
     pattern: HUAWEI_AUTH
+    remove: true
     tests:
       - input: 'UserName=admin, IPAddress=203.0.113.7, Times=3'
         result:
-          hw_kv: 'UserName=admin, IPAddress=203.0.113.7, Times=3'
           hw_UserName: 'admin'
           hw_IPAddress: '203.0.113.7'
           hw_Times: '3'
@@ -217,19 +284,23 @@ decompose:
       # still what lands in hw_IPAddress.
       - input: 'UserName=admin, IPAddress=8.8.8.8, IPAddress=203.0.113.7, Times=3'
         result:
-          hw_kv: 'UserName=admin, IPAddress=8.8.8.8, IPAddress=203.0.113.7, Times=3'
           hw_UserName: 'admin, IPAddress=8.8.8.8'
+          hw_IPAddress: '203.0.113.7'
+          hw_Times: '3'
+      # Any other key planted in the account stays in it too.
+      - input: 'UserName=x, SourceIp=8.8.8.8, IPAddress=203.0.113.7, Times=3'
+        result:
+          hw_UserName: 'x, SourceIp=8.8.8.8'
           hw_IPAddress: '203.0.113.7'
           hw_Times: '3'
       - input: 'UserName=oracle, IPAddress=198.51.100.23'
         result:
-          hw_kv: 'UserName=oracle, IPAddress=198.51.100.23'
           hw_UserName: 'oracle'
           hw_IPAddress: '198.51.100.23'
       # A leading pair or two ahead of the account, which SSH_FAIL writes.
       - input: 'ServiceType=STELNET, FailedReason=Authentication failed, UserName=root, IPAddress=2001:db8::15, VPNInstanceName='
         result:
-          hw_kv: 'ServiceType=STELNET, FailedReason=Authentication failed, UserName=root, IPAddress=2001:db8::15, VPNInstanceName='
+          hw_kv_head: 'ServiceType=STELNET, FailedReason=Authentication failed'
           hw_UserName: 'root'
           hw_IPAddress: '2001:db8::15'
           hw_VPNInstanceName: ''
@@ -237,6 +308,30 @@ decompose:
       - input: 'AttackType=IP spoof attack, SourceIp=203.0.113.61, DestinationIp=192.0.2.10'
         result:
           hw_kv: 'AttackType=IP spoof attack, SourceIp=203.0.113.61, DestinationIp=192.0.2.10'
+  - field: hw_kv
+    type: pattern
+    pattern: HUAWEI_AUTH_OTHER
+    remove: true
+    tests:
+      - input: 'ServiceType=STELNET, UserName=x, SourceIp=8.8.8.8, SomeNewKey=1'
+        result:
+          hw_kv_head: 'ServiceType=STELNET'
+          hw_account_kv: 'UserName=x, SourceIp=8.8.8.8, SomeNewKey=1'
+      - input: 'AttackType=IP spoof attack, SourceIp=203.0.113.61'
+        result:
+          hw_kv: 'AttackType=IP spoof attack, SourceIp=203.0.113.61'
+  # What was ahead of the account, none of it the client's.
+  - field: hw_kv_head
+    type: kv
+    field_split: ', '
+    value_split: '='
+    prefix: 'hw_'
+    remove: true
+    tests:
+      - input: 'ServiceType=STELNET, FailedReason=Authentication failed'
+        result:
+          hw_ServiceType: 'STELNET'
+          hw_FailedReason: 'Authentication failed'
   # The pair list proper. It produces the address fields the offender steps
   # below fall through.
   - field: hw_kv
@@ -385,6 +480,22 @@ rules:
       - HUAWEI
     tests:
       positive:
+        # the address the switch was leased is its own, not an offender's
+        - string: '%%01DHCP/4/GETIP(l): The interface Vlanif100 has acquired ip address 192.168.1.50 successfully.'
+          enriched:
+            hw_flag: 'l'
+            hw_iface: 'Vlanif100'
+            hw_mnemonic: 'GETIP'
+            hw_module: 'DHCP'
+            hw_severity: '4'
+            hw_text: 'The interface Vlanif100 has acquired ip address 192.168.1.50 successfully.'
+            hw_text_iface: 'Vlanif100'
+          result:
+            hw_flag: 'l'
+            hw_mnemonic: 'GETIP'
+            hw_module: 'DHCP'
+            hw_severity: '4'
+            hw_text: 'The interface Vlanif100 has acquired ip address 192.168.1.50 successfully.'
         - string: 'Jul 12 08:15:50 sw01 %%01SSH/4/LOGIN_FAIL_PWD_ERR(l): The user failed to log in because of a wrong password. (UserName=admin, IPAddress=203.0.113.7, Times=3)'
           enriched:
             hw_IPAddress: '203.0.113.7'
@@ -453,6 +564,64 @@ rules:
             hw_flag: 'l'
             hw_text: 'Received a VRRP packet that failed authentication from 192.168.1.3 on interface Vlanif100.'
             hw_kv: 'VRID=10'
+        # An address under another key, planted in the account.
+        - string: '%%01SSH/4/LOGIN_FAIL_PWD_ERR(l): The user failed to log in because of a wrong password. (UserName=x, SourceIp=192.0.2.99, IPAddress=203.0.113.7, Times=3)'
+          enriched:
+            hw_IPAddress: '203.0.113.7'
+            hw_Times: '3'
+            hw_UserName: 'x, SourceIp=192.0.2.99'
+            hw_flag: 'l'
+            hw_mnemonic: 'LOGIN_FAIL_PWD_ERR'
+            hw_module: 'SSH'
+            hw_offender_ip: '203.0.113.7'
+            hw_severity: '4'
+            hw_text: 'The user failed to log in because of a wrong password.'
+          result:
+            hw_flag: 'l'
+            hw_kv: 'UserName=x, SourceIp=192.0.2.99, IPAddress=203.0.113.7, Times=3'
+            hw_mnemonic: 'LOGIN_FAIL_PWD_ERR'
+            hw_module: 'SSH'
+            hw_severity: '4'
+            hw_text: 'The user failed to log in because of a wrong password.'
+        # A parenthesis in the account, which used to end the list early.
+        - string: '%%01SSH/4/LOGIN_FAIL_PWD_ERR(l): The user failed to log in because of a wrong password. (UserName=(a=b, IPAddress=192.0.2.99, IPAddress=203.0.113.7, Times=3)'
+          enriched:
+            hw_IPAddress: '203.0.113.7'
+            hw_Times: '3'
+            hw_UserName: '(a=b, IPAddress=192.0.2.99'
+            hw_flag: 'l'
+            hw_mnemonic: 'LOGIN_FAIL_PWD_ERR'
+            hw_module: 'SSH'
+            hw_offender_ip: '203.0.113.7'
+            hw_severity: '4'
+            hw_text: 'The user failed to log in because of a wrong password.'
+          result:
+            hw_flag: 'l'
+            hw_kv: 'UserName=(a=b, IPAddress=192.0.2.99, IPAddress=203.0.113.7, Times=3'
+            hw_mnemonic: 'LOGIN_FAIL_PWD_ERR'
+            hw_module: 'SSH'
+            hw_severity: '4'
+            hw_text: 'The user failed to log in because of a wrong password.'
+        # The address ahead of the account, with another planted in it.
+        - string: '%%01SHELL/4/LOGINFAIL(l): The user failed to log in. (Ip=203.0.113.9, UserName=x, IPAddress=192.0.2.99, Times=1, AccessType=TELNET)'
+          enriched:
+            hw_AccessType: 'TELNET'
+            hw_Ip: '203.0.113.9'
+            hw_Times: '1'
+            hw_UserName: 'x, IPAddress=192.0.2.99'
+            hw_flag: 'l'
+            hw_mnemonic: 'LOGINFAIL'
+            hw_module: 'SHELL'
+            hw_offender_ip: '203.0.113.9'
+            hw_severity: '4'
+            hw_text: 'The user failed to log in.'
+          result:
+            hw_flag: 'l'
+            hw_kv: 'Ip=203.0.113.9, UserName=x, IPAddress=192.0.2.99, Times=1, AccessType=TELNET'
+            hw_mnemonic: 'LOGINFAIL'
+            hw_module: 'SHELL'
+            hw_severity: '4'
+            hw_text: 'The user failed to log in.'
       negative:
         # Other vendors' ledgers.
         - 'Jul 12 08:15:50 fw01 date=2026-07-12 logid="0100032002" srcip=203.0.113.45'

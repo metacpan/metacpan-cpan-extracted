@@ -112,6 +112,8 @@ package Math::GSL::PowInt;
 *GSL_ETOLG = *Math::GSL::PowIntc::GSL_ETOLG;
 *GSL_EOF = *Math::GSL::PowIntc::GSL_EOF;
 
+use Math::GSL::DLL;
+
 
 our @EXPORT_OK = qw/gsl_pow_2 gsl_pow_2 gsl_pow_3
                     gsl_pow_4 gsl_pow_5 gsl_pow_6

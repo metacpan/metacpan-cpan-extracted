@@ -3,7 +3,7 @@ use strict;
 use warnings;
 use lib 't/lib';
 use Test::More;
-use HMTest qw(free_ports quiet_child server_reap);
+use HMTest qw(free_ports quiet_child server_reap has_arena);
 use IO::Socket::INET;
 use Socket qw(AF_UNIX SOCK_STREAM PF_UNSPEC);
 use Time::HiRes ();
@@ -131,7 +131,10 @@ ok(connect_to($pa), 'the first listener is up');
 like(get($pb, '/'), qr/default\z/, 'and the second, from the port list');
 like(body(get($pa, '/io_ready')), qr/got=ping/, 'io_ready on a socket of the handler\'s own resolves');
 like(body(get($pa, '/io_ready_closed')), qr/not an open filehandle/, 'io_ready on a closed handle is refused');
-like(body(get($pa, '/pool')), qr/workers=\d+;rows=\d+;leader=Shared::Arena::Lease;dc=2/, 'the pool views answer inside a worker with a scoreboard');
+SKIP: {
+    skip 'no arena on this platform (no atomics, or no Shared::Arena)', 1 unless has_arena();
+    like(body(get($pa, '/pool')), qr/workers=\d+;rows=\d+;leader=Shared::Arena::Lease;dc=2/, 'the pool views answer inside a worker with a scoreboard');
+}
 like(body(get($pa, '/detach_bad')), qr/give it the PSGI env hashref.*no psgix\.hyperman\.conn.*malformed psgix\.hyperman\.conn/s, 'detach refuses a string, an env without a ticket, and a malformed one');
 like(body(get($pa, '/detach_twice')), qr/already detached.*connection is gone/s, 'a second detach and a stale ticket are refused');
 like(get($pa, '/detach_draining', 1), qr/response is still draining/, 'detach while a response drains is refused: the client reads nothing while the handler runs');
@@ -140,7 +143,10 @@ my $aborted = get($pa, '/stream_abort');
 like($aborted, qr/partial/, 'a stream abort leaves what was written');
 unlike($aborted, qr/aborted=/, 'and the response that follows goes nowhere');
 like(get($pa, '/stream_drop'), qr/dropped\z/, 'a stream handle dropped without close still ends the body');
-like(body(get($pa, '/bus')), qr/big=-1;ok=[01]/, 'the bus refuses a message past the slot size');
+SKIP: {
+    skip 'no arena on this platform (no atomics, or no Shared::Arena)', 1 unless has_arena();
+    like(body(get($pa, '/bus')), qr/big=-1;ok=[01]/, 'the bus refuses a message past the slot size');
+}
 Time::HiRes::sleep(0.3);
 like(do { local (@ARGV, $/) = ("$dir/access.log"); <> } // '', qr/GET \/io_ready/, 'the access log glob received the lines');
 like(do { local (@ARGV, $/) = ("$dir/stderr"); <> } // '', qr/on_worker_start callback died: hook boom/, 'a worker hook that dies is reported');

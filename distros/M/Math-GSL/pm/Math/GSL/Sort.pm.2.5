@@ -195,6 +195,8 @@ package Math::GSL::Sort;
 *GSL_ETOLG = *Math::GSL::Sortc::GSL_ETOLG;
 *GSL_EOF = *Math::GSL::Sortc::GSL_EOF;
 
+use Math::GSL::DLL;
+
 @EXPORT_plain = qw/
                 gsl_sort gsl_sort_index
                 gsl_sort_smallest gsl_sort_smallest_index

@@ -20,7 +20,7 @@ use VPNDetection::Error;
 use VPNDetection::Oauth;
 use VPNDetection::Result;
 
-our $VERSION = '4.2.0';
+our $VERSION = '4.2.1';
 our @EXPORT_OK = ('is_bogon');
 
 use constant DEFAULT_BASE_URL => 'https://api.vpndetection.io';
@@ -148,10 +148,10 @@ our $BATCH_ERROR = [fields => [[status => ['integer'], 1], [error => ['string'],
 our $BATCH = [fields => [[results => [map_of => ['any']], 1], [errors => [map_of => ['any']], 1]]];
 our $ENTITLEMENT = [fields => [
     [org_id => ['string'], 1],
-    [apikey => [fields => [[id => ['string'], 1], [expires => ['date-time']], [allowed_cidrs => [list => ['string']], 1]]], 1],
+    [apikey => [fields => [[id => ['string'], 1], [expires => ['date-time'], VPNDetection::Database::SENT], [allowed_cidrs => [list => ['string']], 1]]], 1],
     [plan => [fields => [[key => ['string'], 1], [name => ['string'], 1], [tier => ['string'], 1]]], 1],
     [usage => [fields => [
-        [requests => ['integer'], 1], [quota => ['integer'], 1], [hard_limit => ['integer']],
+        [requests => ['integer'], 1], [quota => ['integer'], 1], [hard_limit => ['integer'], VPNDetection::Database::SENT],
         [window_start => ['date-time'], 1], [window_end => ['date-time'], 1],
     ]], 1],
 ]];
@@ -724,8 +724,12 @@ sub _nonconforming {
     for my $field (@$inner) {
         my ($name, $member_shape, $required) = @$field;
         if (!defined $value->{$name}) {
-            return 'the API answered with no ' . join('.', @$at, $name)
-                if $required && ($required != NOT_NULL || exists $value->{$name});
+            my $there = exists $value->{$name};
+            my $refused = !$required ? 0
+                : $required == NOT_NULL ? $there
+                : $required == VPNDetection::Database::SENT ? !$there
+                : 1;
+            return 'the API answered with no ' . join('.', @$at, $name) if $refused;
             next;
         }
         my $w = _nonconforming($member_shape, $value->{$name}, [@$at, $name]);

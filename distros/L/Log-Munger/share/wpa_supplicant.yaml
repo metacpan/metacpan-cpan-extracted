@@ -17,8 +17,9 @@ includes:
 - base
 vars_templated:
   # "wlan0: " -- the interface every per-interface line opens with. Absent on
-  # the daemon's own startup messages.
-  WPA_IFACE: '(?<wpa_iface>[A-Za-z0-9._-]+): '
+  # the daemon's own startup messages. The parts of the daemon that head a line with
+  # their own name the same way, as in "nl80211: ", are not interfaces.
+  WPA_IFACE: '(?!(?:nl80211|dbus|wext|bsd|wired|l2_packet|netlink|rfkill|random|ctrl_iface|CTRL_IFACE|EAPOL|EAP|TLS|OpenSSL|GnuTLS|SME|WPA|WPS|RSN|P2P|RTM_[A-Z]+): )(?<wpa_iface>[A-Za-z0-9._-]+): '
   # "wlan0: CTRL-EVENT-CONNECTED - Connection to aa:bb:cc:dd:ee:ff completed
   #  [id=0 id_str=]"
   WPA_CONNECTED: '[% WPA_IFACE %]CTRL-EVENT-CONNECTED - Connection to (?<wpa_bssid>[% MAC %]) (?<wpa_connect_state>completed|reused)(?: \[(?<wpa_connect_detail>[^\]]*)\])?(?: [% GREEDYDATA %])?'
@@ -29,11 +30,11 @@ vars_templated:
   # or an attacker caused, which is the difference between a roam and a
   # deauthentication.
   WPA_DISCONNECTED: '[% WPA_IFACE %]CTRL-EVENT-DISCONNECTED bssid=(?<wpa_bssid>[% MAC %]) reason=(?<wpa_reason_code>[% INT %])(?: locally_generated=(?<wpa_locally_generated>[01]))?(?: [% GREEDYDATA %])?'
-  # "wlan0: SME: Trying to authenticate with aa:bb:cc:dd:ee:ff (SSID=''home''
+  # "wlan0: SME: Trying to authenticate with aa:bb:cc:dd:ee:ff (SSID='home'
   #  freq=2412 MHz)"
-  # "wlan0: Trying to associate with aa:bb:cc:dd:ee:ff (SSID=''home'' freq=2412 MHz)"
+  # "wlan0: Trying to associate with aa:bb:cc:dd:ee:ff (SSID='home' freq=2412 MHz)"
   WPA_ASSOCIATING: '[% WPA_IFACE %](?:SME: )?Trying to (?<wpa_phase>authenticate|associate) with (?<wpa_bssid>[% MAC %])(?: \(SSID=''(?<wpa_ssid>.*)'' freq=(?<wpa_freq>[% INT %]) MHz\))?(?: [% GREEDYDATA %])?'
-  # "wlan0: CTRL-EVENT-SSID-TEMP-DISABLED id=0 ssid=''home'' auth_failures=1
+  # "wlan0: CTRL-EVENT-SSID-TEMP-DISABLED id=0 ssid='home' auth_failures=1
   #  duration=10 reason=WRONG_KEY"
   #
   # The clearest statement wpa_supplicant makes that a credential was refused.
@@ -151,6 +152,14 @@ rules:
       - WPA_MESSAGE
     tests:
       positive:
+        - string: 'nl80211: kernel reports: Match already configured'
+          program: 'wpa_supplicant'
+          result:
+            wpa_message: 'nl80211: kernel reports: Match already configured'
+        - string: 'dbus: fill_dict_with_properties failed'
+          program: 'wpa_supplicant'
+          result:
+            wpa_message: 'dbus: fill_dict_with_properties failed'
         - string: 'wlan0: CTRL-EVENT-CONNECTED - Connection to aa:bb:cc:dd:ee:ff completed [id=0 id_str=]'
           result:
             wpa_iface: 'wlan0'

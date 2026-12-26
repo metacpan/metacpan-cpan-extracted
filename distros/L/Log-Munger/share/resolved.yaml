@@ -16,13 +16,17 @@
 includes:
 - base
 vars_templated:
+  # A server as resolved writes it. The port, interface, and TLS name are only there
+  # when they are not the default: "192.0.2.1:5353", "[2001:db8::1]:5353",
+  # "fe80::1%eth0", "192.0.2.1#dns.example.com".
+  RESOLVED_SERVER: '(?:(?:\[(?<resolved_server_ip>[% IPv6 %])\]|(?<resolved_server_ip>[% IPv4 %]))(?::(?<resolved_server_port>[% INT %]))?|(?<resolved_server_ip>[% IPv6 %]))(?:%(?<resolved_iface>[^\s#]+?))?(?:#(?<resolved_server_name>\S+?))?'
   # "Using degraded feature set UDP instead of TCP for DNS server 192.0.2.1."
   # "Using degraded feature set TCP instead of UDP for DNS server 192.0.2.1."
   #
   # Every downgrade is resolved deciding an upstream cannot do something and
   # settling for less. A run of these ending in "UDP" means DNSSEC and EDNS
   # have both been abandoned, which bears on how far an answer can be trusted.
-  RESOLVED_DEGRADED: 'Using degraded feature set (?<resolved_feature_to>[% NOTSPACE %]) instead of (?<resolved_feature_from>[% NOTSPACE %]) for DNS server (?<resolved_server_ip>[% IP %])\.?(?: [% GREEDYDATA %])?'
+  RESOLVED_DEGRADED: 'Using degraded feature set (?<resolved_feature_to>[% NOTSPACE %]) instead of (?<resolved_feature_from>[% NOTSPACE %]) for DNS server [% RESOLVED_SERVER %]\.?(?: [% GREEDYDATA %])?'
   # "Server returned error NXDOMAIN, mitigating potential DNS violation
   #  DVE-2018-0001, retrying transaction with reduced feature level UDP."
   RESOLVED_MITIGATION: 'Server returned error (?<resolved_rcode>[A-Z]+), mitigating potential DNS violation (?<resolved_violation>[% NOTSPACE %]), retrying transaction with reduced feature level (?<resolved_feature_to>\S+?)\.?'
@@ -30,12 +34,27 @@ vars_templated:
   #
   # The one line here that is a security statement rather than a health one.
   RESOLVED_DNSSEC_FAILED: 'DNSSEC validation failed for question (?<resolved_query_name>[% NOTSPACE %]) (?<resolved_query_class>[A-Z]+) (?<resolved_query_type>[A-Z0-9]+): (?<resolved_dnssec_result>[% GREEDYDATA %])'
-  # "Using system hostname ''myhost''."
   # "Switching to DNS server 192.0.2.1 for interface eth0."
-  RESOLVED_SWITCH: 'Switching to (?<resolved_switch_kind>DNS server|fallback DNS server) (?<resolved_server_ip>[% IP %])(?: for interface (?<resolved_iface>\S+?))?\.?(?: [% GREEDYDATA %])?'
+  # "Switching to system DNS server 192.0.2.1#dns.example.com."
+  RESOLVED_SWITCH: 'Switching to (?<resolved_switch_kind>(?:[a-z]+ )?DNS server) [% RESOLVED_SERVER %](?: for interface (?<resolved_iface>\S+?))?\.?(?: [% GREEDYDATA %])?'
   # Anything else: startup, link configuration, cache flushes.
   RESOLVED_MESSAGE: '(?<resolved_message>.+)'
 vars_tests:
+  RESOLVED_SERVER:
+    test_template: '^(?<TEST>[% TEST_VAR %])$'
+    positive:
+      - string: '192.0.2.1'
+        result: '192.0.2.1'
+      - string: '192.0.2.1:5353'
+        result: '192.0.2.1:5353'
+      - string: '[2001:db8::1]:5353'
+        result: '[2001:db8::1]:5353'
+      - string: 'fe80::1%eth0'
+        result: 'fe80::1%eth0'
+      - string: '192.0.2.1#dns.example.com'
+        result: '192.0.2.1#dns.example.com'
+    negative:
+      - 'dns.example.com'
   RESOLVED_DEGRADED:
     test_template: '^(?<TEST>[% TEST_VAR %])$'
     positive:
@@ -77,6 +96,8 @@ vars_tests:
       - ''
 geoip:
   - resolved_server_ip
+convert:
+  resolved_server_port: int
 rules:
   - name: resolved
     gate:
@@ -94,6 +115,34 @@ rules:
       - RESOLVED_MESSAGE
     tests:
       positive:
+        - string: 'Using degraded feature set UDP instead of TCP for DNS server 192.0.2.1#dns.example.com.'
+          program: 'systemd-resolved'
+          result:
+            resolved_feature_from: 'TCP'
+            resolved_feature_to: 'UDP'
+            resolved_server_ip: '192.0.2.1'
+            resolved_server_name: 'dns.example.com'
+        - string: 'Using degraded feature set UDP instead of UDP+EDNS0 for DNS server fe80::1%eth0.'
+          program: 'systemd-resolved'
+          result:
+            resolved_feature_from: 'UDP+EDNS0'
+            resolved_feature_to: 'UDP'
+            resolved_iface: 'eth0'
+            resolved_server_ip: 'fe80::1'
+        - string: 'Switching to system DNS server [2001:db8::1]:5353.'
+          numeric:
+            - resolved_server_port
+          program: 'systemd-resolved'
+          result:
+            resolved_server_ip: '2001:db8::1'
+            resolved_server_port: '5353'
+            resolved_switch_kind: 'system DNS server'
+        - string: 'Switching to fallback DNS server 192.0.2.1#dns.example.com.'
+          program: 'systemd-resolved'
+          result:
+            resolved_server_ip: '192.0.2.1'
+            resolved_server_name: 'dns.example.com'
+            resolved_switch_kind: 'fallback DNS server'
         - string: 'Using degraded feature set UDP instead of TCP for DNS server 192.0.2.1.'
           result:
             resolved_feature_to: 'UDP'

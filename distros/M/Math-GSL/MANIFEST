@@ -39,6 +39,7 @@ lib/Math/GSL/Chebyshev.pm
 lib/Math/GSL/Combination.pm
 lib/Math/GSL/Complex.pm
 lib/Math/GSL/Const.pm
+lib/Math/GSL/DLL.pm
 lib/Math/GSL/Deriv.pm
 lib/Math/GSL/DHT.pm
 lib/Math/GSL/Diff.pm
@@ -914,6 +915,7 @@ t/BLAS.t
 t/BSpline.t
 t/CBLAS.t
 t/CDF.t
+t/Callback.t
 t/Chebyshev.t
 t/Combination.t
 t/Complex.t

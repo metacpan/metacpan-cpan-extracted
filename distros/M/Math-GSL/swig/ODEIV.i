@@ -416,9 +416,10 @@
 }
 
 %typemap(freearg) const gsl_odeiv_system * {
-    swig_math_gsl_odeiv_system *ssys = (swig_math_gsl_odeiv_system *)$1->params;
-    Safefree(ssys);
-    Safefree($1);
+    if ($1) {
+        Safefree($1->params);
+        Safefree($1);
+    }
 }
 
 %ignore gsl_odeiv_evolve_apply;

@@ -1,5 +1,5 @@
 package Sub::Meta::CreatorFunction;
-use 5.010;
+use 5.024;
 use strict;
 use warnings;
 

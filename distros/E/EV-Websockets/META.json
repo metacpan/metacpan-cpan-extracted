@@ -64,7 +64,15 @@
    "provides" : {
       "EV::Websockets" : {
          "file" : "lib/EV/Websockets.pm",
-         "version" : "0.11"
+         "version" : "0.12"
+      },
+      "EV::Websockets::Connection" : {
+         "file" : "lib/EV/Websockets.pm",
+         "version" : "0.12"
+      },
+      "EV::Websockets::Context" : {
+         "file" : "lib/EV/Websockets.pm",
+         "version" : "0.12"
       }
    },
    "release_status" : "stable",
@@ -78,6 +86,6 @@
          "web" : "https://github.com/vividsnow/perl5-ev-websockets"
       }
    },
-   "version" : "0.11",
+   "version" : "0.12",
    "x_serialization_backend" : "JSON::PP version 4.19"
 }

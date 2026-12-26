@@ -19,7 +19,7 @@ sub ran {
 
 my ($out, $status) = ran('touchdown', '--headless', '--seed=3');
 is($status, 0, 'touchdown');
-like($out, qr/^seed 3: LANDED/, 'lands');
+like($out, qr/^seed 3: LANDED/m, 'lands');
 ($out, $status) = ran('touchdown', '--bogus');
 is($status, 2, 'or says what is wrong');
 like($out, qr/unknown option/, 'with it');

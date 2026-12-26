@@ -4,7 +4,7 @@ Log::Abstraction - Logging Abstraction Layer
 
 ## Version
 
-0.43
+0.44
 
 ## Synopsis
 
@@ -442,7 +442,7 @@ empty `level` keeps the original's.
 
     The `sendmail` sub-hash supports:
     `host`, `port`, `to`, `from`, `subject`, `level`, `format`,
-    `min_interval`, `digest`, `digest_max`, `async`.  `to` is required.  With `format`, the email body is the
+    `min_interval`, `digest`, `digest_max`, `async`, `dkim`.  `to` is required.  With `format`, the email body is the
     formatted line rather than the message.  `level` may be a level name or a syslog number (0-7);
     without it, every message is emailed.
     At most one email is sent per `min_interval` seconds per instance; the
@@ -464,6 +464,29 @@ empty `level` keeps the original's.
     handler) may see them.  On Windows, whose `fork` is emulated with threads,
     when `fork` fails, and for the email sent when perl exits, the email is
     sent in the log call as without `async`.
+
+    The `dkim` key makes the backend DKIM-sign each email.  It is a hash with
+    `domain`, `selector` and `keyfile`, all required when `dkim` is present:
+
+    ```perl
+    sendmail => {
+        to      => 'ops@example.com',
+        from    => 'logger@example.com',
+        dkim    => {
+            domain   => 'example.com',
+            selector => '202611',
+            keyfile  => '/path/to/202611.private',
+        },
+    },
+    ```
+
+    `domain` is the domain to sign for, `selector` is the selector whose public
+    key is published as `selector._domainkey.domain`, and `keyfile` is the path
+    to the PEM private key.  The message is signed with `rsa-sha256` and relaxed
+    canonicalisation of both header and body.  Signing uses [Mail::DKIM](https://metacpan.org/pod/Mail%3A%3ADKIM), which
+    is recommended rather than required.  If Mail::DKIM is not installed, the key
+    cannot be read, or signing fails, a warning is made and the message is sent
+    unsigned: an alert is better unsigned than lost.
 
     The `syslog` sub-hash supports the keys below.  The message is passed to
     `syslog()` through a `%s` format, so `%` sequences in it, such as `%m`,
@@ -698,6 +721,12 @@ Error                                     Meaning / Action
   a 'to' address"
 "<class>: sendmail digest_max must be a   digest_max is zero, negative or not a
   positive integer, not '<v>'"            number.
+"<class>: sendmail dkim must be a         The sendmail dkim key is not a hash
+  hash reference"                         reference.
+"<class>: sendmail dkim <key> is not a    The sendmail dkim hash lacks domain,
+  valid non-empty string"                 selector or keyfile, or one holds a
+                                          control character (domain and
+                                          selector may not hold a space).
 "<class>: invalid journald field name     An extra journald key, upper-cased, is not
   '<k>'"                                  [A-Z0-9_] or starts with '_'.
 "<class>: the logger hash has none of     The logger hash has nowhere to send
@@ -803,7 +832,7 @@ FUNCTION new(class_or_obj, args...)
     a backend in hash form lacks its destination key, or has a bad
       'level' or 'format'
     a logger hash has a sendmail sub-hash without 'to' or with a bad
-      digest_max, a bad journald field name, or no backend key
+      digest_max or dkim, a bad journald field name, or no backend key
 
   IF no logger AND no file AND no fd AND no array:
     load Log::Log4perl, easy_init at DEBUG or ERROR per verbose flag

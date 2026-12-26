@@ -28,13 +28,11 @@ vars_templated:
   # captured. Its presence is a property of the reader rather than of the
   # message, so both shapes have to match.
   #
-  # The host is \S+ rather than [% HOSTNAME %] deliberately. That primitive
-  # carries grok's "(?=.{1,255}$)" lookahead, which asserts the rest of the
-  # line is at most 255 characters. On a longer line the host cannot match, the
-  # optional head then matches empty, and the ledger is sought at position zero
-  # where the timestamp is. A FortiOS ledger with a full msg= runs 300-500
-  # characters, so that would miss exactly the lines of interest. Stepping over
-  # the field is all that is needed here, not hostname grammar.
+  # The host is \S+ rather than [% HOSTNAME %] deliberately. A collector may put
+  # something there HOSTNAME does not take, such as a name with an underscore or
+  # a v6 address. The optional head would then match empty, and the ledger be
+  # sought at position zero where the timestamp is. Stepping over the field is
+  # all that is needed here, not hostname grammar.
   FORTINET_HEAD: '(?:[% SYSLOGTIMESTAMP %] +\S+ +)?'
   # The ledger, taken whole. It must open on date= (what a FortiGate emits) or
   # on the log id (what a FortiAnalyzer relay may lead with), so the gateless
@@ -81,7 +79,7 @@ vars_tests:
       # Legacy FortiOS 4.x, leading with the log id.
       - string: 'Jul 12 09:07:02 fw01 log_id=73001 type=traffic src=192.0.2.7'
         result: 'Jul 12 09:07:02 fw01 log_id=73001 type=traffic src=192.0.2.7'
-      # Over 255 characters, which a [% HOSTNAME %] head would miss.
+      # A ledger with a full msg=, which runs to several hundred characters.
       - string: 'Jul 12 08:15:50 fw01 date=2026-07-12 time=08:15:50 devname="FGT60F" devid="FGT60FTK20012345" logid="0100032002" type="event" subtype="system" level="alert" vd="root" eventtime=1752326150456219138 tz="-0500" logdesc="Admin login failed" sn="0" user="admin" ui="https(203.0.113.45)" method="https" srcip=203.0.113.45 dstip=192.168.1.99 action="login" status="failed" reason="passwd_invalid" msg="Administrator admin login failed from https(203.0.113.45) because of invalid password"'
         result: 'Jul 12 08:15:50 fw01 date=2026-07-12 time=08:15:50 devname="FGT60F" devid="FGT60FTK20012345" logid="0100032002" type="event" subtype="system" level="alert" vd="root" eventtime=1752326150456219138 tz="-0500" logdesc="Admin login failed" sn="0" user="admin" ui="https(203.0.113.45)" method="https" srcip=203.0.113.45 dstip=192.168.1.99 action="login" status="failed" reason="passwd_invalid" msg="Administrator admin login failed from https(203.0.113.45) because of invalid password"'
     negative:
@@ -95,7 +93,7 @@ vars_tests:
 # dstip never feeds the offender at all. On an outbound session dstip is the
 # only remote address in the record.
 #
-# All four come from the kv decompose rather than from a pattern, so which of
+# The raw ones come from the kv decompose rather than from a pattern, so which of
 # them exist varies with the log type. A geoip entry for an uncaptured field
 # does nothing.
 geoip:

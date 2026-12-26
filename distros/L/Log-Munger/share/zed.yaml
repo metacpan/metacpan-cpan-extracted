@@ -21,8 +21,9 @@ vars_templated:
   # "eid=5 class=checksum pool='tank' vdev=sda1 ..."
   #
   # eid is the event id, unique per event and the field to correlate on. class
-  # is the event type, dotted and namespaced by ZFS itself, so it groups
-  # cleanly: ereport.fs.zfs.checksum, resilver.start, statechange.
+  # is the event type, from a fixed set of ZFS's own, so it groups cleanly. It is
+  # a plain word or a dotted name: statechange, checksum, resilver.start,
+  # ereport.fs.zfs.checksum.
   #
   # The kv blob is quote-aware because pool and vdev names are single-quoted
   # and can contain spaces.

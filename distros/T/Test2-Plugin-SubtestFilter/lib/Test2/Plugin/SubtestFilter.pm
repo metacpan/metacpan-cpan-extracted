@@ -1,11 +1,11 @@
 package Test2::Plugin::SubtestFilter;
-use 5.016;
+use 5.024;
 use strict;
 use warnings;
 use Encode qw(decode_utf8);
 use Test2::API qw(context);
 
-our $VERSION = "0.07";
+our $VERSION = "v0.71.0";
 
 our $SEPARATOR = ' ';
 
@@ -43,7 +43,7 @@ sub _guess_file_path {
 sub apply_plugin {
     my ($class, $target_package, $target_file) = @_;
 
-    unless ( $ENV{SUBTEST_FILTER} ) {
+    unless (length $ENV{SUBTEST_FILTER}) {
         # No filter set, do nothing
         return undef;
     }
@@ -65,7 +65,8 @@ sub apply_plugin {
 
 # Get subtest filter regex from environment variable
 sub _get_subtest_filter_regex {
-    my $subtest_filter = $ENV{SUBTEST_FILTER} or return undef;
+    my $subtest_filter = $ENV{SUBTEST_FILTER};
+    return undef unless length $subtest_filter;
 
     # Decode UTF-8 if necessary
     if ($subtest_filter =~ /[\x80-\xFF]/) {
@@ -88,24 +89,11 @@ sub _parse_subtest_structure {
     my $content = do { local $/; <$fh> };
     close $fh;
 
-    # Parse nested subtest structure
-    my $structure = _parse_subtests_recursive($content, []);
-    return $structure;
-}
-
-# Recursively parse subtest structure from content
-sub _parse_subtests_recursive {
-    my ($content, $parent_path, $depth) = @_;
-    $depth //= 0;
-
-    my @results;
-
-    # Match various subtest syntax patterns:
-    # To avoid excessive complexity, we only support common patterns used in tests.
-    # We do NOT support:
-    #   - Coderef variables: subtest name => \&code
-    #   - Variable interpolation: subtest $var => sub { }
-    #     (filters by variable name, not value)
+    # Scan common test syntax, not arbitrary Perl. We do NOT support:
+    #   - Coderef variables, computed or interpolated names, or escaped names
+    #   - Complex quote-like operators (e.g. q{} or qr with unbalanced
+    #     braces, nested delimiters or embedded Perl)
+    #   - Other regexp delimiters, or a bare /.../ over several lines
     #
     # Supported patterns:
     # 1. subtest 'name' => sub { }    - quoted with fat comma
@@ -115,94 +103,71 @@ sub _parse_subtests_recursive {
     # 5. subtest name => sub { }      - bareword (ASCII/Unicode) with fat comma
     # 6. subtest(name => sub { })     - parenthesized with bareword and fat comma
 
-    # Combined regex pattern that matches all these cases
-    # Captures the name in different groups depending on the pattern
-    my $pattern = qr{
-        subtest\s*
-        (?:\()?                          # Optional opening paren
-        \s*
-        (?:
-            ['"]([^'"]+)['"]             # Quoted name (group 1)
-            |
-            ([\p{Word}]+)                # Bareword name including Unicode (group 2)
-        )
-        \s*
-        (?:=>|,)                         # Fat comma or comma
-        \s*
-        (?:\\?&)?                        # Optional coderef syntax \&
-        sub\s*\{                         # sub block start
+    my $gap = qr/(?:\s|\#[^\n]*)*+/;
+    # All name alternatives share capture 1. Capture 2 is an ordinary brace.
+    my $declaration = qr{
+        \bsubtest\b $gap (?: \( $gap )?
+        (?| '(?<name>[^']+)' | "(?<name>[^"]+)" | (?<name>\w+) )
+        $gap (?:=>|,) $gap (?:\\?&)? sub $gap \{
     }x;
 
-    while ($content =~ /$pattern/g) {
-        my $name = $1 // $2;  # Get name from either capture group
-        my $start_pos = pos($content);
+    # Consume literals before looking for comments, braces or declarations.
+    # Recognize heredocs, qw lists and simple slash, hash or brace delimiters. A bare /.../
+    # is a regexp only on one line and where a term is expected: elsewhere / divides.
+    my $bare  = qr{/(?:\\.|[^/\\\n])*/};
+    my $slash = qr{(?:\\.|[^/\\])*};
+    my $hash  = qr{(?:\\.|[^\#\\])*};
+    my $braced = qr{\{(?:\\.|[^{}\\])*\}};
+    my $skip = qr{
+          ^=[a-zA-Z] .*? (?: ^=cut\b [^\n]* | \z )
+        | '(?:\\.|[^'\\])*' | "(?:\\.|[^"\\])*"
+        | \$ [\#"'`]
+        | << (?<indented>~?) (?| \h* "(?<tag>[^"\n]+)" | \h* '(?<tag>[^'\n]+)' | (?<tag>[A-Za-z_]\w*) )
+            [^\n\{\}]* \n .*? ^ (?(?{ $+{indented} }) \h* ) \k<tag> $
+        | (?<![\$\@\%]) \bqw \s* (?: \([^)]*\) | \[[^\]]*\] | \{[^\{\}]*\} | /[^/]*/ | <[^>]*> | \#[^\#]*\# | \|[^|]*\| )
+        | (?<![\$\@\%]) \b s (?: \h* (?=[/\{]) )?+ (?: /$slash/$slash/ | \#$hash\#$hash\# | $braced $braced )
+        | (?<![\$\@\%]) \b (?:m|qr|q|qq) (?: \h* (?=[/\{]) )?+ (?: /$slash/ | \#$hash\# | $braced )
+        | (?: =~ | !~ | [(,!] | && | \|\| | \b(?:split|grep|if|unless|and|or|not|return)\b ) \h* $bare
+        | \# [^\n]*
+    }xms;
 
-        # Find the matching closing brace
-        my $block_content = _extract_sub_block($content, $start_pos);
-
-        # Build full path
-        my @current_path = (@$parent_path, $name);
-        my $fullname = join $SEPARATOR, @current_path;
-
-        push @results, $fullname;
-
-        # Recursively parse nested subtests
-        if ($block_content) {
-            my $nested = _parse_subtests_recursive($block_content, \@current_path, $depth + 1);
-            push @results, @$nested;
+    # Each open brace remembers its subtest path. Ordinary blocks inherit
+    # the enclosing path, so every declaration is visited exactly once.
+    my @blocks = ([]);
+    my @paths;
+    while ($content =~ /$skip|$declaration|(?<brace>[{}])/g) {
+        if (defined $+{brace}) {
+            if ($+{brace} eq '{') {
+                push @blocks, $blocks[-1];
+            } else {
+                pop @blocks if @blocks > 1;
+            }
+        } elsif (defined $+{name}) {
+            my $path = [@{$blocks[-1]}, $+{name}];
+            push @paths, $path;
+            push @blocks, $path;
         }
     }
-
-    return \@results;
+    return \@paths;
 }
 
-# Extract the content of a sub block by matching braces
-sub _extract_sub_block {
-    my ($content, $start_pos) = @_;
+sub _matches_subtest {
+    my ($path, $paths, $filter) = @_;
 
-    my $depth = 1;
-    my $pos = $start_pos;
-
-    # Use regex-based approach for faster scanning
-    # This scans for relevant tokens (braces and quotes) instead of checking every character
-    while ($pos < length($content) && $depth > 0) {
-        # Find next relevant character: {, }, ", '
-        if (substr($content, $pos) =~ /\G([^{}"']+)/gc) {
-            $pos += length($1);
-        }
-
-        last if $pos >= length($content);
-
-        my $char = substr($content, $pos, 1);
-
-        if ($char eq '{') {
-            $depth++;
-            $pos++;
-        } elsif ($char eq '}') {
-            $depth--;
-            $pos++;
-            last if $depth == 0;
-        } elsif ($char eq '"' || $char eq "'") {
-            # Skip string content using regex
-            my $quote = $char;
-            $pos++;
-            # Match everything until unescaped quote
-            if (substr($content, $pos) =~ /\G((?:[^\\$quote]|\\.)*)$quote/gc) {
-                $pos += length($1) + 1; # +1 for closing quote
-            } else {
-                # No closing quote found, skip to end
-                $pos = length($content);
-            }
-        } else {
-            $pos++;
-        }
+    # A direct match at any level selects the entire branch.
+    for my $i (0 .. $#$path) {
+        return 1 if join($SEPARATOR, @$path[0 .. $i]) =~ $filter;
     }
 
-    if ($depth == 0) {
-        return substr($content, $start_pos, $pos - $start_pos - 1);
+    # Only enter an unmatched branch to reach a matching descendant.
+    DESCENDANT: for my $candidate (@$paths) {
+        next unless @$candidate > @$path;
+        for my $i (0 .. $#$path) {
+            next DESCENDANT if $candidate->[$i] ne $path->[$i];
+        }
+        return 1 if join($SEPARATOR, @$candidate) =~ $filter;
     }
-
-    return '';
+    return 0;
 }
 
 # Create a filtered subtest wrapper
@@ -233,17 +198,8 @@ sub _create_filtered_subtest {
         my @stacked_subtest_names = grep { defined } map { $_->get_meta('subtest_name') } $ctx->stack->all;
         my $has_unknown_hub = @stacked_subtest_names != $ctx->stack->all;
 
-        my $current_subtest_fullname = join $SEPARATOR, @stacked_subtest_names;
-
-        # Run if: direct/parent match, or descendant match, or fail-safe.
-        # When unknown hubs exist, descendant matching via index() is unreliable
-        # (runtime path doesn't align with file-parsed structure), so we fall
-        # back to running the subtest to avoid accidentally skipping tests.
-        my $should_run = $current_subtest_fullname =~ $filter
-            || $has_unknown_hub
-            || grep { index($_, $current_subtest_fullname . $SEPARATOR) == 0 && $_ =~ $filter } @$target_all_subtests;
-
-        if ($should_run) {
+        # With unknown hubs the runtime path may not align with the source.
+        if ($has_unknown_hub || _matches_subtest(\@stacked_subtest_names, $target_all_subtests, $filter)) {
             my $pass = $original_subtest->($name, $params, $code, @args);
             $ctx->release;
             return $pass;
@@ -389,6 +345,15 @@ as it needs to override the C<subtest> function that they export.
 which may interact unexpectedly with other code that also modifies C<subtest>.
 
 =back
+
+=head1 LIMITATIONS
+
+The plugin scans source with regular expressions to find nested subtests.
+It skips comments, POD, quoted strings, heredocs, C<qw> lists and simple
+slash, hash or brace delimited patterns. It cannot reliably handle computed
+or escaped names, coderef variables, a bare C</.../> in an unusual place or
+over several lines, or complex quoting such as C<q{}> or C<qr> with
+unbalanced braces or nested delimiters.
 
 =head1 SEE ALSO
 

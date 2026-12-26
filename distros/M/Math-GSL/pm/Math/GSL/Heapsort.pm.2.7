@@ -169,6 +169,8 @@ package Math::GSL::Heapsort;
 *GSL_ETOLG = *Math::GSL::Heapsortc::GSL_ETOLG;
 *GSL_EOF = *Math::GSL::Heapsortc::GSL_EOF;
 
+use Math::GSL::DLL;
+
 @EXPORT_OK = qw/
                gsl_heapsort
                gsl_heapsort_index

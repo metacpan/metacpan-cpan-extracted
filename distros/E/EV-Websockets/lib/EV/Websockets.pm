@@ -7,7 +7,7 @@ use EV;
 
 BEGIN {
     use XSLoader;
-    our $VERSION = '0.11';
+    our $VERSION = '0.12';
     XSLoader::load __PACKAGE__, $VERSION;
 }
 
@@ -366,8 +366,8 @@ Queue a binary frame. Croaks if the connection is not open.
 =head3 send_ping([$payload])
 
 Queue a Ping frame. C<$payload> is optional; if supplied it is silently
-truncated to 125 bytes per RFC 6455 §5.5. Croaks if the connection is not
-open.
+truncated to 125 bytes (RFC 6455, section 5.5). Croaks if the connection is
+not open.
 
 =head3 send_pong([$payload])
 
@@ -387,7 +387,7 @@ continuation frames. Set C<$is_final> true on the last fragment.
 
 C<$is_binary> is honoured only on the first fragment, which fixes the message
 type; it is ignored on continuation frames (they are always sent as
-continuations), per RFC 6455 §5.4.
+continuations; RFC 6455, section 5.4).
 
 Use this only if you need to interleave outbound writes with other I/O while
 streaming a single message. For ordinary sends, prefer C<send>/C<send_binary>.
@@ -442,7 +442,9 @@ the handshake completes does not cancel the in-flight connect; use
 C<connect_timeout> to bound the handshake or C<abort> to cancel it.
 
 With data queued for a peer that does not read, C<on_close> can take most of
-a minute to come. Use C<abort> to stop waiting.
+a minute to come, and up to 15 seconds if the peer does not hang up. Sending
+croaks meanwhile, so check C<is_connected> before a broadcast. Use C<abort> to
+stop waiting.
 
 =head3 abort
 

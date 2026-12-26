@@ -1,8 +1,9 @@
 use strict;
 use warnings;
 
-use Test::More tests => 34;
+use Test::More tests => 69;
 use Class::XSAccessor ();
+use Class::XSAccessor::Array ();
 
 my $wide_key      = "\x{2603}";          # SNOWMAN
 my $emoji_key     = "\x{1F600}";         # GRINNING FACE
@@ -136,4 +137,177 @@ my $empty_key     = "";
   is($obj->get_latin1, 'overwritten', 'WASUTF8: latin1 getter sees overwritten value');
   my ($stored_k) = keys %$obj;
   ok(!utf8::is_utf8($stored_k), 'WASUTF8: key flag cleared after non-UTF8 write');
+}
+
+# 7. High-byte key at index 4n+3 (MurmurHashNeutral2 unsigned byte shift)
+{
+  package HighByteKeyTest;
+  Class::XSAccessor->import(
+    constructor => 'new',
+    accessors   => { hb => "abc\xffdef\x80" },
+  );
+  my $o = HighByteKeyTest->new();
+  ::is($o->hb('val'), 'val', 'high-byte key at 4n+3 setter works');
+  ::is($o->hb, 'val', 'high-byte key at 4n+3 getter works');
+}
+
+# 8. UTF-8 subroutine & package names (Perl 5.16+)
+SKIP: {
+  skip 'Perl < 5.16 does not support UTF-8 stash/subroutine names', 33 if $] < 5.016;
+
+  my $m_pi    = "\x{3c0}";
+  my $m_snow  = "\x{2603}";
+  my $m_set   = "set_\x{3c0}";
+  my $m_acc   = "acc_\x{3c0}";
+  my $m_lv    = "lv_\x{3c0}";
+  my $m_clr   = "clr_\x{3c0}";
+  my $m_ex    = "ex_\x{3c0}";
+  my $m_def   = "def_\x{3c0}";
+  my $m_weak  = "weak_\x{3c0}";
+  my $m_lzd   = "lzd_\x{3c0}";
+  my $m_lzb   = "lzb_\x{3c0}";
+  my $m_ctor  = "new_\x{3c0}";
+  my $m_true  = "yes_\x{3c0}";
+  my $m_false = "no_\x{3c0}";
+
+  Class::XSAccessor->import(
+    class              => 'UTF8SubHash',
+    constructor        => $m_ctor,
+    getters            => {
+      $m_pi  => 'pi',
+      $m_lzd => { key => 'lzd', default => 'def_pi' },
+      $m_lzb => { key => 'lzb', builder => "_bld_\x{3c0}" },
+    },
+    setters            => { $m_set => 'pi', $m_weak => { key => 'wk', weak_ref => 1 } },
+    accessors          => { $m_acc => 'acc' },
+    lvalue_accessors   => { $m_lv  => 'lv' },
+    clearers           => { $m_clr => 'acc' },
+    exists_predicates  => { $m_ex  => 'acc' },
+    defined_predicates => { $m_def => 'acc' },
+    true               => [ $m_true ],
+    false              => [ $m_false ],
+  );
+  {
+    no strict 'refs';
+    *{"UTF8SubHash::_bld_\x{3c0}"} = sub { 'built_pi' };
+  }
+
+  my $uh = UTF8SubHash->$m_ctor(pi => 314);
+  isa_ok($uh, 'UTF8SubHash', 'UTF-8 constructor works');
+  is($uh->$m_pi, 314, 'UTF-8 hash getter works');
+  is($uh->$m_set(628), 628, 'UTF-8 hash setter works');
+  is($uh->$m_pi, 628, 'UTF-8 hash setter stored value');
+  is($uh->$m_acc('a1'), 'a1', 'UTF-8 hash accessor write works');
+  is($uh->$m_acc, 'a1', 'UTF-8 hash accessor read works');
+  $uh->$m_lv = 'lv_ok';
+  is($uh->{lv}, 'lv_ok', 'UTF-8 hash lvalue_accessor works');
+  ok($uh->$m_ex && $uh->$m_def, 'UTF-8 hash exists/defined predicates work');
+  is($uh->$m_clr, 'a1', 'UTF-8 hash clearer returns deleted value');
+  ok(!$uh->$m_ex, 'UTF-8 hash clearer deleted key');
+  {
+    my $ref = { ok => 1 };
+    $uh->$m_weak($ref);
+    is($uh->{wk}, $ref, 'UTF-8 hash weak setter holds ref');
+    undef $ref;
+    is($uh->{wk}, undef, 'UTF-8 hash weak setter cleared on ref drop');
+  }
+  is($uh->$m_lzd, 'def_pi', 'UTF-8 hash lazy default works');
+  is($uh->$m_lzb, 'built_pi', 'UTF-8 hash lazy builder works');
+  ok($uh->$m_true && !$uh->$m_false, 'UTF-8 hash true/false constants work');
+
+  # Class::XSAccessor::Array with UTF-8 method names
+  Class::XSAccessor::Array->import(
+    class     => 'UTF8SubArr',
+    getters   => { $m_pi => 0, $m_lzd => { index => 2, default => 'arr_def' } },
+    accessors => { $m_acc => 1 },
+    clearers  => { $m_clr => 1 },
+  );
+  my $ua = bless [ 99 ], 'UTF8SubArr';
+  is($ua->$m_pi, 99, 'UTF-8 array getter works');
+  is($ua->$m_acc('x'), 'x', 'UTF-8 array accessor write works');
+  is($ua->$m_acc, 'x', 'UTF-8 array accessor read works');
+  is($ua->$m_clr, 'x', 'UTF-8 array clearer works');
+  is($ua->$m_lzd, 'arr_def', 'UTF-8 array lazy default works');
+
+  # Wide Unicode package name + Unicode method name
+  my $upkg = "UTF8Pkg_\x{3c0}";
+  Class::XSAccessor->import(
+    class   => $upkg,
+    getters => { $m_snow => 's' },
+  );
+  my $up = bless { s => 'snow_ok' }, $upkg;
+  ok($upkg->can($m_snow), 'Unicode package + Unicode method is discoverable via can()');
+  is($up->$m_snow, 'snow_ok', 'Unicode package + Unicode method dispatch works');
+
+  # Latin-1-upgraded UTF-8 method name (no double-encoding)
+  my $lat_bytes = "caf\xE9";
+  my $lat_up    = "caf\xE9";
+  utf8::upgrade($lat_up);
+  Class::XSAccessor->import(
+    class   => 'UTF8Lat1Method',
+    getters => { $lat_up => 'drink' },
+  );
+  my $ul = bless { drink => 'espresso' }, 'UTF8Lat1Method';
+  is($ul->$lat_up, 'espresso', 'upgraded Latin-1 method works via upgraded name');
+  is($ul->$lat_bytes, 'espresso', 'upgraded Latin-1 method works via byte Latin-1 name');
+
+  # replace => 0 / replace => 1, redefine warnings, and lazy closure cleanup
+  {
+    package UTF8ReplaceTrack;
+    our $LIVE = 0;
+    sub new { $LIVE++; bless {}, $_[0] }
+    sub DESTROY { $LIVE-- }
+  }
+  local $UTF8ReplaceTrack::LIVE = 0;
+  my $t = UTF8ReplaceTrack->new();
+  my $csub = do { my $x = $t; sub { my $y = $x; 'v' } };
+  Class::XSAccessor->import(
+    class   => 'UTF8ReplacePkg',
+    getters => { $m_pi => { key => 'k', default => $csub } },
+  );
+  undef $csub;
+  undef $t;
+  is($UTF8ReplaceTrack::LIVE, 1, 'UTF-8 lazy closure alive before replace');
+
+  my $ok_norep = eval {
+    Class::XSAccessor->import(class => 'UTF8ReplacePkg', getters => { $m_pi => 'k' });
+    1;
+  };
+  ok(!$ok_norep && $@ =~ /Cannot replace existing subroutine/, 'replace => 0 rejects existing UTF-8 sub');
+
+  my @warns;
+  {
+    local $SIG{__WARN__} = sub { push @warns, $_[0] };
+    Class::XSAccessor->import(
+      class   => 'UTF8ReplacePkg',
+      replace => 1,
+      getters => { $m_pi => 'k' },
+    );
+  }
+  is_deeply(\@warns, [], 'replace => 1 on UTF-8 sub emits zero redefine warnings');
+  is($UTF8ReplaceTrack::LIVE, 0, 'replace => 1 on UTF-8 sub frees prior lazy closure');
+
+  # Sub::Util::subname / croak_xs_usage on Perl >= 5.22
+  SKIP: {
+    skip 'Sub::Util not in core on Perl < 5.22', 2 if $] < 5.022;
+    require Sub::Util;
+    my $sname = Sub::Util::subname(UTF8SubHash->can($m_pi));
+    utf8::decode($sname) if !utf8::is_utf8($sname);
+    is($sname, "UTF8SubHash::$m_pi", 'Sub::Util::subname reports UTF-8 sub name');
+    eval { UTF8SubHash->can($m_pi)->() };
+    my $err = $@;
+    utf8::decode($err) if !utf8::is_utf8($err);
+    like($err, qr/Usage: UTF8SubHash::\Q$m_pi\E/, 'croak_xs_usage reports UTF-8 sub name');
+  }
+
+  # Warmed-up entersub loop
+  my ($g_sum, $s_last, $a_last) = (0, 0, 0);
+  for (1 .. 5) {
+    $g_sum += $uh->$m_pi;
+    $s_last = $uh->$m_set($_);
+    $a_last = $uh->$m_acc($_ + 10);
+  }
+  is($s_last, 5, 'warmed-up entersub UTF-8 setter works');
+  is($a_last, 15, 'warmed-up entersub UTF-8 accessor works');
+  is($uh->$m_acc, 15, 'warmed-up entersub UTF-8 accessor read works');
 }

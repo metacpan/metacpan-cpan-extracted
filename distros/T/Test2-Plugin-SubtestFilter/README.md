@@ -129,6 +129,15 @@ as it needs to override the `subtest` function that they export.
 - The plugin modifies the `subtest` function in the caller's namespace,
 which may interact unexpectedly with other code that also modifies `subtest`.
 
+# LIMITATIONS
+
+The plugin scans source with regular expressions to find nested subtests.
+It skips comments, POD, quoted strings, heredocs, `qw` lists and simple
+slash, hash or brace delimited patterns. It cannot reliably handle computed
+or escaped names, coderef variables, a bare `/.../` in an unusual place or
+over several lines, or complex quoting such as `q{}` or `qr` with
+unbalanced braces or nested delimiters.
+
 # SEE ALSO
 
 - [Test2::V0](https://metacpan.org/pod/Test2%3A%3AV0) - Recommended Test2 bundle

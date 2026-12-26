@@ -46,7 +46,7 @@ print $result->abuse->{email};        # where to report abuse from the address, 
 
 `is_ispproxy` and `ispproxy` are on a paid plan that includes them too: an ISP proxy, a proxy server in a datacenter on address space an internet service provider registers or announces, so you can treat it apart from a datacenter proxy (`is_dcproxy`). `ispproxy` names the proxy network where one is known and how sure we are (`confidence`: `high`, `medium` or `low`), and is `{}` when `is_ispproxy` is false.
 
-`is_place` is on a paid plan, and `place` on a paid plan that includes it: the address's range serves a place, such as an airport, a hotel or a campus. `place` names it (`category`, `name`, `brand`, `city`, `country`, `iata` and `confidence`) and, where your plan includes them, the place's own `latitude` and `longitude`, each `undef` where we do not know the point, never `0`. It is `{}` when `is_place` is false.
+`is_place` is on a paid plan, and `place` on a paid plan that includes it: the address's range serves a place, such as an airport, a hotel or a campus. `place` names it (`category`, `name`, `brand`, `city`, `region`, `country`, `iata` and `confidence`) and, where your plan includes them, its `latitude` and `longitude`, with `coord_precision` saying what that point is (`place`, `address`, `postal_code` or `city`). Both coordinates are `undef`, never `0`, for a place with no point, such as one that moves. It is `{}` when `is_place` is false.
 
 ### Is that crawler who it says it is?
 

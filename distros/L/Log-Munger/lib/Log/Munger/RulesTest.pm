@@ -1,6 +1,6 @@
 package Log::Munger::RulesTest;
 
-use 5.006;
+use 5.010;
 use strict;
 use warnings;
 use Template;
@@ -113,7 +113,7 @@ compared exactly in both directions, so the missing fields are caught.
 Nothing here needs live log data or a running system, so it is cheap enough to
 wire into CI. That is what C<log_munger test_all> does, and it exits non-zero if
 any file reports an error. C<log_munger test_rule_file -f E<lt>fileE<gt>> does the
-same thing for one file and dumps the whole result as YAML.
+same for one file, exit code included, and dumps the whole result as YAML.
 
 =head1 METHODS
 
@@ -133,16 +133,17 @@ The checks are:
 =item * Every C<vars_tests> entry. The var is spliced into the entry's
 C<test_template>, then each positive case has to match with C<TEST> capturing the
 expected result, and no negative case may match with C<TEST> captured. A negative
-that matches without capturing C<TEST> is a warning, not an error.
+that matches without capturing C<TEST> is a warning, not an error. The negative
+list may be empty, for a var that matches anything, but the positive one may not.
 
 =item * Every resolved var, linted for leftover grok C<%{...}>, named captures
 Perl will not accept, embedded newlines, and anything that will not compile.
 
 =item * Every rule, compiled exactly as L<Log::Munger::LogProcessor> compiles it,
 then run against its C<tests>. Positive strings have to match with the expected
-captures and negative strings have to match nothing. A pattern that looks like a
-var reference but names no existing var is flagged, since the engine would
-silently treat it as an inline regexp.
+captures and negative strings have to match nothing. An empty list of either is a
+warning. A pattern that looks like a var reference but names no existing var is
+flagged, since the engine would silently treat it as an inline regexp.
 
 =item * Every rule's C<gate>, for the test cases that name a C<program>. A
 positive case naming one requires the gate to accept it before the patterns are
@@ -283,10 +284,13 @@ sub test {
 	if ($vars_testable) {
 		foreach my $var ( sort keys( %{ $rules->{'vars'} } ) ) {
 			my $value = $rules->{'vars'}{$var};
-			next if ( ref($value) ne '' );    # ref problems already reported above
+			if ( ref($value) ne '' ) {
+				push( @errors, '.vars.' . $var . ' has a ref of "' . ref($value) . '" and not ""' );
+				next;
+			}
 			push( @errors, _lint_regexp_string( '.vars.' . $var, $value ) );
 		}
-	}
+	} ## end if ($vars_testable)
 
 	##
 	## process everything under .rules
@@ -360,8 +364,9 @@ sub test {
 					my $gated     = 0;
 					my $converted = 0;
 					my $enriched  = 0;
-					_test_rule_positive( $where, $rule, $compiled, \@errors, \$gated, \$converted, \$enriched );
-					_test_rule_negative( $where, $rule, $compiled, \@errors, \$gated );
+					_test_rule_positive( $where, $rule, $compiled, \@errors, \@warnings, \$gated, \$converted,
+						\$enriched );
+					_test_rule_negative( $where, $rule, $compiled, \@errors, \@warnings, \$gated );
 
 					# a gate nothing ever names is a gate nothing has checked,
 					# and a wrong one costs the whole daemon rather than one
@@ -467,8 +472,8 @@ sub _test_var {
 		push( @{$errors}, '.vars_tests.' . $var . ' has a ref of "' . ref($var_tests) . '" and not "HASH"' );
 		return;
 	}
+	# a ref can not be tested, and the lint pass in test reports it
 	if ( ref($value) ne '' ) {
-		push( @{$errors}, '.vars.' . $var . ' has a ref of "' . ref($value) . '" and not ""' );
 		return;
 	}
 
@@ -542,7 +547,7 @@ sub _test_var_positive {
 
 	my $test_int = 0;
 	foreach my $test ( @{$positive} ) {
-		# an undef entry ends the list, matching the while loop this replaced
+		# an undef entry ends the list
 		last if ( !defined($test) );
 
 		my $twhere = $pwhere . '.' . $test_int;
@@ -623,7 +628,7 @@ sub _test_var_negative {
 
 	my $test_int = 0;
 	foreach my $test ( @{$negative} ) {
-		# an undef entry ends the list, matching the while loop this replaced
+		# an undef entry ends the list
 		last if ( !defined($test) );
 
 		my $twhere = $nwhere . '.' . $test_int;
@@ -652,12 +657,13 @@ sub _test_var_negative {
 # enough to be worth checking for by name.
 #
 # Leftover grok "%{...}" means a pattern was copied in from logstash and never run
-# through Log::Munger::Degrok. An illegal named capture means a grok capture name
-# came across as-is when Perl will not take it; grok is happy with "src-ip" and
-# Perl only accepts [A-Za-z_]\w*. An embedded newline usually means a YAML "|"
-# block scalar leaked its terminator into the middle of a pattern, which leaves it
-# unable to match a single line log while looking perfectly fine in the file. And
-# a string that will not compile at all is caught here rather than at match time.
+# through Log::Munger::Degrok, or uses a form Degrok leaves alone. An illegal named
+# capture means a grok capture name was carried over when Perl will not take it;
+# grok is happy with "src-ip" and Perl only accepts [A-Za-z_]\w*. An embedded
+# newline usually means a YAML "|" block scalar leaked its terminator into the
+# middle of a pattern, which leaves it unable to match a single line log while
+# looking perfectly fine in the file. And a string that will not compile at all is
+# caught here rather than at match time.
 #
 # The capture name scan skips (?<= and (?<! since those are lookbehind assertions
 # rather than named captures.
@@ -777,6 +783,9 @@ sub _first_match {
 #
 #     - $errors :: Array ref to push error strings onto. Appended to in place.
 #
+#     - $warnings :: Array ref to push warning strings onto. Appended to in
+#         place. An empty positive list lands here.
+#
 #     - $gated :: Scalar ref, set to 1 if any case named a program. The caller
 #         uses it to warn about a gated rule whose tests never exercise the gate.
 #
@@ -787,12 +796,12 @@ sub _first_match {
 #         The caller uses it the same way for a rule whose decompose goes
 #         untested.
 #
-# Returns nothing. Everything it finds goes onto $errors, which is left untouched
-# if all the positive tests pass.
+# Returns nothing. Everything it finds goes onto $errors or $warnings, both of
+# which are left untouched if there are positive tests and they all pass.
 #
-#     _test_rule_positive( '.rules.0', $rule, $compiled, \@errors, \$gated, \$converted, \$enriched );
+#     _test_rule_positive( '.rules.0', $rule, $compiled, \@errors, \@warnings, \$gated, \$converted, \$enriched );
 sub _test_rule_positive {
-	my ( $where, $rule, $compiled, $errors, $gated, $converted, $enriched ) = @_;
+	my ( $where, $rule, $compiled, $errors, $warnings, $gated, $converted, $enriched ) = @_;
 
 	my $positive = $rule->{'tests'}{'positive'};
 	if ( !defined($positive) ) {
@@ -800,6 +809,9 @@ sub _test_rule_positive {
 		return;
 	} elsif ( ref($positive) ne 'ARRAY' ) {
 		push( @{$errors}, $where . '.tests.positive has a ref of "' . ref($positive) . '" and not "ARRAY"' );
+		return;
+	} elsif ( !@{$positive} ) {
+		push( @{$warnings}, $where . '.tests.positive is empty and so lacks any tests' );
 		return;
 	}
 
@@ -896,15 +908,18 @@ sub _test_rule_positive {
 #
 #     - $errors :: Array ref to push error strings onto. Appended to in place.
 #
+#     - $warnings :: Array ref to push warning strings onto. Appended to in
+#         place. An empty negative list lands here.
+#
 #     - $gated :: Scalar ref, set to 1 if any case named a program. Shared with
 #         _test_rule_positive, since either kind of case exercises the gate.
 #
-# Returns nothing. Everything it finds goes onto $errors, which is left untouched
-# if all the negative tests pass.
+# Returns nothing. Everything it finds goes onto $errors or $warnings, both of
+# which are left untouched if there are negative tests and they all pass.
 #
-#     _test_rule_negative( '.rules.0', $rule, $compiled, \@errors, \$gated );
+#     _test_rule_negative( '.rules.0', $rule, $compiled, \@errors, \@warnings, \$gated );
 sub _test_rule_negative {
-	my ( $where, $rule, $compiled, $errors, $gated ) = @_;
+	my ( $where, $rule, $compiled, $errors, $warnings, $gated ) = @_;
 
 	my $negative = $rule->{'tests'}{'negative'};
 	if ( !defined($negative) ) {
@@ -912,6 +927,9 @@ sub _test_rule_negative {
 		return;
 	} elsif ( ref($negative) ne 'ARRAY' ) {
 		push( @{$errors}, $where . '.tests.negative has a ref of "' . ref($negative) . '" and not "ARRAY"' );
+		return;
+	} elsif ( !@{$negative} ) {
+		push( @{$warnings}, $where . '.tests.negative is empty and so lacks any tests' );
 		return;
 	}
 
@@ -1163,7 +1181,7 @@ sub _test_numeric {
 # count as strings while its port conversion was tested.
 #
 # Only fields the rule's own positive tests really produce are considered, and
-# only int and float entries -- lc, uc and mac turn a string into another string,
+# only int and float entries -- lc, uc, mac and hex turn a string into another string,
 # and a rule that inherits the file level map often produces none of the fields in
 # it. Warning about either would be noise, and noise in a lint teaches people to
 # skip the output.
@@ -1355,8 +1373,9 @@ sub _capture_diff {
 #
 # The expected result has to account for the entry's remove: setting. With remove
 # set the source field is gone by the time the comparison happens, so listing it
-# would fail; without it the source field is still there and leaving it out would
-# fail as an unexpected capture.
+# would fail; without it, or when the entry got nothing out of the input, the
+# source field is still there and leaving it out would fail as an unexpected
+# capture.
 #
 # Args:
 #

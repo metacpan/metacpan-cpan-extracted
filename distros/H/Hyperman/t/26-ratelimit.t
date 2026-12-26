@@ -3,7 +3,7 @@ use strict;
 use warnings;
 use lib "t/lib";
 use Test::More;
-use HMTest qw(free_ports quiet_child);
+use HMTest qw(free_ports quiet_child has_arena);
 use IO::Socket::INET;
 use Time::HiRes ();
 
@@ -13,6 +13,8 @@ use Time::HiRes ();
 # fail-open contract there instead.
 plan skip_all => 'the shared arena needs fork(2) and shared memory'
     if $^O eq 'MSWin32';
+plan skip_all => 'no arena on this platform (no atomics, or no Shared::Arena)'
+    unless has_arena();
 
 # The v3 abuse controls: the shared arena's denylist enforced at accept. The
 # arena logic itself (deny add/check/remove + fixed-window ratelimit_hit,

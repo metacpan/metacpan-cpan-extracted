@@ -529,6 +529,8 @@ $gsl_rng_default= \%__gsl_rng_default_hash;
 bless $gsl_rng_default, Math::GSL::RNG::gsl_rng_type;
 *gsl_rng_default_seed = *Math::GSL::RNGc::gsl_rng_default_seed;
 
+use Math::GSL::DLL;
+
 
 use Carp;
 

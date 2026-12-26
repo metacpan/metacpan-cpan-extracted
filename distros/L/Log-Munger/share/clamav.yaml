@@ -23,8 +23,12 @@ vars_templated:
   # do; it is here so those that do are not left with a rule file that misses
   # most of its own output.
   CLAMAV_CLEAN: '(?<clamav_path>.+): OK'
-  # "/tmp/x: Can''t open file or directory ERROR"
-  CLAMAV_ERROR: '(?<clamav_path>.+): (?<clamav_error>.+) ERROR'
+  # "/tmp/x: Can't open file or directory ERROR"
+  # "/tmp/x: File path check failure: Permission denied. ERROR"
+  #
+  # The path may hold a ": ", so the split is at the last one, other than for the
+  # error that has one of its own.
+  CLAMAV_ERROR: '(?<clamav_path>.+?): (?<clamav_error>File path check failure: .+|(?:(?!: ).)+) ERROR'
   # "Database correctly reloaded (8700000 signatures)"
   CLAMAV_DB_RELOAD: 'Database correctly reloaded \((?<clamav_signature_count>[% INT %]) signatures\)'
   # "daily.cvd database is up-to-date (version: 27000, sigs: 2000000,
@@ -33,8 +37,8 @@ vars_templated:
   # "daily.cld updated (version: 27001, sigs: 2000010, f-level: 90,
   #  builder: raynman)"
   FRESHCLAM_UPDATED: '(?<clamav_database>[% NOTSPACE %]) updated \(version: (?<clamav_db_version>[% INT %]), sigs: (?<clamav_signature_count>[% INT %])(?:, (?<clamav_db_detail>[% GREEDYDATA %]))?\)'
-  # "Can''t download daily.cvd from database.clamav.net"
-  # "WARNING: Can''t query current.cvd.clamav.net"
+  # "Can't download daily.cvd from database.clamav.net"
+  # "WARNING: Can't query current.cvd.clamav.net"
   #
   # freshclam failing to reach its mirrors is what precedes a database going
   # stale, and it is the earliest warning there is.
@@ -127,6 +131,16 @@ rules:
       - CLAMAV_MESSAGE
     tests:
       positive:
+        - string: '/srv/mail: old/x.eml: Can''t open file or directory ERROR'
+          program: 'clamd'
+          result:
+            clamav_error: 'Can''t open file or directory'
+            clamav_path: '/srv/mail: old/x.eml'
+        - string: '/srv/x: File path check failure: Permission denied. ERROR'
+          program: 'clamd'
+          result:
+            clamav_error: 'File path check failure: Permission denied.'
+            clamav_path: '/srv/x'
         - string: '/home/neti/file.exe: Win.Test.EICAR_HDB-1 FOUND'
           program: 'clamav'
           result:

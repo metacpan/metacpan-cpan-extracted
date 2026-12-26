@@ -13,7 +13,7 @@ subtest import => sub {
     imported_ok qw[sizeof alignof offsetof];
     imported_ok qw[calloc free malloc realloc dump own
         memchr    memcmp     memcpy     memmove     memset
-        strdup    strnlen
+        strdup    wcsdup     strnlen
         ptr_add   ptr_diff
         address
         is_null

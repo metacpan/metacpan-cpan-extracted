@@ -114,6 +114,8 @@ package Math::GSL::Wavelet2D;
 *GSL_ETOLG = *Math::GSL::Wavelet2Dc::GSL_ETOLG;
 *GSL_EOF = *Math::GSL::Wavelet2Dc::GSL_EOF;
 
+use Math::GSL::DLL;
+
 
 @EXPORT_OK = qw/
     gsl_wavelet2d_transform

@@ -49,6 +49,9 @@ sub execute {
 	my $item;
 	if ( $opts->{'raw'} ) {
 		chomp($raw);
+		# to characters, since Dump encodes as UTF-8 and bytes would be encoded a
+		# second time. A line that is not UTF-8 is left as it is
+		utf8::decode($raw);
 		$item = $raw;
 	} else {
 		eval { $item = decode_json($raw); };

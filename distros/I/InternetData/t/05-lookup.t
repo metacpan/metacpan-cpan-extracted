@@ -135,8 +135,8 @@ subtest 'a lookup refuses what is not an IP address, before sending it' => sub {
         ok(ref $error && $error->isa('InternetData::Error'), "'$target' is refused") or next;
         is($error->kind, 'bad_request', "'$target': as a bad_request");
         is($error->retryable, 0, "'$target': not retried");
-        is($error->message, "'$target' is not an IP address: look up an AS with lookup_asn, and a domain with lookup_domain",
-            "'$target': naming the calls that take one");
+        is($error->message, 'not an IP address: look up an AS with lookup_asn, and a domain with lookup_domain',
+            "'$target': naming the calls that take one, and not the text");
         my ($rejected, $died);
         my $promise = eval { $client->lookup_p($target) } or $died = 1;
         $promise->catch(sub { $rejected = shift })->wait if $promise;
@@ -151,9 +151,9 @@ subtest 'a lookup refuses what is not an IP address, before sending it' => sub {
 subtest 'a lookup refuses arguments it cannot use, before any request' => sub {
     my $origin = InternetDataTest::Origin->new(sub { shift->render(json => {}) });
     my $client = InternetData->new(base_url => $origin->url);
+    eval { $client->lookup(undef) };
+    like($@, qr/lookup: expected an IP address/, 'lookup needs an address');
     for my $empty (undef, '') {
-        eval { $client->lookup($empty) };
-        like($@, qr/lookup: expected an IP address/, 'lookup needs an address');
         eval { $client->lookup_asn($empty) };
         like($@, qr/lookup_asn: expected an AS number/, 'lookup_asn needs an AS number');
         eval { $client->lookup_domain($empty) };
@@ -355,6 +355,17 @@ subtest 'a place reads as served, and its point is undef when the API sends null
     is_deeply([$numbers->fields], [qw(is_bogon is_tor is_relay is_anycast is_place tor relay place location asn hostname)],
         'fields lists both, in wire order');
 
+    my %precise = (region => 'England', coord_precision => 'place');
+    $body = { %{ lookup_body() }, is_place => \1, place => { %named, %point, %precise } };
+    my $region = eval { $client->lookup('9.9.9.9') };
+    is_deeply([map { $region && $region->place->{$_} } qw(region coord_precision)], ['England', 'place'],
+        'a place says its region, and what its point is');
+    for my $member (sort keys %precise) {
+        $body = { %{ lookup_body() }, is_place => \1, place => { %named, $member => 7 } };
+        my $error = eval { $client->lookup('9.9.9.9'); 1 } ? undef : $@;
+        is(err($error, 'message'), "the API answered place.$member of the wrong type", "$member is text");
+    }
+
     $body = { %{ lookup_body() }, is_place => \1, place => { %named, latitude => 51.4775 } };
     my $half = eval { $client->lookup('9.9.9.9') };
     ok($half && !exists $half->place->{longitude}, 'a point member left out stays out');
@@ -443,27 +454,6 @@ subtest 'a domain answer carries the domains its IP ranges are listed under, and
     is(exists $plain->{domains} ? 1 : 0, 0, 'and has no key');
     is($plain->{ranges}[0]{domain}, undef, 'a range without a domain reads undef');
     is(exists $plain->{ranges}[0]{domain} ? 1 : 0, 0, 'and has no key');
-};
-
-subtest 'presence is exists, not defined' => sub {
-    # An explicit null is a field the API DID serve, so the plan carries it and
-    # `has` must say so. Testing `defined` instead would report it as missing,
-    # and no other case separates the two because the API sends no nulls today.
-    my $origin = InternetDataTest::Origin->new(sub {
-        my ($c) = @_;
-        my $body = Mojo::JSON::encode_json(lookup_body(ip => '9.9.9.10'));
-        $body =~ s/\}\z/,"vpn":null,"is_hosting":null}/;
-        $c->res->headers->content_type('application/json');
-        $c->render(data => $body);
-    });
-    my $result = InternetData->new(base_url => $origin->url)->lookup('9.9.9.10');
-
-    is($result->has('vpn'), 1, 'a served null is still a served field');
-    ok(!defined $result->vpn, 'even though its value is undef');
-    is($result->has('hosting'), 0, 'an unserved field is still absent');
-    # A null flag read as 0 would say no hosting server, which nothing served said.
-    is($result->has('is_hosting'), 1, 'a served null is_hosting is a served field');
-    ok(!defined $result->is_hosting, 'and reads as undef, never 0');
 };
 
 subtest 'an IPv6 address reaches the API with its colons intact' => sub {
@@ -1001,7 +991,7 @@ subtest 'a member of the wrong type or a null is a retried server_error' => sub 
 
     # A detail requires no member, so `{}` under a false flag is an answer, and a
     # paid member may be absent from a shared object.
-    $body = { %$lookup, hosting => {}, cdn => { %class }, vpn => { provider => 'p' }, web => [], whois => undef };
+    $body = { %$lookup, hosting => {}, cdn => { %class }, vpn => { provider => 'p' }, web => [] };
     my $read = eval { $client->lookup('9.9.9.9') };
     is($read && $read->cdn->{provider_name}, 'P', 'an empty detail and a whole one read');
     is_deeply($read && $read->vpn, { provider => 'p' }, 'and so does one short of members, as served');

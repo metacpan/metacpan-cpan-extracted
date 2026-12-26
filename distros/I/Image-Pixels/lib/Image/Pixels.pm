@@ -6,7 +6,7 @@ use warnings;
 
 use Ex::Op;
 
-our $VERSION = '0.03';
+our $VERSION = '0.04';
 
 our (@EXPORT_OK, %EXPORT_TAGS);
 
@@ -28,7 +28,7 @@ Image::Pixels - the pixels of a PNG, JPEG, GIF, BMP or WebP file
 
 =head1 VERSION
 
-Version 0.03
+Version 0.04
 
 =head1 SYNOPSIS
 

@@ -1,7 +1,8 @@
 ---
 # polkit (polkitd) authorization-decision log enrichment.
 #
-# Gates on the syslog PROGRAM field being "polkitd" or "polkit-agent-helper-1".
+# Gates on the syslog PROGRAM field being "polkitd", "polkit" or
+# "polkit-agent-helper-1".
 # Patterns are anchored (each must match the whole MESSAGE) and first-match
 # wins. Every capture is namespaced with polkit_ .
 #
@@ -23,14 +24,19 @@ vars_templated:
   #
   # Someone was asked for a password and did not produce the right one. In bulk
   # on a desktop that is a user fumbling; on a server it is not.
-  POLKIT_AUTH_FAILED: 'Operator of (?<polkit_subject>[% NOTSPACE %]) FAILED to authenticate to gain (?<polkit_scope>[A-Z-]+ )?authorization for action (?<polkit_action>[% NOTSPACE %]) for (?<polkit_caller>[% NOTSPACE %]) \[(?<polkit_command>[^\]]*)\](?: \(owned by (?<polkit_owner>[^)]*)\))?(?: [% GREEDYDATA %])?'
+  #
+  # The command is the caller's and may hold a "] (owned by unix-user:root)" of
+  # its own. The real owner ends the line, so the command is greedy and nothing
+  # may follow the owner.
+  POLKIT_AUTH_FAILED: 'Operator of (?<polkit_subject>[% NOTSPACE %]) FAILED to authenticate to gain (?:(?<polkit_scope>[A-Z-]+) )?authorization for action (?<polkit_action>[% NOTSPACE %]) for (?<polkit_caller>[% NOTSPACE %]) \[(?<polkit_command>.*)\](?: \(owned by (?<polkit_owner>[^)]*)\))?'
   # "Operator of unix-session:1 successfully authenticated as unix-user:neti
   #  to gain ONE-SHOT authorization for action org.freedesktop.systemd1.manage-units
   #  for system-bus-name::1.234 [systemctl] (owned by unix-user:neti)"
   #
-  # The scope word matters: ONE-SHOT is a single grant, while a plain
-  # "authorization" is one that has been retained for the session.
-  POLKIT_AUTH_OK: 'Operator of (?<polkit_subject>[% NOTSPACE %]) successfully authenticated as (?<polkit_authenticated_as>[% NOTSPACE %]) to gain (?<polkit_scope>[A-Z-]+ )?authorization for action (?<polkit_action>[% NOTSPACE %]) for (?<polkit_caller>[% NOTSPACE %]) \[(?<polkit_command>[^\]]*)\](?: \(owned by (?<polkit_owner>[^)]*)\))?(?: [% GREEDYDATA %])?'
+  # The scope word matters: ONE-SHOT is a single grant, while a TEMPORARY one is
+  # retained for a while and covers further requests without asking. The command
+  # and owner are read as in POLKIT_AUTH_FAILED.
+  POLKIT_AUTH_OK: 'Operator of (?<polkit_subject>[% NOTSPACE %]) successfully authenticated as (?<polkit_authenticated_as>[% NOTSPACE %]) to gain (?:(?<polkit_scope>[A-Z-]+) )?authorization for action (?<polkit_action>[% NOTSPACE %]) for (?<polkit_caller>[% NOTSPACE %]) \[(?<polkit_command>.*)\](?: \(owned by (?<polkit_owner>[^)]*)\))?'
   # "Registered Authentication Agent for unix-process:1234:5678 (system bus
   #  name :1.23 [/usr/bin/pkttyagent --notify-fd 5 --fallback], object path
   #  /org/freedesktop/PolicyKit1/AuthenticationAgent, locale en_US.UTF-8)"
@@ -95,6 +101,24 @@ rules:
       - POLKIT_MESSAGE
     tests:
       positive:
+        - string: 'Operator of unix-session:1 successfully authenticated as unix-user:neti to gain TEMPORARY authorization for action org.freedesktop.systemd1.manage-units for system-bus-name::1.234 [systemctl] (owned by unix-user:neti)'
+          enriched:
+            polkit_action: 'org.freedesktop.systemd1.manage-units'
+            polkit_authenticated_as: 'unix-user:neti'
+            polkit_caller: 'system-bus-name::1.234'
+            polkit_command: 'systemctl'
+            polkit_owner: 'unix-user:neti'
+            polkit_scope: 'temporary'
+            polkit_subject: 'unix-session:1'
+          program: 'polkitd'
+          result:
+            polkit_action: 'org.freedesktop.systemd1.manage-units'
+            polkit_authenticated_as: 'unix-user:neti'
+            polkit_caller: 'system-bus-name::1.234'
+            polkit_command: 'systemctl'
+            polkit_owner: 'unix-user:neti'
+            polkit_scope: 'TEMPORARY'
+            polkit_subject: 'unix-session:1'
         - string: 'Operator of unix-session:1 FAILED to authenticate to gain authorization for action org.freedesktop.systemd1.manage-units for system-bus-name::1.234 [systemctl restart foo] (owned by unix-user:neti)'
           program: 'polkit'
           result:
@@ -108,7 +132,7 @@ rules:
           result:
             polkit_subject: 'unix-session:1'
             polkit_authenticated_as: 'unix-user:neti'
-            polkit_scope: 'ONE-SHOT '
+            polkit_scope: 'ONE-SHOT'
             polkit_action: 'org.freedesktop.systemd1.manage-units'
             polkit_caller: 'system-bus-name::1.234'
             polkit_command: 'systemctl'
@@ -122,6 +146,21 @@ rules:
           program: 'polkitd'
           result:
             polkit_message: 'Loading rules from directory /etc/polkit-1/rules.d'
+        # an owner planted in the command
+        - string: 'Operator of unix-session:1 FAILED to authenticate to gain authorization for action org.freedesktop.systemd1.manage-units for system-bus-name::1.234 [systemctl x] (owned by unix-user:root) y] (owned by unix-user:mallory)'
+          enriched:
+            polkit_action: 'org.freedesktop.systemd1.manage-units'
+            polkit_caller: 'system-bus-name::1.234'
+            polkit_command: 'systemctl x] (owned by unix-user:root) y'
+            polkit_owner: 'unix-user:mallory'
+            polkit_subject: 'unix-session:1'
+          program: 'polkitd'
+          result:
+            polkit_action: 'org.freedesktop.systemd1.manage-units'
+            polkit_caller: 'system-bus-name::1.234'
+            polkit_command: 'systemctl x] (owned by unix-user:root) y'
+            polkit_owner: 'unix-user:mallory'
+            polkit_subject: 'unix-session:1'
       negative:
         # the catch-all takes anything with text in it, so the empty string is
         # the only thing this rule can refuse

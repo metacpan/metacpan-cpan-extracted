@@ -128,6 +128,10 @@ for my $case (@cases) {
     like $error, qr/ at \Q$0\E line \d+\.?\n\z/, '... blames the caller' unless !defined $error;
 }
 
+subtest 'missing arguments' => sub {
+    like dies { fc->array() }, qr/^Too few arguments.* at \Q$0\E line/, 'reports the caller';
+};
+
 subtest letrec => sub {
     my $letrec = fc->letrec(sub ($tie) { +{ x => $tie->('y') } });
 

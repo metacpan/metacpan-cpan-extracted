@@ -7,9 +7,9 @@
 # wins. Every capture is namespaced with ssmtp_ .
 #
 # sSMTP has no queue: a message is either handed to the smarthost immediately
-# or lost. These two lines are the entire record of which happened, so a
-# rejection here means a mail nothing else will ever mention again -- cron
-# output most often.
+# or lost. What it logs is the entire record of which happened, so a rejection
+# here means a mail nothing else will ever mention again -- cron output most
+# often.
 includes:
 - base
 vars_templated:
@@ -26,7 +26,7 @@ vars_templated:
   # The parenthesised reply is the last thing the server said, and is split by
   # the decompose below into the same ssmtp_code / ssmtp_status fields the
   # standalone reply produces, so a filter on ssmtp_code works either way.
-  SSMTP_SENT: 'Sent mail for (?<ssmtp_to>[% NOTSPACE %]) \((?<ssmtp_reply>[^)]*)\) uid=(?<ssmtp_uid>[% INT %]) username=(?<ssmtp_user>[% NOTSPACE %]) outbytes=(?<ssmtp_bytes>[% INT %])'
+  SSMTP_SENT: 'Sent mail for (?<ssmtp_to>[% NOTSPACE %]) \((?<ssmtp_reply>.*)\) uid=(?<ssmtp_uid>[% INT %]) username=(?<ssmtp_user>[% NOTSPACE %]) outbytes=(?<ssmtp_bytes>[% INT %])'
 vars_tests:
   SSMTP_REPLY:
     test_template: '^(?<TEST>[% TEST_VAR %])$'
@@ -84,6 +84,27 @@ rules:
       - SSMTP_REPLY
     tests:
       positive:
+        - string: 'Sent mail for root@example.net (250 2.0.0 Ok (queued as 4A2B)) uid=0 username=neti outbytes=9907'
+          enriched:
+            ssmtp_bytes: '9907'
+            ssmtp_code: '250'
+            ssmtp_message: 'Ok (queued as 4A2B)'
+            ssmtp_reply: '250 2.0.0 Ok (queued as 4A2B)'
+            ssmtp_status: '2.0.0'
+            ssmtp_to: 'root@example.net'
+            ssmtp_uid: '0'
+            ssmtp_user: 'neti'
+          numeric:
+            - ssmtp_bytes
+            - ssmtp_code
+            - ssmtp_uid
+          program: 'sSMTP'
+          result:
+            ssmtp_bytes: '9907'
+            ssmtp_reply: '250 2.0.0 Ok (queued as 4A2B)'
+            ssmtp_to: 'root@example.net'
+            ssmtp_uid: '0'
+            ssmtp_user: 'neti'
         - string: '501 5.1.7 Bad sender address syntax'
           program: 'ssmtp'
           result:
@@ -95,8 +116,8 @@ rules:
           result:
             ssmtp_code: '250'
             ssmtp_message: 'Ok'
-        # ssmtp_code / ssmtp_status / ssmtp_message come from the decompose,
-        # which rule tests do not run; they are covered by its own tests above.
+        # ssmtp_code / ssmtp_status / ssmtp_message come from the decompose, so
+        # they are in enriched and not in result, which is the raw captures.
         - string: 'Sent mail for root@example.net (221 2.0.0 Bye) uid=0 username=neti outbytes=9907'
           enriched:
             ssmtp_bytes: '9907'

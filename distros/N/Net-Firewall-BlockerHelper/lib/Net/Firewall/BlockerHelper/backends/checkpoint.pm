@@ -13,11 +13,11 @@ Net::Firewall::BlockerHelper::backends::checkpoint - Check Point Management (web
 
 =head1 VERSION
 
-Version 0.2.0
+Version 0.2.1
 
 =cut
 
-our $VERSION = '0.2.0';
+our $VERSION = '0.2.1';
 
 =head1 SYNOPSIS
 
@@ -1055,6 +1055,9 @@ sub flush {
 				$self->{errorString} = 'flush failed removing "' . $item . '"... ' . $@;
 				$self->warn;
 			};
+			# dropped as it goes, so a flush failing part way through can be run again
+			delete( $self->{banned}{$item} );
+			delete( $self->{banned_cidr}{$item} );
 		} ## end else [ if ( $self->{testing} ) ]
 	} ## end foreach my $item ( sort(@to_remove) )
 

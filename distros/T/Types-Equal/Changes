@@ -1,5 +1,10 @@
 Revision history for Perl extension Types-Equal
 
+v0.31.0 2026-12-25T13:28:24Z
+    - Eq and Equ accept values with quotes and backslashes in inlined checks.
+    - NumEq and NumEqu accept fractions and infinity in checks.
+    - Require Perl 5.24, use versions like v1.2.3, and release via GitHub Actions.
+
 0.03 2025-12-29T05:54:33Z
     - Test on Perl 5.42 #4
 

@@ -229,6 +229,8 @@ package Math::GSL::Histogram;
 *GSL_ETOLG = *Math::GSL::Histogramc::GSL_ETOLG;
 *GSL_EOF = *Math::GSL::Histogramc::GSL_EOF;
 
+use Math::GSL::DLL;
+
 @EXPORT_OK = qw/
                gsl_histogram_alloc
                gsl_histogram_calloc

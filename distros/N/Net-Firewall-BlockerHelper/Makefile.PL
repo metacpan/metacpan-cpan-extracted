@@ -20,6 +20,7 @@ my %WriteMakefileArgs = (
 		'Regexp::IPv4'  => '0',
 		'Regexp::IPv6'  => '0',
 		'Error::Helper' => '2.0.0',
+		'JSON::MaybeXS' => '0',
 	},
 	dist       => { COMPRESS => 'gzip -9f', SUFFIX => 'gz', },
 	clean      => { FILES    => 'Net-Firewall-BlockerHelper-*' },
@@ -33,11 +34,6 @@ my %WriteMakefileArgs = (
 					# which load it at run time
 					'LWP::UserAgent'       => '0',
 					'LWP::Protocol::https' => '0',
-					# only needed by the JSON REST backends (akamai, checkpoint,
-					# cisco_fmc, cloudflare, f5_bigip, fastly, fortigate, opnsense,
-					# pfsense, routeros_api, and vyos), which load it at run time.
-					# JSON is used over JSON::PP so JSON::XS is picked up when present
-					'JSON' => '0',
 				},
 			},
 		},

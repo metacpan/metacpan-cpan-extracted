@@ -35,6 +35,11 @@ t/18constructor_compat.t
 t/19taint.t
 t/20setter_padtmp.t
 t/21completeness.t
+t/22legacy_api.t
+t/23capabilities_and_specs.t
+t/24clearer.t
+t/25weak_ref.t
+t/26lazy.t
 t/31array_basic.t
 t/32array_accessor.t
 t/33array_predicate.t

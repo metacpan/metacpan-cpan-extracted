@@ -35,7 +35,7 @@
             "App::Cmd" : "0",
             "Error::Helper" : "0",
             "JSON::MaybeXS" : "0",
-            "Net::Firewall::BlockerHelper" : "v0.2.0",
+            "Net::Firewall::BlockerHelper" : "v0.3.0",
             "Net::Server::Daemonize" : "0",
             "POE" : "0",
             "POE::Component::Server::JSONUnix" : "v0.2.1",
@@ -60,6 +60,6 @@
          "web" : "https://github.com/LilithSec/Ereshkigal"
       }
    },
-   "version" : "v0.0.1",
+   "version" : "v0.0.2",
    "x_serialization_backend" : "JSON::PP version 4.16"
 }

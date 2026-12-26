@@ -6842,10 +6842,15 @@ XS_INTERNAL(Affix_strdup) {
     STRLEN len;
     const char * str = SvPV(ST(0), len);
 
-    // Allocate managed memory
-    char * dup = safemalloc(len + 1);
+    // Allocate managed memory with a wchar_t-sized zero terminator so both char* and platform-encoded wide-string byte
+    // buffers are terminated.
+    const size_t term_sz = sizeof(wchar_t);
+    if (len > SIZE_MAX - term_sz)
+        croak("Affix::strdup: string length overflow");
+    char * dup = safemalloc(len + term_sz);
+
     memcpy(dup, str, len);
-    dup[len] = '\0';
+    memset(dup + len, 0, term_sz);
 
     /* Wrap in an Affix::Memory to ensure it gets freed */
     SV * mem_obj = newSVuv(PTR2UV(dup));
@@ -6857,6 +6862,54 @@ XS_INTERNAL(Affix_strdup) {
 
     XSRETURN(1);
 }
+
+XS_INTERNAL(Affix_wcsdup) {
+    dXSARGS;
+    if (items != 1)
+        croak_xs_usage(cv, "string");
+
+    STRLEN wlen;
+    const U8 * s = (const U8 *)SvPVutf8(ST(0), wlen);
+    const U8 * e = s + wlen;
+    const size_t el_sz = sizeof(wchar_t);
+
+    if (wlen > (SIZE_MAX / el_sz) - 1)
+        croak("Affix::wcsdup: string length overflow");
+
+    /* Each UTF-8 byte produces at most 1 UTF-16 code unit or 1 UTF-32 code unit. */
+    wchar_t * wbuf = (wchar_t *)safemalloc((wlen + 1) * el_sz);
+    wchar_t * d = wbuf;
+    while (s < e) {
+        if (LIKELY(*s < 0x80)) {
+            *d++ = (wchar_t)*s++;
+            continue;
+        }
+        STRLEN rlen;
+        UV uv = utf8_to_uvchr_buf(s, e, &rlen);
+        if (rlen == 0)
+            break;
+        if (el_sz == 2 && uv > 0xFFFF) {
+            uv -= 0x10000;
+            *d++ = (wchar_t)((uv >> 10) + 0xD800);
+            *d++ = (wchar_t)((uv & 0x3FF) + 0xDC00);
+        }
+        else {
+            *d++ = (wchar_t)uv;
+        }
+        s += rlen;
+    }
+    *d = 0;
+
+    /* Wrap in an Affix::Memory to ensure it gets freed */
+    SV * mem_obj = newSVuv(PTR2UV(wbuf));
+    SV * mem_rv = sv_2mortal(newRV_noinc(mem_obj));
+    sv_bless(mem_rv, gv_stashpv("Affix::Memory", GV_ADD));
+
+    ST(0) = sv_2mortal(cast(aTHX_ mem_rv, "*void"));
+
+    XSRETURN(1);
+}
+
 
 XS_INTERNAL(Affix_strnlen) {
     dXSARGS;
@@ -7268,6 +7321,7 @@ void boot_Affix(pTHX_ CV * cv) {
         XSUB_EXPORT(ptr_add, "$$", "memory");
         XSUB_EXPORT(ptr_diff, "$$", "memory");
         XSUB_EXPORT(strdup, "$", "memory");
+        XSUB_EXPORT(wcsdup, "$", "memory");
         XSUB_EXPORT(strnlen, "$$", "memory");
         XSUB_EXPORT(is_null, "$", "memory");
         XSUB_EXPORT(is_pin, "$", "memory");

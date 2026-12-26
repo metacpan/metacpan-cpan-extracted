@@ -16,7 +16,7 @@ use Readonly ();
 # _send is private to this package (see Log::Abstraction)
 use Sub::Private 0.07 { mode => 'enforce' };
 
-our $VERSION = '0.43';
+our $VERSION = '0.44';
 
 # Default path to the journald native-protocol socket on systemd systems
 Readonly::Scalar my $DEFAULT_SOCKET => '/run/systemd/journal/socket';
@@ -40,7 +40,7 @@ Log::Abstraction::Backend::Journald - send messages to the systemd journal
 
 =head1 VERSION
 
-0.43
+0.44
 
 =head1 DESCRIPTION
 

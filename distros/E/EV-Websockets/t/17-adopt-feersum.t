@@ -5,6 +5,8 @@ use Test::More;
 BEGIN {
     eval { require Feersum; 1 }
         or plan skip_all => 'Feersum not installed';
+    Feersum::Connection->can('io') && Feersum->can('set_psgix_io')
+        or plan skip_all => 'Feersum is too old to hand over a socket';
 }
 
 use EV;

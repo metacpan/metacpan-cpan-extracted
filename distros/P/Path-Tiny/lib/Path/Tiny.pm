@@ -5,7 +5,7 @@ use warnings;
 package Path::Tiny;
 # ABSTRACT: File path utility
 
-our $VERSION = '0.150';
+our $VERSION = '0.152';
 
 # Dependencies
 use Config;
@@ -2094,12 +2094,17 @@ sub slurp {
     my $binmode = $args->{binmode};
     $binmode = ( ( caller(0) )[10] || {} )->{'open<'} unless defined $binmode;
     my $fh = $self->filehandle( { locked => 1 }, "<", $binmode );
-    if ( ( defined($binmode) ? $binmode : "" ) eq ":unix"
+    if ( defined($binmode) && $binmode eq ":unix"
         and my $size = -s $fh )
     {
-        my $buf;
-        my $rc = read $fh, $buf, $size; # File::Slurp in a nutshell
-        $self->_throw('read') unless defined $rc;
+        my $buf = "";
+        my $offset = 0;
+        while ( $offset < $size ) {
+            my $rc = read $fh, $buf, $size - $offset, $offset;
+            $self->_throw('read') unless defined $rc;
+            last unless $rc;
+            $offset += $rc;
+        }
         return $buf;
     }
     else {
@@ -2178,7 +2183,21 @@ sub spew {
             : "error opening temp file for atomic write: $@";
         $self->_throw('spew', $self->[PATH], $msg);
     }
-    print( {$fh} map { ref eq 'ARRAY' ? @$_ : $_ } @data) or $self->_throw('print', $temp->[PATH]);
+    if ( defined($binmode) && $binmode eq ":unix" ) {
+        for my $data ( map { ref eq 'ARRAY' ? @$_ : $_ } @data ) {
+            my $size = length $data;
+            my $offset = 0;
+            while ( $offset < $size ) {
+                my $rc = syswrite $fh, $data, $size - $offset, $offset;
+                $self->_throw( 'syswrite', $temp->[PATH] ) unless defined $rc;
+                $self->_throw( 'syswrite', $temp->[PATH], "wrote zero bytes" ) unless $rc;
+                $offset += $rc;
+            }
+        }
+    }
+    else {
+        print( {$fh} map { ref eq 'ARRAY' ? @$_ : $_ } @data) or $self->_throw('print', $temp->[PATH]);
+    }
     close $fh or $self->_throw( 'close', $temp->[PATH] );
 
     return $temp->move($resolved_path);
@@ -2475,7 +2494,7 @@ Path::Tiny - File path utility
 
 =head1 VERSION
 
-version 0.150
+version 0.152
 
 =head1 SYNOPSIS
 
@@ -3765,7 +3784,7 @@ David Golden <dagolden@cpan.org>
 
 =head1 CONTRIBUTORS
 
-=for stopwords Alex Efros Aristotle Pagaltzis Chris Williams Dan Book Dave Rolsky David Steinbrunner Doug Bell Elvin Aslanov Flavio Poletti Gabor Szabo Gabriel Andrade George Hartzell Geraud Continsouzas Goro Fuji Graham Knop Ollis Ian Sillitoe James Hunt John Karr Karen Etheridge Mark Ellis Martin H. Sluka Kjeldsen Mary Ehlers Michael G. Schwern NATARAJ (Nikolay Shaplov) Nicolas R Rochelemagne Nigel Gregoire Philippe Bruhat (BooK) regina-verbae Ricardo Signes Roy Ivy III Shlomi Fish Smylers Tatsuhiko Miyagawa Toby Inkster Yanick Champoux yoshikazusawa 김도형 - Keedi Kim
+=for stopwords Alex Efros Aristotle Pagaltzis Chris Williams Dan Book Dave Rolsky David Steinbrunner Doug Bell Elvin Aslanov Flavio Poletti Gabor Szabo Gabriel Andrade George Hartzell Geraud Continsouzas Goro Fuji Graham Knop Ollis Ian Sillitoe James Hunt John Karr Karen Etheridge Mark Ellis Martin H. Sluka Kjeldsen Mary Ehlers Michael G. Schwern NATARAJ (Nikolay Shaplov) Nicolas Rochelemagne Nigel Gregoire Philippe Bruhat (BooK) Regina Verbae Ricardo Signes Roy Ivy III Shlomi Fish Smylers Tatsuhiko Miyagawa Toby Inkster Yanick Champoux yoshikazusawa 김도형 - Keedi Kim
 
 =over 4
 
@@ -3879,11 +3898,7 @@ NATARAJ (Nikolay Shaplov) <dhyan@nataraj.su>
 
 =item *
 
-Nicolas R <nicolas@atoomic.org>
-
-=item *
-
-Nicolas Rochelemagne <rochelemagne@cpanel.net>
+Nicolas Rochelemagne <nicolas@atoomic.org>
 
 =item *
 
@@ -3895,7 +3910,7 @@ Philippe Bruhat (BooK) <book@cpan.org>
 
 =item *
 
-regina-verbae <regina-verbae@users.noreply.github.com>
+Regina Verbae <regina-verbae@users.noreply.github.com>
 
 =item *
 

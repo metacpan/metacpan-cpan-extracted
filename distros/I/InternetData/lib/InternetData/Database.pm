@@ -8,7 +8,7 @@ use Mojo::URL;
 
 use InternetData::Error;
 
-our $VERSION = '2.4.5';
+our $VERSION = '2.5.0';
 
 # The formats a database is published in. Anything else is refused before it
 # reaches the API, whose 400 would cost a round trip and name nothing to act on.
@@ -293,7 +293,7 @@ sub _location {
         kind => 'server_error', status => $res->code,
         message => 'the API redirected to a Location that is not an http or https URL',
     ) unless ($url->protocol =~ /\Ahttps?\z/ && length($url->host // ''))
-        || (InternetData::_is_path($client->{base_url}) && InternetData::_is_path($location));
+        || (InternetData::_is_path($client->_hidden->{base_url}) && InternetData::_is_path($location));
     return $location;
 }
 

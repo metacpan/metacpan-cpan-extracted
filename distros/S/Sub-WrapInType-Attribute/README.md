@@ -1,4 +1,4 @@
-[![Actions Status](https://github.com/kfly8/p5-Sub-WrapInType-Attribute/workflows/test/badge.svg)](https://github.com/kfly8/p5-Sub-WrapInType-Attribute/actions) [![Coverage Status](https://img.shields.io/coveralls/kfly8/p5-Sub-WrapInType-Attribute/master.svg?style=flat)](https://coveralls.io/r/kfly8/p5-Sub-WrapInType-Attribute?branch=master) [![MetaCPAN Release](https://badge.fury.io/pl/Sub-WrapInType-Attribute.svg)](https://metacpan.org/release/Sub-WrapInType-Attribute)
+[![Actions Status](https://github.com/kfly8/p5-Sub-WrapInType-Attribute/actions/workflows/test.yml/badge.svg?branch=main)](https://github.com/kfly8/p5-Sub-WrapInType-Attribute/actions?workflow=test) [![Coverage Status](https://img.shields.io/coveralls/kfly8/p5-Sub-WrapInType-Attribute/main.svg?style=flat)](https://coveralls.io/r/kfly8/p5-Sub-WrapInType-Attribute?branch=main) [![MetaCPAN Release](https://badge.fury.io/pl/Sub-WrapInType-Attribute.svg)](https://metacpan.org/release/Sub-WrapInType-Attribute)
 # NAME
 
 Sub::WrapInType::Attribute - attribute for Sub::WrapInType

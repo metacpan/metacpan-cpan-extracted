@@ -164,6 +164,8 @@ package Math::GSL::Combination;
 *gsl_check_range = *Math::GSL::Combinationc::gsl_check_range;
 *GSL_RANGE_CHECK = *Math::GSL::Combinationc::GSL_RANGE_CHECK;
 
+use Math::GSL::DLL;
+
 @EXPORT_OK = qw/
                gsl_combination_alloc
                gsl_combination_calloc

@@ -2,6 +2,23 @@ use v5.10; use strict; use warnings;
 use ExtUtils::MakeMaker;
 use Alien::Build::MM;
 
+# Exit 0 without a Makefile is how CPAN Testers tell a missing external tool
+# from a failure. Alien::git and Alien::Ninja supply git and ninja.
+my @path = split /:/, $ENV{PATH} // '';
+my @missing = grep {
+    my @names = split m{/};
+    !grep { my $name = $_; grep { -x "$_/$name" } @path } @names;
+} qw(go patch curl gmake/make);
+if (@missing) {
+    warn "Alien::curlimpersonate: cannot build, missing: @missing\n"
+       . "curl-impersonate builds BoringSSL (Go + Ninja) and curl from\n"
+       . "source. Install the toolchain and try again:\n"
+       . "  Debian/Ubuntu  apt-get install git ninja-build golang-go patch curl build-essential\n"
+       . "  Fedora/RHEL    dnf install git ninja-build golang patch curl gcc gcc-c++ make\n"
+       . "  macOS          brew install ninja go\n";
+    exit 0;
+}
+
 my $abmm = Alien::Build::MM->new;
 
 WriteMakefile($abmm->mm_args(

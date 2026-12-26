@@ -6,7 +6,7 @@ use warnings;
 
 use Rocket::Touchdown ();
 
-our $VERSION = '0.03';
+our $VERSION = '0.04';
 
 1;
 
@@ -18,7 +18,7 @@ Rocket::Touchdown::Solver - fuel optimal powered descent, by itself
 
 =head1 VERSION
 
-Version 0.03
+Version 0.04
 
 =head1 SYNOPSIS
 

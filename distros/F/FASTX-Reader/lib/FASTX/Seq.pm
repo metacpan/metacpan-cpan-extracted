@@ -12,6 +12,7 @@ $FASTX::Seq::VERSION           = $FASTX::Reader::VERSION;
 $FASTX::Seq::DEFAULT_QUALITY   = 'I';
 $FASTX::Seq::DEFAULT_LINE_LEN  = 0;
 $FASTX::Seq::DEFAULT_OFFSET    = 33;
+$FASTX::Seq::QUIET             = $ENV{'FASTX_QUIET'} // 0;
 require Exporter;
 our @ISA = qw(Exporter);
 
@@ -104,7 +105,7 @@ sub seq : lvalue {
 sub name : lvalue {
     # Update name
     my ($self, $new_val) = @_;
-    $self->{seq} = $new_val if (defined $new_val);
+    $self->{name} = $new_val if (defined $new_val);
     return $self->{name};
 }
 
@@ -418,7 +419,9 @@ sub asfastq {
             # And it's valid!
             $quality = $user_quality x length($self->{seq});
         } else {
-            say STDERR "[WARNING] FASTX::Seq->as_fastq(): Provide a _char_ as quality, not a value (", $user_quality,"): defaulting to $FASTX::Seq::DEFAULT_QUALITY";
+            if (not $FASTX::Seq::QUIET) {
+              say STDERR "[WARNING] FASTX::Seq->as_fastq(): Provide a _char_ as quality, not a value (", $user_quality,"): defaulting to $FASTX::Seq::DEFAULT_QUALITY";
+            }
             $quality = $FASTX::Seq::DEFAULT_QUALITY x length($self->{seq});
         }
     } elsif (not defined $quality) {
@@ -492,7 +495,7 @@ FASTX::Seq - A class for representing a sequence for FASTX::Reader
 
 =head1 VERSION
 
-version 1.12.0
+version 1.13.0
 
 =head1 SYNOPSIS
 
@@ -769,17 +772,15 @@ Return true if the record has a quality value stored (FASTQ)
         ...
     }
 
-=head1 AUTHOR
+=head1 CITING
 
-Andrea Telatin <andrea@telatin.com>
+If you use this module in your research, please cite:
 
-=head1 COPYRIGHT AND LICENSE
+=over 4
 
-This software is Copyright (c) 2019 by Andrea Telatin.
+=item Telatin A, Fariselli P, Birolo G. I<SeqFu: A Suite of Utilities for the Robust and Reproducible Manipulation of Sequence Files>. Bioengineering 2021, 8, 59. L<https://doi.org/10.3390/bioengineering8050059>
 
-This is free software, licensed under:
-
-  The MIT (X11) License
+=back
 
 =head1 AUTHOR
 

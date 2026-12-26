@@ -1,8 +1,10 @@
 ---
 # OpenVPN server connection / certificate / authentication log enrichment.
 #
-# Gates on the syslog PROGRAM field being "openvpn" or "openvpn-server"
-# (systemd's openvpn-server@.service logs under the latter). Patterns are
+# Gates on the syslog PROGRAM field being "openvpn", "openvpn-server" or
+# "openvpn-client" (systemd's openvpn-server@ / openvpn-client@ units log
+# under those), or "ovpn-<instance>" (Debian's older openvpn@.service passes
+# --syslog ovpn-%i, so openvpn@office logs as "ovpn-office"). Patterns are
 # anchored (each must match the whole MESSAGE) and first-match wins. Every
 # capture is namespaced with openvpn_ .
 #
@@ -39,6 +41,22 @@ vars_templated:
   # A handshake that never completed. Distinct from VERIFY ERROR, which is a
   # certificate that was presented and rejected.
   OPENVPN_TLS_ERROR: '[% OPENVPN_PEER %] TLS Error: (?<openvpn_tls_error>[% GREEDYDATA %])'
+  # "TLS Error: cannot locate HMAC in incoming packet from [AF_INET]203.0.113.7:55340"
+  # "TLS Error: incoming packet authentication failed from [AF_INET]203.0.113.7:55340"
+  # "TLS Error: Unroutable control packet received from [AF_INET]203.0.113.7:55340 (si=3 op=P_ACK_V1)"
+  #
+  # A packet that failed the tls-auth / tls-crypt check, rejected before
+  # OpenVPN set up any state for the sender. There is no peer prefix because
+  # there is no client instance yet, so the address is taken from the end of
+  # the line, or from ahead of the note that ends it. On a port with tls-auth
+  # on, this is what a scanner looks like.
+  OPENVPN_TLS_ERROR_FROM: 'TLS Error: (?<openvpn_tls_error>.*?) from \[(?<openvpn_af>[% WORD %])\](?<openvpn_src_ip>[% IP %]):(?<openvpn_src_port>[% INT %])(?: \((?<openvpn_tls_error_detail>[^)]*)\))?'
+  # "203.0.113.7:64480 TLS Auth Error: Auth Username/Password verification failed for peer"
+  #
+  # The username/password check (auth-user-pass-verify or an auth plugin)
+  # said no. This is the password brute force against OpenVPN, and unlike the
+  # AUTH-PAM line it names the peer.
+  OPENVPN_TLS_AUTH_ERROR: '[% OPENVPN_PEER %] TLS Auth Error: (?<openvpn_auth_error>[% GREEDYDATA %])'
   # "neti/192.0.2.5:49152 [neti] Peer Connection Initiated with
   #  [AF_INET]192.0.2.5:49152"
   #
@@ -54,16 +72,23 @@ vars_templated:
   # over with NOTSPACE rather than with GREEDYDATA_NO_COLON. It is already
   # captured at the head of the line.
   OPENVPN_VIRTUAL_IP: '[% OPENVPN_PEER %] MULTI: primary virtual IP for [% NOTSPACE %]: (?<openvpn_virtual_ip>[% IP %])'
-  # "AUTH-PAM: BACKGROUND: user ''admin'' failed to authenticate: Authentication
+  # "AUTH-PAM: BACKGROUND: user 'admin' failed to authenticate: Authentication
   #  failure"
   #
   # Has no peer prefix at all -- the PAM helper runs in its own process and
   # does not know which client it is answering for -- so the address has to
-  # come from the surrounding lines.
-  OPENVPN_AUTH_FAILED: 'AUTH-PAM: BACKGROUND: user ''(?<openvpn_auth_user>[^'']*)'' failed to authenticate: (?<openvpn_auth_error>[% GREEDYDATA %])'
+  # come from the surrounding lines. The user is what the client typed and may
+  # hold quotes.
+  OPENVPN_AUTH_FAILED: 'AUTH-PAM: BACKGROUND: user ''(?<openvpn_auth_user>.*)'' failed to authenticate: (?<openvpn_auth_error>[% GREEDYDATA %])'
   # "neti/192.0.2.5:49152 SIGTERM[soft,remote-exit] received,
   #  client-instance exiting"
-  OPENVPN_CLIENT_EXIT: '[% OPENVPN_PEER %] (?<openvpn_signal>SIG[A-Z]+)\[(?<openvpn_signal_reason>[^\]]*)\] received, client-instance exiting(?: [% GREEDYDATA %])?'
+  # "192.0.2.5:10107 SIGUSR1[soft,connection-reset] received, client-instance restarting"
+  #
+  # SIGUSR1 is a soft restart of that one client instance rather than an
+  # exit. A peer cycling through connection-reset restarts is usually one that
+  # never finished a handshake, so the outcome is kept as
+  # openvpn_client_instance.
+  OPENVPN_CLIENT_EXIT: '[% OPENVPN_PEER %] (?<openvpn_signal>SIG[A-Z0-9]+)\[(?<openvpn_signal_reason>[^\]]*)\] received, client-instance (?<openvpn_client_instance>exiting|restarting)(?: [% GREEDYDATA %])?'
 vars_tests:
   OPENVPN_PEER:
     test_template: '^(?<TEST>[% TEST_VAR %])$'
@@ -97,6 +122,24 @@ vars_tests:
         result: '192.0.2.5:49152 TLS Error: TLS key negotiation failed to occur within 60 seconds (check your network connectivity)'
     negative:
       - '192.0.2.5:49152 VERIFY OK: depth=1, CN=ca'
+  OPENVPN_TLS_ERROR_FROM:
+    test_template: '^(?<TEST>[% TEST_VAR %])$'
+    positive:
+      - string: 'TLS Error: cannot locate HMAC in incoming packet from [AF_INET]203.0.113.7:55340'
+        result: 'TLS Error: cannot locate HMAC in incoming packet from [AF_INET]203.0.113.7:55340'
+      - string: 'TLS Error: incoming packet authentication failed from [AF_INET6]2001:db8::1:1194'
+        result: 'TLS Error: incoming packet authentication failed from [AF_INET6]2001:db8::1:1194'
+    negative:
+      - '203.0.113.7:55330 TLS Error: TLS handshake failed'
+  OPENVPN_TLS_AUTH_ERROR:
+    test_template: '^(?<TEST>[% TEST_VAR %])$'
+    positive:
+      - string: '203.0.113.7:64480 TLS Auth Error: Auth Username/Password verification failed for peer'
+        result: '203.0.113.7:64480 TLS Auth Error: Auth Username/Password verification failed for peer'
+      - string: 'neti/203.0.113.7:64480 TLS Auth Error: Auth Username/Password verification failed for peer'
+        result: 'neti/203.0.113.7:64480 TLS Auth Error: Auth Username/Password verification failed for peer'
+    negative:
+      - '203.0.113.7:55330 TLS Error: TLS handshake failed'
   OPENVPN_PEER_INIT:
     test_template: '^(?<TEST>[% TEST_VAR %])$'
     positive:
@@ -123,6 +166,8 @@ vars_tests:
     positive:
       - string: 'neti/192.0.2.5:49152 SIGTERM[soft,remote-exit] received, client-instance exiting'
         result: 'neti/192.0.2.5:49152 SIGTERM[soft,remote-exit] received, client-instance exiting'
+      - string: '203.0.113.7:10107 SIGUSR1[soft,connection-reset] received, client-instance restarting'
+        result: '203.0.113.7:10107 SIGUSR1[soft,connection-reset] received, client-instance restarting'
     negative:
       - 'neti/192.0.2.5:49152 [neti] Peer Connection Initiated with [AF_INET]192.0.2.5:49152'
 # The tunnel address is not looked up: it is by definition inside the VPN, so a
@@ -137,7 +182,7 @@ rules:
     gate:
       - field: PROGRAM
         values:
-          - '//^openvpn(?:-server|-client)?$//'
+          - '//^(?:openvpn(?:-server|-client)?|ovpn-\S+)$//'
     field: MESSAGE
     anchored: true
     patterns:
@@ -145,11 +190,28 @@ rules:
       - OPENVPN_VERIFY
       - OPENVPN_TLS_INIT
       - OPENVPN_TLS_ERROR
+      - OPENVPN_TLS_ERROR_FROM
+      - OPENVPN_TLS_AUTH_ERROR
       - OPENVPN_VIRTUAL_IP
       - OPENVPN_CLIENT_EXIT
       - OPENVPN_AUTH_FAILED
     tests:
       positive:
+        - string: 'TLS Error: Unroutable control packet received from [AF_INET]203.0.113.7:55340 (si=3 op=P_ACK_V1)'
+          numeric:
+            - openvpn_src_port
+          program: 'openvpn'
+          result:
+            openvpn_af: 'AF_INET'
+            openvpn_src_ip: '203.0.113.7'
+            openvpn_src_port: '55340'
+            openvpn_tls_error: 'Unroutable control packet received'
+            openvpn_tls_error_detail: 'si=3 op=P_ACK_V1'
+        - string: 'AUTH-PAM: BACKGROUND: user ''o''brien'' failed to authenticate: Authentication failure'
+          program: 'openvpn'
+          result:
+            openvpn_auth_error: 'Authentication failure'
+            openvpn_auth_user: 'o''brien'
         - string: '192.0.2.5:49152 TLS: Initial packet from [AF_INET]192.0.2.5:49152, sid=abc123 def456'
           program: 'openvpn'
           result:
@@ -179,6 +241,7 @@ rules:
             openvpn_cert_depth: '1'
             openvpn_cert_subject: 'CN=ca'
         - string: '192.0.2.5:49152 TLS Error: TLS key negotiation failed to occur within 60 seconds (check your network connectivity)'
+          program: 'ovpn-server'
           result:
             openvpn_src_ip: '192.0.2.5'
             openvpn_src_port: '49152'
@@ -204,6 +267,28 @@ rules:
             openvpn_src_port: '49152'
             openvpn_signal: 'SIGTERM'
             openvpn_signal_reason: 'soft,remote-exit'
+            openvpn_client_instance: 'exiting'
+        - string: '203.0.113.7:10107 SIGUSR1[soft,connection-reset] received, client-instance restarting'
+          program: 'ovpn-office'
+          result:
+            openvpn_src_ip: '203.0.113.7'
+            openvpn_src_port: '10107'
+            openvpn_signal: 'SIGUSR1'
+            openvpn_signal_reason: 'soft,connection-reset'
+            openvpn_client_instance: 'restarting'
+        - string: 'TLS Error: cannot locate HMAC in incoming packet from [AF_INET]203.0.113.7:55340'
+          numeric:
+            - openvpn_src_port
+          result:
+            openvpn_tls_error: 'cannot locate HMAC in incoming packet'
+            openvpn_af: 'AF_INET'
+            openvpn_src_ip: '203.0.113.7'
+            openvpn_src_port: '55340'
+        - string: '203.0.113.7:64480 TLS Auth Error: Auth Username/Password verification failed for peer'
+          result:
+            openvpn_src_ip: '203.0.113.7'
+            openvpn_src_port: '64480'
+            openvpn_auth_error: 'Auth Username/Password verification failed for peer'
         - string: 'AUTH-PAM: BACKGROUND: user ''admin'' failed to authenticate: Authentication failure'
           result:
             openvpn_auth_user: 'admin'
@@ -213,3 +298,5 @@ rules:
         - 'Jul 15 10:00:00 host cron[123]: session opened for user root'
         - string: '192.0.2.5:49152 TLS: Initial packet from [AF_INET]192.0.2.5:49152, sid=abc123 def456'
           program: 'openvpn-extra'
+        - string: '192.0.2.5:49152 TLS: Initial packet from [AF_INET]192.0.2.5:49152, sid=abc123 def456'
+          program: 'ovpn'

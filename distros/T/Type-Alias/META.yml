@@ -8,7 +8,7 @@ build_requires:
 configure_requires:
   Module::Build::Tiny: '0.035'
 dynamic_config: 0
-generated_by: 'Minilla/v3.1.22, CPAN::Meta::Converter version 2.150010'
+generated_by: 'Minilla/v3.3.2, CPAN::Meta::Converter version 2.150010'
 license: perl
 meta-spec:
   url: http://module-build.sourceforge.net/META-spec-v1.4.html
@@ -27,18 +27,18 @@ no_index:
 provides:
   Type::Alias:
     file: lib/Type/Alias.pm
-    version: '0.06'
+    version: v0.61.0
 requires:
   Type::Tiny: '1.010002'
   Types::Equal: '0.02'
-  perl: '5.020000'
+  perl: v5.24.0
 resources:
   bugtracker: https://github.com/kfly8/Type-Alias/issues
   homepage: https://github.com/kfly8/Type-Alias
   repository: https://github.com/kfly8/Type-Alias.git
-version: '0.06'
+version: v0.61.0
 x_authority: cpan:KFLY
 x_contributors:
   - 'kobaken <kentafly88@gmail.com>'
-x_serialization_backend: 'CPAN::Meta::YAML version 0.018'
+x_serialization_backend: 'CPAN::Meta::YAML version 0.020'
 x_static_install: 1

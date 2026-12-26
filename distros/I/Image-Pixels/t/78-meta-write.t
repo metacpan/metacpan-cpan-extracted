@@ -25,7 +25,13 @@ use Image::Pixels qw(decode encode encode_file);
 
 eval { alarm 600 };
 
-sub said { my ($code, @given) = @_; my $got; return eval { $got = $code->(@given); 1 } ? $got : "died: $@" =~ s/ at \S+ line \d+\.\n\z//r }
+sub said {
+    my ($code, @given) = @_;
+    my $got;
+    return $got if eval { $got = $code->(@given); 1 };
+    (my $why = "died: $@") =~ s/ at \S+ line \d+\.\n\z//;
+    return $why;
+}
 
 sub slurp {
     my ($path) = @_;
@@ -232,7 +238,8 @@ sub held_by { my ($mark, @segments) = @_; return map { $_->[1] } grep { $_->[0] 
 
     is_deeply([ held_by(0xFE, segments(encode($colours, format => 'jpeg', meta => { text => [ { text => 'one' }, { text => '' }, { keyword => 'Comment', text => "thr\0ee" } ] }))) ],
         [ 'one', '', "thr\0ee" ], 'three comments are three segments in their order: one of words, one of nothing, and one with a zero byte in it');
-    is(encode($colours, format => 'jpeg', quality => 40, colour => 'full', meta => \%all) =~ s/\xFF\xE1.*?(?=\xFF\xDB)//sr, encode($colours, format => 'jpeg', quality => 40, colour => 'full'),
+    (my $less_said = encode($colours, format => 'jpeg', quality => 40, colour => 'full', meta => \%all)) =~ s/\xFF\xE1.*?(?=\xFF\xDB)//s;
+    is($less_said, encode($colours, format => 'jpeg', quality => 40, colour => 'full'),
         'the settings of a JPEG are what they are with something said beside the pixels');
 }
 
@@ -400,7 +407,7 @@ sub riff {
         is(said(\&encode, { %$colours, meta => { icc => 'not a profile' } }, format => $kind), $plain{$kind}, 'and riding along, it is left out');
     }
     my $wrong_length = $profile . 'x';
-    my $no_mark      = $profile =~ s/acsp/acsq/r;
+    (my $no_mark = $profile) =~ s/acsp/acsq/;
     is(said(\&encode, $colours, format => 'png', meta => { icc => $_->[0] }), 'died: encode: icc is not a colour profile', "nor is $_->[1]")
         for [ substr($profile, 0, 127), '127 bytes' ], [ $wrong_length, 'one that says it is a byte shorter than it is' ], [ $no_mark, 'one without the four letters that say it is one' ];
     for my $space ('GRAY', 'CMYK', 'Lab ', 'rgb ') {

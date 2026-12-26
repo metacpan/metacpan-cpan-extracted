@@ -1,5 +1,14 @@
 Revision history for Perl extension Syntax-Keyword-Assert
 
+v0.201.0 2026-12-25T13:06:16Z
+    - Fail <= and >= assertions for unordered comparisons with NaN.
+    - Honor Perl overloads in numeric and string comparison assertions.
+    - Fetch tied operands once and report the values used in the comparison.
+    - Support and, or and xor in assertion conditions with optional messages.
+    - Document that not and grep take the comma before the message.
+    - Use variables in comparison examples and explain Perl's constant folding.
+    - Require Perl 5.24, use versions like v1.2.3, and release via GitHub Actions.
+
 0.20 2026-09-02T05:41:00Z
     - Document unimport (no Syntax::Keyword::Assert) #18
     - Support Perl 5.44.0 #16

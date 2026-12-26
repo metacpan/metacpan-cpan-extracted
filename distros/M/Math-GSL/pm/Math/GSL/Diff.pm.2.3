@@ -105,6 +105,8 @@ package Math::GSL::Diff;
 *GSL_ETOLG = *Math::GSL::Diffc::GSL_ETOLG;
 *GSL_EOF = *Math::GSL::Diffc::GSL_EOF;
 
+use Math::GSL::DLL;
+
 @EXPORT_OK = qw/
                gsl_diff_central
                gsl_diff_backward

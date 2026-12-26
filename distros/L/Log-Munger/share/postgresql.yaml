@@ -11,39 +11,46 @@
 #
 #   ... FATAL:  password authentication failed for user "neti"
 #
-# So every pattern here treats the prefix as text to be stepped over and keys
-# on the severity instead. The prefix is still captured whole as pgsql_prefix
-# for anyone who knows their own log_line_prefix and wants to pick it apart.
+# So the patterns here treat the prefix as text to be stepped over and key on
+# the severity instead, all but PGSQL_CONTINUATION, whose lines have neither.
+# The prefix is still captured whole as pgsql_prefix for anyone who knows their
+# own log_line_prefix and wants to pick it apart.
 #
 # The connection lines carry the most: "connection received" names the peer,
 # "connection authorized" says who it turned out to be, and a FATAL "password
-# authentication failed" between the two is a failed login.
+# authentication failed" in place of the second is a failed login.
 includes:
 - base
 vars_templated:
   # The severity words postgres emits, in the order the manual lists them.
-  PGSQL_LEVEL: 'DEBUG[1-5]|INFO|NOTICE|WARNING|ERROR|LOG|FATAL|PANIC|STATEMENT|DETAIL|HINT|CONTEXT'
+  PGSQL_LEVEL: 'DEBUG[1-5]|INFO|NOTICE|WARNING|ERROR|LOG|FATAL|PANIC|STATEMENT|DETAIL|HINT|CONTEXT|QUERY|LOCATION|BACKTRACE'
   # Whatever log_line_prefix produced, stepped over rather than parsed.
   #
-  # Matched lazily so it gives up the first severity it reaches. A greedy run
-  # would sail past "LOG:" in the prefix of a line whose body mentions another
-  # severity word and key on the wrong one.
-  PGSQL_PREFIX: '(?<pgsql_prefix>.*?)'
+  # It may not run past a severity, so what follows it is always the first one
+  # on the line. Being lazy is not enough for that: a pattern looking for "LOG:"
+  # would walk past the real severity to find one in the body, and the body of a
+  # STATEMENT line is SQL the client wrote.
+  PGSQL_PREFIX: '(?<pgsql_prefix>(?:(?!(?:[% PGSQL_LEVEL %]): ).)*?)'
+  # That the severity just matched is the only one on the line. log_line_prefix
+  # can carry the user, database, and application name, so a client can also
+  # plant a severity ahead of the real one. A line with two is left to
+  # PGSQL_MESSAGE, which takes no address or user from it.
+  PGSQL_SOLE_LEVEL: '(?!.*(?:[% PGSQL_LEVEL %]): )'
   # "FATAL:  password authentication failed for user "neti""
   #
   # postgres writes two spaces after the colon; one is tolerated as well, since
   # some log shippers collapse runs of whitespace.
-  PGSQL_AUTH_FAILED: '[% PGSQL_PREFIX %](?<pgsql_level>FATAL): {1,2}(?<pgsql_auth_error>password authentication failed|no pg_hba\.conf entry|[A-Za-z ]*authentication failed) for (?:user "(?<pgsql_user>[^"]*)"|host "(?<pgsql_src_host>[^"]*)")(?<pgsql_auth_detail>[% GREEDYDATA %])'
+  PGSQL_AUTH_FAILED: '[% PGSQL_PREFIX %](?<pgsql_level>FATAL): {1,2}[% PGSQL_SOLE_LEVEL %](?<pgsql_auth_error>password authentication failed|no pg_hba\.conf entry|[A-Za-z ]*authentication failed) for (?:user "(?<pgsql_user>[^"]*)"|host "(?<pgsql_src_host>[^"]*)")(?<pgsql_auth_detail>[% GREEDYDATA %])'
   # "LOG:  connection received: host=192.0.2.5 port=49152"
-  PGSQL_CONN_RECEIVED: '[% PGSQL_PREFIX %](?<pgsql_level>LOG): {1,2}connection received: host=(?:(?<pgsql_src_ip>[% IP %])|(?<pgsql_src_host>[% NOTSPACE %]))(?: port=(?<pgsql_src_port>[% INT %]))?(?: [% GREEDYDATA %])?'
+  PGSQL_CONN_RECEIVED: '[% PGSQL_PREFIX %](?<pgsql_level>LOG): {1,2}[% PGSQL_SOLE_LEVEL %]connection received: host=(?:(?<pgsql_src_ip>[% IP %])|(?<pgsql_src_host>[% NOTSPACE %]))(?: port=(?<pgsql_src_port>[% INT %]))?(?: [% GREEDYDATA %])?'
   # "LOG:  connection authorized: user=neti database=mydb"
-  PGSQL_CONN_AUTHORIZED: '[% PGSQL_PREFIX %](?<pgsql_level>LOG): {1,2}connection authorized: user=(?<pgsql_user>[% NOTSPACE %])(?: database=(?<pgsql_db>[% NOTSPACE %]))?(?: [% GREEDYDATA %])?'
+  PGSQL_CONN_AUTHORIZED: '[% PGSQL_PREFIX %](?<pgsql_level>LOG): {1,2}[% PGSQL_SOLE_LEVEL %]connection authorized: user=(?<pgsql_user>[% NOTSPACE %])(?: database=(?<pgsql_db>[% NOTSPACE %]))?(?: [% GREEDYDATA %])?'
   # "FATAL:  database "nope" does not exist"
   # "FATAL:  role "nope" does not exist"
   #
   # Its own pattern because a sweep for default databases produces these, and
   # the line names what was guessed at.
-  PGSQL_NOT_EXIST: '[% PGSQL_PREFIX %](?<pgsql_level>FATAL): {1,2}(?<pgsql_object_kind>database|role|user) "(?<pgsql_object>[^"]*)" does not exist(?: [% GREEDYDATA %])?'
+  PGSQL_NOT_EXIST: '[% PGSQL_PREFIX %](?<pgsql_level>FATAL): {1,2}[% PGSQL_SOLE_LEVEL %](?<pgsql_object_kind>database|role|user) "(?<pgsql_object>[^"]*)" does not exist(?: [% GREEDYDATA %])?'
   # Anything else, keyed on the severity so it can at least be sorted by
   # importance.
   PGSQL_MESSAGE: '[% PGSQL_PREFIX %](?<pgsql_level>[% PGSQL_LEVEL %]): {1,2}(?<pgsql_message>.+)'
@@ -59,14 +66,24 @@ vars_templated:
   # -- a complete line follows it with a timestamp, a continuation with the
   # tab -- so a lone "[6-4]" says nothing about which kind this is.
   #
+  # A syslog daemon that escapes control characters, rsyslog's default, writes the
+  # tab as "#011".
+  #
   # Listed first among the patterns. A wrapped SQL statement can contain a word
   # like "ERROR: " in its text, and PGSQL_MESSAGE would otherwise read that as
   # the line's severity.
   #
   # Whitespace after the tab is the original statement's own indentation and is
   # left in pgsql_message rather than trimmed.
-  PGSQL_CONTINUATION: '\[(?<pgsql_chunk_group>[% INT %])-(?<pgsql_chunk_index>[% INT %])\] ?\t(?<pgsql_message>[% GREEDYDATA %])'
+  PGSQL_CONTINUATION: '\[(?<pgsql_chunk_group>[% INT %])-(?<pgsql_chunk_index>[% INT %])\] ?(?:\t|#011)(?<pgsql_message>[% GREEDYDATA %])'
 vars_tests:
+  PGSQL_SOLE_LEVEL:
+    test_template: '^LOG:  (?<TEST>[% TEST_VAR %].*)$'
+    positive:
+      - string: 'LOG:  connection received: host=192.0.2.5'
+        result: 'connection received: host=192.0.2.5'
+    negative:
+      - 'LOG:  x FATAL:  password authentication failed'
   PGSQL_LEVEL:
     test_template: '^(?<TEST>[% TEST_VAR %])$'
     positive:
@@ -171,6 +188,27 @@ rules:
       - PGSQL_MESSAGE
     tests:
       positive:
+        - string: '[6-4] #011           values ($1,$2)'
+          numeric:
+            - pgsql_chunk_group
+            - pgsql_chunk_index
+          program: 'postgres'
+          result:
+            pgsql_chunk_group: '6'
+            pgsql_chunk_index: '4'
+            pgsql_message: '           values ($1,$2)'
+        - string: '[7-1] 2026-07-15 10:00:00 UTC [99] LOCATION:  exec_simple_query, postgres.c:1053'
+          program: 'postgres'
+          result:
+            pgsql_level: 'LOCATION'
+            pgsql_message: 'exec_simple_query, postgres.c:1053'
+            pgsql_prefix: '[7-1] 2026-07-15 10:00:00 UTC [99] '
+        - string: '[7-2] 2026-07-15 10:00:00 UTC [99] QUERY:  SELECT 1'
+          program: 'postgres'
+          result:
+            pgsql_level: 'QUERY'
+            pgsql_message: 'SELECT 1'
+            pgsql_prefix: '[7-2] 2026-07-15 10:00:00 UTC [99] '
         - string: '2026-07-15 10:00:00.123 UTC [1234] neti@mydb FATAL:  password authentication failed for user "neti"'
           program: 'postgresql'
           result:
@@ -232,6 +270,28 @@ rules:
             pgsql_prefix: '[1-2] 2026-07-16 16:50:55.205 CDT [31011] '
             pgsql_level: 'HINT'
             pgsql_message: 'Future log output will go to log destination "syslog".'
+        # another message's text inside a statement is not one
+        - string: '2026-07-15 10:00:00 UTC [1234] neti@mydb STATEMENT:  SELECT ''LOG:  connection received: host=192.0.2.99 port=1 '''
+          enriched:
+            pgsql_level: 'STATEMENT'
+            pgsql_message: 'SELECT ''LOG:  connection received: host=192.0.2.99 port=1 '''
+            pgsql_prefix: '2026-07-15 10:00:00 UTC [1234] neti@mydb '
+          program: 'postgres'
+          result:
+            pgsql_level: 'STATEMENT'
+            pgsql_message: 'SELECT ''LOG:  connection received: host=192.0.2.99 port=1 '''
+            pgsql_prefix: '2026-07-15 10:00:00 UTC [1234] neti@mydb '
+        # a severity planted in the account log_line_prefix prints
+        - string: '[1234] LOG:  connection received: host=192.0.2.99 port=1 @mydb FATAL:  password authentication failed for user "x"'
+          enriched:
+            pgsql_level: 'LOG'
+            pgsql_message: 'connection received: host=192.0.2.99 port=1 @mydb FATAL:  password authentication failed for user "x"'
+            pgsql_prefix: '[1234] '
+          program: 'postgres'
+          result:
+            pgsql_level: 'LOG'
+            pgsql_message: 'connection received: host=192.0.2.99 port=1 @mydb FATAL:  password authentication failed for user "x"'
+            pgsql_prefix: '[1234] '
       negative:
         - 'this is not a postgres line at all'
         - 'Jul 15 10:00:00 host cron[123]: session opened for user root'

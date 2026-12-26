@@ -6,7 +6,7 @@
 # namespaced with avahi_ .
 #
 # Nearly everything avahi says is about which interfaces and addresses it is
-# answering on, said four ways: joining or leaving the multicast group, an
+# answering on, said three ways: joining or leaving the multicast group, an
 # interface becoming or ceasing to be relevant, and an address record being
 # registered or withdrawn. Together they record what this host has advertised
 # to the local network and when. On a virtualisation or container host, where
@@ -28,15 +28,15 @@ includes:
 vars:
   # The protocol qualifier avahi appends to an interface name.
   AVAHI_PROTOCOL: '(?:IPv4|IPv6|\*)'
-  # An address as avahi writes it, mid-sentence. Dots and colons are allowed
-  # inside it but not at the end, so the full stop that closes the sentence is
-  # left for the pattern rather than swallowed into the address.
+  # An address as avahi writes it, mid-sentence. Dots are allowed inside it but not
+  # at the end, so the full stop that closes the sentence is left for the pattern
+  # rather than swallowed into the address. A colon may end it, as in "fe80::".
   AVAHI_ADDRESS_TOKEN: '[^\s.]+(?:[.:][^\s.]+)*'
 vars_templated:
   # An interface as avahi writes it: the name, then optionally a dotted
   # protocol qualifier. The name is non-greedy so the qualifier is preferred
   # when one is there, which is what keeps "eth0.100.IPv4" splitting into
-  # "eth0.100" and "IPv4" rather than "eth0" and nothing.
+  # "eth0.100" and "IPv4" rather than "eth0.100.IPv4" and nothing.
   AVAHI_IFACE: '(?<avahi_iface>[^\s]+?)(?:\.(?<avahi_protocol>[% AVAHI_PROTOCOL %]))?'
   # "Joining mDNS multicast group on interface virbr0.IPv4 with address 192.0.2.1."
   # "Leaving mDNS multicast group on interface veth-h.IPv6 with address fd00:aaaa::1."

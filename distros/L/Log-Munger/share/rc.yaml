@@ -22,7 +22,11 @@ vars_templated:
   # which share no structure worth capturing.
   RC_SERVICE: '(?<rc_action>Starting|Stopping) (?<rc_service>[A-Za-z][\w.-]*)\.'
   # "/etc/rc: WARNING: /usr/local/etc/smartd.conf is not readable."
-  RC_DIAGNOSTIC: '(?<rc_script>/etc/rc[\w.-]*): (?<rc_level>WARNING|ERROR|FATAL): (?<rc_message>[% GREEDYDATA %])'
+  # "/usr/local/etc/rc.d/smartd: WARNING: failed precmd routine for smartd"
+  #
+  # The script is whatever was run: /etc/rc at boot, and the service's own when it
+  # is started by hand or through service(8).
+  RC_DIAGNOSTIC: '(?<rc_script>(?:/usr/local)?/etc/rc[\w./-]*): (?<rc_level>WARNING|ERROR|FATAL): (?<rc_message>[% GREEDYDATA %])'
   # "Waiting for PIDS: 1234 5678" -- shutdown waiting on daemons to exit. The
   # trailing stop appears once the wait is over.
   RC_WAITING: 'Waiting for PIDS: (?<rc_pids>[0-9]+(?: [0-9]+)*)\.?'
@@ -96,6 +100,27 @@ rules:
         - string: 'Waiting for PIDS: 1234 5678'
           result:
             rc_pids: '1234 5678'
+        # a service script run by hand
+        - string: '/etc/rc.d/smartd: WARNING: failed precmd routine for smartd'
+          enriched:
+            rc_level: 'WARNING'
+            rc_message: 'failed precmd routine for smartd'
+            rc_script: '/etc/rc.d/smartd'
+          program: 'root'
+          result:
+            rc_level: 'WARNING'
+            rc_message: 'failed precmd routine for smartd'
+            rc_script: '/etc/rc.d/smartd'
+        - string: '/usr/local/etc/rc.d/smartd: WARNING: failed precmd routine for smartd'
+          enriched:
+            rc_level: 'WARNING'
+            rc_message: 'failed precmd routine for smartd'
+            rc_script: '/usr/local/etc/rc.d/smartd'
+          program: 'root'
+          result:
+            rc_level: 'WARNING'
+            rc_message: 'failed precmd routine for smartd'
+            rc_script: '/usr/local/etc/rc.d/smartd'
       negative:
         - 'this is not an rc line at all'
         - 'Starting file system checks:'

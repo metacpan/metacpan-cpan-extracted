@@ -22,7 +22,7 @@ sub _npm_registry_integrity {
     require HTTP::Tiny;
     require JSON::PP;
     my $url = Alien::TDLib::Prebuilt::metadata_url($plat);
-    my $res = HTTP::Tiny->new(verify_SSL => 1)->get($url);
+    my $res = Alien::TDLib::Resolve::fetch($url, HTTP::Tiny->new(verify_SSL => 1));
     die "Alien::TDLib: cannot fetch $url: $res->{status} $res->{reason}\n"
         unless $res->{success};
     my $meta = eval { JSON::PP::decode_json($res->{content}) };
@@ -37,7 +37,7 @@ sub _fetch_pinned_header {
     my ($to, $commit) = @_;
     require HTTP::Tiny;
     my $url = "https://raw.githubusercontent.com/tdlib/td/$commit/td/telegram/td_json_client.h";
-    my $res = HTTP::Tiny->new(verify_SSL => 1)->get($url);
+    my $res = Alien::TDLib::Resolve::fetch($url, HTTP::Tiny->new(verify_SSL => 1));
     die "Alien::TDLib: cannot fetch $url: $res->{status} $res->{reason}\n"
         unless $res->{success};
     open my $fh, '>', $to or die "$to: $!\n";

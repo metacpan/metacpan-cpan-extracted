@@ -1,24 +1,39 @@
 package Mojolicious::Plugin::Inertia;
+use 5.024000;
 use Mojo::Base 'Mojolicious::Plugin';
-use Mojo::JSON qw(encode_json);
+use Mojo::JSON qw(to_json);
 use Scalar::Util qw(reftype);
 use Carp qw(croak);
 
-our $VERSION = "0.01";
+our $VERSION = "v0.11.0";
 
 sub register {
     my ($self, $app, $conf) = @_;
     $conf ||= {};
 
-    croak "Inertia plugin requires a 'version' configuration option" unless $conf->{version};
+    croak "Inertia plugin requires a 'version' configuration option" unless length $conf->{version};
     croak "Inertia plugin requires a 'layout' configuration option" unless $conf->{layout};
 
     # Asset versioning. e.g. md5sum of your assets manifest file.
     my $version = $conf->{version};
 
     # Layout template for non-Inertia requests.
-    # It must contain a <%= data_page %> placeholder at the application root.
-    my $layout = ref $conf->{layout} ? $conf->{layout}->slurp : $conf->{layout};
+    # It must contain a <%= $data_page %> placeholder at the application root.
+    my $layout = $conf->{layout};
+    my %render;
+    if (ref $layout) {
+        $render{inline} = $layout->slurp;
+    }
+    elsif ($layout =~ /[<%\n]/) {    # HTML, not the name of a template
+        $render{inline} = $layout;
+    }
+    else {
+        # Mojolicious expects the format and handler separately from the name.
+        if ($layout =~ s/\.html(?:\.(\w+))?\z//) {
+            $render{handler} = $1 if defined $1;
+        }
+        $render{template} = $layout;
+    }
 
     # History encryption settings (optional).
     # Ref: https://inertiajs.com/history-encryption
@@ -39,7 +54,7 @@ sub register {
         # So, we respond with a 409 status and an X-Inertia-Location header
         # Ref: https://inertiajs.com/the-protocol#asset-versioning
         my $inertia_version = $c->req->headers->header('X-Inertia-Version');
-        if ($c->req->method eq 'GET' && $inertia_version && $inertia_version ne $version) {
+        if ($c->req->method eq 'GET' && length($inertia_version) && $inertia_version ne $version) {
             $c->res->headers->header('X-Inertia-Location' => $c->req->url->to_string);
             return $c->rendered(409);
         }
@@ -48,9 +63,9 @@ sub register {
         # Ref: https://inertiajs.com/the-protocol#partial-reloads
         my $partial_data      = $c->req->headers->header('X-Inertia-Partial-Data');
         my $partial_component = $c->req->headers->header('X-Inertia-Partial-Component');
-        if ($partial_data && $partial_component) {
-            my @only_keys = split /,/, $partial_data;
-            $props = { map { $_ => $props->{$_} } @only_keys };
+        if (length($partial_data) && length($partial_component) && $partial_component eq $component) {
+            my @only_keys = split /\s*,\s*/, $partial_data;
+            $props = { map { $_ => $props->{$_} } grep { exists $props->{$_} } @only_keys };
         }
 
         # Resolve props that are coderefs by calling them with the current controller context.
@@ -86,9 +101,9 @@ sub register {
         else {
             $c->res->headers->header('Vary' => 'X-Inertia');
             return $c->render(
-                inline    => $layout,
+                %render,
                 format    => 'html',
-                data_page => encode_json($page_object)
+                data_page => to_json($page_object)
             );
         }
     });

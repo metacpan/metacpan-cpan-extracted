@@ -1,8 +1,9 @@
 package Types::Equal;
+use 5.024000;
 use strict;
 use warnings;
 
-our $VERSION = "0.03";
+our $VERSION = "v0.31.0";
 
 use Type::Library -base, -declare => qw( Eq Equ NumEq NumEqu );
 use Type::Tiny::Eq;

@@ -4,8 +4,9 @@ use strict;
 use warnings;
 use Carp qw(croak);
 use MIME::Base64 ();
+use version ();
 
-our $VERSION = '0.07';
+our $VERSION = '0.08';
 
 =head1 NAME
 
@@ -31,9 +32,8 @@ our %UPDATES = (
 );
 
 # The invoice payload is the seller's own order id, handed back at checkout.
-# It is TL bytes in inputMessageInvoice and in updateNewPreCheckoutQuery, but a
-# plain string in updateNewShippingQuery -- encoding all three alike corrupts
-# the shipping one, so each is handled on its own terms.
+# It is TL bytes in inputMessageInvoice and in updateNewPreCheckoutQuery, but
+# updateNewShippingQuery had a plain string there until TDLib 1.8.73.
 sub update_pre_checkout {
     my ($self, $obj) = @_;
     my $cb = $self->{on_pre_checkout_query} or return;
@@ -51,10 +51,15 @@ sub update_pre_checkout {
 sub update_shipping {
     my ($self, $obj) = @_;
     my $cb = $self->{on_shipping_query} or return;
+    my $bytes = eval {
+        version->parse("v$EV::Telegram::TDLib::TDLIB_VERSION") >= version->parse('v1.8.73')
+    };
     $cb->({
         id                => $obj->{id},
         sender_user_id    => $obj->{sender_user_id},
-        payload           => $obj->{invoice_payload},
+        payload           => $bytes
+            ? MIME::Base64::decode_base64($obj->{invoice_payload} // '')
+            : $obj->{invoice_payload},
         shipping_address  => $obj->{shipping_address},
     });
 }

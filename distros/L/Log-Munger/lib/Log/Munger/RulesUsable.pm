@@ -1,6 +1,6 @@
 package Log::Munger::RulesUsable;
 
-use 5.006;
+use 5.010;
 use strict;
 use warnings;
 
@@ -66,3 +66,5 @@ sub usable {
 
 	return 1;
 } ## end sub usable
+
+1;    # End of Log::Munger::RulesUsable

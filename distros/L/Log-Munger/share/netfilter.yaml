@@ -8,8 +8,8 @@
 #      and the "IN=..." blob (nf_kv), and
 #   2. kv-decompose the blob into nf_* fields.
 #
-# Flag tokens that have no "=" (DF, SYN, URGP=0 aside) are naturally skipped
-# by the kv splitter, which is fine.
+# Flag tokens that have no "=", such as DF and SYN, are naturally skipped by the
+# kv splitter, which is fine.
 includes:
 - base
 vars_templated:
@@ -26,7 +26,14 @@ vars_templated:
   # back "[UFW BLOCK]"... a field quietly differing between two hosts logging
   # the same thing, which is worse than a miss.
   KERNEL_PRINTK: '(?:\[ *[% INT %]\.[% INT %]\] +)?'
-  NETFILTER: '[% KERNEL_PRINTK %](?:(?<nf_action>[% GREEDYDATA %]) )?(?<nf_kv>IN=[% GREEDYDATA %])'
+  #
+  # An ICMP error quotes the packet it is about in brackets, addresses and all:
+  #
+  #   ... PROTO=ICMP TYPE=3 CODE=1 [SRC=192.0.2.1 DST=203.0.113.7 ... PROTO=UDP SPT=53 DPT=1234 ] MARK=0x1
+  #
+  # That is kept apart in nf_quoted_kv, and what follows it in nf_kv_tail, so the
+  # ports of the one are not read as those of the other.
+  NETFILTER: '[% KERNEL_PRINTK %](?:(?<nf_action>[% GREEDYDATA %]) )?(?<nf_kv>IN=(?:(?! \[SRC=).)*)(?: \[(?<nf_quoted_kv>SRC=[^\]]*)\] *(?<nf_kv_tail>.+)?)?'
 vars_tests:
   # an all-optional fragment under an anchored template, so anything it cannot
   # consume whole is a negative
@@ -78,6 +85,8 @@ geoip:
 convert:
   nf_SPT: int
   nf_DPT: int
+  nf_quoted_SPT: int
+  nf_quoted_DPT: int
   nf_LEN: int
   nf_TTL: int
   nf_ID: int
@@ -109,7 +118,7 @@ decompose:
           nf_DPT: '22'
       # ICMP: no SPT/DPT, but TYPE/CODE/ID/SEQ. A duplicate key (ID appears twice)
       # keeps the first occurrence.
-      - input: 'IN=eth0 OUT= SRC=203.0.113.7 DST=192.0.2.1 LEN=84 TTL=54 ID=1234 PROTO=ICMP TYPE=8 CODE=0 SEQ=1'
+      - input: 'IN=eth0 OUT= SRC=203.0.113.7 DST=192.0.2.1 LEN=84 TTL=54 ID=1234 PROTO=ICMP TYPE=8 CODE=0 ID=7 SEQ=1'
         result:
           nf_IN: 'eth0'
           nf_OUT: ''
@@ -148,6 +157,29 @@ decompose:
           nf_PROTO: 'UDP'
           nf_SPT: '68'
           nf_DPT: '67'
+  # What follows a quoted packet belongs to the outer one.
+  - field: nf_kv_tail
+    type: kv
+    prefix: 'nf_'
+    remove: true
+    tests:
+      - input: 'MTU=1400 MARK=0x1'
+        result:
+          nf_MTU: '1400'
+          nf_MARK: '0x1'
+  # The packet an ICMP error quotes.
+  - field: nf_quoted_kv
+    type: kv
+    prefix: 'nf_quoted_'
+    remove: true
+    tests:
+      - input: 'SRC=192.0.2.1 DST=203.0.113.7 PROTO=UDP SPT=53 DPT=1234 '
+        result:
+          nf_quoted_SRC: '192.0.2.1'
+          nf_quoted_DST: '203.0.113.7'
+          nf_quoted_PROTO: 'UDP'
+          nf_quoted_SPT: '53'
+          nf_quoted_DPT: '1234'
 rules:
   - name: netfilter
     gate:
@@ -160,6 +192,41 @@ rules:
       - NETFILTER
     tests:
       positive:
+        # an ICMP error quoting the packet it is about, which has ports of its own
+        - string: 'IN=eth0 OUT= SRC=203.0.113.7 DST=192.0.2.1 LEN=88 TTL=54 ID=1234 PROTO=ICMP TYPE=3 CODE=1 [SRC=192.0.2.1 DST=198.51.100.9 LEN=60 TTL=64 ID=7 DF PROTO=UDP SPT=53 DPT=1234 LEN=40 ] MARK=0x1'
+          enriched:
+            nf_CODE: '1'
+            nf_DST: '192.0.2.1'
+            nf_ID: '1234'
+            nf_IN: 'eth0'
+            nf_LEN: '88'
+            nf_MARK: '0x1'
+            nf_OUT: ''
+            nf_PROTO: 'ICMP'
+            nf_SRC: '203.0.113.7'
+            nf_TTL: '54'
+            nf_TYPE: '3'
+            nf_quoted_DPT: '1234'
+            nf_quoted_DST: '198.51.100.9'
+            nf_quoted_ID: '7'
+            nf_quoted_LEN: '60'
+            nf_quoted_PROTO: 'UDP'
+            nf_quoted_SPT: '53'
+            nf_quoted_SRC: '192.0.2.1'
+            nf_quoted_TTL: '64'
+          numeric:
+            - nf_CODE
+            - nf_ID
+            - nf_LEN
+            - nf_TTL
+            - nf_TYPE
+            - nf_quoted_DPT
+            - nf_quoted_SPT
+          program: 'kernel'
+          result:
+            nf_kv: 'IN=eth0 OUT= SRC=203.0.113.7 DST=192.0.2.1 LEN=88 TTL=54 ID=1234 PROTO=ICMP TYPE=3 CODE=1'
+            nf_kv_tail: 'MARK=0x1'
+            nf_quoted_kv: 'SRC=192.0.2.1 DST=198.51.100.9 LEN=60 TTL=64 ID=7 DF PROTO=UDP SPT=53 DPT=1234 LEN=40 '
         - string: '[UFW BLOCK] IN=eth0 OUT= MAC=00:11:22:33:44:55 SRC=203.0.113.7 DST=192.0.2.1 LEN=60 TOS=0x00 PREC=0x00 TTL=54 ID=1234 DF PROTO=TCP SPT=44444 DPT=22 WINDOW=1024 RES=0x00 SYN URGP=0'
           enriched:
             nf_DPT: '22'

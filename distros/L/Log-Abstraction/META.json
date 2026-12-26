@@ -61,7 +61,8 @@
             "Email::Sender::Transport::SMTP" : "0",
             "Email::Simple" : "0",
             "Log::Any" : "0",
-            "Log::Dispatch" : "0"
+            "Log::Dispatch" : "0",
+            "Mail::DKIM" : "0"
          },
          "requires" : {
             "Carp" : "0",
@@ -124,6 +125,6 @@
          "web" : "https://github.com/nigelhorne/Log-Abstraction"
       }
    },
-   "version" : "0.43",
+   "version" : "0.44",
    "x_serialization_backend" : "JSON::PP version 4.19"
 }

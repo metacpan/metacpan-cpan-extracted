@@ -3,6 +3,16 @@ LICENSE
 Makefile.PL
 MANIFEST			This list of files
 README.md
+docs/api.md
+docs/architecture.md
+docs/cli.md
+docs/geoip.md
+docs/getting-started.md
+docs/grok.md
+docs/index.md
+docs/primitives.md
+docs/rule-files.md
+docs/writing-rules.md
 lib/Log/Munger.pm
 lib/Log/Munger/App.pm
 lib/Log/Munger/App/Command.pm
@@ -35,6 +45,7 @@ share/chrony.yaml
 share/clamav.yaml
 share/cron.yaml
 share/cups.yaml
+share/cyrus.yaml
 share/daemonlogger.yaml
 share/dbus.yaml
 share/dhcpd.yaml
@@ -102,7 +113,6 @@ share/ssmtp.yaml
 share/strongswan.yaml
 share/su.yaml
 share/sudo.yaml
-share/suricata.yaml
 share/suricata_extract_submit.yaml
 share/sympa.yaml
 share/syslog_daemon.yaml

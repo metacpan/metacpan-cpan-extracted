@@ -3,10 +3,15 @@ use 5.006;
 use strict;
 use warnings;
 use Test::More;
+use FindBin ();
 
 BEGIN {
 	use_ok('Log::Munger::RuleFileParser') || print "Bail out!\n";
 }
+
+# test the working tree's rule files rather than whatever copy happens to be
+# installed; without this a stale installed share dir shadows the tree
+$ENV{'LOG_MUNGER_RULES_DIR'} = $FindBin::Bin . '/../share' if ( -d $FindBin::Bin . '/../share' );
 
 #
 # Loading a rule file: the parser object, the shape of what comes back, and the

@@ -1,5 +1,15 @@
 Revision history for Path-Tiny
 
+0.152     2026-12-25 07:24:39-05:00 America/New_York
+
+    - No changes from 0.151-TRIAL
+
+0.151     2026-12-20 13:14:51-05:00 America/New_York (TRIAL RELEASE)
+
+    [Bug fixes]
+
+    - Handle raw slurp/spew on files > 2 GB
+
 0.150     2025-07-21 10:58:00-04:00 America/New_York
 
     - No changes from 0.149-TRIAL

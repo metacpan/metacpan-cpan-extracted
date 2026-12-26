@@ -42,9 +42,9 @@ vars_templated:
   CAPE_SUBMIT_PREFIX: '(?:(?<cape_submit_item>[% INT %]) : )?'
   # "0 : Started. Remote IP: 192.0.2.5  API key: "
   #
-  # The first line of a submission and the only one naming the sensor that made
-  # it. The API key is often empty, so the value is matched as a possibly-empty
-  # run of non-space rather than as a token.
+  # The first line of a submission and the only one with the address of the
+  # sensor that made it. The API key is often empty, so the value is matched as
+  # a possibly-empty run of non-space rather than as a token.
   CAPE_SUBMIT_STARTED: '[% CAPE_SUBMIT_PREFIX %]Started\. Remote IP: (?<cape_submit_src_ip>[% IP %])(?: +API key:\s*(?<cape_submit_api_key>[^\s]*))?'
   # "0 : SHA256: 88d47f55..." and the MD5 / SHA1 / SHA512 siblings.
   #
@@ -53,10 +53,11 @@ vars_templated:
   CAPE_SUBMIT_HASH: '[% CAPE_SUBMIT_PREFIX %](?:MD5: (?<cape_submit_md5>[% CAPE_SUBMIT_DIGEST %])|SHA1: (?<cape_submit_sha1>[% CAPE_SUBMIT_DIGEST %])|SHA256: (?<cape_submit_sha256>[% CAPE_SUBMIT_DIGEST %])|SHA512: (?<cape_submit_sha512>[% CAPE_SUBMIT_DIGEST %]))'
   # "0 : Got File... size=237985792 filename="sample.msi" sha256="88d47f55...""
   #
-  # The upload landed. The tail is a quoted k=v run and goes to the decompose
-  # below rather than being enumerated here, since which keys appear depends on
-  # what the sensor sent.
-  CAPE_SUBMIT_GOT_FILE: '[% CAPE_SUBMIT_PREFIX %]Got File\.\.\. (?<cape_submit_file_kv>[% GREEDYDATA %])'
+  # The upload landed. The filename is the sensor's and is not escaped, so one of
+  # 'x" sha256="0' would read as a second digest if this were split as a run of
+  # k=v pairs. It is between the size and the digest, so it runs to the last quote
+  # that a digest and the end of the line follow.
+  CAPE_SUBMIT_GOT_FILE: '[% CAPE_SUBMIT_PREFIX %]Got File\.\.\. size=(?<cape_submit_size>[% INT %]) filename="(?<cape_submit_filename>.*)" sha256="(?<cape_submit_sha256>[% CAPE_SUBMIT_DIGEST %])"'
   # "0 : proto=undef src_ip=undef src_port=undef dest_ip=undef dest_port=undef
   #  flow_id=undef"
   #
@@ -266,19 +267,6 @@ convert:
   # prefix is "cape_submit_flow_".
   cape_submit_flow_flow_id: int
 decompose:
-  # The Got File tail. Quote-aware because the filename is quoted and may hold
-  # spaces.
-  - field: cape_submit_file_kv
-    type: kv
-    quoted: true
-    prefix: 'cape_submit_'
-    remove: true
-    tests:
-      - input: 'size=237985792 filename="sample.msi" sha256="88d47f551082e6284d5c0845261a8110e361b6d9ce3fe805af6bec711514a34e"'
-        result:
-          cape_submit_size: '237985792'
-          cape_submit_filename: 'sample.msi'
-          cape_submit_sha256: '88d47f551082e6284d5c0845261a8110e361b6d9ce3fe805af6bec711514a34e'
   # The flow blob, kept under its own prefix so its src_ip is not mistaken for
   # the submitting sensor's.
   - field: cape_submit_flow_kv
@@ -331,6 +319,17 @@ rules:
       - CAPE_SUBMIT_MESSAGE
     tests:
       positive:
+        # a second digest planted in the filename, which is not escaped
+        - string: '0 : Got File... size=12 filename="x" sha256="0" size=9 y.exe" sha256="88d47f551082e6284d5c0845261a8110e361b6d9ce3fe805af6bec711514a34e"'
+          numeric:
+            - cape_submit_item
+            - cape_submit_size
+          program: 'mojo_cape_submit'
+          result:
+            cape_submit_filename: 'x" sha256="0" size=9 y.exe'
+            cape_submit_item: '0'
+            cape_submit_sha256: '88d47f551082e6284d5c0845261a8110e361b6d9ce3fe805af6bec711514a34e'
+            cape_submit_size: '12'
         - string: '0 : Started. Remote IP: 192.0.2.5  API key:'
           numeric:
             - cape_submit_item
@@ -352,8 +351,6 @@ rules:
           result:
             cape_submit_item: '0'
             cape_submit_sha256: '88d47f551082e6284d5c0845261a8110e361b6d9ce3fe805af6bec711514a34e'
-        # The two k=v blobs are still whole here. Rule tests check raw
-        # captures, before the decomposes above split them.
         - string: '0 : Got File... size=237985792 filename="sample.msi" sha256="88d47f551082e6284d5c0845261a8110e361b6d9ce3fe805af6bec711514a34e"'
           enriched:
             cape_submit_filename: 'sample.msi'
@@ -364,7 +361,9 @@ rules:
             - cape_submit_size
           result:
             cape_submit_item: '0'
-            cape_submit_file_kv: 'size=237985792 filename="sample.msi" sha256="88d47f551082e6284d5c0845261a8110e361b6d9ce3fe805af6bec711514a34e"'
+            cape_submit_size: '237985792'
+            cape_submit_filename: 'sample.msi'
+            cape_submit_sha256: '88d47f551082e6284d5c0845261a8110e361b6d9ce3fe805af6bec711514a34e'
         - string: '0 : proto=undef src_ip=undef src_port=undef dest_ip=undef dest_port=undef flow_id=undef'
           enriched:
             cape_submit_flow_dest_ip: 'undef'

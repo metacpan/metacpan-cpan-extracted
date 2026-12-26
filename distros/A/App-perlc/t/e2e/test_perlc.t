@@ -3,8 +3,9 @@
 use strict;
 use warnings;
 
-use Test::Tester tests => 8;
+use Test::Tester tests => 10;
 
+use Capture::Tiny qw(capture);
 use Config;
 use FindBin qw($Bin);
 use Test::More;
@@ -20,7 +21,7 @@ use Local::PerlcTest qw(
 );
 
 # Most cases run a stub perlc, which records its arguments and prints and exits
-# as the case gives; the last subtest runs the real bin/perlc
+# as the case gives; the last subtests run the real perlc
 
 my $BIN_PERLC = path( $Bin, '..', '..', 'bin', 'perlc' )->realpath;
 
@@ -370,6 +371,16 @@ subtest 'perlc_ok: the real perlc' => sub {
     }
 };
 
+subtest 'perlc_ok: the real perlc on an empty lib directory' => sub {
+    plan tests => 1;
+
+    my $lib_dir = temp_dir('empty_lib');
+
+    my ( undef, $result ) = run_tests( sub { perlc_ok( perlc => "$BIN_PERLC", options => [ '--lib', "$lib_dir" ] ) } );
+
+    ok( !$result->{ok}, 'fails' );
+};
+
 subtest 'perlc_ok: the SYNOPSIS on this repository' => sub {
     plan tests => 1;
 
@@ -379,6 +390,48 @@ subtest 'perlc_ok: the SYNOPSIS on this repository' => sub {
         = run_tests( sub { perlc_ok( perlc => "$BIN_PERLC", options => [ '--lib', $repository_lib ] ) } );
 
     ok( $result->{ok}, 'perlc_ok passes on perlc itself' ) or diag $result->{diag};
+};
+
+subtest 'perlc_ok: a plugin installed beside Test::perlc, found with use lib' => sub {
+    plan tests => 2;
+
+    my $root     = temp_dir('installed_root')->realpath;
+    my $checkout = path( $Bin, '..', '..' )->realpath;
+    my $lib_dir  = make_lib_dir( { '.perlcrc' => "---\nnamespaces:\n  - Clean\n", 'Clean.pm' => "package Clean;\n1;\n" } );
+
+    for my $file ( $checkout->child('MANIFEST')->lines_utf8( { chomp => 1 } ) ) {
+        next if $file !~ m{\Alib/.+[.]pm\z};
+
+        $checkout->child($file)->copy( $root->child($file)->touchpath );
+    }
+
+    # Away from ../lib, so this perlc uses the App::perlc in @INC
+    my $perlc = $root->child('script/bin/perlc')->touchpath;
+    $checkout->child('bin/perlc')->copy($perlc);
+
+    $root->child('lib/Third/Plug.pm')->touchpath->spew_utf8(<<'END_OF_PM');
+package Third::Plug;
+use strict;
+use warnings;
+use parent 'App::perlc::Plugin';
+sub on_runtime_setup { return }
+1;
+END_OF_PM
+
+    my $test_script = $root->child('perlc.t');
+    $test_script->spew_utf8(<<"END_OF_TEST");
+use strict;
+use warnings;
+use lib '@{[ $root->child('lib') ]}';
+use Test::More tests => 1;
+use Test::perlc;
+perlc_ok( perlc => '$perlc', options => [ '--lib', '$lib_dir', '--plugin', 'Third::Plug' ] );
+END_OF_TEST
+
+    my ( $stdout, $stderr, $status ) = capture { system $^X, "$test_script"; $? };
+
+    is( $status, 0, 'passes' ) or diag $stdout, $stderr;
+    is( $stderr, '', 'nothing on STDERR' );
 };
 
 # Stub perlc in a new temp_dir: records its arguments, one per line, then prints

@@ -3,7 +3,7 @@ use strict;
 use warnings;
 use lib "t/lib";
 use Test::More;
-use HMTest qw(free_ports quiet_child);
+use HMTest qw(free_ports quiet_child server_status slurp);
 use IO::Socket::INET;
 use Time::HiRes ();
 use File::Temp ();
@@ -55,7 +55,7 @@ plan skip_all => "no free loopback ports" unless $rel_port;
 # ---- server 1: require client certs ----
 my $mpid = fork // die;
 if ($mpid == 0) {
-    quiet_child();
+    quiet_child(stderr => "$dir/mtls.err");
     Hyperman->run(
         app => sub {
             my $env = shift;
@@ -132,10 +132,14 @@ for my $p ($mtls_port, $sni_port, $rel_port) {
 # ---- mTLS ----
 {
     # with a valid client cert: accepted, DN surfaced in $env
-    my $cmd = "curl -s --cacert $dir/ca.pem --cert $dir/cli.pem --key $dir/cli.key "
-            . "--resolve localhost:$mtls_port:127.0.0.1 https://localhost:$mtls_port/ 2>/dev/null";
+    my $cmd = "curl -sS --cacert $dir/ca.pem --cert $dir/cli.pem --key $dir/cli.key "
+            . "--resolve localhost:$mtls_port:127.0.0.1 https://localhost:$mtls_port/ 2>$dir/curl.err";
     my $out = `$cmd`;
-    like($out, qr/verify=SUCCESS/, 'mTLS: valid client cert verified');
+    my $exit = $? >> 8;
+    like($out, qr/verify=SUCCESS/, 'mTLS: valid client cert verified')
+        or diag sprintf 'curl exited %d saying: %s; server: %s; its stderr: %s', $exit,
+            slurp("$dir/curl.err") || '(nothing)', server_status($mpid) // 'alive',
+            slurp("$dir/mtls.err") || '(empty)';
     like($out, qr/dn=.*CN=alice/, 'mTLS: client DN in SSL_CLIENT_S_DN');
     like($out, qr/https=on/, 'mTLS: HTTPS env flag set');
 

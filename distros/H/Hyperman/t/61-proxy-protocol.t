@@ -3,7 +3,7 @@ use strict;
 use warnings;
 use lib "t/lib";
 use Test::More;
-use HMTest qw(free_ports quiet_child);
+use HMTest qw(free_ports quiet_child has_arena);
 use IO::Socket::INET;
 use Time::HiRes ();
 use File::Temp ();
@@ -139,13 +139,16 @@ sub v2 {
     $s->syswrite('x' x 200);
     is read_all($s, 3), '', '200 bytes with no CRLF: closed, not buffered';
 }
-{
-    my $s = connect_to($pp);
-    $s->syswrite("PROXY TCP4 203.0.113.66 10.0.0.1 1 80\r\n$GET");
-    is read_all($s, 3), '', 'a denied client address behind the proxy is dropped';
-    $s = connect_to($plain);
-    $s->syswrite("GET /stats HTTP/1.0\r\n\r\n");
-    like body(read_all($s)), qr/denied=[1-9]/, '...and counted as denied';
+SKIP: {
+    skip 'no arena on this platform (no atomics, or no Shared::Arena)', 2 unless has_arena();
+    {
+        my $s = connect_to($pp);
+        $s->syswrite("PROXY TCP4 203.0.113.66 10.0.0.1 1 80\r\n$GET");
+        is read_all($s, 3), '', 'a denied client address behind the proxy is dropped';
+        $s = connect_to($plain);
+        $s->syswrite("GET /stats HTTP/1.0\r\n\r\n");
+        like body(read_all($s)), qr/denied=[1-9]/, '...and counted as denied';
+    }
 }
 {
     my $s = connect_to($pp);

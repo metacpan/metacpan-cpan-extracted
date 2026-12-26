@@ -483,6 +483,8 @@ package Math::GSL::Monte;
 *GSL_VEGAS_MODE_IMPORTANCE_ONLY = *Math::GSL::Montec::GSL_VEGAS_MODE_IMPORTANCE_ONLY;
 *GSL_VEGAS_MODE_STRATIFIED = *Math::GSL::Montec::GSL_VEGAS_MODE_STRATIFIED;
 
+use Math::GSL::DLL;
+
 @EXPORT_OK = qw/
                gsl_monte_miser_integrate
                gsl_monte_miser_alloc

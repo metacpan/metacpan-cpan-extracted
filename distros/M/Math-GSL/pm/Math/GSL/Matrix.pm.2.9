@@ -1204,6 +1204,8 @@ package Math::GSL::Matrix;
 *GSL_ETOLG = *Math::GSL::Matrixc::GSL_ETOLG;
 *GSL_EOF = *Math::GSL::Matrixc::GSL_EOF;
 
+use Math::GSL::DLL;
+
 
 use strict;
 use warnings;

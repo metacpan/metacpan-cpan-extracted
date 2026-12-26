@@ -27,8 +27,8 @@ sub has_clone_method ($v) {
 }
 
 sub clone_value ($v) {
-    return $cloner_of{$v}->() if exists $cloner_of{$v};
-    return $v->FC_CLONE;
+    return scalar $cloner_of{$v}->() if exists $cloner_of{$v};
+    return scalar $v->FC_CLONE;
 }
 
 sub clone_if_needed ($v) { ref $v && has_clone_method($v) ? clone_value($v) : $v }

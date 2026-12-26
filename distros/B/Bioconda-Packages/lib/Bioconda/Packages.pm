@@ -7,7 +7,7 @@ use Carp qw(croak);
 use Bioconda::Packages::DB      ();
 use Bioconda::Packages::Package ();
 
-our $VERSION = '2026.12.6';
+our $VERSION = '2026.12.7';
 
 =head1 NAME
 

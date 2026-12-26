@@ -76,6 +76,66 @@ is( $rules->{'vars'}{'TEMPLATED_SHARED'},
 	'plain-shadow', 'a plain var shadows an include\'s templated var of the same name' );
 
 #
+# an override replaces the include's var whole, whatever form either side is in
+#
+write_file(
+	$dir . '/overridden.yaml', "---
+vars:
+  PLAIN: 'include-plain'
+  LISTED: 'include-listed'
+  UNTOUCHED: 'include-untouched'
+vars_templated:
+  USES_PLAIN: '<[% PLAIN %]>'
+vars_tests:
+  PLAIN:
+    test_template: '(?<TEST>[% TEST_VAR %])'
+    positive: [ { string: 'include-plain', result: 'include-plain' } ]
+    negative: ['nope']
+  UNTOUCHED:
+    test_template: '(?<TEST>[% TEST_VAR %])'
+    positive: [ { string: 'include-untouched', result: 'include-untouched' } ]
+    negative: ['nope']
+rules:
+  - name: from_include
+    patterns: [PLAIN]
+"
+);
+write_file(
+	$dir . '/overrider.yaml', "---
+includes:
+  - $dir/overridden.yaml
+vars:
+  LISTED: ['file-', 'listed']
+  PART: 'part'
+vars_templated:
+  PLAIN: 'file-[% PART %]'
+vars_tests:
+  PLAIN:
+    test_template: '(?<TEST>[% TEST_VAR %])'
+    positive: [ { string: 'file-part', result: 'file-part' } ]
+    negative: ['nope']
+rules:
+  - name: from_file
+    patterns: [PLAIN]
+"
+);
+$rules = undef;
+eval { $rules = $parser->load( 'file' => $dir . '/overrider.yaml' ); };
+is( $@, '', 'a file overriding the vars of an include loads' );
+is( $rules->{'vars'}{'PLAIN'}, 'file-part', 'a templated var overrides an include\'s plain var of the same name' );
+is( $rules->{'vars'}{'USES_PLAIN'}, '<file-part>', 'an include\'s templated var picks up the override' );
+is( $rules->{'vars'}{'LISTED'}, 'file-listed', 'a var written as a list replaces the include\'s value, not appends to it' );
+is( $rules->{'vars'}{'UNTOUCHED'}, 'include-untouched', 'a var that is not overridden is kept' );
+is( scalar( @{ $rules->{'vars_tests'}{'PLAIN'}{'positive'} } ),
+	1, 'the tests of an overridden var replace the include\'s' );
+ok( defined( $rules->{'vars_tests'}{'UNTOUCHED'} ), 'the tests of a var that is not overridden are kept' );
+is_deeply(
+	[ map { $_->{'name'} } @{ $rules->{'rules'} } ],
+	[ 'from_file', 'from_include' ],
+	'the rules of an include are added after the file\'s own'
+);
+
+#
 # a reference to a name defined nowhere has to die at load, naming both ends
 #
 write_file(
@@ -92,6 +152,26 @@ like(
 	qr/COMPOSED references "MISSING"/,
 	'a templated var referencing an undefined name dies naming both'
 );
+
+# the same goes for the spellings Template takes other than "[% NAME %]"
+foreach my $reference ( '[%MISSING%]', '[%- MISSING -%]', '[% MISSING | html %]' ) {
+	write_file( $dir . '/missing_spelling.yaml', "---\nvars_templated:\n  COMPOSED: 'x${reference}y'\n" );
+	eval { $parser->load( 'file' => $dir . '/missing_spelling.yaml' ); };
+	like( $@, qr/COMPOSED.*MISSING/s, 'an undefined name referenced as "' . $reference . '" dies' );
+}
+
+# ...and one written without spaces is still resolved before what uses it
+write_file(
+	$dir . '/no_spaces.yaml', "---
+vars_templated:
+  AAA: '<[%ZZZ%]>'
+  ZZZ: 'z'
+"
+);
+$rules = undef;
+eval { $rules = $parser->load( 'file' => $dir . '/no_spaces.yaml' ); };
+is( $@, '', 'references without spaces load' );
+is( $rules->{'vars'}{'AAA'}, '<z>', 'a reference without spaces is ordered and resolved' );
 
 #
 # circular references are unschedulable and have to die rather than vanish

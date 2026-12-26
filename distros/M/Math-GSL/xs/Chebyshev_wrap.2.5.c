@@ -3190,8 +3190,7 @@ XS(_wrap_gsl_cheb_init) {
     ST(argvi) = SWIG_From_int  SWIG_PERL_CALL_ARGS_1((int)(result)); argvi++ ;
     
     {
-      struct gsl_function_perl *p=(struct gsl_function_perl *) arg2->params;
-      gsl_function_perl_free(p);
+      if (arg2) gsl_function_perl_free((struct gsl_function_perl *) arg2->params);
     }
     
     
@@ -3199,8 +3198,7 @@ XS(_wrap_gsl_cheb_init) {
     fail:;
     
     {
-      struct gsl_function_perl *p=(struct gsl_function_perl *) arg2->params;
-      gsl_function_perl_free(p);
+      if (arg2) gsl_function_perl_free((struct gsl_function_perl *) arg2->params);
     }
     
     

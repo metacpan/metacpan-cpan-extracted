@@ -23,6 +23,8 @@ t/03_check/check_x_download_options.t
 t/03_check/check_x_frame_options.t
 t/03_check/check_x_permitted_cross_domain_policies.t
 t/03_check/check_x_xss_protection.t
+t/04_property/apply.t
+t/04_property/content_security_policy.t
 t/99_faq.t
 t/99_synopsis.t
 t/lib/HTTPSecureHeadersTestApply.pm

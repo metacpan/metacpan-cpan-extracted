@@ -42,7 +42,7 @@ sub sub_meta {
         call has_stashname  => !!$expected->{stashname};
         call has_file       => !!$expected->{file};
         call has_line       => !!$expected->{line};
-        call has_prototype  => !!$expected->{prototype};
+        call has_prototype  => defined $expected->{prototype};
         call has_attribute  => !!$expected->{attribute};
     };
 };

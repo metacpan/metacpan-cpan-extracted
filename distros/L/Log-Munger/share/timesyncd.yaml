@@ -19,22 +19,33 @@
 includes:
 - base
 vars_templated:
+  # The "192.0.2.1:123" or "[2001:db8::1]:123" of a server.
+  TIMESYNCD_SERVER: '(?:\[(?<timesyncd_server_ip>[% IPv6 %])(?:%[^\]]*)?\]|(?<timesyncd_server_ip>[% IPv4 %])):(?<timesyncd_server_port>[% INT %])'
   # "Synchronized to time server 192.0.2.1:123 (ntp.example.com)."
   #
   # The server is named twice: the address actually used and, in parentheses,
   # the configured name it came from. Both are kept, since the name is what a
   # configuration says and the address is what the packets went to.
-  TIMESYNCD_SYNCHRONIZED: 'Synchronized to time server (?<timesyncd_server_ip>[% IP %]):(?<timesyncd_server_port>[% INT %])(?: \((?<timesyncd_server_name>[^)]*)\))?\.?(?: [% GREEDYDATA %])?'
+  TIMESYNCD_SYNCHRONIZED: 'Synchronized to time server [% TIMESYNCD_SERVER %](?: \((?<timesyncd_server_name>[^)]*)\))?\.?(?: [% GREEDYDATA %])?'
   # "Timed out waiting for reply from 192.0.2.1:123 (ntp.example.com)."
-  TIMESYNCD_TIMEOUT: 'Timed out waiting for reply from (?<timesyncd_server_ip>[% IP %]):(?<timesyncd_server_port>[% INT %])(?: \((?<timesyncd_server_name>[^)]*)\))?\.?(?: [% GREEDYDATA %])?'
+  TIMESYNCD_TIMEOUT: 'Timed out waiting for reply from [% TIMESYNCD_SERVER %](?: \((?<timesyncd_server_name>[^)]*)\))?\.?(?: [% GREEDYDATA %])?'
   # "Initial synchronization to time server 192.0.2.1:123 (ntp.example.com)."
-  TIMESYNCD_INITIAL: 'Initial synchronization to time server (?<timesyncd_server_ip>[% IP %]):(?<timesyncd_server_port>[% INT %])(?: \((?<timesyncd_server_name>[^)]*)\))?\.?(?: [% GREEDYDATA %])?'
+  TIMESYNCD_INITIAL: 'Initial synchronization to time server [% TIMESYNCD_SERVER %](?: \((?<timesyncd_server_name>[^)]*)\))?\.?(?: [% GREEDYDATA %])?'
   # "Contacted time server 192.0.2.1:123 (ntp.example.com)."
-  TIMESYNCD_CONTACTED: 'Contacted time server (?<timesyncd_server_ip>[% IP %]):(?<timesyncd_server_port>[% INT %])(?: \((?<timesyncd_server_name>[^)]*)\))?\.?(?: [% GREEDYDATA %])?'
+  TIMESYNCD_CONTACTED: 'Contacted time server [% TIMESYNCD_SERVER %](?: \((?<timesyncd_server_name>[^)]*)\))?\.?(?: [% GREEDYDATA %])?'
   # Anything else: startup, network changes, the clock being set from the
   # on-disk timestamp at boot.
   TIMESYNCD_MESSAGE: '(?<timesyncd_message>.+)'
 vars_tests:
+  TIMESYNCD_SERVER:
+    test_template: '^(?<TEST>[% TEST_VAR %])$'
+    positive:
+      - string: '192.0.2.1:123'
+        result: '192.0.2.1:123'
+      - string: '[2001:db8::1]:123'
+        result: '[2001:db8::1]:123'
+    negative:
+      - 'ntp.example.com:123'
   TIMESYNCD_SYNCHRONIZED:
     test_template: '^(?<TEST>[% TEST_VAR %])$'
     positive:
@@ -85,8 +96,6 @@ rules:
     field: MESSAGE
     anchored: true
     patterns:
-      # "Initial synchronization" before "Synchronized": the longer wording is
-      # a different event and would otherwise never be reached
       - TIMESYNCD_INITIAL
       - TIMESYNCD_SYNCHRONIZED
       - TIMESYNCD_TIMEOUT
@@ -95,6 +104,14 @@ rules:
       - TIMESYNCD_MESSAGE
     tests:
       positive:
+        - string: 'Contacted time server [2001:db8::1]:123 (ntp.example.com).'
+          numeric:
+            - timesyncd_server_port
+          program: 'systemd-timesyncd'
+          result:
+            timesyncd_server_ip: '2001:db8::1'
+            timesyncd_server_name: 'ntp.example.com'
+            timesyncd_server_port: '123'
         - string: 'Synchronized to time server 192.0.2.1:123 (ntp.example.com).'
           numeric:
             - timesyncd_server_port

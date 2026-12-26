@@ -6,7 +6,10 @@
 # form only exists once tcpdump has rendered it:
 #
 #   tcpdump -n -e -ttt -r /var/log/pflog
-#   rule 12/0(match): block in on em0: 192.0.2.5.49152 > 192.0.2.1.22: Flags [S], ...
+#    00:00:00.000000 rule 12/0(match): block in on em0: 192.0.2.5.49152 > 192.0.2.1.22: Flags [S], ...
+#
+# The time in front depends on which -t is given, and with a single -t there is
+# none. Any of them will do; see PF_TIME.
 #
 # The rule is therefore gateless and anchored, and expects rendered lines fed
 # in raw via process_item(item => $line). Captures are namespaced pf_ .
@@ -15,19 +18,34 @@
 # endpoint reads as five dot-separated groups: "192.0.2.5.49152". The two are
 # split explicitly rather than with a host:port primitive.
 #
-# The endpoint pair is IPv4 only. tcpdump gives a v6 socket the same trailing
+# An endpoint with a port is IPv4 only. tcpdump gives a v6 socket the same trailing
 # ".port" on an address that already contains colons, and a regexp cannot
-# reliably tell where such an address ends. v6 lines fall through to PF_HEADER,
-# which still yields the rule, verdict, direction and interface.
+# reliably tell where such an address ends. v6 lines with ports fall through to
+# PF_HEADER, which still yields the rule, verdict, direction and interface. Those
+# without, such as ICMPv6, have both addresses taken like their v4 counterparts.
 includes:
 - base
 vars_templated:
+  # What tcpdump puts ahead of the packet, kept as written in pf_timestamp:
+  #
+  #   (none)                       -t
+  #   10:00:00.123456              no -t at all
+  #   1626345600.123456            -tt
+  #    00:00:00.000000             -ttt on FreeBSD, the time since the last packet
+  #   Jul 15 10:00:00.123456       -ttt on OpenBSD
+  #   2026-07-15 10:00:00.123456   -tttt
+  PF_TIME: ' *(?:(?<pf_timestamp>(?:[0-9]{4}-[0-9]{2}-[0-9]{2} |[% MONTH %] +[% MONTHDAY %] )?[0-9]{2}:[0-9]{2}:[0-9]{2}\.[0-9]+|[0-9]+\.[0-9]+) +)?'
   # "rule 12/0(match): block in on em0: "
   #
-  # The rule number ties the packet back to a line in pf.conf. The
-  # parenthesised word is why the rule fired: "match" for an ordinary hit,
-  # "bad-offset" and similar for a malformed packet pf rejected outright.
-  PF_HEAD: 'rule (?<pf_rule>[% INT %])(?:\.(?<pf_subrule>[% INT %]))?/(?<pf_rule_index>[% INT %])\((?<pf_reason>[^)]*)\): (?<pf_action>block|pass|rdr|nat|binat) (?<pf_direction>in|out) on (?<pf_iface>[^:]+): '
+  # "rule 5.authpf/neti(1234).2/0(match): pass in on em0: "
+  #
+  # The rule number ties the packet back to a line in pf.conf. When the packet
+  # matched a rule inside an anchor, that is the anchor's own rule, and the name of
+  # the anchor and the rule within it follow. The number and parenthesised word
+  # after the slash are why the rule fired: "0(match)" for an ordinary hit,
+  # "1(bad-offset)" and similar for a malformed packet pf rejected outright. The
+  # user and the rule's ridentifier come last, where pf has them.
+  PF_HEAD: '[% PF_TIME %]rule (?<pf_rule>[% INT %])(?:\.(?![0-9]+/[0-9]+\()(?<pf_anchor>[% NOTSPACE %]?))?(?:\.(?<pf_subrule>[% INT %]))?/(?<pf_reason_code>[% INT %])\((?<pf_reason>[^)]*)\)(?: \[uid (?<pf_uid>[% INT %])\])?(?: \[ridentifier (?<pf_ridentifier>[% INT %])\])?: (?<pf_action>block|pass|rdr|nat|binat) (?<pf_direction>in|out) on (?<pf_iface>[^:]+): '
   # An "address.port" pair as tcpdump renders it.
   PF_ENDPOINT_SRC: '(?<pf_src_ip>[% IPv4 %])\.(?<pf_src_port>[% INT %])'
   PF_ENDPOINT_DST: '(?<pf_dst_ip>[% IPv4 %])\.(?<pf_dst_port>[% INT %])'
@@ -45,6 +63,22 @@ vars_templated:
   # file does not cover. Keeps rule, verdict, direction and interface.
   PF_HEADER: '[% PF_HEAD %](?<pf_detail>.+)'
 vars_tests:
+  PF_TIME:
+    test_template: '^(?<TEST>[% TEST_VAR %])rule'
+    positive:
+      - string: ' 00:00:00.000000 rule'
+        result: ' 00:00:00.000000 '
+      - string: 'Jul 15 10:00:00.123456 rule'
+        result: 'Jul 15 10:00:00.123456 '
+      - string: '2026-07-15 10:00:00.123456 rule'
+        result: '2026-07-15 10:00:00.123456 '
+      - string: '1626345600.123456 rule'
+        result: '1626345600.123456 '
+      - string: 'rule'
+        result: ''
+    negative:
+      - '10:00 rule'
+      - 'Jul 15 10:00:00 host kernel: rule'
   PF_HEAD:
     test_template: '^(?<TEST>[% TEST_VAR %])$'
     positive:
@@ -52,7 +86,7 @@ vars_tests:
         result: 'rule 12/0(match): block in on em0: '
       - string: 'rule 0/0(match): pass out on igb0: '
         result: 'rule 0/0(match): pass out on igb0: '
-      # an anchor puts a sub-rule number in front of the index
+      # a sub-rule with no anchor name
       - string: 'rule 5.2/0(match): block in on vtnet0: '
         result: 'rule 5.2/0(match): block in on vtnet0: '
     negative:
@@ -108,7 +142,9 @@ geoip:
 convert:
   pf_rule: int
   pf_subrule: int
-  pf_rule_index: int
+  pf_reason_code: int
+  pf_uid: int
+  pf_ridentifier: int
   pf_src_port: int
   pf_dst_port: int
 rules:
@@ -123,10 +159,54 @@ rules:
       - PF_HEADER
     tests:
       positive:
+        - string: 'rule 5.authpf/neti(1234).2/0(match): pass in on em0: 203.0.113.7.49152 > 192.0.2.1.22: Flags [S], seq 1'
+          numeric:
+            - pf_dst_port
+            - pf_reason_code
+            - pf_rule
+            - pf_src_port
+            - pf_subrule
+          result:
+            pf_action: 'pass'
+            pf_anchor: 'authpf/neti(1234)'
+            pf_detail: 'Flags [S], seq 1'
+            pf_direction: 'in'
+            pf_dst_ip: '192.0.2.1'
+            pf_dst_port: '22'
+            pf_iface: 'em0'
+            pf_reason: 'match'
+            pf_reason_code: '0'
+            pf_rule: '5'
+            pf_src_ip: '203.0.113.7'
+            pf_src_port: '49152'
+            pf_subrule: '2'
+        - string: 'rule 5.f2b/0(match) [uid 0] [ridentifier 42]: block in on em0: 203.0.113.7.49152 > 192.0.2.1.22: Flags [S], seq 1'
+          numeric:
+            - pf_dst_port
+            - pf_reason_code
+            - pf_ridentifier
+            - pf_rule
+            - pf_src_port
+            - pf_uid
+          result:
+            pf_action: 'block'
+            pf_anchor: 'f2b'
+            pf_detail: 'Flags [S], seq 1'
+            pf_direction: 'in'
+            pf_dst_ip: '192.0.2.1'
+            pf_dst_port: '22'
+            pf_iface: 'em0'
+            pf_reason: 'match'
+            pf_reason_code: '0'
+            pf_ridentifier: '42'
+            pf_rule: '5'
+            pf_src_ip: '203.0.113.7'
+            pf_src_port: '49152'
+            pf_uid: '0'
         - string: 'rule 12/0(match): block in on em0: 192.0.2.5.49152 > 192.0.2.1.22: Flags [S], seq 1234, win 65535, length 0'
           result:
             pf_rule: '12'
-            pf_rule_index: '0'
+            pf_reason_code: '0'
             pf_reason: 'match'
             pf_action: 'block'
             pf_direction: 'in'
@@ -140,13 +220,13 @@ rules:
           numeric:
             - pf_dst_port
             - pf_rule
-            - pf_rule_index
+            - pf_reason_code
             - pf_src_port
             - pf_subrule
           result:
             pf_rule: '5'
             pf_subrule: '2'
-            pf_rule_index: '0'
+            pf_reason_code: '0'
             pf_reason: 'match'
             pf_action: 'pass'
             pf_direction: 'out'
@@ -159,7 +239,7 @@ rules:
         - string: 'rule 0/0(match): block in on em0: 192.0.2.5 > 192.0.2.1: ICMP echo request, id 1, seq 1, length 64'
           result:
             pf_rule: '0'
-            pf_rule_index: '0'
+            pf_reason_code: '0'
             pf_reason: 'match'
             pf_action: 'block'
             pf_direction: 'in'
@@ -171,12 +251,45 @@ rules:
         - string: 'rule 12/0(match): block in on em0: 2001:db8::1.49152 > 2001:db8::2.22: Flags [S], length 0'
           result:
             pf_rule: '12'
-            pf_rule_index: '0'
+            pf_reason_code: '0'
             pf_reason: 'match'
             pf_action: 'block'
             pf_direction: 'in'
             pf_iface: 'em0'
             pf_detail: '2001:db8::1.49152 > 2001:db8::2.22: Flags [S], length 0'
+        # with the time tcpdump -ttt puts in front, as the header has it
+        - string: ' 00:00:00.000000 rule 12/0(match): block in on em0: 192.0.2.5.49152 > 192.0.2.1.22: Flags [S], length 0'
+          enriched:
+            pf_action: 'block'
+            pf_detail: 'Flags [S], length 0'
+            pf_direction: 'in'
+            pf_dst_ip: '192.0.2.1'
+            pf_dst_port: '22'
+            pf_iface: 'em0'
+            pf_reason: 'match'
+            pf_rule: '12'
+            pf_reason_code: '0'
+            pf_src_ip: '192.0.2.5'
+            pf_src_port: '49152'
+            pf_timestamp: '00:00:00.000000'
+          numeric:
+            - pf_dst_port
+            - pf_rule
+            - pf_reason_code
+            - pf_src_port
+          result:
+            pf_action: 'block'
+            pf_detail: 'Flags [S], length 0'
+            pf_direction: 'in'
+            pf_dst_ip: '192.0.2.1'
+            pf_dst_port: '22'
+            pf_iface: 'em0'
+            pf_reason: 'match'
+            pf_rule: '12'
+            pf_reason_code: '0'
+            pf_src_ip: '192.0.2.5'
+            pf_src_port: '49152'
+            pf_timestamp: '00:00:00.000000'
       negative:
         - 'this is not a pf line at all'
         - 'Jul 15 10:00:00 host sshd[123]: Accepted publickey for neti'

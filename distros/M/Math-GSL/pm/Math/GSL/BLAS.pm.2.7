@@ -208,6 +208,8 @@ package Math::GSL::BLAS;
 *GSL_ETOLG = *Math::GSL::BLASc::GSL_ETOLG;
 *GSL_EOF = *Math::GSL::BLASc::GSL_EOF;
 
+use Math::GSL::DLL;
+
 
 @EXPORT_OK_level1 = qw/
                         gsl_blas_sdsdot gsl_blas_dsdot gsl_blas_sdot gsl_blas_ddot

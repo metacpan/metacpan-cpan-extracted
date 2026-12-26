@@ -27,5 +27,5 @@ requires:
   Image::Pixels: '0.01'
   Video::Frames: '0.06'
   perl: '5.010'
-version: '0.04'
+version: '0.05'
 x_serialization_backend: 'CPAN::Meta::YAML version 0.020'

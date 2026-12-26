@@ -1,4 +1,4 @@
-package Affix::Platform::Cygwin v1.4.6 {
+package Affix::Platform::Cygwin v1.5.0 {
     use v5.40;
     use DynaLoader;
     use parent 'Affix::Platform::Unix';

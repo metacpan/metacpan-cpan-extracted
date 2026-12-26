@@ -223,6 +223,8 @@ tie %__gsl_qrng_reversehalton_hash,"Math::GSL::QRNG::gsl_qrng_type", $Math::GSL:
 $gsl_qrng_reversehalton= \%__gsl_qrng_reversehalton_hash;
 bless $gsl_qrng_reversehalton, Math::GSL::QRNG::gsl_qrng_type;
 
+use Math::GSL::DLL;
+
 
 use strict;
 use warnings;

@@ -76,7 +76,12 @@ SKIP: {
 }
 {
     my $dir = File::Temp::tempdir(CLEANUP => 1);
-    refuses(qr/pid_file path too long/, 'a pid_file path past the buffer', pid_file => '/' . ('p' x 5000));
+    require IO::Socket::INET;
+    my $held = IO::Socket::INET->new(LocalAddr => '127.0.0.1', LocalPort => 0, Proto => 'tcp', Listen => 1);
+    my @held = $held ? (host => '127.0.0.1', port => $held->sockport) : (port => 0);
+    refuses(qr/pid_file path too long/, 'a pid_file path past the buffer, on a port that is taken', pid_file => '/' . ('p' x 5000), @held);
+    refuses(qr/pid_file path too long/, 'a pid_file one byte past the longest that fits', pid_file => '/' . ('p' x (1018 - 2 * length pack 'L!', 0)), @held);
+    close $held if $held;
     refuses(qr/pid_file '.*': /, 'a pid_file in a missing directory', pid_file => "$dir/nope/x.pid", port => 0);
     refuses(qr/path is empty or longer/, 'a unix path too long', listen => [ { path => '/' . ('s' x 200) } ]);
     refuses(qr/malformed bracketed address|cannot resolve|getaddrinfo/, 'a bracketed host with no closing bracket', host => '[::1', port => 0);

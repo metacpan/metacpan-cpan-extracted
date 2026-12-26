@@ -1048,6 +1048,8 @@ tie %__gsl_multifit_fdfsolver_lmniel_hash,"Math::GSL::Multifit::gsl_multifit_fdf
 $gsl_multifit_fdfsolver_lmniel= \%__gsl_multifit_fdfsolver_lmniel_hash;
 bless $gsl_multifit_fdfsolver_lmniel, Math::GSL::Multifit::gsl_multifit_fdfsolver_type;
 
+use Math::GSL::DLL;
+
 @EXPORT_OK = qw/
                gsl_multifit_linear_alloc
                gsl_multifit_linear_free

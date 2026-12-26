@@ -1,5 +1,21 @@
 Revision history for Net-Firewall-BlockerHelper
 
+0.3.0   2026-12-25/19:30
+        - JSON backends now use JSON::MaybeXS instead of JSON and now a requirement.
+        - A failed operation no longer changes the ban list, so retrying it runs
+          again rather than being taken as already done.
+          - aws_wafv2, file_reload, hosts_deny :: ban, unban, flush, teardown
+          - azure                              :: ban, unban, flush
+          - cloud_armor                        :: unban, flush
+          - cisco_fmc, f5_bigip                :: flush
+        - aws_wafv2: a failed re_init, including one from self heal, no longer
+          loses the ban list.
+        - A flush that fails part way through can now be run again. The bans already
+          removed are dropped from the ban list as it goes. This is for the
+          backends removing one at a time: akamai, bgp_rtbh, checkpoint,
+          cloudflare, dns_rpz, fastly, fortigate, juniper_srx, linux_ip_route,
+          netscaler, nsupdate, panos, routeros_api, shorewall, ufw, vyos, xdp.
+
 0.2.0   2026-08-08/17:30
         - Add the openwrt backend, driving OpenWrt fw4 via UCI, either
           locally or on a remote router over ubus JSON-RPC. Supports CIDR

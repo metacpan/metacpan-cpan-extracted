@@ -1,6 +1,6 @@
 package Log::Munger;
 
-use 5.006;
+use 5.010;
 use strict;
 use warnings;
 use Log::Munger::LogProcessor ();
@@ -11,11 +11,11 @@ Log::Munger - Extracts structured fields from log records using YAML rule files.
 
 =head1 VERSION
 
-Version 0.0.1
+Version 0.1.0
 
 =cut
 
-our $VERSION = '0.0.1';
+our $VERSION = '0.1.0';
 
 =head1 SYNOPSIS
 
@@ -96,9 +96,11 @@ sub new {
 
 Loads an additional rule file and rebuilds the processor. Rules from files loaded
 later are tried after rules from files loaded earlier, so load order is match
-priority.
+priority. A rule marked C<early> is the exception, see
+L<Log::Munger::LogProcessor>.
 
-Returns 1. Dies if the file cannot be found, loaded, or compiled.
+Returns 1. Dies if the file cannot be found, loaded, or compiled, in which case the
+munger is left as it was and can go on being used.
 
     - file :: The file to load. Required.
         Default :: undef
@@ -117,7 +119,13 @@ sub load {
 	}
 
 	push( @{ $self->{'rule_files'} }, $opts{'file'} );
-	$self->_build_processor;
+	eval { $self->_build_processor; };
+	if ($@) {
+		# forget the bad file, or every later load would try it again and die too
+		my $error = $@;
+		pop( @{ $self->{'rule_files'} } );
+		die($error);
+	}
 
 	return 1;
 } ## end sub load
@@ -207,7 +215,8 @@ sub explain_item {
 # Takes no args beyond $self.
 #
 # Returns the new Log::Munger::LogProcessor object, which is also stashed in
-# $self->{processor}. Dies if any of the rule files fails to load or compile.
+# $self->{processor}. Dies if any of the rule files fails to load or compile,
+# leaving the old processor in place.
 #
 #     $self->_build_processor;
 sub _build_processor {

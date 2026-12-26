@@ -1,12 +1,12 @@
 ---
 # ISC dhcpd (DHCP server) lease-transaction log enrichment.
 #
-# Gates on the syslog PROGRAM field being "dhcpd". Patterns are anchored
-# (each must match the whole MESSAGE) and first-match wins. Every capture
-# is namespaced with dhcp_ . A unified dhcp_type capture records the DHCP
-# message type (DHCPDISCOVER / DHCPOFFER / DHCPREQUEST / DHCPACK / DHCPNAK /
-# DHCPRELEASE / DHCPDECLINE). MAC addresses are the colon-separated hex
-# form covered by the base MAC / COMMONMAC primitive.
+# Gates on the syslog PROGRAM field being "dhcpd". Patterns are anchored (each
+# must match the whole MESSAGE) and first-match wins. Every capture is
+# namespaced with dhcp_ . A unified dhcp_type capture records the DHCP message
+# type (DHCPDISCOVER / DHCPOFFER / DHCPREQUEST / DHCPACK / DHCPNAK / DHCPRELEASE
+# / DHCPDECLINE / DHCPINFORM). MAC addresses are the colon-separated hex form
+# covered by the base MAC / COMMONMAC primitive.
 includes:
 - base
 vars_templated:
@@ -23,28 +23,38 @@ vars_templated:
   # is the message: "no free leases", "unknown lease", "wrong network". A pool
   # that has run dry says so only here.
   DHCP_VIA: ' via (?<dhcp_iface>[A-Za-z0-9._-]+)(?::)?(?: (?<dhcp_message>[% GREEDYDATA %]))?'
+  # The "(myhost) " clause. The name is what the client sent and may hold spaces
+  # or a ")", so it runs to the last one ahead of the " via".
+  DHCP_HOSTNAME: '(?: \((?<dhcp_hostname>.*)\))?'
   # "DHCPACK on 192.0.2.50 to aa:bb:cc:dd:ee:ff (myhost) via eth0"
   # ACK/NAK use "on <ip> to <mac>" with an optional client hostname clause.
-  DHCP_ACK: '(?<dhcp_type>DHCPACK|DHCPNAK) on (?<dhcp_ip>[% IP %]) to (?<dhcp_mac>[% MAC %])(?: \((?<dhcp_hostname>[% NOTSPACE %])\))?[% DHCP_VIA %]'
+  DHCP_ACK: '(?<dhcp_type>DHCPACK|DHCPNAK) on (?<dhcp_ip>[% IP %]) to (?<dhcp_mac>[% MAC %])[% DHCP_HOSTNAME %][% DHCP_VIA %]'
   # "DHCPOFFER on 192.0.2.50 to aa:bb:cc:dd:ee:ff via eth0"
-  DHCP_OFFER: '(?<dhcp_type>DHCPOFFER) on (?<dhcp_ip>[% IP %]) to (?<dhcp_mac>[% MAC %])(?: \((?<dhcp_hostname>[% NOTSPACE %])\))?[% DHCP_VIA %]'
+  DHCP_OFFER: '(?<dhcp_type>DHCPOFFER) on (?<dhcp_ip>[% IP %]) to (?<dhcp_mac>[% MAC %])[% DHCP_HOSTNAME %][% DHCP_VIA %]'
   # "DHCPREQUEST for 192.0.2.50 (192.0.2.1) from aa:bb:cc:dd:ee:ff via eth0"
   # The parenthetical after the requested IP is the server the client picked.
-  DHCP_REQUEST: '(?<dhcp_type>DHCPREQUEST) for (?<dhcp_ip>[% IP %])(?: \((?<dhcp_server_ip>[% IP %])\))? from (?<dhcp_mac>[% MAC %])(?: \((?<dhcp_hostname>[% NOTSPACE %])\))?[% DHCP_VIA %]'
+  DHCP_REQUEST: '(?<dhcp_type>DHCPREQUEST) for (?<dhcp_ip>[% IP %])(?: \((?<dhcp_server_ip>[% IP %])\))? from (?<dhcp_mac>[% MAC %])[% DHCP_HOSTNAME %][% DHCP_VIA %]'
   # "DHCPRELEASE of 192.0.2.50 from aa:bb:cc:dd:ee:ff via eth0 (found)"
+  # "DHCPRELEASE of 192.0.2.50 from aa:bb:cc:dd:ee:ff (myhost) via eth0 (found)"
   # "DHCPDECLINE of 192.0.2.50 from aa:bb:cc:dd:ee:ff via eth0: abandoned"
-  # RELEASE/DECLINE use "of <ip> from <mac>".
-  DHCP_RELEASE: '(?<dhcp_type>DHCPRELEASE|DHCPDECLINE) of (?<dhcp_ip>[% IP %]) from (?<dhcp_mac>[% MAC %])[% DHCP_VIA %]'
+  # RELEASE/DECLINE use "of <ip> from <mac>" with an optional client hostname
+  # clause.
+  DHCP_RELEASE: '(?<dhcp_type>DHCPRELEASE|DHCPDECLINE) of (?<dhcp_ip>[% IP %]) from (?<dhcp_mac>[% MAC %])[% DHCP_HOSTNAME %][% DHCP_VIA %]'
   # "DHCPDISCOVER from aa:bb:cc:dd:ee:ff (myhost) via eth0"
   # "DHCPDISCOVER from aa:bb:cc:dd:ee:ff via eth0: network 192.0.2.0/24: no free leases"
   # DISCOVER has no lease IP; the client hostname clause is optional.
-  DHCP_DISCOVER: '(?<dhcp_type>DHCPDISCOVER) from (?<dhcp_mac>[% MAC %])(?: \((?<dhcp_hostname>[% NOTSPACE %])\))?[% DHCP_VIA %]'
+  DHCP_DISCOVER: '(?<dhcp_type>DHCPDISCOVER) from (?<dhcp_mac>[% MAC %])[% DHCP_HOSTNAME %][% DHCP_VIA %]'
   # "DHCPINFORM from 192.0.2.50 via eth0"
   # A client that configured its own address and is only asking for the rest of
   # the options, so it names itself by address rather than by MAC. It is the
   # one message type with no MAC on the line, hence a pattern of its own rather
   # than a branch in one of the others.
   DHCP_INFORM: '(?<dhcp_type>DHCPINFORM) from (?<dhcp_ip>[% IP %])[% DHCP_VIA %]'
+  # "DHCPACK to 192.0.2.50 (aa:bb:cc:dd:ee:ff) via eth0"
+  # "DHCPACK to 192.0.2.50 (<no client hardware address>) via eth0"
+  # The answer to a DHCPINFORM. Nothing was leased, so it reads "to <ip>" where
+  # the ACK of a lease reads "on <ip> to <mac>".
+  DHCP_ACK_INFORM: '(?<dhcp_type>DHCPACK) to (?<dhcp_ip>[% IP %]) \((?:(?<dhcp_mac>[% MAC %])|<no client hardware address>)\)[% DHCP_VIA %]'
   # "uid lease 192.0.2.50 for client aa:bb:cc:dd:ee:ff is duplicate on 192.0.2.0/24"
   #
   # Two leases on one subnet claim the same client identifier, so dhcpd is
@@ -70,6 +80,22 @@ vars_templated:
   # but is named so it is not mistaken for something unparsed.
   DHCP_BANNER: '(?<dhcp_banner>Copyright [% GREEDYDATA %]|All rights reserved\.|For info, please visit [% GREEDYDATA %])'
 vars_tests:
+  DHCP_ACK_INFORM:
+    test_template: '^(?<TEST>[% TEST_VAR %])$'
+    positive:
+      - string: 'DHCPACK to 192.0.2.50 (aa:bb:cc:dd:ee:ff) via eth0'
+        result: 'DHCPACK to 192.0.2.50 (aa:bb:cc:dd:ee:ff) via eth0'
+    negative:
+      - 'DHCPACK on 192.0.2.50 to aa:bb:cc:dd:ee:ff via eth0'
+  DHCP_HOSTNAME:
+    test_template: '^(?<TEST>[% TEST_VAR %])$'
+    positive:
+      - string: ' (myhost)'
+        result: ' (myhost)'
+      - string: ' (Living Room TV)'
+        result: ' (Living Room TV)'
+    negative:
+      - 'myhost'
   DHCP_ACK:
     test_template: '^(?<TEST>[% TEST_VAR %])$'
     positive:
@@ -215,6 +241,7 @@ rules:
       - DHCP_RELEASE
       - DHCP_DISCOVER
       - DHCP_INFORM
+      - DHCP_ACK_INFORM
       # non-transaction lines: a lease conflict, the lease file being written,
       # and startup
       - DHCP_DUPLICATE_UID
@@ -224,6 +251,36 @@ rules:
       - DHCP_BANNER
     tests:
       positive:
+        - string: 'DHCPACK on 192.0.2.50 to aa:bb:cc:dd:ee:ff (Living Room TV) via eth0'
+          program: 'dhcpd'
+          result:
+            dhcp_hostname: 'Living Room TV'
+            dhcp_iface: 'eth0'
+            dhcp_ip: '192.0.2.50'
+            dhcp_mac: 'aa:bb:cc:dd:ee:ff'
+            dhcp_type: 'DHCPACK'
+        - string: 'DHCPRELEASE of 192.0.2.50 from aa:bb:cc:dd:ee:ff (phone (old)) via eth0 (found)'
+          program: 'dhcpd'
+          result:
+            dhcp_hostname: 'phone (old)'
+            dhcp_iface: 'eth0'
+            dhcp_ip: '192.0.2.50'
+            dhcp_mac: 'aa:bb:cc:dd:ee:ff'
+            dhcp_message: '(found)'
+            dhcp_type: 'DHCPRELEASE'
+        - string: 'DHCPACK to 192.0.2.50 (aa:bb:cc:dd:ee:ff) via eth0'
+          program: 'dhcpd'
+          result:
+            dhcp_iface: 'eth0'
+            dhcp_ip: '192.0.2.50'
+            dhcp_mac: 'aa:bb:cc:dd:ee:ff'
+            dhcp_type: 'DHCPACK'
+        - string: 'DHCPACK to 192.0.2.50 (<no client hardware address>) via eth0'
+          program: 'dhcpd'
+          result:
+            dhcp_iface: 'eth0'
+            dhcp_ip: '192.0.2.50'
+            dhcp_type: 'DHCPACK'
         - string: 'DHCPDISCOVER from aa:bb:cc:dd:ee:ff via eth0'
           program: 'dhcpd'
           result:
@@ -321,6 +378,23 @@ rules:
         - string: 'All rights reserved.'
           result:
             dhcp_banner: 'All rights reserved.'
+        # a release from a client that gave its name
+        - string: 'DHCPRELEASE of 192.0.2.50 from aa:bb:cc:dd:ee:ff (myhost) via eth0 (found)'
+          enriched:
+            dhcp_hostname: 'myhost'
+            dhcp_iface: 'eth0'
+            dhcp_ip: '192.0.2.50'
+            dhcp_mac: 'aa:bb:cc:dd:ee:ff'
+            dhcp_message: '(found)'
+            dhcp_type: 'DHCPRELEASE'
+          program: 'dhcpd'
+          result:
+            dhcp_hostname: 'myhost'
+            dhcp_iface: 'eth0'
+            dhcp_ip: '192.0.2.50'
+            dhcp_mac: 'aa:bb:cc:dd:ee:ff'
+            dhcp_message: '(found)'
+            dhcp_type: 'DHCPRELEASE'
       negative:
         - 'this is not a dhcpd line at all'
         - 'Jul 15 10:00:00 host cron[123]: session opened for user root'

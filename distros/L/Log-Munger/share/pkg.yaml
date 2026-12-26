@@ -18,10 +18,10 @@
 # package as a single "name-version" token. The three that change a version
 # already have the name on its own and give the versions either side.
 #
-# pkg_version always holds the version the event left in place, so a consumer
-# that only wants "what is on this box now" can read one field regardless of
-# which shape produced it. pkg_version_from is set only by the three that
-# changed a version.
+# pkg_version holds the version the event left in place, so a consumer that only
+# wants "what is on this box now" can read one field for all of them but one: on a
+# deinstall it is the version that was removed. pkg_version_from is set only by
+# the three that changed a version.
 includes:
 - base
 # Additional primitives used below that are not in base.yaml.
@@ -30,7 +30,7 @@ vars:
   # PORTREVISION ("_3") and a PORTEPOCH (",1"). A hyphen cannot appear in one,
   # which is what makes the name/version split below unambiguous.
   PKG_VERSION: '[0-9][^-\s]*'
-  # A package origin name. Hyphens are allowed and common ("py311-certifi",
+  # A package name. Hyphens are allowed and common ("py311-certifi",
   # "fd-find"), so this is only ever bounded by what follows it.
   PKG_NAME: '\S+'
 vars_templated:

@@ -24,16 +24,26 @@ includes:
 - base
 vars_templated:
   # "client:port [date] frontend backend/server " -- the head both formats
-  # share. The accept date carries milliseconds, which HTTPDATE does not, so
-  # it is matched as "anything but a closing bracket" rather than being parsed
+  # share. The accept date has no timezone, which HTTPDATE requires, so it is
+  # matched as "anything but a closing bracket" rather than being parsed
   # here; a consumer that wants it parsed has the string.
-  HAPROXY_HEAD: '(?<haproxy_client_ip>[% IP %]):(?<haproxy_client_port>[% INT %]) \[(?<haproxy_accept_date>[^\]]*)\] (?<haproxy_frontend>[% NOTSPACE %]) (?<haproxy_backend>[^/\s]+)/(?<haproxy_server>[% NOTSPACE %]) '
+  #
+  # A v4 client on a dual-stack listener is logged as "::ffff:192.0.2.5:49152";
+  # the mapping prefix is dropped so haproxy_client_ip holds the plain address
+  # every other file reports.
+  HAPROXY_HEAD: '(?:::ffff:(?<haproxy_client_ip>[% IPv4 %])|(?<haproxy_client_ip>[% IP %])):(?<haproxy_client_port>[% INT %]) \[(?<haproxy_accept_date>[^\]]*)\] (?<haproxy_frontend>[% NOTSPACE %]) (?<haproxy_backend>[^/\s]+)/(?<haproxy_server>[% NOTSPACE %]) '
   # The full HTTP traffic line.
   #
   # term_state is the two-to-four character code saying how the session ended.
   # The first character carries the verdict: "C" is a client abort, "S" a
   # server one, "P" the proxy itself, and "s" a server timeout.
-  HAPROXY_HTTP: '[% HAPROXY_HEAD %](?<haproxy_timers>[-0-9]+/[-0-9]+/[-0-9]+/[-0-9]+/[+-]?[0-9]+) (?<haproxy_status>[-0-9]+) (?<haproxy_bytes>[+-]?[0-9]+) (?<haproxy_req_cookie>[% NOTSPACE %]) (?<haproxy_res_cookie>[% NOTSPACE %]) (?<haproxy_term_state>[% NOTSPACE %]) (?<haproxy_conns>[% NOTSPACE %]) (?<haproxy_queues>[% NOTSPACE %]) "(?<haproxy_request>[^"]*)"(?: [% GREEDYDATA %])?'
+  #
+  # With "capture request header" / "capture response header" configured, the
+  # captured values sit between the queue counters and the request, each set
+  # in braces and "|"-separated: {example.com|curl/8.0} {text/html}. haproxy
+  # escapes "{", "}" and a quote inside a captured value, so a header the
+  # client sent can not close its block early.
+  HAPROXY_HTTP: '[% HAPROXY_HEAD %](?<haproxy_timers>[-0-9]+/[-0-9]+/[-0-9]+/[-0-9]+/[+-]?[0-9]+) (?<haproxy_status>[-0-9]+) (?<haproxy_bytes>[+-]?[0-9]+) (?<haproxy_req_cookie>[% NOTSPACE %]) (?<haproxy_res_cookie>[% NOTSPACE %]) (?<haproxy_term_state>[% NOTSPACE %]) (?<haproxy_conns>[% NOTSPACE %]) (?<haproxy_queues>[% NOTSPACE %])(?: \{(?<haproxy_req_headers>[^}]*)\})?(?: \{(?<haproxy_res_headers>[^}]*)\})? "(?<haproxy_request>[^"]*)"(?: [% GREEDYDATA %])?'
   # The TCP traffic line: three timers, no status code and no request.
   HAPROXY_TCP: '[% HAPROXY_HEAD %](?<haproxy_timers>[-0-9]+/[-0-9]+/[+-]?[0-9]+) (?<haproxy_bytes>[+-]?[0-9]+) (?<haproxy_term_state>[% NOTSPACE %]) (?<haproxy_conns>[% NOTSPACE %]) (?<haproxy_queues>[% NOTSPACE %])(?: [% GREEDYDATA %])?'
   # "Server backend/server1 is DOWN, reason: Layer4 connection problem, info:
@@ -42,18 +52,22 @@ vars_templated:
   #
   # A health check changing its mind. Not traffic, but it is the line that
   # explains a sudden change in the traffic lines around it.
+  # A check above layer 4 also gives the code the server answered with, as
+  # "..., reason: Layer7 wrong status, code: 503, info: ...".
+  #
   # The reason stops at the next comma and the check duration at the sentence's
   # full stop, rather than either being a lazy run of anything. Every clause
   # after the state is optional and the line ends in free text, so a lazy
   # reason could satisfy the whole pattern by growing just far enough for the
   # trailing catch-all to take over -- which it does, swallowing the info and
   # duration clauses on the way and leaving both unset.
-  HAPROXY_SERVER_STATE: 'Server (?<haproxy_backend>[^/\s]+)/(?<haproxy_server>[% NOTSPACE %]) is (?<haproxy_server_state>UP|DOWN)(?:, reason: (?<haproxy_state_reason>[^,]*))?(?:, info: "(?<haproxy_state_info>[^"]*)")?(?:, check duration: (?<haproxy_check_duration>[^.,\s]+))?[.,]?(?: [% GREEDYDATA %])?'
+  HAPROXY_SERVER_STATE: 'Server (?<haproxy_backend>[^/\s]+)/(?<haproxy_server>[% NOTSPACE %]) is (?<haproxy_server_state>UP|DOWN)(?:, reason: (?<haproxy_state_reason>[^,]*))?(?:, code: (?<haproxy_check_code>[% INT %]))?(?:, info: "(?<haproxy_state_info>[^"]*)")?(?:, check duration: (?<haproxy_check_duration>[^.,\s]+))?[.,]?(?: [% GREEDYDATA %])?'
   # "backend backend1 has no server available!"
   # "proxy backend1 has no server available!"
   HAPROXY_NO_SERVER: '(?:backend|proxy) (?<haproxy_backend>[% NOTSPACE %]) has no server available!(?: [% GREEDYDATA %])?'
   # "Connect from 192.0.2.5:49152 to 192.0.2.1:443 (frontend/HTTP)"
-  HAPROXY_CONNECT: 'Connect from (?<haproxy_client_ip>[% IP %]):(?<haproxy_client_port>[% INT %]) to (?<haproxy_dst_ip>[% IP %]):(?<haproxy_dst_port>[% INT %]) \((?<haproxy_frontend>[^/]*)/(?<haproxy_mode>[^)]*)\)'
+  # The "::ffff:" mapping prefix is dropped as in HAPROXY_HEAD.
+  HAPROXY_CONNECT: 'Connect from (?:::ffff:(?<haproxy_client_ip>[% IPv4 %])|(?<haproxy_client_ip>[% IP %])):(?<haproxy_client_port>[% INT %]) to (?:::ffff:(?<haproxy_dst_ip>[% IPv4 %])|(?<haproxy_dst_ip>[% IP %])):(?<haproxy_dst_port>[% INT %]) \((?<haproxy_frontend>[^/]*)/(?<haproxy_mode>[^)]*)\)'
 vars_tests:
   HAPROXY_HEAD:
     test_template: '^(?<TEST>[% TEST_VAR %])$'
@@ -73,6 +87,9 @@ vars_tests:
       # a client that gave up: -1 timers, no status, and a C-prefixed term state
       - string: '192.0.2.5:49152 [15/Jul/2026:10:00:00.123] http-in backend1/<NOSRV> -1/-1/-1/-1/0 400 0 - - CR-- 1/1/0/0/0 0/0 "<BADREQ>"'
         result: '192.0.2.5:49152 [15/Jul/2026:10:00:00.123] http-in backend1/<NOSRV> -1/-1/-1/-1/0 400 0 - - CR-- 1/1/0/0/0 0/0 "<BADREQ>"'
+      # captured request and response headers
+      - string: '192.0.2.9:58430 [14/Nov/2015:22:45:11.608] main main/<NOSRV> -1/-1/-1/-1/0 401 248 - - PR-- 0/0/0/0/0 0/0 {example.com|curl/8.0} {text/html} "GET / HTTP/1.1"'
+        result: '192.0.2.9:58430 [14/Nov/2015:22:45:11.608] main main/<NOSRV> -1/-1/-1/-1/0 401 248 - - PR-- 0/0/0/0/0 0/0 {example.com|curl/8.0} {text/html} "GET / HTTP/1.1"'
     negative:
       - '192.0.2.5:49152 [15/Jul/2026:10:00:00.123] tcp-in backend1/server1 0/1/2 1234 -- 1/1/0/0/0 0/0'
   HAPROXY_TCP:
@@ -133,6 +150,16 @@ rules:
       - HAPROXY_CONNECT
     tests:
       positive:
+        - string: 'Server backend/server1 is DOWN, reason: Layer7 wrong status, code: 503, info: "Service Unavailable", check duration: 2ms. 1 active and 0 backup servers left. 0 sessions active, 0 requeued, 0 remaining in queue.'
+          program: 'haproxy'
+          result:
+            haproxy_backend: 'backend'
+            haproxy_check_code: '503'
+            haproxy_check_duration: '2ms'
+            haproxy_server: 'server1'
+            haproxy_server_state: 'DOWN'
+            haproxy_state_info: 'Service Unavailable'
+            haproxy_state_reason: 'Layer7 wrong status'
         - string: '192.0.2.5:49152 [15/Jul/2026:10:00:00.123] http-in backend1/server1 0/0/1/2/3 200 1234 - - ---- 1/1/0/0/0 0/0 "GET /path HTTP/1.1"'
           program: 'haproxy'
           result:
@@ -197,6 +224,46 @@ rules:
           numeric:
             - haproxy_client_port
             - haproxy_dst_port
+          result:
+            haproxy_client_ip: '192.0.2.5'
+            haproxy_client_port: '49152'
+            haproxy_dst_ip: '192.0.2.1'
+            haproxy_dst_port: '443'
+            haproxy_frontend: 'http-in'
+            haproxy_mode: 'HTTP'
+        # a failed basic auth with captured headers, from a v4-mapped client
+        - string: '::ffff:192.0.2.33:58430 [14/Nov/2015:22:45:11.608] main main/<NOSRV> -1/-1/-1/-1/0 401 248 - - PR-- 0/0/0/0/0 0/0 {example.com|curl/8.0} {text/html} "GET / HTTP/1.1"'
+          result:
+            haproxy_client_ip: '192.0.2.33'
+            haproxy_client_port: '58430'
+            haproxy_accept_date: '14/Nov/2015:22:45:11.608'
+            haproxy_frontend: 'main'
+            haproxy_backend: 'main'
+            haproxy_server: '<NOSRV>'
+            haproxy_timers: '-1/-1/-1/-1/0'
+            haproxy_status: '401'
+            haproxy_bytes: '248'
+            haproxy_req_cookie: '-'
+            haproxy_res_cookie: '-'
+            haproxy_term_state: 'PR--'
+            haproxy_conns: '0/0/0/0/0'
+            haproxy_queues: '0/0'
+            haproxy_req_headers: 'example.com|curl/8.0'
+            haproxy_res_headers: 'text/html'
+            haproxy_request: 'GET / HTTP/1.1'
+        # v4 peers on a dual-stack socket
+        - string: 'Connect from ::ffff:192.0.2.5:49152 to ::ffff:192.0.2.1:443 (http-in/HTTP)'
+          enriched:
+            haproxy_client_ip: '192.0.2.5'
+            haproxy_client_port: '49152'
+            haproxy_dst_ip: '192.0.2.1'
+            haproxy_dst_port: '443'
+            haproxy_frontend: 'http-in'
+            haproxy_mode: 'HTTP'
+          numeric:
+            - haproxy_client_port
+            - haproxy_dst_port
+          program: 'haproxy'
           result:
             haproxy_client_ip: '192.0.2.5'
             haproxy_client_port: '49152'

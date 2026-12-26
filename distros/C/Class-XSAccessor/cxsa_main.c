@@ -142,24 +142,14 @@ get_hashkey(pTHX_ const char* key, const STRLEN keylen, bool is_utf8) {
 #if (defined(__GNUC__) || defined(__clang__)) && !defined(PERL_IMPLICIT_SYS) && !defined(_WIN32)
 static void __attribute__((destructor))
 _cxsa_cleanup_shared(void) {
+#ifdef MULTIPLICITY
+  PerlInterpreter * const my_perl = NULL;
+  PERL_UNUSED_CONTEXT;
+#endif
   if (CXSAccessor_reverse_hashkeys != NULL) {
     HashTable * const table = CXSAccessor_reverse_hashkeys;
     CXSAccessor_reverse_hashkeys = NULL;
-    if (table->array != NULL) {
-      UV i;
-      for (i = 0; i < table->size; ++i) {
-        HashTableEntry *entry = table->array[i];
-        while (entry != NULL) {
-          HashTableEntry * const next = entry->next;
-          if (entry->key != NULL)
-            cxa_free((void *)entry->key);
-          cxa_free(entry);
-          entry = next;
-        }
-      }
-      cxa_free(table->array);
-    }
-    cxa_free(table);
+    CXSA_HashTable_free(aTHX_ table, FALSE);
   }
 
   {

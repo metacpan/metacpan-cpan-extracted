@@ -84,7 +84,7 @@ if ($sup == 0) {
                 # read as 9.9, so a 16MB download "grew" the worker by a
                 # fraction of a KiB and the test passed without measuring
                 # anything (two smokers, 31 Oct 2026).
-                my $raw = (split ' ', `ps -o rss= -p $$`)[0] || 0;
+                my $raw = (split ' ', `ps -o rss= -p $$ 2>/dev/null`)[0] || 0;
                 my ($n, $unit) = $raw =~ /^([\d.]+)([KkMmGg]?)/;
                 my %kib = ('' => 1, K => 1, M => 1024, G => 1024 * 1024);
                 my $kb = defined $n ? $n * $kib{uc $unit} : 0;
@@ -136,16 +136,39 @@ END {
 
 use constant BUDGET => 15;
 
+# A socket object is not a connection. A timed IO::Socket::INET->new reads
+# SO_ERROR to learn how a refused connect ended, and where that read comes
+# back empty (Haiku) the refusal is handed over as a connected socket. The
+# first attempt here is made before the server has bound, so the file wrote
+# its first request into that socket and died reading from it. A socket is
+# returned once the server has answered a ping on it.
 sub connect_srv {
     my $deadline = Time::HiRes::time() + BUDGET;
     while (Time::HiRes::time() < $deadline) {
         my $s = IO::Socket::INET->new(
             PeerAddr => '127.0.0.1', PeerPort => $port,
             Proto => 'tcp', Timeout => 2);
-        return $s if $s;
+        return $s if $s && answers_ping($s);
+        close $s if $s;
         Time::HiRes::sleep(0.1);
     }
     return undef;
+}
+
+sub answers_ping {
+    my ($s) = @_;
+    return 0 unless defined syswrite $s, "GET /ping HTTP/1.1\r\nHost: t\r\n\r\n";
+    my $got = '';
+    my $deadline = Time::HiRes::time() + 5;
+    until ($got =~ /\r\n\r\npong\z/) {
+        my $left = $deadline - Time::HiRes::time();
+        return 0 if $left <= 0;
+        my $rin = '';
+        vec($rin, fileno $s, 1) = 1;
+        next unless select(my $rout = $rin, undef, undef, $left) > 0;
+        return 0 unless sysread $s, $got, 4096, length $got;
+    }
+    return 1;
 }
 
 # Read one HTTP/1.1 response off $s; returns (status, \%headers, $body).
@@ -206,10 +229,16 @@ $s->print("GET /rss HTTP/1.1\r\nHost: t\r\n\r\n");
 {
     my ($st, $h, $body) = read_response($s);
     is $st, 200, 'rss probe on the same worker';
-    my $grew = ($body - $rss_before) / 1024;
-    cmp_ok $grew, '<', 8,
-        sprintf('worker grew %.1fMB across a 16MB download '
-              . '(a slurp holds the whole file)', $grew);
+    SKIP: {
+        # A ps with no resident size to print (Haiku's has no such column)
+        # reads as 0 both times, and 0 - 0 passed as "grew 0.0MB".
+        skip 'ps prints no resident size here', 1
+            unless $rss_before > 0 && $body > 0;
+        my $grew = ($body - $rss_before) / 1024;
+        cmp_ok $grew, '<', 8,
+            sprintf('worker grew %.1fMB across a 16MB download '
+                  . '(a slurp holds the whole file)', $grew);
+    }
 }
 
 # ---- a seeked window with explicit Content-Length, then reuse ---------------

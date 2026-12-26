@@ -3,12 +3,17 @@ use 5.006;
 use strict;
 use warnings;
 use Test::More;
+use FindBin ();
 use Scalar::Util qw(looks_like_number);
 
 BEGIN {
 	use_ok('Log::Munger')               || print "Bail out!\n";
 	use_ok('Log::Munger::LogProcessor') || print "Bail out!\n";
 }
+
+# test the working tree's rule files rather than whatever copy happens to be
+# installed; without this a stale installed share dir shadows the tree
+$ENV{'LOG_MUNGER_RULES_DIR'} = $FindBin::Bin . '/../share' if ( -d $FindBin::Bin . '/../share' );
 
 # ---- the quote-aware kv mechanism in isolation (both quote styles, spaces) ----
 my $c = Log::Munger::LogProcessor->_compile_decompose(

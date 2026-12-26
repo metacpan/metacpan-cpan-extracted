@@ -3,11 +3,10 @@ use 5.012;
 use warnings;
 use Carp qw(confess);
 use Data::Dumper;
-use PerlIO::encoding;
 $Data::Dumper::Sortkeys = 1;
 use FASTX::Seq;
 use File::Basename;
-$FASTX::Reader::VERSION = '1.12.0';
+$FASTX::Reader::VERSION = '1.13.0';
 require Exporter;
 our @ISA = qw(Exporter);
 
@@ -85,7 +84,7 @@ sub new {
            $self->{fh} = $fh;
          } else {
            $self->{decompressor} = $GZIP_BIN;
-	         open  my $fh, '-|', "$GZIP_BIN -dc $self->{filename}" or confess "Error opening gzip file ", $self->{filename}, ": $!\n";
+	         open  my $fh, '-|', $GZIP_BIN, '-dc', $self->{filename} or confess "Error opening gzip file ", $self->{filename}, ": $!\n";
            $self->{fh} = $fh;
          }
       } elsif (-B $self->{filename}) {
@@ -264,9 +263,9 @@ sub getFastqRead {
     chomp($qual);
     # Also control sequence integrity
     if ($seq=~/^[ACGTNacgtn]+$/ and length($seq) == length($qual) ) {
-      my ($name, $comments) = split /\s+/, substr($header, 1);
+      my ($name, $comment) = $header =~ /^@(\S+)(?:\s+)(.+)/ ? ($1, $2) : $header =~ /^@(\S+)/ ? ($1, '') : ('?', '');
       $seq_object->{name} = $name;
-      $seq_object->{comments} = $comments;
+      $seq_object->{comment} = $comment;
       $seq_object->{seq} = $seq;
       $seq_object->{qual} = $qual;
       $self->{counter}++;
@@ -322,7 +321,7 @@ sub getIlluminaRead {
     chomp($qual);
     # Also control sequence integrity
     if ($seq=~/^[ACGTNacgtn]+$/ and length($seq) == length($qual) ) {
-      my ($name, $comments) = split /\s+/, substr($header, 1);
+      my ($name, $comment) = $header =~ /^@(\S+)(?:\s+)(.+)/ ? ($1, $2) : $header =~ /^@(\S+)/ ? ($1, '') : ('?', '');
       #@<instrument>:<run number>:<flowcell ID>:<lane>:<tile>:<x-pos>:<y-pos>:<UMI> <read>:<is filtered>:<control number>:<index>
       my ($instrument, $run, $flowcell, $lane, $tile, $x, $y, $umi) = split /:/, $name;
       my ($read, $filtered, $ctrl, $index1, $index2);
@@ -333,7 +332,7 @@ sub getIlluminaRead {
       }
 
       $seq_object->{name} = $name;
-      $seq_object->{comments} = $comments;
+      $seq_object->{comment} = $comment;
       $seq_object->{seq} = $seq;
       $seq_object->{qual} = $qual;
 
@@ -349,8 +348,9 @@ sub getIlluminaRead {
       $seq_object->{run} = $run;
       $seq_object->{flowcell} = $flowcell;
 
-      if (defined $comments) {
-          ($read, $filtered, $ctrl, $index1, $index2) = split /[:+]/, $comments;
+      if (defined $comment and length($comment)) {
+          my ($barcode) = split /\s+/, $comment;
+          ($read, $filtered, $ctrl, $index1, $index2) = split /[:+]/, $barcode;
           if ( defined $ctrl ) {
             $seq_object->{read} = $read;
             $filtered eq 'N' ? $seq_object->{filtered} = 0 : $seq_object->{filtered} = 1;
@@ -401,11 +401,11 @@ sub getFileFormat {
       require IO::Uncompress::Gunzip;
       $fh = IO::Uncompress::Gunzip->new($filename, MultiStream => 1);
     } else {
-	    open  $fh, '-|', "$self->{GZIP_BIN} -dc $filename" or confess "Error opening gzip file ", $filename, ": $!\n";
+	    open  $fh, '-|', $self->{GZIP_BIN}, '-dc', $filename or confess "Error opening gzip file ", $filename, ": $!\n";
     }
   } else {
     # NOT COMPRESSED
-    open  $fh, '<:encoding(utf8)', "$filename" || confess "Unable to read $filename\n$!\n";
+    open  $fh, '<:encoding(utf8)', $filename or confess "Unable to read $filename\n$!\n";
   }
   my $first = readline($fh);
   if (substr($first, 0,1) eq '>') {
@@ -439,7 +439,7 @@ sub _load_seqs {
         my $r = FASTX::Seq->new(
           -name => $name,
           -seq => $seq,
-          -comment => $s->{comments},
+          -comment => $s->{comment},
           -qual => $s->{qual},
         );
         push(@{$seqs}, $r);
@@ -483,7 +483,7 @@ FASTX::Reader - A simple module to parse FASTA and FASTQ files, supporting compr
 
 =head1 VERSION
 
-version 1.12.0
+version 1.13.0
 
 =head1 SYNOPSIS
 
@@ -611,18 +611,10 @@ This subroutine returns 'fasta', 'fastq' or <undef> for a given filepath (this i
 
 =head1 ACKNOWLEDGEMENTS
 
-=over 4
+This module is a has been inspired by the I<readfq()> subroutine originally written by B<Heng Li>.
+Initially I updated the subroutine to retain comments, and then it gradually became a module.
 
-=item B<Heng Li's readfq()>
-
-This module is a has been inspired by the I<readfq()> subroutine originally written by Heng Li, that I updated
-to retain I<sequence comments>. See: L<readfq repository|https://github.com/telatin/readfq>
-
-=item B<Fabrizio Levorin>
-
-has contributed to the prototyping of this module
-
-=back
+B<Fabrizio Levorin> has contributed to the prototyping of this module, many thanks to him.
 
 =head1 SEE ALSO
 
@@ -630,21 +622,20 @@ has contributed to the prototyping of this module
 
 =item L<BioX::Seq::Stream>
 
-The module I would have used if it was available when I started working on this. The .gz reader implementation comes from this module.
+The module I would have used if it was available when I started working on this. 
+The .gz reader implementation comes from this module. I think it's useful and well written too.
 
 =back
 
-=head1 AUTHOR
+=head1 CITING
 
-Andrea Telatin <andrea@telatin.com>
+If you use this module in your research, please cite:
 
-=head1 COPYRIGHT AND LICENSE
+=over 4
 
-This software is Copyright (c) 2019 by Andrea Telatin.
+=item Telatin A, Fariselli P, Birolo G. I<SeqFu: A Suite of Utilities for the Robust and Reproducible Manipulation of Sequence Files>. Bioengineering 2021, 8, 59. L<https://doi.org/10.3390/bioengineering8050059>
 
-This is free software, licensed under:
-
-  The MIT (X11) License
+=back
 
 =head1 AUTHOR
 

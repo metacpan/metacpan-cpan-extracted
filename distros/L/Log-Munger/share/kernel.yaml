@@ -4,13 +4,14 @@
 #
 # Gates on the syslog PROGRAM field being "kernel". Patterns are anchored (each
 # must match the whole MESSAGE) and first-match wins. Every capture is
-# namespaced with kernel_ .
+# namespaced with kernel_ , bar mac_result, which auditd.yaml shares.
 #
-# NAMING CONVENTION so every var (and its tests) declares its target kernel:
+# NAMING CONVENTION so every message pattern (and its tests) declares its target
+# kernel:
 #   KERNEL_LINUX_*  -> Linux-only message types (OOM, EXT4/XFS, blk I/O, ...)
 #   KERNEL_FBSD_*   -> FreeBSD-only message types (signal-exit, GEOM/ZFS, ...)
-# The vars_tests and the rule-level positive tests are grouped under matching
-# "Linux" / "FreeBSD" headers in the same order.
+# The pieces they are built from or taken apart with have neither. Each rule-level
+# positive test is marked "[Linux]" or "[FreeBSD]" with the pattern it is for.
 #
 # NOTE: netfilter/iptables/ufw firewall lines ("[UFW BLOCK] IN=eth0 SRC=...")
 # ALSO arrive with PROGRAM=kernel and are handled by share/netfilter.yaml. This
@@ -47,10 +48,13 @@ vars_templated:
   # OOM killer (newer format): "Out of memory: Killed process 1234 (mysqld)
   # total-vm:100kB, anon-rss:50kB, file-rss:0kB, shmem-rss:0kB, UID:999
   # pgtables:1kB oom_score_adj:0"
-  KERNEL_LINUX_OOM: '[% KERNEL_PRINTK %]Out of memory: Killed process (?<kernel_oom_pid>[% INT %]) \((?<kernel_oom_process>[% NOTSPACE %])\)(?: total-vm:(?<kernel_oom_total_vm>[^, ]+))?(?:, anon-rss:(?<kernel_oom_anon_rss>[^, ]+))?(?:,? [% GREEDYDATA %])?'
+  #
+  # A process names itself and may use spaces, as in "(Web Content)", here and in
+  # the patterns below that name one.
+  KERNEL_LINUX_OOM: '[% KERNEL_PRINTK %]Out of memory: Killed process (?<kernel_oom_pid>[% INT %]) \((?<kernel_oom_process>.+?)\)(?: total-vm:(?<kernel_oom_total_vm>[^, ]+))?(?:, anon-rss:(?<kernel_oom_anon_rss>[^, ]+))?(?:,? [% GREEDYDATA %])?'
   # OOM killer (older format, no "Out of memory:" prefix): "Killed process 1234
   # (mysqld) total-vm:100kB, anon-rss:50kB, ..."
-  KERNEL_LINUX_OOM_OLD: '[% KERNEL_PRINTK %]Killed process (?<kernel_oom_pid>[% INT %]) \((?<kernel_oom_process>[% NOTSPACE %])\)(?: total-vm:(?<kernel_oom_total_vm>[^, ]+))?(?:, anon-rss:(?<kernel_oom_anon_rss>[^, ]+))?(?:,? [% GREEDYDATA %])?'
+  KERNEL_LINUX_OOM_OLD: '[% KERNEL_PRINTK %]Killed process (?<kernel_oom_pid>[% INT %]) \((?<kernel_oom_process>.+?)\)(?: total-vm:(?<kernel_oom_total_vm>[^, ]+))?(?:, anon-rss:(?<kernel_oom_anon_rss>[^, ]+))?(?:,? [% GREEDYDATA %])?'
   # A bridge port changing STP state:
   #   br-lan: port 10(phy0-ap2) entered disabled state
   #   br0: port 2(veth1a2b3c) entered forwarding state
@@ -75,10 +79,10 @@ vars_templated:
   KERNEL_LINUX_LINK: '[% KERNEL_PRINTK %](?:(?<kernel_driver>[^\s:]+) (?<kernel_bus_id>[% NOTSPACE %]) )?(?<kernel_iface>[^\s:]+): Link is (?<kernel_link_state>Up|Down)(?: - (?<kernel_link_speed>[^/]+)/(?<kernel_link_duplex>[% NOTSPACE %]))?(?: - flow control (?<kernel_link_flow_control>[% GREEDYDATA %]))?'
   # segfault: "php[12345]: segfault at 0 ip 00007f00 sp 00007ffe error 4 in
   # libc-2.31.so[7f00+1c000]"
-  KERNEL_LINUX_SEGV: '[% KERNEL_PRINTK %](?<kernel_segv_comm>[% NOTSPACE %])\[(?<kernel_segv_pid>[% INT %])\]: segfault at (?<kernel_segv_addr>[% NOTSPACE %]) ip (?<kernel_segv_ip>[% NOTSPACE %]) sp (?<kernel_segv_sp>[% NOTSPACE %]) error (?<kernel_segv_error>[% INT %])(?: in [% GREEDYDATA %])?'
+  KERNEL_LINUX_SEGV: '[% KERNEL_PRINTK %](?<kernel_segv_comm>[^\[]+)\[(?<kernel_segv_pid>[% INT %])\]: segfault at (?<kernel_segv_addr>[% NOTSPACE %]) ip (?<kernel_segv_ip>[% NOTSPACE %]) sp (?<kernel_segv_sp>[% NOTSPACE %]) error (?<kernel_segv_error>[% INT %])(?: in [% GREEDYDATA %])?'
   # general protection / traps: "traps: nginx[1234] general protection ip:...
   # sp:... error:0 in ..."
-  KERNEL_LINUX_TRAP: '[% KERNEL_PRINTK %]traps: (?<kernel_trap_comm>[% NOTSPACE %])\[(?<kernel_trap_pid>[% INT %])\] (?<kernel_trap_detail>[% GREEDYDATA %])'
+  KERNEL_LINUX_TRAP: '[% KERNEL_PRINTK %]traps: (?<kernel_trap_comm>[^\[]+)\[(?<kernel_trap_pid>[% INT %])\] (?<kernel_trap_detail>[% GREEDYDATA %])'
   # ext4/ext3/ext2 filesystem error: "EXT4-fs error (device sda1):
   # ext4_find_entry:1234: inode #2: comm ls: reading directory lblock 0"
   KERNEL_LINUX_EXT_FS: '[% KERNEL_PRINTK %](?<kernel_fs>EXT[234]-fs) error \(device (?<kernel_device>[% NOTSPACE %])\): (?<kernel_fs_detail>[% GREEDYDATA %])'
@@ -133,11 +137,13 @@ vars_templated:
   #
   # The wording has drifted across releases: a doubled "TCP: ", a
   # "request_sock_<proto>: " tag, a lowercase "possible", a trailing hint to
-  # check SNMP. 6.x also prints the local address alongside the port as
-  # "[::ffff:192.0.2.1]:80". Everything but the sentence itself is optional,
+  # check SNMP. 6.x also prints the local address alongside the port, as
+  # "192.0.2.1:80" or "[::ffff:192.0.2.1]:80". With SYN cookies off the second
+  # sentence is "Dropping request." and kernel_syn_action is "Dropping" rather
+  # than what was sent. Everything but the sentence itself is optional,
   # since which variant a host emits follows from its kernel version and says
   # nothing about the event.
-  KERNEL_LINUX_SYNFLOOD: '[% KERNEL_PRINTK %](?:TCP: )?(?:request_sock_[A-Za-z0-9_]+: )?(?:TCP: )?[Pp]ossible SYN flooding on port (?:\[(?<kernel_syn_local_addr>[^\]]+)\]:)?(?<kernel_syn_port>[% INT %])\. Sending (?<kernel_syn_action>[% WORD %])\.(?: +[% GREEDYDATA %])?'
+  KERNEL_LINUX_SYNFLOOD: '[% KERNEL_PRINTK %](?:TCP: )?(?:request_sock_[A-Za-z0-9_]+: )?(?:TCP: )?[Pp]ossible SYN flooding on port (?:(?:\[(?<kernel_syn_local_addr>[^\]]+)\]|(?<kernel_syn_local_addr>[% IPv4 %])):)?(?<kernel_syn_port>[% INT %])\. (?:Sending (?<kernel_syn_action>[% WORD %])|(?<kernel_syn_action>Dropping) request)\.(?: +[% GREEDYDATA %])?'
   # "nf_conntrack: nf_conntrack: table full, dropping packet"
   #
   # The connection tracker is out of room and the host has started dropping
@@ -205,11 +211,8 @@ vars_templated:
   KERNEL_FBSD_SWAPKILL: 'pid (?<kernel_pid>[% INT %]) \((?<kernel_comm>[^)]+)\), jid (?<kernel_jid>[% INT %]), uid (?<kernel_uid>[% INT %]), was killed: (?<kernel_kill_reason>[% GREEDYDATA %])'
   # swap allocation failure: "swp_pager_getswapspace(16): failed"
   #
-  # The function is swp_pager_getswapspace, not swap_pager_ -- vm/swap_pager.c
-  # abbreviates the prefix on its internal routines. This read "swap_pager_"
-  # until it was checked against a real log, which no FreeBSD host has ever
-  # emitted, so the pattern could not fire; its test asserted the same wrong
-  # spelling and passed regardless.
+  # The function really is swp_pager_getswapspace and not swap_pager_getswapspace:
+  # vm/swap_pager.c abbreviates the prefix on its internal routines.
   KERNEL_FBSD_SWAPFAIL: 'swp_pager_getswapspace\((?<kernel_swap_count>[% INT %])\): failed(?: [% GREEDYDATA %])?'
   # "swap_pager: out of swap space"
   #
@@ -224,8 +227,10 @@ vars_templated:
   KERNEL_FBSD_LIMIT: 'Limiting (?<kernel_limit_type>[A-Za-z ]+?) response from (?<kernel_limit_from>[% INT %]) to (?<kernel_limit_to>[% INT %]) packets/sec(?: [% GREEDYDATA %])?'
   # listen-queue overflow (SYN-flood signal): "sonewconn: pcb 0xfffff800:
   # Listen queue overflow: 193 already in queue awaiting acceptance (5
-  # occurrences)".
-  KERNEL_FBSD_LISTENQ: 'sonewconn: pcb (?<kernel_listenq_pcb>[% NOTSPACE %]): Listen queue overflow: (?<kernel_listenq_depth>[% INT %]) already in queue awaiting acceptance \((?<kernel_listenq_occurrences>[% INT %]) occurrences?\)(?: [% GREEDYDATA %])?'
+  # occurrences)". FreeBSD 14 and later also name the socket after the pcb, as
+  # "(192.0.2.1:80 (proto 6))" or "(local:/var/run/x.sock)", and the listener's
+  # user, group, and jail after the count unless it is root's.
+  KERNEL_FBSD_LISTENQ: 'sonewconn: pcb (?<kernel_listenq_pcb>[% NOTSPACE %])(?: \((?<kernel_listenq_socket>.*?)\))?: Listen queue overflow: (?<kernel_listenq_depth>[% INT %]) already in queue awaiting acceptance \((?<kernel_listenq_occurrences>[% INT %]) occurrences?\)(?:, euid (?<kernel_listenq_euid>[% INT %]), rgid (?<kernel_listenq_rgid>[% INT %]), jail (?<kernel_listenq_jail>[% NOTSPACE %]))?(?: [% GREEDYDATA %])?'
   # ARP anomaly: "arp: 192.0.2.5 moved from aa:bb:cc:dd:ee:ff to
   # 11:22:33:44:55:66 on em0". (LAN IP -> no geoip.)
   KERNEL_FBSD_ARP: 'arp: (?<kernel_arp_ip>[% IP %]) moved from (?<kernel_arp_from_mac>[% COMMONMAC %]) to (?<kernel_arp_to_mac>[% COMMONMAC %]) on (?<kernel_arp_iface>[% NOTSPACE %])(?: [% GREEDYDATA %])?'
@@ -247,8 +252,9 @@ vars_templated:
   # vdev_guid=456".
   KERNEL_FBSD_ZFS_VDEV: 'ZFS: vdev state changed, pool_guid=(?<kernel_zfs_pool_guid>[% NOTSPACE %]) vdev_guid=(?<kernel_zfs_vdev_guid>[% NOTSPACE %])(?: [% GREEDYDATA %])?'
   # ---- TIER C: routine ops ----
-  # link state change: "em0: link state changed to DOWN" / "... to UP".
-  KERNEL_FBSD_LINK: '(?<kernel_iface>[a-z]+[0-9]+): link state changed to (?<kernel_link_state>[% WORD %])(?: [% GREEDYDATA %])?'
+  # link state change: "em0: link state changed to DOWN" / "... to UP". The name
+  # may be a VLAN's, "em0.100", or whatever the interface was renamed to.
+  KERNEL_FBSD_LINK: '(?<kernel_iface>[A-Za-z][\w.-]*): link state changed to (?<kernel_link_state>[% WORD %])(?: [% GREEDYDATA %])?'
   # USB device arrival and departure (FreeBSD ugen): "ugen0.3: <vendor product>
   # at usbus0", and the same line with a trailing "(disconnected)" when the
   # device goes away.
@@ -286,14 +292,14 @@ vars_templated:
   #   usbhid3: detached
   # kernel_newbus_state is absent on arrival, as kernel_usb_state above.
   # "hidbus3: <HID bus> on usbhid3" / "hkbd0: <Corsair K70> on hidbus1"
-  KERNEL_FBSD_NEWBUS_ATTACH_DESC: '(?<kernel_newbus_device>[a-z][a-z0-9]*[0-9]+): <(?<kernel_newbus_desc>[^>]*)> on (?<kernel_newbus_parent>[% NOTSPACE %])'
+  KERNEL_FBSD_NEWBUS_ATTACH_DESC: '(?<kernel_newbus_device>[a-z][a-z0-9_]*[0-9]+): <(?<kernel_newbus_desc>[^>]*)> on (?<kernel_newbus_parent>[% NOTSPACE %])'
   # "usbhid3 on uhub7" / "kbd2 at hkbd0". The required unit number keeps this
   # from matching prose; listed after CAM_ATTACH, which it resembles.
-  KERNEL_FBSD_NEWBUS_ATTACH: '(?<kernel_newbus_device>[a-z][a-z0-9]*[0-9]+) (?:on|at) (?<kernel_newbus_parent>[% NOTSPACE %])'
+  KERNEL_FBSD_NEWBUS_ATTACH: '(?<kernel_newbus_device>[a-z][a-z0-9_]*[0-9]+) (?:on|at) (?<kernel_newbus_parent>[% NOTSPACE %])'
   # "usbhid3: at uhub7, port 2, addr 80 (disconnected)"
-  KERNEL_FBSD_NEWBUS_GONE: '(?<kernel_newbus_device>[a-z][a-z0-9]*[0-9]+): at (?<kernel_newbus_parent>[^,]+), port (?<kernel_usb_port>[% INT %]), addr (?<kernel_usb_addr>[% INT %]) \((?<kernel_newbus_state>disconnected)\)'
+  KERNEL_FBSD_NEWBUS_GONE: '(?<kernel_newbus_device>[a-z][a-z0-9_]*[0-9]+): at (?<kernel_newbus_parent>[^,]+), port (?<kernel_usb_port>[% INT %]), addr (?<kernel_usb_addr>[% INT %]) \((?<kernel_newbus_state>disconnected)\)'
   # "usbhid3: detached"
-  KERNEL_FBSD_NEWBUS_DETACH: '(?<kernel_newbus_device>[a-z][a-z0-9]*[0-9]+): (?<kernel_newbus_state>detached)'
+  KERNEL_FBSD_NEWBUS_DETACH: '(?<kernel_newbus_device>[a-z][a-z0-9_]*[0-9]+): (?<kernel_newbus_state>detached)'
   # ---- USB stack errors ----
   # "uhub_reattach_port: device problem (USB_ERR_IOERROR), disabling port 2"
   # "usb_alloc_device: set address 83 failed (USB_ERR_IOERROR, ignored)"
@@ -311,7 +317,7 @@ vars_templated:
   # "uhub7: 4 ports with 4 removable, self powered".
   KERNEL_FBSD_USB_ERROR: '(?<kernel_usb_func>u(?:sb|hub)[a-z]*_[a-z0-9_]+): (?<kernel_usb_error_detail>[% GREEDYDATA %])'
   # Lifts USB_ERR_IOERROR / _TIMEOUT / _STALLED out of wherever it landed.
-  KERNEL_USB_ERR_CODE: '[% GREEDYDATA %](?<kernel_usb_error>USB_ERR_[A-Z]+)[% GREEDYDATA %]'
+  KERNEL_USB_ERR_CODE: '[% GREEDYDATA %](?<kernel_usb_error>USB_ERR_[A-Z_]+)[% GREEDYDATA %]'
   # ---- boot-time device probe ----
   # What newbus prints as it walks the tree at boot. Same shape as
   # KERNEL_FBSD_NEWBUS_ATTACH_DESC above but with the bus resources the driver
@@ -321,8 +327,8 @@ vars_templated:
   #   ahci0: <AMD 300 Series AHCI SATA controller> mem 0xfd580000-0xfd59ffff irq 33 at device 0.1 on pci1
   #   hdacc0: <NVIDIA (0x0093) HDA CODEC> at cad 0 on hdac0
   #
-  # The resource clause is matched lazily so it stops at the last " on ", which
-  # is the one naming the parent.
+  # The parent is a single word and ends the line, so the " on " taken is the last
+  # one, however many the resource clause has in it.
   KERNEL_FBSD_PROBE_ATTACH: '(?<kernel_newbus_device>[a-z][a-z0-9_]*[0-9]+): <(?<kernel_newbus_desc>[^>]*)> (?<kernel_newbus_resources>[% GREEDYDATA %]?) ?on (?<kernel_newbus_parent>[% NOTSPACE %])'
   # "da0: <ATA ST4000DM000-1F21 CC54> Fixed Direct Access SPC-4 SCSI device"
   # "da11: <General UDisk 5.00> Removable Direct Access SCSI-2 device"
@@ -1034,6 +1040,8 @@ convert:
   kernel_limit_to: int
   kernel_listenq_depth: int
   kernel_listenq_occurrences: int
+  kernel_listenq_euid: int
+  kernel_listenq_rgid: int
   kernel_geom_error: int
   kernel_trap_num: int
   # The CAM address a peripheral attached at.
@@ -1061,10 +1069,6 @@ convert:
   kernel_audio_index: int
   kernel_audio_rate: int
   kernel_audio_channels: int
-# Break the quoted apparmor key=value tail into individual kernel_apparmor_*
-# fields. Values are double-quoted, so the split is quote-aware and strips
-# them. The pattern captures the mode ("DENIED") separately as
-# kernel_apparmor_mode; operation, profile, name and comm map 1:1 here.
 decompose:
   # Pull the USB_ERR_* code out of whichever position the message put it in.
   # The one phrasing that carries no code leaves the detail untouched.
@@ -1084,6 +1088,10 @@ decompose:
       - input: 'could not allocate new device'
         result:
           kernel_usb_error_detail: 'could not allocate new device'
+  # Break the quoted apparmor key=value tail into individual kernel_apparmor_*
+  # fields. Values are double-quoted, so the split is quote-aware and strips
+  # them. The pattern captures the mode ("DENIED") separately as
+  # kernel_apparmor_mode; operation, profile, name and comm map 1:1 here.
   - field: kernel_apparmor_kv
     type: kv
     quoted: true
@@ -1162,13 +1170,13 @@ rules:
       - KERNEL_FBSD_UGEN
       - KERNEL_FBSD_CAM_ATTACH
       - KERNEL_FBSD_LINK
-      # newbus after CAM_ATTACH and LINK, both of which it would otherwise
-      # shadow; GONE and DETACH before the two attach forms
+      # newbus: a device going away, then the attach forms
       - KERNEL_FBSD_NEWBUS_GONE
       - KERNEL_FBSD_NEWBUS_DETACH
       - KERNEL_FBSD_NEWBUS_ATTACH_DESC
-      # the probe form last of the attach patterns: it is the same shape with a
-      # resource clause, so the plainer one gets first refusal
+      # after ATTACH_DESC: it is the same shape with a resource clause that may be
+      # empty, so it would take those lines too, and the plainer one gets first
+      # refusal
       - KERNEL_FBSD_PROBE_ATTACH
       - KERNEL_FBSD_NEWBUS_ATTACH
       # ---- boot probe detail, all keyed on a peripheral name ----
@@ -1194,6 +1202,63 @@ rules:
       - KERNEL_FBSD_FATAL_TRAP
     tests:
       positive:
+        - string: 'TCP: request_sock_TCP: Possible SYN flooding on port 192.0.2.1:80. Sending cookies.'
+          numeric:
+            - kernel_syn_port
+          program: 'kernel'
+          result:
+            kernel_syn_action: 'cookies'
+            kernel_syn_local_addr: '192.0.2.1'
+            kernel_syn_port: '80'
+        - string: 'TCP: request_sock_TCP: Possible SYN flooding on port [2001:db8::1]:80. Dropping request.'
+          numeric:
+            - kernel_syn_port
+          program: 'kernel'
+          result:
+            kernel_syn_action: 'Dropping'
+            kernel_syn_local_addr: '2001:db8::1'
+            kernel_syn_port: '80'
+        - string: 'sonewconn: pcb 0xfffff80012345678 (192.0.2.1:80 (proto 6)): Listen queue overflow: 193 already in queue awaiting acceptance (5 occurrences), euid 80, rgid 80, jail 0'
+          numeric:
+            - kernel_listenq_depth
+            - kernel_listenq_euid
+            - kernel_listenq_occurrences
+            - kernel_listenq_rgid
+          program: 'kernel'
+          result:
+            kernel_listenq_depth: '193'
+            kernel_listenq_euid: '80'
+            kernel_listenq_jail: '0'
+            kernel_listenq_occurrences: '5'
+            kernel_listenq_pcb: '0xfffff80012345678'
+            kernel_listenq_rgid: '80'
+            kernel_listenq_socket: '192.0.2.1:80 (proto 6)'
+        - string: 'sonewconn: pcb 0xfffff80012345678 (local:/var/run/x.sock): Listen queue overflow: 2 already in queue awaiting acceptance (1 occurrences)'
+          numeric:
+            - kernel_listenq_depth
+            - kernel_listenq_occurrences
+          program: 'kernel'
+          result:
+            kernel_listenq_depth: '2'
+            kernel_listenq_occurrences: '1'
+            kernel_listenq_pcb: '0xfffff80012345678'
+            kernel_listenq_socket: 'local:/var/run/x.sock'
+        - string: 'em0.100: link state changed to UP'
+          program: 'kernel'
+          result:
+            kernel_iface: 'em0.100'
+            kernel_link_state: 'UP'
+        - string: 'acpi_acad0: detached'
+          program: 'kernel'
+          result:
+            kernel_newbus_device: 'acpi_acad0'
+            kernel_newbus_state: 'detached'
+        - string: 'hid_kbd0: <Example keyboard> on hidbus1'
+          program: 'kernel'
+          result:
+            kernel_newbus_desc: 'Example keyboard'
+            kernel_newbus_device: 'hid_kbd0'
+            kernel_newbus_parent: 'hidbus1'
         # -- Linux message types --
         # [Linux] KERNEL_LINUX_OOM
         - string: 'Out of memory: Killed process 1234 (mysqld) total-vm:100kB, anon-rss:50kB, file-rss:0kB, shmem-rss:0kB, UID:999 pgtables:1kB oom_score_adj:0'
@@ -1359,10 +1424,9 @@ rules:
             kernel_martian_src_ip: '10.0.0.1'
             kernel_martian_iface: 'eth0'
         # [Linux] KERNEL_LINUX_LL_HEADER, the continuation line of the martian
-        # above. Only raw captures are asserted here: splitting the header into
-        # its two MACs is decompose's job and rewriting them into colon form is
-        # convert's, and neither has run at this point. The decompose test
-        # above covers the split, and t/rule_gaps.t covers the pair end to end.
+        # above. result has the header as it was logged. enriched has it once
+        # decompose has split it into its two MACs and convert has rewritten
+        # those into colon form.
         - string: 'll header: 00000000: ff ff ff ff ff ff c4 d8 d5 3b 8c 4b 08 00'
           enriched:
             kernel_ll_dst_mac: 'ff:ff:ff:ff:ff:ff'
@@ -1683,6 +1747,49 @@ rules:
             kernel_audit_serial: '97'
             kernel_audit_type: '1502'
             mac_result: 'allowed'
+        # process names with a space in them
+        - string: 'Out of memory: Killed process 1234 (Web Content) total-vm:100kB, anon-rss:50kB, file-rss:0kB'
+          enriched:
+            kernel_oom_anon_rss: '50kB'
+            kernel_oom_pid: '1234'
+            kernel_oom_process: 'Web Content'
+            kernel_oom_total_vm: '100kB'
+          numeric:
+            - kernel_oom_pid
+          program: 'kernel'
+          result:
+            kernel_oom_anon_rss: '50kB'
+            kernel_oom_pid: '1234'
+            kernel_oom_process: 'Web Content'
+            kernel_oom_total_vm: '100kB'
+        - string: 'Web Content[12345]: segfault at 0 ip 00007f00 sp 00007ffe error 4 in libxul.so[7f00+1c000]'
+          enriched:
+            kernel_segv_addr: '0'
+            kernel_segv_comm: 'Web Content'
+            kernel_segv_error: '4'
+            kernel_segv_ip: '00007f00'
+            kernel_segv_pid: '12345'
+            kernel_segv_sp: '00007ffe'
+          numeric:
+            - kernel_segv_pid
+          program: 'kernel'
+          result:
+            kernel_segv_addr: '0'
+            kernel_segv_comm: 'Web Content'
+            kernel_segv_error: '4'
+            kernel_segv_ip: '00007f00'
+            kernel_segv_pid: '12345'
+            kernel_segv_sp: '00007ffe'
+        # a USB error code of more than one word
+        - string: 'usbd_req_re_enumerate: addr=80, set address failed, USB_ERR_SHORT_XFER'
+          enriched:
+            kernel_usb_error: 'USB_ERR_SHORT_XFER'
+            kernel_usb_error_detail: 'addr=80, set address failed, USB_ERR_SHORT_XFER'
+            kernel_usb_func: 'usbd_req_re_enumerate'
+          program: 'kernel'
+          result:
+            kernel_usb_error_detail: 'addr=80, set address failed, USB_ERR_SHORT_XFER'
+            kernel_usb_func: 'usbd_req_re_enumerate'
       negative:
         - 'this is not a kernel line at all'
         - '[UFW BLOCK] IN=eth0 OUT= MAC=00:11:22:33:44:55 SRC=203.0.113.7 DST=192.0.2.1 LEN=60 TOS=0x00 PREC=0x00 TTL=54 ID=1234 DF PROTO=TCP SPT=44444 DPT=22 WINDOW=1024 RES=0x00 SYN URGP=0'

@@ -32,6 +32,9 @@ Class::XSAccessor - Generate fast XS accessors without runtime compilation
         has_foo => 'foo',
         has_bar => 'bar',
       },
+      clearers => {
+        clear_foo => 'foo',
+      },
       lvalue_accessors => { # see below
         baz => 'baz', # ...
       },
@@ -59,7 +62,9 @@ As of version 1.05, some alternative syntax forms are available:
 Class::XSAccessor implements fast read, write and read/write accessors in XS.
 Additionally, it can provide predicates such as `has_foo()` for testing
 whether the attribute `foo` exists in the object (which is different from
-"is defined within the object").
+"is defined within the object"), `clearers` (`delete $self->{$key}`),
+`weak_ref` weakening on stored references, and lazy `default` / `builder`
+initialization for `getters` and `accessors`.
 It only works with objects that are implemented as ordinary hashes.
 [Class::XSAccessor::Array](https://metacpan.org/pod/Class%3A%3AXSAccessor%3A%3AArray) implements the same interface for objects
 that use arrays for their internal representation.

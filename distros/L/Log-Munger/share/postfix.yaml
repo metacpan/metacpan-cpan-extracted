@@ -47,17 +47,43 @@ vars_templated:
   POSTFIX_BOUNCE_NOTIFICATION: |
     (?<postfix_queueid>[% POSTFIX_QUEUEID %]): sender (non-delivery|delivery status|delay) notification: (?<postfix_bounce_queueid>[% POSTFIX_QUEUEID %])
   POSTFIX_CLEANUP: |
-    [% POSTFIX_CLEANUP_MESSAGEID %]|[% POSTFIX_CLEANUP_MILTER %]|[% POSTFIX_CLEANUP_PREPEND %]|[% POSTFIX_REMOVED %]|[% POSTFIX_COMPAT %]|[% POSTFIX_WARNING %]|[% POSTFIX_KEYVALUE %]
+    [% POSTFIX_CLEANUP_MESSAGEID %]|[% POSTFIX_CLEANUP_MILTER %]|[% POSTFIX_CLEANUP_PREPEND %]|[% POSTFIX_CLEANUP_PREPEND_UNTRUSTED %]|[% POSTFIX_REMOVED %]|[% POSTFIX_COMPAT %]|[% POSTFIX_WARNING %]|[% POSTFIX_KEYVALUE %]
+  # "3F8B2A9C1D5E: message-id=<20260715.deadbeef@x.com>"
+  # "3F8B2A9C1D5E: resent-message-id=<20260715.deadbeef@x.com>"
+  #
+  # The header is the sender's and is logged as it came, so it is taken whole
+  # here whatever is in it. Left to POSTFIX_KEYVALUE, one holding a
+  # " client=evil.example[8.8.8.8]" would be split up and the address looked up.
   POSTFIX_CLEANUP_MESSAGEID: |
-    (?<postfix_queueid>[% POSTFIX_QUEUEID %]): message-id=<?(?<postfix_message_id>[% GREEDYDATA_NO_BRACKET %])>?
+    (?<postfix_queueid>[% POSTFIX_QUEUEID %]): (?:message-id=(?:<?(?<postfix_message_id>[% GREEDYDATA_NO_BRACKET %])>?|(?<postfix_message_id>[% GREEDYDATA %]))|resent-message-id=(?:<?(?<postfix_resent_message_id>[% GREEDYDATA_NO_BRACKET %])>?|(?<postfix_resent_message_id>[% GREEDYDATA %])))
+  # "3F8B2A9C1D5E: milter-reject: END-OF-MESSAGE from mail.example.com[192.0.2.5]: 5.7.1 Command rejected; from=<a@b> ..."
+  #
+  # The client, where there is one, is read by the lookahead and stays in
+  # postfix_milter_message as well. Nothing of the sender's comes before it.
   POSTFIX_CLEANUP_MILTER: |
-    (?<postfix_queueid>[% POSTFIX_QUEUEID %]): milter-(?<postfix_milter_result>[% POSTFIX_ACTION %]): (?<postfix_milter_message>[% GREEDYDATA %]); (?<postfix_keyvalue_data>[% GREEDYDATA_NO_COLON %])(: (?<postfix_milter_data>[% GREEDYDATA %]))?
+    (?<postfix_queueid>[% POSTFIX_QUEUEID %]): milter-(?<postfix_milter_result>[% POSTFIX_ACTION %]): (?:(?=[A-Z-]+ from [% POSTFIX_CLIENT_INFO %]: )|)(?:(?<postfix_milter_message>.*?); (?<postfix_keyvalue_data>(?:from=<|to=<|proto=).*?)(: (?<postfix_milter_data>[% GREEDYDATA %]))?|(?<postfix_milter_message>.*?); (?<postfix_milter_data>[% GREEDYDATA %]))
+  # The trigger is a header or body line the sender wrote and the envelope after
+  # the client is the sender's too, so " from <client>; " may be there only once.
+  # POSTFIX_CLEANUP_PREPEND_UNTRUSTED takes a line with more.
   POSTFIX_CLEANUP_PREPEND: |
-    (?<postfix_queueid>[% POSTFIX_QUEUEID %]): prepend: (?<postfix_prepend_type>[% POSTFIX_CLEANUP_PREPEND_TYPE %]) (?<postfix_prepend_trigger>[% GREEDYDATA %]) from [% POSTFIX_CLIENT_INFO %]; (?<postfix_keyvalue_data>[% GREEDYDATA_NO_COLON %]): (?<postfix_prepend_value>[% GREEDYDATA %])
+    (?<postfix_queueid>[% POSTFIX_QUEUEID %]): prepend: (?!.* from \S*\[\S+\](?::\d+)?; .* from \S*\[\S+\](?::\d+)?; )(?<postfix_prepend_type>[% POSTFIX_CLEANUP_PREPEND_TYPE %]) (?<postfix_prepend_trigger>[% GREEDYDATA %]) from [% POSTFIX_CLIENT_INFO %]; (?<postfix_keyvalue_data>[% GREEDYDATA_NO_COLON %]): (?<postfix_prepend_value>[% GREEDYDATA %])
+  POSTFIX_CLEANUP_PREPEND_UNTRUSTED: |
+    (?<postfix_queueid>[% POSTFIX_QUEUEID %]): (?<postfix_message>prepend: [% GREEDYDATA %])
+  # "unknown[192.0.2.5]" / "mail.example.com[192.0.2.5]:26"
+  #
+  # The name comes from the client's reverse DNS and may hold an underscore, which
+  # HOSTNAME does not allow. Holding it to that let whoever controls the PTR
+  # record keep the address out of every line about them.
   POSTFIX_CLIENT_INFO: |
-    (?<postfix_client_hostname>[% HOSTNAME %])?\[(?<postfix_client_ip>[% IP %])\](:(?<postfix_client_port>[% INT %]))?
+    (?<postfix_client_hostname>[\w.-]+)?\[(?<postfix_client_ip>[% IP %])\](:(?<postfix_client_port>[% INT %]))?
+  # "ehlo=1 mail=1 rcpt=0/1 data=0/1 quit=1 commands=3/5"
+  #
+  # How many of each command a session used, as accepted/total where some were
+  # refused. Each is looked for on its own, so neither the order they come in nor
+  # one not listed here costs the rest. "unknown" is postfix's own word for a
+  # command it does not have.
   POSTFIX_COMMAND_COUNTER_DATA: |
-    (helo=((?<postfix_cmd_helo_accepted>[% INT %])/)?(?<postfix_cmd_helo>[% INT %]) )?(ehlo=((?<postfix_cmd_ehlo_accepted>[% INT %])/)?(?<postfix_cmd_ehlo>[% INT %]) )?(starttls=((?<postfix_cmd_starttls_accepted>[% INT %])/)?(?<postfix_cmd_starttls>[% INT %]) )?(auth=((?<postfix_cmd_auth_accepted>[% INT %])/)?(?<postfix_cmd_auth>[% INT %]) )?(mail=((?<postfix_cmd_mail_accepted>[% INT %])/)?(?<postfix_cmd_mail>[% INT %]) )?(rcpt=((?<postfix_cmd_rcpt_accepted>[% INT %])/)?(?<postfix_cmd_rcpt>[% INT %]) )?(data=((?<postfix_cmd_data_accepted>[% INT %])/)?(?<postfix_cmd_data>[% INT %]) )?(rset=((?<postfix_cmd_rset_accepted>[% INT %])/)?(?<postfix_cmd_rset>[% INT %]) )?(quit=((?<postfix_cmd_quit_accepted>[% INT %])/)?(?<postfix_cmd_quit>[% INT %]) )?(unknown=((?<postfix_cmd_unknown_accepted>[% INT %])/)?(?<postfix_cmd_unknown>[% INT %]) )?commands=((?<postfix_cmd_count_accepted>[% INT %])/)?(?<postfix_cmd_count>[% INT %])
+    (?:(?=(?:.* )?helo=(?:(?<postfix_cmd_helo_accepted>[% INT %])/)?(?<postfix_cmd_helo>[% INT %])(?: |$)))?(?:(?=(?:.* )?ehlo=(?:(?<postfix_cmd_ehlo_accepted>[% INT %])/)?(?<postfix_cmd_ehlo>[% INT %])(?: |$)))?(?:(?=(?:.* )?starttls=(?:(?<postfix_cmd_starttls_accepted>[% INT %])/)?(?<postfix_cmd_starttls>[% INT %])(?: |$)))?(?:(?=(?:.* )?auth=(?:(?<postfix_cmd_auth_accepted>[% INT %])/)?(?<postfix_cmd_auth>[% INT %])(?: |$)))?(?:(?=(?:.* )?mail=(?:(?<postfix_cmd_mail_accepted>[% INT %])/)?(?<postfix_cmd_mail>[% INT %])(?: |$)))?(?:(?=(?:.* )?rcpt=(?:(?<postfix_cmd_rcpt_accepted>[% INT %])/)?(?<postfix_cmd_rcpt>[% INT %])(?: |$)))?(?:(?=(?:.* )?data=(?:(?<postfix_cmd_data_accepted>[% INT %])/)?(?<postfix_cmd_data>[% INT %])(?: |$)))?(?:(?=(?:.* )?bdat=(?:(?<postfix_cmd_bdat_accepted>[% INT %])/)?(?<postfix_cmd_bdat>[% INT %])(?: |$)))?(?:(?=(?:.* )?rset=(?:(?<postfix_cmd_rset_accepted>[% INT %])/)?(?<postfix_cmd_rset>[% INT %])(?: |$)))?(?:(?=(?:.* )?noop=(?:(?<postfix_cmd_noop_accepted>[% INT %])/)?(?<postfix_cmd_noop>[% INT %])(?: |$)))?(?:(?=(?:.* )?vrfy=(?:(?<postfix_cmd_vrfy_accepted>[% INT %])/)?(?<postfix_cmd_vrfy>[% INT %])(?: |$)))?(?:(?=(?:.* )?expn=(?:(?<postfix_cmd_expn_accepted>[% INT %])/)?(?<postfix_cmd_expn>[% INT %])(?: |$)))?(?:(?=(?:.* )?etrn=(?:(?<postfix_cmd_etrn_accepted>[% INT %])/)?(?<postfix_cmd_etrn>[% INT %])(?: |$)))?(?:(?=(?:.* )?help=(?:(?<postfix_cmd_help_accepted>[% INT %])/)?(?<postfix_cmd_help>[% INT %])(?: |$)))?(?:(?=(?:.* )?xclient=(?:(?<postfix_cmd_xclient_accepted>[% INT %])/)?(?<postfix_cmd_xclient>[% INT %])(?: |$)))?(?:(?=(?:.* )?xforward=(?:(?<postfix_cmd_xforward_accepted>[% INT %])/)?(?<postfix_cmd_xforward>[% INT %])(?: |$)))?(?:(?=(?:.* )?quit=(?:(?<postfix_cmd_quit_accepted>[% INT %])/)?(?<postfix_cmd_quit>[% INT %])(?: |$)))?(?:(?=(?:.* )?unknown=(?:(?<postfix_cmd_unknown_accepted>[% INT %])/)?(?<postfix_cmd_unknown>[% INT %])(?: |$)))?(?:[a-z]+=[0-9/]+ )*commands=(?:(?<postfix_cmd_count_accepted>[% INT %])/)?(?<postfix_cmd_count>[% INT %])
   POSTFIX_DELAYS: |
     (?<postfix_delay_before_qmgr>[% NUMBER %])/(?<postfix_delay_in_qmgr>[% NUMBER %])/(?<postfix_delay_conn_setup>[% NUMBER %])/(?<postfix_delay_transmission>[% NUMBER %])
   # The compatibility_level nag. A daemon left on an older compatibility level
@@ -75,25 +101,78 @@ vars_templated:
     (?<postfix_compat_message>(Postfix is using backwards-compatible default settings|To disable backwards compatibility use [% GREEDYDATA %]|See [% GREEDYDATA %] for details))
   POSTFIX_COMPAT_SETTING: |
     ((?<postfix_queueid>[% POSTFIX_QUEUEID %]): )?using backwards-compatible default setting (?<postfix_compat_setting>[\w-]+)=(?<postfix_compat_value>[% GREEDYDATA %])
+  # What stands between the recipient and the verdict of a delivery line, all of
+  # it postfix's own. In
+  #
+  #   to=<u@x.com>, relay=mx.x.com[198.51.100.2]:25, delay=1.2, dsn=2.0.0, status=sent (250 ok)
+  #
+  # that is everything from the ">" to "status=".
+  #
+  # The recipient is the sender's, quoted local part and all, and the text after
+  # the status quotes whatever the far server said. Either can hold a
+  # "status=sent (" or a whole copy of this, so a delivery line may hold only one
+  # of them. That is what makes the relay and the status postfix's.
+  POSTFIX_DELIVERY_END: |
+    >, relay=[^,\s]+(?:, [a-z_]+=[^,\s]+)*,? status=
+  POSTFIX_DELIVERY_DATA: |
+    to=<(?:(?![% POSTFIX_DELIVERY_END %]).)*>, relay=[^,\s]+(?:, [a-z_]+=[^,\s]+)*
+  # A delivery line with more than one, or in some other shape. The text is kept
+  # and neither a relay nor a status is taken from it.
+  POSTFIX_DELIVERY_UNTRUSTED: |
+    (?<postfix_queueid>[% POSTFIX_QUEUEID %]): (?<postfix_message>to=<[% GREEDYDATA %])
   POSTFIX_DISCARD: |
-    [% POSTFIX_DISCARD_ANY %]|[% POSTFIX_WARNING %]
+    [% POSTFIX_DISCARD_ANY %]|[% POSTFIX_DELIVERY_UNTRUSTED %]|[% POSTFIX_WARNING %]
   POSTFIX_DISCARD_ANY: |
-    (?<postfix_queueid>[% POSTFIX_QUEUEID %]): (?<postfix_keyvalue_data>[% POSTFIX_KEYVALUE_DATA %]) status=(?<postfix_status>[% STATUS_WORD %]) [% GREEDYDATA %]
+    (?<postfix_queueid>[% POSTFIX_QUEUEID %]): (?<postfix_keyvalue_data>[% POSTFIX_DELIVERY_DATA %],?) status=(?<postfix_status>[% STATUS_WORD %]) (?!.*[% POSTFIX_DELIVERY_END %])[% GREEDYDATA %]
   POSTFIX_DNSBLOG: |
     [% POSTFIX_DNSBLOG_LISTING %]|[% POSTFIX_WARNING %]
   POSTFIX_DNSBLOG_LISTING: |
     addr (?<postfix_client_ip>[% IP %]) listed by domain (?<postfix_dnsbl_domain>[% HOSTNAME %]) as (?<postfix_dnsbl_result>[% IP %])
   POSTFIX_DNSBL_MESSAGE: |
     Service unavailable; .* \[(?<postfix_status_data>[% GREEDYDATA %])\] (?<postfix_status_message>[% GREEDYDATA %]);
+  # The envelope smtpd and cleanup put on the end of a line about a message:
+  #   from=<a@b> to=<c@d> proto=ESMTP helo=<x>
+  # A stage that has no sender or recipient yet leaves those off.
+  POSTFIX_ENVELOPE_DATA: |
+    (?:from=<|to=<|proto=)[% GREEDYDATA %]
   POSTFIX_ERROR: |
-    [% POSTFIX_ERROR_ANY %]|[% POSTFIX_WARNING %]
+    [% POSTFIX_ERROR_ANY %]|[% POSTFIX_DELIVERY_UNTRUSTED %]|[% POSTFIX_WARNING %]
   POSTFIX_ERROR_ANY: |
-    (?<postfix_queueid>[% POSTFIX_QUEUEID %]): (?<postfix_keyvalue_data>[% POSTFIX_KEYVALUE_DATA %]), status=(?<postfix_status>[% STATUS_WORD %]) \((?<postfix_error_response>[% GREEDYDATA %])\)
+    (?<postfix_queueid>[% POSTFIX_QUEUEID %]): (?<postfix_keyvalue_data>[% POSTFIX_DELIVERY_DATA %]), status=(?<postfix_status>[% STATUS_WORD %]) (?!.*[% POSTFIX_DELIVERY_END %])\((?<postfix_error_response>[% GREEDYDATA %])\)
   POSTFIX_KEYVALUE: |
     (?<postfix_queueid>[% POSTFIX_QUEUEID %]): (?<postfix_keyvalue_data>[% POSTFIX_KEYVALUE_DATA %])
+  # The decomposes below read postfix_keyvalue_data with these, one per kind of
+  # line, before the generic kv split is let near it.
+  #
+  # A value holding an address or a name is the client's to write and may hold
+  # spaces. Split on spaces, a sender of <"x client_ip=8.8.8.8 "@b.com> yields a
+  # postfix_client_ip nobody connected from. So each of these reads the keys in
+  # postfix's own order, with the client's values between fixed delimiters, and
+  # the source is removed so that nothing is left to split.
+  #
+  # to=<..>, orig_to=<..>, relay=.., delay=.., delays=.., dsn=..
+  # The last ">, relay=" is postfix's, as only its own keys come after it. Those
+  # are handed on as postfix_kv_tail.
+  POSTFIX_KV_DELIVERY: |
+    to=<(?:(?<postfix_to>.*?)>, orig_to=<(?<postfix_orig_to>.*)|(?<postfix_to>.*))>, relay=(?<postfix_relay>[^,\s]+)(?:, (?<postfix_kv_tail>[a-z_]+=[^,\s]+(?:, [a-z_]+=[^,\s]+)*))?,?
+  # client=.., orig_queue_id=.., orig_client=.., sasl_method=.., sasl_username=.., sasl_sender=..
+  POSTFIX_KV_CLIENT: |
+    client=(?<postfix_client>[^,\s]+)(?:, orig_queue_id=(?<postfix_orig_queue_id>[^,\s]+))?(?:, orig_client=(?<postfix_orig_client>[^,\s]+))?(?:, sasl_method=(?<postfix_sasl_method>[^,\s]+))?(?:, sasl_username=(?<postfix_sasl_username>.*?))?(?:, sasl_sender=(?<postfix_sasl_sender>.*))?
+  # from=<..>, size=.., nrcpt=..                 qmgr
+  # uid=.. from=<..>                             pickup
+  # from=<..> to=<..> proto=.. helo=<..>         smtpd and cleanup
+  #
+  # Some versions put a comma between the last four. With no HELO given, helo=
+  # may be left with nothing after it.
+  POSTFIX_KV_ENVELOPE: |
+    (?:from=<(?<postfix_from>.*)>, size=(?<postfix_size>\d+), nrcpt=(?<postfix_nrcpt>\d+)|uid=(?<postfix_uid>\d+) from=<(?<postfix_from>.*)>|(?:from=<(?<postfix_from>.*?)>,? (?:to=<(?<postfix_to>.*?)>,? )?)?proto=(?<postfix_proto>[^\s,]+)(?:,? helo=(?:<(?<postfix_helo>.*)>|(?<postfix_helo>[^\s<>]*)))?|from=<(?<postfix_from>.*?)>,? to=<(?<postfix_to>.*)>|from=<(?<postfix_from>.*)>)
+  # Anything else with a value of the client's in it, such as one syslog cut
+  # short. A client= that opens it is still postfix's; the rest is kept as text.
+  POSTFIX_KV_UNTRUSTED: |
+    (?:client=(?<postfix_client>[^,\s]+), )?(?<postfix_unparsed>.*(?:from=<|to=<|helo=<|sasl_username=|sasl_sender=).*)
   POSTFIX_LMTP: "[% POSTFIX_SMTP %]\n"
   POSTFIX_LOCAL: |
-    [% POSTFIX_COMPAT %]|[% POSTFIX_KEYVALUE %]|[% POSTFIX_WARNING %]
+    [% POSTFIX_COMPAT %]|[% POSTFIX_SMTP_DELIVERY %]|[% POSTFIX_DELIVERY_UNTRUSTED %]|[% POSTFIX_KEYVALUE %]|[% POSTFIX_WARNING %]
   POSTFIX_MASTER: |
     [% POSTFIX_MASTER_START %]|[% POSTFIX_MASTER_EXIT %]|[% POSTFIX_COMPAT %]|[% POSTFIX_WARNING %]
   POSTFIX_MASTER_EXIT: |
@@ -101,13 +180,13 @@ vars_templated:
   POSTFIX_MASTER_START: |
     (daemon started|reload) -- version (?<postfix_version>[% DATA %]), configuration (?<postfix_config_path>[% PATH %])
   POSTFIX_ORIG_CLIENT_INFO: |
-    (?<postfix_orig_client_hostname>[% HOSTNAME %])?\[(?<postfix_orig_client_ip>[% IP %])\](:(?<postfix_orig_client_port>[% INT %]))?
+    (?<postfix_orig_client_hostname>[\w.-]+)?\[(?<postfix_orig_client_ip>[% IP %])\](:(?<postfix_orig_client_port>[% INT %]))?
   POSTFIX_PICKUP: |
     [% POSTFIX_KEYVALUE %]|[% POSTFIX_WARNING %]
   POSTFIX_PIPE: |
-    [% POSTFIX_PIPE_ANY %]|[% POSTFIX_WARNING %]
+    [% POSTFIX_PIPE_ANY %]|[% POSTFIX_DELIVERY_UNTRUSTED %]|[% POSTFIX_WARNING %]
   POSTFIX_PIPE_ANY: |
-    (?<postfix_queueid>[% POSTFIX_QUEUEID %]): (?<postfix_keyvalue_data>[% POSTFIX_KEYVALUE_DATA %]), status=(?<postfix_status>[% STATUS_WORD %]) \((?<postfix_pipe_response>[% GREEDYDATA %])\)
+    (?<postfix_queueid>[% POSTFIX_QUEUEID %]): (?<postfix_keyvalue_data>[% POSTFIX_DELIVERY_DATA %]), status=(?<postfix_status>[% STATUS_WORD %]) (?!.*[% POSTFIX_DELIVERY_END %])\((?<postfix_pipe_response>[% GREEDYDATA %])\)
   POSTFIX_POSTDROP: "[% POSTFIX_WARNING %]\n"
   POSTFIX_POSTSCREEN: |
     [% POSTFIX_PS_CONNECT %]|[% POSTFIX_PS_ACCESS %]|[% POSTFIX_PS_NOQUEUE %]|[% POSTFIX_PS_TOOBUSY %]|[% POSTFIX_PS_CACHE %]|[% POSTFIX_PS_DNSBL %]|[% POSTFIX_PS_VIOLATIONS %]|[% POSTFIX_WARNING %]
@@ -128,14 +207,18 @@ vars_templated:
   POSTFIX_PS_DNSBL: |
     (?<postfix_postscreen_violation>[% POSTFIX_PS_VIOLATION %]) rank (?<postfix_postscreen_dnsbl_rank>[% INT %]) for [% POSTFIX_CLIENT_INFO %]
   POSTFIX_PS_NOQUEUE: "[% POSTFIX_SMTPD_NOQUEUE %]\n"
+  # "reject: connect from [192.0.2.5]:49152: all screening ports busy"
+  #
+  # The one postscreen logs with no NOQUEUE in front. The others that turn a client
+  # away for want of room have it, and are POSTFIX_PS_NOQUEUE's.
   POSTFIX_PS_TOOBUSY: |
-    NOQUEUE: reject: CONNECT from [% POSTFIX_CLIENT_INFO %]: (?<postfix_postscreen_toobusy_data>[% GREEDYDATA %])
+    reject: connect from [% POSTFIX_CLIENT_INFO %]: (?<postfix_postscreen_toobusy_data>[% GREEDYDATA %])
   POSTFIX_PS_VIOLATIONS: |
     (?<postfix_postscreen_violation>[% POSTFIX_PS_VIOLATION %])( [% INT %])?( after (?<postfix_postscreen_violation_time>[% NUMBER %]))? from [% POSTFIX_CLIENT_INFO %](( after (?<postfix_smtp_stage>[% POSTFIX_SMTP_STAGE %]))?(: (?<postfix_postscreen_data>[% GREEDYDATA %]))?| in tests (after|before) SMTP handshake)
   POSTFIX_QMGR: |
     [% POSTFIX_REMOVED %]|[% POSTFIX_QMGR_ACTIVE %]|[% POSTFIX_QMGR_EXPIRED %]|[% POSTFIX_COMPAT %]|[% POSTFIX_WARNING %]
   POSTFIX_QMGR_ACTIVE: |
-    (?<postfix_queueid>[% POSTFIX_QUEUEID %]): (?<postfix_keyvalue_data>[% POSTFIX_KEYVALUE_DATA %]) \(queue active\)
+    (?<postfix_queueid>[% POSTFIX_QUEUEID %]): (?<postfix_keyvalue_data>[% POSTFIX_ENVELOPE_DATA %]) \(queue active\)
   POSTFIX_QMGR_EXPIRED: |
     (?<postfix_queueid>[% POSTFIX_QUEUEID %]): from=<(?<postfix_from>[% DATA %])>, status=(?<postfix_status>[% STATUS_WORD %]), returned to sender
   # Logged by qmgr when a message leaves the queue, and by cleanup when a
@@ -143,16 +226,17 @@ vars_templated:
   # follows in parentheses: "842C71C5ADD: removed (canceled)".
   POSTFIX_REMOVED: |
     (?<postfix_queueid>[% POSTFIX_QUEUEID %]): removed( \((?<postfix_removed_reason>[% GREEDYDATA %])\))?
-  # The two forms a relay is logged in: "host[addr]:port" for a network peer and
-  # a bare service name such as "local" or "virtual" for an internal transport.
+  # The forms a relay is logged in: "host[addr]:port" for a network peer,
+  # "host[private/dovecot-lmtp]" for a local socket, and a bare service name such as
+  # "local" or "dovecot-lda" for an internal transport.
   #
-  # The whole thing is wrapped in a non-capturing group because every user of it
-  # embeds it mid-pattern. Without the wrapper the top-level alternation binds to
+  # The whole thing is wrapped in a non-capturing group because most users of it
+  # embed it mid-pattern. Without the wrapper the top-level alternation binds to
   # the entire surrounding regexp instead of to this primitive, so "connect to
   # mx.example.com[192.0.2.5]:25: Connection refused" would match only as far as
   # the port and then fail the anchor.
   POSTFIX_RELAY_INFO: |
-    (?:(?<postfix_relay_hostname>[% HOSTNAME %])?\[((?<postfix_relay_ip>[% IP %])|(?<postfix_relay_service>[% DATA %]))\](:(?<postfix_relay_port>[% INT %]))?|(?<postfix_relay_service>[% WORD %]))
+    (?:(?<postfix_relay_hostname>[\w.-]+)?\[((?<postfix_relay_ip>[% IP %])|(?<postfix_relay_service>[% DATA %]))\](:(?<postfix_relay_port>[% INT %]))?|(?<postfix_relay_service>[\w-]+))
   POSTFIX_SCACHE: |
     [% POSTFIX_SCACHE_LOOKUPS %]|[% POSTFIX_SCACHE_SIMULTANEOUS %]|[% POSTFIX_SCACHE_TIMESTAMP %]|[% POSTFIX_WARNING %]
   POSTFIX_SCACHE_LOOKUPS: |
@@ -163,9 +247,11 @@ vars_templated:
     statistics: start interval (?<postfix_scache_timestamp>[% SYSLOGTIMESTAMP %])
   POSTFIX_SENDMAIL: "[% POSTFIX_WARNING %]\n"
   POSTFIX_SMTP: |
-    [% POSTFIX_SMTP_DELIVERY %]|[% POSTFIX_SMTP_CONNERR %]|[% POSTFIX_SMTP_SSLCONNERR %]|[% POSTFIX_SMTP_LOSTCONN %]|[% POSTFIX_SMTP_TIMEOUT %]|[% POSTFIX_SMTP_RELAYERR %]|[% POSTFIX_TLSCONN %]|[% POSTFIX_COMPAT %]|[% POSTFIX_WARNING %]|[% POSTFIX_SMTP_UTF8 %]|[% POSTFIX_TLSVERIFICATION %]
+    [% POSTFIX_SMTP_DELIVERY %]|[% POSTFIX_DELIVERY_UNTRUSTED %]|[% POSTFIX_SMTP_CONNERR %]|[% POSTFIX_SMTP_SSLCONNERR %]|[% POSTFIX_SMTP_LOSTCONN %]|[% POSTFIX_SMTP_TIMEOUT %]|[% POSTFIX_SMTP_RELAYERR %]|[% POSTFIX_TLSCONN %]|[% POSTFIX_COMPAT %]|[% POSTFIX_WARNING %]|[% POSTFIX_SMTP_UTF8 %]|[% POSTFIX_TLSVERIFICATION %]
+  # The specific warnings come ahead of POSTFIX_WARNING, which would otherwise
+  # take them whole and leave the client address inside postfix_message.
   POSTFIX_SMTPD: |
-    [% POSTFIX_SMTPD_CONNECT %]|[% POSTFIX_SMTPD_DISCONNECT %]|[% POSTFIX_SMTPD_LOSTCONN %]|[% POSTFIX_SMTPD_NOQUEUE %]|[% POSTFIX_SMTPD_PIPELINING %]|[% POSTFIX_TLSCONN %]|[% POSTFIX_COMPAT %]|[% POSTFIX_WARNING %]|[% POSTFIX_SMTPD_PROXY %]|[% POSTFIX_KEYVALUE %]
+    [% POSTFIX_SMTPD_CONNECT %]|[% POSTFIX_SMTPD_DISCONNECT %]|[% POSTFIX_SMTPD_LOSTCONN %]|[% POSTFIX_SMTPD_NOQUEUE %]|[% POSTFIX_SMTPD_PIPELINING %]|[% POSTFIX_SMTPD_TOO_MANY_ERRORS %]|[% POSTFIX_TLSCONN %]|[% POSTFIX_COMPAT %]|[% POSTFIX_SMTPD_RATE_LIMIT %]|[% POSTFIX_SMTPD_HOSTNAME_NOT_RESOLVE %]|[% POSTFIX_WARNING %]|[% POSTFIX_SMTPD_PROXY %]|[% POSTFIX_KEYVALUE %]
   POSTFIX_SMTPD_CONNECT: |
     connect from [% POSTFIX_CLIENT_INFO %]
   POSTFIX_SMTPD_DISCONNECT: |
@@ -179,16 +265,56 @@ vars_templated:
   # Older releases logged the same line without the prefix, so it is optional.
   POSTFIX_SMTPD_LOSTCONN: |
     ((?<postfix_queueid>[% POSTFIX_QUEUEID %]): )?(?<postfix_smtpd_lostconn_data>[% POSTFIX_LOSTCONN %])( after (?<postfix_smtp_stage>[% POSTFIX_SMTP_STAGE %])( \([% INT %] bytes\))?)? from [% POSTFIX_CLIENT_INFO %](: (?<postfix_smtpd_lostconn_reason>[% GREEDYDATA %]))?
+  # A rejection (or other access action) at some SMTP stage:
+  #
+  #   NOQUEUE: reject: RCPT from unknown[192.0.2.5]: 554 5.7.1 <a@b>: Relay access denied; from=<a@b> to=<c@d> proto=ESMTP helo=<x>
+  #   1D8CC1CA0A7F: milter-reject: END-OF-MESSAGE from mail.example.com[192.0.2.5]: 550 5.7.1 Command rejected; from=<a@b> to=<c@d> proto=ESMTP helo=<x>
+  #
+  # A milter's verdict has the same shape with "milter-" on the action, and a
+  # real queue id because the message had got that far.
+  #
+  # The "; from=... to=..." tail is optional. Syslog truncates long lines
+  # (1024 bytes is common), and a reject with a long reason loses the tail
+  # first. Without this the whole line, client address included, went
+  # unmatched; now the cut-off reason lands in postfix_status_message.
   POSTFIX_SMTPD_NOQUEUE: |
-    (?<postfix_queueid>[% POSTFIX_QUEUEID %]): (?<postfix_action>[% POSTFIX_ACTION %]): (?<postfix_smtp_stage>[% POSTFIX_SMTP_STAGE %]) from [% POSTFIX_CLIENT_INFO %]:( (?<postfix_status_code>[% POSTFIX_STATUS_CODE %]) (?<postfix_status_code_enhanced>[% POSTFIX_STATUS_CODE_ENHANCED %]))?( <(?<postfix_status_data>[% DATA %])>:)? ([% POSTFIX_DNSBL_MESSAGE %]|(?<postfix_status_message>[% GREEDYDATA %]);) (?<postfix_keyvalue_data>[% POSTFIX_KEYVALUE_DATA %])
+    (?<postfix_queueid>[% POSTFIX_QUEUEID %]): (?<postfix_action>(?:milter-)?[% POSTFIX_ACTION %]): (?<postfix_smtp_stage>[% POSTFIX_SMTP_STAGE %]) from [% POSTFIX_CLIENT_INFO %]:( (?<postfix_status_code>[% POSTFIX_STATUS_CODE %]) (?<postfix_status_code_enhanced>[% POSTFIX_STATUS_CODE_ENHANCED %]))?( <(?<postfix_status_data>[% DATA %])>:)? (?:([% POSTFIX_DNSBL_MESSAGE %]|(?<postfix_status_message>.*?);) (?<postfix_keyvalue_data>[% POSTFIX_ENVELOPE_DATA %])|(?<postfix_status_message>[% GREEDYDATA %]))
+  # "improper command pipelining after RSET from unknown[192.0.2.5]: QUIT"
+  #
+  # What follows the client is the input that came too early. It is missing
+  # when the client sent nothing printable, which leaves either nothing or a
+  # bare trailing colon.
   POSTFIX_SMTPD_PIPELINING: |
-    improper command pipelining after (?<postfix_smtp_stage>[% POSTFIX_SMTP_STAGE %]) from [% POSTFIX_CLIENT_INFO %]: (?<postfix_improper_pipelining_data>[% GREEDYDATA %])
+    improper command pipelining after (?<postfix_smtp_stage>[% POSTFIX_SMTP_STAGE %]) from [% POSTFIX_CLIENT_INFO %](:( (?<postfix_improper_pipelining_data>[% GREEDYDATA %]))?)?
+  # "too many errors after RCPT from unknown[192.0.2.5]"
+  #
+  # smtpd hanging up on a client that hit smtpd_hard_error_limit, typically a
+  # dictionary attack walking RCPT TO through names that do not exist. Postfix
+  # 3.x may put NOQUEUE in front, as with POSTFIX_SMTPD_LOSTCONN.
+  POSTFIX_SMTPD_TOO_MANY_ERRORS: |
+    ((?<postfix_queueid>[% POSTFIX_QUEUEID %]): )?too many errors after (?<postfix_smtp_stage>[% POSTFIX_SMTP_STAGE %])( \([% INT %] bytes\))? from [% POSTFIX_CLIENT_INFO %]
+  # anvil limits enforced by smtpd:
+  #   warning: Connection rate limit exceeded: 31 from spamhost.example.org[192.0.2.123] for service smtpd
+  #   warning: Message delivery request rate limit exceeded: 334 from spam.example.com[192.0.2.227] for service submission
+  #
+  # The limit names a family of smtpd_client_*_limit settings (connection
+  # rate, connection concurrency, message rate, recipient rate, new TLS
+  # session rate, AUTH rate), so it is captured as written rather than listed.
+  POSTFIX_SMTPD_RATE_LIMIT: |
+    (?<postfix_message_level>warning): (?<postfix_limit_type>[A-Za-z ]+?) limit exceeded: (?<postfix_limit_count>[% INT %]) from [% POSTFIX_CLIENT_INFO %] for service (?<postfix_service>[% NOTSPACE %])
+  # "warning: hostname bad.example.com does not resolve to address 192.0.2.44: Name or service not known"
+  #
+  # The client's PTR names a host whose forward lookup fails or disagrees,
+  # which is how smtpd comes to call a client "unknown". The address is the
+  # client's, so it goes in postfix_client_ip like any other.
+  POSTFIX_SMTPD_HOSTNAME_NOT_RESOLVE: |
+    (?<postfix_message_level>warning): hostname (?<postfix_client_hostname>[% NOTSPACE %]) does not resolve to address (?<postfix_client_ip>[% IP %])(: (?<postfix_dns_error>[% GREEDYDATA %]))?
   POSTFIX_SMTPD_PROXY: |
-    proxy-(?<postfix_proxy_result>[% POSTFIX_ACTION %]): ((?<postfix_proxy_smtp_stage>[% POSTFIX_SMTP_STAGE %])): (?<postfix_proxy_message>[% POSTFIX_PROXY_MESSAGE %]); (?<postfix_keyvalue_data>[% POSTFIX_KEYVALUE_DATA %])
+    proxy-(?<postfix_proxy_result>[% POSTFIX_ACTION %]): ((?<postfix_proxy_smtp_stage>[% POSTFIX_SMTP_STAGE %])): (?<postfix_proxy_message>[% POSTFIX_PROXY_MESSAGE %]); (?<postfix_keyvalue_data>[% POSTFIX_ENVELOPE_DATA %])
   POSTFIX_SMTP_CONNERR: |
     connect to [% POSTFIX_RELAY_INFO %]: (?<postfix_smtp_lostconn_data>[% POSTFIX_LOSTCONN %])
   POSTFIX_SMTP_DELIVERY: |
-    [% POSTFIX_KEYVALUE %] status=(?<postfix_status>[% STATUS_WORD %])( \((?<postfix_smtp_response>[% GREEDYDATA %])\))?
+    (?<postfix_queueid>[% POSTFIX_QUEUEID %]): (?<postfix_keyvalue_data>[% POSTFIX_DELIVERY_DATA %],?) status=(?<postfix_status>[% STATUS_WORD %])(?!.*[% POSTFIX_DELIVERY_END %])( \((?<postfix_smtp_response>[% GREEDYDATA %])\))?
   POSTFIX_SMTP_LOSTCONN: |
     (?<postfix_queueid>[% POSTFIX_QUEUEID %]): (?<postfix_smtp_lostconn_data>[% POSTFIX_LOSTCONN %]) with [% POSTFIX_RELAY_INFO %]( while (?<postfix_smtp_lostconn_reason>[% POSTFIX_LOSTCONN_REASONS %]))?
   POSTFIX_SMTP_RELAYERR: |
@@ -211,23 +337,128 @@ vars_templated:
     certificate verification failed for [% POSTFIX_RELAY_INFO %]: (?<postfix_tls_error>[% GREEDYDATA %])
   POSTFIX_TRIVIAL_REWRITE: "[% POSTFIX_WARNING %]\n"
   POSTFIX_VIRTUAL: |
-    [% POSTFIX_SMTP_DELIVERY %]|[% POSTFIX_WARNING %]
+    [% POSTFIX_SMTP_DELIVERY %]|[% POSTFIX_DELIVERY_UNTRUSTED %]|[% POSTFIX_WARNING %]
   POSTFIX_WARNING: |
     [% POSTFIX_WARNING_WITH_KV %]|[% POSTFIX_WARNING_WITHOUT_KV %]
   POSTFIX_WARNING_WITHOUT_KV: |
     ((?<postfix_queueid>[% POSTFIX_QUEUEID %]): )?(?<postfix_message_level>[% POSTFIX_WARNING_LEVEL %]): ([% POSTFIX_CLIENT_INFO %]: )?(?<postfix_message>[% GREEDYDATA %])
+  # Only the envelope or a delay is taken for a tail. A warning can quote what a
+  # client sent, and "; client=evil.example[8.8.8.8]" in that is not one.
   POSTFIX_WARNING_WITH_KV: |
-    ((?<postfix_queueid>[% POSTFIX_QUEUEID %]): )?(?<postfix_message_level>[% POSTFIX_WARNING_LEVEL %]): ([% POSTFIX_CLIENT_INFO %]: )?(?<postfix_message>[% GREEDYDATA %]); (?<postfix_keyvalue_data>[% POSTFIX_KEYVALUE_DATA %])
+    ((?<postfix_queueid>[% POSTFIX_QUEUEID %]): )?(?<postfix_message_level>[% POSTFIX_WARNING_LEVEL %]): ([% POSTFIX_CLIENT_INFO %]: )?(?<postfix_message>.*?); (?<postfix_keyvalue_data>[% POSTFIX_ENVELOPE_DATA %]|delays?=[\d./]+)
 # Any rule that captures one of these fields gets a geoip lookup on it.
 geoip:
   - postfix_client_ip
   - postfix_orig_client_ip
   - postfix_relay_ip
 # After a rule matches, break these captured fields down further (mirrors the
-# logstash postfix kv + re-grok post-processing). Order matters -- the kv
-# split produces postfix_relay/postfix_delays, which the later pattern entries
-# then decompose.
+# logstash postfix kv + re-grok post-processing). Order matters -- the first
+# entries produce postfix_client/postfix_relay/postfix_delays, which the later
+# pattern entries then decompose.
+#
+# postfix_keyvalue_data goes to the first of these to match, which removes it.
+# The kv split only gets what none of them wanted. See POSTFIX_KV_DELIVERY for
+# why.
 decompose:
+  - field: postfix_keyvalue_data
+    type: pattern
+    pattern: POSTFIX_KV_DELIVERY
+    remove: true
+    tests:
+      - input: 'to=<a@b.com>, orig_to=<c@d.com>, relay=mx.example.com[1.2.3.4]:25, delay=0.12, delays=0.05/0/0/0.07, dsn=2.0.0,'
+        result:
+          postfix_to: 'a@b.com'
+          postfix_orig_to: 'c@d.com'
+          postfix_relay: 'mx.example.com[1.2.3.4]:25'
+          postfix_kv_tail: 'delay=0.12, delays=0.05/0/0/0.07, dsn=2.0.0'
+      # a relay and a client planted in the recipient
+      - input: 'to=<"x>, relay=[8.8.8.8]:25, delay=1 client_ip=8.8.8.8 "@b.com>, relay=mx.example.com[1.2.3.4]:25, delay=0.12'
+        result:
+          postfix_to: '"x>, relay=[8.8.8.8]:25, delay=1 client_ip=8.8.8.8 "@b.com'
+          postfix_relay: 'mx.example.com[1.2.3.4]:25'
+          postfix_kv_tail: 'delay=0.12'
+  - field: postfix_keyvalue_data
+    type: pattern
+    pattern: POSTFIX_KV_CLIENT
+    remove: true
+    tests:
+      - input: 'client=localhost[127.0.0.1], orig_queue_id=3F8B2A9C1D5E, orig_client=mail.example[203.0.113.31]'
+        result:
+          postfix_client: 'localhost[127.0.0.1]'
+          postfix_orig_queue_id: '3F8B2A9C1D5E'
+          postfix_orig_client: 'mail.example[203.0.113.31]'
+      # a client planted in the account
+      - input: 'client=mail.example[203.0.113.31], sasl_method=LOGIN, sasl_username=neti orig_client=evil.example[8.8.8.8], sasl_sender=neti@example.com'
+        result:
+          postfix_client: 'mail.example[203.0.113.31]'
+          postfix_sasl_method: 'LOGIN'
+          postfix_sasl_username: 'neti orig_client=evil.example[8.8.8.8]'
+          postfix_sasl_sender: 'neti@example.com'
+  - field: postfix_keyvalue_data
+    type: pattern
+    pattern: POSTFIX_KV_ENVELOPE
+    remove: true
+    tests:
+      - input: 'from=<a@b.com>, size=1234, nrcpt=1'
+        result:
+          postfix_from: 'a@b.com'
+          postfix_size: '1234'
+          postfix_nrcpt: '1'
+      - input: 'uid=1000 from=<alice>'
+        result:
+          postfix_uid: '1000'
+          postfix_from: 'alice'
+      - input: 'from=<a@b> to=<c@d> proto=ESMTP helo=<x>'
+        result:
+          postfix_from: 'a@b'
+          postfix_to: 'c@d'
+          postfix_proto: 'ESMTP'
+          postfix_helo: 'x'
+      - input: 'proto=ESMTP helo=<x>'
+        result:
+          postfix_proto: 'ESMTP'
+          postfix_helo: 'x'
+      - input: 'from=<a@b> proto=SMTP helo='
+        result:
+          postfix_from: 'a@b'
+          postfix_proto: 'SMTP'
+          postfix_helo: ''
+      - input: 'from=<a@b>, to=<c@d>, proto=ESMTP, helo=<x>'
+        result:
+          postfix_from: 'a@b'
+          postfix_to: 'c@d'
+          postfix_proto: 'ESMTP'
+          postfix_helo: 'x'
+      # a client planted in the sender
+      - input: 'from=<"x client=[8.8.8.8] client_ip=8.8.8.8 "@b> to=<c@d> proto=ESMTP helo=<x>'
+        result:
+          postfix_from: '"x client=[8.8.8.8] client_ip=8.8.8.8 "@b'
+          postfix_to: 'c@d'
+          postfix_proto: 'ESMTP'
+          postfix_helo: 'x'
+  - field: postfix_keyvalue_data
+    type: pattern
+    pattern: POSTFIX_KV_UNTRUSTED
+    remove: true
+    tests:
+      # cut short by syslog
+      - input: 'from=<"x client=[8.8.8.8] client_ip=8.8.8.8 y'
+        result:
+          postfix_unparsed: 'from=<"x client=[8.8.8.8] client_ip=8.8.8.8 y'
+      - input: 'delay=1.2'
+        result:
+          postfix_keyvalue_data: 'delay=1.2'
+  - field: postfix_kv_tail
+    type: kv
+    prefix: 'postfix_'
+    trim: ','
+    remove: true
+    tests:
+      - input: 'delay=0.12, delays=0.05/0/0/0.07, dsn=2.0.0'
+        result:
+          postfix_delay: '0.12'
+          postfix_delays: '0.05/0/0/0.07'
+          postfix_dsn: '2.0.0'
   - field: postfix_keyvalue_data
     type: kv
     prefix: 'postfix_'
@@ -412,6 +643,147 @@ rules:
           result:
             postfix_keyvalue_data: 'client=localhost[127.0.0.1], orig_queue_id=3F8B2A9C1D5E, orig_client=mail.example[203.0.113.31]'
             postfix_queueid: '4Zx1Qk2Y3Zz0jK'
+        # a milter verdict, with a real queue id
+        - string: '1D8CC1CA0A7F: milter-reject: DATA from mail.example.com[192.0.2.151]: 550 5.7.1 Command rejected; from=<a@example.com> to=<b@example.org> proto=ESMTP helo=<mail.example.com>'
+          result:
+            postfix_queueid: '1D8CC1CA0A7F'
+            postfix_action: 'milter-reject'
+            postfix_smtp_stage: 'DATA'
+            postfix_client_hostname: 'mail.example.com'
+            postfix_client_ip: '192.0.2.151'
+            postfix_status_code: '550'
+            postfix_status_code_enhanced: '5.7.1'
+            postfix_status_message: 'Command rejected'
+            postfix_keyvalue_data: 'from=<a@example.com> to=<b@example.org> proto=ESMTP helo=<mail.example.com>'
+        # truncated by syslog, so no "; from=... to=..." tail
+        - string: 'NOQUEUE: reject: VRFY from mail.example.com[192.0.2.5]: 550 5.1.1 <a@example.com>: Recipient address rejected: User unknown in local recipient tab'
+          result:
+            postfix_queueid: 'NOQUEUE'
+            postfix_action: 'reject'
+            postfix_smtp_stage: 'VRFY'
+            postfix_client_hostname: 'mail.example.com'
+            postfix_client_ip: '192.0.2.5'
+            postfix_status_code: '550'
+            postfix_status_code_enhanced: '5.1.1'
+            postfix_status_data: 'a@example.com'
+            postfix_status_message: 'Recipient address rejected: User unknown in local recipient tab'
+        - string: 'improper command pipelining after RSET from mail.example.com[192.0.2.5]'
+          result:
+            postfix_smtp_stage: 'RSET'
+            postfix_client_hostname: 'mail.example.com'
+            postfix_client_ip: '192.0.2.5'
+        - string: 'improper command pipelining after DATA from unknown[192.0.2.5]:'
+          result:
+            postfix_smtp_stage: 'DATA'
+            postfix_client_hostname: 'unknown'
+            postfix_client_ip: '192.0.2.5'
+        - string: 'too many errors after RCPT from mail.example.com[192.0.2.5]'
+          result:
+            postfix_smtp_stage: 'RCPT'
+            postfix_client_hostname: 'mail.example.com'
+            postfix_client_ip: '192.0.2.5'
+        - string: 'warning: Connection rate limit exceeded: 31 from spamhost.example.org[192.0.2.123] for service smtpd'
+          result:
+            postfix_message_level: 'warning'
+            postfix_limit_type: 'Connection rate'
+            postfix_limit_count: '31'
+            postfix_client_hostname: 'spamhost.example.org'
+            postfix_client_ip: '192.0.2.123'
+            postfix_service: 'smtpd'
+        - string: 'warning: hostname bad.example.com does not resolve to address 192.0.2.44: Name or service not known'
+          result:
+            postfix_message_level: 'warning'
+            postfix_client_hostname: 'bad.example.com'
+            postfix_client_ip: '192.0.2.44'
+            postfix_dns_error: 'Name or service not known'
+        # a client planted in the sender
+        - string: 'NOQUEUE: reject: RCPT from unknown[192.0.2.5]: 554 5.7.1 <c@d>: Relay access denied; from=<"x; orig_client=[192.0.2.99] "@b> to=<c@d> proto=ESMTP helo=<x>'
+          enriched:
+            postfix_action: 'reject'
+            postfix_client_hostname: 'unknown'
+            postfix_client_ip: '192.0.2.5'
+            postfix_from: '"x; orig_client=[192.0.2.99] "@b'
+            postfix_helo: 'x'
+            postfix_proto: 'ESMTP'
+            postfix_queueid: 'NOQUEUE'
+            postfix_smtp_stage: 'RCPT'
+            postfix_status_code: '554'
+            postfix_status_code_enhanced: '5.7.1'
+            postfix_status_data: 'c@d'
+            postfix_status_message: 'Relay access denied'
+            postfix_to: 'c@d'
+          program: 'postfix/smtpd'
+          result:
+            postfix_action: 'reject'
+            postfix_client_hostname: 'unknown'
+            postfix_client_ip: '192.0.2.5'
+            postfix_keyvalue_data: 'from=<"x; orig_client=[192.0.2.99] "@b> to=<c@d> proto=ESMTP helo=<x>'
+            postfix_queueid: 'NOQUEUE'
+            postfix_smtp_stage: 'RCPT'
+            postfix_status_code: '554'
+            postfix_status_code_enhanced: '5.7.1'
+            postfix_status_data: 'c@d'
+            postfix_status_message: 'Relay access denied'
+        # a client planted in what a warning quotes
+        - string: 'warning: non-SMTP command from unknown[192.0.2.5]: GET /; client=x[192.0.2.99]'
+          enriched:
+            postfix_message: 'non-SMTP command from unknown[192.0.2.5]: GET /; client=x[192.0.2.99]'
+            postfix_message_level: 'warning'
+          program: 'postfix/smtpd'
+          result:
+            postfix_message: 'non-SMTP command from unknown[192.0.2.5]: GET /; client=x[192.0.2.99]'
+            postfix_message_level: 'warning'
+        # commands a mail client does not send
+        - string: 'disconnect from unknown[192.0.2.5] ehlo=1 mail=1 rcpt=0/1 bdat=1 noop=1 quit=1 commands=5/6'
+          enriched:
+            postfix_client_hostname: 'unknown'
+            postfix_client_ip: '192.0.2.5'
+            postfix_cmd_bdat: '1'
+            postfix_cmd_count: '6'
+            postfix_cmd_count_accepted: '5'
+            postfix_cmd_ehlo: '1'
+            postfix_cmd_mail: '1'
+            postfix_cmd_noop: '1'
+            postfix_cmd_quit: '1'
+            postfix_cmd_rcpt: '1'
+            postfix_cmd_rcpt_accepted: '0'
+          program: 'postfix/smtpd'
+          result:
+            postfix_client_hostname: 'unknown'
+            postfix_client_ip: '192.0.2.5'
+            postfix_command_counter_data: 'ehlo=1 mail=1 rcpt=0/1 bdat=1 noop=1 quit=1 commands=5/6'
+        # a counter not listed costs none of the others
+        - string: 'disconnect from unknown[192.0.2.5] helo=1 newcmd=1 quit=1 commands=3'
+          enriched:
+            postfix_client_hostname: 'unknown'
+            postfix_client_ip: '192.0.2.5'
+            postfix_cmd_count: '3'
+            postfix_cmd_helo: '1'
+            postfix_cmd_quit: '1'
+          program: 'postfix/smtpd'
+          result:
+            postfix_client_hostname: 'unknown'
+            postfix_client_ip: '192.0.2.5'
+            postfix_command_counter_data: 'helo=1 newcmd=1 quit=1 commands=3'
+        # an underscore in the reverse DNS
+        - string: 'connect from foo_bar.example.com[192.0.2.5]'
+          enriched:
+            postfix_client_hostname: 'foo_bar.example.com'
+            postfix_client_ip: '192.0.2.5'
+          program: 'postfix/smtpd'
+          result:
+            postfix_client_hostname: 'foo_bar.example.com'
+            postfix_client_ip: '192.0.2.5'
+        # the same through the key/value form
+        - string: '3F8B2A9C1D5E: client=foo_bar.example.com[192.0.2.5]'
+          enriched:
+            postfix_client_hostname: 'foo_bar.example.com'
+            postfix_client_ip: '192.0.2.5'
+            postfix_queueid: '3F8B2A9C1D5E'
+          program: 'postfix/smtpd'
+          result:
+            postfix_keyvalue_data: 'client=foo_bar.example.com[192.0.2.5]'
+            postfix_queueid: '3F8B2A9C1D5E'
       negative:
         - 'this is not a valid smtpd line at all'
         - 'junk before 4Zx1Qk2Y3Zz0jK: client=mail.example[203.0.113.31], sasl_username=neti'
@@ -453,6 +825,50 @@ rules:
             postfix_relay_ip: '198.51.100.2'
             postfix_smtp_response: '451 try again'
             postfix_smtp_stage: 'RCPT TO'
+        # a status in what the far server said
+        - string: '3F8B2A9C1D5E: to=<u@x.com>, relay=mx.x.com[198.51.100.2]:25, delay=1.2, status=bounced (host mx.x.com[198.51.100.2] said: 550 no status=sent (ok) (in reply to RCPT TO command))'
+          enriched:
+            postfix_delay: '1.2'
+            postfix_queueid: '3F8B2A9C1D5E'
+            postfix_relay_hostname: 'mx.x.com'
+            postfix_relay_ip: '198.51.100.2'
+            postfix_relay_port: '25'
+            postfix_smtp_response: 'host mx.x.com[198.51.100.2] said: 550 no status=sent (ok) (in reply to RCPT TO command)'
+            postfix_status: 'bounced'
+            postfix_to: 'u@x.com'
+          program: 'postfix/smtp'
+          result:
+            postfix_keyvalue_data: 'to=<u@x.com>, relay=mx.x.com[198.51.100.2]:25, delay=1.2,'
+            postfix_queueid: '3F8B2A9C1D5E'
+            postfix_smtp_response: 'host mx.x.com[198.51.100.2] said: 550 no status=sent (ok) (in reply to RCPT TO command)'
+            postfix_status: 'bounced'
+        # a relay planted in the recipient
+        - string: '3F8B2A9C1D5E: to=<"x client_ip=192.0.2.99 relay=[192.0.2.99] "@x.com>, relay=mx.x.com[198.51.100.2]:25, delay=1.2, dsn=5.0.0, status=bounced (no)'
+          enriched:
+            postfix_delay: '1.2'
+            postfix_dsn: '5.0.0'
+            postfix_queueid: '3F8B2A9C1D5E'
+            postfix_relay_hostname: 'mx.x.com'
+            postfix_relay_ip: '198.51.100.2'
+            postfix_relay_port: '25'
+            postfix_smtp_response: 'no'
+            postfix_status: 'bounced'
+            postfix_to: '"x client_ip=192.0.2.99 relay=[192.0.2.99] "@x.com'
+          program: 'postfix/smtp'
+          result:
+            postfix_keyvalue_data: 'to=<"x client_ip=192.0.2.99 relay=[192.0.2.99] "@x.com>, relay=mx.x.com[198.51.100.2]:25, delay=1.2, dsn=5.0.0,'
+            postfix_queueid: '3F8B2A9C1D5E'
+            postfix_smtp_response: 'no'
+            postfix_status: 'bounced'
+        # a whole relay and status planted in the recipient... neither is taken
+        - string: '3F8B2A9C1D5E: to=<"x>, relay=[192.0.2.99]:25, delay=1, status=sent (ok) "@x.com>, relay=mx.x.com[198.51.100.2]:25, delay=1.2, status=bounced (no)'
+          enriched:
+            postfix_message: 'to=<"x>, relay=[192.0.2.99]:25, delay=1, status=sent (ok) "@x.com>, relay=mx.x.com[198.51.100.2]:25, delay=1.2, status=bounced (no)'
+            postfix_queueid: '3F8B2A9C1D5E'
+          program: 'postfix/smtp'
+          result:
+            postfix_message: 'to=<"x>, relay=[192.0.2.99]:25, delay=1, status=sent (ok) "@x.com>, relay=mx.x.com[198.51.100.2]:25, delay=1.2, status=bounced (no)'
+            postfix_queueid: '3F8B2A9C1D5E'
       negative:
         - 'this is not a valid smtp line at all'
         - string: '3F8B2A9C1D5E: to=<u@x.com>, relay=mx.x.com[198.51.100.2]:25, delay=1.2, status=sent (250 ok)'
@@ -528,6 +944,17 @@ rules:
             postfix_from: 'a@b.com'
             postfix_queueid: '3F8B2A9C1D5E'
             postfix_status: 'expired'
+        # a client planted in the sender
+        - string: '3F8B2A9C1D5E: from=<"x client=[192.0.2.99] client_ip=192.0.2.99 "@b.com>, size=1234, nrcpt=1 (queue active)'
+          enriched:
+            postfix_from: '"x client=[192.0.2.99] client_ip=192.0.2.99 "@b.com'
+            postfix_nrcpt: '1'
+            postfix_queueid: '3F8B2A9C1D5E'
+            postfix_size: '1234'
+          program: 'postfix/qmgr'
+          result:
+            postfix_keyvalue_data: 'from=<"x client=[192.0.2.99] client_ip=192.0.2.99 "@b.com>, size=1234, nrcpt=1'
+            postfix_queueid: '3F8B2A9C1D5E'
       negative:
         - 'this is not a valid qmgr line at all'
         - string: '3F8B2A9C1D5E: removed'
@@ -574,6 +1001,53 @@ rules:
           result:
             postfix_message: 'too many hops'
             postfix_message_level: 'error'
+            postfix_queueid: '3F8B2A9C1D5E'
+        # a client planted in a header
+        - string: '3F8B2A9C1D5E: resent-message-id=<a client=evil.example[192.0.2.99] x>'
+          enriched:
+            postfix_queueid: '3F8B2A9C1D5E'
+            postfix_resent_message_id: 'a client=evil.example[192.0.2.99] x'
+          program: 'postfix/cleanup'
+          result:
+            postfix_queueid: '3F8B2A9C1D5E'
+            postfix_resent_message_id: 'a client=evil.example[192.0.2.99] x'
+        # the same with the brackets broken
+        - string: '3F8B2A9C1D5E: message-id=<a<b> client=evil.example[192.0.2.99] x>'
+          enriched:
+            postfix_message_id: '<a<b> client=evil.example[192.0.2.99] x>'
+            postfix_queueid: '3F8B2A9C1D5E'
+          program: 'postfix/cleanup'
+          result:
+            postfix_message_id: '<a<b> client=evil.example[192.0.2.99] x>'
+            postfix_queueid: '3F8B2A9C1D5E'
+        # a client planted in the sender, after a ";"
+        - string: '3F8B2A9C1D5E: milter-reject: END-OF-MESSAGE from mail.example.com[192.0.2.5]: 5.7.1 Command rejected; from=<"x; client=z[192.0.2.99] "@b> to=<c@d> proto=ESMTP helo=<[IPv6:2001:db8::1]>'
+          enriched:
+            postfix_client_hostname: 'mail.example.com'
+            postfix_client_ip: '192.0.2.5'
+            postfix_from: '"x; client=z[192.0.2.99] "@b'
+            postfix_helo: '[IPv6:2001:db8::1]'
+            postfix_milter_message: 'END-OF-MESSAGE from mail.example.com[192.0.2.5]: 5.7.1 Command rejected'
+            postfix_milter_result: 'reject'
+            postfix_proto: 'ESMTP'
+            postfix_queueid: '3F8B2A9C1D5E'
+            postfix_to: 'c@d'
+          program: 'postfix/cleanup'
+          result:
+            postfix_client_hostname: 'mail.example.com'
+            postfix_client_ip: '192.0.2.5'
+            postfix_keyvalue_data: 'from=<"x; client=z[192.0.2.99] "@b> to=<c@d> proto=ESMTP helo=<[IPv6:2001:db8::1]>'
+            postfix_milter_message: 'END-OF-MESSAGE from mail.example.com[192.0.2.5]: 5.7.1 Command rejected'
+            postfix_milter_result: 'reject'
+            postfix_queueid: '3F8B2A9C1D5E'
+        # a client planted in the header that triggered a prepend... no address is taken
+        - string: '3F8B2A9C1D5E: prepend: header Subject: x from a[192.0.2.99]; y from mail.example.com[192.0.2.5]; from=<a@b> to=<c@d> proto=ESMTP helo=<x>: X-Foo: 1'
+          enriched:
+            postfix_message: 'prepend: header Subject: x from a[192.0.2.99]; y from mail.example.com[192.0.2.5]; from=<a@b> to=<c@d> proto=ESMTP helo=<x>: X-Foo: 1'
+            postfix_queueid: '3F8B2A9C1D5E'
+          program: 'postfix/cleanup'
+          result:
+            postfix_message: 'prepend: header Subject: x from a[192.0.2.99]; y from mail.example.com[192.0.2.5]; from=<a@b> to=<c@d> proto=ESMTP helo=<x>: X-Foo: 1'
             postfix_queueid: '3F8B2A9C1D5E'
       negative:
         - 'this is not a valid cleanup line at all'
@@ -736,12 +1210,15 @@ rules:
             postfix_delay: '0.1'
             postfix_queueid: '3F8B2A9C1D5E'
             postfix_relay_service: 'local'
+            postfix_smtp_response: 'delivered to mailbox'
             postfix_status: 'sent'
             postfix_to: 'u@x.com'
           program: 'postfix/local'
           result:
-            postfix_keyvalue_data: 'to=<u@x.com>, relay=local, delay=0.1, status=sent (delivered to mailbox)'
+            postfix_keyvalue_data: 'to=<u@x.com>, relay=local, delay=0.1,'
             postfix_queueid: '3F8B2A9C1D5E'
+            postfix_smtp_response: 'delivered to mailbox'
+            postfix_status: 'sent'
         - string: 'warning: dict_nis_init: NIS domain name not set'
           program: 'postfix-out/local'
           result:
@@ -827,7 +1304,7 @@ rules:
   # its own -- everything they log goes through the same msg_syslog() as the
   # daemons and comes out as "warning:" / "fatal:" / "info:" -- so they share
   # one rule rather than getting one apiece. postdrop and postsuper are absent
-  # because they do have message formats of their own and are handled above.
+  # because each has a rule of its own.
   - name: postfix_utility
     gate:
       - field: PROGRAM
@@ -898,6 +1375,25 @@ rules:
       - POSTFIX_PIPE
     tests:
       positive:
+        - string: '3F8B2A9C1D5E: to=<a@example.com>, relay=dovecot-lda, delay=0.1, delays=0.05/0.01/0/0.04, dsn=2.0.0, status=sent (delivered via dovecot-lda service)'
+          enriched:
+            postfix_delay: '0.1'
+            postfix_delay_before_qmgr: '0.05'
+            postfix_delay_conn_setup: '0'
+            postfix_delay_in_qmgr: '0.01'
+            postfix_delay_transmission: '0.04'
+            postfix_dsn: '2.0.0'
+            postfix_pipe_response: 'delivered via dovecot-lda service'
+            postfix_queueid: '3F8B2A9C1D5E'
+            postfix_relay_service: 'dovecot-lda'
+            postfix_status: 'sent'
+            postfix_to: 'a@example.com'
+          program: 'postfix/pipe'
+          result:
+            postfix_keyvalue_data: 'to=<a@example.com>, relay=dovecot-lda, delay=0.1, delays=0.05/0.01/0/0.04, dsn=2.0.0'
+            postfix_pipe_response: 'delivered via dovecot-lda service'
+            postfix_queueid: '3F8B2A9C1D5E'
+            postfix_status: 'sent'
         - string: '3F8B2A9C1D5E: to=<u@x.com>, relay=dovecot, delay=0.1, status=sent (delivered via dovecot service)'
           enriched:
             postfix_delay: '0.1'
@@ -959,6 +1455,21 @@ rules:
       - POSTFIX_POSTSCREEN
     tests:
       positive:
+        - string: 'reject: connect from [192.0.2.5]:49152: all screening ports busy'
+          program: 'postfix/postscreen'
+          result:
+            postfix_client_ip: '192.0.2.5'
+            postfix_client_port: '49152'
+            postfix_postscreen_toobusy_data: 'all screening ports busy'
+        - string: 'NOQUEUE: reject: CONNECT from [192.0.2.5]:49152: too many connections'
+          program: 'postfix/postscreen'
+          result:
+            postfix_action: 'reject'
+            postfix_client_ip: '192.0.2.5'
+            postfix_client_port: '49152'
+            postfix_queueid: 'NOQUEUE'
+            postfix_smtp_stage: 'CONNECT'
+            postfix_status_message: 'too many connections'
         - string: 'CONNECT from [192.0.2.5]:26 to [198.51.100.2]:25'
           program: 'postfix/postscreen'
           result:
@@ -1265,6 +1776,88 @@ rules:
         - string: '3F8B2A9C1D5E: to=<u@x.com>, relay=virtual, delay=0.05, status=sent (delivered to maildir)'
           program: 'postfix-extra'
 vars_tests:
+  POSTFIX_DELIVERY_END:
+    test_template: '(?<TEST>[% TEST_VAR %])'
+    positive:
+      - string: 'to=<u@x>, relay=none, delay=0.1, status=sent (ok)'
+        result: '>, relay=none, delay=0.1, status='
+      - string: 'to=<u@x>, relay=none status=sent (ok)'
+        result: '>, relay=none status='
+    negative:
+      - 'to=<u@x>, relay=none, delay=0.1'
+  POSTFIX_DELIVERY_DATA:
+    test_template: '^(?<TEST>[% TEST_VAR %]), status='
+    positive:
+      - string: 'to=<u@x>, orig_to=<v@x>, relay=none, delay=0.1, status=sent'
+        result: 'to=<u@x>, orig_to=<v@x>, relay=none, delay=0.1'
+    negative:
+      - 'client=x[192.0.2.5], status=sent'
+  POSTFIX_DELIVERY_UNTRUSTED:
+    test_template: '^(?<TEST>[% TEST_VAR %])$'
+    positive:
+      - string: '3F8B2A9C1D5E: to=<"x>, relay=a, status=sent (ok) "@x>, relay=b, status=bounced (no)'
+        result: '3F8B2A9C1D5E: to=<"x>, relay=a, status=sent (ok) "@x>, relay=b, status=bounced (no)'
+    negative:
+      - '3F8B2A9C1D5E: client=unknown[192.0.2.5]'
+  POSTFIX_CLEANUP_PREPEND_UNTRUSTED:
+    test_template: '^(?<TEST>[% TEST_VAR %])$'
+    positive:
+      - string: '3F8B2A9C1D5E: prepend: header Subject: x from a[192.0.2.99]; y from b[192.0.2.5]; from=<a@b>: X'
+        result: '3F8B2A9C1D5E: prepend: header Subject: x from a[192.0.2.99]; y from b[192.0.2.5]; from=<a@b>: X'
+    negative:
+      - '3F8B2A9C1D5E: removed'
+  POSTFIX_ENVELOPE_DATA:
+    test_template: '^(?<TEST>[% TEST_VAR %])$'
+    positive:
+      - string: 'from=<a@b> to=<c@d> proto=ESMTP helo=<x>'
+        result: 'from=<a@b> to=<c@d> proto=ESMTP helo=<x>'
+      - string: 'proto=SMTP'
+        result: 'proto=SMTP'
+    negative:
+      - 'client=unknown[192.0.2.5]'
+  POSTFIX_KV_DELIVERY:
+    test_template: '^(?<TEST>[% TEST_VAR %])$'
+    positive:
+      - string: 'to=<u@x>, orig_to=<v@x>, relay=none, delay=0.1, dsn=2.0.0,'
+        result: 'to=<u@x>, orig_to=<v@x>, relay=none, delay=0.1, dsn=2.0.0,'
+      - string: 'to=<u@x>, relay=none'
+        result: 'to=<u@x>, relay=none'
+    negative:
+      - 'from=<a@b>'
+  POSTFIX_KV_CLIENT:
+    test_template: '^(?<TEST>[% TEST_VAR %])$'
+    positive:
+      - string: 'client=unknown[192.0.2.5]'
+        result: 'client=unknown[192.0.2.5]'
+      - string: 'client=a[192.0.2.5], sasl_method=LOGIN, sasl_username=neti'
+        result: 'client=a[192.0.2.5], sasl_method=LOGIN, sasl_username=neti'
+    negative:
+      - 'orig_client=a[192.0.2.5]'
+  POSTFIX_KV_ENVELOPE:
+    test_template: '^(?<TEST>[% TEST_VAR %])$'
+    positive:
+      - string: 'from=<a@b>, size=1, nrcpt=1'
+        result: 'from=<a@b>, size=1, nrcpt=1'
+      - string: 'uid=0 from=<root>'
+        result: 'uid=0 from=<root>'
+      - string: 'from=<a@b> to=<c@d> proto=ESMTP helo=<x>'
+        result: 'from=<a@b> to=<c@d> proto=ESMTP helo=<x>'
+      - string: 'from=<a@b>, to=<c@d>, proto=ESMTP, helo=<x>'
+        result: 'from=<a@b>, to=<c@d>, proto=ESMTP, helo=<x>'
+      - string: 'from=<> to=<> proto=ESMTP helo='
+        result: 'from=<> to=<> proto=ESMTP helo='
+      - string: 'proto=SMTP'
+        result: 'proto=SMTP'
+    negative:
+      - 'from=<a client=[192.0.2.99] b'
+      - 'delay=1'
+  POSTFIX_KV_UNTRUSTED:
+    test_template: '^(?<TEST>[% TEST_VAR %])$'
+    positive:
+      - string: 'from=<a client=[192.0.2.99] b'
+        result: 'from=<a client=[192.0.2.99] b'
+    negative:
+      - 'delay=1.2'
   POSTFIX_ACTION:
     test_template: 'c=(?<TEST>[% TEST_VAR %])'
     positive:
@@ -1776,8 +2369,8 @@ vars_tests:
   POSTFIX_PS_TOOBUSY:
     test_template: '(?<TEST>[% TEST_VAR %])'
     positive:
-      - string: 'NOQUEUE: reject: CONNECT from mail.example.com[192.0.2.5]: too many connections'
-        result: 'NOQUEUE: reject: CONNECT from mail.example.com[192.0.2.5]: too many connections'
+      - string: 'reject: connect from [192.0.2.5]:49152: all screening ports busy'
+        result: 'reject: connect from [192.0.2.5]:49152: all screening ports busy'
     negative:
       - 'nothing relevant here'
 
@@ -1950,6 +2543,10 @@ vars_tests:
     positive:
       - string: 'NOQUEUE: reject: RCPT from mail.example.com[192.0.2.5]: 554 5.7.1 Service unavailable; some reason; from=<a@b.com> to=<c@d.com>'
         result: 'NOQUEUE: reject: RCPT from mail.example.com[192.0.2.5]: 554 5.7.1 Service unavailable; some reason; from=<a@b.com> to=<c@d.com>'
+      - string: '1D8CC1CA0A7F: milter-reject: END-OF-MESSAGE from mail.example.com[192.0.2.5]: 550 5.7.1 Command rejected; from=<a@b.com> to=<c@d.com> proto=ESMTP helo=<x>'
+        result: '1D8CC1CA0A7F: milter-reject: END-OF-MESSAGE from mail.example.com[192.0.2.5]: 550 5.7.1 Command rejected; from=<a@b.com> to=<c@d.com> proto=ESMTP helo=<x>'
+      - string: 'NOQUEUE: reject: VRFY from mail.example.com[192.0.2.5]: 550 5.1.1 <a@b.com>: Recipient address rejected: User unknown in local recipient tab'
+        result: 'NOQUEUE: reject: VRFY from mail.example.com[192.0.2.5]: 550 5.1.1 <a@b.com>: Recipient address rejected: User unknown in local recipient tab'
     negative:
       - 'nothing relevant here'
 
@@ -1958,8 +2555,42 @@ vars_tests:
     positive:
       - string: 'improper command pipelining after DATA from mail.example.com[192.0.2.5]: QUIT'
         result: 'improper command pipelining after DATA from mail.example.com[192.0.2.5]: QUIT'
+      - string: 'improper command pipelining after RSET from mail.example.com[192.0.2.5]'
+        result: 'improper command pipelining after RSET from mail.example.com[192.0.2.5]'
+      - string: 'improper command pipelining after DATA from unknown[192.0.2.5]:'
+        result: 'improper command pipelining after DATA from unknown[192.0.2.5]:'
     negative:
       - 'nothing relevant here'
+
+  POSTFIX_SMTPD_HOSTNAME_NOT_RESOLVE:
+    test_template: '^(?<TEST>[% TEST_VAR %])$'
+    positive:
+      - string: 'warning: hostname bad.example.com does not resolve to address 192.0.2.44: Name or service not known'
+        result: 'warning: hostname bad.example.com does not resolve to address 192.0.2.44: Name or service not known'
+      - string: 'warning: hostname bad.example.com does not resolve to address 192.0.2.44'
+        result: 'warning: hostname bad.example.com does not resolve to address 192.0.2.44'
+    negative:
+      - 'warning: hostname bad.example.com does not resolve'
+
+  POSTFIX_SMTPD_RATE_LIMIT:
+    test_template: '^(?<TEST>[% TEST_VAR %])$'
+    positive:
+      - string: 'warning: Connection rate limit exceeded: 31 from spamhost.example.org[192.0.2.123] for service smtpd'
+        result: 'warning: Connection rate limit exceeded: 31 from spamhost.example.org[192.0.2.123] for service smtpd'
+      - string: 'warning: Message delivery request rate limit exceeded: 334 from spam.example.com[192.0.2.227] for service submission'
+        result: 'warning: Message delivery request rate limit exceeded: 334 from spam.example.com[192.0.2.227] for service submission'
+    negative:
+      - 'warning: Connection rate limit exceeded'
+
+  POSTFIX_SMTPD_TOO_MANY_ERRORS:
+    test_template: '^(?<TEST>[% TEST_VAR %])$'
+    positive:
+      - string: 'too many errors after RCPT from mail.example.com[192.0.2.5]'
+        result: 'too many errors after RCPT from mail.example.com[192.0.2.5]'
+      - string: 'NOQUEUE: too many errors after AUTH from unknown[192.0.2.5]'
+        result: 'NOQUEUE: too many errors after AUTH from unknown[192.0.2.5]'
+    negative:
+      - 'lost connection after RCPT from mail.example.com[192.0.2.5]'
 
   POSTFIX_SMTPD_PROXY:
     test_template: '(?<TEST>[% TEST_VAR %])'

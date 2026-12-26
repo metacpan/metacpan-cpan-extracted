@@ -87,4 +87,19 @@ subtest 'so does a process with a shared application, as a Lite one is' => sub {
     serves_from_the_app('shared, no agent given');
 };
 
+# A `@`, `/`, `?` or `#` written as itself in a password ends the host early: no
+# call of such a URL can be made, and the sign-in link carried the password.
+subtest 'a login that cannot be read is refused, without repeating it' => sub {
+    for my $login ('bob:pa/ss', 'bob:p\@ss', 'bob:pa?ss', 'bob:pa#ss', 'bob:123?ss', 'bob:12#ss', 'bob?ss') {
+        my $client = eval { InternetData->new(base_url => "http://$login\@127.0.0.1:1") };
+        ok(!$client, "$login: refused");
+        like($@, qr{\AInternetData->new: base_url holds a login that cannot be read; percent-encode its \@ / \? and # at },
+            "$login: saying what to do");
+        unlike($@, qr/bob|ss\b/, "$login: and not the login");
+    }
+    for my $base ('http://bob:pa%2Fss%40x\@127.0.0.1:1', 'http://secret\@[::1]:1', 'http://127.0.0.1:1/\@scope') {
+        ok(eval { InternetData->new(base_url => $base) }, "'$base' is taken");
+    }
+};
+
 done_testing();

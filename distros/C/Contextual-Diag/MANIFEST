@@ -10,5 +10,7 @@ lib/Contextual/Diag/Value.pm
 minil.toml
 t/00_compile.t
 t/01_basic.t
+t/02_values.t
+t/property.t
 META.yml
 MANIFEST

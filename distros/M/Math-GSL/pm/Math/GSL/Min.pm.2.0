@@ -376,6 +376,8 @@ bless $gsl_min_fminimizer_quad_golden, Math::GSL::Min::gsl_min_fminimizer_type;
 *M_LNPI = *Math::GSL::Minc::M_LNPI;
 *M_EULER = *Math::GSL::Minc::M_EULER;
 
+use Math::GSL::DLL;
+
 
 @EXPORT_OK = qw/
    gsl_min_fminimizer_alloc

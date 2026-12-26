@@ -1,4 +1,4 @@
-requires 'perl', '5.014000';
+requires 'perl', '5.024000';
 
 on 'test' => sub {
     requires 'Test2::V0' => '0.000147';

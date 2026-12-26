@@ -18,7 +18,7 @@ use Rocket::Touchdown::Record ();
 use Rocket::Touchdown::Session ();
 use Rocket::Touchdown::View ();
 
-our $VERSION = '0.03';
+our $VERSION = '0.04';
 
 use constant SIDE      => 32;           # columns for the gauges
 use constant LEAST     => (64, 20);     # the least window
@@ -598,7 +598,7 @@ Rocket::Touchdown::CLI - the demonstration in a terminal
 
 =head1 VERSION
 
-Version 0.03
+Version 0.04
 
 =head1 SYNOPSIS
 

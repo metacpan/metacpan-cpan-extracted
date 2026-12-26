@@ -1,5 +1,11 @@
 Revision history for Perl extension Type-Alias
 
+v0.61.0 2026-12-25T13:52:53Z
+    - A type alias whose declaration fails keeps failing, instead of returning undef.
+    - The message of an undefined alias or function names the one declared.
+    - A type constraint blessed into the package "0" is used as it is.
+    - Require Perl 5.24, use versions like v1.2.3, and release via GitHub Actions.
+
 0.06 2023-08-14T09:18:42Z
     [IMPROVEMENTS]
     - Convert scalar value to Eq,NumEq,Undef,Bool #8

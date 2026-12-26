@@ -98,6 +98,7 @@ WriteMakefile(
 					'Email::Simple' => 0,	# sendmail backend
 					'Email::Sender::Simple' => 0,
 					'Email::Sender::Transport::SMTP' => 0,
+					'Mail::DKIM' => 0,	# DKIM signing in the sendmail backend
 				},
 			},
 		}, resources => {

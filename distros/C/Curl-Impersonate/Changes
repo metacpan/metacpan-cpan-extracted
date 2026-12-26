@@ -1,5 +1,8 @@
 Revision history for Curl-Impersonate
 
+0.05  2026-12-25
+    - Documentation: show error handling in the synopsis.
+
 0.04  2026-12-24
     - New Chrome, Firefox and Safari targets.
     - Require Alien::curlimpersonate 0.05.

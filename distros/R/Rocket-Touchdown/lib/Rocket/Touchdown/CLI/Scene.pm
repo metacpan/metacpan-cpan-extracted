@@ -8,7 +8,7 @@ use POSIX ();
 use Rocket::Touchdown::CLI::Craft ();
 use Rocket::Touchdown::CLI::Raster ();
 
-our $VERSION = '0.03';
+our $VERSION = '0.04';
 
 my ($ACROSS, $DOWN) = (Rocket::Touchdown::CLI::Raster::ACROSS, Rocket::Touchdown::CLI::Raster::DOWN);
 
@@ -868,7 +868,7 @@ Rocket::Touchdown::CLI::Scene - a flight, drawn
 
 =head1 VERSION
 
-Version 0.03
+Version 0.04
 
 =head1 SYNOPSIS
 

@@ -6,7 +6,100 @@ use Carp qw/croak/;
 use Class::XSAccessor;
 use Class::XSAccessor::Heavy;
 
-our $VERSION = '1.24';
+our $VERSION = '1.27';
+
+my %BACKEND = (
+  module       => __PACKAGE__,
+  slot_key     => 'index',
+  capabilities => {
+    getters                 => 1,
+    setters                 => 1,
+    accessors               => 1,
+    lvalue_accessors        => 1,
+    predicates              => 1,
+    chained                 => 1,
+    true                    => 1,
+    false                   => 1,
+    constructors            => 1,
+    positional_constructors => 1,
+    per_method_spec         => 1,
+    clearers                => 1,
+    weak_ref                => 1,
+    lazy_default            => 1,
+    lazy_builder            => 1,
+  },
+  slot_types => [
+    [ getter          => 'getters' ],
+    [ setter          => 'setters' ],
+    [ accessor        => 'accessors' ],
+    [ lvalue_accessor => 'lvalue_accessors' ],
+    [ predicate       => 'predicates' ],
+    [ clearer         => 'clearers' ],
+  ],
+  list_types => [
+    [ constructor            => 'constructors', 'constructor' ],
+    [ positional_constructor => 'positional_constructors', 'positional_constructor' ],
+    [ true                   => 'true' ],
+    [ false                  => 'false' ],
+  ],
+  validate_slot => sub {
+    my ($array_index, $type, $subname) = @_;
+    croak("Cannot use undef as a array index for generating an XS $type accessor. (Sub: $subname)")
+      if not defined $array_index;
+    croak("Invalid array index '$array_index' for generating an XS $type accessor: must be a non-negative integer between 0 and 10000000. (Sub: $subname)")
+      if $array_index !~ /^[0-9]+\z/ || $array_index > 10_000_000;
+  },
+  install => do {
+    no warnings 'redefine'; # don't warn about an explicitly requested redefine
+    my %INSTALLERS = (
+      getter => sub {
+        my ($subname, $spec) = @_;
+        if ($spec->{lazy_mode}) {
+          newxs_lazy_getter($subname, $spec->{slot}, $spec->{lazy_mode}, $spec->{lazy_spec},
+            Class::XSAccessor::Heavy::_spec_flags($spec));
+        }
+        else {
+          newxs_getter($subname, $spec->{slot});
+        }
+      },
+      lvalue_accessor => sub { newxs_lvalue_accessor($_[0], $_[1]{slot}) },
+      setter          => sub {
+        newxs_setter($_[0], $_[1]{slot}, $_[1]{chained}, Class::XSAccessor::Heavy::_spec_flags($_[1]));
+      },
+      accessor => sub {
+        my ($subname, $spec) = @_;
+        my $flags = Class::XSAccessor::Heavy::_spec_flags($spec);
+        if ($spec->{lazy_mode}) {
+          newxs_lazy_accessor($subname, $spec->{slot}, $spec->{lazy_mode}, $spec->{lazy_spec}, $flags);
+        }
+        else {
+          newxs_accessor($subname, $spec->{slot}, $spec->{chained}, $flags);
+        }
+      },
+      predicate              => sub { newxs_predicate($_[0], $_[1]{slot}) },
+      clearer                => sub { newxs_clearer($_[0], $_[1]{slot}) },
+      constructor            => sub { newxs_constructor($_[0]) },
+      positional_constructor => sub { newxs_positional_constructor($_[0]) },
+      true                   => sub { Class::XSAccessor::newxs_boolean($_[0], 1) },
+      false                  => sub { Class::XSAccessor::newxs_boolean($_[0], 0) },
+    );
+    sub {
+      my ($type, $subname, $spec) = @_;
+      my $fn = $INSTALLERS{$type} or croak("Unknown accessor type '$type'");
+      no warnings 'redefine'; # don't warn about an explicitly requested redefine
+      $fn->($subname, $spec);
+    };
+  },
+);
+
+sub capabilities {
+  return Class::XSAccessor::Heavy::capabilities_for($BACKEND{capabilities});
+}
+
+sub has_capability {
+  my ($class, @caps) = @_;
+  return Class::XSAccessor::Heavy::has_capability($BACKEND{capabilities}, @caps);
+}
 
 sub import {
   my $own_class = shift;
@@ -15,91 +108,7 @@ sub import {
   # Support both { getters => ... } and plain getters => ...
   my %opts = ref($_[0]) eq 'HASH' ? %{$_[0]} : @_;
 
-  $caller_pkg = $opts{class} if defined $opts{class};
-
-  my $read_subs      = $opts{getters} || {};
-  my $set_subs       = $opts{setters} || {};
-  my $acc_subs       = $opts{accessors} || {};
-  my $lvacc_subs     = $opts{lvalue_accessors} || {};
-  my $pred_subs      = $opts{predicates} || {};
-  my $construct_subs     = $opts{constructors} || [defined($opts{constructor}) ? $opts{constructor} : ()];
-  my $pos_construct_subs = $opts{positional_constructors} || [defined($opts{positional_constructor}) ? $opts{positional_constructor} : ()];
-  my $true_subs          = $opts{true} || [];
-  my $false_subs         = $opts{false} || [];
-
-
-  foreach my $subtype ( ["getter", $read_subs],
-                        ["setter", $set_subs],
-                        ["accessor", $acc_subs],
-                        ["lvalue_accessor", $lvacc_subs],
-                        ["predicate", $pred_subs] )
-  {
-    my $subs = $subtype->[1];
-    foreach my $subname (keys %$subs) {
-      my $array_index = $subs->{$subname};
-      _generate_method($caller_pkg, $subname, $array_index, \%opts, $subtype->[0]);
-    }
-  }
-   
-  foreach my $subtype ( ["constructor", $construct_subs],
-                        ["positional_constructor", $pos_construct_subs],
-                        ["true", $true_subs],
-                        ["false", $false_subs] )
-  {
-    foreach my $subname (@{$subtype->[1]}) {
-      _generate_method($caller_pkg, $subname, "", \%opts, $subtype->[0]);
-    }
-  }
-}
-
-sub _generate_method {
-  my ($caller_pkg, $subname, $array_index, $opts, $type) = @_;
-
-  if ($type ne 'constructor' && $type ne 'positional_constructor' && $type ne 'true' && $type ne 'false') {
-    croak("Cannot use undef as a array index for generating an XS $type accessor. (Sub: $subname)")
-      if not defined $array_index;
-
-    croak("Invalid array index '$array_index' for generating an XS $type accessor: must be a non-negative integer between 0 and 10000000. (Sub: $subname)")
-      if $array_index !~ /^\d+\z/ || $array_index > 10_000_000;
-  }
-
-  if (index($subname, "\0") != -1) {
-    croak("Subroutine name contains embedded NUL byte");
-  }
-
-  $subname = "${caller_pkg}::$subname" if $subname !~ /::/ && $subname !~ /'/;
-  $subname =~ s/'/::/g;
-
-  Class::XSAccessor::Heavy::check_sub_existence($subname) if not $opts->{replace};
-  no warnings 'redefine'; # don't warn about an explicitly requested redefine
-
-  if ($type eq 'getter') {
-    newxs_getter($subname, $array_index);
-  }
-  elsif ($type eq 'lvalue_accessor') {
-    newxs_lvalue_accessor($subname, $array_index);
-  }
-  elsif ($type eq 'setter') {
-    newxs_setter($subname, $array_index, $opts->{chained}||0);
-  }
-  elsif ($type eq 'predicate') {
-    newxs_predicate($subname, $array_index);
-  }
-  elsif ($type eq 'constructor') {
-    newxs_constructor($subname);
-  }
-  elsif ($type eq 'positional_constructor') {
-    newxs_positional_constructor($subname);
-  }
-  elsif ($type eq 'true') {
-    Class::XSAccessor::newxs_boolean($subname, 1);
-  }
-  elsif ($type eq 'false') {
-    Class::XSAccessor::newxs_boolean($subname, 0);
-  }
-  else {
-    newxs_accessor($subname, $array_index, $opts->{chained}||0);
-  }
+  Class::XSAccessor::Heavy::install_methods($caller_pkg, \%opts, \%BACKEND);
 }
 
 1;
@@ -129,6 +138,9 @@ Class::XSAccessor::Array - Generate fast XS accessors without runtime compilatio
     predicates => { # test for definedness
       has_buz => 2,
     },
+    clearers => {
+      clear_buz => 2,
+    },
     lvalue_accessors => { # see below
       baz => 3,
     },
@@ -145,7 +157,7 @@ As of version 1.05, some alternative syntax forms are available:
   
   # Options can be passed as a HASH reference if you prefer it,
   # which can also help PerlTidy to flow the statement correctly.
-  use Class::XSAccessor {
+  use Class::XSAccessor::Array {
     getters => {
       get_foo => 0,
       get_bar => 1,
@@ -208,6 +220,17 @@ really superfluous thing to you, then think of a large class hierarchy
 with interfaces such as PPI. This is implemented as the C<true>
 and C<false> options, see synopsis.
 
+C<clearers> delete the element at the given array index (equivalent to
+C<delete $self-E<gt>[$index]>), discarding the value in void context or
+returning the deleted value (or C<undef>) in scalar/list context.
+
+Slot-based methods also accept a per-method hashref specification
+C<< { index =E<gt> $index, ... } >> supporting per-method C<chained>,
+C<weak_ref>, and lazy C<default> (scalar or C<CODE> ref) or C<builder>
+(method name) on C<getters> and C<accessors>. Note that lazy
+initialization triggers when C<!exists $self-E<gt>[$index]> (sparse or
+out-of-bounds), whereas C<predicates> tests C<defined>.
+
 =head1 OPTIONS
 
 In addition to specifying the types and names of accessors, you can add options
@@ -236,7 +259,21 @@ return the object. Mutators called without an argument still
 return the value of the associated attribute.
 
 As with the other options, C<chained> affects all methods generated
-in the same C<use Class::XSAccessor::Array ...> statement.
+in the same C<use Class::XSAccessor::Array ...> statement unless
+overridden per method:
+
+  use Class::XSAccessor::Array
+    setters => {
+      set_foo => 0,
+      set_bar => { index => 1, chained => 1 },
+    };
+
+=head2 weak_ref
+
+Set this to a true value (top-level or per-method) so C<setters>,
+C<accessors>, and lazy C<getters> weaken any reference stored in the
+attribute slot (matching C<Scalar::Util::weaken>). Storing C<undef> or
+a non-reference scalar is a silent no-op.
 
 =head2 class
 
@@ -264,9 +301,27 @@ The following example demonstrates an lvalue accessor:
   $address->zip_code = 76135; # <--- This is it!
   print $address->zip_code, "\n"; # prints 76135
 
+=head1 ADVANCED / FRAMEWORK USERS
+
+Framework authors can query supported features at runtime without
+hardcoding version checks:
+
+  if (Class::XSAccessor::Array->can('has_capability')
+      && Class::XSAccessor::Array->has_capability('positional_constructors')) {
+    ...
+  }
+
+  my $caps = Class::XSAccessor::Array->capabilities; # fresh hashref copy
+
+C<has_capability(@caps)> returns true only when I<all> listed
+capabilities are supported. For older installed versions that predate
+C<capabilities()> / C<has_capability()>, guard new capabilities with
+C<can('has_capability')> or snapshot C<capabilities()> at C<BEGIN> time;
+see L<Class::XSAccessor/ADVANCED / FRAMEWORK USERS> for details.
+
 =head1 CAVEATS
 
-Probably wouldn't work if your objects are I<tied>. But that's a strange thing to do anyway.
+Objects based on I<tied> arrays are supported via automatic fallback to Perl's standard array APIs, while the fast paths target ordinary arrays.
 
 Scary code exploiting strange XS features.
 

@@ -1,7 +1,7 @@
 use strict;
 use warnings;
 
-use Test::More tests => 30;
+use Test::More tests => 34;
 use Scalar::Util ();
 use Class::XSAccessor ();
 use Class::XSAccessor::Array ();
@@ -181,4 +181,42 @@ use Class::XSAccessor::Array ();
   my $ok = eval { $os->x; 1 };
   ok(!$ok, 'overloaded scalar ref with %{} fails cleanly as invalid invocant');
   like($@, qr/invalid instance method invocant: no hash ref supplied/, 'overloaded scalar ref error message');
+}
+
+# Self-deleting tied scalar FETCH in defined_predicate / Array::predicate
+{
+  package MagicSelfDelScalar;
+  sub TIESCALAR { bless { container => $_[1], key => $_[2], val => $_[3] }, $_[0] }
+  sub FETCH {
+    my $self = shift;
+    if (Scalar::Util::reftype($self->{container}) eq 'HASH') {
+      delete $self->{container}{$self->{key}};
+    }
+    else {
+      delete $self->{container}[$self->{key}];
+    }
+    return $self->{val};
+  }
+
+  package MagicPredSelfDelH;
+  Class::XSAccessor->import(defined_predicates => { has_x => 'x' });
+
+  package MagicPredSelfDelA;
+  Class::XSAccessor::Array->import(predicates => { has_0 => 0 });
+}
+
+{
+  my $oh = bless {}, 'MagicPredSelfDelH';
+  tie $oh->{x}, 'MagicSelfDelScalar', $oh, 'x', 'ALIVE';
+  ok($oh->has_x, 'hash defined_predicate survives self-deleting tied scalar (true)');
+
+  tie $oh->{x}, 'MagicSelfDelScalar', $oh, 'x', undef;
+  ok(!$oh->has_x, 'hash defined_predicate survives self-deleting tied scalar (false)');
+
+  my $oa = bless [], 'MagicPredSelfDelA';
+  tie $oa->[0], 'MagicSelfDelScalar', $oa, 0, 'ALIVE';
+  ok($oa->has_0, 'array predicate survives self-deleting tied scalar (true)');
+
+  tie $oa->[0], 'MagicSelfDelScalar', $oa, 0, undef;
+  ok(!$oa->has_0, 'array predicate survives self-deleting tied scalar (false)');
 }

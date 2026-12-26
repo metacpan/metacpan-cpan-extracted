@@ -13,8 +13,10 @@ vars_templated:
   # "Selected source 192.0.2.2" - no resolved name variant.
   CHRONY_SELECTED: 'Selected source (?<chrony_source_ip>[% IP %])(?: [% GREEDYDATA %])?'
   # "System clock wrong by 1.234567 seconds, adjustment started" - the offset
-  # may carry a leading sign.
-  CHRONY_CLOCK_WRONG: 'System clock wrong by (?<chrony_offset>-?[% FLOAT %]) seconds, adjustment started(?: [% GREEDYDATA %])?'
+  # may carry a leading sign. Newer versions leave off the "adjustment started",
+  # and end the line with "(step)" or "(ignored)" for an offset that maxchange
+  # had a say in.
+  CHRONY_CLOCK_WRONG: 'System clock wrong by (?<chrony_offset>-?[% FLOAT %]) seconds(?:, adjustment started| \((?<chrony_clock_action>step|ignored)\))?(?: [% GREEDYDATA %])?'
   # "System clock was stepped by -0.000123 seconds" - stepped correction,
   # signed.
   CHRONY_CLOCK_STEP: 'System clock was stepped by (?<chrony_step>-?[% FLOAT %]) seconds(?: [% GREEDYDATA %])?'
@@ -141,6 +143,19 @@ rules:
       - CHRONY_STARTUP
     tests:
       positive:
+        - string: 'System clock wrong by 1.234567 seconds'
+          numeric:
+            - chrony_offset
+          program: 'chronyd'
+          result:
+            chrony_offset: '1.234567'
+        - string: 'System clock wrong by -0.734567 seconds (ignored)'
+          numeric:
+            - chrony_offset
+          program: 'chronyd'
+          result:
+            chrony_clock_action: 'ignored'
+            chrony_offset: '-0.734567'
         - string: 'Selected source 192.0.2.2 (pool.ntp.org)'
           program: 'chronyd'
           result:

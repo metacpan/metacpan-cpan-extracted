@@ -5,8 +5,8 @@
 # anchored (each must match the whole MESSAGE) and first-match wins. Every
 # capture is namespaced with nm_ .
 #
-# NetworkManager opens every line with a bracketed severity and a monotonic
-# timestamp:
+# NetworkManager opens nearly every line with a bracketed severity and the time as
+# seconds since the epoch:
 #
 #   <info>  [1626345600.1234] device (wlan0): state change: config -> ip-config
 #           (reason 'none', sys-iface-state: 'managed')
@@ -18,21 +18,20 @@
 includes:
 - base
 vars_templated:
-  # "<info>  [1626345600.1234] " -- the severity and monotonic clock every line
-  # opens with. The timestamp is seconds since boot with a fractional part,
-  # not a wall clock, so it is kept as a string rather than being treated as a
-  # date.
+  # "<info>  [1626345600.1234] " -- the severity and the time as seconds since the
+  # epoch, with a fractional part. It is kept as the string it was logged as.
   NM_HEAD: '<(?<nm_level>[a-z]+)> +\[(?<nm_timestamp>[0-9.]+)\] '
-  # "device (wlan0): state change: config -> ip-config (reason ''none'',
-  #  sys-iface-state: ''managed'')"
+  # "device (wlan0): state change: config -> ip-config (reason 'none',
+  #  sys-iface-state: 'managed')"
   NM_STATE_CHANGE: '[% NM_HEAD %]device \((?<nm_device>[^)]*)\): state change: (?<nm_state_from>[% NOTSPACE %]) -> (?<nm_state_to>[% NOTSPACE %])(?: \(reason ''(?<nm_reason>[^'']*)''(?:, (?<nm_state_detail>[% GREEDYDATA %]))?\))?'
   # "device (wlan0): supplicant interface state: scanning -> authenticating"
   NM_SUPPLICANT_STATE: '[% NM_HEAD %]device \((?<nm_device>[^)]*)\): supplicant (?<nm_supplicant_scope>interface|connection) state: (?<nm_state_from>[% NOTSPACE %]) -> (?<nm_state_to>[% NOTSPACE %])(?: [% GREEDYDATA %])?'
   # "dhcp4 (eth0): state changed new lease, address=192.0.2.50"
+  # "dhcp4 (eth0): state changed new lease, address=192.0.2.50, acd pending"
   # "dhcp4 (eth0): activation: beginning transaction (timeout in 45 seconds)"
-  NM_DHCP: '[% NM_HEAD %]dhcp(?<nm_dhcp_family>[46]) \((?<nm_device>[^)]*)\): (?<nm_dhcp_message>.*?)(?:, address=(?<nm_address>[% IP %]))?'
+  NM_DHCP: '[% NM_HEAD %]dhcp(?<nm_dhcp_family>[46]) \((?<nm_device>[^)]*)\): (?<nm_dhcp_message>.*?)(?:, address=(?<nm_address>[% IP %]))?(?:, acd (?<nm_acd_state>pending|conflict))?'
   # "device (wlan0): Activation: successful, device activated."
-  # "device (wlan0): Activation: failed for connection ''home''"
+  # "device (wlan0): Activation: failed for connection 'home'"
   NM_ACTIVATION: '[% NM_HEAD %]device \((?<nm_device>[^)]*)\): Activation: (?<nm_activation_result>successful|failed)(?:[,:]? *(?<nm_activation_detail>[% GREEDYDATA %]))?'
   # Anything else about a named device.
   NM_DEVICE_MESSAGE: '[% NM_HEAD %]device \((?<nm_device>[^)]*)\): (?<nm_message>.+)'
@@ -126,6 +125,28 @@ rules:
       - NM_PLAIN
     tests:
       positive:
+        - string: '<info>  [1626345600.1234] dhcp4 (eth0): state changed new lease, address=192.0.2.50, acd pending'
+          numeric:
+            - nm_dhcp_family
+          program: 'NetworkManager'
+          result:
+            nm_acd_state: 'pending'
+            nm_address: '192.0.2.50'
+            nm_device: 'eth0'
+            nm_dhcp_family: '4'
+            nm_dhcp_message: 'state changed new lease'
+            nm_level: 'info'
+            nm_timestamp: '1626345600.1234'
+        - string: '<info>  [1626345600.1234] dhcp4 (eth0): state changed no lease'
+          numeric:
+            - nm_dhcp_family
+          program: 'NetworkManager'
+          result:
+            nm_device: 'eth0'
+            nm_dhcp_family: '4'
+            nm_dhcp_message: 'state changed no lease'
+            nm_level: 'info'
+            nm_timestamp: '1626345600.1234'
         - string: '<info>  [1626345600.1234] device (wlan0): state change: config -> ip-config (reason ''none'', sys-iface-state: ''managed'')'
           program: 'NetworkManager'
           result:

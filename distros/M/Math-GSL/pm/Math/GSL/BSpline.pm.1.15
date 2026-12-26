@@ -257,6 +257,8 @@ package Math::GSL::BSpline;
 *M_LNPI = *Math::GSL::BSplinec::M_LNPI;
 *M_EULER = *Math::GSL::BSplinec::M_EULER;
 
+use Math::GSL::DLL;
+
 @EXPORT_OK = qw/
                gsl_bspline_alloc
                gsl_bspline_free

@@ -361,4 +361,6 @@ under the same terms as Perl itself.
 
 =cut
 
+
+use Math::GSL::DLL;
 1;

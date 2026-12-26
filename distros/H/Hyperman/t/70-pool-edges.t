@@ -3,7 +3,7 @@ use strict;
 use warnings;
 use lib 't/lib';
 use Test::More;
-use HMTest qw(free_ports quiet_child server_reap);
+use HMTest qw(free_ports quiet_child server_reap has_arena);
 use IO::Socket::INET;
 use Time::HiRes ();
 use File::Temp ();
@@ -72,7 +72,10 @@ sub wait_for { my ($file, $re) = @_; for (1 .. 30) { my $t = slurp($file); retur
         last if keys %seen >= 2;
     }
     ok(scalar(keys %seen) >= 1, 'the reuseport workers bound their own listeners and answer');
-    like(wait_for("$dir/b.stderr", qr/could not carve/), qr/could not carve the "deny" map in the arena/, 'an arena too small warns of what it cannot carve');
+    SKIP: {
+        skip 'no arena on this platform (no atomics, or no Shared::Arena)', 1 unless has_arena();
+        like(wait_for("$dir/b.stderr", qr/could not carve/), qr/could not carve the "deny" map in the arena/, 'an arena too small warns of what it cannot carve');
+    }
     kill 'USR1', $pid;
     Time::HiRes::sleep(0.5);
     kill 'TERM', $pid;
@@ -90,7 +93,10 @@ sub wait_for { my ($file, $re) = @_; for (1 .. 30) { my $t = slurp($file); retur
     like(get($pc, '/'), qr{^HTTP/1\.1 200}, 'the pool answers');
     Time::HiRes::sleep(0.5);
     kill 'USR1', $pid;
-    like(wait_for("$dir/c.stderr", qr/\S/), qr/\d/, 'the supervisor prints the scoreboard on USR1');
+    SKIP: {
+        skip 'no arena on this platform (no atomics, or no Shared::Arena)', 1 unless has_arena();
+        like(wait_for("$dir/c.stderr", qr/\S/), qr/\d/, 'the supervisor prints the scoreboard on USR1');
+    }
     kill 'TERM', $pid;
     server_reap($pid);
 }

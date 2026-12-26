@@ -3,13 +3,16 @@
 use strict;
 use warnings;
 
-use Config qw(%Config);
 use FindBin qw($Bin);
 
 # Run from a checkout, use its lib; once installed, use the installed App::perlc
 use if -e "$Bin/../lib/App/perlc.pm", lib => "$Bin/../lib";
 
 use App::perlc;
+use App::perlc::Util qw(
+    args_for_spawn
+    running_perl
+);
 
 our $VERSION = $App::perlc::VERSION;    ## no critic (ProhibitComplexVersion RequireConstantVersion) versioned with the module
 
@@ -17,6 +20,10 @@ main();
 exit;
 
 sub main {
+    # Unbuffer STDOUT, so it keeps its order with STDERR in a pipe or CI log.
+    # App::perlc::Runtime does the same in the checked process.
+    $| = 1;    ## no critic (ProhibitPunctuationVars RequireLocalizedPunctuationVars) for the whole process
+
     my $perlc  = App::perlc->initialize( argv => \@ARGV );
     my $script = $perlc->build_script();
 
@@ -25,23 +32,39 @@ sub main {
         return;
     }
 
-    # So perl -c names the script by its basename, not its temp path
-    chdir $script->parent;
-
     # This perl, not the one on PATH: only this one is sure to have perlc's
-    # dependencies
-    my @check_cmd = ( $^X, '-wc', $script->basename );
+    # dependencies.  Found before the chdir, which would break a relative path.
+    my $perl = running_perl();
 
-    # Windows exec starts the check and exits 0 at once, before it reports:
-    # waited for instead, its exit status passed on
-    if ( $Config{osname} eq 'MSWin32' ) {
+    my $script_to_run;
+
+    if ( $perlc->is_safe_to_chdir_to_script_dir ) {
+        # So perl -c names the script by its basename, not its temp path
+        chdir $script->parent;
+        $script_to_run = $script->basename;
+    } else {
+        $script_to_run = $script->absolute->stringify;
+    }
+
+    my @check_cmd = args_for_spawn( $perl, '-wc', $script_to_run );
+
+    if ( $perlc->exec_replaces_process ) {
+        exec @check_cmd
+            or die "Can't run $perl: $!\n";
+
+    } else {
+        # Not == 0: a failed check has already printed why, so it isn't an
+        # error here, and its exit status is passed on.  Only -1 means the check
+        # never started.
         system(@check_cmd) != -1
-            or die "Can't run $^X: $!\n";
+            or die "Can't run $perl: $!\n";
+
+        # $? >> 8 is 0 for a check killed by a signal, as if it had passed
+        if ( my $signal = $? & 127 ) {
+            die "The compile check died with signal $signal\n";
+        }
 
         exit $? >> 8;
-    } else {
-        exec @check_cmd
-            or die "Can't run $^X: $!\n";
     }
 }
 
@@ -136,6 +159,8 @@ Set each key of a JSON hash in %ENV, before any package is used.  A null value d
 
     --env-override-json '{"DB_HOST":"testdb","DB_PASS":null}'
 
+Don't use it for secrets, as the values show in the process list, and in the .perlcrc if saved.  Use --setup-eval-cmd for those.
+
 =item --fake-missing-cpan E<lt>packageE<gt>
 
 Fake a CPAN module, such as a new dependency that isn't installed yet, so the check gets past it.  The fake ignores its import and any call, and its new() returns an empty object, each with a warning.  The module is faked even once it is installed, so drop the option then.  Can be given multiple times.
@@ -174,7 +199,11 @@ Override CORE::GLOBAL::require, so that with --isolated-namespace, requiring a p
 
 =item --lib E<lt>directoryE<gt>
 
-Compile check this lib directory.  Without it, perlc uses the nearest directory with a saved .perlcrc, or else the one holding most of the modules in the git repository.  Outside a git repository, it falls back to a lib directory in @INC with a saved .perlcrc.
+Compile check this lib directory.
+
+Without it, perlc searches up from the CWD, no higher than the top of the git repository or your home directory, and uses the nearest directory with a saved .perlcrc.  If there is none, it uses the directory holding most of the modules in the git repository or, outside one, a lib directory in @INC with a saved .perlcrc.
+
+The search up from the CWD only uses directories and .perlcrc files with the same owner as the CWD, except on Windows, where Perl can't tell who owns a file.
 
 =item --lib-print
 
@@ -206,7 +235,7 @@ Draw a progress bar during the check, just for fun.
 
 =item --script-id E<lt>idE<gt>
 
-Name the generated script perlc_E<lt>idE<gt>.pl, in the system's temp directory.  Defaults to the git checkout's directory and branch name, or a random name outside of git.
+Name the generated script perlc_E<lt>idE<gt>.pl.  Defaults to the git checkout's directory and branch name, or a random name outside of git.
 
 =item --script-only
 
@@ -323,21 +352,7 @@ Describe a custom option, for perlc config list and --help to show.  Given witho
 
 =head1 EXIT STATUS
 
-=over 4
-
-=item C<0>
-
-The lib directory compiled, or perlc config, --script-only, --help or --man did what it was asked without running the compile check.
-
-=item C<2>
-
-The command line or the saved configuration is invalid, such as an unknown option, or a --lib that does not exist.  The reason is printed, followed by a pointer to --help.
-
-=item Any other non-zero status
-
-The compile check failed, as reported by C<perl -wc>, which is usually 255.
-
-=back
+0 on success, non-zero on failure.  A failed compile check exits with whatever status C<perl -wc> gave, and perl advises against relying on its value: see L<perlfunc/die>.
 
 On success, STDERR holds only perl's C<syntax OK> line, unless something needs attention: a warning from the code checked, or a notice from perlc, such as an out-of-date F<.perlcrc>.  Information, such as a picked SortShuffle seed, goes to STDOUT.
 

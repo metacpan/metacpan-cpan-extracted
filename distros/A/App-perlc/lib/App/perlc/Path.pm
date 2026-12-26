@@ -64,6 +64,17 @@ sub cwd {
     return $class->_new( Cwd::getcwd() );
 }
 
+# This user's home dir, as the environment gives it; undef if unset or missing
+sub home_dir {
+    my $class = shift;
+
+    my $home = $ENV{ $Config{osname} eq 'MSWin32' ? 'USERPROFILE' : 'HOME' };
+
+    my $home_dir = defined $home && -d $home ? $class->_new($home) : undef;
+
+    return $home_dir;
+}
+
 # As path, but ~ is an ordinary character
 sub _new {
     my ( $class, @parts ) = @_;
@@ -194,6 +205,20 @@ sub realpath {
     return ref($self)->_new($realpath);
 }
 
+# True if both lead to the same file or dir, which must exist
+sub is_same_as {
+    my ( $self, $other ) = @_;
+
+    my @realpaths = map { $_->realpath->stringify } $self, $other;
+
+    # Each may be in the case the user typed
+    if ( $Config{osname} eq 'MSWin32' ) {
+        @realpaths = map {lc} @realpaths;
+    }
+
+    return $realpaths[0] eq $realpaths[1];
+}
+
 # Of an absolute path: its root dir, with any Windows drive, and each name below it
 sub _root_and_parts {
     my $self = shift;
@@ -226,6 +251,19 @@ sub is_file {
     my $self = shift;
 
     return -e $self->{path} && !-d _;
+}
+
+# Uid of its owner, always 0 on Windows.  -1, no user's, if it can't be read, or is a
+# symlink to what another user owns.
+sub owner {
+    my $self = shift;
+
+    my ($link_owner)   = ( lstat $self->{path} )[4];
+    my ($target_owner) = ( stat $self->{path} )[4];
+
+    my $owner = defined $target_owner && $target_owner == $link_owner ? $target_owner : -1;
+
+    return $owner;
 }
 
 # Everything in the dir, in no order, or only the names matching $name_regex

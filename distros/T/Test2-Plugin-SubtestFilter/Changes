@@ -1,5 +1,15 @@
 Revision history for Perl extension Test2-Plugin-SubtestFilter
 
+v0.71.0 2026-12-25T13:16:05Z
+    - Run all descendants of a matching subtest even with anchored filters.
+    - Treat SUBTEST_FILTER=0 as a non-empty filter.
+    - Recognize quoted subtest names containing the other quote character.
+    - Ignore braces and quotes in comments and POD when locating subtests.
+    - Ignore subtest declarations in comments and POD.
+    - Compare path components so spaces in sibling names do not imply nesting.
+    - Stop rediscovering nested subtests at the top level.
+    - Require Perl 5.24, use versions like v1.2.3, and publish releases via GitHub Actions.
+
 0.07 2026-03-09T07:41:11Z
     - Fix uninitialized warning with run_subtest / subtest_streamed
 #7

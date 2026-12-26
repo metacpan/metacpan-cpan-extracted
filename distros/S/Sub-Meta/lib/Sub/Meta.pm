@@ -1,11 +1,12 @@
 package Sub::Meta;
-use 5.010;
+use 5.024;
 use strict;
 use warnings;
 
-our $VERSION = "0.15";
+our $VERSION = "v0.151.0";
 
 use Carp ();
+use B ();
 use Scalar::Util ();
 use Sub::Identify ();
 use Sub::Util ();
@@ -71,7 +72,11 @@ sub _normalize_args_parameters {
     my ($self, $args) = @_;
 
     if (exists $args->{parameters}) {
-        return $args->{parameters};
+        my $params = $args->{parameters};
+        return { %$params, nshift => 1 }
+            if $self->is_method && ref $params eq 'HASH'
+                && !exists $params->{nshift} && !exists $params->{invocant};
+        return $params;
     }
     else {
         my $nshift = exists $args->{nshift}    ? $args->{nshift}
@@ -107,7 +112,7 @@ sub subinfo()     {
 
 sub file()        { my $self = shift; return $self->{file}        ||= $self->_build_file }
 sub line()        { my $self = shift; return $self->{line}        ||= $self->_build_line }
-sub prototype() :method { my $self = shift; return $self->{prototype}   ||= $self->_build_prototype } ## no critic (ProhibitBuiltinHomonyms)
+sub prototype() :method { my $self = shift; return $self->{prototype}   //= $self->_build_prototype } ## no critic (ProhibitBuiltinHomonyms)
 sub attribute()   { my $self = shift; return $self->{attribute}   ||= $self->_build_attribute }
 sub is_constant() { my $self = shift; return $self->{is_constant} ||= !!$self->_build_is_constant }
 sub is_method()   { my $self = shift; return !!$self->{is_method} }
@@ -124,7 +129,7 @@ sub invocants()   { my $self = shift; return $self->parameters->invocants }
 sub has_sub()        { my $self = shift; return defined $self->{sub} }
 sub has_subname()    { my $self = shift; return defined $self->subinfo->[1] }
 sub has_stashname()  { my $self = shift; return defined $self->subinfo->[0] }
-sub has_prototype()  { my $self = shift; return !!$self->prototype } # after build_prototype
+sub has_prototype()  { my $self = shift; return defined $self->prototype } # after build_prototype
 sub has_attribute()  { my $self = shift; return !!$self->attribute } # after build_attribute
 sub has_file()       { my $self = shift; return defined $self->{file} }
 sub has_line()       { my $self = shift; return defined $self->{line} }
@@ -263,7 +268,8 @@ sub apply_meta {
 
     $self->apply_subname($other->subname);
     $self->apply_prototype($other->prototype);
-    $self->apply_attribute(@{$other->attribute});
+    my $attributes = $other->attribute;
+    $self->apply_attribute(@$attributes) if defined $attributes;
 
     return $self;
 }
@@ -274,7 +280,7 @@ sub is_same_interface {
     return unless Scalar::Util::blessed($other) && $other->isa('Sub::Meta');
 
     if ($self->has_subname) {
-        return unless $self->subname eq $other->subname
+        return unless $other->has_subname && $self->subname eq $other->subname
     }
     else {
         return if $other->has_subname;
@@ -317,7 +323,7 @@ sub is_same_interface_inlined {
 
     push @src => sprintf("Scalar::Util::blessed(%s) && %s->isa('Sub::Meta')", $v, $v);
 
-    push @src => $self->has_subname ? sprintf("'%s' eq %s->subname", $self->subname, $v)
+    push @src => $self->has_subname ? sprintf('%s->has_subname && %s eq %s->subname', $v, B::perlstring(sprintf('%s', $self->subname)), $v)
                                     : sprintf('!%s->has_subname', $v);
 
     push @src => sprintf("'%s' eq %s->is_method", $self->is_method, $v);
@@ -339,7 +345,7 @@ sub is_relaxed_same_interface_inlined {
 
     push @src => sprintf("Scalar::Util::blessed(%s) && %s->isa('Sub::Meta')", $v, $v);
 
-    push @src => sprintf("'%s' eq %s->subname", $self->subname, $v) if $self->has_subname;
+    push @src => sprintf("%s eq %s->subname", B::perlstring(sprintf('%s', $self->subname)), $v) if $self->has_subname;
 
     push @src => sprintf("'%s' eq %s->is_method", $self->is_method, $v);
 
@@ -358,7 +364,7 @@ sub error_message {
 
     if ($self->has_subname) {
         return sprintf('invalid subname. got: %s, expected: %s', $other->subname, $self->subname)
-            unless $self->subname eq $other->subname
+            unless $other->has_subname && $self->subname eq $other->subname
     }
     else {
         return sprintf('should not have subname. got: %s', $other->subname) if $other->has_subname;
@@ -406,7 +412,7 @@ sub display {
     my $subname = $self->subname;
 
     my $s = $keyword;
-    $s .= ' ' . $subname if $subname;
+    $s .= ' ' . $subname if $self->has_subname && length $subname;
     $s .= '('. $self->parameters->display .')';
     $s .= ' => ' . $self->returns->display;
     return $s;

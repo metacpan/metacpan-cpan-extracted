@@ -93,6 +93,11 @@ sub new {
 sub DESTROY {
 }
 
+# Pass any version check in a use: UNIVERSAL's would die, and AUTOLOAD never
+# sees the call.  No warning, import gives one
+sub VERSION {
+}
+
 our \$AUTOLOAD;
 sub AUTOLOAD {
     _shortmess("Ignoring call to \$AUTOLOAD");

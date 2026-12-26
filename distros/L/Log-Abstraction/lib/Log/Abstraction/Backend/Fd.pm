@@ -6,7 +6,7 @@ use warnings;
 
 use parent 'Log::Abstraction::Backend';
 
-our $VERSION = '0.43';
+our $VERSION = '0.44';
 
 =head1 NAME
 
@@ -14,7 +14,7 @@ Log::Abstraction::Backend::Fd - print messages to a file handle
 
 =head1 VERSION
 
-0.43
+0.44
 
 =head1 DESCRIPTION
 

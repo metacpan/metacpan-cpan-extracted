@@ -1,7 +1,7 @@
 use v5.10; use strict; use warnings;
 use Test::More;
 use lib 't/lib';
-use TWK;
+use TWK; TWK::skip_unless_available();
 use EV;
 use EV::WebKit;
 

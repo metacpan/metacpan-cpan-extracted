@@ -3,12 +3,31 @@
 # Tests for the sum of squares function: r_k(n).
 # https://en.wikipedia.org/wiki/Sum_of_squares_function
 
-func r_3(n) {   # n must be squarefree
+func r_3_squarefree(n) {   # n must be squarefree
 
     return 0 if n.is_congruent(7, 8)
 
     return 24*hclassno(-n) if n.is_congruent(3, 8)
     return 12*hclassno(-4*n)
+}
+
+func r_3(n) {
+
+    # For n >= 1, write n = 4^k * m with gcd(m, 4) = 1:
+    #   if m == 7 (mod 8), a(n) = 0;
+    #   if m == 3 (mod 4), a(n) = 24*hclassno(m);
+    # otherwise,           a(n) = 12*hclassno(4*m)
+
+    return 1 if (n == 0)
+
+    var m = n.remdiv(4)
+
+    if (m % 8 == 7) {
+        return 0
+    }
+
+    return 24*hclassno(m) if m.is_congruent(3, 4)
+    return 12*hclassno(4*m)
 }
 
 func r(n, k=2) is cached {
@@ -59,13 +78,35 @@ for k in (0..20) {
 }
 
 1000.each_squarefree {|n|
-    assert_eq(squares_r(n,3), r_3(n))
+    assert_eq(n.squares_r(3), r_3_squarefree(n))
+}
+
+1000.of {|n|
+    assert_eq(n.squares_r(3), r_3(n))
 }
 
 assert_eq(
     100.of { 12*hclassno(_) },  # A259825
     [-1, 0, 0, 4, 6, 0, 0, 12, 12, 0, 0, 12, 16, 0, 0, 24, 18, 0, 0, 12, 24, 0, 0, 36, 24, 0, 0, 16, 24, 0, 0, 36, 36, 0, 0, 24, 30, 0, 0, 48, 24, 0, 0, 12, 48, 0, 0, 60, 40, 0, 0, 24, 24, 0, 0, 48, 48, 0, 0, 36, 48, 0, 0, 60, 42, 0, 0, 12, 48, 0, 0, 84, 36, 0, 0, 28, 48, 0, 0, 60, 72, 0, 0, 36, 48, 0, 0, 72, 24, 0, 0, 24, 72, 0, 0, 96, 72, 0, 0, 36]
 )
+
+assert_eq(
+    {|n| (-40*CohenH(2, 4*n) + 160*CohenH(2, n)) }.map(1..30),
+    { .squares_r(5) }.map(1..30)
+)
+
+assert_eq(
+    {|n| (-28*CohenH(3, 4*n) - 224*CohenH(3, n)) }.map(1..30),
+    { .squares_r(7) }.map(1..30)
+)
+
+assert_eq(squares_r(14!, 3), 157248)
+assert_eq(squares_r(14!, 5), 249909903070464000)
+assert_eq(squares_r(14!, 7), 42042033202847447350924289856)
+
+assert_eq(squares_r(2**20 + 1, 3), 14976)
+assert_eq(squares_r(2**20 + 1, 5), 7404756480)
+assert_eq(squares_r(2**20 + 1, 7), 16828496045354112)
 
 assert_eq(squares_r(1e9, 10), 12820512820524480703298159120791386056)
 assert_eq(squares_r(2**128 + 1, 10), 182346187847219320554206739975599507335862844297140409606188415416078206861043375819312542178993707914603039911764222513694673894129862543759231970811412560)
@@ -91,5 +132,16 @@ assert_eq(squares_r(5040, 24), 1234788017937957865019868957062876497152)
 assert_eq(squares_r(5041, 24), 1236874417727100506990413503185932258224)
 assert_eq(squares_r(5042, 24), 1238970826583984883116026280692059917088)
 assert_eq(squares_r(1040, 26), 9705361722701610579336141206146640)
+
+assert_eq(H(2, 1e4+1), -61952)
+assert_eq(H(3, 1e4+3), -137027784)
+assert_eq(H(3, 1e4+4), -168371016)
+assert_eq(H(4, 1e4+4), 768800066840)
+assert_eq(H(4, 1e4+1), 812478239680)
+assert_eq(H(3, 1e5+3), -43254571002)
+assert_eq(H(4, 1e5+1), 2568463416790900)
+assert_eq(H(5, 1e4+7), 5094803843390304)
+assert_eq(H(5, 1e4+16), 4969022070186180)
+assert_eq(H(5, 1e5+3), 149654542559501259918)
 
 say "** Test passed!"

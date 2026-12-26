@@ -8,7 +8,7 @@ use parent 'Log::Abstraction::Backend';
 
 use Readonly ();
 
-our $VERSION = '0.43';
+our $VERSION = '0.44';
 
 # The Log::Dispatch level name for each internal level name
 Readonly::Hash my %LEVEL => (
@@ -29,7 +29,7 @@ Log::Abstraction::Backend::LogDispatch - send messages on to Log::Dispatch
 
 =head1 VERSION
 
-0.43
+0.44
 
 =head1 DESCRIPTION
 

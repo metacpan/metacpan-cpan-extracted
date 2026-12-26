@@ -11,5 +11,7 @@ minil.toml
 script/ppe
 t/00_compile.t
 t/01_basic.t
+t/02_run.t
+t/property.t
 META.yml
 MANIFEST

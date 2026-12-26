@@ -116,7 +116,8 @@ sub new ($class, $arb, $mapper, $unmapper = undef) {
 
 sub _map_with_clone_if_needed ($v, $mapper) {
     my $source_value = $v->value;
-    my $mapped_value = $mapper->($source_value);
+    my $argument     = $source_value;    # $_[0] is an alias, the source has to stay as it is
+    my $mapped_value = $mapper->($argument);
 
     if ($v->has_to_be_cloned && ref $mapped_value && !has_clone_method($mapped_value)) {
         set_clone_method($mapped_value, sub { (_map_with_clone_if_needed($v, $mapper))[0] });

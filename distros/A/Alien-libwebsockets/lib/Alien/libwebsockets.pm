@@ -3,7 +3,7 @@ use strict;
 use warnings;
 use parent 'Alien::Base';
 
-our $VERSION = '0.05';
+our $VERSION = '0.06';
 
 sub has_extensions {
     my ($class) = @_;
@@ -38,26 +38,34 @@ Alien::libwebsockets - Find or build libwebsockets C library
 
 =head1 SYNOPSIS
 
-    use Alien::libwebsockets;
-    use ExtUtils::MakeMaker;
+In the F<Makefile.PL> of an XS module:
 
-    WriteMakefile(
-        ...
+    use ExtUtils::MakeMaker;
+    use Alien::Base::Wrapper ();
+
+    WriteMakefile(Alien::Base::Wrapper->new('Alien::libwebsockets')->mm_args2(
+        NAME               => 'My::Module',
+        VERSION_FROM       => 'lib/My/Module.pm',
         CONFIGURE_REQUIRES => {
+            'Alien::Base::Wrapper' => 0,
             'Alien::libwebsockets' => 0,
         },
-        CCFLAGS => Alien::libwebsockets->cflags,
-        LIBS    => Alien::libwebsockets->libs,
-    );
+    ));
 
 =head1 DESCRIPTION
 
-This module provides the libwebsockets C library. It will either
-use the system library if available, or download and build it from source.
+This module provides the libwebsockets C library. It will either use the
+system library, if it is version 4.3 or newer, or download the newest
+release from GitHub and build it from source.
 
 When built from source, libwebsockets is configured with SSL, zlib,
 and permessage-deflate extension support. Libev support is enabled
-automatically if C<libev> development headers are available.
+automatically if C<libev> development headers are available. HTTP/3 is off.
+
+A source build needs a C compiler and the OpenSSL and zlib development
+headers. L<Alien::cmake3> supplies CMake where none is installed. If
+GitHub's rate limit for anonymous clients stops the download, set
+C<ALIEN_BUILD_GITHUB_TOKEN> to an access token.
 
 =head1 METHODS
 

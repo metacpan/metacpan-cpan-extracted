@@ -160,6 +160,8 @@ package Math::GSL::Spline;
 *GSL_ETOLG = *Math::GSL::Splinec::GSL_ETOLG;
 *GSL_EOF = *Math::GSL::Splinec::GSL_EOF;
 
+use Math::GSL::DLL;
+
 @EXPORT_OK = qw/
                gsl_spline_alloc
                gsl_spline_init

@@ -10,6 +10,7 @@ t/Result-Simple.t
 t/alias.t
 t/check-disabled.t
 t/lib/TestType.pm
+t/property.t
 t/synopsis.t
 META.yml
 MANIFEST

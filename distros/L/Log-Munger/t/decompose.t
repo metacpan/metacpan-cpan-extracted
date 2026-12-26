@@ -3,6 +3,7 @@ use 5.006;
 use strict;
 use warnings;
 use Test::More;
+use FindBin ();
 use File::Temp qw(tempfile);
 use Scalar::Util qw(looks_like_number);
 
@@ -10,9 +11,13 @@ BEGIN {
 	use_ok('Log::Munger') || print "Bail out!\n";
 }
 
+# test the working tree's rule files rather than whatever copy happens to be
+# installed; without this a stale installed share dir shadows the tree
+$ENV{'LOG_MUNGER_RULES_DIR'} = $FindBin::Bin . '/../share' if ( -d $FindBin::Bin . '/../share' );
+
 #
-# The shipped postfix rules carry a file-level decompose that kv-splits
-# postfix_keyvalue_data and re-groks the relay/delays/command-counter blobs.
+# The shipped postfix rules carry a file-level decompose that takes
+# postfix_keyvalue_data apart and re-groks the relay/delays/command-counter blobs.
 #
 my $m = Log::Munger->new( 'rules' => [ 'base', 'postfix' ] );
 
@@ -160,6 +165,41 @@ ok( !exists( $j->{'mongo_json'} ), 'json: source blob removed' );
 my $jbad = $jm->process_item( 'item' => { PROGRAM => 'mongod', MESSAGE => '{this is not json}' } );
 is( $jbad->{'mongo_json'}, '{this is not json}', 'json: invalid JSON leaves the raw field in place' );
 
+# the blob may be characters, as when the record itself was decoded from JSON, or
+# still the raw UTF-8 bytes. Both have to come out as the same characters
+foreach my $text ( "caf\x{e9}", "\x{65e5}\x{672c}" ) {
+	my $characters = '{"msg":"' . $text . '"}';
+	my $bytes      = $characters;
+	utf8::encode($bytes);
+	is( $jm->process_item( 'item' => { PROGRAM => 'mongod', MESSAGE => $characters } )->{'mongo_msg'},
+		$text, 'json: non-ASCII already decoded to characters' );
+	is( $jm->process_item( 'item' => { PROGRAM => 'mongod', MESSAGE => $bytes } )->{'mongo_msg'},
+		$text, 'json: non-ASCII as raw UTF-8 bytes' );
+}
+
+#
+# remove only drops a source something came out of
+#
+foreach my $case (
+	[ 'kv with pairs',                { 'type' => 'kv' },                     'a=1',             { 'a' => '1' } ],
+	[ 'kv with no pairs',             { 'type' => 'kv' },                     'just words',      { 'src' => 'just words' } ],
+	[ 'quoted kv with no pairs',      { 'type' => 'kv', 'quoted' => 1 },      'just words',      { 'src' => 'just words' } ],
+	[ 'kv on an empty source',        { 'type' => 'kv' },                     '',                {} ],
+	[ 'pattern that matches',         { 'type' => 'pattern', 'pattern' => '(?<n>[0-9]+)' }, '12', { 'n' => '12' } ],
+	[ 'pattern that does not match',  { 'type' => 'pattern', 'pattern' => '(?<n>[0-9]+)' }, 'ab', { 'src' => 'ab' } ],
+	[ 'json with values',             { 'type' => 'json' },                   '{"a":{"b":[1]}}', { 'a_b_0' => '1' } ],
+	[ 'json with nothing but a null', { 'type' => 'json' },                   '{"a":null}',      { 'src' => '{"a":null}' } ],
+	[ 'json that is a lone wrapper',  { 'type' => 'json' },                   '{"$date":"x"}',   { 'src' => '{"$date":"x"}' } ],
+	)
+{
+	my ( $name, $entry, $source, $expected ) = @{$case};
+	my $compiled
+		= Log::Munger::LogProcessor->_compile_decompose( [ { %{$entry}, 'field' => 'src', 'remove' => 1 } ], {} );
+	my %captures = ( 'src' => $source );
+	Log::Munger::LogProcessor->_decompose( { 'decompose' => $compiled }, \%captures );
+	is_deeply( \%captures, $expected, 'remove: ' . $name );
+}
+
 #
 # nested mode: store the decoded structure whole under a single key
 #
@@ -220,5 +260,43 @@ my $npm = Log::Munger->new( 'rules' => [$npfile] );
 my $np  = $npm->process_item( 'item' => { MESSAGE => '{"a":1,"b":{"c":2}}' } );
 is( ref( $np->{'blob'} ), 'HASH', 'json nested, no prefix: decoded structure replaces the source field' );
 is( $np->{'blob'}{'b'}{'c'}, 2, 'json nested, no prefix: structure preserved' );
+
+#
+# kv escaped: a backslash escapes inside double quotes, but only when asked for,
+# since for a source that does not escape, a value ending in one would run on into
+# the pairs after it.
+#
+{
+	foreach my $case (
+		[ 1, 'msg="a \\"b=c\\" d" n=1',  { msg => 'a "b=c" d',  n => '1' }, 'escaped quote kept in the value' ],
+		[ 1, 'msg="C:\\\\x \\n" n=1',     { msg => 'C:\\x \n', n => '1' }, 'only a quote and a backslash are unescaped' ],
+		[ 1, 'msg="C:\\\\" n=1',          { msg => 'C:\\',     n => '1' }, 'an escaped backslash does not escape the quote' ],
+		[ 0, 'user="x\\" ip="192.0.2.1"', { user => 'x\\',   ip => '192.0.2.1' }, 'without it a trailing backslash is just that' ],
+		)
+	{
+		my ( $escaped, $blob, $expected, $name ) = @{$case};
+		my ( $fh, $path ) = tempfile( SUFFIX => '.yaml', UNLINK => 1 );
+		print $fh <<"RULE";
+---
+vars:
+  BLOB: '(?<blob>.+)'
+rules:
+  - name: escaped
+    field: MESSAGE
+    anchored: true
+    patterns:
+      - BLOB
+    decompose:
+      - field: blob
+        type: kv
+        quoted: true
+        escaped: $escaped
+        remove: true
+RULE
+		close($fh);
+		my $processor = Log::Munger->new( 'rules' => [$path] );
+		is_deeply( $processor->process_item( 'item' => { 'MESSAGE' => $blob } ), $expected, 'kv escaped: ' . $name );
+	} ## end foreach my $case (...)
+}
 
 done_testing();

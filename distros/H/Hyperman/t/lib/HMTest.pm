@@ -10,7 +10,7 @@ use POSIX ();
 
 our @ISA       = 'Exporter';
 our @EXPORT_OK = qw(free_ports free_ports6 quiet_child server_guard server_status
-                    server_reap slurp can_lower_nofile);
+                    server_reap slurp can_lower_nofile has_arena);
 
 # SIGPIPE, for the test process itself.
 #
@@ -36,6 +36,15 @@ $SIG{PIPE} = 'IGNORE';
 # the forked server has its STDERR pointed somewhere quiet - the test file
 # carries on talking to the *other* run's server. It reads real pids out of
 # real responses and reports nonsense. Ask the kernel for a port instead.
+
+# Whether this build can make a Shared::Arena. Loading the module is not the
+# question: where the compiler has no atomics the provider loads, hands out
+# its table and then refuses every region, and the server runs without an
+# arena (CPAN Testers, armv6l, 0.72). So one is made.
+sub has_arena {
+    return 0 if $ENV{HYPERMAN_NO_SA_ABI};
+    return eval { require Shared::Arena; Shared::Arena->create(size => 64 * 1024); 1 } ? 1 : 0;
+}
 
 # Bind $n ephemeral listeners at once, note the ports, then drop them all.
 # Holding them simultaneously is what stops two calls handing back the same

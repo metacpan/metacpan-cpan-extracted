@@ -228,6 +228,9 @@ Readonly::Scalar my $MAX_ENCODED_WORD_BYTES => 45;
 Readonly::Scalar my $EXIT_SENT   => 0;
 Readonly::Scalar my $EXIT_FAILED => 1;
 
+# DKIM is defined over CRLF line endings
+Readonly::Scalar my $CRLF        => "\r\n";
+
 # What each match of a redact pattern is replaced with
 Readonly::Scalar my $REDACTED_MARKER => '[REDACTED]';
 
@@ -258,11 +261,11 @@ Log::Abstraction - Logging Abstraction Layer
 
 =head1 VERSION
 
-0.43
+0.44
 
 =cut
 
-our $VERSION = '0.43';
+our $VERSION = '0.44';
 
 =head1 SYNOPSIS
 
@@ -701,7 +704,7 @@ L<Log::Log4perl> is initialised as the default backend.
 
 The C<sendmail> sub-hash supports:
 C<host>, C<port>, C<to>, C<from>, C<subject>, C<level>, C<format>,
-C<min_interval>, C<digest>, C<digest_max>, C<async>.  C<to> is required.  With C<format>, the email body is the
+C<min_interval>, C<digest>, C<digest_max>, C<async>, C<dkim>.  C<to> is required.  With C<format>, the email body is the
 formatted line rather than the message.  C<level> may be a level name or a syslog number (0-7);
 without it, every message is emailed.
 At most one email is sent per C<min_interval> seconds per instance; the
@@ -723,6 +726,27 @@ reaps every child itself (e.g. C<waitpid(-1, ...)> in a C<$SIG{CHLD}>
 handler) may see them.  On Windows, whose C<fork> is emulated with threads,
 when C<fork> fails, and for the email sent when perl exits, the email is
 sent in the log call as without C<async>.
+
+The C<dkim> key makes the backend DKIM-sign each email.  It is a hash with
+C<domain>, C<selector> and C<keyfile>, all required when C<dkim> is present:
+
+  sendmail => {
+      to      => 'ops@example.com',
+      from    => 'logger@example.com',
+      dkim    => {
+          domain   => 'example.com',
+          selector => '202611',
+          keyfile  => '/path/to/202611.private',
+      },
+  },
+
+C<domain> is the domain to sign for, C<selector> is the selector whose public
+key is published as C<selector._domainkey.domain>, and C<keyfile> is the path
+to the PEM private key.  The message is signed with C<rsa-sha256> and relaxed
+canonicalisation of both header and body.  Signing uses L<Mail::DKIM>, which
+is recommended rather than required.  If Mail::DKIM is not installed, the key
+cannot be read, or signing fails, a warning is made and the message is sent
+unsigned: an alert is better unsigned than lost.
 
 The C<syslog> sub-hash supports the keys below.  The message is passed to
 C<syslog()> through a C<%s> format, so C<%> sequences in it, such as C<%m>,
@@ -961,6 +985,12 @@ renamed C<host> (before 0.40, the first message did both).
     a 'to' address"
   "<class>: sendmail digest_max must be a   digest_max is zero, negative or not a
     positive integer, not '<v>'"            number.
+  "<class>: sendmail dkim must be a         The sendmail dkim key is not a hash
+    hash reference"                         reference.
+  "<class>: sendmail dkim <key> is not a    The sendmail dkim hash lacks domain,
+    valid non-empty string"                 selector or keyfile, or one holds a
+                                            control character (domain and
+                                            selector may not hold a space).
   "<class>: invalid journald field name     An extra journald key, upper-cased, is not
     '<k>'"                                  [A-Z0-9_] or starts with '_'.
   "<class>: the logger hash has none of     The logger hash has nowhere to send
@@ -1062,7 +1092,7 @@ a logging failure must never crash the application.
       a backend in hash form lacks its destination key, or has a bad
         'level' or 'format'
       a logger hash has a sendmail sub-hash without 'to' or with a bad
-        digest_max, a bad journald field name, or no backend key
+        digest_max or dkim, a bad journald field name, or no backend key
 
     IF no logger AND no file AND no fd AND no array:
       load Log::Log4perl, easy_init at DEBUG or ERROR per verbose flag
@@ -1289,6 +1319,19 @@ sub _check_args :Private {
 		if((ref($hash->{'sendmail'}) eq 'HASH') && defined(my $max = $hash->{'sendmail'}->{'digest_max'})) {
 			if($max !~ /^[1-9]\d*$/) {
 				Carp::croak("$class: sendmail digest_max must be a positive integer, not '$max'");
+			}
+		}
+		if((ref($hash->{'sendmail'}) eq 'HASH') && exists($hash->{'sendmail'}->{'dkim'})) {
+			my $dkim = $hash->{'sendmail'}->{'dkim'};
+			if(ref($dkim) ne 'HASH') {
+				Carp::croak("$class: sendmail dkim must be a hash reference");
+			}
+			for my $key (qw(domain selector keyfile)) {
+				my $value = $dkim->{$key};
+				if(!defined($value) || ref($value) || ($value eq '') || ($value =~ /[\x00-\x1f\x7f]/)
+				   || (($key ne 'keyfile') && ($value =~ /\s/))) {
+					Carp::croak("$class: sendmail dkim $key is not a valid non-empty string");
+				}
 			}
 		}
 
@@ -2259,8 +2302,9 @@ sub _close_files :Private {
 #     CROAK if host contains unsafe characters, or port isn't 1-65535
 #     body = held digest, "... and N more" if N were dropped, lines
 #     RETURN 1 if body is empty
-#     deliver = load Email::* modules; build email with sanitised headers
-#               and body joined with newlines; send via SMTP transport
+# deliver = load Email::* modules; build email with sanitised headers
+#               and body joined with newlines; DKIM sign it if dkim is set;
+#               send via SMTP transport
 #     IF sm->{async} AND not Windows AND perl isn't exiting:
 #       reap finished children
 #       fork
@@ -2273,6 +2317,83 @@ sub _close_files :Private {
 #     clear the digest; record the time for the throttle; RETURN 1
 #   END FUNCTION
 # ---------------------------------------------------------------------------
+# ---------------------------------------------------------------------------
+# _email_crlf -- convert a message to CRLF line endings for DKIM
+#
+# Purpose:      DKIM is defined over CRLF line endings, and both hashes cover
+#               the message as it appears on the wire.
+# Entry:        $message -- the message text.
+# Exit:         Returns it with CRLF between lines.
+# Notes:        A pure function (no $self).
+# ---------------------------------------------------------------------------
+sub _email_crlf :Private {
+	my ($message) = @_;
+
+	$message =~ s/\r\n/\n/g;
+	$message =~ s/\n/$CRLF/g;
+
+	return $message;
+}
+
+# ---------------------------------------------------------------------------
+# _dkim_sign -- add a DKIM-Signature header to a message
+#
+# Purpose:      Sign an email with the configured domain, selector and key.
+# Entry:        $message -- the message, with CRLF line endings.
+#               $dkim    -- hash with domain, selector and keyfile.
+# Exit:         Returns the signed message, with the signature first.  If the
+#               key is unreadable, Mail::DKIM is missing, or signing fails,
+#               warns and returns the unsigned message.
+# Notes:        A signing failure must not lose an alert, so it is reported
+#               and the message is sent unsigned.  The warning is guarded so
+#               a program's __WARN__ handler cannot stop the delivery.
+# ---------------------------------------------------------------------------
+sub _dkim_sign :Private {
+	my ($message, $dkim) = @_;
+	my ($domain, $selector, $keyfile) = @{$dkim}{qw(domain selector keyfile)};
+
+	my $warn = sub {
+		my ($warning) = @_;
+		eval { local $SIG{__DIE__}; warn $warning; 1 };
+		return;
+	};
+
+	unless(-r $keyfile) {
+		$warn->("DKIM key $keyfile is not readable; sending unsigned\n");
+		return $message;
+	}
+
+	my $signer = eval {
+		require Mail::DKIM::Signer;
+
+		Mail::DKIM::Signer->new(
+			Domain    => $domain,
+			Selector  => $selector,
+			KeyFile   => $keyfile,
+			Algorithm => 'rsa-sha256',
+			Method    => 'relaxed/relaxed',
+		);
+	};
+	if(!$signer) {
+		my $error = $@ || 'unknown error';
+		$warn->("Cannot create DKIM signer: $error; sending unsigned\n");
+		return $message;
+	}
+
+	my @signatures = eval {
+		$signer->PRINT($message);
+		$signer->CLOSE;
+		$signer->signatures();
+	};
+	if($@ || !@signatures) {
+		my $error = $@;
+		$warn->('DKIM signing produced no signature' . ($error ? ": $error" : '') . "; sending unsigned\n");
+		return $message;
+	}
+
+	return join('', map { $_->as_string() . $CRLF } @signatures) . $message;
+}
+
 sub _send_email :Private {
 	my ($self, $sm, @lines) = @_;
 
@@ -2319,6 +2440,14 @@ sub _send_email :Private {
 			$email->header_set('Content-Transfer-Encoding', 'quoted-printable');
 		}
 		$email->body_set($text);
+
+		# DKIM signs the message as it will appear on the wire, with CRLF
+		# line endings, before the SMTP transport sees it
+		if(my $dkim = $sm->{'dkim'}) {
+			$email = Email::Simple->new(
+				_dkim_sign(_email_crlf($email->as_string()), $dkim)
+			);
+		}
 
 		my $transport = Email::Sender::Transport::SMTP->new({
 			host => $host,

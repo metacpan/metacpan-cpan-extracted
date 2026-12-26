@@ -49,8 +49,10 @@ without that, bans accumulate in SmartConsole and block nothing.
 
 - `ports` / `protocols` — **not supported**; specifying either is a
   fatal error at kur startup.
-- `enable_cidr` — supported; a banned range becomes a network object
-  in the same group.
+- `enable_cidr` — accepted, but a range goes through the same `add-host`
+  call as a single IP, with the CIDR as its `ip-address`. No network
+  object is created. Try one against your management server before
+  relying on it.
 - `prefix` — builds the default group name and the per-IP object
   names.
 
@@ -69,7 +71,8 @@ without that, bans accumulate in SmartConsole and block nothing.
 
 init POSTs `/web_api/login` and carries the returned session id as
 `X-chkp-sid` thereafter. Per-IP host objects are named
-`<prefix>_<name>_<ip>` with dots/colons flattened to dashes:
+`<prefix>_<name>_<ip>` with dots/colons flattened to dashes.
+A range keeps its `/`, as in `kur_web_192-0-2-0/24`:
 
 | operation  | API traffic                                                            |
 |------------|-----------------------------------------------------------------------------|

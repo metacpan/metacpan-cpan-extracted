@@ -1,4 +1,4 @@
-requires 'perl', '5.016000';
+requires 'perl', '5.024000';
 requires 'XS::Parse::Keyword' => '0.36';
 
 on 'configure' => sub {

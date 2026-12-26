@@ -18,6 +18,7 @@ BEGIN {
         perl_literal
         perl_pkg_to_file
         perl_quote
+        running_perl
         shell_quote
         throw_usage_error
         whole_word_regex
@@ -83,6 +84,28 @@ sub any(&@) {    ## no critic (ProhibitSubroutinePrototypes RequireArgUnpacking)
     }
 
     return 0;
+}
+
+# Full path of the perl running this.
+#
+# $^X usually is that, but not always: it can be just what was typed to start
+# perl, such as ./perl or perl.  Seen on macOS before Perl 5.16; newer Perls do
+# it too where the system can't tell them their own path.
+#
+# Call it before changing directory or PATH, as either changes what those mean.
+sub running_perl {
+    require File::Spec;    # only when called, as Util loads nothing else
+
+    my $is_bare_name = ( File::Spec->splitpath($^X) )[1] eq '';
+    my ($perl_on_path)
+        = $is_bare_name
+        ? grep {-f} map { File::Spec->catfile( $_, $^X ) } File::Spec->path
+        : ();
+
+    # Also when found on PATH, which can have a relative directory
+    my $running_perl = File::Spec->rel2abs( $perl_on_path || $^X );
+
+    return $running_perl;
 }
 
 # Command for system LIST or open3, so the program gets each argument as

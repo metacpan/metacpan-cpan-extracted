@@ -56,7 +56,8 @@ for my $module (sort keys %METHODS) {
     for my $name (@{ $METHODS{$module} }) {
         my $function = $package->can($name) or die "$package does not define $name";
         no strict 'refs';
-        *$name = sub ($class, @args) { $function->(@args) };
+        # goto: the errors about the number of arguments show the line of the caller
+        *$name = sub { shift; goto &$function };
     }
 }
 

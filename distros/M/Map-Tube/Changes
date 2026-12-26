@@ -1,5 +1,11 @@
 Revision history for Map::Tube
 
+v5.2.2  2026-12-26
+        - Documented 3 new maps added by Gisbert W. Selke.
+          1. Map::Tube::Algiers
+          2. Map::Tube::Cairo
+          3. Map::Tube::Lagos
+
 v5.2.1  2026-12-18
         - Documented 5 new maps added by Gisbert W. Selke.
           1. Map::Tube::Bremen

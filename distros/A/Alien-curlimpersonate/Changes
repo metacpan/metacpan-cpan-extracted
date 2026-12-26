@@ -1,5 +1,9 @@
 Revision history for Alien-curlimpersonate
 
+0.06  2026-12-25
+    - Build without an installed ninja, using Alien::Ninja.
+    - Report missing build tools at configure time, before the download.
+
 0.05  2026-12-24
     - Build curl-impersonate v2.5.0, with a brotli security update.
     - Build with an installed CMake 4.

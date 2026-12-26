@@ -22,7 +22,7 @@ vars:
   SQUID_QS: '[^"]*'
 vars_templated:
   SQUID_ACCESS: '(?<squid_timestamp>[% NUMBER %]) +(?<squid_elapsed>[% INT %]) (?<squid_client_ip>[% IP %]) (?<squid_result_code>[% NOTSPACE %])/(?<squid_status>[% INT %]) (?<squid_bytes>[% INT %]) (?<squid_method>[% WORD %]) (?<squid_url>[% NOTSPACE %]) (?<squid_user>[% NOTSPACE %]) (?<squid_hierarchy>[% NOTSPACE %])/(?<squid_peer>[% NOTSPACE %]) (?<squid_content_type>[% NOTSPACE %])'
-  # The apache-shaped half of squid''s common and combined layouts, up to the
+  # The apache-shaped half of squid's common and combined layouts, up to the
   # byte count. Split out because combined wedges the quoted referrer and
   # user-agent between this and the tail rather than appending them.
   SQUID_HTTP_HEAD: '(?<squid_client_ip>[% IP %]) (?<squid_ident>[% NOTSPACE %]) (?<squid_user>[% NOTSPACE %]) \[(?<squid_timestamp>[% HTTPDATE %])\] "(?<squid_method>[% WORD %]) (?<squid_url>[% NOTSPACE %])(?: HTTP/(?<squid_httpversion>[% NUMBER %]))?" (?<squid_status>[% INT %]) (?<squid_bytes>[% INT %])'
@@ -39,7 +39,10 @@ vars_templated:
   # cache.log. Under SMP squid prefixes each line with the kid that wrote it.
   #
   # "kid1| WARNING: Cannot write log file: /var/log/squid/access.log"
-  SQUID_CACHE_LEVEL: '(?:(?<squid_kid>kid[% INT %])\| *)?(?<squid_level>WARNING|ERROR|FATAL|CRITICAL|SECURITY ALERT|SECURITY NOTICE): (?<squid_message>[% GREEDYDATA %])'
+  # "2026/07/15 10:00:00 kid1| WARNING: ..." and "2026/07/15 10:00:00| WARNING: ..."
+  # read from the file itself, where syslog has not supplied the time
+  SQUID_CACHE_HEAD: '(?:(?<squid_timestamp>[0-9]{4}/[0-9]{2}/[0-9]{2} [0-9]{2}:[0-9]{2}:[0-9]{2}(?:\.[0-9]+)?)(?: (?<squid_kid>kid[% INT %]))?\| *|(?<squid_kid>kid[% INT %])\| *)?'
+  SQUID_CACHE_LEVEL: '[% SQUID_CACHE_HEAD %](?<squid_level>WARNING|ERROR|FATAL|CRITICAL|SECURITY ALERT|SECURITY NOTICE): (?<squid_message>[% GREEDYDATA %])'
   # Anything else squid said. Last resort, and the reason the cache rule is
   # gated: it matches everything. An unrecognised cache.log line still comes
   # back with its text in a named field rather than as no match at all, which
@@ -48,8 +51,19 @@ vars_templated:
   # The message is ".+" rather than the usual GREEDYDATA ".*" so that an empty
   # MESSAGE is still a miss. There is nothing to capture out of one, and a
   # pattern with no string it will refuse cannot be tested.
-  SQUID_CACHE: '(?:(?<squid_kid>kid[% INT %])\| *)?(?<squid_message>.+)'
+  SQUID_CACHE: '[% SQUID_CACHE_HEAD %](?<squid_message>.+)'
 vars_tests:
+  SQUID_CACHE_HEAD:
+    test_template: '^(?<TEST>[% TEST_VAR %])$'
+    positive:
+      - string: 'kid1| '
+        result: 'kid1| '
+      - string: '2026/07/15 10:00:00| '
+        result: '2026/07/15 10:00:00| '
+      - string: '2026/07/15 10:00:00 kid1| '
+        result: '2026/07/15 10:00:00 kid1| '
+    negative:
+      - 'WARNING: '
   SQUID_ACCESS:
     test_template: '^(?<TEST>[% TEST_VAR %])$'
     positive:
@@ -218,7 +232,7 @@ rules:
       - field: PROGRAM
         values:
           - squid
-          - '//^\(squid(?:-[0-9]+)?\)$//'
+          - '//^\(squid(?:-(?:coord-|disk-)?[0-9]+)?\)$//'
     field: MESSAGE
     anchored: true
     patterns:
@@ -226,6 +240,24 @@ rules:
       - SQUID_CACHE
     tests:
       positive:
+        - string: '2026/07/15 10:00:00 kid1| WARNING: Cannot write log file: /var/log/squid/access.log'
+          program: 'squid'
+          result:
+            squid_kid: 'kid1'
+            squid_level: 'WARNING'
+            squid_message: 'Cannot write log file: /var/log/squid/access.log'
+            squid_timestamp: '2026/07/15 10:00:00'
+        - string: '2026/07/15 10:00:00| Starting Squid Cache version 6.10'
+          program: 'squid'
+          result:
+            squid_message: 'Starting Squid Cache version 6.10'
+            squid_timestamp: '2026/07/15 10:00:00'
+        - string: 'kid4| ERROR: Unsupported method in request'
+          program: '(squid-coord-4)'
+          result:
+            squid_kid: 'kid4'
+            squid_level: 'ERROR'
+            squid_message: 'Unsupported method in request'
         - string: 'WARNING: Cannot write log file: /var/log/squid/access.log'
           program: '(squid)'
           result:

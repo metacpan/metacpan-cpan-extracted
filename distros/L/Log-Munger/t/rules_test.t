@@ -72,6 +72,30 @@ like( $joined, qr/looks like a var reference/, 'lint catches missing var referen
 like( $joined, qr/did not match any pattern/,  'positive test failure reported' );
 
 #
+# A rule with an empty list has tests in name only, so it is warned about.
+#
+my $empty_warnings = join(
+	"\n",
+	@{  Log::Munger::RulesTest->test(
+			'hash' => { 'rules' => [ { 'patterns' => ['a'], 'tests' => { 'positive' => [], 'negative' => [] } } ] }
+		)->{'warnings'}
+	}
+);
+like( $empty_warnings, qr/\.rules\.0\.tests\.positive is empty/, 'an empty positive list is a warning' );
+like( $empty_warnings, qr/\.rules\.0\.tests\.negative is empty/, 'an empty negative list is a warning' );
+
+#
+# A var that is not a string is an error, once, whether or not it has tests.
+#
+foreach my $vars_tests ( {}, { 'NOTASTRING' => { 'test_template' => 'x' } } ) {
+	my @ref_errors = grep {/\.vars\.NOTASTRING has a ref of "HASH"/} @{
+		Log::Munger::RulesTest->test( 'hash' => { 'vars' => { 'NOTASTRING' => {} }, 'vars_tests' => $vars_tests } )
+			->{'errors'}
+	};
+	is( scalar(@ref_errors), 1, 'a var that is a hash is reported once, ' . ( %{$vars_tests} ? 'tested' : 'untested' ) );
+}
+
+#
 # A test case may name a program, and then the rule's gate has to accept it.
 # This is the only thing that exercises a gate, so it is worth pinning that it
 # fails in both directions rather than merely passing when everything is right.

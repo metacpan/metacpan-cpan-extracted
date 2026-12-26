@@ -39,4 +39,15 @@ $t->get_ok('/page' => {'X-Inertia' => 'true'})
   ->json_is('/component' => 'Page')
   ->json_is('/version' => 'v1.2.3');
 
+$t->get_ok('/page' => {'X-Inertia-Version' => '0'})
+  ->status_is(409)
+  ->header_like('X-Inertia-Location' => qr{/page$});
+
+my $zero = Mojolicious->new;
+$zero->plugin(Inertia => { version => '0', layout => '<div></div>' });
+$zero->routes->get('/page' => sub { shift->inertia('Page', {}) });
+Test::Mojo->new($zero)->get_ok('/page' => {'X-Inertia' => 'true', 'X-Inertia-Version' => '0'})
+  ->status_is(200)
+  ->json_is('/version' => '0');
+
 done_testing();

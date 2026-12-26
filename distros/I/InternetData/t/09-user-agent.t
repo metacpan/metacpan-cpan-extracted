@@ -230,4 +230,18 @@ subtest 'a served user_agent missing a member is a retried server_error' => sub 
     }
 };
 
+# A NUL separates an address from its agent in the cache, so an entry holding one
+# could read, or be read as, another address's answer to an agent.
+subtest 'a batch entry that is no address never reads or writes the cache' => sub {
+    my $client = client();
+    $client->lookup('8.8.8.8', user_agent => 'curl/8');
+    my $entry = "8.8.8.8\0curl/8";
+    $origin->reset;
+    @bodies = ();
+    $client->lookup_batch([$entry]);
+    is_deeply([map { $_->{ips} } @bodies], [[$entry]], 'it is sent, not answered from the cache');
+    $client->lookup_batch([$entry]);
+    is($origin->count, 2, 'and its own answer is never cached');
+};
+
 done_testing();

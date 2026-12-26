@@ -9,11 +9,9 @@
     (PERL_REVISION > (R) || (PERL_REVISION == (R) && (PERL_VERSION > (V) || (PERL_VERSION == (V) && (PERL_SUBVERSION >= (S))))))
 
 #include "newUNOP_CUSTOM.c.inc"
-#include "newBINOP_CUSTOM.c.inc"
-#include "sv_numeq.c.inc"
-#include "sv_numcmp.c.inc"
-#include "sv_streq.c.inc"
-#include "sv_isa.c.inc"
+#ifndef XSPP_wrapped
+#  define XSPP_wrapped(name, nargs, nlists) OP *name(pTHX)
+#endif
 
 static bool assert_enabled = TRUE;
 
@@ -100,32 +98,12 @@ static enum BinopType classify_binop(int type)
     case OP_SGT: return BINOP_STR_GT;
     case OP_SLE: return BINOP_STR_LE;
     case OP_SGE: return BINOP_STR_GE;
+#if HAVE_PERL_VERSION(5,31,7)
     case OP_ISA: return BINOP_ISA;
+#endif
   }
   return BINOP_NONE;
 }
-
-/* Check if binary assertion passes. Returns true if assertion succeeds. */
-static bool S_assertbin_check(pTHX_ enum BinopType binoptype, SV *lhs, SV *rhs)
-{
-  switch(binoptype) {
-    case BINOP_NUM_EQ: return sv_numeq(lhs, rhs);
-    case BINOP_NUM_NE: return !sv_numeq(lhs, rhs);
-    case BINOP_NUM_LT: return sv_numcmp(lhs, rhs) == -1;
-    case BINOP_NUM_GT: return sv_numcmp(lhs, rhs) == 1;
-    case BINOP_NUM_LE: return sv_numcmp(lhs, rhs) != 1;
-    case BINOP_NUM_GE: return sv_numcmp(lhs, rhs) != -1;
-    case BINOP_STR_EQ: return sv_streq(lhs, rhs);
-    case BINOP_STR_NE: return !sv_streq(lhs, rhs);
-    case BINOP_STR_LT: return sv_cmp(lhs, rhs) == -1;
-    case BINOP_STR_GT: return sv_cmp(lhs, rhs) == 1;
-    case BINOP_STR_LE: return sv_cmp(lhs, rhs) != 1;
-    case BINOP_STR_GE: return sv_cmp(lhs, rhs) != -1;
-    case BINOP_ISA:    return sv_isa_sv(lhs, rhs);
-    default:           return FALSE; /* unreachable */
-  }
-}
-#define assertbin_check(binoptype, lhs, rhs) S_assertbin_check(aTHX_ binoptype, lhs, rhs)
 
 /* Get operator string for error message */
 static const char *binop_to_str(enum BinopType binoptype)
@@ -148,15 +126,40 @@ static const char *binop_to_str(enum BinopType binoptype)
   }
 }
 
-static XOP xop_assertbin;
-static OP *pp_assertbin(pTHX)
+/* After both operands have run, leave one pair for diagnostics under
+ * the pair consumed by Perl's comparison. Fetch magical values once. */
+static XOP xop_assert_args;
+XSPP_wrapped(pp_assert_args, 2, 0)
 {
   dSP;
-  SV *rhs = POPs;
-  SV *lhs = POPs;
+  SV *lhs = SP[-1];
+  SV *rhs = SP[0];
+  if(SvGMAGICAL(lhs))
+    lhs = sv_mortalcopy(lhs);
+  if(SvGMAGICAL(rhs))
+    rhs = sv_mortalcopy(rhs);
+  SPAGAIN;
+  SP[-1] = lhs;
+  SP[0] = rhs;
+  EXTEND(SP, 2);
+  PUSHs(lhs);
+  PUSHs(rhs);
+  RETURN;
+}
+
+static XOP xop_assertbin;
+XSPP_wrapped(pp_assertbin, 3, 0)
+{
+  dSP;
+  SV *result = SP[0];
+  SV *rhs = SP[-1];
+  SV *lhs = SP[-2];
   enum BinopType binoptype = PL_op->op_private;
 
-  if(assertbin_check(binoptype, lhs, rhs))
+  bool passed = SvTRUE(result);
+  SPAGAIN;
+  SP -= 3;
+  if(passed)
     RETURN;
 
   SV *msg = sv_2mortal(newSVpvs("Assertion failed ("));
@@ -168,18 +171,77 @@ static OP *pp_assertbin(pTHX)
 }
 
 
-static int build_assert(pTHX_ OP **out, XSParseKeywordPiece *args[], size_t nargs, void *hookdata)
+static bool take_word(pTHX_ const char *word)
 {
-    // assert(EXPR, EXPR)
-    //
-    //  assert($x == 1)
-    //  assert($x == 1, "x is not 1");
-    //
-    // first EXPR is the condition, second is the message.
-    // error message is optional.
-    // if the condition is false, the message is printed and the program dies.
-    OP *condop = args[0]->op;
-    OP *msgop  = args[2] ? args[2]->op : NULL;
+    char *p = PL_parser->bufptr;
+    size_t len = strlen(word);
+    if ((size_t)(PL_parser->bufend - p) < len || !memEQ(p, word, len))
+        return FALSE;
+    if (p + len < PL_parser->bufend && (isWORDCHAR_A(p[len]) || !isASCII(p[len])))
+        return FALSE;
+    lex_read_to(p + len);
+    lex_read_space(0);
+    return TRUE;
+}
+
+static OP *parse_scalar_term(pTHX_ U32 flags)
+{
+    OP *op = parse_termexpr(flags);
+    if (PL_parser->error_count) {
+        op_free(op);
+        croak("Invalid assertion expression");
+    }
+    lex_read_space(0);
+    return op ? op_contextualize(op, G_SCALAR) : NULL;
+}
+
+/* Let Perl parse each term, including nested commas: a full expression
+ * would also consume the comma before the message. */
+static OP *parse_operand(pTHX)
+{
+    return parse_scalar_term(aTHX_ 0);
+}
+
+static OP *parse_conjunction(pTHX)
+{
+    OP *op = parse_operand(aTHX);
+    while (take_word(aTHX_ "and"))
+        op = newLOGOP(OP_AND, 0, op, parse_operand(aTHX));
+    return op;
+}
+
+static int parse_assert(pTHX_ OP **out, void *hookdata)
+{
+    bool parens = lex_peek_unichar(0) == '(';
+    OP *condop, *msgop = NULL;
+    if (parens) {
+        lex_read_unichar(0);
+        lex_read_space(0);
+        condop = parse_conjunction(aTHX);
+        while (1) {
+            if (take_word(aTHX_ "or"))
+                condop = newLOGOP(OP_OR, 0, condop, parse_conjunction(aTHX));
+            else if (take_word(aTHX_ "xor"))
+                condop = newBINOP(OP_XOR, 0, condop, parse_conjunction(aTHX));
+            else
+                break;
+        }
+        condop = op_contextualize(condop, G_SCALAR);
+    }
+    else {
+        condop = parse_scalar_term(aTHX_ 0);
+    }
+
+    if (lex_peek_unichar(0) == ',') {
+        lex_read_unichar(0);
+        lex_read_space(0);
+        msgop = parse_scalar_term(aTHX_ PARSE_OPTIONAL);
+    }
+    if (parens && lex_read_unichar(0) != ')') {
+        op_free(condop);
+        op_free(msgop);
+        croak("Expected ')' after assertion");
+    }
 
     if (assert_enabled) {
         if (msgop) {
@@ -198,12 +260,18 @@ static int build_assert(pTHX_ OP **out, XSParseKeywordPiece *args[], size_t narg
             // Without custom message: check if binary operator for better error
             enum BinopType binoptype = classify_binop(condop->op_type);
             if (binoptype) {
-                // Binary operator: use pp_assertbin for detailed error message
-                condop->op_type = OP_CUSTOM;
-                condop->op_ppaddr = &pp_assertbin;
-                condop->op_private = binoptype;
+                OP *lhs = cBINOPx(condop)->op_first;
+                OP *rhs = op_sibling_splice(condop, lhs, 1, NULL);
+                OP *args = newUNOP_CUSTOM(&pp_assert_args, OPf_WANT_SCALAR, rhs);
+                op_sibling_splice(condop, lhs, 0, args);
+                /* Constant folding may have linked the execution chain already. */
+                if (condop->op_next) {
+                    rhs->op_next = args;
+                    args->op_next = condop;
+                }
 
-                *out = condop;
+                *out = newUNOP_CUSTOM(&pp_assertbin, 0, condop);
+                (*out)->op_private = binoptype;
             }
             else {
                 // Other expressions: use pp_assert
@@ -225,15 +293,7 @@ static int build_assert(pTHX_ OP **out, XSParseKeywordPiece *args[], size_t narg
 
 static const struct XSParseKeywordHooks hooks_assert = {
   .permit_hintkey = "Syntax::Keyword::Assert/assert",
-  .pieces = (const struct XSParseKeywordPieceType[]) {
-    XPK_ARGS(
-      XPK_TERMEXPR_SCALARCTX,
-      XPK_OPTIONAL(XPK_COMMA),
-      XPK_TERMEXPR_SCALARCTX_OPT
-    ),
-    {0}
-  },
-  .build = &build_assert,
+  .parse = &parse_assert,
 };
 
 MODULE = Syntax::Keyword::Assert    PACKAGE = Syntax::Keyword::Assert
@@ -246,9 +306,14 @@ BOOT:
   XopENTRY_set(&xop_assert, xop_class, OA_UNOP);
   Perl_custom_op_register(aTHX_ &pp_assert, &xop_assert);
 
+  XopENTRY_set(&xop_assert_args, xop_name, "assert_args");
+  XopENTRY_set(&xop_assert_args, xop_desc, "assertion operands");
+  XopENTRY_set(&xop_assert_args, xop_class, OA_UNOP);
+  Perl_custom_op_register(aTHX_ &pp_assert_args, &xop_assert_args);
+
   XopENTRY_set(&xop_assertbin, xop_name, "assertbin");
   XopENTRY_set(&xop_assertbin, xop_desc, "assert(binary)");
-  XopENTRY_set(&xop_assertbin, xop_class, OA_BINOP);
+  XopENTRY_set(&xop_assertbin, xop_class, OA_UNOP);
   Perl_custom_op_register(aTHX_ &pp_assertbin, &xop_assertbin);
 
   XopENTRY_set(&xop_assert_croak, xop_name, "assert_croak");

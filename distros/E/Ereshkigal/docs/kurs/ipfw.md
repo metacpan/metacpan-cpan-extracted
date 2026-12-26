@@ -107,14 +107,17 @@ With `T = <prefix>_<name>` and `R` the rule number:
 
 | operation  | commands                                                                          |
 |------------|-------------------------------------------------------------------------------------|
-| `init`     | cleanup (failures ok): `ipfw table T destroy`, `ipfw delete R`; then (fatal): `ipfw table T create`, one `ipfw add R <action> <proto> from "table(T)" to me[6] [ports]` per (protocol, family) |
+| `init`     | cleanup (failures ok): `ipfw delete R`, `ipfw table T destroy`; then (fatal): `ipfw table T create`, one `ipfw add R <action> <proto> from "table(T)" to me[6] [ports]` per (protocol, family) |
 | `ban`      | `ipfw table T add <ip>`, then the tcpdrop pipeline if enabled                     |
 | `unban`    | `ipfw table T delete <ip>`                                                        |
 | `list`     | no command — the kur's own ban book                                               |
 | `check`    | `ipfw table T info` and `ipfw list R`, both must exit 0                           |
 | `flush`    | `ipfw table T flush`                                                              |
 | `re_init`  | teardown (best effort), init, re-add every banned IP                              |
-| `teardown` | `ipfw table T destroy`, `ipfw delete R`                                           |
+| `teardown` | `ipfw delete R`, `ipfw table T destroy`                                           |
+
+The rule goes before the table, as ipfw will not destroy a table a rule
+still references.
 
 ## self_heal and reloads
 

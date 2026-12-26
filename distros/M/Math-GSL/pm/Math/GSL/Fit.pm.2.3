@@ -108,6 +108,8 @@ package Math::GSL::Fit;
 *GSL_ETOLG = *Math::GSL::Fitc::GSL_ETOLG;
 *GSL_EOF = *Math::GSL::Fitc::GSL_EOF;
 
+use Math::GSL::DLL;
+
 @EXPORT_OK = qw/
                gsl_fit_linear
                gsl_fit_wlinear

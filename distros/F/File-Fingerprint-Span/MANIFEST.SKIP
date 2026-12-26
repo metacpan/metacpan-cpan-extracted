@@ -1,0 +1,10 @@
+# Avoid shipping build and local files
+^Makefile$
+^Makefile\.old$
+^blib/
+^pm_to_blib
+^MYMETA\.
+\.git/
+\.gitignore$
+\.swp$
+~$

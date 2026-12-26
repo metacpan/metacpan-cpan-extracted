@@ -2,6 +2,12 @@
 
 What each release changed for you, newest first. Each line is a commit's summary, linked to its full description and diff. Releases before 3.3.2 are described by their release commits.
 
+## 4.2.1 - 2026-12-26
+
+### Fixes
+
+- Refuse an answer that leaves out a required member that may be null ([`ceedfe9`](https://github.com/vpndetection-io/sdk-perl/commit/ceedfe9859d5e26eaa43062e896236c9e3c3c530))
+
 ## 4.2.0 - 2026-12-25
 
 ### Fixes

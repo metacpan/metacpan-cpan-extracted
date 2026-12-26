@@ -4,7 +4,7 @@ use strict;
 use warnings;
 use Hyperman ();
 
-our $VERSION = '0.72';
+our $VERSION = '0.74';
 
 sub new {
     my ($class, %args) = @_;

@@ -28,6 +28,9 @@ SYNOPSIS
           has_foo => 'foo',
           has_bar => 'bar',
         },
+        clearers => {
+          clear_foo => 'foo',
+        },
         lvalue_accessors => { # see below
           baz => 'baz', # ...
         },
@@ -99,6 +102,32 @@ DESCRIPTION
     older versions of "Class::XSAccessor". "exists_predicates" checks
     whether the given attribute exists in the object using "exists".
 
+    "clearers" delete the attribute from the object hash (equivalent to
+    "delete $self->{$key}"). In void context the value is discarded; in
+    scalar or list context the deleted value (or "undef") is returned.
+
+    Slot-based methods ("getters", "setters", "accessors", "clearers",
+    "predicates", "lvalue_accessors") also accept a per-method hashref
+    specification of the form "{ key => $key, ... }" to override options or
+    configure lazy initialization:
+
+      use Class::XSAccessor
+        getters => {
+          get_a => { key => 'a', default => 'fallback' },
+          get_b => { key => 'b', default => sub { [] } },
+          get_c => { key => 'c', builder => '_build_c' },
+        },
+        accessors => {
+          parent => { key => 'parent', weak_ref => 1 },
+          cache  => { key => 'cache',  builder => '_build_cache', chained => 1 },
+        };
+
+    Lazy "default" (a non-reference scalar or "CODE" reference) and
+    "builder" (a method name called as "$self->$builder") are triggered on
+    read only when the key does not "exists" in the object hash; subsequent
+    reads hit the ~25ns fast path directly. Both compose with "weak_ref" and
+    (for "accessors") "chained".
+
 OPTIONS
     In addition to specifying the types and names of accessors, additional
     options can be supplied which modify behaviour. The options are
@@ -124,7 +153,20 @@ OPTIONS
     without an argument still return the value of the associated attribute.
 
     As with the other options, "chained" affects all methods generated in
-    the same "use Class::XSAccessor ..." statement.
+    the same "use Class::XSAccessor ..." statement unless overridden per
+    method:
+
+      use Class::XSAccessor
+        setters => {
+          set_foo => 'foo',
+          set_bar => { key => 'bar', chained => 1 },
+        };
+
+  weak_ref
+    Set this to a true value (top-level or per-method) so "setters",
+    "accessors", and lazy "getters" weaken any reference stored in the
+    attribute slot (matching "Scalar::Util::weaken"). Storing "undef" or a
+    non-reference scalar is a silent no-op.
 
   class
     By default, the accessors are generated in the calling class. The the
@@ -148,6 +190,49 @@ LVALUES
       print $address->zip_code, "\n"; # prints 2
       $address->zip_code = 76135; # <--- This is it!
       print $address->zip_code, "\n"; # prints 76135
+
+ADVANCED / FRAMEWORK USERS
+    Framework authors (such as "Moo", "MooseX::XSAccessor", or
+    "Class::Accessor::Grouped") can query supported features at runtime
+    without hardcoding fragile version checks:
+
+      if (Class::XSAccessor->can('has_capability')
+          && Class::XSAccessor->has_capability('per_method_spec')) {
+        # safe to pass { key => ..., chained => ... } specs
+      }
+
+      my $caps = Class::XSAccessor->capabilities; # fresh hashref copy
+
+    has_capability(@caps) returns true only when *all* listed capabilities
+    are supported.
+
+    To support older installed versions of "Class::XSAccessor" that predate
+    capabilities() / has_capability() alongside newer ones, use
+    can('has_capability') for any newly introduced feature (since new
+    capabilities only exist in versions that implement "has_capability"), or
+    snapshot capabilities once at "BEGIN" time:
+
+      my %XS_CAPS = Class::XSAccessor->can('capabilities')
+        ? %{ Class::XSAccessor->capabilities }
+        : do {
+            my $v = eval { Class::XSAccessor->VERSION } || 0;
+            (
+              ($v >= 1.07 ? map { $_ => 1 } qw(getters setters accessors chained constructors) : ()),
+              ($v >= 1.08 ? (lvalue_accessors => 1) : ()),
+              ($v >= 1.17 ? (exists_predicates => 1, defined_predicates => 1) : ()),
+            );
+          };
+
+    Distinct low-level XS installers ("newxs_*") can also be checked
+    directly with "Class::XSAccessor->can('newxs_...')".
+
+    Version-to-capability history:
+
+      1.07  getters, setters, accessors, chained, constructors
+      1.08  lvalue_accessors
+      1.17  exists_predicates, defined_predicates
+      1.25+ capabilities / has_capability, per_method_spec, clearers,
+            weak_ref, lazy_default, lazy_builder
 
 CAVEATS
     Objects based on *tied* or restricted hashes (and tied arrays) are

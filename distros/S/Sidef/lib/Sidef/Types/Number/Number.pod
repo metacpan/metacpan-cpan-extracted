@@ -1151,11 +1151,11 @@ Compute C<k> terms of the simple continued-fraction expansion of C<n>.
 
 Can also be used to compute very good rational approximations to a given real number:
 
-    say Num.pi.cfrac(10).flip.reduce{|a,b| b + 1/a }.as_rat      # 4272943/1360120
+    say Num.pi.cfrac(10).cfrac2num.as_rat      #=> 1146408/364913
 
 When C<k> is omitted, it uses the default floating-point precision to deduce C<k>.
 
-Aliases: I<as_cfrac>
+Aliases: I<as_cfrac>, I<num2cfrac>
 
 =cut
 
@@ -2676,7 +2676,7 @@ Aliases: I<Γ>
 
 =cut
 
-=head2 harm
+=head2 harmonic
 
     harmonic(n)
     harmonic(n, k)
@@ -2689,7 +2689,7 @@ When an additional argument is given, it returns the n-th Harmonic number of the
 
     say harmonic(10, 2).as_rat   # 55991/2520
 
-Aliases: I<harmfrac>, I<harmonic>, I<harmonic_number>
+Aliases: I<harm>, I<harmfrac>, I<harmonic_number>
 
 =cut
 
@@ -2711,12 +2711,37 @@ When an additional argument is given, it returns the n-th Harmonic number of the
 =head2 hclassno
 
     hclassno(n)
+    hclassno(r, n)
 
 Returns the Hurwitz-Kronecker class number.
 
     say 30.of { .hclassno.nu }      # OEIS: A058305
     say 30.of { .hclassno.de }      # OEIS: A058306
     say 30.of { 12 * .hclassno }    # OEIS: A259825
+
+When an additional argument is provided, it computes the generalized C<CohenH(r,n)> function.
+
+Aliases: I<H>
+
+=cut
+
+=head2 cohen_h
+
+    cohen_h(r, n)
+
+Returns Cohen's class number C<H(r,n)> for weight index C<r ≥ 1> and non-negative integer C<n>.
+
+For C<r = 1>, it evaluates to the Hurwitz class number.
+
+Definition:
+
+    H(r, 0) = zeta(1 - 2r) = -B_{2r} / (2r)
+    H(r, n) = 0   when (-1)^r * n ≡ 2, 3 (mod 4)
+    H(r, n) = L(1-r, χ_D) * ∑_{d|f} μ(d) * χ_D(d) * d^(r-1) * σ_{2r-1}(f/d)
+
+where C<(-1)^r * n = D * f²>, with C<D> being a fundamental discriminant and C<f> the conductor.
+
+Aliases: I<CohenH>
 
 =cut
 
@@ -4130,6 +4155,7 @@ Aliases: I<partition_number>
 =head2 partitions
 
     partitions(n)
+    partitions(n, set)
     partitions(n, max_value)
 
 Return an array of arrays with the additive partitions of C<n>, such that their sum equals C<n>.
@@ -4140,22 +4166,29 @@ When the C<max_value> argument is provided, no value larger than C<max_value> is
 
     say partitions(4, 2)    #=> [[2, 2], [2, 1, 1], [1, 1, 1, 1]]
 
-It uses the "Mathematica" ordering of the partitions (graded reverse lexicographic ordering).
+By providing an array of allowed values as the second argument, you can limit partitions to only use those elements:
+
+    say partitions(42, [5,7,13])    #=> [[5, 5, 5, 5, 5, 5, 5, 7], [5, 5, 5, 7, 7, 13], [7, 7, 7, 7, 7, 7]]
 
 =cut
 
 =head2 strict_partitions
 
     strict_partitions(n)
+    strict_partitions(n, set)
     strict_partitions(n, max_value)
 
-Return an array of arrays with the additive B<strict> partitions of C<n> (partitions where all integers in a single partition are strictly unique/different), such that their sum equals C<n>.
+Return an array of arrays with the additive B<strict> partitions of C<n> (partitions where all integers in a single partition are strictly unique/different), such that their sum equals C<n>:
 
     say strict_partitions(6)       #=> [[6], [5, 1], [4, 2], [3, 2, 1]]
 
-When the C<max_value> argument is provided, no value larger than C<max_value> is used.
+When the C<max_value> argument is provided, no value larger than C<max_value> is used:
 
     say strict_partitions(12, 5)   #=> [[5, 4, 3], [5, 4, 2, 1]]
+
+By providing an array of allowed values as the second argument, you can limit partitions to only use those elements:
+
+    say strict_partitions(42, [3, 4, 6, 7, 9, 11, 13])   #=> [[3, 4, 6, 7, 9, 13], [3, 6, 9, 11, 13]]
 
 =cut
 
@@ -4164,11 +4197,11 @@ When the C<max_value> argument is provided, no value larger than C<max_value> is
     prime_partitions(n)
     prime_partitions(n, max_value)
 
-Returns all partitions of C<n> into prime parts, with each partition represented as an array of primes.
+Returns all partitions of C<n> into prime parts, with each partition represented as an array of primes:
 
     say 7.prime_partitions      #=> [[7], [5, 2], [3, 2, 2]]
 
-If C<max_value> is specified, no prime larger than C<max_value> is used. By default, C<max_value> is C<n>.
+If C<max_value> is specified, no prime larger than C<max_value> is used. By default, C<max_value> is C<n>:
 
     say 10.prime_partitions(5)  #=> [[5, 5], [5, 3, 2], [3, 3, 2, 2], [2, 2, 2, 2, 2]]
 
@@ -5242,7 +5275,7 @@ Searches for integer solutions C<(x, y)>, with C<1 E<lt>= y E<lt>= bound>, of th
 
     x^k - D*y^k = N
 
-where C<k E<gt>= 1> is the degree, C<N> is an arbitrary integer (default: C<1>), and C<bound> caps the search on C<y> (default: C<10^6>). If C<first_only> is true, the search stops as soon as one solution is found.
+where C<k E<gt>= 1> is the degree, C<N> is an arbitrary integer (default: C<1>), and C<bound> caps the search on C<y> (default: C<10^3>). If C<first_only> is true, the search stops as soon as one solution is found.
 
 This is a bounded numerical search: for each C<y> up to C<bound> it tests whether C<D*y^k + N> is a perfect C<k>-th power. It is I<not> a complete Thue-equation solver in the sense of PARI/GP's C<thueinit()>+C<thue()>, which uses linear forms in logarithms and lattice reduction to provably find I<all> solutions regardless of size. An empty result here only shows there is no solution with C<y E<lt>= bound>.
 
@@ -5250,7 +5283,7 @@ For C<k E<gt>= 3> and C<N = ±1>, Bennett's theorem (2001) guarantees at most on
 
 Returns an array of C<[x, y]> pairs. If no solution is found within C<bound>, an empty array is returned.
 
-    say solve_thue(5, 4)             #=> [[3, 2]]           (3^4 - 5*2^4 = 1)
+    say solve_thue(5, 4)             #=> [[3, 2]]            (3^4 - 5*2^4 = 1)
     say solve_thue(2, 4, -1)         #=> [[1, 1]]            (1^4 - 2*1^4 = -1)
     say solve_thue(7140, 4, 1, 50)   #=> [[239, 26]]         (239^4 - 7140*26^4 = 1)
     say solve_thue(-2, 3, 3)         #=> [[1, 1], [-5, 4]]   (both are exact)
@@ -6208,6 +6241,33 @@ Aliases: I<sieve_prime_cluster>
 
 =cut
 
+=head2 linear_forms
+
+    linear_forms(A, B, [a_1, b_1], ..., [a_k, b_k])
+
+Returns an array with values C<m> in the range C<[A, B]>, such that C<m * a_1 + b_1>, C<m * a_2 + b_2>, ..., C<m * a_k + b_k> are all prime.
+
+    say linear_forms(1, 100, [1, 0])                     # primes in range 1..100
+    say linear_forms(1, 500, [1, 0], [1, 2])             # lesser of twin primes in range 1..500
+    say linear_forms(1, 200, [2,-1], [4,-1], [6, -1])    # OEIS: A124486
+
+Aliases: I<linear_forms_primes>, I<sieve_linear_forms>
+
+=cut
+
+=head2 linear_forms_first
+
+    linear_forms_first(A, B, [a_1, b_1], ..., [a_k, b_k])
+
+Returns the first value C<m> in the range C<[A, B]>, such that C<m * a_1 + b_1>, C<m * a_2 + b_2>, ..., C<m * a_k + b_k> are all prime. Returns C<nil> when there is no such value in the given range.
+
+    say linear_forms_first(100, 500, [1, 0], [1, 2])             # 101
+    say linear_forms_first(100, 200, [2,-1], [4,-1], [6, -1])    # 117
+
+Aliases: I<linear_forms_primes_first>, I<sieve_linear_forms_first>
+
+=cut
+
 =head2 prime_lower
 
     n.prime_lower
@@ -6587,18 +6647,6 @@ Returns true if C<n> has exactly two prime factors (not necessarily distinct).
     say 15.is_semiprime       #=> true    (3*5)
     say 9.is_semiprime        #=> true    (3*3)
     say 12.is_semiprime       #=> false
-
-=cut
-
-=head2 linear_forms_primes
-
-    linear_forms_primes(A, B, [a_1, b_1], ..., [a_k, b_k])
-
-Returns an array with values C<m> in the range C<[A, B]>, such that C<m * a_1 + b_1>, C<m * a_2 + b_2>, ..., C<m * a_k + b_k> are all prime.
-
-    say linear_forms_primes(1, 100, [1, 0])                     # primes in range 1..100
-    say linear_forms_primes(1, 500, [1, 0], [1, 2])             # lesser of twin primes in range 1..500
-    say linear_forms_primes(1, 200, [2,-1], [4,-1], [6, -1])    # OEIS: A124486
 
 =cut
 

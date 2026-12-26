@@ -4,10 +4,9 @@ use strict;
 use warnings;
 
 use App::perlc::CLI;
+use App::perlc::OO;
 use App::perlc::UsageError;
 use App::perlc::Util qw(whole_word_regex);
-
-use parent 'App::perlc::OO::Object';
 
 # Custom option saved in .perlcrc with perlc config add <name>; defaults
 # merged only when it is given.  Saved as one of the list of custom options:
@@ -30,22 +29,20 @@ use parent 'App::perlc::OO::Object';
 
 # Given on the command line as --<name>; checked by name_error, and kept once
 # by App::perlc::Perlcrc::CustomOptions
-__PACKAGE__->has( name => ( required => 1 ) );
+has name => ( required => 1 );
 
 # Listed with custom option by --help and perlc config list
-__PACKAGE__->has(
-    description => (
-        required => 1,
-        writable => 1,
-    ),
+has description => (
+    required => 1,
+    writable => 1,
 );
 
 # All-caps word the defaults hold for the value it takes; undef when it takes
 # no value.  Set only when created: changing it is delete and add
-__PACKAGE__->has( value_token => () );
+has value_token => ();
 
 # Savable CLI object of defaults, merged when option given
-__PACKAGE__->has( default_cli => ( default => sub { App::perlc::CLI->new( is_savable => 1 ) } ) );
+has default_cli => ( default => sub { App::perlc::CLI->new( is_savable => 1 ) } );
 
 # Why $name can't be a custom option, if so: none Getopt::Long recognizes for a
 # built-in option, even abbreviated, so it takes over no abbreviation

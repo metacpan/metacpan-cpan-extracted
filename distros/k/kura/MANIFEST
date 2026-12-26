@@ -28,11 +28,14 @@ t/10-integration/Specio/TestSpecio.pm
 t/10-integration/Specio/basic.t
 t/10-integration/Type-Tiny/TestTypeTiny.pm
 t/10-integration/Type-Tiny/basic.t
+t/10-integration/Type-Tiny/shared.t
 t/10-integration/Valiant/LocalPerson.pm
 t/10-integration/Valiant/TestValiant.pm
 t/10-integration/Valiant/basic.t
 t/10-integration/builtin-class/TestBuiltinClass.pm
 t/10-integration/builtin-class/basic.t
+t/20-property/store.t
+t/20-property/type-tiny.t
 t/99-simple-synopsis.t
 t/99-synopsis.t
 t/lib/MyBar.pm

@@ -1,5 +1,5 @@
 package Variable::Declaration::Info;
-use v5.12.0;
+use v5.24.0;
 use strict;
 use warnings;
 

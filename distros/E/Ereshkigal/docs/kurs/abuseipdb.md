@@ -23,7 +23,7 @@ backend = "abuseipdb"
 
 [kur.sshd-report.options]
 key        = "your-abuseipdb-api-key"
-categories = [ "18", "22" ]
+categories = "18,22"
 comment    = "ssh brute force"
 
 [kur.baphomet]
@@ -75,14 +75,15 @@ allows 1,000 reports/day — pace your ban sources accordingly.
 | option       | default                     | what                                                    |
 |--------------|-----------------------------|----------------------------------------------------------|
 | `key`        | *(required)*                | AbuseIPDB API key                                       |
-| `categories` | `18`                        | category numbers, array or comma string — see below     |
+| `categories` | `18`                        | category numbers, comma separated — see below           |
 | `comment`    | `banned by <prefix>_<name>` | report comment; `%%%BAN%%%` → the IP; blank = none      |
 | `timeout`    | `30`                        | HTTP timeout in seconds                                 |
 
 Categories are AbuseIPDB's numeric taxonomy
 (<https://www.abuseipdb.com/categories>) — 18 is Brute-Force, 22
 SSH, 14 Port Scan, 21 Web App Attack. Pick per kur to match what the
-ban source actually saw.
+ban source actually saw. Several go in one comma separated string,
+`"18,22"`; an array is refused at config load.
 
 **Comments are public** on the reported IP's AbuseIPDB page. Do not
 template in log lines, usernames, or anything else you would not

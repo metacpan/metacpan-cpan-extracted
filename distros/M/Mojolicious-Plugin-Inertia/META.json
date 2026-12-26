@@ -4,7 +4,7 @@
       "kobaken <kentafly88@gmail.com>"
    ],
    "dynamic_config" : 0,
-   "generated_by" : "Minilla/v3.1.25",
+   "generated_by" : "Minilla/v3.3.2",
    "license" : [
       "perl_5"
    ],
@@ -45,7 +45,7 @@
             "Carp" : "0",
             "Mojolicious" : "7.50",
             "Scalar::Util" : "0",
-            "perl" : "5.016000"
+            "perl" : "5.024000"
          }
       },
       "test" : {
@@ -58,7 +58,7 @@
    "provides" : {
       "Mojolicious::Plugin::Inertia" : {
          "file" : "lib/Mojolicious/Plugin/Inertia.pm",
-         "version" : "0.01"
+         "version" : "v0.11.0"
       }
    },
    "release_status" : "stable",
@@ -73,7 +73,7 @@
          "web" : "https://github.com/kfly8/Mojolicious-Plugin-Inertia"
       }
    },
-   "version" : "0.01",
+   "version" : "v0.11.0",
    "x_authority" : "cpan:KFLY",
    "x_serialization_backend" : "JSON::PP version 4.16",
    "x_static_install" : 1

@@ -28,9 +28,8 @@ $ENV{'LOG_MUNGER_RULES_DIR'} = $FindBin::Bin . '/../share' if ( -d $FindBin::Bin
 # unrecognised line keeps its text rather than being dropped, and a few are
 # gateless because their source is a file rather than syslog -- pf writes binary
 # pcap that only becomes text once tcpdump has rendered it, and squid's access log
-# are tailed off disk. Each of those is reasonable alone,
-# and each is a way to quietly swallow someone else's traffic once everything is
-# loaded together.
+# is tailed off disk. Each of those is reasonable alone, and each is a way to
+# quietly swallow someone else's traffic once everything is loaded together.
 #
 # So everything below asserts "the right file claimed this line", never what the
 # line captured.
@@ -77,6 +76,7 @@ my @ownership = (
 	[ 'nslcd goes to nslcd', { PROGRAM => 'nslcd', MESSAGE => 'accepting connections' }, 'nslcd_message' ],
 	[ 'pkg goes to pkg', { PROGRAM => 'pkg', MESSAGE => 'nginx upgraded: 1.28.0_2,3 -> 1.28.0_3,3' }, 'pkg_version_from' ],
 	# the OpenWRT set, each of which ends in a catch-all
+	[ 'cyrus timsieved goes to cyrus', { PROGRAM => 'cyrus/timsieved', MESSAGE => 'accepted connection' }, 'cyrus_message' ],
 	[ 'dropbear goes to dropbear', { PROGRAM => 'dropbear', MESSAGE => 'Not backgrounding' }, 'dropbear_message' ],
 	[ 'odhcpd goes to odhcpd', { PROGRAM => 'odhcpd', MESSAGE => 'Raising SIGUSR1 due to reload' }, 'odhcpd_message' ],
 	[ 'netifd goes to netifd', { PROGRAM => 'netifd', MESSAGE => "Network device 'phy0-ap1' link is up" }, 'netifd_link_state' ],
@@ -117,12 +117,11 @@ my @ownership = (
 	# nergal and mojo_cape_submit share a message vocabulary and a rule
 	[ 'mojo_cape_submit goes to mojo_cape_submit', { PROGRAM => 'mojo_cape_submit', MESSAGE => '0 : Source Host: sensor.example.net' }, 'cape_submit_source_host' ],
 	[ 'nergal goes to mojo_cape_submit', { PROGRAM => 'nergal', MESSAGE => '0 : Submitting "sample.msi" submitted as 116' }, 'cape_submit_task_id' ],
-	# the four raw, gateless formats, which are the ones with nothing but
-	# their own shape keeping them apart
+	# the raw, gateless formats, which are the ones with nothing but their own
+	# shape keeping them apart
 	[ 'an apache line goes to http_access_logs', '127.0.0.1 - frank [10/Oct/2000:13:55:36 -0700] "GET /a.gif HTTP/1.0" 200 2326 "-" "Mozilla/5.0"', 'http_clientip' ],
 	[ 'a squid line goes to squid', '1626345600.123 234 192.0.2.5 TCP_MISS/200 1234 GET http://e.com/ - DIRECT/1.2.3.4 text/html', 'squid_client_ip' ],
 	[ 'a pf line goes to pf', 'rule 12/0(match): block in on em0: 192.0.2.5.49152 > 192.0.2.1.22: Flags [S], length 0', 'pf_src_ip' ],
-#	[ 'an eve.json line goes to suricata', '{"timestamp":"2026-07-15T10:00:00+0000","event_type":"alert","src_ip":"203.0.113.7","src_port":44444,"dest_ip":"192.0.2.1","dest_port":22}', 'suricata_event_type' ],
 	# the daemons whose only whole-set check this used to be: each answers to a
 	# name of its own, so what is asserted is that nothing else takes the line
 	# first
@@ -137,8 +136,7 @@ my @ownership = (
 	[ 'spamd goes to spamd', { PROGRAM => 'spamd', MESSAGE => 'spamd: result: Y 12 - BAYES_99,HTML_MESSAGE scantime=1.2,size=1234,user=neti,uid=1000,required_score=5.0,rhost=localhost,raddr=127.0.0.1' }, 'spamd_score_int' ],
 	[ 'vsftpd goes to vsftpd', { PROGRAM => 'vsftpd', MESSAGE => '[pid 1234] [neti] FAIL LOGIN: Client "192.0.2.5"' }, 'vsftpd_action' ],
 	[ 'mariadbd goes to mysql', { PROGRAM => 'mariadbd', MESSAGE => q{Access denied for user 'root'@'192.0.2.5' (using password: YES)} }, 'mysql_user' ],
-	# ...and a mongodb JSON line must still reach mongodb rather than being
-	# taken by suricata's gateless JSON rule
+	# ...and one whose message is nothing but a JSON document
 	[ 'mongodb JSON goes to mongodb', { PROGRAM => 'mongod', MESSAGE => '{"t":{"$date":"2026-07-27T02:49:30.131+00:00"},"s":"I","c":"NETWORK","id":22943,"ctx":"listener","msg":"Connection accepted"}' }, 'mongo_msg' ],
 );
 
@@ -172,15 +170,32 @@ my $ufw = $kernel_and_netfilter->process_item(
 );
 ok( exists( $ufw->{'nf_SRC'} ), 'a firewall line reaches netfilter with kernel loaded first' );
 
-# the syslog daemon's repeat suppression arrives under the repeating program's
-# identity rather than the daemon's. Eleven send failures become one line that
-# no dnsmasq pattern matches, so the rule is gateless and sits behind the gated
-# syslog_daemon rule.
-my $repeated = Log::Munger->new( 'rules' => [ 'dnsmasq', 'syslog_daemon' ] )->process_item(
-	'message' => 'message repeated 11 times: [ failed to send packet: Operation not permitted]',
-	'program' => 'dnsmasq'
+# and the other way round, a squid line is squid's even with http_access_logs
+# loaded first. Only the tail tells the two apart
+my $squid = Log::Munger->new( 'rules' => [ 'http_access_logs', 'squid' ] )->process_item(
+	'item' => '192.0.2.5 - - [15/Jul/2026:10:00:00 +0000] "GET http://example.com/ HTTP/1.1" 200 12 "-" "Mozilla/5.0" TCP_MISS:HIER_DIRECT'
 );
-ok( exists( $repeated->{'syslogd_repeated_message'} ),
-	'a dnsmasq line reaches syslog_daemon\'s gateless repeat rule' );
+is( $squid->{'squid_client_ip'}, '192.0.2.5', 'squid line goes to squid even with http_access_logs loaded first' );
+
+# the syslog daemon's repeat suppression arrives under the repeating program's
+# identity rather than the daemon's, so the rule for it is gateless and marked
+# early. Dropbear's file ends in a catch-all and dnsmasq's does not, and neither
+# may get to it first
+foreach my $program ( 'dnsmasq', 'dropbear', 'rsyslogd' ) {
+	my $repeated = $everything->process_item(
+		'message' => 'message repeated 11 times: [ failed to send packet: Operation not permitted]',
+		'program' => $program
+	);
+	is( $repeated->{'syslogd_repeated'}, 11, "a repeat under $program reaches syslog_daemon's repeat rule" );
+}
+
+# a line of nothing but spaces took samba's denied pattern time cubic in its
+# length, over 20 seconds for this one
+{
+	my $samba = Log::Munger->new( 'rules' => ['samba'] );
+	my $start = time;
+	$samba->process_item( 'message' => 'Denied connection from ' . ( ' ' x 4000 ), 'program' => 'smbd' );
+	cmp_ok( time - $start, '<', 5, 'a long run of spaces does not tie up samba' );
+}
 
 done_testing();

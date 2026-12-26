@@ -11,6 +11,8 @@ lib/Type/Tiny/NumEqu.pm
 lib/Types/Equal.pm
 minil.toml
 t/Types-Equal/basic.t
+t/Types-Equal/inline.t
 t/Types-Equal/synopsis.t
+t/property.t
 META.yml
 MANIFEST

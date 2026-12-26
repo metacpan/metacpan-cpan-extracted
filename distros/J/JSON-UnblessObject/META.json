@@ -4,7 +4,7 @@
       "kfly8 <kfly@cpan.org>"
    ],
    "dynamic_config" : 0,
-   "generated_by" : "Minilla/v3.1.18",
+   "generated_by" : "Minilla/v3.3.2",
    "license" : [
       "perl_5"
    ],
@@ -46,12 +46,11 @@
             "List::Util" : "1.33",
             "Scalar::Util" : "0",
             "overload" : "0",
-            "perl" : "5.010001"
+            "perl" : "5.024000"
          }
       },
       "test" : {
          "requires" : {
-            "Module::Build::Tiny" : "0.035",
             "Test2::V0" : "0.000135"
          }
       }
@@ -59,7 +58,7 @@
    "provides" : {
       "JSON::UnblessObject" : {
          "file" : "lib/JSON/UnblessObject.pm",
-         "version" : "0.02"
+         "version" : "v0.21.0"
       }
    },
    "release_status" : "stable",
@@ -74,8 +73,11 @@
          "web" : "https://github.com/kfly8/p5-JSON-UnblessObject"
       }
    },
-   "version" : "0.02",
+   "version" : "v0.21.0",
    "x_authority" : "cpan:KFLY",
-   "x_serialization_backend" : "JSON::PP version 4.06",
+   "x_contributors" : [
+      "kobaken <kentafly88@gmail.com>"
+   ],
+   "x_serialization_backend" : "JSON::PP version 4.16",
    "x_static_install" : 1
 }

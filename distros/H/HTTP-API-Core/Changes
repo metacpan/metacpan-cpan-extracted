@@ -1,5 +1,10 @@
 Revision history for HTTP-API-Core
 
+1.20  2026-12-26
+    - Install http-api-core for GET offset pagination in shell pipelines
+      with JSON Lines output, configurable keys and a page limit (#313).
+    - Require HTTP::Tiny 0.056+ and declare Getopt::Long for the CLI.
+
 1.19  2026-12-19
     - Support Perl 5.8.8 and later while preserving the 1.x API (#310).
     - Require Time::Local 1.1901 or later for post-2038 Retry-After dates

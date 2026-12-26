@@ -8,7 +8,6 @@ META.json
 META.yml
 README.md
 SECURITY.md
-TODO.md
 builder/Affix/Builder.pm
 cpanfile
 eg/affix_build.pl

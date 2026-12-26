@@ -13,11 +13,11 @@ Net::Firewall::BlockerHelper::backends::akamai - Akamai Network Lists backend fo
 
 =head1 VERSION
 
-Version 0.2.0
+Version 0.2.1
 
 =cut
 
-our $VERSION = '0.2.0';
+our $VERSION = '0.2.1';
 
 =head1 SYNOPSIS
 
@@ -1085,6 +1085,9 @@ sub flush {
 				$self->{errorString} = 'flush failed removing the element for "' . $item . '"... ' . $@;
 				$self->warn;
 			};
+			# dropped as it goes, so a flush failing part way through can be run again
+			delete( $self->{banned}{$item} );
+			delete( $self->{banned_cidr}{$item} );
 		}
 	} ## end foreach my $item ( sort( keys( %{ $self...}))...)
 

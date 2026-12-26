@@ -13,11 +13,11 @@ Net::Firewall::BlockerHelper::backends::file_reload - Render banned IPs to a fil
 
 =head1 VERSION
 
-Version 0.2.0
+Version 0.2.1
 
 =cut
 
-our $VERSION = '0.2.0';
+our $VERSION = '0.2.1';
 
 =head1 SYNOPSIS
 
@@ -286,8 +286,17 @@ sub _render {
 # A failure to open the file for writing always raises 31, fileWriteFailed,
 # rather than the passed code, since that is a problem with the file itself
 # and not with the operation that triggered it. Only reload failures use the
-# passed code. Nothing here dies; the error is set and warned and the caller
-# checks the error state.
+# passed code.
+#
+# The ban, unban, and flush paths change the internal ban list before calling
+# this, since the file is rendered from that list. They pass a rollback that
+# undoes the change if the write or the reload fails. Without it a retry would find
+# the list already as wanted and report success without running the reload
+# again. After a failed reload the file is also written again from the rolled
+# back list, so the two stay in agreement. The reload is not run a second time.
+#
+# The rollback runs before warn, as errors are fatal by default and nothing
+# after warn would execute.
 #
 # Args:
 #
@@ -301,13 +310,19 @@ sub _render {
 #                  flushFailed from flush. Not optional in practice; every
 #                  caller passes one.
 #
+#     rollback   - Optional coderef, called with no arguments if and only if
+#                  the write or reload fails, before the error is raised.
+#                  Expected to undo whatever change was made to the ban list
+#                  in anticipation of the write and reload succeeding.
+#                  Omitted by callers that have nothing to undo.
+#
 # Returns nothing, on success and on failure alike.
 #
-#     # from ban, so a reload failure reads as banFailed
-#     $self->_apply(13);
+#     # from ban, so a reload failure reads as banFailed and the add is undone
+#     $self->_apply( 13, sub { delete( $self->{banned}{ $opts{ban} } ) } );
 #
-#     # from flush
-#     $self->_apply(25);
+#     # from re_init, which changes nothing and so has nothing to undo
+#     $self->_apply(16);
 #
 # In testing mode nothing is written and no hook is run. What would have
 # happened is recorded on the frontend's test_data as a hashref instead:
@@ -318,7 +333,7 @@ sub _render {
 #         reload  => '/usr/local/bin/reload-blocklist',   # undef if unset
 #     }
 sub _apply {
-	my ( $self, $error_flag ) = @_;
+	my ( $self, $error_flag, $rollback ) = @_;
 
 	my $content = $self->_render;
 	my $reload  = $self->{options}{reload};
@@ -336,6 +351,8 @@ sub _apply {
 	if ( !open( $fh, '>', $self->{options}{file} ) ) {
 		$self->{error}       = 31;
 		$self->{errorString} = 'could not open "' . $self->{options}{file} . '" for writing... ' . $!;
+		# errors are fatal, so any state rollback has to happen before warn
+		$rollback->() if ( defined($rollback) );
 		$self->warn;
 		return;
 	}
@@ -345,17 +362,31 @@ sub _apply {
 	if ( defined($reload) && $reload ne '' ) {
 		my $output = `$reload 2>&1`;
 		$output = '' if ( !defined($output) );
+
+		my $failure;
 		if ( $? != 0 ) {
-			$self->{error}       = $error_flag;
-			$self->{errorString} = 'reload command "' . $reload . '" failed... ' . $output;
-			$self->warn;
+			$failure = 'reload command "' . $reload . '" failed... ' . $output;
 		} elsif ( $self->{options}{blank_reload_error} && $output !~ /\S/ ) {
-			$self->{error} = $error_flag;
-			$self->{errorString}
-				= 'reload command "' . $reload . '" produced no output and blank_reload_error is true';
-			$self->warn;
+			$failure = 'reload command "' . $reload . '" produced no output and blank_reload_error is true';
 		}
-	}
+
+		if ( defined($failure) ) {
+			# errors are fatal, so any state rollback has to happen before warn
+			if ( defined($rollback) ) {
+				$rollback->();
+				# the file was already written with the change just undone, so put it
+				# back in line with the ban list... best effort, as the reload failure
+				# is what needs reported
+				if ( open( $fh, '>', $self->{options}{file} ) ) {
+					print( $fh $self->_render );
+					close($fh);
+				}
+			}
+			$self->{error}       = $error_flag;
+			$self->{errorString} = $failure;
+			$self->warn;
+		} ## end if ( defined($failure) )
+	} ## end if ( defined($reload) && $reload ne '' )
 
 	return;
 } ## end sub _apply
@@ -439,7 +470,7 @@ sub ban {
 	}
 
 	$self->{banned}{ $opts{ban} } = 1;
-	$self->_apply(13);
+	$self->_apply( 13, sub { delete( $self->{banned}{ $opts{ban} } ) } );
 } ## end sub ban
 
 =head2 unban
@@ -495,7 +526,7 @@ sub unban {
 	}
 
 	delete( $self->{banned}{ $opts{ban} } );
-	$self->_apply(14);
+	$self->_apply( 14, sub { $self->{banned}{ $opts{ban} } = 1 } );
 } ## end sub unban
 
 =head2 ban_cidr
@@ -546,7 +577,7 @@ sub ban_cidr {
 	}
 
 	$self->{banned_cidr}{ $opts{ban} } = 1;
-	$self->_apply(32);
+	$self->_apply( 32, sub { delete( $self->{banned_cidr}{ $opts{ban} } ) } );
 } ## end sub ban_cidr
 
 =head2 unban_cidr
@@ -597,7 +628,7 @@ sub unban_cidr {
 	}
 
 	delete( $self->{banned_cidr}{ $opts{ban} } );
-	$self->_apply(33);
+	$self->_apply( 33, sub { $self->{banned_cidr}{ $opts{ban} } = 1 } );
 } ## end sub unban_cidr
 
 =head2 list_cidr
@@ -706,13 +737,11 @@ sub teardown {
 
 	# leave an empty (header/footer only) file behind; both the single IP and
 	# CIDR state are stashed so the empty render omits them but they survive
-	my %saved_banned      = %{ $self->{banned} };
-	my %saved_banned_cidr = %{ $self->{banned_cidr} };
-	$self->{banned}      = {};
-	$self->{banned_cidr} = {};
+	#
+	# local so that they survive a failure, which dies, as well
+	local $self->{banned}      = {};
+	local $self->{banned_cidr} = {};
 	$self->_apply(17);
-	$self->{banned}      = \%saved_banned;
-	$self->{banned_cidr} = \%saved_banned_cidr;
 } ## end sub teardown
 
 =head2 stop
@@ -778,9 +807,10 @@ sub flush {
 
 	# the file is re-rendered from full state, so clearing both hashes removes
 	# every single IP and CIDR ban at once
+	my ( $banned, $banned_cidr ) = ( $self->{banned}, $self->{banned_cidr} );
 	$self->{banned}      = {};
 	$self->{banned_cidr} = {};
-	$self->_apply(25);
+	$self->_apply( 25, sub { ( $self->{banned}, $self->{banned_cidr} ) = ( $banned, $banned_cidr ) } );
 } ## end sub flush
 
 =head1 ERROR CODES / FLAGS

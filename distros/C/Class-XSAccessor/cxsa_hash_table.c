@@ -55,35 +55,6 @@ CXSA_HashTable_find(HashTable* table, const char* key, I32 len) {
     return entry;
 }
 
-/* currently unused */
-/*
-void *
-CXSA_HashTable_delete(HashTable* table, const char* key, STRLEN len) {
-    HashTableEntry *entry, *prev = NULL;
-    UV index = CXSA_string_hash(key, len) & (table->size - 1);
-
-    void * retval = NULL;
-    for (entry = table->array[index]; entry; prev = entry, entry = entry->next) {
-        if (entry->len == len && memcmp(entry->key, key, len) == 0) {
-
-            if (prev) {
-                prev->next = entry->next;
-            } else {
-                table->array[index] = entry->next;
-            }
-
-            --(table->items);
-            retval = entry->value;
-            Safefree(entry->key);
-            Safefree(entry);
-            break;
-        }
-    }
-
-    return retval;
-}
-*/
-
 void *
 CXSA_HashTable_fetch(HashTable* table, const char* key, I32 len) {
     HashTableEntry const * const entry = CXSA_HashTable_find(table, key, len);
@@ -196,6 +167,7 @@ CXSA_HashTable_clear(pTHX_ HashTable *table, bool do_release_values) {
 
 void
 CXSA_HashTable_free(pTHX_ HashTable* table, bool do_release_values) {
+    PERL_UNUSED_CONTEXT;
     if (table) {
         CXSA_HashTable_clear(aTHX_ table, do_release_values);
         cxa_free(table->array);

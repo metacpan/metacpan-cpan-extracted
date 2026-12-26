@@ -1,9 +1,9 @@
 package App::PPE;
-use 5.008001;
+use 5.024000;
 use strict;
 use warnings;
 
-our $VERSION = "0.04";
+our $VERSION = "v0.41.0";
 
 use Parse::ErrorString::Perl;
 use Term::ANSIColor qw//;
@@ -90,7 +90,11 @@ sub new {
 
 sub run {
     my $self = shift;
-    print $self->prettify_perl_error($_) . "\n" while <STDIN>
+    while (my $line = <STDIN>) {
+        my $result = $self->prettify_perl_error($line);
+        chomp $result; # a line which is not an error is returned with its newline
+        print "$result\n";
+    }
 }
 
 sub prettify_perl_error {
@@ -166,7 +170,7 @@ sub _prettify_file {
 sub _print_usage {
     print <<'EOS';
         $ echo 'syntax error at /home/kfly8/foo.pl line 52, near "$foo:"' | ppe
-            foo.pl:52: [CRITICAL] syntax error: near $foo
+            foo.pl:52: [CRITICAL] (F) syntax error, near $foo
 EOS
 
     exit;

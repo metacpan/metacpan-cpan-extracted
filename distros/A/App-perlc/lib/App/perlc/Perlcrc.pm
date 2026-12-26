@@ -9,6 +9,7 @@ use YAML::Tiny ();
 use App::perlc ();
 use App::perlc::CLI;
 use App::perlc::LibEntry;
+use App::perlc::OO;
 use App::perlc::Path;
 use App::perlc::Perlcrc::CustomOption;
 use App::perlc::Perlcrc::CustomOptions;
@@ -17,8 +18,6 @@ use App::perlc::Util qw(
     any
     whole_word_regex
 );
-
-use parent 'App::perlc::OO::Object';
 
 # Lib dir's .perlcrc: marks dir for perlc to find, holds defaults saved with
 # perlc config add.  Defaults: a CLI object with only Savable options given, saved
@@ -68,34 +67,28 @@ END
 }
 
 # Dir holding the .perlcrc; not saved
-__PACKAGE__->has( dir => ( required => 1 ) );
+has dir => ( required => 1 );
 
 # Saved fields, set together on load.  Objects built lazily: a Perlcrc made
 # only for its path, as when searching for lib dirs, never builds them, and load
 # sets them before they are built
 
 # Lib dir's defaults
-__PACKAGE__->has(
-    default_cli => (
-        writable => 1,
-        default  => sub { App::perlc::CLI->new( is_savable => 1 ) },
-    ),
+has default_cli => (
+    writable => 1,
+    default  => sub { App::perlc::CLI->new( is_savable => 1 ) },
 );
 
 # Custom options, keyed by name
-__PACKAGE__->has(
-    custom_options => (
-        writable => 1,
-        default  => sub { App::perlc::Perlcrc::CustomOptions->new },
-    ),
+has custom_options => (
+    writable => 1,
+    default  => sub { App::perlc::Perlcrc::CustomOptions->new },
 );
 
 # Namespaces of the lib dir when saved, sorted
-__PACKAGE__->has(
-    namespaces => (
-        writable => 1,
-        default  => sub { [] },
-    ),
+has namespaces => (
+    writable => 1,
+    default  => sub { [] },
 );
 
 # Where loaded from and saved to
@@ -103,6 +96,17 @@ sub path {
     my $self = shift;
 
     return $self->dir->child($BASENAME);
+}
+
+# Uid that owns both the lib dir and its .perlcrc, if it has one; -1, no user's, if
+# they differ
+sub owner {
+    my $self = shift;
+
+    my $dir_owner = $self->dir->owner;
+    my $owner     = !$self->path->exists || $self->path->owner == $dir_owner ? $dir_owner : -1;
+
+    return $owner;
 }
 
 # Command line the custom options act on

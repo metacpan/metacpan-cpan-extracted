@@ -3,6 +3,7 @@ use 5.006;
 use strict;
 use warnings;
 use Test::More;
+use FindBin ();
 use File::Temp qw(tempfile);
 use Scalar::Util qw(looks_like_number);
 
@@ -10,6 +11,10 @@ BEGIN {
 	use_ok('Log::Munger')            || print "Bail out!\n";
 	use_ok('Log::Munger::RulesTest') || print "Bail out!\n";
 }
+
+# test the working tree's rule files rather than whatever copy happens to be
+# installed; without this a stale installed share dir shadows the tree
+$ENV{'LOG_MUNGER_RULES_DIR'} = $FindBin::Bin . '/../share' if ( -d $FindBin::Bin . '/../share' );
 
 my $yaml = <<'YAML';
 ---
@@ -70,6 +75,15 @@ ok( !exists( $r->{'blob'} ), 'kv source removed' );
 is( $r->{'b_x'}, 5, 'decomposed field coerced to int' );
 ok( looks_like_number( $r->{'b_x'} ), 'decomposed field is numeric' );
 
+# these look like numbers, but there is no JSON for what they would become
+foreach my $type ( 'int', 'float' ) {
+	foreach my $not_finite ( 'nan', 'inf', '-inf', 'Infinity', '1e400' ) {
+		my %number_captures = ( 'n' => $not_finite );
+		Log::Munger::LogProcessor->_convert( { 'convert' => { 'n' => $type } }, \%number_captures );
+		is( $number_captures{'n'}, $not_finite, "$type leaves \"$not_finite\" a string" );
+	}
+}
+
 # case folding: lc/uc normalize a captured token whose case varies between the
 # sources that produce it (SELinux "denied" vs AppArmor "DENIED")
 is( $r->{'verdict'}, 'denied', 'lc folds the captured value down' );
@@ -89,7 +103,7 @@ is_deeply(
 	'lc/uc aliases normalize'
 );
 
-# mac: a MAC address is written four different ways depending on who printed
+# mac: a MAC address is written five different ways depending on who printed
 # it, and a consumer correlating one field against another should not have to
 # reconcile them
 my $mac_convert = Log::Munger::LogProcessor->_compile_convert( { 'm' => 'mac' } );
@@ -112,12 +126,32 @@ is_deeply(
 	'mac aliases normalize'
 );
 
+# hex: auditd writes a value that needs escaping as unquoted hex, and the
+# text it encodes is what a reader wants
+my $hex_convert = Log::Munger::LogProcessor->_compile_convert( { 'h' => 'hex' } );
+my %hex_captures = ( 'h' => '28696E76616C6964207573657229' );
+Log::Munger::LogProcessor->_convert( { 'convert' => $hex_convert }, \%hex_captures );
+is( $hex_captures{'h'}, '(invalid user)', 'hex decodes whole hex bytes' );
+
+# not whole hex bytes, so passed through
+foreach my $not_hex ( '?', 'abc', 'root' ) {
+	my %c = ( 'h' => $not_hex );
+	Log::Munger::LogProcessor->_convert( { 'convert' => $hex_convert }, \%c );
+	is( $c{'h'}, $not_hex, "hex leaves \"$not_hex\" alone" );
+}
+
+is_deeply(
+	Log::Munger::LogProcessor->_compile_convert( { 'a' => 'HEX', 'b' => 'unhex', 'c' => 'hexdecode' } ),
+	{ 'a' => 'hex', 'b' => 'hex', 'c' => 'hex' },
+	'hex aliases normalize'
+);
+
 # an unknown convert type is a load-time error
 eval {
 	my $bad = { 'convert' => { 'x' => 'stringy' }, 'rules' => [] };
 	Log::Munger::LogProcessor->_compile_convert( $bad->{'convert'} );
 };
-like( $@, qr/unknown \(expected int, float, lc, uc, or mac\)/, 'unknown convert type dies at compile' );
+like( $@, qr/unknown \(expected int, float, lc, uc, mac, or hex\)/, 'unknown convert type dies at compile' );
 
 # RulesTest reports a bad file-level convert map
 my $badres = Log::Munger::RulesTest->test(

@@ -3,7 +3,7 @@
 Blocks on an OPNsense firewall by adding IPs to a firewall alias via
 the `alias_util` REST API, driven with
 [LWP::UserAgent](https://metacpan.org/pod/LWP::UserAgent). One alias holds
-both IPv4 and IPv6 — OPNsense host aliases are family agnostic. The
+both IPv4 and IPv6 — OPNsense aliases of this sort are family agnostic. The
 alias and the rule that blocks on it are yours to create; the kur
 manages membership only.
 
@@ -19,8 +19,9 @@ secret = "someAPIsecret"
 
 ## OPNsense-side setup — required first
 
-- Create the alias: *Firewall → Aliases*, type Host(s), name matching
-  the `alias` option (default `<prefix>_<name>`, e.g. `kur_sshd`).
+- Create the alias: *Firewall → Aliases*, type Host(s), or
+  Network(s) if CIDR banning is enabled, name matching the `alias`
+  option (default `<prefix>_<name>`, e.g. `kur_sshd`).
 - Create a firewall rule blocking traffic whose source is that
   alias, on the interfaces that matter.
 - Create an API key pair: *System → Access → Users*, the key/secret
@@ -37,8 +38,9 @@ secret = "someAPIsecret"
 
 - `ports` / `protocols` — accepted for parity but **ignored**;
   scoping lives on the referencing rule.
-- `enable_cidr` — supported; the alias carries networks as readily
-  as hosts.
+- `enable_cidr` — supported, but make the alias a Network(s) one.
+  Host(s) aliases are meant for single addresses; a Network(s) one
+  takes both, with OPNsense adding the `/32` or `/128` to single IPs.
 - `prefix` — builds the default alias name.
 
 ## Options

@@ -12,22 +12,13 @@ use App::perlc::OO::Class;
 #
 #     package App::perlc::Git;
 #
-#     use parent 'App::perlc::OO::Object';
+#     use App::perlc::OO;
 #
-#     __PACKAGE__->has( root => ( required => 1 ) );
+#     has root => ( required => 1 );
 #
 # No roles, method modifiers, delegation, type checks or BUILD: to check an
 # object once built, write a new that calls SUPER::new.  Fields aren't
 # inherited, and are all declared as the class loads.
-
-# Declare a field, with its accessor.  See App::perlc::OO::Field for %spec
-sub has {
-    my ( $class, $name, %spec ) = @_;
-
-    $class->meta->add_field( name => $name, %spec );
-
-    return;
-}
 
 # The one App::perlc::OO::Class of each class, from the class or an object
 {

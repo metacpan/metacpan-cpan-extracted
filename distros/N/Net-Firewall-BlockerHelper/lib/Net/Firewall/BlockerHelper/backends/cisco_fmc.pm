@@ -13,11 +13,11 @@ Net::Firewall::BlockerHelper::backends::cisco_fmc - Cisco Firepower Management C
 
 =head1 VERSION
 
-Version 0.2.0
+Version 0.2.1
 
 =cut
 
-our $VERSION = '0.2.0';
+our $VERSION = '0.2.1';
 
 =head1 SYNOPSIS
 
@@ -1020,10 +1020,14 @@ sub flush {
 		return;
 	}
 
-	$self->{banned}      = {};
-	$self->{banned_cidr} = {};
-
-	my $body = $self->_render;
+	my $body;
+	{
+		# render with nothing banned; the ban list itself is only emptied once the
+		# request has worked
+		local $self->{banned}      = {};
+		local $self->{banned_cidr} = {};
+		$body = $self->_render;
+	}
 
 	if ( $self->{testing} ) {
 		$self->{frontend_obj}->{test_data} = [ { method => 'PUT', url => $self->_group_url, content => $body } ];
@@ -1035,6 +1039,9 @@ sub flush {
 			$self->warn;
 		};
 	}
+
+	$self->{banned}      = {};
+	$self->{banned_cidr} = {};
 } ## end sub flush
 
 =head1 ERROR CODES / FLAGS

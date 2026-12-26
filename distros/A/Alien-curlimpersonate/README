@@ -56,7 +56,7 @@ SYSTEM REQUIREMENTS
         missing or too old.
 
     *   "ninja" (or "ninja-build") -- the curl subproject forces the Ninja
-        generator
+        generator. Alien::Ninja supplies one where none is installed.
 
     *   "go" -- BoringSSL's build generates sources with it
 
@@ -66,8 +66,8 @@ SYSTEM REQUIREMENTS
         separately from CMake, because CMake requires it prebuilt and will
         not build it
 
-    The build checks for these before it starts and names anything missing,
-    rather than failing deep inside a compile. On Debian or Ubuntu:
+    Makefile.PL stops and names what is missing, before anything is
+    downloaded. On Debian or Ubuntu:
 
         apt-get install git cmake ninja-build golang-go patch curl build-essential
 
@@ -114,9 +114,6 @@ CAVEATS
     this Alien is a reproducible fingerprint, and the set of impersonation
     targets changes between releases -- but it means a newer
     curl-impersonate needs a new release of this dist rather than a rebuild.
-    It is also load-bearing: upstream 2.0.0 replaced the autotools build
-    with CMake outright, so a floating pin would have broken the build the
-    moment that tag was cut.
 
 SEE ALSO
     Curl::Impersonate, Alien::Base, Alien::Build,

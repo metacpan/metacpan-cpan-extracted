@@ -3,7 +3,7 @@ use Test::More;
 use lib 't/lib'; use TWK; TWK::skip_unless_available();
 use EV; use EV::WebKit;
 plan skip_all => 'live coherence test; set CI_LIVE=1' unless $ENV{CI_LIVE};
-plan skip_all => 'needs Proxy::Impersonate' unless eval { require Proxy::Impersonate; 1 };
+plan skip_all => TWK::PROXY_NEEDS unless TWK::have_proxy();
 plan skip_all => 'needs the fingerprint web-process extension'
     unless EV::WebKit->fingerprint_available;
 

@@ -4580,10 +4580,12 @@ XS(_wrap_gsl_monte_miser_integrate) {
       ST(argvi) = SWIG_NewPointerObj((void*)(arg9), SWIGTYPE_p_double, new_flags); argvi++  /*@SWIG@*/;
     }
     {
-      struct gsl_monte_function_perl *p=(struct gsl_monte_function_perl *) arg1->params;
-      SvREFCNT_dec(p->f);
-      SvREFCNT_dec(p->dim);
-      SvREFCNT_dec(p->params);
+      if (arg1) {
+        struct gsl_monte_function_perl *p=(struct gsl_monte_function_perl *) arg1->params;
+        SvREFCNT_dec(p->f);
+        SvREFCNT_dec(p->dim);
+        SvREFCNT_dec(p->params);
+      }
     }
     {
       if (arg2) free(arg2);
@@ -4600,10 +4602,12 @@ XS(_wrap_gsl_monte_miser_integrate) {
     XSRETURN(argvi);
     fail:;
     {
-      struct gsl_monte_function_perl *p=(struct gsl_monte_function_perl *) arg1->params;
-      SvREFCNT_dec(p->f);
-      SvREFCNT_dec(p->dim);
-      SvREFCNT_dec(p->params);
+      if (arg1) {
+        struct gsl_monte_function_perl *p=(struct gsl_monte_function_perl *) arg1->params;
+        SvREFCNT_dec(p->f);
+        SvREFCNT_dec(p->dim);
+        SvREFCNT_dec(p->params);
+      }
     }
     {
       if (arg2) free(arg2);
@@ -5497,10 +5501,12 @@ XS(_wrap_gsl_monte_plain_integrate) {
       ST(argvi) = SWIG_NewPointerObj((void*)(arg9), SWIGTYPE_p_double, new_flags); argvi++  /*@SWIG@*/;
     }
     {
-      struct gsl_monte_function_perl *p=(struct gsl_monte_function_perl *) arg1->params;
-      SvREFCNT_dec(p->f);
-      SvREFCNT_dec(p->dim);
-      SvREFCNT_dec(p->params);
+      if (arg1) {
+        struct gsl_monte_function_perl *p=(struct gsl_monte_function_perl *) arg1->params;
+        SvREFCNT_dec(p->f);
+        SvREFCNT_dec(p->dim);
+        SvREFCNT_dec(p->params);
+      }
     }
     {
       if (arg2) free(arg2);
@@ -5517,10 +5523,12 @@ XS(_wrap_gsl_monte_plain_integrate) {
     XSRETURN(argvi);
     fail:;
     {
-      struct gsl_monte_function_perl *p=(struct gsl_monte_function_perl *) arg1->params;
-      SvREFCNT_dec(p->f);
-      SvREFCNT_dec(p->dim);
-      SvREFCNT_dec(p->params);
+      if (arg1) {
+        struct gsl_monte_function_perl *p=(struct gsl_monte_function_perl *) arg1->params;
+        SvREFCNT_dec(p->f);
+        SvREFCNT_dec(p->dim);
+        SvREFCNT_dec(p->params);
+      }
     }
     {
       if (arg2) free(arg2);
@@ -7783,10 +7791,12 @@ XS(_wrap_gsl_monte_vegas_integrate) {
       argvi++;
     }
     {
-      struct gsl_monte_function_perl *p=(struct gsl_monte_function_perl *) arg1->params;
-      SvREFCNT_dec(p->f);
-      SvREFCNT_dec(p->dim);
-      SvREFCNT_dec(p->params);
+      if (arg1) {
+        struct gsl_monte_function_perl *p=(struct gsl_monte_function_perl *) arg1->params;
+        SvREFCNT_dec(p->f);
+        SvREFCNT_dec(p->dim);
+        SvREFCNT_dec(p->params);
+      }
     }
     {
       if (arg2) free(arg2);
@@ -7803,10 +7813,12 @@ XS(_wrap_gsl_monte_vegas_integrate) {
     XSRETURN(argvi);
     fail:;
     {
-      struct gsl_monte_function_perl *p=(struct gsl_monte_function_perl *) arg1->params;
-      SvREFCNT_dec(p->f);
-      SvREFCNT_dec(p->dim);
-      SvREFCNT_dec(p->params);
+      if (arg1) {
+        struct gsl_monte_function_perl *p=(struct gsl_monte_function_perl *) arg1->params;
+        SvREFCNT_dec(p->f);
+        SvREFCNT_dec(p->dim);
+        SvREFCNT_dec(p->params);
+      }
     }
     {
       if (arg2) free(arg2);

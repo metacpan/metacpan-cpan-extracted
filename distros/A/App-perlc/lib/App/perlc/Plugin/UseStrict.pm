@@ -74,3 +74,44 @@ sub on_runtime_postprocess_use {
 1;
 
 __END__
+
+=head1 NAME
+
+App::perlc::Plugin::UseStrict - Warn about each package whose file doesn't use strict
+
+=head1 SYNOPSIS
+
+    perlc --plugin App::perlc::Plugin::UseStrict
+
+=head1 DESCRIPTION
+
+Warns about each package whose file doesn't say C<use strict> itself.  Strict turned on another way, such as by C<use v5.12> or Moose, still gets a warning.  It only warns, so it nags without failing the check: the exit status doesn't change.
+
+Most repositories are better served by L<Perl::Critic::Policy::TestingAndDebugging::RequireUseStrict>, which also checks that strict comes before any other code.
+
+=head1 SEE ALSO
+
+L<App::perlc::Plugin>, L<perlc>
+
+=head1 SUPPORT
+
+Report bugs at L<https://github.com/tmhall/perlc/issues>.  Report security vulnerabilities as L<https://github.com/tmhall/perlc/security/policy> says.
+
+=head1 SOURCE
+
+L<https://github.com/tmhall/perlc>
+
+=head1 AUTHOR
+
+Miller Hall E<lt>tmhall@cpan.orgE<gt>
+
+=head1 COPYRIGHT AND LICENSE
+
+This software is copyright (c) 2026 by Miller Hall E<lt>tmhall@cpan.orgE<gt>.
+
+This library is free software; you can redistribute it and/or modify it under
+the same terms as Perl itself.
+
+See L<https://dev.perl.org/licenses/>
+
+=cut

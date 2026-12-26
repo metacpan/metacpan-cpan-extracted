@@ -9,6 +9,7 @@ use List::Util qw(max);
 use Pod::Usage qw(pod2usage);
 use Text::Wrap qw(wrap);
 
+use App::perlc::OO;
 use App::perlc::UsageError;
 use App::perlc::Util qw(
     any
@@ -16,220 +17,182 @@ use App::perlc::Util qw(
     whole_word_regex
 );
 
-use parent 'App::perlc::OO::Object';
-
 # True for .perlcrc defaults: only savable options; command line overrides them
-__PACKAGE__->has( is_savable => () );
+has is_savable => ();
 
 # perlc config's action: add, delete or list, as given, validated by
 # App::perlc::Perlcrc.  Undef when running the compile check
-__PACKAGE__->has( config_action => () );
+has config_action => ();
 
 # Custom option perlc config acts on, the word after its action; undef for the
 # lib dir's defaults
-__PACKAGE__->has( custom_option => () );
+has custom_option => ();
 
 # Custom options given, in the order given, as Getopt::Long read them: each
 # { name => 'db', value => 'reporting' }, value 1 for one taking none.  Only
 # from the strict parse of new_from_argv
-__PACKAGE__->has( given_custom_options => ( default => sub { [] } ) );
+has given_custom_options => ( default => sub { [] } );
 
-__PACKAGE__->has(
-    description => (
-        is_option     => 1,
-        type          => 'string',
-        config_only   => 1,
-        value_name    => '<text>',
-        documentation => 'The description of the custom option.',
-    ),
+has description => (
+    is_option     => 1,
+    type          => 'string',
+    config_only   => 1,
+    value_name    => '<text>',
+    documentation => 'The description of the custom option.',
 );
 
-__PACKAGE__->has(
-    env_override_json => (
-        is_option     => 1,
-        type          => 'list',
-        savable       => 1,
-        plugin_module => 'App::perlc::Plugin::EnvOverrideJson',
-        cmd_flag      => 'env-override-json',
-        value_name    => '<json>',
-        documentation => 'Set %ENV keys from a JSON hash.',
-    ),
+has env_override_json => (
+    is_option     => 1,
+    type          => 'list',
+    savable       => 1,
+    plugin_module => 'App::perlc::Plugin::EnvOverrideJson',
+    cmd_flag      => 'env-override-json',
+    value_name    => '<json>',
+    documentation => 'Set %ENV keys from a JSON hash.',
 );
 
-__PACKAGE__->has(
-    fake_missing_cpan => (
-        is_option     => 1,
-        type          => 'list',
-        savable       => 1,
-        plugin_module => 'App::perlc::Plugin::FakeMissingCpan',
-        cmd_flag      => 'fake-missing-cpan',
-        value_name    => '<package>',
-        documentation => 'Fake a missing package; warn on use.',
-    ),
+has fake_missing_cpan => (
+    is_option     => 1,
+    type          => 'list',
+    savable       => 1,
+    plugin_module => 'App::perlc::Plugin::FakeMissingCpan',
+    cmd_flag      => 'fake-missing-cpan',
+    value_name    => '<package>',
+    documentation => 'Fake a missing package; warn on use.',
 );
 
 # Option with plugin_setting: named as option with same plugin_module, plus
 # suffix for setting, so sorts beside it in --help and says what it configures.
 # Only changes display, so not savable
-__PACKAGE__->has(
-    fake_missing_cpan_quiet => (
-        is_option      => 1,
-        type           => 'flag',
-        plugin_module  => 'App::perlc::Plugin::FakeMissingCpan',
-        plugin_setting => 'quiet',
-        cmd_flag       => 'fake-missing-cpan-quiet',
-        documentation  => "Don't warn when a faked package is used.",
-    ),
+has fake_missing_cpan_quiet => (
+    is_option      => 1,
+    type           => 'flag',
+    plugin_module  => 'App::perlc::Plugin::FakeMissingCpan',
+    plugin_setting => 'quiet',
+    cmd_flag       => 'fake-missing-cpan-quiet',
+    documentation  => "Don't warn when a faked package is used.",
 );
 
-__PACKAGE__->has(
-    ignore => (
-        is_option     => 1,
-        type          => 'list',
-        savable       => 1,
-        plugin_module => 'App::perlc::Plugin::Ignore',
-        cmd_aliases   => [qw(i)],
-        value_name    => '<name>',
-        documentation => 'Skip a file, dir, package, or namespace.',
-    ),
+has ignore => (
+    is_option     => 1,
+    type          => 'list',
+    savable       => 1,
+    plugin_module => 'App::perlc::Plugin::Ignore',
+    cmd_aliases   => [qw(i)],
+    value_name    => '<name>',
+    documentation => 'Skip a file, dir, package, or namespace.',
 );
 
-__PACKAGE__->has(
-    isolated_namespace => (
-        is_option     => 1,
-        type          => 'list',
-        savable       => 1,
-        plugin_module => 'App::perlc::Plugin::IsolatedNamespace',
-        cmd_flag      => 'isolated-namespace',
-        value_name    => '<name>',
-        documentation => 'Check a namespace last; fail if loaded.',
-    ),
+has isolated_namespace => (
+    is_option     => 1,
+    type          => 'list',
+    savable       => 1,
+    plugin_module => 'App::perlc::Plugin::IsolatedNamespace',
+    cmd_flag      => 'isolated-namespace',
+    value_name    => '<name>',
+    documentation => 'Check a namespace last; fail if loaded.',
 );
 
-__PACKAGE__->has(
-    isolated_namespace_require => (
-        is_option      => 1,
-        type           => 'flag',
-        savable        => 1,
-        plugin_module  => 'App::perlc::Plugin::IsolatedNamespace',
-        plugin_setting => 'require_override',
-        cmd_flag       => 'isolated-namespace-require',
-        documentation  => 'Also fail when code outside requires it.',
-    ),
+has isolated_namespace_require => (
+    is_option      => 1,
+    type           => 'flag',
+    savable        => 1,
+    plugin_module  => 'App::perlc::Plugin::IsolatedNamespace',
+    plugin_setting => 'require_override',
+    cmd_flag       => 'isolated-namespace-require',
+    documentation  => 'Also fail when code outside requires it.',
 );
 
-__PACKAGE__->has(
-    lib_dir => (
-        is_option     => 1,
-        type          => 'string',
-        global        => 1,
-        cmd_flag      => 'lib',
-        value_name    => '<directory>',
-        documentation => 'Found from the cwd if not given.',
-    ),
+has lib_dir => (
+    is_option     => 1,
+    type          => 'string',
+    global        => 1,
+    cmd_flag      => 'lib',
+    value_name    => '<directory>',
+    documentation => 'Found from the cwd if not given.',
 );
 
-__PACKAGE__->has(
-    lib_print => (
-        is_option     => 1,
-        type          => 'flag',
-        savable       => 1,
-        cmd_flag      => 'lib-print',
-        documentation => 'Print the lib directory, then check it.',
-    ),
+has lib_print => (
+    is_option     => 1,
+    type          => 'flag',
+    savable       => 1,
+    cmd_flag      => 'lib-print',
+    documentation => 'Print the lib directory, then check it.',
 );
 
-__PACKAGE__->has(
-    plugin => (
-        is_option     => 1,
-        type          => 'list',
-        savable       => 1,
-        value_name    => '<module[=config]>',
-        documentation => 'Add a plugin.',
-    ),
+has plugin => (
+    is_option     => 1,
+    type          => 'list',
+    savable       => 1,
+    value_name    => '<module[=config]>',
+    documentation => 'Add a plugin.',
 );
 
-__PACKAGE__->has(
-    script_id => (
-        is_option     => 1,
-        type          => 'string',
-        savable       => 1,
-        cmd_flag      => 'script-id',
-        value_name    => '<id>',
-        documentation => 'Name the generated script perlc_<id>.pl.',
-    ),
+has script_id => (
+    is_option     => 1,
+    type          => 'string',
+    savable       => 1,
+    cmd_flag      => 'script-id',
+    value_name    => '<id>',
+    documentation => 'Name the generated script perlc_<id>.pl.',
 );
 
-__PACKAGE__->has(
-    script_only => (
-        is_option     => 1,
-        type          => 'flag',
-        cmd_flag      => 'script-only',
-        documentation => 'Only write the script; print its path.',
-    ),
+has script_only => (
+    is_option     => 1,
+    type          => 'flag',
+    cmd_flag      => 'script-only',
+    documentation => 'Only write the script; print its path.',
 );
 
-__PACKAGE__->has(
-    setup_do => (
-        is_option     => 1,
-        type          => 'list',
-        savable       => 1,
-        plugin_module => 'App::perlc::Plugin::SetupDo',
-        cmd_flag      => 'setup-do',
-        value_name    => '<file>',
-        documentation => 'Run a Perl file with do before checking.',
-    ),
+has setup_do => (
+    is_option     => 1,
+    type          => 'list',
+    savable       => 1,
+    plugin_module => 'App::perlc::Plugin::SetupDo',
+    cmd_flag      => 'setup-do',
+    value_name    => '<file>',
+    documentation => 'Run a Perl file with do before checking.',
 );
 
-__PACKAGE__->has(
-    setup_eval_cmd => (
-        is_option     => 1,
-        type          => 'list',
-        savable       => 1,
-        plugin_module => 'App::perlc::Plugin::SetupEval',
-        cmd_flag      => 'setup-eval-cmd',
-        value_name    => '<command>',
-        documentation => "Eval a command's output before checking.",
-    ),
+has setup_eval_cmd => (
+    is_option     => 1,
+    type          => 'list',
+    savable       => 1,
+    plugin_module => 'App::perlc::Plugin::SetupEval',
+    cmd_flag      => 'setup-eval-cmd',
+    value_name    => '<command>',
+    documentation => "Eval a command's output before checking.",
 );
 
-__PACKAGE__->has(
-    verbose => (
-        is_option     => 1,
-        type          => 'flag',
-        plugin_module => 'App::perlc::Plugin::Verbose',
-        cmd_aliases   => [qw(v)],
-        documentation => 'Print each package as it is checked.',
-    ),
+has verbose => (
+    is_option     => 1,
+    type          => 'flag',
+    plugin_module => 'App::perlc::Plugin::Verbose',
+    cmd_aliases   => [qw(v)],
+    documentation => 'Print each package as it is checked.',
 );
 
-__PACKAGE__->has(
-    warn_with_stack_trace => (
-        is_option     => 1,
-        type          => 'flag',
-        plugin_module => 'App::perlc::Plugin::WarnWithStackTrace',
-        cmd_flag      => 'warn-with-stack-trace',
-        documentation => 'Add a stack trace to perl warnings.',
-    ),
+has warn_with_stack_trace => (
+    is_option     => 1,
+    type          => 'flag',
+    plugin_module => 'App::perlc::Plugin::WarnWithStackTrace',
+    cmd_flag      => 'warn-with-stack-trace',
+    documentation => 'Add a stack trace to perl warnings.',
 );
 
-__PACKAGE__->has(
-    man => (
-        is_option     => 1,
-        type          => 'flag',
-        documentation => 'Print the full documentation.',
-    ),
+has man => (
+    is_option     => 1,
+    type          => 'flag',
+    documentation => 'Print the full documentation.',
 );
 
-__PACKAGE__->has(
-    help => (
-        is_option          => 1,
-        type               => 'flag',
-        global             => 1,
-        cmd_aliases        => [qw(?)],
-        hidden_cmd_aliases => [qw(h usage)],
-        documentation      => 'Print this summary of the options.',
-    ),
+has help => (
+    is_option          => 1,
+    type               => 'flag',
+    global             => 1,
+    cmd_aliases        => [qw(?)],
+    hidden_cmd_aliases => [qw(h usage)],
+    documentation      => 'Print this summary of the options.',
 );
 
 # Parse of command line argv.  First, perlc config's words, before the options.

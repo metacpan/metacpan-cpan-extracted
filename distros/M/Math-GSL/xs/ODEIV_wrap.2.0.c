@@ -4610,9 +4610,10 @@ XS(_wrap_gsl_odeiv_step_apply) {
     }
     
     {
-      swig_math_gsl_odeiv_system *ssys = (swig_math_gsl_odeiv_system *)arg8->params;
-      Safefree(ssys);
-      Safefree(arg8);
+      if (arg8) {
+        Safefree(arg8->params);
+        Safefree(arg8);
+      }
     }
     XSRETURN(argvi);
     fail:;
@@ -4626,9 +4627,10 @@ XS(_wrap_gsl_odeiv_step_apply) {
     }
     
     {
-      swig_math_gsl_odeiv_system *ssys = (swig_math_gsl_odeiv_system *)arg8->params;
-      Safefree(ssys);
-      Safefree(arg8);
+      if (arg8) {
+        Safefree(arg8->params);
+        Safefree(arg8);
+      }
     }
   }
   SWIG_croak_null();
@@ -6512,9 +6514,10 @@ XS(_wrap_gsl_odeiv_evolve_apply) {
     
     
     {
-      swig_math_gsl_odeiv_system *ssys = (swig_math_gsl_odeiv_system *)arg4->params;
-      Safefree(ssys);
-      Safefree(arg4);
+      if (arg4) {
+        Safefree(arg4->params);
+        Safefree(arg4);
+      }
     }
     {
       Safefree( arg5 );
@@ -6532,9 +6535,10 @@ XS(_wrap_gsl_odeiv_evolve_apply) {
     
     
     {
-      swig_math_gsl_odeiv_system *ssys = (swig_math_gsl_odeiv_system *)arg4->params;
-      Safefree(ssys);
-      Safefree(arg4);
+      if (arg4) {
+        Safefree(arg4->params);
+        Safefree(arg4);
+      }
     }
     {
       Safefree( arg5 );

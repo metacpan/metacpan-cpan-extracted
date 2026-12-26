@@ -8,7 +8,7 @@ build_requires:
 configure_requires:
   Module::Build::Tiny: '0.035'
 dynamic_config: 0
-generated_by: 'Minilla/v3.1.20, CPAN::Meta::Converter version 2.150010'
+generated_by: 'Minilla/v3.3.2, CPAN::Meta::Converter version 2.150010'
 license: perl
 meta-spec:
   url: http://module-build.sourceforge.net/META-spec-v1.4.html
@@ -27,7 +27,7 @@ no_index:
 provides:
   Variable::Declaration:
     file: lib/Variable/Declaration.pm
-    version: '0.06'
+    version: v0.61.0
   Variable::Declaration::Info:
     file: lib/Variable/Declaration/Info.pm
 requires:
@@ -37,14 +37,14 @@ requires:
   Keyword::Simple: '0.04'
   PPR: '0.001006'
   Type::Tie: '0.010'
-  perl: v5.12.0
+  perl: v5.24.0
 resources:
   bugtracker: https://github.com/kfly8/p5-Variable-Declaration/issues
   homepage: https://github.com/kfly8/p5-Variable-Declaration
   repository: https://github.com/kfly8/p5-Variable-Declaration.git
-version: '0.06'
+version: v0.61.0
 x_authority: cpan:KFLY
 x_contributors:
   - 'kobaken <kentafly88@gmail.com>'
-x_serialization_backend: 'CPAN::Meta::YAML version 0.018'
+x_serialization_backend: 'CPAN::Meta::YAML version 0.020'
 x_static_install: 1

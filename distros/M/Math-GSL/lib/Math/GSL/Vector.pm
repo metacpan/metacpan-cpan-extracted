@@ -792,6 +792,8 @@ package Math::GSL::Vector;
 *GSL_ETOLG = *Math::GSL::Vectorc::GSL_ETOLG;
 *GSL_EOF = *Math::GSL::Vectorc::GSL_EOF;
 
+use Math::GSL::DLL;
+
 use Scalar::Util 'blessed';
 use Data::Dumper;
 use Carp qw/croak/;

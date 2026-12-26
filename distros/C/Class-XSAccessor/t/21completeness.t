@@ -1,9 +1,8 @@
 use strict;
 use warnings;
 
-use Test::More tests => 249;
-use IPC::Open3 qw(open3);
-use Symbol qw(gensym);
+use Test::More tests => 256;
+use File::Temp qw(tempfile);
 use Class::XSAccessor ();
 use Class::XSAccessor::Array ();
 
@@ -352,26 +351,71 @@ sub _hi { 'hi' }
   }
   my $ok_0 = eval { CompCompat::acc_x(); 1 };
   ok(!$ok_0, 'compat accessor 0 args croaks');
+
+  # Direct _newxs_compat_* with single/multi-arg and tied hash STORE
+  {
+    package CompCompatTieH;
+    sub TIEHASH { bless { d => {}, stores => 0 }, $_[0] }
+    sub FETCH   { $_[0]{d}{$_[1]} }
+    sub STORE   { $_[0]{stores}++; $_[0]{d}{$_[1]} = $_[2] }
+
+    package CompCompatDirect;
+    Class::XSAccessor::_newxs_compat_setter('CompCompatDirect::c_set', 'cs');
+    Class::XSAccessor::_newxs_compat_accessor('CompCompatDirect::c_acc', 'ca');
+  }
+
+  my $cd = bless {}, 'CompCompatDirect';
+  is($cd->c_set(10), 10, 'compat setter single arg');
+  is_deeply($cd->c_set(1, 2, 3), [1, 2, 3], 'compat setter multi arg');
+  is($cd->c_acc, undef, 'compat accessor unset');
+  is($cd->c_acc('x'), 'x', 'compat accessor single arg');
+  is($cd->c_acc, 'x', 'compat accessor get');
+  is_deeply($cd->c_acc(4, 5), [4, 5], 'compat accessor multi arg');
+
+  my %th;
+  my $tie = tie %th, 'CompCompatTieH';
+  my $ot = bless \%th, 'CompCompatDirect';
+  $ot->c_set('t1');
+  $ot->c_acc('t2');
+  is($tie->{stores}, 2, 'compat setter/accessor invoke tied STORE');
 }
 
-# --- Section 8: Load-time -w warning check (cross-platform via IPC::Open3) ---
+# --- Section 8: Load-time -w warning check (cross-platform via File::Temp) ---
 {
-  my $err = gensym();
-  my $pid = open3(my $in, my $out, $err,
-    $^X, '-Iblib/lib', '-Iblib/arch', '-w',
-  );
-  print {$in} "require Class::XSAccessor;\n"
-            . "require Class::XSAccessor::Array;\n"
-            . "print qq{OK\\n};\n";
-  close $in;
+  my ($sfh, $script_file) = tempfile(UNLINK => 1);
+  print {$sfh} "require Class::XSAccessor;\n"
+             . "require Class::XSAccessor::Array;\n"
+             . "print qq{OK\\n};\n";
+  close $sfh;
+
+  my ($ofh, $out_file) = tempfile(UNLINK => 1);
+  close $ofh;
+  my ($efh, $err_file) = tempfile(UNLINK => 1);
+  close $efh;
+
+  my $rc;
+  {
+    open my $saved_out, '>&', \*STDOUT or die "dup STDOUT: $!";
+    open my $saved_err, '>&', \*STDERR or die "dup STDERR: $!";
+    open STDOUT, '>', $out_file or die "redirect STDOUT: $!";
+    open STDERR, '>', $err_file or die "redirect STDERR: $!";
+    $rc = system($^X, '-Iblib/lib', '-Iblib/arch', '-w', $script_file);
+    open STDOUT, '>&', $saved_out or die "restore STDOUT: $!";
+    open STDERR, '>&', $saved_err or die "restore STDERR: $!";
+  }
+
   local $/;
-  my $stdout = <$out>;
-  my $stderr = <$err>;
-  waitpid($pid, 0);
+  open my $ro, '<', $out_file or die "read $out_file: $!";
+  my $stdout = <$ro>;
+  close $ro;
+  open my $re, '<', $err_file or die "read $err_file: $!";
+  my $stderr = <$re>;
+  close $re;
+
   $stdout = '' unless defined $stdout;
   $stderr = '' unless defined $stderr;
   $stdout =~ s/\r\n/\n/g;
-  is($? >> 8, 0, 'perl -w require exits 0');
+  is($rc >> 8, 0, 'perl -w require exits 0');
   is($stdout, "OK\n", 'perl -w require prints OK');
   is($stderr, '', 'perl -w require emits zero warnings');
 }

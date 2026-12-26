@@ -35,6 +35,12 @@ subtest '--setup-eval-cmd evals the printed code before any package is used' => 
         {   test_name => 'each command in order',
             cmds      => [ "$PERL value_on.pl", "$PERL env_from_value.pl" ],
         },
+        {   test_name => 'code that returns early',
+            cmds      => ["$PERL returns_early.pl"],
+        },
+        {   test_name => 'a command that prints nothing',
+            cmds      => [ "$PERL env_on.pl", "$PERL prints_nothing.pl" ],
+        },
         {   test_name      => 'a failing command',
             cmds           => ["$PERL exit_3.pl"],
             expected_error => "--setup-eval-cmd $PERL exit_3.pl exited with status 3",
@@ -43,6 +49,11 @@ subtest '--setup-eval-cmd evals the printed code before any package is used' => 
             cmds           => ["$PERL dies.pl"],
             expected_error =>
                 "--setup-eval-cmd $PERL dies.pl printed code that failed: no setup at setup-eval-cmd output line 1.",
+        },
+        {   test_name      => 'code with a syntax error',
+            cmds           => ["$PERL syntax_error.pl"],
+            expected_error =>
+                "--setup-eval-cmd $PERL syntax_error.pl printed code that failed: Unmatched right curly bracket at setup-eval-cmd output line 1, at end of line",
         },
     );
 
@@ -60,8 +71,11 @@ END_OF_PM
             'no_strict.pl'      => q{print q{$Value = "on"; $ENV{PERLC_TEST_ENV} = $main::Value;};},
             'value_on.pl'       => q{print q{$Value = "on";};},
             'env_from_value.pl' => q{print q{$ENV{PERLC_TEST_ENV} = $Value;};},
+            'returns_early.pl'  => q{print q{$ENV{PERLC_TEST_ENV} = "on"; return; die "not reached";};},
+            'prints_nothing.pl' => q{exit 0;},
             'exit_3.pl'         => q{print q{$ENV{PERLC_TEST_ENV} = "on";}; exit 3;},
             'dies.pl'           => q{print q{die "no setup"};},
+            'syntax_error.pl'   => q[print '}';],
         }
     );
 

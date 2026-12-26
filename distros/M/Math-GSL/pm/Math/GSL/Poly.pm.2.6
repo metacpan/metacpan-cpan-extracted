@@ -334,6 +334,8 @@ package Math::GSL::Poly;
 *GSL_ETOLG = *Math::GSL::Polyc::GSL_ETOLG;
 *GSL_EOF = *Math::GSL::Polyc::GSL_EOF;
 
+use Math::GSL::DLL;
+
 
 @EXPORT_OK = qw/
                 gsl_poly_eval

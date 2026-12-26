@@ -287,6 +287,259 @@
     "csvgz",
     "mmdb"
   ],
+  "retryAfter": {
+    "why": "Retry-After is digits alone, or one of the three date forms HTTP has, in GMT, on a day its month has. Anything else says nothing about when to come back, so the 429 is a used-up quota. `wait` is retried after the time given, which is none in these cases, and ends as rate_limited once the retries are used. `backoff` is a wait longer than a client can sleep: still rate_limited, retried on the client's own backoff and never slept as given. `quota` is quota_exceeded, sent once.",
+    "status": 429,
+    "body": {
+      "error": "rate limit exceeded"
+    },
+    "cases": [
+      {
+        "value": "0",
+        "expect": "wait"
+      },
+      {
+        "value": "Sun, 06 Nov 1994 08:49:37 GMT",
+        "expect": "wait"
+      },
+      {
+        "value": "Sunday, 06-Nov-94 08:49:37 GMT",
+        "expect": "wait"
+      },
+      {
+        "value": "Sun Nov  6 08:49:37 1994",
+        "expect": "wait"
+      },
+      {
+        "value": "2147484",
+        "expect": "backoff"
+      },
+      {
+        "value": "Fri, 31 Dec 9999 23:59:59 GMT",
+        "expect": "backoff"
+      },
+      {
+        "value": "-1",
+        "expect": "quota"
+      },
+      {
+        "value": "+1",
+        "expect": "quota"
+      },
+      {
+        "value": "1.5",
+        "expect": "quota"
+      },
+      {
+        "value": "1e3",
+        "expect": "quota"
+      },
+      {
+        "value": "1e400",
+        "expect": "quota"
+      },
+      {
+        "value": "0x10",
+        "expect": "quota"
+      },
+      {
+        "value": "1_0",
+        "expect": "quota"
+      },
+      {
+        "value": "x",
+        "expect": "quota"
+      },
+      {
+        "value": "tomorrow",
+        "expect": "quota"
+      },
+      {
+        "value": "Sun, 06 Nov 1994 08:49:37 PST",
+        "expect": "quota"
+      },
+      {
+        "value": "Sun, 06 Nov 1994 08:49:37 +0000",
+        "expect": "quota"
+      },
+      {
+        "value": "06 Nov 1994 08:49:37 GMT",
+        "expect": "quota"
+      },
+      {
+        "value": "Sun, 06 Nov 94 08:49:37 GMT",
+        "expect": "quota"
+      },
+      {
+        "value": "Sun, 31 Nov 2099 08:49:37 GMT",
+        "expect": "quota"
+      },
+      {
+        "value": "1994-11-06T08:49:37Z",
+        "expect": "quota"
+      },
+      {
+        "value": "Jan 1 2099",
+        "expect": "quota"
+      }
+    ]
+  },
+  "unreadable": {
+    "why": "A 200 whose body is not the answer the call documents is a server error, retried, and never an answer with the bad member left out, read as something else or read as empty. The controls are answers, served the same way, so that a refusal below is the body's doing and not the test's. place's latitude and longitude alone may be null.",
+    "status": 200,
+    "expect": {
+      "kind": "server_error",
+      "retryable": true
+    },
+    "controls": [
+      {
+        "name": "the-basics",
+        "text": "{\"ip\":\"146.70.116.130\",\"is_bogon\":false,\"is_tor\":false,\"is_relay\":false,\"is_anycast\":false,\"location\":{\"continent\":\"EU\",\"continent_name\":\"Europe\",\"country\":\"AT\",\"country_name\":\"Austria\",\"timezone\":\"Europe/Vienna\",\"currency_code\":\"EUR\",\"currency_name\":\"Euro\",\"currency_symbol\":\"€\",\"flag_emoji\":\"🇦🇹\",\"flag_unicode\":\"U+1F1E6 U+1F1F9\"},\"tor\":{},\"relay\":{},\"asn\":{\"asn\":9009,\"name\":\"M247 Europe SRL\",\"domain\":\"m247global.com\",\"prefix\":\"146.70.116.0/24\",\"country\":\"RO\",\"rpki_status\":\"not_found\"},\"hostname\":\"\"}"
+      },
+      {
+        "name": "a-day-and-a-list",
+        "text": "{\"ip\":\"146.70.116.130\",\"is_bogon\":false,\"is_tor\":false,\"is_relay\":false,\"is_anycast\":false,\"location\":{\"continent\":\"EU\",\"continent_name\":\"Europe\",\"country\":\"AT\",\"country_name\":\"Austria\",\"timezone\":\"Europe/Vienna\",\"currency_code\":\"EUR\",\"currency_name\":\"Euro\",\"currency_symbol\":\"€\",\"flag_emoji\":\"🇦🇹\",\"flag_unicode\":\"U+1F1E6 U+1F1F9\"},\"tor\":{},\"relay\":{},\"asn\":{\"asn\":9009,\"name\":\"M247 Europe SRL\",\"domain\":\"m247global.com\",\"prefix\":\"146.70.116.0/24\",\"country\":\"RO\",\"rpki_status\":\"not_found\"},\"hostname\":\"\",\"is_vpn\":true,\"vpn\":{\"provider\":\"mullvad\",\"last_seen\":\"2026-02-28\"},\"is_web\":false,\"web\":[]}"
+      },
+      {
+        "name": "a-network-with-its-type",
+        "text": "{\"ip\":\"146.70.116.130\",\"is_bogon\":false,\"is_tor\":false,\"is_relay\":false,\"is_anycast\":false,\"location\":{\"continent\":\"EU\",\"continent_name\":\"Europe\",\"country\":\"AT\",\"country_name\":\"Austria\",\"timezone\":\"Europe/Vienna\",\"currency_code\":\"EUR\",\"currency_name\":\"Euro\",\"currency_symbol\":\"€\",\"flag_emoji\":\"🇦🇹\",\"flag_unicode\":\"U+1F1E6 U+1F1F9\"},\"tor\":{},\"relay\":{},\"asn\":{\"asn\":9009,\"name\":\"M247 Europe SRL\",\"domain\":\"m247global.com\",\"prefix\":\"146.70.116.0/24\",\"country\":\"RO\",\"rpki_status\":\"not_found\",\"type\":\"hosting\"},\"hostname\":\"\"}"
+      },
+      {
+        "name": "a-place-that-moves",
+        "text": "{\"ip\":\"146.70.116.130\",\"is_bogon\":false,\"is_tor\":false,\"is_relay\":false,\"is_anycast\":false,\"location\":{\"continent\":\"EU\",\"continent_name\":\"Europe\",\"country\":\"AT\",\"country_name\":\"Austria\",\"timezone\":\"Europe/Vienna\",\"currency_code\":\"EUR\",\"currency_name\":\"Euro\",\"currency_symbol\":\"€\",\"flag_emoji\":\"🇦🇹\",\"flag_unicode\":\"U+1F1E6 U+1F1F9\"},\"tor\":{},\"relay\":{},\"asn\":{\"asn\":9009,\"name\":\"M247 Europe SRL\",\"domain\":\"m247global.com\",\"prefix\":\"146.70.116.0/24\",\"country\":\"RO\",\"rpki_status\":\"not_found\"},\"hostname\":\"\",\"is_place\":true,\"place\":{\"category\":\"train\",\"name\":\"Eurostar\",\"latitude\":null,\"longitude\":null,\"coord_precision\":\"\",\"region\":\"\"}}"
+      }
+    ],
+    "cases": [
+      {
+        "name": "a-page",
+        "text": "<html><body>502 Bad Gateway</body></html>"
+      },
+      {
+        "name": "empty",
+        "text": ""
+      },
+      {
+        "name": "cut-off",
+        "text": "{\"ip\":\"146.70.116.130\",\"is_bogon\":false,\"is_tor\":false,\"is_r"
+      },
+      {
+        "name": "text-after-json",
+        "text": "{\"ip\":\"146.70.116.130\",\"is_bogon\":false,\"is_tor\":false,\"is_relay\":false,\"is_anycast\":false,\"location\":{\"continent\":\"EU\",\"continent_name\":\"Europe\",\"country\":\"AT\",\"country_name\":\"Austria\",\"timezone\":\"Europe/Vienna\",\"currency_code\":\"EUR\",\"currency_name\":\"Euro\",\"currency_symbol\":\"€\",\"flag_emoji\":\"🇦🇹\",\"flag_unicode\":\"U+1F1E6 U+1F1F9\"},\"tor\":{},\"relay\":{},\"asn\":{\"asn\":9009,\"name\":\"M247 Europe SRL\",\"domain\":\"m247global.com\",\"prefix\":\"146.70.116.0/24\",\"country\":\"RO\",\"rpki_status\":\"not_found\"},\"hostname\":\"\"} x"
+      },
+      {
+        "name": "null",
+        "text": "null"
+      },
+      {
+        "name": "a-list",
+        "text": "[]"
+      },
+      {
+        "name": "a-string",
+        "text": "\"146.70.116.130\""
+      },
+      {
+        "name": "no-members",
+        "text": "{}"
+      },
+      {
+        "name": "no-ip",
+        "text": "{\"is_bogon\":false,\"is_tor\":false,\"is_relay\":false,\"is_anycast\":false,\"location\":{\"continent\":\"EU\",\"continent_name\":\"Europe\",\"country\":\"AT\",\"country_name\":\"Austria\",\"timezone\":\"Europe/Vienna\",\"currency_code\":\"EUR\",\"currency_name\":\"Euro\",\"currency_symbol\":\"€\",\"flag_emoji\":\"🇦🇹\",\"flag_unicode\":\"U+1F1E6 U+1F1F9\"},\"tor\":{},\"relay\":{},\"asn\":{\"asn\":9009,\"name\":\"M247 Europe SRL\",\"domain\":\"m247global.com\",\"prefix\":\"146.70.116.0/24\",\"country\":\"RO\",\"rpki_status\":\"not_found\"},\"hostname\":\"\"}"
+      },
+      {
+        "name": "null-ip",
+        "text": "{\"ip\":null,\"is_bogon\":false,\"is_tor\":false,\"is_relay\":false,\"is_anycast\":false,\"location\":{\"continent\":\"EU\",\"continent_name\":\"Europe\",\"country\":\"AT\",\"country_name\":\"Austria\",\"timezone\":\"Europe/Vienna\",\"currency_code\":\"EUR\",\"currency_name\":\"Euro\",\"currency_symbol\":\"€\",\"flag_emoji\":\"🇦🇹\",\"flag_unicode\":\"U+1F1E6 U+1F1F9\"},\"tor\":{},\"relay\":{},\"asn\":{\"asn\":9009,\"name\":\"M247 Europe SRL\",\"domain\":\"m247global.com\",\"prefix\":\"146.70.116.0/24\",\"country\":\"RO\",\"rpki_status\":\"not_found\"},\"hostname\":\"\"}"
+      },
+      {
+        "name": "numeric-ip",
+        "text": "{\"ip\":8,\"is_bogon\":false,\"is_tor\":false,\"is_relay\":false,\"is_anycast\":false,\"location\":{\"continent\":\"EU\",\"continent_name\":\"Europe\",\"country\":\"AT\",\"country_name\":\"Austria\",\"timezone\":\"Europe/Vienna\",\"currency_code\":\"EUR\",\"currency_name\":\"Euro\",\"currency_symbol\":\"€\",\"flag_emoji\":\"🇦🇹\",\"flag_unicode\":\"U+1F1E6 U+1F1F9\"},\"tor\":{},\"relay\":{},\"asn\":{\"asn\":9009,\"name\":\"M247 Europe SRL\",\"domain\":\"m247global.com\",\"prefix\":\"146.70.116.0/24\",\"country\":\"RO\",\"rpki_status\":\"not_found\"},\"hostname\":\"\"}"
+      },
+      {
+        "name": "no-location",
+        "text": "{\"ip\":\"146.70.116.130\",\"is_bogon\":false,\"is_tor\":false,\"is_relay\":false,\"is_anycast\":false,\"tor\":{},\"relay\":{},\"asn\":{\"asn\":9009,\"name\":\"M247 Europe SRL\",\"domain\":\"m247global.com\",\"prefix\":\"146.70.116.0/24\",\"country\":\"RO\",\"rpki_status\":\"not_found\"},\"hostname\":\"\"}"
+      },
+      {
+        "name": "null-location",
+        "text": "{\"ip\":\"146.70.116.130\",\"is_bogon\":false,\"is_tor\":false,\"is_relay\":false,\"is_anycast\":false,\"location\":null,\"tor\":{},\"relay\":{},\"asn\":{\"asn\":9009,\"name\":\"M247 Europe SRL\",\"domain\":\"m247global.com\",\"prefix\":\"146.70.116.0/24\",\"country\":\"RO\",\"rpki_status\":\"not_found\"},\"hostname\":\"\"}"
+      },
+      {
+        "name": "null-hostname",
+        "text": "{\"ip\":\"146.70.116.130\",\"is_bogon\":false,\"is_tor\":false,\"is_relay\":false,\"is_anycast\":false,\"location\":{\"continent\":\"EU\",\"continent_name\":\"Europe\",\"country\":\"AT\",\"country_name\":\"Austria\",\"timezone\":\"Europe/Vienna\",\"currency_code\":\"EUR\",\"currency_name\":\"Euro\",\"currency_symbol\":\"€\",\"flag_emoji\":\"🇦🇹\",\"flag_unicode\":\"U+1F1E6 U+1F1F9\"},\"tor\":{},\"relay\":{},\"asn\":{\"asn\":9009,\"name\":\"M247 Europe SRL\",\"domain\":\"m247global.com\",\"prefix\":\"146.70.116.0/24\",\"country\":\"RO\",\"rpki_status\":\"not_found\"},\"hostname\":null}"
+      },
+      {
+        "name": "null-required-flag",
+        "text": "{\"ip\":\"146.70.116.130\",\"is_bogon\":false,\"is_tor\":null,\"is_relay\":false,\"is_anycast\":false,\"location\":{\"continent\":\"EU\",\"continent_name\":\"Europe\",\"country\":\"AT\",\"country_name\":\"Austria\",\"timezone\":\"Europe/Vienna\",\"currency_code\":\"EUR\",\"currency_name\":\"Euro\",\"currency_symbol\":\"€\",\"flag_emoji\":\"🇦🇹\",\"flag_unicode\":\"U+1F1E6 U+1F1F9\"},\"tor\":{},\"relay\":{},\"asn\":{\"asn\":9009,\"name\":\"M247 Europe SRL\",\"domain\":\"m247global.com\",\"prefix\":\"146.70.116.0/24\",\"country\":\"RO\",\"rpki_status\":\"not_found\"},\"hostname\":\"\"}"
+      },
+      {
+        "name": "text-for-a-flag",
+        "text": "{\"ip\":\"146.70.116.130\",\"is_bogon\":false,\"is_tor\":false,\"is_relay\":false,\"is_anycast\":false,\"location\":{\"continent\":\"EU\",\"continent_name\":\"Europe\",\"country\":\"AT\",\"country_name\":\"Austria\",\"timezone\":\"Europe/Vienna\",\"currency_code\":\"EUR\",\"currency_name\":\"Euro\",\"currency_symbol\":\"€\",\"flag_emoji\":\"🇦🇹\",\"flag_unicode\":\"U+1F1E6 U+1F1F9\"},\"tor\":{},\"relay\":{},\"asn\":{\"asn\":9009,\"name\":\"M247 Europe SRL\",\"domain\":\"m247global.com\",\"prefix\":\"146.70.116.0/24\",\"country\":\"RO\",\"rpki_status\":\"not_found\"},\"hostname\":\"\",\"is_vpn\":\"false\"}"
+      },
+      {
+        "name": "number-for-a-flag",
+        "text": "{\"ip\":\"146.70.116.130\",\"is_bogon\":false,\"is_tor\":false,\"is_relay\":false,\"is_anycast\":false,\"location\":{\"continent\":\"EU\",\"continent_name\":\"Europe\",\"country\":\"AT\",\"country_name\":\"Austria\",\"timezone\":\"Europe/Vienna\",\"currency_code\":\"EUR\",\"currency_name\":\"Euro\",\"currency_symbol\":\"€\",\"flag_emoji\":\"🇦🇹\",\"flag_unicode\":\"U+1F1E6 U+1F1F9\"},\"tor\":{},\"relay\":{},\"asn\":{\"asn\":9009,\"name\":\"M247 Europe SRL\",\"domain\":\"m247global.com\",\"prefix\":\"146.70.116.0/24\",\"country\":\"RO\",\"rpki_status\":\"not_found\"},\"hostname\":\"\",\"is_vpn\":0}"
+      },
+      {
+        "name": "empty-text-for-a-flag",
+        "text": "{\"ip\":\"146.70.116.130\",\"is_bogon\":false,\"is_tor\":false,\"is_relay\":false,\"is_anycast\":false,\"location\":{\"continent\":\"EU\",\"continent_name\":\"Europe\",\"country\":\"AT\",\"country_name\":\"Austria\",\"timezone\":\"Europe/Vienna\",\"currency_code\":\"EUR\",\"currency_name\":\"Euro\",\"currency_symbol\":\"€\",\"flag_emoji\":\"🇦🇹\",\"flag_unicode\":\"U+1F1E6 U+1F1F9\"},\"tor\":{},\"relay\":{},\"asn\":{\"asn\":9009,\"name\":\"M247 Europe SRL\",\"domain\":\"m247global.com\",\"prefix\":\"146.70.116.0/24\",\"country\":\"RO\",\"rpki_status\":\"not_found\"},\"hostname\":\"\",\"is_vpn\":\"\"}"
+      },
+      {
+        "name": "null-flag",
+        "text": "{\"ip\":\"146.70.116.130\",\"is_bogon\":false,\"is_tor\":false,\"is_relay\":false,\"is_anycast\":false,\"location\":{\"continent\":\"EU\",\"continent_name\":\"Europe\",\"country\":\"AT\",\"country_name\":\"Austria\",\"timezone\":\"Europe/Vienna\",\"currency_code\":\"EUR\",\"currency_name\":\"Euro\",\"currency_symbol\":\"€\",\"flag_emoji\":\"🇦🇹\",\"flag_unicode\":\"U+1F1E6 U+1F1F9\"},\"tor\":{},\"relay\":{},\"asn\":{\"asn\":9009,\"name\":\"M247 Europe SRL\",\"domain\":\"m247global.com\",\"prefix\":\"146.70.116.0/24\",\"country\":\"RO\",\"rpki_status\":\"not_found\"},\"hostname\":\"\",\"is_vpn\":null}"
+      },
+      {
+        "name": "null-detail",
+        "text": "{\"ip\":\"146.70.116.130\",\"is_bogon\":false,\"is_tor\":false,\"is_relay\":false,\"is_anycast\":false,\"location\":{\"continent\":\"EU\",\"continent_name\":\"Europe\",\"country\":\"AT\",\"country_name\":\"Austria\",\"timezone\":\"Europe/Vienna\",\"currency_code\":\"EUR\",\"currency_name\":\"Euro\",\"currency_symbol\":\"€\",\"flag_emoji\":\"🇦🇹\",\"flag_unicode\":\"U+1F1E6 U+1F1F9\"},\"tor\":{},\"relay\":{},\"asn\":{\"asn\":9009,\"name\":\"M247 Europe SRL\",\"domain\":\"m247global.com\",\"prefix\":\"146.70.116.0/24\",\"country\":\"RO\",\"rpki_status\":\"not_found\"},\"hostname\":\"\",\"is_vpn\":true,\"vpn\":null}"
+      },
+      {
+        "name": "text-for-a-detail",
+        "text": "{\"ip\":\"146.70.116.130\",\"is_bogon\":false,\"is_tor\":false,\"is_relay\":false,\"is_anycast\":false,\"location\":{\"continent\":\"EU\",\"continent_name\":\"Europe\",\"country\":\"AT\",\"country_name\":\"Austria\",\"timezone\":\"Europe/Vienna\",\"currency_code\":\"EUR\",\"currency_name\":\"Euro\",\"currency_symbol\":\"€\",\"flag_emoji\":\"🇦🇹\",\"flag_unicode\":\"U+1F1E6 U+1F1F9\"},\"tor\":{},\"relay\":{},\"asn\":{\"asn\":9009,\"name\":\"M247 Europe SRL\",\"domain\":\"m247global.com\",\"prefix\":\"146.70.116.0/24\",\"country\":\"RO\",\"rpki_status\":\"not_found\"},\"hostname\":\"\",\"is_vpn\":true,\"vpn\":\"mullvad\"}"
+      },
+      {
+        "name": "number-for-a-provider",
+        "text": "{\"ip\":\"146.70.116.130\",\"is_bogon\":false,\"is_tor\":false,\"is_relay\":false,\"is_anycast\":false,\"location\":{\"continent\":\"EU\",\"continent_name\":\"Europe\",\"country\":\"AT\",\"country_name\":\"Austria\",\"timezone\":\"Europe/Vienna\",\"currency_code\":\"EUR\",\"currency_name\":\"Euro\",\"currency_symbol\":\"€\",\"flag_emoji\":\"🇦🇹\",\"flag_unicode\":\"U+1F1E6 U+1F1F9\"},\"tor\":{},\"relay\":{},\"asn\":{\"asn\":9009,\"name\":\"M247 Europe SRL\",\"domain\":\"m247global.com\",\"prefix\":\"146.70.116.0/24\",\"country\":\"RO\",\"rpki_status\":\"not_found\"},\"hostname\":\"\",\"is_vpn\":true,\"vpn\":{\"provider\":7}}"
+      },
+      {
+        "name": "null-in-a-detail",
+        "text": "{\"ip\":\"146.70.116.130\",\"is_bogon\":false,\"is_tor\":false,\"is_relay\":false,\"is_anycast\":false,\"location\":{\"continent\":\"EU\",\"continent_name\":\"Europe\",\"country\":\"AT\",\"country_name\":\"Austria\",\"timezone\":\"Europe/Vienna\",\"currency_code\":\"EUR\",\"currency_name\":\"Euro\",\"currency_symbol\":\"€\",\"flag_emoji\":\"🇦🇹\",\"flag_unicode\":\"U+1F1E6 U+1F1F9\"},\"tor\":{},\"relay\":{},\"asn\":{\"asn\":9009,\"name\":\"M247 Europe SRL\",\"domain\":\"m247global.com\",\"prefix\":\"146.70.116.0/24\",\"country\":\"RO\",\"rpki_status\":\"not_found\"},\"hostname\":\"\",\"is_vpn\":true,\"vpn\":{\"provider\":null}}"
+      },
+      {
+        "name": "null-in-the-location",
+        "text": "{\"ip\":\"146.70.116.130\",\"is_bogon\":false,\"is_tor\":false,\"is_relay\":false,\"is_anycast\":false,\"location\":{\"continent\":\"EU\",\"continent_name\":\"Europe\",\"country\":\"AT\",\"country_name\":\"Austria\",\"timezone\":\"Europe/Vienna\",\"currency_code\":\"EUR\",\"currency_name\":\"Euro\",\"currency_symbol\":\"€\",\"flag_emoji\":\"🇦🇹\",\"flag_unicode\":\"U+1F1E6 U+1F1F9\",\"city\":null},\"tor\":{},\"relay\":{},\"asn\":{\"asn\":9009,\"name\":\"M247 Europe SRL\",\"domain\":\"m247global.com\",\"prefix\":\"146.70.116.0/24\",\"country\":\"RO\",\"rpki_status\":\"not_found\"},\"hostname\":\"\"}"
+      },
+      {
+        "name": "day-that-does-not-exist",
+        "text": "{\"ip\":\"146.70.116.130\",\"is_bogon\":false,\"is_tor\":false,\"is_relay\":false,\"is_anycast\":false,\"location\":{\"continent\":\"EU\",\"continent_name\":\"Europe\",\"country\":\"AT\",\"country_name\":\"Austria\",\"timezone\":\"Europe/Vienna\",\"currency_code\":\"EUR\",\"currency_name\":\"Euro\",\"currency_symbol\":\"€\",\"flag_emoji\":\"🇦🇹\",\"flag_unicode\":\"U+1F1E6 U+1F1F9\"},\"tor\":{},\"relay\":{},\"asn\":{\"asn\":9009,\"name\":\"M247 Europe SRL\",\"domain\":\"m247global.com\",\"prefix\":\"146.70.116.0/24\",\"country\":\"RO\",\"rpki_status\":\"not_found\"},\"hostname\":\"\",\"is_vpn\":true,\"vpn\":{\"last_seen\":\"2026-02-30\"}}"
+      },
+      {
+        "name": "day-in-words",
+        "text": "{\"ip\":\"146.70.116.130\",\"is_bogon\":false,\"is_tor\":false,\"is_relay\":false,\"is_anycast\":false,\"location\":{\"continent\":\"EU\",\"continent_name\":\"Europe\",\"country\":\"AT\",\"country_name\":\"Austria\",\"timezone\":\"Europe/Vienna\",\"currency_code\":\"EUR\",\"currency_name\":\"Euro\",\"currency_symbol\":\"€\",\"flag_emoji\":\"🇦🇹\",\"flag_unicode\":\"U+1F1E6 U+1F1F9\"},\"tor\":{},\"relay\":{},\"asn\":{\"asn\":9009,\"name\":\"M247 Europe SRL\",\"domain\":\"m247global.com\",\"prefix\":\"146.70.116.0/24\",\"country\":\"RO\",\"rpki_status\":\"not_found\"},\"hostname\":\"\",\"is_vpn\":true,\"vpn\":{\"last_seen\":\"yesterday\"}}"
+      },
+      {
+        "name": "day-with-a-time",
+        "text": "{\"ip\":\"146.70.116.130\",\"is_bogon\":false,\"is_tor\":false,\"is_relay\":false,\"is_anycast\":false,\"location\":{\"continent\":\"EU\",\"continent_name\":\"Europe\",\"country\":\"AT\",\"country_name\":\"Austria\",\"timezone\":\"Europe/Vienna\",\"currency_code\":\"EUR\",\"currency_name\":\"Euro\",\"currency_symbol\":\"€\",\"flag_emoji\":\"🇦🇹\",\"flag_unicode\":\"U+1F1E6 U+1F1F9\"},\"tor\":{},\"relay\":{},\"asn\":{\"asn\":9009,\"name\":\"M247 Europe SRL\",\"domain\":\"m247global.com\",\"prefix\":\"146.70.116.0/24\",\"country\":\"RO\",\"rpki_status\":\"not_found\"},\"hostname\":\"\",\"is_vpn\":true,\"vpn\":{\"last_seen\":\"2026-02-28T00:00:00Z\"}}"
+      },
+      {
+        "name": "null-list",
+        "text": "{\"ip\":\"146.70.116.130\",\"is_bogon\":false,\"is_tor\":false,\"is_relay\":false,\"is_anycast\":false,\"location\":{\"continent\":\"EU\",\"continent_name\":\"Europe\",\"country\":\"AT\",\"country_name\":\"Austria\",\"timezone\":\"Europe/Vienna\",\"currency_code\":\"EUR\",\"currency_name\":\"Euro\",\"currency_symbol\":\"€\",\"flag_emoji\":\"🇦🇹\",\"flag_unicode\":\"U+1F1E6 U+1F1F9\"},\"tor\":{},\"relay\":{},\"asn\":{\"asn\":9009,\"name\":\"M247 Europe SRL\",\"domain\":\"m247global.com\",\"prefix\":\"146.70.116.0/24\",\"country\":\"RO\",\"rpki_status\":\"not_found\"},\"hostname\":\"\",\"web\":null}"
+      },
+      {
+        "name": "null-in-a-list",
+        "text": "{\"ip\":\"146.70.116.130\",\"is_bogon\":false,\"is_tor\":false,\"is_relay\":false,\"is_anycast\":false,\"location\":{\"continent\":\"EU\",\"continent_name\":\"Europe\",\"country\":\"AT\",\"country_name\":\"Austria\",\"timezone\":\"Europe/Vienna\",\"currency_code\":\"EUR\",\"currency_name\":\"Euro\",\"currency_symbol\":\"€\",\"flag_emoji\":\"🇦🇹\",\"flag_unicode\":\"U+1F1E6 U+1F1F9\"},\"tor\":{},\"relay\":{},\"asn\":{\"asn\":9009,\"name\":\"M247 Europe SRL\",\"domain\":\"m247global.com\",\"prefix\":\"146.70.116.0/24\",\"country\":\"RO\",\"rpki_status\":\"not_found\"},\"hostname\":\"\",\"web\":[null]}"
+      },
+      {
+        "name": "text-for-a-network-number",
+        "text": "{\"ip\":\"146.70.116.130\",\"is_bogon\":false,\"is_tor\":false,\"is_relay\":false,\"is_anycast\":false,\"location\":{\"continent\":\"EU\",\"continent_name\":\"Europe\",\"country\":\"AT\",\"country_name\":\"Austria\",\"timezone\":\"Europe/Vienna\",\"currency_code\":\"EUR\",\"currency_name\":\"Euro\",\"currency_symbol\":\"€\",\"flag_emoji\":\"🇦🇹\",\"flag_unicode\":\"U+1F1E6 U+1F1F9\"},\"tor\":{},\"relay\":{},\"asn\":{\"asn\":\"9009\",\"name\":\"M247 Europe SRL\",\"domain\":\"m247global.com\",\"prefix\":\"146.70.116.0/24\",\"country\":\"RO\",\"rpki_status\":\"not_found\"},\"hostname\":\"\"}"
+      },
+      {
+        "name": "null-network-type",
+        "text": "{\"ip\":\"146.70.116.130\",\"is_bogon\":false,\"is_tor\":false,\"is_relay\":false,\"is_anycast\":false,\"location\":{\"continent\":\"EU\",\"continent_name\":\"Europe\",\"country\":\"AT\",\"country_name\":\"Austria\",\"timezone\":\"Europe/Vienna\",\"currency_code\":\"EUR\",\"currency_name\":\"Euro\",\"currency_symbol\":\"€\",\"flag_emoji\":\"🇦🇹\",\"flag_unicode\":\"U+1F1E6 U+1F1F9\"},\"tor\":{},\"relay\":{},\"asn\":{\"asn\":9009,\"name\":\"M247 Europe SRL\",\"domain\":\"m247global.com\",\"prefix\":\"146.70.116.0/24\",\"country\":\"RO\",\"rpki_status\":\"not_found\",\"type\":null},\"hostname\":\"\"}"
+      },
+      {
+        "name": "a-network-without-its-country",
+        "text": "{\"ip\":\"146.70.116.130\",\"is_bogon\":false,\"is_tor\":false,\"is_relay\":false,\"is_anycast\":false,\"location\":{\"continent\":\"EU\",\"continent_name\":\"Europe\",\"country\":\"AT\",\"country_name\":\"Austria\",\"timezone\":\"Europe/Vienna\",\"currency_code\":\"EUR\",\"currency_name\":\"Euro\",\"currency_symbol\":\"€\",\"flag_emoji\":\"🇦🇹\",\"flag_unicode\":\"U+1F1E6 U+1F1F9\"},\"tor\":{},\"relay\":{},\"asn\":{\"asn\":9009,\"name\":\"M247 Europe SRL\",\"domain\":\"m247global.com\",\"prefix\":\"146.70.116.0/24\",\"rpki_status\":\"not_found\"},\"hostname\":\"\"}"
+      }
+    ]
+  },
   "bogonResponse": {
     "why": "A bogon is answered locally, never on the network, in the shape the API answers one on a paid plan: every flag present and false, every detail object present and empty (Web IP's list empty), location, asn, company, abuse, whois and rwhois with every key empty, hostname empty, reverse_ip and its deprecated twin hosted_domains 0 with no domains, and is_bogon true. On a lower plan it carries more members than a served answer, so a caller must not infer a plan from it.",
     "flagsFalse": [
@@ -2053,6 +2306,37 @@
       "why": "IPv4-compatible, not mapped: stays IPv6 and inside ::/96"
     }
   ],
+  "notAddresses": {
+    "why": "Text that is no IP address is refused by lookup before anything is sent. The address is a path of its own on the API, which also answers an AS number, a domain and the caller's own address there, so such a text would come back as an answer about something else. The message names the two calls that take an AS and a domain, each in the language's own spelling, and never holds the text, which a visitor may have written into a forwarded header. A zoned address is judged as isBogon says, and a batch still sends such an entry, whose error comes back under it.",
+    "expect": {
+      "kind": "bad_request",
+      "retryable": false,
+      "requests": 0,
+      "messageStarts": "not an IP address: look up an AS with "
+    },
+    "texts": [
+      "myip",
+      "MyIP",
+      "batch",
+      "healthz",
+      ".",
+      "..",
+      "",
+      " ",
+      "8.8.8",
+      " 8.8.8.8",
+      "8.8.8.8 ",
+      "08.8.8.8",
+      "8.8.8.8/32",
+      "134744072",
+      "0x8.0x8.0x8.0x8",
+      "8.8.8.8%eth0",
+      "2606:4700:4700::1111/128",
+      "2606:4700:4700::1111:",
+      "example.com",
+      "AS15169"
+    ]
+  },
   "lookup": [
     {
       "name": "free-answer",
@@ -3231,11 +3515,13 @@
         },
         "place": {
           "category": "airport",
-          "name": "Heathrow Airport",
+          "name": "London Heathrow Airport",
           "brand": "Heathrow Airport Holdings",
-          "latitude": 51.4775,
-          "longitude": -0.46139,
-          "city": "West Drayton",
+          "latitude": 51.472,
+          "longitude": -0.46145,
+          "coord_precision": "place",
+          "city": "London",
+          "region": "England",
           "country": "GB",
           "iata": "LHR",
           "confidence": "medium"
@@ -3528,11 +3814,13 @@
           },
           "place": {
             "category": "airport",
-            "name": "Heathrow Airport",
+            "name": "London Heathrow Airport",
             "brand": "Heathrow Airport Holdings",
-            "latitude": 51.4775,
-            "longitude": -0.46139,
-            "city": "West Drayton",
+            "latitude": 51.472,
+            "longitude": -0.46145,
+            "coord_precision": "place",
+            "city": "London",
+            "region": "England",
             "country": "GB",
             "iata": "LHR",
             "confidence": "medium"
@@ -15936,7 +16224,7 @@
       }
     },
     "failedLookups": {
-      "why": "A lookup that fails lets the request through, so a site whose key was revoked runs with no check at all unless something says so. A refused key (unauthorized, forbidden) is told at error level, beside the spent quota's line and on a clock of its own; a failure that passes by itself (network, server_error, rate_limited) is told as a warning, on a third clock. Each line names the kind and what became of the request, holds no text of the answer or of the request, and comes at most once a minute per middleware, however many requests fail. A bad_request is told nowhere, since a visitor can cause one.",
+      "why": "A lookup that fails lets the request through, so a site whose key was revoked runs with no check at all unless something says so. A refused key (unauthorized, forbidden) is told at error level, beside the spent quota's line and on a clock of its own; a failure that passes by itself (network, server_error, rate_limited) is told as a warning, on a third clock. Each line names the kind and what became of the request, holds no text of the answer or of the request, and comes at most once a minute per middleware, however many requests fail. A bad_request is told nowhere, since a visitor can cause one, but for a 404: the API answers no address with one, so the base URL names no lookup API and nobody is being checked. That one is told at error level, on the refused key's clock.",
       "condition": {
         "is_vpn": true
       },
@@ -16003,6 +16291,19 @@
             "error": "not a valid IP address, AS number or domain"
           },
           "log": null
+        },
+        {
+          "name": "wrong-base-url",
+          "status": 404,
+          "headers": {},
+          "body": {
+            "error": "not found"
+          },
+          "log": {
+            "level": "error",
+            "names": "bad_request",
+            "atMostPerSeconds": 60
+          }
         }
       ],
       "expect": {
@@ -18183,7 +18484,9 @@
       "cloudflare-ssldetector",
       "cloudtrellis",
       "cohere-ai",
+      "compatible: feedblitz",
       "compatible; detectify",
+      "compatible; inoreader.com",
       "conductor monitoring",
       "crawl",
       "cronjob.de",
@@ -18201,7 +18504,10 @@
       "expanse",
       "facebookcatalog",
       "facebookexternalhit",
+      "fastcron",
       "fastmailua",
+      "feedbin",
+      "feedblitz/",
       "feeder.co",
       "flipboardproxy",
       "flipboardrss",
@@ -18226,7 +18532,9 @@
       "hatenabookmark",
       "hey.com/imageproxy",
       "httpstatus",
+      "hydrozen.io/",
       "iframely",
+      "inoreader/",
       "internetmeasurement",
       "jscrambler",
       "keenable-user",
@@ -18268,6 +18576,7 @@
       "ohdear.app",
       "omnisend/",
       "onetrust;",
+      "openrss",
       "oscarseo-productimport/",
       "pagefreezer",
       "paloaltonetworks.com",
@@ -18342,6 +18651,7 @@
       "zoterotranslationserver/wmf"
     ],
     "crawlers": [
+      "CertChief/8714fb40 (+https://cert.chief.app)",
       "Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)",
       "Mozilla/5.0 (compatible; bingbot/2.0; +http://www.bing.com/bingbot.htm)",
       "Mozilla/5.0 (compatible; YandexBot/3.0; +http://yandex.com/bots)",
@@ -18425,6 +18735,10 @@
       "AppleCoreMedia/1.0.0.16R5303d (Apple Watch; U; CPU OS 5_0 like Mac OS X; en_au)",
       "Mozilla/5.0 (Linux; Android 11; Pixel Watch) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/100.0.0.0 Mobile Safari/537.36",
       "Podcasts/1430.46 watchOS_7.1",
+      "ServerBee WatchKit Extension/1 CFNetwork/1120 Darwin/19.0.0",
+      "Outlook%20Watch%20App/4.2 CFNetwork/1410.0.3 Darwin/22.6.0",
+      "Dalvik/1.6.0 (Linux; U; Android 4.4W.2; G Watch R Build/KNX01V)",
+      "Mozilla/5.0 (Linux; U; Android 11; en; Galaxy Watch4) AppleWebKit/537.36 Chrome/61 Mobile Safari/537.36",
       "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/124.0.0.0 Safari/537.36 DomainScopeWatch/1.0",
       "Mozilla/5.0 (compatible; competitor-watch/1.0)",
       "Mozilla/5.0 (Linux; Android 4.4.2; C6833 Build/14.3.A.0.681) AppleWebKit/537.36 (KHTML, like Gecko) Version/4.0 Chrome/30.0.0.0 Mobile Safari/537.36 SmartWatch(Sony;SW2;660x800)",

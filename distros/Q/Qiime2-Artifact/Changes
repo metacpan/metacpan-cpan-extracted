@@ -1,5 +1,10 @@
 # NOTE THAT v0.xx ARE PRE-RELEASES
 
+0.15.0	2026-12-25
+	* Updated CI images
+	* Updated YAML::PP to address incompatibility
+	* Minor fixes, improved qzoom
+
 0.14.0	2024-03-21
 	* Added extract_file() method to extract files from artifacts
 	* Improved qzoom extraction functionality

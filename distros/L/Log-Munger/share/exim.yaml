@@ -14,9 +14,30 @@
 #   Completed          (message fully processed)
 # Some lines (e.g. connection-time RCPT rejections) have NO message id and are
 # handled as separate patterns.
+#
+# What else is on a line depends on log_selector. +pid puts "[1234] " in front
+# of everything, and +incoming_interface, +connection_id and the TLS items add
+# I=, Ci=, X=, CV= and SNI= after the peer. EXIM_PID and EXIM_CONN_INFO take
+# all of those as optional, so one set of patterns covers a stock config and a
+# verbose one.
 includes:
 - base
 vars_templated:
+  # The "[1234] " log_selector +pid puts on the front of every line.
+  EXIM_PID: '(?:\[(?<exim_pid>[% INT %])\] )?'
+  # An exim message id, for the places it is optional and so cannot be a bare
+  # NOTSPACE: the classic 6-6-2 form (1rABCD-0001Ab-2x) and the 4.97+ 6-11-4
+  # form (1rABCD-0001Ab2xY3z-AbCd).
+  EXIM_MSGID: '[0-9A-Za-z]{6}-[0-9A-Za-z]{6,11}-[0-9A-Za-z]{2,4}'
+  # The connection details log_selector can add after the peer, in the order
+  # exim writes them:
+  #
+  #   I=[192.0.2.1]:25 Ci=8003 X=TLS1.3:TLS_AES_256_GCM_SHA384:256 CV=no SNI=mail.example.com
+  #
+  # I= is the local address (+incoming_interface), Ci= the connection id
+  # (+connection_id), X= the cipher, CV= whether the client certificate
+  # verified, SNI= the name the client asked for (+tls_sni).
+  EXIM_CONN_INFO: '(?: I=\[(?<exim_local_ip>[% IP %])\](?::(?<exim_local_port>[% INT %]))?)?(?: Ci=(?<exim_conn_id>[% INT %]))?(?: X=(?<exim_tls_cipher>[% NOTSPACE %]))?(?: CV=(?<exim_tls_cert_verified>[% WORD %]))?(?: SNI=(?<exim_tls_sni>[% NOTSPACE %]))?'
   # The way exim identifies a remote peer, shared by every pattern below that
   # has one. All three parts appear together as
   #
@@ -27,35 +48,51 @@ vars_templated:
   # newer versions log the port at all. Only the bracketed address is always
   # there, so it is the only required part.
   #
-  # The HELO is matched as "anything but a closing paren" rather than with the
-  # base GREEDYDATA_NO_BRACKET, which excludes angle brackets instead and so
-  # would run past the ")" it is supposed to stop at. A HELO is
-  # attacker-controlled text and arrives with anything in it.
-  EXIM_HOST_INFO: '(?:(?<exim_h_host>[% HOSTNAME %]) )?(?:\((?<exim_helo>[^)]*)\) )?\[(?<exim_src_ip>[% IP %])\](?::(?<exim_src_port>[% INT %]))?'
+  # A HELO is attacker-controlled text and arrives with anything in it, a
+  # ") [<address>]" of its own included. Most of these lines carry more of the
+  # client's text after the address, so with a second ") [<address>]" on the line
+  # neither the first nor the last can be trusted, and it is left to
+  # EXIM_UNTRUSTED. With no HELO logged the address comes ahead of anything the
+  # client wrote and is taken as it is.
+  EXIM_HOST_INFO: '(?:(?<exim_h_host>[% HOSTNAME %]) )?(?:\((?<exim_helo>(?:(?!\) \[[% IP %]\]).)*)\) \[(?<exim_src_ip>[% IP %])\](?!.*\) \[[% IP %]\])|\[(?<exim_src_ip>[% IP %])\])(?::(?<exim_src_port>[% INT %]))?'
   # Arrival: "<msgid> <= sender@example.com H=mail.example.com [203.0.113.7]
   #  P=esmtp S=1234 id=<abc@x>". Sender may be "<>" for bounces (captured as
   #  the literal token). The H= host clause and later key=value fields are all
   #  optional so we tolerate the many arrival variants.
-  EXIM_ARRIVAL: '(?<exim_msgid>[% NOTSPACE %]) (?<exim_flag><=) (?<exim_sender>[% NOTSPACE %])(?: H=[% EXIM_HOST_INFO %])?(?: P=(?<exim_proto>[% NOTSPACE %]))?(?: S=(?<exim_size>[% INT %]))?(?: id=(?<exim_id>[% NOTSPACE %]))?(?: [% GREEDYDATA %])?'
+  #
+  # With TLS, authentication, and the log_selector items a full line is more like
+  #
+  #   1rABCD-0001Ab-2x <= sender@example.com H=mail.example.com [203.0.113.7]:4444 I=[192.0.2.1]:25 P=esmtpsa X=TLS1.3:TLS_AES_256_GCM_SHA384:256 CV=no A=login:neti S=1234 id=abc@x
+  #
+  # A local submission has U=<user> in place of the host, and a bounce has R= with
+  # the id of the message that bounced. They are read in the order exim writes
+  # them. A= is the authenticator and the account it accepted. Anything else
+  # ahead of S= or between that and id=, such as K or M8S=0, is stepped over.
+  EXIM_ARRIVAL: '[% EXIM_PID %](?<exim_msgid>[% NOTSPACE %]) (?<exim_flag><=) (?<exim_sender>[% NOTSPACE %])(?: R=(?<exim_bounced_msgid>[% NOTSPACE %]))?(?: H=[% EXIM_HOST_INFO %])?[% EXIM_CONN_INFO %](?: U=(?<exim_ident>[% NOTSPACE %]))?(?: P=(?<exim_proto>[% NOTSPACE %]))?(?: X=(?<exim_tls_cipher>[% NOTSPACE %]))?(?: CV=(?<exim_tls_cert_verified>[% WORD %]))?(?: DN="[^"]*")?(?: SNI=(?<exim_tls_sni>[% NOTSPACE %]))?(?: A=(?<exim_authenticator>[^:\s]+)(?::(?<exim_auth_user>[% NOTSPACE %]))?)?(?: (?!S=|T=)[A-Z][A-Z0-9]*(?:=[% NOTSPACE %])?)*(?: S=(?<exim_size>[% INT %]))?(?: (?!T=)[A-Z][A-Z0-9]*(?:=[% NOTSPACE %])?)*(?: id=(?<exim_id>[% NOTSPACE %]))?(?: [% GREEDYDATA %])?'
   # Delivery: "<msgid> => recipient@example.net R=dnslookup T=remote_smtp
   #  H=mx.example.net [198.51.100.2] X=TLS1.3 C=\"250 OK\"".
   # The H= here is the far end of an outbound connection rather than an
   # inbound peer, so it captures into exim_dst_ip and cannot share
-  # EXIM_HOST_INFO.
-  EXIM_DELIVERY: '(?<exim_msgid>[% NOTSPACE %]) (?<exim_flag>=>) (?<exim_recipient>[% NOTSPACE %])(?: R=(?<exim_router>[% NOTSPACE %]))?(?: T=(?<exim_transport>[% NOTSPACE %]))?(?: H=(?:(?<exim_h_host>[% HOSTNAME %]) )?\[(?<exim_dst_ip>[% IP %])\](?::(?<exim_dst_port>[% INT %]))?)?(?: [% GREEDYDATA %])?'
+  # EXIM_HOST_INFO. A cutthrough delivery (>>) and a suppressed one (*>) have the
+  # same shape.
+  EXIM_DELIVERY: '[% EXIM_PID %](?<exim_msgid>[% NOTSPACE %]) (?<exim_flag>=>|>>|\*>) (?<exim_recipient>[% NOTSPACE %])(?: R=(?<exim_router>[% NOTSPACE %]))?(?: T=(?<exim_transport>[% NOTSPACE %]))?(?: H=(?:(?<exim_h_host>[% HOSTNAME %]) )?\[(?<exim_dst_ip>[% IP %])\](?::(?<exim_dst_port>[% INT %]))?)?(?: [% GREEDYDATA %])?'
   # Additional recipient of an already-delivered message: "<msgid> ->
   #  extra@example.net R=... T=...".
-  EXIM_ADDITIONAL: '(?<exim_msgid>[% NOTSPACE %]) (?<exim_flag>->) (?<exim_recipient>[% NOTSPACE %])(?: R=(?<exim_router>[% NOTSPACE %]))?(?: T=(?<exim_transport>[% NOTSPACE %]))?(?: H=(?:(?<exim_h_host>[% HOSTNAME %]) )?\[(?<exim_dst_ip>[% IP %])\](?::(?<exim_dst_port>[% INT %]))?)?(?: [% GREEDYDATA %])?'
+  EXIM_ADDITIONAL: '[% EXIM_PID %](?<exim_msgid>[% NOTSPACE %]) (?<exim_flag>->) (?<exim_recipient>[% NOTSPACE %])(?: R=(?<exim_router>[% NOTSPACE %]))?(?: T=(?<exim_transport>[% NOTSPACE %]))?(?: H=(?:(?<exim_h_host>[% HOSTNAME %]) )?\[(?<exim_dst_ip>[% IP %])\](?::(?<exim_dst_port>[% INT %]))?)?(?: [% GREEDYDATA %])?'
   # Deferred: "<msgid> == recipient@example.net R=dnslookup T=remote_smtp defer
   #  (-53): retry time not reached". Everything after "defer ..." (or the first
   #  free-text) becomes the defer reason.
-  EXIM_DEFERRED: '(?<exim_msgid>[% NOTSPACE %]) (?<exim_flag>==) (?<exim_recipient>[% NOTSPACE %])(?: R=(?<exim_router>[% NOTSPACE %]))?(?: T=(?<exim_transport>[% NOTSPACE %]))? (?<exim_defer_reason>[% GREEDYDATA %])'
+  EXIM_DEFERRED: '[% EXIM_PID %](?<exim_msgid>[% NOTSPACE %]) (?<exim_flag>==) (?<exim_recipient>[% NOTSPACE %])(?: R=(?<exim_router>[% NOTSPACE %]))?(?: T=(?<exim_transport>[% NOTSPACE %]))? (?<exim_defer_reason>[% GREEDYDATA %])'
   # Failed / bounce: "<msgid> ** recipient@example.net R=dnslookup
   #  T=remote_smtp: SMTP error from remote mail server after RCPT TO:<...>:
   #  550 No such user". The trailing free-text after the ": " is the error.
-  EXIM_FAILED: '(?<exim_msgid>[% NOTSPACE %]) (?<exim_flag>\*\*) (?<exim_recipient>[% NOTSPACE %])(?: R=(?<exim_router>[% NOTSPACE %]))?(?: T=(?<exim_transport>[% NOTSPACE %]))?: (?<exim_error>[% GREEDYDATA %])'
+  #
+  # When it was a remote server that refused it the host is named ahead of the
+  # error, as on a delivery, with the TLS details of the connection after it:
+  #   1rABCD-0001Ab-2x ** a@example.net R=dnslookup T=remote_smtp H=mx.example.net [198.51.100.2] X=TLS1.3:TLS_AES_256_GCM_SHA384:256 CV=yes: SMTP error from remote mail server after RCPT TO:<a@example.net>: 550 No such user
+  EXIM_FAILED: '[% EXIM_PID %](?<exim_msgid>[% NOTSPACE %]) (?<exim_flag>\*\*) (?<exim_recipient>[% NOTSPACE %])(?: R=(?<exim_router>[% NOTSPACE %]))?(?: T=(?<exim_transport>[% NOTSPACE %]))?(?: H=(?:(?<exim_h_host>[% HOSTNAME %]) )?\[(?<exim_dst_ip>[% IP %])\](?::(?<exim_dst_port>[% INT %]))?)?[% EXIM_CONN_INFO %](?: DN="[^"]*")?: (?<exim_error>[% GREEDYDATA %])'
   # Completed: "<msgid> Completed".
-  EXIM_COMPLETED: '(?<exim_msgid>[% NOTSPACE %]) (?<exim_completed>Completed)(?: [% GREEDYDATA %])?'
+  EXIM_COMPLETED: '[% EXIM_PID %](?<exim_msgid>[% NOTSPACE %]) (?<exim_completed>Completed)(?: [% GREEDYDATA %])?'
   # Connection-time rejection (NO message id): "H=(helo) [203.0.113.7]
   #  F=<spammer@x> rejected RCPT <victim@example.com>: relay not permitted".
   #
@@ -64,12 +101,17 @@ vars_templated:
   # connect-time ACL has neither, so requiring them threw away the earliest
   # rejections -- exactly the ones that never cost the host any work and so are
   # the most interesting when counting who is being turned away.
-  EXIM_REJECT: 'H=[% EXIM_HOST_INFO %](?: F=<(?<exim_sender>[% GREEDYDATA_NO_BRACKET %])>)? rejected (?<exim_reject_verb>[% WORD %])(?: <(?<exim_recipient>[% GREEDYDATA_NO_BRACKET %])>)?: (?<exim_reject_reason>[% GREEDYDATA %])'
+  #
+  # Older exim writes the sender and recipient without angle brackets
+  # ("F=a@b rejected RCPT c@d: ..."), so both forms are taken. A rejection
+  # after DATA has a message id in front and "after" before the verb:
+  #   1rABCD-0001Ab-2x H=(helo) [203.0.113.7] F=<a@b> rejected after DATA: This message contains a virus
+  EXIM_REJECT: '[% EXIM_PID %](?:(?<exim_msgid>[% EXIM_MSGID %]) )?H=[% EXIM_HOST_INFO %][% EXIM_CONN_INFO %](?: F=(?:<(?<exim_sender>[% GREEDYDATA_NO_BRACKET %])>|(?<exim_sender>[^\s<>]+)))? rejected (?:after )?(?<exim_reject_verb>[% WORD %])(?: (?:<(?<exim_recipient>[% GREEDYDATA_NO_BRACKET %])>|(?<exim_recipient>[^\s<>:]+)))?: (?<exim_reject_reason>[% GREEDYDATA %])'
   # ------------------------------------------------------------------
   # Authentication, TLS and connection handling.
   #
-  # None of these carry a message id, because none of them got far enough for
-  # exim to have accepted a message. They are where the credential stuffing,
+  # Few of these carry a message id, because most of them did not get far enough
+  # for exim to have accepted a message. They are where the credential stuffing,
   # the open-relay probing and the TLS misconfiguration live.
   # ------------------------------------------------------------------
   # "login authenticator failed for (helo) [203.0.113.7]: 535 Incorrect
@@ -78,22 +120,24 @@ vars_templated:
   # The SMTP AUTH brute force, and the reason this file needs to look past the
   # message-id lines at all. set_id is the username that was tried, which
   # exim only appends once an authenticator got far enough to have one, so it
-  # is optional. I= is the local address the connection came in on, logged
-  # when exim is listening on more than one.
-  EXIM_AUTH_FAILED: '(?<exim_authenticator>[% NOTSPACE %]) authenticator failed for [% EXIM_HOST_INFO %](?: I=\[(?<exim_local_ip>[% IP %])\](?::(?<exim_local_port>[% INT %]))?)?: (?<exim_auth_error>.*?)(?: \(set_id=(?<exim_auth_user>[^)]*)\))?'
-  # "H=(helo) [203.0.113.7] rejected connection in ''connect'' ACL"
+  # is optional.
+  EXIM_AUTH_FAILED: '[% EXIM_PID %](?<exim_authenticator>[% NOTSPACE %]) authenticator failed for [% EXIM_HOST_INFO %][% EXIM_CONN_INFO %]: (?<exim_auth_error>.*?)(?: \(set_id=(?<exim_auth_user>[^)]*)\))?'
+  # "H=(helo) [203.0.113.7] rejected connection in "connect" ACL"
+  # "H=[203.0.113.7]:62839 dropped by 'connect' ACL: Country is banned"
   #
   # Refused before a single SMTP command was read, which is how a blocklist hit
   # or a rate limit appears. Kept separate from EXIM_REJECT because there is no
-  # verb and no address here, only the ACL that said no.
-  EXIM_REJECT_CONNECTION: 'H=[% EXIM_HOST_INFO %] rejected connection in "(?<exim_acl>[% NOTSPACE %])" ACL(?:[:.]? (?<exim_reject_reason>[% GREEDYDATA %]))?'
+  # verb and no address here, only the ACL that said no. A deny says
+  # "rejected", a drop (which also closes the connection) says "dropped", and
+  # that word is kept as exim_acl_action.
+  EXIM_REJECT_CONNECTION: '[% EXIM_PID %]H=[% EXIM_HOST_INFO %][% EXIM_CONN_INFO %] (?:(?<exim_acl_action>rejected) connection in|(?<exim_acl_action>dropped) by) ["''](?<exim_acl>[^"'']+)["''] ACL(?:[:.]? (?<exim_reject_reason>[% GREEDYDATA %]))?'
   # "TLS error on connection from (helo) [203.0.113.7] (SSL_accept):
   #  error:14094416:SSL routines:ssl3_read_bytes:sslv3 alert certificate unknown"
   #
   # The stage in parens is which TLS call failed, which is what separates a
   # client that hung up mid-handshake from one that could not agree on a
   # cipher or rejected the certificate.
-  EXIM_TLS_ERROR: 'TLS error on connection from [% EXIM_HOST_INFO %](?: \((?<exim_tls_stage>[^)]*)\))?: (?<exim_tls_error>[% GREEDYDATA %])'
+  EXIM_TLS_ERROR: '[% EXIM_PID %]TLS error on connection from [% EXIM_HOST_INFO %][% EXIM_CONN_INFO %](?: \((?<exim_tls_stage>[^)]*)\))?: (?<exim_tls_error>[% GREEDYDATA %])'
   # "SMTP call from (helo) [203.0.113.7] dropped: too many nonmail commands"
   # "SMTP connection from [203.0.113.7] lost"
   # "SMTP command timeout on connection from (helo) [203.0.113.7]"
@@ -101,8 +145,72 @@ vars_templated:
   # How a connection ended when it did not end in a message. "too many nonmail
   # commands" in particular is exim naming a client that sat there issuing RSET
   # or VRFY, which is address harvesting.
-  EXIM_SMTP_CONNECTION: 'SMTP (?:(?<exim_smtp_phase>call|connection) from|command timeout on (?<exim_smtp_timeout_on>connection|TLS connection) from) [% EXIM_HOST_INFO %](?:[ :]+(?<exim_smtp_event>[% GREEDYDATA %]))?'
+  #
+  # A connection that had a message in progress when it ended gets that
+  # message's id in front:
+  #   1rABCD-0001Ab-2x SMTP connection from (helo) [203.0.113.7]:44884 I=[192.0.2.1]:25 closed by DROP in ACL
+  EXIM_SMTP_CONNECTION: '[% EXIM_PID %](?:(?<exim_msgid>[% EXIM_MSGID %]) )?SMTP (?:(?<exim_smtp_phase>call|connection) from|command timeout on (?<exim_smtp_timeout_on>connection|TLS connection) from) [% EXIM_HOST_INFO %][% EXIM_CONN_INFO %](?:[ :]+(?<exim_smtp_event>[% GREEDYDATA %]))?'
+  # "no MAIL in SMTP connection from (helo) [203.0.113.7]:20042 I=[192.0.2.1]:25 D=0.349s C=EHLO,AUTH,QUIT"
+  #
+  # A client that connected and left without trying to send anything. D= is
+  # how long it stayed and C= (+smtp_no_mail) the commands it used, so a
+  # session of EHLO,AUTH,QUIT is someone testing a password.
+  EXIM_NO_MAIL: '[% EXIM_PID %]no MAIL in SMTP connection from [% EXIM_HOST_INFO %][% EXIM_CONN_INFO %](?: D=(?<exim_duration>[% NOTSPACE %]))?(?: C=(?<exim_smtp_commands>[% NOTSPACE %]))?'
+  # "SMTP protocol error in "AUTH LOGIN" H=(helo) [203.0.113.7]:4816 I=[192.0.2.1]:25 AUTH command used when not advertised"
+  #
+  # The quoted command is whatever the client sent, so it can contain a quote
+  # and a fake " H=(...) [address]" of its own. The command is therefore
+  # greedy, which backtracks to the last " H=" and so to the peer exim wrote
+  # rather than one the client made up.
+  EXIM_SMTP_PROTOCOL_ERROR: '[% EXIM_PID %]SMTP protocol error in "(?<exim_smtp_command>.*)" H=[% EXIM_HOST_INFO %][% EXIM_CONN_INFO %] (?<exim_smtp_error>[% GREEDYDATA %])'
+  # "SMTP protocol synchronization error (input sent without waiting for greeting): rejected connection from H=[203.0.113.7]:25936 I=[192.0.2.1]:25 input="GET / HTTP/1.1\r\n\r\n""
+  # "SMTP protocol synchronization error (next input sent too soon: pipelining was not advertised): rejected "RSET" H=mail.example.com [203.0.113.7]:58302 I=[192.0.2.1]:25 next input="QUIT\r\n""
+  #
+  # A client that talks before it is spoken to. A web request or a spam tool
+  # that does not wait for the banner, which a real MTA never does.
+  #
+  # Both the rejected command and the input are the client's and sit either side
+  # of the host, so when a command is named there may be only one `" H=`. With
+  # more, the line is left to EXIM_UNTRUSTED.
+  EXIM_SMTP_SYNC_ERROR: '[% EXIM_PID %]SMTP protocol synchronization error \((?<exim_sync_error>[^)]*)\): rejected (?:connection from|(?!.*" H=.*" H=)"(?<exim_smtp_command>.*?)") H=[% EXIM_HOST_INFO %][% EXIM_CONN_INFO %](?: (?:next )?input="(?<exim_smtp_input>.*)")?'
+  # "H=mail.example.com [203.0.113.7] sender verify fail for <a@example.com>: Unrouteable address"
+  #
+  # The callout or routing check on an address the client gave failed or was
+  # deferred. The rejection that follows is logged separately by EXIM_REJECT.
+  EXIM_VERIFY_FAIL: '[% EXIM_PID %]H=[% EXIM_HOST_INFO %][% EXIM_CONN_INFO %](?: F=<(?<exim_sender>[% GREEDYDATA_NO_BRACKET %])>)? (?<exim_verify_type>sender|recipient) verify (?<exim_verify_result>fail|defer) for <(?<exim_verify_address>[^>]*)>(?:: (?<exim_verify_error>[% GREEDYDATA %]))?'
+  # "no host name found for IP address 203.0.113.7"
+  #
+  # The reverse lookup on a connecting client found nothing. The address is
+  # the client's, so it goes into exim_src_ip like every other peer.
+  EXIM_NO_HOST_NAME: '[% EXIM_PID %]no host name found for IP address (?<exim_src_ip>[% IP %])'
+  # "no IP address found for host mail.example.com (during SMTP connection from [203.0.113.7]:49390 I=[192.0.2.1]:25)"
+  #
+  # The forward lookup of the name the reverse lookup returned came back
+  # empty: the client's PTR record points at a name that does not resolve.
+  EXIM_NO_IP_FOR_HOST: '[% EXIM_PID %]no IP address found for host (?<exim_lookup_host>[% NOTSPACE %]) \(during SMTP connection from [% EXIM_HOST_INFO %][% EXIM_CONN_INFO %]\)'
+  # "1rABCD-0001Ab-2x F=<a@b> H=(helo) [203.0.113.7]:43671 I=[192.0.2.1]:25 P=esmtp rejected by local_scan(): Rejected"
+  #
+  # A message refused by a local_scan() module such as SA-Exim. It always has a
+  # message id, and the sender comes before the host rather than after it.
+  EXIM_LOCAL_SCAN_REJECT: '[% EXIM_PID %](?<exim_msgid>[% EXIM_MSGID %]) F=<?(?<exim_sender>[^\s<>]*)>? H=[% EXIM_HOST_INFO %][% EXIM_CONN_INFO %](?: P=(?<exim_proto>[% NOTSPACE %]))? rejected by local_scan\(\): (?<exim_reject_reason>[% GREEDYDATA %])'
+  # SA-Exim's verdict on a scanned message:
+  #   1rABCD-0001Ab-2x SA: Action: silently tossed message: score=31.0 required=5.0 trigger=30.0 (scanned in 6/6 secs | Message-Id: abc@example.com). From <a@b> (host=mail.example.com [203.0.113.7]) for c@d
+  #
+  # trigger= is the score above which SA-Exim discards rather than rejects,
+  # and is only logged when that threshold applies. A client with no reverse
+  # name is logged as host=NULL.
+  EXIM_SA_ACTION: '[% EXIM_PID %](?<exim_msgid>[% EXIM_MSGID %]) SA: Action: (?<exim_sa_action>[^:]+): score=(?<exim_sa_score>-?[0-9.]+) required=(?<exim_sa_required>-?[0-9.]+)(?: trigger=(?<exim_sa_trigger>-?[0-9.]+))? \(scanned in (?<exim_sa_scan_time>[% NOTSPACE %]) secs \| Message-Id: (?<exim_sa_message_id>[^)]*)\)\. From <(?<exim_sender>[^>]*)> \(host=(?<exim_h_host>[% NOTSPACE %]) \[(?<exim_src_ip>[% IP %])\]\) for (?<exim_recipient>[% GREEDYDATA %])'
+  # A line refused by the patterns above for holding more than one candidate for
+  # the client's address. The text is kept and no address is taken from it.
+  EXIM_UNTRUSTED: '[% EXIM_PID %](?<exim_message>.*\) \[[% IP %]\].*\) \[[% IP %]\].*|SMTP protocol synchronization error .*" H=.*" H=.*)'
 vars_tests:
+  EXIM_UNTRUSTED:
+    test_template: '^(?<TEST>[% TEST_VAR %])$'
+    positive:
+      - string: 'login authenticator failed for (a) [192.0.2.99]: x) [203.0.113.7]: 535 no'
+        result: 'login authenticator failed for (a) [192.0.2.99]: x) [203.0.113.7]: 535 no'
+    negative:
+      - 'login authenticator failed for (a) [203.0.113.7]: 535 no'
   EXIM_ARRIVAL:
     test_template: '^(?<TEST>[% TEST_VAR %])$'
     positive:
@@ -173,6 +281,12 @@ vars_tests:
       # The full host clause: reverse name, claimed HELO, address and port
       - string: 'H=mail.example.com (helo.example) [203.0.113.7]:41234 F=<a@b> rejected RCPT <c@d>: relay not permitted'
         result: 'H=mail.example.com (helo.example) [203.0.113.7]:41234 F=<a@b> rejected RCPT <c@d>: relay not permitted'
+      - string: '[10099] H=(helo) [203.0.113.7]:3755 I=[192.0.2.1]:25 F=a@example.com rejected RCPT b@example.org: relay not permitted'
+        result: '[10099] H=(helo) [203.0.113.7]:3755 I=[192.0.2.1]:25 F=a@example.com rejected RCPT b@example.org: relay not permitted'
+      - string: '1rABCD-0001Ab-2x H=mail.example.com [203.0.113.7]:32706 I=[192.0.2.1]:25 F=<a@example.com> rejected after DATA: This message contains a virus'
+        result: '1rABCD-0001Ab-2x H=mail.example.com [203.0.113.7]:32706 I=[192.0.2.1]:25 F=<a@example.com> rejected after DATA: This message contains a virus'
+      - string: 'H=mail.example.com [203.0.113.7]:43030 I=[192.0.2.1]:25 Ci=7326 CV=no SNI=mail.example.org F=<a@example.com> rejected RCPT <b@example.org>: relay not permitted'
+        result: 'H=mail.example.com [203.0.113.7]:43030 I=[192.0.2.1]:25 Ci=7326 CV=no SNI=mail.example.org F=<a@example.com> rejected RCPT <b@example.org>: relay not permitted'
     negative:
       - '1rABCD-0001Ab-2x Completed'
       # No verb and no address: that is EXIM_REJECT_CONNECTION
@@ -211,6 +325,8 @@ vars_tests:
         result: 'H=(helo) [203.0.113.7] rejected connection in "connect" ACL'
       - string: 'H=[198.51.100.9] rejected connection in "connect" ACL: too many connections'
         result: 'H=[198.51.100.9] rejected connection in "connect" ACL: too many connections'
+      - string: 'H=[203.0.113.7]:62839 dropped by ''connect'' ACL: Country is banned'
+        result: 'H=[203.0.113.7]:62839 dropped by ''connect'' ACL: Country is banned'
     negative:
       - 'H=(helo) [203.0.113.7] F=<a@b> rejected RCPT <c@d>: relay not permitted'
   EXIM_TLS_ERROR:
@@ -235,6 +351,107 @@ vars_tests:
         result: 'SMTP command timeout on TLS connection from mail.example.com [198.51.100.9]:41234'
     negative:
       - 'TLS error on connection from [198.51.100.9]: handshake failed'
+  EXIM_CONN_INFO:
+    test_template: '^(?<TEST>[% TEST_VAR %])$'
+    positive:
+      - string: ' I=[192.0.2.1]:25 Ci=8003'
+        result: ' I=[192.0.2.1]:25 Ci=8003'
+      - string: ' I=[192.0.2.1]:25 Ci=7326 CV=no SNI=mail.example.com'
+        result: ' I=[192.0.2.1]:25 Ci=7326 CV=no SNI=mail.example.com'
+      - string: ' X=TLS1.3:TLS_AES_256_GCM_SHA384:256 CV=yes'
+        result: ' X=TLS1.3:TLS_AES_256_GCM_SHA384:256 CV=yes'
+      - string: ''
+        result: ''
+    negative:
+      - ' Ci=abc'
+  EXIM_LOCAL_SCAN_REJECT:
+    test_template: '^(?<TEST>[% TEST_VAR %])$'
+    positive:
+      - string: '1rABCD-0001Ab-2x F=<a@b> H=(helo) [203.0.113.7]:43671 I=[192.0.2.1]:25 P=esmtp rejected by local_scan(): Rejected'
+        result: '1rABCD-0001Ab-2x F=<a@b> H=(helo) [203.0.113.7]:43671 I=[192.0.2.1]:25 P=esmtp rejected by local_scan(): Rejected'
+      - string: '1rABCD-0001Ab-2x F=a@b H=mail.example.com [203.0.113.7] P=smtp rejected by local_scan(): Rejected: hits=7.5 required=5.0 trigger=5.0'
+        result: '1rABCD-0001Ab-2x F=a@b H=mail.example.com [203.0.113.7] P=smtp rejected by local_scan(): Rejected: hits=7.5 required=5.0 trigger=5.0'
+    negative:
+      - 'H=(helo) [203.0.113.7] F=<a@b> rejected RCPT <c@d>: relay not permitted'
+  EXIM_MSGID:
+    test_template: '^(?<TEST>[% TEST_VAR %])$'
+    positive:
+      - string: '1rABCD-0001Ab-2x'
+        result: '1rABCD-0001Ab-2x'
+      - string: '1rABCD-0001Ab2xY3z-AbCd'
+        result: '1rABCD-0001Ab2xY3z-AbCd'
+    negative:
+      - 'H=mail.example.com'
+  EXIM_NO_HOST_NAME:
+    test_template: '^(?<TEST>[% TEST_VAR %])$'
+    positive:
+      - string: 'no host name found for IP address 203.0.113.7'
+        result: 'no host name found for IP address 203.0.113.7'
+    negative:
+      - 'no host name found for IP address mail.example.com'
+  EXIM_NO_IP_FOR_HOST:
+    test_template: '^(?<TEST>[% TEST_VAR %])$'
+    positive:
+      - string: 'no IP address found for host mail.example.com (during SMTP connection from [203.0.113.7])'
+        result: 'no IP address found for host mail.example.com (during SMTP connection from [203.0.113.7])'
+      - string: 'no IP address found for host mail.example.com (during SMTP connection from [203.0.113.7]:49390 I=[192.0.2.1]:25)'
+        result: 'no IP address found for host mail.example.com (during SMTP connection from [203.0.113.7]:49390 I=[192.0.2.1]:25)'
+    negative:
+      - 'no host name found for IP address 203.0.113.7'
+  EXIM_NO_MAIL:
+    test_template: '^(?<TEST>[% TEST_VAR %])$'
+    positive:
+      - string: 'no MAIL in SMTP connection from (helo) [203.0.113.7]:20042 I=[192.0.2.1]:25 Ci=8001 D=0.349s C=EHLO,AUTH,QUIT'
+        result: 'no MAIL in SMTP connection from (helo) [203.0.113.7]:20042 I=[192.0.2.1]:25 Ci=8001 D=0.349s C=EHLO,AUTH,QUIT'
+      - string: '[5908] no MAIL in SMTP connection from [203.0.113.7] I=[192.0.2.1]:25 D=10s'
+        result: '[5908] no MAIL in SMTP connection from [203.0.113.7] I=[192.0.2.1]:25 D=10s'
+    negative:
+      - 'SMTP connection from [203.0.113.7] lost'
+  EXIM_PID:
+    test_template: '^(?<TEST>[% TEST_VAR %])$'
+    positive:
+      - string: '[1234] '
+        result: '[1234] '
+      - string: ''
+        result: ''
+    negative:
+      - '[abc] '
+  EXIM_SA_ACTION:
+    test_template: '^(?<TEST>[% TEST_VAR %])$'
+    positive:
+      - string: '1rABCD-0001Ab-2x SA: Action: flagged as Spam but accepted: score=8.2 required=5.0 (scanned in 6/6 secs | Message-Id: abc@example.com). From <a@example.com> (host=mail.example.com [203.0.113.7]) for b@example.org'
+        result: '1rABCD-0001Ab-2x SA: Action: flagged as Spam but accepted: score=8.2 required=5.0 (scanned in 6/6 secs | Message-Id: abc@example.com). From <a@example.com> (host=mail.example.com [203.0.113.7]) for b@example.org'
+      - string: '1rABCD-0001Ab-2x SA: Action: silently tossed message: score=35.8 required=5.0 trigger=30.0 (scanned in 6/6 secs | Message-Id: 1rABCD-0001Ab-2x). From <> (host=NULL [203.0.113.7]) for b@example.org'
+        result: '1rABCD-0001Ab-2x SA: Action: silently tossed message: score=35.8 required=5.0 trigger=30.0 (scanned in 6/6 secs | Message-Id: 1rABCD-0001Ab-2x). From <> (host=NULL [203.0.113.7]) for b@example.org'
+    negative:
+      - '1rABCD-0001Ab-2x Completed'
+  EXIM_SMTP_PROTOCOL_ERROR:
+    test_template: '^(?<TEST>[% TEST_VAR %])$'
+    positive:
+      - string: 'SMTP protocol error in "AUTH LOGIN" H=(helo) [203.0.113.7]:4816 I=[192.0.2.1]:25 AUTH command used when not advertised'
+        result: 'SMTP protocol error in "AUTH LOGIN" H=(helo) [203.0.113.7]:4816 I=[192.0.2.1]:25 AUTH command used when not advertised'
+      - string: 'SMTP protocol error in "aUtH lOgIn" H=(test) [198.51.100.9]" H=(helo) [203.0.113.7] AUTH command used when not advertised'
+        result: 'SMTP protocol error in "aUtH lOgIn" H=(test) [198.51.100.9]" H=(helo) [203.0.113.7] AUTH command used when not advertised'
+    negative:
+      - 'SMTP call from (helo) [203.0.113.7] dropped: too many nonmail commands'
+  EXIM_SMTP_SYNC_ERROR:
+    test_template: '^(?<TEST>[% TEST_VAR %])$'
+    positive:
+      - string: 'SMTP protocol synchronization error (input sent without waiting for greeting): rejected connection from H=[203.0.113.7]:25936 I=[192.0.2.1]:25 input="GET / HTTP/1.1\r\n\r\n"'
+        result: 'SMTP protocol synchronization error (input sent without waiting for greeting): rejected connection from H=[203.0.113.7]:25936 I=[192.0.2.1]:25 input="GET / HTTP/1.1\r\n\r\n"'
+      - string: 'SMTP protocol synchronization error (next input sent too soon: pipelining was not advertised): rejected "RSET" H=mail.example.com [203.0.113.7]:58302 I=[192.0.2.1]:25 next input="QUIT\r\n"'
+        result: 'SMTP protocol synchronization error (next input sent too soon: pipelining was not advertised): rejected "RSET" H=mail.example.com [203.0.113.7]:58302 I=[192.0.2.1]:25 next input="QUIT\r\n"'
+    negative:
+      - 'SMTP protocol error in "AUTH LOGIN" H=(helo) [203.0.113.7] AUTH command used when not advertised'
+  EXIM_VERIFY_FAIL:
+    test_template: '^(?<TEST>[% TEST_VAR %])$'
+    positive:
+      - string: 'H=mail.example.com [203.0.113.7] sender verify fail for <a@example.com>: Unrouteable address'
+        result: 'H=mail.example.com [203.0.113.7] sender verify fail for <a@example.com>: Unrouteable address'
+      - string: 'H=(helo) [203.0.113.7]:41234 F=<a@example.com> recipient verify defer for <b@example.org>'
+        result: 'H=(helo) [203.0.113.7]:41234 F=<a@example.com> recipient verify defer for <b@example.org>'
+    negative:
+      - 'H=(helo) [203.0.113.7] F=<a@b> rejected RCPT <c@d>: Sender verify failed'
 # Look up any captured source / destination IP.
 geoip:
   - exim_src_ip
@@ -245,6 +462,11 @@ convert:
   exim_src_port: int
   exim_dst_port: int
   exim_local_port: int
+  exim_pid: int
+  exim_conn_id: int
+  exim_sa_score: float
+  exim_sa_required: float
+  exim_sa_trigger: float
 rules:
   - name: exim
     gate:
@@ -262,13 +484,59 @@ rules:
       - EXIM_FAILED
       - EXIM_AUTH_FAILED
       - EXIM_TLS_ERROR
-      # the connect-ACL form has no verb and no address, so it goes ahead of
-      # the general rejection pattern that expects both
+      # the connect-ACL form, which has no verb, unlike the general rejection
+      # pattern below
       - EXIM_REJECT_CONNECTION
+      - EXIM_LOCAL_SCAN_REJECT
+      - EXIM_SA_ACTION
+      - EXIM_VERIFY_FAIL
       - EXIM_REJECT
       - EXIM_SMTP_CONNECTION
+      - EXIM_NO_MAIL
+      - EXIM_SMTP_PROTOCOL_ERROR
+      - EXIM_SMTP_SYNC_ERROR
+      - EXIM_NO_HOST_NAME
+      - EXIM_NO_IP_FOR_HOST
+      # last: the fallback for all of the above
+      - EXIM_UNTRUSTED
     tests:
       positive:
+        - string: '1rABCD-0001Ab-2x >> recipient@example.net R=dnslookup T=remote_smtp H=mx.example.net [198.51.100.2]:25 C="250 OK"'
+          numeric:
+            - exim_dst_port
+          program: 'exim'
+          result:
+            exim_dst_ip: '198.51.100.2'
+            exim_dst_port: '25'
+            exim_flag: '>>'
+            exim_h_host: 'mx.example.net'
+            exim_msgid: '1rABCD-0001Ab-2x'
+            exim_recipient: 'recipient@example.net'
+            exim_router: 'dnslookup'
+            exim_transport: 'remote_smtp'
+        - string: '1rABCD-0001Ab-2x *> recipient@example.net R=dnslookup T=remote_smtp H=mx.example.net [198.51.100.2]'
+          program: 'exim'
+          result:
+            exim_dst_ip: '198.51.100.2'
+            exim_flag: '*>'
+            exim_h_host: 'mx.example.net'
+            exim_msgid: '1rABCD-0001Ab-2x'
+            exim_recipient: 'recipient@example.net'
+            exim_router: 'dnslookup'
+            exim_transport: 'remote_smtp'
+        - string: 'TLS error on connection from (helo) [203.0.113.7]:44884 I=[192.0.2.1]:25 (SSL_accept): error:14094416:SSL routines:ssl3_read_bytes:sslv3 alert certificate unknown'
+          numeric:
+            - exim_local_port
+            - exim_src_port
+          program: 'exim'
+          result:
+            exim_helo: 'helo'
+            exim_local_ip: '192.0.2.1'
+            exim_local_port: '25'
+            exim_src_ip: '203.0.113.7'
+            exim_src_port: '44884'
+            exim_tls_error: 'error:14094416:SSL routines:ssl3_read_bytes:sslv3 alert certificate unknown'
+            exim_tls_stage: 'SSL_accept'
         - string: '1rABCD-0001Ab-2x <= sender@example.com H=mail.example.com [203.0.113.7] P=esmtp S=1234 id=<abc@x>'
           numeric:
             - exim_size
@@ -368,6 +636,7 @@ rules:
             exim_helo: 'helo'
             exim_src_ip: '203.0.113.7'
             exim_acl: 'connect'
+            exim_acl_action: 'rejected'
         - string: 'H=(localhost) [203.0.113.7] rejected HELO: syntactically invalid argument'
           result:
             exim_helo: 'localhost'
@@ -390,6 +659,296 @@ rules:
             exim_smtp_timeout_on: 'connection'
             exim_helo: 'helo'
             exim_src_ip: '203.0.113.7'
+        # -- log_selector extras: +pid, +incoming_interface, +connection_id --
+        - string: '[8003] dovecot_login authenticator failed for (helo) [203.0.113.7]:21298 I=[192.0.2.1]:465 Ci=8003: 535 Incorrect authentication data (set_id=neti@example.com)'
+          numeric:
+            - exim_conn_id
+            - exim_local_port
+            - exim_pid
+            - exim_src_port
+          result:
+            exim_pid: '8003'
+            exim_authenticator: 'dovecot_login'
+            exim_helo: 'helo'
+            exim_src_ip: '203.0.113.7'
+            exim_src_port: '21298'
+            exim_local_ip: '192.0.2.1'
+            exim_local_port: '465'
+            exim_conn_id: '8003'
+            exim_auth_error: '535 Incorrect authentication data'
+            exim_auth_user: 'neti@example.com'
+        - string: 'H=mail.example.com [203.0.113.7]:43030 I=[192.0.2.1]:25 Ci=7326 CV=no SNI=mail.example.org F=<a@example.com> rejected RCPT <b@example.org>: relay not permitted'
+          result:
+            exim_h_host: 'mail.example.com'
+            exim_src_ip: '203.0.113.7'
+            exim_src_port: '43030'
+            exim_local_ip: '192.0.2.1'
+            exim_local_port: '25'
+            exim_conn_id: '7326'
+            exim_tls_cert_verified: 'no'
+            exim_tls_sni: 'mail.example.org'
+            exim_sender: 'a@example.com'
+            exim_reject_verb: 'RCPT'
+            exim_recipient: 'b@example.org'
+            exim_reject_reason: 'relay not permitted'
+        # older exim: sender and recipient without angle brackets
+        - string: 'H=(helo) [203.0.113.7] F=a@example.com rejected RCPT b@example.org: relay not permitted'
+          result:
+            exim_helo: 'helo'
+            exim_src_ip: '203.0.113.7'
+            exim_sender: 'a@example.com'
+            exim_reject_verb: 'RCPT'
+            exim_recipient: 'b@example.org'
+            exim_reject_reason: 'relay not permitted'
+        - string: '1rABCD-0001Ab-2x H=mail.example.com [203.0.113.7] F=<a@example.com> rejected after DATA: This message contains a virus'
+          result:
+            exim_msgid: '1rABCD-0001Ab-2x'
+            exim_h_host: 'mail.example.com'
+            exim_src_ip: '203.0.113.7'
+            exim_sender: 'a@example.com'
+            exim_reject_verb: 'DATA'
+            exim_reject_reason: 'This message contains a virus'
+        - string: 'H=[203.0.113.7]:62839 dropped by ''connect'' ACL: Country is banned'
+          result:
+            exim_src_ip: '203.0.113.7'
+            exim_src_port: '62839'
+            exim_acl_action: 'dropped'
+            exim_acl: 'connect'
+            exim_reject_reason: 'Country is banned'
+        - string: '1rABCD-0001Ab-2x SMTP connection from (helo) [203.0.113.7]:44884 I=[192.0.2.1]:25 closed by DROP in ACL'
+          result:
+            exim_msgid: '1rABCD-0001Ab-2x'
+            exim_smtp_phase: 'connection'
+            exim_helo: 'helo'
+            exim_src_ip: '203.0.113.7'
+            exim_src_port: '44884'
+            exim_local_ip: '192.0.2.1'
+            exim_local_port: '25'
+            exim_smtp_event: 'closed by DROP in ACL'
+        # -- shapes with no message id --
+        - string: 'no MAIL in SMTP connection from (helo) [203.0.113.7]:20042 I=[192.0.2.1]:25 D=0.349s C=EHLO,AUTH,QUIT'
+          result:
+            exim_helo: 'helo'
+            exim_src_ip: '203.0.113.7'
+            exim_src_port: '20042'
+            exim_local_ip: '192.0.2.1'
+            exim_local_port: '25'
+            exim_duration: '0.349s'
+            exim_smtp_commands: 'EHLO,AUTH,QUIT'
+        - string: 'SMTP protocol error in "AUTH LOGIN" H=(helo) [203.0.113.7] AUTH command used when not advertised'
+          result:
+            exim_smtp_command: 'AUTH LOGIN'
+            exim_helo: 'helo'
+            exim_src_ip: '203.0.113.7'
+            exim_smtp_error: 'AUTH command used when not advertised'
+        # a client-supplied fake peer inside the command must not win
+        - string: 'SMTP protocol error in "aUtH lOgIn" H=(test) [198.51.100.9]" H=(helo) [203.0.113.7] AUTH command used when not advertised'
+          result:
+            exim_smtp_command: 'aUtH lOgIn" H=(test) [198.51.100.9]'
+            exim_helo: 'helo'
+            exim_src_ip: '203.0.113.7'
+            exim_smtp_error: 'AUTH command used when not advertised'
+        - string: 'SMTP protocol synchronization error (next input sent too soon: pipelining was not advertised): rejected "RSET" H=mail.example.com [203.0.113.7]:58302 I=[192.0.2.1]:25 next input="QUIT\r\n"'
+          result:
+            exim_sync_error: 'next input sent too soon: pipelining was not advertised'
+            exim_smtp_command: 'RSET'
+            exim_h_host: 'mail.example.com'
+            exim_src_ip: '203.0.113.7'
+            exim_src_port: '58302'
+            exim_local_ip: '192.0.2.1'
+            exim_local_port: '25'
+            exim_smtp_input: 'QUIT\r\n'
+        - string: 'H=mail.example.com [203.0.113.7] sender verify fail for <a@example.com>: Unrouteable address'
+          result:
+            exim_h_host: 'mail.example.com'
+            exim_src_ip: '203.0.113.7'
+            exim_verify_type: 'sender'
+            exim_verify_result: 'fail'
+            exim_verify_address: 'a@example.com'
+            exim_verify_error: 'Unrouteable address'
+        - string: 'no host name found for IP address 203.0.113.7'
+          result:
+            exim_src_ip: '203.0.113.7'
+        - string: 'no IP address found for host mail.example.com (during SMTP connection from [203.0.113.7]:49390 I=[192.0.2.1]:25)'
+          result:
+            exim_lookup_host: 'mail.example.com'
+            exim_src_ip: '203.0.113.7'
+            exim_src_port: '49390'
+            exim_local_ip: '192.0.2.1'
+            exim_local_port: '25'
+        # -- local_scan / SA-Exim --
+        - string: '1rABCD-0001Ab-2x F=<a@example.com> H=(helo) [203.0.113.7]:43671 I=[192.0.2.1]:25 P=esmtp rejected by local_scan(): Rejected'
+          result:
+            exim_msgid: '1rABCD-0001Ab-2x'
+            exim_sender: 'a@example.com'
+            exim_helo: 'helo'
+            exim_src_ip: '203.0.113.7'
+            exim_src_port: '43671'
+            exim_local_ip: '192.0.2.1'
+            exim_local_port: '25'
+            exim_proto: 'esmtp'
+            exim_reject_reason: 'Rejected'
+        - string: '1rABCD-0001Ab-2x SA: Action: silently tossed message: score=35.8 required=5.0 trigger=30.0 (scanned in 6/6 secs | Message-Id: abc@example.com). From <> (host=NULL [203.0.113.7]) for b@example.org'
+          numeric:
+            - exim_sa_required
+            - exim_sa_score
+            - exim_sa_trigger
+          result:
+            exim_msgid: '1rABCD-0001Ab-2x'
+            exim_sa_action: 'silently tossed message'
+            exim_sa_score: '35.8'
+            exim_sa_required: '5.0'
+            exim_sa_trigger: '30.0'
+            exim_sa_scan_time: '6/6'
+            exim_sa_message_id: 'abc@example.com'
+            exim_sender: ''
+            exim_h_host: 'NULL'
+            exim_src_ip: '203.0.113.7'
+            exim_recipient: 'b@example.org'
+        # an address planted in the HELO... no address is taken
+        - string: 'login authenticator failed for (a) [192.0.2.99]: x) [203.0.113.7]: 535 Incorrect authentication data (set_id=admin)'
+          enriched:
+            exim_message: 'login authenticator failed for (a) [192.0.2.99]: x) [203.0.113.7]: 535 Incorrect authentication data (set_id=admin)'
+          program: 'exim'
+          result:
+            exim_message: 'login authenticator failed for (a) [192.0.2.99]: x) [203.0.113.7]: 535 Incorrect authentication data (set_id=admin)'
+        # an address planted after the real one
+        - string: 'login authenticator failed for (h) [203.0.113.7]: 535 Incorrect authentication data (set_id=x) [192.0.2.99]: y)'
+          enriched:
+            exim_message: 'login authenticator failed for (h) [203.0.113.7]: 535 Incorrect authentication data (set_id=x) [192.0.2.99]: y)'
+          program: 'exim'
+          result:
+            exim_message: 'login authenticator failed for (h) [203.0.113.7]: 535 Incorrect authentication data (set_id=x) [192.0.2.99]: y)'
+        # a ")" in the HELO alone does not hide the attempt
+        - string: 'login authenticator failed for (a)b) [203.0.113.7]: 535 Incorrect authentication data (set_id=admin)'
+          enriched:
+            exim_auth_error: '535 Incorrect authentication data'
+            exim_auth_user: 'admin'
+            exim_authenticator: 'login'
+            exim_helo: 'a)b'
+            exim_src_ip: '203.0.113.7'
+          program: 'exim'
+          result:
+            exim_auth_error: '535 Incorrect authentication data'
+            exim_auth_user: 'admin'
+            exim_authenticator: 'login'
+            exim_helo: 'a)b'
+            exim_src_ip: '203.0.113.7'
+        # a host planted in the rejected command
+        - string: 'SMTP protocol synchronization error (next input sent too soon: pipelining was not advertised): rejected "X" H=[192.0.2.99] next input="" H=(helo) [203.0.113.7] next input="QUIT\r\n"'
+          enriched:
+            exim_message: 'SMTP protocol synchronization error (next input sent too soon: pipelining was not advertised): rejected "X" H=[192.0.2.99] next input="" H=(helo) [203.0.113.7] next input="QUIT\r\n"'
+          program: 'exim'
+          result:
+            exim_message: 'SMTP protocol synchronization error (next input sent too soon: pipelining was not advertised): rejected "X" H=[192.0.2.99] next input="" H=(helo) [203.0.113.7] next input="QUIT\r\n"'
+        # an arrival with everything on it
+        - string: '1rABCD-0001Ab-2x <= sender@example.com H=mail.example.com (helo) [203.0.113.7]:4444 I=[192.0.2.1]:25 P=esmtpsa X=TLS1.3:TLS_AES_256_GCM_SHA384:256 CV=no DN="CN=a b" SNI=mail.example.org A=login:neti K S=1234 M8S=0 id=abc@x'
+          enriched:
+            exim_auth_user: 'neti'
+            exim_authenticator: 'login'
+            exim_flag: '<='
+            exim_h_host: 'mail.example.com'
+            exim_helo: 'helo'
+            exim_id: 'abc@x'
+            exim_local_ip: '192.0.2.1'
+            exim_local_port: '25'
+            exim_msgid: '1rABCD-0001Ab-2x'
+            exim_proto: 'esmtpsa'
+            exim_sender: 'sender@example.com'
+            exim_size: '1234'
+            exim_src_ip: '203.0.113.7'
+            exim_src_port: '4444'
+            exim_tls_cert_verified: 'no'
+            exim_tls_cipher: 'TLS1.3:TLS_AES_256_GCM_SHA384:256'
+            exim_tls_sni: 'mail.example.org'
+          numeric:
+            - exim_local_port
+            - exim_size
+            - exim_src_port
+          program: 'exim'
+          result:
+            exim_auth_user: 'neti'
+            exim_authenticator: 'login'
+            exim_flag: '<='
+            exim_h_host: 'mail.example.com'
+            exim_helo: 'helo'
+            exim_id: 'abc@x'
+            exim_local_ip: '192.0.2.1'
+            exim_local_port: '25'
+            exim_msgid: '1rABCD-0001Ab-2x'
+            exim_proto: 'esmtpsa'
+            exim_sender: 'sender@example.com'
+            exim_size: '1234'
+            exim_src_ip: '203.0.113.7'
+            exim_src_port: '4444'
+            exim_tls_cert_verified: 'no'
+            exim_tls_cipher: 'TLS1.3:TLS_AES_256_GCM_SHA384:256'
+            exim_tls_sni: 'mail.example.org'
+        # a local submission
+        - string: '1rABCD-0001Ab-2x <= root@example.com U=root P=local S=456'
+          enriched:
+            exim_flag: '<='
+            exim_ident: 'root'
+            exim_msgid: '1rABCD-0001Ab-2x'
+            exim_proto: 'local'
+            exim_sender: 'root@example.com'
+            exim_size: '456'
+          numeric:
+            - exim_size
+          program: 'exim'
+          result:
+            exim_flag: '<='
+            exim_ident: 'root'
+            exim_msgid: '1rABCD-0001Ab-2x'
+            exim_proto: 'local'
+            exim_sender: 'root@example.com'
+            exim_size: '456'
+        # a bounce
+        - string: '1rABCE-0001Ab-2x <= <> R=1rABCD-0001Ab-2x U=exim P=local S=2456'
+          enriched:
+            exim_bounced_msgid: '1rABCD-0001Ab-2x'
+            exim_flag: '<='
+            exim_ident: 'exim'
+            exim_msgid: '1rABCE-0001Ab-2x'
+            exim_proto: 'local'
+            exim_sender: '<>'
+            exim_size: '2456'
+          numeric:
+            - exim_size
+          program: 'exim'
+          result:
+            exim_bounced_msgid: '1rABCD-0001Ab-2x'
+            exim_flag: '<='
+            exim_ident: 'exim'
+            exim_msgid: '1rABCE-0001Ab-2x'
+            exim_proto: 'local'
+            exim_sender: '<>'
+            exim_size: '2456'
+        # a bounce from a remote server
+        - string: '1rABCD-0001Ab-2x ** a@example.net R=dnslookup T=remote_smtp H=mx.example.net [198.51.100.2] X=TLS1.3:TLS_AES_256_GCM_SHA384:256 CV=yes: SMTP error from remote mail server after RCPT TO:<a@example.net>: 550 No such user'
+          enriched:
+            exim_dst_ip: '198.51.100.2'
+            exim_error: 'SMTP error from remote mail server after RCPT TO:<a@example.net>: 550 No such user'
+            exim_flag: '**'
+            exim_h_host: 'mx.example.net'
+            exim_msgid: '1rABCD-0001Ab-2x'
+            exim_recipient: 'a@example.net'
+            exim_router: 'dnslookup'
+            exim_tls_cert_verified: 'yes'
+            exim_tls_cipher: 'TLS1.3:TLS_AES_256_GCM_SHA384:256'
+            exim_transport: 'remote_smtp'
+          program: 'exim'
+          result:
+            exim_dst_ip: '198.51.100.2'
+            exim_error: 'SMTP error from remote mail server after RCPT TO:<a@example.net>: 550 No such user'
+            exim_flag: '**'
+            exim_h_host: 'mx.example.net'
+            exim_msgid: '1rABCD-0001Ab-2x'
+            exim_recipient: 'a@example.net'
+            exim_router: 'dnslookup'
+            exim_tls_cert_verified: 'yes'
+            exim_tls_cipher: 'TLS1.3:TLS_AES_256_GCM_SHA384:256'
+            exim_transport: 'remote_smtp'
       negative:
         - 'this is not an exim line at all'
         - 'Jul 15 10:00:00 host cron[123]: session opened for user root'

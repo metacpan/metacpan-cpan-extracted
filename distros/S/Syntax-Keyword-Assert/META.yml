@@ -8,7 +8,7 @@ configure_requires:
   Module::Build: '0.4005'
   XS::Parse::Keyword::Builder: '0.36'
 dynamic_config: 0
-generated_by: 'Minilla/v3.1.27, CPAN::Meta::Converter version 2.150013'
+generated_by: 'Minilla/v3.3.2, CPAN::Meta::Converter version 2.150010'
 license: perl
 meta-spec:
   url: http://module-build.sourceforge.net/META-spec-v1.4.html
@@ -27,15 +27,15 @@ no_index:
 provides:
   Syntax::Keyword::Assert:
     file: lib/Syntax/Keyword/Assert.pm
-    version: '0.20'
+    version: v0.201.0
 requires:
   XS::Parse::Keyword: '0.36'
-  perl: '5.016000'
+  perl: v5.24.0
 resources:
   bugtracker: https://github.com/kfly8/Syntax-Keyword-Assert/issues
   homepage: https://github.com/kfly8/Syntax-Keyword-Assert
   repository: https://github.com/kfly8/Syntax-Keyword-Assert.git
-version: '0.20'
+version: v0.201.0
 x_authority: cpan:KFLY
 x_contributors:
   - 'dependabot[bot] <49699333+dependabot[bot]@users.noreply.github.com>'

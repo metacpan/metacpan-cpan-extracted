@@ -18,8 +18,10 @@ t/04_croak.t
 t/05_data_lock.t
 t/06_type_tie.t
 t/07_info.t
+t/08_declaration.t
 t/10_parse.t
 t/11_parse_type_varlist.t
 t/12_parse_type_var.t
+t/property.t
 META.yml
 MANIFEST

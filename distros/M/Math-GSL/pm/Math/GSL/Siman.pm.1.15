@@ -155,6 +155,8 @@ package Math::GSL::Siman;
 *GSL_ETOLG = *Math::GSL::Simanc::GSL_ETOLG;
 *GSL_EOF = *Math::GSL::Simanc::GSL_EOF;
 
+use Math::GSL::DLL;
+
 @EXPORT_OK = qw/
                gsl_siman_solve
                gsl_siman_solve_many

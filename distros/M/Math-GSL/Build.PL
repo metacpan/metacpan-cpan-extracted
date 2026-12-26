@@ -20,6 +20,7 @@
 use strict;
 use warnings;
 use Config;
+use Cwd qw(realpath);
 use Data::Dumper;
 use Module::Build;
 use lib 'inc';
@@ -37,6 +38,7 @@ check_alien_gsl_share_dir();
 $gsl_conf = check_gsl_version_gsl_config();
 $gsl_conf = check_gsl_version_alien_gsl() if not $gsl_conf;
 $gsl_conf = check_gsl_version_pkgconfig() if not $gsl_conf;
+use_alien_share( $gsl_conf ) if is_alien_share( $gsl_conf->{gsl_prefix} );
 
 my ($major,$minor,$tiny) = split /\./, $gsl_conf->{gsl_version};
 my $ccflags = $gsl_conf->{gsl_cflags};
@@ -143,12 +145,14 @@ my $builder = GSLBuilder->new(
         'version'         => '0.77',
         'perl'            => '5.8.1',
         'parent'          => 0,
+        # Math::GSL::DLL needs it at runtime
+        ( $^O eq 'MSWin32' ? ( 'Math::GSL::Alien' => '1.05' ) : () ),
     },
     sign                  => 0,
     configure_requires => {
         'PkgConfig'         => '0.07720',
         'Module::Build'     => '0.38',
-        'Math::GSL::Alien'  => '1.03',
+        'Math::GSL::Alien'  => '1.05',
     },
     swig_version          => $swig_version,
     current_version       => $gsl_conf->{gsl_version},
@@ -314,12 +318,36 @@ END
 
 
 
+# Returns true if $prefix is the GSL that was built by Math::GSL::Alien
+sub is_alien_share {
+    my ($prefix) = @_;
+    return if Math::GSL::Alien->install_type ne "share";
+    return if !defined $prefix;
+    return 1 if $prefix eq Math::GSL::Alien->runtime_prop->{prefix};
+    return if !-d $prefix;
+    return realpath($prefix) eq realpath( Math::GSL::Alien->dist_dir );
+}
+
+# Unlike gsl-config, Math::GSL::Alien includes the rpath, and knows where it is
+# if it is used from blib, before it is installed
+sub use_alien_share {
+    my ($conf) = @_;
+    my $prefix   = Math::GSL::Alien->runtime_prop->{prefix};
+    my $dist_dir = Math::GSL::Alien->dist_dir;
+    my $libs     = Math::GSL::Alien->libs;
+    # Also find it where it will be installed
+    my @rpath = map { s/\Q$dist_dir\E/$prefix/ ? $_ : () } $libs =~ /(-Wl,-rpath,\S+)/g;
+    $conf->{gsl_libs}   = $prefix eq $dist_dir ? $libs : join ' ', $libs, @rpath;
+    $conf->{gsl_cflags} = Math::GSL::Alien->cflags;
+    $conf->{gsl_prefix} = $dist_dir;
+}
+
 sub check_alien_gsl_share_dir {
     if (Math::GSL::Alien->install_type eq "share") {
         my $dist_dir = Math::GSL::Alien->dist_dir;
         my $bin_dir = File::Spec->catfile( $dist_dir, "bin" );
         # Try to use gsl-config in the share directory first, so add that to the PATH
-        $ENV{PATH} .= ":$bin_dir";
+        $ENV{PATH} .= "$Config{path_sep}$bin_dir";
     }
     else {
         # If Math::GSL::Alien->install_type is "system", gsl-config
@@ -333,7 +361,7 @@ sub check_alien_gsl_share_dir {
             # Math::GSL::Alien property bin_dir is usually not set in this case
             my $bin_dir = Math::GSL::Alien->bin_dir;
             if ($bin_dir && (-d $bin_dir)) {
-                $ENV{PATH} .= ":$bin_dir";
+                $ENV{PATH} .= "$Config{path_sep}$bin_dir";
             }
             else {
                 # We might get lucky and derive the bin dir from the libs value
@@ -343,7 +371,7 @@ sub check_alien_gsl_share_dir {
                     # For compatibility with perl < 5.14 we can't use s{/lib}{/bin}r
                     (my $bin_dir = $lib_dir) =~ s{/lib}{/bin};
                     if (-d $bin_dir) {
-                        $ENV{PATH} .= ":$bin_dir";
+                        $ENV{PATH} .= "$Config{path_sep}$bin_dir";
                     }
                 }
             }

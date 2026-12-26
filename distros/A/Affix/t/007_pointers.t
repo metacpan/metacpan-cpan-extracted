@@ -4,6 +4,7 @@ use Test2::Tools::Affix qw[:all];
 use Test2::V0 -no_srand => 1;
 use Affix qw[:all];
 use Config;
+use Encode;
 #
 $|++;
 #
@@ -209,7 +210,7 @@ subtest 'Memory Management (malloc, calloc, free)' => sub {
     is sum_int_array( $array_ptr, 4 ), 0, 'Memory from calloc is zero-initialized';
 };
 subtest 'Pointer Arithmetic and String Utils' => sub {
-    imported_ok qw[ptr_add ptr_diff strdup strnlen is_null];
+    imported_ok qw[ptr_add ptr_diff strdup wcsdup strnlen is_null];
     subtest 'ptr_add and ptr_diff' => sub {
         my $buf = calloc( 10, sizeof Int );    # 40 bytes
         ok !is_null($buf), 'buffer is not null';
@@ -230,6 +231,34 @@ subtest 'Pointer Arithmetic and String Utils' => sub {
         is strnlen( $dup, 5 ),   5,  'strnlen capped at max';
         is strnlen( $dup, 100 ), 11, 'strnlen found true length';
     };
+};
+subtest 'bugfix https://github.com/sanko/Affix.pm/issues/229' => sub {
+    my $wchar_sz = sizeof(WChar);
+    affix libc() => 'wcslen', [ Pointer [Void] ] => Size_t;
+    subtest 'strdup terminates with sizeof(wchar_t) NUL bytes' => sub {
+        my $enc  = $wchar_sz == 2 ? 'UTF-16LE' : 'UTF-32LE';
+        my $text = 'alpha';
+        my $wide = Encode::encode( $enc, $text );
+        my $sp   = strdup($wide);
+        my $raw  = Affix::raw( $sp, CORE::length($wide) + $wchar_sz );
+        is substr( $raw, CORE::length($wide), $wchar_sz ), "\0" x $wchar_sz, 'trailing NUL wchar_t is zeroed';
+        is wcslen( Affix::address($sp) ),                  length($text),    'wcslen matches character count';
+    };
+    subtest 'wcsdup handles ASCII, BMP, and non-BMP (surrogate pairs on Win32)' => sub {
+        for my $text ( '', 'alpha', "caf\x{00E9}", "hi \x{1F600}" ) {
+            my $wp       = wcsdup($text);
+            my $expected = $text;
+            if ( $wchar_sz == 2 ) {
+
+                # UTF-16 code units: non-BMP chars count as 2
+                my $units = () = $text =~ /[\x{10000}-\x{10FFFF}]/g;
+                is wcslen( Affix::address($wp) ), length($text) + $units, "wcsdup wcslen for '$text'";
+            }
+            else {
+                is wcslen( Affix::address($wp) ), length($text), "wcsdup wcslen for '$text'";
+            }
+        }
+    }
 };
 subtest 'return malloc\'d pointer' => sub {
     ok affix( $lib_path, 'test', [] => Pointer [Void] ), 'affix test()';

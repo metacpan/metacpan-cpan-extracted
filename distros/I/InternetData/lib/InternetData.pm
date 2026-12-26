@@ -22,7 +22,7 @@ use InternetData::Error;
 use InternetData::Oauth;
 use InternetData::Result;
 
-our $VERSION = '2.4.5';
+our $VERSION = '2.5.0';
 our @EXPORT_OK = ('is_bogon');
 
 use constant DEFAULT_BASE_URL => 'https://api.internetdata.io';
@@ -48,15 +48,17 @@ my %OPTIONS = map { $_ => 1 } qw(
 );
 
 # The shapes of the answers, from the pinned spec's schemas: a member it requires
-# and never sends as null is required, a nullable or optional one may be absent
-# or null, and every one present has the spec's type at every depth. A detail
-# requires no member, so `{}`, its answer under a false flag, is one. A `format: date`
-# member, a seen day among them, is `date`: RFC 3339's full-date on a day that exists.
-# A field's third element is 1 for a member that is required, and NOT_NULL for one an
-# answer may lack (a plan without it) but never serves as null, `company` and `abuse`
-# and `cap_reached` among them: a present object still requires its own members. A
-# `cap_reached` read as absent would let a capped answer pass for a whole one.
-use constant NOT_NULL => 2;
+# and never sends as null is required, any other may be absent, and every one
+# present has the spec's type at every depth. A detail requires no member, so `{}`,
+# its answer under a false flag, is one. A `format: date` member, a seen day among
+# them, is `date`: RFC 3339's full-date on a day that exists.
+# A field's third element is 1 for a member that is required, and NULLABLE for one
+# the spec lets be null. A shape marked NO_NULLS, an address's, an AS's or a
+# domain's answer, refuses a served null in any other member at any depth: read as
+# absent, or as false, it would say something the API never said. The other
+# shapes read a null in an optional member as an absent one.
+use constant NULLABLE => 2;
+use constant NO_NULLS => 1;
 
 my $CLASS_DETAIL = [fields => [
     (map { [$_ => ['string']] } qw(provider provider_name confidence)), [last_seen => ['date']],
@@ -87,11 +89,11 @@ my $BOT_DETAIL = [fields => [
     (map { [$_ => ['string']] } qw(identity verified_by confidence)),
     (map { [$_ => ['date']] } qw(first_seen last_seen)),
 ]];
-# The place the address's range serves. Its point is the one nullable pair in the spec: a null reads
-# undef, as a served null always does, and a string is still refused.
+# The place the address's range serves. Its point is the one nullable pair in an address's answer: a
+# null reads undef, and a string is still refused.
 my $PLACE_DETAIL = [fields => [
-    (map { [$_ => ['string']] } qw(category name brand city country iata confidence)),
-    (map { [$_ => ['number']] } qw(latitude longitude)),
+    (map { [$_ => ['string']] } qw(category name brand city region country iata confidence coord_precision)),
+    (map { [$_ => ['number'], NULLABLE] } qw(latitude longitude)),
 ]];
 my $SSH_DETAIL = [fields => [
     [port => ['integer']], (map { [$_ => ['string']] } qw(banner host_key_fp)),
@@ -131,7 +133,7 @@ my $LOCATION = [fields => [
 ]];
 my $ASN = [fields => [
     [asn => ['integer'], 1], (map { [$_ => ['string'], 1] } qw(name domain prefix country rpki_status)),
-    [type => ['string'], NOT_NULL],
+    [type => ['string']],
 ]];
 my $COMPANY = [fields => [
     (map { [$_ => ['string'], 1] } qw(name domain)), (map { [$_ => ['string']] } qw(type country)),
@@ -152,22 +154,22 @@ our $LOOKUP = [fields => [
     (map { [$_ => ['boolean'], 1] } qw(is_tor is_relay)),
     (map { [$_ => ['boolean']] } qw(is_resproxy is_dcproxy is_mobproxy is_pubproxy is_hosting is_cdn)),
     [is_anycast => ['boolean'], 1],
-    (map { [$_ => ['boolean'], NOT_NULL] } qw(
+    (map { [$_ => ['boolean']] } qw(
         is_bot is_carrier is_satellite is_ssh is_smtp is_web is_dns_resolver is_bittorrent is_ispproxy is_place
     )),
     [vpn => $CLASS_DETAIL], (map { [$_ => $CLASS_DETAIL, 1] } qw(tor relay)),
     (map { [$_ => $PROXY_DETAIL] } qw(resproxy dcproxy mobproxy)), [pubproxy => $PUBPROXY_DETAIL],
     (map { [$_ => $CLASS_DETAIL] } qw(hosting cdn)), [bot => $BOT_DETAIL], [carrier => $CARRIER_DETAIL],
-    [ispproxy => $ISPPROXY_DETAIL, NOT_NULL], [place => $PLACE_DETAIL, NOT_NULL],
+    [ispproxy => $ISPPROXY_DETAIL], [place => $PLACE_DETAIL],
     [satellite => $SATELLITE_DETAIL], [ssh => $SSH_DETAIL], [smtp => $SMTP_DETAIL],
     [web => [list => $WEB_SERVER]], [dns_resolver => $DNS_RESOLVER_DETAIL], [bittorrent => $BITTORRENT_DETAIL],
-    [location => $LOCATION, 1], [asn => $ASN, 1], [company => $COMPANY, NOT_NULL], [hostname => ['string'], 1],
-    [abuse => $ABUSE, NOT_NULL], [whois => $WHOIS], [rwhois => $RWHOIS],
+    [location => $LOCATION, 1], [asn => $ASN, 1], [company => $COMPANY], [hostname => ['string'], 1],
+    [abuse => $ABUSE], [whois => $WHOIS], [rwhois => $RWHOIS],
     [reverse_ip => $REVERSE],
     [hosted_domains => $REVERSE],
     [user_agent => [fields => [map { [$_ => ['string'], 1] } qw(agent kind verdict)]]],
-    [cap_reached => ['boolean'], NOT_NULL],
-]];
+    [cap_reached => ['boolean']],
+], NO_NULLS];
 my $AS_PREFIX = [fields => [
     [prefix => ['string'], 1], [peer_count => ['integer'], 1],
     [rpki_status => ['string'], 1], [first_seen => ['date'], 1], [country => ['string'], 1],
@@ -182,8 +184,8 @@ our $ASN_LOOKUP = [fields => [
     (map { (["num_$_" => ['integer']], [$_ => [list => ['integer']]]) } qw(upstreams peers downstreams)),
     [reverse_asn => $REVERSE],
     [hosted_domains => $REVERSE],
-    [cap_reached => ['boolean'], NOT_NULL],
-]];
+    [cap_reached => ['boolean']],
+], NO_NULLS];
 my $DNS_ADDRESS = [fields => [[ip => ['string'], 1], [last_seen => ['date'], 1]]];
 my $DOMAIN_DNS = [fields => [
     (map { [$_ => [list => $DNS_ADDRESS], 1] } qw(a aaaa)),
@@ -228,8 +230,8 @@ our $DOMAIN_LOOKUP = [fields => [
         (map { [$_ => ['date']] } qw(first_seen last_seen)),
     ]]],
     [web => $DOMAIN_WEB], (map { [$_ => $DOMAIN_REFERRERS] } qw(redirects backlinks)),
-    [cap_reached => ['boolean'], NOT_NULL],
-]];
+    [cap_reached => ['boolean']],
+], NO_NULLS];
 our $BATCH_ERROR = [fields => [[status => ['integer'], 1], [error => ['string'], 1]]];
 # Each entry is judged alone, by _lookup_chunk_p.
 our $BATCH = [fields => [[results => [map_of => ['any']], 1], [errors => [map_of => ['any']], 1]]];
@@ -290,10 +292,17 @@ sub new {
     my $base_url = _base_url($args{base_url});
     Carp::croak('InternetData->new: base_url must be an http or https URL')
         unless _is_web_url($base_url) || (_is_path($base_url) && $ua->server->app);
+    # Every call of such a URL fails, and the sign-in link would carry the password.
+    Carp::croak('InternetData->new: base_url holds a login that cannot be read; percent-encode its @ / ? and #')
+        if _is_misread_login($base_url);
 
     my $self = bless {
-        api_key => $api_key,
-        base_url => $base_url,
+        # Kept out of a dump's sight (see InternetData::Hidden). The flights are the
+        # addresses with a request under way, each a promise its waiters take the
+        # answer from (see _board).
+        hidden => InternetData::Hidden->new({
+            api_key => $api_key, base_url => $base_url, ua => $ua, flights => {},
+        }),
         concurrency => 0 + $concurrency,
         retries => 0 + $retries,
         # Held as a number: Mojo tests the bound for truth before arming it, and a
@@ -301,19 +310,15 @@ sub new {
         # rather than no bound.
         timeout => 0 + $timeout,
         cache => $cache_size > 0 ? InternetData::Cache->new(max => 0 + $cache_size, ttl => 0 + $cache_ttl) : undef,
-        # The addresses with a request in flight, each a promise its waiters
-        # take the answer from (see _board).
-        flights => {},
-        ua => $ua,
     }, $class;
 
     # Mojo::UserAgent does not follow redirects by default, but MOJO_MAX_REDIRECTS
     # in the environment turns that on for every agent in the process. Setting it
     # here is what stops a download's 302 being chased into a multi-gigabyte
     # transfer, on a machine whose environment we do not own.
-    $self->{ua}->max_redirects(0);
-    $self->{ua}->request_timeout($self->{timeout});
-    $self->{ua}->transactor->name("internetdata-perl/$VERSION");
+    $ua->max_redirects(0);
+    $ua->request_timeout($self->{timeout});
+    $ua->transactor->name("internetdata-perl/$VERSION");
     return $self;
 }
 
@@ -336,15 +341,17 @@ sub lookup {
 
 sub lookup_p {
     my ($self, $ip, %options) = @_;
-    Carp::croak('lookup: expected an IP address') if !defined $ip || !_is_text($ip) || !length $ip;
+    Carp::croak('lookup: expected an IP address') if !defined $ip || !_is_text($ip);
     $self->_check_options('lookup', \%options, 'retries', 'timeout', 'user_agent');
     my $agent = _agent('lookup', $options{user_agent});
     $ip = InternetData::Bogon::wire("$ip");
-    # This API answers an AS or a domain at the same path, as an answer this call
-    # cannot read, so one sent here would come back as three retried server_errors.
+    # This API answers an AS, a domain or the caller's own address at the same path,
+    # so other text is another call: a domain sent here would come back as three
+    # retried server_errors. The message leaves the text out, since a visitor may
+    # have written it.
     return Mojo::Promise->reject(InternetData::Error->new(
         kind => 'bad_request',
-        message => "'$ip' is not an IP address: look up an AS with lookup_asn, and a domain with lookup_domain",
+        message => 'not an IP address: look up an AS with lookup_asn, and a domain with lookup_domain',
     )) unless InternetData::Bogon::is_ip($ip);
 
     # A bogon is never sent, so it carries no user_agent.
@@ -359,7 +366,8 @@ sub lookup_p {
         return _answer_p($hit) if $hit;
         # A miss for an address already in flight, for a lookup or a batch,
         # takes that request's answer rather than sending its own.
-        return $self->{flights}{$key}->then(\&_answer_p) if $self->{flights}{$key};
+        my $flying = $self->_hidden->{flights}{$key};
+        return $flying->then(\&_answer_p) if $flying;
     }
 
     my $flight = $self->_board($key);
@@ -422,15 +430,15 @@ sub _board {
     my $flight = Mojo::Promise->new;
     # Handled even when no waiter joined, so a failure is not warned about.
     $flight->catch(sub { });
-    return $self->{flights}{$key} = $flight;
+    return $self->_hidden->{flights}{$key} = $flight;
 }
 
 # Takes an address off the board and settles its flight for every waiter.
 sub _land {
     my ($self, $key, $flight, $ok, $value) = @_;
     return unless $flight;
-    delete $self->{flights}{$key}
-        if $self->{flights}{$key} && $self->{flights}{$key} == $flight;
+    my $flights = $self->_hidden->{flights};
+    delete $flights->{$key} if $flights->{$key} && $flights->{$key} == $flight;
     return $ok ? $flight->resolve($value) : $flight->reject($value);
 }
 
@@ -584,6 +592,13 @@ sub lookup_batch_p {
             $answers{$ip} = InternetData::Bogon::bogon_result($ip);
             next;
         }
+        # Text that is no address is still sent, for the API's error under it, but
+        # never touches the cache or the flights: `8.8.8.8\0curl` is the key of
+        # 8.8.8.8 asked with the agent `curl`.
+        if (!InternetData::Bogon::is_ip($ip)) {
+            push @pending, $ip;
+            next;
+        }
         my $key = _key($ip, $agents{$ip});
         my $hit = $self->{cache} ? $self->{cache}->get($key) : undef;
         if ($hit) {
@@ -592,15 +607,16 @@ sub lookup_batch_p {
         }
         # Already in flight with the same agent, for a lookup or another batch:
         # this batch takes that request's answer rather than sending it again.
-        if ($self->{cache} && $self->{flights}{$key}) {
-            $joined{$ip} = $self->{flights}{$key};
+        if ($self->{cache} && $self->_hidden->{flights}{$key}) {
+            $joined{$ip} = $self->_hidden->{flights}{$key};
             next;
         }
         push @pending, $ip;
     }
     # Boarded before any chunk is built, so a lookup of one of these arriving
     # meanwhile waits for this batch's answer.
-    my %boarded = map { ($_ => $self->_board(_key($_, $agents{$_}))) } @pending;
+    my %boarded = map { ($_ => $self->_board(_key($_, $agents{$_}))) }
+        grep { InternetData::Bogon::is_ip($_) } @pending;
     my @queue;
     push @queue, [splice @pending, 0, BATCH_MAX] while @pending;
 
@@ -691,7 +707,8 @@ sub _lookup_chunk_p {
             for my $ip (@$chunk) {
                 if (defined $results->{$ip} && !defined _nonconforming($LOOKUP, $results->{$ip}, [])) {
                     my $result = InternetData::Result->from_wire($results->{$ip});
-                    $self->{cache}->set(_key($ip, $agents->{$ip}), $result) if $self->{cache};
+                    $self->{cache}->set(_key($ip, $agents->{$ip}), $result)
+                        if $self->{cache} && InternetData::Bogon::is_ip($ip);
                     $answers{$ip} = $result;
                 }
                 elsif (defined $errors->{$ip} && !defined _nonconforming($BATCH_ERROR, $errors->{$ip}, [])) {
@@ -734,7 +751,7 @@ sub _stream_p {
     # would hand it to a host with no business holding it. Object storage answers
     # 400 to a presigned GET that also carries an Authorization header, so this
     # is not merely a leak - it breaks the download too.
-    my $tx = $self->{ua}->build_tx(GET => $url);
+    my $tx = $self->_hidden->{ua}->build_tx(GET => $url);
 
     # Mojo asks for gzip on every request it builds. A published file is already
     # compressed, so the only thing that would buy is a Content-Length counting
@@ -834,7 +851,7 @@ sub _short_transfer {
 # another attempt.
 sub _start_p {
     my ($self, $tx, $timeout) = @_;
-    my $ua = $self->{ua};
+    my $ua = $self->_hidden->{ua};
     my $bound = $ua->request_timeout;
     # A number, for the reason new gives: a per-call '0.0' is otherwise a timer
     # that fires at once.
@@ -906,8 +923,9 @@ sub _json_p {
 # decoded it into, as InternetData::Oauth does, since nothing else in Perl tells
 # `"7"` from `7`. No list entry or map value may be null, bar a batch entry.
 sub _nonconforming {
-    my ($shape, $value, $at) = @_;
-    my ($kind, $inner) = @$shape;
+    my ($shape, $value, $at, $no_nulls) = @_;
+    my ($kind, $inner, $marked) = @$shape;
+    $no_nulls ||= $marked;
     my $wrong = sub { 'the API answered ' . (@$at ? join('.', @$at) : 'the answer') . ' of the wrong type' };
     # A batch entry, a null one included, is judged by _lookup_chunk_p.
     return undef if $kind eq 'any';
@@ -936,7 +954,7 @@ sub _nonconforming {
     if ($kind eq 'list') {
         return $wrong->() unless ref $value eq 'ARRAY';
         for my $i (0 .. $#$value) {
-            my $w = _nonconforming($inner, $value->[$i], [@$at, $i]);
+            my $w = _nonconforming($inner, $value->[$i], [@$at, $i], $no_nulls);
             return $w if defined $w;
         }
         return undef;
@@ -944,20 +962,21 @@ sub _nonconforming {
     if ($kind eq 'map_of') {
         return $wrong->() unless ref $value eq 'HASH';
         for my $key (sort keys %$value) {
-            my $w = _nonconforming($inner, $value->{$key}, [@$at, $key]);
+            my $w = _nonconforming($inner, $value->{$key}, [@$at, $key], $no_nulls);
             return $w if defined $w;
         }
         return undef;
     }
     return $wrong->() unless ref $value eq 'HASH';
     for my $field (@$inner) {
-        my ($name, $member_shape, $required) = @$field;
+        my ($name, $member_shape, $mark) = @$field;
+        $mark //= 0;
         if (!defined $value->{$name}) {
             return 'the API answered with no ' . join('.', @$at, $name)
-                if $required && ($required != NOT_NULL || exists $value->{$name});
+                if $mark == 1 || ($no_nulls && $mark != NULLABLE && exists $value->{$name});
             next;
         }
-        my $w = _nonconforming($member_shape, $value->{$name}, [@$at, $name]);
+        my $w = _nonconforming($member_shape, $value->{$name}, [@$at, $name], $no_nulls);
         return $w if defined $w;
     }
     return undef;
@@ -992,14 +1011,14 @@ sub _is_day {
 
 sub _get_p {
     my ($self, $url, $timeout) = @_;
-    return $self->_bounded_p($self->{ua}->build_tx(GET => $url => $self->_headers), $timeout);
+    return $self->_bounded_p($self->_hidden->{ua}->build_tx(GET => $url => $self->_headers), $timeout);
 }
 
 # The one request with a body: the batch. Mojo encodes the JSON and sets the
 # content type.
 sub _post_p {
     my ($self, $url, $body, $timeout) = @_;
-    my $tx = $self->{ua}->build_tx(POST => $url => $self->_headers => json => $body);
+    my $tx = $self->_hidden->{ua}->build_tx(POST => $url => $self->_headers => json => $body);
     return $self->_bounded_p($tx, $timeout);
 }
 
@@ -1026,8 +1045,14 @@ sub _bounded_p {
     });
 }
 
+sub _hidden {
+    my ($self) = @_;
+    return $self->{hidden}->value;
+}
+
 sub _headers {
     my ($self) = @_;
+    my $api_key = $self->_hidden->{api_key};
     my %headers = (Accept => 'application/json');
     # One scheme. The v1 endpoints on this same host take `?apikey=` with a
     # different key vocabulary, so sending a v2 key that way would make it look
@@ -1035,13 +1060,13 @@ sub _headers {
     # logs. A blank key is none at all (see new): that is what an unset
     # `${{ secrets.X }}` interpolates to, and `Bearer ` is a worse answer than no
     # header.
-    $headers{Authorization} = "Bearer $self->{api_key}" if defined $self->{api_key};
+    $headers{Authorization} = "Bearer $api_key" if defined $api_key;
     return \%headers;
 }
 
 sub _url {
     my ($self, $path, %query) = @_;
-    my $url = Mojo::URL->new($self->{base_url} . $path);
+    my $url = Mojo::URL->new($self->_hidden->{base_url} . $path);
     $url->query(%query) if %query;
     return $url;
 }
@@ -1113,11 +1138,60 @@ sub _is_web_url {
     return length($url->host // '') || defined $url->port ? 1 : 0;
 }
 
+# Whether a login holds a `@`, `/`, `?` or `#` written as itself, which ends the
+# host early. What is left to name the host then holds a `@` or the `:` of the
+# password, a bracketed IPv6 address having its colons; or the `@` is left in a
+# query or a fragment, which every path the client appends would fall into. A
+# password of digits before a `/` reads as a port, and cannot be told from a path
+# holding a `@`, which works.
+sub _is_misread_login {
+    my ($base) = @_;
+    return 0 unless index($base, '@') >= 0 && $base =~ m{\Ahttps?://}i;
+    return 1 if $base =~ /[?#].*\@/s;
+    return (Mojo::URL->new($base)->host // '') =~ /\A[^\[]*[\@:]/ ? 1 : 0;
+}
+
 # Whether a base URL is a path, the empty one that `/` trims to included, which
 # only an application inside the user agent serves.
 sub _is_path {
     my ($url) = @_;
     return $url =~ m{\A(?:/(?!/)|\z)} ? 1 : 0;
+}
+
+# What a dump of the client must not show: the API key, the base URL with any
+# login in it, and the user agent, whose connections hold each request under way
+# with its Authorization header. They are held in a closure, which Data::Dumper
+# writes as `sub { "DUMMY" }`, or as its source with Deparse on, and never as its
+# value. Threads and Clone copy a closure as it is; Storable, which cannot, takes
+# what it holds and closes over it again.
+package    # not for CPAN's index
+    InternetData::Hidden {
+
+    sub new {
+        my ($class, $value) = @_;
+        return bless { read => _close_over($value) }, $class;
+    }
+
+    sub _close_over {
+        my ($value) = @_;
+        return sub { $value };
+    }
+
+    sub value {
+        my ($self) = @_;
+        return $self->{read}->();
+    }
+
+    sub STORABLE_freeze {
+        my ($self) = @_;
+        return ('', [$self->value]);
+    }
+
+    sub STORABLE_thaw {
+        my ($self, undef, undef, $held) = @_;
+        $self->{read} = _close_over($held->[0]);
+        return;
+    }
 }
 
 1;
@@ -1175,6 +1249,13 @@ calls both answer. L</oauth> signs in at the apex, C<https://internetdata.io>.
 It is an C<http>, C<https> or C<http+unix> URL, and anything else croaks here, a
 host name without its scheme included. A path, C</> included, is taken only where
 an application serves it: C<ua>'s own, or a L<Mojolicious::Lite> one.
+
+A user and password in it are sent as Basic authentication where no API key is,
+and are left out of L<InternetData::Oauth/authorization_url($client_id, $redirect_uri, $code_challenge, %options)>
+and of a dump of the client. Percent-encode a C<@>, C</>, C<?> or C<#> in them.
+Written as itself it ends the host early, and C<new> croaks on what is left,
+except where the digits before a C</> read as a port, or a login with no colon as
+the host: such a URL cannot be told from one whose path holds a C<@>.
 
 =item cache_size
 
@@ -1241,10 +1322,12 @@ turns it off. A bogon never raises either.
     }
 
 C<$ip> is an IPv4 or IPv6 address, as a string or an object that prints as one.
-C<undef>, an empty string or any other reference croaks, and so does such a
-reference in C<lookup_batch>'s list. Any other text that is no address is refused
-before it is sent, as a C<bad_request> naming C<lookup_asn> and
-C<lookup_domain>.
+C<undef> or any other reference croaks, and so does such a reference in
+C<lookup_batch>'s list. Text that is no IPv4 or IPv6 address, the empty string
+included, dies with a C<bad_request> L<InternetData::Error> that has no status,
+and nothing is sent. The message names C<lookup_asn> and C<lookup_domain> and
+never holds the text, which a visitor may have written. A zone, as in
+C<fe80::1%eth0>, is taken on an IPv6 address.
 
 C<user_agent> is the C<User-Agent> header of the request you are deciding on:
 

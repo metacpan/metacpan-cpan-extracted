@@ -1223,6 +1223,14 @@ sub TEST_THE_KITCHEN_SINK : Tests {
             'gsl_sf_eta_e( 20,$r)'	=> 0.9999990466115815221,
         };
 
+    if ($^O eq 'MSWin32') {
+        # GSL 2.9 uses sin() of the C library, which on Windows is less exact
+        # for large arguments than the error estimate of GSL allows for.
+        # The limit also has room for GSL 2.8, which is less exact here.
+        my %large = map { ("gsl_sf_Ci($_)" => [ delete $results->{"gsl_sf_Ci_e($_,\$r)"}, 1e-16 ]) }
+            qw/4294967296.0 1099511627776.0/;
+        verify(\%large, 'Math::GSL::SF');
+    }
     verify_results($results, 'Math::GSL::SF');
 }
 

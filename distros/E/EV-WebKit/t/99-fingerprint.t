@@ -625,8 +625,7 @@ for my $name (EV::WebKit::Fingerprint::profiles()) {
 # Together they croaked, because the raw hashref was handed to curl_target and
 # looked up its stringified address.
 SKIP: {
-    skip 'Proxy::Impersonate not installed', 3
-        unless eval { require Proxy::Impersonate; 1 };
+    skip TWK::PROXY_NEEDS, 3 unless TWK::have_proxy();
     my $h = eval {
         EV::WebKit->new(window => [100,80], ephemeral => 1, timeout => 5,
                         fingerprint => { profile => 'windows-chrome', hardwareConcurrency => 4 },

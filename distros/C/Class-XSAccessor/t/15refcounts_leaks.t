@@ -1,7 +1,7 @@
 use strict;
 use warnings;
 
-use Test::More tests => 31;
+use Test::More tests => 39;
 use Scalar::Util ();
 use Class::XSAccessor ();
 use Class::XSAccessor::Array ();
@@ -214,4 +214,63 @@ use Class::XSAccessor::Array ();
     is($TrackedVal::LIVE, 1, 'constructor: TrackedVal alive');
   }
   is($TrackedVal::LIVE, 0, 'constructor: TrackedVal destroyed when object leaves scope');
+}
+
+# 8. Tied container croaks in store paths must not leak PVLV / tied object
+{
+  my $tied_destroyed = 0;
+
+  {
+    package LeakDieStoreTieH;
+    sub TIEHASH { bless { d => {} }, $_[0] }
+    sub FETCH   { $_[0]{d}{$_[1]} }
+    sub STORE   { die "boom_h\n" }
+    sub DESTROY { $tied_destroyed++ }
+
+    package LeakDieStoreTieA;
+    sub TIEARRAY { bless { d => [] }, $_[0] }
+    sub FETCH    { $_[0]{d}[$_[1]] }
+    sub STORE    { die "boom_a\n" }
+    sub DESTROY  { $tied_destroyed++ }
+
+    package LeakDieStoreObjH;
+    Class::XSAccessor->import(
+      setters => {
+        set_n => 'k',
+        set_w => { key => 'k', weak_ref => 1 },
+      },
+    );
+
+    package LeakDieStoreObjA;
+    Class::XSAccessor::Array->import(
+      setters => {
+        set_n => 0,
+        set_w => { index => 0, weak_ref => 1 },
+      },
+    );
+  }
+
+  for my $m (qw(set_n set_w)) {
+    $tied_destroyed = 0;
+    {
+      my %th;
+      tie %th, 'LeakDieStoreTieH';
+      my $oh = bless \%th, 'LeakDieStoreObjH';
+      eval { $oh->$m({ a => 1 }) };
+      like($@, qr/boom_h/, "hash $m croaks from tied STORE");
+    }
+    is($tied_destroyed, 1, "hash $m does not leak tied hash on croak");
+  }
+
+  for my $m (qw(set_n set_w)) {
+    $tied_destroyed = 0;
+    {
+      my @ta;
+      tie @ta, 'LeakDieStoreTieA';
+      my $oa = bless \@ta, 'LeakDieStoreObjA';
+      eval { $oa->$m([ 1 ]) };
+      like($@, qr/boom_a/, "array $m croaks from tied STORE");
+    }
+    is($tied_destroyed, 1, "array $m does not leak tied array on croak");
+  }
 }

@@ -29,7 +29,7 @@ optional_features:
 provides:
   Test2::Tools::FastCheck:
     file: lib/Test2/Tools/FastCheck.pm
-    version: v0.0.2
+    version: v0.0.4
   Test2::Tools::FastCheck::API:
     file: lib/Test2/Tools/FastCheck/API.pm
   Test2::Tools::FastCheck::Arbitrary:
@@ -190,7 +190,7 @@ resources:
   bugtracker: https://github.com/kfly8/Test2-Tools-FastCheck/issues
   homepage: https://fastcheck.kobaken.co/
   repository: https://github.com/kfly8/Test2-Tools-FastCheck.git
-version: v0.0.2
+version: v0.0.4
 x_authority: cpan:KFLY
 x_contributors:
   - 'github-actions[bot] <41898282+github-actions[bot]@users.noreply.github.com>'

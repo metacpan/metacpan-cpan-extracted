@@ -1,0 +1,66 @@
+{
+   "abstract" : "A list of gates a log line goes down to be a match, each type a module that can be dropped in.",
+   "author" : [
+      "Zane C. Bowers-Hadley <vvelox@vvelox.net>"
+   ],
+   "dynamic_config" : 1,
+   "generated_by" : "ExtUtils::MakeMaker version 7.76, CPAN::Meta::Converter version 2.150010",
+   "license" : [
+      "gpl_2"
+   ],
+   "meta-spec" : {
+      "url" : "http://search.cpan.org/perldoc?CPAN::Meta::Spec",
+      "version" : 2
+   },
+   "name" : "Log-Gate",
+   "no_index" : {
+      "directory" : [
+         "t",
+         "inc"
+      ]
+   },
+   "prereqs" : {
+      "build" : {
+         "requires" : {
+            "ExtUtils::MakeMaker" : "0"
+         }
+      },
+      "configure" : {
+         "requires" : {
+            "ExtUtils::MakeMaker" : "0"
+         }
+      },
+      "runtime" : {
+         "requires" : {
+            "File::ShareDir" : "0",
+            "JSON::MaybeXS" : "0",
+            "Log::Munger" : "0",
+            "Log::Parser" : "0",
+            "Net::Patricia" : "0",
+            "Path::Tiny" : "0",
+            "Ref::Util" : "0",
+            "Regexp::IPv4" : "0",
+            "Regexp::IPv6" : "0",
+            "perl" : "5.040"
+         }
+      },
+      "test" : {
+         "requires" : {
+            "Test::More" : "0"
+         }
+      }
+   },
+   "release_status" : "stable",
+   "resources" : {
+      "bugtracker" : {
+         "web" : "https://github.com/LilithSec/Log-Gate/issues"
+      },
+      "repository" : {
+         "type" : "git",
+         "url" : "https://github.com/LilithSec/Log-Gate.git",
+         "web" : "https://github.com/LilithSec/Log-Gate"
+      }
+   },
+   "version" : "v0.0.1",
+   "x_serialization_backend" : "JSON::PP version 4.16"
+}

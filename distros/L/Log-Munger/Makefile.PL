@@ -12,7 +12,8 @@ my %WriteMakefileArgs = (
 	VERSION_FROM       => 'lib/Log/Munger.pm',
 	ABSTRACT_FROM      => 'lib/Log/Munger.pm',
 	LICENSE            => 'lgpl_3_0',
-	MIN_PERL_VERSION   => '5.006',
+	# the modules get by with 5.10, but the (?^:...) in base.yaml needs 5.14
+	MIN_PERL_VERSION   => '5.014',
 	EXE_FILES          => ['src_bin/log_munger'],
 	CONFIGURE_REQUIRES => {
 		'ExtUtils::MakeMaker'     => '0',

@@ -3,8 +3,7 @@ use Test::More;
 use lib 't/lib'; use TWK; TWK::skip_unless_available();
 use EV; use EV::WebKit;
 use IO::Socket::INET;
-plan skip_all => 'on_request needs Proxy::Impersonate 0.01 (the hook it relies on)'
-    unless eval { require Proxy::Impersonate; Proxy::Impersonate->VERSION('0.01'); 1 };
+plan skip_all => TWK::PROXY_NEEDS unless TWK::have_proxy();
 
 # on_request: request interception through the in-process proxy.
 #

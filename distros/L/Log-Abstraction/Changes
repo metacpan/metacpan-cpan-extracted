@@ -1,5 +1,15 @@
 Revision history for Log-Abstraction
 
+0.44	Fri Dec 25 07:20:01 PM EST 2026
+	[ Enhancements ]
+	- The sendmail backend can DKIM-sign its emails.  Give the sendmail
+	  hash a dkim hash with domain, selector and keyfile.  Mail::DKIM is
+	  recommended, not required; if it is missing, the key cannot be read
+	  or signing fails, a warning is made and the message goes out
+	  unsigned.
+	[ Tests ]
+	- New t/sendmail_dkim.t.
+
 0.43	Tue Dec 15 11:07:20 AM EST 2026
 	[ Enhancements ]
 	- The minimum Perl is now 5.16 (was 5.26).

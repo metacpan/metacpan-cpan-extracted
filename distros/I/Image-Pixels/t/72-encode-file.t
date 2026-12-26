@@ -214,13 +214,24 @@ SKIP: {
 
 SKIP: {
     skip 'a file has no such leaves here', 2 if $^O eq 'MSWin32';
-    my $was = umask 027;
-    encode_file("$dir/m.png", $small);
-    is(sprintf('%04o', (stat "$dir/m.png")[2] & 07777), '0640', 'a file is made with every leave to read and write that the mask of the process allows: 0640 under 027');
-    umask 0;
-    encode_file("$dir/n.png", $small);
-    is(sprintf('%04o', (stat "$dir/n.png")[2] & 07777), '0666', 'and 0666 under none');
-    umask $was;
+    # What the mask allows is asked of the system, by a file perl makes
+    # beside the picture with every leave to read and write. That is 0640
+    # under 027 and 0666 under none where the mask is all there is. Where
+    # a directory gives its own leaves to what is made in it, the mask is
+    # passed over, and the two files have those leaves.
+    my $leaves = sub {
+        my ($mask, $name) = @_;
+        my $was = umask $mask;
+        sysopen my $asked, "$dir/$name.asked", O_WRONLY | O_CREAT | O_EXCL, 0666 or die "cannot make $dir/$name.asked: $!";
+        close $asked;
+        encode_file("$dir/$name", $small);
+        umask $was;
+        return map { sprintf '%04o', (stat "$dir/$_")[2] & 07777 } $name, "$name.asked";
+    };
+    my ($written, $allowed) = $leaves->(027, 'm.png');
+    is($written, $allowed, "a file is made with every leave to read and write that the mask of the process allows: $allowed under 027");
+    ($written, $allowed) = $leaves->(0, 'n.png');
+    is($written, $allowed, "and $allowed under none");
 }
 
 # ---- a path, however it is held --------------------------------------------------

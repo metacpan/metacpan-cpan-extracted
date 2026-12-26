@@ -449,6 +449,8 @@ tie %__gsl_multiroot_fdfsolver_hybridsj_hash,"Math::GSL::Multiroots::gsl_multiro
 $gsl_multiroot_fdfsolver_hybridsj= \%__gsl_multiroot_fdfsolver_hybridsj_hash;
 bless $gsl_multiroot_fdfsolver_hybridsj, Math::GSL::Multiroots::gsl_multiroot_fdfsolver_type;
 
+use Math::GSL::DLL;
+
 @EXPORT_OK = qw/
                gsl_multiroot_fdjacobian
                gsl_multiroot_fsolver_alloc

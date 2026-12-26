@@ -19,6 +19,15 @@ my $depends = Log::Munger::RulesTemplateOrder->depends_for_rules_hash( 'rules' =
 is_deeply( $depends->{'C'}, [ 'A', 'D' ], 'depends: C references A then D' );
 is_deeply( $depends->{'D'}, ['B'],        'depends: D references B' );
 
+# the whitespace and the chomp flags are both optional to Template
+is_deeply(
+	Log::Munger::RulesTemplateOrder->depends_for_rules_hash(
+		'rules' => { 'vars_templated' => { 'X' => '[%A%][%- B -%][%  C%][% D+%]' } }
+	)->{'X'},
+	[ 'A', 'B', 'C', 'D' ],
+	'depends: every spelling of a reference is found'
+);
+
 #
 # order_for_rules_hash: a templated var must be scheduled after everything it
 # depends on. C depends on D, so D must come before C. Plain vars (already

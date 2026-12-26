@@ -37,7 +37,6 @@
          "requires" : {
             "Alien::Build" : "2.40",
             "Alien::Build::MM" : "2.40",
-            "ExtUtils::CBuilder" : "0",
             "ExtUtils::MakeMaker" : "6.64"
          }
       },
@@ -58,7 +57,7 @@
    "provides" : {
       "Alien::TDLib" : {
          "file" : "lib/Alien/TDLib.pm",
-         "version" : "0.02"
+         "version" : "0.03"
       }
    },
    "release_status" : "stable",
@@ -72,7 +71,7 @@
          "web" : "https://github.com/vividsnow/perl5-alien-tdlib"
       }
    },
-   "version" : "0.02",
+   "version" : "0.03",
    "x_alienfile" : {
       "generated_by" : "Alien::Build::MM version 2.88",
       "requires" : {

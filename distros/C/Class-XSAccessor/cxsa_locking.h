@@ -16,33 +16,14 @@
 #endif
 
 #ifdef USE_ITHREADS
-typedef struct {
-  perl_mutex mutex;
-  perl_cond cond;
-  unsigned int locks;
-} cxsa_global_lock;
+typedef perl_mutex cxsa_global_lock;
 
 extern cxsa_global_lock CXSAccessor_lock;
 
-void _init_cxsa_lock(pTHX_ cxsa_global_lock* theLock);
+void cxsa_init_lock_once(pTHX);
 
-#define CXSA_ACQUIRE_GLOBAL_LOCK(theLock)       \
-STMT_START {                                    \
-  MUTEX_LOCK(&(theLock).mutex);                 \
-  while ((theLock).locks != 0) {                \
-    COND_WAIT(&(theLock).cond, &(theLock).mutex); \
-  }                                             \
-  (theLock).locks = 1;                          \
-  MUTEX_UNLOCK(&(theLock).mutex);               \
-} STMT_END
-
-#define CXSA_RELEASE_GLOBAL_LOCK(theLock)       \
-STMT_START {                                    \
-  MUTEX_LOCK(&(theLock).mutex);                 \
-  (theLock).locks = 0;                          \
-  COND_SIGNAL(&(theLock).cond);                 \
-  MUTEX_UNLOCK(&(theLock).mutex);               \
-} STMT_END
+#define CXSA_ACQUIRE_GLOBAL_LOCK(theLock) MUTEX_LOCK(&(theLock))
+#define CXSA_RELEASE_GLOBAL_LOCK(theLock) MUTEX_UNLOCK(&(theLock))
 
 #endif /* USE_ITHREADS */
 

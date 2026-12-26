@@ -65,7 +65,8 @@ sub _entry ($arb, $value, $cloned_mrng) {
 
 # Appends the entries following the last one
 sub _complete ($self, $entries, $mrng, $bias_factor) {
-    while (defined(my $next_arb = $self->{chainer}->($entries->[-1]{value}))) {
+    # $_[0] is an alias, hence the variable: the history has to stay as it is
+    while (defined(my $next_arb = $self->{chainer}->(my $argument = $entries->[-1]{value}))) {
         my $cloned_mrng = $mrng->clone;
         push @$entries, _entry($next_arb, $next_arb->generate($mrng, $bias_factor), $cloned_mrng);
     }

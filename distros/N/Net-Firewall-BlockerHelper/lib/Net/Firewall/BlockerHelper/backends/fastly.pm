@@ -13,11 +13,11 @@ Net::Firewall::BlockerHelper::backends::fastly - Fastly Edge ACL backend for Net
 
 =head1 VERSION
 
-Version 0.2.0
+Version 0.2.1
 
 =cut
 
-our $VERSION = '0.2.0';
+our $VERSION = '0.2.1';
 
 =head1 SYNOPSIS
 
@@ -1068,6 +1068,8 @@ sub flush {
 				$self->{errorString} = 'flush failed removing the entry for "' . $item . '"... ' . $@;
 				$self->warn;
 			};
+			# dropped as it goes, so a flush failing part way through can be run again
+			delete( $self->{banned}{$item} );
 		}
 	} ## end foreach my $item ( sort( keys( %{ $self->{banned...})))
 
@@ -1086,6 +1088,8 @@ sub flush {
 				$self->{errorString} = 'flush failed removing the entry for "' . $item . '"... ' . $@;
 				$self->warn;
 			};
+			# dropped as it goes, so a flush failing part way through can be run again
+			delete( $self->{banned_cidr}{$item} );
 		}
 	} ## end foreach my $item ( sort( keys( %{ $self->{banned_cidr...})))
 
