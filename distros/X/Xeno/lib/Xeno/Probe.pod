@@ -1,0 +1,258 @@
+=pod
+
+=encoding utf-8
+
+=head1 NAME
+
+Xeno::Probe - Read-only host and sysroot package detection (pkg-config, CMake, Alien, headers/libs, binaries)
+
+=head1 SYNOPSIS
+
+    use v5.40;
+    use Xeno::Probe;
+
+    my $probe = Xeno::Probe->new( target_abi => Xeno::ABI->host_abi );
+
+    if ( my $r = $probe->probe('zlib@^1.3') ) {
+        say "Found zlib " . $r->version . " via " . $r->provider;
+        say $r->cflags_string;
+        say $r->libs_string;
+    }
+
+    # Or probe a specific mechanism directly
+    my $pc  = $probe->probe_pkgconfig('libssl');
+    my $cm  = $probe->probe_cmake('fmt');
+    my $bin = $probe->probe_binary('ninja');
+
+=head1 DESCRIPTION
+
+C<Xeno::Probe> checks what's already installed on your machine (or inside a cross-compilation C<sysroot>) without
+modifying anything. It knows how to parse C<.pc> files directly in Perl (no C<pkg-config> binary required), find
+C<*Config.cmake> / C<*ConfigVersion.cmake> packages (with an optional C<cmake --find-package> fallback), inspect
+installed C<Alien::*> modules, locate executables on C<PATH>, and scan raw header/library directories across Linux
+multiarch, Homebrew, BSD X11, Termux, MinGW, and Windows layouts.
+
+When C<target_abi> is a cross target without a C<sysroot>, probes return C<undef> right away so host libraries never
+leak into a cross build.
+
+=head1 METHODS
+
+=head2 C<new( %params )>
+
+    my $probe = Xeno::Probe->new(
+        target_abi        => $target_abi,
+        host_abi          => $host_abi,
+        pkgconfig_dirs    => ['/custom/lib/pkgconfig'],
+        run_version_probe => false,
+    );
+
+Creates a probe instance. All parameters are optional.
+
+Expected parameters:
+
+=over
+
+=item C<target_abi> - Optional target L<Xeno::ABI>. Defaults to C<host_abi>.
+
+=item C<host_abi> - Optional host L<Xeno::ABI>. Defaults to C<< Xeno::ABI->host_abi >>.
+
+=item C<pkgconfig_dirs> - Optional arrayref overriding the default C<.pc> search directories.
+
+=item C<cmake_dirs> - Optional arrayref overriding the default CMake package search directories.
+
+=item C<include_dirs> - Optional arrayref overriding the default header search directories.
+
+=item C<lib_dirs> - Optional arrayref overriding the default library search directories.
+
+=item C<bin_dirs> - Optional arrayref overriding the default executable search directories.
+
+=item C<run_version_probe> - Optional boolean or coderef C<< ($exe) -> $version >> controlling whether
+C<probe_binary()> executes C<< <exe> --version >> to discover versions. Defaults to true.
+
+=back
+
+=head2 C<target_abi()>
+
+    my $abi = $probe->target_abi;
+
+Read-only accessor returning the target L<Xeno::ABI>. Takes no parameters.
+
+=head2 C<host_abi()>
+
+    my $abi = $probe->host_abi;
+
+Read-only accessor returning the host L<Xeno::ABI>. Takes no parameters.
+
+=head2 C<parse_pc_file( $pc_path, %opts )>
+
+    my $data = $probe->parse_pc_file( '/usr/lib/pkgconfig/zlib.pc', static => true );
+
+Pure-Perl parser for C<pkg-config> C<.pc> files. Handles line continuations, C<${var}> expansion (including
+C<pcfiledir>), C<$$> escaping, sysroot path prefixing, C<-I>/C<-isystem>/C<-D>/C<-L>/C<-l>/C<-framework> splitting, and
+C<Requires> (plus C<Libs.private> and C<Requires.private> when C<static> is true). Returns a hashref of parsed fields.
+
+Expected parameters:
+
+=over
+
+=item C<$pc_path> - Required path string to an existing C<.pc> file.
+
+=item C<sysroot> - Optional sysroot path overriding C<< $target_abi->sysroot >>.
+
+=item C<static> - Optional boolean pulling in C<Libs.private> and C<Requires.private>. Defaults to false.
+
+=back
+
+=head2 C<probe_pkgconfig( $name, %opts )>
+
+    my $receipt = $probe->probe_pkgconfig('libcurl');
+
+Searches C<.pc> directories for C<$name> (appending C<.pc> if needed), recursively follows C<Requires> dependencies
+(checking their version constraints), discovers matching shared/static archive files, and returns a system
+L<Xeno::Receipt> (or C<undef> if not found or a required version doesn't match).
+
+Expected parameters:
+
+=over
+
+=item C<$name> - Required C<pkg-config> module name string.
+
+=item C<static> - Optional boolean; defaults to C<< $target_abi->is_static >>.
+
+=item C<receipt_name> - Optional package name recorded on the returned receipt. Defaults to C<$name>.
+
+=back
+
+=head2 C<probe_cmake( $name, %opts )>
+
+    my $receipt = $probe->probe_cmake('fmt');
+
+Searches CMake config directories for C<< <name>Config.cmake >> / C<< <name>-config.cmake >> (case-insensitive) and
+extracts C<PACKAGE_VERSION> from any sibling version file. When no custom C<cmake_dirs> are set, the target is the host
+without a sysroot, and no version constraint is present, it can also fall back to C<cmake --find-package>. Returns a
+system L<Xeno::Receipt> or C<undef>.
+
+Expected parameters:
+
+=over
+
+=item C<$name> - Required CMake package name string.
+
+=item C<receipt_name> - Optional name stored on the returned receipt. Defaults to C<$name>.
+
+=item C<use_cmake_cli> - Optional boolean controlling the C<cmake --find-package> fallback. Defaults to true.
+
+=item C<has_version> - Optional boolean; when true, skips the CLI fallback.
+
+=item C<language> - Optional language string passed to C<-DLANGUAGE=...> for the CLI fallback. Defaults to C<'CXX'>.
+
+=back
+
+=head2 C<probe_alien( $name, %opts )>
+
+    my $receipt = $probe->probe_alien('SDL3');
+
+Host-only probe that checks whether an C<Alien::$name> module (or ucfirst variant) is already loadable and exposes
+C<cflags> and C<libs>. Returns a system L<Xeno::Receipt> or C<undef>.
+
+Expected parameters:
+
+=over
+
+=item C<$name> - Required short name or full C<Alien::*> module name.
+
+=item C<static> - Optional boolean preferring C<cflags_static> / C<libs_static> when available.
+
+=item C<receipt_name> - Optional name recorded on the returned receipt. Defaults to C<$name>.
+
+=back
+
+=head2 C<probe_binary( $name, %opts )>
+
+    my $receipt = $probe->probe_binary('cmake');
+
+Searches C<PATH> (or sysroot bin dirs / Termux prefix) for executable C<$name> (honoring C<PATHEXT> on
+Windows/Cygwin/MSYS) and optionally runs C<--version> to grab a version string. Returns a C<binary> system
+L<Xeno::Receipt> or C<undef>.
+
+Expected parameters:
+
+=over
+
+=item C<$name> - Required executable name string.
+
+=item C<version> - Optional explicit version string skipping the C<--version> probe.
+
+=item C<receipt_name> - Optional name recorded on the returned receipt. Defaults to C<$name>.
+
+=back
+
+=head2 C<probe_system( $name, %opts )>
+
+    my $receipt = $probe->probe_system(
+        'zlib',
+        includes => ['zlib.h'],
+        links    => ['z'],
+    );
+
+Directly checks whether every listed header exists in the include search paths and whether matching shared or static
+library files exist in the library search paths. Returns C<undef> if neither C<includes> nor C<links> is given, or if
+anything is missing.
+
+Expected parameters:
+
+=over
+
+=item C<$name> - Required package name string.
+
+=item C<includes> - Optional header path string or arrayref of headers that must all exist.
+
+=item C<links> - Optional library name string or arrayref of libraries to locate.
+
+=item C<version> - Optional version string recorded on the returned receipt.
+
+=item C<receipt_name> - Optional name recorded on the returned receipt. Defaults to C<$name>.
+
+=back
+
+=head2 C<probe( $spec_or_str, %opts )>
+
+    my $receipt = $probe->probe('pkgconfig::libpng@^1.6');
+    my $ninja   = $probe->probe( 'ninja', kind => 'binary' );
+
+Main entry point that runs the appropriate probe(s) and verifies the result against the spec's version constraint,
+static-library availability, and options. When C<$spec_or_str> has an explicit provider prefix (C<pkgconfig::>,
+C<cmake::>, C<alien::>, or C<system::>), only that probe runs; otherwise binaries try C<probe_binary()> and libraries
+try C<probe_pkgconfig()>, C<probe_cmake()>, and C<probe_system()> in order.
+
+Expected parameters:
+
+=over
+
+=item C<$spec_or_str> - Required package spec string or L<Xeno::Spec>.
+
+=item C<kind> - Optional package kind string (C<'binary'>/C<'toolchain'> switch to binary probing). Defaults to
+C<'library'>.
+
+=item C<includes>, C<links> - Optional hints forwarded to C<probe_system()>.
+
+=item C<allow_unverified_options> - Optional boolean allowing non-C<shared>/C<system> spec options to pass even when
+system probing can't verify them. Defaults to true when an explicit provider prefix is given, false otherwise.
+
+=back
+
+=head1 SEE ALSO
+
+L<Xeno>, L<Xeno::Resolver>, L<Xeno::Receipt>, L<Xeno::ABI>, L<Xeno::Provider::Alien>
+
+=head1 AUTHOR
+
+Sanko Robinson - L<https://github.com/sanko>
+
+=head1 COPYRIGHT
+
+Copyright (C) 2026 by Sanko Robinson.
+
+This library is free software; you can redistribute it and/or modify it under the terms of the Artistic License 2.0.
+
+=cut

@@ -1,0 +1,53 @@
+=pod
+
+=encoding utf-8
+
+=head1 NAME
+
+Xeno::Provider::Pacman - Arch Linux and MSYS2 Pacman package provider
+
+=head1 SYNOPSIS
+
+    use v5.40;
+    use Xeno::Provider::Pacman;
+
+    my $pm   = Xeno::Provider::Pacman->new;
+    my $info = $pm->info('mingw-w64-x86_64-SDL3');
+    my $r    = $pm->install('zlib');
+
+=head1 DESCRIPTION
+
+Adapter for C<pacman> (C<pacman::>) on C<linux> and C<windows> (MSYS2). Inherits C<info()>, C<install()>, and
+constructor parameters from L<Xeno::Provider::System>. Checks local installs via C<pacman -Q E<lt>nameE<gt>> first,
+falls back to sync repositories via C<pacman -Si E<lt>nameE<gt>>, and installs with C<pacman -S --noconfirm
+E<lt>nameE<gt>>.
+
+=head1 METHODS
+
+=head2 C<id()>
+
+Returns C<'pacman'>. Takes no parameters.
+
+=head2 C<supported_oses()>
+
+Returns C<('linux', 'windows')>. Takes no parameters.
+
+=head2 C<available()>
+
+Returns true if on a supported OS and C<pacman> is found on C<PATH>. Takes no parameters.
+
+=head1 SEE ALSO
+
+L<Xeno::Provider::System>, L<Xeno::Provider>
+
+=head1 AUTHOR
+
+Sanko Robinson - L<https://github.com/sanko>
+
+=head1 COPYRIGHT
+
+Copyright (C) 2026 by Sanko Robinson.
+
+This library is free software; you can redistribute it and/or modify it under the terms of the Artistic License 2.0.
+
+=cut

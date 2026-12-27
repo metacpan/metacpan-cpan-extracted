@@ -1,6 +1,7 @@
 use strict;
 use warnings;
 
+use File::Temp;
 use Test::More;
 use Text::VCardFast;
 
@@ -20,8 +21,12 @@ my %opts = (
 for my $name (sort keys %opts) {
   my $code = "use Text::VCardFast; "
            . "Text::VCardFast::vcard2hash(qq{$card}, $opts{$name}); exit 0";
-  system($^X, (map { "-I$_" } @INC), '-e', $code);
-  is($? & 127, 0, "$name: no crash");
+  # (a file, not -e: Windows would split the code at its quotes)
+  my $script = File::Temp->new;
+  print $script $code;
+  close $script;
+  system($^X, (map { "-I$_" } @INC), $script->filename);
+  is($?, 0, "$name: no crash");
 }
 
 # a sparse list still uses the entries that are there

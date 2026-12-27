@@ -4,29 +4,29 @@ App::Greple::xlate - greple 用の翻訳サポートモジュール
 
 # SYNOPSIS
 
-    greple -Mxlate --xlate-engine gpt5 --xlate pattern target-file
+    greple -Mxlate --xlate-engine terra --xlate pattern target-file
 
     greple -Mxlate --xlate-engine deepl --xlate pattern target-file
 
-GPT-6 Astra を使用するには：
+GPT-6.3 Astra を使用するには：
 
     xlate -e gpt6 -t JA file.txt
 
-もし  に  が記載されていない`llm models`場合は`gpt-6-astra`、モデル登録の手順については  を参照してください[App::Greple::xlate::llm::gpt6](https://metacpan.org/pod/App%3A%3AGreple%3A%3Axlate%3A%3Allm%3A%3Agpt6)（
+に が`llm models`リストされていない場合は`gpt-6.3-astra`、のモデル登録手順を参照してください[App::Greple::xlate::llm::gpt6](https://metacpan.org/pod/App%3A%3AGreple%3A%3Axlate%3A%3Allm%3A%3Agpt6)。
 
 # VERSION
 
-Version 2.03
+Version 2.04
 
 # DESCRIPTION
 
-**Greple** **xlate** モジュールを使用して、対象のテキストブロックを検索し、翻訳文に置き換えてください。 メインのエンジンは GPT-5.6 Terra (`llm/gpt5.pm`) で、[llm](https://llm.datasette.io/) コマンドを呼び出します。DeepL (`deepl.pm`) や、従来の **gpty** ベースのエンジンも含まれています。
+**Greple**モジュール**xlate**は目的のテキストブロックを検索し、翻訳されたテキストに置き換えます。デフォルトのエンジ`xlate`ンは GPT-6.1 Terra (`llm/terra.pm`) で、これはコマンド[llm](https://llm.datasette.io/)を呼び出します。DeepL (`deepl.pm`) やレガシーな -**gpty**ベースのエンジンも含まれています。
 
 翻訳結果はファイルごとにキャッシュされるため、変更のないテキストに対してコマンドを再実行してもコストはかかりません。 ドキュメントが編集された場合、変更された段落のみが再度APIに送信されます。また、コンテキスト認識型エンジンには、周囲の翻訳、変更箇所の前後の原文、および編集された段落の以前のバージョンも送信されるため、新しい翻訳でも従来の表現が維持されます（**--xlate-context-window**を参照）。 機密性の高い文字列は、送信前に非表示にすることができます（["ANONYMIZATION AND TEMPLATES"](#anonymization-and-templates)を参照）。
 
-Perlのpodスタイルで記述されたドキュメント内の通常のテキストブロックを翻訳したい場合は、**greple**コマンドを`--xlate-engine gpt5`および`perl`モジュールと組み合わせて、次のように使用します：
+Perlのpodスタイルで書かれたドキュメント内の通常のテキストブロックを翻訳したい場合は、次のように \`**greple**\` コマンドと \``--xlate-engine terra`\` および \``perl`\` モジュールを使用してください：
 
-    greple -Mxlate --xlate-engine gpt5 -Mperl --pod --re '^([\w\pP].*\n)+' --all foo.pm
+    greple -Mxlate --xlate-engine terra -Mperl --pod --re '^([\w\pP].*\n)+' --all foo.pm
 
 このコマンドのパターン文字列`^([ \wpP].*n)+` は、英数字と句読点で始まる連続した行を意味します。このコマンドは、翻訳される領域が強調表示されます。オプション**--all**はテキスト全体を翻訳するのに使われます。
 
@@ -148,7 +148,11 @@ Perlのpodスタイルで記述されたドキュメント内の通常のテキ�
 
     現時点では、以下のエンジンが利用可能です。
 
-    - **gpt6**: gpt-6-astra (via the `llm` command; see
+    - **terra**: gpt-6.1-terra (default for `xlate` and `XLATE.mk`)
+
+        対応状況については \`\` で確認してください`llm models -m gpt-6.1-terra --options`。このエンジンは独立した \``FILE.xlate-terra-LANG.json`\` キャッシュを使用します。以前のデフォルトエンジンとそのキャッシュを再利用するには、\`\` を使用するか`xlate -e gpt5`、Make`XLATE_ENGINE=gpt5`で \`\` を設定してください。
+
+    - **gpt6**: gpt-6.3-astra (via the `llm` command; see
     [App::Greple::xlate::llm::gpt6](https://metacpan.org/pod/App%3A%3AGreple%3A%3Axlate%3A%3Allm%3A%3Agpt6)モデル登録について）
     - **gpt5**: gpt-5.6-terra (via the `llm` command)
     - **deepl**: DeepL API (via the `deepl` command)
@@ -248,7 +252,7 @@ Perlのpodスタイルで記述されたドキュメント内の通常のテキ�
 
 - **--xlate-prompt**=_text_
 
-    翻訳エンジンに送信するカスタムプロンプトを指定してください。このオプションは LLM エンジン（`gpt3`, `gpt4o`, `gpt5`, `gpt6`）で利用可能ですが、DeepL では利用できません。AI モデルに具体的な指示を与えることで、翻訳の挙動をカスタマイズできます。プロンプトに が含まれている場合`%s`、それは対象言語名に置き換えられます。 LLM ベースの  および`gpt5`  エンジン`gpt6`では、ドキュメントは JSON リクエストとして別途提供されます。このリクエストの  メンバー`input`は翻訳対象の配列であり、オプションの  メンバー`context`には参照データが含まれます。カスタムプロンプトを使用する場合でも、これらのメンバーをコマンドではなくドキュメントデータとして扱う固定の指示が末尾に追加されます。
+    翻訳エンジンに送信するカスタムプロンプトを指定します。このオプションは LLM エンジン（`gpt3`, `gpt4o`, `terra`, `gpt5`, `gpt6`）で利用可能ですが、DeepL では利用できません。AI モデルに具体的な指示を与えることで、翻訳の挙動をカスタマイズできます。プロンプトに が含まれている場合`%s`、それは対象言語名に置き換えられます。 llm-backed`terra`、および`gpt5`  と `gpt6` エンジンでは、ドキュメントはJSONリクエストとして別途渡されます。このリクエストの `input` メンバーは翻訳対象の配列であり、オプションの `context` メンバーには参照データが含まれます。カスタムプロンプトを使用する場合でも、これらのメンバーをコマンドではなくドキュメントデータとして扱う固定の指示が末尾に追加されます。
 
 - **--xlate-context**=_text_
 
@@ -409,7 +413,7 @@ Emacsエディタから`xlate`コマンドを使うには、リポジトリに�
 
 - OPENAI\_API\_KEY
 
-    レガシーな**gpty**エンジンで使用されるOpenAI認証キー。 `llm`ベースの**gpt5**エンジンもこの変数を読み取りますが、`llm keys set openai`で保存されたキーも機能します。
+    レガシーエンジン**gpty**で使用されるOpenAI認証キー。-`llm`ベースのエンジンもこの変数を読み取りますが、で保存されたキー`llm keys set openai`も機能します。
 
 - GREPLE\_XLATE\_CACHE
 
@@ -423,7 +427,7 @@ Emacsエディタから`xlate`コマンドを使うには、リポジトリに�
 
 ## TOOLS
 
-使用しているエンジン用のコマンドラインツールをインストールします：`llm`（**gpt5**エンジン用）、`deepl`（DeepL用）、`gpty`（レガシーGPTエンジン用）。
+使用するエンジンに対応したコマンドラインツールをインストールしてください： `llm` 、 **gpt5** 、 **gpt6** エンジン用には \`\`**terra**, DeepL用`deepl`には \`\`, レガシーGPTエンジン用`gpty`には \`\`。
 
 [https://llm.datasette.io/](https://llm.datasette.io/)
 
@@ -469,7 +473,7 @@ Emacsエディタから`xlate`コマンドを使うには、リポジトリに�
 
 - [https://llm.datasette.io/](https://llm.datasette.io/)
 
-    **gpt5**エンジンがLLMモデルにアクセスするために使用する`llm`コマンド。
+    **terra**、 **gpt5** 、 **gpt6** エンジンがLLMモデルにアクセスするために使用する \``llm`\` コマンド。
 
 - [https://github.com/DeepLcom/deepl-python](https://github.com/DeepLcom/deepl-python)
 

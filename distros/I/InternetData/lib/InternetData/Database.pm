@@ -8,7 +8,7 @@ use Mojo::URL;
 
 use InternetData::Error;
 
-our $VERSION = '2.5.0';
+our $VERSION = '2.5.1';
 
 # The formats a database is published in. Anything else is refused before it
 # reaches the API, whose 400 would cost a round trip and name nothing to act on.
@@ -221,21 +221,25 @@ sub _transfer_p {
 # The member each call returns from one level down, or none for a call that
 # returns the whole answer, and the shape the whole answer must have. The shapes
 # are the pinned spec's schemas: a member it requires and never sends as null is
-# required, a nullable or optional one may be absent or null, and every one
-# present has the spec's type at every depth, so a version served as "3" fails
-# the call rather than reaching the caller as a string. A `date` or
-# `date-time` member is RFC 3339's, as its `format` says, on a day that exists.
-# `standing`, `license_type`, `format` and `outcome` stay strings, open sets as
-# the spec documents them, and a sample row is a hash whatever its columns.
+# required, one it requires and lets be null is SENT, an optional one may be absent
+# or null, and every one present has the spec's type at every depth, so a version
+# served as "3" fails the call rather than reaching the caller as a string. A
+# `date` or `date-time` member is RFC 3339's, as its `format` says, on a day that
+# exists. `standing`, `license_type`, `format` and `outcome` stay strings, open
+# sets as the spec documents them, and a sample row is a hash whatever its columns.
+# A shape's third element for a member that may be null and is in the answer all
+# the same: an `expires` left out is not an `expires` of null, which means never.
+use constant SENT => 3;
+
 my $VERSION_SHAPE = [fields => [
     [id => ['string'], 1], [version => ['integer'], 1], [summary => ['string'], 1],
     [formats => [list => ['string']], 1], [sample_formats => [list => ['string']]],
 ]];
 my $DATABASE_SHAPE = [fields => [
     [base => ['string'], 1], [name => ['string'], 1], [summary => ['string'], 1],
-    [standing => ['string'], 1], [open => ['boolean'], 1], [license_type => ['string']],
-    [starts => ['date-time']], [expires => ['date-time']], [renews_at => ['date-time']],
-    [notice_due_at => ['date-time']], [versions => [list => $VERSION_SHAPE], 1],
+    [standing => ['string'], 1], [open => ['boolean'], 1], [license_type => ['string'], SENT],
+    [starts => ['date-time'], SENT], [expires => ['date-time'], SENT], [renews_at => ['date-time'], SENT],
+    [notice_due_at => ['date-time'], SENT], [versions => [list => $VERSION_SHAPE], 1],
 ]];
 my $COLUMN_SHAPE = [fields => [[name => ['string'], 1], [type => ['string'], 1], [description => ['string']]]];
 my $METADATA_SHAPE = [fields => [
@@ -247,9 +251,9 @@ my $METADATA_SHAPE = [fields => [
 my $CHECKSUMS_SHAPE = [fields => [map { [$_ => ['string'], 1] } qw(md5 sha1 sha256 sha512)]];
 my $DOWNLOAD_SHAPE = [fields => [
     [dataset_id => ['string'], 1], [format => ['string'], 1], [outcome => ['string'], 1],
-    [sample => ['boolean'], 1], [open => ['boolean'], 1], [bytes => ['integer']],
-    [http_status => ['integer']], [apikey_id => ['string']], [client_ip => ['string']],
-    [user_agent => ['string']], [created => ['date-time'], 1],
+    [sample => ['boolean'], 1], [open => ['boolean'], 1], [bytes => ['integer'], SENT],
+    [http_status => ['integer'], SENT], [apikey_id => ['string'], SENT], [client_ip => ['string'], SENT],
+    [user_agent => ['string'], SENT], [created => ['date-time'], 1],
 ]];
 my %UNWRAP = (
     list => [databases => [fields => [[databases => [list => $DATABASE_SHAPE], 1]]]],

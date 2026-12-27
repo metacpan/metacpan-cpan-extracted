@@ -366,6 +366,26 @@ subtest 'IDNA (escaped userinfo and host)' => sub {
   is "$url",         'https://xn--krih-moa.com:3000', 'right format';
 };
 
+subtest 'Userinfo with line feed' => sub {
+  my $url = Mojo::URL->new('http://sri:foo%0A:bar%0A@example.com');
+  is $url->username, 'sri',         'right username';
+  is $url->password, "foo\n:bar\n", 'right password';
+};
+
+subtest 'IDNA (invalid labels)' => sub {
+  my $url = Mojo::URL->new('http://%E2%98%83.xn--%04%28%53%14%63%31%66%73%02%18%14.net');
+  is $url->host, "\xe2\x98\x83.xn--\x04(S\x14c1fs\x02\x18\x14.net", 'label has not been decoded';
+  my $long = 'xn--' . 'a' x 60;
+  $url = Mojo::URL->new("http://%FF.$long.net");
+  is $url->host, "\xff.$long.net", 'label has not been decoded';
+  $url = Mojo::URL->new('http://%FF.xn--aaaaaaaaaaaaaaaaaa-bk.net');
+  is $url->host, "\xff.xn--aaaaaaaaaaaaaaaaaa-bk.net", 'label has not been decoded';
+  $long = "\x{2603}" x 64;
+  $url  = Mojo::URL->new("http://$long.net");
+  is $url->ihost, "$long.net",                           'label has not been encoded';
+  is "$url",      'http://' . '%E2%98%83' x 64 . '.net', 'right format';
+};
+
 subtest 'IDNA (snowman)' => sub {
   my $url = Mojo::URL->new('http://☃:☃@☃.☃.de/☃?☃#☃');
   ok $url->is_abs, 'is absolute';
@@ -437,6 +457,16 @@ subtest 'Empty path elements' => sub {
   ok $url->is_abs, 'is absolute';
   is $url->path, '/foo///bar/23/',                   'right path';
   is "$url",     'http://example.com/foo///bar/23/', 'right format';
+
+  subtest 'Leading slashes without authority' => sub {
+    my $url = Mojo::URL->new;
+    $url->path->parse('//example.com/foo');
+    is $url->host,                               undef,                                    'no host';
+    is $url->path,                               '//example.com/foo',                      'right path';
+    is "$url",                                   '/.//example.com/foo',                    'right format';
+    is $url->scheme('foo')->to_string,           'foo:/.//example.com/foo',                'right format';
+    is $url->host('mojolicious.org')->to_string, 'foo://mojolicious.org//example.com/foo', 'right format';
+  };
 };
 
 subtest 'Merge relative path' => sub {
@@ -662,7 +692,7 @@ subtest 'Heavily escaped path and empty fragment' => sub {
   is $url->fragment, '',                                                                       'right fragment';
   is "$url",         'http://example.com/mojo%2Fg%2B%2B-4%2E2_4%2E2%2E3-2ubuntu7_i386%2Edeb#', 'right format';
   $url->path->canonicalize;
-  is "$url", 'http://example.com/mojo/g++-4.2_4.2.3-2ubuntu7_i386.deb#', 'right format';
+  is "$url", 'http://example.com/mojo%2Fg++-4.2_4.2.3-2ubuntu7_i386.deb#', 'right format';
 };
 
 subtest '"%" in path' => sub {
@@ -745,6 +775,19 @@ subtest 'Resolve RFC 1808 examples' => sub {
   is $url->to_abs($base), 'http://a/', 'right absolute version';
   $url = Mojo::URL->new('../../g');
   is $url->to_abs($base), 'http://a/g', 'right absolute version';
+};
+
+subtest 'Backslash in authority' => sub {
+  my $url = Mojo::URL->new('http://example.com\@mojolicious.org/foo');
+  is $url->host,     'example.com',                                'right host';
+  is $url->userinfo, undef,                                        'no userinfo';
+  is "$url",         'http://example.com/%5C@mojolicious.org/foo', 'right format';
+};
+
+subtest 'Escaped slash' => sub {
+  my $base = Mojo::URL->new('http://example.com/foo%2Fbar/baz');
+  is(Mojo::URL->new('..%2Fadmin')->to_abs($base), 'http://example.com/foo%2Fbar/..%2Fadmin', 'right absolute version');
+  is $base->path('..%2Fadmin'), 'http://example.com/foo%2Fbar/..%2Fadmin', 'right format';
 };
 
 done_testing();

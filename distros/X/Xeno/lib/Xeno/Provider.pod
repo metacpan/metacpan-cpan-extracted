@@ -1,0 +1,193 @@
+=pod
+
+=encoding utf-8
+
+=head1 NAME
+
+Xeno::Provider - Provider registry and base class for external, probe, and OS package managers
+
+=head1 SYNOPSIS
+
+    use v5.40;
+    use Xeno::Provider;
+
+    # Inspect the built-in registry
+    my @ids  = Xeno::Provider->known_ids;
+    my $meta = Xeno::Provider->meta_for('xmake');    # resolves alias -> xrepo
+    my $cls  = Xeno::Provider->class_for('github');  # Xeno::Provider::Github
+
+    # Subclass skeleton for a custom sandboxed provider
+    class Xeno::Provider::MyPM : isa(Xeno::Provider) {
+        method id ()             { 'mypm' }
+        method supports_cross () { true }
+        method available ()      { defined $self->find_bin('mypm') }
+
+        method info ( $spec, %opts ) { ... }
+
+        method install ( $spec, %opts ) {
+            return $self->install_staged(
+                name    => $spec->name,
+                version => '1.0.0',
+                builder => sub ($work) {
+                    ...
+                    return { bin_dirs => [ "$work->{stage}/bin" ] };
+                },
+            );
+        }
+    }
+
+=head1 DESCRIPTION
+
+C<Xeno::Provider> serves two jobs: it holds the single source-of-truth registry describing every package provider Xeno
+knows about (including aliases like C<xmake> -> C<xrepo>, C<mamba>/C<micromamba> -> C<conda>, C<pip> -> C<uv>, and
+C<bun> -> C<npm>), and it acts as the base class supplying shared HTTP, command-execution, version-selection,
+store-staging, and receipt helpers to concrete providers.
+
+Providers fall into three categories:
+
+=over
+
+=item * B<Sandbox> — C<xenofiles>, C<dist>, C<github>, C<xrepo>, C<vcpkg>, C<conan>, C<conda>, C<scoop>, C<cargo>,
+C<go>, C<uv>, C<npm>, C<nuget>, and C<nix>
+
+=item * B<Probe (read-only)> — C<pkgconfig>, C<cmake>, C<alien>, and C<system>
+
+=item * B<System (opt-in, host-mutating)> — C<apt>, C<pacman>, C<brew>, C<dnf>, C<yum>, C<apk>, C<zypper>,
+C<winget>, and C<pkg>
+
+=back
+
+=head1 METHODS
+
+=head2 C<new( %params )>
+
+Creates a provider instance. Every parameter is optional.
+
+Expected parameters:
+
+=over
+
+=item C<cmd_runner> - Optional coderef hook invoked as C<< ($mode, \@cmd) >> (where C<$mode> is C<'capture'> or
+C<'run'>) to intercept external CLI calls in tests.
+
+=item C<bin_path> - Optional override for tool discovery: a single executable path string, a directory to search, or
+a hashref mapping binary names to paths.
+
+=item C<store> - Optional L<Xeno::Store> instance used for staging and finding store-installed tools. Defaults to
+C<< Xeno::Store->new >>.
+
+=item C<fetch> - Optional L<Xeno::Fetch> instance for HTTP/archive helpers. Defaults to C<< Xeno::Fetch->new >>.
+
+=item C<http_client> - Optional HTTP client forwarded to the default L<Xeno::Fetch> if C<fetch> isn't provided.
+
+=back
+
+=head2 Readers
+
+Read-only accessors taking no parameters: C<cmd_runner()>, C<bin_path()>, C<store()>, and C<fetch()>.
+
+=head2 Registry Class Methods
+
+=over
+
+=item C<registry()> - Returns copied metadata hashrefs for every registered provider (C<id>, C<name>, C<class>,
+C<kind>, C<mode>, C<system_mutating>, C<supports_cross>, C<os>, and optional C<aliases>). Takes no parameters.
+
+=item C<known_ids()> - Returns the list of canonical provider ID strings. Takes no parameters.
+
+=item C<meta_for( $id )> - Looks up metadata (following aliases, case-insensitive) for required C<$id>, returning a
+copied hashref or C<undef>.
+
+=item C<class_for( $id )> - Returns the implementing class name string for required C<$id> (or C<undef> for
+built-ins like C<xenofile> / C<pkgconfig>).
+
+=back
+
+=head2 Subclass Interface Methods
+
+Concrete providers override these as needed:
+
+=over
+
+=item C<id()> - Required canonical provider ID string (base implementation dies).
+
+=item C<is_system_mutating()> - Boolean; defaults to false.
+
+=item C<supports_cross()> - Boolean; defaults to false.
+
+=item C<available()> - Boolean telling whether the provider can run on this host; defaults to false.
+
+=item C<supported_oses()> - List of supported OS names (empty means all OSes).
+
+=item C<search( $query, %opts )> - Searches packages matching C<$query> (base returns C<()>).
+
+=item C<info( $spec, %opts )> - Returns a L<Xeno::Receipt> or C<undef> (base returns C<undef>).
+
+=item C<install( $spec, %opts )> - Installs C<$spec> and returns a L<Xeno::Receipt> (base dies).
+
+=back
+
+=head2 Shared Helpers
+
+=over
+
+=item C<http_client()> - Returns C<< $fetch->client >>. Takes no parameters.
+
+=item C<get( $url, %opts )> - Delegates to L<Xeno::Fetch/get>.
+
+=item C<get_json( $url, %opts )> - Delegates to L<Xeno::Fetch/get_json>.
+
+=item C<find_bin( $bin )> - Locates executable C<$bin> honoring C<bin_path>, then C<PATH>, then executables already
+installed in C<store> (also fixing up Windows Python launcher C<.exe> shebangs when found in store).
+
+=item C<find_tool( @names )> - Returns the first hit from C<find_bin()> across C<@names>, or C<undef>.
+
+=item C<capture( @cmd )> - Runs C<@cmd> via C<cmd_runner('capture', ...)> or L<Xeno::Util/capture_cmd>, returning
+C<($stdout, $exit_code)>.
+
+=item C<run_cmd( @cmd )> - Runs C<@cmd> via C<cmd_runner('run', ...)> or C<system() == 0>, returning boolean
+success.
+
+=item C<supports_os( $target_os )> - Checks whether C<$target_os> (optional; defaults to C<$^O>, normalizing
+C<MSWin32>/C<win32> to C<'windows'> and C<darwin> to C<'macosx'>) is allowed by C<supported_oses()>.
+
+=item C<trim_text( $s )> - Strips leading/trailing whitespace (returns C<undef> if C<$s> is C<undef>).
+
+=item C<sudo_prefix()> - Returns C<()> when running as root (C<< $> == 0 >>), otherwise C<find_bin('sudo')> (or
+C<()> if not found). Takes no parameters.
+
+=item C<normalize_version( $raw )> - Cleans distro suffixes via L<Xeno::Version/normalize_distro>.
+
+=item C<normalize_abi( $abi )> - Accepts an optional L<Xeno::ABI>, ABI string, or C<undef> (defaults to
+C<< Xeno::ABI->host_abi >>).
+
+=item C<select_best_version( $spec, @candidates )> - Filters C<@candidates> against C<$spec>'s version constraint,
+prefers stable releases when unpinned, and returns the highest matching version string (or C<undef>).
+
+=item C<system_receipt( $name, $version, %fields )> - Builds a C<< source => 'system' >> L<Xeno::Receipt> tagged
+with C<< provider => $self->id >>. Accepts optional C<kind> (default C<'library'>), C<abi>, and any other receipt
+fields.
+
+=item C<install_staged( %args )> - Computes a digest, checks for an existing cached store slot, prepares a fresh
+C<.work/> sandbox, calls C<< builder->($work) >> (which returns a hashref of receipt fields), builds the draft
+L<Xeno::Receipt>, and promotes it atomically into L<Xeno::Store>. Required keys: C<name>, C<builder>. Optional
+keys: C<version> (default C<'0.0.0'>), C<kind> (default C<'library'>), C<abi>, C<provider>, C<options>,
+C<xeno_hash>, C<description>, C<homepage>, C<license>, C<authors>, and C<metadata>.
+
+=back
+
+=head1 SEE ALSO
+
+L<Xeno>, L<Xeno::Provider::System>, L<Xeno::Resolver>, L<Xeno::Store>, L<Xeno::Fetch>, L<Xeno::Receipt>
+
+=head1 AUTHOR
+
+Sanko Robinson - L<https://github.com/sanko>
+
+=head1 COPYRIGHT
+
+Copyright (C) 2026 by Sanko Robinson.
+
+This library is free software; you can redistribute it and/or modify it under the terms of the Artistic License 2.0.
+
+=cut

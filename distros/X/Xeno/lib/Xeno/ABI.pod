@@ -1,0 +1,467 @@
+=pod
+
+=encoding utf-8
+
+=head1 NAME
+
+Xeno::ABI - Canonical ABI keys, target detection, and build-tool triplet adapters
+
+=head1 SYNOPSIS
+
+    use v5.40;
+    use Xeno::ABI;
+
+    # Ask Xeno what it's running on (or what Perl itself was built with)
+    my $host = Xeno::ABI->host_abi;
+    my $perl = Xeno::ABI->perl_abi;
+    say "$host";    # e.g. linux-x64-gnu-libstdcxx-shared
+
+    # Parse a shorthand ABI string
+    my $arm = Xeno::ABI->parse('linux-arm64-musl-libstdcxx-static');
+    say $arm->gnu_triple;           # aarch64-pc-linux-musl
+    say $arm->cmake_system_name;    # Linux
+    say $arm->xrepo_arch;           # arm64
+    say $arm->vcpkg_triplet;        # arm64-linux-static
+
+    # Derive a cross-compile target from the host ABI
+    my $win_static = Xeno::ABI->from_target(
+        os      => 'windows',
+        arch    => 'x64',
+        static  => true
+    );
+    say $win_static->is_cross($host);    # true (on non-Windows)
+
+=head1 DESCRIPTION
+
+C<Xeno::ABI> is how Xeno keeps track of binary compatibility so you never accidentally link an ARM64 archive into an
+x64 binary or mix MSVC and MinGW libraries on Windows. Every build, store slot, and lockfile entry is tagged with a
+normalized ABI object that knows its OS, CPU architecture, C runtime (C<libc>), C++ standard library (C<cxx_stdlib>),
+linkage (C<shared> or C<static>), optional compiler/sysroot, and whether it's running inside Termux.
+
+Objects stringify straight to C<< $abi->abi_key >>, so you can drop them directly into log messages, hash keys, or
+string interpolations.
+
+When you construct an ABI, common aliases are cleaned up for you automatically:
+
+=over
+
+=item * B<OS> — C<darwin>, C<macos>, and C<osx> become C<macosx>; C<ios> becomes C<iphoneos>; C<mswin32>, C<win32>,
+C<win64>, C<win>, and C<mingw> become C<windows> (and C<mingw> also nudges C<libc> to C<ucrt> if you didn't pick
+one); C<termux> becomes C<android>; C<sunos> becomes C<solaris>; C<omnios>/C<openindiana>/C<smartos> become
+C<illumos>; C<gnu> becomes C<hurd>.
+
+=item * B<Arch> — C<x86_64>/C<amd64> become C<x64>; C<i386>–C<i686>/C<bepc> become C<x86>;
+C<arm64>/C<aarch64>/C<arm64-v8a>/C<arm64e> become C<a64>; C<arm>/C<armv7*>/C<armeabi*> become C<a32>;
+C<riscv64>/C<riscv32> become C<r64>/C<r32>; C<wasm32>/C<wasm64> become C<w32>/C<w64>; C<sparcv9>/C<sun4u>/C<sun4v>
+become C<sparc64>; C<powerpc64>/C<powerpc64le> become C<ppc64>/C<ppc64le>.
+
+=item * B<libc> — C<glibc> becomes C<gnu>; C<darwin>/C<libsystem> become C<apple>; C<android> becomes C<bionic>;
+C<mingw> becomes C<msvcrt>.
+
+=item * B<cxx_stdlib> — C<libstdc++>/C<stdcxx>/C<gnu> become C<libstdcxx>; C<libc++>/C<cxx>/C<llvm> become
+C<libcxx>; C<msvcstl> becomes C<msvc>; C<c> becomes C<none>.
+
+=item * B<linkage> — C<dynamic>/C<dll>/C<so>/C<dylib> become C<shared>; C<archive>/C<a>/C<lib> become C<static>.
+
+=back
+
+=head1 METHODS
+
+=head2 C<new( %params )>
+
+    my $abi = Xeno::ABI->new(
+        os         => 'linux',
+        arch       => 'x64',
+        libc       => 'gnu',
+        cxx_stdlib => 'libstdcxx',
+        linkage    => 'shared',
+        compiler   => 'gcc',
+        sysroot    => '/opt/sysroot',
+        is_termux  => false
+    );
+
+Builds a validated, normalized C<Xeno::ABI> object. Dies if C<os>, C<arch>, or C<linkage> isn't recognized.
+
+Expected parameters:
+
+=over
+
+=item C<os> - Required operating system string (aliases like C<'darwin'>, C<'MSWin32'>, or C<'mingw'> are normalized
+for you).
+
+=item C<arch> - Required CPU architecture string (aliases like C<'x86_64'> or C<'arm64'> are normalized too).
+
+=item C<libc> - Optional C runtime string. If you skip it, Xeno picks the sensible default for C<os> (C<'gnu'> on
+Linux/Hurd, C<'msvc'> on Windows, C<'ucrt'> if you passed C<< os => 'mingw' >>, C<'apple'> on Apple OSes, C<'bionic'>
+on Android, C<'bsd'> on the BSDs, C<'emscripten'> on Wasm, or the OS name itself for platforms like Solaris/Cygwin).
+
+=item C<cxx_stdlib> - Optional C++ standard library string. Defaults to C<'msvc'> on MSVC Windows, C<'libstdcxx'> on
+MinGW Windows and Linux/etc., and C<'libcxx'> on Apple OSes, Android, FreeBSD, OpenBSD, and Wasm.
+
+=item C<linkage> - Optional linkage string—C<'shared'> or C<'static'> (plus common aliases). Defaults to C<'shared'>.
+
+=item C<compiler> - Optional compiler hint string (like C<'gcc'>, C<'clang'>, or C<'msvc'>). Trimmed and lowercased
+when given.
+
+=item C<sysroot> - Optional path string to a cross-compilation sysroot. Trimmed when given.
+
+=item C<is_termux> - Optional boolean flagging a Termux environment on Android. Defaults to false.
+
+=back
+
+=head2 C<parse( $str, %overrides )>
+
+    my $abi = Xeno::ABI->parse('linux-a64');
+    my $abi = Xeno::ABI->parse( 'windows-x64-ucrt', linkage => 'static' );
+
+Class method that parses a dash-separated ABI string of the form C<< <os>-<arch>[-<libc>[-<cxx_stdlib>[-<linkage>]]] >>
+(anywhere from 2 to 5 parts).
+
+Expected parameters:
+
+=over
+
+=item C<$str> - Required non-empty ABI string.
+
+=item C<%overrides> - Optional key/value pairs to override any parsed field (only defined values replace what was
+parsed from C<$str>).
+
+=back
+
+=head2 C<perl_abi( %overrides )>
+
+    my $perl = Xeno::ABI->perl_abi;
+    my $stat = Xeno::ABI->perl_abi( linkage => 'static' );
+
+Class method that inspects C<%Config::Config> (plus a quick C<POSIX::uname> / loader check where helpful) to figure out
+the ABI the running C<perl> binary was compiled for. That covers macOS C<-arch> flags, Termux detection, Windows MSVC
+vs. MinGW (UCRT vs. MSVCRT), Android C<bionic>/C<libcxx>/C<clang>, Linux glibc vs. musl, and illumos vs. Solaris.
+
+Expected parameters:
+
+=over
+
+=item C<%overrides> - Optional key/value overrides applied on top of the detected ABI (defined values only).
+
+=back
+
+=head2 C<host_abi( %overrides )>
+
+    my $host = Xeno::ABI->host_abi;
+    my $musl = Xeno::ABI->host_abi( libc => 'musl' );
+
+Class method returning the host build machine's ABI. If C<$ENV{XENO_ABI}> is set, that wins immediately. Otherwise it
+starts from C<perl_abi()> and, on Windows, checks C<$ENV{MSYSTEM}> (C<UCRT64>, C<MINGW64>, C<MINGW32>, C<CLANG64>,
+C<CLANG32>, C<CLANGARM64>, C<MSYS>) and MSVC environment markers (C<VCToolsInstallDir> / C<VCINSTALLDIR>) so it matches
+the shell you're actually building from.
+
+Expected parameters:
+
+=over
+
+=item C<%overrides> - Optional key/value overrides applied via C<with()>.
+
+=back
+
+=head2 C<from_target( %opts )>
+
+    my $target = Xeno::ABI->from_target( plat => 'linux', arch => 'arm64', static => true );
+    my $cross  = Xeno::ABI->from_target( base => $host, os => 'termux', arch => 'a64' );
+
+Class method that builds a target ABI from a base ABI plus friendly shorthand options. Notice that when you switch
+C<os> / C<plat>, it clears the base ABI's C<libc>, C<cxx_stdlib>, and C<is_termux> values (unless you explicitly pass
+new ones) so host-specific defaults don't leak onto the new OS.
+
+Expected parameters:
+
+=over
+
+=item C<base> - Optional starting L<Xeno::ABI>. If omitted, Xeno parses C<abi> (if given) or falls back to
+C<host_abi()>.
+
+=item C<abi> - Optional ABI string parsed via C<parse()> when C<base> isn't supplied.
+
+=item C<os> / C<plat> - Optional target OS string (if you pass C<'termux'>, C<is_termux> is automatically turned on).
+
+=item C<arch> - Optional target architecture string.
+
+=item C<libc> - Optional target C runtime string.
+
+=item C<cxx_stdlib> - Optional target C++ standard library string.
+
+=item C<compiler> - Optional target compiler string.
+
+=item C<sysroot> - Optional target sysroot path string.
+
+=item C<linkage> - Optional linkage string (C<'shared'> or C<'static'>).
+
+=item C<static> - Optional boolean shortcut; when true (and C<linkage> isn't set), sets linkage to C<'static'>.
+
+=item C<shared> - Optional boolean shortcut; sets linkage to C<'shared'> or C<'static'> when C<linkage> and C<static>
+aren't set.
+
+=back
+
+=head2 C<os()>
+
+    my $os = $abi->os;
+
+Read-only accessor returning the normalized OS name (for example C<'linux'>, C<'windows'>, or C<'macosx'>). Takes no
+parameters.
+
+=head2 C<arch()>
+
+    my $arch = $abi->arch;
+
+Read-only accessor returning the normalized architecture name (like C<'x64'> or C<'a64'>). Takes no parameters.
+
+=head2 C<libc()>
+
+    my $libc = $abi->libc;
+
+Read-only accessor returning the normalized C runtime name. Takes no parameters.
+
+=head2 C<cxx_stdlib()>
+
+    my $cxx = $abi->cxx_stdlib;
+
+Read-only accessor returning the normalized C++ standard library name. Takes no parameters.
+
+=head2 C<linkage()>
+
+    my $link = $abi->linkage;
+
+Read-only accessor returning C<'shared'> or C<'static'>. Takes no parameters.
+
+=head2 C<compiler()>
+
+    my $cc = $abi->compiler;
+
+Read-only accessor returning the compiler hint string, or C<undef> if none was set. Takes no parameters.
+
+=head2 C<sysroot()>
+
+    my $root = $abi->sysroot;
+
+Read-only accessor returning the configured sysroot path string, or C<undef>. Takes no parameters.
+
+=head2 C<is_termux()>
+
+    say 'on Termux!' if $abi->is_termux;
+
+Read-only accessor returning a boolean indicating whether this ABI represents Termux on Android. Takes no parameters.
+
+=head2 C<with( %overrides )>
+
+    my $static = $abi->with( linkage => 'static' );
+    my $arm    = $abi->with( arch => 'a64', sysroot => '/sysroots/arm64' );
+
+Returns a new C<Xeno::ABI> cloning the current object with any keys in C<%overrides> replaced (explicit C<undef> values
+are respected, which is handy for clearing optional fields like C<sysroot> or letting C<libc> re-default).
+
+Expected parameters:
+
+=over
+
+=item C<%overrides> - Optional subset of constructor parameters: C<os>, C<arch>, C<libc>, C<cxx_stdlib>, C<linkage>,
+C<compiler>, C<sysroot>, and C<is_termux>.
+
+=back
+
+=head2 C<abi_key( $kind )>
+
+    say $abi->abi_key;                 # linux-x64-gnu-libstdcxx-shared
+    say $abi->abi_key('binary');       # linux-x64-gnu
+    say $abi->abi_key('header_only');  # noarch
+
+Returns the canonical key string used in store slot names, lockfiles, and digest calculations. Header-only and meta
+packages collapse to C<'noarch'>; binaries and toolchains omit C<cxx_stdlib> and C<linkage>; everything else returns
+all five components separated by dashes.
+
+Expected parameters:
+
+=over
+
+=item C<$kind> - Optional package kind string (C<'library'>, C<'header_only'>, C<'meta'>, C<'binary'>, or
+C<'toolchain'>). Defaults to C<'library'>.
+
+=back
+
+=head2 C<is_windows()>
+
+    if ( $abi->is_windows ) { ... }
+
+Returns true when C<os> is C<'windows'>. Takes no parameters.
+
+=head2 C<is_apple()>
+
+    if ( $abi->is_apple ) { ... }
+
+Returns true for C<macosx>, C<iphoneos>, C<watchos>, and C<appletvos>. Takes no parameters.
+
+=head2 C<is_bsd()>
+
+    if ( $abi->is_bsd ) { ... }
+
+Returns true for C<freebsd>, C<openbsd>, C<netbsd>, and C<dragonfly>. Takes no parameters.
+
+=head2 C<is_posix()>
+
+    if ( $abi->is_posix ) { ... }
+
+Returns true for everything except C<windows> and C<wasm>. Takes no parameters.
+
+=head2 C<is_mingw()>
+
+    if ( $abi->is_mingw ) { ... }
+
+Returns true when C<os> is C<'windows'> and C<libc> is C<'ucrt'> or C<'msvcrt'>. Takes no parameters.
+
+=head2 C<is_shared()>
+
+    if ( $abi->is_shared ) { ... }
+
+Returns true when C<linkage> is C<'shared'>. Takes no parameters.
+
+=head2 C<is_static()>
+
+    if ( $abi->is_static ) { ... }
+
+Returns true when C<linkage> is C<'static'>. Takes no parameters.
+
+=head2 C<is_sunos()>
+
+    if ( $abi->is_sunos ) { ... }
+
+Returns true for C<solaris> and C<illumos>. Takes no parameters.
+
+=head2 C<is_plat( @plats )>
+
+    if ( $abi->is_plat( 'linux', 'bsd' ) ) { ... }
+    if ( $abi->is_plat('apple') )          { ... }
+
+Returns true if the ABI matches any of the supplied platform names or group aliases. Besides normalized OS names, it
+understands C<bsd>, C<apple>, C<posix>/C<unix>, C<mingw>, C<msys> (matches either C<os eq 'msys'> or MinGW), C<termux>,
+and C<sunos>.
+
+Expected parameters:
+
+=over
+
+=item C<@plats> - One or more platform name or group alias strings to test (empty/undefined entries are skipped).
+
+=back
+
+=head2 C<is_arch( @archs )>
+
+    if ( $abi->is_arch( 'x64', 'arm64' ) ) { ... }
+
+Returns true if the ABI matches any of the supplied architecture names (aliases like C<'x86_64'> or C<'aarch64'> are
+normalized before comparing).
+
+Expected parameters:
+
+=over
+
+=item C<@archs> - One or more architecture strings to check.
+
+=back
+
+=head2 C<is_cross( $host )>
+
+    if ( $abi->is_cross )        { ... }
+    if ( $abi->is_cross($host) ) { ... }
+
+Returns true if building for this ABI from C<$host> counts as cross-compiling—meaning the OS differs, the
+architecture differs, or you're targeting a different Linux C<libc> (like glibc vs. musl).
+
+Expected parameters:
+
+=over
+
+=item C<$host> - Optionally pass the host L<Xeno::ABI> to compare against. If omitted, Xeno calls C<host_abi()>.
+
+=back
+
+=head2 C<equals( $other )>
+
+    say 'same!' if $a->equals($b);
+
+Returns true if C<$other> is a L<Xeno::ABI> with the same C<abi_key> and C<sysroot>.
+
+Expected parameters:
+
+=over
+
+=item C<$other> - Required value to compare against (safely returns false if it isn't a L<Xeno::ABI>).
+
+=back
+
+=head2 C<gnu_triple()>
+
+    say $abi->gnu_triple;    # x86_64-pc-linux-gnu, aarch64-apple-darwin, ...
+
+Returns the GNU-style target triple for autotools C<--host=...>, compiler prefixes, and similar tooling. Takes no
+parameters.
+
+=head2 C<cmake_system_name()>
+
+    say $abi->cmake_system_name;    # Linux, Darwin, Windows, Android, ...
+
+Returns the value expected for CMake's C<CMAKE_SYSTEM_NAME> variable. Takes no parameters.
+
+=head2 C<cmake_arch()>
+
+    say $abi->cmake_arch;    # x64 / Win32 / ARM64 on MSVC, x86_64 / arm64 elsewhere
+
+Returns the architecture string expected by CMake (C<CMAKE_SYSTEM_PROCESSOR>, or Visual Studio's C<-A> platform name on
+MSVC Windows). Takes no parameters.
+
+=head2 C<xrepo_plat()>
+
+    say $abi->xrepo_plat;    # mingw for MinGW Windows, otherwise os
+
+Returns the platform name passed to C<xrepo -p>. Takes no parameters.
+
+=head2 C<xrepo_arch()>
+
+    say $abi->xrepo_arch;    # x86_64, arm64-v8a (Android), x64 (MSVC), ...
+
+Returns the architecture name passed to C<xrepo -a>. Takes no parameters.
+
+=head2 C<vcpkg_triplet()>
+
+    say $abi->vcpkg_triplet;    # x64-linux, arm64-osx-static, x64-mingw-dynamic
+
+Returns the matching vcpkg triplet string (note that MinGW always uses C<mingw-dynamic>, and static linkage appends
+C<-static> on non-MinGW targets). Takes no parameters.
+
+=head2 C<termux_prefix()>
+
+    my $prefix = $abi->termux_prefix;
+
+Returns C<$ENV{PREFIX}> (or C<'/data/data/com.termux/files/usr'>) when C<is_termux> is true, and C<undef> otherwise.
+Takes no parameters.
+
+=head2 C<to_hash()>
+
+    my $data = $abi->to_hash;
+
+Returns a plain hashref snapshot containing C<abi_key>, C<os>, C<arch>, C<libc>, C<cxx_stdlib>, C<linkage>,
+C<compiler>, C<sysroot>, and C<is_termux>—useful for JSON serialization and diagnostics. Takes no parameters.
+
+=head1 SEE ALSO
+
+L<Xeno>, L<Xeno::Probe>, L<Xeno::Build>, L<Xeno::Receipt>, L<Xeno::Resolver>
+
+=head1 AUTHOR
+
+Sanko Robinson - L<https://github.com/sanko>
+
+=head1 COPYRIGHT
+
+Copyright (C) 2026 by Sanko Robinson.
+
+This library is free software; you can redistribute it and/or modify it under the terms of the Artistic License 2.0.
+
+=cut

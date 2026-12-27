@@ -57,15 +57,15 @@ A entry is told...
           address.
 
     - on_nxdomain / on_servfail :: Optional. What a lookup that gave no
-          names, or that failed, does... C<pass> or C<fail> settles the gate
-          outright, and C<compare> carries on over whatever names there are.
-          C<compare> and C<fail> by default.
+          names, or that failed, does... `pass` or `fail` settles the gate
+          outright, and `compare` carries on over whatever names there are.
+          `compare` and `fail` by default.
 
     - into :: Optional. The found var a PTR name of the address is lifted
           into when the gate holds, for what is below the gate and the
           counting to read... the name the comparison hit on, or with none
-          hit, as under C<negate>, the first that took part. It needs a
-          C<var>, a offense being able to have several offenders and the
+          hit, as under `negate`, the first that took part. It needs a
+          `var`, a offense being able to have several offenders and the
           var only one value. It is never lifted over a value the offense
           already has, and a address with no name to give lifts nothing.
 

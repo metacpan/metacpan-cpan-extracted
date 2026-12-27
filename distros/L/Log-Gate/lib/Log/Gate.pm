@@ -17,11 +17,11 @@ Log::Gate - A list of gates a log line goes down to be a match, each type a modu
 
 =head1 VERSION
 
-Version 0.0.1
+Version 0.0.2
 
 =cut
 
-our $VERSION = '0.0.1';
+our $VERSION = '0.0.2';
 
 =head1 SYNOPSIS
 
@@ -79,14 +79,14 @@ A gate is of one of two phases, going by what it reads, and each phase is
 asked in the order the rule wrote it.
 
     - line :: Reads the line. Asked once per line, handed the line's
-          L<passage|/THE PASSAGE>. It may turn the line away outright, lay
-          fields down, make a offense, or refuse one. C<daemons>,
-          C<message_regexp>, and C<gate> are of it.
+          passage, see THE PASSAGE. It may turn the line away outright, lay
+          fields down, make a offense, or refuse one. `daemons`,
+          `message_regexp`, and `gate` are of it.
 
     - offense :: Reads a offense the line made. Asked once per offense,
-          handed the L<offense|/THE OFFENSE>. It may veto it, name its
-          offenders, drop some of them, or brand them. C<country>
-          and C<mark> are of it.
+          handed the offense, see THE OFFENSE. It may veto it, name its
+          offenders, drop some of them, or brand them. `country`
+          and `mark` are of it.
 
 A gate has three stages to its life. It is compiled once when its rule
 loads, where what it is told is vetted and a rule that can not have it is
@@ -110,14 +110,14 @@ the L</SYNOPSIS> are.
 What a gate of the line phase is handed, one per line per rule, made by
 L<Log::Gate::Rule/walk_line>. A hash of...
 
-    - parsed :: The parsed line. The only key there is for a L</early>
+    - parsed :: The parsed line. The only key there is for a `early`
           gate asked ahead of the rest.
 
     - scope :: What walls the state kept for one log off from that of
           another, a name of the caller's choosing.
 
-    - line_ctx :: The line context... C<now>, the line's C<seq> and
-          C<source>, and the C<tracked> record store.
+    - line_ctx :: The line context... `now`, the line's `seq` and
+          `source`, and the `tracked` record store.
 
     - now :: The time of the line.
 
@@ -125,14 +125,14 @@ L<Log::Gate::Rule/walk_line>. A hash of...
 
     - fields :: The line's field space, when it has one... the fields of a
           json record, the fields of a access or error log line, or what
-          C<message_json> and C<mungers> laid down. It may be shared between
-          rules, so L</own_fields> is how a gate that writes to it gets a
+          `message_json` and `mungers` laid down. It may be shared between
+          rules, so `own_fields` is how a gate that writes to it gets a
           copy of its own.
 
-    - rule :: What the rule is to a line, a hash of C<implicit>, true when
+    - rule :: What the rule is to a line, a hash of `implicit`, true when
           the rule has no gate that makes the offense, so the line's fields
-          are the offense once every gate has let them by, C<harvests>, true
-          when it has a C<track> gate, and C<build_fields>, what builds the
+          are the offense once every gate has let them by, `harvests`, true
+          when it has a `track` gate, and `build_fields`, what builds the
           field space of a type whose parser hands none over.
 
     - own :: The line's own offense, once a gate has made it.
@@ -143,10 +143,10 @@ L<Log::Gate::Rule/walk_line>. A hash of...
           and then any a earlier line left waiting on this one.
 
     - harvest :: Array ref of the data of the offenses as they stood once
-          the matcher was asked, for a rule with a C<track> gate, whatever a
-          gate below then made of them. See L</keep_harvest>.
+          the matcher was asked, for a rule with a `track` gate, whatever a
+          gate below then made of them. See `keep_harvest`.
 
-    - digested :: Hash of the vars a C<digest> gate has put a hash in, once
+    - digested :: Hash of the vars a `digest` gate has put a hash in, once
           one has.
 
 =head1 THE OFFENSE
@@ -162,8 +162,8 @@ What a gate of the offense phase is handed. A hash of...
     - now :: The time of the line.
 
     - subjects :: Once named, array ref of what the offense counts against,
-          each a hash of the C<var> that named it and its C<value>. Set by
-          a gate whose L</naming> says it names them.
+          each a hash of the `var` that named it and its `value`. Set by
+          a gate whose `naming` says it names them.
 
     - offenders :: Once settled, array ref of the values of the subjects, or
           a empty one when what named the subjects names no offenders.
@@ -175,11 +175,11 @@ What a gate of the offense phase is handed. A hash of...
           offense by, undef for nothing. For the caller to read.
 
     - set / lifted :: Array refs of the brands set on and lifted from it,
-          each a hash of C<name> and C<key>.
+          each a hash of `name` and `key`.
 
     - usedns :: A sub taking the subjects array ref and returning the
           subjects with any hostname among them handled as the caller wants
-          it, such as resolved to its addresses. What L</settle_offenders>
+          it, such as resolved to its addresses. What `settle_offenders`
           settles them through. undef when there is none.
 
     - judged :: True for a offense a earlier line left waiting that this
@@ -187,7 +187,7 @@ What a gate of the offense phase is handed. A hash of...
           judged by the gates of the rule that left it, it is let by the
           gates of this line rather than judged again.
 
-    - digested :: The C<digested> of the passage it was left waiting by, for
+    - digested :: The `digested` of the passage it was left waiting by, for
           one that a earlier line left.
 
 =head1 THE CONTEXT
@@ -203,15 +203,15 @@ own.
           code upcased, or undef for one it can not place.
 
     - asn_locator :: A sub taking a address and returning the network it is
-          on, a hash of C<number>, the AS number, and C<org>, the name of who
+          on, a hash of `number`, the AS number, and `org`, the name of who
           runs it or undef, or undef for one it can not place.
 
     - city_locator :: A sub taking a address and returning where it is, a
-          hash of C<lat> and C<lon>, in degrees, and C<radius>, the
+          hash of `lat` and `lon`, in degrees, and `radius`, the
           kilometres that is good to, or undef for one it can not place.
 
     - resolver :: A sub returning the resolver, or undef when there is none
-          to ask. The resolver is a hash of C<reverse> and C<forward>, each a
+          to ask. The resolver is a hash of `reverse` and `forward`, each a
           sub answering a array ref of names or addresses, a empty one for
           authoritative absence, or undef for a failure.
 
@@ -221,7 +221,7 @@ own.
           under, a empty one when it does not, or undef for a failure.
 
     - accounts :: A sub taking a name and returning the account of the host
-          it is, a hash of C<uid>, C<gid>, and C<shell>, or undef when it is
+          it is, a hash of `uid`, `gid`, and `shell`, or undef when it is
           none. Any of the three may be missing where it is not known.
 
     - uptime :: A sub returning how many seconds the program has been up, or
@@ -231,10 +231,10 @@ own.
           accounts of the host.
 
     - groups :: A sub taking a group name and returning the group, a hash of
-          C<gid> and C<members>, the last a hash keyed by the names the
+          `gid` and `members`, the last a hash keyed by the names the
           group lists, or undef when there is none.
 
-    - digest_key :: The key a C<digest> gate hashes under, or undef for none.
+    - digest_key :: The key a `digest` gate hashes under, or undef for none.
 
     - country_codes :: Hash of the named country code lists.
 
@@ -789,9 +789,9 @@ a gate under one that names no offenders.
     - rule_gates :: The list as the author wrote it, or undef for a rule
           with out any.
 
-    - rule :: The rule object, handed on to each gate. A L<Log::Gate::Rule>,
-          or anything with the C<type>, C<known_fields>,
-          C<envelope_fields>, and C<correlation> of one.
+    - rule :: The rule object, handed on to each gate. A Log::Gate::Rule,
+          or anything with the `type`, `known_fields`,
+          `envelope_fields`, and `correlation` of one.
 
     - rule_name :: The rule's name, for the die messages.
 
@@ -894,9 +894,9 @@ on whatever a gate's own L</bound> refuses. A L</idle> gate is left out, and
 nothing else ever is, as a gate left out is a rule counting what its author
 gated off.
 
-    - gates :: Array ref of the gates, as L</compile_rule_gates> returns.
+    - gates :: Array ref of the gates, as `compile_rule_gates` returns.
 
-    - context :: The L<context|/THE CONTEXT>.
+    - context :: The context, see THE CONTEXT.
 
     - where :: The lead in for the die messages, naming the rule and what it
           is being bound for.

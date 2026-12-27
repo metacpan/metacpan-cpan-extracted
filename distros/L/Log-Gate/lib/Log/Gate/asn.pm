@@ -39,8 +39,8 @@ network with no name when it is the name that is judged.
 
 A entry is told...
 
-    - is / isnot :: A AS number, bare or written C<AS64496>, a
-          C<%%%asn_lists{name}%%%> import of a named list, or a array of
+    - is / isnot :: A AS number, bare or written `AS64496`, a
+          `%%%asn_lists{name}%%%` import of a named list, or a array of
           either. The number has to be one of them, or none of them.
 
     - org_is / org_isnot :: A regexp, or a array of them. The name has to

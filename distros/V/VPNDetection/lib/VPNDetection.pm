@@ -20,7 +20,7 @@ use VPNDetection::Error;
 use VPNDetection::Oauth;
 use VPNDetection::Result;
 
-our $VERSION = '4.2.1';
+our $VERSION = '4.2.3';
 our @EXPORT_OK = ('is_bogon');
 
 use constant DEFAULT_BASE_URL => 'https://api.vpndetection.io';
@@ -46,13 +46,15 @@ my %OPTIONS = map { $_ => 1 } qw(
 );
 
 # The shapes of the answers, from the pinned spec's schemas: a member it requires
-# and never sends as null is required, a nullable or optional one may be absent
-# or null, and every one present has the spec's type at every depth, a `date` or
+# and never sends as null is required, a nullable or optional one may be absent,
+# and every one present has the spec's type at every depth, a `date` or
 # `date-time` RFC 3339's on a day that exists. A detail is as optional as the plan
 # makes it, so `{}` is one. A field's third element is 1 for a member that is
-# required, and NOT_NULL for one an answer may lack (a plan without it) but never
-# serves as null, which no object or list of a lookup's answer does.
-use constant NOT_NULL => 2;
+# required. A shape marked NO_NULLS, a lookup's answer, refuses a served null in
+# any member at any depth: read as absent, or as false, it would say something
+# the API never said. The other shapes read a null in an optional member as an
+# absent one.
+use constant NO_NULLS => 1;
 
 my $VPN_DETAIL = [fields => [
     (map { [$_ => ['string']] } qw(provider provider_name confidence)), [last_seen => ['date']],
@@ -66,12 +68,12 @@ my $ISPPROXY_DETAIL = [fields => [
     (map { [$_ => ['string']] } qw(provider provider_name confidence)), (map { [$_ => ['date']] } qw(first_seen last_seen)),
 ]];
 my $BOT_DETAIL = [fields => [
-    (map { [$_ => ['string']] } qw(provider provider_name)), (map { [$_ => [list => ['string']], NOT_NULL] } qw(agents categories)),
+    (map { [$_ => ['string']] } qw(provider provider_name)), (map { [$_ => [list => ['string']]] } qw(agents categories)),
     [verified => ['boolean']], (map { [$_ => ['string']] } qw(identity verified_by confidence)),
     (map { [$_ => ['date']] } qw(first_seen last_seen)),
 ]];
 my $PUBPROXY_DETAIL = [fields => [
-    [entry => ['boolean']], [exit => ['boolean']], [protocols => [list => ['string']], NOT_NULL],
+    [entry => ['boolean']], [exit => ['boolean']], [protocols => [list => ['string']]],
     [num_ports => ['integer']], [num_proxies => ['integer']], [last_seen => ['date']],
     [last_usable => ['string']],
 ]];
@@ -104,7 +106,7 @@ my $BITTORRENT_DETAIL = [fields => [
     (map { [$_ => ['boolean']] } qw(verified id_matches_ip indexer)),
     (map { [$_ => ['date']] } qw(first_seen last_seen)), [last_reachable => ['string']],
     (map { [$_ => ['integer']] } qw(days_seen num_ports peak_num_ports)),
-    [clients => [list => ['string']], NOT_NULL],
+    [clients => [list => ['string']]],
 ]];
 # Where the address is and the AS announcing it carry every member whenever they
 # are present, bar the ones a plan may leave out.
@@ -118,7 +120,7 @@ my $LOCATION = [fields => [
 ]];
 my $ASN = [fields => [
     [asn => ['integer'], 1], (map { [$_ => ['string'], 1] } qw(name domain prefix country rpki_status)),
-    [type => ['string'], NOT_NULL],
+    [type => ['string']],
 ]];
 my $COMPANY = [fields => [(map { [$_ => ['string'], 1] } qw(name domain)), (map { [$_ => ['string']] } qw(type country))]];
 my $ABUSE = [fields => [
@@ -126,23 +128,23 @@ my $ABUSE = [fields => [
     [validated => ['boolean']],
 ]];
 our $LOOKUP = [fields => [
-    [ip => ['string'], 1], [is_vpn => ['boolean'], NOT_NULL], [is_bogon => ['boolean']],
+    [ip => ['string'], 1], [is_vpn => ['boolean']], [is_bogon => ['boolean']],
     (map { [$_ => ['boolean']] } qw(
         is_hosting is_relay is_tor is_cdn is_bot is_resproxy is_dcproxy is_mobproxy is_ispproxy
         is_pubproxy is_anycast is_carrier is_satellite is_ssh is_smtp is_web is_dns_resolver is_bittorrent
         cap_reached
     )),
-    [vpn => $VPN_DETAIL, NOT_NULL],
-    (map { [$_ => $CLASS_DETAIL, NOT_NULL] } qw(hosting relay tor cdn)), [bot => $BOT_DETAIL, NOT_NULL],
-    (map { [$_ => $PROXY_DETAIL, NOT_NULL] } qw(resproxy dcproxy mobproxy)),
-    [ispproxy => $ISPPROXY_DETAIL, NOT_NULL], [pubproxy => $PUBPROXY_DETAIL, NOT_NULL],
-    [carrier => $CARRIER_DETAIL, NOT_NULL], [satellite => $SATELLITE_DETAIL, NOT_NULL],
-    [ssh => $SSH_DETAIL, NOT_NULL], [smtp => $SMTP_DETAIL, NOT_NULL], [web => [list => $WEB_ROW], NOT_NULL],
-    [dns_resolver => $DNS_RESOLVER_DETAIL, NOT_NULL], [bittorrent => $BITTORRENT_DETAIL, NOT_NULL],
-    [location => $LOCATION, NOT_NULL], [asn => $ASN, NOT_NULL], [company => $COMPANY, NOT_NULL],
-    [hostname => ['string']], [abuse => $ABUSE, NOT_NULL],
-    [user_agent => [fields => [map { [$_ => ['string'], 1] } qw(agent kind verdict)]], NOT_NULL],
-]];
+    [vpn => $VPN_DETAIL],
+    (map { [$_ => $CLASS_DETAIL] } qw(hosting relay tor cdn)), [bot => $BOT_DETAIL],
+    (map { [$_ => $PROXY_DETAIL] } qw(resproxy dcproxy mobproxy)),
+    [ispproxy => $ISPPROXY_DETAIL], [pubproxy => $PUBPROXY_DETAIL],
+    [carrier => $CARRIER_DETAIL], [satellite => $SATELLITE_DETAIL],
+    [ssh => $SSH_DETAIL], [smtp => $SMTP_DETAIL], [web => [list => $WEB_ROW]],
+    [dns_resolver => $DNS_RESOLVER_DETAIL], [bittorrent => $BITTORRENT_DETAIL],
+    [location => $LOCATION], [asn => $ASN], [company => $COMPANY],
+    [hostname => ['string']], [abuse => $ABUSE],
+    [user_agent => [fields => [map { [$_ => ['string'], 1] } qw(agent kind verdict)]]],
+], NO_NULLS];
 our $BATCH_ERROR = [fields => [[status => ['integer'], 1], [error => ['string'], 1]]];
 # Each entry is judged alone, by _lookup_chunk_p.
 our $BATCH = [fields => [[results => [map_of => ['any']], 1], [errors => [map_of => ['any']], 1]]];
@@ -202,29 +204,32 @@ sub new {
     Carp::croak('VPNDetection->new: base_url must be an http or https URL')
         unless _is_web_url($base_url) || $base_url =~ m{\Ahttp\+unix://[^/?#]}i
         || (_is_path($base_url) && $ua->server->app);
+    # Every call of such a URL fails, and the sign-in link would carry the password.
+    Carp::croak('VPNDetection->new: base_url holds a login that cannot be read; percent-encode its @ / \ ? and #')
+        if _is_misread_login($base_url);
 
     my $self = bless {
-        api_key => $api_key,
-        base_url => $base_url,
+        # Kept out of a dump's sight (see VPNDetection::Hidden). The flights are
+        # the addresses with a request in flight, each a promise its waiters take
+        # the answer from (see _board).
+        hidden => VPNDetection::Hidden->new({
+            api_key => $api_key, base_url => $base_url, ua => $ua, flights => {},
+        }),
         concurrency => 0 + $concurrency,
         retries => 0 + $retries,
         # Numified: Mojo arms a bound only when it is true, and '0.0', '00', '0e0'
         # and '0 but true' are true strings, each a timer that fires at once.
         timeout => 0 + $timeout,
         cache => $cache_size > 0 ? VPNDetection::Cache->new(max => 0 + $cache_size, ttl => 0 + $cache_ttl) : undef,
-        # The addresses with a request in flight, each a promise its waiters
-        # take the answer from (see _board).
-        flights => {},
-        ua => $ua,
     }, $class;
 
     # Mojo::UserAgent does not follow redirects by default, but MOJO_MAX_REDIRECTS
     # in the environment turns that on for every agent in the process. Setting it
     # here is what stops the database download's 302 being chased into a
     # multi-gigabyte transfer, on a machine whose environment we do not own.
-    $self->{ua}->max_redirects(0);
-    $self->{ua}->request_timeout($self->{timeout});
-    $self->{ua}->transactor->name("vpndetection-perl/$VERSION");
+    $ua->max_redirects(0);
+    $ua->request_timeout($self->{timeout});
+    $ua->transactor->name("vpndetection-perl/$VERSION");
     return $self;
 }
 
@@ -272,7 +277,8 @@ sub lookup_p {
         return _answer_p($hit) if $hit;
         # A miss for an address already in flight, for a lookup or a batch,
         # takes that request's answer rather than sending its own.
-        return $self->{flights}{$key}->then(sub { shift }) if $self->{flights}{$key};
+        my $flying = $self->_hidden->{flights}{$key};
+        return $flying->then(sub { shift }) if $flying;
     }
 
     my $flight = $self->_board($key);
@@ -314,7 +320,7 @@ sub lookup_p {
 }
 
 # The error a capped answer raises, or undef for any other: only a true
-# cap_reached is capped, so false, null, absent and a bogon's answer are not.
+# cap_reached is capped, so false, absent and a bogon's answer are not.
 sub _capped {
     my ($result) = @_;
     return $result->cap_reached ? VPNDetection::Error->capped($result) : undef;
@@ -341,15 +347,15 @@ sub _board {
     my $flight = Mojo::Promise->new;
     # Handled even when no waiter joined, so a failure is not warned about.
     $flight->catch(sub { });
-    return $self->{flights}{$key} = $flight;
+    return $self->_hidden->{flights}{$key} = $flight;
 }
 
 # Takes an address off the board and settles its flight for every waiter.
 sub _land {
     my ($self, $key, $flight, $ok, $value) = @_;
     return unless $flight;
-    delete $self->{flights}{$key}
-        if $self->{flights}{$key} && $self->{flights}{$key} == $flight;
+    my $flights = $self->_hidden->{flights};
+    delete $flights->{$key} if $flights->{$key} && $flights->{$key} == $flight;
     return $ok ? $flight->resolve($value) : $flight->reject($value);
 }
 
@@ -484,8 +490,8 @@ sub lookup_batch_p {
         }
         # Already in flight with the same agent, for a lookup or another batch:
         # this batch takes that request's answer rather than sending it again.
-        if ($self->{cache} && $self->{flights}{$key}) {
-            $joined{$ip} = $self->{flights}{$key};
+        if ($self->{cache} && $self->_hidden->{flights}{$key}) {
+            $joined{$ip} = $self->_hidden->{flights}{$key};
             next;
         }
         push @pending, $ip;
@@ -677,8 +683,9 @@ sub _json_p {
 # decoded it into, as VPNDetection::Oauth does, since nothing else in Perl tells
 # `"7"` from `7`. No list entry or map value may be null, bar a batch entry.
 sub _nonconforming {
-    my ($shape, $value, $at) = @_;
-    my ($kind, $inner) = @$shape;
+    my ($shape, $value, $at, $no_nulls) = @_;
+    my ($kind, $inner, $marked) = @$shape;
+    $no_nulls ||= $marked;
     my $wrong = sub { 'the API answered ' . (@$at ? join('.', @$at) : 'the answer') . ' of the wrong type' };
     # A batch entry, a null one included, is judged by _lookup_chunk_p.
     return undef if $kind eq 'any';
@@ -707,7 +714,7 @@ sub _nonconforming {
     if ($kind eq 'list') {
         return $wrong->() unless ref $value eq 'ARRAY';
         for my $i (0 .. $#$value) {
-            my $w = _nonconforming($inner, $value->[$i], [@$at, $i]);
+            my $w = _nonconforming($inner, $value->[$i], [@$at, $i], $no_nulls);
             return $w if defined $w;
         }
         return undef;
@@ -715,7 +722,7 @@ sub _nonconforming {
     if ($kind eq 'map_of') {
         return $wrong->() unless ref $value eq 'HASH';
         for my $key (sort keys %$value) {
-            my $w = _nonconforming($inner, $value->{$key}, [@$at, $key]);
+            my $w = _nonconforming($inner, $value->{$key}, [@$at, $key], $no_nulls);
             return $w if defined $w;
         }
         return undef;
@@ -725,14 +732,14 @@ sub _nonconforming {
         my ($name, $member_shape, $required) = @$field;
         if (!defined $value->{$name}) {
             my $there = exists $value->{$name};
-            my $refused = !$required ? 0
-                : $required == NOT_NULL ? $there
+            my $refused = $no_nulls && $there ? 1
+                : !$required ? 0
                 : $required == VPNDetection::Database::SENT ? !$there
                 : 1;
             return 'the API answered with no ' . join('.', @$at, $name) if $refused;
             next;
         }
-        my $w = _nonconforming($member_shape, $value->{$name}, [@$at, $name]);
+        my $w = _nonconforming($member_shape, $value->{$name}, [@$at, $name], $no_nulls);
         return $w if defined $w;
     }
     return undef;
@@ -767,14 +774,14 @@ sub _is_day {
 
 sub _get_p {
     my ($self, $url, $timeout) = @_;
-    return $self->_bounded_p($self->{ua}->build_tx(GET => $url => $self->_headers), $timeout);
+    return $self->_bounded_p($self->_hidden->{ua}->build_tx(GET => $url => $self->_headers), $timeout);
 }
 
 # The one request with a body: the batch. Mojo encodes the JSON and sets the
 # content type.
 sub _post_p {
     my ($self, $url, $body, $timeout) = @_;
-    my $tx = $self->{ua}->build_tx(POST => $url => $self->_headers => json => $body);
+    my $tx = $self->_hidden->{ua}->build_tx(POST => $url => $self->_headers => json => $body);
     return $self->_bounded_p($tx, $timeout);
 }
 
@@ -809,7 +816,7 @@ sub _stream_p {
     # Built here rather than through _get_p, which is the only place the API key
     # is ever attached: the presigned link authorizes itself, so carrying the key
     # would hand it to a host with no business holding it.
-    my $tx = $self->{ua}->build_tx(GET => $url);
+    my $tx = $self->_hidden->{ua}->build_tx(GET => $url);
 
     # Mojo asks for gzip on every request it builds. A dataset file is already
     # compressed, so the only thing that would buy is a Content-Length counting
@@ -822,6 +829,7 @@ sub _stream_p {
     # MOJO_MAX_MESSAGE_SIZE lowers it for every response in the process, on a
     # machine whose environment we do not own.
     $tx->res->max_message_size(0);
+    $self->_unbind($tx);
 
     my $received = 0;
     my $stopped;
@@ -904,7 +912,7 @@ sub _short_transfer {
 # another attempt.
 sub _start_p {
     my ($self, $tx, $timeout) = @_;
-    my $ua = $self->{ua};
+    my $ua = $self->_hidden->{ua};
     my $bound = $ua->request_timeout;
     $ua->request_timeout(defined $timeout ? 0 + $timeout : $self->{timeout});
     my $promise = eval { $ua->start_p($tx) };
@@ -916,20 +924,44 @@ sub _start_p {
     });
 }
 
+# Lifts the bound a request behind an HTTPS proxy is given late. From Mojolicious
+# 9.56 one is armed again, with the agent's own request_timeout, once the proxy has
+# answered CONNECT, long after _start_p put that back: a transfer was cut off at the
+# client's timeout. Mojo has no public way to lift it, so this reaches for the timer
+# where Mojo keeps it, and does nothing should that move.
+sub _unbind {
+    my ($self, $tx) = @_;
+    my $ua = $self->_hidden->{ua};
+    Scalar::Util::weaken($ua);
+    $tx->on(connection => sub {
+        my (undef, $id) = @_;
+        my $held = $ua && ref $ua->{connections} eq 'HASH' ? $ua->{connections}{$id} : undef;
+        return unless ref $held eq 'HASH' && $held->{timeout} && $held->{ioloop};
+        $held->{ioloop}->remove(delete $held->{timeout});
+    });
+    return;
+}
+
+sub _hidden {
+    my ($self) = @_;
+    return $self->{hidden}->value;
+}
+
 sub _headers {
     my ($self) = @_;
+    my $api_key = $self->_hidden->{api_key};
     my %headers = (Accept => 'application/json');
     # One scheme, though the API offers three. Sending the same key as a bearer
     # token, a header and a query parameter at once is three times the exposure
     # for one credential, and query strings end up in logs. A blank key is none
     # at all (see new).
-    $headers{Authorization} = "Bearer $self->{api_key}" if defined $self->{api_key};
+    $headers{Authorization} = "Bearer $api_key" if defined $api_key;
     return \%headers;
 }
 
 sub _url {
     my ($self, $path, %query) = @_;
-    my $url = Mojo::URL->new($self->{base_url} . $path);
+    my $url = Mojo::URL->new($self->_hidden->{base_url} . $path);
     $url->query(%query) if %query;
     return $url;
 }
@@ -992,11 +1024,66 @@ sub _is_web_url {
     return $url->protocol =~ /\Ahttps?\z/ && length($url->host // '') ? 1 : 0;
 }
 
+# Whether a login holds a `@`, `/`, `\`, `?` or `#` written as itself, which ends the
+# host early. What is left to name the host then holds a `@` or the `:` of the
+# password, a bracketed IPv6 address having its colons; or the `@` is left in a
+# query or a fragment, which every path the client appends would fall into; or a
+# password holding both a `@` and a `/` leaves a second `@` in the path. A
+# password of digits before a `/` reads as a port, and cannot be told from a path
+# holding a `@`, which works.
+sub _is_misread_login {
+    my ($base) = @_;
+    return 0 unless index($base, '@') >= 0 && $base =~ m{\Ahttps?://}i;
+    return 1 if $base =~ /[?#].*\@/s;
+    # Mojolicious ends a host at a backslash from 9.56, so `CORP\bob:pw@host` reads
+    # as the host `CORP`, and the password as a path.
+    return 1 if $base =~ m{\Ahttps?://[^/?#]*\\.*\@}is;
+    # A login and another `@` after it: `bob:p@ss/word@host` reads as the host `ss`.
+    return 1 if $base =~ m{\Ahttps?://[^/\\?#]*\@[^/\\?#]*[/\\].*\@}is;
+    return (Mojo::URL->new($base)->host // '') =~ /\A[^\[]*[\@:]/ ? 1 : 0;
+}
+
 # Whether a base URL or a link is a path, the empty one that `/` trims to
 # included, which only an application inside the user agent serves.
 sub _is_path {
     my ($url) = @_;
     return $url =~ m{\A(?:/(?!/)|\z)} ? 1 : 0;
+}
+
+# What a dump of the client must not show: the API key, the base URL with any
+# login in it, and the user agent, whose connections hold each request under way
+# with its Authorization header. They are held in a closure, which Data::Dumper
+# writes as `sub { "DUMMY" }`, or as its source with Deparse on, and never as its
+# value. Threads and Clone copy a closure as it is; Storable, which cannot, takes
+# what it holds and closes over it again.
+package    # not for CPAN's index
+    VPNDetection::Hidden {
+
+    sub new {
+        my ($class, $value) = @_;
+        return bless { read => _close_over($value) }, $class;
+    }
+
+    sub _close_over {
+        my ($value) = @_;
+        return sub { $value };
+    }
+
+    sub value {
+        my ($self) = @_;
+        return $self->{read}->();
+    }
+
+    sub STORABLE_freeze {
+        my ($self) = @_;
+        return ('', [$self->value]);
+    }
+
+    sub STORABLE_thaw {
+        my ($self, undef, undef, $held) = @_;
+        $self->{read} = _close_over($held->[0]);
+        return;
+    }
 }
 
 1;
@@ -1052,6 +1139,14 @@ Defaults to C<https://api.vpndetection.io>. An C<http>, C<https> or
 C<http+unix> URL with a host; anything else croaks here. A path, C</> included,
 is taken only where an application serves it, C<ua>'s own or a
 L<Mojolicious::Lite> one.
+
+A user and password in it are sent as Basic authentication where no API key is,
+and are left out of L<VPNDetection::Oauth/authorization_url($client_id, $redirect_uri, $code_challenge, %options)>
+and of a dump of the client. Percent-encode a C<@>, C</>, C<\>, C<?> or C<#> in them.
+Written as itself it ends the host early, and C<new> croaks on what is left, a
+URL with a login and a second C<@> included (write one in its path as C<%40>),
+except where the digits before a C</> read as a port, or a login with no colon as
+the host: such a URL cannot be told from one whose path holds a C<@>.
 
 =item cache_size
 

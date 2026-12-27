@@ -40,9 +40,9 @@ It is told either...
 
     - a array :: The values to search every field for.
 
-    - a hash :: Of C<values>, the same, and C<in>, where to search... a
-          named field, a C<%%%ANY:prefix%%%> subtree, or C<%%%ANY%%%>, every
-          field, which it is with out a C<in>.
+    - a hash :: Of `values`, the same, and `in`, where to search... a
+          named field, a `%%%ANY:prefix%%%` subtree, or `%%%ANY%%%`, every
+          field, which it is with out a `in`.
 
 =head1 METHODS
 

@@ -8,7 +8,7 @@ use warnings;
 use File::Spec;
 use Alien::proj;
 
-our $VERSION = "2.099";
+our $VERSION = "2.101";
 pp_setversion($VERSION);
 
 pp_add_isa( 'PDL::Transform' );
@@ -149,6 +149,10 @@ sub load_projection_information {
 
 pp_addpm(<<'ENDPM');
 =head2 proj_version
+
+=for ref
+
+Give the version of installed PROJ.
 
 Returns a 3-element list with PROJ major, minor, patch version-numbers.
 Not exported.
@@ -470,6 +474,10 @@ pp_addpm( { At => 'Middle' }, <<'ENDPM' );
 
 =head2 t_proj
 
+=for ref
+
+Main interface for PROJ transforms.
+
 This is the main entry point for the generalized interface. See above on its usage.
 
 =cut
@@ -482,6 +490,8 @@ my $projections = eval { load_projection_information() } || {};
 
 my $ALIAS_TEMPLATE = pp_line_numbers __LINE__, <<'ENDTEMPLATE';
 =head2 INSERT_ALIAS_NAME_HERE
+
+=for ref
 
 Proj4 projection code C<INSERT_NAME_HERE>, full name "INSERT_FULL_NAME_HERE".
 INSERT_CATEGORIES_LIST_HERE

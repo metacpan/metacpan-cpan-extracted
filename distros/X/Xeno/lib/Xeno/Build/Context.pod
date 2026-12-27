@@ -1,0 +1,576 @@
+=pod
+
+=encoding utf-8
+
+=head1 NAME
+
+Xeno::Build::Context - Build, install, and test context passed to xenofile hooks
+
+=head1 SYNOPSIS
+
+    on_install sub ($ctx) {
+        $ctx->replace_in_file( 'CMakeLists.txt', '-Werror', '' );
+
+        my @cfg = (
+            '-DBUILD_SHARED_LIBS=' . ( $ctx->is_shared ? 'ON' : 'OFF' ),
+            ( $ctx->option('tls') ? '-DENABLE_TLS=ON' : '-DENABLE_TLS=OFF' ),
+        );
+        $ctx->cmake_install(\@cfg);
+    };
+
+    on_test sub ($ctx) {
+        $ctx->check_csnippets(
+            version => <<~'C',
+                #include <zlib.h>
+                int main(void) { return zlibVersion() ? 0 : 1; }
+                C
+            run => true,
+        );
+    };
+
+=head1 DESCRIPTION
+
+Whenever a xenofile's C<on_download>, C<on_prepare>, C<on_configure>, C<on_install>, or C<on_test> hook runs, Xeno
+hands it a C<Xeno::Build::Context> as C<$ctx>. It bundles up everything you need inside a sandboxed build: target and
+host ABIs, resolved options and policies, directory paths, dependencies, tools, driver shortcuts (C<cmake_install>,
+C<meson_install>, C<autotools_install>), command runners, file helpers, receipt metadata setters, and C/C++
+compile/link snippet testers.
+
+=head1 METHODS
+
+=head2 C<new( %params )>
+
+    my $ctx = Xeno::Build::Context->new(
+        abi       => $target_abi,
+        host_abi  => $host_abi,
+        name      => 'zlib',
+        version   => '1.3.1',
+        src_dir   => $work->{src},
+        build_dir => $work->{bld},
+        stage_dir => $work->{stage}
+    );
+
+Creates a build context (normally constructed by L<Xeno::Build/build_node>, though handy in unit tests too).
+
+Expected parameters:
+
+=over
+
+=item C<abi> - Required target L<Xeno::ABI>.
+
+=item C<host_abi> - Optional host L<Xeno::ABI>. Defaults to C<< Xeno::ABI->host_abi >>.
+
+=item C<name> - Required package name string.
+
+=item C<version> - Required resolved version string.
+
+=item C<kind> - Optional package kind string. Defaults to C<'library'>.
+
+=item C<src_dir> - Required path string to the extracted source tree.
+
+=item C<build_dir> - Required path string to the out-of-tree build directory.
+
+=item C<stage_dir> - Required path string where built artifacts should be installed.
+
+=item C<xeno_dir> - Optional directory containing the xenofile (and any C<port/> or patch files).
+
+=item C<prefix> - Optional prefix path string. Defaults to C<stage_dir>.
+
+=item C<options> - Optional hashref of resolved package options. Defaults to C<{}>.
+
+=item C<deps> - Optional arrayref of target dependency L<Xeno::Receipt> objects. Defaults to C<[]>.
+
+=item C<tools> - Optional arrayref of host tool L<Xeno::Receipt> objects. Defaults to C<[]>.
+
+=item C<env> - Optional hashref representing the build environment. Defaults to C<{}>.
+
+=item C<jobs> - Optional parallel job count integer. Defaults to C<1>.
+
+=item C<cmd_runner> - Optional coderef intercepting commands and snippet tests.
+
+=item C<builder> - Optional L<Xeno::Build> reference used by driver shortcut methods.
+
+=item C<policies> - Optional hashref of xenofile policies. Defaults to C<{}>.
+
+=item C<driver> - Optional active build driver name string.
+
+=item C<source> - Optional hashref describing the selected source entry.
+
+=item C<receipt> - Optional draft L<Xeno::Receipt> (populated automatically during C<on_test>).
+
+=item C<receipt_env> - Optional hashref of runtime environment entries to embed in the receipt. Defaults to C<{}>.
+
+=item C<pathenvs> - Optional hashref marking scalar receipt env keys that should be resolved relative to the stage
+prefix. Defaults to C<{}>.
+
+=item C<strict_test> - Optional boolean; when true, C<check_csnippets> / C<check_cxxsnippets> die instead of warning
+if no usable compiler is available. Defaults to false.
+
+=back
+
+=head2 Readers
+
+Simple read-only accessors taking no parameters: C<abi()>, C<host_abi()>, C<name()>, C<version()>, C<kind()>,
+C<src_dir()>, C<build_dir()>, C<xeno_dir()>, C<stage_dir()>, C<prefix()>, C<jobs()>, C<cmd_runner()>, C<driver()>,
+C<source()>, C<receipt()>, and C<strict_test()>.
+
+=head2 Platform & ABI Helpers
+
+Most of these take no parameters and forward to C<abi> (or C<host_abi>):
+
+=over
+
+=item C<plat()>, C<os()> - Target OS string.
+
+=item C<arch()> - Target CPU architecture string.
+
+=item C<crt()> - Target C runtime (C<libc>) string.
+
+=item C<linkage()> - C<'shared'> or C<'static'> (respects the C<shared> option override).
+
+=item C<host_os()>, C<host_arch()> - Host OS and architecture strings.
+
+=item C<is_cross()>, C<is_linux()>, C<is_windows()>, C<is_apple()>, C<is_darwin()>, C<is_bsd()>, C<is_posix()>,
+C<is_mingw()>, C<is_msvc()>, C<is_android()>, C<is_wasm()>, C<is_sunos()>, C<is_shared()>, C<is_static()>,
+C<is_termux()> - Boolean platform/linkage predicates.
+
+=item C<is_debug()> - True when C<mode> / C<build_type> is C<'debug'> (case-insensitive) or C<debug> option is
+truthy.
+
+=item C<is_plat( @plats )> - Checks target ABI against one or more required OS names or group aliases (like
+C<'apple'>, C<'bsd'>, or C<'posix'>).
+
+=item C<is_arch( @archs )> - Checks target ABI against one or more required architecture strings.
+
+=item C<is_subhost( @hosts )> - Checks the build host (including subhosts like C<'msys'> or C<'cygwin'>) via
+L<Xeno::Util/is_subhost>.
+
+=back
+
+=head2 Options, Policies & Environment
+
+=over
+
+=item C<options()> - Returns a hashref copy of resolved options. Takes no parameters.
+
+=item C<option( $k )> / C<config( $k )> - Returns the value of option C<$k> (required string), or C<undef>.
+
+=item C<policies()> - Returns a hashref copy of policies. Takes no parameters.
+
+=item C<policy( $k )> - Returns the value of policy C<$k> (required string), or C<undef>.
+
+=item C<env()> - Returns a hashref copy of the build environment. Takes no parameters.
+
+=item C<set_env( $k, $v )> - Sets C<$k> to C<$v> inside the build environment (both required; returns C<$self>).
+
+=item C<prepend_env_path( $var, @dirs )> - Prepends C<@dirs> onto path-list variable C<$var> in the build environment (deduping first-wins, using C<;> on Windows). Returns C<$self>.
+
+=item C<receipt_env()> - Returns a deep-copied hashref of runtime environment variables queued for the final receipt. Takes no parameters.
+
+=item C<pathenvs()> - Returns a hashref copy of keys marked as path env vars. Takes no parameters.
+
+=item C<is_pathenv( $k )> - Returns true if C<$k> (required string) was marked via C<mark_as_pathenv()>.
+
+=item C<mark_as_pathenv( @vars )> - Marks one or more scalar receipt env keys so their values are resolved relative to the stage directory during promotion. Returns C<$self>.
+
+=item C<set_receipt_env( @args )> - Sets key/value pairs (or a single hashref) in the receipt's runtime C<env>. Returns C<$self>.
+
+=item C<add_pathenv( $k, @dirs )> / C<add_runenvs( $k, @dirs )> - Appends unique path entries to an arrayref key in the receipt's runtime C<env>. Returns C<$self>.
+
+=item C<add_env( $k, @vals )> - Smart helper that appends to a path list when given multiple values, an arrayref, an already-array key, or a well-known path var (C<PATH>, C<LD_LIBRARY_PATH>, C<DYLD_LIBRARY_PATH>, C<PKG_CONFIG_PATH>, C<CMAKE_PREFIX_PATH>, C<PERL5LIB>, C<PYTHONPATH>, C<CPATH>, C<C_INCLUDE_PATH>, C<CPLUS_INCLUDE_PATH>, C<LIBRARY_PATH>); otherwise sets a scalar via C<set_receipt_env()>. Returns C<$self>.
+
+=back
+
+=head2 Dependencies & Tools
+
+=over
+
+=item C<deps()> - Returns the list of target dependency L<Xeno::Receipt> objects. Takes no parameters.
+
+=item C<dep( $pkg_name )> - Looks up a dependency receipt by exact name (required string), returning C<undef> if absent.
+
+=item C<dep_closure()> - Combines all dependency receipts into a single L<Xeno::Receipt> (or returns C<undef> if there are no deps). Takes no parameters.
+
+=item C<tools()> - Returns the list of host build-tool L<Xeno::Receipt> objects. Takes no parameters.
+
+=item C<tool( $tool_name )> - Looks up a host tool receipt by exact name (required string), or C<undef>.
+
+=item C<find_tool( $bin )> - Searches C<< $ctx->env->{PATH} >> for executable C<$bin> (required string), returning its path or C<undef>.
+
+=item C<tool_bin( $tool_name, $bin )> - Looks for executable C<$bin> (optional; defaults to C<$tool_name>) inside the named tool receipt's C<bin_dirs> first, then falls back to C<find_tool($bin)>.
+
+=item C<run_tool( $tool_name, @args )> - Resolves C<tool_bin($tool_name)> (falling back to bare C<$tool_name>) and runs it with C<@args> via C<run()>.
+
+=back
+
+=head2 Artifact Metadata Getters & Setters
+
+These let your xenofile explicitly add flags, paths, libraries, and link groups to the generated L<Xeno::Receipt>.
+
+List getters (no parameters): C<cflags()>, C<cxxflags()>, C<defines()>, C<ldflags()>, C<frameworks()>, C<libs()>,
+C<syslinks()>, C<include_dirs()>, C<lib_dirs()>, C<bin_dirs()>, C<shared_libs()>, C<static_libs()>, and
+C<link_groups()>.
+
+Adders (all accept one or more values):
+
+=over
+
+=item C<add_cflags( @v )>, C<add_cxxflags( @v )>, C<add_cxflags( @v )> (pushes to both C and C++)
+
+=item C<add_defines( @v )>, C<add_ldflags( @v )>, C<add_frameworks( @v )>
+
+=item C<add_libs( @v )>, C<add_links( @v )> (chainable alias returning C<$self>), C<add_syslinks( @v )>
+
+=item C<add_includedirs( @v )>, C<add_include_dirs( @v )>
+
+=item C<add_lib_dirs( @v )>, C<add_linkdirs( @v )> (chainable alias returning C<$self>)
+
+=item C<add_bin_dirs( @v )>, C<add_shared_libs( @v )>, C<add_static_libs( @v )>
+
+=item C<add_linkgroups( @v )> (chainable, returns C<$self>)
+
+=back
+
+=head2 C<set_meta( %fields )>
+
+    $ctx->set_meta(
+        include_dirs => [ File::Spec->catdir( $ctx->stage_dir, 'inc' ) ],
+        libs         => ['foo'],
+        defines      => ['FOO_STATIC'],
+        receipt_env  => { FOO_HOME => $ctx->stage_dir },
+    );
+
+Bulk-appends any subset of C<include_dirs>, C<lib_dirs>, C<bin_dirs>, C<cflags>, C<defines>, C<ldflags>, C<frameworks>,
+C<libs>, C<shared_libs>, C<static_libs> (each an arrayref) and merges C<receipt_env> (a hashref). All keys are
+optional. Returns C<$self>.
+
+=head2 C<run_driver( $driver_name, $driver_args, %opts )>
+
+    $ctx->run_driver( 'meson', ['-Dtests=disabled'] );
+
+Delegates to L<Xeno::Build/run_driver> using this context (cloning it with any C<%opts> overrides).
+
+Expected parameters:
+
+=over
+
+=item C<$driver_name> - Required driver name string (like C<'cmake'>, C<'meson'>, C<'autotools'>, C<'make'>).
+
+=item C<$driver_args> - Optional extra driver arguments (arrayref, coderef, hashref, or scalar).
+
+=item C<%opts> - Optional context/driver overrides (such as C<subdir>, C<build_type>, C<env>, C<configs>).
+
+=back
+
+=head2 C<cmake_install( $configs, %opts )>
+
+    $ctx->cmake_install( ['-DENABLE_TESTS=OFF'] );
+    $ctx->cmake_install( generator => 'Ninja', subdir => 'src' );
+
+Shortcut for C<< $ctx->run_driver('cmake', $configs, %opts) >>. If the first argument isn't a reference, the arguments
+are parsed as flat C<%opts> (with an optional C<configs> key).
+
+Expected parameters:
+
+=over
+
+=item C<$configs> - Optional arrayref (or coderef/string) of extra CMake arguments. Defaults to C<[]>.
+
+=item C<%opts> - Optional driver options forwarded to L<Xeno::Tool::Cmake>.
+
+=back
+
+=head2 C<meson_install( $configs, %opts )>
+
+    $ctx->meson_install( ['-Dtests=false'] );
+
+Same shorthand pattern as C<cmake_install()>, invoking the C<meson> driver.
+
+Expected parameters:
+
+=over
+
+=item C<$configs> - Optional arrayref (or coderef/string) of extra Meson arguments. Defaults to C<[]>.
+
+=item C<%opts> - Optional driver options.
+
+=back
+
+=head2 C<autotools_install( $configs, %opts )>
+
+    $ctx->autotools_install( ['--disable-docs'] );
+
+Same shorthand pattern as C<cmake_install()>, invoking the C<autotools> driver.
+
+Expected parameters:
+
+=over
+
+=item C<$configs> - Optional arrayref (or coderef/string) of extra C<./configure> flags. Defaults to C<[]>.
+
+=item C<%opts> - Optional driver options (like C<in_source> or C<subdir>).
+
+=back
+
+=head2 C<run_in( $dir, @cmd )>
+
+    $ctx->run_in( $ctx->src_dir, 'python3', 'configure.py' );
+
+Runs C<@cmd> with C<$dir> as the working directory and C<< $ctx->env >> active (or forwards to C<cmd_runner> if one is
+configured). Dies with a helpful install hint if a bare command name isn't found on C<PATH>, or if it exits non-zero.
+Returns true on success.
+
+Expected parameters:
+
+=over
+
+=item C<$dir> - Required working directory path (falls back to C<build_dir> if C<undef>).
+
+=item C<@cmd> - Required non-empty command and argument list.
+
+=back
+
+=head2 C<run( @cmd )>
+
+    $ctx->run( 'ninja', '-j' . $ctx->jobs );
+
+Runs C<@cmd> inside C<build_dir>.
+
+Expected parameters:
+
+=over
+
+=item C<@cmd> - Required command and argument list.
+
+=back
+
+=head2 C<run_src( @cmd )>
+
+    $ctx->run_src( 'make', 'all' );
+
+Runs C<@cmd> inside C<src_dir>.
+
+Expected parameters:
+
+=over
+
+=item C<@cmd> - Required command and argument list.
+
+=back
+
+=head2 C<check_csnippets( @args )>
+
+    $ctx->check_csnippets(
+        'int main(void) { return 0; }',
+        run => true,
+    );
+
+    $ctx->check_csnippets(
+        { header_ok => "#include <foo.h>\nint main(void){return 0;}\n" },
+        compile_only => true,
+    );
+
+Compiles (and by default links) one or more C test snippets against the staged package and its dependencies using
+L<ExtUtils::CBuilder>. Skips cleanly when cross-compiling (unless C<allow_cross> is true), and warns—or dies if
+C<strict_test> / C<strict> is true—when no usable compiler (other than C<zig cc>) is available.
+
+Expected parameters:
+
+=over
+
+=item C<@args> - Required snippet input: a hashref of C<< { name => $code } >>, a single code string, or a C<< $name => $code >> pair, followed by optional key/value flags:
+
+=item C<include_dirs>, C<defines>, C<cflags>, C<cxflags>, C<ldflags> - Optional extra flags (string or arrayref).
+
+=item C<compile_only> - Optional boolean skipping linking. Defaults to false.
+
+=item C<link> - Optional boolean overriding whether to link (defaults to C<!$compile_only>).
+
+=item C<run> / C<tryrun> - Optional boolean executing the linked binary and failing if it exits non-zero. Defaults to false.
+
+=item C<allow_cross> - Optional boolean allowing snippet compilation even when C<is_cross()> is true. Defaults to false.
+
+=item C<strict> - Optional boolean forcing failure instead of warning when no compiler is available.
+
+=item C<verbose> - Optional boolean turning off L<ExtUtils::CBuilder>'s C<quiet> mode. Defaults to false.
+
+=back
+
+=head2 C<check_cxxsnippets( @args )>
+
+    $ctx->check_cxxsnippets( $cpp_code, run => true );
+
+C++ twin of C<check_csnippets()>, compiling snippets as C<.cpp> with C++ mode enabled and accepting the same arguments
+(plus C<cxxflags>).
+
+=head2 C<has_cincludes( $includes, %opts )>
+
+    if ( $ctx->has_cincludes('unistd.h') ) { ... }
+
+Returns true if C header(s) compile cleanly via C<check_csnippets(compile_only =E<gt> 1)>, false otherwise.
+
+Expected parameters:
+
+=over
+
+=item C<$includes> - Required header name string or arrayref of header names.
+
+=item C<%opts> - Optional snippet options forwarded to C<check_csnippets()>.
+
+=back
+
+=head2 C<has_cxxincludes( $includes, %opts )>
+
+    if ( $ctx->has_cxxincludes(['filesystem', 'span']) ) { ... }
+
+C++ counterpart to C<has_cincludes()>.
+
+Expected parameters:
+
+=over
+
+=item C<$includes> - Required header name string or arrayref of header names.
+
+=item C<%opts> - Optional snippet options forwarded to C<check_cxxsnippets()>.
+
+=back
+
+=head2 C<has_cfuncs( $funcs, %opts )>
+
+    if ( $ctx->has_cfuncs( ['epoll_create1'], includes => 'sys/epoll.h' ) ) { ... }
+
+Tests whether one or more C functions (or call expressions containing C<(>) link cleanly, returning true or false.
+
+Expected parameters:
+
+=over
+
+=item C<$funcs> - Required function name/expression string or arrayref.
+
+=item C<includes> - Optional header name string or arrayref included at the top of the test snippet.
+
+=item C<%opts> - Optional snippet options forwarded to C<check_csnippets()>.
+
+=back
+
+=head2 C<has_cxxfuncs( $funcs, %opts )>
+
+    if ( $ctx->has_cxxfuncs( ['std::filesystem::exists'], includes => 'filesystem' ) ) { ... }
+
+C++ counterpart to C<has_cfuncs()>.
+
+=head2 C<has_ctypes( $types, %opts )>
+
+    if ( $ctx->has_ctypes( 'off64_t', includes => 'sys/types.h' ) ) { ... }
+
+Checks whether C type(s) compile cleanly using C<sizeof(...)>, returning true or false.
+
+Expected parameters:
+
+=over
+
+=item C<$types> - Required type name string or arrayref.
+
+=item C<includes> - Optional header name string or arrayref.
+
+=item C<%opts> - Optional snippet options forwarded to C<check_csnippets()>.
+
+=back
+
+=head2 C<has_cxxtypes( $types, %opts )>
+
+    if ( $ctx->has_cxxtypes( 'std::string_view', includes => 'string_view' ) ) { ... }
+
+C++ counterpart to C<has_ctypes()>.
+
+=head2 C<scriptdir()>
+
+    my $dir = $ctx->scriptdir;
+
+Alias for C<xeno_dir()>. Takes no parameters.
+
+=head2 C<port_dir( $sub )>
+
+    my $port = $ctx->port_dir;    # <xeno_dir>/port if it exists
+
+Returns the path to a sibling directory (defaults to C<'port'>) next to the xenofile, or C<undef> if it doesn't exist.
+
+Expected parameters:
+
+=over
+
+=item C<$sub> - Optional subdirectory name. Defaults to C<'port'>.
+
+=back
+
+=head2 C<asset_path( $rel )>
+
+    my $cmake = $ctx->asset_path('CMakeLists.txt');
+
+Resolves a relative filename against C<xeno_dir> first, then C<< <xeno_dir>/port >> (returning absolute paths or
+missing relative paths as-is).
+
+Expected parameters:
+
+=over
+
+=item C<$rel> - Required file path string.
+
+=back
+
+=head2 C<copy_port( $sub, $dest )>
+
+    $ctx->copy_port;    # copies <xeno_dir>/port into src_dir
+
+Copies a sibling port directory tree (e.g. a hand-written C<CMakeLists.txt> for a library without one) into C<$dest>,
+dying if the port directory doesn't exist. Returns C<$dest>.
+
+Expected parameters:
+
+=over
+
+=item C<$sub> - Optional sibling directory name under C<xeno_dir>. Defaults to C<'port'>.
+
+=item C<$dest> - Optional destination directory path. Defaults to C<< $ctx->src_dir >>.
+
+=back
+
+=head2 C<replace_in_file( $file, $pattern, $replacement, %opts )>
+
+    my $n = $ctx->replace_in_file( 'Makefile', '-O2', '-O3', plain => true );
+    $ctx->replace_in_file( 'CMakeLists.txt', qr/cmake_minimum_required\([^)]+\)/, 'cmake_minimum_required(VERSION 3.16)' );
+
+Reads C<$file> (falling back to C<< <src_dir>/$file >> if relative and not found as-is), runs a substitution, writes
+the file back only if something changed, and returns the replacement count.
+
+Expected parameters:
+
+=over
+
+=item C<$file> - Required path string (absolute or relative to C<src_dir>).
+
+=item C<$pattern> - Required plain string or compiled C<Regexp>.
+
+=item C<$replacement> - Required replacement string.
+
+=item C<plain> - Optional boolean; when true, escapes C<$pattern> with C<quotemeta> instead of treating it as a regex. Defaults to false.
+
+=item C<global> - Optional boolean; when true, replaces all occurrences (C</s>/C<g>). Defaults to true.
+
+=back
+
+=head1 SEE ALSO
+
+L<Xeno::Build>, L<Xeno::Recipe>, L<Xeno::Recipe::Context>, L<Xeno::Tool::Cmake>, L<Xeno::Tool::Make>
+
+=head1 AUTHOR
+
+Sanko Robinson - L<https://github.com/sanko>
+
+=head1 COPYRIGHT
+
+Copyright (C) 2026 by Sanko Robinson.
+
+This library is free software; you can redistribute it and/or modify it under the terms of the Artistic License 2.0.
+
+=cut

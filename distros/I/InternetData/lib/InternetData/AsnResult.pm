@@ -5,7 +5,7 @@ use warnings;
 
 use Carp ();
 
-our $VERSION = '2.5.0';
+our $VERSION = '2.5.1';
 
 # Copied as served. Those the spec does not require are paid, and absent from an
 # answer whose plan leaves them out.

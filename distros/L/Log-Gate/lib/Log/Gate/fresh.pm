@@ -50,7 +50,7 @@ A entry is told...
     - within :: How many seconds old a line may be.
 
     - on_unparsed :: Optional. What a line with no time to read does,
-          C<pass> or C<fail>.
+          `pass` or `fail`.
         Default :: fail
 
 =cut

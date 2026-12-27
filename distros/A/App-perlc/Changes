@@ -1,5 +1,18 @@
 Revision history for App-perlc
 
+0.061  2026-12-27
+    [Fixed]
+      - --isolated-namespace-require catches improper use inside an eval (#657).
+      - perlc finds a saved lib directory at any depth from the git root (#658).
+      - perlc_ok no longer needs git when the lib directory is saved (#668).
+      - --lib '' is an error, not ignored (#672).
+      - --lib or --description without a value is always reported (#679).
+      - An empty option value, such as --ignore '', is a usage error (#676).
+      - --lib given a file is a usage error (#674).
+      - --env-override-json sets non-ASCII keys and values as UTF-8 (#677).
+    [Internal]
+      - Test files using temp directories behave when run in parallel (#666).
+
 0.060  2026-12-26
     [Fixed]
       - Security: perlc no longer potentially loads modules from the temp

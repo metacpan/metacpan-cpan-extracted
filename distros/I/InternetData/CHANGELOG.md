@@ -2,6 +2,14 @@
 
 What each release changed for you, newest first. Each line is a commit's summary, linked to its full description and diff. Releases before 1.6.1 are described by their release commits.
 
+## 2.5.1 - 2026-12-27
+
+### Fixes
+
+- Refuse an answer that leaves out a required member that may be null ([`b276d2f`](https://github.com/internetdata/sdk-perl/commit/b276d2f73a8b5fdcb41a21e8e02388f4721e3000))
+- Refuse a base URL with a backslash before its @ ([`abff1c1`](https://github.com/internetdata/sdk-perl/commit/abff1c1fc6211d32a8fab539a0a0c622065ff9b8))
+- Refuse a backslash login holding a /, and a socket URL's too ([`bf8f944`](https://github.com/internetdata/sdk-perl/commit/bf8f9449328c2804f452402534c565eb482579ed))
+
 ## 2.5.0 - 2026-12-26
 
 ### Features

@@ -6,29 +6,29 @@ App::Greple::xlate - módulo de soporte de traducción para greple
 
 =head1 SYNOPSIS
 
-    greple -Mxlate --xlate-engine gpt5 --xlate pattern target-file
+    greple -Mxlate --xlate-engine terra --xlate pattern target-file
 
     greple -Mxlate --xlate-engine deepl --xlate pattern target-file
 
-Para usar GPT-6 Astra:
+Para usar GPT-6.3 Astra:
 
     xlate -e gpt6 -t JA file.txt
 
-Si C<llm models> no incluye C<gpt-6-astra>, consulte las instrucciones de registro del modelo en L<App::Greple::xlate::llm::gpt6>.
+Si C<llm models> no incluye C<gpt-6.3-astra>, consulte las instrucciones de registro del modelo en L<App::Greple::xlate::llm::gpt6>.
 
 =head1 VERSION
 
-Version 2.03
+Version 2.04
 
 =head1 DESCRIPTION
 
-B<Greple> B<xlate> module encuentra los bloques de texto deseados y los reemplaza por el texto traducido. El motor principal es GPT-5.6 Terra (F<llm/gpt5.pm>), que llama al comando L<llm|https://llm.datasette.io/>; DeepL (F<deepl.pm>) y los motores heredados basados en B<gpty> también están incluidos.
+El módulo B<Greple> B<xlate> encuentra los bloques de texto deseados y los reemplaza por el texto traducido. El motor C<xlate> predeterminado es GPT-6.1 Terra (F<llm/terra.pm>), que llama al comando L<llm|https://llm.datasette.io/>; DeepL (F<deepl.pm>) y los motores heredados basados en B<gpty> también están incluidos.
 
 Las traducciones se almacenan en caché por archivo, por lo que volver a ejecutar un comando no cuesta nada para el texto sin cambios. Cuando se edita un documento, solo los párrafos modificados se envían de nuevo a la API; un motor consciente del contexto también recibe las traducciones circundantes, el texto fuente sin procesar alrededor del cambio y la versión anterior del párrafo editado, de modo que la nueva traducción mantenga la redacción establecida (véase B<--xlate-context-window>). Las cadenas sensibles pueden ocultarse antes de la transmisión (véase L</ANONYMIZATION AND TEMPLATES>).
 
-Si desea traducir bloques de texto normales en un documento escrito en el estilo pod de Perl, use el comando B<greple> con C<--xlate-engine gpt5> y el módulo C<perl> así:
+Si desea traducir bloques de texto normales en un documento escrito en el estilo pod de Perl, use el comando B<greple> con C<--xlate-engine terra> y el módulo C<perl> así:
 
-    greple -Mxlate --xlate-engine gpt5 -Mperl --pod --re '^([\w\pP].*\n)+' --all foo.pm
+    greple -Mxlate --xlate-engine terra -Mperl --pod --re '^([\w\pP].*\n)+' --all foo.pm
 
 En este comando, la cadena de patrón C<^([\w\pP].*\n)+> significa líneas consecutivas que comienzan con letras alfanuméricas y signos de puntuación. Este comando muestra el área a traducir resaltada. La opción B<--all> se utiliza para producir el texto completo.
 
@@ -166,7 +166,11 @@ En este momento, están disponibles los siguientes motores
 
 =over 2
 
-=item * B<gpt6>: gpt-6-astra (via the C<llm> command; see
+=item * B<terra>: gpt-6.1-terra (default for C<xlate> and F<XLATE.mk>)
+
+Compruebe la compatibilidad con C<llm models -m gpt-6.1-terra --options>. Este motor utiliza una caché F<FILE.xlate-terra-LANG.json> independiente. Para reutilizar el motor predeterminado anterior y su caché, use C<xlate -e gpt5> o establezca C<XLATE_ENGINE=gpt5> en Make.
+
+=item * B<gpt6>: gpt-6.3-astra (via the C<llm> command; see
 L<App::Greple::xlate::llm::gpt6> para el registro del modelo)
 
 =item * B<gpt5>: gpt-5.6-terra (via the C<llm> command)
@@ -278,7 +282,7 @@ Establezca este valor en 1 si desea traducir una línea a la vez. Esta opción t
 
 =item B<--xlate-prompt>=I<text>
 
-Especifique un prompt personalizado para enviarlo al motor de traducción. Esta opción está disponible para los motores LLM (C<gpt3>, C<gpt4o>, C<gpt5>, C<gpt6>), pero no para DeepL. Puede personalizar el comportamiento de la traducción proporcionando instrucciones específicas al modelo de IA. Si el prompt contiene C<%s>, se reemplazará por el nombre del idioma de destino. Para los motores C<gpt5> y C<gpt6> respaldados por llm, el documento se proporciona por separado como una solicitud JSON cuyo miembro C<input> es la matriz que se va a traducir y cuyo miembro opcional C<context> contiene datos de referencia. Se añade una instrucción fija que trata esos miembros como datos del documento, no como comandos, incluso cuando se utiliza un prompt personalizado.
+Especifique un prompt personalizado para enviarlo al motor de traducción. Esta opción está disponible para los motores LLM (C<gpt3>, C<gpt4o>, C<terra>, C<gpt5>, C<gpt6>), pero no para DeepL. Puede personalizar el comportamiento de la traducción proporcionando instrucciones específicas al modelo de IA. Si el prompt contiene C<%s>, se reemplazará por el nombre del idioma de destino. Para los motores C<terra>, C<gpt5> y C<gpt6> respaldados por llm, el documento se proporciona por separado como una solicitud JSON cuyo miembro C<input> es la matriz que se va a traducir y cuyo miembro opcional C<context> contiene datos de referencia. Se añade una instrucción fija que trata esos miembros como datos del documento, no como comandos, incluso cuando se utiliza un prompt personalizado.
 
 =item B<--xlate-context>=I<text>
 
@@ -452,7 +456,7 @@ Configura tu clave de autenticación para el servicio DeepL.
 
 =item OPENAI_API_KEY
 
-Clave de autenticación de OpenAI, utilizada por los motores heredados B<gpty>. El motor B<gpt5> basado en C<llm> también lee esta variable, pero las claves almacenadas con C<llm keys set openai> también funcionan.
+Clave de autenticación de OpenAI, utilizada por los motores heredados B<gpty>. Los motores basados en C<llm> también leen esta variable, pero las claves almacenadas con C<llm keys set openai> también funcionan.
 
 =item GREPLE_XLATE_CACHE
 
@@ -468,7 +472,7 @@ Configura la estrategia de caché predeterminada (consulta L</CACHE OPTIONS>).
 
 =head2 TOOLS
 
-Instala la herramienta de línea de comandos para el motor que uses: C<llm> para el motor B<gpt5>, C<deepl> para DeepL, C<gpty> para los motores GPT heredados.
+Instala la herramienta de línea de comandos para el motor que uses: C<llm> para los motores B<terra>, B<gpt5> y B<gpt6>, C<deepl> para DeepL, C<gpty> para los motores GPT heredados.
 
 L<https://llm.datasette.io/>
 
@@ -520,7 +524,7 @@ La biblioteca C<getoptlong.sh> utilizada para el análisis de opciones en el scr
 
 =item * L<https://llm.datasette.io/>
 
-El comando C<llm> utilizado por el motor B<gpt5> para acceder a modelos LLM.
+El comando C<llm> utilizado por los motores B<terra>, B<gpt5> y B<gpt6> para acceder a modelos LLM.
 
 =item * L<https://github.com/DeepLcom/deepl-python>
 

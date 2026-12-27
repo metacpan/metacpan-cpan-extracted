@@ -1,6 +1,6 @@
-use v5.12.0;
+use v5.16.0;
 use warnings;
-package Email::MIME::Creator 1.954;
+package Email::MIME::Creator 1.955;
 # ABSTRACT: obsolete do-nothing library
 
 use parent q[Email::Simple::Creator];
@@ -43,7 +43,7 @@ Email::MIME::Creator - obsolete do-nothing library
 
 =head1 VERSION
 
-version 1.954
+version 1.955
 
 =head1 SYNOPSIS
 

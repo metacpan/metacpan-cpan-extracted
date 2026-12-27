@@ -4,7 +4,7 @@ DateTime::TimeZone - Time zone object base class and factory
 
 # VERSION
 
-version 2.72
+version 2.73
 
 # SYNOPSIS
 
@@ -300,6 +300,7 @@ Dave Rolsky <autarch@urth.org>
 - Andrew Paprocki <apaprocki@bloomberg.net>
 - Brian Fraser <brian.fraser@booking.com>
 - Bron Gondwana <brong@fastmail.fm>
+- Curved Thought <336562608+curved-thought@users.noreply.github.com>
 - Daisuke Maki <dmaki@cpan.org>
 - David Pinkowitz <dave@pinkowitz.com>
 - guillermo.galindo <guillermo.galindo@meteologica.com>

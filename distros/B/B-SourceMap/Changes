@@ -1,0 +1,6 @@
+Revision history for Perl extension B-SourceMap
+
+v0.0.1 2026-12-26T12:59:54Z
+
+    - First version: finds the place of infix operators, and of the keywords of conditions and loops
+

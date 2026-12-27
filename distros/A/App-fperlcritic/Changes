@@ -1,0 +1,9 @@
+Revision history for App-fperlcritic
+
+0.002 2026-12-27 TEODESIAN
+    - The tests no longer parse the whole perl library when Perl::Critic::Distribution has no cache, as for an install by root
+
+0.001 2026-12-27 TEODESIAN
+    - Initial release
+    - Answer find and find_first of PPI from an index of the document, with the same results
+    - Run the policies of a check in parallel with App::fperlcritic::Worker, with the same results as Perl::Critic

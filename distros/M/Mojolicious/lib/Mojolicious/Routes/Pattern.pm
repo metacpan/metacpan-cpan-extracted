@@ -3,6 +3,9 @@ use Mojo::Base -base;
 
 use Carp qw(croak);
 
+# Successive standard placeholders
+my $SUCCESSIVE_RE = qr!(?:\(\[\^/\.\]\+\)\??(?:\w|\\[^/.])*){2,}!;
+
 has [qw(constraints defaults types)]   => sub { {} };
 has [qw(placeholder_start type_start)] => ':';
 has [qw(placeholders tree)]            => sub { [] };
@@ -58,7 +61,7 @@ sub render {
 
   my $str = '';
   for my $token (reverse @{$self->tree}) {
-    my ($op, $value) = @$token;
+    my ($op, $value, $type) = @$token;
     my $part = '';
 
     # Text
@@ -74,6 +77,10 @@ sub render {
       $part = $values->{$name} // $default // '';
       if    (!defined $default || ($default ne $part)) { $optional = 0 }
       elsif ($optional)                                { $part     = '' }
+
+      # Only wildcard placeholders can contain more than one path segment
+      $part =~ s/%/%25/g;
+      $part =~ s!/!%2F!g unless ($type // '') eq 'wildcard';
     }
 
     $str = $part . $str;
@@ -124,6 +131,10 @@ sub _compile {
   # Not rooted with a slash
   $regex = $block . $regex if $block;
 
+  # Successive standard placeholders can only end in one place, so backtracking would be a waste of time
+  my $other = join '|', map { quotemeta _compile_req($_) } values %$types, values %$constraints;
+  $regex =~ s!($SUCCESSIVE_RE)(?=((?:$other)?)(?:(/|\\[/.])|\)|$))!_compile_successive($1, $2, $3)!ge;
+
   # Format
   $regex .= _compile_format($constraints->{format}, exists $defaults->{format}) if $detect;
 
@@ -137,7 +148,7 @@ sub _compile_format {
   return '' unless $format;
 
   # Default regex
-  return '/?(?:\.([^/]+))?$' if $format eq '1';
+  return '/?(?:\.([^/]++))?$' if $format eq '1';
 
   # Compile custom regex
   my $regex = '\.' . _compile_req($format);
@@ -148,6 +159,24 @@ sub _compile_req {
   my $req = shift;
   return "($req)" if ref $req ne 'ARRAY';
   return '(' . join('|', map {quotemeta} reverse sort @$req) . ')';
+}
+
+sub _compile_successive {
+  my ($successive, $other, $end) = @_;
+
+  # The last placeholder has to be followed by the one of another kind
+  my @parts = split /(?=\(\[)/, $successive;
+  $parts[-1] .= '(?=(?:' . substr($other, 1) . ($end // '') . ')' if $other;
+
+  # Only try to find the end of a placeholder if everything after it can still match
+  my ($regex, $rest, $num) = ('', '', 0);
+  for my $part (reverse @parts) {
+    $regex = $part . ($num++ > 1 ? "(?=$rest)" : '') . $regex;
+    $part =~ s/^\(\[\^\/\.\]\+\)(\??)/$1 ? '[^\/.]*?' : '[^\/.]+?'/e;
+    $rest = "(?>$part)$rest";
+  }
+
+  return "(?>$regex)";
 }
 
 sub _tokenize {
@@ -362,6 +391,9 @@ Parse pattern.
   my $path = $pattern->render({id => 24}, 1);
 
 Render pattern into a path with parameters, format rendering is disabled by default.
+
+  # "/test/a%2Fb"
+  Mojolicious::Routes::Pattern->new('/test/:id')->render({id => 'a/b'});
 
 =head1 SEE ALSO
 

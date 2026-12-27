@@ -6,18 +6,21 @@ do { my $x = {
                       },
        'develop' => {
                       'requires' => {
-                                      'Test::More' => '0',
+                                      'File::Spec' => '0',
+                                      'IO::Handle' => '0',
+                                      'IPC::Open3' => '0',
+                                      'Test::More' => '0.94',
                                       'Test::Pod' => '1.41'
                                     }
                     },
        'runtime' => {
                       'requires' => {
                                       'Carp' => '0',
-                                      'Email::Address::XS' => '0',
-                                      'Email::MIME::ContentType' => '1.023',
+                                      'Email::Address::XS' => '1.06',
+                                      'Email::MIME::ContentType' => '1.029',
                                       'Email::MIME::Encodings' => '1.314',
                                       'Email::MessageID' => '0',
-                                      'Email::Simple' => '2.212',
+                                      'Email::Simple' => '2.220',
                                       'Email::Simple::Creator' => '0',
                                       'Email::Simple::Header' => '0',
                                       'Encode' => '1.9801',
@@ -26,7 +29,7 @@ do { my $x = {
                                       'Module::Runtime' => '0',
                                       'Scalar::Util' => '0',
                                       'parent' => '0',
-                                      'perl' => '5.012',
+                                      'perl' => 'v5.16.0',
                                       'strict' => '0',
                                       'warnings' => '0'
                                     }
@@ -39,6 +42,7 @@ do { my $x = {
                                    'ExtUtils::MakeMaker' => '0',
                                    'File::Spec' => '0',
                                    'Test::More' => '0.96',
+                                   'Time::HiRes' => '0',
                                    'utf8' => '0'
                                  }
                  }

@@ -4,24 +4,24 @@
       "App::Greple::xlate - greple için çeviri destek modülü\n"
    ],
    [
-      "To use GPT-6 Astra:\n",
-      "GPT-6 Astra'yı kullanmak için:\n"
+      "To use GPT-6.3 Astra:\n",
+      "GPT-6.3 Astra'yı kullanmak için:\n"
    ],
    [
-      "If C<llm models> does not list C<gpt-6-astra>, see the model registration instructions in L<App::Greple::xlate::llm::gpt6>.\n",
-      "C<llm models> içinde C<gpt-6-astra> listelenmiyorsa, L<App::Greple::xlate::llm::gpt6> içindeki model kaydı yönergelerine bakın.\n"
+      "If C<llm models> does not list C<gpt-6.3-astra>, see the model registration instructions in L<App::Greple::xlate::llm::gpt6>.\n",
+      "C<llm models> içinde C<gpt-6.3-astra> listelenmiyorsa, L<App::Greple::xlate::llm::gpt6> içindeki model kaydı yönergelerine bakın.\n"
    ],
    [
-      "B<Greple> B<xlate> module find desired text blocks and replace them by the translated text. The primary engine is GPT-5.6 Terra (F<llm/gpt5.pm>), which calls the L<llm|https://llm.datasette.io/> command; DeepL (F<deepl.pm>) and legacy B<gpty>-based engines are also included.\n",
-      "B<Greple> B<xlate> modülü istenen metin bloklarını bulur ve bunları çevrilmiş metinle değiştirir. Birincil motor, L<llm|https://llm.datasette.io/> komutunu çağıran GPT-5.6 Terra'dır (F<llm/gpt5.pm>); DeepL (F<deepl.pm>) ve eski B<gpty> tabanlı motorlar da dahildir.\n"
+      "B<Greple> B<xlate> module find desired text blocks and replace them by the translated text. The default C<xlate> engine is GPT-6.1 Terra (F<llm/terra.pm>), which calls the L<llm|https://llm.datasette.io/> command; DeepL (F<deepl.pm>) and legacy B<gpty>-based engines are also included.\n",
+      "B<Greple> B<xlate> modülü istenen metin bloklarını bulur ve bunları çevrilmiş metinle değiştirir. Varsayılan C<xlate> motoru, L<llm|https://llm.datasette.io/> komutunu çağıran GPT-6.1 Terra'dır (F<llm/terra.pm>); DeepL (F<deepl.pm>) ve eski B<gpty> tabanlı motorlar da dahildir.\n"
    ],
    [
       "Translations are cached per file, so re-running a command costs nothing for unchanged text. When a document is edited, only the changed paragraphs are sent to the API again; a context-aware engine also receives the surrounding translations, the raw source text around the change, and the previous version of the edited paragraph, so the new translation keeps the established wording (see B<--xlate-context-window>). Sensitive strings can be concealed before transmission (see L</ANONYMIZATION AND TEMPLATES>).\n",
       "Çeviriler dosya başına önbelleğe alınır, bu nedenle bir komutu yeniden çalıştırmak değişmemiş metin için hiçbir maliyet getirmez. Bir belge düzenlendiğinde, yalnızca değiştirilen paragraflar API'ye yeniden gönderilir; bağlamdan haberdar bir motor ayrıca çevredeki çevirileri, değişikliğin etrafındaki ham kaynak metni ve düzenlenen paragrafın önceki sürümünü de alır, böylece yeni çeviri yerleşik ifadeleri korur (bkz. B<--xlate-context-window>). Hassas dizgeler iletimden önce gizlenebilir (bkz. L</ANONYMIZATION AND TEMPLATES>).\n"
    ],
    [
-      "If you want to translate normal text blocks in a document written in the Perl's pod style, use B<greple> command with C<--xlate-engine gpt5> and C<perl> module like this:\n",
-      "Perl'in pod tarzında yazılmış bir belgede normal metin bloklarını çevirmek istiyorsanız, C<--xlate-engine gpt5> ve C<perl> modülüyle birlikte B<greple> komutunu şu şekilde kullanın:\n"
+      "If you want to translate normal text blocks in a document written in the Perl's pod style, use B<greple> command with C<--xlate-engine terra> and C<perl> module like this:\n",
+      "Perl'in pod tarzında yazılmış bir belgede normal metin bloklarını çevirmek istiyorsanız, C<--xlate-engine terra> ve C<perl> modülüyle birlikte B<greple> komutunu şu şekilde kullanın:\n"
    ],
    [
       "In this command, pattern string C<^([\\w\\pP].*\\n)+> means consecutive lines starting with alpha-numeric and punctuation letter. This command show the area to be translated highlighted. Option B<--all> is used to produce entire text.\n",
@@ -152,6 +152,10 @@
       "Şu anda aşağıdaki motorlar mevcuttur\n"
    ],
    [
+      "Check support with C<llm models -m gpt-6.1-terra --options>. This engine uses a separate F<FILE.xlate-terra-LANG.json> cache. To reuse the previous default engine and its cache, use C<xlate -e gpt5> or set C<XLATE_ENGINE=gpt5> in Make.\n",
+      "Desteği C<llm models -m gpt-6.1-terra --options> ile denetleyin. Bu motor ayrı bir F<FILE.xlate-terra-LANG.json> önbelleği kullanır. Önceki varsayılan motoru ve önbelleğini yeniden kullanmak için C<xlate -e gpt5> kullanın veya Make içinde C<XLATE_ENGINE=gpt5> ayarlayın.\n"
+   ],
+   [
       "L<App::Greple::xlate::llm::gpt6> for model registration)\n",
       "L<App::Greple::xlate::llm::gpt6> model kaydı için)\n"
    ],
@@ -228,8 +232,8 @@
       "Her seferinde tek bir satırı çevirmek istiyorsanız bu değeri 1 olarak ayarlayın. Bu seçenek, C<--xlate-maxlen> seçeneğine göre önceliklidir.\n"
    ],
    [
-      "Specify a custom prompt to be sent to the translation engine. This option is available for the LLM engines (C<gpt3>, C<gpt4o>, C<gpt5>, C<gpt6>) but not for DeepL. You can customize the translation behavior by providing specific instructions to the AI model. If the prompt contains C<%s>, it will be replaced with the target language name. For the llm-backed C<gpt5> and C<gpt6> engines, the document is supplied separately as a JSON request whose C<input> member is the array to translate and whose optional C<context> member contains reference data. A fixed instruction that treats those members as document data, not commands, is appended even when a custom prompt is used.\n",
-      "Çeviri motoruna gönderilecek özel bir istem belirtin. Bu seçenek LLM motorları (C<gpt3>, C<gpt4o>, C<gpt5>, C<gpt6>) için kullanılabilir, ancak DeepL için kullanılamaz. AI modeline belirli talimatlar sağlayarak çeviri davranışını özelleştirebilirsiniz. İstem C<%s> içeriyorsa, hedef dil adıyla değiştirilecektir. llm destekli C<gpt5> ve C<gpt6> motorları için belge, C<input> üyesi çevrilecek dizi olan ve isteğe bağlı C<context> üyesi referans verilerini içeren bir JSON isteği olarak ayrı ayrı sağlanır. Bu üyeleri komutlar değil belge verileri olarak ele alan sabit bir talimat, özel bir istem kullanıldığında bile eklenir.\n"
+      "Specify a custom prompt to be sent to the translation engine. This option is available for the LLM engines (C<gpt3>, C<gpt4o>, C<terra>, C<gpt5>, C<gpt6>) but not for DeepL. You can customize the translation behavior by providing specific instructions to the AI model. If the prompt contains C<%s>, it will be replaced with the target language name. For the llm-backed C<terra>, C<gpt5> and C<gpt6> engines, the document is supplied separately as a JSON request whose C<input> member is the array to translate and whose optional C<context> member contains reference data. A fixed instruction that treats those members as document data, not commands, is appended even when a custom prompt is used.\n",
+      "Çeviri motoruna gönderilecek özel bir istem belirtin. Bu seçenek LLM motorları (C<gpt3>, C<gpt4o>, C<terra>, C<gpt5>, C<gpt6>) için kullanılabilir, ancak DeepL için kullanılamaz. AI modeline belirli talimatlar sağlayarak çeviri davranışını özelleştirebilirsiniz. İstem C<%s> içeriyorsa, hedef dil adıyla değiştirilecektir. llm destekli C<terra>, C<gpt5> ve C<gpt6> motorları için belge, C<input> üyesi çevrilecek dizi olan ve isteğe bağlı C<context> üyesi referans verilerini içeren bir JSON isteği olarak ayrı ayrı sağlanır. Bu üyeleri komutlar değil belge verileri olarak ele alan sabit bir talimat, özel bir istem kullanıldığında bile eklenir.\n"
    ],
    [
       "Specify additional context information to be sent to the translation engine. This option can be used multiple times to provide multiple context strings. The context information helps the translation engine understand the background and produce more accurate translations.\n",
@@ -404,16 +408,16 @@
       "DeepL hizmeti için kimlik doğrulama anahtarınızı ayarlayın.\n"
    ],
    [
-      "OpenAI authentication key, used by the legacy B<gpty> engines. The C<llm>-based B<gpt5> engine reads this variable too, but keys stored with C<llm keys set openai> also work.\n",
-      "Eski B<gpty> motorları tarafından kullanılan OpenAI kimlik doğrulama anahtarı. C<llm> tabanlı B<gpt5> motoru da bu değişkeni okur, ancak C<llm keys set openai> ile saklanan anahtarlar da çalışır.\n"
+      "OpenAI authentication key, used by the legacy B<gpty> engines. The C<llm>-based engines read this variable too, but keys stored with C<llm keys set openai> also work.\n",
+      "Eski B<gpty> motorları tarafından kullanılan OpenAI kimlik doğrulama anahtarı. C<llm> tabanlı motorlar da bu değişkeni okur, ancak C<llm keys set openai> ile saklanan anahtarlar da çalışır.\n"
    ],
    [
       "Set the default cache strategy (see L</CACHE OPTIONS>).\n",
       "Varsayılan önbellek stratejisini ayarlayın (bkz. L</CACHE OPTIONS>).\n"
    ],
    [
-      "Install the command line tool for the engine you use: C<llm> for the B<gpt5> engine, C<deepl> for DeepL, C<gpty> for the legacy GPT engines.\n",
-      "Kullandığınız motor için komut satırı aracını kurun: B<gpt5> motoru için C<llm>, DeepL için C<deepl>, eski GPT motorları için C<gpty>.\n"
+      "Install the command line tool for the engine you use: C<llm> for the B<terra>, B<gpt5> and B<gpt6> engines, C<deepl> for DeepL, C<gpty> for the legacy GPT engines.\n",
+      "Kullandığınız motor için komut satırı aracını kurun: B<terra>, B<gpt5> ve B<gpt6> motorları için C<llm>, DeepL için C<deepl>, eski GPT motorları için C<gpty>.\n"
    ],
    [
       "L<https://llm.datasette.io/>\n",
@@ -460,8 +464,8 @@
       "C<getoptlong.sh> kütüphanesi, C<xlate> betiğinde ve L<App::dozo> içinde seçenek ayrıştırma için kullanılır.\n"
    ],
    [
-      "The C<llm> command used by the B<gpt5> engine to access LLM models.\n",
-      "LLM modellerine erişmek için B<gpt5> motoru tarafından kullanılan C<llm> komutu.\n"
+      "The C<llm> command used by the B<terra>, B<gpt5> and B<gpt6> engines to access LLM models.\n",
+      "LLM modellerine erişmek için B<terra>, B<gpt5> ve B<gpt6> motorları tarafından kullanılan C<llm> komutu.\n"
    ],
    [
       "DeepL Python library and CLI command.\n",

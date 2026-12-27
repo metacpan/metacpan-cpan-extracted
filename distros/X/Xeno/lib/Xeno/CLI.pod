@@ -1,0 +1,202 @@
+=pod
+
+=encoding utf-8
+
+=head1 NAME
+
+Xeno::CLI - Command-line interface and subcommand dispatcher for C<xeno>
+
+=head1 SYNOPSIS
+
+    # Usually invoked via the `xeno` script:
+    #   my $cli = Xeno::CLI->new;
+    #   exit $cli->run(@ARGV);
+
+    use v5.40;
+    use Xeno::CLI;
+
+    # Embedding or testing the CLI in-process
+    open my $out, '>', \my $stdout;
+    open my $err, '>', \my $stderr;
+
+    my $cli = Xeno::CLI->new(
+        stdout => $out,
+        stderr => $err,
+        xeno   => Xeno->new( xeno_dirs => ['./xenofile/xenofiles'] )
+    );
+
+    my $rc = $cli->run( 'info', '--json', 'zlib' );
+
+=head1 DESCRIPTION
+
+C<Xeno::CLI> implements the C<xeno> command-line tool. It parses global flags (C<--abi>, C<--plat>, C<--arch>,
+C<--linkage>, C<--no-system>, C<--color>/C<--no-color>), dispatches subcommands, catches errors cleanly (printing to
+C<stderr> and returning exit code C<1>, or C<2> for bad global flags / unknown commands), and integrates with
+L<Xeno::UX> for interactive feature menus and live task progress when attached to a TTY.
+
+Run C<xeno --help> or C<xeno help E<lt>actionE<gt>> for built-in usage text and examples.
+
+=head1 METHODS
+
+=head2 C<new( %params )>
+
+    my $cli = Xeno::CLI->new(
+        stdout       => \*STDOUT,
+        stderr       => \*STDERR,
+        xeno         => $xeno,
+        ux           => $ux,
+        shell_runner => sub ( $sh, $env ) { 0 },
+    );
+
+Creates a new CLI runner. Everything is optional.
+
+Expected parameters:
+
+=over
+
+=item C<stdout> - Optional output filehandle for normal command output. Defaults to C<\*STDOUT>.
+
+=item C<stderr> - Optional output filehandle for error messages. Defaults to C<\*STDERR>.
+
+=item C<xeno> - Optional L<Xeno> session instance. Defaults to C<< Xeno->default >>.
+
+=item C<ux> - Optional L<Xeno::UX> terminal UI helper. Defaults to C<< Xeno::UX->new( out => $stdout, err => $stderr ) >>.
+
+=item C<shell_runner> - Optional coderef hook C<< ($shell_bin, \%env) -> $exit_code >> invoked by C<cmd_shell()>
+instead of spawning an interactive shell (great for tests).
+
+=back
+
+=head2 Readers
+
+Read-only accessors taking no parameters: C<stdout()>, C<stderr()>, C<xeno()>, and C<ux()>.
+
+=head2 C<run( @argv )>
+
+    my $exit_code = $cli->run(@ARGV);
+
+Main entry point. Parses global flags, applies C<--abi>/C<--plat>/C<--arch>/C<--linkage>/C<--no-system> overrides by
+cloning the session when needed, handles C<help>/C<version> and per-command C<--help>, and dispatches to the matching
+C<cmd_*> method. Returns a process exit code (C<0> on success, C<1> on command failure, C<2> on unknown command or
+invalid global options).
+
+Expected parameters:
+
+=over
+
+=item C<@argv> - Command-line argument list (same shape as C<@ARGV>).
+
+=back
+
+=head2 Subcommand Methods
+
+Every subcommand handler except C<cmd_help> and C<cmd_version> takes a L<Xeno> C<$session> (required) followed by its
+remaining C<@args> list, and returns a numeric exit code:
+
+=over
+
+=item C<cmd_help( @args )> - Prints main usage or topic-specific help (optional topic string in C<@args>).
+
+=item C<cmd_version()> - Prints the current C<Xeno> version string. Takes no parameters.
+
+=item C<cmd_fetch( $session, @args )> - Resolves a spec and prints compiler/linker flags (C<--external>/C<-e>,
+C<--cflags>, C<--ldflags>, C<--libs>) or JSON info (C<--json>).
+
+=item C<cmd_install( $session, @args )> - Installs specs (or reads C<x_xeno> from C<META.json> when omitted).
+Supports C<--locked>, C<--lock>/C<--lockfile>, C<--strict!>, C<--menu!>, C<--dry-run!>, C<--parallel>/C<-j>,
+C<--binary-cache>, C<--force>, C<--skip-test>, C<--cflags>/C<--ldflags>/C<--libs>/C<--ffi>/C<--bin>, and C<--json>.
+
+=item C<cmd_info( $session, @args )> - Read-only package metadata (or installed flags via
+C<--prefix>/C<--cflags>/C<--ldflags>/C<--libs>/C<--ffi>/C<--bin>), C<--depgraph>, C<--deps>,
+C<--format=plain|dot|json>, and C<--json>.
+
+=item C<cmd_depgraph( $session, $spec, $format, $as_json )> - Renders a dependency graph for required C<$spec> in
+C<'plain'> (default), C<'dot'>, or C<'json'> (or when C<$as_json> is true).
+
+=item C<cmd_env( $session, @args )> - Prints shell environment exports (C<--shell>/C<-s> supporting C<sh>, C<bash>,
+C<zsh>, C<fish>, C<pwsh>, C<powershell>, C<cmd>, plus C<--all>/C<-a>, C<--bind>/C<-b>, C<--json>), or delegates to
+C<cmd_exec()> when C<--> or a command is provided.
+
+=item C<cmd_exec( $session, @args )> - Alias C<run>. Executes C<< <spec>... -- <command> [args...] >> with the
+merged package environment active.
+
+=item C<cmd_shell( $session, @args )> - Spawns an interactive shell (C<--shell>/C<-s>, C<--bind>/C<-b>; reads
+C<META.json> if no specs are given) with C<XENO_SHELL_ACTIVE=1>.
+
+=item C<cmd_lock( $session, @args )> - Writes or merges (C<--merge>) a lockfile (C<--file>/C<-f>, default
+C<'xeno.lock'>; optional C<--json>). Falls back to existing lockfile requests or C<META.json> when no specs are
+given.
+
+=item C<cmd_remove( $session, @args )> - Alias C<rm>. Unpins and optionally sweeps packages (C<--all>,
+C<--force>/C<-f>, C<-y>/C<--yes>, C<--gc!>).
+
+=item C<cmd_clean( $session, @args )> - Purges download/raw/repo caches with C<--cache> (and optional
+C<--dry-run>/C<-n>), or delegates to C<cmd_gc()>.
+
+=item C<cmd_gc( $session, @args )> - Mark-and-sweep store cleanup (C<--dry-run>/C<-n>, C<--work>, C<--keep-latest>,
+C<--keep-roots>, C<--lock>, C<--json>).
+
+=item C<cmd_search( $session, @args )> - Searches xenofiles and providers (C<--all>/C<-a>, C<--json>). Defaults to
+C<'*'> when no pattern is passed.
+
+=item C<cmd_list( $session, @args )> - Lists installed store slots (optional package name, C<-v>/C<--verbose>,
+C<--json>).
+
+=item C<cmd_scan( $session, @args )> - Verifies on-disk store integrity (optional glob patterns, C<--json>).
+
+=item C<cmd_download( $session, @args )> - Downloads source archives or clones repos without building
+(C<-o>/C<--output>/C<--outputdir>, default C<'packages'>).
+
+=item C<cmd_export( $session, @args )> - Exports an installed slot to a C<.tar.gz> archive or directory
+(C<-o>/C<--output>/C<--outputdir>).
+
+=item C<cmd_import( $session, @args )> - Imports a store bundle (C<-i>/C<--input>/C<--inputdir> or positional path,
+C<--force!>, C<--pin!>).
+
+=item C<cmd_cache( $session, @args )> - Pushes an installed slot to a binary cache directory
+(C<push E<lt>specE<gt> [cache_dir]>).
+
+=item C<cmd_test( $session, @args )> - Rebuilds a xenofile package and strictly runs its C<on_test> hook.
+
+=item C<cmd_update( $session, @args )> - Syncs all configured Git xenofile repositories.
+
+=item C<cmd_upgrade( $session, @args )> - Syncs repos (unless C<--no-update>) and upgrades pinned roots (or named
+specs). Supports C<-n>/C<--dry-run>, C<-f>/C<--force>, C<--skip-test>, and C<--json>.
+
+=item C<cmd_providers( $session, @args )> - Displays provider availability, sandboxing, and cross-compile support
+(C<-a>/C<--all>, C<-t>/C<--target>, C<--json>).
+
+=item C<cmd_repo( $session, @args )> - Repository management dispatcher (C<list>, C<add>, C<remove>/C<rm>,
+C<sync>/C<update>).
+
+=item C<cmd_list_repo( $session, @args )> - Lists configured repositories (optional C<--json>).
+
+=item C<cmd_add_repo( $session, @args )> - Adds a repo C<< <name> <url> [branch] >> and saves C<repos.json>.
+
+=item C<cmd_rm_repo( $session, @args )> - Removes a named repo (or all with C<--all>) and saves C<repos.json>.
+
+=item C<cmd_update_repo( $session, @args )> - Syncs one named repo or all repos.
+
+=item C<cmd_doctor( $session, @args )> - Reports Perl, ABIs, compilers, tools, terminal FFI, SSL/archive fallbacks,
+and store health (optional C<--json>).
+
+=item C<cmd_new( $session, @args )> - Scaffolds a new C<xenofile.pl> xenofile template (C<--github>, C<--kind>,
+C<--driver>, C<--version>, C<--url>, C<--sha256>, C<--desc>, C<--license>, C<--out>, C<--force!>).
+
+=back
+
+=head1 SEE ALSO
+
+L<Xeno>, L<Xeno::UX>, L<Xeno::Resolver>, L<Xeno::Store>, L<Xeno::Repo>, L<Xeno::Lockfile>
+
+=head1 AUTHOR
+
+Sanko Robinson - L<https://github.com/sanko>
+
+=head1 COPYRIGHT
+
+Copyright (C) 2026 by Sanko Robinson.
+
+This library is free software; you can redistribute it and/or modify it under the terms of the Artistic License 2.0.
+
+=cut

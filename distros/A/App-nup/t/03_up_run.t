@@ -132,6 +132,7 @@ case "$*" in *--version*)
 esac
 echo "ARGS: $*"
 printf "KEYS: %s\n" "$LESSKEY_CONTENT"
+echo "LINES: $LESS_LINES"
 cat >/dev/null
 SH
     close $fh;
@@ -139,7 +140,7 @@ SH
     local $ENV{PATH} = "$bin:$ENV{PATH}";
     local %ENV = %ENV;
     delete $ENV{NUP_PAGE_PAGER};
-    delete $ENV{LESSKEY_CONTENT};
+    delete @ENV{qw(LESSKEY_CONTENT LESS_LINES)};
     $ENV{NUP_PAGER} = 'less --file-size';
     # The screen shows as many panes as without --lateral: as many
     # as fit, or the number given by -C, in the width of the screen
@@ -188,6 +189,35 @@ SH
          qr/^KEYS: $/m, 'no keys without pages');
     like(optex('-Mup', '-C1', '-A', @cmd)->run->stdout,
          qr/^KEYS: $/m, 'no keys with one pane and --auto-paginate');
+    # With rows, the keys to go down and up move by the height of a
+    # pane, and the screen of less is made as high as the rows, by
+    # LESS_LINES, when they do not fill it
+    {
+        my($lines) = run('-Mup --geometry -- true')->stdout =~ / lines=(\d+) /
+            or die 'no geometry';
+        my $body = $lines - 1;
+        my($rows) = grep { $body % $_ } 3 .. $body;	# some lines are left
+        my $left = $body % $rows;
+        for my $rows (2, $rows) {
+            my $h    = int($body / $rows);
+            my $rest = $body - $h * $rows;
+            my $out  = optex('-Mup', "-C2,$rows", @cmd)->run->stdout;
+            (my $row_keys = $page_keys) =~ s/forw-screen/noaction ${h}e/g;
+            $row_keys =~ s/back-screen/noaction ${h}y/g;
+            like($out, qr/^KEYS: \Q$row_keys\E$/m, "$rows rows: keys by the height of a pane");
+            like($out, $rest ? qr/^LINES: -$rest$/m : qr/^LINES: $/m,
+                 "$rows rows: $rest lines of $body are left");
+        }
+        like(optex('-Mup', "-C1,$rows", '-A', @cmd)->run->stdout,
+             qr/^LINES: -$left$/m, 'pages with one pane, rows and --auto-paginate');
+        like(optex('-Mup', "-C2,$rows", '--no-paginate', @cmd)->run->stdout,
+             qr/^KEYS: \nLINES: $/m, 'rows without pages');
+        local $ENV{LESS_LINES} = 20;
+        like(optex('-Mup', "-C2,$rows", @cmd)->run->stdout,
+             qr/^LINES: 20$/m, 'LESS_LINES of the user is kept');
+        like(optex('-Mup', '-C2', @cmd)->run->stdout,
+             qr/^KEYS: \Q$page_keys\E$/m, 'keys by the screen without rows');
+    }
     {
         local $ENV{LESSKEY_CONTENT} = 'x quit';
         like(optex('-Mup', '-C2', @cmd)->run->stdout,

@@ -1,0 +1,53 @@
+=pod
+
+=encoding utf-8
+
+=head1 NAME
+
+Xeno::Provider::Apt - Debian, Ubuntu, and Termux APT package provider
+
+=head1 SYNOPSIS
+
+    use v5.40;
+    use Xeno::Provider::Apt;
+
+    my $apt  = Xeno::Provider::Apt->new;
+    my $info = $apt->info('libcurl4-openssl-dev');
+    my $r    = $apt->install('zlib1g-dev');
+
+=head1 DESCRIPTION
+
+Adapter for C<apt-cache> and C<apt-get> (C<apt::>) on C<linux> and C<android> (Termux). Inherits C<info()>,
+C<install()>, distro version normalization (stripping epochs like C<1:> and C<+dfsg>/Ubuntu revisions), and constructor
+parameters from L<Xeno::Provider::System>. Queries C<apt-cache show E<lt>nameE<gt>> and installs via C<apt-get install
+-y E<lt>nameE<gt>> (with C<sudo> when non-root).
+
+=head1 METHODS
+
+=head2 C<id()>
+
+Returns C<'apt'>. Takes no parameters.
+
+=head2 C<supported_oses()>
+
+Returns C<('linux', 'android')>. Takes no parameters.
+
+=head2 C<available()>
+
+Returns true if on a supported OS and both C<apt-cache> and C<apt-get> are found on C<PATH>. Takes no parameters.
+
+=head1 SEE ALSO
+
+L<Xeno::Provider::System>, L<Xeno::Provider>
+
+=head1 AUTHOR
+
+Sanko Robinson - L<https://github.com/sanko>
+
+=head1 COPYRIGHT
+
+Copyright (C) 2026 by Sanko Robinson.
+
+This library is free software; you can redistribute it and/or modify it under the terms of the Artistic License 2.0.
+
+=cut

@@ -1,0 +1,303 @@
+=pod
+
+=encoding utf-8
+
+=head1 NAME
+
+Xeno::Lockfile - Deterministic, multi-target lockfiles (C<xeno.lock>)
+
+=head1 SYNOPSIS
+
+    use v5.40;
+    use Xeno::Lockfile;
+
+    # Snapshot a resolved plan into xeno.lock
+    my $plan = $resolver->plan( 'zlib@^1.3', 'fmt@^11.0' );
+    my $lock = Xeno::Lockfile->from_plan($plan);
+    $lock->write_file('xeno.lock');
+
+    # Merge a second target ABI into the same lockfile
+    my $arm_lock = Xeno::Lockfile->from_plan($arm_plan);
+    $lock->merge( $arm_lock, overwrite => true )->write_file('xeno.lock');
+
+    # Later, turn xeno.lock straight back into an executable build plan
+    my $saved     = Xeno::Lockfile->read_file('xeno.lock');
+    my $exec_plan = $saved->to_plan( $resolver, strict => true );
+
+=head1 DESCRIPTION
+
+C<Xeno::Lockfile> freezes the output of a L<Xeno::Resolver> plan—exact versions, SHA-256 store digests, xenofile
+hashes, git commits, resolved options, sources, default components, and dependency edges—into a portable JSON file
+(usually C<xeno.lock>).
+
+Each entry is keyed by C<"$role:$abi_key:$name">, which lets a single lockfile hold locked resolutions for multiple
+platforms side by side (say Linux x64, Linux ARM64, and Windows x64) without stepping on each other.
+
+=head1 METHODS
+
+=head2 C<new( %params )>
+
+    my $lock = Xeno::Lockfile->new(
+        schema_version => 1,
+        requests       => [ { spec => 'zlib@^1.3', abi_key => 'linux-x64-gnu-libstdcxx-shared' } ],
+        entries        => \%entries,
+    );
+
+Creates a new lockfile object, shallow-copying each request and entry hashref so external edits don't leak in.
+
+Expected parameters:
+
+=over
+
+=item C<schema_version> - Optional positive integer schema version. Defaults to C<1>.
+
+=item C<requests> - Optional arrayref of root request hashrefs (C<{ spec => ..., abi_key => ... }>) or strings.
+Defaults to C<[]>.
+
+=item C<entries> - Optional hashref mapping entry keys (C<"$role:$abi_key:$name">) to entry metadata hashrefs.
+Defaults to C<{}>.
+
+=back
+
+=head2 C<entry_key( $name, $role, $abi_key )>
+
+    my $key = Xeno::Lockfile->entry_key( 'zlib', 'target', 'linux-x64-gnu-libstdcxx-shared' );
+
+Class method returning the canonical lockfile key string C<"$role:$abi_key:$name">.
+
+Expected parameters:
+
+=over
+
+=item C<$name> - Required package name string.
+
+=item C<$role> - Required role string (typically C<'target'> or C<'tool'>).
+
+=item C<$abi_key> - Required ABI key string (or C<'noarch'>).
+
+=back
+
+=head2 C<schema_version()>
+
+    my $ver = $lock->schema_version;
+
+Read-only accessor returning the schema version integer. Takes no parameters.
+
+=head2 C<requests()>
+
+    my @reqs = $lock->requests;
+
+Returns the list of root requests (each hashref copied so you can inspect or tweak freely). Takes no parameters.
+
+=head2 C<entries()>
+
+    my $all = $lock->entries;
+
+Returns a hashref mapping entry keys to copied entry hashrefs. Takes no parameters.
+
+=head2 C<entry( $key )>
+
+    my $e = $lock->entry($key);
+
+Returns a copied hashref for a single locked entry, or C<undef> if that key isn't present.
+
+Expected parameters:
+
+=over
+
+=item C<$key> - Required entry key string (from C<entry_key()>).
+
+=back
+
+=head2 C<all_digests( $abi_filter )>
+
+    my @digs = $lock->all_digests;
+    my @arm  = $lock->all_digests( Xeno::ABI->parse('linux-a64-gnu') );
+
+Returns a deduplicated list of non-empty store digests referenced by the lockfile (handy for protecting lockfile
+entries during C<xeno gc --lock xeno.lock>).
+
+Expected parameters:
+
+=over
+
+=item C<$abi_filter> - Optional L<Xeno::ABI> or ABI key string. When given, only entries matching that ABI key or
+C<'noarch'> are included.
+
+=back
+
+=head2 C<from_plan( $plan )>
+
+    my $lock = Xeno::Lockfile->from_plan($plan);
+
+Class method that converts a L<Xeno::Resolver> plan hashref into a C<Xeno::Lockfile>. For C<reuse_system> entries that
+already have a receipt, it records the probed receipt's actual version.
+
+Expected parameters:
+
+=over
+
+=item C<$plan> - Required plan hashref containing C<nodes> and C<order> (as returned by L<Xeno::Resolver/plan>).
+
+=back
+
+=head2 C<merge( $other, %opts )>
+
+    my $merged = $linux_lock->merge( $macos_lock );
+    my $updated = $old_lock->merge( $new_lock, overwrite => true );
+
+Returns a new C<Xeno::Lockfile> combining requests (deduplicated by spec + ABI) and entries from both lockfiles. If
+both lockfiles have the same entry key with a different digest, version, or xenofile hash, this dies unless
+C<overwrite> is true.
+
+Expected parameters:
+
+=over
+
+=item C<$other> - Required C<Xeno::Lockfile> instance to merge with.
+
+=item C<overwrite> - Optional boolean. When true, incoming entries replace conflicting existing entries instead of
+dying. Defaults to false.
+
+=back
+
+=head2 C<verify( $resolver, %opts )>
+
+    my $warnings = $lock->verify( $resolver, strict => false );
+
+Checks every C<xenofile> / C<dist> entry that carries a C<xeno_hash> against the xenofile file on disk (falling back to
+the evaluated xenofile hash for that entry's ABI, version, and options if patches alter the effective hash). Returns an
+arrayref of warning strings (empty when everything matches).
+
+Expected parameters:
+
+=over
+
+=item C<$resolver> - Required L<Xeno::Resolver> used to locate xenofiles and determine default ABIs.
+
+=item C<strict> - Optional boolean. When true, any missing xenofile, evaluation error, or hash mismatch dies
+immediately (suggesting C<--no-strict>). When false, issues are collected into the returned warnings arrayref.
+Defaults to true.
+
+=back
+
+=head2 C<to_plan( $resolver, %opts )>
+
+    my $plan = $lock->to_plan( $resolver, strict => true );
+
+Verifies the lockfile and turns the entries matching C<target_abi> and C<host_abi> (plus C<noarch> entries) back into a
+plan hashref ready for L<Xeno::Build/build_plan>.
+
+Along the way it topologically orders dependencies, re-probes C<reuse_system> entries on the current host (dying if a
+locked system package isn't there), reuses already-built store slots (C<reuse_store>), schedules missing xenofile/dist
+digests as C<build>, and leaves external provider entries as C<provider_install>.
+
+Expected parameters:
+
+=over
+
+=item C<$resolver> - Required L<Xeno::Resolver> providing the store, probe settings, xenofile lookup, and default
+ABIs.
+
+=item C<strict> - Optional boolean forwarded to C<verify()>. Defaults to true.
+
+=item C<target_abi> - Optional L<Xeno::ABI> override for selecting target entries. Defaults to
+C<< $resolver->target_abi >>.
+
+=item C<host_abi> - Optional L<Xeno::ABI> override for selecting host tool entries. Defaults to
+C<< $resolver->host_abi >>.
+
+=back
+
+=head2 C<to_hash()>
+
+    my $href = $lock->to_hash;
+
+Returns a plain hashref with C<schema_version>, C<requests>, and C<entries>. Takes no parameters.
+
+=head2 C<to_json( %opts )>
+
+    my $json = $lock->to_json;
+    my $min  = $lock->to_json( pretty => false );
+
+Encodes the lockfile as UTF-8 JSON bytes.
+
+Expected parameters:
+
+=over
+
+=item C<pretty> - Optional boolean controlling pretty-printed indentation. Defaults to true.
+
+=back
+
+=head2 C<from_hash( $hash )>
+
+    my $lock = Xeno::Lockfile->from_hash($href);
+
+Class method constructing a lockfile from a decoded hashref.
+
+Expected parameters:
+
+=over
+
+=item C<$hash> - Required hashref of lockfile data.
+
+=back
+
+=head2 C<from_json( $json_bytes )>
+
+    my $lock = Xeno::Lockfile->from_json($bytes);
+
+Class method decoding UTF-8 JSON bytes into a C<Xeno::Lockfile>.
+
+Expected parameters:
+
+=over
+
+=item C<$json_bytes> - Required UTF-8 JSON string/bytes.
+
+=back
+
+=head2 C<write_file( $path )>
+
+    $lock->write_file('xeno.lock');
+
+Writes the lockfile to disk as pretty-printed UTF-8 JSON.
+
+Expected parameters:
+
+=over
+
+=item C<$path> - Required destination file path string.
+
+=back
+
+=head2 C<read_file( $path )>
+
+    my $lock = Xeno::Lockfile->read_file('xeno.lock');
+
+Class method reading a lockfile JSON file from disk into a C<Xeno::Lockfile>.
+
+Expected parameters:
+
+=over
+
+=item C<$path> - Required path string to an existing lockfile.
+
+=back
+
+=head1 SEE ALSO
+
+L<Xeno>, L<Xeno::Resolver>, L<Xeno::Build>, L<Xeno::Store>, L<Xeno::Recipe>, L<Xeno::CLI>
+
+=head1 AUTHOR
+
+Sanko Robinson - L<https://github.com/sanko>
+
+=head1 COPYRIGHT
+
+Copyright (C) 2026 by Sanko Robinson.
+
+This library is free software; you can redistribute it and/or modify it under the terms of the Artistic License 2.0.
+
+=cut

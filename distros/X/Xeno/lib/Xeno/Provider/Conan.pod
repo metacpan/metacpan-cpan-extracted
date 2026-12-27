@@ -1,0 +1,87 @@
+=pod
+
+=encoding utf-8
+
+=head1 NAME
+
+Xeno::Provider::Conan - Conan 1 and 2 C/C++ package provider
+
+=head1 SYNOPSIS
+
+    use v5.40;
+    use Xeno::Provider::Conan;
+
+    my $conan = Xeno::Provider::Conan->new;
+    my $info  = $conan->info('fmt@^11.0');
+    my $r     = $conan->install('fmt@^11.0');
+
+=head1 DESCRIPTION
+
+C<Xeno::Provider::Conan> integrates Conan (both 1.x and 2.x) as a sandboxed provider. Before querying, it makes sure a
+default profile exists (C<conan profile detect --exist-ok>) and adds C<conancenter> if missing. Installs run C<conan
+install -g PkgConfigDeps --build=missing> into a fresh L<Xeno::Store> staging slot, then probe the generated C<.pc>
+files with L<Xeno::Probe> to populate include dirs, lib dirs, defines, flags, and library paths.
+
+=head1 METHODS
+
+=head2 C<id()>
+
+Returns C<'conan'>. Takes no parameters.
+
+=head2 C<supports_cross()>
+
+Returns true (passes C<-s:h os=...> and C<-s:h arch=...> settings for target ABIs). Takes no parameters.
+
+=head2 C<available()>
+
+Returns true if C<conan> is located via C<find_bin('conan')>. Takes no parameters.
+
+=head2 C<info( $spec, %opts )>
+
+    my $r = $conan->info( 'fmt@^11.0', abi => $abi );
+
+Tries Conan 2 JSON C<list>/C<search> commands across remotes and local cache (falling back to plain text C<conan
+search>), picks the best matching version, and returns a sandbox L<Xeno::Receipt> or C<undef>.
+
+Expected parameters:
+
+=over
+
+=item C<$spec> - Required spec string or L<Xeno::Spec>.
+
+=item C<abi> - Optional target L<Xeno::ABI> or ABI string. Defaults to C<< Xeno::ABI->host_abi >>.
+
+=back
+
+=head2 C<install( $spec, %opts )>
+
+    my $r = $conan->install( 'fmt@^11.0', abi => $target_abi );
+
+Resolves a version (via C<info()> or the spec's version string), stages C<conan install -g PkgConfigDeps> into
+L<Xeno::Store>, parses the generated C<.pc> files with L<Xeno::Probe>, and returns the promoted L<Xeno::Receipt>.
+
+Expected parameters:
+
+=over
+
+=item C<$spec> - Required spec string or L<Xeno::Spec>.
+
+=item C<abi> - Optional target L<Xeno::ABI> or ABI string. Defaults to C<< Xeno::ABI->host_abi >>.
+
+=back
+
+=head1 SEE ALSO
+
+L<Xeno::Provider>, L<Xeno::Probe>, L<Xeno::Store>, L<Xeno::ABI>
+
+=head1 AUTHOR
+
+Sanko Robinson - L<https://github.com/sanko>
+
+=head1 COPYRIGHT
+
+Copyright (C) 2026 by Sanko Robinson.
+
+This library is free software; you can redistribute it and/or modify it under the terms of the Artistic License 2.0.
+
+=cut

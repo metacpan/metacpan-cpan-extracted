@@ -7,7 +7,7 @@ use Carp ();
 
 use VPNDetection::Error;
 
-our $VERSION = '4.2.1';
+our $VERSION = '4.2.3';
 
 # The formats a dataset is published in. Anything else is refused before it
 # reaches the API, whose 400 would cost a round trip and name nothing to act on.
@@ -289,7 +289,7 @@ sub _location {
         kind => 'server_error', status => $res->code,
         message => 'the API redirected to a Location that is not an http or https URL',
     ) unless VPNDetection::_is_web_url($location)
-        || (VPNDetection::_is_path($client->{base_url}) && VPNDetection::_is_path($location));
+        || (VPNDetection::_is_path($client->_hidden->{base_url}) && VPNDetection::_is_path($location));
     return $location;
 }
 

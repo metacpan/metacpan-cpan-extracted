@@ -15,6 +15,7 @@ has content          => sub { Mojo::Content::Single->new };
 has default_charset  => 'UTF-8';
 has max_line_size    => sub { $ENV{MOJO_MAX_LINE_SIZE} || 8192 };
 has max_message_size => sub { $ENV{MOJO_MAX_MESSAGE_SIZE} // 16777216 };
+has max_params       => sub { $ENV{MOJO_MAX_PARAMS} || 1000 };
 has version          => '1.1';
 
 sub body {
@@ -36,12 +37,16 @@ sub body_params {
 
   return $self->{body_params} if $self->{body_params};
   my $params = $self->{body_params} = Mojo::Parameters->new;
-  $params->charset($self->content->charset || $self->default_charset);
+  $params->charset($self->default_charset);
 
   # "application/x-www-form-urlencoded"
   my $type = $self->headers->content_type // '';
   if ($type =~ m!application/x-www-form-urlencoded!i) {
-    $params->parse($self->content->asset->slurp);
+    my $body = $self->content->asset->slurp;
+
+    # Check number of parameters
+    return $self->_limit('Maximum number of parameters exceeded') && $params if ($body =~ tr/&//) >= $self->max_params;
+    $params->parse($body);
   }
 
   # "multipart/form-data"
@@ -146,6 +151,9 @@ sub parse {
   # Start-line
   unless ($self->{state}) {
 
+    # Ignore any leading empty lines
+    $self->{buffer} =~ s/^\s+//;
+
     # Check start-line size
     my $len = index $self->{buffer}, "\x0a";
     $len = length $self->{buffer} if $len < 0;
@@ -156,16 +164,17 @@ sub parse {
 
   # Content
   my $state = $self->{state} // '';
+  my $max   = $self->content->{max_size} = $self->max_message_size;
   $self->content($self->content->parse(delete $self->{buffer})) if $state eq 'content' || $state eq 'finished';
 
   # Check message size (including decompressed content)
-  my $max = $self->max_message_size;
-  my $gz  = $self->content->{gz};
+  my $gz = $self->content->{gz};
   return $self->_limit('Maximum message size exceeded')
     if $max && ($max < $self->{raw_size} || $gz && $max < $gz->total_out);
 
   # Check header size
-  return $self->_limit('Maximum header size exceeded') if $self->headers->is_limit_exceeded;
+  return $self->_limit('Maximum header size exceeded')
+    if $self->headers->is_limit_exceeded || $self->content->{header_limit};
 
   # Check number of parts
   return $self->_limit('Maximum number of parts exceeded') if $self->content->{too_many_parts};
@@ -189,7 +198,7 @@ sub start_line_size { croak 'Method "start_line_size" not implemented by subclas
 sub text {
   my $self    = shift;
   my $body    = $self->body;
-  my $charset = $self->content->charset || $self->default_charset;
+  my $charset = $self->default_charset;
   return $charset ? decode($charset, $body) // $body : $body;
 }
 
@@ -243,7 +252,7 @@ sub _formdata {
   my $formdata = $self->{formdata} = {params => [], uploads => []};
   my $content  = $self->content;
   return $formdata unless $content->is_multipart;
-  my $charset = $content->charset || $self->default_charset;
+  my $charset = $self->default_charset;
 
   # Check all parts recursively
   my @parts = ($content);
@@ -369,6 +378,15 @@ Maximum start-line size in bytes, defaults to the value of the C<MOJO_MAX_LINE_S
 Maximum message size in bytes, defaults to the value of the C<MOJO_MAX_MESSAGE_SIZE> environment variable or
 C<16777216> (16MiB). Setting the value to C<0> will allow messages of indefinite size. Note that this limit also applies
 to the decompressed size of compressed content.
+
+=head2 max_params
+
+  my $max = $msg->max_params;
+  $msg    = $msg->max_params(1024);
+
+Maximum number of C<application/x-www-form-urlencoded> parameters to parse from message body, defaults to the value of
+the C<MOJO_MAX_PARAMS> environment variable or C<1000>. Note that this attribute is B<EXPERIMENTAL> and might change
+without warning!
 
 =head2 version
 
@@ -553,8 +571,9 @@ Check if message parser/generator is finished.
 
   my $bool = $msg->is_limit_exceeded;
 
-Check if message has exceeded L</"max_line_size">, L</"max_message_size">, L<Mojo::Content/"max_buffer_size">,
-L<Mojo::Content::MultiPart/"max_parts"> or L<Mojo::Headers/"max_line_size">.
+Check if message has exceeded L</"max_line_size">, L</"max_message_size">, L</"max_params">,
+L<Mojo::Content/"max_buffer_size">, L<Mojo::Content::MultiPart/"max_parts">, L<Mojo::Headers/"max_line_size"> or
+L<Mojo::Message::Request/"max_cookies">.
 
 =head2 json
 
@@ -593,7 +612,7 @@ Size of the start-line in bytes. Meant to be overloaded in a subclass.
 
   my $str = $msg->text;
 
-Retrieve L</"body"> and try to decode it with L<Mojo::Content/"charset"> or L</"default_charset">.
+Retrieve L</"body"> and try to decode it with L</"default_charset">.
 
 =head2 to_string
 

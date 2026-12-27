@@ -4,10 +4,23 @@ use strict;
 use warnings;
 
 use Mojo::IOLoop;
+use Mojo::Message::Request;
 use Mojo::Server::Daemon;
 use Mojolicious;
 
 use InternetDataTest;
+
+# The path as it arrived, kept beside the parsed one: a server's Mojolicious reads a
+# received `%2F` as a `/` from 9.56, so `url->path` no longer says what was sent.
+{
+    my $extract = Mojo::Message::Request->can('extract_start_line');
+    no warnings 'redefine';
+    *Mojo::Message::Request::extract_start_line = sub {
+        my ($request, $buffer) = @_;
+        $request->{sent_path} = $1 if $$buffer =~ m{\A\S+ +([^\s?#]*)\S* +HTTP/};
+        return $extract->(@_);
+    };
+}
 
 # A real HTTP origin on an ephemeral port, sharing the singleton event loop with
 # the client under test.
@@ -33,7 +46,7 @@ sub new {
     $app->routes->any('/*rest' => sub {
         my $c = shift;
         push @{ $self->{requests} }, {
-            path => $c->req->url->path->to_string,
+            path => $c->req->{sent_path},
             # The query as it arrived, read before anything parses it.
             raw_query => $c->req->url->query->to_string,
             query => $c->req->url->query->to_hash,

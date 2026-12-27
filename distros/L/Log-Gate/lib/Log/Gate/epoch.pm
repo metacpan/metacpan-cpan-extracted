@@ -53,33 +53,33 @@ A entry is told...
           line's own is read.
 
     - into :: Optional. The field the seconds go into. With out it the
-          C<var> is converted where it is.
+          `var` is converted where it is.
 
-    - format :: Optional. How the timestamp is written... a C<strptime>
+    - format :: Optional. How the timestamp is written... a `strptime`
           format, or one of the names below.
         Default :: auto
 
-    - zone :: Optional. The zone of a timestamp that names none... C<local>
-          for the host's own, C<utc>, or a offset as C<+02:00>. It is also
+    - zone :: Optional. The zone of a timestamp that names none... `local`
+          for the host's own, `utc`, or a offset as `+02:00`. It is also
           the zone the hour and the day of the week are told in.
         Default :: local
 
     - hour_into / weekday_into :: Optional. The fields the hour, 0 to 23,
           and the day of the week, 0 for Sunday to 6 for Saturday as
-          C<active_time> counts them, are lifted into, both in the C<zone>.
+          `active_time` counts them, are lifted into, both in the `zone`.
           Given either, a gate reading the line's own timestamp needs no
-          C<into>.
+          `into`.
 
 The formats that are names...
 
     - auto :: Whichever of the others below reads it, then the ways the
-          parsers write one... a syslog C<Jul 12 08:15:50>, a access log
-          C<12/Jul/2026:08:15:50 -0500>, and the two error logs.
+          parsers write one... a syslog `Jul 12 08:15:50`, a access log
+          `12/Jul/2026:08:15:50 -0500`, and the two error logs.
 
     - epoch / epoch_ms / epoch_us :: Seconds, milliseconds, or microseconds
           since the epoch already.
 
-    - iso8601 :: C<2026-07-12T08:15:50>, a fraction of a second and a zone
+    - iso8601 :: `2026-07-12T08:15:50`, a fraction of a second and a zone
           after it or not.
 
 A timestamp with no year is taken as the latest it can be with out being
@@ -212,11 +212,11 @@ that can not be read as the format has it.
 
     - timestamp :: The timestamp, as it was written.
 
-    - format :: A C<strptime> format, or C<auto>, C<epoch>, C<epoch_ms>,
-          C<epoch_us>, or C<iso8601>.
+    - format :: A `strptime` format, or `auto`, `epoch`, `epoch_ms`,
+          `epoch_us`, or `iso8601`.
 
-    - zone :: The zone of a timestamp that names none, C<local>, C<utc>, or
-          a offset as C<+02:00>.
+    - zone :: The zone of a timestamp that names none, `local`, `utc`, or
+          a offset as `+02:00`.
 
     - now :: The time a timestamp with no year is placed by.
 

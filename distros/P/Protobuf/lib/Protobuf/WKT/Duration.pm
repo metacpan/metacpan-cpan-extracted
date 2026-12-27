@@ -6,7 +6,7 @@ Protobuf::WKT::Duration - Mixin for google.protobuf.Duration
 
 =head1 VERSION
 
-version 0.148
+version 0.149
 
 =head1 SYNOPSIS
 

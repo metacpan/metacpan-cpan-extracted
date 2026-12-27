@@ -133,7 +133,7 @@ proto2_compiler_CodeGeneratorResponse* PerlCodeGenerator::Generate() {
       proto2_compiler_CodeGeneratorResponse_FEATURE_PROTO3_OPTIONAL |
           proto2_compiler_CodeGeneratorResponse_FEATURE_SUPPORTS_EDITIONS);
   proto2_compiler_CodeGeneratorResponse_set_minimum_edition(response, 1000);
-  proto2_compiler_CodeGeneratorResponse_set_maximum_edition(response, 1001);
+  proto2_compiler_CodeGeneratorResponse_set_maximum_edition(response, 1002);
 
   size_t gen_file_count;
   const upb_StringView* gen_files =

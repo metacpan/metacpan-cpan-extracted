@@ -29,7 +29,7 @@ requires:
   Fcntl: '1.11'
   I18N::Langinfo: '0.08'
   IO::File: '0'
-  Module::Generic: v1.8.1
+  Module::Generic: v1.10.0
   POSIX: '1.30'
   Scalar::Util: '1.50'
   Text::Wrap: '2013.0523'
@@ -43,5 +43,5 @@ requires:
 resources:
   bugtracker: https://gitlab.com/deguest/Text-PO/issues
   repository: https://gitlab.com/deguest/Text-PO
-version: v1.0.3
+version: v1.0.4
 x_serialization_backend: 'CPAN::Meta::YAML version 0.018'

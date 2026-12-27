@@ -1,0 +1,1101 @@
+=pod
+
+=encoding utf-8
+
+=head1 NAME
+
+Xeno - Cross-ecosystem C/C++ package resolver, sandboxed builder, and FFI/XS metadata engine
+
+=head1 SYNOPSIS
+
+    use v5.40;
+    use Xeno ':dsl';
+
+    # Quick scripts and one-liners (uses the shared default instance)
+    my $receipt = install('zlib@^1.3');
+    say $receipt->cflags_string;
+    say $receipt->libs_string;
+
+    # Plug native libraries straight into ExtUtils::MakeMaker or Module::Build
+    my %mm_args = xs_args('raylib');
+    my %mb_args = mb_args('libsdl3');
+
+    # Or pull requirements directly from x_xeno in META.json / MYMETA.json
+    my %meta_mm = xs_args_from_meta();
+
+    # Grab shared library paths for Affix or even FFI::Platypus
+    my @shared = ffi_libs('sqlite3');
+
+    # Or spin up an isolated session with your own store, xenofiles, or cross-ABI target
+    my $xeno = Xeno->new( target_abi => Xeno::ABI->parse('linux-a64-gnu-libstdcxx-static'), xeno_dirs => ['./xenofiles'], no_system => true );
+    my $r    = $xeno->install('zlib@^1.3');
+    $xeno->lock( 'zlib@^1.3', file => 'xeno.lock' );
+
+=head1 DESCRIPTION
+
+C<Xeno> is the pure perl front door to your system's package managers.
+
+It finds, builds, and tracks libraries, headers, and tools across local xenofiles, cached store slots, your host OS,
+and external ecosystems (C<xrepo>, C<vcpkg>, C<conan>, C<conda>, C<github>, C<nuget>, C<cargo>, C<go>, C<uv>, C<npm>,
+C<nix>, C<scoop>, C<alien>, and OS managers like C<apt>, C<brew>, C<dnf>, C<pacman>, C<apk>, C<zypper>, C<pkg>, and
+C<winget>). When something needs to be built, the work is done in an isolated sandbox and gives you back a
+L<Xeno::Receipt> with all the include dirs, linker flags, shared libraries, and environment tweaks already sorted out.
+
+I've included a cli wrapper in C<xeno> but there are two ways to call into C<Xeno> from your own code:
+
+=over
+
+=item B<Object-oriented> from your own code
+
+Make your own session with C<< Xeno->new(...) >> when you want a separate L<Xeno::Store>, a different target ABI,
+custom xenofile directories, or a mocked C<cmd_runner> for tests.
+
+Call C<< Xeno->install(...) >>, C<< Xeno->resolve(...) >>, and friends directly. They automatically delegate to the
+lazy singleton returned by C<< Xeno->default >>.
+
+=item B<Exported DSL>
+
+Pull in C<:dsl> (or individual names) to drop the C<< Xeno-> >> prefix in C<Makefile.PL>, C<Build.PL>, or quick
+scripts. Nothing is exported by default (except if you run a one-liner like C<perl -MXeno -e '...'>, in which case
+C<:dsl> is imported automatically for package C<main> under C<-e> or C<->).
+
+The C<:dsl> export tag gives you:
+
+    install  resolve  receipt
+    xs_args  xs_args_from_meta
+    mb_args  mb_args_from_meta
+    env      activate_env
+
+All the other public methods work as class methods on C<Xeno> or instance methods on a C<Xeno> object.
+
+=back
+
+=head2 Xeno in the Terminal
+
+Xeno ships the C<xeno> command-line tool (see L<Xeno::CLI>) with an interactive TUI:
+
+    xeno install libsdl3@^3.4 --menu      # Interactive feature selection & live task monitor
+    xeno info curl                        # Read-only metadata, options, and install status
+    xeno info --depgraph --format dot curl
+    xeno fetch --cflags --libs fmt        # Compiler & linker flags
+    xeno search xrepo::ffmpeg             # Search xenofiles and external providers
+    xeno exec ninja -- --version          # Run inside package environment
+    xeno env --shell pwsh libsdl3         # Print shell environment delta
+    xeno lock -f xeno.lock zlib fmt       # Generate cross-target lockfile
+    xeno install --locked --lock xeno.lock
+    xeno list -v                          # List installed store slots
+    xeno scan                             # Verify store integrity
+    xeno export -o fmt.tar.gz fmt         # Portable store slot export/import
+    xeno import -i fmt.tar.gz
+    xeno gc --dry-run                     # Mark-and-sweep unreferenced store slots
+    xeno providers --all                  # List available package providers
+    xeno doctor                           # Diagnose compilers, tools, FFI, and store health
+    xeno new mylib --github owner/mylib   # Scaffold a new xenofile
+
+Once installed, just type C<xeno help> for more.
+
+=head1 PACKAGE SPECS & VERSIONS
+
+Xeno manages packes using a single compact string format parsed by L<Xeno::Spec>:
+
+    [provider::]name[/comp1,comp2][@version][options]
+
+Everything except C<name> is optional, so you can be as relaxed or as strict as you like:
+
+    zlib
+    zlib@^1.3
+    libsdl3@^3.4[+wayland,-x11]
+    boost/filesystem,system@^1.85
+    fmt@">=10.0, <12.0"[+shared,build_type=Release]
+    xrepo::ffmpeg@7.0
+    github::BurntSushi/ripgrep@^14.0
+    @scope/tool@^2.0
+
+=over
+
+=item B<Provider prefix> (C<provider::>)
+
+Pins lookup to a specific ecosystem. You can force Xeno's own sources with C<xeno::> or C<dist::>, probe the host
+without installing anything via C<pkgconfig::>, C<cmake::>, C<alien::>, or C<system::>, install into the sandbox via
+C<xrepo::>, C<vcpkg::>, C<conan::>, C<conda::>, C<github::>, C<nuget::>, C<cargo::>, C<go::>, C<uv::>, C<npm::>,
+C<nix::>, or C<scoop::>, or opt in to a host package manager like C<apt::>, C<brew::>, C<dnf::>, C<yum::>, C<pacman::>,
+C<apk::>, C<zypper::>, C<pkg::>, or C<winget::>.
+
+=item B<Package name & components> (C<name/comp1,comp2>)
+
+Plain names can contain letters, digits, underscores, dots, plus signs, colons, and hyphens. Scoped names like
+C<@scope/pkg> work as-is. For providers where C<owner/repo> is part of the name (C<github>, C<git>, C<clib>, C<go>, and
+C<conan>), or when the prefix contains a dot, the slash stays part of the name. Everywhere else, a slash selects
+components—either comma- or plus-separated (C<pkg/core,net> or C<pkg/core+net>). You can also pass
+C<components=core,net> inside the option brackets.
+
+=item B<Version constraints> (C<@version>)
+
+Handled by L<Xeno::Version> and L<Xeno::Version::Constraint>, with SemVer ordering and distro normalization (epochs
+like C<1:>, C<+dfsg>/C<+ds>/C<+repack> suffixes, and Debian/RPM/Alpine revisions are stripped when matching system
+packages):
+
+    1.3.1  or  =1.3.1     Exact version
+    !=1.2.0               Exclude a version
+    >=1.2  <2.0           Range (comma or space means AND)
+    ^1.3                  Caret: >=1.3, <2.0.0  (^0.2.3 means >=0.2.3, <0.3.0)
+    ~1.3.2                Tilde: >=1.3.2, <1.4.0
+    1.*  or  1.2.x        Wildcards (also *, x, or latest)
+    ^1.3 || ^2.0          OR branches
+    #main  or  #v1.2.3    Git ref / branch / tag / commit
+
+Prereleases (like C<2.0.0-rc1>) are skipped unless your constraint explicitly includes a prerelease version.
+
+=item B<Options> (C<[+flag,-flag,key=val]>)
+
+Comma-separated tokens inside square brackets. Prefix with C<+> to turn a boolean on, C<-> to turn it off, or use
+C<key=val> for strings, enums, paths, and tristates (C<on>, C<off>, C<auto>). Quote values with single or double quotes
+if they contain spaces, commas, or brackets—for example C<[prefix="C:/Program Files/Foo"]>.
+
+=back
+
+=head1 HOW THE PIECES FIT TOGETHER
+
+Here's the short tour of what happens behind the scenes when you call C<install()> or C<resolve()>. Each piece has its
+own module if you ever want the full story:
+
+=over
+
+=item B<Resolution & Conflicts> (L<Xeno::Resolver>)
+
+When you ask for a package without naming a provider, Xeno checks local and synced xenofiles first (still reusing a
+matching system package or store slot when allowed, unless C<no_system> is set or you asked for C<xeno::>/C<dist::>).
+If there's no xenofile, it checks your store, then probes the host system, and finally tries C<fallback_providers>
+(which defaults to C<['xrepo']>). Build-time tools (C<requires_tool>) always resolve for C<host_abi>, even when you're
+cross-compiling libraries for C<target_abi>, and Xeno can auto-bootstrap missing tools like C<cmake>, C<ninja>, C<uv>,
+C<micromamba>, or C<xmake> if needed.
+
+If two packages in the dependency graph ask for the same library, their version constraints are intersected and their
+explicit options are checked. Incompatible constraints, clashing providers, conflicting feature flags, dependency
+cycles, or declared C<conflicts> die with a clear message—and when multiple xenofile versions exist, the resolver
+backtracks to find a combination that actually works.
+
+=item B<ABIs> (L<Xeno::ABI>)
+
+Every build is tagged with an ABI key like C<linux-x64-gnu-libstdcxx-shared> (or C<windows-x64-msvc-msvc-shared>,
+C<macosx-a64-apple-libcxx-shared>, etc.). Header-only packages use C<noarch>, and binaries/tools use C<os-arch-libc>.
+For XS builds, C<xs_args()> and C<mb_args()> default to C<< Xeno->perl_abi >> so the native library matches the Perl
+that's actually going to load it.
+
+=item B<Recipes & Repos> (L<Xeno::Recipe>, L<Xeno::Repo>)
+
+Recipes are small Perl DSL files (typically C<xenofile.pl>) describing sources, checksums, patches, options,
+dependencies, components, build steps, and optional C<on_test> checks. L<Xeno::Repo> finds them in your local
+C<xeno_dirs> (and C<$ENV{XENO_FILES}> / C<./xenofiles>) first, then cached raw downloads, then shallow-cloned Git
+repositories.
+
+=item B<Probing> (L<Xeno::Probe>)
+
+Before compiling anything from scratch, Xeno checks whether a compatible library or binary is already sitting on the
+machine by inspecting C<.pc> files (C<pkg-config>), C<*Config.cmake> files, installed C<Alien::*> modules, and standard
+header/library/PATH directories. When cross-compiling without a C<sysroot>, host system probes are skipped so you don't
+accidentally link against the wrong architecture.
+
+=item B<Sandboxed Builds & the Store> (L<Xeno::Build>, L<Xeno::Store>)
+
+Every build runs in a fresh C<.work/> staging directory and gets promoted atomically into a content-addressed slot
+under the store (keyed by package name, version, ABI, and a SHA-256 digest of the xenofile hash, options, and
+dependency digests). Stored receipts rewrite their install prefix to C<${prefix}>, which makes slots relocatable for
+C<export_package()>, C<import_package()>, and binary caches. Roots installed with C<install()> get pinned in C<.roots/>
+so C<xeno gc> keeps them and everything they depend on while sweeping orphaned builds.
+
+=item B<Receipts> (L<Xeno::Receipt>)
+
+A receipt is the snapshot of everything needed to use a package: include dirs, lib dirs, bin dirs, defines, cflags,
+ldflags, frameworks, library names, shared/static archive paths, components, and runtime env vars. When you resolve
+multiple specs or a package with transitive dependencies, receipts are merged in dependent-first linker order and
+projected into compiler flags, C<ExtUtils::MakeMaker> / C<Module::Build> arguments, or shell environments.
+
+=item B<Lockfiles & Metadata> (L<Xeno::Lockfile>, L<Xeno::Meta>)
+
+L<Xeno::Lockfile> captures exact versions, digests, xenofile hashes, and dependency edges in C<xeno.lock> so CI and
+teammates get reproducible installs (even across multiple target ABIs using C<merge>). For CPAN distributions,
+L<Xeno::Meta> reads the C<x_xeno> section of C<META.json> or C<MYMETA.json>, including platform-conditional C<when>
+rules.
+
+=back
+
+=head1 ENVIRONMENT VARIABLES
+
+A few environment variables come in handy for controlling Xeno without touching your code:
+
+=over
+
+=item C<XENO_NO_SYSTEM> - Set this to a true value to skip probing host OS packages and build/resolve everything
+inside the sandbox (same as passing C<< no_system => true >>).
+
+=item C<XENO_OFFLINE> - Disables remote downloads and Git clones/pulls so Xeno sticks strictly to cached files, local
+sources, and already-synced repositories.
+
+=item C<XENO_ABI> - Overrides the detected host ABI (for example C<linux-x64-musl-libstdcxx-shared>).
+
+=item C<XENO_DATA_HOME> - Moves the store root to C<$XENO_DATA_HOME/store> (otherwise Xeno follows XDG/AppData
+defaults).
+
+=item C<XENO_CACHE> - Changes where downloaded archives, raw xenofiles, and cloned xenofile repos are cached.
+
+=item C<XENO_RECIPES> - A C<:> (or C<;> on Windows) separated list of local xenofile directories to check first.
+
+=item C<XENO_REPO_URL>, C<XENO_REPO_BRANCH>, C<XENO_REPO_REV>, C<XENO_RAW_URL> - Point the default xenofile repository
+at your own fork, branch, pinned revision, or raw mirror.
+
+=item C<XENO_BINARY_CACHE> - A comma- or semicolon-separated list of local directories or HTTP/file URLs checked for
+prebuilt store bundles before compiling from source.
+
+=item C<XENO_JOBS> - Number of parallel compile jobs per package build.
+
+=item C<XENO_PARALLEL_PACKAGES> - How many independent dependency branches to build concurrently on POSIX systems.
+
+=item C<XENO_DIST_DIR> - Default distribution directory searched when resolving C<dist::> xenofiles.
+
+=item C<XENO_ASCII>, C<XENO_NONINTERACTIVE>, C<NO_COLOR>, C<FORCE_COLOR> - Tweak terminal UI output, colors, and
+interactive prompts.
+
+=item C<GITHUB_TOKEN> / C<GH_TOKEN> - Optional token for higher GitHub API rate limits when using C<github::>.
+
+=back
+
+=head1 METHODS
+
+Most action methods let you mix specs and options freely:
+
+=over
+
+=item * Package specs can be strings (like C<'zlib@^1.3[+pic]'>), L<Xeno::Spec> objects, or arrayrefs of specs.
+
+=item * Options can be flat C<< key => value >> pairs or hashrefs (if the same key shows up twice, the later one
+wins).
+
+=item * Receipt-returning methods give you one L<Xeno::Receipt> per root spec in list context, or a single combined
+receipt in scalar context.
+
+=back
+
+When parsing mixed argument lists, these named keys are treated as options instead of package specs: C<abi>,
+C<target_abi>, C<host_abi>, C<target>, C<plat>, C<arch>, C<linkage>, C<sysroot>, C<no_system>, C<dist_dirs>,
+C<dist_xeno_dirs>, C<xeno_dirs>, C<repo_dir>, C<pin_roots>, C<with>, C<without>, C<opts>, C<version>, C<provider>,
+C<components>, C<msvc>, C<external>, C<static>, C<rpath>, C<os>, C<locked>, C<strict>, C<lockfile>, C<force>,
+C<skip_test>, and C<base_env>.
+
+=head2 C<new( %params )>
+
+    my $xeno = Xeno->new(
+        store       => $store,
+        target_abi  => $abi,
+        host_abi    => $host_abi,
+        no_system   => false,
+        dist_dirs   => ['./'],
+        xeno_dirs => ['./xenofiles'],
+        repo_dir    => $repo_dir,
+        repo        => $repo,
+        probe_opts  => \%probe_opts,
+        cmd_runner  => $runner
+    );
+
+Creates a fresh, isolated C<Xeno> session. Every parameter is optional—calling C<< Xeno->new >> with no arguments
+gives you sensible host defaults.
+
+Expected parameters:
+
+=over
+
+=item C<store> - An optional L<Xeno::Store> instance used for build slots, caching, and root pinning. If you leave it
+out, Xeno creates a default store with C<< Xeno::Store->new >>.
+
+=item C<target_abi> - Optionally, a L<Xeno::ABI> describing what you're building for. Defaults to whatever C<host_abi>
+is.
+
+=item C<host_abi> - A L<Xeno::ABI> describing the machine running compilers and build tools. This is optional and
+defaults to C<< Xeno::ABI->host_abi >>.
+
+=item C<no_system> - A boolean flag to skip probing and reusing host OS packages. Optional; defaults to true when
+C<$ENV{XENO_NO_SYSTEM}> is set, and false otherwise.
+
+=item C<dist_dirs> - An optional arrayref of distribution root paths searched for bundled C<xenofiles/> and
+C<share/xenofiles/> directories.
+
+=item C<xeno_dirs> - An optional arrayref of local xenofile directory paths checked ahead of remote repositories.
+
+=item C<repo_dir> - A string path to a xenofile repository directory. Optional; pass an empty string (C<''>) if you
+want to turn off default repository lookup completely.
+
+=item C<repo> - You can pass your own L<Xeno::Repo> instance here if you want to manage it directly. Otherwise it's
+optional and C<repo()> builds one lazily.
+
+=item C<probe_opts> - An optional hashref of extra options forwarded to L<Xeno::Probe> when checking system packages.
+Defaults to C<{}>.
+
+=item C<cmd_runner> - An optional coderef hook that intercepts external build and provider commands (great for unit
+tests). When you supply one, resolver preflight capability checks also default to false unless you explicitly override
+C<preflight>.
+
+=back
+
+=head2 C<store()>
+
+    my $store = $xeno->store;
+
+Read-only accessor that returns the session's L<Xeno::Store> instance. Takes no parameters.
+
+=head2 C<target_abi()>
+
+    my $abi = $xeno->target_abi;
+
+Read-only accessor returning the session's target L<Xeno::ABI>. Takes no parameters.
+
+=head2 C<host_abi()>
+
+    my $abi = $xeno->host_abi;
+
+Read-only accessor returning the session's host L<Xeno::ABI>. Takes no parameters.
+
+=head2 C<no_system()>
+
+    my $bool = $xeno->no_system;
+
+Read-only accessor indicating whether host system probing is turned off for this session. Takes no parameters.
+
+=head2 C<dist_dirs()>
+
+    my $dirs = $xeno->dist_dirs;
+
+Read-only accessor returning the configured C<dist_dirs> arrayref, or C<undef> if none was set. Takes no parameters.
+
+=head2 C<xeno_dirs()>
+
+    my $dirs = $xeno->xeno_dirs;
+
+Read-only accessor returning the configured C<xeno_dirs> arrayref, or C<undef>. Takes no parameters.
+
+=head2 C<repo_dir()>
+
+    my $dir = $xeno->repo_dir;
+
+Read-only accessor returning the configured C<repo_dir> string, or C<undef>. Takes no parameters.
+
+=head2 C<probe_opts()>
+
+    my $opts = $xeno->probe_opts;
+
+Read-only accessor returning the hashref of options passed along to L<Xeno::Probe>. Takes no parameters.
+
+=head2 C<cmd_runner()>
+
+    my $cb = $xeno->cmd_runner;
+
+Read-only accessor returning the custom command runner coderef, or C<undef>. Takes no parameters.
+
+=head2 C<repo()>
+
+    my $repo = $xeno->repo;
+
+Returns the session's L<Xeno::Repo>. If you didn't hand one to C<new()>, this lazily creates and caches it (passing C<<
+local_dirs => $xeno_dirs >> if C<$xeno_dirs> was defined). Takes no parameters.
+
+=head2 C<default()>
+
+    my $xeno = Xeno->default;
+
+Class method returning the shared default C<Xeno> singleton, lazily created via C<< Xeno->new >>. Takes no parameters.
+
+=head2 C<import( @args )>
+
+    use Xeno ':dsl';
+    use Xeno qw[install xs_args];
+
+Exports functions from C<@EXPORT_OK> or the C<:dsl> tag. If you call C<use Xeno;> with no arguments from C<main> in a
+C<-e> one-liner or reading from stdin (C<->), it helpfully turns on C<:dsl> automatically.
+
+Expected parameters:
+
+=over
+
+=item C<@args> - Optional list of function names or export tags (like C<':dsl'>).
+
+=back
+
+=head2 C<perl_abi( %overrides )>
+
+    my $abi = Xeno->perl_abi;
+    my $abi = Xeno->perl_abi( linkage => 'static' );
+
+Returns the L<Xeno::ABI> matching the running Perl build—handy whenever you're compiling XS extensions—by
+delegating to C<< Xeno::ABI->perl_abi(%overrides) >>.
+
+Expected parameters:
+
+=over
+
+=item C<%overrides> - Optional key/value overrides forwarded to C<< Xeno::ABI->perl_abi >> (such as C<os>, C<arch>,
+C<libc>, C<cxx_stdlib>, C<linkage>, C<compiler>, or C<sysroot>).
+
+=back
+
+=head2 C<providers( %opts )>
+
+    my @for_target = $xeno->providers;
+    my @all        = Xeno->providers( all => true );
+    my @win        = Xeno->providers( abi => Xeno::ABI->parse('windows-x64') );
+
+Returns a list of provider metadata hashrefs from C<< Xeno::Provider->registry >>. By default it only returns providers
+that make sense for your session's C<target_abi> (or the host ABI if called as a class method).
+
+Expected parameters:
+
+=over
+
+=item C<all> - Set this optional boolean to true if you want every registered provider, even ones for other operating
+systems. Defaults to false.
+
+=item C<abi> - Optionally pass a L<Xeno::ABI> to filter by a different OS when C<all> is false. Defaults to
+C<< $self->target_abi >> (or C<< Xeno::ABI->host_abi >> for class calls).
+
+=back
+
+=head2 C<install( @specs, %opts )>
+
+    my $combined       = $xeno->install( 'zlib@^1.3', 'fmt@^11.0' );
+    my ( $zlib, $fmt ) = $xeno->install( 'zlib@^1.3', 'fmt@^11.0' );
+    my $r              = $xeno->install( 'libsdl3', with => ['wayland'], without => ['x11'] );
+    my @from_lock      = $xeno->install( locked => true, lockfile => 'xeno.lock' );
+
+Plans, builds (or reuses from your store or host system), and by default pins the requested root packages. Each
+returned receipt has its non-private transitive target dependencies merged in linker order and any requested or default
+components applied.
+
+You'll get one L<Xeno::Receipt> per root in list context, or a single combined receipt in scalar context. It dies if
+you don't pass any specs and C<locked> isn't true. Works as an instance method, class method, or exported C<:dsl>
+function.
+
+Expected parameters:
+
+=over
+
+=item C<@specs> - One or more package specs (strings, L<Xeno::Spec> objects, or arrayrefs of specs). Required unless
+you're running with C<< locked => true >>.
+
+=item C<abi> / C<target_abi> - Optional L<Xeno::ABI> override for planning and building.
+
+=item C<host_abi> - Optional L<Xeno::ABI> override for resolving host build tools.
+
+=item C<no_system> - Optional boolean override to skip (or allow) host system probing just for this call.
+
+=item C<dist_dirs> - An optional arrayref of distribution directories to search for C<dist::> xenofiles.
+
+=item C<dist_xeno_dirs> - An optional arrayref of distribution-scoped xenofile directories.
+
+=item C<xeno_dirs> - An optional arrayref of local xenofile directories checked before repositories.
+
+=item C<repo_dir> - Optional string path overriding the session's xenofile repository directory.
+
+=item C<repo> - You can pass a L<Xeno::Repo> override via an option hashref if needed (optional).
+
+=item C<probe_opts> - Optional hashref of L<Xeno::Probe> options (passed via an option hashref).
+
+=item C<fallback_providers> - Optional arrayref of fallback provider IDs to try when no xenofile or system package
+matches (passed via an option hashref). Defaults to C<['xrepo']>.
+
+=item C<preflight> - Optional boolean turning resolver host-capability checks on or off (passed via an option
+hashref).
+
+=item C<prune_reused_tools> - Optional boolean controlling whether build-time tools are dropped for packages already
+satisfied by the store or host (passed via an option hashref).
+
+=item C<cmd_runner> - Optional coderef override for intercepting external commands (passed via an option hashref).
+
+=item C<with> - Optionally enable feature flag(s) on every requested spec, as a comma-separated string or arrayref.
+
+=item C<without> - Same idea as C<with>, but disables feature flag(s) on every requested spec (optional).
+
+=item C<opts> - Optional hashref of arbitrary option overrides merged onto every requested spec.
+
+=item C<version> - Optional version constraint string or L<Xeno::Version::Constraint> intersected with each spec's
+version requirement.
+
+=item C<provider> - Optional provider name string to override on each requested spec.
+
+=item C<components> - Optional component name(s) (string or arrayref) to select on each requested spec.
+
+=item C<locked> - Set this optional boolean to true to execute the plan from C<lockfile> instead of resolving fresh.
+Defaults to false.
+
+=item C<lockfile> - Optional path string to the lockfile used when C<locked> is true. Defaults to C<'xeno.lock'>.
+
+=item C<strict> - Optional boolean forwarded to L<Xeno::Lockfile/to_plan> to enforce C<xeno_hash> verification.
+Defaults to true.
+
+=item C<pin_roots> - Optional boolean controlling whether built sandbox roots get pinned in C<.roots/> so garbage
+collection leaves them alone. Defaults to true.
+
+=item C<force> - Optional boolean to rebuild even when a matching store slot is already sitting there. Defaults to
+false.
+
+=item C<skip_test> - Set this optional boolean to true if you want to skip running xenofile C<on_test> hooks. Defaults
+to false.
+
+=back
+
+=head2 C<resolve( @specs, %opts )>
+
+    my $r              = $xeno->resolve('zlib@^1.3');
+    my ( $zlib, $fmt ) = resolve( 'zlib', 'fmt' );
+
+Exactly like C<install()>, except it sets C<< pin_roots => false >> so temporary dependencies for a build script don't
+clutter your pinned roots list. Works as an instance method, class method, or exported C<:dsl> function.
+
+Expected parameters:
+
+=over
+
+=item C<@specs> - One or more package specs (strings, L<Xeno::Spec> objects, or arrayrefs). Required unless
+C<locked> is true.
+
+=item C<%opts> - Any of the optional arguments accepted by C<install()> (though C<pin_roots> is always forced to
+false).
+
+=back
+
+=head2 C<receipt( @specs, %opts )>
+
+    my $r = $xeno->receipt( 'zlib@^1.3', 'fmt' );
+
+Calls C<resolve()> in scalar context so you always get back a single (combined, if you passed multiple specs)
+L<Xeno::Receipt>. Works as an instance method, class method, or exported C<:dsl> function.
+
+Expected parameters:
+
+=over
+
+=item C<@specs> - One or more package specs. Required unless C<locked> is true.
+
+=item C<%opts> - Optional arguments forwarded straight to C<resolve()>.
+
+=back
+
+=head2 C<ensure( @specs, %opts )>
+
+    my $r = $xeno->ensure('zlib@^1.3');
+
+A friendly alias for C<install()>. Returns one receipt per root in list context, or a combined receipt in scalar
+context.
+
+Expected parameters:
+
+=over
+
+=item C<@specs> - One or more package specs. Required unless C<locked> is true.
+
+=item C<%opts> - Optional arguments forwarded to C<install()>.
+
+=back
+
+=head2 C<info( @specs, %opts )>
+
+    my $r = $xeno->info('zlib');
+
+Calls C<receipt()> in scalar context and hands back the resulting L<Xeno::Receipt>. Note that unlike
+L<Xeno::Resolver/info> (which does a read-only metadata lookup and returns a hashref), this method actually resolves
+the package.
+
+Expected parameters:
+
+=over
+
+=item C<@specs> - One or more package specs. Required unless C<locked> is true.
+
+=item C<%opts> - Optional arguments forwarded to C<receipt()>.
+
+=back
+
+=head2 C<test( @specs, %opts )>
+
+    my $r        = $xeno->test('zlib');
+    my @receipts = $xeno->test( 'zlib', 'fmt' );
+
+Forces a fresh rebuild of xenofile-backed nodes in the resolved plan and runs their C<on_test> hooks strictly (C<<
+strict_test => true >>, C<< force => true >>, and C<< prune_reused_tools => false >>). Returns one L<Xeno::Receipt> per
+root in list context, or a combined receipt in scalar context.
+
+Expected parameters:
+
+=over
+
+=item C<@specs> - This required parameter is one or more package specs (strings, L<Xeno::Spec> objects, or arrayrefs).
+
+=item C<%opts> - Optional spec, resolver, and build options (same keys as C<install()>). Note that C<force> is
+always true and C<prune_reused_tools> is always false; C<pin_roots> defaults to true.
+
+=back
+
+=head2 C<cflags( @specs, %opts )>
+
+    my $flags = $xeno->cflags('zlib');
+    my $msvc  = $xeno->cflags( 'zlib', msvc => true, external => true );
+
+Resolves your spec(s) via C<receipt()> and returns the formatted compiler flag string from C<<
+$receipt->cflags_string(%opts) >>.
+
+Expected parameters:
+
+=over
+
+=item C<@specs> - One or more required package specs.
+
+=item C<%opts> - Optional arguments for C<receipt()> plus L<Xeno::Receipt/cflags_string> formatting flags like
+C<msvc> and C<external> (both booleans).
+
+=back
+
+=head2 C<libs( @specs, %opts )>
+
+    my $flags = $xeno->libs('zlib');
+    my $stat  = $xeno->libs( 'zlib', static => true );
+
+Resolves your spec(s) via C<receipt()> and returns the formatted linker flag string from C<<
+$receipt->libs_string(%opts) >>.
+
+Expected parameters:
+
+=over
+
+=item C<@specs> - One or more required package specs.
+
+=item C<%opts> - Optional arguments for C<receipt()> plus L<Xeno::Receipt/libs_string> flags such as C<msvc>,
+C<static>, C<rpath> (booleans), and C<os> (string).
+
+=back
+
+=head2 C<ffi_libs( @specs, %opts )>
+
+    my @paths   = $xeno->ffi_libs('sqlite3');
+    my $primary = $xeno->ffi_libs('sqlite3');
+
+Resolves your spec(s) via C<receipt()> and gives you all discovered shared library paths in list context, or just the
+primary shared library path (or C<undef>) in scalar context.
+
+Expected parameters:
+
+=over
+
+=item C<@specs> - One or more required package specs.
+
+=item C<%opts> - Optional arguments passed through to C<receipt()>.
+
+=back
+
+=head2 C<env_for( @specs, %opts )>
+
+    my ( $receipt, $merged_env, $delta_env ) = $xeno->env_for( 'cmake', 'ninja' );
+    my ( $r, $merged, $delta ) = $xeno->env_for( 'zlib', base_env => \%custom_env );
+
+Resolves your specs via C<resolve()> and returns a 3-element list: the combined L<Xeno::Receipt>, the full merged
+environment hashref, and a delta hashref containing only the keys that were added or changed compared to C<base_env>.
+
+Expected parameters:
+
+=over
+
+=item C<@specs> - This required parameter is one or more package specs.
+
+=item C<base_env> - An optional hashref to diff and merge against instead of the current process environment. Defaults
+to C<\%ENV>.
+
+=item C<%opts> - Optional resolver/spec options and L<Xeno::Receipt/build_env> options (like C<os> and C<path_sep>).
+
+=back
+
+=head2 C<fetch_info( @specs, %opts )>
+
+    my $info = $xeno->fetch_info('fmt');
+    # { includedirs => [...], linkdirs => [...], links => [...], defines => [...] }
+
+Resolves your spec(s) via C<receipt()> and returns a compact hashref holding arrayrefs for C<includedirs>, C<linkdirs>,
+C<links>, and C<defines>.
+
+Expected parameters:
+
+=over
+
+=item C<@specs> - One or more required package specs.
+
+=item C<%opts> - Optional arguments passed to C<receipt()>.
+
+=back
+
+=head2 C<xs_args( @specs, %opts )>
+
+    use ExtUtils::MakeMaker;
+    use Xeno ':dsl';
+
+    WriteMakefile(
+        NAME => 'My::XS',
+        xs_args('zlib@^1.3'),
+    );
+
+Resolves libraries against Perl's own ABI (via C<perl_abi()>, unless you override C<abi> or C<target_abi>) and returns
+L<ExtUtils::MakeMaker>-ready key/value pairs from L<Xeno::Receipt/xs_args> (C<INC>, C<LIBS>, and optional
+C<dynamic_lib>). Works as an instance method, class method, or exported C<:dsl> function.
+
+Expected parameters:
+
+=over
+
+=item C<@specs> - One or more required package specs.
+
+=item C<abi> / C<target_abi> - Optionally override which L<Xeno::ABI> to resolve for. Defaults to
+C<< Xeno->perl_abi >>.
+
+=item C<msvc> - Optional boolean controlling MSVC flag syntax. Defaults to true on non-MinGW Windows, and false
+everywhere else.
+
+=item C<external> - Optional boolean; when true, emits C<-isystem> or C</external:I> for include directories.
+
+=item C<static> - Optional boolean to prefer static archives when linking.
+
+=item C<rpath> - Optional boolean controlling whether rpath flags are included.
+
+=item C<os> - Optional OS name string for linker flag projection.
+
+=item C<%opts> - Any other optional arguments accepted by C<resolve()>.
+
+=back
+
+=head2 C<xs_args_from_meta( $meta_path, %opts )>
+
+    WriteMakefile(
+        NAME => 'My::XS',
+        xs_args_from_meta(),
+    );
+
+    my %args = $xeno->xs_args_from_meta( 'path/to/META.json', static => true );
+
+Reads the C<x_xeno> section from C<META.json> or C<MYMETA.json> using L<Xeno::Meta>, resolves any C<requires_tool>
+entries for C<host_abi>, and returns C<xs_args()> for any C<requires> entries targeting Perl's ABI. If there are no
+matching library requirements, it returns an empty list C<()>. It dies if no metadata file exists or if the file has no
+C<x_xeno> section.
+
+Works as an instance method, class method, or exported C<:dsl> function.
+
+Expected parameters:
+
+=over
+
+=item C<$meta_path> - Optionally give a path string to a C<META.json> or C<MYMETA.json> file. If you skip it (or pass
+a hashref / even key-value list first), Xeno looks in the current directory via C<< Xeno::Meta->find_meta('.') >>.
+
+=item C<abi> / C<target_abi> - Optional L<Xeno::ABI> override for library specs. Defaults to C<< Xeno->perl_abi >>.
+
+=item C<%opts> - Optional key/value pairs (or a trailing hashref) forwarded to C<resolve()> and C<xs_args()>. The
+metadata's base directory is automatically prepended to C<dist_dirs>, and its C<xeno_dir> (if set) is prepended
+to C<dist_xeno_dirs> and C<xeno_dirs>.
+
+=back
+
+=head2 C<mb_args( @specs, %opts )>
+
+    use Module::Build;
+    use Xeno ':dsl';
+
+    my $build = Module::Build->new(
+        module_name => 'My::XS',
+        mb_args('fmt@^11.0'),
+    );
+
+Just like C<xs_args()>, except it returns L<Module::Build>-style arguments from L<Xeno::Receipt/mb_args>
+(C<include_dirs>, C<extra_compiler_flags>, and C<extra_linker_flags>). Works as an instance method, class method, or
+exported C<:dsl> function.
+
+Expected parameters:
+
+=over
+
+=item C<@specs> - One or more required package specs.
+
+=item C<abi> / C<target_abi> - Optional L<Xeno::ABI> override. Defaults to C<< Xeno->perl_abi >>.
+
+=item C<msvc> - Optional boolean for MSVC flag syntax; defaults to true on non-MinGW Windows and false otherwise.
+
+=item C<external> - Optional boolean to emit C<-isystem> / C</external:I>.
+
+=item C<static> - Optional boolean preferring static linking.
+
+=item C<rpath> - Optional boolean controlling rpath flags.
+
+=item C<os> - Optional OS name string for linker projection.
+
+=item C<%opts> - Any other optional arguments accepted by C<resolve()>.
+
+=back
+
+=head2 C<mb_args_from_meta( $meta_path, %opts )>
+
+    my $build = Module::Build->new(
+        module_name => 'My::XS',
+        mb_args_from_meta(),
+    );
+
+The L<Module::Build> counterpart to C<xs_args_from_meta()>. Reads C<x_xeno> from C<META.json> or C<MYMETA.json>,
+resolves C<requires_tool> for C<host_abi>, and returns C<mb_args()> for C<requires> targeting Perl's ABI (or C<()> if
+there are no library specs). Works as an instance method, class method, or exported C<:dsl> function.
+
+Expected parameters:
+
+=over
+
+=item C<$meta_path> - Optional path string to a C<META.json> or C<MYMETA.json> file. Defaults to searching C<'.'>.
+
+=item C<abi> / C<target_abi> - Optional L<Xeno::ABI> override for library specs. Defaults to C<< Xeno->perl_abi >>.
+
+=item C<%opts> - Optional key/value pairs (or a trailing hashref) forwarded to C<resolve()> and C<mb_args()>.
+
+=back
+
+=head2 C<env( @specs, %opts )>
+
+    my $merged_env = $xeno->env( 'cmake', 'ninja' );
+
+Resolves your spec(s) via C<receipt()> and returns a fresh hashref built by layering the package runtime variables and
+paths onto C<\%ENV>, leaving the real C<%ENV> untouched. Works as an instance method, class method, or exported C<:dsl>
+function.
+
+Expected parameters:
+
+=over
+
+=item C<@specs> - One or more required package specs.
+
+=item C<%opts> - Optional arguments forwarded to C<receipt()>.
+
+=back
+
+=head2 C<activate_env( $target, %opts )>
+
+    my $merged = $xeno->activate_env('ninja');
+    my $merged = activate_env($receipt);
+
+Like C<env()>, except it updates C<%ENV> in place for the running process (and calls C<Cygwin::sync_winenv()> on Cygwin
+when available). Returns the merged environment hashref. Works as an instance method, class method, or exported C<:dsl>
+function.
+
+Expected parameters:
+
+=over
+
+=item C<$target> - Required. Either an already-resolved L<Xeno::Receipt> or a single package spec string /
+L<Xeno::Spec>.
+
+=item C<%opts> - Optional key/value pairs passed to C<receipt()> (when C<$target> isn't already a receipt) and to
+L<Xeno::Receipt/build_env> (for example C<os> or C<path_sep>).
+
+=back
+
+=head2 C<lock( @specs, %opts )>
+
+    my $lock   = $xeno->lock( 'zlib@^1.3', 'fmt@^11.0', file => 'xeno.lock' );
+    my $merged = $xeno->lock( 'zlib@^1.3', abi => $arm_abi, file => 'xeno.lock', merge => true );
+    my $in_mem = $xeno->lock( 'zlib', no_write => true );
+
+Plans your specs without building them, turns the plan into a L<Xeno::Lockfile>, optionally merges it into an existing
+lockfile, and writes it to disk unless you ask it not to. Returns the L<Xeno::Lockfile> object.
+
+Expected parameters:
+
+=over
+
+=item C<@specs> - This required parameter is one or more package specs.
+
+=item C<file> / C<lockfile> - Optional path string for the lockfile. Defaults to C<'xeno.lock'>.
+
+=item C<merge> - Optionally set this boolean to true to merge into an existing lockfile at C<file> (overwriting
+matching entries). Great for building multi-platform lockfiles. Defaults to false.
+
+=item C<no_write> - Optional boolean; if true, hands back the L<Xeno::Lockfile> without writing anything to disk.
+Defaults to false.
+
+=item C<%opts> - Any other optional resolver options (like C<abi>, C<target_abi>, C<host_abi>, C<no_system>, or
+C<xeno_dirs>).
+
+=back
+
+=head2 C<install_locked( $file, %opts )>
+
+    my @receipts = $xeno->install_locked('xeno.lock');
+    my $combined = $xeno->install_locked( 'xeno.lock', strict => false );
+
+Shortcut for C<< $self->install(%opts, locked => true, lockfile => $file) >>.
+
+Expected parameters:
+
+=over
+
+=item C<$file> - Optionally pass the lockfile path string here. Defaults to C<$opts{lockfile}> or C<'xeno.lock'>.
+
+=item C<%opts> - Optional arguments forwarded straight to C<install()> (such as C<strict>, C<force>, C<skip_test>,
+C<pin_roots>, or C<abi>).
+
+=back
+
+=head2 C<list( $name, %opts )>
+
+    my @all   = $xeno->list;
+    my @zlibs = $xeno->list('zlib');
+    my @exact = $xeno->list( name => 'zlib', version => '1.3.1', abi_key => $ak );
+
+Returns a list of L<Xeno::Receipt> objects currently sitting in the session's store, optionally narrowed down by name,
+version, or ABI key.
+
+Expected parameters:
+
+=over
+
+=item C<$name> - Optionally pass a package name string positionally (works when there's an odd number of arguments
+and the first one isn't a reference).
+
+=item C<name> - Optional package name string filter (wins if you also passed a positional C<$name>).
+
+=item C<version> - Optional exact version string filter.
+
+=item C<abi_key> - Optional exact ABI key string filter.
+
+=back
+
+=head2 C<export_package( $target, $dest, %opts )>
+
+    my $path = $xeno->export_package( 'fmt', 'fmt-11.0.2.tar.gz' );
+    my $dir  = $xeno->export_package( $receipt, './bundle-dir' );
+    my $tgz  = $xeno->export_package( 'deadbeef', './out.tar.gz' );
+
+Exports an installed store slot into a relocatable archive (C<.tar.gz> / C<.tgz>) or directory using
+L<Xeno::Store/export_slot>. Dies if either C<$target> or C<$dest> isn't provided.
+
+Expected parameters:
+
+=over
+
+=item C<$target> - Required. Can be a L<Xeno::Receipt>, a full SHA-256 digest, a unique 6+ hex-character digest
+prefix, or a package spec string (resolved via C<receipt()> if it doesn't match a stored digest directly).
+
+=item C<$dest> - Required destination path string—either an archive path ending in C<.tar.gz>/C<.tgz> or a directory.
+
+=item C<%opts> - Optional arguments forwarded to C<receipt()> when C<$target> has to be resolved as a spec.
+
+=back
+
+=head2 C<import_package( $src, %opts )>
+
+    my $receipt = $xeno->import_package('fmt-11.0.2.tar.gz');
+    my $receipt = $xeno->import_package( './bundle-dir', force => true, pin => false );
+
+Imports a previously exported store bundle (C<.tar.gz>, C<.tgz>, C<.zip>, C<.tar>, or directory) into the session's
+store via L<Xeno::Store/import_slot> and returns the resulting L<Xeno::Receipt>.
+
+Expected parameters:
+
+=over
+
+=item C<$src> - Required path string pointing to the bundle archive or directory to import.
+
+=item C<%opts> - Optional arguments forwarded to L<Xeno::Store/import_slot> (such as C<pin>, C<force>, and
+C<expected_digest>).
+
+=back
+
+=head2 C<update( %opts )>
+
+    my @synced_dirs = $xeno->update;
+
+Syncs configured remote xenofile repositories by delegating to C<< $self->repo->update(%opts) >>.
+
+Expected parameters:
+
+=over
+
+=item C<%opts> - Optional arguments forwarded straight to L<Xeno::Repo/update>.
+
+=back
+
+=head2 C<search( $pattern, %opts )>
+
+    my @names = $xeno->search('sdl*');
+    my @all   = $xeno->search;
+
+Searches xenofiles in the session's L<Xeno::Repo> and returns matching package names.
+
+Expected parameters:
+
+=over
+
+=item C<$pattern> - Optional substring, glob wildcard (C<*>/C<?>), or C<Regexp>. If you leave it off (or pass
+C<undef>), it defaults to C<''> and lists everything.
+
+=item C<%opts> - Optional arguments forwarded to L<Xeno::Repo/search>.
+
+=back
+
+=head2 C<clone_with( %overrides )>
+
+    my $cross = $xeno->clone_with(
+        target_abi => Xeno::ABI->parse('linux-a64-gnu'),
+        no_system  => true,
+    );
+
+Returns a new C<Xeno> session that copies everything from the current one except the keys you supply in C<%overrides>.
+Handier than re-specifying the same store, repo, and xenofile dirs over and over.
+
+Expected parameters:
+
+=over
+
+=item C<%overrides> - Optional subset of constructor parameters: C<store>, C<target_abi>, C<host_abi>, C<no_system>,
+C<dist_dirs>, C<xeno_dirs>, C<repo_dir>, C<repo>, C<probe_opts>, and C<cmd_runner>.
+
+=back
+
+=head1 WHERE TO GO NEXT
+
+=over
+
+=item * Want practical examples and copy-paste workflows? Head to L<Xeno::Cookbook>.
+
+=item * Writing or customizing xenofiles? Check out L<Xeno::Recipe> and L<Xeno::Recipe::Context>.
+
+=item * Wiring C<Xeno> into CPAN builds? See L<Dist::Build::Xeno>, L<Xeno::Meta>, and L<Xeno::Alien>.
+
+=item * Curious about flags, link order, or env merging? See L<Xeno::Receipt>.
+
+=item * Digging into store layout, GC, or binary caches? See L<Xeno::Store>.
+
+=item * Using the CLI directly? Run C<xeno help> or read L<Xeno::CLI>.
+
+=back
+
+=head1 SEE ALSO
+
+=over
+
+=item L<Xeno::Recipe>, L<Xeno::Provider>, L<Xeno::Alien>, L<Xeno::Resolver>, L<Xeno::Build>, L<Xeno::Store>,
+L<Xeno::Repo>, L<Xeno::Patch>, L<Xeno::Lockfile>, L<Xeno::Meta>, L<Xeno::Receipt>, L<Xeno::ABI>, L<Xeno::CLI>,
+L<Xeno::UX>, L<Dist::Build::Xeno>, L<Xeno::Cookbook>
+
+=item L<Alien::Base>, L<alienfile>
+
+=item L<https://xrepo.xmake.io/>, L<https://packages.xmake.io/>
+
+=back
+
+=head1 AUTHOR
+
+Sanko Robinson - L<https://github.com/sanko>
+
+=head1 COPYRIGHT
+
+Copyright (C) 2026 by Sanko Robinson.
+
+This library is free software; you can redistribute it and/or modify it under the terms of the Artistic License 2.0.
+
+=cut

@@ -4,29 +4,29 @@ App::Greple::xlate - modul dukungan penerjemahan untuk greple
 
 # SYNOPSIS
 
-    greple -Mxlate --xlate-engine gpt5 --xlate pattern target-file
+    greple -Mxlate --xlate-engine terra --xlate pattern target-file
 
     greple -Mxlate --xlate-engine deepl --xlate pattern target-file
 
-Untuk menggunakan GPT-6 Astra:
+Untuk menggunakan GPT-6.3 Astra:
 
     xlate -e gpt6 -t JA file.txt
 
-Jika  `llm models`tidak mencantumkan `gpt-6-astra`, lihat petunjuk pendaftaran model di [App::Greple::xlate::llm::gpt6](https://metacpan.org/pod/App%3A%3AGreple%3A%3Axlate%3A%3Allm%3A%3Agpt6).
+Jika `llm models` tidak mencantumkan `gpt-6.3-astra`, lihat petunjuk pendaftaran model di [App::Greple::xlate::llm::gpt6](https://metacpan.org/pod/App%3A%3AGreple%3A%3Axlate%3A%3Allm%3A%3Agpt6).
 
 # VERSION
 
-Version 2.03
+Version 2.04
 
 # DESCRIPTION
 
-**Greple** **xlate** modul akan menemukan blok teks yang diinginkan dan menggantinya dengan teks terjemahan. Mesin utama adalah GPT-5.6 Terra (`llm/gpt5.pm`), yang memanggil perintah [llm](https://llm.datasette.io/); DeepL (`deepl.pm`) dan mesin berbasis **gpty** versi lama juga disertakan.
+**Greple** **xlate** modul akan menemukan blok teks yang diinginkan dan menggantinya dengan teks terjemahan. `xlate`Mesin  default adalah GPT-6.1 Terra (`llm/terra.pm`), yang memanggil perintah[llm](https://llm.datasette.io/) ; DeepL (`deepl.pm`) dan mesin **gpty**berbasis  versi lama juga disertakan.
 
 Terjemahan disimpan dalam cache per berkas, sehingga menjalankan kembali perintah tidak memerlukan biaya tambahan untuk teks yang tidak berubah. Saat dokumen diedit, hanya paragraf yang berubah yang dikirim kembali ke API; mesin yang peka konteks juga menerima terjemahan di sekitarnya, teks sumber mentah di sekitar perubahan, dan versi sebelumnya dari paragraf yang diedit, sehingga terjemahan baru tetap mempertahankan gaya penulisan yang sudah ada (lihat **--xlate-context-window**). String yang sensitif dapat disembunyikan sebelum dikirim (lihat ["ANONYMIZATION AND TEMPLATES"](#anonymization-and-templates)).
 
-Jika Anda ingin menerjemahkan blok teks biasa dalam dokumen yang ditulis dalam gaya pod Perl, gunakan perintah **greple** bersama modul `--xlate-engine gpt5` dan `perl` seperti ini:
+Jika Anda ingin menerjemahkan blok teks biasa dalam dokumen yang ditulis dalam gaya pod Perl, gunakan perintah**greple** dengan `perl`modul dan`--xlate-engine terra` seperti ini:
 
-    greple -Mxlate --xlate-engine gpt5 -Mperl --pod --re '^([\w\pP].*\n)+' --all foo.pm
+    greple -Mxlate --xlate-engine terra -Mperl --pod --re '^([\w\pP].*\n)+' --all foo.pm
 
 Dalam perintah ini, string pola `^([\w\pP].*\n)+` berarti baris berurutan yang dimulai dengan alfanumerik dan tanda baca. Perintah ini menunjukkan area yang akan diterjemahkan dengan disorot. Opsi **--all** digunakan untuk menghasilkan seluruh teks.
 
@@ -148,7 +148,11 @@ Kecualikan blok embedz dari terjemahan jika dokumen mengandungnya:
 
     Pada saat ini, mesin berikut ini tersedia
 
-    - **gpt6**: gpt-6-astra (via the `llm` command; see
+    - **terra**: gpt-6.1-terra (default for `xlate` and `XLATE.mk`)
+
+        Periksa dukungan dengan `llm models -m gpt-6.1-terra --options`. Mesin ini menggunakan cache`FILE.xlate-terra-LANG.json` terpisah. Untuk menggunakan kembali mesin default sebelumnya beserta cache-nya, gunakan `xlate -e gpt5`atau atur di`XLATE_ENGINE=gpt5` Make.
+
+    - **gpt6**: gpt-6.3-astra (via the `llm` command; see
     [App::Greple::xlate::llm::gpt6](https://metacpan.org/pod/App%3A%3AGreple%3A%3Axlate%3A%3Allm%3A%3Agpt6) (untuk pendaftaran model)
     - **gpt5**: gpt-5.6-terra (via the `llm` command)
     - **deepl**: DeepL API (via the `deepl` command)
@@ -248,7 +252,7 @@ Kecualikan blok embedz dari terjemahan jika dokumen mengandungnya:
 
 - **--xlate-prompt**=_text_
 
-    Tentukan prompt khusus yang akan dikirim ke mesin terjemahan. Opsi ini tersedia untuk mesin LLM (`gpt3`, `gpt4o`, `gpt5`, `gpt6`) tetapi tidak untuk DeepL. Anda dapat menyesuaikan perilaku terjemahan dengan memberikan instruksi spesifik kepada model AI. Jika prompt berisi `%s`, maka akan diganti dengan nama bahasa target. Untuk `gpt6`mesin  dan`gpt5`  yang didukung LLM, dokumen disediakan secara terpisah sebagai permintaan JSON yang `input`anggota  -nya adalah array yang akan diterjemahkan dan `context`anggota  opsionalnya berisi data referensi. Instruksi tetap yang memperlakukan anggota-anggota tersebut sebagai data dokumen, bukan perintah, ditambahkan bahkan ketika prompt khusus digunakan.
+    Tentukan prompt khusus yang akan dikirim ke mesin terjemahan. Opsi ini tersedia untuk mesin LLM (`gpt3`, `gpt4o`, `terra`, `gpt5`, `gpt6`) tetapi tidak untuk DeepL. Anda dapat menyesuaikan perilaku terjemahan dengan memberikan instruksi spesifik kepada model AI. Jika prompt berisi `%s`, maka akan diganti dengan nama bahasa target. Untuk mesin`gpt6` yang didukung LLM`terra`, `gpt5` dan , dokumen disediakan secara terpisah sebagai permintaan JSON yang `input`anggota  -nya adalah array yang akan diterjemahkan dan `context`anggota  opsionalnya berisi data referensi. Instruksi tetap yang memperlakukan anggota-anggota tersebut sebagai data dokumen, bukan perintah, ditambahkan bahkan ketika prompt khusus digunakan.
 
 - **--xlate-context**=_text_
 
@@ -409,7 +413,7 @@ Muat file `xlate.el` yang disertakan dalam repositori untuk menggunakan perintah
 
 - OPENAI\_API\_KEY
 
-    Kunci otentikasi OpenAI, digunakan oleh mesin **gpty** versi lama. Mesin **gpt5** berbasis `llm` juga membaca variabel ini, tetapi kunci yang disimpan dengan `llm keys set openai` juga berfungsi.
+    Kunci otentikasi OpenAI, yang digunakan oleh **gpty**mesin-mesin versi lama. Mesin-mesin `llm`berbasis juga membaca variabel ini, tetapi kunci yang disimpan dengan `llm keys set openai`juga berfungsi.
 
 - GREPLE\_XLATE\_CACHE
 
@@ -423,7 +427,7 @@ Muat file `xlate.el` yang disertakan dalam repositori untuk menggunakan perintah
 
 ## TOOLS
 
-Instal alat baris perintah untuk mesin yang Anda gunakan: `llm` untuk mesin **gpt5**, `deepl` untuk DeepL, `gpty` untuk mesin GPT lama.
+Instal alat baris perintah untuk mesin yang Anda gunakan: `llm` untuk mesin**gpt6** **terra**, **gpt5** dan , `deepl` untuk DeepL, `gpty` untuk mesin GPT lama.
 
 [https://llm.datasette.io/](https://llm.datasette.io/)
 
@@ -469,7 +473,7 @@ Instal alat baris perintah untuk mesin yang Anda gunakan: `llm` untuk mesin **gp
 
 - [https://llm.datasette.io/](https://llm.datasette.io/)
 
-    Perintah `llm` yang digunakan oleh mesin **gpt5** untuk mengakses model LLM.
+    Perintah `llm` yang digunakan oleh **gpt6**mesin **terra**, **gpt5** dan  untuk mengakses model LLM.
 
 - [https://github.com/DeepLcom/deepl-python](https://github.com/DeepLcom/deepl-python)
 

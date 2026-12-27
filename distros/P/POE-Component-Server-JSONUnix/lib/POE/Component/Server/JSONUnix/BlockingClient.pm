@@ -5,13 +5,14 @@ use warnings;
 use v5.10;
 
 use Carp             qw(croak);
-use Socket           qw(SOCK_STREAM);
+use Socket           qw(PF_UNIX SOCK_STREAM pack_sockaddr_un);
+use Time::HiRes      qw(time);
 use IO::Socket::UNIX ();
 use IO::Select       ();
 use File::Temp 0.2310 ();    # 0.2310 for tempfile's PERMS option
 use JSON::MaybeXS ();
 
-our $VERSION = '0.2.0';
+our $VERSION = '0.3.0';
 
 =head1 NAME
 
@@ -46,7 +47,8 @@ socket and blocks until the matching response arrives (or a timeout expires).
 
 This is the right tool for command-line utilities, cron jobs, and other
 plain-procedural programs that just want to ask a running daemon a question.
-If you need concurrent requests, callbacks, or to live inside an event loop,
+To ask a number of servers the one thing at once, see L</call_many>. If you
+need other concurrent requests, callbacks, or to live inside an event loop,
 use the POE client instead.
 
 It also knows how to complete the server's Unix-ownership authentication
@@ -268,6 +270,248 @@ sub call {
 	} ## end while (1)
 } ## end sub call
 
+=head2 call_many
+
+    my $responses = POE::Component::Server::JSONUnix::BlockingClient->call_many(
+        socket_paths => {
+            web  => '/var/run/app/web.sock',
+            mail => '/var/run/app/mail.sock',
+        },
+        command => 'status',
+        timeout => 5,
+    );
+    foreach my $name ( sort keys %{$responses} ) {
+        my $response = $responses->{$name};
+        print $name . ': '
+            . ( $response->{status} eq 'ok' ? 'up' : $response->{error} ) . "\n";
+    }
+
+Send the same request to a number of servers at once and block until all of
+them have answered. It takes as long as the slowest of them, not all of them
+added up, and one that fails or never answers does not hold up or disturb the
+others.
+
+This is a class method. It makes a connection of its own to each server and
+closes it after, so there is no client to create first. There is no
+authentication step, so it is for servers that do not require one.
+
+Returns a hash ref of response envelopes as L</call> returns them, by the names
+used in C<socket_paths>. Every name is in it. Failures are reported in-band the
+same way, a server that can not be connected to included, and one with a status
+other than C<ok> always has an C<error>.
+
+Croaks only on usage errors.
+
+Arguments:
+
+=head3 socket_paths
+
+Required. Hash ref of the server sockets, the filesystem path of each by a name
+of your choosing. If empty, so is what is returned.
+
+=head3 command
+
+Required. The command name. C<cmd> is accepted as an alias.
+
+=head3 args
+
+Arbitrary payload for the command's handler, the same for each server.
+
+=head3 timeout
+
+Seconds for the whole of it, connecting included (fractional values are fine).
+Any server that has not answered by then has an error of C<request timed out>.
+No timeout by default.
+
+=cut
+
+sub call_many {
+	my ( $class, %req ) = @_;
+
+	my $socket_paths = delete $req{socket_paths};
+	croak "call_many() requires a 'socket_paths' argument that is a hash ref"
+		unless ref $socket_paths eq 'HASH';
+	my $command = delete $req{command} // delete $req{cmd};
+	croak "call_many() requires a 'command' argument"
+		unless defined $command;
+	my $args     = delete $req{args};
+	my $timeout  = delete $req{timeout};
+	my $deadline = defined $timeout ? time() + $timeout : undef;
+
+	# Each server has a connection of its own, so they can all use the one id.
+	my $request_id = 1;
+	my $json       = JSON::MaybeXS->new(
+		utf8         => 1,
+		canonical    => 1,
+		allow_nonref => 0,
+	);
+	my $request = eval {
+		$json->encode(
+			{
+				command => $command,
+				id      => $request_id,
+				( defined $args ? ( args => $args ) : () ),
+			}
+		) . "\n";
+	};
+
+	# Writing to a server that has gone away is to be an error for that server,
+	# not the end of the program.
+	local $SIG{PIPE} = 'IGNORE';
+
+	# What is being waited on. A connection starts in %connecting, moves to
+	# $writers until the request is sent, and then to $readers until its response
+	# arrives. %open has the ones in either of the latter, by socket.
+	my %responses;
+	my %connecting;
+	my %open;
+	my $writers = IO::Select->new;
+	my $readers = IO::Select->new;
+
+	# Takes a connection out of all of those and records how it went.
+	my $finish = sub {
+		my ( $connection, $response ) = @_;
+		my $socket = $connection->{socket};
+		delete $connecting{ $connection->{name} };
+		delete $open{$socket};
+		$writers->remove($socket);
+		$readers->remove($socket);
+		close $socket;
+		$responses{ $connection->{name} } = $response;
+		return;
+	};
+	my $fail = sub {
+		my ( $connection, $error ) = @_;
+		$finish->( $connection, { status => 'error', error => $error, id => $request_id } );
+		return;
+	};
+
+	foreach my $name ( sort keys %{$socket_paths} ) {
+		if ( !defined $request ) {
+			$responses{$name} = {
+				status => 'error',
+				error  => 'request could not be serialised as JSON',
+				id     => $request_id,
+			};
+			next;
+		}
+
+		my $path = $socket_paths->{$name} // '';
+		my $socket;
+		my $address = eval { pack_sockaddr_un($path) };
+		unless ( length $path
+			&& defined $address
+			&& socket( $socket, PF_UNIX, SOCK_STREAM, 0 )
+			&& defined $socket->blocking(0) )
+		{
+			$responses{$name} = {
+				status => 'error',
+				error  => "cannot connect to '$path': " . ( length $path && defined $address ? $! : 'not a usable path' ),
+				id     => $request_id,
+			};
+			next;
+		} ## end unless ( length $path && defined...)
+
+		$connecting{$name} = {
+			name    => $name,
+			path    => $path,
+			address => $address,
+			socket  => $socket,
+			sent    => 0,
+			buffer  => '',
+		};
+	} ## end foreach my $name ( sort keys...)
+
+	while ( %connecting || %open ) {
+		foreach my $name ( sort keys %connecting ) {
+			my $connection = $connecting{$name};
+			if (   CORE::connect( $connection->{socket}, $connection->{address} )
+				|| $!{EINPROGRESS}
+				|| $!{EISCONN} )
+			{
+				delete $connecting{$name};
+				$open{ $connection->{socket} } = $connection;
+				$writers->add( $connection->{socket} );
+			} elsif ( !$!{EAGAIN} && !$!{EWOULDBLOCK} && !$!{EINTR} && !$!{EALREADY} ) {
+				$fail->( $connection, "cannot connect to '$connection->{path}': $!" );
+			}
+		} ## end foreach my $name ( sort keys...)
+
+		# On some systems a server with a full queue of connections waiting to be
+		# accepted has connect fail with EAGAIN, and there is nothing to select on
+		# for when there is room. So those left in %connecting are tried again
+		# every so often.
+		my $wait = %connecting ? 0.05 : undef;
+		if ( defined $deadline ) {
+			my $remaining = $deadline - time();
+			last if $remaining <= 0;
+			$wait = $remaining if !defined $wait || $remaining < $wait;
+		}
+		last if !%connecting && !%open;
+
+		my ( $readable, $writable ) = IO::Select->select( $readers, $writers, undef, $wait );
+
+		foreach my $socket ( @{ $writable // [] } ) {
+			my $connection = $open{$socket};
+			my $wrote = syswrite( $socket, $request, length($request) - $connection->{sent}, $connection->{sent} );
+			if ( !defined $wrote ) {
+				next if $!{EAGAIN} || $!{EWOULDBLOCK} || $!{EINTR};
+				$fail->( $connection, "could not send request: $!" );
+				next;
+			}
+			$connection->{sent} += $wrote;
+			if ( $connection->{sent} >= length $request ) {
+				$writers->remove($socket);
+				$readers->add($socket);
+			}
+		} ## end foreach my $socket ( @{ $writable...})
+
+		foreach my $socket ( @{ $readable // [] } ) {
+			my $connection = $open{$socket};
+			my $read       = sysread( $socket, my $chunk, 65536 );
+			if ( !defined $read ) {
+				next if $!{EAGAIN} || $!{EWOULDBLOCK} || $!{EINTR};
+				$fail->( $connection, "read error: $!" );
+				next;
+			}
+			if ( !$read ) {
+				$fail->( $connection, 'server closed connection' );
+				next;
+			}
+			$connection->{buffer} .= $chunk;
+
+			while ( $connection->{buffer} =~ s/\A(.*?)\n// ) {
+				my $line = $1;
+				next unless $line =~ /\S/;
+
+				my $response = eval { $json->decode($line) };
+				if ( ref $response ne 'HASH' ) {
+					# The one request is all this connection is for, so there is
+					# nothing to gain by waiting to see if something better comes.
+					$fail->( $connection, 'undecodable or non-object response' );
+					last;
+				}
+
+				# Something the server sent on its own, as with call().
+				next unless defined $response->{id} && $response->{id} eq $request_id;
+
+				if ( ( $response->{status} // '' ) ne 'ok' ) {
+					$response->{status} = 'error';
+					$response->{error} //= 'unknown error';
+				}
+				$finish->( $connection, $response );
+				last;
+			} ## end while ( $connection->{buffer...})
+		} ## end foreach my $socket ( @{ $readable...})
+	} ## end while ( %connecting || %open)
+
+	foreach my $connection ( values %connecting, values %open ) {
+		$fail->( $connection, 'request timed out' );
+	}
+
+	return \%responses;
+} ## end sub call_many
+
 # Return the next newline-terminated line from the socket (without its
 # newline), or undef with $self->{read_error} set to 'timeout', 'server
 # closed connection', or a read error description.
@@ -445,7 +689,7 @@ __END__
 
 =head1 CAVEATS
 
-One request is on the wire at a time; there is no pipelining and no
+A client has one request on the wire at a time; there is no pipelining and no
 out-of-order correlation beyond skipping messages that do not match the
 awaited C<id>. Unsolicited messages pushed by server-side handlers are only
 noticed (and handed to C<on_notice>) while a C<call> is waiting for its

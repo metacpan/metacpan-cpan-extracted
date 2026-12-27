@@ -1,0 +1,14 @@
+use v5.40;
+use Test2::V0;
+use blib;
+use Raylib qw[:all];
+my @vectors;
+push @vectors, Vector2Add( { x => 1, y => 2 }, { x => 0, y => 0 } );
+push @vectors, Vector2Add( { x => 5, y => 6 }, { x => 0, y => 0 } );
+is [ $vectors[0]{x}, $vectors[0]{y} ], [ 1, 2 ], 'first struct result stays independent';
+is [ $vectors[1]{x}, $vectors[1]{y} ], [ 5, 6 ], 'second struct result is distinct';
+my @colors;
+push @colors, ColorAlpha( WHITE(), 0.25 );
+push @colors, ColorAlpha( BLACK(), 0.75 );
+ok $colors[0]{a} < $colors[1]{a}, 'color results stay independent';
+done_testing;

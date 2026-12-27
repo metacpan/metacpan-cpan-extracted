@@ -1,5 +1,26 @@
 Revision history for Perl extension Text::VCardFast.
 
+0.16  2026-12-27
+	- security: hash2vcard checks a name for BEGIN, END and leading
+	  whitespace as it is written, without its control characters.
+	  They were dropped after the check, so a property that vcard2hash
+	  reads as "\x01END" was written as END, closing its component
+	  early: input could add components that were never in the hash.
+	  Such a name makes hash2vcard croak, as BEGIN and END do.
+	- security: no crash on an error in input past 2 GB.  Positions
+	  were ints, so the error message was built from a wrapped offset,
+	  reading outside the input.
+	- a property, group or parameter name of 2 GB or more is refused
+	  ("Name too long"): it can't be a hash key
+	- a parse error quotes at most 120 octets of the item it is in
+	  (then its first and last 20).  It quoted all of an item starting
+	  in the first 60 octets, so a mismatched END on a 1 MB first card
+	  made a 1 MB message.
+	- a hash2vcard error quotes at most 60 characters of a name
+	- a vcard2hash_pp error quotes at most 120 characters of a line
+	- fix: vcard2hash crashed on Windows when given multival or
+	  multiparam
+
 0.15  2026-12-07
 	- fix: vcard2hash could read past the end of its input, and crash,
 	  given a string it doesn't own the buffer of (one mapped from a

@@ -6,7 +6,7 @@ sub MY::distsignature
 {
     return << 'EOT';
 distsignature : distmeta
-	$(NOECHO) ./dev/cleanup.pl
+	$(NOECHO) $(ABSPERLRUN) ./dev/cleanup.pl
 	$(NOECHO) cd $(DISTVNAME) && $(ABSPERLRUN) -MExtUtils::Manifest=maniadd -e 'eval { maniadd({q{SIGNATURE} => q{Public-key signature (added by MakeMaker)}}) }' \
 	  -e '	  or die "Could not add SIGNATURE to MANIFEST: $${'\''@'\''}"' --
 	$(NOECHO) cd $(DISTVNAME) && $(TOUCH) SIGNATURE
@@ -43,7 +43,7 @@ my %WriteMakefileArgs = (
         # 2011-05-22
         # 'JSON'                  => '2.53',
         # 'JSON::XS'              => '4.03',
-        'Module::Generic'       => 'v1.8.1',
+        'Module::Generic'       => 'v1.10.0',
         # version 1.30 is the one shipped with perl v5.16.0
         'POSIX'                 => '1.30',
         'Scalar::Util'          => '1.50',

@@ -6,6 +6,8 @@ BEGIN {
 }
 
 use Test::More;
+use Mojo::Exception;
+use Mojo::Log;
 use Mojolicious::Lite;
 use Test::Mojo;
 
@@ -45,6 +47,11 @@ get '/logger' => sub {
   my $msg   = $c->param('message');
   $c->app->log->$level($msg);
   $c->render(text => "$level: $msg");
+};
+
+get '/one_frame' => sub {
+  my $c = shift;
+  $c->reply->exception(Mojo::Exception->new('One frame')->frames([['main', 'foo.pl', 23, 'main::bar']]));
 };
 
 get '/custom_exception' => sub { die Mojo::Base->new };
@@ -122,6 +129,8 @@ get '/reuse/exception' => {foo => 'bar'} => sub { die "Reusable exception.\n" };
 
 get '/custom' => sub { die "CUSTOM\n" };
 
+any '/user/<name:num>' => sub { shift->render(text => 'User') };
+
 get '/txt/exception' => sub {
   my $c = shift;
   $c->exception_format('txt')->res->headers->header('X-Text' => $c->exception_format);
@@ -172,11 +181,151 @@ subtest Fatal => sub {
 };
 
 subtest '"debug.html.ep" route suggestion' => sub {
-  $t->get_ok('/does_not_exist')->status_is(404)->element_exists('nav')->content_like(qr!/does_not_exist!);
+  $t->get_ok('/does_not_exist')
+    ->status_is(404)
+    ->element_exists('nav')
+    ->element_exists('script[src^=/mojo/mojo.js?v=][type=module]')
+    ->element_exists('.badge.name-generated')
+    ->element_exists('#infos.collapse')
+    ->element_exists('button[data-bs-target=#infos]')
+    ->content_like(qr!/does_not_exist!);
 };
 
 subtest '"debug.html.ep" route suggestion' => sub {
   $t->post_ok('/does_not_exist')->status_is(404)->content_like(qr!/does_not_exist!);
+};
+
+subtest '"debug.html.ep" log' => sub {
+  $t->app->log->history([]);
+
+  subtest 'Log level' => sub {
+    $t->get_ok('/dead_action')->status_is(500)->text_like('.mojo-terminal .mojo-log-error' => qr/dead action!/);
+  };
+
+  subtest 'Terminal colors' => sub {
+    my $format = $t->app->log->format;
+    $t->app->log->format(Mojo::Log->new(color => 1)->format);
+    $t->get_ok('/dead_action')
+      ->status_is(500)
+      ->text_like('.mojo-terminal .mojo-log-error' => qr/dead action!/)
+      ->content_unlike(qr/\e\[/);
+    $t->app->log->format($format);
+  };
+};
+
+subtest '"debug.html.ep" code preview' => sub {
+  subtest 'Template and generated Perl code' => sub {
+    $t->get_ok('/dead_template')
+      ->status_is(500)
+      ->text_is('.source-tabs button[data-bs-target=#context].active' => 'Template')
+      ->text_is('.source-tabs button[data-bs-target=#insight]'        => 'Perl')
+      ->text_like('#context.active .important code'       => qr/^% die/)
+      ->text_like('#insight:not(.active) .important code' => qr/^ die/);
+  };
+
+  subtest 'Only one source' => sub {
+    $t->get_ok('/dead_action')
+      ->status_is(500)
+      ->element_exists('#context.active .important')
+      ->element_exists_not('.source-tabs')
+      ->element_exists_not('#insight');
+  };
+};
+
+subtest '"debug.html.ep" stack trace' => sub {
+  subtest 'Many frames' => sub {
+    $t->get_ok('/dead_helper')
+      ->status_is(500)
+      ->element_count_is('.mojo-frames > table tr', 5)
+      ->element_exists('#frames tr')
+      ->element_exists('button[data-bs-target=#frames]');
+  };
+
+  subtest 'One frame' => sub {
+    $t->get_ok('/one_frame')
+      ->status_is(500)
+      ->text_is('.frame-name'      => 'main::bar')
+      ->text_is('.frame-file'      => 'foo.pl')
+      ->text_is('.frame-file span' => ':23')
+      ->element_exists_not('#frames')
+      ->element_exists_not('button[data-bs-target=#frames]');
+  };
+};
+
+subtest '"debug.html.ep" request' => sub {
+  $t->get_ok('/does_not_exist?foo=bar')
+    ->status_is(404)
+    ->text_is('#headers .mojo-bar' => 'Headers')
+    ->text_is('#more .mojo-bar'    => 'Application')
+    ->element_count_is('#more > table tr', 3)
+    ->element_exists('#infos tr')
+    ->text_like('#request code.language-perl' => qr/"foo" => "bar"/)
+    ->text_is('#request code.nohighlight.empty' => '{}');
+};
+
+subtest '"debug.html.ep" routes' => sub {
+  $t->get_ok('/does_not_exist')
+    ->status_is(404)
+    ->text_is('.failed-request'    => 'No route could generate a response for GET /does_not_exist')
+    ->text_is('.route-placeholder' => '<name:num>')
+    ->text_is('#routes pre.empty'  => '*');
+
+  my $app = Mojolicious->new(mode => 'development');
+  $app->log->level('fatal');
+  $app->routes->get("/route$_") for 1 .. 12;
+  $app->routes->get('/regex/:foo' => [foo => qr/[^<]+/]);
+  $app->routes->any('/parent')->get('/:child')->name('nested');
+  my $t = Test::Mojo->new($app);
+
+  subtest 'Few routes' => sub {
+    $t->get_ok('/does_not_exist')
+      ->status_is(404)
+      ->element_count_is('.route-list > table tr[data-route]', 15)
+      ->element_exists('[data-depth=1][data-route="/parent/:child GET nested"]')
+      ->text_like('[data-route^="/regex"] .route-regex' => qr/\Q[^<]+\E/)
+      ->element_exists('.route-filter')
+      ->element_exists_not('#more-routes');
+  };
+
+  subtest 'Many routes' => sub {
+    $app->routes->get('/one_too_many');
+    $t->get_ok('/does_not_exist')
+      ->status_is(404)
+      ->element_count_is('.route-list > table tr[data-route]', 15)
+      ->element_count_is('#more-routes tr[data-route]',        1)
+      ->element_exists('.route-filter')
+      ->text_is('button[data-bs-target=#more-routes] .tap-more' => 'Show 1 more')
+      ->text_is('button[data-bs-target=#more-routes] .tap-less' => 'Show less');
+  };
+
+  subtest 'WebSocket route' => sub {
+    $app->routes->websocket('/socket')->name('socket');
+    $t->get_ok('/does_not_exist')
+      ->status_is(404)
+      ->text_is('[data-route="/socket WebSocket socket"] .value pre' => 'WebSocket');
+  };
+};
+
+subtest '"debug.html.ep" theme' => sub {
+  subtest 'Light by default' => sub {
+    $t->get_ok('/does_not_exist')
+      ->status_is(404)
+      ->element_exists('html[data-bs-theme=light]')
+      ->element_exists('.theme-toggle[aria-checked=false]');
+  };
+
+  subtest 'Dark' => sub {
+    $t->get_ok('/does_not_exist' => {Cookie => 'mojo_theme=dark'})
+      ->status_is(404)
+      ->element_exists('html[data-bs-theme=dark]')
+      ->element_exists('.theme-toggle[aria-checked=true]');
+  };
+
+  subtest 'Unknown theme' => sub {
+    $t->get_ok('/does_not_exist' => {Cookie => 'mojo_theme=unknown'})
+      ->status_is(404)
+      ->element_exists('html[data-bs-theme=light]');
+  };
 };
 
 subtest 'Custom exception' => sub {
@@ -249,7 +398,7 @@ subtest 'Action dies twice' => sub {
   $t->get_ok('/double_dead_action_☃')
     ->status_is(500)
     ->content_like(qr!get &#39;/double_dead_action_☃&#39;!)
-    ->content_like(qr/File.+lite_app\.t\", line \d/)
+    ->text_like('#trace .frame-file' => qr/lite_app\.t/)
     ->content_like(qr/double dead action!/);
 };
 
@@ -381,12 +530,8 @@ subtest 'Text exceptions' => sub {
 };
 
 subtest 'Bundled static files' => sub {
-  $t->get_ok('/mojo/highlight.js/highlight.min.js')->status_is(200)->content_type_is('application/javascript');
-  $t->get_ok('/mojo/highlight.js/mojolicious.min.js')->status_is(200)->content_type_is('application/javascript');
-  $t->get_ok('/mojo/highlight.js/highlight-mojo-dark.css')->status_is(200)->content_type_is('text/css');
-
-  $t->get_ok('/mojo/bootstrap/bootstrap.js')->status_is(200)->content_type_is('application/javascript');
-  $t->get_ok('/mojo/bootstrap/bootstrap.css')->status_is(200)->content_type_is('text/css');
+  $t->get_ok('/mojo/mojo.js')->status_is(200)->content_type_is('application/javascript');
+  $t->get_ok('/mojo/mojo.css')->status_is(200)->content_type_is('text/css');
 
   $t->get_ok('/mojo/failraptor.png')->status_is(200)->content_type_is('image/png');
   $t->get_ok('/mojo/logo.png')->status_is(200)->content_type_is('image/png');
@@ -394,8 +539,6 @@ subtest 'Bundled static files' => sub {
   $t->get_ok('/mojo/logo-white-2x.png')->status_is(200)->content_type_is('image/png');
   $t->get_ok('/mojo/noraptor.png')->status_is(200)->content_type_is('image/png');
   $t->get_ok('/mojo/notfound.png')->status_is(200)->content_type_is('image/png');
-  $t->get_ok('/mojo/pinstripe-dark.png')->status_is(200)->content_type_is('image/png');
-  $t->get_ok('/mojo/pinstripe-light.png')->status_is(200)->content_type_is('image/png');
 };
 
 done_testing();

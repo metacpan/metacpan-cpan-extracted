@@ -6,15 +6,18 @@
 #include "EXTERN.h"
 #include "perl.h"
 #include "XSUB.h"
-#include "keywords.h"
 
 #define HAVE_PERL_VERSION(R, V, S) \
     (PERL_REVISION > (R) || (PERL_REVISION == (R) && (PERL_VERSION > (V) || (PERL_VERSION == (V) && (PERL_SUBVERSION >= (S))))))
 
 #include "XSParseInfix.h"
-#include "XSParseKeyword.h"
 
+#include "lexer-additions.c.inc"
 #include "newOP_CUSTOM.c.inc"
+
+#if HAVE_PERL_VERSION(5,42,0)
+#  define HAVE_XOP_DUMP
+#endif
 
 /* the versions of perl that do or don't have ck_warner() are a bit
  * inconsistent
@@ -27,22 +30,24 @@
       } STMT_END
 #endif
 
-/* In order to recognise the `__` syntax, we need some custom op. This function
- * won't ever actually be called
- */
-static OP *pp_yada(pTHX)
-{
-  croak("pp_yada: Not implemented");
-}
-
 enum IntoType {
   INTO_HOLE,
   INTO_HOLE_LIST,
   INTO_PADSV,
   INTO_PADAV,
   INTO_PADHV,
-  INTO_LIST, /* final item might be slurpy */
+  INTO_LIST,
+  INTO_KVPAIR,  /* a parsing intermediate; should not appear in a final list */
+  INTO_KVPAIRS,
   INTO_ANONAV,
+};
+
+struct IntoKVPair {
+  const char *keypv;  /* all keys are stored in UTF-8 for simplicity */
+  STRLEN      keylen;
+  U32         keyhash;
+  int         reqidx;
+  struct IntoBinding *b;
 };
 
 struct IntoBinding {
@@ -54,6 +59,12 @@ struct IntoBinding {
       struct IntoBinding *item;
       size_t want_min, want_max, trailing;
     } list;                         /* for LIST, ANONAV */
+    struct IntoKVPair kvpair;
+    struct {
+      size_t npairs;
+      struct IntoKVPair *pairs;
+      struct IntoBinding *rest;
+    } kvpairs;                      /* for KVPAIRS */
   };
 };
 
@@ -63,94 +74,161 @@ static bool is_binding_slurpy(const struct IntoBinding *b)
     case INTO_HOLE_LIST:
     case INTO_PADAV:
     case INTO_PADHV:
+    case INTO_KVPAIRS:
       return true;
   }
   return false;
 }
 
-#define make_binding_list(b, o)  S_make_binding_list(aTHX_ b, o)
-static void S_make_binding_list(pTHX_ struct IntoBinding *b, OP *o);
-
-#define make_binding(b, o)  S_make_binding(aTHX_ b, o)
-static void S_make_binding(pTHX_ struct IntoBinding *b, OP *o)
+#define parse_binding(b)  S_parse_binding(aTHX_ b)
+static void S_parse_binding(pTHX_ struct IntoBinding *b)
 {
-  /* b has already been allocated, we just have to fill it */
-  switch(o->op_type) {
-    case OP_UNDEF:
-      b->type = INTO_HOLE;
-      return;
+  /* A custom written parser because we need to handle a lot of weird syntax */
+  lex_read_space(0);
 
-    case OP_PADSV:
+  U32 expect_end;
+
+  switch(lex_peek_unichar(0)) {
+    case '$':
       b->type = INTO_PADSV;
-      b->padix = o->op_targ;
-      return;
-
-    case OP_PADAV:
+      goto common_lexvar;
+    case '@':
       b->type = INTO_PADAV;
-      b->padix = o->op_targ;
-      return;
-
-    case OP_PADHV:
+      goto common_lexvar;
+    case '%':
       b->type = INTO_PADHV;
-      b->padix = o->op_targ;
+      goto common_lexvar;
+common_lexvar:
+      b->padix = parse_lexvar();
       return;
 
-    case OP_ANONLIST:
-      make_binding_list(b, o);
+    case '(':
+      expect_end = ')';
+      b->type = INTO_LIST;
+      goto common_list;
+    case '[':
+      expect_end = ']';
       b->type = INTO_ANONAV;
-      return;
+      goto common_list;
+common_list:
+      {
+        b->list.want_min = 0;
+        b->list.want_max = 0;
+        b->list.trailing = 0;
+        size_t maxkids = 4, /* just some starting guess */
+               nkids = 0;
+        bool have_slurpy = false;
 
-    case OP_CUSTOM:
-      if(o->op_ppaddr == &pp_yada) {
+        struct IntoBinding *kidb;
+        Newx(kidb, maxkids, struct IntoBinding);
+        struct IntoBinding *kvpairsb = NULL;
+        size_t max_kvpairs = 4;
+list_again:
+        {
+          lex_read_unichar(0);
+          if(nkids >= maxkids) {
+            maxkids *= 2;
+            /* This is a little slow but it's only at parse time so we don't care */
+            Renew(kidb, maxkids, struct IntoBinding);
+          }
+
+          lex_read_space(0);
+          struct IntoBinding *nextkid = kidb + nkids;
+          parse_binding(nextkid);
+          if(nextkid->type == INTO_KVPAIR) {
+            struct IntoKVPair thispair = nextkid->kvpair;
+
+            if(!kvpairsb) {
+              if(have_slurpy)
+                croak("At most one slurpy item is supported in an `into` list");
+              nextkid->type = INTO_KVPAIRS;
+              kvpairsb = nextkid;
+              have_slurpy = true;
+
+              Newx(kvpairsb->kvpairs.pairs, max_kvpairs, struct IntoKVPair);
+              kvpairsb->kvpairs.npairs = 0;
+              kvpairsb->kvpairs.rest = NULL;
+            }
+            else if(kvpairsb->kvpairs.npairs >= max_kvpairs) {
+              max_kvpairs *= 2;
+              Renew(kvpairsb->kvpairs.pairs, max_kvpairs, struct IntoKVPair);
+            }
+            thispair.reqidx = kvpairsb->kvpairs.npairs;
+            kvpairsb->kvpairs.pairs[kvpairsb->kvpairs.npairs] = thispair;
+            kvpairsb->kvpairs.npairs++;
+
+            /* kid got used here, unless it was the very first upgrade */
+            if(kvpairsb->kvpairs.npairs > 1)
+              nkids--;
+          }
+          else if(is_binding_slurpy(nextkid)) {
+            /* Currently we support any of the slurpy elements as the 'rest'
+             * item in a kvlist, but in future we might not always
+             */
+            if(kvpairsb && !kvpairsb->kvpairs.rest) {
+              Newx(kvpairsb->kvpairs.rest, 1, struct IntoBinding);
+              *kvpairsb->kvpairs.rest = *nextkid;
+              nkids--;
+            }
+            else if(have_slurpy)
+              croak("At most one slurpy item is supported in an `into` list");
+            have_slurpy = true;
+          }
+          else {
+            b->list.want_min++;
+            if(have_slurpy)
+              b->list.trailing++;
+          }
+          nkids++;
+
+          lex_read_space(0);
+          if(lex_peek_unichar(0) == ',')
+            goto list_again;
+        }
+        if(lex_read_unichar(0) != expect_end)
+          croak("Expected ',' or '%c' in `into` binding list", expect_end);
+
+        b->list.item   = kidb;
+        b->list.nitems = nkids;
+        b->list.want_max = have_slurpy ? (size_t)-1 : nkids;
+
+        return;
+      }
+
+    case ':':
+    {
+      lex_read_unichar(0);
+      SV *lexname = lex_scan_lexvar();
+      if(SvPVX(lexname)[0] != '$')
+        croak("Can only use a lexical scalar as a named variable");
+      b->type = INTO_KVPAIR;
+      b->kvpair.keylen = SvCUR(lexname)-1;
+      b->kvpair.keypv  = savepvn(SvPVX(lexname)+1, b->kvpair.keylen);
+      PERL_HASH(b->kvpair.keyhash, b->kvpair.keypv, b->kvpair.keylen);
+      Newx(b->kvpair.b, 1, struct IntoBinding);
+      b->kvpair.b->type = INTO_PADSV;
+      b->kvpair.b->padix = pad_add_name_pvn(SvPVX(lexname), SvCUR(lexname), 0, NULL, NULL);
+
+      return;
+    }
+
+    case 'u':
+      if(lex_consume("undef")) {
+        b->type = INTO_HOLE;
+        return;
+      }
+      goto unknown_binding;
+
+    case '.':
+      if(lex_consume("...")) {
         b->type = INTO_HOLE_LIST;
         return;
       }
-      /* FALLTHROUGH */
+      goto unknown_binding;
+
+unknown_binding:
     default:
-      croak("Cannot use %s in the binding list for `into` operator",
-        OP_DESC(o));
-  }
-}
-
-static void S_make_binding_list(pTHX_ struct IntoBinding *b, OP *o)
-{
-  OP *first = cLISTOPo->op_first;
-  assert(first->op_type == OP_PUSHMARK);
-  first = OpSIBLING(first);
-
-  OP *kid;
-
-  size_t nkids = 0;
-  for(kid = first; kid; kid = OpSIBLING(kid))
-    nkids++;
-
-  struct IntoBinding *kidb;
-  Newx(kidb, nkids, struct IntoBinding);
-
-  b->list.nitems   = nkids;
-  b->list.item     = kidb;
-  b->list.want_min = 0;
-  b->list.want_max = nkids;
-  b->list.trailing = 0;
-
-  size_t kidix = 0;
-  for(kid = first; kid; kid = OpSIBLING(kid), kidix++) {
-    make_binding(kidb + kidix, kid);
-
-    if(is_binding_slurpy(kidb + kidix)) {
-      kid = OpSIBLING(kid);
-      kidix++;
-      b->list.want_max = (size_t)-1;
-      break;
-    }
-    b->list.want_min++;
-  }
-  for(/**/; kid; kid = OpSIBLING(kid), kidix++) {
-    make_binding(kidb + kidix, kid);
-    if(is_binding_slurpy(kidb + kidix))
-      croak("At most one slurpy item is supportd in an `into` list");
-    b->list.want_min++;
-    b->list.trailing++;
+      croak("TODO: parse a binding here >%s", PL_parser->bufptr);
   }
 }
 
@@ -187,6 +265,10 @@ static bool S_check_binding_from_svs(pTHX_ const struct IntoBinding *b, SV **svp
   IV i;
 
   switch(b->type) {
+    case INTO_PADAV:
+    case INTO_PADHV:
+      return true;
+
     case INTO_LIST:
     case INTO_ANONAV: {
       IV nitems   = b->list.nitems,
@@ -214,31 +296,30 @@ static bool S_check_binding_from_svs(pTHX_ const struct IntoBinding *b, SV **svp
     }
   }
 
-  croak("TODO: unhandled check case type=%d", b->type);
+  croak("TODO: unhandled check from SVs case type=%d", b->type);
 }
 
 #define do_binding_from_svs(b, svp, n)  S_do_binding_from_svs(aTHX_ b, svp, n)
-static void S_do_binding_from_svs(pTHX_ const struct IntoBinding *b, SV **svp, IV n);
+static bool S_do_binding_from_svs(pTHX_ const struct IntoBinding *b, SV **svp, IV n);
 
 #define do_binding(b, from)  S_do_binding(aTHX_ b, from)
-static void S_do_binding(pTHX_ const struct IntoBinding *b, SV *from)
+static bool S_do_binding(pTHX_ const struct IntoBinding *b, SV *from)
 {
   SV **svp;
 
   switch(b->type) {
     case INTO_HOLE:
-      return;
+      return true;
 
     case INTO_PADSV:
       svp = &PAD_SVl(b->padix);
       save_clearsv(svp);
       sv_setsv_mg(*svp, from);
-      return;
+      return true;
 
     case INTO_ANONAV: {
       AV *av = (AV *)SvRV(from);
-      do_binding_from_svs(b, AvARRAY(av), av_count(av));
-      return;
+      return do_binding_from_svs(b, AvARRAY(av), av_count(av));
     }
 
     case INTO_PADAV:
@@ -249,13 +330,13 @@ static void S_do_binding(pTHX_ const struct IntoBinding *b, SV *from)
   croak("TODO: unhandled do case type=%d", b->type);
 }
 
-static void S_do_binding_from_svs(pTHX_ const struct IntoBinding *b, SV **svp, IV n)
+static bool S_do_binding_from_svs(pTHX_ const struct IntoBinding *b, SV **svp, IV n)
 {
   IV i;
 
   switch(b->type) {
     case INTO_HOLE_LIST:
-      return;
+      return true;
 
     case INTO_PADAV: {
       save_clearsv(&(PAD_SVl(b->padix)));
@@ -270,7 +351,7 @@ static void S_do_binding_from_svs(pTHX_ const struct IntoBinding *b, SV **svp, I
           SvREFCNT_inc_NN(svp[i]);
       }
 
-      return;
+      return true;
     }
 
     case INTO_PADHV: {
@@ -292,32 +373,229 @@ static void S_do_binding_from_svs(pTHX_ const struct IntoBinding *b, SV **svp, I
           SvREFCNT_inc(val);
       }
 
-      return;
+      return true;
     }
 
     case INTO_LIST:
     case INTO_ANONAV: {
       IV want_min = b->list.want_min,
          trailing = b->list.trailing;
+
       IV leading = want_min - b->list.trailing;
       for(i = 0; i < leading && i < n; i++)
-        do_binding(b->list.item + i, svp[i]);
+        if(!do_binding(b->list.item + i, svp[i]))
+          return false;
+
       if(is_binding_slurpy(b->list.item + i)) {
-        do_binding_from_svs(b->list.item + i, svp + i, n - i - trailing);
+        if(!do_binding_from_svs(b->list.item + i, svp + i, n - i - trailing))
+          return false;
         i++;
       }
+
       IV slurpyskip = n - want_min - 1;
       for(/**/; i < b->list.nitems; i++)
-        do_binding(b->list.item + i, svp[i + slurpyskip]);
-      return;
+        if(!do_binding(b->list.item + i, svp[i + slurpyskip]))
+          return false;
+
+      return true;
+    }
+
+    case INTO_KVPAIRS: {
+      /* We have to handle the pairs and the rest slurpy all at once here */
+      struct IntoBinding *rest = b->kvpairs.rest;
+
+      if(rest)
+        switch(rest->type) {
+          case INTO_HOLE_LIST:
+            break;
+
+          case INTO_PADAV:
+            save_clearsv(&(PAD_SVl(rest->padix)));
+            AV *av = (AV *)PAD_SVl(rest->padix);
+            assert(SvTYPE(av) == SVt_PVAV);
+
+            av_clear(av);
+            break;
+
+          case INTO_PADHV:
+            save_clearsv(&PAD_SVl(rest->padix));
+            HV *hv = (HV *)PAD_SVl(rest->padix);
+            assert(SvTYPE(hv) == SVt_PVHV);
+
+            if(n % 2)
+              ck_warner(packWARN(WARN_MISC),
+                  "Odd number of elements in hash assignment via `into` operator");
+
+            hv_clear(hv);
+            break;
+
+          default:
+            croak("TODO: kvpairs rest item type=%d", rest->type);
+        }
+
+      char *got_req = safecalloc(b->kvpairs.npairs, 1);
+      SAVEFREEPV(got_req);
+
+      for(i = 0; i < n; i += 2) {
+        SV *key   =           svp[i];
+        SV *value = (i+1)<n ? svp[i+1] : &PL_sv_undef;
+
+        /* TODO: upgrade key to UTF8 */
+        STRLEN keylen;
+        const char *keypv = SvPV(key, keylen);
+        U32 keyhash;
+        PERL_HASH(keyhash, keypv, keylen);
+
+        for(int i = 0; i < b->kvpairs.npairs; i++) {
+          struct IntoKVPair *pair = b->kvpairs.pairs + i;
+          if(keylen != pair->keylen || keyhash != pair->keyhash)
+            continue;
+          if(!strEQ(keypv, pair->keypv))
+            continue;
+
+          do_binding(pair->b, value);
+          got_req[pair->reqidx] = 1;
+          goto next_pair;
+        }
+
+        if(!rest)
+          /* TODO(leonerd): This being a runtime abort, we'll have to do
+           * something about tidying up the previous variable bindings
+           */
+          return false;
+
+        switch(rest->type) {
+          case INTO_HOLE_LIST:
+            break;
+
+          case INTO_PADAV:
+            AV *av = (AV *)PAD_SVl(rest->padix);
+            av_extend(av, av_count(av)+1);
+            if(av_store(av, AvFILL(av)+1, key))
+              SvREFCNT_inc_NN(key);
+            if(av_store(av, AvFILL(av)+1, value))
+              SvREFCNT_inc_NN(value);
+            break;
+
+          case INTO_PADHV:
+            HV *hv = (HV *)PAD_SVl(rest->padix);
+            if(hv_store_ent(hv, key, value, 0))
+              SvREFCNT_inc(value);
+            break;
+        }
+next_pair:
+      }
+
+      for(i = 0; i < b->kvpairs.npairs; i++) {
+        struct IntoKVPair *pair = b->kvpairs.pairs + i;
+        if(!got_req[pair->reqidx])
+          return false;
+      }
+
+      return true;
     }
 
     case INTO_PADSV:
       croak("ARGH! should use do_binding() for type=%d", b->type);
   }
 
-  croak("TODO: unhandled do case type=%d", b->type);
+  croak("TODO: unhandled do from SVs case type=%d", b->type);
 }
+
+#ifdef HAVE_XOP_DUMP
+
+#define opdump_indent(level, ctx)  S_opdump_indent(aTHX_ level, ctx)
+static void S_opdump_indent(pTHX_ int level, struct Perl_OpDumpContext *ctx)
+{
+  if(level)
+    opdump_printf(ctx, "|  ");
+  for(int i = 1; i < level; i++)
+    opdump_printf(ctx, "   ");
+}
+
+#define opdump_binding(b, level, ctx)  S_opdump_binding(aTHX_ b, level, ctx)
+static void S_opdump_binding(pTHX_ const struct IntoBinding *b, int level, struct Perl_OpDumpContext *ctx)
+{
+  const char *name;
+
+  opdump_indent(level, ctx);
+
+  switch(b->type) {
+    case INTO_HOLE:
+      opdump_printf(ctx, "INTO_HOLE\n");
+      break;
+    case INTO_HOLE_LIST:
+      opdump_printf(ctx, "INTO_HOLE_LIST\n");
+      break;
+
+    case INTO_PADSV:
+      name = "INTO_PADSV"; goto pad_common;
+    case INTO_PADAV:
+      name = "INTO_PADAV"; goto pad_common;
+    case INTO_PADHV:
+      name = "INTO_PADHV"; goto pad_common;
+pad_common:
+      opdump_printf(ctx, "%s [padix=%zd]\n", name, b->padix);
+      break;
+
+    case INTO_LIST:
+      name = "INTO_LIST"; goto list_common;
+    case INTO_ANONAV:
+      name = "INTO_ANONAV"; goto list_common;
+list_common:
+      opdump_printf(ctx, "%s [items=%zd", name, b->list.want_min);
+      if(b->list.want_max == (size_t)-1)
+        opdump_printf(ctx, "...");
+      else if(b->list.want_max > b->list.want_min)
+        opdump_printf(ctx, "..%zd", b->list.want_max);
+
+      if(b->list.trailing)
+        opdump_printf(ctx, " trailing=%zd]", b->list.trailing);
+
+      opdump_printf(ctx, "]\n");
+
+      for(int i = 0; i < b->list.nitems; i++)
+        opdump_binding(b->list.item + i, level + 1, ctx);
+      break;
+
+    case INTO_KVPAIR:
+      opdump_printf(ctx, "!!INTO_KVPAIR!! [key=<%.*s>%s]\n",
+        b->kvpair.keylen > 16 ? 16 : b->kvpair.keylen,
+        b->kvpair.keypv,
+        b->kvpair.keylen > 16 ? "..." : "");
+      break;
+
+    case INTO_KVPAIRS:
+      opdump_printf(ctx, "INTO_KVPAIRS {\n");
+      for(int i = 0; i < b->kvpairs.npairs; i++) {
+        struct IntoKVPair *pair = b->kvpairs.pairs + i;
+        opdump_indent(level, ctx);
+        opdump_printf(ctx, "- key=<%.*s>%s\n",
+          pair->keylen > 16 ? 16 : pair->keylen,
+          pair->keypv,
+          pair->keylen > 16 ? "..." : "");
+        opdump_binding(pair->b, level + 1, ctx);
+      }
+      if(b->kvpairs.rest) {
+        opdump_indent(level, ctx);
+        opdump_printf(ctx, "* rest\n");
+        opdump_binding(b->kvpairs.rest, level + 1, ctx);
+      }
+      opdump_indent(level, ctx);
+      opdump_printf(ctx, "}\n");
+      break;
+
+    default:
+      opdump_printf(ctx, "INTO_thing %d\n", b->type);
+  }
+}
+
+static void dump_into(pTHX_ const OP *o, struct Perl_OpDumpContext *ctx)
+{
+  const struct IntoBinding *b = (const struct IntoBinding *)cUNOP_AUXo->op_aux;
+  opdump_binding(b, 0, ctx);
+}
+#endif
 
 XOP xop_into1;
 static OP *pp_into1(pTHX)
@@ -327,10 +605,8 @@ static OP *pp_into1(pTHX)
 
   SV *sv = TOPs;
 
-  if(check_binding(b, sv)) {
-    do_binding(b, sv);
+  if(check_binding(b, sv) && do_binding(b, sv))
     TOPs = &PL_sv_yes;
-  }
   else
     TOPs = &PL_sv_no;
 
@@ -347,12 +623,10 @@ static OP *pp_into(pTHX)
   IV got_nitems = SP - MARK;
   bool ok = false;
 
-  assert(b->type == INTO_LIST);
-
   if(!check_binding_from_svs(b, MARK + 1, got_nitems))
     goto ret_no;
-
-  do_binding_from_svs(b, MARK + 1, got_nitems);
+  if(!do_binding_from_svs(b, MARK + 1, got_nitems))
+    goto ret_no;
 
   ok = true;
 ret_no:
@@ -375,92 +649,71 @@ static bool is_scalar_op(OP *o)
 static void parse_into(pTHX_ U32 flags, SV **parsedata, void *hookdata)
 {
   /* We don't need to parse anything else for the operator name itself, but we
-   * do need to set up the PL_in_my context for variables in the RHS
+   * do need to parse the right-hand side outselves. If we just let Perl's
+   * regular parser do it, a lot of things will go wrong.
    */
-  PL_parser->in_my = KEY_my;
+  struct IntoBinding *b;
+  Newx(b, 1, struct IntoBinding);
+  parse_binding(b);
+  *parsedata = newSVuv(PTR2UV(b));
+
+  /* We need to present something valid as a term expression to Perl's actual
+   * parser so the grammar still works as an infix operator.
+   */
+  lex_stuff_pvs("1", 0);
 }
 
 static OP *newop_into(pTHX_ U32 flags, OP *lhs, OP *rhs, SV **parsedata, void *hookdata)
 {
-  /* reset in_my */
-  PL_parser->in_my = 0;
-
   /* TODO(leonerd):
    *   (optional eventually): peek at the LHS tree looking for statically
    *   obviously-stupid things about it.
    */
 
-  if((rhs->op_type != OP_NULL || rhs->op_targ != OP_LIST))
-    croak("ARGH? expected RHS of `into` to be an ex-list OP");
+  /* The `rhs` argument we got here ought to just be the OP_CONST 1 */
+  if(rhs->op_type != OP_CONST || SvIV(cSVOPx(rhs)->op_sv) != 1)
+    croak("ARGH? expected actually parsed RHS of `into` newop to be OP_CONST[1]");
+  op_free(rhs);
 
-  OP *first = cLISTOPx(rhs)->op_first;
-  if(first->op_type != OP_PUSHMARK)
-    croak("ARGH? expected first kid to be OP_PUSHMARK");
-  OP *kid = OpSIBLING(first);
+  /* The real RHS will arrive in parsedata */
+  struct IntoBinding *b = INT2PTR(struct IntoBinding *, SvUV(*parsedata));
 
-  struct IntoBinding *b;
-  Newx(b, 1, struct IntoBinding);
-
-  if(is_scalar_op(kid) && !OpSIBLING(kid)) {
-    /* special structure for a single scalar binding */
-    make_binding(b, kid);
-    op_free(rhs);
-
-    lhs = op_contextualize(lhs, G_SCALAR);
-    return newUNOP_AUX_CUSTOM(&pp_into1, 0, lhs, (UNOP_AUX_item *)b);
-  }
-  else {
-    make_binding_list(b, rhs);
-    b->type = INTO_LIST;
-    op_free(rhs);
-
+  if(b->type == INTO_LIST || is_binding_slurpy(b)) {
     lhs = op_contextualize(op_force_list(lhs), G_LIST);
     return newUNOP_AUX_CUSTOM(&pp_into, 0, lhs, (UNOP_AUX_item *)b);
+  }
+  else {
+    lhs = op_contextualize(lhs, G_SCALAR);
+    return newUNOP_AUX_CUSTOM(&pp_into1, 0, lhs, (UNOP_AUX_item *)b);
   }
 }
 
 struct XSParseInfixHooks infix_into = {
   .cls       = XPI_CLS_MATCH_MISC,
-  .rhs_flags = XPI_OPERAND_LIST,
 
   .parse = &parse_into,
   .new_op = &newop_into,
-};
-
-static int build_yada(pTHX_ OP **out, XSParseKeywordPiece *args[], size_t nargs, void *hookdata)
-{
-  /* no pieces */
-  *out = newOP_CUSTOM(&pp_yada, 0);
-  return KEYWORD_PLUGIN_EXPR;
-}
-
-struct XSParseKeywordHooks keyword_yada = {
-  .flags = XPK_FLAG_EXPR,
-  /* TODO: .permit = (only during RHS of `into`) */
-
-  .pieces = (const struct XSParseKeywordPieceType []){0},
-  .build  = &build_yada,
 };
 
 MODULE = Syntax::Operator::Into    PACKAGE = Syntax::Operator::Into
 
 BOOT:
   boot_xs_parse_infix(0.51);
-  boot_xs_parse_keyword(0.51);
 
   register_xs_parse_infix("Syntax::Operator::Into::into", &infix_into, NULL);
-
-  /* It would be nice to name this '...' as it would look good syntax-wise.
-   * But we can't (see docs in TODO section).
-   */
-  register_xs_parse_keyword("__", &keyword_yada, NULL);
 
   XopENTRY_set(&xop_into1, xop_name, "into1");
   XopENTRY_set(&xop_into1, xop_desc, "scalar destructuring bind");
   XopENTRY_set(&xop_into1, xop_class, OA_UNOP_AUX);
+#ifdef HAVE_XOP_DUMP
+  XopENTRY_set(&xop_into1, xop_dump, &dump_into);
+#endif
   Perl_custom_op_register(aTHX_ &pp_into1, &xop_into1);
 
   XopENTRY_set(&xop_into, xop_name, "into");
   XopENTRY_set(&xop_into, xop_desc, "list destructuring bind");
   XopENTRY_set(&xop_into, xop_class, OA_UNOP_AUX);
+#ifdef HAVE_XOP_DUMP
+  XopENTRY_set(&xop_into, xop_dump, &dump_into);
+#endif
   Perl_custom_op_register(aTHX_ &pp_into, &xop_into);

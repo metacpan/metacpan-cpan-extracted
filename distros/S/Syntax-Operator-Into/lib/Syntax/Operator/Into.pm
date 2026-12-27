@@ -3,7 +3,7 @@
 #
 #  (C) Paul Evans, 2026 -- leonerd@leonerd.org.uk
 
-package Syntax::Operator::Into 0.02;
+package Syntax::Operator::Into 0.03;
 
 use v5.20;
 use warnings;
@@ -198,11 +198,29 @@ position is ignored.
 
 =item *
 
-A literal C<__>, which represents a slurpy hole in the binding structure. No
+A literal C<...>, which represents a slurpy hole in the binding structure. No
 variable is created, and however many more scalar values are associated with
 this position are ignored.
 
-   @n into ($first, $second, __);
+   @n into ($first, $second, ...);
+
+=item *
+
+A colon-prefixed lexical scalar variable. This forms part of a key/value pairs
+list, which will consume an even-sized list of keys and values. The values
+given on the left-hand side do not have to be in the same order; they are
+matched by name rather than positionally. This will expect to find a key named
+the same as the variable, minus its leading C<$> sigil.
+
+A set of key/value pairs may optionally be followed by a single slurpy element
+such as C<...> or a lexical array or hash. This will accumulate any other
+unrecognised items. If a slurpy is not present, then this binding will reject
+any list that contains key names other than those associated with its specific
+items.
+
+Typically this would take name/value pairs from a hash.
+
+   %args into (:$alpha, :$beta);
 
 =item *
 
@@ -263,35 +281,10 @@ version.
 
 =item *
 
-Attempt to implement the C<...> syntax for unnamed slurpies at the ends of
-lists, accepting more elements without complaint.
-
-   @items into ($first, $second, ...);
-
-Initial experiments suggest this will not be easy. The perl parser currently
-considers C<...> to be a statement, so it isn't permitted as part of a list
-expression, and it currently makes that decision before we get to look at it.
-
-Since C<...> is not valid as an identifier name, we can't override it with a
-keyword hook. Neither can we use an infix operator hook because it doesn't
-want to act as an infix operator, it should be a nullary operator. We don't
-have those.
-
-Currently this is spelled C<__>.
-
-=item *
-
 Destructuring from anonymous hashes. Much thought needs to be had on what keys
 even mean here.
 
-   $hashref into { x => $x, y => $y, __ };
-
-=item *
-
-Destructuring into variables named from hash keys; similar to named parameter
-signature syntax.
-
-   @args into (:$alpha, :$beta);
+   $hashref into { x => $x, y => $y, ... };
 
 Maybe also:
 
@@ -315,7 +308,7 @@ Proper integration with L<Syntax::Keyword::Match>:
 
    match( @values : into ) {
       case($x, $y)    { say "A two-element list" }
-      case([$x. __]) { say "A single non-empty arrayref" }
+      case([$x. ...]) { say "A single non-empty arrayref" }
    }
 
 =back

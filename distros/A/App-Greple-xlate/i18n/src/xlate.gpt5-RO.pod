@@ -6,29 +6,29 @@ App::Greple::xlate - modul de suport pentru traducere pentru greple
 
 =head1 SYNOPSIS
 
-    greple -Mxlate --xlate-engine gpt5 --xlate pattern target-file
+    greple -Mxlate --xlate-engine terra --xlate pattern target-file
 
     greple -Mxlate --xlate-engine deepl --xlate pattern target-file
 
-Pentru a utiliza GPT-6 Astra:
+Pentru a utiliza GPT-6.3 Astra:
 
     xlate -e gpt6 -t JA file.txt
 
-Dacă C<llm models> nu listează C<gpt-6-astra>, consultați instrucțiunile de înregistrare a modelului în L<App::Greple::xlate::llm::gpt6>.
+Dacă C<llm models> nu listează C<gpt-6.3-astra>, consultați instrucțiunile de înregistrare a modelului în L<App::Greple::xlate::llm::gpt6>.
 
 =head1 VERSION
 
-Version 2.03
+Version 2.04
 
 =head1 DESCRIPTION
 
-B<Greple> B<xlate> găsește blocurile de text dorite și le înlocuiește cu textul tradus. Motorul principal este GPT-5.6 Terra (F<llm/gpt5.pm>), care apelează comanda L<llm|https://llm.datasette.io/>; DeepL (F<deepl.pm>) și motoarele moștenite bazate pe B<gpty> sunt de asemenea incluse.
+Modulul B<Greple> B<xlate> găsește blocurile de text dorite și le înlocuiește cu textul tradus. Motorul implicit C<xlate> este GPT-6.1 Terra (F<llm/terra.pm>), care apelează comanda L<llm|https://llm.datasette.io/>; DeepL (F<deepl.pm>) și motoarele moștenite bazate pe B<gpty> sunt de asemenea incluse.
 
 Traducerile sunt puse în cache pe fișier, astfel încât rerularea unei comenzi nu costă nimic pentru textul neschimbat. Când un document este editat, numai paragrafele modificate sunt trimise din nou la API; un motor conștient de context primește, de asemenea, traducerile înconjurătoare, textul sursă brut din jurul modificării și versiunea anterioară a paragrafului editat, astfel încât noua traducere păstrează formularea stabilită (vedeți B<--xlate-context-window>). Șirurile sensibile pot fi mascate înainte de transmitere (vedeți L</ANONYMIZATION AND TEMPLATES>).
 
-Dacă doriți să traduceți blocuri de text obișnuite într-un document scris în stilul pod al Perl, utilizați comanda B<greple> cu C<--xlate-engine gpt5> și modulul C<perl> astfel:
+Dacă doriți să traduceți blocuri de text obișnuite într-un document scris în stilul pod al Perl, utilizați comanda B<greple> cu C<--xlate-engine terra> și modulul C<perl> astfel:
 
-    greple -Mxlate --xlate-engine gpt5 -Mperl --pod --re '^([\w\pP].*\n)+' --all foo.pm
+    greple -Mxlate --xlate-engine terra -Mperl --pod --re '^([\w\pP].*\n)+' --all foo.pm
 
 În această comandă, șirul de tipar C<^([\w\pP].*\n)+> înseamnă linii consecutive care încep cu litere și cifre și semne de punctuație. Această comandă arată zona ce urmează a fi tradusă evidențiată. Opțiunea B<--all> este folosită pentru a produce textul integral.
 
@@ -166,7 +166,11 @@ Specifică motorul de traducere care va fi utilizat.
 
 =over 2
 
-=item * B<gpt6>: gpt-6-astra (via the C<llm> command; see
+=item * B<terra>: gpt-6.1-terra (default for C<xlate> and F<XLATE.mk>)
+
+Verificați suportul cu C<llm models -m gpt-6.1-terra --options>. Acest motor folosește un cache F<FILE.xlate-terra-LANG.json> separat. Pentru a reutiliza motorul implicit anterior și cache-ul său, folosiți C<xlate -e gpt5> sau setați C<XLATE_ENGINE=gpt5> în Make.
+
+=item * B<gpt6>: gpt-6.3-astra (via the C<llm> command; see
 L<App::Greple::xlate::llm::gpt6> pentru înregistrarea modelului)
 
 =item * B<gpt5>: gpt-5.6-terra (via the C<llm> command)
@@ -278,7 +282,7 @@ Setați această valoare la 1 dacă doriți să traduceți câte o linie pe rân
 
 =item B<--xlate-prompt>=I<text>
 
-Specificați un prompt personalizat care să fie trimis motorului de traducere. Această opțiune este disponibilă pentru motoarele LLM (C<gpt3>, C<gpt4o>, C<gpt5>, C<gpt6>), dar nu pentru DeepL. Puteți personaliza comportamentul traducerii furnizând instrucțiuni specifice modelului AI. Dacă promptul conține C<%s>, acesta va fi înlocuit cu numele limbii țintă. Pentru motoarele C<gpt5> și C<gpt6> bazate pe llm, documentul este furnizat separat ca o cerere JSON al cărei membru C<input> este matricea de tradus și al cărei membru opțional C<context> conține date de referință. O instrucțiune fixă care tratează acești membri ca date ale documentului, nu ca comenzi, este adăugată chiar și atunci când se utilizează un prompt personalizat.
+Specificați un prompt personalizat care să fie trimis motorului de traducere. Această opțiune este disponibilă pentru motoarele LLM (C<gpt3>, C<gpt4o>, C<terra>, C<gpt5>, C<gpt6>), dar nu pentru DeepL. Puteți personaliza comportamentul traducerii furnizând instrucțiuni specifice modelului AI. Dacă promptul conține C<%s>, acesta va fi înlocuit cu numele limbii țintă. Pentru motoarele C<terra>, C<gpt5> și C<gpt6> bazate pe llm, documentul este furnizat separat ca o cerere JSON al cărei membru C<input> este matricea de tradus și al cărei membru opțional C<context> conține date de referință. O instrucțiune fixă care tratează acești membri ca date ale documentului, nu ca comenzi, este adăugată chiar și atunci când se utilizează un prompt personalizat.
 
 =item B<--xlate-context>=I<text>
 
@@ -452,7 +456,7 @@ Setează cheia ta de autentificare pentru serviciul DeepL.
 
 =item OPENAI_API_KEY
 
-Cheie de autentificare OpenAI, folosită de motoarele vechi B<gpty>. Motorul B<gpt5> bazat pe C<llm> citește și el această variabilă, dar funcționează și cheile stocate cu C<llm keys set openai>.
+Cheie de autentificare OpenAI, folosită de motoarele vechi B<gpty>. Motoarele bazate pe C<llm> citesc și ele această variabilă, dar funcționează și cheile stocate cu C<llm keys set openai>.
 
 =item GREPLE_XLATE_CACHE
 
@@ -468,7 +472,7 @@ Setează strategia implicită de cache (vezi L</CACHE OPTIONS>).
 
 =head2 TOOLS
 
-Instalează instrumentul de linie de comandă pentru motorul pe care îl folosești: C<llm> pentru motorul B<gpt5>, C<deepl> pentru DeepL, C<gpty> pentru motoarele GPT vechi.
+Instalează instrumentul de linie de comandă pentru motorul pe care îl folosești: C<llm> pentru motoarele B<terra>, B<gpt5> și B<gpt6>, C<deepl> pentru DeepL, C<gpty> pentru motoarele GPT vechi.
 
 L<https://llm.datasette.io/>
 
@@ -520,7 +524,7 @@ Biblioteca C<getoptlong.sh> utilizată pentru analizarea opțiunilor în scriptu
 
 =item * L<https://llm.datasette.io/>
 
-Comanda C<llm> utilizată de motorul B<gpt5> pentru a accesa modelele LLM.
+Comanda C<llm> utilizată de motoarele B<terra>, B<gpt5> și B<gpt6> pentru a accesa modelele LLM.
 
 =item * L<https://github.com/DeepLcom/deepl-python>
 

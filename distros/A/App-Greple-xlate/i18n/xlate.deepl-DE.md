@@ -4,29 +4,29 @@ App::Greple::xlate - Übersetzungsunterstützungsmodul für Greple
 
 # SYNOPSIS
 
-    greple -Mxlate --xlate-engine gpt5 --xlate pattern target-file
+    greple -Mxlate --xlate-engine terra --xlate pattern target-file
 
     greple -Mxlate --xlate-engine deepl --xlate pattern target-file
 
-So verwenden Sie GPT-6 Astra:
+So verwenden Sie GPT-6.3 Astra:
 
     xlate -e gpt6 -t JA file.txt
 
-Falls  nicht aufgeführt ist`llm models``gpt-6-astra`, lesen Sie die Anweisungen zur Modellregistrierung in [App::Greple::xlate::llm::gpt6](https://metacpan.org/pod/App%3A%3AGreple%3A%3Axlate%3A%3Allm%3A%3Agpt6).
+Wenn `llm models` nicht aufgeführt ist`gpt-6.3-astra`, lesen Sie die Anweisungen zur Modellregistrierung in [App::Greple::xlate::llm::gpt6](https://metacpan.org/pod/App%3A%3AGreple%3A%3Axlate%3A%3Allm%3A%3Agpt6).
 
 # VERSION
 
-Version 2.03
+Version 2.04
 
 # DESCRIPTION
 
-**Greple** **xlate** Das Modul sucht die gewünschten Textblöcke und ersetzt sie durch den übersetzten Text. Die primäre Engine ist GPT-5.6 Terra (`llm/gpt5.pm`), die den Befehl [llm](https://llm.datasette.io/) aufruft; DeepL (`deepl.pm`) und ältere, auf **gpty** basierende Engines sind ebenfalls enthalten.
+**Greple** Das Modul**xlate**  sucht die gewünschten Textblöcke und ersetzt sie durch den übersetzten Text. Die Standard-Engine`xlate` ist GPT-6.1 Terra (`llm/terra.pm`), die den Befehl[llm](https://llm.datasette.io/)  aufruft; DeepL (`deepl.pm`) und ältere **gpty**-basierte Engines sind ebenfalls enthalten.
 
 Übersetzungen werden pro Datei zwischengespeichert, sodass die erneute Ausführung eines Befehls für unveränderten Text keine Kosten verursacht. Wenn ein Dokument bearbeitet wird, werden nur die geänderten Absätze erneut an die API gesendet; eine kontextbezogene Engine erhält zudem die umgebenden Übersetzungen, den Rohquelltext rund um die Änderung sowie die vorherige Version des bearbeiteten Absatzes, sodass die neue Übersetzung die etablierte Formulierung beibehält (siehe **--xlate-context-window**). Sensible Zeichenfolgen können vor der Übertragung ausgeblendet werden (siehe ["ANONYMIZATION AND TEMPLATES"](#anonymization-and-templates)).
 
-Wenn Sie normale Textblöcke in einem Dokument übersetzen möchten, das im Perl-Pod-Stil verfasst ist, verwenden Sie den Befehl **greple** zusammen mit den Modulen `--xlate-engine gpt5` und `perl` wie folgt:
+Wenn Sie normale Textblöcke in einem Dokument übersetzen möchten, das im Perl-Pod-Stil verfasst ist, verwenden Sie den Befehl**greple** mit dem Modul`perl` und`--xlate-engine terra` wie folgt:
 
-    greple -Mxlate --xlate-engine gpt5 -Mperl --pod --re '^([\w\pP].*\n)+' --all foo.pm
+    greple -Mxlate --xlate-engine terra -Mperl --pod --re '^([\w\pP].*\n)+' --all foo.pm
 
 In diesem Befehl bedeutet die Zeichenkette `^([\w\pP].*\n)+` aufeinanderfolgende Zeilen, die mit einem alphanumerischen und einem Interpunktionsbuchstaben beginnen. Mit diesem Befehl wird der zu übersetzende Bereich hervorgehoben dargestellt. Die Option **--all** wird verwendet, um den gesamten Text zu übersetzen.
 
@@ -148,7 +148,11 @@ Schließen Sie „embedz“-Blöcke von der Übersetzung aus, wenn ein Dokument 
 
     Zur Zeit sind die folgenden Engines verfügbar
 
-    - **gpt6**: gpt-6-astra (via the `llm` command; see
+    - **terra**: gpt-6.1-terra (default for `xlate` and `XLATE.mk`)
+
+        Überprüfen Sie die Unterstützung mit `llm models -m gpt-6.1-terra --options`. Diese Engine verwendet einen separaten `FILE.xlate-terra-LANG.json`Cache. Um die vorherige Standard-Engine und deren Cache wiederzuverwenden, verwenden Sie `xlate -e gpt5`oder setzen Sie in`XLATE_ENGINE=gpt5` Make.
+
+    - **gpt6**: gpt-6.3-astra (via the `llm` command; see
     [App::Greple::xlate::llm::gpt6](https://metacpan.org/pod/App%3A%3AGreple%3A%3Axlate%3A%3Allm%3A%3Agpt6) (zur Modellregistrierung)
     - **gpt5**: gpt-5.6-terra (via the `llm` command)
     - **deepl**: DeepL API (via the `deepl` command)
@@ -248,7 +252,7 @@ Schließen Sie „embedz“-Blöcke von der Übersetzung aus, wenn ein Dokument 
 
 - **--xlate-prompt**=_text_
 
-    Geben Sie eine benutzerdefinierte Eingabeaufforderung an, die an die Übersetzungs-Engine gesendet werden soll. Diese Option ist für die LLM-Engines (`gpt3`, `gpt4o`, `gpt5`, `gpt6`) verfügbar, jedoch nicht für DeepL. Sie können das Übersetzungsverhalten anpassen, indem Sie dem KI-Modell spezifische Anweisungen geben. Wenn die Eingabeaufforderung enthält`%s`, wird diese durch den Namen der Zielsprache ersetzt. Bei den LLM-gestützten Engines`gpt6`  und`gpt5`  wird das Dokument separat als JSON-Anfrage bereitgestellt, deren  `input`-Element das zu übersetzende Array ist und deren optionales  `context`-Element Referenzdaten enthält. Eine feste Anweisung, die diese Elemente als Dokumentdaten und nicht als Befehle behandelt, wird auch dann angehängt, wenn eine benutzerdefinierte Eingabe verwendet wird.
+    Geben Sie eine benutzerdefinierte Eingabeaufforderung an, die an die Übersetzungs-Engine gesendet werden soll. Diese Option ist für die LLM-Engines (`gpt3`, `gpt4o`, `terra`, `gpt5`, `gpt6`) verfügbar, nicht jedoch für DeepL. Sie können das Übersetzungsverhalten anpassen, indem Sie dem KI-Modell spezifische Anweisungen geben. Wenn die Eingabeaufforderung enthält`%s`, wird diese durch den Namen der Zielsprache ersetzt. Bei den LLM-basierten Engines`gpt6` `terra`, `gpt5` und  wird das Dokument separat als JSON-Anfrage bereitgestellt, deren `input` -Element das zu übersetzende Array ist und deren optionales `context` -Element Referenzdaten enthält. Eine feste Anweisung, die diese Elemente als Dokumentdaten und nicht als Befehle behandelt, wird auch dann angehängt, wenn eine benutzerdefinierte Eingabeaufforderung verwendet wird.
 
 - **--xlate-context**=_text_
 
@@ -409,7 +413,7 @@ Laden Sie die im Repository enthaltene Datei `xlate.el`, um den Befehl `xlate` i
 
 - OPENAI\_API\_KEY
 
-    OpenAI-Authentifizierungsschlüssel, der von den älteren **gpty**-Engines verwendet wird. Die auf `llm` basierende **gpt5**-Engine liest diese Variable ebenfalls, aber auch mit `llm keys set openai` gespeicherte Schlüssel funktionieren.
+    OpenAI-Authentifizierungsschlüssel, der von den älteren **gpty**Engines verwendet wird. Die auf `llm`basierenden Engines lesen diese Variable ebenfalls, aber `llm keys set openai`auch bei  gespeicherte Schlüssel funktionieren.
 
 - GREPLE\_XLATE\_CACHE
 
@@ -423,7 +427,7 @@ Laden Sie die im Repository enthaltene Datei `xlate.el`, um den Befehl `xlate` i
 
 ## TOOLS
 
-Installieren Sie das Befehlszeilentool für die von Ihnen verwendete Engine: `llm` für die **gpt5**-Engine, `deepl` für DeepL, `gpty` für die älteren GPT-Engines.
+Installieren Sie das Befehlszeilentool für die von Ihnen verwendete Engine: `llm` für die **terra**, **gpt5** und **gpt6** Engines, `deepl` für DeepL, `gpty` für die älteren GPT-Engines.
 
 [https://llm.datasette.io/](https://llm.datasette.io/)
 
@@ -469,7 +473,7 @@ Installieren Sie das Befehlszeilentool für die von Ihnen verwendete Engine: `ll
 
 - [https://llm.datasette.io/](https://llm.datasette.io/)
 
-    Der Befehl `llm`, der von der **gpt5**-Engine für den Zugriff auf LLM-Modelle verwendet wird.
+    Der `llm` Befehl, der von den **terra**, **gpt5** und **gpt6** Engines für den Zugriff auf LLM-Modelle verwendet wird.
 
 - [https://github.com/DeepLcom/deepl-python](https://github.com/DeepLcom/deepl-python)
 

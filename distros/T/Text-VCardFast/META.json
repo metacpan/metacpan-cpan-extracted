@@ -1,7 +1,7 @@
 {
    "abstract" : "Perl extension for very fast parsing of VCards",
    "author" : [
-      "Bron Gondwana <brong@>"
+      "Bron Gondwana <brong@fastmailteam.com>"
    ],
    "dynamic_config" : 1,
    "generated_by" : "ExtUtils::MakeMaker version 7.76, CPAN::Meta::Converter version 2.150010",
@@ -37,6 +37,6 @@
       }
    },
    "release_status" : "stable",
-   "version" : "0.15",
+   "version" : "0.16",
    "x_serialization_backend" : "JSON::PP version 4.16"
 }

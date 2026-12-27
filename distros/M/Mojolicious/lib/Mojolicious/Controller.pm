@@ -59,7 +59,7 @@ sub encrypted_cookie {
   my $app     = $self->app;
   my $secret  = $app->secrets->[0];
   my $moniker = $app->moniker;
-  return $self->cookie($name, Mojo::Util::encrypt_cookie($value, $secret, $moniker), $options);
+  return $self->cookie($name, Mojo::Util::encrypt_cookie($value, $secret, $moniker, $name), $options);
 }
 
 sub every_cookie { [map { $_->value } @{shift->req->every_cookie(shift)}] }
@@ -74,7 +74,7 @@ sub every_encrypted_cookie {
   for my $value (@{$self->every_cookie($name)}) {
     my $decrypted;
     for my $secret (@$secrets) {
-      last if defined($decrypted = Mojo::Util::decrypt_cookie($value, $secret, $moniker));
+      last if defined($decrypted = Mojo::Util::decrypt_cookie($value, $secret, $moniker, $name));
     }
     if (defined $decrypted) { push @results, $decrypted }
 
@@ -284,12 +284,11 @@ sub url_for {
   # Relative URL
   my $path = $url->path;
   if ($target =~ m!^/!) {
-    if (defined(my $prefix = $self->stash->{path})) {
-      my $real = $req->url->path->to_route;
-      $real =~ s!/?\Q$prefix\E$!$target!;
-      $target = $real;
-    }
     $url->parse($target);
+    if (defined(my $prefix = $self->stash->{path})) {
+      my $real = $req->url->path->to_route =~ s!/?\Q$prefix\E$!!r;
+      $path->parse($path->new->parts([split /\//, $real, -1]) . $path);
+    }
   }
 
   # Route
@@ -436,7 +435,8 @@ Continue dispatch chain from an intermediate destination with L<Mojolicious::Rou
   $c        = $c->cookie(foo => 'bar', {path => '/'});
 
 Access request cookie values and create new response cookies. If there are multiple values sharing the same name, and
-you want to access more than just the last one, you can use L</"every_cookie">.
+you want to access more than just the last one, you can use L</"every_cookie">. Note that values may not contain
+semicolons.
 
   # Create response cookie with domain and expiration date
   $c->cookie(user => 'sri', {domain => 'example.com', expires => time + 60});
@@ -452,8 +452,8 @@ you want to access more than just the last one, you can use L</"every_cookie">.
 
 Access encrypted request cookie values and create new encrypted response cookies. If there are multiple values sharing
 the same name, and you want to access more than just the last one, you can use L</"every_encrypted_cookie">. Cookies
-are encrypted with ChaCha20-Poly1305, to prevent tampering, and the ones failing decryption will be automatically
-discarded.
+are encrypted with ChaCha20-Poly1305, to prevent tampering, and bound to their name, so they cannot be used for other
+cookies. The ones failing decryption will be automatically discarded.
 
 =head2 every_cookie
 
@@ -780,7 +780,7 @@ Base64 encoded in HMAC-SHA256 signed cookies, to prevent tampering. Note that co
 Access signed request cookie values and create new signed response cookies. If there are multiple values sharing the
 same name, and you want to access more than just the last one, you can use L</"every_signed_cookie">. Cookies are
 cryptographically signed with HMAC-SHA256, to prevent tampering, and the ones failing signature verification will be
-automatically discarded.
+automatically discarded. Note that values may not contain semicolons.
 
 =head2 stash
 
@@ -833,6 +833,9 @@ Generate a portable L<Mojo::URL> object with base for a path, URL or route.
 
   # "https://127.0.0.1:443/index.html" if application was started with Morbo
   $c->url_for('/index.html')->to_abs->scheme('https')->port(443);
+
+  # Absolute URL with a fixed host, instead of the one from the request
+  $c->url_for('/index.html')->to_abs(Mojo::URL->new('https://example.com'));
 
   # "/index.html?foo=bar" if application is deployed under "/"
   $c->url_for('/index.html')->query(foo => 'bar');

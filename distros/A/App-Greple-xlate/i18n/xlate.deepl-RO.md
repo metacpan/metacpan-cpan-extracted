@@ -4,29 +4,29 @@ App::Greple::xlate - modul de suport pentru traducere pentru Greple
 
 # SYNOPSIS
 
-    greple -Mxlate --xlate-engine gpt5 --xlate pattern target-file
+    greple -Mxlate --xlate-engine terra --xlate pattern target-file
 
     greple -Mxlate --xlate-engine deepl --xlate pattern target-file
 
-Pentru a utiliza GPT-6 Astra:
+Pentru a utiliza GPT-6.3 Astra:
 
     xlate -e gpt6 -t JA file.txt
 
-Dacă  nu menționează`llm models` `gpt-6-astra`, consultați instrucțiunile de înregistrare a modelului din [App::Greple::xlate::llm::gpt6](https://metacpan.org/pod/App%3A%3AGreple%3A%3Axlate%3A%3Allm%3A%3Agpt6).
+Dacă `llm models` nu afișează `gpt-6.3-astra`, consultați instrucțiunile de înregistrare a modelului din [App::Greple::xlate::llm::gpt6](https://metacpan.org/pod/App%3A%3AGreple%3A%3Axlate%3A%3Allm%3A%3Agpt6).
 
 # VERSION
 
-Version 2.03
+Version 2.04
 
 # DESCRIPTION
 
-**Greple** **xlate** modulul găsește blocurile de text dorite și le înlocuiește cu textul tradus. Motorul principal este GPT-5.6 Terra (`llm/gpt5.pm`), care apelează comanda [llm](https://llm.datasette.io/); sunt incluse, de asemenea, DeepL (`deepl.pm`) și motoarele vechi bazate pe **gpty**.
+**Greple** **xlate** modulul găsește blocurile de text dorite și le înlocuiește cu textul tradus. `xlate`Motorul implicit  este GPT-6.1 Terra (`llm/terra.pm`), care apelează comanda[llm](https://llm.datasette.io/) ; sunt incluse, de asemenea, DeepL (`deepl.pm`) și motoarele **gpty**bazate pe versiunile anterioare.
 
 Traducerile sunt stocate în cache pentru fiecare fișier, astfel încât rulați din nou o comandă nu implică costuri suplimentare pentru textul nemodificat. Când un document este editat, doar paragrafele modificate sunt trimise din nou către API; un motor sensibil la context primește, de asemenea, traducerile din jur, textul sursă brut din jurul modificării și versiunea anterioară a paragrafului editat, astfel încât noua traducere păstrează formularea stabilită (vezi **--xlate-context-window**). Șirurile sensibile pot fi ascunse înainte de transmitere (vezi ["ANONYMIZATION AND TEMPLATES"](#anonymization-and-templates)).
 
-Dacă doriți să traduceți blocuri de text normale dintr-un document scris în stilul pod al limbajului Perl, utilizați comanda **greple** împreună cu modulele `--xlate-engine gpt5` și `perl` astfel:
+Dacă doriți să traduceți blocuri de text obișnuite dintr-un document scris în stilul pod al limbajului Perl, utilizați **greple**comanda  împreună cu `perl`modulele  și`--xlate-engine terra`  astfel:
 
-    greple -Mxlate --xlate-engine gpt5 -Mperl --pod --re '^([\w\pP].*\n)+' --all foo.pm
+    greple -Mxlate --xlate-engine terra -Mperl --pod --re '^([\w\pP].*\n)+' --all foo.pm
 
 În această comandă, șirul de modele `^([\w\pP].*\n)+` înseamnă linii consecutive care încep cu litere alfanumerice și de punctuație. Această comandă afișează evidențiată zona care urmează să fie tradusă. Opțiunea **--all** este utilizată pentru a produce întregul text.
 
@@ -148,7 +148,11 @@ Excludeți blocurile embedz din traducere atunci când un document le conține:
 
     În acest moment, sunt disponibile următoarele motoare
 
-    - **gpt6**: gpt-6-astra (via the `llm` command; see
+    - **terra**: gpt-6.1-terra (default for `xlate` and `XLATE.mk`)
+
+        Verificați compatibilitatea cu `llm models -m gpt-6.1-terra --options`. Acest motor utilizează o memorie cache`FILE.xlate-terra-LANG.json` separată. Pentru a reutiliza motorul implicit anterior și memoria sa cache, utilizați `xlate -e gpt5` sau setați `XLATE_ENGINE=gpt5` în Make.
+
+    - **gpt6**: gpt-6.3-astra (via the `llm` command; see
     [App::Greple::xlate::llm::gpt6](https://metacpan.org/pod/App%3A%3AGreple%3A%3Axlate%3A%3Allm%3A%3Agpt6) (pentru înregistrarea modelului)
     - **gpt5**: gpt-5.6-terra (via the `llm` command)
     - **deepl**: DeepL API (via the `deepl` command)
@@ -248,7 +252,7 @@ Excludeți blocurile embedz din traducere atunci când un document le conține:
 
 - **--xlate-prompt**=_text_
 
-    Specificați o solicitare personalizată care să fie trimisă motorului de traducere. Această opțiune este disponibilă pentru motoarele LLM (`gpt3`, `gpt4o`, `gpt5`, `gpt6`), dar nu și pentru DeepL. Puteți personaliza comportamentul traducerii oferind instrucțiuni specifice modelului de IA. Dacă solicitarea conține `%s`, acesta va fi înlocuit cu numele limbii țintă. Pentru motoarele  și`gpt5`  bazate pe LLM`gpt6`, documentul este furnizat separat sub forma unei cereri JSON al cărei `input`element  reprezintă matricea de tradus, iar `context`elementul opțional  conține date de referință. O instrucțiune fixă care tratează acești membri ca date ale documentului, nu ca comenzi, este adăugată chiar și atunci când se utilizează o solicitare personalizată.
+    Specificați un prompt personalizat care să fie trimis motorului de traducere. Această opțiune este disponibilă pentru motoarele LLM (`gpt3`, `gpt4o`, `terra`, `gpt5`, `gpt6`), dar nu și pentru DeepL. Puteți personaliza comportamentul traducerii furnizând instrucțiuni specifice modelului de IA. Dacă promptul conține `%s`, acesta va fi înlocuit cu numele limbii țintă. Pentru motoarele`gpt6` bazate pe LLM`terra`, `gpt5` și , documentul este furnizat separat sub forma unei cereri JSON al cărei `input`membru  este matricea de tradus, iar `context`membrul opțional  conține date de referință. O instrucțiune fixă care tratează acești membri ca date ale documentului, nu ca comenzi, este adăugată chiar și atunci când se utilizează un prompt personalizat.
 
 - **--xlate-context**=_text_
 
@@ -409,7 +413,7 @@ Citiți articolul japonez din secțiunea ["SEE ALSO"](#see-also) pentru detalii.
 
 - OPENAI\_API\_KEY
 
-    Cheia de autentificare OpenAI, utilizată de motoarele vechi **gpty**. Motorul **gpt5** bazat pe `llm` citește și această variabilă, dar funcționează și cheile stocate cu `llm keys set openai`.
+    Cheia de autentificare OpenAI, utilizată de **gpty**motoarele vechi. Motoarele `llm`bazate pe  citesc și ele această variabilă, dar funcționează `llm keys set openai`și cheile stocate cu .
 
 - GREPLE\_XLATE\_CACHE
 
@@ -423,7 +427,7 @@ Citiți articolul japonez din secțiunea ["SEE ALSO"](#see-also) pentru detalii.
 
 ## TOOLS
 
-Instalați instrumentul de linie de comandă pentru motorul pe care îl utilizați: `llm` pentru motorul **gpt5**, `deepl` pentru DeepL, `gpty` pentru motoarele GPT vechi.
+Instalați instrumentul de linie de comandă pentru motorul pe care îl utilizați: `llm` pentru **gpt6**motoarele **terra**, **gpt5** și , `deepl` pentru DeepL, `gpty` pentru motoarele GPT vechi.
 
 [https://llm.datasette.io/](https://llm.datasette.io/)
 
@@ -469,7 +473,7 @@ Instalați instrumentul de linie de comandă pentru motorul pe care îl utiliza�
 
 - [https://llm.datasette.io/](https://llm.datasette.io/)
 
-    Comanda `llm` utilizată de motorul **gpt5** pentru a accesa modelele LLM.
+    `llm`Comanda  utilizată de motoarele **terra**, **gpt5** și **gpt6** pentru a accesa modelele LLM.
 
 - [https://github.com/DeepLcom/deepl-python](https://github.com/DeepLcom/deepl-python)
 

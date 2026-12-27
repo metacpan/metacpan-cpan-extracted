@@ -4,29 +4,29 @@ App::Greple::xlate - module d’assistance à la traduction pour greple
 
 # SYNOPSIS
 
-    greple -Mxlate --xlate-engine gpt5 --xlate pattern target-file
+    greple -Mxlate --xlate-engine terra --xlate pattern target-file
 
     greple -Mxlate --xlate-engine deepl --xlate pattern target-file
 
-Pour utiliser GPT-6 Astra :
+Pour utiliser GPT-6.3 Astra :
 
     xlate -e gpt6 -t JA file.txt
 
-Si `llm models` ne répertorie pas `gpt-6-astra`, consultez les instructions d’enregistrement du modèle dans [App::Greple::xlate::llm::gpt6](https://metacpan.org/pod/App%3A%3AGreple%3A%3Axlate%3A%3Allm%3A%3Agpt6).
+Si `llm models` ne répertorie pas `gpt-6.3-astra`, consultez les instructions d’enregistrement du modèle dans [App::Greple::xlate::llm::gpt6](https://metacpan.org/pod/App%3A%3AGreple%3A%3Axlate%3A%3Allm%3A%3Agpt6).
 
 # VERSION
 
-Version 2.03
+Version 2.04
 
 # DESCRIPTION
 
-**Greple** **xlate** module recherche les blocs de texte souhaités et les remplace par le texte traduit. Le moteur principal est GPT-5.6 Terra (`llm/gpt5.pm`), qui appelle la commande [llm](https://llm.datasette.io/) ; DeepL (`deepl.pm`) et les moteurs hérités basés sur **gpty** sont également inclus.
+**Greple** **xlate** module recherche les blocs de texte souhaités et les remplace par le texte traduit. Le moteur `xlate` par défaut est GPT-6.1 Terra (`llm/terra.pm`), qui appelle la commande [llm](https://llm.datasette.io/) ; DeepL (`deepl.pm`) et les moteurs hérités basés sur **gpty** sont également inclus.
 
 Les traductions sont mises en cache par fichier, de sorte que réexécuter une commande ne coûte rien pour le texte inchangé. Lorsqu’un document est modifié, seuls les paragraphes modifiés sont de nouveau envoyés à l’API ; un moteur sensible au contexte reçoit également les traductions environnantes, le texte source brut autour de la modification et la version précédente du paragraphe modifié, afin que la nouvelle traduction conserve la terminologie établie (voir **--xlate-context-window**). Les chaînes sensibles peuvent être masquées avant la transmission (voir ["ANONYMIZATION AND TEMPLATES"](#anonymization-and-templates)).
 
-Si vous souhaitez traduire des blocs de texte normaux dans un document écrit dans le style pod de Perl, utilisez la commande **greple** avec `--xlate-engine gpt5` et le module `perl` comme ceci :
+Si vous souhaitez traduire des blocs de texte normaux dans un document écrit dans le style pod de Perl, utilisez la commande **greple** avec `--xlate-engine terra` et le module `perl` comme ceci :
 
-    greple -Mxlate --xlate-engine gpt5 -Mperl --pod --re '^([\w\pP].*\n)+' --all foo.pm
+    greple -Mxlate --xlate-engine terra -Mperl --pod --re '^([\w\pP].*\n)+' --all foo.pm
 
 Dans cette commande, la chaîne de motif `^([\w\pP].*\n)+` signifie des lignes consécutives commençant par des lettres alphanumériques et de ponctuation. Cette commande affiche en surbrillance la zone à traduire. L’option **--all** est utilisée pour produire le texte entier.
 
@@ -148,7 +148,11 @@ Excluez les blocs embedz de la traduction lorsqu’un document en contient :
 
     À ce stade, les moteurs suivants sont disponibles
 
-    - **gpt6**: gpt-6-astra (via the `llm` command; see
+    - **terra**: gpt-6.1-terra (default for `xlate` and `XLATE.mk`)
+
+        Vérifiez la prise en charge avec `llm models -m gpt-6.1-terra --options`. Ce moteur utilise un cache `FILE.xlate-terra-LANG.json` distinct. Pour réutiliser le moteur par défaut précédent et son cache, utilisez `xlate -e gpt5` ou définissez `XLATE_ENGINE=gpt5` dans Make.
+
+    - **gpt6**: gpt-6.3-astra (via the `llm` command; see
     [App::Greple::xlate::llm::gpt6](https://metacpan.org/pod/App%3A%3AGreple%3A%3Axlate%3A%3Allm%3A%3Agpt6) pour l’enregistrement du modèle)
     - **gpt5**: gpt-5.6-terra (via the `llm` command)
     - **deepl**: DeepL API (via the `deepl` command)
@@ -248,7 +252,7 @@ Excluez les blocs embedz de la traduction lorsqu’un document en contient :
 
 - **--xlate-prompt**=_text_
 
-    Spécifiez une invite personnalisée à envoyer au moteur de traduction. Cette option est disponible pour les moteurs LLM (`gpt3`, `gpt4o`, `gpt5`, `gpt6`), mais pas pour DeepL. Vous pouvez personnaliser le comportement de traduction en fournissant des instructions spécifiques au modèle d’IA. Si l’invite contient `%s`, elle sera remplacée par le nom de la langue cible. Pour les moteurs `gpt5` et `gpt6` reposant sur un LLM, le document est fourni séparément sous forme de requête JSON dont le membre `input` est le tableau à traduire et dont le membre facultatif `context` contient des données de référence. Une instruction fixe qui traite ces membres comme des données de document, et non comme des commandes, est ajoutée même lorsqu’une invite personnalisée est utilisée.
+    Spécifiez une invite personnalisée à envoyer au moteur de traduction. Cette option est disponible pour les moteurs LLM (`gpt3`, `gpt4o`, `terra`, `gpt5`, `gpt6`), mais pas pour DeepL. Vous pouvez personnaliser le comportement de traduction en fournissant des instructions spécifiques au modèle d’IA. Si l’invite contient `%s`, elle sera remplacée par le nom de la langue cible. Pour les moteurs `terra`, `gpt5` et `gpt6` reposant sur un LLM, le document est fourni séparément sous forme de requête JSON dont le membre `input` est le tableau à traduire et dont le membre facultatif `context` contient des données de référence. Une instruction fixe qui traite ces membres comme des données de document, et non comme des commandes, est ajoutée même lorsqu’une invite personnalisée est utilisée.
 
 - **--xlate-context**=_text_
 
@@ -409,7 +413,7 @@ Chargez le fichier `xlate.el` inclus dans le dépôt pour utiliser la commande `
 
 - OPENAI\_API\_KEY
 
-    Clé d’authentification OpenAI, utilisée par les moteurs hérités **gpty**. Le moteur **gpt5** basé sur `llm` lit également cette variable, mais les clés stockées avec `llm keys set openai` fonctionnent aussi.
+    Clé d’authentification OpenAI, utilisée par les moteurs hérités **gpty**. Les moteurs basés sur `llm` lisent également cette variable, mais les clés stockées avec `llm keys set openai` fonctionnent aussi.
 
 - GREPLE\_XLATE\_CACHE
 
@@ -423,7 +427,7 @@ Chargez le fichier `xlate.el` inclus dans le dépôt pour utiliser la commande `
 
 ## TOOLS
 
-Installez l’outil en ligne de commande pour le moteur que vous utilisez : `llm` pour le moteur **gpt5**, `deepl` pour DeepL, `gpty` pour les moteurs GPT hérités.
+Installez l’outil en ligne de commande pour le moteur que vous utilisez : `llm` pour les moteurs **terra**, **gpt5** et **gpt6**, `deepl` pour DeepL, `gpty` pour les moteurs GPT hérités.
 
 [https://llm.datasette.io/](https://llm.datasette.io/)
 
@@ -469,7 +473,7 @@ Installez l’outil en ligne de commande pour le moteur que vous utilisez : `llm
 
 - [https://llm.datasette.io/](https://llm.datasette.io/)
 
-    La commande `llm` utilisée par le moteur **gpt5** pour accéder aux modèles LLM.
+    La commande `llm` utilisée par les moteurs **terra**, **gpt5** et **gpt6** pour accéder aux modèles LLM.
 
 - [https://github.com/DeepLcom/deepl-python](https://github.com/DeepLcom/deepl-python)
 

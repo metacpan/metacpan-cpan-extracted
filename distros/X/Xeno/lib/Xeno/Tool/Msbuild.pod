@@ -1,0 +1,107 @@
+=pod
+
+=encoding utf-8
+
+=head1 NAME
+
+Xeno::Tool::Msbuild - MSBuild solution and project build driver helper
+
+=head1 SYNOPSIS
+
+    use v5.40;
+    use Xeno::Tool::Msbuild;
+
+    my $msb = Xeno::Tool::Msbuild->new;
+    $msb->run_all( $ctx, ['/p:UseTests=false'], project => 'MyLib.sln' );
+
+=head1 DESCRIPTION
+
+C<Xeno::Tool::Msbuild> wraps MSBuild invocations for L<Xeno::Build>. It activates the MSVC environment when needed,
+auto-selects the first C<*.sln> file in the source root when no explicit C<project> is given, and passes C</m>,
+C</p:Configuration>, and C</p:Platform> matching C<< $ctx->abi >>.
+
+=head1 METHODS
+
+=head2 C<new()>
+
+    my $msb = Xeno::Tool::Msbuild->new;
+
+Creates a C<Xeno::Tool::Msbuild> helper instance. Takes no parameters.
+
+=head2 C<msbuild_bin( $ctx )>
+
+    my $bin = $msb->msbuild_bin($ctx);
+
+Returns the resolved C<msbuild> executable via C<< $ctx->tool_bin('msbuild') >>, falling back to C<'msbuild'>.
+
+Expected parameters:
+
+=over
+
+=item C<$ctx> - Required L<Xeno::Build::Context>.
+
+=back
+
+=head2 C<build( $ctx, $driver_args, %opts )>
+
+    $msb->build( $ctx, ['/p:BuildSamples=false'], build_type => 'Release' );
+
+Runs C<msbuild [project] /m:E<lt>jobsE<gt> /p:Configuration=E<lt>cfgE<gt> /p:Platform=E<lt>platE<gt> ...> inside the
+source root.
+
+Expected parameters:
+
+=over
+
+=item C<$ctx> - Required L<Xeno::Build::Context>.
+
+=item C<$driver_args> - Optional extra MSBuild arguments (arrayref, coderef receiving C<$ctx>, or single scalar;
+hashrefs are ignored).
+
+=item C<subdir> - Optional subdirectory inside C<< $ctx->src_dir >> containing the solution/project file.
+
+=item C<project> - Optional solution or project filename. Overrides source metadata's C<project> key; if omitted, the
+first C<*.sln> file in the source root is used.
+
+=item C<build_type> - Optional C<Configuration> property value. Defaults to C<'Debug'> when C<< $ctx->is_debug >> is
+true, otherwise C<'Release'>.
+
+=item C<jobs> - Optional integer overriding C<< $ctx->jobs >> for C</m:>.
+
+=item C<configs> - Optional extra flag string or arrayref appended after C<$driver_args>.
+
+=back
+
+=head2 C<run_all( $ctx, $driver_args, %opts )>
+
+    $msb->run_all($ctx);
+
+Convenience wrapper forwarding straight to C<build()>.
+
+Expected parameters:
+
+=over
+
+=item C<$ctx> - Required L<Xeno::Build::Context>.
+
+=item C<$driver_args> - Optional arguments forwarded to C<build()>.
+
+=item C<%opts> - Optional options forwarded to C<build()>.
+
+=back
+
+=head1 SEE ALSO
+
+L<Xeno::Build>, L<Xeno::Build::Context>, L<Xeno::Tool::Cmake>, L<Xeno::Capabilities>
+
+=head1 AUTHOR
+
+Sanko Robinson - L<https://github.com/sanko>
+
+=head1 COPYRIGHT
+
+Copyright (C) 2026 by Sanko Robinson.
+
+This library is free software; you can redistribute it and/or modify it under the terms of the Artistic License 2.0.
+
+=cut

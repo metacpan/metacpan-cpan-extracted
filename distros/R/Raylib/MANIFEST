@@ -1,0 +1,17 @@
+Build.PL
+Changes.md
+LICENSE
+MANIFEST
+META.json
+META.yml
+README.md
+cpanfile
+eg/synopsis.pl
+lib/Raylib.pm
+planner/raylib.pl
+t/000_compile.t
+t/001_math.t
+t/002_types.t
+t/003_struct_results.t
+t/004_math_complete.t
+t/005_camera.t

@@ -52,9 +52,9 @@ It is told a array of entries, each a hash of...
           join into one key. A line with out a value for all of it is not
           kept.
 
-    - gate :: A list as the C<gate> gate takes, which the line has to pass.
+    - gate :: A list as the `gate` gate takes, which the line has to pass.
 
-    - match :: A array of C<field> and C<regexp> hashes, the first to match
+    - match :: A array of `field` and `regexp` hashes, the first to match
           taking the line, its captures kept with the fields.
 
     - ttl :: Optional. How long the context is kept, 60 seconds by default.

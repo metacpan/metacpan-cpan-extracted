@@ -1,0 +1,109 @@
+=pod
+
+=encoding utf-8
+
+=head1 NAME
+
+Xeno::Patch - Pure-Perl unified diff parser and applier
+
+=head1 SYNOPSIS
+
+    use v5.40;
+    use Xeno::Patch;
+
+    # Inspect a unified diff without touching disk
+    my $file_patches = Xeno::Patch->parse($diff_text);
+
+    # Apply a patch file onto an extracted source tree (default -p1)
+    my @touched = Xeno::Patch->apply_file( 'fix-cmake.patch', $src_dir );
+
+    # Apply inline diff text with custom strip level or reverse it
+    Xeno::Patch->apply_text( $diff_text, $src_dir, strip => 0 );
+    Xeno::Patch->apply_file( 'fix-cmake.patch', $src_dir, reverse => true );
+
+=head1 DESCRIPTION
+
+C<Xeno::Patch> lets Xeno apply unified diffs cleanly on every platform—including Windows—without needing an
+external C<patch> binary. All methods are class methods; there's no object to instantiate.
+
+It normalizes CRLF line endings, handles file creation (C<--- /dev/null>) and deletion (C<+++ /dev/null>), respects C<\
+No newline at end of file>, and searches outward from the hunk's line hint if line numbers shifted slightly. It also
+refuses absolute paths, Windows drive letters, C<..> path traversal, and symlinks so untrusted patches can't escape the
+source directory.
+
+=head1 METHODS
+
+=head2 C<parse( $diff_text )>
+
+    my $patches = Xeno::Patch->parse($diff_text);
+
+Class method that parses a unified diff string into an arrayref of file-patch hashrefs. Each entry holds C<old_path>,
+C<new_path>, and C<hunks> (where each hunk has C<old_start>, C<old_count>, C<new_start>, C<new_count>, C<ops>, and
+C<no_eof_nl>).
+
+Expected parameters:
+
+=over
+
+=item C<$diff_text> - Required defined unified diff text string.
+
+=back
+
+=head2 C<apply_text( $diff_text, $target_dir, %opts )>
+
+    my @modified = Xeno::Patch->apply_text( $diff_text, $src_dir, strip => 1 );
+    my @reverted = Xeno::Patch->apply_text( $diff_text, $src_dir, reverse => true );
+
+Class method that parses and applies C<$diff_text> to files inside C<$target_dir>, returning the list of modified (or
+created/deleted) relative paths. Dies if C<$target_dir> doesn't exist, no valid hunks are found, a path is unsafe, a
+target is a symlink, a non-creation target file is missing, or a hunk can't be matched.
+
+Expected parameters:
+
+=over
+
+=item C<$diff_text> - Required unified diff text string.
+
+=item C<$target_dir> - Required path string to an existing directory to patch inside.
+
+=item C<strip> - Optional number of leading path segments to strip (just like C<patch -pN>). Defaults to C<1>.
+
+=item C<reverse> - Optional boolean; when true, swaps additions/deletions and paths to revert the patch. Defaults to
+false.
+
+=back
+
+=head2 C<apply_file( $patch_file, $target_dir, %opts )>
+
+    my @modified = Xeno::Patch->apply_file( 'patches/001.patch', $src_dir );
+
+Reads raw bytes from C<$patch_file> and applies them using C<apply_text()>. Returns the list of modified relative
+paths.
+
+Expected parameters:
+
+=over
+
+=item C<$patch_file> - Required path string to a unified diff file.
+
+=item C<$target_dir> - Required path string to an existing directory to patch inside.
+
+=item C<%opts> - Optional flags forwarded straight to C<apply_text()> (C<strip> and C<reverse>).
+
+=back
+
+=head1 SEE ALSO
+
+L<Xeno::Build>, L<Xeno::Recipe>, L<Xeno::Fetch>
+
+=head1 AUTHOR
+
+Sanko Robinson - L<https://github.com/sanko>
+
+=head1 COPYRIGHT
+
+Copyright (C) 2026 by Sanko Robinson.
+
+This library is free software; you can redistribute it and/or modify it under the terms of the Artistic License 2.0.
+
+=cut

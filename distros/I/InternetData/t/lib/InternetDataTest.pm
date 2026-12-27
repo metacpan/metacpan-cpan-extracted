@@ -88,6 +88,8 @@ sub family {
         license_type => 'standard',
         starts => '2026-09-04T07:49:45.118Z',
         expires => undef,
+        renews_at => undef,
+        notice_due_at => undef,
         versions => [{
             id => 'bogon_ip_v1',
             version => 1,

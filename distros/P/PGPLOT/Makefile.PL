@@ -4,6 +4,7 @@ use ExtUtils::MakeMaker;
 use Config;
 use Devel::CheckLib qw(check_lib);
 use ExtUtils::F77; # need imports else doesn't work
+my $got_PDL = eval { require PDL::Core::Dev; PDL::Core::Dev->import; 1 };
 
 # Examples of how to explicitly override default automatic choice
 # of OS and compiler (currently commented out):
@@ -350,3 +351,5 @@ sub mac_universal { # Note args passed as refs otherwise don't get modified!
 	}
 	
 }
+
+sub MY::postamble { $got_PDL ? pdldoc_add() : '' }

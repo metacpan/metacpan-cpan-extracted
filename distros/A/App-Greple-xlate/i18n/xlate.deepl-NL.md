@@ -4,29 +4,29 @@ App::Greple::xlate - vertaalondersteuningsmodule voor greple
 
 # SYNOPSIS
 
-    greple -Mxlate --xlate-engine gpt5 --xlate pattern target-file
+    greple -Mxlate --xlate-engine terra --xlate pattern target-file
 
     greple -Mxlate --xlate-engine deepl --xlate pattern target-file
 
-Om GPT-6 Astra te gebruiken:
+Om GPT-6.3 Astra te gebruiken:
 
     xlate -e gpt6 -t JA file.txt
 
-Als  niet wordt`llm models` vermeld`gpt-6-astra`, raadpleeg dan de instructies voor modelregistratie in [App::Greple::xlate::llm::gpt6](https://metacpan.org/pod/App%3A%3AGreple%3A%3Axlate%3A%3Allm%3A%3Agpt6).
+Als `llm models` niet wordt vermeld`gpt-6.3-astra`, raadpleeg dan de instructies voor modelregistratie in [App::Greple::xlate::llm::gpt6](https://metacpan.org/pod/App%3A%3AGreple%3A%3Axlate%3A%3Allm%3A%3Agpt6).
 
 # VERSION
 
-Version 2.03
+Version 2.04
 
 # DESCRIPTION
 
-**Greple** **xlate** module zoekt de gewenste tekstblokken en vervangt deze door de vertaalde tekst. De primaire engine is GPT-5.6 Terra (`llm/gpt5.pm`), die het [llm](https://llm.datasette.io/)-commando aanroept; DeepL (`deepl.pm`) en oudere, op **gpty** gebaseerde engines zijn ook inbegrepen.
+**Greple** De  module**xlate** zoekt de gewenste tekstblokken en vervangt deze door de vertaalde tekst. De standaard `xlate` engine is GPT-6.1 Terra (`llm/terra.pm`), die het [llm](https://llm.datasette.io/) commando aanroept; DeepL (`deepl.pm`) en oudere, op  **gpty**gebaseerde engines zijn ook inbegrepen.
 
 Vertalingen worden per bestand in de cache opgeslagen, dus het opnieuw uitvoeren van een commando kost niets voor ongewijzigde tekst. Wanneer een document wordt bewerkt, worden alleen de gewijzigde alinea’s opnieuw naar de API verzonden; een contextbewuste engine ontvangt ook de omringende vertalingen, de onbewerkte brontekst rondom de wijziging en de vorige versie van de bewerkte alinea, zodat de nieuwe vertaling de gevestigde bewoording behoudt (zie **--xlate-context-window**). Gevoelige tekenreeksen kunnen vóór verzending worden verborgen (zie ["ANONYMIZATION AND TEMPLATES"](#anonymization-and-templates)).
 
-Als u normale tekstblokken wilt vertalen in een document dat is geschreven in de pod-stijl van Perl, gebruikt u het **greple**-commando met de `--xlate-engine gpt5`- en `perl`-module als volgt:
+Als je normale tekstblokken wilt vertalen in een document dat is geschreven in de Perl pod-stijl, gebruik dan het  commando**greple** met de  en`--xlate-engine terra` `perl` module als volgt:
 
-    greple -Mxlate --xlate-engine gpt5 -Mperl --pod --re '^([\w\pP].*\n)+' --all foo.pm
+    greple -Mxlate --xlate-engine terra -Mperl --pod --re '^([\w\pP].*\n)+' --all foo.pm
 
 In deze opdracht betekent patroontekenreeks `^([\w\pP].*\n)+` opeenvolgende regels die beginnen met alfanumerieke letters en leestekens. Deze opdracht laat het te vertalen gebied gemarkeerd zien. Optie **--all** wordt gebruikt om de volledige tekst te produceren.
 
@@ -148,7 +148,11 @@ Sluit embedz-blokken uit van vertaling wanneer een document deze bevat:
 
     Op dit moment zijn de volgende engines beschikbaar
 
-    - **gpt6**: gpt-6-astra (via the `llm` command; see
+    - **terra**: gpt-6.1-terra (default for `xlate` and `XLATE.mk`)
+
+        Controleer de ondersteuning via `llm models -m gpt-6.1-terra --options`. Deze engine maakt gebruik van een aparte `FILE.xlate-terra-LANG.json` cache. Om de vorige standaard-engine en de bijbehorende cache te hergebruiken, gebruik je `xlate -e gpt5` of stel je `XLATE_ENGINE=gpt5` in Make in.
+
+    - **gpt6**: gpt-6.3-astra (via the `llm` command; see
     [App::Greple::xlate::llm::gpt6](https://metacpan.org/pod/App%3A%3AGreple%3A%3Axlate%3A%3Allm%3A%3Agpt6) (voor modelregistratie)
     - **gpt5**: gpt-5.6-terra (via the `llm` command)
     - **deepl**: DeepL API (via the `deepl` command)
@@ -248,7 +252,7 @@ Sluit embedz-blokken uit van vertaling wanneer een document deze bevat:
 
 - **--xlate-prompt**=_text_
 
-    Geef een aangepaste prompt op die naar de vertaalengine moet worden verzonden. Deze optie is beschikbaar voor de LLM-engines (`gpt3`, `gpt4o`, `gpt5`, `gpt6`), maar niet voor DeepL. U kunt het vertaalgedrag aanpassen door specifieke instructies aan het AI-model te geven. Als de prompt  bevat`%s`, wordt deze vervangen door de naam van de doeltaal. Voor de door LLM ondersteunde  en`gpt5`  `gpt6`engines wordt het document afzonderlijk aangeleverd als een JSON-verzoek waarvan het  -element`input` de te vertalen array is en waarvan het optionele  -element`context` referentiegegevens bevat. Er wordt een vaste instructie toegevoegd die deze elementen als documentgegevens behandelt, en niet als opdrachten, zelfs wanneer een aangepaste prompt wordt gebruikt.
+    Geef een aangepaste prompt op die naar de vertaalengine moet worden verzonden. Deze optie is beschikbaar voor de LLM-engines (`gpt3`, `gpt4o`, `terra`, `gpt5`, `gpt6`) maar niet voor DeepL. Je kunt het vertaalgedrag aanpassen door specifieke instructies aan het AI-model te geven. Als de prompt  bevat`%s`, wordt deze vervangen door de naam van de doeltaal. Voor de door LLM ondersteunde `terra`, `gpt5` en `gpt6` engines wordt het document apart aangeleverd als een JSON-verzoek waarvan het  `input`lid de te vertalen array is en waarvan het optionele `context` lid referentiegegevens bevat. Er wordt een vaste instructie toegevoegd die deze leden behandelt als documentgegevens, niet als commando’s, zelfs wanneer een aangepaste prompt wordt gebruikt.
 
 - **--xlate-context**=_text_
 
@@ -409,7 +413,7 @@ Laad het `xlate.el` bestand in het archief om het `xlate` commando te gebruiken 
 
 - OPENAI\_API\_KEY
 
-    OpenAI-authenticatiesleutel, gebruikt door de oudere **gpty**-engines. De op `llm` gebaseerde **gpt5**-engine leest deze variabele ook, maar sleutels die met `llm keys set openai` zijn opgeslagen, werken eveneens.
+    OpenAI-authenticatiesleutel, gebruikt door de verouderde **gpty** engines. De op  `llm`gebaseerde engines lezen deze variabele ook, maar sleutels die bij  zijn opgeslagen, werken `llm keys set openai`eveneens.
 
 - GREPLE\_XLATE\_CACHE
 
@@ -423,7 +427,7 @@ Laad het `xlate.el` bestand in het archief om het `xlate` commando te gebruiken 
 
 ## TOOLS
 
-Installeer het opdrachtregelprogramma voor de engine die je gebruikt: `llm` voor de **gpt5**-engine, `deepl` voor DeepL, `gpty` voor de verouderde GPT-engines.
+Installeer het opdrachtregelprogramma voor de engine die u gebruikt: `llm` voor de **terra**, **gpt5** en **gpt6** engines, `deepl` voor DeepL, `gpty` voor de verouderde GPT-engines.
 
 [https://llm.datasette.io/](https://llm.datasette.io/)
 
@@ -469,7 +473,7 @@ Installeer het opdrachtregelprogramma voor de engine die je gebruikt: `llm` voor
 
 - [https://llm.datasette.io/](https://llm.datasette.io/)
 
-    Het `llm`-commando dat door de **gpt5**-engine wordt gebruikt om toegang te krijgen tot LLM-modellen.
+    Het `llm` commando dat door de **terra**, **gpt5** en **gpt6** engines wordt gebruikt om toegang te krijgen tot LLM-modellen.
 
 - [https://github.com/DeepLcom/deepl-python](https://github.com/DeepLcom/deepl-python)
 

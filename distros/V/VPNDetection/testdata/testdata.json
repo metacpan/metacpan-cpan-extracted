@@ -1560,6 +1560,7 @@
       " 8.8.8.8",
       "8.8.8.8 ",
       "08.8.8.8",
+      "010.8.8.8",
       "8.8.8.8/32",
       "134744072",
       "0x8.0x8.0x8.0x8",
@@ -3858,6 +3859,18 @@
       {
         "name": "number-for-a-provider",
         "text": "{\"ip\":\"8.8.8.8\",\"is_vpn\":true,\"vpn\":{\"provider\":7}}"
+      },
+      {
+        "name": "null-in-a-detail",
+        "text": "{\"ip\":\"8.8.8.8\",\"is_vpn\":true,\"vpn\":{\"provider\":null}}"
+      },
+      {
+        "name": "null-in-the-location",
+        "text": "{\"ip\":\"8.8.8.8\",\"location\":{\"country\":\"US\",\"city\":null}}"
+      },
+      {
+        "name": "null-hostname",
+        "text": "{\"ip\":\"8.8.8.8\",\"hostname\":null}"
       },
       {
         "name": "day-that-does-not-exist",
@@ -10247,7 +10260,7 @@
       }
     },
     "failedLookups": {
-      "why": "A lookup that fails lets the request through, so a site whose key was revoked runs with no check at all unless something says so. A refused key (unauthorized, forbidden) is told at error level, beside the spent quota's line and on a clock of its own; a failure that passes by itself (network, server_error, rate_limited) is told as a warning, on a third clock. Each line names the kind and what became of the request, holds no text of the answer or of the request, and comes at most once a minute per middleware, however many requests fail. A bad_request is told nowhere, since a visitor can cause one.",
+      "why": "A lookup that fails lets the request through, so a site whose key was revoked runs with no check at all unless something says so. A refused key (unauthorized, forbidden) is told at error level, beside the spent quota's line and on a clock of its own; a failure that passes by itself (network, server_error, rate_limited) is told as a warning, on a third clock. Each line names the kind and what became of the request, holds no text of the answer or of the request, and comes at most once a minute per middleware, however many requests fail. A bad_request is told nowhere, since a visitor can cause one, but for a 404: the API answers no address with one, so the base URL names no lookup API and nobody is being checked. That one is told at error level, on the refused key's clock.",
       "condition": {
         "is_vpn": true
       },
@@ -10314,6 +10327,19 @@
             "error": "not a valid IP address"
           },
           "log": null
+        },
+        {
+          "name": "wrong-base-url",
+          "status": 404,
+          "headers": {},
+          "body": {
+            "error": "not found"
+          },
+          "log": {
+            "level": "error",
+            "names": "bad_request",
+            "atMostPerSeconds": 60
+          }
         }
       ],
       "expect": {
@@ -12424,6 +12450,7 @@
       "digiflazz-hookshot",
       "dmbrowser/",
       "easycron/",
+      "echofeed",
       "embedly",
       "euplatesc transaction engine",
       "expanse",
@@ -12434,6 +12461,7 @@
       "feedbin",
       "feedblitz/",
       "feeder.co",
+      "feedotter/",
       "flipboardproxy",
       "flipboardrss",
       "geedoproductfinder",
@@ -12547,6 +12575,8 @@
       "stripe/1.0",
       "trustedsite/",
       "ttd-content",
+      "twilioproxy/",
+      "updown.io daemon",
       "uptime",
       "uptimia",
       "watchfulli/",
@@ -12577,6 +12607,10 @@
     ],
     "crawlers": [
       "CertChief/8714fb40 (+https://cert.chief.app)",
+      "CertChiefBot/1.0 (+https://cert.chief.app)",
+      "UptimeBot/1.0 EU-1 (+https://uptime.bot/hello)",
+      "UptimeBot/1.0 (+https://www.getuptime.co)",
+      "FeedOtter/2.1",
       "Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)",
       "Mozilla/5.0 (compatible; bingbot/2.0; +http://www.bing.com/bingbot.htm)",
       "Mozilla/5.0 (compatible; YandexBot/3.0; +http://yandex.com/bots)",
@@ -12664,6 +12698,7 @@
       "Outlook%20Watch%20App/4.2 CFNetwork/1410.0.3 Darwin/22.6.0",
       "Dalvik/1.6.0 (Linux; U; Android 4.4W.2; G Watch R Build/KNX01V)",
       "Mozilla/5.0 (Linux; U; Android 11; en; Galaxy Watch4) AppleWebKit/537.36 Chrome/61 Mobile Safari/537.36",
+      "Stopwatch%20App/3 CFNetwork/1410 Darwin/22.6.0",
       "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/124.0.0.0 Safari/537.36 DomainScopeWatch/1.0",
       "Mozilla/5.0 (compatible; competitor-watch/1.0)",
       "Mozilla/5.0 (Linux; Android 4.4.2; C6833 Build/14.3.A.0.681) AppleWebKit/537.36 (KHTML, like Gecko) Version/4.0 Chrome/30.0.0.0 Mobile Safari/537.36 SmartWatch(Sony;SW2;660x800)",

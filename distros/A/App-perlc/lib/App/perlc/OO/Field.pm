@@ -68,6 +68,11 @@ sub is_writable {
 sub get_value {
     my ( $self, $object ) = @_;
 
+    # Else undef, which reads as not given
+    if ( $self->is_option && !$self->is_first_pass && $object->is_first_pass ) {
+        confess "@{[ $self->name ]} is not known until the second pass";
+    }
+
     if ( $self->{has_default} && !$self->has_value($object) ) {
         my $default = $self->{default};
         my $value   = ref $default ? $default->($object) : $default;
@@ -122,6 +127,10 @@ sub clear_value {
 #                          config alike, such as --lib; never saved
 #     config_only          only perlc config takes it, such as --description;
 #                          never saved
+#     first_pass           perlc uses it before the second pass of
+#                          App::perlc::CLI's new_from_argv, so a mistake in it is
+#                          an error in the first.  Any other dies if read from an
+#                          object of the first pass, whose is_first_pass is true
 #     plugin_module        plugin that implements it.  A flag that is true adds
 #                          the plugin; each string of a list adds it with that
 #                          config
@@ -141,6 +150,7 @@ sub _OPTION_SETTINGS {
         savable
         global
         config_only
+        first_pass
         plugin_module
         plugin_setting
     );
@@ -224,6 +234,12 @@ sub is_config_only {
     return $self->{config_only};
 }
 
+sub is_first_pass {
+    my $self = shift;
+
+    return $self->{first_pass};
+}
+
 sub is_implemented_by_plugin {
     my $self = shift;
 
@@ -293,28 +309,49 @@ sub getopt_spec {
 
     confess "Unrecognized parameters: @{[ keys %args ]}" if keys %args;
 
-    my $flags = join '|', $self->cmd_flags;
+    my $type_spec;
 
-    my $getopt_spec
-        = $self->is_flag                       ? "$flags!"
-        : $self->is_string && !$string_as_list ? "$flags=s"
-        :                                        "$flags=s@";
+    if ( $self->is_flag ) {
+        $type_spec = '!';
+    } elsif ( $self->is_string ) {
+        $type_spec = $string_as_list ? '=s@' : '=s';
+    } elsif ( $self->is_list ) {
+        $type_spec = '=s@';
+    } else {
+        confess "No Getopt::Long spec is known for the type of option @{[ $self->name ]}: $self->{type}";
+    }
+
+    my $getopt_spec = join( '|', $self->cmd_flags ) . $type_spec;
 
     return $getopt_spec;
 }
 
-# True if the option can have $value, as from a .perlcrc: a flag is 1, or 0, an
-# empty string or undef for false; a string is defined, though maybe empty; a
-# list is an array of strings, maybe none
-sub is_valid_value {
+# Why the option can't have $value, if so, to follow its name in a message.  A
+# flag is 1, or 0, an empty string or undef for false; a list may hold nothing
+sub value_error {
     my ( $self, $value ) = @_;
 
-    my $is_valid_value
-        = $self->is_flag   ? !defined $value || $value =~ /\A[01]?\z/x
-        : $self->is_string ? defined $value && !ref $value
-        :                    ref $value eq 'ARRAY' && @$value == grep { defined && !ref } @$value;
+    if ( $self->is_flag ) {
+        return 'must be 1 or 0' if defined $value && $value !~ /\A[01]?\z/x;
 
-    return $is_valid_value;
+    } elsif ( $self->is_string ) {
+        return 'must be a string' if !defined $value || ref $value;
+        return 'is empty'         if $value eq '';
+
+    } elsif ( $self->is_list ) {
+        return 'must be a list of strings' if ref $value ne 'ARRAY';
+
+        my @not_strings = grep { !defined || ref } @$value;
+        return 'must be a list of strings' if @not_strings;
+
+        my @empty_strings = grep { $_ eq '' } @$value;
+        return 'has an empty value' if @empty_strings;
+
+    } else {
+        confess "No values are known for the type of option @{[ $self->name ]}: $self->{type}";
+    }
+
+    return;
 }
 
 # True if option given to $cli.  A field is set only when given; an empty list,

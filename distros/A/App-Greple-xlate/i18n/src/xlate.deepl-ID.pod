@@ -6,29 +6,29 @@ App::Greple::xlate - modul dukungan penerjemahan untuk greple
 
 =head1 SYNOPSIS
 
-    greple -Mxlate --xlate-engine gpt5 --xlate pattern target-file
+    greple -Mxlate --xlate-engine terra --xlate pattern target-file
 
     greple -Mxlate --xlate-engine deepl --xlate pattern target-file
 
-Untuk menggunakan GPT-6 Astra:
+Untuk menggunakan GPT-6.3 Astra:
 
     xlate -e gpt6 -t JA file.txt
 
-Jika  C<llm models>tidak mencantumkan C<gpt-6-astra>, lihat petunjuk pendaftaran model di L<App::Greple::xlate::llm::gpt6>.
+Jika C<llm models> tidak mencantumkan C<gpt-6.3-astra>, lihat petunjuk pendaftaran model di L<App::Greple::xlate::llm::gpt6>.
 
 =head1 VERSION
 
-Version 2.03
+Version 2.04
 
 =head1 DESCRIPTION
 
-B<Greple> B<xlate> modul akan menemukan blok teks yang diinginkan dan menggantinya dengan teks terjemahan. Mesin utama adalah GPT-5.6 Terra (F<llm/gpt5.pm>), yang memanggil perintah L<llm|https://llm.datasette.io/>; DeepL (F<deepl.pm>) dan mesin berbasis B<gpty> versi lama juga disertakan.
+B<Greple> B<xlate> modul akan menemukan blok teks yang diinginkan dan menggantinya dengan teks terjemahan. C<xlate>Mesin  default adalah GPT-6.1 Terra (F<llm/terra.pm>), yang memanggil perintahL<llm|https://llm.datasette.io/> ; DeepL (F<deepl.pm>) dan mesin B<gpty>berbasis  versi lama juga disertakan.
 
 Terjemahan disimpan dalam cache per berkas, sehingga menjalankan kembali perintah tidak memerlukan biaya tambahan untuk teks yang tidak berubah. Saat dokumen diedit, hanya paragraf yang berubah yang dikirim kembali ke API; mesin yang peka konteks juga menerima terjemahan di sekitarnya, teks sumber mentah di sekitar perubahan, dan versi sebelumnya dari paragraf yang diedit, sehingga terjemahan baru tetap mempertahankan gaya penulisan yang sudah ada (lihat B<--xlate-context-window>). String yang sensitif dapat disembunyikan sebelum dikirim (lihat L</ANONYMIZATION AND TEMPLATES>).
 
-Jika Anda ingin menerjemahkan blok teks biasa dalam dokumen yang ditulis dalam gaya pod Perl, gunakan perintah B<greple> bersama modul C<--xlate-engine gpt5> dan C<perl> seperti ini:
+Jika Anda ingin menerjemahkan blok teks biasa dalam dokumen yang ditulis dalam gaya pod Perl, gunakan perintahB<greple> dengan C<perl>modul danC<--xlate-engine terra> seperti ini:
 
-    greple -Mxlate --xlate-engine gpt5 -Mperl --pod --re '^([\w\pP].*\n)+' --all foo.pm
+    greple -Mxlate --xlate-engine terra -Mperl --pod --re '^([\w\pP].*\n)+' --all foo.pm
 
 Dalam perintah ini, string pola C<^([\w\pP].*\n)+> berarti baris berurutan yang dimulai dengan alfanumerik dan tanda baca. Perintah ini menunjukkan area yang akan diterjemahkan dengan disorot. Opsi B<--all> digunakan untuk menghasilkan seluruh teks.
 
@@ -166,7 +166,11 @@ Pada saat ini, mesin berikut ini tersedia
 
 =over 2
 
-=item * B<gpt6>: gpt-6-astra (via the C<llm> command; see
+=item * B<terra>: gpt-6.1-terra (default for C<xlate> and F<XLATE.mk>)
+
+Periksa dukungan dengan C<llm models -m gpt-6.1-terra --options>. Mesin ini menggunakan cacheF<FILE.xlate-terra-LANG.json> terpisah. Untuk menggunakan kembali mesin default sebelumnya beserta cache-nya, gunakan C<xlate -e gpt5>atau atur diC<XLATE_ENGINE=gpt5> Make.
+
+=item * B<gpt6>: gpt-6.3-astra (via the C<llm> command; see
 L<App::Greple::xlate::llm::gpt6> (untuk pendaftaran model)
 
 =item * B<gpt5>: gpt-5.6-terra (via the C<llm> command)
@@ -278,7 +282,7 @@ Tetapkan nilai ini ke 1 jika Anda ingin menerjemahkan satu baris dalam satu wakt
 
 =item B<--xlate-prompt>=I<text>
 
-Tentukan prompt khusus yang akan dikirim ke mesin terjemahan. Opsi ini tersedia untuk mesin LLM (C<gpt3>, C<gpt4o>, C<gpt5>, C<gpt6>) tetapi tidak untuk DeepL. Anda dapat menyesuaikan perilaku terjemahan dengan memberikan instruksi spesifik kepada model AI. Jika prompt berisi C<%s>, maka akan diganti dengan nama bahasa target. Untuk C<gpt6>mesin  danC<gpt5>  yang didukung LLM, dokumen disediakan secara terpisah sebagai permintaan JSON yang C<input>anggota  -nya adalah array yang akan diterjemahkan dan C<context>anggota  opsionalnya berisi data referensi. Instruksi tetap yang memperlakukan anggota-anggota tersebut sebagai data dokumen, bukan perintah, ditambahkan bahkan ketika prompt khusus digunakan.
+Tentukan prompt khusus yang akan dikirim ke mesin terjemahan. Opsi ini tersedia untuk mesin LLM (C<gpt3>, C<gpt4o>, C<terra>, C<gpt5>, C<gpt6>) tetapi tidak untuk DeepL. Anda dapat menyesuaikan perilaku terjemahan dengan memberikan instruksi spesifik kepada model AI. Jika prompt berisi C<%s>, maka akan diganti dengan nama bahasa target. Untuk mesinC<gpt6> yang didukung LLMC<terra>, C<gpt5> dan , dokumen disediakan secara terpisah sebagai permintaan JSON yang C<input>anggota  -nya adalah array yang akan diterjemahkan dan C<context>anggota  opsionalnya berisi data referensi. Instruksi tetap yang memperlakukan anggota-anggota tersebut sebagai data dokumen, bukan perintah, ditambahkan bahkan ketika prompt khusus digunakan.
 
 =item B<--xlate-context>=I<text>
 
@@ -452,7 +456,7 @@ Tetapkan kunci autentikasi Anda untuk layanan DeepL.
 
 =item OPENAI_API_KEY
 
-Kunci otentikasi OpenAI, digunakan oleh mesin B<gpty> versi lama. Mesin B<gpt5> berbasis C<llm> juga membaca variabel ini, tetapi kunci yang disimpan dengan C<llm keys set openai> juga berfungsi.
+Kunci otentikasi OpenAI, yang digunakan oleh B<gpty>mesin-mesin versi lama. Mesin-mesin C<llm>berbasis juga membaca variabel ini, tetapi kunci yang disimpan dengan C<llm keys set openai>juga berfungsi.
 
 =item GREPLE_XLATE_CACHE
 
@@ -468,7 +472,7 @@ Tetapkan strategi cache default (lihat L</CACHE OPTIONS>).
 
 =head2 TOOLS
 
-Instal alat baris perintah untuk mesin yang Anda gunakan: C<llm> untuk mesin B<gpt5>, C<deepl> untuk DeepL, C<gpty> untuk mesin GPT lama.
+Instal alat baris perintah untuk mesin yang Anda gunakan: C<llm> untuk mesinB<gpt6> B<terra>, B<gpt5> dan , C<deepl> untuk DeepL, C<gpty> untuk mesin GPT lama.
 
 L<https://llm.datasette.io/>
 
@@ -520,7 +524,7 @@ Pustaka C<getoptlong.sh> yang digunakan untuk penguraian opsi dalam skrip C<xlat
 
 =item * L<https://llm.datasette.io/>
 
-Perintah C<llm> yang digunakan oleh mesin B<gpt5> untuk mengakses model LLM.
+Perintah C<llm> yang digunakan oleh B<gpt6>mesin B<terra>, B<gpt5> dan  untuk mengakses model LLM.
 
 =item * L<https://github.com/DeepLcom/deepl-python>
 

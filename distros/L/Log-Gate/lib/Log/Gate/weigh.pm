@@ -47,7 +47,7 @@ A entry is told...
     - times / by :: Exactly one. The number to multiply by, or the found
           var holding it.
 
-    - when :: Optional. A list of entries as a C<gate> takes, every one of
+    - when :: Optional. A list of entries as a `gate` takes, every one of
           which has to hold.
 
 =cut

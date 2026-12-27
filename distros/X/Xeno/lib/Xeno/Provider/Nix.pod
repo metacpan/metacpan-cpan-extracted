@@ -1,0 +1,87 @@
+=pod
+
+=encoding utf-8
+
+=head1 NAME
+
+Xeno::Provider::Nix - Nixpkgs isolated store provider for Linux and macOS
+
+=head1 SYNOPSIS
+
+    use v5.40;
+    use Xeno::Provider::Nix;
+
+    my $nix  = Xeno::Provider::Nix->new;
+    my $info = $nix->info('ripgrep');
+    my $r    = $nix->install('ripgrep');
+
+=head1 DESCRIPTION
+
+C<Xeno::Provider::Nix> pulls packages from C<nixpkgs#> on C<linux> and C<macosx> via the C<nix> CLI. It subclasses
+L<Xeno::Provider::System> to reuse its info-attempt and version-matching machinery, and overrides C<install()> to run
+C<nix build --no-link --print-out-paths nixpkgs#E<lt>pkgE<gt>> and return a C<< source => 'sandbox' >> L<Xeno::Receipt>
+pointing at the resulting C</nix/store/...> path (with discovered C<bin/>, C<include/>, C<lib/>, and C<pkgconfig/>
+directories).
+
+=head1 METHODS
+
+=head2 C<id()>
+
+Returns C<'nix'>. Takes no parameters.
+
+=head2 C<supported_oses()>
+
+Returns C<('linux', 'macosx')>. Takes no parameters.
+
+=head2 C<available()>
+
+Returns true if the current OS is supported and C<nix> is found on C<PATH>. Takes no parameters.
+
+=head2 C<info( $spec, %opts )>
+
+Inherited from L<Xeno::Provider::System>. Tries C<nix search nixpkgs#E<lt>nameE<gt> --json> first, then falls back to
+C<nix eval --raw nixpkgs#E<lt>nameE<gt>.version>. Returns a L<Xeno::Receipt> or C<undef>.
+
+Expected parameters:
+
+=over
+
+=item C<$spec> - Required spec string or L<Xeno::Spec>.
+
+=item C<abi> - Optional target L<Xeno::ABI>.
+
+=back
+
+=head2 C<install( $spec, %opts )>
+
+    my $r = $nix->install('ripgrep');
+
+Validates availability via C<info()>, builds the package into C</nix/store> without creating a GC root symlink, scans
+its C<bin/>, C<include/>, C<lib/>, and C<pkgconfig/> subdirectories, and returns a sandbox L<Xeno::Receipt> (setting
+C<kind> to C<'library'> when headers or libs are found, otherwise C<'binary'>).
+
+Expected parameters:
+
+=over
+
+=item C<$spec> - Required spec string or L<Xeno::Spec>.
+
+=item C<abi> - Optional target L<Xeno::ABI> or ABI string. Defaults to C<< Xeno::ABI->host_abi >>.
+
+=back
+
+=head1 SEE ALSO
+
+L<Xeno::Provider::System>, L<Xeno::Provider>, L<Xeno::Receipt>
+
+=head1 AUTHOR
+
+Sanko Robinson - L<https://github.com/sanko>
+
+=head1 COPYRIGHT
+
+Copyright (C) 2026 by Sanko Robinson.
+
+This library is free software; you can redistribute it and/or modify it under the terms of the Artistic License 2.0.
+
+=cut

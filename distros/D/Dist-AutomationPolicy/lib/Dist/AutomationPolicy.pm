@@ -11,11 +11,15 @@ use JSON::Schema::Validate v0.7.0;
 use Path::Tiny qw( path );
 use PerlX::Maybe qw( maybe );
 
+# RECOMMEND PREREQ: JSON 4.12
+# RECOMMEND PREREQ: JSON::Schema::Validate v0.9.3
+# RECOMMEND PREREQ: JSON::XS 4.06
+
 use namespace::clean;
 
 use experimental qw( postderef signatures );
 
-our $VERSION = 'v0.2.3';
+our $VERSION = 'v0.2.4';
 
 # ABSTRACT: generate and parse distribution automation policies
 
@@ -228,7 +232,7 @@ Dist::AutomationPolicy - generate and parse distribution automation policies
 
 =head1 VERSION
 
-version v0.2.3
+version v0.2.4
 
 =head1 SYNOPSIS
 

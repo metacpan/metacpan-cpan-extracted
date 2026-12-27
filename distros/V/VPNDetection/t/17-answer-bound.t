@@ -13,7 +13,7 @@ use VPNDetectionTest::Origin;
 
 # A JSON answer is held to 16 MiB, counting its inflated bytes: a few KiB of gzip
 # must not inflate into the process. Mojolicious counts the inflated bytes from
-# 9.55, which Makefile.PL requires.
+# 9.55, and Makefile.PL requires a later one.
 
 my $MAX = 16 * 1024 * 1024;
 

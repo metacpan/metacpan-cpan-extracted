@@ -3,11 +3,16 @@ package App::perlc::Perlcrc;
 use strict;
 use warnings;
 
+BEGIN {
+    our @EXPORT_OK = qw(
+        dir_contains_perlcrc
+    );
+}
+
+use Exporter qw(import);
 use YAML::Tiny ();
 
-# Circular: App::perlc also uses this package; only needed at runtime
-use App::perlc ();
-use App::perlc::CLI;
+use App::perlc::CLI;    # after import: may load this module back
 use App::perlc::LibEntry;
 use App::perlc::OO;
 use App::perlc::Path;
@@ -66,6 +71,12 @@ sub HEADER {
 END
 }
 
+sub dir_contains_perlcrc {
+    my $dir = shift;
+
+    return App::perlc::Perlcrc->new( dir => $dir )->path->exists;
+}
+
 # Dir holding the .perlcrc; not saved
 has dir => ( required => 1 );
 
@@ -111,6 +122,8 @@ sub owner {
 
 # Command line the custom options act on
 sub cli_initial {
+    require App::perlc;
+
     return App::perlc->instance->cli_initial;
 }
 
@@ -321,7 +334,7 @@ sub format_option {
 }
 
 # perlc config's action, and its name: a saved custom option, or a new one to
-# add.  Needs only the lenient parse
+# add.  Needs only the first pass
 sub validate_config_words {
     my $self = shift;
 
@@ -342,7 +355,7 @@ sub validate_config_words {
     return;
 }
 
-# The rest of perlc config's command line, from the strict parse, and
+# The rest of perlc config's command line, from the second pass, and
 # --description, which only config add <name> takes
 sub validate_config_command {
     my $self = shift;

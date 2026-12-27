@@ -1,6 +1,6 @@
-use v5.12.0;
+use v5.16.0;
 use warnings;
-package Email::MIME::Encode 1.954;
+package Email::MIME::Encode 1.955;
 # ABSTRACT: a private helper for MIME header encoding
 
 use Carp ();
@@ -44,7 +44,9 @@ sub maybe_mime_encode_header {
 
 sub _needs_mime_encode {
   my ($val) = @_;
-  return defined $val && $val =~ /(?:\P{ASCII}|=\?|[^\s]{79,}|^\s+|\s+$)/s;
+  return unless defined $val;
+
+  return $val =~ /(?:\P{ASCII}|=\?|[^\s]{79,}|^\s)/s || $val =~ /\s\z/;
 }
 
 sub _needs_mime_encode_addr {
@@ -180,7 +182,7 @@ Email::MIME::Encode - a private helper for MIME header encoding
 
 =head1 VERSION
 
-version 1.954
+version 1.955
 
 =head1 PERL VERSION
 

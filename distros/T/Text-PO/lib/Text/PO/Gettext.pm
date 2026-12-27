@@ -1,10 +1,10 @@
 ##----------------------------------------------------------------------------
 ## PO Files Manipulation - ~/lib/Text/PO/Gettext.pm
-## Version v1.0.1
-## Copyright(c) 2026 DEGUEST Pte. Ltd.
+## Version v1.0.2
+## Copyright(c) 2021-2026 DEGUEST Pte. Ltd.
 ## Author: Jacques Deguest <jack@deguest.jp>
 ## Created 2021/07/12
-## Modified 2026/11/17
+## Modified 2026/12/25
 ## All rights reserved
 ## This program is free software; you can redistribute  it  and/or  modify  it
 ## under the same terms as Perl itself.
@@ -16,10 +16,11 @@ BEGIN
     use warnings;
     warnings::register_categories( 'Text::PO' );
     use parent qw( Module::Generic );
-    use vars qw( $VERSION $DOMAIN_RE $LOCALE_RE );
+    use vars qw( $VERSION $DOMAIN_RE $LOCALE_RE $DEFAULT_LOCALE );
     use I18N::Langinfo qw( langinfo );
     use POSIX ();
     use Text::PO;
+    our $DEFAULT_LOCALE = 'en-GB';
     our $DOMAIN_RE = qr/^[a-z]+(\.[a-zA-Z0-9\_\-]+)*$/;
     # Taken from Unicode BCP47 via Locale::Unicode
     our $LOCALE_RE = qr/
@@ -89,7 +90,7 @@ BEGIN
         (?:\.(?<locale_encoding>[\w-]+))?
     )
     /xi;
-    our $VERSION = 'v1.0.1';
+    our $VERSION = 'v1.0.2';
 };
 
 use strict;
@@ -98,16 +99,17 @@ use warnings;
 sub init
 {
     my $self = shift( @_ );
-    $self->{category} = 'LC_MESSAGES';
-    $self->{domain} = undef;
+    $self->{category}       = 'LC_MESSAGES';
+    $self->{default_locale} = $DEFAULT_LOCALE;
+    $self->{domain}         = undef;
     # We also try LANGUAGE because GNU gettext actually only recognise LANGUAGE
     # For example: LANGUAGE=fr_FR.utf-8 TEXTDOMAINDIR=./t gettext -d "com.example.api" -s "Bad Request"
-    $self->{locale} = $ENV{LANG} || $ENV{LANGUAGE};
-    $self->{path}   = undef;
-    $self->{plural} = [];
-    $self->{use_json} = 1;
+    $self->{locale}         = $ENV{LANG} || $ENV{LANGUAGE};
+    $self->{path}           = undef;
+    $self->{plural}         = [];
+    $self->{use_json}       = 1;
     $self->{_init_strict_use_sub} = 1;
-    $self->{_init_params_order} = [qw( category path domain locale plural use_json )];
+    $self->{_init_params_order} = [qw( category path domain locale plural use_json default_locale )];
     $self->SUPER::init( @_ ) || return( $self->pass_error );
     if( !defined( $self->{path} ) || !length( $self->{path} ) )
     {
@@ -163,6 +165,40 @@ sub currentLang
     return( $self->{locale} );
 }
 
+sub default_locale
+{
+    my $self = shift( @_ );
+    if( @_ )
+    {
+        my $v = shift( @_ );
+        # Some class like Module::Generic::Scalar can contain a value that is undef
+        my $val = defined( $v )
+            ? $self->_can( $v => 'defined' )
+                ? $v->defined
+                    ? $self->_can_overload( $v => '""' )
+                        ? "$v"
+                        : $self->_can( $v => 'as_string' )
+                            ? $v->as_string
+                            : $self->_can( $v => 'stringify' )
+                                ? $v->stringify
+                                : $v
+                    : $v
+                : undef
+            : undef;
+        if( defined( $val ) && length( $val ) )
+        {
+            return( $self->error( "Default locale provided (\"$val\") is in an unsupported format." ) ) if( $val !~ /^$LOCALE_RE$/ );
+            $val = $self->locale_web( $val );
+        }
+        else
+        {
+            $val = undef;
+        }
+        $self->{default_locale} = $val;
+    }
+    return( $self->_set_get_scalar_as_object( 'default_locale' ) );
+}
+
 sub dgettext { return( shift->dngettext( @_ ) ); }
 
 sub dngettext
@@ -171,23 +207,26 @@ sub dngettext
     my $opts = {};
     $opts = pop( @_ ) if( ref( $_[-1] ) eq 'HASH' );
     my( $domain, $msgid, $msgidPlural, $count ) = @_;
-    my $default;
+    my $default = defined( $count ) && $count =~ /^\d+$/ && $count != 1 ? ( $msgidPlural || $msgid ) : $msgid;
     my $index;
     my $locale = $self->locale_web;
-    if( !defined( $count ) || $count !~ /^\d+$/ )
-    {
-        $default = $msgidPlural || $msgid;
-    }
     if( exists( $opts->{locale} ) && length( $opts->{locale} // '' ) )
     {
         warn( "Specifying a locale in dngettext() / gettext() is deprecated." ) if( $self->_is_warnings_enabled( 'Text::PO' ) );
     }
     my $dict = $self->getDomainHash({ domain => $domain });
-    my $plural = $self->plural;
+    my $default_locale = $self->default_locale;
+    if( ref( $default_locale ) )
+    {
+        $default_locale = $default_locale->defined ? $default_locale->as_string : undef if( $default_locale->can( 'defined' ) );
+        $default_locale = "$default_locale" if( ref( $default_locale ) && !$default_locale->can( 'defined' ) );
+    }
+    $default_locale = undef if( !defined( $default_locale ) || !length( $default_locale ) );
     my $def = $dict->{ $msgid };
     if( defined( $def ) && length( $def // '' ) )
     {
-        if( $plural->length == 0 )
+        my $plural = $self->plural;
+        if( ref( $plural ) ne 'ARRAY' || !@$plural )
         {
             $plural = $self->getPlural();
         }
@@ -216,16 +255,18 @@ sub dngettext
             }
             # return( join( '', @{$def->{msgstr}->[ $index ]} ) || $default );
             my $locale_str = ref( $def->[ $index ] ) eq 'ARRAY' ? join( '', @{$def->[ $index ]} ) : $def->[ $index ];
-            return( Text::PO::String->new( $locale_str => $locale ) ) if( length( "$locale_str" ) );
-            return( Text::PO::String->new( $default => $locale ) );
+            return( Text::PO::String->new( $locale_str => $locale ) ) if( defined( $locale_str ) && length( "$locale_str" ) );
         }
-        return( Text::PO::String->new( $def || $default => $locale ) );
+        else
+        {
+            return( Text::PO::String->new( $def => $locale ) );
+        }
     }
-    elsif( !exists( $dict->{ $msgid } ) )
+    if( !exists( $dict->{ $msgid } ) )
     {
-        warn( "No dictionary was found for msgid \"${msgid}\" and domain \"${domain}\" and locale \"", $self->locale_unix, "\"." ) if( $self->_is_warnings_enabled( 'Text::PO' ) );
+        warn( "No entry was found for msgid \"${msgid}\" and domain \"${domain}\" and locale \"", $self->locale_unix, "\"." ) if( $self->_is_warnings_enabled( 'Text::PO' ) );
     }
-    return( Text::PO::String->new( $default => $locale ) );
+    return( Text::PO::String->new( $default => ( $default_locale || $locale ) ) );
 }
 
 sub domain
@@ -663,10 +704,10 @@ sub textdomain
     {
         $file = $path_mo;
         require Text::PO::MO;
-        my $mo = Text::PO::MO->new( $file, { domain => $dom, debug => $self->debug }) ||
+        my $mo = Text::PO::MO->new( file => $file, domain => $dom, debug => $self->debug ) ||
             return( $self->pass_error( Text::PO::MO->error ) );
         $po = $mo->as_object ||
-            return( $self->pass_error( $po->error ) );
+            return( $self->pass_error( $mo->error ) );
     }
     else
     {
@@ -833,11 +874,12 @@ Text::PO::Gettext - Object-oriented GNU Gettext-style implementation
 
     # Basic usage: one domain, one locale
     my $po = Text::PO::Gettext->new(
-        path       => '/home/joe/locale', # path to where the list of locales directories are
-        domain     => 'com.example.api',
-        locale     => 'fr_FR',            # optional, falls back to environment; _ or - does not matter
-        # use_json => 1,                  # if you use JSON exports from Text::PO
-        # category => 'LC_MESSAGES',      # optional, defaults to LC_MESSAGES
+        path           => '/home/joe/locale',  # path to where the list of locales directories are
+        domain         => 'com.example.api',
+        locale         => 'fr_FR',             # optional, falls back to environment; _ or - does not matter
+        default_locale => 'en-GB',
+        # use_json     => 1,                   # if you use JSON exports from Text::PO
+        # category     => 'LC_MESSAGES',       # optional, defaults to LC_MESSAGES
     ) || die( Text::PO::Gettext->error );
 
     # Simple lookup
@@ -846,7 +888,12 @@ Text::PO::Gettext - Object-oriented GNU Gettext-style implementation
     # Text::PO::String objects stringify to the translated text
     say $hello;          # "Bonjour le monde"
     say $hello->value;   # same
-    say $hello->locale;  # "fr_FR"
+    say $hello->locale;  # "fr-FR"
+
+    # A missing translation returns the source msgid with its source locale
+    my $source = $po->gettext( 'Source text without a French translation' );
+    say $source;          # "Source text without a French translation"
+    say $source->locale;  # "en-GB"
 
     # Plural form lookup
     my $n = 3;
@@ -916,7 +963,7 @@ Text::PO::Gettext - Object-oriented GNU Gettext-style implementation
 
 =head1 VERSION
 
-    v1.0.1
+    v1.0.2
 
 =head1 DESCRIPTION
 
@@ -999,6 +1046,8 @@ MO file (C<.mo>) as a fallback.
 
 =back
 
+The C<default_locale> option does not affect catalogue selection. It labels source text returned when the selected catalogue has no non-empty translation for a C<msgid>.
+
 Thus, you instantiate an object, passing the domain, the locale and the filesystem path where the locale data resides.
 
     my $po = Text::PO::Gettext->new(
@@ -1022,21 +1071,21 @@ Still, it is better to convert the original C<.po> files to json using the C<po.
 
 This api supports locale that use hyphens or underscore in them such as C<en-GB> or C<en_GB>. You can use either, it will be converted internally.
 
-All translated strings returned by this module are instances of L<Text::PO::String>. L<Text::PO::String> objects are tiny wrappers around the translated value. They:
+All strings returned by this module are instances of L<Text::PO::String>, whether they contain a catalogue translation or the source C<msgid>. L<Text::PO::String> objects are tiny wrappers around the returned value. They:
 
 =over 4
 
 =item *
 
-Stringify transparently to the translated text.
+Stringify transparently to the returned text, whether translated or the source C<msgid>.
 
 =item *
 
-Provide a C<locale> method returning the effective locale used for that lookup (for example C<en_GB> or C<fr_FR>).
+Provide a C<locale> method returning the effective locale used for that lookup (for example C<en-GB> or C<fr-FR>).
 
 =item *
 
-Provide a C<value> method returning the translated text as a plain scalar.
+Provide a C<value> method returning the text as a plain scalar.
 
 =back
 
@@ -1054,13 +1103,14 @@ You can safely treat C<Text::PO::String> objects as regular strings in most cont
 =head2 new
 
     my $po = Text::PO::Gettext->new(
-        domain   => 'com.example.api',
-        locale   => 'ja_JP',
-        path     => '/some/where/locale',
-        category => 'LC_MESSAGES',   # optional
-        use_json => 1,               # optional
-        plural   => [ $n, $expr ],   # optional
-        debug    => 1,               # optional
+        domain         => 'com.example.api',
+        locale         => 'ja_JP',
+        path           => '/some/where/locale',
+        category       => 'LC_MESSAGES',   # optional
+        default_locale => 'en-GB',         # optional, locale of source msgids
+        use_json       => 1,               # optional
+        plural         => [ $n, $expr ],   # optional
+        debug          => 1,               # optional
     );
 
 Creates a new C<Text::PO::Gettext> object.
@@ -1092,9 +1142,23 @@ The portable object domain, such as C<com.example.api>
 
 This typically corresponds to the base filename of your PO/MO/JSON files.
 
+=item * C<default_locale>
+
+This is optional and defaults to C<$Text::PO::Gettext::DEFAULT_LOCALE>, initially C<en-GB>.
+
+It identifies the locale of source text returned when the selected catalogue has no entry for a C<msgid>, or when its C<msgstr> is empty. The lookup returns the source text and attaches C<default_locale> to the returned L<Text::PO::String>. For plural lookups, this setting identifies the locale of whichever source form is returned.
+
+This option does not load or consult another catalogue. Set it to C<undef> to attach the requested catalogue locale to source text instead.
+
+Locale values may use either a hyphen or an underscore, such as C<en-GB> or C<en_GB>.
+
+=item * C<debug>
+
+This is optional. It sets the debugging level inherited from L<Module::Generic>.
+
 =item * C<locale>
 
-This is required.
+This is required unless a locale is available from the C<LANG> or C<LANGUAGE> environment variable.
 
 The locale, such as C<ja_JP>, or C<en>, or it could even contain a hyphen instead of an underscore, such as C<en-GB>. Internally, though, this will be converted to underscore.
 
@@ -1123,7 +1187,7 @@ This is particularly useful when working with the JavaScript companion library p
 
 =back
 
-The constructor does not immediately load the catalogue; data is pulled in when you first call L</textdomain> or any of the lookup methods, which internally ensure the domain has been loaded.
+The constructor loads the catalogue for the selected C<locale>. Lookup methods use this in-memory catalogue.
 
 Returns the newly created L<Text::PO::Gettext> object or upon error, it sets an L<error object|Module::Generic::Exception>, and returns C<undef> in scalar context, or an empty list in list context.
 
@@ -1173,6 +1237,30 @@ Return the current globally used locale. This is the value found in environment 
 
 and thus, this is different from the C<locale> set in the Gettext class object using </setLocale> or upon class object instantiation.
 
+=head2 default_locale
+
+    my $locale = $po->default_locale;
+    $po->default_locale( 'en-GB' );
+    $po->default_locale( undef );
+
+Gets or sets the locale associated with source text returned when a catalogue does not provide a translated value.
+
+When the requested catalogue contains a non-empty translation, the returned C<Text::PO::String> carries the locale of that catalogue. When the translation is missing or empty, the returned source text carries C<default_locale>. For plural lookups, C<default_locale> describes the source form returned by the lookup.
+
+The constructor parameter C<default_locale> defaults to the package variable C<$Text::PO::Gettext::DEFAULT_LOCALE>, initially C<en-GB>. This property sets the locale metadata for source text; it does not load or consult another catalogue.
+
+Set C<default_locale> to C<undef> to use the requested catalogue locale as the locale metadata when returning source text.
+
+    my $po = Text::PO::Gettext->new(
+        domain         => 'com.example.api',
+        locale         => 'fr-FR',
+        default_locale => 'en-GB',
+        path           => '/some/where/locale',
+    );
+
+    my $text = $po->gettext( 'Untranslated source text' );
+    $response->header( 'Content-Language' => $text->locale );
+
 =head2 dgettext
 
 This is like L</gettext>, but takes a specific domain and a message ID and returns the equivalent localised string if any, otherwise the original message id.
@@ -1186,17 +1274,15 @@ This is like L</gettext>, but takes a specific domain and a message ID and retur
 Same as L</ngettext>, but takes also a domain as first argument. For example:
 
     $po->ngettext( 'com.example.auth', '%d comment awaiting moderation', '%d comments awaiting moderation', 12 );
-    # Assuming the locale is ru_RU, this would return:
+    # Assuming the locale is ru-RU, this would return:
     # %d комментариев ожидают проверки
 
 Note that as of version C<v0.5.0>, this returns a C<Text::PO::String>, which is lightweight and stringifies automatically. It provides the benefit of tagging the string with the locale attached to it.
 
-Thus, in the example above, the resulting C<Text::PO::String> would have its method C<locale> value set to C<ru_RU>, and you could do:
+Thus, in the example above, the resulting C<Text::PO::String> would have its method C<locale> value set to C<ru-RU>, and you could do:
 
     my $localised = $po->ngettext( 'com.example.auth', '%d comment awaiting moderation', '%d comments awaiting moderation', 12 );
     say "Locale for this string is: ", $localised->locale;
-
-If no locale string was found, C<locale> would be undefined.
 
 =head2 domain
 
@@ -1524,16 +1610,21 @@ Provided with a C<msgid> represented by a string, and this return a localised ve
     $po->gettext( "Hello" );
     # With locale of fr_FR, this would return "Bonjour"
 
-See the global function L</_> for more information.
-
 Note that as of version C<v0.5.0> of L<Text::PO>, this returns a C<Text::PO::String>, which is lightweight and stringifies automatically. It provides the benefit of tagging the string with the locale attached to it.
 
-Thus, in the example above, the resulting C<Text::PO::String> would have its method C<locale> value set to C<fr_FR>, and you could do:
+Thus, in the example above, the resulting C<Text::PO::String> would have its method C<locale> value set to C<fr-FR>, and you could do:
 
     my $localised = $po->gettext( "Hello" );
     say "Locale for this string is: ", $localised->locale;
 
-If no locale string was found, C<locale> would be undefined.
+If the selected catalogue does not contain a translated value, C<Text::PO::Gettext> returns the source C<msgid>. The C<default_locale> constructor parameter identifies the locale of this source text and defaults to C<$Text::PO::Gettext::DEFAULT_LOCALE>, which is C<en-GB>. Set C<default_locale> to C<undef> to tag the source C<msgid> with the requested locale. This setting does not load or consult another catalogue. Because the locale is attached to the returned C<Text::PO::String>, an HTTP API can use it as the language metadata for that specific string.
+
+    my $po = Text::PO::Gettext->new(
+        domain         => 'com.example.api',
+        locale         => 'fr-FR',
+        default_locale => 'en-GB',
+        path           => '/some/where/locale',
+    );
 
 =head2 gettextf
 
@@ -1608,7 +1699,7 @@ This perform plural-aware lookup.
 Takes an original string (a.k.a message id), the plural version of that string, and an unsigned integer representing the applicable count, and this selects the appropriate translation according to the plural rules for the current locale/domain. For example:
 
     $po->ngettext( '%d comment awaiting moderation', '%d comments awaiting moderation', 12 );
-    # Assuming the locale is ru_RU, this would return:
+    # Assuming the locale is ru-RU, this would return:
     # %d комментариев ожидают проверки
 
 As with L</gettext>, the result is a C<Text::PO::String> which you can print directly or pass to C<sprintf>:

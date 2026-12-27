@@ -21,12 +21,10 @@ This module generates a [SBOM::CycloneDX::Component](https://metacpan.org/pod/SB
 
 # RECENT CHANGES
 
-Changes for version v0.4.3 (2026-12-24)
+Changes for version v0.4.4 (2026-12-26)
 
 - Bug Fixes
-    - Normalised Perl versions and updated old git repositories/issue trackers.
-    - Fixed handling of some core/dual-life modules on older Perls.
-    - Added explicit requirement for LWP::Protocol::https.
+    - Specified a minimum version of URI::PackageURL.
 
 See the `Changes` file for more details.
 
@@ -49,7 +47,7 @@ This module lists the following modules as runtime dependencies:
 - [Scalar::Util](https://metacpan.org/pod/Scalar%3A%3AUtil)
 - [Types::Common](https://metacpan.org/pod/Types%3A%3ACommon)
 - [URI](https://metacpan.org/pod/URI)
-- [URI::PackageURL](https://metacpan.org/pod/URI%3A%3APackageURL)
+- [URI::PackageURL](https://metacpan.org/pod/URI%3A%3APackageURL) version 2.24 or later
 - [URI::Template](https://metacpan.org/pod/URI%3A%3ATemplate)
 - [experimental](https://metacpan.org/pod/experimental)
 - [namespace::clean](https://metacpan.org/pod/namespace%3A%3Aclean)

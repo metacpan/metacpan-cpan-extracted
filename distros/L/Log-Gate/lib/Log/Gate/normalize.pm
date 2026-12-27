@@ -51,27 +51,27 @@ less to a path than a rule does to it answers a error where the rule sees a
 hit, so name only what the server does.
 
     - url :: Percent decoding, done again while it changes things, three
-          times at the most... C<%2577> is C<%77> once and C<w> twice.
+          times at the most... `%2577` is `%77` once and `w` twice.
 
-    - overlong :: The overlong UTF-8 forms of a ASCII byte, as C<%c0%af> for
-          C</>, and IIS's C<%u002f> form, made the byte they stand for.
+    - overlong :: The overlong UTF-8 forms of a ASCII byte, as `%c0%af` for
+          `/`, and IIS's `%u002f` form, made the byte they stand for.
 
     - nul :: Everything from a NUL on cut off, as a backend that reads a
           path as a C string does.
 
-    - backslash :: Each C<\> made a C</>, as IIS takes it.
+    - backslash :: Each `\` made a `/`, as IIS takes it.
 
-    - params :: The C<;name=value> parameters of each segment cut off, as
-          Tomcat's C</admin;x=1/> is C</admin/>. Ahead of C<slashes>, as a
+    - params :: The `;name=value` parameters of each segment cut off, as
+          Tomcat's `/admin;x=1/` is `/admin/`. Ahead of `slashes`, as a
           segment that is nothing but parameters leaves a run of them.
 
-    - slashes :: Each run of C</> made one.
+    - slashes :: Each run of `/` made one.
 
-    - dot_segment / dot_segment_below :: Never both. The C<.> and C<..>
-          segments resolved. C<dot_segment> does it as a server does, a C<..>
-          that would climb above C</> being dropped, so C</../../etc/passwd>
-          is C</etc/passwd>. C<dot_segment_below> keeps such a C<..>, so it
-          is C</../../etc/passwd> still and a rule can see it tried to.
+    - dot_segment / dot_segment_below :: Never both. The `.` and `..`
+          segments resolved. `dot_segment` does it as a server does, a `..`
+          that would climb above `/` being dropped, so `/../../etc/passwd`
+          is `/etc/passwd`. `dot_segment_below` keeps such a `..`, so it
+          is `/../../etc/passwd` still and a rule can see it tried to.
 
     - lower :: Lower case, for a server that does not tell the cases apart.
 

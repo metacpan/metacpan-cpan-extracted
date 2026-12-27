@@ -1,5 +1,22 @@
 Revision history for Perl extension App-Greple-xlate
 
+2.04 2026-12-27T02:51:14Z
+
+    - Default xlate and XLATE.mk to terra (gpt-6.1-terra). This uses
+      a new cache. Use -e gpt5 or XLATE_ENGINE=gpt5 to keep the old one.
+
+    - Update the gpt6 engine to gpt-6.3-astra. Existing gpt6 caches
+      are reused. Register the new model in llm if needed.
+
+    - LLM engines check the marker tags of each element, and translate
+      an element again once when a tag is lost or changed, instead of
+      stopping at once.  This may make an additional API call.
+
+    - Join lines of Korean text with a space.
+
+    - Add a skill for coding agents, share/skills/xlate, to translate
+      documents and to revise the source through its translation.
+
 2.03 2026-10-27T02:28:17Z
 
     - Add the gpt6 engine for GPT-6 Astra (via the llm command), sharing

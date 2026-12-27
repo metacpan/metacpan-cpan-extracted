@@ -3,7 +3,7 @@ package App::perlc;
 use strict;
 use warnings;
 
-our $VERSION = '0.060';
+our $VERSION = '0.061';
 
 use Carp qw(confess);
 use Config qw(%Config);
@@ -20,7 +20,9 @@ use App::perlc::LibEntry;
 use App::perlc::LibPath;
 use App::perlc::OO;
 use App::perlc::Path qw(path);
-use App::perlc::Perlcrc;
+use App::perlc::Perlcrc qw(
+    dir_contains_perlcrc
+);
 use App::perlc::Plugin;
 use App::perlc::PluginBuild;
 use App::perlc::RelativeFile;
@@ -138,9 +140,7 @@ sub build_script {
 
         ( my $script = $0 ) =~ s{.*/}{};
 
-        # perlc config's own help, once the first parse has said it is config
-        my $is_config    = $self->cli_initial && defined $self->cli_initial->config_action;
-        my $help_command = $is_config ? "$script config --help" : "$script --help";
+        my $help_command = App::perlc::CLI->is_config_argv( $self->argv ) ? "$script config --help" : "$script --help";
 
         print STDERR "$usage_error\n\nRun $help_command for usage.\n";
         exit 2;
@@ -341,7 +341,7 @@ sub purge_old_generated_perlc_scripts {
 sub process_configuration {
     my $self = shift;
 
-    # Lenient, as custom options not yet known: enough for the lib dir and --help
+    # First pass, as custom options not yet known: enough for the lib dir and --help
     my $cli_initial = App::perlc::CLI->new_from_argv( argv => $self->argv );
     $self->cli_initial($cli_initial);
 
@@ -367,12 +367,12 @@ sub process_configuration {
         $cli_initial->print_help( perlcrc => $perlcrc );
     }
 
-    # Before the strict parse, which would report a mistyped option's value instead
+    # Before the second pass, which would report a mistyped option's value instead
     $perlcrc->validate_config_words;
 
-    # Strict, with the custom options: any other argument a usage error
-    my $strict_cli_initial = App::perlc::CLI->new_from_argv( argv => $self->argv, perlcrc => $perlcrc );
-    $self->cli_initial($strict_cli_initial);
+    # Second pass, with the custom options: any other argument a usage error
+    my $second_pass_cli_initial = App::perlc::CLI->new_from_argv( argv => $self->argv, perlcrc => $perlcrc );
+    $self->cli_initial($second_pass_cli_initial);
 
     $perlcrc->validate_config_command;
     $perlcrc->process_config_list_and_delete;
@@ -398,14 +398,10 @@ sub process_configuration {
 sub find_lib_dir {
     my $self = shift;
 
-    if ( my $lib_dir = $self->cli_initial->lib_dir ) {
-        my $lib_path = path($lib_dir);
+    if ( defined( my $lib_dir = $self->cli_initial->lib_dir ) ) {
+        _validate_lib_option($lib_dir);
 
-        if ( !$lib_path->exists ) {
-            App::perlc::UsageError->throw("The --lib $lib_path does not exist");
-        }
-
-        $self->lib_path($lib_path);
+        $self->lib_path( path($lib_dir) );
 
         return 1;
     }
@@ -419,22 +415,22 @@ sub find_lib_dir {
     if ( @cwd_lib_dirs > 1 ) {    ## no critic (ProhibitCascadingIfElse)
         my $cwd_lib_dir_list = join '', map {"    $_\n"} @cwd_lib_dirs;
 
-        if ($cwd_git_root) {
+        # All have a .perlcrc, or none
+        if ( dir_contains_perlcrc( $cwd_lib_dirs[0] ) ) {
+            $error_finding_lib_dir
+                = "Found several lib directories with a .perlcrc from the cwd:\n" . $cwd_lib_dir_list . 'Choose one with --lib';
+        } else {
             $error_finding_lib_dir
                 = "No lib directory holds most of the modules in the git repository at $cwd_git_root:\n"
                 . $cwd_lib_dir_list
                 . 'Choose one with --lib, and save it with perlc config add';
-        } else {
-            $error_finding_lib_dir
-                = "Found several lib directories with a .perlcrc from the cwd:\n" . $cwd_lib_dir_list . 'Choose one with --lib';
         }
 
     } elsif ( @cwd_lib_dirs == 1 ) {
         my $lib_path = $cwd_lib_dirs[0];
 
         # Found from git's modules, not yet saved in .perlcrc
-        my $perlcrc    = App::perlc::Perlcrc->new( dir => $lib_path );
-        my $is_unsaved = $cwd_git_root && !$perlcrc->path->exists && !$self->cli_initial->is_config_action('add');
+        my $is_unsaved = $cwd_git_root && !dir_contains_perlcrc($lib_path) && !$self->cli_initial->is_config_action('add');
 
         # Copies in @INC sharing a namespace: may load in place of modules missing here
         my $is_in_inc = any { -d && path($_)->realpath eq $lib_path->realpath } grep { !ref } @INC;
@@ -493,8 +489,25 @@ sub find_lib_dir {
     App::perlc::UsageError->throw($error_finding_lib_dir);
 }
 
+sub _validate_lib_option {
+    my $lib_dir = shift;
+
+    my $lib_path = path($lib_dir);
+
+    if ( !$lib_path->exists ) {
+        App::perlc::UsageError->throw("The --lib $lib_path does not exist");
+    }
+
+    if ( !$lib_path->is_dir ) {
+        App::perlc::UsageError->throw("The --lib $lib_path is not a directory");
+    }
+
+    return;
+}
+
 # Walk up from $dir (default cwd): lib dirs are subdirs with .perlcrc, sorted; else at
-# a .git, never passed, the git root if it has a .perlcrc, or lib dirs from its modules.
+# a .git, never passed, the git root if it has a .perlcrc, or lib dirs from its modules:
+# those with a .perlcrc, at any depth, else the one holding most modules, else all.
 # Returns git root if lib dirs are from its modules, else undef; then lib dirs.
 # Never another user's, as a .perlcrc can run commands: goes by the owner of $dir, not
 # the user running perlc, who may be checking what root or a deploy user owns (#634).
@@ -517,9 +530,8 @@ sub search_cwd {
     while (1) {
         # Unreadable dir, as / under Termux, holds no lib dir: walk on (#475)
         my @children = eval { $dir->children };
-        my @perlcrcs = grep { $_->path->exists } map { App::perlc::Perlcrc->new( dir => $_ ) } @children;
 
-        if ( @found_lib_dirs = sort map { $_->dir } @perlcrcs ) {
+        if ( @found_lib_dirs = sort grep { dir_contains_perlcrc($_) } @children ) {
             last;
         }
 
@@ -531,12 +543,21 @@ sub search_cwd {
 
         if ( $is_git_root || $is_home_dir || $dir->parent->owner != $owner ) {
             # Its parent isn't searched, so it may itself be the lib dir
-            if ( App::perlc::Perlcrc->new( dir => $dir )->path->exists ) {
+            if ( dir_contains_perlcrc($dir) ) {
                 @found_lib_dirs = $dir;
 
             } elsif ($is_git_root) {
-                $cwd_git_root   = $dir;
-                @found_lib_dirs = App::perlc::Git->new( root => $dir )->lib_dirs;
+                $cwd_git_root = $dir;
+
+                my $git            = App::perlc::Git->new( root => $dir );
+                my @lib_dirs       = $git->lib_dirs_of_tracked_modules;
+                my @saved_lib_dirs = grep { dir_contains_perlcrc($_) } @lib_dirs;
+                my $main_lib_dir   = $git->lib_dir_of_most_tracked_modules;
+
+                @found_lib_dirs
+                    = @saved_lib_dirs ? @saved_lib_dirs
+                    : $main_lib_dir   ? $main_lib_dir
+                    :                   @lib_dirs;
             }
 
             last;

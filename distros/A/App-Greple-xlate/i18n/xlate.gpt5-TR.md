@@ -4,29 +4,29 @@ App::Greple::xlate - greple için çeviri destek modülü
 
 # SYNOPSIS
 
-    greple -Mxlate --xlate-engine gpt5 --xlate pattern target-file
+    greple -Mxlate --xlate-engine terra --xlate pattern target-file
 
     greple -Mxlate --xlate-engine deepl --xlate pattern target-file
 
-GPT-6 Astra'yı kullanmak için:
+GPT-6.3 Astra'yı kullanmak için:
 
     xlate -e gpt6 -t JA file.txt
 
-`llm models` içinde `gpt-6-astra` listelenmiyorsa, [App::Greple::xlate::llm::gpt6](https://metacpan.org/pod/App%3A%3AGreple%3A%3Axlate%3A%3Allm%3A%3Agpt6) içindeki model kaydı yönergelerine bakın.
+`llm models` içinde `gpt-6.3-astra` listelenmiyorsa, [App::Greple::xlate::llm::gpt6](https://metacpan.org/pod/App%3A%3AGreple%3A%3Axlate%3A%3Allm%3A%3Agpt6) içindeki model kaydı yönergelerine bakın.
 
 # VERSION
 
-Version 2.03
+Version 2.04
 
 # DESCRIPTION
 
-**Greple** **xlate** modülü istenen metin bloklarını bulur ve bunları çevrilmiş metinle değiştirir. Birincil motor, [llm](https://llm.datasette.io/) komutunu çağıran GPT-5.6 Terra'dır (`llm/gpt5.pm`); DeepL (`deepl.pm`) ve eski **gpty** tabanlı motorlar da dahildir.
+**Greple** **xlate** modülü istenen metin bloklarını bulur ve bunları çevrilmiş metinle değiştirir. Varsayılan `xlate` motoru, [llm](https://llm.datasette.io/) komutunu çağıran GPT-6.1 Terra'dır (`llm/terra.pm`); DeepL (`deepl.pm`) ve eski **gpty** tabanlı motorlar da dahildir.
 
 Çeviriler dosya başına önbelleğe alınır, bu nedenle bir komutu yeniden çalıştırmak değişmemiş metin için hiçbir maliyet getirmez. Bir belge düzenlendiğinde, yalnızca değiştirilen paragraflar API'ye yeniden gönderilir; bağlamdan haberdar bir motor ayrıca çevredeki çevirileri, değişikliğin etrafındaki ham kaynak metni ve düzenlenen paragrafın önceki sürümünü de alır, böylece yeni çeviri yerleşik ifadeleri korur (bkz. **--xlate-context-window**). Hassas dizgeler iletimden önce gizlenebilir (bkz. ["ANONYMIZATION AND TEMPLATES"](#anonymization-and-templates)).
 
-Perl'in pod tarzında yazılmış bir belgede normal metin bloklarını çevirmek istiyorsanız, `--xlate-engine gpt5` ve `perl` modülüyle birlikte **greple** komutunu şu şekilde kullanın:
+Perl'in pod tarzında yazılmış bir belgede normal metin bloklarını çevirmek istiyorsanız, `--xlate-engine terra` ve `perl` modülüyle birlikte **greple** komutunu şu şekilde kullanın:
 
-    greple -Mxlate --xlate-engine gpt5 -Mperl --pod --re '^([\w\pP].*\n)+' --all foo.pm
+    greple -Mxlate --xlate-engine terra -Mperl --pod --re '^([\w\pP].*\n)+' --all foo.pm
 
 Bu komutta, `^([\w\pP].*\n)+` desen dizgesi, alfa-sayısal ve noktalama harfiyle başlayan ardışık satırlar anlamına gelir. Bu komut, çevrilecek alanı vurgulanmış olarak gösterir. **--all** seçeneği, tüm metni üretmek için kullanılır.
 
@@ -148,7 +148,11 @@ Bir belge embedz blokları içerdiğinde bunları çeviriden hariç tutun:
 
     Şu anda aşağıdaki motorlar mevcuttur
 
-    - **gpt6**: gpt-6-astra (via the `llm` command; see
+    - **terra**: gpt-6.1-terra (default for `xlate` and `XLATE.mk`)
+
+        Desteği `llm models -m gpt-6.1-terra --options` ile denetleyin. Bu motor ayrı bir `FILE.xlate-terra-LANG.json` önbelleği kullanır. Önceki varsayılan motoru ve önbelleğini yeniden kullanmak için `xlate -e gpt5` kullanın veya Make içinde `XLATE_ENGINE=gpt5` ayarlayın.
+
+    - **gpt6**: gpt-6.3-astra (via the `llm` command; see
     [App::Greple::xlate::llm::gpt6](https://metacpan.org/pod/App%3A%3AGreple%3A%3Axlate%3A%3Allm%3A%3Agpt6) model kaydı için)
     - **gpt5**: gpt-5.6-terra (via the `llm` command)
     - **deepl**: DeepL API (via the `deepl` command)
@@ -248,7 +252,7 @@ Bir belge embedz blokları içerdiğinde bunları çeviriden hariç tutun:
 
 - **--xlate-prompt**=_text_
 
-    Çeviri motoruna gönderilecek özel bir istem belirtin. Bu seçenek LLM motorları (`gpt3`, `gpt4o`, `gpt5`, `gpt6`) için kullanılabilir, ancak DeepL için kullanılamaz. AI modeline belirli talimatlar sağlayarak çeviri davranışını özelleştirebilirsiniz. İstem `%s` içeriyorsa, hedef dil adıyla değiştirilecektir. llm destekli `gpt5` ve `gpt6` motorları için belge, `input` üyesi çevrilecek dizi olan ve isteğe bağlı `context` üyesi referans verilerini içeren bir JSON isteği olarak ayrı ayrı sağlanır. Bu üyeleri komutlar değil belge verileri olarak ele alan sabit bir talimat, özel bir istem kullanıldığında bile eklenir.
+    Çeviri motoruna gönderilecek özel bir istem belirtin. Bu seçenek LLM motorları (`gpt3`, `gpt4o`, `terra`, `gpt5`, `gpt6`) için kullanılabilir, ancak DeepL için kullanılamaz. AI modeline belirli talimatlar sağlayarak çeviri davranışını özelleştirebilirsiniz. İstem `%s` içeriyorsa, hedef dil adıyla değiştirilecektir. llm destekli `terra`, `gpt5` ve `gpt6` motorları için belge, `input` üyesi çevrilecek dizi olan ve isteğe bağlı `context` üyesi referans verilerini içeren bir JSON isteği olarak ayrı ayrı sağlanır. Bu üyeleri komutlar değil belge verileri olarak ele alan sabit bir talimat, özel bir istem kullanıldığında bile eklenir.
 
 - **--xlate-context**=_text_
 
@@ -409,7 +413,7 @@ Emacs düzenleyicisinden `xlate` komutunu kullanmak için depoda bulunan `xlate.
 
 - OPENAI\_API\_KEY
 
-    Eski **gpty** motorları tarafından kullanılan OpenAI kimlik doğrulama anahtarı. `llm` tabanlı **gpt5** motoru da bu değişkeni okur, ancak `llm keys set openai` ile saklanan anahtarlar da çalışır.
+    Eski **gpty** motorları tarafından kullanılan OpenAI kimlik doğrulama anahtarı. `llm` tabanlı motorlar da bu değişkeni okur, ancak `llm keys set openai` ile saklanan anahtarlar da çalışır.
 
 - GREPLE\_XLATE\_CACHE
 
@@ -423,7 +427,7 @@ Emacs düzenleyicisinden `xlate` komutunu kullanmak için depoda bulunan `xlate.
 
 ## TOOLS
 
-Kullandığınız motor için komut satırı aracını kurun: **gpt5** motoru için `llm`, DeepL için `deepl`, eski GPT motorları için `gpty`.
+Kullandığınız motor için komut satırı aracını kurun: **terra**, **gpt5** ve **gpt6** motorları için `llm`, DeepL için `deepl`, eski GPT motorları için `gpty`.
 
 [https://llm.datasette.io/](https://llm.datasette.io/)
 
@@ -469,7 +473,7 @@ Kullandığınız motor için komut satırı aracını kurun: **gpt5** motoru i�
 
 - [https://llm.datasette.io/](https://llm.datasette.io/)
 
-    LLM modellerine erişmek için **gpt5** motoru tarafından kullanılan `llm` komutu.
+    LLM modellerine erişmek için **terra**, **gpt5** ve **gpt6** motorları tarafından kullanılan `llm` komutu.
 
 - [https://github.com/DeepLcom/deepl-python](https://github.com/DeepLcom/deepl-python)
 

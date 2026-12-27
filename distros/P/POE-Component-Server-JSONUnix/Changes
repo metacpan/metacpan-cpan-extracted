@@ -1,5 +1,11 @@
 Revision history for POE-Component-Server-JSONUnix
 
+0.3.0   2026-12-26/19:15
+        - Add call_many to Client and BlockingClient, for sending the one
+          request to a number of servers at once.
+        - BlockingClient timeouts are no longer up to a second short when a
+          response comes in more than one piece.
+
 0.2.1   2026-08-08/15:30
         - Fix peer cred support on Linux.
 

@@ -6,29 +6,29 @@ App::Greple::xlate - greple 用の翻訳サポートモジュール
 
 =head1 SYNOPSIS
 
-    greple -Mxlate --xlate-engine gpt5 --xlate pattern target-file
+    greple -Mxlate --xlate-engine terra --xlate pattern target-file
 
     greple -Mxlate --xlate-engine deepl --xlate pattern target-file
 
-GPT-6 Astra を使用するには：
+GPT-6.3 Astra を使用するには：
 
     xlate -e gpt6 -t JA file.txt
 
-もし  に  が記載されていないC<llm models>場合はC<gpt-6-astra>、モデル登録の手順については  を参照してくださいL<App::Greple::xlate::llm::gpt6>（
+に がC<llm models>リストされていない場合はC<gpt-6.3-astra>、のモデル登録手順を参照してくださいL<App::Greple::xlate::llm::gpt6>。
 
 =head1 VERSION
 
-Version 2.03
+Version 2.04
 
 =head1 DESCRIPTION
 
-B<Greple> B<xlate> モジュールを使用して、対象のテキストブロックを検索し、翻訳文に置き換えてください。 メインのエンジンは GPT-5.6 Terra (F<llm/gpt5.pm>) で、L<llm|https://llm.datasette.io/> コマンドを呼び出します。DeepL (F<deepl.pm>) や、従来の B<gpty> ベースのエンジンも含まれています。
+B<Greple>モジュールB<xlate>は目的のテキストブロックを検索し、翻訳されたテキストに置き換えます。デフォルトのエンジC<xlate>ンは GPT-6.1 Terra (F<llm/terra.pm>) で、これはコマンドL<llm|https://llm.datasette.io/>を呼び出します。DeepL (F<deepl.pm>) やレガシーな -B<gpty>ベースのエンジンも含まれています。
 
 翻訳結果はファイルごとにキャッシュされるため、変更のないテキストに対してコマンドを再実行してもコストはかかりません。 ドキュメントが編集された場合、変更された段落のみが再度APIに送信されます。また、コンテキスト認識型エンジンには、周囲の翻訳、変更箇所の前後の原文、および編集された段落の以前のバージョンも送信されるため、新しい翻訳でも従来の表現が維持されます（B<--xlate-context-window>を参照）。 機密性の高い文字列は、送信前に非表示にすることができます（L</ANONYMIZATION AND TEMPLATES>を参照）。
 
-Perlのpodスタイルで記述されたドキュメント内の通常のテキストブロックを翻訳したい場合は、B<greple>コマンドをC<--xlate-engine gpt5>およびC<perl>モジュールと組み合わせて、次のように使用します：
+Perlのpodスタイルで書かれたドキュメント内の通常のテキストブロックを翻訳したい場合は、次のように `B<greple>` コマンドと `C<--xlate-engine terra>` および `C<perl>` モジュールを使用してください：
 
-    greple -Mxlate --xlate-engine gpt5 -Mperl --pod --re '^([\w\pP].*\n)+' --all foo.pm
+    greple -Mxlate --xlate-engine terra -Mperl --pod --re '^([\w\pP].*\n)+' --all foo.pm
 
 このコマンドのパターン文字列C<^([ \wpP].*n)+> は、英数字と句読点で始まる連続した行を意味します。このコマンドは、翻訳される領域が強調表示されます。オプションB<--all>はテキスト全体を翻訳するのに使われます。
 
@@ -166,7 +166,11 @@ B<--xlate-fold> オプションを指定すると、変換されたテキスト�
 
 =over 2
 
-=item * B<gpt6>: gpt-6-astra (via the C<llm> command; see
+=item * B<terra>: gpt-6.1-terra (default for C<xlate> and F<XLATE.mk>)
+
+対応状況については `` で確認してくださいC<llm models -m gpt-6.1-terra --options>。このエンジンは独立した `F<FILE.xlate-terra-LANG.json>` キャッシュを使用します。以前のデフォルトエンジンとそのキャッシュを再利用するには、`` を使用するかC<xlate -e gpt5>、MakeC<XLATE_ENGINE=gpt5>で `` を設定してください。
+
+=item * B<gpt6>: gpt-6.3-astra (via the C<llm> command; see
 L<App::Greple::xlate::llm::gpt6>モデル登録について）
 
 =item * B<gpt5>: gpt-5.6-terra (via the C<llm> command)
@@ -278,7 +282,7 @@ APIに一度に送信するテキストの最大行数を指定します。
 
 =item B<--xlate-prompt>=I<text>
 
-翻訳エンジンに送信するカスタムプロンプトを指定してください。このオプションは LLM エンジン（C<gpt3>, C<gpt4o>, C<gpt5>, C<gpt6>）で利用可能ですが、DeepL では利用できません。AI モデルに具体的な指示を与えることで、翻訳の挙動をカスタマイズできます。プロンプトに が含まれている場合C<%s>、それは対象言語名に置き換えられます。 LLM ベースの  およびC<gpt5>  エンジンC<gpt6>では、ドキュメントは JSON リクエストとして別途提供されます。このリクエストの  メンバーC<input>は翻訳対象の配列であり、オプションの  メンバーC<context>には参照データが含まれます。カスタムプロンプトを使用する場合でも、これらのメンバーをコマンドではなくドキュメントデータとして扱う固定の指示が末尾に追加されます。
+翻訳エンジンに送信するカスタムプロンプトを指定します。このオプションは LLM エンジン（C<gpt3>, C<gpt4o>, C<terra>, C<gpt5>, C<gpt6>）で利用可能ですが、DeepL では利用できません。AI モデルに具体的な指示を与えることで、翻訳の挙動をカスタマイズできます。プロンプトに が含まれている場合C<%s>、それは対象言語名に置き換えられます。 llm-backedC<terra>、およびC<gpt5>  と C<gpt6> エンジンでは、ドキュメントはJSONリクエストとして別途渡されます。このリクエストの C<input> メンバーは翻訳対象の配列であり、オプションの C<context> メンバーには参照データが含まれます。カスタムプロンプトを使用する場合でも、これらのメンバーをコマンドではなくドキュメントデータとして扱う固定の指示が末尾に追加されます。
 
 =item B<--xlate-context>=I<text>
 
@@ -452,7 +456,7 @@ DeepLサービスの認証キーを設定します。
 
 =item OPENAI_API_KEY
 
-レガシーなB<gpty>エンジンで使用されるOpenAI認証キー。 C<llm>ベースのB<gpt5>エンジンもこの変数を読み取りますが、C<llm keys set openai>で保存されたキーも機能します。
+レガシーエンジンB<gpty>で使用されるOpenAI認証キー。-C<llm>ベースのエンジンもこの変数を読み取りますが、で保存されたキーC<llm keys set openai>も機能します。
 
 =item GREPLE_XLATE_CACHE
 
@@ -468,7 +472,7 @@ DeepLサービスの認証キーを設定します。
 
 =head2 TOOLS
 
-使用しているエンジン用のコマンドラインツールをインストールします：C<llm>（B<gpt5>エンジン用）、C<deepl>（DeepL用）、C<gpty>（レガシーGPTエンジン用）。
+使用するエンジンに対応したコマンドラインツールをインストールしてください： C<llm> 、 B<gpt5> 、 B<gpt6> エンジン用には ``B<terra>, DeepL用C<deepl>には ``, レガシーGPTエンジン用C<gpty>には ``。
 
 L<https://llm.datasette.io/>
 
@@ -520,7 +524,7 @@ C<getoptlong.sh> ライブラリは C<xlate> スクリプトと L<App::dozo> の
 
 =item * L<https://llm.datasette.io/>
 
-B<gpt5>エンジンがLLMモデルにアクセスするために使用するC<llm>コマンド。
+B<terra>、 B<gpt5> 、 B<gpt6> エンジンがLLMモデルにアクセスするために使用する `C<llm>` コマンド。
 
 =item * L<https://github.com/DeepLcom/deepl-python>
 

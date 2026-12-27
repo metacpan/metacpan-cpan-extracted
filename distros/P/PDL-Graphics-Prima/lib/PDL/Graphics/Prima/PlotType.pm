@@ -75,6 +75,8 @@ as documented.
  # Specify different line widths for each column in the histogram:
  ppair::Histogram(lineWidths => $the_widths)
 
+=head1 FUNCTIONS
+
 =cut
 
 ###############################################################################
@@ -103,22 +105,22 @@ of data or lines, or perhaps shaded
 areas. If you think of your data as a function of a single variable, like a
 time series, you will likely use these plot types to visualize your data.
 
-=over
-
 =cut
 
 ###################################################
 # PDL::Graphics::Prima::PlotType::Pair::Lines #
 ###################################################
 
-=item ppair::Lines
+=head2 ppair::Lines
 
 =for ref
 
+Draws the x/y data as lines, connecting each pair of points with a line
+segment.
+
  ppair::Lines( [thread_like => STRING,] options )
 
-Draws the x/y data as lines, connecting each pair of points with a line
-segment. The behavior of the line drawing depends on what kind of threading
+The behavior of the line drawing depends on what kind of threading
 you want. You can specify that the threading behave like lines:
 
  ppair::Lines(thread_like => 'lines', ...)
@@ -240,14 +242,16 @@ sub draw {
 # PDL::Graphics::Prima::PlotType::Pair::TrendLines #
 ####################################################
 
-=item ppair::TrendLines
+=head2 ppair::TrendLines
 
 =for ref
+
+Draws linear fits to the x/y data as lines.
 
  ppair::TrendLines( [thread_like => STRING,] [weights => PDL,]
                  [along_dim => INTEGER,] options )
 
-Draws linear fits to the x/y data as lines. This is a descendent of
+This is a descendent of
 C<ppair::Lines>, so you can specify the style of threading you want employed.
 You can also specify the weights that you want used for your fitting. The
 default is equal weights.
@@ -316,13 +320,15 @@ sub get_data {
 # working here - get rid of the class-specific padding; if anything, such
 # padding should be part of the general class, not this specific one
 
-=item ppair::Spikes
+=head2 ppair::Spikes
 
 =for ref
 
+Draws x/y data as a collection of vertical or horizontal lines.
+
  ppair::Spikes( [x_baseline | y_baseline => PDL], options )
 
-Draws x/y data as a collection of vertical or horizontal lines. In the default
+In the default
 behavior, for each (x, y) data point, it draws a line from (x, 0) to (x, y). You
 can change the baseline by specifying either the C<y_baseline> or C<x_baseline>
 key. For example, if you specify C<< y_baseline => 5 >>, this will draw lines
@@ -474,14 +480,16 @@ sub draw {
 # PDL::Graphics::Prima::PlotType::Pair::Blobs #
 ###############################################
 
-=item ppair::Blobs
+=head2 ppair::Blobs
 
 =for ref
+
+Lets you draw filled ellipses with per-point x- and y- pixel radii.
 
  ppair::Blobs( [radius => PDL], [xRadius => PDL],
             [yRadius => PDL], options )
 
-Lets you draw filled ellipses with per-point x- and y- pixel radii. If you
+If you
 specify the key C<radius>, it draws filled circles with the given radius. The
 more specific keys C<xRadius> and C<yRadius> override the C<radius> key.
 
@@ -583,15 +591,16 @@ sub draw {
 # PDL::Graphics::Prima::PlotType::Pair::Symbols #
 #####################################################
 
-=item ppair::Symbols
+=head2 ppair::Symbols
 
 =for ref
+
+Lets you draw various geometric symbols, mostly based on regular polygons.
 
  ppair::Symbols( [size => PDL], [filled => PDL::Byte],
               [N_points => PDL::Byte], [orientation => PDL],
               [skip => PDL::Byte], options )
 
-Lets you draw various geometric symbols, mostly based on regular polygons.
 This function inspired the creation of L<PDL::Drawing::Prima/pdl_symbols>,
 so you should acquaint yourself with that function's terminology if you
 want to understand the meaning of the options here. There are also a number
@@ -780,16 +789,16 @@ sub draw {
 In addition, there are many nicely named derivatives of ppair::Symbols. These
 give descriptive names to many common symbols and include:
 
-=over
-
-=item ppair::Sticks
+=head2 ppair::Sticks
 
 =for ref
 
+Wrapper around the Symbols plotType that draws 2-point polygons,
+that is, sticks.
+
  ppair::Sticks( [size => PDL], [orientation => PDL], options )
 
-C<ppair::Sticks> is a wrapper around the Symbols plotType that draws 2-point polygons,
-that is, sticks. You can specify the orientation and the size; you can also specify
+You can specify the orientation and the size; you can also specify
 N_points and filled, but those will be ignored.
 
 =cut
@@ -798,15 +807,17 @@ sub ppair::Sticks {
 	PDL::Graphics::Prima::PlotType::Pair::Symbols->new(@_, N_points => 2, filled => 'no');
 }
 
-=item ppair::Triangles
+=head2 ppair::Triangles
 
 =for ref
+
+Wrapper around the Symbols plotType that draws 3-point regular
+polygons.
 
  ppair::Triangles( [size => PDL], [filled => PDL::Byte],
                 [orientation => PDL], options )
 
-C<ppair::Triangles> is a wrapper around the Symbols plotType that draws 3-point regular
-polygons. It takes the same options as Symbols, except that if you specify
+It takes the same options as Symbols, except that if you specify
 N_points, it will be overridden by the value 3. Also, the default orientation
 which you B<can> override, is 'up'.
 
@@ -816,15 +827,16 @@ sub ppair::Triangles {
 	PDL::Graphics::Prima::PlotType::Pair::Symbols->new(orientation => 'up', @_, N_points => 3);
 }
 
-=item ppair::Squares
+=head2 ppair::Squares
 
 =for ref
 
+Wrapper around Symbols that draws 4-point regular polygon with an
+orientation that makes it look like a square (instead of a diamond).
+
  ppair::Squares( [size => PDL], [filled => PDL::Byte], options )
 
-C<ppair::Squares> is a wrapper around Symbols that draws 4-point regular polygon with an
-orientation that makes it look like a square (instead of a diamond). You can
-specify vales for N_points and orientation, but they will be ignored.
+You can specify vales for N_points and orientation, but they will be ignored.
 
 =cut
 
@@ -832,14 +844,15 @@ sub ppair::Squares {
 	PDL::Graphics::Prima::PlotType::Pair::Symbols->new(@_, N_points => 4, orientation => 45);
 }
 
-=item ppair::Diamonds
+=head2 ppair::Diamonds
 
 =for ref
 
+Just like Squares, but rotated by 45 degrees.
+
  ppair::Diamonds( [size => PDL], [filled => PDL::Byte], options )
 
-C<ppair::Diamonds> is just like Squares, but rotated by 45
-degrees. Again, you can specify N_points and orientation, but those will be
+Again, you can specify N_points and orientation, but those will be
 ignored.
 
 =cut
@@ -848,14 +861,16 @@ sub ppair::Diamonds {
 	PDL::Graphics::Prima::PlotType::Pair::Symbols->new(@_, N_points => 4, orientation => 0);
 }
 
-=item ppair::Stars
+=head2 ppair::Stars
 
 =for ref
+
+Create open or filled star shapes.
 
  ppair::Stars( [size => PDL], [N_points => PDL::Byte],
             [orientation => PDL], options )
 
-C<ppair::Stars> creates open or filled star shapes. These only look right when
+These only look right when
 you have five or more C<N_points>, though it will plot something with four
 and fewer. The default orientation is 'up' but that can be overridden. The
 C<skip> of two, however, cannot be overridden. You can also specify the fill
@@ -868,14 +883,16 @@ sub ppair::Stars {
 	PDL::Graphics::Prima::PlotType::Pair::Symbols->new(orientation => 90, @_, skip => 2);
 }
 
-=item ppair::Asterisks
+=head2 ppair::Asterisks
 
 =for ref
+
+Create N-sided asterisks.
 
  ppair::Asterisks( [size => PDL], [N_points => PDL::Byte],
                 [orientation => PDL], options )
 
-C<ppair::Asterisks> creates N-sided asterisks. It does this by forcing a skip
+It does this by forcing a skip
 of zero that cannot be overridden. As with Stars, the default orientation is
 'up' but that can be overridden. You can also specify the fill state, but
 that will not be used.
@@ -886,13 +903,15 @@ sub ppair::Asterisks {
 	PDL::Graphics::Prima::PlotType::Pair::Symbols->new(orientation => 90, @_, skip => 0);
 }
 
-=item ppair::Xs
+=head2 ppair::Xs
 
 =for ref
 
+Create C<x> shaped symbols.
+
  ppair::Xs( [size => PDL], options )
 
-C<ppair::Xs> creates C<x> shaped symbols. This sets all the Symbol arguments
+This sets all the Symbol arguments
 except the size, so although you can specify them, they will be ignored.
 
 =cut
@@ -901,13 +920,15 @@ sub ppair::Xs {
 	PDL::Graphics::Prima::PlotType::Pair::Symbols->new(@_, N_points => 4, orientation => 45, skip => 0);
 }
 
-=item ppair::Crosses
+=head2 ppair::Crosses
 
 =for ref
 
+Create cross-shaped symbols, i.e. a C<+> shape.
+
  ppair::Crosses( [size => PDL], options )
 
-C<ppair::Crosses> creates cross-shaped symbols, i.e. a C<+> shape. As with Xs,
+As with Xs,
 you are free to set the size, but all other Symbol options are set for you and
 will be ignored if you specify them.
 
@@ -917,10 +938,6 @@ sub ppair::Crosses {
 	PDL::Graphics::Prima::PlotType::Pair::Symbols->new(@_, N_points => 4, orientation => 0, skip => 0);
 }
 
-=back
-
-=cut
-
 ####################################################
 # PDL::Graphics::Prima::PlotType::Pair::Slopes #
 ####################################################
@@ -928,21 +945,21 @@ sub ppair::Crosses {
 #=item ppair::Slopes
 #
 #This plot type visualizes derivatives, i.e. slopes. 
-#
-#=cut
 
 #######################################################
 # PDL::Graphics::Prima::PlotType::Pair::Histogram #
 #######################################################
 
-=item ppair::Histogram
+=head2 ppair::Histogram
 
 =for ref
+
+Draws a histogram.
 
  ppair::Histogram( [binEdges => PDL], [baseline => SCALAR],
                 [topPadding => SCALAR], options )
 
-Draws a histogram. The bin-centers that are approximated from the x-values
+The bin-centers that are approximated from the x-values
 and the bin heights are set as the data's y-values. Both positive and
 negative y-values are allowed. The border of the histogram bars are drawn
 using the applicable C<color> and the histograms are filled with the
@@ -1193,17 +1210,17 @@ our @ISA = qw(PDL::Graphics::Prima::PlotType::Pair);
 
 # working here - ensure documentation consistency
 
-=item ppair::ErrorBars
+=head2 ppair::ErrorBars
 
 =for ref
+
+Create an error bars plotType object.
 
  ppair::ErrorBars( [x_err => PDL], [y_err => PDL]
                   [x_left_err => PDL], [x_right_err => PDL],
                   [y_upper_err => PDL], [y_lower_err => PDL],
                   [x_err_width => PDL], [y_err_width => PDL],
                   [err_width => PDL], options );
-
-You create an error bars plotType objet with C<ppair::ErrorBars>:
 
 You must specify at least one sort of error bar to plot, though you can mix and
 match as you wish. Each error specification must be a piddle or something that
@@ -1574,8 +1591,6 @@ sub draw {
 #                            Grid-based Plot Types                            #
 ###############################################################################
 
-=back
-
 =head2 Grid-based plot types
 
 Other plots focus on using color or grayscale to visualize data that is a
@@ -1583,8 +1598,6 @@ function of two variables. If you need to visualize the elements of a matrix,
 you will use these plot types. If would like to
 visualize an image and have already computed the RGB, HSV, or similar values,
 you should use pimage::Basic instead.
-
-=over
 
 =cut
 
@@ -1610,14 +1623,15 @@ our @ISA = qw(PDL::Graphics::Prima::PlotType::Grid);
 
 use Carp 'croak';
 
-=item pgrid::Matrix
+=head2 pgrid::Matrix
 
 =for ref
 
+Specify colors or values on a grid to visualize
+rasterized contour plots (as opposed to line contour plots).
+
  pgrid::Matrix( [palette => PDL::Graphics::Prima::Palette], options )
 
-This plot type lets you specify colors or values on a grid to visualize
-rasterized contour plots (as opposed to line contour plots).
 The default palette is a grayscale one but you can specify whichever
 palette you like. See L<PDL::Graphics::Prima::Palette>. If would like to
 visualize an image and have already computed the RGB, HSV, or similar values,
@@ -1626,7 +1640,8 @@ you should use pimage::Basic instead.
 The x- and y-bounds of your Grid are taken from the dataset x- and y-bounds,
 so look into L<PDL::Graphics::Prima::DataSet> for details.
 
-working here - expand, give an example
+The F<examples> directory in this distribution demonstrates the usage,
+e.g. in F<examples/intensity-plot.pl>.
 
 =cut
 
@@ -1687,8 +1702,6 @@ sub get_colored_data {
 package PDL::Graphics::Prima::PlotType::Image;
 our @ISA = qw(PDL::Graphics::Prima::PlotType);
 
-=back
-
 =head2 Image-based Plot Types
 
 While Grid-based plots focus on imaging data with a specified palette,
@@ -1699,13 +1712,13 @@ brilliance hits me). As it is automatically used as the default plot type by
 L<ds::Image/PDL::Graphics::Prima::DataSet/ds::Image>, and as it does not
 have any configuration that cannot be specified in the data set, you
 probably can ignore this.
-=over
-=item pimage::Basic
 
-The most basic image plot type simply draws the imge with the palette
-provided by the plot type
+=head2 pimage::Basic
 
 =for ref
+
+Most basic image plot type simply draws the imge with the palette
+provided by the plot type
 
  pimage::Basic()
 
@@ -1956,6 +1969,8 @@ sub compute_position {
 	return $position;
 }
 
+=pod
+
 =back
 
 There are a number of annotation plot-types:
@@ -1966,21 +1981,20 @@ There are a number of annotation plot-types:
 #####################################################
 # PDL::Graphics::Prima::PlotType::Annotation::Region #
 #####################################################
-=over
 
-=item pnote::Region
+=head2 pnote::Region
 
 =for ref
+
+Draws a shaded region, or if any of your position specs
+include piddles it draws a set of shaded regions in one PDL-threaded drawing
+operation.
 
  pnote::Region( [left   => position-spec],
                 [right  => position-spec],
                 [bottom => position-spec],
                 [top    => position-spec],
                 options )
-
-Draws a shaded region, or if any of your position specs
-include piddles it draws a set of shaded regions in one PDL-threaded drawing
-operation.
 
 This is useful if you want to highlight certain portions of your
 figure with a rectangular highlight (or is it a backlight?). Each Region
@@ -2052,19 +2066,19 @@ sub draw {
 # PDL::Graphics::Prima::PlotType::Annotation::Box #
 ###################################################
 
-=item pnote::Box
+=head2 pnote::Box
 
 =for ref
+
+Draws an outlied box, or if any of your position specs
+include piddles it draws a set of outlined boxes in one PDL-threaded drawing
+operation.
 
  pnote::Box( [left   => position-spec],
              [right  => position-spec],
              [bottom => position-spec],
              [top    => position-spec],
              options )
-
-Draws an outlied box, or if any of your position specs
-include piddles it draws a set of outlined boxes in one PDL-threaded drawing
-operation.
 
 This is the outline equivalent of pnote::Region; see those docs for details.
 
@@ -2113,9 +2127,11 @@ sub draw {
 # PDL::Graphics::Prima::PlotType::Annotation::Line #
 #####################################################
 
-=item pnote::Line
+=head2 pnote::Line
 
 =for ref
+
+Draws a line from (x1, y1) to (x2, y2).
 
  pnote::Line( [x1 => position-spec],
               [y1 => position-spec],
@@ -2123,7 +2139,7 @@ sub draw {
               [y2 => position-spec],
               options )
 
-Draws a line from (x1, y1) to (x2, y2). If any of the position specs involve
+If any of the position specs involve
 piddles, it will draw a set of lines in one PDL-threaded drawing operation.
 
 The default value for x1 and y1 is C<'0%'> and the default value for x2 and y2
@@ -2192,9 +2208,11 @@ sub draw {
 # PDL::Graphics::Prima::PlotType::Annotation::Text #
 ####################################################
 
-=item pnote::Text
+=head2 pnote::Text
 
 =for ref
+
+Adds a text annotation to your plot.
 
  pnote::Text( text-string,
               [x        => position-spec],
@@ -2202,7 +2220,7 @@ sub draw {
               [clipRect => clip-spec],
               options )
 
-Adds a text annotation to your plot. The x- and y-position specifications
+The x- and y-position specifications
 default to the string C<'50%'>, i.e. right in the middle of the plot. This
 may not be terribly useful, but hey, it's a default, right? The default
 C<clipRect> specification is the string C<'normal'>, which means that the
@@ -2312,8 +2330,6 @@ package PDL::Graphics::Prima::PlotType;
 our $VERSION = 0.18;   # update with update-version.pl
 
 use Carp 'croak';
-
-=back
 
 =head2 Creating new plot types
 

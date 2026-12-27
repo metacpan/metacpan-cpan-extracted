@@ -4,7 +4,7 @@ use strict;
 use warnings;
 use namespace::autoclean;
 
-our $VERSION = '2.72';
+our $VERSION = '2.73';
 
 use Cwd 3;
 use Try::Tiny;
@@ -72,21 +72,13 @@ sub FromEtcLocaltime {
     }
 }
 
-sub _Readlink {
-    my $link = $_[1];
-
-    # Using abs_path will resolve multiple levels of link indirection,
-    # whereas readlink just follows the link to the next target.
-    return Cwd::abs_path($link);
-}
-
 ## no critic (Variables::ProhibitPackageVars)
 our $ZoneinfoDir = '/usr/share/zoneinfo';
 ## use critic
 
 # for systems where /etc/localtime is a copy of a zoneinfo file
 sub _FindMatchingZoneinfoFile {
-    shift;
+    my $class         = shift;
     my $file_to_match = shift;
 
     # For some reason, under at least macOS 10.13 High Sierra,
@@ -96,7 +88,7 @@ sub _FindMatchingZoneinfoFile {
     # overhead of telling File::Find::find() to follow symbolic links, we just
     # resolve it here.
     my $zone_info_dir = $ZoneinfoDir;
-    $zone_info_dir = readlink $zone_info_dir while -l $zone_info_dir;
+    $zone_info_dir = $class->_Readlink($zone_info_dir);
 
     return unless -d $zone_info_dir;
 
@@ -144,6 +136,14 @@ sub _FindMatchingZoneinfoFile {
     };
 
     return $real_name;
+}
+
+sub _Readlink {
+    my $link = $_[1];
+
+    # Using abs_path will resolve multiple levels of link indirection,
+    # whereas readlink just follows the link to the next target.
+    return Cwd::abs_path($link);
 }
 
 sub FromEtcTimezone {
@@ -283,7 +283,7 @@ DateTime::TimeZone::Local::Unix - Determine the local system's time zone on Unix
 
 =head1 VERSION
 
-version 2.72
+version 2.73
 
 =head1 SYNOPSIS
 

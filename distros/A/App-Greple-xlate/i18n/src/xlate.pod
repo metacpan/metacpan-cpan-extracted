@@ -6,25 +6,25 @@ App::Greple::xlate - translation support module for greple
 
 =head1 SYNOPSIS
 
-    greple -Mxlate --xlate-engine gpt5 --xlate pattern target-file
+    greple -Mxlate --xlate-engine terra --xlate pattern target-file
 
     greple -Mxlate --xlate-engine deepl --xlate pattern target-file
 
-To use GPT-6 Astra:
+To use GPT-6.3 Astra:
 
     xlate -e gpt6 -t JA file.txt
 
-If C<llm models> does not list C<gpt-6-astra>, see the model registration
+If C<llm models> does not list C<gpt-6.3-astra>, see the model registration
 instructions in L<App::Greple::xlate::llm::gpt6>.
 
 =head1 VERSION
 
-Version 2.03
+Version 2.04
 
 =head1 DESCRIPTION
 
 B<Greple> B<xlate> module find desired text blocks and replace them by
-the translated text.  The primary engine is GPT-5.6 Terra (F<llm/gpt5.pm>),
+the translated text.  The default C<xlate> engine is GPT-6.1 Terra (F<llm/terra.pm>),
 which calls the L<llm|https://llm.datasette.io/> command; DeepL
 (F<deepl.pm>) and legacy B<gpty>-based engines are also included.
 
@@ -38,10 +38,10 @@ B<--xlate-context-window>).  Sensitive strings can be concealed
 before transmission (see L</ANONYMIZATION AND TEMPLATES>).
 
 If you want to translate normal text blocks in a document written in
-the Perl's pod style, use B<greple> command with C<--xlate-engine gpt5>
+the Perl's pod style, use B<greple> command with C<--xlate-engine terra>
 and C<perl> module like this:
 
-    greple -Mxlate --xlate-engine gpt5 -Mperl --pod --re '^([\w\pP].*\n)+' --all foo.pm
+    greple -Mxlate --xlate-engine terra -Mperl --pod --re '^([\w\pP].*\n)+' --all foo.pm
 
 In this command, pattern string C<^([\w\pP].*\n)+> means consecutive
 lines starting with alpha-numeric and punctuation letter.  This
@@ -248,7 +248,14 @@ At this time, the following engines are available
 
 =over 2
 
-=item * B<gpt6>: gpt-6-astra (via the C<llm> command; see
+=item * B<terra>: gpt-6.1-terra (default for C<xlate> and F<XLATE.mk>)
+
+Check support with C<llm models -m gpt-6.1-terra --options>.
+This engine uses a separate F<FILE.xlate-terra-LANG.json> cache.
+To reuse the previous default engine and its cache, use C<xlate -e gpt5>
+or set C<XLATE_ENGINE=gpt5> in Make.
+
+=item * B<gpt6>: gpt-6.3-astra (via the C<llm> command; see
 L<App::Greple::xlate::llm::gpt6> for model registration)
 
 =item * B<gpt5>: gpt-5.6-terra (via the C<llm> command)
@@ -388,11 +395,11 @@ option takes precedence over the C<--xlate-maxlen> option.
 =item B<--xlate-prompt>=I<text>
 
 Specify a custom prompt to be sent to the translation engine.  This
-option is available for the LLM engines (C<gpt3>, C<gpt4o>, C<gpt5>, C<gpt6>)
+option is available for the LLM engines (C<gpt3>, C<gpt4o>, C<terra>, C<gpt5>, C<gpt6>)
 but not for DeepL.  You can customize the translation behavior by
 providing specific instructions to the AI model.  If the prompt
 contains C<%s>, it will be replaced with the target language name.
-For the llm-backed C<gpt5> and C<gpt6> engines, the document is supplied separately
+For the llm-backed C<terra>, C<gpt5> and C<gpt6> engines, the document is supplied separately
 as a JSON request whose C<input> member is the array to translate and
 whose optional C<context> member contains reference data.  A fixed
 instruction that treats those members as document data, not commands,
@@ -679,7 +686,7 @@ Set your authentication key for DeepL service.
 =item OPENAI_API_KEY
 
 OpenAI authentication key, used by the legacy B<gpty> engines.  The
-C<llm>-based B<gpt5> engine reads this variable too, but keys stored
+C<llm>-based engines read this variable too, but keys stored
 with C<llm keys set openai> also work.
 
 =item GREPLE_XLATE_CACHE
@@ -697,7 +704,7 @@ Set the default cache strategy (see L</CACHE OPTIONS>).
 =head2 TOOLS
 
 Install the command line tool for the engine you use: C<llm> for the
-B<gpt5> engine, C<deepl> for DeepL, C<gpty> for the legacy GPT
+B<terra>, B<gpt5> and B<gpt6> engines, C<deepl> for DeepL, C<gpty> for the legacy GPT
 engines.
 
 L<https://llm.datasette.io/>
@@ -756,7 +763,7 @@ script and L<App::dozo>.
 
 =item * L<https://llm.datasette.io/>
 
-The C<llm> command used by the B<gpt5> engine to access LLM models.
+The C<llm> command used by the B<terra>, B<gpt5> and B<gpt6> engines to access LLM models.
 
 =item * L<https://github.com/DeepLcom/deepl-python>
 

@@ -2,7 +2,7 @@
 use strict;
 use warnings;
 
-our $VERSION = '0.008';
+our $VERSION = '0.009';
 pp_setversion("'$VERSION'");
 
 my $Matio_src = 'matio-1.5.30/src';
@@ -73,8 +73,6 @@ this module.
 
 =cut
 
-$PDL::onlinedoc->scan(__FILE__) if $PDL::onlinedoc;
-
 use strict;
 use warnings;
 
@@ -99,6 +97,17 @@ my %Inv_format_list =  (
     2 => 'MAT4'
    );
 
+# whether libmatio can write MAT73: only known at run time, as matio.h doesn't say
+my $have_hdf5;
+sub _have_hdf5 {
+    return $have_hdf5 if defined $have_hdf5;
+    require File::Temp;
+    my $dir = File::Temp::tempdir(CLEANUP => 1);
+    my $handle = _mat_create_ver("$dir/t.mat", '', $Format_list{MAT73}, 0);
+    _mat_close($handle) if $handle;
+    $have_hdf5 = $handle ? 1 : 0;
+}
+
 # non-OO functions
 
 =head1 FUNCTIONS
@@ -107,20 +116,18 @@ The functional interface.
 
 =head2 B<matlab_read>
 
-=head3 Usage
+=for ref
 
 Return all arrays in C<$filename>
 
+=for usage
+
  @pdls = matlab_read($filename);
  @pdls = matlab_read($filename, {OPTIONS});
-
-Return first array in C<$filename>
-
+ # Return first array in C<$filename>
  $x = matlab_read($filename);
-
-Do not automatically convert C<1xn> and C<nx1> arrays
-to 1-d arrays.
-
+ # Do not automatically convert C<1xn> and C<nx1> arrays
+ # to 1-d arrays.
  @pdls = matlab_read($filename, { onedr => 0 } );
 
 Reads all data in the file C<$filename>.
@@ -139,6 +146,10 @@ sub matlab_read {
 
 
 =head2 B<matlab_write>
+
+=for ref
+
+Write ndarrays in MATLAB format.
 
 =head3 Usage
 
@@ -197,6 +208,11 @@ sub matlab_write {
 
 =head2 B<matlab_print_info>
 
+=for ref
+
+Print information about the contents of the matlab file C<$filename>,
+including the name, dimension and class type of the variables.
+
 =head3 Usage
 
  # print names and dimensions of variables.
@@ -205,9 +221,6 @@ sub matlab_write {
  matlab_print_info($filename, { data => 1 });
  # This does the same thing.
  matlab_print_info($filename,  data => 1 );
-
-Print information about the contents of the matlab file C<$filename>,
-including the name, dimension and class type of the variables.
 
 =cut
 
@@ -226,19 +239,14 @@ sub matlab_print_info {
 
  # open for writing
  $mat = PDL::IO::Matlab->new('file.dat', '>', {format => 'MAT5'});
-
  # default format is MAT5
  $mat = PDL::IO::Matlab->new('file.dat', '>');
-
  # may use 'w' or '>'
  $mat = PDL::IO::Matlab->new('file.dat', 'w');
-
  # supply header
  $mat = PDL::IO::Matlab->new('file.dat', '>', { header => 'some text'} );
-
  # read-write  with rw or <>
  $mat = PDL::IO::Matlab->new('file.dat', 'rw');
-
  # open for reading
  $mat = PDL::IO::Matlab->new('file.dat', '<');
 
@@ -362,7 +370,9 @@ sub open {
     else {
         barf "PDL::IO::Matlab::open unknown mode '$mode'";
     }
-    barf "PDL::IO::Matlab::open Can't open '$filename' in mode $mode" unless $handle;
+    barf "PDL::IO::Matlab::open Can't open '$filename' in mode $mode".
+        ($mode eq 'w' && $self->get_format eq 'MAT73' ? ' (does libmatio have HDF5 support?)' : '')
+        unless $handle;
     $self->set_handle($handle);
     $self->get_format || $self->set_format($self->get_version);
     $self;
@@ -653,7 +663,6 @@ pp_addpm({At => 'Middle'}, write_accessors() );
 
 pp_addpm({At => 'Middle'}, <<'EO_MIDDLE_two');
 
-
 =head1 CAVEATS
 
 =head2 complicating factors
@@ -670,7 +679,7 @@ in row-major order.
 
 You can write 1-d pdls to a file with this module. This module can then read the
 file. But, Octave will fail to read the file and print an error message.
-See L</B<write>> for how this is handled.
+See B<L</write>> for how this is handled.
 
 =item B<column- vs. row major>
 
@@ -686,7 +695,7 @@ pdl identifier, or variable, name), to a file in MAT5
 format. This module is then able to read all pdls from this file.
 But, Octave, when reading this file, will overwrite all but
 the last occurrence of the variable with the last
-occurrence. See the method L</B<write>>.
+occurrence. See the method B<L</write>>.
 
 Trying to write two pdls with the same matlab variable name in MAT73 format will cause
 an error.
@@ -792,17 +801,6 @@ _mat_close( handle )
   OUTPUT:
   RETVAL
 
-int
-_have_hdf5()
-  CODE:
-#if defined(HAVE_HDF5) && HAVE_HDF5 && defined(MAT73) && MAT73
-  RETVAL = 1;
-#else
-  RETVAL = 0;
-#endif
-  OUTPUT:
-  RETVAL
-
 ');
 
 
@@ -819,13 +817,11 @@ _mat_create_ver( matname, hdr_str, mat_file_ver_in, header_flag)
  enum mat_ft mat_file_ver;
  switch (mat_file_ver_in)
     {
-#if defined(MAT73) && MAT73
      case $MAT_FT_MAT73:
               {
                 mat_file_ver = MAT_FT_MAT73;
                 break;
               }
-#endif
      case $MAT_FT_MAT5:
               {
                 mat_file_ver = MAT_FT_MAT5;
@@ -855,7 +851,6 @@ _mat_get_version(matfp)
  enum mat_ft mat_file_ver;
  int retval;
  mat_file_ver = Mat_GetVersion(matfp);
- /* fprintf(stderr, \"in C vers %d\", mat_file_ver); */
  /* This could be done much more easily ! */
  switch (mat_file_ver)
     {
@@ -960,7 +955,11 @@ int onedr
 PPCODE:
 pdl * retpdl;
 matvar_t * matvar;
-retpdl = convert_next_matvar_to_pdl(matfp, &matvar, onedr);
+char *err = convert_next_matvar_to_pdl(matfp, &matvar, onedr, &retpdl);
+if (err) {
+  Mat_VarFree(matvar);
+  barf("%s", err);
+}
 SV * s = sv_newmortal();
 SV * p = sv_newmortal();
 if (retpdl != NULL) PDL->SetSV_PDL(p,retpdl);
@@ -979,7 +978,8 @@ char * varname
 int oned
 int compress
 CODE:
-RETVAL = write_pdl_to_matlab_file (mat, ndarray, varname, oned, compress);
+char *err = write_pdl_to_matlab_file (mat, ndarray, varname, oned, compress, &RETVAL);
+if (err) barf("%s", err);
 OUTPUT:
 RETVAL
 

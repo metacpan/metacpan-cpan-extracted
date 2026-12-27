@@ -1,0 +1,376 @@
+=pod
+
+=encoding utf-8
+
+=head1 NAME
+
+Xeno::Fetch - HTTP/HTTPS downloads, SHA-256 checks, Git checkouts, and safe archive extraction
+
+=head1 SYNOPSIS
+
+    use v5.40;
+    use Xeno::Fetch;
+
+    my $fetch = Xeno::Fetch->new;
+
+    # Download, verify checksum, and extract in one go
+    $fetch->fetch_and_extract(
+        'https://zlib.net/zlib-1.3.1.tar.gz',
+        $src_dir,
+        sha256           => '9a93b2b7dfdac77ceba5a558a580e74667dd6fede4585b91eefb60f03b72df23',
+        strip_components => 1,
+    );
+
+    # Fetch JSON from an API
+    my $data = $fetch->get_json('https://api.github.com/repos/fmtlib/fmt/releases');
+
+    # Shallow-clone a Git tag (with submodules)
+    my $sha = $fetch->checkout_git( 'https://github.com/fmtlib/fmt.git', $src_dir, tag => '11.0.2' );
+
+=head1 DESCRIPTION
+
+C<Xeno::Fetch> handles all the moving of bytes from URLs, local files, Git repositories, and archives into build
+sandboxes. A few thoughtful details built in:
+
+=over
+
+=item * Atomic C<.tmp> downloads renamed into place once checksums pass
+
+=item * Automatic fallback to C<curl>, C<wget>, C<fetch>, BSD C<ftp>, or Windows PowerShell when
+L<IO::Socket::SSL> isn't installed
+
+=item * Path-traversal, absolute-path, Windows drive-letter, and unsafe symlink guards on archive extraction
+
+=item * Pure-Perl C<.tar>, C<.tar.gz>, and C<.zip> extraction (preserving POSIX file modes and symlinks), with
+external C<tar>/decompressor/C<7z> fallbacks for C<.tar.bz2>, C<.tar.xz>, C<.tar.zst>, and C<.7z>
+
+=item * Seamless GitHub archive-tarball fallback in C<checkout_git()> when C<git> isn't installed
+
+=back
+
+=head1 METHODS
+
+=head2 C<new( %params )>
+
+    my $fetch = Xeno::Fetch->new(
+        download_dir => '/tmp/xeno-dl',
+        offline      => false,
+    );
+
+Creates a new fetcher instance.
+
+Expected parameters:
+
+=over
+
+=item C<download_dir> - Optional directory path where C<fetch()> caches downloaded archives. Defaults to
+C<< <default_cache_dir>/downloads >>.
+
+=item C<user_agent> - Optional HTTP C<User-Agent> string. Defaults to C<Xeno/E<lt>verE<gt> (Perl v...; OS)>.
+
+=item C<offline> - Optional boolean blocking remote downloads and Git clones. Defaults to true if
+C<$ENV{XENO_OFFLINE}> is set, otherwise false.
+
+=item C<http_client> - Optional HTTP client object (handy for mocking in tests—also bypasses offline guards when
+explicitly injected).
+
+=item C<os> - Optional OS name string used when choosing external helpers and Windows path rules. Defaults to
+C<$^O>.
+
+=item C<git_bin> - Optional explicit path string to C<git> (auto-detected via C<find_bin> if omitted).
+
+=back
+
+=head2 Readers
+
+Read-only accessors taking no parameters: C<download_dir()>, C<user_agent()>, C<offline()>, and C<git_bin()>.
+
+=head2 C<sha256_file( $file )>
+
+    my $hex = $fetch->sha256_file('archive.tar.gz');
+
+Returns the lowercase hex SHA-256 digest of C<$file> (read in binary mode). Dies if the file doesn't exist.
+
+Expected parameters:
+
+=over
+
+=item C<$file> - Required path string to an existing file.
+
+=back
+
+=head2 C<verify_sha256( $file, $expected )>
+
+    $fetch->verify_sha256( 'archive.tar.gz', $want_hex );
+
+Compares the file's SHA-256 digest against C<$expected> (case-insensitive, trimmed). Dies with both digests on
+mismatch; returns true on match.
+
+Expected parameters:
+
+=over
+
+=item C<$file> - Required path string to an existing file.
+
+=item C<$expected> - Required non-empty expected hex digest string.
+
+=back
+
+=head2 C<download( $url, $dest, %opts )>
+
+    my $path = $fetch->download( $url, '/tmp/out.tar.gz', sha256 => $hex );
+
+Downloads C<$url> (or copies from a C<file://> URI or local file path) atomically to C<$dest>. If C<sha256> is given
+and C<$dest> already exists with the right hash, it returns immediately without hitting the network.
+
+Expected parameters:
+
+=over
+
+=item C<$url> - Required non-empty URL or local file path string.
+
+=item C<$dest> - Required non-empty destination file path string.
+
+=item C<sha256> - Optional expected SHA-256 digest string used for cache reuse and verification.
+
+=back
+
+=head2 C<fetch( $url, %opts )>
+
+    my $cached = $fetch->fetch( $url, sha256 => $hex, filename => 'custom.tar.gz' );
+
+Convenience wrapper around C<download()> that stores the file inside C<download_dir()> (prefixing the first 12 hex
+characters of C<sha256> when given so identical filenames from different versions don't clash).
+
+Expected parameters:
+
+=over
+
+=item C<$url> - Required URL or local file path string.
+
+=item C<filename> - Optional local filename override (defaults to the URL basename or C<'archive.bin'>).
+
+=item C<sha256> - Optional expected SHA-256 digest string.
+
+=back
+
+=head2 C<is_git_url( $url )>
+
+    if ( $fetch->is_git_url($url) ) { ... }
+
+Returns true if C<$url> looks like a Git URL (C<git://>, C<git+...://>, C<git@host:repo.git>, or ending in C<.git>).
+
+Expected parameters:
+
+=over
+
+=item C<$url> - Required URL string (returns false if undefined or blank).
+
+=back
+
+=head2 C<run_git( $dir, @args )>
+
+    $fetch->run_git( $repo_dir, 'status', '--short' );
+
+Runs C<git> (passing C<-C $dir> when C<$dir> is defined, and translating Cygwin paths for Windows Git builds). Dies if
+C<git> isn't found or exits non-zero; returns true on success.
+
+Expected parameters:
+
+=over
+
+=item C<$dir> - Optional working repo path string (pass C<undef> to omit C<-C>).
+
+=item C<@args> - Required Git command arguments.
+
+=back
+
+=head2 C<capture_git( $dir, @args )>
+
+    my ( $out, $rc ) = $fetch->capture_git( $repo_dir, 'rev-parse', 'HEAD' );
+
+Captures stdout from C<git> (returning C<('', -1)> if C<git> isn't installed).
+
+Expected parameters:
+
+=over
+
+=item C<$dir> - Optional repo path string (or C<undef>).
+
+=item C<@args> - Required Git command arguments.
+
+=back
+
+=head2 C<git_head_commit( $dir )>
+
+    my $sha = $fetch->git_head_commit($repo_dir);
+
+Returns the 40- or 64-character hex C<HEAD> commit SHA of C<$dir>, or C<undef> if unavailable.
+
+Expected parameters:
+
+=over
+
+=item C<$dir> - Required Git repository directory path string.
+
+=back
+
+=head2 C<checkout_git( $url, $dest_dir, %opts )>
+
+    my $commit = $fetch->checkout_git(
+        'https://github.com/fmtlib/fmt.git',
+        $src_dir,
+        tag        => '11.0.2',
+        depth      => 1,
+        submodules => true,
+    );
+
+Shallow-clones a Git repository into C<$dest_dir>, handling branches, tags, and full commit SHAs (skipping C<--branch>
+probes for full 40/64-hex SHAs). If C<git> isn't installed and the URL points at GitHub, falls back to downloading the
+matching archive tarball. Returns the checked-out commit SHA (or the ref when falling back to a tarball with a full
+SHA).
+
+Expected parameters:
+
+=over
+
+=item C<$url> - Required Git URL or local repo directory path.
+
+=item C<$dest_dir> - Required destination directory path string.
+
+=item C<ref> / C<commit> / C<tag> / C<branch> - Optional target Git ref string (checked in that precedence order).
+
+=item C<depth> - Optional shallow clone depth integer. Defaults to C<1>.
+
+=item C<submodules> - Optional boolean to initialize and update submodules recursively when C<.gitmodules> exists.
+Defaults to true.
+
+=back
+
+=head2 C<extract( $archive, $dest_dir, %opts )>
+
+    my @files = $fetch->extract(
+        'zlib-1.3.1.tar.gz',
+        $src_dir,
+        strip_components => 1,
+        excludes         => ['**/test/**'],
+    );
+
+Safely extracts an archive into C<$dest_dir>. Returns the list of extracted relative paths for pure-Perl tar/zip paths
+(empty list for external extractors).
+
+Expected parameters:
+
+=over
+
+=item C<$archive> - Required path string to an existing archive file.
+
+=item C<$dest_dir> - Required destination directory path string.
+
+=item C<strip_components> - Optional integer count of leading directory segments to strip. Defaults to C<0>.
+
+=item C<format> - Optional format string (C<'tar'>, C<'tar.gz'>, C<'tar.bz2'>, C<'tar.xz'>, C<'tar.zst'>, C<'zip'>,
+or C<'7z'>). Auto-detected from the filename extension if omitted.
+
+=item C<excludes> - Optional glob pattern string, C<Regexp>, or arrayref of patterns (supporting C<*>, C<**>, and
+C<?>) to skip during extraction.
+
+=back
+
+=head2 C<fetch_and_extract( $url, $dest_dir, %opts )>
+
+    $fetch->fetch_and_extract(
+        $url,
+        $src_dir,
+        sha256           => $hex,
+        strip_components => 1,
+    );
+
+Calls C<fetch()> and then C<extract()>.
+
+Expected parameters:
+
+=over
+
+=item C<$url> - Required source URL or local file path.
+
+=item C<$dest_dir> - Required destination directory path.
+
+=item C<sha256>, C<filename> - Optional options forwarded to C<fetch()>.
+
+=item C<strip_components>, C<format>, C<excludes> - Optional options forwarded to C<extract()>.
+
+=back
+
+=head2 C<client( %opts )>
+
+    my $http = $fetch->client( timeout => 15 );
+
+Returns the injected or lazily created L<HTTP::Tiny> client (with C<verify_SSL =E<gt> 1> and C<user_agent> set).
+
+Expected parameters:
+
+=over
+
+=item C<timeout> - Optional request timeout in seconds when creating the default client. Defaults to C<30>.
+
+=back
+
+=head2 C<get( $url, %opts )>
+
+    my $res = $fetch->get( 'https://example.org/file', soft_offline => true );
+
+Performs an HTTP/HTTPS GET request, returning an L<HTTP::Tiny>-shaped response hashref (C<success>, C<status>,
+C<reason>, C<content>). Automatically falls back to OS CLI tools if L<IO::Socket::SSL> is missing.
+
+Expected parameters:
+
+=over
+
+=item C<$url> - Required non-empty URL string.
+
+=item C<soft_offline> - Optional boolean; when true in offline mode, returns a C<599 Offline mode> failure hashref
+instead of dying. Defaults to false.
+
+=item C<headers> - Optional hashref of extra HTTP request headers merged with C<User-Agent>.
+
+=item C<timeout> - Optional timeout forwarded to C<client()>.
+
+=back
+
+=head2 C<get_json( $url, %opts )>
+
+    my $data = $fetch->get_json( 'https://pypi.org/pypi/ruff/json', die_on_error => true );
+
+Fetches C<$url> with C<< Accept => 'application/json' >> and decodes the JSON body. Returns C<undef> on HTTP or JSON
+errors unless C<die_on_error> is true.
+
+Expected parameters:
+
+=over
+
+=item C<$url> - Required URL string.
+
+=item C<die_on_error> - Optional boolean; dies instead of returning C<undef> on failure. Defaults to false.
+
+=item C<utf8> - Optional boolean passed to L<Xeno::Util/decode_json>. Defaults to true.
+
+=item C<%opts> - Optional flags forwarded to C<get()>.
+
+=back
+
+=head1 SEE ALSO
+
+L<Xeno::Build>, L<Xeno::Repo>, L<Xeno::Store>, L<Xeno::Provider::Github>, L<Xeno::Util>
+
+=head1 AUTHOR
+
+Sanko Robinson - L<https://github.com/sanko>
+
+=head1 COPYRIGHT
+
+Copyright (C) 2026 by Sanko Robinson.
+
+This library is free software; you can redistribute it and/or modify it under the terms of the Artistic License 2.0.
+
+=cut

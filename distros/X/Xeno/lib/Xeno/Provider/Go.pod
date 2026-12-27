@@ -1,0 +1,92 @@
+=pod
+
+=encoding utf-8
+
+=head1 NAME
+
+Xeno::Provider::Go - Go module binary provider
+
+=head1 SYNOPSIS
+
+    use v5.40;
+    use Xeno::Provider::Go;
+
+    my $go   = Xeno::Provider::Go->new;
+    my $info = $go->info('github.com/junegunn/fzf@^0.55');
+    my $r    = $go->install('github.com/junegunn/fzf@^0.55');
+
+=head1 DESCRIPTION
+
+C<Xeno::Provider::Go> installs Go CLI tools into isolated L<Xeno::Store> slots using C<go install> with C<GOBIN>
+pointed at the staging C<bin/> directory. It handles SemVer version ranges (via C<go list -m -versions>), C<#ref> pins,
+and cross-compilation via C<GOOS>/C<GOARCH>.
+
+If the resolved C<go> binary lives inside a standard Go tree and C<GOROOT> isn't already set, it fills in C<GOROOT>
+automatically (and sets default C<GOPROXY>/C<GOSUMDB> when C<go.env> is missing).
+
+Inherits constructor parameters and helpers from L<Xeno::Provider>.
+
+=head1 METHODS
+
+=head2 C<id()>
+
+Returns C<'go'>. Takes no parameters.
+
+=head2 C<supports_cross()>
+
+Returns true. Takes no parameters.
+
+=head2 C<available()>
+
+Returns true if C<go> is found via C<find_bin('go')>. Takes no parameters.
+
+=head2 C<info( $spec, %opts )>
+
+    my $r = $go->info( 'github.com/junegunn/fzf@^0.55', abi => $abi );
+
+For C<#ref> constraints, returns a receipt right away pinned to that ref. Otherwise queries C<go list -m -versions
+E<lt>modE<gt>> (falling back to C<@latest>), matches constraints with leading C<v>/C<V> stripped while preserving the
+original tag in C<metadata.go_tag>, and returns a sandbox C<binary> L<Xeno::Receipt> or C<undef>.
+
+Expected parameters:
+
+=over
+
+=item C<$spec> - Required spec string or L<Xeno::Spec> (using the Go module path as its name).
+
+=item C<abi> - Optional target L<Xeno::ABI> or ABI string. Defaults to C<< Xeno::ABI->host_abi >>.
+
+=back
+
+=head2 C<install( $spec, %opts )>
+
+    my $r = $go->install( 'github.com/junegunn/fzf@^0.55', abi => $target_abi );
+
+Resolves the tag via C<info()>, sets C<GOBIN> (plus C<GOOS>/C<GOARCH> if cross-compiling), runs C<go install
+E<lt>modE<gt>@E<lt>tagE<gt>>, and returns the promoted L<Xeno::Receipt> with C<< <stage>/bin >> in C<bin_dirs>.
+
+Expected parameters:
+
+=over
+
+=item C<$spec> - Required spec string or L<Xeno::Spec>.
+
+=item C<abi> - Optional target L<Xeno::ABI> or ABI string. Defaults to C<< Xeno::ABI->host_abi >>.
+
+=back
+
+=head1 SEE ALSO
+
+L<Xeno::Provider>, L<Xeno::Store>, L<Xeno::ABI>
+
+=head1 AUTHOR
+
+Sanko Robinson - L<https://github.com/sanko>
+
+=head1 COPYRIGHT
+
+Copyright (C) 2026 by Sanko Robinson.
+
+This library is free software; you can redistribute it and/or modify it under the terms of the Artistic License 2.0.
+
+=cut

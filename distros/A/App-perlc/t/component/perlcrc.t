@@ -130,11 +130,15 @@ subtest 'a badly formed .perlcrc dies with the message, rather than exiting' => 
         },
         {   name     => 'a custom option without a description',
             content  => "custom_options:\n  - name: db\n",
-            expected => 'must have custom_options db description as a string',
+            expected => 'has custom_options db, whose description must be a string',
         },
         {   name     => 'a custom option description that is not a string',
             content  => "custom_options:\n  - name: db\n    description:\n      - d\n",
-            expected => 'must have custom_options db description as a string',
+            expected => 'has custom_options db, whose description must be a string',
+        },
+        {   name     => 'a custom option description that is empty',
+            content  => "custom_options:\n  - name: db\n    description: ''\n",
+            expected => 'has custom_options db, whose description is empty',
         },
         {   name     => 'custom option defaults that are not a yaml hash',
             content  => "custom_options:\n  - name: db\n    description: d\n    default_cli:\n      - x\n",
@@ -193,17 +197,13 @@ subtest 'the values an option can have in a .perlcrc' => sub {
             option   => 'script_id: nightly',
             expected => { script_id => 'nightly' },
         },
-        {   name     => 'a string that is empty',
-            option   => "script_id: ''",
-            expected => { script_id => '' },
-        },
         {   name     => 'a string that is a number',
             option   => 'script_id: 0',
             expected => { script_id => 0 },
         },
         {   name     => 'a list',
-            option   => "ignore:\n    - 'A::'\n    - ''",
-            expected => { ignore => [ 'A::', '' ] },
+            option   => "ignore:\n    - 'A::'\n    - 'B::'",
+            expected => { ignore => [ 'A::', 'B::' ] },
         },
         {   name     => 'an empty list counts as not saved',
             option   => 'ignore: []',
@@ -229,27 +229,75 @@ subtest 'the values an option can have in a .perlcrc' => sub {
 
 subtest 'an option with a value it cannot have in a .perlcrc' => sub {
     my @cases = (
-        { name => 'a flag given true',              option => 'lib_print: true' },
-        { name => 'a flag given 2',                 option => 'lib_print: 2' },
-        { name => 'a flag given 00',                option => 'lib_print: 00' },
-        { name => 'a flag given a list',            option => "lib_print:\n    - 1" },
-        { name => 'a flag given a hash',            option => 'lib_print: {}' },
-        { name => 'a string without a value',       option => 'script_id: ~' },
-        { name => 'a string given a list',          option => "script_id:\n    - nightly" },
-        { name => 'a string given a hash',          option => 'script_id: {}' },
-        { name => 'a list without a value',         option => 'ignore: ~' },
-        { name => 'a list given a string',          option => "ignore: 'A::'" },
-        { name => 'a list given a hash',            option => 'ignore: {}' },
-        { name => 'a list with an item left empty', option => "ignore:\n    - 'A::'\n    - ~" },
-        { name => 'a list holding a list',          option => "ignore:\n    -\n      - 'A::'" },
+        {   name           => 'a flag given true',
+            option         => 'lib_print: true',
+            expected_error => 'must be 1 or 0',
+        },
+        {   name           => 'a flag given 2',
+            option         => 'lib_print: 2',
+            expected_error => 'must be 1 or 0',
+        },
+        {   name           => 'a flag given 00',
+            option         => 'lib_print: 00',
+            expected_error => 'must be 1 or 0',
+        },
+        {   name           => 'a flag given a list',
+            option         => "lib_print:\n    - 1",
+            expected_error => 'must be 1 or 0',
+        },
+        {   name           => 'a flag given a hash',
+            option         => 'lib_print: {}',
+            expected_error => 'must be 1 or 0',
+        },
+        {   name           => 'a string that is empty',
+            option         => "script_id: ''",
+            expected_error => 'is empty',
+        },
+        {   name           => 'a string without a value',
+            option         => 'script_id: ~',
+            expected_error => 'must be a string',
+        },
+        {   name           => 'a string given a list',
+            option         => "script_id:\n    - nightly",
+            expected_error => 'must be a string',
+        },
+        {   name           => 'a string given a hash',
+            option         => 'script_id: {}',
+            expected_error => 'must be a string',
+        },
+        {   name           => 'a list without a value',
+            option         => 'ignore: ~',
+            expected_error => 'must be a list of strings',
+        },
+        {   name           => 'a list given a string',
+            option         => "ignore: 'A::'",
+            expected_error => 'must be a list of strings',
+        },
+        {   name           => 'a list given a hash',
+            option         => 'ignore: {}',
+            expected_error => 'must be a list of strings',
+        },
+        {   name           => 'a list with an item left empty',
+            option         => "ignore:\n    - 'A::'\n    - ~",
+            expected_error => 'must be a list of strings',
+        },
+        {   name           => 'a list with an empty string',
+            option         => "ignore:\n    - 'A::'\n    - ''",
+            expected_error => 'has an empty value',
+        },
+        {   name           => 'a list holding a list',
+            option         => "ignore:\n    -\n      - 'A::'",
+            expected_error => 'must be a list of strings',
+        },
     );
 
     plan scalar @cases;
 
     for my $case (@cases) {
-        my $args   = Local::NamedArgs->new(%$case);
-        my $name   = $args->get_r('name');
-        my $option = $args->get_r('option');
+        my $args           = Local::NamedArgs->new(%$case);
+        my $name           = $args->get_r('name');
+        my $option         = $args->get_r('option');
+        my $expected_error = $args->get_r('expected_error');
 
         $args->done;
 
@@ -257,7 +305,7 @@ subtest 'an option with a value it cannot have in a .perlcrc' => sub {
         my ($option_name) = split /:/, $option;
 
         is( dies { App::perlc::Perlcrc->new( dir => $dir )->load },
-            "@{[ $dir->child('.perlcrc') ]} has an invalid value for default_cli $option_name", $name );
+            "@{[ $dir->child('.perlcrc') ]} has default_cli $option_name, which $expected_error", $name );
     }
 };
 

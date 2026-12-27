@@ -34,6 +34,9 @@ sub start {
     $self->{negotiated_version} = $version;
     $self->{server_info} = $result->{serverInfo} // {};
     $self->{connected} = 1;
+    my $transport = $self->{transport};
+    $transport->notify('notifications/initialized', {})
+        if ref($transport) && eval { $transport->can('notify') };
     return $self;
 }
 

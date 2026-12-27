@@ -1,6 +1,6 @@
 package App::nup;
 
-our $VERSION = "2.04";
+our $VERSION = "2.05";
 
 1;
 =encoding utf-8
@@ -11,7 +11,7 @@ nup - n-up, multi-column paged output for commands and files
 
 =head1 VERSION
 
-Version 2.04
+Version 2.05
 
 =head1 SYNOPSIS
 
@@ -179,7 +179,8 @@ B<--paginate> to re-enable if needed.
 
 Automatically disable page mode when only one column fits the
 terminal.  This is useful when using C<nup> as C<MANPAGER>,
-where single-column page splitting wastes space.  The border is not drawn
+where single-column page splitting wastes space.  Pages with rows
+(C<-C1,2>) are kept.  The border is not drawn
 then (C<none>), unless C<--bs> is given, and the text takes the whole width.
 
 =item B<-L>, B<--lateral>
@@ -354,8 +355,7 @@ without C<--> as C<--column-opts=--tabstop=4>.
 
 Set the border style. Default is C<heavy-box>, and C<none> with
 C<-A> in one column.  A style may be followed by the parts to draw,
-as C<frame:rbc> (the right edge, the bottom line and the lines
-between the panes); see L<ansicolumn(1)|App::ansicolumn>.
+as C<frame:bc> (the bottom line and the lines between the panes); see L<ansicolumn(1)|App::ansicolumn>.
 The margin between the border and the text is not a part of the style:
 give C<--inset> to B<ansicolumn>, as C<--ac=--inset=0> for no margin.
 
@@ -609,7 +609,10 @@ The pages fill the screen and go on below, and a line down would show
 them cut in the middle.  So C<j> and C<k>, the down and up arrows,
 C<d> and C<u>, C<^D> and C<^U>, and the return key
 move by the screen, as space and C<b> do, when the output has pages
-and the pager is C<less> 661 or later, and C<J> and C<K> go to the
+and the pager is C<less> 661 or later.  With rows (C<-C2,2>), they move
+by the height of a pane, so that the lower pages come to the top.
+C<LESS_LINES> is set, unless it is set already, when the rows leave some
+lines of the screen, so that the pages stay in place.  C<J> and C<K> go to the
 last and the first page, as C<G> and C<g>.  The keys are put in
 C<LESSKEY_CONTENT>, in the way C<-L> does, and not when C<NUP_LESSKEY>
 is set.  Without pages (C<-F>, or the files side by side), they move

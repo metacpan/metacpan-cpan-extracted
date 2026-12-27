@@ -1,0 +1,226 @@
+=pod
+
+=encoding utf-8
+
+=head1 NAME
+
+Xeno::Provider::Xrepo - Xmake / xrepo C/C++ package provider
+
+=head1 SYNOPSIS
+
+    use v5.40;
+    use Xeno::Provider::Xrepo;
+
+    my $xrepo = Xeno::Provider::Xrepo->new;
+    my @hits  = $xrepo->search('ffmpeg');
+    my $info  = $xrepo->info( 'fmt@^11.0', abi => Xeno::ABI->host_abi );
+    my $r     = $xrepo->install('libsdl3@^3.4[+wayland,-x11]');
+
+=head1 DESCRIPTION
+
+C<Xeno::Provider::Xrepo> (also aliased as C<xmake::>) bridges Xeno to the huge C/C++ package catalog maintained by
+Xmake/xrepo. It maps L<Xeno::ABI> values and L<Xeno::Spec> options into C<-p>, C<-a>, C<-m>, C<-k>, and
+C<--configs=...> flags, installs non-interactively with C<xrepo install -y>, and parses C<xrepo fetch --json> into a
+standard L<Xeno::Receipt>.
+
+On Windows, it also detects MinGW toolchains (including Strawberry Perl's bundled GCC) and falls back to MSVC builds
+for C<binary>, C<toolchain>, and C<header_only> packages if a MinGW SDK isn't available.
+
+=head1 METHODS
+
+=head2 C<new( %params )>
+
+    my $xrepo = Xeno::Provider::Xrepo->new(
+        xrepo_bin      => '/usr/local/bin/xrepo',
+        auto_bootstrap => false,
+    );
+
+Creates an xrepo provider instance, locating C<xrepo> (or C<xmake>) on C<PATH> if not supplied.
+
+Expected parameters:
+
+=over
+
+=item C<xrepo_bin> - Optional path string to the C<xrepo> or C<xmake> executable.
+
+=item C<capture_run> - Optional coderef hook C<< (\@cmd) -> $stdout >> intercepting captured CLI calls in tests.
+
+=item C<bootstrap_cb> - Optional coderef returning a L<Xeno::Receipt> that provides C<xrepo>/C<xmake> when
+bootstrapping.
+
+=item C<auto_bootstrap> - Optional boolean enabling automatic invocation of C<bootstrap_cb>. Defaults to false.
+
+=item C<store>, C<fetch>, C<http_client>, C<cmd_runner>, C<bin_path> - Optional base-class parameters inherited from
+L<Xeno::Provider/new>.
+
+=back
+
+=head2 C<xrepo_bin()>
+
+Read-only accessor returning the resolved C<xrepo>/C<xmake> binary path, or C<undef>. Takes no parameters.
+
+=head2 C<id()>
+
+Returns C<'xrepo'>. Takes no parameters.
+
+=head2 C<supports_cross()>
+
+Returns true. Takes no parameters.
+
+=head2 C<is_system_mutating()>
+
+Returns false. Takes no parameters.
+
+=head2 C<available()>
+
+Returns true if C<ensure_xrepo()> succeeds, false otherwise. Takes no parameters.
+
+=head2 C<ensure_xrepo( %opts )>
+
+    my $bin = $xrepo->ensure_xrepo( bootstrap => true );
+
+Returns the usable C<xrepo>/C<xmake> executable path (checking C<xrepo_bin>, C<PATH>, L<Xeno::Store>, and optionally
+C<bootstrap_cb>). Dies with an install hint if none is found.
+
+Expected parameters:
+
+=over
+
+=item C<bootstrap> - Optional boolean overriding the instance's C<auto_bootstrap> flag.
+
+=back
+
+=head2 C<format_pkg_arg( $spec )>
+
+    say $xrepo->format_pkg_arg('fmt@^11.0');    # 'fmt ^11.0'
+
+Formats a spec into the package argument xrepo expects (C<name> or C<name version_string>).
+
+Expected parameters:
+
+=over
+
+=item C<$spec> - Required spec string or L<Xeno::Spec>.
+
+=back
+
+=head2 C<build_cli_args( $spec, $abi, %opts )>
+
+    my @argv = $xrepo->build_cli_args( 'zlib[+shared]', $abi );
+
+Translates a spec and target ABI into xrepo CLI arguments (C<-p>, C<-a>, C<-m>, optional C<-k>, C<--configs=...>, and
+package argument).
+
+Expected parameters:
+
+=over
+
+=item C<$spec> - Required spec string or L<Xeno::Spec>.
+
+=item C<$abi> - Required target L<Xeno::ABI> or ABI string.
+
+=item C<omit_kind> - Optional boolean omitting the C<-k static|shared> flag (handy for C<xrepo info>).
+
+=back
+
+=head2 C<info( $spec, %opts )>
+
+    my $r = $xrepo->info( 'fmt@^11.0', abi => $abi );
+
+Queries C<xrepo info> (falling back to an exact match from C<xrepo search> if C<info> fails, e.g. when no compiler is
+installed yet) and returns a L<Xeno::Receipt> or C<undef>.
+
+Expected parameters:
+
+=over
+
+=item C<$spec> - Required spec string or L<Xeno::Spec>.
+
+=item C<abi> - Optional target L<Xeno::ABI> or ABI string. Defaults to C<< Xeno::ABI->host_abi >>.
+
+=back
+
+=head2 C<search( $query, %opts )>
+
+    my @hits = $xrepo->search('zlib');
+
+Runs C<xrepo search> (stripping glob wildcards) and returns a list of C<< { name, version, description, provider =>
+'xrepo', repo } >> hashrefs.
+
+Expected parameters:
+
+=over
+
+=item C<$query> - Required (or C<''>/C<undef>) search query string.
+
+=item C<%opts> - Optional unused extra options hash.
+
+=back
+
+=head2 C<parse_fetch_json( $json_str, $spec, $abi )>
+
+    my $r = $xrepo->parse_fetch_json( $raw_json, $spec, $abi );
+
+Parses the JSON output of C<xrepo fetch --json> (skipping any stray non-JSON preamble lines), infers package kind
+(C<binary>, C<header_only>, or C<library>), locates runtime DLLs/shared/static archives, and returns a
+L<Xeno::Receipt>.
+
+Expected parameters:
+
+=over
+
+=item C<$json_str> - Required JSON output string from C<xrepo fetch --json>.
+
+=item C<$spec> - Required spec string or L<Xeno::Spec>.
+
+=item C<$abi> - Required target L<Xeno::ABI> or ABI string.
+
+=back
+
+=head2 C<install_and_fetch( $spec, $abi )>
+
+    my $r = $xrepo->install_and_fetch( 'fmt@^11.0', $abi );
+
+Runs C<xrepo install -y ...> followed by C<xrepo fetch --json ...> and parses the result into a L<Xeno::Receipt>.
+
+Expected parameters:
+
+=over
+
+=item C<$spec> - Required spec string or L<Xeno::Spec>.
+
+=item C<$abi> - Required target L<Xeno::ABI> or ABI string.
+
+=back
+
+=head2 C<install( $spec, %opts )>
+
+    my $r = $xrepo->install( 'fmt@^11.0', abi => $abi );
+
+Calls C<install_and_fetch()> with the resolved target ABI and returns the resulting L<Xeno::Receipt>.
+
+Expected parameters:
+
+=over
+
+=item C<$spec> - Required spec string or L<Xeno::Spec>.
+
+=item C<abi> - Optional target L<Xeno::ABI> or ABI string. Defaults to C<< Xeno::ABI->host_abi >>.
+
+=back
+
+=head1 SEE ALSO
+
+L<Xeno::Provider>, L<Xeno::ABI>, L<Xeno::Receipt>, L<https://xrepo.xmake.io/>
+
+=head1 AUTHOR
+
+Sanko Robinson - L<https://github.com/sanko>
+
+=head1 COPYRIGHT
+
+Copyright (C) 2026 by Sanko Robinson.
+
+This library is free software; you can redistribute it and/or modify it under the terms of the Artistic License 2.0.
+
+=cut

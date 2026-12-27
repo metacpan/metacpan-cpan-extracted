@@ -1,0 +1,162 @@
+=pod
+
+=encoding utf-8
+
+=head1 NAME
+
+Xeno::Tool::Cmake - CMake configure, build, and install driver helper
+
+=head1 SYNOPSIS
+
+    use v5.40;
+    use Xeno::Tool::Cmake;
+
+    my $cmake = Xeno::Tool::Cmake->new;
+    $cmake->run_all( $ctx, ['-DBUILD_TESTING=OFF'], generator => 'Ninja' );
+
+    # Or run the three phases separately
+    $cmake->configure( $ctx, ['-DWITH_ZLIB=ON'] );
+    $cmake->build($ctx);
+    $cmake->install($ctx);
+
+=head1 DESCRIPTION
+
+C<Xeno::Tool::Cmake> wraps CMake's three-step C<-S/-B>, C<--build>, and C<--install> workflow for L<Xeno::Build> and
+L<Xeno::Build::Context/cmake_install>. It automatically handles:
+
+=over
+
+=item * Setting C<CMAKE_BUILD_TYPE>, C<CMAKE_INSTALL_PREFIX>, C<CMAKE_INSTALL_LIBDIR=lib>, and C<BUILD_SHARED_LIBS>
+(unless you already supplied your own copy in C<$driver_args> or C<configs>)
+
+=item * Picking C<Ninja> when available (and MSVC is ready or not needed), C<MinGW Makefiles> on MinGW Windows (with
+C<CMAKE_SH=CMAKE_SH-NOTFOUND>), or Visual Studio C<-A> architecture flags on MSVC Windows
+
+=item * Cross-compilation flags (C<CMAKE_SYSTEM_NAME>, C<CMAKE_SYSTEM_PROCESSOR>, C<CMAKE_SYSROOT>, and
+C<CMAKE_TOOLCHAIN_FILE>)
+
+=item * Cygwin-to-Windows path translation when calling a Windows C<cmake.exe>
+
+=item * C<zig cc> shims, C<pic>, MSVC runtime library mapping (C<mt>/C<mtd>/C<md>/C<mdd>), LTO, ASan, and
+compiler/linker flags from C<$ctx>
+
+=back
+
+=head1 METHODS
+
+=head2 C<new()>
+
+    my $cmake = Xeno::Tool::Cmake->new;
+
+Creates a C<Xeno::Tool::Cmake> helper instance. Takes no parameters.
+
+=head2 C<cmake_bin( $ctx )>
+
+    my $bin = $cmake->cmake_bin($ctx);
+
+Returns the resolved C<cmake> executable via C<< $ctx->tool_bin('cmake') >>, falling back to C<'cmake'>.
+
+Expected parameters:
+
+=over
+
+=item C<$ctx> - Required L<Xeno::Build::Context>.
+
+=back
+
+=head2 C<configure( $ctx, $driver_args, %opts )>
+
+    $cmake->configure( $ctx, ['-DENABLE_DOCS=OFF'], build_type => 'RelWithDebInfo' );
+
+Runs C<cmake -S E<lt>srcE<gt> -B E<lt>bldE<gt> ...> with Xeno's defaults plus any extra arguments you pass. Dies with
+an installation hint if C<cmake> (or a usable backend like C<ninja>/C<make>) isn't available.
+
+Expected parameters:
+
+=over
+
+=item C<$ctx> - Required L<Xeno::Build::Context>.
+
+=item C<$driver_args> - Optional extra CMake arguments (arrayref, coderef receiving C<$ctx>, or single scalar; hashrefs
+are ignored).
+
+=item C<subdir> - Optional subdirectory inside C<< $ctx->src_dir >> containing C<CMakeLists.txt>.
+
+=item C<build_type> - Optional CMake build type string. Defaults to C<'Debug'> when C<< $ctx->is_debug >> is true,
+otherwise C<'Release'>.
+
+=item C<configs> - Optional extra CMake flag string or arrayref appended after C<$driver_args>.
+
+=item C<generator> - Optional explicit CMake generator name (e.g. C<'Ninja'> or C<'Unix Makefiles'>). Overrides
+source metadata, the C<cmake_generator> option, and the C<package.cmake_generator.ninja> policy.
+
+=item C<cflags>, C<cxxflags>, C<cxflags>, C<ldflags> - Optional extra compiler/linker flags (string or arrayref)
+merged with flags already on C<$ctx>.
+
+=back
+
+=head2 C<build( $ctx, %opts )>
+
+    $cmake->build( $ctx, build_type => 'Release' );
+
+Runs C<cmake --build E<lt>bldE<gt> --config E<lt>build_typeE<gt> --parallel E<lt>jobsE<gt>>.
+
+Expected parameters:
+
+=over
+
+=item C<$ctx> - Required L<Xeno::Build::Context>.
+
+=item C<build_type> - Optional C<--config> value. Defaults to C<'Debug'> or C<'Release'> based on C<< $ctx->is_debug >>.
+
+=back
+
+=head2 C<install( $ctx, %opts )>
+
+    $cmake->install($ctx);
+
+Runs C<cmake --install E<lt>bldE<gt> --config E<lt>build_typeE<gt>>.
+
+Expected parameters:
+
+=over
+
+=item C<$ctx> - Required L<Xeno::Build::Context>.
+
+=item C<build_type> - Optional C<--config> value. Defaults to C<'Debug'> or C<'Release'> based on C<< $ctx->is_debug >>.
+
+=back
+
+=head2 C<run_all( $ctx, $driver_args, %opts )>
+
+    $cmake->run_all( $ctx, ['-DBUILD_TESTS=OFF'] );
+
+Convenience wrapper running C<configure()>, C<build()>, and C<install()> in order. Returns true on success.
+
+Expected parameters:
+
+=over
+
+=item C<$ctx> - Required L<Xeno::Build::Context>.
+
+=item C<$driver_args> - Optional arguments forwarded to C<configure()>.
+
+=item C<%opts> - Optional options forwarded to C<configure()>, C<build()>, and C<install()>.
+
+=back
+
+=head1 SEE ALSO
+
+L<Xeno::Build>, L<Xeno::Build::Context>, L<Xeno::Tool::Make>, L<Xeno::Capabilities>
+
+=head1 AUTHOR
+
+Sanko Robinson - L<https://github.com/sanko>
+
+=head1 COPYRIGHT
+
+Copyright (C) 2026 by Sanko Robinson.
+
+This library is free software; you can redistribute it and/or modify it under the terms of the Artistic License 2.0.
+
+=cut

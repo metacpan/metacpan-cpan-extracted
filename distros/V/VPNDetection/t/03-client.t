@@ -525,26 +525,21 @@ subtest 'absent and false are different values, natively' => sub {
 };
 
 subtest 'presence is exists, not defined' => sub {
-    # An explicit null is a field the API DID serve, so the plan carries it and
-    # `has` must say so. Testing `defined` instead would report it as missing,
-    # and no other case separates the two because the API sends no nulls today.
+    # A served false is a field the plan carries, and an unserved one is absent.
+    # A served null is refused before it can be either (t/23-served-null.t).
     my $origin = VPNDetectionTest::Origin->new(sub {
         my ($c) = @_;
         $c->res->headers->content_type('application/json');
-        $c->render(data => '{"ip":"9.9.9.10","is_vpn":false,"hostname":null,"is_hosting":null,"cap_reached":null}');
+        $c->render(data => '{"ip":"9.9.9.10","is_vpn":false,"hostname":"","is_hosting":false}');
     });
     my $result = VPNDetection->new(base_url => $origin->url)->lookup('9.9.9.10');
 
-    is($result->has('hostname'), 1, 'a served null is still a served field');
-    ok(!defined $result->hostname, 'even though its value is undef');
-    is($result->has('hosting'), 0, 'an unserved field is still absent');
-    # Through 3.13.1 a null flag or marker read as 0: no hosting server, and a
-    # day's full answers that last, which nothing served said. A null cap_reached
-    # is no cap reached, so it raises nothing.
-    for my $flag (qw(is_hosting cap_reached)) {
-        is($result->has($flag), 1, "a served null $flag is a served field");
-        ok(!defined $result->$flag, "and reads as undef, never 0");
+    for my $member (qw(is_vpn hostname is_hosting)) {
+        is($result->has($member), 1, "a served $member is a served field, however false");
     }
+    is($result->has('hosting'), 0, 'an unserved field is still absent');
+    is($result->has('cap_reached'), 0, 'and an unserved marker');
+    ok(!defined $result->cap_reached, 'which reads as undef, never 0');
 };
 
 subtest 'an IPv6 address reaches the API with its colons intact' => sub {

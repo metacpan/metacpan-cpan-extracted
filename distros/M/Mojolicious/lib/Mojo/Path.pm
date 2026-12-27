@@ -10,11 +10,13 @@ sub canonicalize {
   my $self = shift;
 
   my $parts = $self->parts;
-  for (my $i = 0; $i <= $#$parts;) {
-    if    (!length $parts->[$i] || $parts->[$i] eq '.' || $parts->[$i] eq '...') { splice @$parts, $i, 1 }
-    elsif ($i < 1 || $parts->[$i] ne '..' || $parts->[$i - 1] eq '..')           { $i++ }
-    else                                                                         { splice @$parts, --$i, 2 }
+  my @new;
+  for my $part (@$parts) {
+    next if !length $part || $part eq '.' || $part eq '...';
+    if   ($part eq '..' && @new && $new[-1] ne '..') { pop @new }
+    else                                             { push @new, $part }
   }
+  @$parts = @new;
 
   return @$parts ? $self : $self->trailing_slash(undef);
 }
@@ -102,12 +104,18 @@ sub _parse {
   my ($self, $name) = (shift, shift);
 
   unless ($self->{parts}) {
-    my $path    = url_unescape delete($self->{path}) // '';
+    my $path    = delete($self->{path}) // '';
     my $charset = $self->charset;
-    $path                   = decode($charset, $path) // $path if $charset;
     $self->{leading_slash}  = $path =~ s!^/!!;
     $self->{trailing_slash} = $path =~ s!/$!!;
-    $self->{parts}          = [split /\//, $path, -1];
+
+    # Split before decoding, since "%2F" is not a path separator
+    my @parts = split /\//, $path, -1;
+    if ($path =~ /[%\x80-\xff]/) {
+      @parts = map { url_unescape $_ } @parts;
+      @parts = map { decode($charset, $_) // $_ } @parts if $charset;
+    }
+    $self->{parts} = \@parts;
   }
 
   return $self->{$name} unless @_;
@@ -174,6 +182,9 @@ traversal attacks.
   # "/foo/bar"
   Mojo::Path->new('/foo/.../bar')->canonicalize;
 
+  # "/foo/..%2Fbar"
+  Mojo::Path->new('/foo/..%2Fbar')->canonicalize;
+
 =head2 clone
 
   my $clone = $path->clone;
@@ -201,8 +212,7 @@ Check if path contains given prefix.
   my $bool = $path->leading_slash;
   $path    = $path->leading_slash($bool);
 
-Path has a leading slash. Note that this method will normalize the path and that C<%2F> will be treated as C</> for
-security reasons.
+Path has a leading slash. Note that this method will normalize the path.
 
   # "/foo/bar"
   Mojo::Path->new('foo/bar')->leading_slash(1);
@@ -216,8 +226,7 @@ security reasons.
   $path = $path->merge('foo/bar');
   $path = $path->merge(Mojo::Path->new);
 
-Merge paths. Note that this method will normalize both paths if necessary and that C<%2F> will be treated as C</> for
-security reasons.
+Merge paths. Note that this method will normalize both paths if necessary.
 
   # "/baz/yada"
   Mojo::Path->new('/foo/bar')->merge('/baz/yada');
@@ -256,11 +265,13 @@ Turn path into an absolute string.
   my $parts = $path->parts;
   $path     = $path->parts([qw(foo bar baz)]);
 
-The path parts. Note that this method will normalize the path and that C<%2F> will be treated as C</> for security
-reasons.
+The path parts. Note that this method will normalize the path.
 
   # Part with slash
   push @{$path->parts}, 'foo/bar';
+
+  # "foo/bar"
+  Mojo::Path->new('/foo%2Fbar/baz')->parts->[0];
 
 =head2 to_dir
 
@@ -301,8 +312,7 @@ Turn path into a string.
   my $bool = $path->trailing_slash;
   $path    = $path->trailing_slash($bool);
 
-Path has a trailing slash. Note that this method will normalize the path and that C<%2F> will be treated as C</> for
-security reasons.
+Path has a trailing slash. Note that this method will normalize the path.
 
   # "/foo/bar/"
   Mojo::Path->new('/foo/bar')->trailing_slash(1);
@@ -318,8 +328,7 @@ L<Mojo::Path> overloads the following operators.
 
   my @parts = @$path;
 
-Alias for L</"parts">. Note that this will normalize the path and that C<%2F> will be treated as C</> for security
-reasons.
+Alias for L</"parts">. Note that this will normalize the path.
 
   say $path->[0];
   say for @$path;

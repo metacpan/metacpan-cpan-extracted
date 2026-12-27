@@ -45,7 +45,7 @@ subtest 'shared entry points keep engine state separate' => sub {
 
     is_deeply([map { [@{$_}{qw(model lang_from lang_to)}] } @calls], [
         ['gpt-5.6-terra', 'JA', 'EN-US'],
-        ['gpt-6-astra', 'EN-US', 'JA'],
+        ['gpt-6.3-astra', 'EN-US', 'JA'],
         ['gpt-5.6-terra', 'JA', 'FR'],
     ], 'configuration is isolated and languages are read at call time');
     is_deeply($calls[0]{options},

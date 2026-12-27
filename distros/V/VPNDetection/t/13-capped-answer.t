@@ -88,12 +88,11 @@ subtest 'a lookup past the quota raises quota_exceeded with the basics as its re
     is($result->asn->{type}, undef, 'which reads as undef, never an empty string');
 };
 
-subtest 'an answer within the quota, with cap_reached false, absent or null, raises nothing' => sub {
+subtest 'an answer within the quota, with cap_reached false or absent, raises nothing' => sub {
     $origin->reset;
     my %cases = (
         'false' => sub { full($_[0]) },
         'absent' => sub { my $body = full($_[0]); delete $body->{cap_reached}; $body },
-        'null' => sub { my $body = full($_[0]); $body->{cap_reached} = undef; $body },
     );
     my $n = 0;
     for my $name (sort keys %cases) {
@@ -104,6 +103,14 @@ subtest 'an answer within the quota, with cap_reached false, absent or null, rai
         is($error, '', "$name: and raises nothing");
         is($answer && $answer->is_vpn, 0, "$name: reading the answer as served");
     }
+};
+
+# A null says nothing either way, so the answer is unreadable rather than capped or whole.
+subtest 'a null cap_reached is an unreadable answer, never a capped one' => sub {
+    %served = ('9.9.8.9' => sub { my $body = full($_[0]); $body->{cap_reached} = undef; $body });
+    my ($answer, $error) = raised(sub { client(retries => 0)->lookup('9.9.8.9') });
+    ok(!defined $answer, 'no answer');
+    is(error_of($error) && $error->kind, 'server_error', 'a server_error');
 };
 
 subtest 'a bogon never raises and never reaches the network' => sub {

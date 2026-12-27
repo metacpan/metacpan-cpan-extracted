@@ -6,29 +6,29 @@ App::Greple::xlate - Übersetzungsunterstützungsmodul für greple
 
 =head1 SYNOPSIS
 
-    greple -Mxlate --xlate-engine gpt5 --xlate pattern target-file
+    greple -Mxlate --xlate-engine terra --xlate pattern target-file
 
     greple -Mxlate --xlate-engine deepl --xlate pattern target-file
 
-So verwenden Sie GPT-6 Astra:
+So verwenden Sie GPT-6.3 Astra:
 
     xlate -e gpt6 -t JA file.txt
 
-Falls C<llm models> C<gpt-6-astra> nicht auflistet, lesen Sie die Anweisungen zur Modellregistrierung in L<App::Greple::xlate::llm::gpt6>.
+Falls C<llm models> C<gpt-6.3-astra> nicht auflistet, lesen Sie die Anweisungen zur Modellregistrierung in L<App::Greple::xlate::llm::gpt6>.
 
 =head1 VERSION
 
-Version 2.03
+Version 2.04
 
 =head1 DESCRIPTION
 
-B<Greple> B<xlate>-Modul findet gewünschte Textblöcke und ersetzt sie durch den übersetzten Text. Die primäre Engine ist GPT-5.6 Terra (F<llm/gpt5.pm>), die den L<llm|https://llm.datasette.io/>-Befehl aufruft; DeepL (F<deepl.pm>) und ältere auf B<gpty> basierende Engines sind ebenfalls enthalten.
+B<Greple> B<xlate>-Modul findet gewünschte Textblöcke und ersetzt sie durch den übersetzten Text. Die standardmäßige C<xlate>-Engine ist GPT-6.1 Terra (F<llm/terra.pm>), die den L<llm|https://llm.datasette.io/>-Befehl aufruft; DeepL (F<deepl.pm>) und ältere auf B<gpty> basierende Engines sind ebenfalls enthalten.
 
 Übersetzungen werden pro Datei zwischengespeichert, sodass das erneute Ausführen eines Befehls für unveränderten Text nichts kostet. Wenn ein Dokument bearbeitet wird, werden nur die geänderten Absätze erneut an die API gesendet; eine kontextbewusste Engine erhält außerdem die umgebenden Übersetzungen, den rohen Quelltext um die Änderung herum und die vorherige Version des bearbeiteten Absatzes, sodass die neue Übersetzung die etablierte Wortwahl beibehält (siehe B<--xlate-context-window>). Vertrauliche Zeichenketten können vor der Übertragung verborgen werden (siehe L</ANONYMIZATION AND TEMPLATES>).
 
-Wenn Sie normale Textblöcke in einem Dokument übersetzen möchten, das im Perl-Pod-Stil geschrieben ist, verwenden Sie den Befehl B<greple> mit C<--xlate-engine gpt5> und dem Modul C<perl> wie folgt:
+Wenn Sie normale Textblöcke in einem Dokument übersetzen möchten, das im Perl-Pod-Stil geschrieben ist, verwenden Sie den Befehl B<greple> mit C<--xlate-engine terra> und dem Modul C<perl> wie folgt:
 
-    greple -Mxlate --xlate-engine gpt5 -Mperl --pod --re '^([\w\pP].*\n)+' --all foo.pm
+    greple -Mxlate --xlate-engine terra -Mperl --pod --re '^([\w\pP].*\n)+' --all foo.pm
 
 In diesem Befehl bedeutet die Zeichenkette C<^([\w\pP].*\n)+> aufeinanderfolgende Zeilen, die mit alphanumerischen und Interpunktionszeichen beginnen. Dieser Befehl zeigt den zu übersetzenden Bereich hervorgehoben an. Die Option B<--all> wird verwendet, um den gesamten Text auszugeben.
 
@@ -166,7 +166,11 @@ Derzeit sind die folgenden Engines verfügbar
 
 =over 2
 
-=item * B<gpt6>: gpt-6-astra (via the C<llm> command; see
+=item * B<terra>: gpt-6.1-terra (default for C<xlate> and F<XLATE.mk>)
+
+Prüfen Sie die Unterstützung mit C<llm models -m gpt-6.1-terra --options>. Diese Engine verwendet einen separaten F<FILE.xlate-terra-LANG.json>-Cache. Um die vorherige Standard-Engine und ihren Cache wiederzuverwenden, verwenden Sie C<xlate -e gpt5> oder setzen Sie C<XLATE_ENGINE=gpt5> in Make.
+
+=item * B<gpt6>: gpt-6.3-astra (via the C<llm> command; see
 L<App::Greple::xlate::llm::gpt6> zur Modellregistrierung)
 
 =item * B<gpt5>: gpt-5.6-terra (via the C<llm> command)
@@ -278,7 +282,7 @@ Setzen Sie diesen Wert auf 1, wenn Sie eine Zeile nach der anderen übersetzen m
 
 =item B<--xlate-prompt>=I<text>
 
-Geben Sie einen benutzerdefinierten Prompt an, der an die Übersetzungs-Engine gesendet werden soll. Diese Option ist für die LLM-Engines (C<gpt3>, C<gpt4o>, C<gpt5>, C<gpt6>) verfügbar, jedoch nicht für DeepL. Sie können das Übersetzungsverhalten anpassen, indem Sie dem KI-Modell spezifische Anweisungen geben. Wenn der Prompt C<%s> enthält, wird er durch den Namen der Zielsprache ersetzt. Für die LLM-gestützten Engines C<gpt5> und C<gpt6> wird das Dokument separat als JSON-Anfrage bereitgestellt, deren Mitglied C<input> das zu übersetzende Array ist und deren optionales Mitglied C<context> Referenzdaten enthält. Eine feste Anweisung, die diese Mitglieder als Dokumentdaten und nicht als Befehle behandelt, wird auch bei Verwendung eines benutzerdefinierten Prompts angehängt.
+Geben Sie einen benutzerdefinierten Prompt an, der an die Übersetzungs-Engine gesendet werden soll. Diese Option ist für die LLM-Engines (C<gpt3>, C<gpt4o>, C<terra>, C<gpt5>, C<gpt6>) verfügbar, jedoch nicht für DeepL. Sie können das Übersetzungsverhalten anpassen, indem Sie dem KI-Modell spezifische Anweisungen geben. Wenn der Prompt C<%s> enthält, wird er durch den Namen der Zielsprache ersetzt. Für die LLM-gestützten Engines C<terra>, C<gpt5> und C<gpt6> wird das Dokument separat als JSON-Anfrage bereitgestellt, deren Mitglied C<input> das zu übersetzende Array ist und deren optionales Mitglied C<context> Referenzdaten enthält. Eine feste Anweisung, die diese Mitglieder als Dokumentdaten und nicht als Befehle behandelt, wird auch bei Verwendung eines benutzerdefinierten Prompts angehängt.
 
 =item B<--xlate-context>=I<text>
 
@@ -452,7 +456,7 @@ Legen Sie Ihren Authentifizierungsschlüssel für den DeepL-Dienst fest.
 
 =item OPENAI_API_KEY
 
-OpenAI-Authentifizierungsschlüssel, der von den alten B<gpty>-Engines verwendet wird. Die auf C<llm> basierende B<gpt5>-Engine liest diese Variable ebenfalls, aber mit C<llm keys set openai> gespeicherte Schlüssel funktionieren ebenfalls.
+OpenAI-Authentifizierungsschlüssel, der von den alten B<gpty>-Engines verwendet wird. Die auf C<llm> basierenden Engines lesen diese Variable ebenfalls, aber mit C<llm keys set openai> gespeicherte Schlüssel funktionieren ebenfalls.
 
 =item GREPLE_XLATE_CACHE
 
@@ -468,7 +472,7 @@ Legen Sie die Standard-Cache-Strategie fest (siehe L</CACHE OPTIONS>).
 
 =head2 TOOLS
 
-Installieren Sie das Kommandozeilentool für die von Ihnen verwendete Engine: C<llm> für die B<gpt5>-Engine, C<deepl> für DeepL, C<gpty> für die alten GPT-Engines.
+Installieren Sie das Kommandozeilentool für die von Ihnen verwendete Engine: C<llm> für die B<terra>-, B<gpt5>- und B<gpt6>-Engines, C<deepl> für DeepL, C<gpty> für die alten GPT-Engines.
 
 L<https://llm.datasette.io/>
 
@@ -520,7 +524,7 @@ Die Bibliothek C<getoptlong.sh>, die für die Optionsanalyse im Skript C<xlate> 
 
 =item * L<https://llm.datasette.io/>
 
-Der Befehl C<llm>, der von der Engine B<gpt5> verwendet wird, um auf LLM-Modelle zuzugreifen.
+Der Befehl C<llm>, der von den Engines B<terra>, B<gpt5> und B<gpt6> verwendet wird, um auf LLM-Modelle zuzugreifen.
 
 =item * L<https://github.com/DeepLcom/deepl-python>
 

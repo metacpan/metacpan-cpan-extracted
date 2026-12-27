@@ -1,0 +1,168 @@
+=pod
+
+=encoding utf-8
+
+=head1 NAME
+
+xenofile - DSL pragma and standalone runner for Xeno package files (C<xenofile.pl>)
+
+=head1 SYNOPSIS
+
+    use xenofile;
+
+    name        'zlib';
+    description 'General-purpose lossless data-compression library';
+    homepage    'https://zlib.net/';
+    license     'Zlib';
+    driver      'cmake';
+
+    add_urls 'https://zlib.net/zlib-$(version).tar.gz';
+    add_version '1.3.1' => '9a93b2b7dfdac77ceba5a558a580e74667dd6fede4585b91eefb60f03b72df23';
+    add_tool_deps 'cmake@>=3.16';
+    add_extsources 'pkgconfig::zlib';
+
+    on_install sub ($ctx) {
+        $ctx->cmake_install( ['-DZLIB_BUILD_EXAMPLES=OFF'] );
+    };
+
+    on_test sub ($ctx) {
+        $ctx->check_csnippets(
+            "#include <zlib.h>\nint main(void) { return zlibVersion() ? 0 : 1; }\n",
+            run => true,
+        );
+    };
+
+A C<xenofile.pl> using C<use xenofile;> can also be run directly from the shell:
+
+    perl -c r/raylib/xenofile.pl                   # Compile-check standalone
+    perl r/raylib/xenofile.pl                      # Equivalent to `xeno install raylib`
+    perl r/raylib/xenofile.pl --dry-run -k static  # Forward install options
+    perl r/raylib/xenofile.pl --info               # Inspect metadata
+    perl r/raylib/xenofile.pl --test               # Force rebuild and run on_test
+    perl r/raylib/xenofile.pl --no-install         # Evaluate only
+
+=head1 DESCRIPTION
+
+C<xenofile> is the author-facing pragma loaded at the top of a C<xenofile.pl> (in the same spirit as L<alienfile>). It
+turns on C<strict>, C<warnings>, C<v5.40>, and C<experimental 'builtin'> in the caller, ensures L<Xeno> and
+L<Xeno::Version> are loaded, and shares the exact same DSL installer as L<Xeno::Recipe/load_file> so every keyword
+works both when loaded by Xeno and during standalone C<perl -c> checks.
+
+When a C<xenofile.pl> is executed directly as the main script (not via C<load_file()>, C<do>, C<require>, or C<perl
+-c>), an C<END> hook hands the already-evaluated L<Xeno::Recipe> object straight to L<Xeno::CLI>—so closures like
+version hash tables and helper subroutines stay intact without re-executing top-level code.
+
+=head2 Exported DSL Keywords
+
+All DSL functions from L<Xeno::Recipe/install_dsl> are exported into the calling package:
+
+    Metadata & layout:   name  description  homepage  license  author  authors
+                         kind  github  git_url  set_sourcedir  set_policy
+                         driver  add_schemes  set_base
+
+    Sources & versions:  add_urls  add_version  add_versions  add_versionfiles
+                         github_release  github_archive
+
+    Config & deps:       add_config  add_configs  add_deps  add_tool_deps
+                         add_recommends  add_conflicts  add_extsources  add_patches
+
+    Components & flags:  add_component  add_components  default_components
+                         add_cmake_args  add_syslinks  add_frameworks  add_cflags
+                         add_cxxflags  add_cxflags  add_defines  add_ldflags
+                         add_includedirs  add_links  add_linkgroups  add_linkorders
+
+    Lifecycle hooks:     on_source  on_load  on_component  on_download
+                         on_check   on_fetch on_prepare    on_configure
+                         on_install  on_test on_fail
+
+For detailed documentation on each keyword and hook context, see L<Xeno::Recipe>, L<Xeno::Recipe::Context>, and
+L<Xeno::Build::Context>.
+
+=head1 STANDALONE FLAGS
+
+When running C<perl path/to/xenofile.pl [options]>, these wrapper flags are handled before forwarding the rest to
+L<Xeno::CLI>:
+
+=over
+
+=item C<--info> - Runs C<xeno info E<lt>nameE<gt>> instead of installing.
+
+=item C<--test> - Runs C<xeno test E<lt>nameE<gt>> (forces rebuild and strict C<on_test>).
+
+=item C<--no-install> - Evaluates the xenofile and exits without invoking L<Xeno::CLI>.
+
+=item C<--help> / C<-h> - Prints standalone usage and exits.
+
+=item C<--abi>, C<--plat>, C<--arch>, C<--linkage>, C<--no-system>, C<--color> / C<--no-color> - Hoisted as global
+L<Xeno::CLI> options.
+
+=item Everything else (C<--dry-run>, C<--force>, C<--menu>, C<-k>, C<-t>, C<--with>, C<--without>, C<--json>, C<--skip-unsupported>, etc.)
+is forwarded straight to the selected subcommand.
+
+=back
+
+=head1 METHODS
+
+=head2 C<import( @args )>
+
+    use xenofile;
+
+Enables C<strict>, C<warnings>, C<feature ':5.40'>, and C<experimental 'builtin'> in the caller. When called inside
+L<Xeno::Recipe/load_file>, returns immediately after enabling pragmas (DSL subs are already installed). Otherwise calls
+L<Xeno::Recipe/install_dsl> to export the full DSL and, when invoked directly as C<$0> from C<main>, arms the
+standalone C<END> runner.
+
+Expected parameters:
+
+=over
+
+=item C<@args> - Optional unused import arguments list.
+
+=back
+
+=head2 C<load_file( $path )>
+
+    my $xf = xenofile->load_file('xenofiles/r/raylib/xenofile.pl');
+
+Convenience class method forwarding straight to L<Xeno::Recipe/load_file>.
+
+Expected parameters:
+
+=over
+
+=item C<$path> - Required path string to an existing C<xenofile.pl> file.
+
+=back
+
+=head2 C<find_xenofile( $pkg_name, %opts )>
+
+    my $path = xenofile->find_xenofile( 'raylib', xeno_dirs => ['./xenofiles'] );
+
+Convenience class method forwarding straight to L<Xeno::Recipe/find_xenofile>.
+
+Expected parameters:
+
+=over
+
+=item C<$pkg_name> - Required package name string.
+
+=item C<%opts> - Optional lookup flags forwarded to L<Xeno::Recipe/find_xenofile>.
+
+=back
+
+=head1 SEE ALSO
+
+L<Xeno::Recipe>, L<Xeno::Recipe::Context>, L<Xeno::Build::Context>, L<Xeno::CLI>, L<Xeno::Repo>, L<Xeno::Cookbook>,
+L<alienfile>
+
+=head1 AUTHOR
+
+Sanko Robinson - L<https://github.com/sanko>
+
+=head1 COPYRIGHT
+
+Copyright (C) 2026 by Sanko Robinson.
+
+This library is free software; you can redistribute it and/or modify it under the terms of the Artistic License 2.0.
+
+=cut

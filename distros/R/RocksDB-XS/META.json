@@ -1,0 +1,58 @@
+{
+   "abstract" : "Perl binding for the RocksDB key-value store",
+   "author" : [
+      "Sebastian Riedel <s@kraih.com>"
+   ],
+   "dynamic_config" : 1,
+   "generated_by" : "ExtUtils::MakeMaker version 7.76, CPAN::Meta::Converter version 2.150010",
+   "license" : [
+      "artistic_2"
+   ],
+   "meta-spec" : {
+      "url" : "http://search.cpan.org/perldoc?CPAN::Meta::Spec",
+      "version" : 2
+   },
+   "name" : "RocksDB-XS",
+   "no_index" : {
+      "directory" : [
+         "t",
+         "inc",
+         "t",
+         "xt"
+      ]
+   },
+   "prereqs" : {
+      "build" : {
+         "requires" : {
+            "ExtUtils::MakeMaker" : "0"
+         }
+      },
+      "configure" : {
+         "requires" : {
+            "ExtUtils::CBuilder" : "0",
+            "ExtUtils::MakeMaker" : "6.52"
+         }
+      },
+      "runtime" : {
+         "requires" : {
+            "perl" : "5.016"
+         }
+      }
+   },
+   "release_status" : "stable",
+   "resources" : {
+      "bugtracker" : {
+         "web" : "https://github.com/kraih/rocksdb-xs/issues"
+      },
+      "license" : [
+         "https://www.perlfoundation.org/artistic-license-20.html"
+      ],
+      "repository" : {
+         "type" : "git",
+         "url" : "https://github.com/kraih/rocksdb-xs.git",
+         "web" : "https://github.com/kraih/rocksdb-xs"
+      }
+   },
+   "version" : "0.01",
+   "x_serialization_backend" : "JSON::PP version 4.16"
+}

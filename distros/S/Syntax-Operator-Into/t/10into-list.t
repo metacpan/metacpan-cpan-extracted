@@ -37,7 +37,7 @@ BEGIN { plan skip_all => "No PL_infix_plugin" unless XS::Parse::Infix::HAVE_PL_I
    is( \@rest, [], 'into assigned nothing into @rest' );
 }
 {
-   my $ok = (1, 2, 3, 4) into ( $first, $second, __ );
+   my $ok = (1, 2, 3, 4) into ( $first, $second, ... );
    ok( $ok, 'into accepted 4-element list' );
    is( $first,  1, 'into assigned first into $first' );
    is( $second, 2, 'into assigned second into $second' );

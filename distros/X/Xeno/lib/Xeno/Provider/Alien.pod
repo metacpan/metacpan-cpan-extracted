@@ -1,0 +1,153 @@
+=pod
+
+=encoding utf-8
+
+=head1 NAME
+
+Xeno::Provider::Alien - CPAN Alien::* bridge, MetaCPAN search, and staged cpanm installer
+
+=head1 SYNOPSIS
+
+    use v5.40;
+    use Xeno::Provider::Alien;
+
+    my $alien = Xeno::Provider::Alien->new;
+    my @hits  = $alien->search('sdl*');
+    my $info  = $alien->info('SDL3');
+    my $r     = $alien->install('SDL3');
+
+=head1 DESCRIPTION
+
+C<Xeno::Provider::Alien> connects Xeno to existing CPAN C<Alien::*> distributions:
+
+=over
+
+=item * B<search()> scans local C<@INC/Alien/*.pm> files (works completely offline) and queries MetaCPAN's FastAPI
+release index for C<Alien-*> distributions.
+
+=item * B<info()> inspects an already-installed C<Alien::*> module (via C<cflags>, C<libs>, C<dynamic_libs>,
+C<bin_dir>, and C<install_type>), falling back to MetaCPAN metadata when not installed locally.
+
+=item * B<install()> reuses a matching local C<Alien::*> module immediately, or stages missing modules via
+C<cpanm --notest -L E<lt>stageE<gt>> into L<Xeno::Store> and records C<PERL5LIB> in the receipt's C<env>. If the
+module was already loaded in the current process C<%INC>, it probes the freshly staged copy in a clean Perl
+subprocess so the new metadata wins.
+
+=back
+
+=head1 METHODS
+
+=head2 C<new( %params )>
+
+    my $alien = Xeno::Provider::Alien->new( include_inc => true );
+
+Creates an Alien provider instance.
+
+Expected parameters:
+
+=over
+
+=item C<include_inc> - Optional boolean controlling whether C<search()> scans C<@INC/Alien/*.pm>. Defaults to true.
+
+=item C<store>, C<fetch>, C<http_client>, C<cmd_runner>, C<bin_path> - Optional base-class parameters inherited from
+L<Xeno::Provider/new>.
+
+=back
+
+=head2 C<id()>
+
+Returns C<'alien'>. Takes no parameters.
+
+=head2 C<is_system_mutating()>
+
+Returns false (missing modules are staged inside L<Xeno::Store>). Takes no parameters.
+
+=head2 C<supports_cross()>
+
+Returns false. Takes no parameters.
+
+=head2 C<available()>
+
+Always returns true (local inspection and MetaCPAN queries work even without C<cpanm>). Takes no parameters.
+
+=head2 C<cpanm_bin()>
+
+Returns C<bin_path> if set, otherwise C<find_bin('cpanm')> (or C<undef>). Takes no parameters.
+
+=head2 C<search( $query, %opts )>
+
+    my @hits = $alien->search( 'sdl*', local_only => true );
+
+Searches local C<@INC/Alien/*.pm> and MetaCPAN C<Alien-*> distributions, returning sorted hashrefs with C<name>,
+C<version>, C<description>, C<provider => 'alien'>, and C<repo> (C<'local-alien'> or C<'metacpan'>).
+
+Expected parameters:
+
+=over
+
+=item C<$query> - Required (or C<''>/C<undef>) substring or wildcard pattern (leading C<Alien::>/C<Alien-> stripped).
+
+=item C<include_inc> - Optional boolean overriding the instance's C<include_inc> setting.
+
+=item C<local_only> - Optional boolean skipping MetaCPAN queries. Defaults to false.
+
+=back
+
+=head2 C<info( $spec, %opts )>
+
+    my $r = $alien->info( 'SDL3', static => true );
+
+Returns a L<Xeno::Receipt> from an installed C<Alien::*> module if compatible, otherwise from MetaCPAN (unless
+C<local_only> is true), or C<undef>.
+
+Expected parameters:
+
+=over
+
+=item C<$spec> - Required spec string or L<Xeno::Spec> (short names like C<'SDL3'> expand to C<'Alien::SDL3'>).
+
+=item C<abi> - Optional target L<Xeno::ABI> or ABI string. Defaults to C<< Xeno::ABI->host_abi >>.
+
+=item C<static> - Optional boolean preferring C<cflags_static> / C<libs_static> when inspecting local modules.
+
+=item C<local_only> - Optional boolean skipping the MetaCPAN fallback. Defaults to false.
+
+=back
+
+=head2 C<install( $spec, %opts )>
+
+    my $r = $alien->install('SDL3');
+
+Reuses a compatible installed C<Alien::*> module or installs it into an isolated store slot with C<cpanm --notest -L
+E<lt>stageE<gt>>, returning the resulting L<Xeno::Receipt>. Dies if no local module matches and C<cpanm> isn't
+available.
+
+Expected parameters:
+
+=over
+
+=item C<$spec> - Required spec string or L<Xeno::Spec>.
+
+=item C<abi> - Optional target L<Xeno::ABI> or ABI string. Defaults to C<< Xeno::ABI->host_abi >>.
+
+=item C<static> - Optional boolean preferring static flags.
+
+=item C<local_only> - Optional boolean passed to C<info()> when resolving the MetaCPAN version.
+
+=back
+
+=head1 SEE ALSO
+
+L<Xeno::Alien>, L<Xeno::Probe>, L<Xeno::Provider>, L<Xeno::Store>, L<Alien::Base>
+
+=head1 AUTHOR
+
+Sanko Robinson - L<https://github.com/sanko>
+
+=head1 COPYRIGHT
+
+Copyright (C) 2026 by Sanko Robinson.
+
+This library is free software; you can redistribute it and/or modify it under the terms of the Artistic License 2.0.
+
+=cut

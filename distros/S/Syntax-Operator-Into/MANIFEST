@@ -1,6 +1,7 @@
 .editorconfig
 Build.PL
 Changes
+hax/lexer-additions.c.inc
 hax/newOP_CUSTOM.c.inc
 lib/Syntax/Operator/Into.pm
 lib/Syntax/Operator/Into.xs
@@ -14,7 +15,8 @@ t/01into-padsv.t
 t/02into-padav.t
 t/03into-padhv.t
 t/10into-list.t
-t/11into-anonav.t
+t/11into-kvlist.t
+t/15into-anonav.t
 t/30closure.t
 t/40croak.t
 t/70into+if.t

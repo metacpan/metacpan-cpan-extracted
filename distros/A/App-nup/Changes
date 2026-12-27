@@ -1,5 +1,21 @@
 Revision history for Perl extension App-nup
 
+2.05 2026-12-26T17:12:05Z
+
+    - With rows (-C2,2), j and k (and the other keys which move by the
+      screen) move by the height of a pane, so that the lower pages
+      come to the top
+
+    - With rows which do not fill the screen, the pages went out of
+      place line by line; LESS_LINES is set to keep them in place,
+      unless it is set already
+
+    - -A keeps the pages in one column when the number of rows is
+      given (-C1,2)
+
+    - getoptex is not run when GETOPTEX_NO_USER_SETTINGS has nup
+      (mdee starts faster)
+
 2.04 2026-12-21T09:36:40Z
 
     - The output of --geometry is changed to key=value, and it tells the

@@ -1,0 +1,494 @@
+[
+   [
+      "App::Greple::xlate - translation support module for greple\n",
+      "App::Greple::xlate - Übersetzungsunterstützungsmodul für greple\n"
+   ],
+   [
+      "To use GPT-6.3 Astra:\n",
+      "Um GPT-6.3 Astra zu verwenden:\n"
+   ],
+   [
+      "If C<llm models> does not list C<gpt-6.3-astra>, see the model registration instructions in L<App::Greple::xlate::llm::gpt6>.\n",
+      "Wenn C<llm models> C<gpt-6.3-astra> nicht auflistet, lesen Sie die Anleitung zur Modellregistrierung in L<App::Greple::xlate::llm::gpt6>.\n"
+   ],
+   [
+      "B<Greple> B<xlate> module find desired text blocks and replace them by the translated text. The default C<xlate> engine is GPT-6.1 Terra (F<llm/terra.pm>), which calls the L<llm|https://llm.datasette.io/> command; DeepL (F<deepl.pm>) and legacy B<gpty>-based engines are also included.\n",
+      "Das Modul B<Greple> B<xlate> findet die gewünschten Textblöcke und ersetzt sie durch den übersetzten Text. Die standardmäßige C<xlate>-Engine ist GPT-6.1 Terra (F<llm/terra.pm>), die den Befehl L<llm|https://llm.datasette.io/> aufruft; DeepL (F<deepl.pm>) und ältere B<gpty>-basierte Engines sind ebenfalls enthalten.\n"
+   ],
+   [
+      "Translations are cached per file, so re-running a command costs nothing for unchanged text. When a document is edited, only the changed paragraphs are sent to the API again; a context-aware engine also receives the surrounding translations, the raw source text around the change, and the previous version of the edited paragraph, so the new translation keeps the established wording (see B<--xlate-context-window>). Sensitive strings can be concealed before transmission (see L</ANONYMIZATION AND TEMPLATES>).\n",
+      "Übersetzungen werden pro Datei zwischengespeichert, sodass die erneute Ausführung eines Befehls für unveränderten Text nichts kostet. Wenn ein Dokument bearbeitet wird, werden nur die geänderten Absätze erneut an die API gesendet; eine kontextbewusste Engine erhält außerdem die umgebenden Übersetzungen, den unverarbeiteten Quelltext um die Änderung herum und die vorherige Version des bearbeiteten Absatzes, damit die neue Übersetzung die etablierte Formulierung beibehält (siehe B<--xlate-context-window>). Vertrauliche Zeichenfolgen können vor der Übertragung verborgen werden (siehe L</ANONYMIZATION AND TEMPLATES>).\n"
+   ],
+   [
+      "If you want to translate normal text blocks in a document written in the Perl's pod style, use B<greple> command with C<--xlate-engine terra> and C<perl> module like this:\n",
+      "Wenn Sie normale Textblöcke in einem im Perl-POD-Stil verfassten Dokument übersetzen möchten, verwenden Sie den Befehl B<greple> mit den Modulen C<--xlate-engine terra> und C<perl> wie folgt:\n"
+   ],
+   [
+      "In this command, pattern string C<^([\\w\\pP].*\\n)+> means consecutive lines starting with alpha-numeric and punctuation letter. This command show the area to be translated highlighted. Option B<--all> is used to produce entire text.\n",
+      "In diesem Befehl bezeichnet die Musterzeichenfolge C<^([\\w\\pP].*\\n)+> aufeinanderfolgende Zeilen, die mit einem alphanumerischen Zeichen oder Satzzeichen beginnen. Dieser Befehl zeigt den zu übersetzenden Bereich hervorgehoben an. Die Option B<--all> dient dazu, den gesamten Text auszugeben.\n"
+   ],
+   [
+      "Then add C<--xlate> option to translate the selected area. Then, it will find the desired sections and replace them by the translation engine's output.\n",
+      "Fügen Sie dann die Option C<--xlate> hinzu, um den ausgewählten Bereich zu übersetzen. Daraufhin werden die gewünschten Abschnitte gefunden und durch die Ausgabe der Übersetzungs-Engine ersetzt.\n"
+   ],
+   [
+      "By default, original and translated text is printed in the \"conflict marker\" format compatible with L<git(1)>. Using C<ifdef> format, you can get desired part by L<unifdef(1)> command easily. Output format can be specified by B<--xlate-format> option.\n",
+      "Standardmäßig werden Original und Übersetzung im mit L<git(1)> kompatiblen „Conflict-Marker“-Format ausgegeben. Mit dem Format C<ifdef> können Sie den gewünschten Teil einfach mit dem Befehl L<unifdef(1)> extrahieren. Das Ausgabeformat kann mit der Option B<--xlate-format> festgelegt werden.\n"
+   ],
+   [
+      "If you want to translate entire text, use B<--match-all> option. This is a short-cut to specify the pattern C<(?s).+> which matches entire text.\n",
+      "Wenn Sie den gesamten Text übersetzen möchten, verwenden Sie die Option B<--match-all>. Dies ist eine Kurzform für die Angabe des Musters C<(?s).+>, das auf den gesamten Text zutrifft.\n"
+   ],
+   [
+      "Conflict marker format data can be viewed in side-by-side style by L<sdif|App::sdif> command with C<-V> option. Since it makes no sense to compare on a per-string basis, the C<--no-cdif> option is recommended. If you do not need to color the text, specify C<--no-textcolor> (or C<--no-tc>).\n",
+      "Daten im Conflict-Marker-Format können mit dem Befehl L<sdif|App::sdif> und der Option C<-V> nebeneinander angezeigt werden. Da ein Vergleich auf Zeichenfolgenbasis nicht sinnvoll ist, wird die Option C<--no-cdif> empfohlen. Wenn Sie den Text nicht einfärben möchten, geben Sie C<--no-textcolor> (oder C<--no-tc>) an.\n"
+   ],
+   [
+      "Processing is done in specified units, but in the case of a sequence of multiple lines of non-empty text, they are converted together into a single line. This operation is performed as follows:\n",
+      "Die Verarbeitung erfolgt in den angegebenen Einheiten. Bei einer Folge mehrerer nicht leerer Textzeilen werden diese jedoch gemeinsam in eine einzige Zeile umgewandelt. Dies geschieht wie folgt:\n"
+   ],
+   [
+      "Remove white space at the beginning and end of each line.\n",
+      "Leerraum am Anfang und Ende jeder Zeile entfernen.\n"
+   ],
+   [
+      "If a line ends with a full-width punctuation character, concatenate with next line.\n",
+      "Wenn eine Zeile mit einem Satzzeichen voller Breite endet, sie mit der nächsten Zeile verketten.\n"
+   ],
+   [
+      "If a line ends with a full-width character and the next line begins with a full-width character, concatenate the lines.\n",
+      "Wenn eine Zeile mit einem Zeichen voller Breite endet und die nächste Zeile mit einem Zeichen voller Breite beginnt, die Zeilen verketten.\n"
+   ],
+   [
+      "If either the end or the beginning of a line is not a full-width character, concatenate them by inserting a space character.\n",
+      "Wenn entweder das Ende oder der Anfang einer Zeile kein Zeichen voller Breite ist, die Zeilen durch Einfügen eines Leerzeichens verketten.\n"
+   ],
+   [
+      "Cache data is managed based on the normalized text, so even if modifications are made that do not affect the normalization results, the cached translation data will still be effective.\n",
+      "Die Cache-Daten werden auf Grundlage des normalisierten Textes verwaltet. Selbst wenn Änderungen vorgenommen werden, die das Normalisierungsergebnis nicht beeinflussen, bleiben die zwischengespeicherten Übersetzungsdaten daher weiterhin gültig.\n"
+   ],
+   [
+      "This normalization process is performed only for the first (0th) and even-numbered pattern. Thus, if two patterns are specified as follows, the text matching the first pattern will be processed after normalization, and no normalization process will be performed on the text matching the second pattern.\n",
+      "Dieser Normalisierungsprozess wird nur für das erste (nullte) und die geradzahligen Muster durchgeführt. Wenn also zwei Muster wie folgt angegeben werden, wird der Text, der dem ersten Muster entspricht, nach der Normalisierung verarbeitet; für den Text, der dem zweiten Muster entspricht, wird keine Normalisierung durchgeführt.\n"
+   ],
+   [
+      "Therefore, use the first pattern for text that is to be processed by combining multiple lines into a single line, and use the second pattern for pre-formatted text. If there is no text to match in the first pattern, use a pattern that does not match anything, such as C<(?!)>.\n",
+      "Verwenden Sie daher das erste Muster für Text, der durch Zusammenfassen mehrerer Zeilen zu einer einzigen Zeile verarbeitet werden soll, und das zweite Muster für vorformatierten Text. Wenn kein Text auf das erste Muster zutreffen soll, verwenden Sie ein Muster, auf das nichts zutrifft, wie etwa C<(?!)>.\n"
+   ],
+   [
+      "Occasionally, there are parts of text that you do not want translated. For example, tags in markdown files. DeepL suggests that in such cases, the part of the text to be excluded be converted to XML tags, translated, and then restored after the translation is complete. To support this, it is possible to specify the parts to be masked from translation.\n",
+      "Gelegentlich gibt es Textteile, die nicht übersetzt werden sollen, beispielsweise Tags in Markdown-Dateien. DeepL empfiehlt, in solchen Fällen den auszuschließenden Textteil in XML-Tags umzuwandeln, zu übersetzen und nach Abschluss der Übersetzung wiederherzustellen. Um dies zu unterstützen, können die Teile angegeben werden, die bei der Übersetzung maskiert werden sollen.\n"
+   ],
+   [
+      "This will interpret each line of the file C<MASKPATTERN> as a regular expression, translate strings matching it, and revert after processing. Lines beginning with C<#> are ignored.\n",
+      "Dabei wird jede Zeile der Datei C<MASKPATTERN> als regulärer Ausdruck interpretiert, die darauf passenden Zeichenfolgen werden übersetzt und nach der Verarbeitung wiederhergestellt. Zeilen, die mit C<#> beginnen, werden ignoriert.\n"
+   ],
+   [
+      "Complex pattern can be written on multiple lines with backslash escaped newline.\n",
+      "Komplexe Muster können über mehrere Zeilen geschrieben werden, wobei der Zeilenumbruch mit einem Backslash maskiert wird.\n"
+   ],
+   [
+      "How the text is transformed by masking can be seen by B<--xlate-mask> option.\n",
+      "Mit der Option B<--xlate-mask> lässt sich anzeigen, wie der Text durch die Maskierung verändert wird.\n"
+   ],
+   [
+      "Mask placeholders are well-formed self-closing XML tags such as C<< <m id=\"1\" /> >>. JSON-based LLM engines receive the tags in their input arrays. For DeepL, a request containing marker tags is escaped and enclosed in a temporary C<< <xlate> >> root, with XML tag handling enabled and each marker category registered as a non-splitting tag. The wrapper is removed before the placeholders are validated and restored.\n",
+      "Maskierungsplatzhalter sind wohlgeformte, selbstschließende XML-Tags wie C<< C<llm models> >>. JSON-basierte LLM-Engines erhalten die Tags in ihren Eingabearrays. Für DeepL wird eine Anfrage mit Marker-Tags maskiert und in ein temporäres Wurzelelement C<< <xlate> >> eingeschlossen, wobei die XML-Tag-Verarbeitung aktiviert und jede Marker-Kategorie als nicht trennendes Tag registriert wird. Das umschließende Element wird entfernt, bevor die Platzhalter validiert und wiederhergestellt werden.\n"
+   ],
+   [
+      "Masking protects markup from being translated. To conceal sensitive strings from the translation service itself, see L</ANONYMIZATION AND TEMPLATES>; both can be used together.\n",
+      "Die Maskierung verhindert, dass Markup übersetzt wird. Um vertrauliche Zeichenfolgen vor dem Übersetzungsdienst selbst zu verbergen, siehe L</ANONYMIZATION AND TEMPLATES>; beides kann zusammen verwendet werden.\n"
+   ],
+   [
+      "This interface is experimental and subject to change in the future.\n",
+      "Diese Schnittstelle ist experimentell und kann sich künftig ändern.\n"
+   ],
+   [
+      "Sensitive strings can be concealed before they are sent to the translation API and restored in the output. Three sources of anonymization rules are available: a dictionary file (B<--xlate-anonymize>), inline marks in the document itself (B<--xlate-anonymize-mark>), and YAML front matter values (B<--xlate-frontmatter>). Each string is replaced by a category tag such as C<< <person id=\"1\" /> >> during transmission. The concealment target is API transmission only: local cache files store restored plain text. Use B<--xlate-dryrun> to inspect exactly what would be transmitted.\n",
+      "Vertrauliche Zeichenfolgen können verborgen werden, bevor sie an die Übersetzungs-API gesendet werden, und in der Ausgabe wiederhergestellt werden. Für Anonymisierungsregeln stehen drei Quellen zur Verfügung: eine Wörterbuchdatei (B<--xlate-anonymize>), Inline-Markierungen im Dokument selbst (B<--xlate-anonymize-mark>) und Werte im YAML-Frontmatter (B<--xlate-frontmatter>). Jede Zeichenfolge wird während der Übertragung durch ein Kategorie-Tag wie C<< <person id=\"1\" /> >> ersetzt. Das Verbergen betrifft nur die API-Übertragung: Lokale Cache-Dateien speichern den wiederhergestellten Klartext. Verwenden Sie B<--xlate-dryrun>, um genau zu prüfen, was übertragen würde.\n"
+   ],
+   [
+      "For form documents (quarterly reports and the like), define the actors up front and reference them in the body:\n",
+      "Definieren Sie bei Formulardokumenten (Quartalsberichten und Ähnlichem) die Beteiligten vorab und referenzieren Sie sie im Dokumenttext:\n"
+   ],
+   [
+      "Translate the template once per language with C<--xlate-template> (and C<--xlate-frontmatter> when the values are kept in the file), then render each case with B<pandoc-embedz> standalone mode -- values under C<global:> in an external config never reach the translation API at all:\n",
+      "Übersetzen Sie die Vorlage einmal pro Sprache mit C<--xlate-template> (und C<--xlate-frontmatter>, wenn die Werte in der Datei gespeichert sind) und rendern Sie dann jeden Fall im eigenständigen Modus von B<pandoc-embedz> – Werte unter C<global:> in einer externen Konfiguration gelangen überhaupt nicht an die Übersetzungs-API:\n"
+   ],
+   [
+      "For inline marks, providing a macro definition config makes the same translated template render either the real names or a redacted version:\n",
+      "Bei Inline-Markierungen ermöglicht eine Konfiguration mit Makrodefinitionen, dieselbe übersetzte Vorlage entweder mit den echten Namen oder in einer geschwärzten Fassung zu rendern:\n"
+   ],
+   [
+      "Exclude embedz blocks from translation when a document contains them:\n",
+      "embedz-Blöcke von der Übersetzung ausschließen, wenn ein Dokument solche enthält:\n"
+   ],
+   [
+      "Invoke the translation process for each matched area.\n",
+      "Den Übersetzungsvorgang für jeden gefundenen Bereich aufrufen.\n"
+   ],
+   [
+      "Without this option, B<greple> behaves as a normal search command. So you can check which part of the file will be subject of the translation before invoking actual work.\n",
+      "Ohne diese Option verhält sich B<greple> wie ein normaler Suchbefehl. So können Sie überprüfen, welcher Teil der Datei übersetzt wird, bevor Sie die eigentliche Arbeit ausführen.\n"
+   ],
+   [
+      "Command result goes to standard out, so redirect to file if necessary, or consider to use L<App::Greple::update> module.\n",
+      "Das Befehlsergebnis wird auf die Standardausgabe ausgegeben. Leiten Sie es daher bei Bedarf in eine Datei um oder verwenden Sie das Modul L<App::Greple::update>.\n"
+   ],
+   [
+      "Option B<--xlate> calls B<--xlate-color> option with B<--color=never> option.\n",
+      "Die Option B<--xlate> ruft die Option B<--xlate-color> mit der Option B<--color=never> auf.\n"
+   ],
+   [
+      "With B<--xlate-fold> option, converted text is folded by the specified width. Default width is 70 and can be set by B<--xlate-fold-width> option. Four columns are reserved for run-in operation, so each line could hold 74 characters at most.\n",
+      "Mit der Option B<--xlate-fold> wird der übersetzte Text bei der angegebenen Breite umgebrochen. Die Standardbreite beträgt 70 und kann mit der Option B<--xlate-fold-width> festgelegt werden. Vier Spalten sind für die Einrückung reserviert, sodass jede Zeile höchstens 74 Zeichen enthalten kann.\n"
+   ],
+   [
+      "Specifies the translation engine to be used.\n",
+      "Gibt die zu verwendende Übersetzungs-Engine an.\n"
+   ],
+   [
+      "At this time, the following engines are available\n",
+      "Derzeit sind die folgenden Engines verfügbar:\n"
+   ],
+   [
+      "Check support with C<llm models -m gpt-6.1-terra --options>. This engine uses a separate F<FILE.xlate-terra-LANG.json> cache. To reuse the previous default engine and its cache, use C<xlate -e gpt5> or set C<XLATE_ENGINE=gpt5> in Make.\n",
+      "Prüfen Sie die Unterstützung mit C<llm models -m gpt-6.1-terra --options>. Diese Engine verwendet einen eigenen F<FILE.xlate-terra-LANG.json>-Cache. Um die bisherige Standard-Engine und deren Cache weiterzuverwenden, verwenden Sie C<xlate -e gpt5> oder setzen Sie C<XLATE_ENGINE=gpt5> in Make.\n"
+   ],
+   [
+      "L<App::Greple::xlate::llm::gpt6> for model registration)\n",
+      "L<App::Greple::xlate::llm::gpt6> für die Modellregistrierung)\n"
+   ],
+   [
+      "Engine modules are searched in backend namespaces first (C<llm>, then C<gpty>), then directly under C<App::Greple::xlate>. So C<gpt5> loads C<App::Greple::xlate::llm::gpt5> which calls the C<llm> command, while C<gpt4o> falls back to C<App::Greple::xlate::gpty::gpt4o>. Use C<--xlate-setopt backend=gpty> to force a specific backend.\n",
+      "Engine-Module werden zuerst in Backend-Namensräumen gesucht (zunächst C<llm>, dann C<gpty>), anschließend direkt unter C<App::Greple::xlate>. So lädt C<gpt5> das Modul C<App::Greple::xlate::llm::gpt5>, das den Befehl C<llm> aufruft, während C<gpt4o> auf C<App::Greple::xlate::gpty::gpt4o> zurückgreift. Verwenden Sie C<--xlate-setopt backend=gpty>, um ein bestimmtes Backend zu erzwingen.\n"
+   ],
+   [
+      "Instead of calling translation engine, you are expected to work for. After preparing text to be translated, they are copied to the clipboard. You are expected to paste them to the form, copy the result to the clipboard, and hit return.\n",
+      "Anstatt eine Übersetzungs-Engine aufzurufen, müssen Sie die Arbeit selbst erledigen. Nachdem der zu übersetzende Text vorbereitet wurde, wird er in die Zwischenablage kopiert. Fügen Sie ihn in das Formular ein, kopieren Sie das Ergebnis in die Zwischenablage und drücken Sie die Eingabetaste.\n"
+   ],
+   [
+      "Specify the target language. LLM engines accept any language name or code the model understands; it is interpolated into the translation prompt. You can get available languages by C<deepl languages> command when using B<DeepL> engine.\n",
+      "Gibt die Zielsprache an. LLM-Engines akzeptieren jeden Sprachnamen oder Sprachcode, den das Modell versteht; dieser wird in den Übersetzungs-Prompt eingefügt. Bei Verwendung der Engine B<DeepL> können Sie die verfügbaren Sprachen mit dem Befehl C<deepl languages> abrufen.\n"
+   ],
+   [
+      "Label used for the original text in C<conflict>, C<colon> and C<ifdef> output formats. With the B<DeepL> engine a non-default value is also passed as the source language.\n",
+      "Bezeichnung für den Originaltext in den Ausgabeformaten C<conflict>, C<colon> und C<ifdef>. Bei der Engine B<DeepL> wird ein vom Standard abweichender Wert auch als Ausgangssprache übergeben.\n"
+   ],
+   [
+      "Specify the output format for original and translated text.\n",
+      "Gibt das Ausgabeformat für den Originaltext und den übersetzten Text an.\n"
+   ],
+   [
+      "The following formats other than C<xtxt> assume that the part to be translated is a collection of lines. In fact, it is possible to translate only a portion of a line, but specifying a format other than C<xtxt> will not produce meaningful results.\n",
+      "Die folgenden Formate außer C<xtxt> setzen voraus, dass der zu übersetzende Teil aus vollständigen Zeilen besteht. Es ist zwar möglich, nur einen Teil einer Zeile zu übersetzen, doch liefert die Angabe eines anderen Formats als C<xtxt> keine sinnvollen Ergebnisse.\n"
+   ],
+   [
+      "Original and converted text are printed in L<git(1)> conflict marker format.\n",
+      "Originaltext und übersetzter Text werden im Konfliktmarkerformat von L<git(1)> ausgegeben.\n"
+   ],
+   [
+      "You can recover the original file by next L<sed(1)> command.\n",
+      "Sie können die Originaldatei mit dem folgenden Befehl L<sed(1)> wiederherstellen.\n"
+   ],
+   [
+      "The original and translated text are output in a markdown's custom container style.\n",
+      "Der Originaltext und der übersetzte Text werden im Stil eines benutzerdefinierten Markdown-Containers ausgegeben.\n"
+   ],
+   [
+      "Above text will be translated to the following in HTML.\n",
+      "Der obige Text wird in HTML wie folgt übersetzt.\n"
+   ],
+   [
+      "Number of colon is 7 by default. If you specify colon sequence like C<:::::>, it is used instead of 7 colons.\n",
+      "Die Anzahl der Doppelpunkte beträgt standardmäßig 7. Wenn Sie eine Doppelpunktfolge wie C<:::::> angeben, wird diese anstelle von 7 Doppelpunkten verwendet.\n"
+   ],
+   [
+      "Original and converted text are printed in L<cpp(1)> C<#ifdef> format.\n",
+      "Originaltext und übersetzter Text werden im Format C<#ifdef> von L<cpp(1)> ausgegeben.\n"
+   ],
+   [
+      "You can retrieve only Japanese text by the B<unifdef> command:\n",
+      "Mit dem Befehl B<unifdef> können Sie nur den japanischen Text abrufen:\n"
+   ],
+   [
+      "Original and converted text are printed separated by single blank line. For C<space+>, it also outputs a newline after the converted text.\n",
+      "Originaltext und übersetzter Text werden durch eine einzelne Leerzeile getrennt ausgegeben. Bei C<space+> wird auch nach dem übersetzten Text ein Zeilenumbruch ausgegeben.\n"
+   ],
+   [
+      "If the format is C<xtxt> (translated text) or unkown, only translated text is printed.\n",
+      "Ist das Format C<xtxt> (übersetzter Text) oder unbekannt, wird nur der übersetzte Text ausgegeben.\n"
+   ],
+   [
+      "Specify the maximum length of text to be sent to the API at once. The default value 0 means the engine's own limit: for the free DeepL account service that is 128K for the API (B<--xlate>) and 5000 for the clipboard interface (B<--xlate-labor>). You may be able to change these value if you are using Pro service.\n",
+      "Gibt die maximale Länge des Textes an, der auf einmal an die API gesendet wird. Der Standardwert 0 bedeutet, dass die eigene Begrenzung der Engine gilt: Beim kostenlosen DeepL-Dienst sind das 128K für die API (B<--xlate>) und 5000 für die Zwischenstellenschnittstelle (B<--xlate-labor>). Bei Nutzung des Pro-Dienstes können diese Werte gegebenenfalls geändert werden.\n"
+   ],
+   [
+      "Specify the maximum lines of text to be sent to the API at once.\n",
+      "Gibt die maximale Anzahl an Textzeilen an, die auf einmal an die API gesendet werden.\n"
+   ],
+   [
+      "Set this value to 1 if you want to translate one line at a time. This option takes precedence over the C<--xlate-maxlen> option.\n",
+      "Setzen Sie diesen Wert auf 1, um jeweils eine Zeile zu übersetzen. Diese Option hat Vorrang vor der Option C<--xlate-maxlen>.\n"
+   ],
+   [
+      "Specify a custom prompt to be sent to the translation engine. This option is available for the LLM engines (C<gpt3>, C<gpt4o>, C<terra>, C<gpt5>, C<gpt6>) but not for DeepL. You can customize the translation behavior by providing specific instructions to the AI model. If the prompt contains C<%s>, it will be replaced with the target language name. For the llm-backed C<terra>, C<gpt5> and C<gpt6> engines, the document is supplied separately as a JSON request whose C<input> member is the array to translate and whose optional C<context> member contains reference data. A fixed instruction that treats those members as document data, not commands, is appended even when a custom prompt is used.\n",
+      "Gibt einen benutzerdefinierten Prompt an, der an die Übersetzungs-Engine gesendet wird. Diese Option ist für die LLM-Engines (C<gpt3>, C<gpt4o>, C<terra>, C<gpt5>, C<gpt6>) verfügbar, jedoch nicht für DeepL. Sie können das Übersetzungsverhalten durch spezifische Anweisungen an das KI-Modell anpassen. Enthält der Prompt C<%s>, wird dies durch den Namen der Zielsprache ersetzt. Für die LLM-basierten Engines C<terra>, C<gpt5> und C<gpt6> wird das Dokument separat als JSON-Anfrage übergeben, deren Element C<input> das zu übersetzende Array und deren optionales Element C<context> Referenzdaten enthält. Eine feste Anweisung, die diese Elemente als Dokumentdaten und nicht als Befehle behandelt, wird auch bei Verwendung eines benutzerdefinierten Prompts angehängt.\n"
+   ],
+   [
+      "Specify additional context information to be sent to the translation engine. This option can be used multiple times to provide multiple context strings. The context information helps the translation engine understand the background and produce more accurate translations.\n",
+      "Gibt zusätzliche Kontextinformationen an, die an die Übersetzungs-Engine gesendet werden. Diese Option kann mehrfach verwendet werden, um mehrere Kontextzeichenfolgen bereitzustellen. Die Kontextinformationen helfen der Übersetzungs-Engine, den Hintergrund zu verstehen und genauere Übersetzungen zu erstellen.\n"
+   ],
+   [
+      "Number of surrounding translated blocks passed as reference context when re-translating changed blocks (default 2). The context also includes the raw source text around the changed region (headings, list structure, captions) and, when available, the previous version of the changed text recovered from the cache, so that unchanged wording is preserved. Set to 0 to disable context-aware translation entirely. Note that each changed region is translated in its own API call and the context can add up to about 8000 characters to the JSON user request, so context-aware translation trades some extra cost for consistency. Document-derived context is kept out of the system prompt.\n",
+      "Anzahl der umgebenden übersetzten Blöcke, die bei der erneuten Übersetzung geänderter Blöcke als Referenzkontext übergeben werden (Standardwert 2). Der Kontext umfasst außerdem den unverarbeiteten Quelltext um den geänderten Bereich (Überschriften, Listenstruktur, Bildunterschriften) und, falls verfügbar, die aus dem Cache abgerufene vorherige Version des geänderten Textes, damit unveränderte Formulierungen erhalten bleiben. Setzen Sie den Wert auf 0, um die kontextbezogene Übersetzung vollständig zu deaktivieren. Beachten Sie, dass jeder geänderte Bereich in einem eigenen API-Aufruf übersetzt wird und der Kontext die JSON-Benutzeranfrage um bis zu etwa 8000 Zeichen erweitern kann. Die kontextbezogene Übersetzung verursacht daher zugunsten der Konsistenz zusätzliche Kosten. Aus dem Dokument abgeleiteter Kontext wird nicht in den System-Prompt aufgenommen.\n"
+   ],
+   [
+      "Initialize a new document's cache from another document's cache file. Useful for periodic reports: seed the new issue's cache with the previous issue's, so unchanged paragraphs are not re-translated and edited paragraphs keep the previous issue's wording. The seed is used only when the target cache is empty; otherwise it is ignored with a warning. With the default C<--xlate-cache=auto>, specifying a seed also implies creating the new document's cache file.\n",
+      "Initialisiert den Cache eines neuen Dokuments aus der Cache-Datei eines anderen Dokuments. Dies ist für regelmäßig erscheinende Berichte nützlich: Der Cache der neuen Ausgabe wird mit dem der vorherigen Ausgabe initialisiert, sodass unveränderte Absätze nicht erneut übersetzt werden und bearbeitete Absätze die Formulierungen der vorherigen Ausgabe beibehalten. Die Initialisierungsdaten werden nur verwendet, wenn der Ziel-Cache leer ist; andernfalls werden sie mit einer Warnung ignoriert. Beim Standardwert C<--xlate-cache=auto> bewirkt die Angabe von Initialisierungsdaten auch, dass die Cache-Datei des neuen Dokuments erstellt wird.\n"
+   ],
+   [
+      "Anonymize sensitive strings before they are sent to the translation API, and restore them in the output. The dictionary file gives one entry per item: in JSON (canonical, machine-generatable)\n",
+      "Anonymisiert sensible Zeichenfolgen, bevor sie an die Übersetzungs-API gesendet werden, und stellt sie in der Ausgabe wieder her. Die Wörterbuchdatei enthält einen Eintrag pro Element: in JSON (kanonisch, maschinell generierbar)\n"
+   ],
+   [
+      "or in a simple line format (C<category pattern>, C</.../> for regex). Each item is replaced by a category tag such as C<< <person id=\"1\" /> >>; the same string always gets the same tag, so the model can keep track of who is who. Unknown JSON fields are ignored, so generators (e.g. a local LLM extracting entities) may add their own annotations. Category C<lit> is reserved. Local cache files still store restored plain text: the concealment target is API transmission only.\n",
+      "oder in einem einfachen Zeilenformat (C<category pattern>, C</.../> für reguläre Ausdrücke). Jedes Element wird durch ein Kategorie-Tag wie C<< <person id=\"1\" /> >> ersetzt; dieselbe Zeichenfolge erhält immer dasselbe Tag, sodass das Modell zuordnen kann, wer wer ist. Unbekannte JSON-Felder werden ignoriert, sodass Generatoren (z. B. ein lokales LLM, das Entitäten extrahiert) eigene Annotationen hinzufügen können. Die Kategorie C<lit> ist reserviert. Lokale Cache-Dateien speichern weiterhin den wiederhergestellten Klartext: Die Verschleierung gilt nur für die Übertragung an die API.\n"
+   ],
+   [
+      "A dictionary can be generated by an external tool -- for example a local model extracting sensitive entities:\n",
+      "Ein Wörterbuch kann durch ein externes Werkzeug generiert werden – zum Beispiel durch ein lokales Modell, das sensible Entitäten extrahiert:\n"
+   ],
+   [
+      "A UTF-8 BOM in the file is tolerated. Values in the front matter line format may carry a trailing comment only on their own line, not after the value.\n",
+      "Eine UTF-8-BOM in der Datei wird toleriert. Werte im Zeilenformat des Front Matter dürfen nur in einer eigenen Zeile einen nachfolgenden Kommentar enthalten, nicht nach dem Wert.\n"
+   ],
+   [
+      "Collect anonymization entries from inline marks in the document itself. Mark the first occurrence like C<{{ person(\"山田太郎\") }}> and every occurrence of the string document-wide is anonymized. The mark itself stays in the source and in the translation, so a document can also be processed by a Jinja2-style macro processor (define the C<person> macro to print or redact the name). A custom I<regex> must contain C<< (?<category>...) >> and C<< (?<text>...) >> named captures.\n",
+      "Sammelt Anonymisierungseinträge aus Inline-Markierungen im Dokument selbst. Wird das erste Vorkommen wie C<{{ person(\"山田太郎\") }}> markiert, wird jedes Vorkommen der Zeichenfolge im gesamten Dokument anonymisiert. Die Markierung selbst bleibt im Quelltext und in der Übersetzung erhalten, sodass ein Dokument auch von einem Makroprozessor im Jinja2-Stil verarbeitet werden kann (definieren Sie das Makro C<person>, um den Namen auszugeben oder zu schwärzen). Ein benutzerdefinierter Ausdruck I<regex> muss die benannten Capture-Gruppen C<< (?<category>...) >> und C<< (?<text>...) >> enthalten.\n"
+   ],
+   [
+      "Note that with an optional-value option like this, a following file argument would be taken as the value: write C<--xlate-anonymize-mark=> (with a trailing C<=>) when using the default notation.\n",
+      "Beachten Sie, dass bei einer solchen Option mit optionalem Wert ein folgendes Dateiargument als Wert interpretiert würde: Schreiben Sie C<--xlate-anonymize-mark=> (mit einem abschließenden C<=>), wenn Sie die Standardnotation verwenden.\n"
+   ],
+   [
+      "Alternative notations can be configured, for example C<< --xlate-anonymize-mark='@@(?<category>[a-z][a-z0-9_]*):(?<text>[^\\n]+?)@@' >> for C<@@person:NAME@@>-style marks, or an HTML-comment form that stays invisible in rendered Markdown. Mark rules are collected per document: a string marked in one input file is not concealed in another file of the same run (unlike front matter values, which accumulate across files).\n",
+      "Alternative Notationen können konfiguriert werden, zum Beispiel C<< --xlate-anonymize-mark='@@(?<category>[a-z][a-z0-9_]*):(?<text>[^\\n]+?)@@' >> für Markierungen im Stil von C<@@person:NAME@@> oder eine HTML-Kommentarform, die im gerenderten Markdown unsichtbar bleibt. Markierungsregeln werden pro Dokument gesammelt: Eine in einer Eingabedatei markierte Zeichenfolge wird in einer anderen Datei desselben Durchlaufs nicht verschleiert (anders als Front-Matter-Werte, die dateiübergreifend gesammelt werden).\n"
+   ],
+   [
+      "Treat template expressions (default: Jinja2 C<{{ ... }}>, C<{% ... %}>, C<{# ... #}>) as opaque placeholders: instruct the model to copy them unchanged and verify, per block, that the response contains exactly the same expressions, each the same number of times. Their order may change, since translation legitimately reorders them to follow the target language word order. A broken expression aborts the run; the cache is checkpointed and frozen, so nothing paid for is lost.\n",
+      "Behandelt Template-Ausdrücke (standardmäßig Jinja2 C<{{ ... }}>, C<{% ... %}>, C<{# ... #}>) als opake Platzhalter: Das Modell wird angewiesen, sie unverändert zu kopieren, und für jeden Block wird überprüft, ob die Antwort genau dieselben Ausdrücke jeweils gleich oft enthält. Ihre Reihenfolge darf sich ändern, da die Übersetzung sie zulässigerweise entsprechend der Wortstellung der Zielsprache umordnet. Ein fehlerhafter Ausdruck bricht den Durchlauf ab; der Cache wird zwischengespeichert und eingefroren, sodass nichts verloren geht, wofür bereits bezahlt wurde.\n"
+   ],
+   [
+      "Note that with an optional-value option like this, a following file argument would be taken as the value: write C<--xlate-template=> (with a trailing C<=>) when using the default notation.\n",
+      "Beachten Sie, dass bei einer solchen Option mit optionalem Wert ein folgendes Dateiargument als Wert interpretiert würde: Schreiben Sie C<--xlate-template=> (mit einem abschließenden C<=>), wenn Sie die Standardnotation verwenden.\n"
+   ],
+   [
+      "Treat a leading C<---> ... C<---> block as YAML front matter: exclude it from translation and from the phase-2 context slices, and add its flat C<key: value> values to the anonymization rules (category C<var>) as a safety net. With multiple input files the collected values accumulate (erring on the side of concealment).\n",
+      "Behandelt einen vorangestellten Block C<---> ... C<---> als YAML-Front-Matter: Er wird von der Übersetzung und den Kontextausschnitten der Phase 2 ausgeschlossen, und seine flachen C<key: value>-Werte werden als zusätzliche Sicherheitsmaßnahme zu den Anonymisierungsregeln hinzugefügt (Kategorie C<var>). Bei mehreren Eingabedateien werden die gesammelten Werte zusammengeführt, um im Zweifel mehr zu verschleiern.\n"
+   ],
+   [
+      "Always leave a blank line after the closing C<--->. With a paragraph-style match pattern, front matter that runs directly into the body text forms one straddling block that the exclusion cannot suppress (a warning is printed in that case); the values are still anonymized, but the front matter itself would be sent for translation.\n",
+      "Lassen Sie nach dem schließenden C<---> immer eine Leerzeile. Bei einem absatzbasierten Suchmuster bilden Frontmatter und unmittelbar anschließender Fließtext einen gemeinsamen Block, den der Ausschluss nicht unterdrücken kann (in diesem Fall wird eine Warnung ausgegeben); die Werte werden dennoch anonymisiert, aber das Frontmatter selbst würde zur Übersetzung gesendet.\n"
+   ],
+   [
+      "Specify a glossary ID to be used for translation. This option is only available when using the DeepL engine. The glossary ID should be obtained from your DeepL account and ensures consistent translation of specific terms.\n",
+      "Geben Sie eine Glossar-ID an, die für die Übersetzung verwendet werden soll. Diese Option ist nur bei Verwendung der DeepL-Engine verfügbar. Die Glossar-ID erhalten Sie aus Ihrem DeepL-Konto; sie gewährleistet eine einheitliche Übersetzung bestimmter Begriffe.\n"
+   ],
+   [
+      "Do not call the translation API; instead show, through the progress display, each payload exactly as it would be transmitted (after anonymization and masking). Useful for checking what leaves the machine and for estimating the cost of a run.\n",
+      "Rufen Sie die Übersetzungs-API nicht auf; zeigen Sie stattdessen über die Fortschrittsanzeige jede Nutzlast genau so an, wie sie übertragen würde (nach Anonymisierung und Maskierung). Dies ist nützlich, um zu prüfen, was den Rechner verlässt, und die Kosten eines Durchlaufs abzuschätzen.\n"
+   ],
+   [
+      "See the translation result in real time in the STDERR output. The C<From> payload is shown as transmitted, after anonymization and masking.\n",
+      "Zeigen Sie das Übersetzungsergebnis in Echtzeit in der STDERR-Ausgabe an. Die C<From>-Nutzlast wird nach Anonymisierung und Maskierung so angezeigt, wie sie übertragen wird.\n"
+   ],
+   [
+      "For a one-to-one changed block, show the smallest contiguous changed span in the old and new source, followed by the corresponding span in the old and new translation. The report is written to STDERR, makes no additional API call, and is omitted when old and new blocks cannot be paired unambiguously.\n",
+      "Zeigen Sie bei einem eins zu eins zugeordneten geänderten Block den kleinsten zusammenhängenden geänderten Bereich im alten und neuen Quelltext an, gefolgt vom entsprechenden Bereich in der alten und neuen Übersetzung. Der Bericht wird nach STDERR geschrieben, löst keinen zusätzlichen API-Aufruf aus und entfällt, wenn alte und neue Blöcke nicht eindeutig zugeordnet werden können.\n"
+   ],
+   [
+      "Use L<App::Greple::stripe> module to show the matched part by zebra striping fashion. This is useful when the matched parts are connected back-to-back.\n",
+      "Verwenden Sie das Modul L<App::Greple::stripe>, um den übereinstimmenden Teil abwechselnd farblich hervorzuheben. Dies ist nützlich, wenn übereinstimmende Teile unmittelbar aneinandergrenzen.\n"
+   ],
+   [
+      "The color palette is switched according to the background color of the terminal. If you want to specify explicitly, you can use B<--xlate-stripe-light> or B<--xlate-stripe-dark>.\n",
+      "Die Farbpalette wird entsprechend der Hintergrundfarbe des Terminals umgeschaltet. Wenn Sie sie ausdrücklich festlegen möchten, können Sie B<--xlate-stripe-light> oder B<--xlate-stripe-dark> verwenden.\n"
+   ],
+   [
+      "Perform masking function and display the converted text as is without restoration.\n",
+      "Führen Sie die Maskierungsfunktion aus und zeigen Sie den umgewandelten Text unverändert ohne Wiederherstellung an.\n"
+   ],
+   [
+      "Set the whole text of the file as a target area.\n",
+      "Legen Sie den gesamten Text der Datei als Zielbereich fest.\n"
+   ],
+   [
+      "In the case of the C<cm> and C<colon> formats, the output is split and formatted line by line. Therefore, if only a portion of a line is to be translated, the expected result cannot be obtained. These filters fix output that is corrupted by translating part of a line into normal line-by-line output.\n",
+      "Bei den Formaten C<cm> und C<colon> wird die Ausgabe zeilenweise aufgeteilt und formatiert. Wenn daher nur ein Teil einer Zeile übersetzt werden soll, lässt sich das erwartete Ergebnis nicht erzielen. Diese Filter korrigieren eine durch die Übersetzung eines Zeilenteils beschädigte Ausgabe zu einer normalen zeilenweisen Ausgabe.\n"
+   ],
+   [
+      "In the current implementation, if multiple parts of a line are translated, they are output as independent lines.\n",
+      "In der aktuellen Implementierung werden mehrere übersetzte Teile einer Zeile als unabhängige Zeilen ausgegeben.\n"
+   ],
+   [
+      "B<xlate> module can store cached text of translation for each file and read it before execution to eliminate the overhead of asking to server. With the default cache strategy C<auto>, it maintains cache data only when the cache file exists for target file.\n",
+      "Das Modul B<xlate> kann zwischengespeicherten Übersetzungstext für jede Datei speichern und vor der Ausführung lesen, um den Aufwand einer Serveranfrage zu vermeiden. Mit der standardmäßigen Cache-Strategie C<auto> verwaltet es Cache-Daten nur, wenn für die Zieldatei eine Cache-Datei existiert.\n"
+   ],
+   [
+      "Use B<--xlate-cache=clear> to initiate cache management or to clean up all existing cache data. Once executed with this option, a new cache file will be created if one does not exist and then automatically maintained afterward.\n",
+      "Verwenden Sie B<--xlate-cache=clear>, um die Cache-Verwaltung zu initialisieren oder alle vorhandenen Cache-Daten zu bereinigen. Nach einer Ausführung mit dieser Option wird eine neue Cache-Datei erstellt, falls noch keine existiert, und anschließend automatisch verwaltet.\n"
+   ],
+   [
+      "Maintain the cache file if it exists.\n",
+      "Verwalten Sie die Cache-Datei, falls sie existiert.\n"
+   ],
+   [
+      "Create empty cache file and exit.\n",
+      "Erstellen Sie eine leere Cache-Datei und beenden Sie das Programm.\n"
+   ],
+   [
+      "Maintain cache anyway as far as the target is normal file.\n",
+      "Verwalten Sie den Cache unabhängig davon, sofern das Ziel eine reguläre Datei ist.\n"
+   ],
+   [
+      "Clear the cache data first.\n",
+      "Löschen Sie zunächst die Cache-Daten.\n"
+   ],
+   [
+      "Never use cache file even if it exists.\n",
+      "Verwenden Sie niemals eine Cache-Datei, auch wenn sie existiert.\n"
+   ],
+   [
+      "By default behavior, unused data is removed from the cache file. If you don't want to remove them and keep in the file, use C<accumulate>.\n",
+      "Standardmäßig werden ungenutzte Daten aus der Cache-Datei entfernt. Wenn Sie sie nicht entfernen, sondern in der Datei behalten möchten, verwenden Sie C<accumulate>.\n"
+   ],
+   [
+      "This option forces to update cache file even if it is not necessary.\n",
+      "Diese Option erzwingt die Aktualisierung der Cache-Datei, auch wenn sie nicht erforderlich ist.\n"
+   ],
+   [
+      "You can easily use this module from the command line by using the C<xlate> command included in the distribution. See the C<xlate> man page for usage.\n",
+      "Sie können dieses Modul einfach über die Befehlszeile mit dem in der Distribution enthaltenen Befehl C<xlate> verwenden. Informationen zur Verwendung finden Sie in der Manpage C<xlate>.\n"
+   ],
+   [
+      "The C<xlate> command supports GNU-style long options such as C<--to-lang>, C<--from-lang>, C<--engine>, and C<--file>. Use C<xlate -h> to see all available options.\n",
+      "Der Befehl C<xlate> unterstützt lange Optionen im GNU-Stil wie C<--to-lang>, C<--from-lang>, C<--engine> und C<--file>. Verwenden Sie C<xlate -h>, um alle verfügbaren Optionen anzuzeigen.\n"
+   ],
+   [
+      "The C<xlate> command works in concert with the Docker environment, so even if you do not have anything installed on hand, you can use it as long as Docker is available. Use C<-D> or C<-C> option.\n",
+      "Der Befehl C<xlate> arbeitet mit der Docker-Umgebung zusammen. Selbst wenn Sie nichts lokal installiert haben, können Sie ihn verwenden, solange Docker verfügbar ist. Verwenden Sie die Option C<-D> oder C<-C>.\n"
+   ],
+   [
+      "Docker operations are handled by L<App::dozo>, which can also be used as a standalone command. The C<dozo> command supports the C<.dozorc> configuration file for persistent container settings.\n",
+      "Docker-Operationen werden von L<App::dozo> ausgeführt, das auch als eigenständiger Befehl verwendet werden kann. Der Befehl C<dozo> unterstützt die Konfigurationsdatei C<.dozorc> für dauerhafte Container-Einstellungen.\n"
+   ],
+   [
+      "Also, since makefiles for various document styles are provided, translation into other languages is possible without special specification. Use C<-M> option.\n",
+      "Da Makefiles für verschiedene Dokumentstile bereitgestellt werden, ist die Übersetzung in andere Sprachen auch ohne besondere Angaben möglich. Verwenden Sie die Option C<-M>.\n"
+   ],
+   [
+      "You can also combine the Docker and C<make> options so that you can run C<make> in a Docker environment.\n",
+      "Sie können auch die Docker-Option und die Option C<make> kombinieren, um C<make> in einer Docker-Umgebung auszuführen.\n"
+   ],
+   [
+      "Running like C<xlate -C> will launch a shell with the current working git repository mounted.\n",
+      "Ein Aufruf wie C<xlate -C> startet eine Shell, in der das Git-Repository des aktuellen Arbeitsverzeichnisses eingebunden ist.\n"
+   ],
+   [
+      "Read Japanese article in L</SEE ALSO> section for detail.\n",
+      "Weitere Informationen finden Sie im japanischen Artikel im Abschnitt L</SEE ALSO>.\n"
+   ],
+   [
+      "Load the F<xlate.el> file included in the repository to use C<xlate> command from Emacs editor. C<xlate-region> function translate the given region. Default language is C<EN-US> and you can specify language invoking it with prefix argument.\n",
+      "Laden Sie die im Repository enthaltene Datei F<xlate.el>, um den Befehl C<xlate> im Emacs-Editor zu verwenden. Die Funktion C<xlate-region> übersetzt den angegebenen Bereich. Die Standardsprache ist C<EN-US>; Sie können beim Aufruf mit einem Präfixargument eine Sprache angeben.\n"
+   ],
+   [
+      "Set your authentication key for DeepL service.\n",
+      "Legen Sie Ihren Authentifizierungsschlüssel für den DeepL-Dienst fest.\n"
+   ],
+   [
+      "OpenAI authentication key, used by the legacy B<gpty> engines. The C<llm>-based engines read this variable too, but keys stored with C<llm keys set openai> also work.\n",
+      "OpenAI-Authentifizierungsschlüssel, der von den älteren B<gpty>-Engines verwendet wird. Die auf C<llm> basierenden Engines lesen diese Variable ebenfalls, aber auch mit C<llm keys set openai> gespeicherte Schlüssel funktionieren.\n"
+   ],
+   [
+      "Set the default cache strategy (see L</CACHE OPTIONS>).\n",
+      "Legen Sie die Standard-Cache-Strategie fest (siehe L</CACHE OPTIONS>).\n"
+   ],
+   [
+      "Install the command line tool for the engine you use: C<llm> for the B<terra>, B<gpt5> and B<gpt6> engines, C<deepl> for DeepL, C<gpty> for the legacy GPT engines.\n",
+      "Installieren Sie das Befehlszeilentool für die verwendete Engine: C<llm> für die Engines B<terra>, B<gpt5> und B<gpt6>, C<deepl> für DeepL, C<gpty> für die älteren GPT-Engines.\n"
+   ],
+   [
+      "L<https://llm.datasette.io/>\n",
+      "L<https://llm.datasette.io/>\n"
+   ],
+   [
+      "L<https://github.com/DeepLcom/deepl-python>\n",
+      "L<https://github.com/DeepLcom/deepl-python>\n"
+   ],
+   [
+      "L<https://github.com/tecolicom/App-gpty>\n",
+      "L<https://github.com/tecolicom/App-gpty>\n"
+   ],
+   [
+      "L<App::Greple::xlate::llm>, L<App::Greple::xlate::deepl>\n",
+      "L<App::Greple::xlate::llm>, L<App::Greple::xlate::deepl>\n"
+   ],
+   [
+      "L<App::dozo> - Generic Docker runner used by xlate for container operations\n",
+      "L<App::dozo> – Generischer Docker-Runner, der von xlate für Container-Operationen verwendet wird\n"
+   ],
+   [
+      "See the B<greple> manual for the detail about target text pattern. Use B<--inside>, B<--outside>, B<--include>, B<--exclude> options to limit the matching area.\n",
+      "Weitere Informationen zum Zieltextmuster finden Sie im Handbuch zu B<greple>. Verwenden Sie die Optionen B<--inside>, B<--outside>, B<--include> und B<--exclude>, um den Suchbereich einzuschränken.\n"
+   ],
+   [
+      "You can use C<-Mupdate> module to modify files by the result of B<greple> command.\n",
+      "Sie können das Modul C<-Mupdate> verwenden, um Dateien anhand des Ergebnisses des Befehls B<greple> zu ändern.\n"
+   ],
+   [
+      "Use B<sdif> to show conflict marker format side by side with B<-V> option.\n",
+      "Verwenden Sie B<sdif>, um das Konfliktmarkerformat mit der Option B<-V> nebeneinander anzuzeigen.\n"
+   ],
+   [
+      "Greple B<stripe> module use by B<--xlate-stripe> option.\n",
+      "Greple-Modul B<stripe>, das mit der Option B<--xlate-stripe> verwendet wird.\n"
+   ],
+   [
+      "Docker container image.\n",
+      "Docker-Container-Image.\n"
+   ],
+   [
+      "The C<getoptlong.sh> library used for option parsing in the C<xlate> script and L<App::dozo>.\n",
+      "Die Bibliothek C<getoptlong.sh>, die zum Parsen von Optionen im Skript C<xlate> und in L<App::dozo> verwendet wird.\n"
+   ],
+   [
+      "The C<llm> command used by the B<terra>, B<gpt5> and B<gpt6> engines to access LLM models.\n",
+      "Der Befehl C<llm>, der von den Engines B<terra>, B<gpt5> und B<gpt6> für den Zugriff auf LLM-Modelle verwendet wird.\n"
+   ],
+   [
+      "DeepL Python library and CLI command.\n",
+      "DeepL-Python-Bibliothek und CLI-Befehl.\n"
+   ],
+   [
+      "OpenAI Python Library\n",
+      "OpenAI-Python-Bibliothek\n"
+   ],
+   [
+      "OpenAI command line interface\n",
+      "OpenAI-Befehlszeilenschnittstelle\n"
+   ],
+   [
+      "Greple module to translate and replace only the necessary parts with DeepL API (in Japanese)\n",
+      "Greple-Modul zum Übersetzen und Ersetzen nur der notwendigen Teile mit der DeepL-API (auf Japanisch)\n"
+   ],
+   [
+      "Generating documents in 15 languages with DeepL API module (in Japanese)\n",
+      "Dokumente in 15 Sprachen mit dem DeepL-API-Modul erstellen (auf Japanisch)\n"
+   ],
+   [
+      "Automatic translation Docker environment with DeepL API (in Japanese)\n",
+      "Docker-Umgebung für die automatische Übersetzung mit der DeepL-API (auf Japanisch)\n"
+   ]
+]

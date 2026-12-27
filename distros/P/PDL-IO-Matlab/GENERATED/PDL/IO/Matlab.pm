@@ -11,7 +11,7 @@ use PDL::Exporter;
 use DynaLoader;
 
 
-   our $VERSION = '0.008';
+   our $VERSION = '0.009';
    our @ISA = ( 'PDL::Exporter','DynaLoader' );
    push @PDL::Core::PP, __PACKAGE__;
    bootstrap PDL::IO::Matlab $VERSION;
@@ -60,8 +60,6 @@ this module.
 
 =cut
 
-$PDL::onlinedoc->scan(__FILE__) if $PDL::onlinedoc;
-
 use strict;
 use warnings;
 
@@ -70,7 +68,7 @@ use PDL::NiceSlice;
 use PDL::Options;
 use Data::Dumper;
 
-#line 88 "matlab.pd"
+#line 86 "matlab.pd"
 my %Format_list =  (
     MAT73 => 0,
     MAT5 => 1,
@@ -83,6 +81,17 @@ my %Inv_format_list =  (
     2 => 'MAT4'
    );
 
+# whether libmatio can write MAT73: only known at run time, as matio.h doesn't say
+my $have_hdf5;
+sub _have_hdf5 {
+    return $have_hdf5 if defined $have_hdf5;
+    require File::Temp;
+    my $dir = File::Temp::tempdir(CLEANUP => 1);
+    my $handle = _mat_create_ver("$dir/t.mat", '', $Format_list{MAT73}, 0);
+    _mat_close($handle) if $handle;
+    $have_hdf5 = $handle ? 1 : 0;
+}
+
 # non-OO functions
 
 =head1 FUNCTIONS
@@ -91,20 +100,18 @@ The functional interface.
 
 =head2 B<matlab_read>
 
-=head3 Usage
+=for ref
 
 Return all arrays in C<$filename>
 
+=for usage
+
  @pdls = matlab_read($filename);
  @pdls = matlab_read($filename, {OPTIONS});
-
-Return first array in C<$filename>
-
+ # Return first array in C<$filename>
  $x = matlab_read($filename);
-
-Do not automatically convert C<1xn> and C<nx1> arrays
-to 1-d arrays.
-
+ # Do not automatically convert C<1xn> and C<nx1> arrays
+ # to 1-d arrays.
  @pdls = matlab_read($filename, { onedr => 0 } );
 
 Reads all data in the file C<$filename>.
@@ -122,6 +129,10 @@ sub matlab_read {
 }
 
 =head2 B<matlab_write>
+
+=for ref
+
+Write ndarrays in MATLAB format.
 
 =head3 Usage
 
@@ -172,7 +183,7 @@ sub matlab_write {
     my $format = $strings[1] || 'MAT5';
     my $opth = { format => $format };
     foreach (keys %{$hashes[0]}) { $opth->{$_} = $hashes[0]->{$_} }
-#line 192 "matlab.pd"
+#line 203 "matlab.pd"
     my $mat = PDL::IO::Matlab->new($filename, '>', $opth);
     $mat->write(@refs) if @refs;
     $mat->close;
@@ -180,6 +191,11 @@ sub matlab_write {
 }
 
 =head2 B<matlab_print_info>
+
+=for ref
+
+Print information about the contents of the matlab file C<$filename>,
+including the name, dimension and class type of the variables.
 
 =head3 Usage
 
@@ -189,9 +205,6 @@ sub matlab_write {
  matlab_print_info($filename, { data => 1 });
  # This does the same thing.
  matlab_print_info($filename,  data => 1 );
-
-Print information about the contents of the matlab file C<$filename>,
-including the name, dimension and class type of the variables.
 
 =cut
 
@@ -210,19 +223,14 @@ sub matlab_print_info {
 
  # open for writing
  $mat = PDL::IO::Matlab->new('file.dat', '>', {format => 'MAT5'});
-
  # default format is MAT5
  $mat = PDL::IO::Matlab->new('file.dat', '>');
-
  # may use 'w' or '>'
  $mat = PDL::IO::Matlab->new('file.dat', 'w');
-
  # supply header
  $mat = PDL::IO::Matlab->new('file.dat', '>', { header => 'some text'} );
-
  # read-write  with rw or <>
  $mat = PDL::IO::Matlab->new('file.dat', 'rw');
-
  # open for reading
  $mat = PDL::IO::Matlab->new('file.dat', '<');
 
@@ -346,7 +354,9 @@ sub open {
     else {
         barf "PDL::IO::Matlab::open unknown mode '$mode'";
     }
-    barf "PDL::IO::Matlab::open Can't open '$filename' in mode $mode" unless $handle;
+    barf "PDL::IO::Matlab::open Can't open '$filename' in mode $mode".
+        ($mode eq 'w' && $self->get_format eq 'MAT73' ? ' (does libmatio have HDF5 support?)' : '')
+        unless $handle;
     $self->set_handle($handle);
     $self->get_format || $self->set_format($self->get_version);
     $self;
@@ -584,7 +594,7 @@ sub print_all_var_info {
     _extra_matio_print_all_var_info($handle,$printdata);
 }
 
-#line 650 "matlab.pd"
+#line 660 "matlab.pd"
     sub get_handle {
         my $self = shift;
        barf 'PDL::IO::Matlab::get_handle: handle not defined.' unless
@@ -721,7 +731,7 @@ PDL::IO::Matlab.
 get_handle set_handle get_mode set_mode get_filename set_filename get_format set_format get_varbasew set_varbasew get_onedw set_onedw get_onedr set_onedr get_namekey set_namekey get_wvarnum set_wvarnum get_compress set_compress
 =cut
 
-#line 654 "matlab.pd"
+#line 664 "matlab.pd"
 
 =head1 CAVEATS
 
@@ -739,7 +749,7 @@ in row-major order.
 
 You can write 1-d pdls to a file with this module. This module can then read the
 file. But, Octave will fail to read the file and print an error message.
-See L</B<write>> for how this is handled.
+See B<L</write>> for how this is handled.
 
 =item B<column- vs. row major>
 
@@ -755,7 +765,7 @@ pdl identifier, or variable, name), to a file in MAT5
 format. This module is then able to read all pdls from this file.
 But, Octave, when reading this file, will overwrite all but
 the last occurrence of the variable with the last
-occurrence. See the method L</B<write>>.
+occurrence. See the method B<L</write>>.
 
 Trying to write two pdls with the same matlab variable name in MAT73 format will cause
 an error.
@@ -806,7 +816,7 @@ of this module.
 #}
 
 ###########################################################################
-#line 810 "Matlab.pm"
+#line 820 "Matlab.pm"
 
 # Exit with OK status
 

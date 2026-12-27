@@ -4,7 +4,7 @@
       "Kazumasa Utashiro"
    ],
    "dynamic_config" : 0,
-   "generated_by" : "Minilla/v3.1.29",
+   "generated_by" : "Minilla/v3.3.2",
    "license" : [
       "perl_5"
    ],
@@ -47,20 +47,20 @@
       },
       "runtime" : {
          "requires" : {
-            "App::Greple" : "9.23",
-            "App::Greple::msdoc" : "1.06",
+            "App::Greple" : "10.06",
+            "App::Greple::msdoc" : "1.07",
             "App::Greple::stripe" : "1.02",
-            "App::dozo" : "0.9927",
-            "App::optex::textconv" : "1.07",
+            "App::dozo" : "1.05",
+            "App::optex::textconv" : "1.08",
             "Clipboard" : "0",
-            "Command::Run" : "0",
+            "Command::Run" : "1.06",
             "File::Share" : "0",
-            "Getopt::EX::termcolor" : "0",
-            "Getopt::Long::Bash" : "v0.8.0",
+            "Getopt::EX::termcolor" : "1.10",
+            "Getopt::Long::Bash" : "v2.1.0",
             "Hash::Util" : "0",
             "JSON" : "0",
             "List::Util" : "1.56",
-            "Text::ANSI::Fold" : "2.30",
+            "Text::ANSI::Fold" : "2.46",
             "perl" : "v5.26.0"
          }
       },
@@ -73,7 +73,7 @@
    "provides" : {
       "App::Greple::xlate" : {
          "file" : "lib/App/Greple/xlate.pm",
-         "version" : "2.03"
+         "version" : "2.04"
       },
       "App::Greple::xlate::Cache" : {
          "file" : "lib/App/Greple/xlate/Cache.pm"
@@ -92,43 +92,47 @@
       },
       "App::Greple::xlate::deepl" : {
          "file" : "lib/App/Greple/xlate/deepl.pm",
-         "version" : "2.03"
+         "version" : "2.04"
       },
       "App::Greple::xlate::gpty::gpt3" : {
          "file" : "lib/App/Greple/xlate/gpty/gpt3.pm",
-         "version" : "2.03"
+         "version" : "2.04"
       },
       "App::Greple::xlate::gpty::gpt4" : {
          "file" : "lib/App/Greple/xlate/gpty/gpt4.pm",
-         "version" : "2.03"
+         "version" : "2.04"
       },
       "App::Greple::xlate::gpty::gpt4o" : {
          "file" : "lib/App/Greple/xlate/gpty/gpt4o.pm",
-         "version" : "2.03"
+         "version" : "2.04"
       },
       "App::Greple::xlate::gpty::gpt5" : {
          "file" : "lib/App/Greple/xlate/gpty/gpt5.pm",
-         "version" : "2.03"
+         "version" : "2.04"
       },
       "App::Greple::xlate::llm" : {
          "file" : "lib/App/Greple/xlate/llm.pm",
-         "version" : "2.03"
+         "version" : "2.04"
       },
       "App::Greple::xlate::llm::gpt5" : {
          "file" : "lib/App/Greple/xlate/llm/gpt5.pm",
-         "version" : "2.03"
+         "version" : "2.04"
       },
       "App::Greple::xlate::llm::gpt6" : {
          "file" : "lib/App/Greple/xlate/llm/gpt6.pm",
-         "version" : "2.03"
+         "version" : "2.04"
+      },
+      "App::Greple::xlate::llm::terra" : {
+         "file" : "lib/App/Greple/xlate/llm/terra.pm",
+         "version" : "2.04"
       },
       "App::Greple::xlate::null" : {
          "file" : "lib/App/Greple/xlate/null.pm",
-         "version" : "2.03"
+         "version" : "2.04"
       },
       "App::xlate" : {
          "file" : "lib/App/xlate.pm",
-         "version" : "2.03"
+         "version" : "2.04"
       }
    },
    "release_status" : "stable",
@@ -143,7 +147,7 @@
          "web" : "https://github.com/kaz-utashiro/App-Greple-xlate"
       }
    },
-   "version" : "2.03",
+   "version" : "2.04",
    "x_authority" : "cpan:UTASHIRO",
    "x_contributors" : [
       "Kazumasa Utashiro <kaz@utashiro.com>"

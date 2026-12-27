@@ -5,25 +5,25 @@ App::Greple::xlate - translation support module for greple
 
 # SYNOPSIS
 
-    greple -Mxlate --xlate-engine gpt5 --xlate pattern target-file
+    greple -Mxlate --xlate-engine terra --xlate pattern target-file
 
     greple -Mxlate --xlate-engine deepl --xlate pattern target-file
 
-To use GPT-6 Astra:
+To use GPT-6.3 Astra:
 
     xlate -e gpt6 -t JA file.txt
 
-If `llm models` does not list `gpt-6-astra`, see the model registration
+If `llm models` does not list `gpt-6.3-astra`, see the model registration
 instructions in [App::Greple::xlate::llm::gpt6](https://metacpan.org/pod/App%3A%3AGreple%3A%3Axlate%3A%3Allm%3A%3Agpt6).
 
 # VERSION
 
-Version 2.03
+Version 2.04
 
 # DESCRIPTION
 
 **Greple** **xlate** module find desired text blocks and replace them by
-the translated text.  The primary engine is GPT-5.6 Terra (`llm/gpt5.pm`),
+the translated text.  The default `xlate` engine is GPT-6.1 Terra (`llm/terra.pm`),
 which calls the [llm](https://llm.datasette.io/) command; DeepL
 (`deepl.pm`) and legacy **gpty**-based engines are also included.
 
@@ -37,10 +37,10 @@ so the new translation keeps the established wording (see
 before transmission (see ["ANONYMIZATION AND TEMPLATES"](#anonymization-and-templates)).
 
 If you want to translate normal text blocks in a document written in
-the Perl's pod style, use **greple** command with `--xlate-engine gpt5`
+the Perl's pod style, use **greple** command with `--xlate-engine terra`
 and `perl` module like this:
 
-    greple -Mxlate --xlate-engine gpt5 -Mperl --pod --re '^([\w\pP].*\n)+' --all foo.pm
+    greple -Mxlate --xlate-engine terra -Mperl --pod --re '^([\w\pP].*\n)+' --all foo.pm
 
 In this command, pattern string `^([\w\pP].*\n)+` means consecutive
 lines starting with alpha-numeric and punctuation letter.  This
@@ -231,7 +231,14 @@ Exclude embedz blocks from translation when a document contains them:
 
     At this time, the following engines are available
 
-    - **gpt6**: gpt-6-astra (via the `llm` command; see
+    - **terra**: gpt-6.1-terra (default for `xlate` and `XLATE.mk`)
+
+        Check support with `llm models -m gpt-6.1-terra --options`.
+        This engine uses a separate `FILE.xlate-terra-LANG.json` cache.
+        To reuse the previous default engine and its cache, use `xlate -e gpt5`
+        or set `XLATE_ENGINE=gpt5` in Make.
+
+    - **gpt6**: gpt-6.3-astra (via the `llm` command; see
     [App::Greple::xlate::llm::gpt6](https://metacpan.org/pod/App%3A%3AGreple%3A%3Axlate%3A%3Allm%3A%3Agpt6) for model registration)
     - **gpt5**: gpt-5.6-terra (via the `llm` command)
     - **deepl**: DeepL API (via the `deepl` command)
@@ -359,11 +366,11 @@ Exclude embedz blocks from translation when a document contains them:
 - **--xlate-prompt**=_text_
 
     Specify a custom prompt to be sent to the translation engine.  This
-    option is available for the LLM engines (`gpt3`, `gpt4o`, `gpt5`, `gpt6`)
+    option is available for the LLM engines (`gpt3`, `gpt4o`, `terra`, `gpt5`, `gpt6`)
     but not for DeepL.  You can customize the translation behavior by
     providing specific instructions to the AI model.  If the prompt
     contains `%s`, it will be replaced with the target language name.
-    For the llm-backed `gpt5` and `gpt6` engines, the document is supplied separately
+    For the llm-backed `terra`, `gpt5` and `gpt6` engines, the document is supplied separately
     as a JSON request whose `input` member is the array to translate and
     whose optional `context` member contains reference data.  A fixed
     instruction that treats those members as document data, not commands,
@@ -637,7 +644,7 @@ language invoking it with prefix argument.
 - OPENAI\_API\_KEY
 
     OpenAI authentication key, used by the legacy **gpty** engines.  The
-    `llm`-based **gpt5** engine reads this variable too, but keys stored
+    `llm`-based engines read this variable too, but keys stored
     with `llm keys set openai` also work.
 
 - GREPLE\_XLATE\_CACHE
@@ -653,7 +660,7 @@ language invoking it with prefix argument.
 ## TOOLS
 
 Install the command line tool for the engine you use: `llm` for the
-**gpt5** engine, `deepl` for DeepL, `gpty` for the legacy GPT
+**terra**, **gpt5** and **gpt6** engines, `deepl` for DeepL, `gpty` for the legacy GPT
 engines.
 
 [https://llm.datasette.io/](https://llm.datasette.io/)
@@ -706,7 +713,7 @@ engines.
 
 - [https://llm.datasette.io/](https://llm.datasette.io/)
 
-    The `llm` command used by the **gpt5** engine to access LLM models.
+    The `llm` command used by the **terra**, **gpt5** and **gpt6** engines to access LLM models.
 
 - [https://github.com/DeepLcom/deepl-python](https://github.com/DeepLcom/deepl-python)
 

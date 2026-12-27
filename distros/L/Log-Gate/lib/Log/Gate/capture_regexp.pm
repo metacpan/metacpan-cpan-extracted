@@ -46,11 +46,11 @@ turns no line away.
 It is told a array of entries, each a hash of...
 
     - regexp :: The regexp to match the message with, which may use the
-          C<%%%%TOKEN%%%%> tokens.
+          `%%%%TOKEN%%%%` tokens.
 
     - key :: The capture the context is kept under, or a array of them to
           join into one key. On a syslog rule a component may be one of the
-          reserved C<syslog.daemon>, C<syslog.host>, and C<syslog.pid>. A
+          reserved `syslog.daemon`, `syslog.host`, and `syslog.pid`. A
           line with out a value for all of it is not kept.
 
     - ttl :: Optional. How long the context is kept, 60 seconds by default.

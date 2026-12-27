@@ -1,5 +1,20 @@
 Revision history for HTML-D3 - Visualise various charts using D3
 
+0.35	Sat Dec 26 09:37:47 PM EST 2026
+	[ Enhancements ]
+	- render_multi_series_line_chart_snippet() takes colours, the colour of
+	  each series in order, so a chart can draw last year in yellow and this
+	  year in blue instead of taking the first two colours of a scheme.
+	- It also takes x_domain, the labels of the X axis in the order to draw
+	  them, for labels such as Jan, Feb that no sort puts in order when the
+	  first series does not have them all.
+
+	[ Documentation ]
+	- The API specifications of the snippet methods give the shape of each
+	  row of data, and palette() and colour_at() now have one.  The data
+	  argument of render_multi_series_line_chart_snippet() was called data
+	  there, but the code calls it series_data.
+
 0.34	Fri Dec 11 08:01:12 AM EST 2026
 	[ Bug Fixes ]
 	- A heatmap's column names along the top were always level, so dates

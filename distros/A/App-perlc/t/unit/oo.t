@@ -222,7 +222,8 @@ BEGIN {
 
     use App::perlc::OO;
 
-    has started => ();
+    has started       => ();
+    has is_first_pass => ();    # Any class with options has it
 
     has to => (
         is_option     => 1,

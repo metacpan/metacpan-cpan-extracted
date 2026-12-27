@@ -1,12 +1,12 @@
-#!/usr/bin/env perl
+#!perl
 use 5.014;
 use strict;
 use warnings FATAL => 'all';
 use re '/aasx';
 
 # Both import by being loaded, which ProhibitUnusedImports cannot see.
-use Test2::V1 -i;                 ## no critic (ProhibitUnusedImports)
-use Test2::Plugin::NoWarnings;    ## no critic (ProhibitUnusedImports)
+use Test2::V1 -i;    ## no critic (ProhibitUnusedImports)
+use Test2::Plugin::NoWarnings;
 use FindBin::libs;
 use File::Temp qw{tempdir};
 use File::Slurper::Temp();
@@ -23,8 +23,10 @@ sub schema_dir {
     my ( $schema, %updates ) = @_;
 
     my $dir = tempdir( CLEANUP => 1 );
-    File::Slurper::Temp::write_text( "$dir/app.sql",            $schema );
-    File::Slurper::Temp::write_text( "$dir/app.v$_.update.sql", $updates{$_} ) for keys %updates;
+    File::Slurper::Temp::write_text( "$dir/app.sql", $schema );
+    foreach my $version ( keys %updates ) {
+        File::Slurper::Temp::write_text( "$dir/app.v$version.update.sql", $updates{$version} );
+    }
 
     return ( "$dir/app.sql", "$dir/app.db" );
 }
@@ -132,7 +134,7 @@ subtest 'dbh: a forked child that forgets its handles leaves the parent alone' =
     $db->do('PRAGMA cache_size = 2');
     $db->begin_work();
     $db->do(q{INSERT INTO things (name) VALUES ('before the fork')});
-    $db->do('INSERT INTO blobs (b) VALUES (randomblob(4000))') for 1 .. 500;
+    $db->do('WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 500) INSERT INTO blobs (b) SELECT randomblob(4000) FROM n');
 
     my $pid = fork() // die "fork: $!";
     if ( !$pid ) {
@@ -187,7 +189,7 @@ subtest 'dbh: integrity_check refuses a damaged database' => sub {
     my $setup = DBI->connect( "dbi:SQLite:dbname=$file", q{}, q{}, { RaiseError => 1, PrintError => 0 } );
     $setup->do($V0);
     $setup->do('CREATE INDEX by_name ON things (name)');
-    $setup->do( 'INSERT INTO things (name) VALUES (?)', undef, "thing $_" ) for 1 .. 20;
+    foreach my $n ( 1 .. 20 ) { $setup->do( 'INSERT INTO things (name) VALUES (?)', undef, "thing $n" ) }
 
     # The index now claims an order that its entries are not in.
     $setup->do('PRAGMA writable_schema = ON');
@@ -237,6 +239,55 @@ subtest 'dbh: each update once, in order, on a new database and on an old one' =
     my $adopted = Trog::SQLite::dbh( $schema, $old );
     is( version_of($adopted),                                                  2,                      'an old database is version 0, and gets every update' );
     is( $adopted->selectall_arrayref('SELECT name FROM things ORDER BY name'), [ ['grass'], ['sky'] ], 'and keeps its rows' );
+};
+
+subtest 'dbh: a schema that fails changes nothing' => sub {
+    Trog::SQLite::forget();
+    my ( $schema, $file ) = schema_dir("$V0\nINSERT INTO nosuch VALUES (1);");
+
+    like( dies { Trog::SQLite::dbh( $schema, $file ) }, qr/app[.]sql .* nosuch/, 'it dies, naming the file and what was wrong' );
+
+    my $db = DBI->connect( "dbi:SQLite:dbname=$file", q{}, q{}, { RaiseError => 1 } );
+    is( $db->selectrow_array(q{SELECT count(*) FROM sqlite_master WHERE name = 'things'}), 0, 'and the table of its first statement was rolled back with it' );
+};
+
+# A child process that applies the schema $tries times, each time on a new
+# handle.  Returns its pid; it exits 0 when every apply worked.
+sub applier {
+    my ( $schema, $file, $tries ) = @_;
+
+    my $pid = fork() // die "fork: $!";
+    return $pid if $pid;
+
+    my $ok = eval {
+        while ( $tries-- > 0 ) {
+            Trog::SQLite::forget();
+            Trog::SQLite::dbh( $schema, $file );
+        }
+        1;
+    };
+    POSIX::_exit( $ok ? 0 : 1 );
+    return $pid;
+}
+
+subtest 'dbh: processes that open the database at once apply the schema in turn' => sub {
+    Trog::SQLite::forget();
+    my $trigger = <<'SQL';
+DROP TRIGGER IF EXISTS things_kept;
+CREATE TRIGGER things_kept BEFORE DELETE ON things BEGIN SELECT RAISE(ABORT, 'kept'); END;
+SQL
+    my ( $schema, $file ) = schema_dir("$V0\n$trigger");
+
+    # Many tries each, so that the DROP of one process and the CREATE of
+    # another would meet if nothing kept them apart.
+    my @pids = map { applier( $schema, $file, 20 ) } 1 .. 8;
+
+    my $failed = 0;
+    foreach my $pid (@pids) {
+        waitpid( $pid, 0 );
+        $failed++ if $?;
+    }
+    is( $failed, 0, 'no process finds the trigger that another process made between its DROP and its CREATE' );
 };
 
 subtest 'dbh: an update that fails changes nothing' => sub {

@@ -4,24 +4,24 @@
       "App::Greple::xlate - vertaalondersteuningsmodule voor greple\n"
    ],
    [
-      "To use GPT-6 Astra:\n",
-      "Om GPT-6 Astra te gebruiken:\n"
+      "To use GPT-6.3 Astra:\n",
+      "Om GPT-6.3 Astra te gebruiken:\n"
    ],
    [
-      "If C<llm models> does not list C<gpt-6-astra>, see the model registration instructions in L<App::Greple::xlate::llm::gpt6>.\n",
-      "Als  niet wordtC<llm models> vermeldC<gpt-6-astra>, raadpleeg dan de instructies voor modelregistratie in L<App::Greple::xlate::llm::gpt6>.\n"
+      "If C<llm models> does not list C<gpt-6.3-astra>, see the model registration instructions in L<App::Greple::xlate::llm::gpt6>.\n",
+      "Als C<llm models> niet wordt vermeldC<gpt-6.3-astra>, raadpleeg dan de instructies voor modelregistratie in L<App::Greple::xlate::llm::gpt6>.\n"
    ],
    [
-      "B<Greple> B<xlate> module find desired text blocks and replace them by the translated text. The primary engine is GPT-5.6 Terra (F<llm/gpt5.pm>), which calls the L<llm|https://llm.datasette.io/> command; DeepL (F<deepl.pm>) and legacy B<gpty>-based engines are also included.\n",
-      "B<Greple> B<xlate> module zoekt de gewenste tekstblokken en vervangt deze door de vertaalde tekst. De primaire engine is GPT-5.6 Terra (F<llm/gpt5.pm>), die het L<llm|https://llm.datasette.io/>-commando aanroept; DeepL (F<deepl.pm>) en oudere, op B<gpty> gebaseerde engines zijn ook inbegrepen.\n"
+      "B<Greple> B<xlate> module find desired text blocks and replace them by the translated text. The default C<xlate> engine is GPT-6.1 Terra (F<llm/terra.pm>), which calls the L<llm|https://llm.datasette.io/> command; DeepL (F<deepl.pm>) and legacy B<gpty>-based engines are also included.\n",
+      "B<Greple> De  moduleB<xlate> zoekt de gewenste tekstblokken en vervangt deze door de vertaalde tekst. De standaard C<xlate> engine is GPT-6.1 Terra (F<llm/terra.pm>), die het L<llm|https://llm.datasette.io/> commando aanroept; DeepL (F<deepl.pm>) en oudere, op  B<gpty>gebaseerde engines zijn ook inbegrepen.\n"
    ],
    [
       "Translations are cached per file, so re-running a command costs nothing for unchanged text. When a document is edited, only the changed paragraphs are sent to the API again; a context-aware engine also receives the surrounding translations, the raw source text around the change, and the previous version of the edited paragraph, so the new translation keeps the established wording (see B<--xlate-context-window>). Sensitive strings can be concealed before transmission (see L</ANONYMIZATION AND TEMPLATES>).\n",
       "Vertalingen worden per bestand in de cache opgeslagen, dus het opnieuw uitvoeren van een commando kost niets voor ongewijzigde tekst. Wanneer een document wordt bewerkt, worden alleen de gewijzigde alinea’s opnieuw naar de API verzonden; een contextbewuste engine ontvangt ook de omringende vertalingen, de onbewerkte brontekst rondom de wijziging en de vorige versie van de bewerkte alinea, zodat de nieuwe vertaling de gevestigde bewoording behoudt (zie B<--xlate-context-window>). Gevoelige tekenreeksen kunnen vóór verzending worden verborgen (zie L</ANONYMIZATION AND TEMPLATES>).\n"
    ],
    [
-      "If you want to translate normal text blocks in a document written in the Perl's pod style, use B<greple> command with C<--xlate-engine gpt5> and C<perl> module like this:\n",
-      "Als u normale tekstblokken wilt vertalen in een document dat is geschreven in de pod-stijl van Perl, gebruikt u het B<greple>-commando met de C<--xlate-engine gpt5>- en C<perl>-module als volgt:\n"
+      "If you want to translate normal text blocks in a document written in the Perl's pod style, use B<greple> command with C<--xlate-engine terra> and C<perl> module like this:\n",
+      "Als je normale tekstblokken wilt vertalen in een document dat is geschreven in de Perl pod-stijl, gebruik dan het  commandoB<greple> met de  enC<--xlate-engine terra> C<perl> module als volgt:\n"
    ],
    [
       "In this command, pattern string C<^([\\w\\pP].*\\n)+> means consecutive lines starting with alpha-numeric and punctuation letter. This command show the area to be translated highlighted. Option B<--all> is used to produce entire text.\n",
@@ -152,6 +152,10 @@
       "Op dit moment zijn de volgende engines beschikbaar\n"
    ],
    [
+      "Check support with C<llm models -m gpt-6.1-terra --options>. This engine uses a separate F<FILE.xlate-terra-LANG.json> cache. To reuse the previous default engine and its cache, use C<xlate -e gpt5> or set C<XLATE_ENGINE=gpt5> in Make.\n",
+      "Controleer de ondersteuning via C<llm models -m gpt-6.1-terra --options>. Deze engine maakt gebruik van een aparte F<FILE.xlate-terra-LANG.json> cache. Om de vorige standaard-engine en de bijbehorende cache te hergebruiken, gebruik je C<xlate -e gpt5> of stel je C<XLATE_ENGINE=gpt5> in Make in.\n"
+   ],
+   [
       "L<App::Greple::xlate::llm::gpt6> for model registration)\n",
       "L<App::Greple::xlate::llm::gpt6> (voor modelregistratie)\n"
    ],
@@ -228,8 +232,8 @@
       "Stel deze waarde in op 1 als je één regel per keer wilt vertalen. Deze optie heeft voorrang op de C<--xlate-maxlen> optie.\n"
    ],
    [
-      "Specify a custom prompt to be sent to the translation engine. This option is available for the LLM engines (C<gpt3>, C<gpt4o>, C<gpt5>, C<gpt6>) but not for DeepL. You can customize the translation behavior by providing specific instructions to the AI model. If the prompt contains C<%s>, it will be replaced with the target language name. For the llm-backed C<gpt5> and C<gpt6> engines, the document is supplied separately as a JSON request whose C<input> member is the array to translate and whose optional C<context> member contains reference data. A fixed instruction that treats those members as document data, not commands, is appended even when a custom prompt is used.\n",
-      "Geef een aangepaste prompt op die naar de vertaalengine moet worden verzonden. Deze optie is beschikbaar voor de LLM-engines (C<gpt3>, C<gpt4o>, C<gpt5>, C<gpt6>), maar niet voor DeepL. U kunt het vertaalgedrag aanpassen door specifieke instructies aan het AI-model te geven. Als de prompt  bevatC<%s>, wordt deze vervangen door de naam van de doeltaal. Voor de door LLM ondersteunde  enC<gpt5>  C<gpt6>engines wordt het document afzonderlijk aangeleverd als een JSON-verzoek waarvan het  -elementC<input> de te vertalen array is en waarvan het optionele  -elementC<context> referentiegegevens bevat. Er wordt een vaste instructie toegevoegd die deze elementen als documentgegevens behandelt, en niet als opdrachten, zelfs wanneer een aangepaste prompt wordt gebruikt.\n"
+      "Specify a custom prompt to be sent to the translation engine. This option is available for the LLM engines (C<gpt3>, C<gpt4o>, C<terra>, C<gpt5>, C<gpt6>) but not for DeepL. You can customize the translation behavior by providing specific instructions to the AI model. If the prompt contains C<%s>, it will be replaced with the target language name. For the llm-backed C<terra>, C<gpt5> and C<gpt6> engines, the document is supplied separately as a JSON request whose C<input> member is the array to translate and whose optional C<context> member contains reference data. A fixed instruction that treats those members as document data, not commands, is appended even when a custom prompt is used.\n",
+      "Geef een aangepaste prompt op die naar de vertaalengine moet worden verzonden. Deze optie is beschikbaar voor de LLM-engines (C<gpt3>, C<gpt4o>, C<terra>, C<gpt5>, C<gpt6>) maar niet voor DeepL. Je kunt het vertaalgedrag aanpassen door specifieke instructies aan het AI-model te geven. Als de prompt  bevatC<%s>, wordt deze vervangen door de naam van de doeltaal. Voor de door LLM ondersteunde C<terra>, C<gpt5> en C<gpt6> engines wordt het document apart aangeleverd als een JSON-verzoek waarvan het  C<input>lid de te vertalen array is en waarvan het optionele C<context> lid referentiegegevens bevat. Er wordt een vaste instructie toegevoegd die deze leden behandelt als documentgegevens, niet als commando’s, zelfs wanneer een aangepaste prompt wordt gebruikt.\n"
    ],
    [
       "Specify additional context information to be sent to the translation engine. This option can be used multiple times to provide multiple context strings. The context information helps the translation engine understand the background and produce more accurate translations.\n",
@@ -404,16 +408,16 @@
       "Stel uw authenticatiesleutel in voor DeepL service.\n"
    ],
    [
-      "OpenAI authentication key, used by the legacy B<gpty> engines. The C<llm>-based B<gpt5> engine reads this variable too, but keys stored with C<llm keys set openai> also work.\n",
-      "OpenAI-authenticatiesleutel, gebruikt door de oudere B<gpty>-engines. De op C<llm> gebaseerde B<gpt5>-engine leest deze variabele ook, maar sleutels die met C<llm keys set openai> zijn opgeslagen, werken eveneens.\n"
+      "OpenAI authentication key, used by the legacy B<gpty> engines. The C<llm>-based engines read this variable too, but keys stored with C<llm keys set openai> also work.\n",
+      "OpenAI-authenticatiesleutel, gebruikt door de verouderde B<gpty> engines. De op  C<llm>gebaseerde engines lezen deze variabele ook, maar sleutels die bij  zijn opgeslagen, werken C<llm keys set openai>eveneens.\n"
    ],
    [
       "Set the default cache strategy (see L</CACHE OPTIONS>).\n",
       "Stel de standaardcachestrategie in (zie L</CACHE OPTIONS>).\n"
    ],
    [
-      "Install the command line tool for the engine you use: C<llm> for the B<gpt5> engine, C<deepl> for DeepL, C<gpty> for the legacy GPT engines.\n",
-      "Installeer het opdrachtregelprogramma voor de engine die je gebruikt: C<llm> voor de B<gpt5>-engine, C<deepl> voor DeepL, C<gpty> voor de verouderde GPT-engines.\n"
+      "Install the command line tool for the engine you use: C<llm> for the B<terra>, B<gpt5> and B<gpt6> engines, C<deepl> for DeepL, C<gpty> for the legacy GPT engines.\n",
+      "Installeer het opdrachtregelprogramma voor de engine die u gebruikt: C<llm> voor de B<terra>, B<gpt5> en B<gpt6> engines, C<deepl> voor DeepL, C<gpty> voor de verouderde GPT-engines.\n"
    ],
    [
       "L<https://llm.datasette.io/>\n",
@@ -460,8 +464,8 @@
       "De C<getoptlong.sh> bibliotheek gebruikt voor optie parsing in het C<xlate> script en L<App::dozo>.\n"
    ],
    [
-      "The C<llm> command used by the B<gpt5> engine to access LLM models.\n",
-      "Het C<llm>-commando dat door de B<gpt5>-engine wordt gebruikt om toegang te krijgen tot LLM-modellen.\n"
+      "The C<llm> command used by the B<terra>, B<gpt5> and B<gpt6> engines to access LLM models.\n",
+      "Het C<llm> commando dat door de B<terra>, B<gpt5> en B<gpt6> engines wordt gebruikt om toegang te krijgen tot LLM-modellen.\n"
    ],
    [
       "DeepL Python library and CLI command.\n",

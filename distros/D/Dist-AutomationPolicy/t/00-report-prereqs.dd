@@ -51,6 +51,11 @@ do { my $x = {
                                     }
                     },
        'runtime' => {
+                      'recommends' => {
+                                        'JSON' => '4.12',
+                                        'JSON::Schema::Validate' => 'v0.9.3',
+                                        'JSON::XS' => '4.06'
+                                      },
                       'requires' => {
                                       'Carp' => '0',
                                       'File::ShareDir' => '0',

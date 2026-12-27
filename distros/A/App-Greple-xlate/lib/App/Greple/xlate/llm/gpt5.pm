@@ -1,6 +1,6 @@
 package App::Greple::xlate::llm::gpt5;
 
-our $VERSION = "2.03";
+our $VERSION = "2.04";
 
 =encoding utf-8
 

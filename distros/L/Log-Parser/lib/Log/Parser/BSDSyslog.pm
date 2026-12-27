@@ -43,7 +43,7 @@ Handled variations...
 
     - The FreeBSD syslogd verbose <facility.level> form following the
       timestamp, which is where facility and level come from when present.
-      Either may be a number, C<< <4.6> >>, which is what it writes for a
+      Either may be a number, `<4.6>`, which is what it writes for a
       single -v.
 
     - A missing hostname, as some syslogds write local files with out one.
@@ -55,7 +55,7 @@ Handled variations...
 
     - A missing [pid].
 
-    - A thread id after the pid, C<unbound[1234:0]:>, as the daemons that run
+    - A thread id after the pid, `unbound[1234:0]:`, as the daemons that run
       a thread pool write it. The pid is kept and the thread id dropped.
 
 facility and severity will not always be available as most log files carry

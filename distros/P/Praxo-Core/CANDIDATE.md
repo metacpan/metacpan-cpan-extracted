@@ -1,8 +1,9 @@
 # Perl Execution Contract 0.3.0
 
-The former opt-in execution candidate is released as part of distribution
-0.11.0. `Praxo::Core::SPEC_VERSION` is 0.3.0, `Praxo::Core::VERSION` is 0.11.0,
-and `Praxo::Candidate::VERSION` is 0.11.0. The governed entry point is
+The former opt-in execution candidate was released in distribution 0.11.0.
+The staged source is now 0.21.0 with `Praxo::Core::SPEC_VERSION` 0.4.0;
+the historical `Praxo::Candidate::TARGET_SPEC_VERSION` stays 0.3.0.
+The governed entry point is
 `Praxo::Candidate::Options` plus `Praxo::Candidate::Runner`; the legacy
 `Praxo::Agent` entry point remains the permissive compatibility path.
 
@@ -70,8 +71,9 @@ change advertised specs or execution, and later names do not widen scope.
 
 `language/perl/tests/execution.pl` adds named native EXEC-01 through EXEC-06,
 ERR-03 and OBS-01 tests. `language/perl/tests/candidate.pl` covers GOV-01 through
-GOV-05 and ERR-01/ERR-02. The conformance runner selects the active 0.3.0 vector
-directory. The released API snapshot is `language/perl/api/0.11.0.txt`.
+GOV-05 and ERR-01/ERR-02. The conformance runner selects vectors through the
+current release contract. The staged API snapshot is `language/perl/api/0.21.0.txt`.
+See README for the separate native configuration and governed-delegation APIs.
 
 ## Remaining Gaps
 

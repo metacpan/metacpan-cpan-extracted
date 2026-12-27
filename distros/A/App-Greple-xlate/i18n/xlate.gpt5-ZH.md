@@ -4,29 +4,29 @@ App::Greple::xlate - greple 的翻译支持模块
 
 # SYNOPSIS
 
-    greple -Mxlate --xlate-engine gpt5 --xlate pattern target-file
+    greple -Mxlate --xlate-engine terra --xlate pattern target-file
 
     greple -Mxlate --xlate-engine deepl --xlate pattern target-file
 
-使用 GPT-6 Astra：
+使用 GPT-6.3 Astra：
 
     xlate -e gpt6 -t JA file.txt
 
-如果 `llm models` 未列出 `gpt-6-astra`，请参阅 [App::Greple::xlate::llm::gpt6](https://metacpan.org/pod/App%3A%3AGreple%3A%3Axlate%3A%3Allm%3A%3Agpt6) 中的模型注册说明。
+如果 `llm models` 未列出 `gpt-6.3-astra`，请参阅 [App::Greple::xlate::llm::gpt6](https://metacpan.org/pod/App%3A%3AGreple%3A%3Axlate%3A%3Allm%3A%3Agpt6) 中的模型注册说明。
 
 # VERSION
 
-Version 2.03
+Version 2.04
 
 # DESCRIPTION
 
-**Greple** **xlate** 模块查找所需的文本块，并将其替换为翻译后的文本。主要引擎是 GPT-5.6 Terra（`llm/gpt5.pm`），它会调用 [llm](https://llm.datasette.io/) 命令；同时还包含 DeepL（`deepl.pm`）和基于旧版 **gpty** 的引擎。
+**Greple** **xlate** 模块查找所需的文本块，并将其替换为翻译后的文本。默认的 `xlate` 引擎是 GPT-6.1 Terra（`llm/terra.pm`），它会调用 [llm](https://llm.datasette.io/) 命令；同时还包含 DeepL（`deepl.pm`）和基于旧版 **gpty** 的引擎。
 
 翻译会按文件缓存，因此对未更改的文本重新运行命令不会产生任何成本。当文档被编辑时，只有已更改的段落会再次发送到 API；上下文感知引擎还会接收周围的翻译、变更周边的原始源文本，以及已编辑段落的上一版本，因此新的翻译会保持既有措辞（见 **--xlate-context-window**）。敏感字符串可以在传输前隐藏（见 ["ANONYMIZATION AND TEMPLATES"](#anonymization-and-templates)）。
 
-如果你想翻译以 Perl 的 pod 风格编写的文档中的普通文本块，请像这样将 **greple** 命令与 `--xlate-engine gpt5` 和 `perl` 模块一起使用：
+如果你想翻译以 Perl 的 pod 风格编写的文档中的普通文本块，请像这样将 **greple** 命令与 `--xlate-engine terra` 和 `perl` 模块一起使用：
 
-    greple -Mxlate --xlate-engine gpt5 -Mperl --pod --re '^([\w\pP].*\n)+' --all foo.pm
+    greple -Mxlate --xlate-engine terra -Mperl --pod --re '^([\w\pP].*\n)+' --all foo.pm
 
 在此命令中，模式字符串 `^([\w\pP].*\n)+` 表示以字母数字和标点符号开头的连续行。该命令会高亮显示将被翻译的区域。选项 **--all** 用于生成完整文本。
 
@@ -148,7 +148,11 @@ Version 2.03
 
     目前可用的引擎如下所示
 
-    - **gpt6**: gpt-6-astra (via the `llm` command; see
+    - **terra**: gpt-6.1-terra (default for `xlate` and `XLATE.mk`)
+
+        请通过 `llm models -m gpt-6.1-terra --options` 检查支持情况。此引擎使用独立的 `FILE.xlate-terra-LANG.json` 缓存。要复用先前的默认引擎及其缓存，请使用 `xlate -e gpt5`，或在 Make 中设置 `XLATE_ENGINE=gpt5`。
+
+    - **gpt6**: gpt-6.3-astra (via the `llm` command; see
     [App::Greple::xlate::llm::gpt6](https://metacpan.org/pod/App%3A%3AGreple%3A%3Axlate%3A%3Allm%3A%3Agpt6) 用于模型注册）
     - **gpt5**: gpt-5.6-terra (via the `llm` command)
     - **deepl**: DeepL API (via the `deepl` command)
@@ -248,7 +252,7 @@ Version 2.03
 
 - **--xlate-prompt**=_text_
 
-    指定要发送给翻译引擎的自定义提示。此选项适用于 LLM 引擎（`gpt3`、`gpt4o`、`gpt5`、`gpt6`），但不适用于 DeepL。你可以通过向 AI 模型提供特定指令来自定义翻译行为。如果提示包含 `%s`，它将被替换为目标语言名称。对于由 LLM 支持的 `gpt5` 和 `gpt6` 引擎，文档会作为单独的 JSON 请求提供，其中的 `input` 成员是要翻译的数组，可选的 `context` 成员包含参考数据。即使使用自定义提示，也会附加一条固定指令，将这些成员视为文档数据而非命令。
+    指定要发送给翻译引擎的自定义提示。此选项适用于 LLM 引擎（`gpt3`、`gpt4o`、`terra`、`gpt5`、`gpt6`），但不适用于 DeepL。你可以通过向 AI 模型提供特定指令来自定义翻译行为。如果提示包含 `%s`，它将被替换为目标语言名称。对于由 LLM 支持的 `terra`、`gpt5` 和 `gpt6` 引擎，文档会作为单独的 JSON 请求提供，其中的 `input` 成员是要翻译的数组，可选的 `context` 成员包含参考数据。即使使用自定义提示，也会附加一条固定指令，将这些成员视为文档数据而非命令。
 
 - **--xlate-context**=_text_
 
@@ -409,7 +413,7 @@ Docker 操作由[App::dozo](https://metacpan.org/pod/App%3A%3Adozo)处理，它�
 
 - OPENAI\_API\_KEY
 
-    OpenAI 认证密钥，由旧版 **gpty** 引擎使用。基于 `llm` 的 **gpt5** 引擎也会读取此变量，但使用 `llm keys set openai` 存储的密钥同样可用。
+    OpenAI 认证密钥，由旧版**gpty**引擎使用。基于`llm`的引擎也会读取此变量，但使用`llm keys set openai`存储的密钥同样可用。
 
 - GREPLE\_XLATE\_CACHE
 
@@ -423,7 +427,7 @@ Docker 操作由[App::dozo](https://metacpan.org/pod/App%3A%3Adozo)处理，它�
 
 ## TOOLS
 
-安装你所使用引擎的命令行工具：**gpt5** 引擎使用 `llm`，DeepL 使用 `deepl`，旧版 GPT 引擎使用 `gpty`。
+安装你所使用引擎的命令行工具：**terra**、**gpt5** 和 **gpt6** 引擎使用 `llm`，DeepL 使用 `deepl`，旧版 GPT 引擎使用 `gpty`。
 
 [https://llm.datasette.io/](https://llm.datasette.io/)
 
@@ -469,7 +473,7 @@ Docker 操作由[App::dozo](https://metacpan.org/pod/App%3A%3Adozo)处理，它�
 
 - [https://llm.datasette.io/](https://llm.datasette.io/)
 
-    **gpt5** 引擎用于访问 LLM 模型的 `llm` 命令。
+    用于通过**terra**、**gpt5**和**gpt6**引擎访问 LLM 模型的`llm`命令。
 
 - [https://github.com/DeepLcom/deepl-python](https://github.com/DeepLcom/deepl-python)
 

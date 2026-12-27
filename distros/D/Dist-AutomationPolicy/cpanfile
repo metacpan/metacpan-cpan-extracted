@@ -11,6 +11,9 @@ requires "PerlX::Maybe" => "0";
 requires "experimental" => "0";
 requires "namespace::clean" => "0";
 requires "perl" => "v5.24.0";
+recommends "JSON" => "4.12";
+recommends "JSON::Schema::Validate" => "v0.9.3";
+recommends "JSON::XS" => "4.06";
 
 on 'build' => sub {
   requires "ExtUtils::MakeMaker" => "7.22";

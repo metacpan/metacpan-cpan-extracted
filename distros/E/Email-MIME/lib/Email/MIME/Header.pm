@@ -1,6 +1,6 @@
-use v5.12.0;
+use v5.16.0;
 use warnings;
-package Email::MIME::Header 1.954;
+package Email::MIME::Header 1.955;
 # ABSTRACT: the header of a MIME message
 
 use parent 'Email::Simple::Header';
@@ -61,6 +61,37 @@ sub header_str {
     _maybe_decode($_[0], \$header);
   }
   return $wanta ? @header : $header[0];
+}
+
+# Return the first value of a field, unfolded by removing only the line
+# breaks, as RFC 5322 says, so that a folded quoted parameter, like a MIME
+# boundary, keeps the whitespace at the fold.  Email::Simple::Header unfolds
+# by joining lines with a single space, which can make a value differ from
+# what other MIME software reads, so we work from the original folded text,
+# which it keeps for the fields it parsed.  A line that doesn't start with
+# whitespace was only joined to the field because it had no colon, so it
+# still gets a space.  (CVE-2026-120603)
+sub _header_raw_unfolded {
+  my ($self, $field) = @_;
+
+  my $headers  = $self->{headers};
+  my $lc_field = lc $field;
+
+  for (my $i = 0; $i < @$headers; $i += 2) {
+    next unless lc $headers->[$i] eq $lc_field;
+
+    my $value = $headers->[ $i + 1 ];
+    return $value unless ref $value;
+
+    my $text = $value->[1];
+    $text =~ s/\A[^:]*:\s*//;
+    my $eol = Email::Simple->__crlf_re;
+    $text =~ s/$eol(?=[ \t])//g;
+    $text =~ s/$eol/ /g;
+    return $text;
+  }
+
+  return undef;
 }
 
 sub header {
@@ -143,7 +174,7 @@ Email::MIME::Header - the header of a MIME message
 
 =head1 VERSION
 
-version 1.954
+version 1.955
 
 =head1 DESCRIPTION
 

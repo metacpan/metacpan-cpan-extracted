@@ -178,4 +178,59 @@ subtest 'Descriptor Pool Check' => sub {
     ok(!$@, "Descriptor pool tests executed") or diag $@;
 };
 
+subtest 'Edition 2026 Support' => sub {
+    my $ed2026_proto = "$proto_dir/ed2026.proto";
+    open my $efh, '>', $ed2026_proto or die "Could not open $ed2026_proto: $!";
+    print $efh <<'EOF';
+edition = "2026";
+package mypackage.ed2026;
+
+enum Armor {
+  ARMOR_UNSPECIFIED = 0;
+  ARMOR_GREAT_HELM = 1;
+}
+
+message Hero {
+  string name = 1;
+  Armor armor = 2;
+}
+EOF
+    close $efh;
+
+    my ($e_out, $e_err, $e_exit) = capture {
+        system(
+            $protoc,
+            "-I=$proto_dir",
+            "--plugin=protoc-gen-perl-pb=$cwd/$plugin",
+            "--perl-pb_out=$out_dir",
+            "--perl-pb_opt=embed_descriptors",
+            "ed2026.proto",
+        );
+    };
+
+    if ($e_exit != 0 && $e_err =~ /Edition 2026 is not supported|Unknown edition|not yet supported|Expected top-level statement/i) {
+        plan skip_all => "Host protoc does not support Edition 2026: $e_err";
+    }
+
+    is($e_exit, 0, 'protoc exited successfully for edition = "2026"')
+        or diag("stderr:\n$e_err");
+    my $ed2026_pm = "$out_dir/Mypackage/Ed2026/Ed2026.pm";
+    ok(-e $ed2026_pm, "Generated $ed2026_pm exists");
+
+    eval {
+        require Mypackage::Ed2026::Ed2026;
+        my $hero = Mypackage::Ed2026::Ed2026::Hero->new({
+            name  => 'Arthur',
+            armor => 1,
+        });
+        is($hero->name, 'Arthur', 'Edition 2026 message string field ok');
+        is($hero->armor, 1, 'Edition 2026 message enum field ok');
+        my $bytes = $hero->serialize();
+        my $decoded = Mypackage::Ed2026::Ed2026::Hero->parse($bytes);
+        is($decoded->name, 'Arthur', 'Edition 2026 round-trip parse ok');
+        is($decoded->armor, 1, 'Edition 2026 round-trip enum ok');
+    };
+    ok(!$@, 'Edition 2026 generated code loaded and executed') or diag $@;
+};
+
 done_testing();

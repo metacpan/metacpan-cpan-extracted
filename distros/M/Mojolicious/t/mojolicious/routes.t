@@ -237,14 +237,7 @@ subtest 'Cached lookup' => sub {
   is $r->lookup('fast'), $fast, 'fast route found';
   my $faster = $r->any('/faster')->name('fast');
   is $r->find('fast'),   $faster, 'faster route found';
-  is $r->lookup('fast'), $faster, 'faster route found';
-  $faster->name('fastest');
-  is $r->lookup('fastest'), $faster, 'renamed route found';
-  is $r->lookup('fast'),    $fast,   'fast route found';
-  $faster->remove;
-  is $r->lookup('fastest'), undef, 'removed route not found';
-  my $late = $r->any('/late')->name('late');
-  is $r->lookup('late'), $late, 'route added later found';
+  is $r->lookup('fast'), $fast,   'fast route found';
 };
 
 subtest 'Unknown condition' => sub {
@@ -576,7 +569,7 @@ subtest 'Special characters' => sub {
   $m = Mojolicious::Routes::Match->new(root => $r);
   $m->find($c => {method => 'GET', path => '/wildcards/1/%foo%bar%'});
   is_deeply $m->stack, [{testcase => 'wild', action => 'card', wildcard => '%foo%bar%'}], 'right structure';
-  is $m->path_for->{path}, '/wildcards/1/%foo%bar%', 'right path';
+  is $m->path_for->{path}, '/wildcards/1/%25foo%25bar%25', 'right path';
 };
 
 subtest 'Format' => sub {
@@ -1006,6 +999,9 @@ subtest 'Partial route' => sub {
   $m = Mojolicious::Routes::Match->new(root => $r);
   $m->find($c => {method => 'GET', path => '/partial.test'});
   is_deeply $m->stack, [{controller => 'foo', action => 'bar', 'path' => '.test'}], 'right structure';
+  $m = Mojolicious::Routes::Match->new(root => $r);
+  $m->find($c => {method => 'GET', path => '/partialtest'});
+  is_deeply $m->stack, [], 'empty stack';
 };
 
 subtest 'Similar routes with placeholders' => sub {

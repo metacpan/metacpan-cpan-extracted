@@ -68,15 +68,15 @@ starts and ends with C<//>.
 The typed form has any of the below, and is what a entry with a key of theirs
 is.
 
-    - op :: The operator. C<eq>, C<contains>, C<startswith>, C<endswith>,
-          C<re> for a regexp, which may have the tokens of
-          L<Log::Gate::Tokens>, C<gt>, C<lt>, C<ge>, and C<le> for numbers,
-          C<cidr> for a address in a network, and C<exists> for the field
+    - op :: The operator. `eq`, `contains`, `startswith`, `endswith`,
+          `re` for a regexp, which may have the tokens of
+          Log::Gate::Tokens, `gt`, `lt`, `ge`, and `le` for numbers,
+          `cidr` for a address in a network, and `exists` for the field
           being there at all.
         Default :: eq
 
     - value / values :: What to compare the field to, or a array of them any
-          of which will do. C<exists> takes neither.
+          of which will do. `exists` takes neither.
 
     - all :: True for every one of the values to have to match.
 
@@ -84,25 +84,25 @@ is.
           not match, and so with this does.
 
     - nocase :: True to compare with out regard to case. Not for the numeric
-          operators or C<cidr>.
+          operators or `cidr`.
 
     - fieldref :: In place of a value, the name of another field to compare
-          to. For any operator but C<re>, C<cidr>, and C<exists>.
+          to. For any operator but `re`, `cidr`, and `exists`.
 
-    - times :: Beside a C<fieldref> under a numeric operator, what to
+    - times :: Beside a `fieldref` under a numeric operator, what to
           multiply the other field by first.
 
     - measure :: Under a numeric operator, what to make a number of the field
-          by... C<length>, how many bytes it is, C<entropy>, how many bits
-          each byte of it carries, or C<count>, how many times the regexp in
-          C<of> matches in it.
+          by... `length`, how many bytes it is, `entropy`, how many bits
+          each byte of it carries, or `count`, how many times the regexp in
+          `of` matches in it.
 
-    - of :: The regexp a C<measure> of C<count> counts.
+    - of :: The regexp a `measure` of `count` counts.
 
     - decode :: A array of what to put the field through first, in order...
-          C<lower>, C<upper>, C<url>, C<windash>, C<base64>,
-          C<base64offset>, C<utf16>, C<utf16le>, C<utf16be>, or C<wide>,
-          which is C<utf16le>. One that can not be decoded does not match.
+          `lower`, `upper`, `url`, `windash`, `base64`,
+          `base64offset`, `utf16`, `utf16le`, `utf16be`, or `wide`,
+          which is `utf16le`. One that can not be decoded does not match.
 
     { 'field' => 'args', 'op' => 'contains', 'value' => 'IEX', 'decode' => [ 'base64', 'wide' ] }
 
@@ -118,7 +118,7 @@ not compile.
     - list :: Array ref of the entries.
 
     - where :: The lead in for the die messages, naming the rule and the
-          key, such as C<The daemons of the rule "syslog/sshd">.
+          key, such as `The daemons of the rule "syslog/sshd"`.
 
 Returns a hash ref of C<strings>, a hash of each plain string to 1, and
 C<regexps>, a array ref of the compiled regexps.
@@ -738,29 +738,29 @@ sub _entropy_of {
 Compiles a list of L</ENTRIES> into runnable ones, each either a plain
 field/values matcher set or a typed predicate. Dies on anything unusable.
 
-    - gate_def :: Array ref of the entries, each a hash with a C<field>.
+    - gate_def :: Array ref of the entries, each a hash with a `field`.
 
     - where_prefix :: The lead in for the die messages, naming the rule and
-          which list this is, such as C<The gate of the rule
-          "json/example">, so a selection reads clearly.
+          which list this is, such as `The gate of the rule
+          "json/example"`, so a selection reads clearly.
 
 Returns a array ref of compiled gates, each a hash as below.
 
     - field :: The field the gate reads.
 
     - matchers :: The matcher set of a plain entry, as
-          L</compile_matchers> returns.
+          `compile_matchers` returns.
 
     - predicate :: The compiled predicate of a typed entry, in place of
-          C<matchers>.
+          `matchers`.
 
-    - keyword :: 1 when the field is C<%%%ANY%%%> or a C<%%%ANY:prefix%%%>,
+    - keyword :: 1 when the field is `%%%ANY%%%` or a `%%%ANY:prefix%%%`,
           the gate fanning over many values.
 
-    - prefix :: The prefix of a C<%%%ANY:prefix%%%> field.
+    - prefix :: The prefix of a `%%%ANY:prefix%%%` field.
 
     - code :: A code ref taking the data hash ref and returning 1 or 0, for
-          a plain field/values gate, else undef and L</predicates_pass> judges
+          a plain field/values gate, else undef and `predicates_pass` judges
           the gate the general way.
 
     my $gates = compile_predicates( $def->{gate}, 'The gate of the rule "' . $name . '"' );
@@ -895,13 +895,13 @@ plain list. A entry that compiled to a code ref is run through it, the
 rest the general way, so a list of mixed shapes still pays only for what it
 is.
 
-    - gates :: A compiled gate list, as L</compile_predicates> returns.
+    - gates :: A compiled gate list, as `compile_predicates` returns.
 
     - data :: Hash ref of field or capture name to value, what the gates
           read.
 
     - message :: The line's message, read by a gate on the reserved
-          C<MESSAGE> field and searched by a C<%%%ANY%%%> keyword. undef
+          `MESSAGE` field and searched by a `%%%ANY%%%` keyword. undef
           when the caller has none.
 
 Returns 1 when every gate holds, else 0.
@@ -1043,8 +1043,8 @@ C<N of prefix_*>.
     - selections :: Hash ref keyed by selection name, the names the
           condition may reference. Only the keys are read.
 
-    - where :: The lead in for the die messages, such as C<The condition
-          of the rule "json/example">.
+    - where :: The lead in for the die messages, such as `The condition
+          of the rule "json/example"`.
 
 Returns the AST, nested array refs each led by its kind... C<sel> with a
 selection name, C<not> with one node, C<and> or C<or> with two, or C<count>
@@ -1214,7 +1214,7 @@ Folds a condition AST into its verdict, asking for each selection's boolean
 only as it is needed... the and/or arms short-circuit, and the count fold
 bails as soon as the threshold is met or can no longer be.
 
-    - ast :: The AST, as L</compile_condition> returns.
+    - ast :: The AST, as `compile_condition` returns.
 
     - eval_sel :: A code ref taking a selection name and returning whether
           that selection holds for the line being judged.

@@ -23,5 +23,10 @@ no_index:
 requires:
   PDL: '2.096'
   perl: '5.016'
-version: '2.099'
+resources:
+  IRC: irc://irc.perl.org/#pdl
+  bugtracker: https://github.com/PDLPorters/PDL-Transform-Proj4/issues
+  homepage: http://pdl.perl.org/
+  repository: git://github.com/PDLPorters/PDL-Transform-Proj4.git
+version: '2.101'
 x_serialization_backend: 'CPAN::Meta::YAML version 0.018'

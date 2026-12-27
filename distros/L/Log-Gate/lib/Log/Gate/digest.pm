@@ -66,8 +66,8 @@ A entry is told...
 
     - var :: The found var to hash.
 
-    - into :: Optional. The found var the hash goes into, the C<var> being
-          left as it was. With out it the C<var> is hashed where it is.
+    - into :: Optional. The found var the hash goes into, the `var` being
+          left as it was. With out it the `var` is hashed where it is.
 
 It needs the C<digest_key> of the L<context|Log::Gate/THE CONTEXT>.
 

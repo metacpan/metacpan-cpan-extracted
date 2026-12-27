@@ -10,6 +10,7 @@ use Mojo::IOLoop;
 use Mojo::JSON qw(false true);
 use Mojo::UserAgent;
 use Scalar::Util ();
+use Storable ();
 use Test::More;
 use Time::HiRes ();
 use InternetData;
@@ -413,11 +414,57 @@ subtest 'a date or date-time that is not RFC 3339 is a retried server_error' => 
     ok(ref $error && $error->kind eq 'server_error' && $origin->count == 2, 'a sample row of null is a retried server_error');
 };
 
+# Each may be null and is always sent. Through 2.5.0 one left out was read as null,
+# so an API key without `expires` read as a key that never expires.
+subtest 'a required member that may be null, left out, is a retried server_error' => sub {
+    my $body;
+    my $origin = InternetDataTest::Origin->new(sub { $_[0]->render(json => $body) });
+    my $client = InternetData->new(base_url => $origin->url, api_key => 'k', retries => 1);
+    my $entitlement = {
+        org_id => 'o', apikey => { id => 'k', expires => undef, allowed_cidrs => [] },
+        plan => { key => 'max', name => 'Max', tier => 'max' },
+        usage => {
+            requests => 1, quota => 10, hard_limit => undef,
+            window_start => '2026-09-04T00:00:00Z', window_end => '2026-09-05T00:00:00Z',
+        },
+    };
+    my @cases;
+    for my $member (qw(license_type starts expires renews_at notice_due_at)) {
+        my $family = InternetDataTest::family($member => undef);
+        push @cases, ["list, $member", sub { $client->database->list }, { databases => [$family] },
+            sub { $_[0]{databases}[0] }, $member];
+    }
+    for my $member (qw(bytes http_status apikey_id client_ip user_agent)) {
+        my $download = InternetDataTest::download($member => undef);
+        push @cases, ["downloads, $member", sub { $client->database->downloads }, { downloads => [$download] },
+            sub { $_[0]{downloads}[0] }, $member];
+    }
+    push @cases,
+        ['my_entitlement, apikey.expires', sub { $client->my_entitlement }, $entitlement,
+            sub { $_[0]{apikey} }, 'expires'],
+        ['my_entitlement, usage.hard_limit', sub { $client->my_entitlement }, $entitlement,
+            sub { $_[0]{usage} }, 'hard_limit'];
+
+    for my $case (@cases) {
+        my ($name, $call, $full, $holder, $member) = @$case;
+        $body = $full;
+        ok(eval { $call->(); 1 }, "$name: served as null, it is an answer") or diag("$@");
+
+        $body = Storable::dclone($full);
+        delete $holder->($body)->{$member};
+        $origin->reset;
+        my $error = eval { $call->(); 1 } ? undef : $@;
+        ok(ref $error && $error->isa('InternetData::Error'), "$name: left out, it is refused") or next;
+        is($error->kind, 'server_error', "$name: server_error");
+        is($error->status, 200, "$name: carrying the status");
+        is($origin->count, 2, "$name: retried like any outage");
+    }
+};
+
 # Refusing these would fail every refused download and every family with no
 # license: a nullable member may be null, and an optional one absent.
 subtest 'nullable and optional members stay an answer' => sub {
-    my $family = InternetDataTest::family(expires => undef, license_type => undef);
-    delete $family->{starts};
+    my $family = InternetDataTest::family(expires => undef, license_type => undef, starts => undef);
     my %bodies = (
         '/api/v2/database/list' => { databases => [$family] },
         '/api/v2/database/metadata' => InternetDataTest::metadata(),

@@ -2,10 +2,11 @@ package Mojo::Server::Prefork;
 use Mojo::Base 'Mojo::Server::Daemon';
 
 use Config;
+use Fcntl                 qw(O_CREAT O_EXCL O_WRONLY);
 use File::Spec::Functions qw(tmpdir);
 use Mojo::File            qw(path);
 use Mojo::Util            qw(steady_time);
-use POSIX                 qw(WNOHANG);
+use POSIX                 qw(SIG_BLOCK SIG_SETMASK SIGCHLD SIGINT SIGQUIT SIGTERM SIGTTIN SIGTTOU WNOHANG sigprocmask);
 use Scalar::Util          qw(weaken);
 
 has accepts            => 10000;
@@ -38,8 +39,9 @@ sub ensure_pid_file {
   # Check if PID file already exists
   return if -e (my $file = path($self->pid_file));
 
-  # Create PID file
-  if (my $err = eval { $file->spew("$pid\n")->chmod(0644) } ? undef : $@) {
+  # Create PID file (without following symbolic links)
+  my $flags = O_CREAT | O_EXCL | O_WRONLY;
+  if (my $err = eval { $file->open($flags)->syswrite("$pid\n") // die $!; $file->chmod(0644) } ? undef : $@) {
     $self->app->log->error(qq{Can't create process id file "$file": $err})
       and die qq{Can't create process id file "$file": $err};
   }
@@ -61,7 +63,7 @@ sub run {
 
   # Clean manager environment
   local $SIG{CHLD} = sub {
-    while ((my $pid = waitpid -1, WNOHANG) > 0) { $self->emit(reap => $pid)->_stopped($pid) }
+    while ((my $pid = waitpid -1, WNOHANG) > 0) { push @{$self->emit(reap => $pid)->{reaped}}, $pid }
   };
   local $SIG{INT}  = local $SIG{TERM} = sub { $self->_term };
   local $SIG{QUIT} = sub { $self->_term(1) };
@@ -98,7 +100,13 @@ sub _manage {
   elsif (!keys %{$self->{pool}}) { return delete $self->{running} }
 
   # Wait for heartbeats
-  $self->_wait;
+  $self->emit('wait')->_wait(1000);
+
+  # Stopped workers (after reading their last heartbeats)
+  if (my $reaped = delete $self->{reaped}) {
+    $self->_wait(0);
+    $self->_stopped($_) for @$reaped;
+  }
 
   my $interval = $self->heartbeat_interval;
   my $ht       = $self->heartbeat_timeout;
@@ -128,8 +136,14 @@ sub _manage {
 sub _spawn {
   my $self = shift;
 
+  # Block signals until the worker is ready to handle them
+  my $old = POSIX::SigSet->new;
+  sigprocmask SIG_BLOCK, POSIX::SigSet->new(SIGCHLD, SIGINT, SIGQUIT, SIGTERM, SIGTTIN, SIGTTOU), $old;
+
   # Manager
-  die "Can't fork: $!" unless defined(my $pid = fork);
+  my $pid = fork;
+  sigprocmask SIG_SETMASK, $old if $pid || !defined $pid;
+  die "Can't fork: $!" unless defined $pid;
   return $self->emit(spawn => $pid)->{pool}{$pid} = {time => steady_time} if $pid;
 
   # Heartbeat messages
@@ -144,6 +158,7 @@ sub _spawn {
   # Clean worker environment
   $SIG{$_} = 'DEFAULT' for qw(CHLD INT TERM TTIN TTOU);
   $SIG{QUIT} = sub { $loop->stop_gracefully };
+  $loop->next_tick(sub { sigprocmask SIG_SETMASK, $old });
   $loop->on(finish => sub { $self->max_requests(1) });
   delete $self->{reader};
   srand;
@@ -169,11 +184,11 @@ sub _term {
 }
 
 sub _wait {
-  my $self = shift;
+  my ($self, $timeout) = @_;
 
   # Poll for heartbeats
-  my $reader = $self->emit('wait')->{reader};
-  return unless Mojo::Util::_readable(1000, fileno($reader));
+  my $reader = $self->{reader};
+  return unless Mojo::Util::_readable($timeout, fileno($reader));
   return unless $reader->sysread(my $chunk, 4194304);
 
   # Update heartbeats (and stop gracefully if necessary)

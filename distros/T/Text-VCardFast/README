@@ -1,10 +1,32 @@
-Text-VCardFast version 0.05
+Text-VCardFast version 0.16
 ===========================
 
-Text::VCardFast is a module for parsing and creating VCards.  It
-contains both a pure perl and an XS implementation.  The pure-perl
-is provided just for comparison - the XS implementation is faster
-and designed to handle all existing RFCs for VCard format.
+Text::VCardFast is a module for parsing and creating vCards, and other
+data in the same format, such as iCalendar.  vcard2hash reads one into a
+hash of components and their properties; hash2vcard writes one back.
+
+It contains both an XS and a pure perl implementation.  The XS parser is
+the one vcard2hash uses.  The pure perl one reads the same grammar and
+gives the same result, several times slower: it is there for comparison
+(t/Consistency.t checks the two agree).
+
+See the documentation in the module for the API:
+
+   perldoc Text::VCardFast
+
+UNTRUSTED INPUT
+
+The parser is meant to be given data from anywhere.  Malformed input
+makes vcard2hash die with a short message, so call it in an eval.
+Component nesting is limited (max_depth, 64 by default).
+
+What hash2vcard writes reads back as the same structure, whatever the
+names and values hold.  It dies on a name it can't write that way, and
+vcard2hash accepts some of those, so call hash2vcard in an eval too.
+
+It does not limit the size of its input, and the hash it builds is much
+larger than the text it came from: about 130 MB for 1 MB of the shortest
+possible properties.  Limit the size of what you pass it.
 
 INSTALLATION
 
@@ -15,11 +37,15 @@ To install this module type the following:
    make test
    make install
 
+TEST_HUGE=1 make test also runs t/Huge.t, on input past 2 GB.  It needs
+about 5 GB of memory and a few minutes.
+
 DEPENDENCIES
 
 This module requires these other modules and libraries:
 
   JSON::XS - for the test suite
+  File::Map - optional, for t/Unterminated.t
 
 COPYRIGHT AND LICENCE
 

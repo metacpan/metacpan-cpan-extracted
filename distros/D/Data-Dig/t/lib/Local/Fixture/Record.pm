@@ -1,14 +1,14 @@
 package Local::Fixture::Record;
 
 # A hash-based class to dig through: an accessor per field, and methods that
-# show context, return lists and strings, and throw. Each field is kept
+# show context, return lists and strings, warn and throw. Each field is kept
 # under a private key, _customer for customer, so reading a key by a
 # method's name never finds what the method returns
 
 use strict;
 use warnings;
 
-use Carp qw(confess);
+use Carp qw(carp confess croak);
 
 my @ACCESSOR_FIELDS = qw(customer address city unblessed_hash name);
 my @FIELDS          = ( @ACCESSOR_FIELDS, 'tags' );
@@ -80,6 +80,18 @@ sub fail_with_string {
 
 sub fail_with_object {
     die Local::Fixture::Record->new( name => 'an exception object' );
+}
+
+# Reports the line that called it
+sub fail_with_croak {
+    croak 'croaked in a method';
+}
+
+# Reports the line that called it
+sub warn_with_carp {
+    carp 'carped in a method';
+
+    return;
 }
 
 1;

@@ -1,0 +1,74 @@
+#!/usr/bin/env perl
+#
+# xlate-pairs: print each source paragraph with its translations
+#
+#   xlate-pairs [--changed REV] CACHE...
+#
+# CACHE is an xlate cache file (FILE.xlate-ENGINE-LANG.json).  Give the
+# caches of one source file in several languages to see every language
+# under each paragraph.  Paragraphs are numbered in the order of the
+# first cache, which is the document order.
+#
+# --changed REV  print only the paragraphs whose source text is not in
+#                the first cache as of git revision REV
+#
+use v5.14;
+use warnings;
+use JSON::PP;
+use Getopt::Long;
+
+GetOptions('changed=s' => \my $changed) and @ARGV
+    or die "usage: $0 [--changed REV] CACHE...\n";
+
+my $json = JSON::PP->new->utf8;
+
+sub load {
+    my $data = shift;
+    my $list = $json->decode($data);
+    ref $list eq 'ARRAY' or die "not a list-format xlate cache\n";
+    $list;
+}
+
+sub slurp {
+    my $file = shift;
+    open my $fh, '<', $file or die "$file: $!\n";
+    local $/;
+    <$fh>;
+}
+
+my(@label, %trans, @order);
+for my $file (@ARGV) {
+    my($label) = $file =~ /\.xlate-([^.\/]+)\.json\z/ or die "$file: not an xlate cache name\n";
+    push @label, $label;
+    for (@{ load(slurp($file)) }) {
+        my($src, $dst) = @$_;
+        push @order, $src if not exists $trans{$src};
+        $trans{$src}{$label} = $dst;
+    }
+}
+
+my %old;
+if (defined $changed) {
+    my $path = $ARGV[0] =~ m{\A/} ? $ARGV[0] : "./$ARGV[0]";
+    open my $git, '-|', 'git', 'show', "$changed:$path" or die "git: $!\n";
+    my $data = do { local $/; <$git> };
+    close $git or die "git show $changed:$path failed\n";
+    %old = map { $_->[0] => 1 } @{ load($data) };
+}
+
+binmode STDOUT, ':encoding(UTF-8)';
+my $n = 0;
+my $shown = 0;
+for my $src (@order) {
+    $n++;
+    next if $old{$src};
+    $shown++;
+    print "=== [$n]\n", "SRC: $src";
+    for my $label (@label) {
+        my $dst = $trans{$src}{$label} // "(none)\n";
+        print "$label: $dst";
+    }
+    print "\n";
+}
+printf STDERR "%d of %d paragraphs%s\n",
+    $shown, $n, defined $changed ? " changed since $changed" : "";

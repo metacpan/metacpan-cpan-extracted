@@ -16,7 +16,7 @@ use POE qw(
 	Driver::SysRW
 );
 
-our $VERSION = '0.2.0';
+our $VERSION = '0.3.0';
 
 # Refcount tag used to keep event-style requesters alive while a reply is
 # outstanding.
@@ -317,6 +317,178 @@ sub call {
 	$poe_kernel->post( $self->{session_id}, send_request => $record );
 	return $request_id;
 } ## end sub call
+
+=head2 call_many
+
+    POE::Component::Server::JSONUnix::Client->call_many(
+        socket_paths => {
+            web  => '/var/run/app/web.sock',
+            mail => '/var/run/app/mail.sock',
+        },
+        command  => 'status',
+        timeout  => 5,
+        callback => sub {
+            my ( $responses, $context ) = @_;
+            foreach my $name ( sort keys %{$responses} ) {
+                my $response = $responses->{$name};
+                print $name . ': '
+                    . ( $response->{status} eq 'ok' ? 'up' : $response->{error} ) . "\n";
+            }
+        },
+    );
+
+Send the same request to a number of servers at once and get all of their
+responses together, once the last is in. It takes as long as the slowest of
+them, not all of them added up, and one that fails or never answers does not
+hold up or disturb the others.
+
+This is a class method. It makes a connection of its own to each server and
+closes it after, so there is no client to spawn first. There is no
+authentication step, so it is for servers that do not require one. To ask the
+same servers again and again, a client kept for each is the better choice.
+
+What is delivered is a hash ref of response envelopes as L</call> delivers them,
+by the names used in C<socket_paths>. Every name is in it. Failures are reported
+in-band the same way, a server that can not be connected to included, and one
+with a status other than C<ok> always has an C<error>. It is delivered exactly
+once, and never before C<call_many> has returned.
+
+Croaks only on usage errors. Returns nothing.
+
+Arguments:
+
+=head3 socket_paths
+
+Required. Hash ref of the server sockets, the filesystem path of each by a name
+of your choosing. If empty, so is what is delivered.
+
+=head3 command
+
+Required. The command name. C<cmd> is accepted as an alias.
+
+=head3 args
+
+Arbitrary payload for the command's handler, the same for each server.
+
+=head3 callback
+
+=head3 event
+
+=head3 context
+
+As for L</call>, with the hash ref of responses in place of the one response.
+
+=head3 timeout
+
+Seconds for the whole of it, connecting included. Any server that has not
+answered by then has an error of C<request timed out>. No timeout by default.
+
+=cut
+
+sub call_many {
+	my ( $class, %req ) = @_;
+
+	my $socket_paths = delete $req{socket_paths};
+	croak "call_many() requires a 'socket_paths' argument that is a hash ref"
+		unless ref $socket_paths eq 'HASH';
+	my $command = delete $req{command} // delete $req{cmd};
+	croak "call_many() requires a 'command' argument"
+		unless defined $command;
+	my $args    = delete $req{args};
+	my $timeout = delete $req{timeout};
+
+	my $respond = $class->_make_responder(%req);
+
+	# The names not answered for yet, the client of each, and what has come in.
+	my %waiting = map { $_ => 1 } keys %{$socket_paths};
+	my %clients;
+	my %responses;
+
+	# A session of its own holds the timeout and is what the clients answer to.
+	POE::Session->create(
+		inline_states => {
+			_start => sub {
+				my ( $kernel, $session ) = @_[ KERNEL, SESSION ];
+				my $session_id = $session->ID;
+
+				my $number = 0;
+				foreach my $name ( sort keys %{$socket_paths} ) {
+					my $path = $socket_paths->{$name};
+					if ( !$path ) {
+						$kernel->yield( answered => $name, { status => 'error', error => 'no socket path' } );
+						next;
+					}
+
+					# Each has to have an alias of its own, as one that is already
+					# taken is not set, and it is what keeps a client going.
+					$number++;
+					my $client = $class->spawn(
+						socket_path => $path,
+						alias       => 'json_unix_client_many_' . $session_id . '_' . $number,
+					);
+					# The one request is all this connection is for, so there is
+					# nothing to gain by waiting to see if something better comes.
+					$client->{on_unparsable} = sub {
+						$poe_kernel->call(
+							$session_id,
+							answered => $name,
+							{ status => 'error', error => 'undecodable or non-object response' }
+						);
+						return;
+					};
+					$client->call(
+						command => $command,
+						( defined $args ? ( args => $args ) : () ),
+						callback => sub { $poe_kernel->call( $session_id, answered => $name, $_[0] ); return },
+					);
+					$clients{$name} = $client;
+				} ## end foreach my $name ( sort keys...)
+
+				$kernel->delay( timed_out => $timeout ) if defined $timeout;
+				$kernel->yield('finish')                if !%waiting;
+				return;
+			},
+			answered => sub {
+				my ( $kernel, $name, $response ) = @_[ KERNEL, ARG0, ARG1 ];
+
+				# Shutting a client down has it answer what it was still waiting
+				# on, which by then has been answered for here.
+				return unless delete $waiting{$name};
+
+				if ( ( $response->{status} // '' ) ne 'ok' ) {
+					$response->{status} = 'error';
+					$response->{error} //= 'unknown error';
+				}
+				$response->{id} //= 1;
+				$responses{$name} = $response;
+
+				my $client = delete $clients{$name};
+				$client->shutdown if $client;
+
+				$kernel->yield('finish') if !%waiting;
+				return;
+			},
+			timed_out => sub {
+				my ($kernel) = $_[KERNEL];
+				foreach my $name ( sort keys %waiting ) {
+					$kernel->call(
+						$_[SESSION],
+						answered => $name,
+						{ status => 'error', error => 'request timed out' }
+					);
+				}
+				return;
+			},
+			finish => sub {
+				$_[KERNEL]->delay('timed_out');
+				$respond->( \%responses );
+				return;
+			},
+		},
+	);
+
+	return;
+} ## end sub call_many
 
 =head2 authenticate
 
@@ -667,6 +839,11 @@ sub _poe_server_input {
 	unless ( eval { $response = $self->{json}->decode($line); 1 }
 		&& ref $response eq 'HASH' )
 	{
+		# Set by call_many, and not for use by anything else.
+		if ( $self->{on_unparsable} ) {
+			$self->{on_unparsable}->();
+			return;
+		}
 		carp "unparsable line from server: $line";
 		return;
 	}

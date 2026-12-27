@@ -44,6 +44,28 @@ get '/redirect' => sub {
   $c->redirect_to('/infinite');
 };
 
+get '/chunked' => sub {
+  my $c = shift;
+  $c->res->headers->content_type('text/event-stream');
+  $c->write_chunk(
+    "data: One\n\nda" => sub {
+      shift->write_chunk("ta: Two\n\n" => sub { shift->write_chunk('') });
+    }
+  );
+};
+
+get '/compressed' => sub {
+  my $c = shift;
+  $c->res->headers->content_type('text/event-stream');
+  $c->render(data => join '', map {"data: $_\n\n"} 1 .. 3);
+};
+
+get '/silent' => sub {
+  my $c = shift;
+  $c->inactivity_timeout(0);
+  $c->write_sse({text => 'One'});
+};
+
 my $t = Test::Mojo->new;
 $t->ua->max_redirects(10);
 
@@ -81,10 +103,30 @@ subtest 'Early finish' => sub {
   $t->get_sse_ok('/events')->status_is(200)->sse_ok->sse_type_is('message')->sse_text_is('One')->sse_finish_ok;
 };
 
+subtest 'Early finish without more events' => sub {
+  my $timeout = $t->ua->inactivity_timeout;
+  $t->ua->inactivity_timeout(5);
+  $t->get_sse_ok('/silent')->status_is(200)->sse_ok->sse_text_is('One')->sse_finish_ok;
+  is $t->tx->error->{message}, 'Interrupted by Test::Mojo', 'right error';
+  $t->ua->inactivity_timeout($timeout);
+};
+
 subtest 'Follow redirect' => sub {
   $t->get_sse_ok('/redirect')->status_is(200)->sse_ok->sse_type_is('time')
     ->sse_text_like(qr/\d+/)
     ->sse_ok->sse_type_is('time')->sse_text_like(qr/\d+/)->sse_finish_ok;
+};
+
+subtest 'Chunked stream of events' => sub {
+  $t->get_sse_ok('/chunked')->status_is(200)->sse_ok->sse_text_is('One')->sse_ok->sse_text_is('Two')->sse_finished_ok;
+};
+
+subtest 'Compressed stream of events' => sub {
+  my $size = $t->app->renderer->min_compress_size;
+  $t->app->renderer->min_compress_size(1);
+  $t->get_sse_ok('/compressed')->status_is(200)->header_is(Vary => 'Accept-Encoding')->sse_ok->sse_text_is(1)
+    ->sse_ok->sse_text_is(2)->sse_ok->sse_text_is(3)->sse_finished_ok;
+  $t->app->renderer->min_compress_size($size);
 };
 
 done_testing();

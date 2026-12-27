@@ -10,9 +10,10 @@ sub catch { $_[0]->on(error => $_[1]) and return $_[0] }
 sub emit {
   my ($self, $name) = (shift, shift);
 
-  if (my $s = $self->{events}{$name}) {
+  my $s = $self->{events}{$name};
+  if ($s && @$s) {
     warn "-- Emit $name in @{[blessed $self]} (@{[scalar @$s]})\n" if DEBUG;
-    for my $cb (@$s) { $self->$cb(@_) }
+    for my $cb (my @cbs = @$s) { $self->$cb(@_) }
   }
   else {
     warn "-- Emit $name in @{[blessed $self]} (0)\n" if DEBUG;
@@ -22,7 +23,10 @@ sub emit {
   return $self;
 }
 
-sub has_subscribers { !!shift->{events}{shift()} }
+sub has_subscribers {
+  my $s = $_[0]{events}{$_[1]};
+  return !!($s && @$s);
+}
 
 sub on { push @{$_[0]{events}{$_[1]}}, $_[2] and return $_[2] }
 
@@ -31,7 +35,11 @@ sub once {
 
   weaken $self;
   my $wrapper = sub {
-    $self->unsubscribe($name => __SUB__);
+
+    # One-time events are usually first in line, and removing them has to be fast if there are many
+    my $s = $self->{events}{$name};
+    $s && @$s > 1 && $s->[0] eq __SUB__ ? shift @$s : $self->unsubscribe($name => __SUB__);
+
     $cb->(@_);
   };
   $self->on($name => $wrapper);

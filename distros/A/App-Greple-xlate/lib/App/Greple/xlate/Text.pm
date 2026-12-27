@@ -117,8 +117,8 @@ sub normalize {
                 # remove newline after Japanese Punct char
                 s/(?<=\p{InFullwidth})(?<=\pP)\n//g;
                 # join Japanese lines without space
-                s/(?<=\p{InFullwidth})\n(?=\p{InFullwidth})//g;
-                # join ASCII lines with single space
+                s/(?<=\p{InFullwidth})(?<!\p{sc=Hangul})\n(?=\p{InFullwidth})(?!\p{sc=Hangul})//g;
+                # join ASCII and Korean lines with single space
                 s/\s+/ /g;
                 $_;
             }pmger;

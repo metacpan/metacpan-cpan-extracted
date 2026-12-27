@@ -1,5 +1,12 @@
 Revision history for Data-Dig
 
+0.029  2026-12-27
+    [Added]
+    - SECURITY.md says how to report a vulnerability privately (#102)
+    [Fixed]
+    - dig and dig_m rethrow an error croaked by a method untouched, from the
+      caller's line (#108)
+
 0.028  2026-12-17
     [Added]
     - Add Data::Dig::Alternatives, which compares dig with the ?->
@@ -10,19 +17,19 @@ Revision history for Data-Dig
 
 0.027  2026-12-16
     [Changed]
-    - Clarify the POD: how dig and dig_m differ, what a stop returns, and
-      which errors name the step (#66)
     - Make dig and dig_m about twice as fast, with one eval for the whole
       walk rather than one per step (#68)
+    - Clarify the POD: how dig and dig_m differ, what a stop returns, and
+      which errors name the step (#66)
     [Internal]
-    - Keep release state, such as the latest version, out of AGENTS.md
-      (#70)
     - Mark the configuration static in META, and give the repository its
       web page and type, so MetaCPAN links to GitHub's page (#71)
-    - Add xt/benchmark.t, which checks how long dig and dig_m take against
-      the guarded chain (#74)
     - Test on blead, built from git, once a week, and open a found-by-blead
       issue when the tests fail there (#69)
+    - Add xt/benchmark.t, which checks how long dig and dig_m take against
+      the guarded chain (#74)
+    - Keep release state, such as the latest version, out of AGENTS.md
+      (#70)
 
 0.026  2026-12-15
     [Changed]
@@ -32,11 +39,11 @@ Revision history for Data-Dig
     - Expect Perl's own error for a method called on 0 as the Perl running
       the tests words it, so they pass on blead's new wording (#53)
     [Internal]
-    - Ship a short CONTRIBUTING.md, with a paragraph on AI use, and add
-      AGENTS.md and CLAUDE.md for coding agents, which don't ship (#58)
     - Test every Perl on each push, and merge reviewed pull requests by
       GitHub's auto-merge in place of the merge-when-green label, now the
       repository is public (#59)
+    - Ship a short CONTRIBUTING.md, with a paragraph on AI use, and add
+      AGENTS.md and CLAUDE.md for coding agents, which don't ship (#58)
     - Run prove with -r in CONTRIBUTING.md and AGENTS.md, as CI does (#62)
 
 0.025_01  2026-12-12

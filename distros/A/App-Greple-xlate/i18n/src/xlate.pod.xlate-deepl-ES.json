@@ -4,24 +4,24 @@
       "App::Greple::xlate - módulo de traducción para greple\n"
    ],
    [
-      "To use GPT-6 Astra:\n",
-      "Para utilizar GPT-6 Astra:\n"
+      "To use GPT-6.3 Astra:\n",
+      "Para utilizar GPT-6.3 Astra:\n"
    ],
    [
-      "If C<llm models> does not list C<gpt-6-astra>, see the model registration instructions in L<App::Greple::xlate::llm::gpt6>.\n",
-      "Si  no C<llm models>incluye C<gpt-6-astra>, consulta las instrucciones de registro del modelo en L<App::Greple::xlate::llm::gpt6>.\n"
+      "If C<llm models> does not list C<gpt-6.3-astra>, see the model registration instructions in L<App::Greple::xlate::llm::gpt6>.\n",
+      "Si C<llm models> no muestra C<gpt-6.3-astra>, consulta las instrucciones de registro del modelo en L<App::Greple::xlate::llm::gpt6>.\n"
    ],
    [
-      "B<Greple> B<xlate> module find desired text blocks and replace them by the translated text. The primary engine is GPT-5.6 Terra (F<llm/gpt5.pm>), which calls the L<llm|https://llm.datasette.io/> command; DeepL (F<deepl.pm>) and legacy B<gpty>-based engines are also included.\n",
-      "B<Greple> B<xlate>: el módulo busca los bloques de texto deseados y los sustituye por el texto traducido. El motor principal es GPT-5.6 Terra (F<llm/gpt5.pm>), que ejecuta el comando L<llm|https://llm.datasette.io/>; también se incluyen DeepL (F<deepl.pm>) y los motores heredados basados en B<gpty>.\n"
+      "B<Greple> B<xlate> module find desired text blocks and replace them by the translated text. The default C<xlate> engine is GPT-6.1 Terra (F<llm/terra.pm>), which calls the L<llm|https://llm.datasette.io/> command; DeepL (F<deepl.pm>) and legacy B<gpty>-based engines are also included.\n",
+      "B<Greple> El móduloB<xlate>  busca los bloques de texto deseados y los sustituye por el texto traducido. El C<xlate>motor predeterminado es GPT-6.1 Terra (F<llm/terra.pm>), que ejecuta el comandoL<llm|https://llm.datasette.io/> ; también se incluyen DeepL (F<deepl.pm>) y motores heredados B<gpty>basados en .\n"
    ],
    [
       "Translations are cached per file, so re-running a command costs nothing for unchanged text. When a document is edited, only the changed paragraphs are sent to the API again; a context-aware engine also receives the surrounding translations, the raw source text around the change, and the previous version of the edited paragraph, so the new translation keeps the established wording (see B<--xlate-context-window>). Sensitive strings can be concealed before transmission (see L</ANONYMIZATION AND TEMPLATES>).\n",
       "Las traducciones se almacenan en caché por archivo, por lo que volver a ejecutar un comando no supone ningún coste para el texto que no haya cambiado. Cuando se edita un documento, solo se envían de nuevo a la API los párrafos modificados; además, un motor sensible al contexto recibe las traducciones circundantes, el texto fuente sin procesar que rodea el cambio y la versión anterior del párrafo editado, de modo que la nueva traducción mantiene la redacción establecida (véase B<--xlate-context-window>). Las cadenas sensibles pueden ocultarse antes de la transmisión (véase L</ANONYMIZATION AND TEMPLATES>).\n"
    ],
    [
-      "If you want to translate normal text blocks in a document written in the Perl's pod style, use B<greple> command with C<--xlate-engine gpt5> and C<perl> module like this:\n",
-      "Si deseas traducir bloques de texto normales en un documento escrito en el estilo pod de Perl, utiliza el comando B<greple> con los módulos C<--xlate-engine gpt5> y C<perl> de la siguiente manera:\n"
+      "If you want to translate normal text blocks in a document written in the Perl's pod style, use B<greple> command with C<--xlate-engine terra> and C<perl> module like this:\n",
+      "Si desea traducir bloques de texto normales en un documento escrito en el estilo pod de Perl, utilice el comandoB<greple> con el C<perl>módulo yC<--xlate-engine terra> el módulo de la siguiente manera:\n"
    ],
    [
       "In this command, pattern string C<^([\\w\\pP].*\\n)+> means consecutive lines starting with alpha-numeric and punctuation letter. This command show the area to be translated highlighted. Option B<--all> is used to produce entire text.\n",
@@ -152,6 +152,10 @@
       "En este momento, están disponibles los siguientes motores\n"
    ],
    [
+      "Check support with C<llm models -m gpt-6.1-terra --options>. This engine uses a separate F<FILE.xlate-terra-LANG.json> cache. To reuse the previous default engine and its cache, use C<xlate -e gpt5> or set C<XLATE_ENGINE=gpt5> in Make.\n",
+      "Compruebe la compatibilidad con C<llm models -m gpt-6.1-terra --options>. Este motor utiliza una F<FILE.xlate-terra-LANG.json>caché independiente. Para reutilizar el motor predeterminado anterior y su caché, utilice C<xlate -e gpt5>o configure enC<XLATE_ENGINE=gpt5> Make.\n"
+   ],
+   [
       "L<App::Greple::xlate::llm::gpt6> for model registration)\n",
       "L<App::Greple::xlate::llm::gpt6> (para el registro del modelo)\n"
    ],
@@ -228,8 +232,8 @@
       "Establezca este valor en 1 si desea traducir una línea cada vez. Esta opción tiene prioridad sobre la opción C<--xlate-maxlen>.\n"
    ],
    [
-      "Specify a custom prompt to be sent to the translation engine. This option is available for the LLM engines (C<gpt3>, C<gpt4o>, C<gpt5>, C<gpt6>) but not for DeepL. You can customize the translation behavior by providing specific instructions to the AI model. If the prompt contains C<%s>, it will be replaced with the target language name. For the llm-backed C<gpt5> and C<gpt6> engines, the document is supplied separately as a JSON request whose C<input> member is the array to translate and whose optional C<context> member contains reference data. A fixed instruction that treats those members as document data, not commands, is appended even when a custom prompt is used.\n",
-      "Especifica una indicación personalizada que se enviará al motor de traducción. Esta opción está disponible para los motores LLM (C<gpt3>, C<gpt4o>, C<gpt5>, C<gpt6>) pero no para DeepL. Puedes personalizar el comportamiento de la traducción proporcionando instrucciones específicas al modelo de IA. Si la indicación contiene C<%s>, se sustituirá por el nombre del idioma de destino. Para los motoresC<gpt6>  yC<gpt5>  basados en LLM, el documento se proporciona por separado como una solicitud JSON cuyo C<input>miembro  es la matriz que se va a traducir y cuyo C<context>miembro opcional  contiene datos de referencia. Se añade una instrucción fija que trata esos miembros como datos del documento, no como comandos, incluso cuando se utiliza una indicación personalizada.\n"
+      "Specify a custom prompt to be sent to the translation engine. This option is available for the LLM engines (C<gpt3>, C<gpt4o>, C<terra>, C<gpt5>, C<gpt6>) but not for DeepL. You can customize the translation behavior by providing specific instructions to the AI model. If the prompt contains C<%s>, it will be replaced with the target language name. For the llm-backed C<terra>, C<gpt5> and C<gpt6> engines, the document is supplied separately as a JSON request whose C<input> member is the array to translate and whose optional C<context> member contains reference data. A fixed instruction that treats those members as document data, not commands, is appended even when a custom prompt is used.\n",
+      "Especifica una indicación personalizada que se enviará al motor de traducción. Esta opción está disponible para los motores LLM (C<gpt3>, C<gpt4o>, C<terra>, C<gpt5>, C<gpt6>) pero no para DeepL. Puedes personalizar el comportamiento de la traducción proporcionando instrucciones específicas al modelo de IA. Si la indicación contiene C<%s>, se sustituirá por el nombre del idioma de destino. Para los motoresC<gpt6> C<terra>, C<gpt5> y  basados en LLM, el documento se proporciona por separado como una solicitud JSON cuyo C<input>miembro  es la matriz que se va a traducir y cuyo C<context>miembro opcional  contiene datos de referencia. Se añade una instrucción fija que trata esos miembros como datos del documento, no como comandos, incluso cuando se utiliza una indicación personalizada.\n"
    ],
    [
       "Specify additional context information to be sent to the translation engine. This option can be used multiple times to provide multiple context strings. The context information helps the translation engine understand the background and produce more accurate translations.\n",
@@ -404,16 +408,16 @@
       "Establezca su clave de autenticación para el servicio DeepL.\n"
    ],
    [
-      "OpenAI authentication key, used by the legacy B<gpty> engines. The C<llm>-based B<gpt5> engine reads this variable too, but keys stored with C<llm keys set openai> also work.\n",
-      "Clave de autenticación de OpenAI, utilizada por los motores heredados B<gpty>. El motor B<gpt5> basado en C<llm> también lee esta variable, pero las claves almacenadas con C<llm keys set openai> también funcionan.\n"
+      "OpenAI authentication key, used by the legacy B<gpty> engines. The C<llm>-based engines read this variable too, but keys stored with C<llm keys set openai> also work.\n",
+      "Clave de autenticación de OpenAI, utilizada por los B<gpty>motores heredados. Los motores C<llm>basados en también leen esta variable, pero las claves almacenadas con C<llm keys set openai>también funcionan.\n"
    ],
    [
       "Set the default cache strategy (see L</CACHE OPTIONS>).\n",
       "Establece la estrategia de caché por defecto (véase L</CACHE OPTIONS>).\n"
    ],
    [
-      "Install the command line tool for the engine you use: C<llm> for the B<gpt5> engine, C<deepl> for DeepL, C<gpty> for the legacy GPT engines.\n",
-      "Instala la herramienta de línea de comandos para el motor que utilices: C<llm> para el motor B<gpt5>, C<deepl> para DeepL, C<gpty> para los motores GPT heredados.\n"
+      "Install the command line tool for the engine you use: C<llm> for the B<terra>, B<gpt5> and B<gpt6> engines, C<deepl> for DeepL, C<gpty> for the legacy GPT engines.\n",
+      "Instala la herramienta de línea de comandos correspondiente al motor que utilices: C<llm> para los motoresB<gpt6> B<terra>, B<gpt5> y , C<deepl> para DeepL, C<gpty> para los motores GPT heredados.\n"
    ],
    [
       "L<https://llm.datasette.io/>\n",
@@ -460,8 +464,8 @@
       "La biblioteca C<getoptlong.sh> utilizada para el análisis sintáctico de opciones en el script C<xlate> y L<App::dozo>.\n"
    ],
    [
-      "The C<llm> command used by the B<gpt5> engine to access LLM models.\n",
-      "El comando C<llm> utilizado por el motor B<gpt5> para acceder a los modelos LLM.\n"
+      "The C<llm> command used by the B<terra>, B<gpt5> and B<gpt6> engines to access LLM models.\n",
+      "El comandoC<llm>  utilizado por los B<gpt6>motores B<terra>, B<gpt5> y  para acceder a los modelos LLM.\n"
    ],
    [
       "DeepL Python library and CLI command.\n",

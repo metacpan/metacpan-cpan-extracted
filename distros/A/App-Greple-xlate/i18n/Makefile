@@ -4,11 +4,12 @@ LANGS    := DE EL ES ET FR ID JA KO NL RO RU TR ZH AR
 RM_LANGS := DE          FR    JA KO       RU    ZH
 IGNORE   := VERSION AUTHOR LICENSE
 
-ENGINES     := deepl gpt3 gpt4o gpt5
+ENGINES     := deepl gpt3 gpt4o gpt5 terra
 LANGS_deepl := DE EL ES ET FR ID JA KO NL RO RU TR ZH
 #LANGS_gpt3  := DE EL ES ET FR ID JA KO NL RO RU TR ZH
 #LANGS_gpt4o := DE EL ES ET FR ID JA KO NL RO RU TR ZH
 LANGS_gpt5  := DE EL ES ET FR ID JA KO NL RO RU TR ZH AR
+LANGS_terra := $(LANGS)
 
 MOD_NAME := $(shell perl -MJSON -0777nE 'say decode_json($$_)->{name}' ../META.json)
 MOD_PATH := ../lib/$(subst -,/,$(MOD_NAME)).pm
@@ -29,8 +30,14 @@ $(foreach L,$(LANGS_$E),\
   $(eval READMES += $(if $(filter $L,$(RM_LANGS)),../README.$E-$L.md))\
 ))
 ###########
-ALL      := $(PODS) $(MDS) README.md $(READMES)
+LOCAL    := $(PODS) $(MDS) README.md
+ALL      := $(LOCAL) $(READMES)
 
+.PHONY: local all
+# Keep the default build inside i18n/.
+local: $(LOCAL)
+
+# Also update the translated READMEs in the parent directory.
 all: $(ALL)
 
 ifdef SRC_DIR
@@ -107,4 +114,4 @@ README.md: Makefile
 	done
 
 clean:
-	rm -f $(SRC) $(ALL)
+	rm -f $(SRC) $(LOCAL)

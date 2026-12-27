@@ -5,7 +5,7 @@ use warnings;
 # exceptions. 30-walk-dig.t and 30-walk-dig_m.t each run this script with
 # their function's name, so both meet every case here
 
-use Test::More tests => 9;
+use Test::More tests => 10;
 
 use FindBin ();
 
@@ -354,6 +354,44 @@ subtest "$function_name(...) when a step throws" => sub {
     );
 
     is( $function->( $order, 'nothing' ), undef, 'a method that returns nothing gives undef in scalar context' );
+};
+
+subtest "$function_name(...) when a method croaks or carps" => sub {
+    plan tests => 3;
+
+    my $order = Local::Fixture::Record->new;
+
+    # As from a direct call: no step named, and the line that called the
+    # function. Older Carp ends without a period
+    my $line       = __LINE__ + 1;
+    my $last_error = eval { $function->( $order, 'fail_with_croak' ); 1 } ? 'lived' : $@;
+    like(
+        $last_error,
+        qr{ \A \Qcroaked in a method at ${\__FILE__} line $line\E \.? \n \z }x,
+        q{the last step's croak is rethrown untouched, from the caller's line}
+    );
+
+    $line = __LINE__ + 1;
+    my $earlier_error = eval { $function->( $order, qw(fail_with_croak city) ); 1 } ? 'lived' : $@;
+    like(
+        $earlier_error,
+        qr{ \A \Qcroaked in a method at ${\__FILE__} line $line\E \.? \n \z }x,
+        q{an earlier step's croak is rethrown untouched, from the caller's line}
+    );
+
+    my @warnings;
+
+    {
+        local $SIG{__WARN__} = sub { push @warnings, @_ };
+        $line = __LINE__ + 1;
+        $function->( $order, 'warn_with_carp' );
+    }
+
+    like(
+        join( '', @warnings ),
+        qr{ \A \Qcarped in a method at ${\__FILE__} line $line\E \.? \n \z }x,
+        q{a carp warns from the caller's line}
+    );
 };
 
 subtest "\$object->$function_name(...)" => sub {

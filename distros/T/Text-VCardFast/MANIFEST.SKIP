@@ -3,3 +3,5 @@
 ^VCardFast\.(bs|c|o)$
 ^vparse\.o$
 ^Text-VCardFast-[\d.]+(\.tar\.gz)?$
+# needs a clang with libFuzzer
+^fuzz/

@@ -1,0 +1,141 @@
+=pod
+
+=encoding utf-8
+
+=head1 NAME
+
+Xeno::Tool::Xmake - Xmake configure, build, and install driver helper
+
+=head1 SYNOPSIS
+
+    use v5.40;
+    use Xeno::Tool::Xmake;
+
+    my $xmake = Xeno::Tool::Xmake->new;
+    $xmake->run_all( $ctx, ['--tests=n'] );
+
+    # Or run the three phases separately
+    $xmake->configure( $ctx, ['--vers=3.4.8'] );
+    $xmake->build( $ctx, jobs => 4 );
+    $xmake->install($ctx);
+
+=head1 DESCRIPTION
+
+C<Xeno::Tool::Xmake> wraps Xmake's three-step C<xmake f>, C<xmake -j>, and C<xmake install -y -o> workflow for
+L<Xeno::Build>. It automatically maps L<Xeno::ABI> to C<-p>/C<-a>/C<-m>/C<-k> (plus C<--sdk> when C<sysroot> is set),
+activates C<MSVC> environments on Windows, and folds compiler/linker flags from C<$ctx> into C<CFLAGS>, C<CXXFLAGS>,
+and C<LDFLAGS>.
+
+=head1 METHODS
+
+=head2 C<new()>
+
+    my $xmake = Xeno::Tool::Xmake->new;
+
+Creates a C<Xeno::Tool::Xmake> helper instance. Takes no parameters.
+
+=head2 C<xmake_bin( $ctx )>
+
+    my $bin = $xmake->xmake_bin($ctx);
+
+Returns the resolved C<xmake> executable via C<< $ctx->tool_bin('xmake') >>, falling back to C<'xmake'>.
+
+Expected parameters:
+
+=over
+
+=item C<$ctx> - Required L<Xeno::Build::Context>.
+
+=back
+
+=head2 C<configure( $ctx, $driver_args, %opts )>
+
+    $xmake->configure( $ctx, ['--tests=n'] );
+
+Runs C<xmake f -y -p E<lt>platE<gt> -a E<lt>archE<gt> -m E<lt>modeE<gt> -k E<lt>kindE<gt> ...> inside the source root.
+
+Expected parameters:
+
+=over
+
+=item C<$ctx> - Required L<Xeno::Build::Context>.
+
+=item C<$driver_args> - Optional extra Xmake config arguments (arrayref, coderef receiving C<$ctx>, or single scalar;
+hashrefs are ignored).
+
+=item C<subdir> - Optional subdirectory inside C<< $ctx->src_dir >> containing C<xmake.lua>.
+
+=item C<configs> - Optional extra flag string or arrayref appended after C<$driver_args>.
+
+=item C<cflags>, C<cxxflags>, C<cxflags>, C<ldflags> - Optional extra compiler/linker flags (string or arrayref)
+merged into environment vars alongside flags already on C<$ctx>.
+
+=back
+
+=head2 C<build( $ctx, %opts )>
+
+    $xmake->build( $ctx, jobs => 4 );
+
+Runs C<xmake -j E<lt>jobsE<gt>> inside the source root.
+
+Expected parameters:
+
+=over
+
+=item C<$ctx> - Required L<Xeno::Build::Context>.
+
+=item C<subdir> - Optional subdirectory inside C<< $ctx->src_dir >>.
+
+=item C<jobs> - Optional integer overriding C<< $ctx->jobs >> for C<-j>.
+
+=back
+
+=head2 C<install( $ctx, %opts )>
+
+    $xmake->install($ctx);
+
+Runs C<xmake install -y -o E<lt>stage_dirE<gt>> inside the source root.
+
+Expected parameters:
+
+=over
+
+=item C<$ctx> - Required L<Xeno::Build::Context>.
+
+=item C<subdir> - Optional subdirectory inside C<< $ctx->src_dir >>.
+
+=back
+
+=head2 C<run_all( $ctx, $driver_args, %opts )>
+
+    $xmake->run_all( $ctx, ['--tests=n'] );
+
+Convenience wrapper running C<configure()>, C<build()>, and C<install()> in order. Returns true on success.
+
+Expected parameters:
+
+=over
+
+=item C<$ctx> - Required L<Xeno::Build::Context>.
+
+=item C<$driver_args> - Optional arguments forwarded to C<configure()>.
+
+=item C<%opts> - Optional options forwarded to C<configure()>, C<build()>, and C<install()>.
+
+=back
+
+=head1 SEE ALSO
+
+L<Xeno::Build>, L<Xeno::Build::Context>, L<Xeno::Provider::Xrepo>, L<Xeno::ABI>
+
+=head1 AUTHOR
+
+Sanko Robinson - L<https://github.com/sanko>
+
+=head1 COPYRIGHT
+
+Copyright (C) 2026 by Sanko Robinson.
+
+This library is free software; you can redistribute it and/or modify it under the terms of the Artistic License 2.0.
+
+=cut

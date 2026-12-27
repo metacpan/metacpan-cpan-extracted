@@ -519,6 +519,21 @@ subtest 'Parse PSGI like environment (SCRIPT_NAME prefix already removed)' => su
   ok $req->is_finished, 'request is finished';
   is $req->url->path,              'appadmin',                           'right path';
   is $req->url->to_abs->to_string, 'http://localhost:8080/app/appadmin', 'right absolute URL';
+
+  for my $uri ('//app/app/admin', '/app//app/admin', '/x/../app/app/admin') {
+    $req = Mojo::Message::Request->new;
+    $req->parse({
+      PATH_INFO       => '/app/admin',
+      REQUEST_METHOD  => 'GET',
+      REQUEST_URI     => $uri,
+      SCRIPT_NAME     => '/app',
+      HTTP_HOST       => 'localhost:8080',
+      SERVER_PROTOCOL => 'HTTP/1.1'
+    });
+    ok $req->is_finished, 'request is finished';
+    is $req->url->path,              'app/admin',                           'right path';
+    is $req->url->to_abs->to_string, 'http://localhost:8080/app/app/admin', 'right absolute URL';
+  }
 };
 
 subtest 'Parse CGI environment (SCRIPT_NAME prefix without segment boundary)' => sub {
@@ -533,6 +548,22 @@ subtest 'Parse CGI environment (SCRIPT_NAME prefix without segment boundary)' =>
   ok $req->is_finished, 'request is finished';
   is $req->url->path,              'appadmin',                           'right path';
   is $req->url->to_abs->to_string, 'http://localhost:8080/app/appadmin', 'right absolute URL';
+};
+
+subtest 'Parse CGI environment (decoded PATH_INFO)' => sub {
+  for my $name ('', '/app') {
+    my $req = Mojo::Message::Request->new;
+    $req->parse({
+      PATH_INFO       => "/b\xC3\xA4r/%61dmin/foo%2Fbar",
+      REQUEST_METHOD  => 'GET',
+      SCRIPT_NAME     => $name,
+      HTTP_HOST       => 'localhost:8080',
+      SERVER_PROTOCOL => 'HTTP/1.1'
+    });
+    ok $req->is_finished, 'request is finished';
+    is $req->url->path->to_route,    '/bär/%61dmin/foo%2Fbar',                                    'right route';
+    is $req->url->to_abs->to_string, "http://localhost:8080$name/b%C3%A4r/%2561dmin/foo%252Fbar", 'right absolute URL';
+  }
 };
 
 subtest 'Parse IIS 7.5 like CGI environment (HTTPS=off)' => sub {

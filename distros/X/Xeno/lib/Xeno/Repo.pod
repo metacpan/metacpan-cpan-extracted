@@ -1,0 +1,400 @@
+=pod
+
+=encoding utf-8
+
+=head1 NAME
+
+Xeno::Repo - Local xenofile directories, sharded Git repositories, and raw HTTP xenofile fetching
+
+=head1 SYNOPSIS
+
+    use v5.40;
+    use Xeno::Repo;
+
+    my $repo = Xeno::Repo->new(
+        local_dirs => ['./xenofiles'],
+        auto_sync  => true,
+    );
+
+    # Register a custom Git repository and save it to repos.json
+    $repo->add_repo(
+        name    => 'team',
+        url     => 'https://example.org/xeno-recipes.git',
+        branch  => 'main',
+        prepend => true
+    );
+    $repo->save_repos;
+
+    # Find, load, and search xenofiles
+    my $file   = $repo->find_xenofile('zlib');
+    my $xenofile = $repo->load('zlib');
+    my @hits   = $repo->search('sdl*');
+
+=head1 DESCRIPTION
+
+C<Xeno::Repo> manages where Xeno finds xenofile files (L<Xeno::Recipe>). Recipes are usually laid out in a sharded
+directory tree (by the first alphanumeric character, or C<_> for anything else):
+
+    <base>/<shard>/<pkg>/xenofile.pl
+    <base>/<shard>/<pkg>/<pkg>.pl
+    <base>/<shard>/<pkg>.pl   (or .pm)
+    <base>/<pkg>.pl           (or .pm)
+
+When you ask for a package, C<find_xenofile()> checks your local override directories first (including
+C<$ENV{XENO_RECIPES}> and C<./xenofiles>), then cached raw xenofile downloads, then already-cloned Git repositories,
+then an on-demand shallow Git clone (if online and C<git> is available), and finally raw HTTP/HTTPS endpoints if
+allowed (or when C<git> isn't installed).
+
+Repository definitions can be persisted to C<< <cache_dir>/repos.json >>.
+
+=head1 METHODS
+
+=head2 C<new( %params )>
+
+    my $repo = Xeno::Repo->new(
+        cache_dir          => '/tmp/xeno-cache',
+        local_dirs         => ['./xenofiles'],
+        use_default_paths  => true,
+        auto_sync          => false,
+        offline            => false,
+        allow_raw_fallback => true,
+    );
+
+Creates a new C<Xeno::Repo> manager.
+
+Expected parameters:
+
+=over
+
+=item C<cache_dir> - Optional cache root directory string. Defaults to L<Xeno::Util/default_cache_dir>.
+
+=item C<local_dirs> - Optional arrayref of local xenofile directory paths. If omitted and C<use_default_paths> is true,
+populates from C<$ENV{XENO_RECIPES}> (split on C<:> / C<;>) plus C<'./xenofiles'>.
+
+=item C<repos> - Optional arrayref of repository spec hashrefs (C<name>, C<url>, C<branch>, C<rev>, C<raw_url>). If
+omitted, loads C<repos.json> if it exists, otherwise configures the default C<xenofiles/xenofiles> repo (honoring
+C<XENO_REPO_URL>, C<XENO_REPO_BRANCH>, C<XENO_REPO_REV>, and C<XENO_RAW_URL>) when C<use_default_paths> is true.
+
+=item C<use_default_paths> - Optional boolean controlling whether default local dirs and the default remote repo are
+added when not explicitly provided. Defaults to true.
+
+=item C<auto_sync> - Optional boolean; when true, C<list_names()> / C<search()> will attempt to clone missing Git
+repos automatically. Defaults to false.
+
+=item C<offline> - Optional boolean disabling remote Git clones/pulls and raw HTTP fetches. Defaults to true if
+C<$ENV{XENO_OFFLINE}> is set, otherwise false.
+
+=item C<fetcher> - Optional L<Xeno::Fetch> instance used for raw xenofile downloads. Created automatically if omitted.
+
+=item C<http_client> - Optional HTTP client forwarded to the default L<Xeno::Fetch> (also handy for mocking HTTP
+responses even when C<offline> is true).
+
+=item C<git_bin> - Optional explicit path string to the C<git> executable (auto-detected via C<find_bin> if omitted).
+
+=item C<allow_raw_fallback> - Optional boolean allowing raw HTTP/HTTPS xenofile downloads even when C<git> is installed.
+Defaults to false.
+
+=back
+
+=head2 C<cache_dir()>
+
+    my $dir = $repo->cache_dir;
+
+Read-only accessor returning the canonicalized cache directory string. Takes no parameters.
+
+=head2 C<offline()>
+
+    if ( $repo->offline ) { ... }
+
+Read-only accessor returning whether offline mode is active. Takes no parameters.
+
+=head2 C<fetcher()>
+
+    my $fetch = $repo->fetcher;
+
+Read-only accessor returning the L<Xeno::Fetch> instance used for raw xenofile requests. Takes no parameters.
+
+=head2 C<repos_config_path()>
+
+    my $cfg = $repo->repos_config_path;
+
+Returns C<< <cache_dir>/repos.json >>. Takes no parameters.
+
+=head2 C<repo_dir( $name )>
+
+    my $dir = $repo->repo_dir('default');
+
+Returns the local Git clone directory C<< <cache_dir>/repos/<name> >> (validating C<$name>).
+
+Expected parameters:
+
+=over
+
+=item C<$name> - Required repository name string matching C<[A-Za-z0-9._-]+>.
+
+=back
+
+=head2 C<raw_cache_dir( $name )>
+
+    my $dir = $repo->raw_cache_dir('default');
+
+Returns the raw-downloaded xenofile cache directory C<< <cache_dir>/raw/<name> >>.
+
+Expected parameters:
+
+=over
+
+=item C<$name> - Required repository name string.
+
+=back
+
+=head2 C<shard_for( $pkg )>
+
+    say $repo->shard_for('zlib');     # z
+    say $repo->shard_for('7zip');     # 7
+    say $repo->shard_for('_foo');     # _
+
+Returns the single-character shard directory for C<$pkg> (lowercased leading C<[a-z0-9]>, or C<'_'> otherwise). Dies if
+C<$pkg> is blank, C<.>/C<..>, or contains slashes or C<..>.
+
+Expected parameters:
+
+=over
+
+=item C<$pkg> - Required valid package name string.
+
+=back
+
+=head2 C<local_dirs()>
+
+    my @dirs = $repo->local_dirs;
+
+Returns the list of configured local xenofile directories that currently exist on disk. Takes no parameters.
+
+=head2 C<list_repos()>
+
+    my @repos = $repo->list_repos;
+
+Returns copied hashrefs describing every configured repository. Takes no parameters.
+
+=head2 C<add_repo( %spec )>
+
+    my $entry = $repo->add_repo(
+        name    => 'myrepo',
+        url     => 'https://github.com/example/xenofiles.git',
+        branch  => 'main',
+        rev     => undef,
+        raw_url => 'https://raw.githubusercontent.com/example/xenofiles/main',
+        prepend => true,
+    );
+
+Adds (or replaces, if C<name> already exists) a repository entry in memory and returns it. Call C<save_repos()> if you
+want it persisted to disk.
+
+Expected parameters:
+
+=over
+
+=item C<name> - Required repository name string matching C<[A-Za-z0-9._-]+>.
+
+=item C<url> - Git clone URL string (optional if C<raw_url> is provided).
+
+=item C<raw_url> - Base raw HTTP/HTTPS URL string for single-file xenofile fetches (optional if C<url> is provided).
+
+=item C<branch> - Optional Git branch name string. Defaults to C<'main'>.
+
+=item C<rev> - Optional pinned commit/tag/ref string to fetch and check out after syncing.
+
+=item C<prepend> - Optional boolean; when true, inserts this repo at the front of the search order instead of the
+end.
+
+=back
+
+=head2 C<remove_repo( $name )>
+
+    my $removed = $repo->remove_repo('myrepo');
+
+Removes a repository from the list and deletes its cloned directory under C<repos/> if present. Returns true if an
+entry was actually removed.
+
+Expected parameters:
+
+=over
+
+=item C<$name> - Required repository name string.
+
+=back
+
+=head2 C<save_repos()>
+
+    my $path = $repo->save_repos;
+
+Writes the current repository list to C<< <cache_dir>/repos.json >> (creating C<cache_dir> if needed) and returns the
+config file path. Takes no parameters.
+
+=head2 C<load_repos()>
+
+    my @repos = $repo->load_repos;
+
+Reloads repositories from C<< <cache_dir>/repos.json >> if it exists and returns C<list_repos()> (or C<()> when the
+file isn't there). Takes no parameters.
+
+=head2 C<sync_repo( $repo, %opts )>
+
+    my $dir = $repo->sync_repo( 'default', update => true );
+    my $dir = $repo->sync_repo( $entry_href );
+
+Shallow-clones (C<--depth=1>) a repository if it isn't cloned yet, pulls fast-forward updates if C<update> is true, and
+checks out C<rev> when pinned. Returns the local clone directory, or C<undef> if the entry has no C<url> or needs
+network access in offline mode.
+
+Expected parameters:
+
+=over
+
+=item C<$repo> - Required repository name string (must exist in configured repos) or repo spec hashref.
+
+=item C<update> - Optional boolean to run C<git pull --ff-only> on an already-cloned repo. Defaults to false.
+
+=item C<offline> - Optional boolean forcing offline behavior for this call only.
+
+=back
+
+=head2 C<update( %opts )>
+
+    my @synced = $repo->update;
+
+Updates every configured repository that has a Git C<url> via C<< sync_repo($entry, %opts, update => true) >>. Dies
+immediately if the repo is in offline mode. Returns the list of synced directory paths.
+
+Expected parameters:
+
+=over
+
+=item C<%opts> - Optional flags forwarded to C<sync_repo()>.
+
+=back
+
+=head2 C<find_xenofile( $pkg, %opts )>
+
+    my $path = $repo->find_xenofile('zlib');
+    my $path = $repo->find_xenofile( 'fmt', allow_raw_fallback => true );
+
+Locates the first matching xenofile file for C<$pkg> across local dirs, raw cache, synced Git repos, on-demand Git
+clones, and optional raw HTTP fallback. Returns the file path string or C<undef>.
+
+Expected parameters:
+
+=over
+
+=item C<$pkg> - Required package name string (returns C<undef> if invalid).
+
+=item C<offline> - Optional boolean disabling on-demand Git cloning for this lookup.
+
+=item C<fetch_raw> - Optional boolean explicitly turning raw HTTP/HTTPS fallback on or off (defaults to true when
+C<git> isn't available or C<allow_raw_fallback> is set).
+
+=item C<allow_raw_fallback> - Optional boolean alias enabling raw HTTP fallback even when C<git> is present.
+
+=back
+
+=head2 C<load( $pkg, %opts )>
+
+    my $xenofile = $repo->load('zlib');
+
+Finds the xenofile file with C<find_xenofile()> and loads it via L<Xeno::Recipe/load_file>. Returns a L<Xeno::Recipe>
+object or C<undef>.
+
+Expected parameters:
+
+=over
+
+=item C<$pkg> - Required package name string.
+
+=item C<%opts> - Optional arguments forwarded to C<find_xenofile()>.
+
+=back
+
+=head2 C<load_from_dirs( $pkg, @dirs )>
+
+    my $xenofile = $repo->load_from_dirs( 'zlib', './xenofiles', './extra' );
+
+Searches only the directories you pass in C<@dirs> (supporting both sharded and flat layouts) and loads the first match
+as a L<Xeno::Recipe>, bypassing caches and remote repos completely. Returns C<undef> if nothing matches.
+
+Expected parameters:
+
+=over
+
+=item C<$pkg> - Required package name string.
+
+=item C<@dirs> - Zero or more directory path strings to scan in order.
+
+=back
+
+=head2 C<list_names( %opts )>
+
+    my @names = $repo->list_names;
+
+Scans local directories and synced repository roots and returns a sorted, deduplicated list of available xenofile
+names.
+
+Expected parameters:
+
+=over
+
+=item C<auto_sync> - Optional boolean overriding the instance's C<auto_sync> setting for missing Git clones.
+
+=back
+
+=head2 C<search( $pattern, %opts )>
+
+    my @matches = $repo->search('sdl*');
+    my @regex   = $repo->search( qr/^lib(?:png|jpeg)/ );
+
+Filters C<list_names(%opts)> by substring (case-insensitive), glob wildcard (C<*> / C<?>), or compiled C<Regexp>.
+
+Expected parameters:
+
+=over
+
+=item C<$pattern> - Required (or C<''>/C<undef> to match all) search string, wildcard, or C<Regexp>.
+
+=item C<%opts> - Optional flags forwarded to C<list_names()>.
+
+=back
+
+=head2 C<search_details( $pattern, %opts )>
+
+    my @items = $repo->search_details('fmt');
+
+Like C<search()>, except it loads each matching xenofile to return richer result hashrefs: C<< { name, version,
+description, homepage, provider => 'xeno', repo => 'local' } >> (picking the highest stable version when parseable,
+falling back to prereleases or the first declared version). If a xenofile fails to load, it still returns a minimal
+stub entry.
+
+Expected parameters:
+
+=over
+
+=item C<$pattern> - Required (or C<''>/C<undef>) search string, wildcard, or C<Regexp>.
+
+=item C<%opts> - Optional flags forwarded to C<search()>.
+
+=back
+
+=head1 SEE ALSO
+
+L<Xeno>, L<Xeno::Recipe>, L<Xeno::Fetch>, L<Xeno::Resolver>, L<Xeno::CLI>
+
+=head1 AUTHOR
+
+Sanko Robinson - L<https://github.com/sanko>
+
+=head1 COPYRIGHT
+
+Copyright (C) 2026 by Sanko Robinson.
+
+This library is free software; you can redistribute it and/or modify it under the terms of the Artistic License 2.0.
+
+=cut

@@ -44,15 +44,10 @@ This is separate but complimentary to including an `AI_POLICY.md` or `CONTRIBUTI
 
 # RECENT CHANGES
 
-Changes for version v0.2.3 (2026-12-23)
+Changes for version v0.2.4 (2026-12-26)
 
 - Security
-    - Changed from\_json to ignore keys that are not part of the format. This allowed one to set other attributes such as the filename. (CVE-2026-158426)
-- Documentation
-    - Fixed typos in the Changes file.
-    - Added AI\_POLICY.md.
-- Toolchain
-    - Sign release using sigstore.
+    - Increased the recommended minimum versions of some prerequisites with known fixed security vulnerabities.
 
 See the `Changes` file for more details.
 

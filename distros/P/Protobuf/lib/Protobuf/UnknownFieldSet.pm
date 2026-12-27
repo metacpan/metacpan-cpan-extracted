@@ -6,7 +6,7 @@ Protobuf::UnknownFieldSet - Represents unknown fields in a message
 
 =head1 VERSION
 
-version 0.148
+version 0.149
 
 =head1 SYNOPSIS
 
@@ -69,7 +69,7 @@ use strict;
 require Protobuf;
 use warnings;
 
-our $VERSION = '0.148';
+our $VERSION = '0.149';
 
 
 sub get_data {

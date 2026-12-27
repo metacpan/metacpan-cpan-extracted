@@ -5,7 +5,7 @@ use strict;
 require Protobuf;
 use warnings;
 
-our $VERSION = '0.148';
+our $VERSION = '0.149';
 
 
 sub name {

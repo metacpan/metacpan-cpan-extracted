@@ -3,7 +3,7 @@ package Protobuf::Descriptor::Base::PurePerl;
 use strict;
 use warnings;
 
-our $VERSION = '0.148';
+our $VERSION = '0.149';
 
 sub new {
     my ($class, $data) = @_;

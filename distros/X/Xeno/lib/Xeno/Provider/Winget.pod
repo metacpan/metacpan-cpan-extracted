@@ -1,0 +1,53 @@
+=pod
+
+=encoding utf-8
+
+=head1 NAME
+
+Xeno::Provider::Winget - Windows Package Manager (winget) provider
+
+=head1 SYNOPSIS
+
+    use v5.40;
+    use Xeno::Provider::Winget;
+
+    my $wg = Xeno::Provider::Winget->new;
+    my $r  = $wg->install('Kitware.CMake');
+
+=head1 DESCRIPTION
+
+Adapter for Windows C<winget> (C<winget::>). Inherits C<info()>, C<install()>, and constructor parameters from
+L<Xeno::Provider::System>. Automatically adds C<--exact --id> when a package name contains a dot (like
+C<Kitware.CMake>), queries C<winget show --accept-source-agreements>, marks receipts as C<< kind => 'binary' >>, and
+installs silently with C<--accept-package-agreements --accept-source-agreements --silent> (adding C<--version> when
+your spec pins one).
+
+=head1 METHODS
+
+=head2 C<id()>
+
+Returns C<'winget'>. Takes no parameters.
+
+=head2 C<supported_oses()>
+
+Returns C<('windows')>. Takes no parameters.
+
+=head2 C<available()>
+
+Returns true if on C<windows> and C<winget> is found on C<PATH>. Takes no parameters.
+
+=head1 SEE ALSO
+
+L<Xeno::Provider::Scoop>, L<Xeno::Provider::System>, L<Xeno::Provider>
+
+=head1 AUTHOR
+
+Sanko Robinson - L<https://github.com/sanko>
+
+=head1 COPYRIGHT
+
+Copyright (C) 2026 by Sanko Robinson.
+
+This library is free software; you can redistribute it and/or modify it under the terms of the Artistic License 2.0.
+
+=cut

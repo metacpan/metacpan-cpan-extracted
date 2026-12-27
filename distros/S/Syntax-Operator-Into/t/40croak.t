@@ -12,8 +12,17 @@ BEGIN { plan skip_all => "No PL_infix_plugin" unless XS::Parse::Infix::HAVE_PL_I
    ok( !eval q{
          (3) into ($one + 2);
       }, 'Forbidden operator not allowed on into RHS' );
-   like( $@, qr/^Cannot use addition \(\+\) in the binding list for `into` operator at /,
+   like( $@, qr/^Expected ',' or '\)' in `into` binding list at /,
       'Failure message from disallowed operator' );
+}
+
+# two slurpies
+{
+   ok( !eval q{
+         () into ($x, @y, @z);
+      }, 'Two slurpies not allowed on into RHS' );
+   like( $@, qr/^At most one slurpy item is supported in an `into` list at /,
+      'Failure message from two slurpies' );
 }
 
 done_testing;

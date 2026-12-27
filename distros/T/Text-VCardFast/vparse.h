@@ -19,6 +19,10 @@ struct buf {
  * input could overflow the stack again */
 #define VPARSE_HARD_MAX_DEPTH 1000
 
+/* A name (of a property, group or parameter) longer than this is refused:
+ * names become Perl hash keys, whose lengths are 32 bit. */
+#define VPARSE_MAX_NAME 0x7fffffff
+
 enum parse_error {
 PE_OK = 0,
 PE_BACKQUOTE_EOF,
@@ -37,6 +41,7 @@ PE_QSTRING_EOL,
 PE_QSTRING_COMMA,
 PE_NESTING_TOO_DEEP,
 PE_BEGIN_GROUP,
+PE_NAME_TOO_LONG,
 PE_NOMEM
 };
 
@@ -94,17 +99,22 @@ struct vparse_card {
     struct vparse_card *next;
 };
 
+/* (size_t: an int can't hold a position past 2 GB of input) */
 struct vparse_errorpos {
-    int startpos;
-    int startline;
-    int startchar;
-    int errorpos;
-    int errorline;
-    int errorchar;
+    size_t startpos;
+    size_t startline;
+    size_t startchar;
+    size_t errorpos;
+    size_t errorline;
+    size_t errorchar;
 };
 
 extern int vparse_parse(struct vparse_state *state, int only_one);
 extern void vparse_free(struct vparse_state *state);
+/* Adds a copy of s to a multival or multiparam list, at *tailp; non-zero if
+ * out of memory.  The XS must not allocate these itself: on Windows XSUB.h
+ * makes its malloc Perl's own, and free() here would corrupt the heap. */
+extern int vparse_add_list(struct vparse_list ***tailp, const char *s);
 /* frees a multival or multiparam list (vparse_free frees the state's) */
 extern void vparse_free_list(struct vparse_list *list);
 extern void vparse_fillpos(struct vparse_state *state, struct vparse_errorpos *pos);

@@ -1,0 +1,55 @@
+#!/usr/bin/env perl
+#
+# xlate-forget: remove cache entries so that xlate translates them
+#               again without seeing the previous translation
+#
+#   xlate-forget [-n] PATTERN CACHE...
+#
+# Removes every entry whose source text matches the Perl regex PATTERN.
+# Run it after editing the source and before translating again, with a
+# pattern taken from the OLD text of the rewritten paragraph.  xlate
+# then finds no previous version of the paragraph, and translates it
+# with only the neighboring translations as reference.
+#
+# -n  show what would be removed, change nothing
+#
+use v5.14;
+use warnings;
+use JSON::PP;
+use Encode ();
+use Getopt::Long;
+
+Getopt::Long::Configure('bundling');
+GetOptions('n|dry-run' => \my $dryrun) and @ARGV >= 2
+    or die "usage: $0 [-n] PATTERN CACHE...\n";
+
+my $pattern = Encode::decode('UTF-8', shift);
+my $re = qr/$pattern/;
+my $json = JSON::PP->new->utf8->canonical->pretty;
+binmode STDERR, ':encoding(UTF-8)';
+
+my $total = 0;
+for my $file (@ARGV) {
+    my $data = do {
+        open my $fh, '<', $file or die "$file: $!\n";
+        local $/;
+        <$fh>;
+    };
+    my $list = $json->decode($data);
+    ref $list eq 'ARRAY' or die "$file: not a list-format xlate cache\n";
+    my(@keep, @gone);
+    for (@$list) {
+        if ($_->[0] =~ $re) {
+            push @gone, $_;
+        } else {
+            push @keep, $_;
+        }
+    }
+    printf STDERR "%s: %d entr%s\n", $file, scalar @gone, @gone == 1 ? 'y' : 'ies';
+    print STDERR "  - $_->[0]" for @gone;
+    $total += @gone;
+    next if $dryrun or not @gone;
+    open my $fh, '>', $file or die "$file: $!\n";
+    print $fh $json->encode(\@keep);
+}
+exit($total ? 0 : 1);

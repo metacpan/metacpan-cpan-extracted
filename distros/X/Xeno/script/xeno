@@ -1,0 +1,6 @@
+use v5.40;
+use FindBin    qw[$RealBin];
+use File::Spec ();
+use lib File::Spec->catdir( $RealBin, '..', 'lib' );
+use Xeno::CLI ();
+exit Xeno::CLI->new->run(@ARGV);

@@ -29,7 +29,7 @@ my @argv = @{$rec->{argv}};
 my $argv_str = join ' ', @argv;
 
 is($argv[0], '-m', 'first option is -m');
-is($argv[1], 'gpt-6-astra', 'model is gpt-6-astra');
+is($argv[1], 'gpt-6.3-astra', 'model is gpt-6.3-astra');
 like($argv_str, qr/-o reasoning_effort low/, 'reasoning_effort low');
 unlike($argv_str, qr/verbosity/, 'verbosity omitted for custom Responses models');
 like($argv_str, qr/--no-stream/, 'no-stream');
@@ -57,7 +57,7 @@ is($App::Greple::xlate::llm::gpt6::XLATE_CONTEXT, 1, 'context-aware engine');
 {
     local $ENV{LLM_STUB_MODE} = 'nomodel';
     eval { App::Greple::xlate::llm::gpt6::xlate("hello\n") };
-    like($@, qr/does not know model "gpt-6-astra"/, 'missing model diagnosed');
+    like($@, qr/does not know model "gpt-6\.3-astra"/, 'missing model diagnosed');
 }
 
 done_testing;

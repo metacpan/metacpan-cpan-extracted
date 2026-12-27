@@ -19,6 +19,8 @@ the optional Unix-ownership authentication handshake:
 - `POE::Component::Server::JSONUnix::BlockingClient` -- a simple
   blocking client for scripts and tools that do not use POE.
 
+Each has a `call_many` for asking a number of servers the one thing at once.
+
 # INSTALL
 
 ## Source

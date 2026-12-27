@@ -54,9 +54,9 @@ sub get_generated_c_files {
     return if $is_google3;
     
     my @files;
-    my $dir = File::Spec->catdir($project_root, 'upb', 'upb', 'reflection', 'stage0');
+    my $dir = File::Spec->catdir($project_root, 'upb', 'upb', 'reflection', 'cmake');
     if (!-d $dir) {
-        $dir = File::Spec->catdir($project_root, 'upb', 'reflection', 'stage0');
+        $dir = File::Spec->catdir($project_root, 'upb', 'reflection', 'cmake');
     }
     return unless -d $dir;
     find(sub {

@@ -228,6 +228,15 @@ subtest 'UTF-8 url_unescape' => sub {
     'right URL unescaped result';
 };
 
+subtest 'html_unescape (long names)' => sub {
+  my $long = 'a' x 100;
+  is html_unescape("&$long;"),                            "&$long;",    'nothing to unescape';
+  is html_unescape("&amp$long;"),                         "&$long;",    'right unescaped result';
+  is html_unescape('&CounterClockwiseContourIntegral;x'), "\x{2233}x",  'right unescaped result';
+  is html_attr_unescape("&amp$long;"),                    "&amp$long;", 'nothing to unescape';
+  is html_attr_unescape("&amp;$long"),                    "&$long",     'right unescaped result';
+};
+
 subtest 'html_unescape' => sub {
   is html_unescape('&#x3c;foo&#x3E;bar&lt;baz&gt;&#x0026;&#34;'), "<foo>bar<baz>&\"",   'right HTML unescaped result';
   is html_unescape('foo&lt;baz&gt;&#x26;&#34;&OElig;&Foo;'), "foo<baz>&\"\x{152}&Foo;", 'right HTML unescaped result';
@@ -551,6 +560,10 @@ subtest 'network_contains' => sub {
   ok network_contains('10.10.10.8/29',      '10.10.10.10'),     'v4 network contains addresss';
   ok network_contains('127.0.0.1',          '127.0.0.1'),       'v4 network contains addresss';
 
+  ok network_contains('10.0.0.0/8',  '::ffff:10.10.10.10'), 'v4 network contains v4-mapped v6 address';
+  ok network_contains('10.0.0.1',    '::FFFF:10.0.0.1'),    'v4 network contains v4-mapped v6 address';
+  ok !network_contains('10.0.0.0/8', '::ffff:11.10.10.10'), 'v4 network does not contain v4-mapped v6 address';
+
   ok !network_contains('0.0.0.0/32',     '0.0.0.1'),        'v4 network does not contain address';
   ok !network_contains('192.168.1.0/24', '192.168.0.1'),    'v4 network does not contain address';
   ok !network_contains('10.10.0.8/29',   '10.10.10.8'),     'v4 network does not contain address';
@@ -700,6 +713,13 @@ subtest 'encrypt_cookie/decrypt_cookie' => sub {
     my $encrypted = encrypt_cookie('test', 'foo', 'salt');
     isnt $encrypted,                              'test', 'encrypted';
     is decrypt_cookie($encrypted, 'foo', 'salt'), 'test', 'decrypted';
+  };
+
+  subtest 'Roundtrip with name' => sub {
+    my $encrypted = encrypt_cookie('test', 'foo', 'salt', 'bar');
+    is decrypt_cookie($encrypted, 'foo', 'salt', 'bar'), 'test', 'decrypted';
+    is decrypt_cookie($encrypted, 'foo', 'salt', 'baz'), undef,  'wrong name';
+    is decrypt_cookie($encrypted, 'foo', 'salt'), undef, 'no name';
   };
 
   is decrypt_cookie('test',                                               'foo', 'salt'), undef,  'not encrypted';

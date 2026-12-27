@@ -1,0 +1,597 @@
+=pod
+
+=encoding utf-8
+
+=head1 NAME
+
+Xeno::Receipt - Build metadata snapshot and compiler/linker/env projector
+
+=head1 SYNOPSIS
+
+    use v5.40;
+    use Xeno;
+
+    my $r = Xeno->resolve('zlib@^1.3');
+
+    say $r->version;
+    say $r->cflags_string;
+    say $r->libs_string;
+    say for $r->ffi_libs;
+
+    # Plug into ExtUtils::MakeMaker or Module::Build
+    my %mm_args = $r->xs_args;
+    my %mb_args = $r->mb_args;
+
+    # Build a child environment without clobbering %ENV
+    my $env = $r->build_env( \%ENV );
+
+    # Slice down to specific components or persist to JSON
+    my $subset = $r->for_components( 'net', 'core' );
+    $r->write_file('receipt.json');
+
+=head1 DESCRIPTION
+
+Whenever Xeno finishes building a package—or finds a matching one in your store or on the host OS—it hands you back
+a C<Xeno::Receipt>. It's a self-contained snapshot of everything a compiler, linker, FFI loader, or shell needs to know
+about that package: paths, flags, defines, frameworks, library stems, shared/static archive paths, components, and
+runtime environment variables.
+
+Receipts are immutable-friendly value objects: C<combine()> and C<for_components()> return fresh receipts instead of
+mutating the originals, and C<to_json()> / C<from_json()> round-trip cleanly with UTF-8 JSON.
+
+=head1 METHODS
+
+=head2 C<new( %params )>
+
+    my $r = Xeno::Receipt->new(
+        name         => 'zlib',
+        version      => '1.3.1',
+        kind         => 'library',
+        source       => 'sandbox',
+        provider     => 'xeno',
+        abi_key      => 'linux-x64-gnu-libstdcxx-shared',
+        prefix       => '/path/to/slot',
+        include_dirs => ['/path/to/slot/include'],
+        lib_dirs     => ['/path/to/slot/lib'],
+        libs         => ['z'],
+        shared_libs  => ['/path/to/slot/lib/libz.so.1.3.1'],
+    );
+
+Creates a new receipt and validates C<schema_version>, C<name>, C<kind>, C<source>, and container types. Incoming
+arrays, hashes, and component definitions are copied so external tweaks won't mutate the receipt.
+
+Expected parameters:
+
+=over
+
+=item C<name> - Required non-empty package name string.
+
+=item C<schema_version> - Optional positive integer schema version. Defaults to C<1>.
+
+=item C<version> - Optional version string (or C<undef>).
+
+=item C<description> - Optional short description string.
+
+=item C<homepage> - Optional project URL string.
+
+=item C<license> - Optional license identifier string (like C<'MIT'> or C<'Zlib'>).
+
+=item C<authors> - Optional arrayref of author strings. Defaults to C<[]>.
+
+=item C<metadata> - Optional hashref of provider-specific extra metadata. Defaults to C<{}>.
+
+=item C<kind> - Optional package kind string: C<'library'>, C<'header_only'>, C<'binary'>, C<'toolchain'>, or
+C<'meta'>. Defaults to C<'library'>.
+
+=item C<source> - Optional origin string: C<'sandbox'> (built/staged by Xeno) or C<'system'> (probed from the host).
+Defaults to C<'sandbox'>.
+
+=item C<provider> - Optional provider name string (lowercased on storage). Defaults to C<'xeno'>.
+
+=item C<abi_key> - Optional canonical ABI key string from L<Xeno::ABI/abi_key>.
+
+=item C<digest> - Optional SHA-256 content-addressed store digest string.
+
+=item C<xeno_hash> - Optional xenofile hash string used for lockfile verification.
+
+=item C<commit> - Optional git commit SHA string when built from a repository checkout.
+
+=item C<prefix> - Optional root install directory string.
+
+=item C<bin_dirs> - Optional arrayref of executable directory paths. Defaults to C<[]>.
+
+=item C<include_dirs> - Optional arrayref of header directory paths. Defaults to C<[]>.
+
+=item C<lib_dirs> - Optional arrayref of library search directory paths. Defaults to C<[]>.
+
+=item C<pkgconfig_dirs> - Optional arrayref of directories containing C<.pc> files. Defaults to C<[]>.
+
+=item C<cmake_prefix_dirs> - Optional arrayref of CMake config/prefix directories. Defaults to C<[]>.
+
+=item C<cflags> - Optional arrayref of extra compiler flag strings. Defaults to C<[]>.
+
+=item C<defines> - Optional arrayref of preprocessor macro strings (with or without leading C<-D>/C</D>). Defaults
+to C<[]>.
+
+=item C<ldflags> - Optional arrayref of extra linker flag strings. Defaults to C<[]>.
+
+=item C<frameworks> - Optional arrayref of Apple framework names (or raw flags starting with C<->). Defaults to C<[]>.
+
+=item C<libs> - Optional arrayref of library names/flags (e.g. C<'z'>, C<'-lz'>, or archive paths). Defaults to C<[]>.
+
+=item C<shared_libs> - Optional arrayref of concrete shared library file paths (C<.so>, C<.dylib>, C<.dll>). Defaults
+to C<[]>.
+
+=item C<static_libs> - Optional arrayref of concrete static archive file paths (C<.a>, C<.lib>). Defaults to C<[]>.
+
+=item C<options> - Optional hashref of resolved build options. Defaults to C<{}>.
+
+=item C<dependencies> - Optional arrayref of dependency digests or records. Defaults to C<[]>.
+
+=item C<env> - Optional hashref of runtime environment variables. Scalar values overwrite; arrayrefs are treated as
+path lists and prepended during C<build_env()>. Defaults to C<{}>.
+
+=item C<components> - Optional hashref mapping component names to metadata hashrefs (C<links>, C<defines>,
+C<include_dirs>, C<lib_dirs>, C<frameworks>, C<requires>). Defaults to C<{}>.
+
+=item C<active_components> - Optional arrayref recording which components have been selected. Defaults to C<[]>.
+
+=item C<link_groups> - Optional arrayref of circular link groups (each an arrayref of library names), emitted with
+C<-Wl,--start-group> / C<-Wl,--end-group> on non-Apple POSIX linkers. Defaults to C<[]>.
+
+=back
+
+=head2 Scalar Readers
+
+All of these are simple read-only accessors taking no parameters:
+
+=over
+
+=item C<schema_version()> - Integer schema version.
+
+=item C<name()> - Package name string.
+
+=item C<version()> - Version string or C<undef>.
+
+=item C<description()> - Description string or C<undef>.
+
+=item C<homepage()> - Homepage URL string or C<undef>.
+
+=item C<license()> - License string or C<undef>.
+
+=item C<kind()> - Package kind string.
+
+=item C<source()> - C<'sandbox'> or C<'system'>.
+
+=item C<provider()> - Lowercased provider ID.
+
+=item C<abi_key()> - ABI key string or C<undef>.
+
+=item C<digest()> - Store digest string or C<undef>.
+
+=item C<xeno_hash()> - Recipe hash string or C<undef>.
+
+=item C<commit()> - Git commit SHA or C<undef>.
+
+=item C<prefix()> - Install prefix path or C<undef>.
+
+=back
+
+=head2 List Accessors
+
+Each of these returns a plain list of items and takes no parameters:
+
+=over
+
+=item C<bin_dirs()> - Executable directories.
+
+=item C<include_dirs()> - Header directories.
+
+=item C<lib_dirs()> - Library search directories.
+
+=item C<pkgconfig_dirs()> - C<pkg-config> search directories.
+
+=item C<cmake_prefix_dirs()> - CMake config/prefix directories.
+
+=item C<cflags()> - Extra compiler flags.
+
+=item C<defines()> - Preprocessor definitions.
+
+=item C<ldflags()> - Extra linker flags.
+
+=item C<frameworks()> - Apple framework names/flags.
+
+=item C<libs()> - Library names or flags.
+
+=item C<shared_libs()> - Shared library file paths.
+
+=item C<static_libs()> - Static archive file paths.
+
+=item C<dependencies()> - Dependency entries.
+
+=item C<authors()> - Author strings.
+
+=item C<link_groups()> - Link group arrayrefs.
+
+=item C<active_components()> - Currently active component names.
+
+=back
+
+=head2 Hash Accessors
+
+These take no parameters and return copies so you can't accidentally mutate the receipt:
+
+=over
+
+=item C<options()> - Hashref copy of resolved options.
+
+=item C<env()> - Deep-copied hashref of runtime environment tweaks.
+
+=item C<metadata()> - Hashref copy of extra metadata.
+
+=item C<components()> - Flattened key/value hash of deep-copied component definitions.
+
+=back
+
+=head2 C<ffi_libs()>
+
+    my @paths = $r->ffi_libs;
+
+Convenience alias for C<shared_libs()>, handy for L<FFI::Platypus> or L<Affix>. Takes no parameters.
+
+=head2 C<primary_shared_lib()>
+
+    my $lib = $r->primary_shared_lib;
+
+Returns the first entry from C<shared_libs()>, or C<undef> if none were recorded. Takes no parameters.
+
+=head2 C<cflags_list( %opts )>
+
+    my @flags = $r->cflags_list;
+    my @msvc  = $r->cflags_list( msvc => true, external => true );
+
+Projects C<include_dirs>, C<defines>, and C<cflags> into a list of compiler flags.
+
+Expected parameters:
+
+=over
+
+=item C<msvc> - Optional boolean to emit MSVC-style flags (C</I>, C</external:I>, C</D>). Defaults to false.
+
+=item C<external> - Optional boolean to mark include directories as system/external headers (C<-isystem> or
+C</external:I>) so warnings inside dependencies don't spam your build. Defaults to false.
+
+=back
+
+=head2 C<cflags_string( %opts )>
+
+    my $str = $r->cflags_string( external => true );
+
+Joins C<cflags_list(%opts)> into a single string, quoting any flag containing spaces or double quotes.
+
+Expected parameters:
+
+=over
+
+=item C<%opts> - Optional flags forwarded straight to C<cflags_list()>.
+
+=back
+
+=head2 C<ldflags_list( %opts )>
+
+    my @flags = $r->ldflags_list;
+    my @stat  = $r->ldflags_list( static => true );
+
+Projects C<lib_dirs>, optional rpath flags, C<ldflags>, and (on Apple OSes when not using MSVC) C<-framework Name>
+pairs.
+
+Expected parameters:
+
+=over
+
+=item C<msvc> - Optional boolean switching C<-L> to C</LIBPATH:> and suppressing rpath/frameworks. Defaults to false.
+
+=item C<static> - Optional boolean; when true, rpath is turned off by default. Defaults to false.
+
+=item C<os> - Optional OS name string. If you leave it off, Xeno guesses from C<abi_key> and then falls back to
+C<$^O>.
+
+=item C<rpath> - Optional boolean controlling C<-Wl,-rpath,$dir>. Defaults to true for sandbox builds on non-MSVC,
+non-static, non-Windows targets.
+
+=back
+
+=head2 C<libs_list( %opts )>
+
+    my @libs = $r->libs_list;
+    my @stat = $r->libs_list( static => true );
+
+Projects library flags (C<-lfoo> or C<foo.lib>) and any C<link_groups>. When C<static> is true and C<static_libs> isn't
+empty, it emits the concrete archive paths and skips matching stems from C<libs> so you don't link the same library
+twice.
+
+Expected parameters:
+
+=over
+
+=item C<msvc> - Optional boolean to emit C<foo.lib> instead of C<-lfoo> (and skip GNU C<--start-group>). Defaults to
+false.
+
+=item C<static> - Optional boolean preferring concrete C<static_libs> archives. Defaults to false.
+
+=item C<os> - Optional OS name string used to decide whether to wrap C<link_groups> in GNU
+C<-Wl,--start-group> / C<-Wl,--end-group> (skipped on MSVC and Apple OSes).
+
+=back
+
+=head2 C<link_flags_list( %opts )>
+
+    my @all = $r->link_flags_list( static => true );
+
+Returns C<( $r->ldflags_list(%opts), $r->libs_list(%opts) )>.
+
+Expected parameters:
+
+=over
+
+=item C<%opts> - Optional flags forwarded to both C<ldflags_list()> and C<libs_list()>.
+
+=back
+
+=head2 C<libs_string( %opts )>
+
+    my $str = $r->libs_string;
+
+Joins C<link_flags_list(%opts)> into a single shell/MakeMaker-friendly string with necessary quoting.
+
+Expected parameters:
+
+=over
+
+=item C<%opts> - Optional flags forwarded to C<link_flags_list()>.
+
+=back
+
+=head2 C<xs_args( %opts )>
+
+    WriteMakefile(
+        NAME => 'My::XS',
+        $r->xs_args,
+    );
+
+    # Put -Wl,-rpath / -framework flags in dynamic_lib => { OTHERLDFLAGS => ... }
+    WriteMakefile(
+        NAME => 'My::XS',
+        $r->xs_args( otherldflags => true ),
+    );
+
+Returns L<ExtUtils::MakeMaker>-ready key/value pairs: C<INC> and C<LIBS> (as an arrayref containing C<libs_string> when
+non-empty).
+
+Expected parameters:
+
+=over
+
+=item C<otherldflags> - Optional boolean. When true, sets C<< rpath => false >> inside C<LIBS> and moves rpath,
+framework, and other non-C<-L> linker flags into C<< dynamic_lib => { OTHERLDFLAGS => ... } >>.
+
+=item C<%opts> - Optional projection flags forwarded to C<cflags_string()>, C<libs_string()>, and
+C<otherldflags_string()>.
+
+=back
+
+=head2 C<otherldflags_string( %opts )>
+
+    my $extra = $r->otherldflags_string;
+
+Extracts linker flags from C<ldflags_list(%opts)> excluding C<-L> / C</LIBPATH:> search paths (keeping C<-framework
+Name> pairs intact) and returns them as a quoted string.
+
+Expected parameters:
+
+=over
+
+=item C<%opts> - Optional flags forwarded to C<ldflags_list()>.
+
+=back
+
+=head2 C<mb_args( %opts )>
+
+    my $build = Module::Build->new(
+        module_name => 'My::XS',
+        $r->mb_args,
+    );
+
+Returns L<Module::Build>-ready key/value pairs: C<include_dirs>, C<extra_compiler_flags>, and C<extra_linker_flags>
+(all arrayrefs).
+
+Expected parameters:
+
+=over
+
+=item C<msvc> - Optional boolean controlling C</D> vs. C<-D> defines and linker syntax. Defaults to false.
+
+=item C<%opts> - Optional flags forwarded to C<link_flags_list()>.
+
+=back
+
+=head2 C<build_env( $base, %opts )>
+
+    my $merged = $r->build_env;
+    my $custom = $r->build_env( \%base_env, path_sep => ':' );
+
+Returns a fresh hashref merging this package's runtime environment on top of C<$base> (without mutating C<$base>).
+Automatically prepends:
+
+=over
+
+=item * C<PATH> with C<bin_dirs> (and C<lib_dirs> on Windows, Cygwin, and MSYS so DLLs are found)
+
+=item * C<DYLD_LIBRARY_PATH> on macOS (skipped on iOS/watchOS/tvOS), or C<LD_LIBRARY_PATH> on other non-Windows OSes
+
+=item * C<PKG_CONFIG_PATH> with C<pkgconfig_dirs>
+
+=item * C<CMAKE_PREFIX_PATH> with C<cmake_prefix_dirs>
+
+=item * Any custom entries in C<env> (arrayrefs prepend; scalars overwrite)
+
+=back
+
+Expected parameters:
+
+=over
+
+=item C<$base> - Optional baseline environment hashref. Defaults to C<\%ENV>.
+
+=item C<os> - Optional OS name string overriding C<$^O> when choosing DLL/loader variables.
+
+=item C<path_sep> - Optional path separator string (defaults to C<';'> on Windows, C<$Config{path_sep}> elsewhere).
+
+=back
+
+=head2 C<env_var( $k )>
+
+    my $val = $r->env_var('MY_DATA_DIR');
+
+Returns the value of a single custom variable from C<env> (copying arrayrefs), or C<undef> if it isn't defined.
+
+Expected parameters:
+
+=over
+
+=item C<$k> - Required environment variable name string.
+
+=back
+
+=head2 C<combine( @deps )>
+
+    my $closure = $app_receipt->combine( $zlib_receipt, $openssl_receipt );
+
+Merges this receipt with one or more transitive dependency receipts, keeping C<$self>'s identity, metadata, prefix, and
+options. Search directories, flags, defines, frameworks, and shared libs are deduplicated keeping the first occurrence;
+C<libs> and C<static_libs> keep the B<last> occurrence so dependent-first linker order stays intact. For C<env>,
+scalars on C<$self> override deps and arrayrefs are concatenated with C<$self> first.
+
+Expected parameters:
+
+=over
+
+=item C<@deps> - Zero or more L<Xeno::Receipt> objects to merge after C<$self> (dies if any item isn't a receipt).
+
+=back
+
+=head2 C<has_components()>
+
+    if ( $r->has_components ) { ... }
+
+Returns true if the receipt defines at least one named component. Takes no parameters.
+
+=head2 C<for_components( @names )>
+
+    my $sliced = $r->for_components( 'ssl', 'crypto' );
+
+Projects the receipt down to a subset of its declared components. Walks each component's C<requires> list topologically
+so dependents come before what they depend on in linker order, merges their C<defines> and C<frameworks> with the
+receipt's existing ones, and replaces C<include_dirs>, C<lib_dirs>, and C<libs> with the selected components' entries
+(falling back to the full receipt's list when a section is empty). Returns C<$self> unchanged if you don't pass any
+names or the receipt has no components.
+
+Expected parameters:
+
+=over
+
+=item C<@names> - Component name strings to select (dies if a requested name isn't defined on the receipt).
+
+=back
+
+=head2 C<to_hash()>
+
+    my $href = $r->to_hash;
+
+Exports the full receipt as a plain, JSON-ready hashref with deep-copied arrays/hashes. Takes no parameters.
+
+=head2 C<to_json( %opts )>
+
+    my $json = $r->to_json( pretty => true );
+
+Encodes C<to_hash()> as UTF-8 JSON bytes.
+
+Expected parameters:
+
+=over
+
+=item C<pretty> - Optional boolean to pretty-print with indentation. Defaults to false.
+
+=back
+
+=head2 C<from_hash( $hash )>
+
+    my $r = Xeno::Receipt->from_hash($href);
+
+Class method constructing a receipt from a hashref (simply validates it's a hashref and passes it to C<new()>).
+
+Expected parameters:
+
+=over
+
+=item C<$hash> - Required hashref of receipt fields.
+
+=back
+
+=head2 C<from_json( $json_bytes )>
+
+    my $r = Xeno::Receipt->from_json($bytes);
+
+Class method decoding UTF-8 JSON bytes into a C<Xeno::Receipt>.
+
+Expected parameters:
+
+=over
+
+=item C<$json_bytes> - Required UTF-8 JSON string/bytes.
+
+=back
+
+=head2 C<write_file( $path )>
+
+    $r->write_file('xeno-receipt.json');
+
+Writes the receipt to C<$path> as pretty-printed UTF-8 JSON.
+
+Expected parameters:
+
+=over
+
+=item C<$path> - Required destination file path string.
+
+=back
+
+=head2 C<read_file( $path )>
+
+    my $r = Xeno::Receipt->read_file('xeno-receipt.json');
+
+Class method that reads a JSON receipt file from disk and returns a C<Xeno::Receipt>.
+
+Expected parameters:
+
+=over
+
+=item C<$path> - Required path string to an existing receipt JSON file.
+
+=back
+
+=head1 SEE ALSO
+
+L<Xeno>, L<Xeno::Store>, L<Xeno::Build>, L<Xeno::Probe>, L<Xeno::Alien>, L<Dist::Build::Xeno>
+
+=head1 AUTHOR
+
+Sanko Robinson - L<https://github.com/sanko>
+
+=head1 COPYRIGHT
+
+Copyright (C) 2026 by Sanko Robinson.
+
+This library is free software; you can redistribute it and/or modify it under the terms of the Artistic License 2.0.
+
+=cut

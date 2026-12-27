@@ -43,7 +43,7 @@ It is told a hash of...
 
     - condition :: The expression, a string.
 
-    - selections :: A hash of selection name to a list as C<gate> takes. A
+    - selections :: A hash of selection name to a list as `gate` takes. A
           name is a plain identifier, and none of the words a expression
           reads as its own.
 

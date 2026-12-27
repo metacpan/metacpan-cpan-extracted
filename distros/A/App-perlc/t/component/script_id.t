@@ -94,15 +94,15 @@ subtest '--script-id wins over the branch' => sub {
     my $repo = make_git_repo( { 'lib/Foo.pm' => "package Foo;\n1;\n" } );
     git_in( $repo, qw(checkout -q -b feature) );
 
-    is( script_id( $repo, qw(--script-id mine) ), 'mine', 'the given id' );
+    is( script_id( $repo, script_id => 'mine' ), 'mine', 'the given id' );
 };
 
-# Generated script's id for $repo, run with @argv
+# Generated script's id for $repo, given %options, by field name
 sub script_id {
-    my ( $repo, @argv ) = @_;
+    my ( $repo, %options ) = @_;
 
-    my $perlc = new_perlc( $repo->child('lib'), @argv );
-    $perlc->cli_final( App::perlc::CLI->new_from_argv( argv => \@argv ) );
+    my $perlc = new_perlc( $repo->child('lib') );
+    $perlc->cli_final( App::perlc::CLI->new(%options) );
 
     return $perlc->determine_script_id;
 }

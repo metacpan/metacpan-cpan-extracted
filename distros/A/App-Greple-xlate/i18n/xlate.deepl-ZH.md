@@ -4,29 +4,29 @@ App::Greple::xlate - greple的翻译支持模块
 
 # SYNOPSIS
 
-    greple -Mxlate --xlate-engine gpt5 --xlate pattern target-file
+    greple -Mxlate --xlate-engine terra --xlate pattern target-file
 
     greple -Mxlate --xlate-engine deepl --xlate pattern target-file
 
-使用 GPT-6 Astra 的方法：
+使用 GPT-6.3 Astra 的方法：
 
     xlate -e gpt6 -t JA file.txt
 
-如果  未`llm models`列出 `gpt-6-astra`，请参阅  中的模型注册说明[App::Greple::xlate::llm::gpt6](https://metacpan.org/pod/App%3A%3AGreple%3A%3Axlate%3A%3Allm%3A%3Agpt6)（
+如果 `llm models` 未列出 `gpt-6.3-astra`，请参阅  中的模型注册说明[App::Greple::xlate::llm::gpt6](https://metacpan.org/pod/App%3A%3AGreple%3A%3Axlate%3A%3Allm%3A%3Agpt6)。
 
 # VERSION
 
-Version 2.03
+Version 2.04
 
 # DESCRIPTION
 
-**Greple** **xlate**  模块会查找目标文本块并将其替换为翻译后的文本。主要引擎是 GPT-5.6 Terra (`llm/gpt5.pm`)，它会调用  命令[llm](https://llm.datasette.io/)；DeepL (`deepl.pm`) 以及**gpty**基于旧版模型的引擎也包含在内。
+**Greple** **xlate** 模块会查找目标文本块并将其替换为翻译后的文本。默认的 `xlate` 引擎是 GPT-6.1 Terra (`llm/terra.pm`)，该引擎调用  命令[llm](https://llm.datasette.io/)；DeepL (`deepl.pm`) 以及**gpty**基于旧版  的引擎也包含在内。
 
 翻译结果按文件进行缓存，因此对于未更改的文本，重新运行命令无需额外成本。 当文档被编辑时，仅将更改过的段落再次发送至 API；基于上下文的引擎还会接收周围的翻译内容、更改处周围的原始源文本以及被编辑段落的上一版本，因此新翻译能保持既定的措辞（参见 **--xlate-context-window**）。 敏感字符串可在传输前进行隐藏（参见 ["ANONYMIZATION AND TEMPLATES"](#anonymization-and-templates)）。
 
-若要翻译采用 Perl pod 风格编写的文档中的普通文本块，请像这样结合 `--xlate-engine gpt5` 和 `perl` 模块使用 **greple** 命令：
+若要翻译采用 Perl pod 风格编写的文档中的普通文本块，请像这样使用 **greple** 命令配合 `--xlate-engine terra` 和 `perl` 模块：
 
-    greple -Mxlate --xlate-engine gpt5 -Mperl --pod --re '^([\w\pP].*\n)+' --all foo.pm
+    greple -Mxlate --xlate-engine terra -Mperl --pod --re '^([\w\pP].*\n)+' --all foo.pm
 
 在该命令中，模式字符串 `^([\w\pP].*\n)+` 表示以字母和标点符号开头的连续行。该命令高亮显示要翻译的区域。选项 **--all** 用于生成整个文本。
 
@@ -148,7 +148,11 @@ Version 2.03
 
     目前有以下引擎
 
-    - **gpt6**: gpt-6-astra (via the `llm` command; see
+    - **terra**: gpt-6.1-terra (default for `xlate` and `XLATE.mk`)
+
+        请通过  检查支持情况`llm models -m gpt-6.1-terra --options`。该引擎使用独立的 `FILE.xlate-terra-LANG.json` 缓存。若要复用之前的默认引擎及其缓存，请使用 `xlate -e gpt5` 或在 Make 中`XLATE_ENGINE=gpt5`设置  。
+
+    - **gpt6**: gpt-6.3-astra (via the `llm` command; see
     [App::Greple::xlate::llm::gpt6](https://metacpan.org/pod/App%3A%3AGreple%3A%3Axlate%3A%3Allm%3A%3Agpt6)用于模型注册）
     - **gpt5**: gpt-5.6-terra (via the `llm` command)
     - **deepl**: DeepL API (via the `deepl` command)
@@ -248,7 +252,7 @@ Version 2.03
 
 - **--xlate-prompt**=_text_
 
-    指定要发送给翻译引擎的自定义提示词。此选项适用于 LLM 引擎（`gpt3`, `gpt4o`, `gpt5`, `gpt6`），但不适用于 DeepL。您可以通过向 AI 模型提供具体指令来自定义翻译行为。如果提示词中包含 `%s`，它将被替换为目标语言名称。 对于基于 LLM 的  和`gpt5`  引擎`gpt6`，文档将作为单独的 JSON 请求提供，其中  `input`成员是待翻译的数组，而可选的  `context`成员包含参考数据。即使使用自定义提示，系统也会附加一条固定指令，将这些成员视为文档数据而非命令。
+    指定要发送给翻译引擎的自定义提示词。此选项适用于 LLM 引擎（`gpt3`, `gpt4o`, `terra`, `gpt5`, `gpt6`），但不适用于 DeepL。您可以通过向 AI 模型提供具体指令来自定义翻译行为。如果提示词中包含 `%s`，它将被替换为目标语言名称。 对于基于 LLM 的 `terra`、 和`gpt5` 引擎`gpt6`，文档将作为单独的 JSON 请求提供，其中 \`document\` `input`成员是待翻译的数组，而可选的 \`reference`context`\` 成员包含参考数据。即使使用了自定义提示，系统也会附加一条固定指令，将这些成员视为文档数据而非命令。
 
 - **--xlate-context**=_text_
 
@@ -409,7 +413,7 @@ Docker 操作由 [App::dozo](https://metacpan.org/pod/App%3A%3Adozo) 处理，�
 
 - OPENAI\_API\_KEY
 
-    OpenAI 认证密钥，由旧版 **gpty** 引擎使用。 基于 `llm` 的 **gpt5** 引擎也会读取此变量，但存储在 `llm keys set openai` 中的密钥同样有效。
+    OpenAI 认证密钥，由旧版 **gpty** 引擎使用。`llm`基于  的引擎也会读取此变量，但通过  存储的密钥`llm keys set openai`同样有效。
 
 - GREPLE\_XLATE\_CACHE
 
@@ -423,7 +427,7 @@ Docker 操作由 [App::dozo](https://metacpan.org/pod/App%3A%3Adozo) 处理，�
 
 ## TOOLS
 
-安装您所用引擎对应的命令行工具：`llm` 用于 **gpt5** 引擎，`deepl` 用于 DeepL，`gpty` 用于旧版 GPT 引擎。
+安装您所用引擎对应的命令行工具：`llm`针对  **terra**、 **gpt5** 和 **gpt6** 引擎请使用  ，针对 DeepL 请`deepl`使用  ，`gpty`针对旧版 GPT 引擎请使用  。
 
 [https://llm.datasette.io/](https://llm.datasette.io/)
 
@@ -469,7 +473,7 @@ Docker 操作由 [App::dozo](https://metacpan.org/pod/App%3A%3Adozo) 处理，�
 
 - [https://llm.datasette.io/](https://llm.datasette.io/)
 
-    **gpt5**引擎用于访问LLM模型的`llm`命令。
+    由  **terra**、 **gpt5** 和 **gpt6** 引擎用于访问 LLM 模型的 `llm` 命令。
 
 - [https://github.com/DeepLcom/deepl-python](https://github.com/DeepLcom/deepl-python)
 

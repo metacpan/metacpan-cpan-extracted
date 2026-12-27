@@ -37,6 +37,9 @@ t/19-address-text.t
 t/20-base-url.t
 t/21-not-an-address.t
 t/22-shared-answers.t
+t/23-served-null.t
+t/24-printed.t
+t/25-proxy.t
 t/lib/VPNDetectionTest.pm
 t/lib/VPNDetectionTest/Origin.pm
 testdata/testdata.json

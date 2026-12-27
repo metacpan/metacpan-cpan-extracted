@@ -35,7 +35,7 @@ does not parse fails closed.
 A entry is told...
 
     - is / isnot :: Exactly one. The name of a time window, or a array of
-          them, out of the C<active_time> of the context.
+          them, out of the `active_time` of the context.
 
     - vars :: Optional. The found var or vars holding the times to check.
           With out it the time of the line is checked.

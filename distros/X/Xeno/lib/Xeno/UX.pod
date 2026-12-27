@@ -1,0 +1,204 @@
+=pod
+
+=encoding utf-8
+
+=head1 NAME
+
+Xeno::UX - Terminal colors, accessible ASCII fallbacks, interactive prompts, dep-tree viewer, and task monitor
+
+=head1 SYNOPSIS
+
+    use v5.40;
+    use Xeno::UX;
+
+    my $ux = Xeno::UX->new;
+
+    if ( $ux->ask_bool( 'Continue with install?', true ) ) {
+        $ux->task_reset;
+        $ux->task_add( 'zlib', 'zlib@1.3.1' );
+        $ux->task_update( 'zlib', 'run', '[building]' );
+        $ux->task_log('running cmake configure...');
+        $ux->task_render;
+        $ux->task_update( 'zlib', 'pass', 'done' );
+        $ux->task_render;
+        $ux->task_finish;
+    }
+
+=head1 DESCRIPTION
+
+C<Xeno::UX> powers the C<xeno> CLI's terminal experience with zero hard dependencies. It handles:
+
+=over
+
+=item * Automatic color/Unicode detection (respecting C<NO_COLOR>, C<FORCE_COLOR>, C<CLICOLOR_FORCE>, C<TERM=dumb>,
+C<XENO_ASCII>, UTF-8 locales, and Windows virtual terminal support)
+
+=item * Raw keyboard mode via POSIX C<termios> on Unix and optional L<Affix> or L<Win32::API> on Windows—gracefully
+falling back to plain-text cooked prompts when raw mode, a TTY, or CI isn't available
+
+=item * Signal-safe terminal restoration (C<INT>, C<TERM>, C<HUP>, and C<DESTROY>)
+
+=item * Interactive C<ask_bool>, C<ask_string>, C<select>, feature C<toggle_tree>, collapsible C<show_deps> plan
+viewer, and an animated live task monitor
+
+=back
+
+=head1 METHODS
+
+=head2 C<new( %params )>
+
+    my $ux = Xeno::UX->new(
+        in            => \*STDIN,
+        out           => \*STDOUT,
+        err           => \*STDERR,
+        no_color      => false,
+        ascii_mode    => false,
+        task_max_logs => 6
+    );
+
+Creates a new terminal UI helper and initializes the console backend, color/ASCII flags, UTF-8 layers on TTYs, and
+autoflushing on C<out> and C<err>.
+
+Expected parameters:
+
+=over
+
+=item C<ffi_backend> - Optional Windows console backend selector: C<undef> (auto-tries C<affix> then C<win32_api>),
+C<'affix'>, C<'win32_api'>, or C<'none'>.
+
+=item C<in> - Optional input filehandle. Defaults to C<\*STDIN>.
+
+=item C<out> - Optional output filehandle. Defaults to C<\*STDOUT>.
+
+=item C<err> - Optional error filehandle. Defaults to C<\*STDERR>.
+
+=item C<no_color> - Optional boolean disabling ANSI color escapes. Auto-detected from environment and Windows VT
+support if omitted.
+
+=item C<ascii_mode> - Optional boolean switching box-drawing/spinner glyphs to plain ASCII. Auto-detected from
+C<$ENV{XENO_ASCII}>, Windows VT, or UTF-8 locale if omitted.
+
+=item C<spinner_frames> - Optional arrayref of spinner frame strings. Defaults to Braille dots (or ASCII frames when
+C<ascii_mode> is true).
+
+=item C<task_max_logs> - Optional integer maximum number of rolling log lines displayed beneath the live task
+monitor. Defaults to C<4>.
+
+=back
+
+=head2 Readers
+
+Taking no parameters: C<win32_backend()> (C<'affix'>, C<'win32_api'>, or C<'none'>), C<no_color()>, C<ascii_mode()>,
+and C<spinner_frames()>.
+
+=head2 Color & Styling Helpers
+
+Wrap string C<$s> (required) in ANSI escape sequences—or return C<$s> unchanged when C<no_color> is true:
+C<bold($s)>, C<dim($s)>, C<rev($s)>, C<red($s)>, C<green($s)>, C<yellow($s)>, C<magenta($s)>, C<cyan($s)>, and
+C<gray($s)>.
+
+=head2 Terminal State & Low-Level Control
+
+All take no parameters unless noted:
+
+=over
+
+=item C<is_ci()> - True when C<CI> or C<CONTINUOUS_INTEGRATION> is set in C<%ENV>.
+
+=item C<is_tty()> - True when C<in> and C<out> are TTYs and not in CI.
+
+=item C<supports_raw()> - True when raw keyboard input is supported on this platform/backend.
+
+=item C<is_interactive()> - True when C<is_tty()>, C<supports_raw()>, and C<$ENV{XENO_NONINTERACTIVE}> isn't set.
+
+=item C<get_size()> - Returns C<($rows, $cols)> (via C<stty size> on Unix, C<LINES>/C<COLUMNS> env overrides, or
+C<(24, 80)> fallback).
+
+=item C<show_cursor()>, C<hide_cursor()>, C<enter_alt_screen()>, C<leave_alt_screen()> - Cursor and alternate-screen
+helpers (no-ops when non-interactive).
+
+=item C<enable_raw()>, C<restore()>, C<cleanup_process()> - Switch into/out of raw mode with signal-handler
+bookkeeping and Windows codepage restoration.
+
+=item C<read_key( $timeout )> - Reads a single keystroke (returning tokens like C<'UP'>, C<'DOWN'>, C<'LEFT'>,
+C<'RIGHT'>, C<'ENTER'>, C<'BACKSPACE'>, C<'TAB'>, C<'SPACE'>, C<'ESC'>, C<'CTRL_C'>, or decoded UTF-8 characters).
+C<$timeout> is optional seconds passed to C<select()>.
+
+=item C<sym( $name )> - Returns the Unicode or ASCII glyph for C<$name> (required string such as C<'branch_item'>,
+C<'branch_last'>, C<'pass_icon'>, C<'fail_icon'>, C<'wait_icon'>, C<'rule_char'>, C<'scroll_up'>, C<'scroll_down'>).
+
+=back
+
+=head2 Interactive Prompts & Viewers
+
+=over
+
+=item C<ask_bool( $prompt, $default )>
+
+Prompts for yes/no (falling back to cooked input without raw mode, or returning C<$default> when not a TTY). C<$prompt>
+is required; C<$default> is optional and defaults to C<true>.
+
+=item C<ask_string( $prompt, $default )>
+
+Prompts for a line of text with basic left/right/backspace editing (or cooked input / returning C<$default>).
+C<$prompt> is required; C<$default> is optional and defaults to C<''>.
+
+=item C<select( $title, @options )>
+
+Arrow-key menu (or numbered cooked menu) returning the chosen entry from C<@options> (or C<undef> if empty, or
+C<$options[0]> when non-TTY). C<$title> is required.
+
+=item C<toggle_tree( $title, $input_items )>
+
+Interactive checkbox tree for package features with dependency disabling (C<depends_on>). Accepts either nested
+C<children> arrays or flat items linked via C<depends_on>. Returns a hashref mapping each item C<id> to its active
+boolean value. Both C<$title> and C<$input_items> (arrayref) are required.
+
+=item C<show_deps( $root, $use_alt )>
+
+Scrollable, collapsible dependency-plan viewer matching L<Xeno::Resolver/plan_to_tree>. Returns C<1> to proceed or C<0>
+if aborted (always returns C<1> when not a TTY). C<$root> is required; C<$use_alt> is optional (default C<0>) to render
+in the alternate screen buffer.
+
+=back
+
+=head2 Live Task Monitor
+
+=over
+
+=item C<task_reset()> - Clears queued tasks, log lines, spinner index, and rendered line count. Takes no parameters.
+
+=item C<task_add( $id, $label )> - Appends a pending task (both parameters required).
+
+=item C<task_update( $id, $status, $detail )> - Updates a task's status (C<'wait'>, C<'run'>, C<'pass'>, or
+C<'fail'>) and optional C<$detail> string (default C<''>). Prints single-line progress immediately when
+non-interactive.
+
+=item C<task_log( $msg )> - Pushes a log line (required string) into the rolling buffer (or prints it right away
+when non-interactive).
+
+=item C<task_render()> - Redraws the live spinner task monitor in place (no-op when non-interactive). Takes no
+parameters.
+
+=item C<task_finish()> - Leaves the monitor visible on screen and resets its redraw cursor. Takes no parameters.
+
+=item C<task_pause()> - Temporarily erases the monitor output so interactive prompts can print cleanly. Takes no
+parameters.
+
+=back
+
+=head1 SEE ALSO
+
+L<Xeno::CLI>, L<Xeno::Build>, L<Xeno::Resolver>
+
+=head1 AUTHOR
+
+Sanko Robinson - L<https://github.com/sanko>
+
+=head1 COPYRIGHT
+
+Copyright (C) 2026 by Sanko Robinson.
+
+This library is free software; you can redistribute it and/or modify it under the terms of the Artistic License 2.0.
+
+=cut

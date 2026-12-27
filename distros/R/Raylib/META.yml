@@ -1,0 +1,88 @@
+---
+X_No_Archive: Yes
+abstract: 'Perl wrapper for raylib 6.x via Affix'
+author:
+  - 'Sanko Robinson'
+build_requires:
+  Affix: v1.4.3
+  IPC::Cmd: '0'
+  TAP::Harness::Env: '0'
+  Test2::Plugin::UTF8: '0'
+  Test2::Tools::Compare: '0'
+  Test2::V0: '0'
+  Xeno: v0.0.1
+configure_requires:
+  Dist::Build: '0.028'
+  Dist::Build::Xeno: '0'
+  Xeno: '0'
+  perl: v5.40.0
+dynamic_config: 0
+generated_by: 'App::mii v1.0.0, CPAN::Meta::Converter version 2.150015'
+keywords:
+  - ffi
+  - raylib
+  - raygui
+  - library
+  - wrapper
+  - sdl3
+  - gamedev
+license: artistic_2
+meta-spec:
+  url: http://module-build.sourceforge.net/META-spec-v1.4.html
+  version: '1.4'
+name: Raylib
+no_index:
+  directory:
+    - t
+    - xt
+    - share
+    - eg
+optional_features:
+  DD:
+    description: 'Dump structures'
+    requires:
+      Data::Printer: '0'
+provides:
+  Raylib:
+    file: lib/Raylib.pm
+    version: v0.0.1
+recommends:
+  Parataxis: '0'
+requires:
+  Affix: '0'
+  Carp: '0'
+  Data::Dump: '0'
+  Xeno: '0'
+  perl: v5.40.0
+resources:
+  bugtracker: https://github.com/FakeGamerPerl/Raylib.pm/issues
+  homepage: https://github.com/FakeGamerPerl/Raylib.pm
+  license: http://www.perlfoundation.org/artistic_license_2_0
+  repository: git://github.com/FakeGamerPerl/Raylib.pm.git
+version: v0.0.1
+x_help_wanted:
+  - Tester
+  - Documenter
+x_ignore:
+  - .tidyallrc
+  - .gitignore
+  - .clang-format
+  - .github/**
+  - eg/dev.pl
+  - eg/audio/**
+  - eg/core/**
+  - eg/demos/**
+  - eg/textures/**
+  - eg/text/**
+  - eg/shaders/**
+  - eg/shapes/**
+  - eg/others/**
+  - eg/models/**
+x_plugins:
+  - GitHubActions
+x_serialization_backend: 'CPAN::Meta::YAML version 0.020'
+x_static_install: 0
+x_xeno:
+  requires:
+    - raylib[+shared]
+  schema_version: 1

@@ -27,11 +27,11 @@ Log::Parser - Parses lines from syslog, the systemd journal, web servers, and JS
 
 =head1 VERSION
 
-Version 0.0.1
+Version 0.0.2
 
 =cut
 
-our $VERSION = '0.0.1';
+our $VERSION = '0.0.2';
 
 =head1 SYNOPSIS
 
@@ -56,32 +56,32 @@ The known parsers are as below.
 
     - syslog :: RFC 3164, RFC 5424, or syslog-ng JSON output, sniffed per
           line. The right pick when a log's format is unknown or mixed.
-          See L<Log::Parser::Syslog>.
+          See Log::Parser::Syslog.
 
-    - bsd_syslog :: RFC 3164 syslog. See L<Log::Parser::BSDSyslog>.
+    - bsd_syslog :: RFC 3164 syslog. See Log::Parser::BSDSyslog.
 
-    - ietf_syslog :: RFC 5424 syslog. See L<Log::Parser::IETFSyslog>.
+    - ietf_syslog :: RFC 5424 syslog. See Log::Parser::IETFSyslog.
 
     - json_syslog :: The JSON output of syslog-ng, one object per line.
-          See L<Log::Parser::JSONSyslog>.
+          See Log::Parser::JSONSyslog.
 
     - journal :: The JSON export of the systemd journal, mapped onto the
-          syslog shape. See L<Log::Parser::Journal>.
+          syslog shape. See Log::Parser::Journal.
 
     - http_access :: HTTP access logs, both the common and combined
-          formats. See L<Log::Parser::HTTPAccess>.
+          formats. See Log::Parser::HTTPAccess.
 
     - apache_error :: Apache error logs, both the 2.2 and 2.4 shapes.
-          See L<Log::Parser::ApacheError>.
+          See Log::Parser::ApacheError.
 
-    - nginx_error :: nginx error logs. See L<Log::Parser::NginxError>.
+    - nginx_error :: nginx error logs. See Log::Parser::NginxError.
 
     - json :: Generic JSON application logs, whatever the schema, one
           object per line flattened into dotted field paths. See
-          L<Log::Parser::JSON>.
+          Log::Parser::JSON.
 
     - raw :: The no-op escape hatch... the whole line becomes the message.
-          See L<Log::Parser::Raw>.
+          See Log::Parser::Raw.
 
 Each of the syslog parsers, journal included, takes a line and hands back
 either undef, for a line it can not make sense of, or a hash with the keys

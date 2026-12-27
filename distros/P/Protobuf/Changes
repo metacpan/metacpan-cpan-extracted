@@ -1,5 +1,14 @@
 Revision history for Protobuf
 
+0.149  2026-12-25
+    - Add Protobuf Edition 2026 support (bump maximum_edition to 1002 in protoc-gen-perl-pb).
+    - Switch vendored upb reflection and plugin compilation from stage0 stubs to full cmake minitables.
+    - Require pkg-config --atleast-version=36.0 upb before preferring system libupb over vendored upb v36.2.
+    - Add Edition 2026 codegen and round-trip tests to t/98-protoc-plugin.t.
+    - Use vendored upb by default on macOS, where Homebrew's libupb lacks symbols we need (override with PROTOBUF_USE_SYSTEM_UPB=1).
+    - Fix 0xC0000005 crash when loading the plugin and library built with MinGW on Windows.
+    - Fall back to pre-built t/fixtures/*.bin descriptors when protoc is absent.
+
 0.148  2026-12-23
     - Fix Strawberry Perl MSWin32 build (<inttypes.h>, dTHX for PERL_IMPLICIT_SYS, perl.h include order).
     - Fail early in Makefile.PL when protoc is missing (override with PROTOBUF_NO_PROTOC=1).

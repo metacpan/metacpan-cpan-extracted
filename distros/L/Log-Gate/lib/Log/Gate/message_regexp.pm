@@ -53,7 +53,7 @@ to the context a C<capture_regexp> gate of the rule keeps...
 
     - key :: The capture the offense is keyed by, or a array of them to join
           into one key. On a syslog rule a component may be one of the
-          reserved C<syslog.daemon>, C<syslog.host>, and C<syslog.pid>.
+          reserved `syslog.daemon`, `syslog.host`, and `syslog.pid`.
 
     - defer :: Optional. How many seconds a offense whose key has no context
           waits for a capture line to bring it.

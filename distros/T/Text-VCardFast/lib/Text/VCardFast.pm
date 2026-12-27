@@ -30,7 +30,7 @@ our @EXPORT = qw(
 	hash2vcard
 );
 
-our $VERSION = '0.15';
+our $VERSION = '0.16';
 
 require XSLoader;
 XSLoader::load('Text::VCardFast', $VERSION);
@@ -177,8 +177,8 @@ sub _pp_parse {
     }
 
     if ($Name eq 'begin' or $Name eq 'end') {
-      die "Params on BEGIN field: $line\n" if $Prop->{params} or $Prop->{values};
-      die "Group on BEGIN or END field: $line\n" if exists $Prop->{group};
+      _pp_die('Params on BEGIN field', $line) if $Prop->{params} or $Prop->{values};
+      _pp_die('Group on BEGIN or END field', $line) if exists $Prop->{group};
       if ($Name eq 'begin') {
         die "Components nested too deep (more than $MaxDepth)\n"
           if @Path >= $MaxDepth;
@@ -188,7 +188,7 @@ sub _pp_parse {
         $Current = $Card;
       }
       else {
-        die "Closed a different card name than opened: $line\n"
+        _pp_die('Closed a different card name than opened', $line)
           unless @Path and _lc($Prop->{value}) eq $Current->{type};
         $Current = pop @Path;
         return $Top if $args->{only_one} and not @Path;
@@ -205,10 +205,17 @@ sub _pp_parse {
   return $Top;
 }
 
+# quotes at most the first 120 characters of the line
+sub _pp_die {
+  my ($reason, $line) = @_;
+  $line = substr($line, 0, 120) . '...' if length $line > 120;
+  die "$reason: $line\n";
+}
+
 # one escaped character, after a backslash
 sub _pp_unescape {
   my ($c, $line) = @_;
-  die "EOF after backslash: $line\n" if $c eq '';
+  _pp_die('EOF after backslash', $line) if $c eq '';
   return ($c eq 'n' or $c eq 'N') ? "\n" : $c;
 }
 
@@ -225,11 +232,11 @@ sub _pp_property {
 
   # 5.8.2 - '[group "."] name *(";" param) ":" value'
   $line =~ /\G([^;:]*)([;:])/gc
-    or die "End of line while parsing entry name: $line\n";
+    or _pp_die('End of line while parsing entry name', $line);
   my ($Key, $Sep) = ($1, $2);
   if ($Key =~ /^([^.]*)\.(.*)$/s) {
     my ($Group, $Rest) = ($1, $2);
-    die "Multiple group levels in property name: $line\n" if $Rest =~ /\./;
+    _pp_die('Multiple group levels in property name', $line) if $Rest =~ /\./;
     $Prop{group} = _lc($Group);
     $Key = $Rest;
   }
@@ -240,7 +247,7 @@ sub _pp_property {
     PARAM: while (1) {
       $line =~ /\G([^=;:]*)([=;:]?)/gc;
       my ($PKey, $PSep) = ($1, $2);
-      die "End of line while parsing parameter key: $line\n" if $PSep eq '';
+      _pp_die('End of line while parsing parameter key', $line) if $PSep eq '';
       my ($PName, $PValue, $HasEq);
       if ($PSep eq '=') {
         $PName = _lc($PKey);
@@ -276,7 +283,7 @@ sub _pp_property {
               ($Buf, $PValue) = ('', undef);
             }
             elsif ($Multi ? $line =~ /\G([^"\\^,]+)/gc : $line =~ /\G([^"\\^]+)/gc) { $Buf .= $1 }
-            else { die "End of line while parsing quoted value: $line\n" }
+            else { _pp_die('End of line while parsing quoted value', $line) }
           }
         }
         elsif ($line =~ /\G([:;])/gc) {
@@ -293,7 +300,7 @@ sub _pp_property {
           $Buf .= $1;
         }
         else {
-          die "End of line while parsing parameter value: $line\n";
+          _pp_die('End of line while parsing parameter value', $line);
         }
       }
     }
@@ -324,7 +331,7 @@ sub _pp_property {
   # a single value unescapes in one pass (a lone backslash at the end
   # escapes nothing, which is an error)
   if (!$Multi) {
-    die "EOF after backslash: $line\n" if $Rest =~ /(?<!\\)(?:\\\\)*\\\z/;
+    _pp_die('EOF after backslash', $line) if $Rest =~ /(?<!\\)(?:\\\\)*\\\z/;
     $Rest =~ s/\\(.)/($1 eq 'n' or $1 eq 'N') ? "\n" : $1/ges;
     $Prop{value} = $Rest;
     return \%Prop;
@@ -333,7 +340,7 @@ sub _pp_property {
   my @Values = ('');
   while ($line =~ /\G(?:\\(.?)|(;)|([^\\;]+))/gcs) {
     if (defined $1) {
-      die "EOF after backslash: $line\n" if $1 eq '';
+      _pp_die('EOF after backslash', $line) if $1 eq '';
       $Values[-1] .= ($1 eq 'n' or $1 eq 'N') ? "\n" : $1;
     }
     elsif (defined $2) { push @Values, '' }
@@ -410,9 +417,10 @@ sub hash2vcardlines_pp {
       my $Group = $_->{group};
 
       # a BEGIN or END line marks a component, so such a property would
-      # read back as one (or, in a group, not at all)
+      # read back as one (or, in a group, not at all).  Checked on the
+      # name as written: without its control characters.
       croak "hash2vcard: property name " . _show($LName) . " can't be written: BEGIN and END mark components"
-        if _lc($LName // '') =~ /\A(?:begin|end)\z/;
+        if _lc(_drop_ctl($LName // '')) =~ /\A(?:begin|end)\z/;
 
       # rfc6350 3.3 - it is RECOMMENDED that property and parameter names be upper-case on output.
       my $Line = _has_group($_)
@@ -511,18 +519,29 @@ sub _write_name {
   croak "hash2vcard: $What " . _show($Name) . " can't be written: it holds a character that ends it"
     if $Name =~ $Ends;
   # the first thing on a line can't start with whitespace, or the line
-  # would read as folded into the one before
+  # would read as folded into the one before.  Checked on the name as
+  # written: dropping a control character can leave whitespace first.
+  my $N = _drop_ctl($Name);
   croak "hash2vcard: $What " . _show($Name) . " can't be written: it starts with whitespace"
-    if $First and $Name =~ /^[ \t]/;
-  (my $N = $Name) =~ tr/\x00-\x08\x0b-\x1f\x7f//d;
+    if $First and $N =~ /^[ \t]/;
   return _uc($N);
 }
+
+# without the control characters that are never written (all but TAB and LF)
+sub _drop_ctl { (my $s = shift) =~ tr/\x00-\x08\x0b-\x1f\x7f//d; return $s }
 
 # ASCII-only uppercasing, the inverse of _lc: uc would turn a name like
 # "straße" into "STRASSE", which reads back as "strasse"
 sub _uc { (my $s = shift) =~ tr/a-z/A-Z/; return $s }
 
-sub _show { (my $s = shift) =~ s/([^\x20-\x7e])/sprintf '\\x{%x}', ord $1/ge; return "'$s'" }
+# a name for an error message: at most its first 60 characters
+sub _show {
+  my $Name = shift;
+  my $Text = substr($Name, 0, 60);
+  $Text =~ s/([^\x20-\x7e])/sprintf '\\x{%x}', ord $1/ge;
+  $Text .= '...' if length $Name > 60;
+  return "'$Text'";
+}
 
 # a value as written: escaped, with no control characters but TAB
 sub _write_value {
@@ -753,7 +772,8 @@ Wikipedia:
 
   On malformed input vcard2hash dies, so call it in an eval.
   vcard2hash_c dies with "error <reason> at line N char M: <context>",
-  vcard2hash_pp with "<reason>: <line>"; the reasons are the same.
+  vcard2hash_pp with "<reason>: <line>"; the reasons are the same.  Both
+  quote only part of a long line.
 
   vcard2hash is vcard2hash_c.  vcard2hash_pp takes the same options and
   reads the same grammar, giving the same result (t/Consistency.t checks
@@ -790,8 +810,11 @@ Wikipedia:
   name would end early and inject what follows it.  It also croaks on a
   property named BEGIN or END (in any case), which would read back as
   the start or end of a component.  Other control
-  characters (and DEL) are dropped from names and values; TAB is kept,
-  and LF in a value is written as \n.  A parameter value of undef is
+  characters (and DEL) are dropped from names and values (and a name is
+  checked as it is without them); TAB is kept,
+  and LF in a value is written as \n.  vcard2hash accepts some names that
+  hash2vcard refuses ("\x01END", say), so call hash2vcard in an eval too if
+  the hash came from untrusted input.  A parameter value of undef is
   written as a bare parameter (;HOME), as barekeys reads it.
   Parameters are written TYPE first, then PREF, then the rest in
   alphabetical order.  Names and the card type are upper-cased as ASCII
@@ -926,7 +949,7 @@ https://github.com/brong/Text-VCardFast/
 
 =head1 AUTHOR
 
-Bron Gondwana, E<lt>brong@fastmail.fm<gt>
+Bron Gondwana, E<lt>brong@fastmailteam.comE<gt>
 
 =head1 LICENSE AND COPYRIGHT
 

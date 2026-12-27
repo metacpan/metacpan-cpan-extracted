@@ -14,7 +14,7 @@ use Local::PerlcTest qw(has_git make_git_repo run_perlc_in);
 
 skip_all 'git is not available' if !has_git();
 
-plan 3;
+plan 4;
 
 my $FOUND_FROM_GIT_RE = qr/found from the modules in the git repository at/;
 
@@ -85,6 +85,27 @@ subtest 'the root of the git repository, once saved' => sub {
         is( $result->{exit}, 0, "from $from: the compile check passes" ) or diag $result->{stderr};
         like( $result->{stdout}, qr/\bFoo\b/, "from $from: the root is compile checked" );
     }
+};
+
+# Its .perlcrc is too deep for the search to find: only git's modules lead to it
+subtest 'a lib directory deep in the git repository, once saved' => sub {
+    plan 4;
+
+    my $repo = make_git_repo(
+        {   'a/x/lib/Foo.pm' => module('Foo'),
+            'b/y/lib/Bar.pm' => module('Bar'),
+        }
+    );
+
+    my $result = run_perlc_in($repo);
+    like( $result->{stderr}, qr/^Choose one with --lib, and save it with perlc config add\n/m, 'fails, saying to save one' );
+
+    $result = run_perlc_in( $repo, qw(config add --lib a/x/lib) );
+    is( $result->{exit}, 0, 'perlc config add --lib exits 0' ) or diag $result->{stderr};
+
+    $result = run_perlc_in( $repo, '--verbose' );
+    is( $result->{exit}, 0, 'the compile check passes once saved' ) or diag $result->{stderr};
+    like( $result->{stdout}, qr/\bFoo\b/, 'the saved lib directory is compile checked' );
 };
 
 # Source of a strict module declaring package $pkg

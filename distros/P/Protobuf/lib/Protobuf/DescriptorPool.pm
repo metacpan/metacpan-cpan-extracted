@@ -6,7 +6,7 @@ Protobuf::DescriptorPool - Manages a collection of Protocol Buffer descriptors
 
 =head1 VERSION
 
-version 0.148
+version 0.149
 
 =head1 SYNOPSIS
 
@@ -139,7 +139,7 @@ use warnings;
 use Carp qw(croak);
 use Log::Any qw($log);
 
-our $VERSION = '0.148';
+our $VERSION = '0.149';
 
 use Protobuf::Descriptor::File;
 use Protobuf::Descriptor::MessageDef;

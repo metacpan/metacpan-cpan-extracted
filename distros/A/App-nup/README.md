@@ -5,7 +5,7 @@ nup - n-up, multi-column paged output for commands and files
 
 # VERSION
 
-Version 2.04
+Version 2.05
 
 # SYNOPSIS
 
@@ -165,7 +165,8 @@ to `ansicolumn` as they were; give them by `--ac` now.
 
     Automatically disable page mode when only one column fits the
     terminal.  This is useful when using `nup` as `MANPAGER`,
-    where single-column page splitting wastes space.  The border is not drawn
+    where single-column page splitting wastes space.  Pages with rows
+    (`-C1,2`) are kept.  The border is not drawn
     then (`none`), unless `--bs` is given, and the text takes the whole width.
 
 - **-L**, **--lateral**
@@ -332,8 +333,7 @@ to `ansicolumn` as they were; give them by `--ac` now.
 
     Set the border style. Default is `heavy-box`, and `none` with
     `-A` in one column.  A style may be followed by the parts to draw,
-    as `frame:rbc` (the right edge, the bottom line and the lines
-    between the panes); see [ansicolumn(1)](https://metacpan.org/pod/App%3A%3Aansicolumn).
+    as `frame:bc` (the bottom line and the lines between the panes); see [ansicolumn(1)](https://metacpan.org/pod/App%3A%3Aansicolumn).
     The margin between the border and the text is not a part of the style:
     give `--inset` to **ansicolumn**, as `--ac=--inset=0` for no margin.
 
@@ -573,7 +573,10 @@ The pages fill the screen and go on below, and a line down would show
 them cut in the middle.  So `j` and `k`, the down and up arrows,
 `d` and `u`, `^D` and `^U`, and the return key
 move by the screen, as space and `b` do, when the output has pages
-and the pager is `less` 661 or later, and `J` and `K` go to the
+and the pager is `less` 661 or later.  With rows (`-C2,2`), they move
+by the height of a pane, so that the lower pages come to the top.
+`LESS_LINES` is set, unless it is set already, when the rows leave some
+lines of the screen, so that the pages stay in place.  `J` and `K` go to the
 last and the first page, as `G` and `g`.  The keys are put in
 `LESSKEY_CONTENT`, in the way `-L` does, and not when `NUP_LESSKEY`
 is set.  Without pages (`-F`, or the files side by side), they move

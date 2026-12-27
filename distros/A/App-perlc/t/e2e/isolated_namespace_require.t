@@ -7,7 +7,7 @@ use warnings;
 
 use Test2::V0;
 
-plan 6;
+plan 7;
 
 use FindBin qw($Bin);
 use lib "$Bin/../lib", "$Bin/../../lib";
@@ -124,6 +124,71 @@ subtest 'a require of an isolated namespace by code outside it fails, at the req
             "$test_name: names the namespace, the package checked and the package required"
         );
         # Either, as Perl 5.44 gives a --setup-do file no frame of its own
+        like(
+            $result->{stderr},
+            qr{(?:^\Q$expected_error\E| called) at \S*\Q$expected_using_file\E line \d+}m,
+            "$test_name: reported at, or with a stack trace through, the file using it"
+        );
+    }
+};
+
+subtest 'a require of an isolated namespace whose error is caught still fails' => sub {
+    my @cases = (
+        {   test_name => 'by the package being checked',
+            files     => {
+                'App.pm'       => module_source( 'App', 'BEGIN { eval { require QA::Helper; 1 } }' ),
+                'QA/Helper.pm' => module_source('QA::Helper'),
+            },
+            expected_error => "--isolated-namespace QA:: was used by other code, while checking App.\n"
+                . 'Only code in QA:: may use it.  Required QA::Helper',
+            expected_using_file => 'App.pm',
+        },
+        {   test_name => 'by the package being checked, twice',
+            files     => {
+                'App.pm' =>
+                    module_source( 'App', 'BEGIN { eval { require QA::Helper; 1 } }', 'BEGIN { eval { require QA::Other; 1 } }' ),
+                'QA/Helper.pm' => module_source('QA::Helper'),
+                'QA/Other.pm'  => module_source('QA::Other'),
+            },
+            expected_error => "--isolated-namespace QA:: was used by other code, while checking App.\n"
+                . 'Only code in QA:: may use it.  Required QA::Helper',
+            expected_using_file => 'App.pm',
+        },
+        {   test_name => 'by a --setup-do file',
+            files     => {
+                'App.pm'       => module_source('App'),
+                'QA/Helper.pm' => module_source('QA::Helper'),
+                'setup.pl'     => "eval { require QA::Helper; 1 };\n1;\n",
+            },
+            options        => [ '--setup-do' => 'setup.pl' ],
+            expected_error => "--isolated-namespace QA:: was used by other code, before any package was checked.\n"
+                . 'Only code in QA:: may use it.  Required QA::Helper',
+            expected_using_file => 'setup.pl',
+        },
+    );
+
+    plan 3 * @cases;
+
+    for my $case (@cases) {
+        my $args                = Local::NamedArgs->new(%$case);
+        my $test_name           = $args->get_r('test_name');
+        my $files               = $args->get_r('files');
+        my $options             = $args->get_o( 'options', [] );
+        my $expected_error      = $args->get_r('expected_error');
+        my $expected_using_file = $args->get_r('expected_using_file');
+
+        $args->done;
+
+        my $lib_dir = make_lib_dir($files);
+
+        my $result = run_perlc(
+            '--lib', $lib_dir,
+            '--isolated-namespace' => 'QA::',
+            '--isolated-namespace-require', @$options,
+        );
+
+        isnt( $result->{exit}, 0, "$test_name: fails" );
+        like( $result->{stderr}, qr/^\Q$expected_error\E at /m, "$test_name: with the first error caught" );
         like(
             $result->{stderr},
             qr{(?:^\Q$expected_error\E| called) at \S*\Q$expected_using_file\E line \d+}m,

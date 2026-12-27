@@ -54,7 +54,7 @@ A entry is told...
           seconds by default.
 
     - count :: Optional. A field of the record to keep a tally in, one more
-          for each line the rule harvests into it, for a C<tracked> gate to
+          for each line the rule harvests into it, for a `tracked` gate to
           read as a number.
 
 It harvests into the C<tracked> store of the passage's line context, and

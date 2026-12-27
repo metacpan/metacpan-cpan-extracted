@@ -1,3 +1,6 @@
+2.38 2026-12-27
+- add PDL::Doc generation if PDL is installed
+
 2.37 2026-11-06
 - fix C declarations to match Giza's correct `const` practice (#21) - thanks @sebastic for report
 

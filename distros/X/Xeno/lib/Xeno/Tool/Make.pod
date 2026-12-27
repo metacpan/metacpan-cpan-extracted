@@ -1,0 +1,159 @@
+=pod
+
+=encoding utf-8
+
+=head1 NAME
+
+Xeno::Tool::Make - Make / gmake / mingw32-make / nmake driver helper
+
+=head1 SYNOPSIS
+
+    use v5.40;
+    use Xeno::Tool::Make;
+
+    my $mk = Xeno::Tool::Make->new;
+    $mk->build( $ctx, { CFLAGS => '-O2' }, makefile => 'Makefile.unix' );
+    $mk->install( $ctx, ['DESTDIR=' . $ctx->stage_dir], no_prefix => true );
+
+=head1 DESCRIPTION
+
+C<Xeno::Tool::Make> picks the right C<make> implementation for the target/host toolchain (C<nmake> on MSVC Windows,
+C<make>/C<gmake>/C<mingw32-make> everywhere else) and handles running targets, parallel C<-j> flags (skipping C<-j> on
+C<nmake>), makefile selection (C</F> vs. C<-f>), and C<PREFIX=E<lt>stage_dirE<gt>> during install.
+
+=head1 METHODS
+
+=head2 C<new()>
+
+    my $mk = Xeno::Tool::Make->new;
+
+Creates a C<Xeno::Tool::Make> helper instance. Takes no parameters.
+
+=head2 C<make_bin( $ctx )>
+
+    my $bin = $mk->make_bin($ctx);
+
+Chooses the best available make binary for C<$ctx>. On MSVC Windows it checks C<nmake> then C<make> (falling back to
+C<'nmake'>). Elsewhere it checks C<make>, C<gmake>, and (on Windows) C<mingw32-make>, then asks
+L<Xeno::Capabilities/make_bin>, and finally falls back to a sensible default name.
+
+Expected parameters:
+
+=over
+
+=item C<$ctx> - Required L<Xeno::Build::Context>.
+
+=back
+
+=head2 C<make( $ctx, $argv, %opts )>
+
+    $mk->make( $ctx, ['all'], makefile => 'GNUmakefile', verbose => true );
+
+Executes the chosen make binary inside the target source directory via C<< $ctx->run_in >>.
+
+Expected parameters:
+
+=over
+
+=item C<$ctx> - Required L<Xeno::Build::Context>.
+
+=item C<$argv> - Optional arrayref of extra arguments/targets passed to make. Defaults to C<[]>.
+
+=item C<dir> - Optional explicit working directory overriding C<subdir> and C<< $ctx->src_dir >>.
+
+=item C<subdir> - Optional subdirectory inside C<< $ctx->src_dir >> to run in.
+
+=item C<makefile> - Optional alternate Makefile name (passed as C</F> for C<nmake> and C<-f> for other makes).
+
+=item C<verbose> - Optional boolean adding C<VERBOSE=1> and C<V=1>. Defaults to false.
+
+=back
+
+=head2 C<build( $ctx, $configs, %opts )>
+
+    $mk->build( $ctx, { SHARED => 1, OPTIM => '' } );
+    $mk->build( $ctx, ['libfoo.a'], jobs => 2 );
+
+Runs make with C<-jE<lt>jobsE<gt>> (omitted for C<nmake>) plus any extra variable assignments or targets from
+C<$configs>.
+
+Expected parameters:
+
+=over
+
+=item C<$ctx> - Required L<Xeno::Build::Context>.
+
+=item C<$configs> - Optional arrayref of raw arguments or hashref of C<KEY =E<gt> value> pairs (formatted as
+C<KEY=value>, or bare C<KEY> when the value is undefined/empty). Defaults to C<[]>.
+
+=item C<jobs> - Optional integer overriding C<< $ctx->jobs >> for C<-j>.
+
+=item C<%opts> - Optional flags forwarded to C<make()> (C<dir>, C<subdir>, C<makefile>, C<verbose>).
+
+=back
+
+=head2 C<install( $ctx, $configs, %opts )>
+
+    $mk->install($ctx);
+    $mk->install( $ctx, [ 'DESTDIR=' . $ctx->stage_dir ], no_prefix => true );
+
+Runs C<make install>, automatically appending C<< PREFIX=$ctx->stage_dir >> unless C<no_prefix> is true.
+
+Expected parameters:
+
+=over
+
+=item C<$ctx> - Required L<Xeno::Build::Context>.
+
+=item C<$configs> - Optional arrayref or hashref of additional arguments/variables (same format as C<build()>).
+Defaults to C<[]>.
+
+=item C<no_prefix> - Optional boolean suppressing the automatic C<PREFIX=...> argument. Defaults to false.
+
+=item C<%opts> - Optional flags forwarded to C<make()>.
+
+=back
+
+=head2 C<run_all( $ctx, $driver_args, %opts )>
+
+    $mk->run_all( $ctx, { OPTIM => '-O2' }, no_install => false );
+
+Applies compiler/linker environment flags (plus C<MSVC> / C<zig cc> environments when needed) and runs C<build()>,
+followed by C<install()> unless C<no_install> is true (in C<%opts> or on C<< $ctx->source >>). Returns true on success.
+
+Expected parameters:
+
+=over
+
+=item C<$ctx> - Required L<Xeno::Build::Context>.
+
+=item C<$driver_args> - Optional extra arguments/variables (arrayref, hashref of C<KEY =E<gt> value> pairs, coderef
+receiving C<$ctx>, or single scalar).
+
+=item C<configs> - Optional extra flag string or arrayref appended after C<$driver_args>.
+
+=item C<no_install> - Optional boolean skipping the C<install()> step. Defaults to false.
+
+=item C<cflags>, C<cxxflags>, C<cxflags>, C<ldflags> - Optional extra compiler/linker flags (string or arrayref)
+merged into environment vars alongside flags already on C<$ctx>.
+
+=item C<%opts> - Optional flags forwarded to C<build()> and C<install()> (C<dir>, C<subdir>, C<makefile>, C<verbose>,
+C<jobs>, C<no_prefix>).
+
+=back
+
+=head1 SEE ALSO
+
+L<Xeno::Build>, L<Xeno::Build::Context>, L<Xeno::Tool::Cmake>, L<Xeno::Capabilities>
+
+=head1 AUTHOR
+
+Sanko Robinson - L<https://github.com/sanko>
+
+=head1 COPYRIGHT
+
+Copyright (C) 2026 by Sanko Robinson.
+
+This library is free software; you can redistribute it and/or modify it under the terms of the Artistic License 2.0.
+
+=cut

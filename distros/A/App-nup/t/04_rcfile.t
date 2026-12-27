@@ -89,8 +89,23 @@ like nup("'a b.txt'"), qr/-- ansicolumn 'a b\.txt'$/, 'file name with a space';
 	'--ac= in NUP_OPTS leaves the expansion';
 }
 {
-    local $ENV{GETOPTEX_NO_USER_SETTINGS} = 'nup';
-    unlike nup('cpanfile'), qr/ -L /, 'GETOPTEX_NO_USER_SETTINGS';
+    # getoptex is not run when the variable stops it, and nup reads the
+    # variable as getoptex does
+    my $bin = tempdir(CLEANUP => 1);
+    chomp(my $getoptex = `command -v getoptex 2>/dev/null`);
+    put("$bin/getoptex", qq{#!/bin/sh\necho run >> "$bin/log"\nexec "$getoptex" "\$@"\n});
+    chmod 0755, "$bin/getoptex";
+    local $ENV{PATH} = "$bin:$ENV{PATH}";
+    for ([ 'nup', 1 ], [ '1', 1 ], [ '*', 1 ], [ 'mdee nup', 1 ], [ 'mdee,nup', 1 ],
+	 [ "mdee, nup\tfoo", 1 ], [ '', 0 ], [ '0', 0 ], [ 'mdee', 0 ], [ 'nupx', 0 ], [ 'my-nup', 0 ]) {
+	my($env, $stop) = @$_;
+	local $ENV{GETOPTEX_NO_USER_SETTINGS} = $env;
+	unlink "$bin/log";
+	my $out = nup("cpanfile 'a b.txt'");
+	is $out =~ / -L / ? 0 : 1, $stop, "GETOPTEX_NO_USER_SETTINGS='$env'";
+	is -e "$bin/log" ? 0 : 1, $stop, "GETOPTEX_NO_USER_SETTINGS='$env': getoptex " . ($stop ? 'not run' : 'run');
+	like $out, qr/-- ansicolumn cpanfile 'a b\.txt'$/, "GETOPTEX_NO_USER_SETTINGS='$env': arguments";
+    }
 }
 
 like nup("'\xe9.txt'"), qr/-- ansicolumn '\xe9\.txt'$/, 'file name not in UTF-8';

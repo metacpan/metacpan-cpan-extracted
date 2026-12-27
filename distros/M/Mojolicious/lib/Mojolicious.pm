@@ -45,7 +45,7 @@ has secrets            => sub {
   my $self = shift;
 
   # Warn developers about insecure default
-  $self->log->trace('Your secret passphrase needs to be changed (see FAQ for more)');
+  $self->log->warn('Your secret passphrase needs to be changed (see FAQ for more)');
 
   # Default to moniker
   return [$self->moniker];
@@ -57,7 +57,7 @@ has ua        => sub { Mojo::UserAgent->new };
 has validator => sub { Mojolicious::Validator->new };
 
 our $CODENAME = 'Waffle';
-our $VERSION  = '9.55';
+our $VERSION  = '9.56';
 
 sub BUILD_DYNAMIC {
   my ($class, $method, $dyn_methods) = @_;
@@ -498,7 +498,7 @@ content see L<Mojolicious::Guides::Rendering>.
   $app       = $app->routes(Mojolicious::Routes->new);
 
 The router, defaults to a L<Mojolicious::Routes> object. You use this in your startup method to define the url
-endpoints for your application.
+endpoints for your application. Routes are considered final once the application has started handling requests.
 
   # Add routes
   my $r = $app->routes;
@@ -513,11 +513,11 @@ endpoints for your application.
   my $secrets = $app->secrets;
   $app        = $app->secrets([$bytes]);
 
-Secret passphrases used for signed cookies and the like, defaults to the L</"moniker"> of this application, which is
-not very secure, so you should change it!!! As long as you are using the insecure default there will be debug messages
-in the log file reminding you to change your passphrase. Only the first passphrase is used to create new signatures,
-but all of them for verification. So you can increase security without invalidating all your existing signed cookies by
-rotating passphrases, just add new ones to the front and remove old ones from the back.
+Secret passphrases used for signed cookies and the like, defaults to the L</"moniker"> of this application, which is not
+very secure, so you should change it!!! As long as you are using the insecure default there will be warnings in the log
+file reminding you to change your passphrase. Only the first passphrase is used to create new signatures, but all of
+them for verification. So you can increase security without invalidating all your existing signed cookies by rotating
+passphrases, just add new ones to the front and remove old ones from the back.
 
   # Rotate passphrases
   $app->secrets(['new_passw0rd', 'old_passw0rd', 'very_old_passw0rd']);
@@ -848,15 +848,15 @@ Licensed under the BSD License, L<https://github.com/highlightjs/highlight.js/bl
 
 =head2 Bootstrap
 
-  Copyright 2011-2020 The Bootstrap Authors.
-  Copyright 2011-2020 Twitter, Inc.
+  Copyright (C) 2011-2026 The Bootstrap Authors.
 
 Licensed under the MIT License, L<http://creativecommons.org/licenses/MIT>.
 
-=head2 Font Awesome
+=head2 Popper
 
-Licensed under the CC-BY License, Version 4.0 L<https://creativecommons.org/licenses/by/4.0/> and SIL OFL, Version 1.1
-L<https://opensource.org/licenses/OFL-1.1>.
+  Copyright (C) 2019 Federico Zivolo.
+
+Licensed under the MIT License, L<http://creativecommons.org/licenses/MIT>.
 
 =head1 CODE NAMES
 

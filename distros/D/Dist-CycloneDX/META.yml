@@ -36,7 +36,7 @@ name: Dist-CycloneDX
 provides:
   Dist::CycloneDX:
     file: lib/Dist/CycloneDX.pm
-    version: v0.4.3
+    version: v0.4.4
 recommends:
   Cpanel::JSON::XS: '4.84'
   LWP::Protocol::http: '6.11'
@@ -59,7 +59,7 @@ requires:
   Scalar::Util: '0'
   Types::Common: '0'
   URI: '0'
-  URI::PackageURL: '0'
+  URI::PackageURL: '2.24'
   URI::Template: '0'
   experimental: '0'
   namespace::clean: '0'
@@ -69,7 +69,7 @@ resources:
   Security_contact: https://github.com/robrwo/perl-Dist-CycloneDX/security/advisories
   bugtracker: https://github.com/robrwo/perl-Dist-CycloneDX/issues
   repository: git://github.com/robrwo/perl-Dist-CycloneDX.git
-version: v0.4.3
+version: v0.4.4
 x_authority: cpan:RRWO
 x_contributors:
   - 'Leon Timmermans <fawaka@gmail.com>'

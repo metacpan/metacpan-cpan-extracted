@@ -65,7 +65,7 @@ The keys are as below, undef where the line does not carry the field.
     - client :: The client address of the client pair.
 
     - client_port :: Always undef... nginx does not log one here. Present
-          so the shape matches L<Log::Parser::ApacheError>.
+          so the shape matches Log::Parser::ApacheError.
 
     - server / login / request / subrequest / upstream / host / referrer ::
           The other pairs, quotes stripped. login is the mail module's.

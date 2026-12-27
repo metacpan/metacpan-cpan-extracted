@@ -1,7 +1,7 @@
 ---
 abstract: 'Perl extension for very fast parsing of VCards'
 author:
-  - 'Bron Gondwana <brong@>'
+  - 'Bron Gondwana <brong@fastmailteam.com>'
 build_requires:
   ExtUtils::MakeMaker: '0'
 configure_requires:
@@ -19,5 +19,5 @@ no_index:
     - inc
 requires:
   JSON::XS: '0'
-version: '0.15'
+version: '0.16'
 x_serialization_backend: 'CPAN::Meta::YAML version 0.020'

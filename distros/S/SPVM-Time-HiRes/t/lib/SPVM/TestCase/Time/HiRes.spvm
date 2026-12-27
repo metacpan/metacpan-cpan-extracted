@@ -50,7 +50,7 @@ class TestCase::Time::HiRes {
     
     if (Sys::OS->is_windows) {
       eval { Time::HiRes->ualarm(100_000); }
-      unless ($@ && eval_error_id is_error Error::NotSupported) {
+      unless ($@ && $@ isa Error::NotSupported) {
         return 0;
       }
     }
@@ -130,7 +130,7 @@ class TestCase::Time::HiRes {
     
     if (Sys::OS->is_windows) {
       eval { Time::HiRes->alarm(0.1); }
-      unless ($@ && eval_error_id is_error Error::NotSupported) {
+      unless ($@ && $@ isa Error::NotSupported) {
         return 0;
       }
     }
@@ -151,7 +151,7 @@ class TestCase::Time::HiRes {
     
     if (Sys::OS->is_windows) {
       eval { Time::HiRes->setitimer(0, undef); }
-      unless ($@ && eval_error_id is_error Error::NotSupported) {
+      unless ($@ && $@ isa Error::NotSupported) {
         return 0;
       }
     }
@@ -177,7 +177,7 @@ class TestCase::Time::HiRes {
     
      if (Sys::OS->is_windows) {
       eval { Time::HiRes->getitimer(0); }
-      unless ($@ && eval_error_id is_error Error::NotSupported) {
+      unless ($@ && $@ isa Error::NotSupported) {
         return 0;
       }
     }
@@ -264,7 +264,7 @@ class TestCase::Time::HiRes {
     
     if ($not_supported_clock_nanosleep) {
       eval { Time::HiRes->clock_nanosleep(0, 0); }
-      unless ($@ && eval_error_id is_error Error::NotSupported) {
+      unless ($@ && $@ isa Error::NotSupported) {
         return 0;
       }
     }

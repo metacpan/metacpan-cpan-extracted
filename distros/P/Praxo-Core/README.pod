@@ -33,6 +33,19 @@ services.
 
 =head1 FEATURES
 
+Staged source version 0.21.0 declares execution contract 0.4.0, independently
+of the previously published CPAN version 0.20.0. Governed Agent execution uses
+C<Praxo::Candidate::Runner>. Native configuration uses
+C<Praxo::Contract04::Config::load>, returning a revision-pinned Assembly with
+explicit C<release>. Native governed delegation uses
+C<Praxo::Contract04::Delegation> with trusted handles and shared integer budgets.
+The old experimental configuration loader remains bound to 0.3.0; generic
+delegation and the permissive compatibility Agent are not promoted.
+
+Governed delegation requires a Perl build with ithreads and threads::shared.
+Host-supplied transports remain separate from Core. Stdio framing and native
+loopback HTTP are tested with fake MCP servers, not live services.
+
 =over 4
 
 =item * Native Perl agent loop with tool registration and dispatch.

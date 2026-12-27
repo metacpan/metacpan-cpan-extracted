@@ -1,0 +1,69 @@
+=pod
+
+=encoding utf-8
+
+=head1 NAME
+
+Xeno::Provider::Brew - Homebrew package provider for macOS and Linux
+
+=head1 SYNOPSIS
+
+    use v5.40;
+    use Xeno::Provider::Brew;
+
+    my $brew = Xeno::Provider::Brew->new;
+    my @hits = $brew->search('sdl');
+    my $r    = $brew->install('curl');
+
+=head1 DESCRIPTION
+
+Adapter for Homebrew (C<brew::>) on C<macosx> and C<linux>. Inherits C<info()>, C<install()>, and constructor
+parameters from L<Xeno::Provider::System>. Queries formulae and casks via C<brew info --json=v2 E<lt>nameE<gt>>, adds
+C<search()> backed by C<brew search>, and installs via C<brew install E<lt>nameE<gt>>.
+
+=head1 METHODS
+
+=head2 C<id()>
+
+Returns C<'brew'>. Takes no parameters.
+
+=head2 C<supported_oses()>
+
+Returns C<('macosx', 'linux')>. Takes no parameters.
+
+=head2 C<available()>
+
+Returns true if on a supported OS and C<brew> is found on C<PATH>. Takes no parameters.
+
+=head2 C<search( $query, %opts )>
+
+    my @hits = $brew->search('sdl*');
+
+Runs C<brew search> (stripping wildcards) and returns a list of C<< { name, version, description, provider => 'brew',
+repo => 'homebrew' } >> hashrefs.
+
+Expected parameters:
+
+=over
+
+=item C<$query> - Required (or C<''>/C<undef>) search string.
+
+=item C<%opts> - Optional unused extra options hash.
+
+=back
+
+=head1 SEE ALSO
+
+L<Xeno::Provider::System>, L<Xeno::Provider>
+
+=head1 AUTHOR
+
+Sanko Robinson - L<https://github.com/sanko>
+
+=head1 COPYRIGHT
+
+Copyright (C) 2026 by Sanko Robinson.
+
+This library is free software; you can redistribute it and/or modify it under the terms of the Artistic License 2.0.
+
+=cut

@@ -1,6 +1,6 @@
 package App::xlate;
 
-our $VERSION = "2.03";
+our $VERSION = "2.04";
 
 1;
 =encoding utf-8
@@ -26,7 +26,7 @@ xlate [ options ] -t LANG FILE [ greple options ]
     -s, --silent      silent mode
     -t, --to-lang=#   target language (required, no default)
     -b, --from-lang=# base language (informational)
-    -e, --engine=#    translation engine (*gpt5, gpt6, deepl, ...)
+    -e, --engine=#    translation engine (*terra, gpt5, gpt6, deepl, ...)
     -p, --pattern=#   pattern string to determine translation area
     -f, --file=#      pattern file to determine translation area
     -o, --format=#    output format (*xtxt, cm, ifdef, space, space+, colon)
@@ -71,12 +71,20 @@ xlate [ options ] -t LANG FILE [ greple options ]
   Control Files:
     *.LANG    translation languages
     *.FORMAT  translation format (xtxt, cm, ifdef, colon, space)
-    *.ENGINE  translation engine (gpt5, gpt6, deepl, ...)
+    *.ENGINE  translation engine (terra, gpt5, gpt6, deepl, ...)
     *.ANONYMIZE  anonymization dictionary for the file
 
 =head1 VERSION
 
-    Version 2.03
+    Version 2.04
+
+=head1 DEFAULT ENGINE
+
+C<xlate> and F<XLATE.mk> now default to C<terra> (C<gpt-6.1-terra>).
+Check availability with C<llm models -m gpt-6.1-terra>.
+The new cache is F<FILE.xlate-terra-LANG.json>.  The first run may
+translate the entire document again.  To keep using GPT-5.6 Terra and
+its cache, specify C<-e gpt5> or set C<XLATE_ENGINE=gpt5> in Make.
 
 =head1 INCOMPATIBLE CHANGES IN 2.0
 
@@ -141,7 +149,7 @@ specify the engine:
 
     xlate -e deepl -t JA example.txt
 
-Available engines: gpt5, gpt6, deepl, ...
+Available engines: terra, gpt5, gpt6, deepl, ...
 
 =head2 Output Formats
 
@@ -281,7 +289,7 @@ Specify the base language (optional).
 
 =item B<-e> I<engine>, B<--engine>=I<engine>
 
-Specify the translation engine to use.  Default is C<gpt5>.
+Specify the translation engine to use.  Default is C<terra> (GPT-6.1 Terra).
 
 =item B<-p> I<pattern>, B<--pattern>=I<pattern>
 

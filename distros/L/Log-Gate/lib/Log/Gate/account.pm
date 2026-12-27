@@ -49,12 +49,12 @@ A entry is told...
           nothing more can then be asked of. With out it, or true, the gate
           holds on one that is.
 
-    - shell :: Optional. C<nologin> to hold on a account that can not log
-          in, its shell being C<nologin> or C<false>, or C<login> to hold
+    - shell :: Optional. `nologin` to hold on a account that can not log
+          in, its shell being `nologin` or `false`, or `login` to hold
           on one that can.
 
     - system :: Optional. True to hold on a account the system has for
-          itself, its uid being below C<system_below>, or false to hold on
+          itself, its uid being below `system_below`, or false to hold on
           one a person was given. The uid of root is below any, so it is
           one of the system's.
 
@@ -64,11 +64,11 @@ A entry is told...
     - group :: Optional. A group, or a array of them, the account has to be
           in one of, as its own group or as one listing it.
 
-    - near :: Optional, and only beside a C<exists> of false. How many
+    - near :: Optional, and only beside a `exists` of false. How many
           letters a name that is no account may be off from one that is,
           a letter added, dropped, or changed each being one, for the gate
-          to hold on it... the owner of C<neti> typing C<netti>, where
-          C<oracle> is a guess.
+          to hold on it... the owner of `neti` typing `netti`, where
+          `oracle` is a guess.
 
 Everything asked has to be so for the gate to hold.
 

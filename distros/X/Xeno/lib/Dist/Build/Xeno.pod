@@ -1,0 +1,166 @@
+=pod
+
+=encoding utf-8
+
+=head1 NAME
+
+Dist::Build::Xeno - Dist::Build planner extension for Xeno, Alien::*, and pkg-config XS builds
+
+=head1 SYNOPSIS
+
+    # In planner/xs.pl (used by Build.PL with Dist::Build):
+    load_extension('Dist::Build::XS');
+    load_extension('Dist::Build::Xeno');
+
+    # Install/resolve native deps and expose flags to subsequent XS steps
+    use_xeno(
+        'zlib@^1.3',
+        meta => '.'    # also read x_xeno from META.json / MYMETA.json
+    );
+
+    # Or combine inline Xeno specs with add_xs() in one call
+    xeno_xs(
+        xeno   => ['fmt@^11.0'],
+        module => 'My::FastFmt'
+    );
+
+    # Also supports Alien::* modules and pkg-config directly
+    use_xeno(
+        alien      => ['SDL3'],
+        pkg_config => [ { library => 'openssl', min_version => '3.0' } ]
+    );
+
+=head1 DESCRIPTION
+
+C<Dist::Build::Xeno> plugs Xeno straight into L<Dist::Build> (as an L<ExtUtils::Builder::Planner::Extension>). Calling
+C<load_extension('Dist::Build::Xeno')> attaches two delegate methods to your planner: C<use_xeno> and C<xeno_xs>.
+
+When you call C<use_xeno()>, it gathers flags from any mix of C<META.json>/C<MYMETA.json> (C<x_xeno>), installed
+C<Alien::*> modules, C<pkg-config>, and Xeno package specs, puts any C<requires_tool> host binaries onto C<$ENV{PATH}>,
+saves the merged XS hash per planner (for C<xeno_xs>), notifies optional custom planner delegates if present, and
+returns the merged XS options hash.
+
+=head1 METHODS
+
+=head2 C<add_methods( $planner, %args )>
+
+    Dist::Build::Xeno->add_methods($planner);
+
+Called automatically by L<ExtUtils::Builder::Planner> when loading the extension. Initializes per-planner state and
+registers the C<use_xeno> and C<xeno_xs> delegate methods on C<$planner>.
+
+Expected parameters:
+
+=over
+
+=item C<$planner> - Required L<ExtUtils::Builder::Planner> instance.
+
+=item C<%args> - Optional extension arguments hash (currently unused).
+
+=back
+
+=head2 C<use_xeno( @args )> (planner delegate)
+
+    my %xs_opts = $planner->use_xeno(
+        'zlib@^1.3',
+        meta                 => 'META.json',
+        static               => true,
+        extra_compiler_flags => ['-Wall'],
+    );
+
+Resolves dependencies and accumulates deduplicated C<include_dirs>, C<library_dirs>, C<libraries>, C<defines>,
+C<extra_compiler_flags>, and C<extra_linker_flags> for the planner, returning them as a flat key/value hash.
+
+If the planner supports any of C<add_include_dirs>, C<add_cflags>, C<add_defines>, C<add_lib_dirs>, C<add_libs>,
+C<add_library_dirs>, C<add_libraries>, or C<add_ldflags>, those delegates are called too.
+
+Expected parameters (specs, hashrefs, and named options can be mixed freely):
+
+=over
+
+=item C<@specs> - Optional list of Xeno package spec strings or L<Xeno::Spec> objects (resolved against C<xs_abi>).
+
+=item C<meta> - Optional path to C<META.json>/C<MYMETA.json>, directory containing one, or truthy value to search
+C<'.'> via L<Xeno::Meta>. Adds resolved C<requires> to C<@specs> and C<requires_tool> to host-ABI tool resolution.
+
+=item C<alien> / C<external> - Optional short name (C<'SDL3'> -> C<'Alien::SDL3'>), full module name, or arrayref
+of C<Alien::*> modules to query. Uses static flags when C<static> is true or C<install_type> is C<'share'>.
+
+=item C<pkg_config> - Optional C<pkg-config> library name, hashref (C<< { library => $name, min_version => $v,
+static => $bool } >>), or arrayref of entries.
+
+=item C<extra_compiler_flags> - Optional arrayref of extra compiler flags appended to the result.
+
+=item C<extra_linker_flags> - Optional arrayref of extra linker flags appended to the result.
+
+=item C<skip_install> - Optional boolean; when true, skips calling Xeno to install/resolve C<@specs> and
+C<requires_tool> (still reads C<meta>, C<alien>, C<pkg_config>, and extra flags). Defaults to false.
+
+=item C<host_abi> - Optional L<Xeno::ABI> for resolving C<requires_tool>. Defaults to C<< Xeno::ABI->host_abi >>.
+
+=item C<xs_abi> - Optional L<Xeno::ABI> for resolving library specs. Defaults to C<< Xeno::ABI->perl_abi >>.
+
+=item C<rpath> - Optional boolean forwarded to L<Xeno::Receipt/ldflags_list>.
+
+=item C<static> - Optional boolean preferring static flags across Alien, C<pkg-config>, and Xeno receipts.
+
+=back
+
+=head2 C<xeno_xs( %xs_args )> (planner delegate)
+
+    $planner->xeno_xs(
+        xeno   => ['zlib@^1.3'],
+        module => 'My::XS',
+    );
+
+Convenience wrapper combining accumulated C<use_xeno()> flags (plus any inline C<xeno> specs) with C<%xs_args> and
+forwarding the merged hash straight to C<< $planner->add_xs(...) >>. Dies if C<Dist::Build::XS> hasn't been loaded yet.
+
+Expected parameters:
+
+=over
+
+=item C<xeno> - Optional spec string or arrayref passed to C<< $planner->use_xeno(...) >> before merging.
+
+=item C<%xs_args> - Optional arguments forwarded to C<< $planner->add_xs(...) >> (arrayref flags and defines merge
+cleanly with accumulated Xeno flags; other keys pass through).
+
+=back
+
+=head2 C<import( @args )>
+
+    use Dist::Build::Xeno qw[split_like_shell];
+
+Optionally imports class methods/subroutines named in C<@args> into the caller's package (croaks if a name isn't found
+via C<can()>).
+
+=head2 C<split_like_shell( $string )>
+
+    my @tokens = Dist::Build::Xeno::split_like_shell('-I"/opt/my lib/include" -DFOO=1');
+
+Quote- and backslash-aware flag tokenizer used for Alien and C<pkg-config> flag strings. Returns an empty list for
+C<undef> or empty strings.
+
+Expected parameters:
+
+=over
+
+=item C<$string> - Required (or safely undef) command-line flag string.
+
+=back
+
+=head1 SEE ALSO
+
+L<Xeno>, L<Xeno::Meta>, L<Xeno::Receipt>, L<Xeno::ABI>, L<Dist::Build>, L<Dist::Build::XS>
+
+=head1 AUTHOR
+
+Sanko Robinson - L<https://github.com/sanko>
+
+=head1 COPYRIGHT
+
+Copyright (C) 2026 by Sanko Robinson.
+
+This library is free software; you can redistribute it and/or modify it under the terms of the Artistic License 2.0.
+
+=cut

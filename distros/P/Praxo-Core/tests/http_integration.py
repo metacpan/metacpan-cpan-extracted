@@ -281,9 +281,9 @@ def main() -> int:
             raise AssertionError(f"event_success expected 3 requests, got {count}")
 
         _, count = require_success(base_url, "mcp_success")
-        if count != 4:
+        if count != 5:
             raise AssertionError(
-                f"mcp_success expected 4 requests, got {count} "
+                f"mcp_success expected 5 requests, got {count} "
                 f"{[r['method'] + ' ' + r['path'] for r in server.requests[-5:]]}"
             )
 

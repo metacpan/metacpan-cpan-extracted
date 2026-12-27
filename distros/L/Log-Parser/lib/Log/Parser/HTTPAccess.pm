@@ -52,7 +52,7 @@ or nothing.
 
     - user :: %u. The Basic auth account is the client's to write and may
           hold a space, or be empty, which counts as absent. That is read
-          when the host is an address and the ident is C<->... with out both
+          when the host is an address and the ident is `-`... with out both
           a line of some other format, such as vhost_combined, which has the
           name of the site ahead of the client, would parse with that name
           as the host.

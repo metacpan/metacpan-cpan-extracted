@@ -40,12 +40,12 @@ lift fields of it into what the line found.
           holds, a line outside any transaction being no evidence of
           anything.
 
-    - no record yet :: A C<where> asserts something of the history, and no
+    - no record yet :: A `where` asserts something of the history, and no
           history leaves it unproven, so it fails closed. With only a
-          C<into> there is nothing to assert, so it holds and lifts nothing.
+          `into` there is nothing to assert, so it holds and lifts nothing.
 
-    - a record :: It holds when the record passes the C<where>, and the
-          C<into> fields are then lifted, never over a field the line itself
+    - a record :: It holds when the record passes the `where`, and the
+          `into` fields are then lifted, never over a field the line itself
           has.
 
 It judges the offenses standing when it is asked, and while the line's own
@@ -54,9 +54,9 @@ already judged is only lifted into.
 
 A entry is told...
 
-    - name :: The record, one a C<track> gate of the rule declares.
+    - name :: The record, one a `track` gate of the rule declares.
 
-    - where :: Optional. A list as C<gate> takes, judged against the record.
+    - where :: Optional. A list as `gate` takes, judged against the record.
 
     - into :: Optional. The fields of the record to lift.
 

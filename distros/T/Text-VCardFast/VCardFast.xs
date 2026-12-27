@@ -132,24 +132,28 @@ static void _die_error(pTHX_ struct vparse_state *state, int err)
     /* everything points into src now */
     vparse_free(state);
 
-    if (pos.startpos <= 60) {
-        int len = pos.errorpos - pos.startpos;
-        croak("error %s at line %d char %d: %.*s ---> %.*s <---",
-          vparse_errstr(err), pos.errorline, pos.errorchar,
-          pos.startpos, src, len, src + pos.startpos);
+    /* each form quotes a bounded amount of the input: the item an error
+     * is in can be as long as the input itself (a whole card, for a
+     * mismatched END), and the message is logged */
+    /* (the lengths given to %.*s are ints, each bounded by its test) */
+    if (pos.startpos <= 60 && pos.errorpos - pos.startpos <= 120) {
+        int len = (int)(pos.errorpos - pos.startpos);
+        croak("error %s at line %" UVuf " char %" UVuf ": %.*s ---> %.*s <---",
+          vparse_errstr(err), (UV)pos.errorline, (UV)pos.errorchar,
+          (int)pos.startpos, src, len, src + pos.startpos);
     }
     if (pos.errorpos - pos.startpos < 40) {
-        int len = pos.errorpos - pos.startpos;
-        croak("error %s at line %d char %d: ... %.*s ---> %.*s <---",
-          vparse_errstr(err), pos.errorline, pos.errorchar,
+        int len = (int)(pos.errorpos - pos.startpos);
+        croak("error %s at line %" UVuf " char %" UVuf ": ... %.*s ---> %.*s <---",
+          vparse_errstr(err), (UV)pos.errorline, (UV)pos.errorchar,
           40 - len, src + pos.errorpos - 40,
           len, src + pos.startpos);
     }
-    croak("error %s at line %d char %d: %.*s ... %.*s <--- (started at line %d char %d)",
-          vparse_errstr(err), pos.errorline, pos.errorchar,
+    croak("error %s at line %" UVuf " char %" UVuf ": %.*s ... %.*s <--- (started at line %" UVuf " char %" UVuf ")",
+          vparse_errstr(err), (UV)pos.errorline, (UV)pos.errorchar,
           20, src + pos.startpos,
           20, src + pos.errorpos - 20,
-          pos.startline, pos.startchar);
+          (UV)pos.startline, (UV)pos.startchar);
 }
 
 /* copies the strings in an array ref option into *out; returns non-zero
@@ -160,19 +164,13 @@ static int _get_keys(pTHX_ SV **key, struct vparse_list **out)
 
     if (SvROK(*key) && SvTYPE(SvRV(*key)) == SVt_PVAV) {
         AV *av = (AV *) SvRV( *key );
-        I32 len = 0, avlen = av_len(av) + 1;
+        SSize_t len = 0, avlen = av_len(av) + 1;
         SV **val;
         for (len = 0; len < avlen; len++) {
             val = av_fetch(av, len, 0);
             /* av_fetch gives NULL for a hole in a sparse array */
             if (val && SvOK(*val) && SvPOK(*val)) {
-                struct vparse_list *item = calloc(1, sizeof(struct vparse_list));
-                if (!item)
-                    return -1;
-                *valp = item;
-                valp = &item->next;
-                item->s = strdup(SvPV_nolen(*val));
-                if (!item->s)
+                if (vparse_add_list(&valp, SvPV_nolen(*val)))
                     return -1;
             }
         }

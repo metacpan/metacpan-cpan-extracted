@@ -1,0 +1,51 @@
+=pod
+
+=encoding utf-8
+
+=head1 NAME
+
+Xeno::Provider::Apk - Alpine Linux APK package provider
+
+=head1 SYNOPSIS
+
+    use v5.40;
+    use Xeno::Provider::Apk;
+
+    my $apk = Xeno::Provider::Apk->new;
+    my $r   = $apk->install('zlib-dev');
+
+=head1 DESCRIPTION
+
+Adapter for Alpine Linux's C<apk> (C<apk::>). Opt-in, host-only, and system-mutating (inherits C<info()>, C<install()>,
+and constructor parameters from L<Xeno::Provider::System>). Queries C<apk info -d E<lt>nameE<gt>> (falling back to
+C<apk search -a E<lt>nameE<gt>>) and installs via C<apk add E<lt>nameE<gt>> (using C<sudo> when non-root).
+
+=head1 METHODS
+
+=head2 C<id()>
+
+Returns C<'apk'>. Takes no parameters.
+
+=head2 C<supported_oses()>
+
+Returns C<('linux')>. Takes no parameters.
+
+=head2 C<available()>
+
+Returns true if running on C<linux> and C<apk> is found on C<PATH>. Takes no parameters.
+
+=head1 SEE ALSO
+
+L<Xeno::Provider::System>, L<Xeno::Provider>
+
+=head1 AUTHOR
+
+Sanko Robinson - L<https://github.com/sanko>
+
+=head1 COPYRIGHT
+
+Copyright (C) 2026 by Sanko Robinson.
+
+This library is free software; you can redistribute it and/or modify it under the terms of the Artistic License 2.0.
+
+=cut

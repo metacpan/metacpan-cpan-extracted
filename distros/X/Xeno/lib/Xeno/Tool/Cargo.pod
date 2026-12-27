@@ -1,0 +1,159 @@
+=pod
+
+=encoding utf-8
+
+=head1 NAME
+
+Xeno::Tool::Cargo - Cargo build, install, cargo-c, and Rust target triple helper
+
+=head1 SYNOPSIS
+
+    use v5.40;
+    use Xeno::Tool::Cargo;
+
+    my $cargo  = Xeno::Tool::Cargo->new;
+    my $triple = Xeno::Tool::Cargo->rust_triple_for($abi);
+
+    $cargo->run_all( $ctx, ['--features=tls'] );
+
+=head1 DESCRIPTION
+
+C<Xeno::Tool::Cargo> wraps Cargo workflows for both Rust CLI binaries and C-ABI libraries, and provides the shared
+C<rust_triple_for()> mapping reused by L<Xeno::Provider::Cargo>. It dispatches cleanly between C<cargo install> (for
+C<binary> packages), C<cargo cinstall> (when C<cargo_c> is enabled), and C<cargo build --release> (copying built
+shared/static libraries and any C<include/> directory into C<< $ctx->stage_dir >>).
+
+=head1 METHODS
+
+=head2 C<new()>
+
+    my $cargo = Xeno::Tool::Cargo->new;
+
+Creates a C<Xeno::Tool::Cargo> helper instance. Takes no parameters.
+
+=head2 C<rust_triple_for( $abi )>
+
+    my $triple = Xeno::Tool::Cargo->rust_triple_for($abi);    # x86_64-unknown-linux-gnu, ...
+
+Class method mapping a L<Xeno::ABI> to its Rust target triple (or C<undef> if C<$abi> is undefined).
+
+Expected parameters:
+
+=over
+
+=item C<$abi> - Required L<Xeno::ABI> instance.
+
+=back
+
+=head2 C<cargo_bin( $ctx )>
+
+    my $bin = $cargo->cargo_bin($ctx);
+
+Returns the resolved C<cargo> executable via C<< $ctx->tool_bin('cargo') >>, falling back to C<'cargo'>.
+
+Expected parameters:
+
+=over
+
+=item C<$ctx> - Required L<Xeno::Build::Context>.
+
+=back
+
+=head2 C<install( $ctx, $driver_args, %opts )>
+
+    $cargo->install( $ctx, ['--no-default-features'] );
+
+Runs C<cargo install --path E<lt>srcE<gt> --root E<lt>stageE<gt> -j E<lt>jobsE<gt>>. Automatically adds C<--locked>
+when C<Cargo.lock> exists, C<--debug> when C<< $ctx->is_debug >> is true, and C<--target> when cross-compiling.
+
+Expected parameters:
+
+=over
+
+=item C<$ctx> - Required L<Xeno::Build::Context>.
+
+=item C<$driver_args> - Optional extra Cargo arguments (arrayref, coderef receiving C<$ctx>, or single scalar;
+hashrefs are ignored).
+
+=item C<subdir> - Optional subdirectory inside C<< $ctx->src_dir >> containing C<Cargo.toml>.
+
+=item C<jobs> - Optional integer overriding C<< $ctx->jobs >> for C<-j>.
+
+=item C<configs> - Optional extra flag string or arrayref appended after C<$driver_args>.
+
+=back
+
+=head2 C<cinstall( $ctx, $driver_args, %opts )>
+
+    $cargo->cinstall( $ctx, ['--release'] );
+
+Runs C<cargo cinstall --prefix=E<lt>stageE<gt>> (plus C<--target> when cross-compiling) inside the crate root.
+
+Expected parameters:
+
+=over
+
+=item C<$ctx> - Required L<Xeno::Build::Context>.
+
+=item C<$driver_args> - Optional extra arguments.
+
+=item C<subdir>, C<configs> - Optional flags matching C<install()>.
+
+=back
+
+=head2 C<build( $ctx, $driver_args, %opts )>
+
+    $cargo->build($ctx);
+
+Runs C<cargo build --release> (plus C<--target> when cross-compiling), copies any produced
+C<.so>/C<.dylib>/C<.dll>/C<.a>/C<.lib> files into C<< $ctx->stage_dir/lib >>, and copies C<include/> if present.
+Returns true on success.
+
+Expected parameters:
+
+=over
+
+=item C<$ctx> - Required L<Xeno::Build::Context>.
+
+=item C<$driver_args> - Optional extra arguments.
+
+=item C<subdir>, C<configs> - Optional flags matching C<install()>.
+
+=back
+
+=head2 C<run_all( $ctx, $driver_args, %opts )>
+
+    $cargo->run_all($ctx);
+
+Dispatches to C<install()> when C<< $ctx->kind eq 'binary' >>, C<cinstall()> when C<cargo_c> is set (on source metadata
+or C<%opts>), or C<build()> otherwise.
+
+Expected parameters:
+
+=over
+
+=item C<$ctx> - Required L<Xeno::Build::Context>.
+
+=item C<$driver_args> - Optional arguments forwarded to the selected method.
+
+=item C<cargo_c> - Optional boolean forcing C<cinstall()>.
+
+=item C<%opts> - Optional flags forwarded to the selected method.
+
+=back
+
+=head1 SEE ALSO
+
+L<Xeno::Build>, L<Xeno::Build::Context>, L<Xeno::Provider::Cargo>, L<Xeno::ABI>
+
+=head1 AUTHOR
+
+Sanko Robinson - L<https://github.com/sanko>
+
+=head1 COPYRIGHT
+
+Copyright (C) 2026 by Sanko Robinson.
+
+This library is free software; you can redistribute it and/or modify it under the terms of the Artistic License 2.0.
+
+=cut

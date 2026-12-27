@@ -726,8 +726,12 @@ Error, UINTPTR_MAX is undefined
         : "X"(UPB_PRIVATE(name)));                                          \
     __VA_ARGS__                                                             \
   }
-#elif defined(__ELF__) || defined(__wasm__) || defined(__MACH__) || \
-    defined(__MINGW32__)
+#elif defined(__MINGW32__)
+#define UPB_CONSTRUCTOR(name, unique_name, ...) \
+  static __attribute__((constructor)) void UPB_PRIVATE(unique_name)(void) { \
+    __VA_ARGS__ \
+  }
+#elif defined(__ELF__) || defined(__wasm__) || defined(__MACH__)
 #define UPB_CONSTRUCTOR(name, unique_name, ...)                              \
   _UPB_CONSTRUCTOR_PLACEHOLDER(unique_name)                                  \
   __attribute__((weak, visibility("hidden"), constructor)) void UPB_PRIVATE( \

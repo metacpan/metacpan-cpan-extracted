@@ -1,11 +1,11 @@
 /*
 * ----------------------------------------------------------------------------
 * PO Files Manipulation - Text-PO/share/gettext.js
-* Version v1.1.3
+* Version v1.1.4
 * Copyright(c) 2021-2026 DEGUEST Pte. Ltd.
 * Author: Jacques Deguest <jack@deguest.jp>
 * Created 2021/06/29
-* Modified 2026/10/26
+* Modified 2026/12/25
 * All rights reserved
 * 
 * This program is free software; you can redistribute  it  and/or  modify  it
@@ -2532,9 +2532,9 @@ function printf() {
          * 
          * @constructor
          * @param  {Object}  [options]             A set of options
-         * @param  {String}  options.sourceLocale  The locale that the source code and its
-         *                                         texts are written in. Translations for
-         *                                         this locale is not necessary.
+         * @param  {String|null} options.defaultLocale  Locale of source msgids. Defaults to
+         *                                              en-GB; set to null to use the
+         *                                              requested catalogue locale.
          * @param  {Boolean} options.debug         Whether to output debug info into the
          *                                         console.
          * @return {Object}  A Gettext instance
@@ -2578,6 +2578,22 @@ function printf() {
             this.path    = null;
             this.locale  = (typeof( document ) !== 'undefined' ? document.documentElement.getAttribute('lang') : false) || 'en';
             this._super( opts );
+            if( typeof( this.defaultLocale ) === 'undefined' )
+            {
+                this.defaultLocale = typeof( this.sourceLocale ) === 'undefined' ? 'en-GB' : this.sourceLocale;
+            }
+            else if( this.defaultLocale !== null && this.defaultLocale !== '' )
+            {
+                if( typeof( this.defaultLocale ) !== 'string' || !this.defaultLocale.match( LOCALE_REGEXP ) )
+                {
+                    throw new Error( "Default locale provided (\"" + this.defaultLocale + "\") is in an unsupported format." );
+                }
+                this.defaultLocale = this.defaultLocale.replace( '_', '-' );
+            }
+            else
+            {
+                this.defaultLocale = null;
+            }
             self.debug( "domain is: ", this.domain );
             self.debug( "Category value is: " + this.category );
             self.debug( "Initiating object." );
@@ -2670,7 +2686,7 @@ function printf() {
             var args = Array.from(arguments);
             var thisText = self.dngettext( self.domain, args.shift() );
             args.unshift( thisText );
-            return( new GettextString( sprintf.apply( null, args ), self.locale ) );
+            return( new GettextString( sprintf.apply( null, args ), thisText.getLocale() ) );
         },
 
         /**
@@ -2725,7 +2741,8 @@ function printf() {
             var defaultTranslation = msgid;
             var index;
             var args = Array.prototype.slice.call(arguments);
-            if( typeof( args[ args.length - 1 ] ) === 'object' )
+            var opts;
+            if( args[ args.length - 1 ] !== null && typeof( args[ args.length - 1 ] ) === 'object' )
             {
                 opts = args.pop();
             }
@@ -2742,6 +2759,12 @@ function printf() {
             {
                 opts.locale = self.locale;
             }
+            if( typeof( opts.locale ) !== 'string' || opts.locale === '' )
+            {
+                opts.locale = self.locale;
+            }
+            opts.locale = opts.locale.replace( '_', '-' );
+            var sourceLocale = self.defaultLocale || opts.locale;
 
             self.debug( "Fetching data has for domain \"" + domain + "\". and for locale \"" + opts.locale + "\", and for msgid '" + msgid + "'" );
             var data = self.getDomainHash({ domain: domain });
@@ -2749,7 +2772,7 @@ function printf() {
             if( !data.hasOwnProperty( opts.locale ) )
             {
                 this.warn( "No locale \"" + opts.locale + "\" found for the domain \"" + domain + "\"." );
-                return( new GettextString( defaultTranslation ) );
+                return( new GettextString( defaultTranslation, sourceLocale ) );
             }
             self.debug( "Data for domain \"" + domain + "\" contains " + Object.keys( data[ opts.locale ] ).length + " elements." );
             if( data[ opts.locale ].hasOwnProperty(msgid) )
@@ -2779,22 +2802,18 @@ function printf() {
                     self.debug( "Count is \"" + count + "\" and plural offset computed is " + index );
                     return data[ opts.locale ][msgid].msgstr[index]
                         ? new GettextString( data[ opts.locale ][msgid].msgstr[index], opts.locale )
-                        : self.sourceLocale
-                            ? new GettextString( defaultTranslation, self.sourceLocale )
-                            : new GettextString( defaultTranslation );
+                        : new GettextString( defaultTranslation, sourceLocale );
                 }
                 return data[ opts.locale ][msgid].msgstr
                     ? new GettextString( data[ opts.locale ][msgid].msgstr, opts.locale )
-                    : self.sourceLocale
-                        ? new GettextString( defaultTranslation, self.sourceLocale )
-                        : new GettextString( defaultTranslation );
+                    : new GettextString( defaultTranslation, sourceLocale );
             }
-            else if( !self.sourceLocale || opts.locale !== self.sourceLocale )
+            else if( !self.defaultLocale || opts.locale !== self.defaultLocale )
             {
                 self.warn( 'No dictionary was found for msgid "' + msgid + '" and domain "' + domain + '"' );
                 // self.info( JSON.stringify( data[ opts.locale ], null, 4 ) );
             }
-            return self.sourceLocale ? new GettextString( defaultTranslation, self.sourceLocale ) : new GettextString( defaultTranslation );
+            return( new GettextString( defaultTranslation, sourceLocale ) );
         },
 
         /**
@@ -2927,8 +2946,9 @@ function printf() {
             // Make it predictable using sort()
             Object.keys(hash).sort().forEach(function(k, index)
             {
-                var locWeb = k.replace( '_', '-' );
-                spans.push( '<span lang="' + locWeb + '">' + self.dngettext( self.domain, key, { locale: k }) + '</span>' );
+                var text = self.dngettext( self.domain, key, { locale: k });
+                var locWeb = text.getLocale() || k.replace( '_', '-' );
+                spans.push( '<span lang="' + locWeb + '">' + text + '</span>' );
             });
             return( spans );
         },
@@ -2965,9 +2985,9 @@ function printf() {
             // Make it predictable using sort()
             Object.keys(hash).sort().forEach(function(k, index)
             {
-                var locWeb = k.replace( '_', '-' );
                 self.log( "Fetching localised text for singular '" + key + "', plural '" + plural + "' with count '" + count + "' and locale '" + k + "'" );
                 var text = self.dngettext( self.domain, key, plural, count, { locale: k });
+                var locWeb = text.getLocale() || k.replace( '_', '-' );
                 self.log( "Text found is '" + text + "'" );
                 // Clone
                 var params = args.slice();
@@ -3577,18 +3597,19 @@ function printf() {
                 thisLang = document.getElementsByTagName('html')[0].getAttribute('lang');
             }
             thisLang = thisLang.replace( '_', '-' );
+            var sourceLocale = self.defaultLocale || thisLang;
             // Force stringification if this is an object
             thisKey = thisKey + "";
             if( l10n.hasOwnProperty( thisLang ) )
             {
-                if( l10n[ thisLang ].hasOwnProperty( thisKey ) )
+                if( l10n[ thisLang ].hasOwnProperty( thisKey ) && l10n[ thisLang ][ thisKey ].msgstr )
                 {
                     // return( l10n[ thisLang ][ thisKey ].msgstr );
                     return( new GettextString( l10n[ thisLang ][ thisKey ].msgstr, thisLang ) );
                 }
             }
             // return( thisKey );
-            return( new GettextString( thisKey ) );
+            return( new GettextString( thisKey, sourceLocale ) );
         },
 
         /**
@@ -4652,6 +4673,7 @@ Or:
         domain: "com.example.api",
         locale: document.documentElement.lang,
         path: "/locale",
+        defaultLocale: "en-GB",
         promise: true
     }).then(function(poObject)
     {
@@ -4705,6 +4727,14 @@ This is used to form a path along with the locale string. For example, with a lo
 
 You will note that the path does not include C<LC_MESSAGES> since under the web context, it makes no sense at all. See the L<GNU documentation|https://www.gnu.org/software/libc/manual/html_node/Using-gettextized-software.html> for more information on this.
 
+=item * C<defaultLocale>
+
+This optional setting identifies the locale of source C<msgid> text. It defaults to C<en-GB>. When the requested catalogue has no entry for a message, or its translation is empty, the returned C<GettextString> contains the source text and carries this locale.
+
+For plural lookups, it identifies the locale of whichever source form is returned. This setting does not load or consult another catalogue. Set it to C<null> to use the requested catalogue locale for source text. Locale values may use a hyphen or an underscore, such as C<en-GB> or C<en_GB>.
+
+The older C<sourceLocale> option is accepted as an alias when C<defaultLocale> is not supplied.
+
 =item * C<promise>
 
 If provided and set to a true value, then the constructor method will return a promise instead of C<Gettext> object.
@@ -4728,17 +4758,17 @@ See the global function L</_> for more information.
 
 If the C<msgid> is an object that supports stringification (i.e. it has the toString() method), it will be stringified before being used.
 
-From version v0.2.0, this method returns a C<GettextString> object, which inherits from JavaScript standard C<String> class and allows to set the language, if any, of the string returned. If no localised string could be found, the string language would be C<undefined>. For example:
+From version v0.2.0, this method returns a C<GettextString> object, which inherits from JavaScript standard C<String> class and allows to set the language of the string returned. If no localised string could be found, the string language is the configured C<defaultLocale> (C<en-GB> by default). For example:
 
     let localStr = po.gettext( "Hello" );
     // Assuming the language sought is ja-JP and it succeed:
     localStr.getLang(); // returns ja-JP
     localStr.getLocale(); // same; returns ja-JP
     localStr.lang; // also returns ja-JP
-    // If no localised string were found:
-    localStr.getLang(); // returns undefined
-    localStr.getLocale(); // same; returns undefined
-    localStr.lang; // also returns undefined
+    // If no localised string were found and defaultLocale is en-GB:
+    localStr.getLang(); // returns en-GB
+    localStr.getLocale(); // same; returns en-GB
+    localStr.lang; // also returns en-GB
 
 =head2 dgettext
 

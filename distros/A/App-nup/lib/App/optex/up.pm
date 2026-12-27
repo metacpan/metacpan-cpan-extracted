@@ -1,6 +1,6 @@
 package App::optex::up;
 
-our $VERSION = "2.04";
+our $VERSION = "2.05";
 
 =encoding utf-8
 
@@ -153,7 +153,8 @@ to put on the right.
 
 Without this option, when the output has pages and the pager is
 C<less>, C<j> and C<k>, the down and up arrows, C<d> and C<u>, C<^D>
-and C<^U>, and the return key are put in C<LESSKEY_CONTENT> to move by the screen as space and C<b> do, and
+and C<^U>, and the return key are put in C<LESSKEY_CONTENT> to move by the screen as space and C<b> do,
+or by the height of a pane when the number of rows is set, and
 C<J> and C<K> to go to the last and the first page, unless
 C<NUP_LESSKEY> is set.
 
@@ -662,10 +663,12 @@ sub finalize {
         push @passthru, '--mark', 'LEFT_END=', '--mark', 'RIGHT_END=';
     }
 
-    # -A with one column: no pages, and nothing for the border to part,
+    # -A with one column: no pages (unless the number of rows is given,
+    # which is for the pages), and nothing for the border to part,
     # so it is not drawn (none), unless --bs is given, and its margin is
     # not taken (--inset=0), to use the whole width
-    my $single       = $config->{'auto-paginate'} && $cols <= 1 && !$lateral;
+    my $single       = $config->{'auto-paginate'} && $cols <= 1 && !$lateral
+                       && !defined $rows;
     my $no_page      = !$config->{paginate} || $single;
     my @border       = defined $config->{'border-style'} ? "--bs=$config->{'border-style'}"
                      : $single ? ('--bs=none', '--inset=0') : '--bs=heavy-box';
@@ -804,20 +807,37 @@ sub finalize {
     ## Pages without --lateral, with less: keys
     ##
     ## The pages fill the screen and go on below.  The keys to go down
-    ## and up move by the screen, as space and b do: a line down would
+    ## and up move by the screen, as space and b do, or by the height
+    ## of a pane when the screen has rows of them: a line down would
     ## show the pages cut in the middle.  NUP_LESSKEY is for --lateral,
     ## and when it is set, these keys are not added.
     ##
 
     elsif (!$lateral and !$no_page and !defined $ENV{NUP_LESSKEY} and $less) {
+        my($fwd, $back) = ($rows // 1) > 1
+            ? ("noaction ${height}e", "noaction ${height}y")
+            : ('forw-screen', 'back-screen');
         add_lesskey(join ';',
-                    "j forw-screen;k back-screen",
-                    "\\kd forw-screen;\\ku back-screen",
-                    "d forw-screen;u back-screen",
-                    "^D forw-screen;^U back-screen",
-                    "\\r forw-screen;\\n forw-screen",
+                    "j $fwd;k $back",
+                    "\\kd $fwd;\\ku $back",
+                    "d $fwd;u $back",
+                    "^D $fwd;^U $back",
+                    "\\r $fwd;\\n $fwd",
                     # the last and the first page
                     "J goto-end;K goto-line");
+    }
+
+    ##
+    ## Rows with less: the height of the screen
+    ##
+    ## The rows may leave some lines of the screen, and then space, the
+    ## end of the text and a search would put the pages out of place.
+    ## less takes the screen as that much lower by LESS_LINES.
+    ##
+
+    if (defined $rows and !$no_page and $less and !$config->{'no-pager'}
+        and my $rest = $term_height - 1 - $height * $rows) {
+        $ENV{LESS_LINES} //= -$rest;
     }
 
     ##

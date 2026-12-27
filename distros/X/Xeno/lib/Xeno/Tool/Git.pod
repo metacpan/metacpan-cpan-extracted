@@ -1,0 +1,239 @@
+=pod
+
+=encoding utf-8
+
+=head1 NAME
+
+Xeno::Tool::Git - Git invocation, checkout, and Cygwin path-adaptation helper
+
+=head1 SYNOPSIS
+
+    use v5.40;
+    use Xeno::Tool::Git;
+
+    my $git = Xeno::Tool::Git->new;
+    if ( $git->available ) {
+        my $sha = $git->checkout(
+            'https://github.com/example/foo.git',
+            './src',
+            ref   => 'v1.2.0',
+            depth => 1,
+        );
+        say "Checked out $sha";
+    }
+
+=head1 DESCRIPTION
+
+C<Xeno::Tool::Git> centralizes Git binary discovery, Cygwin/Windows-Git path and URL translation, quiet/captured
+command execution, and shallow checkouts for L<Xeno::Fetch> and L<Xeno::Repo>. It automatically handles:
+
+=over
+
+=item * Detecting when a native Windows C<git.exe> is first on C<PATH> under Cygwin (via C<--exec-path> and
+C<--version>) and translating C<-C> paths and C<file://> / local directory URLs with C<Cygwin::posix_to_win_path>
+
+=item * Stripping C<git+> URL prefixes and turning local directories into C<file://> URIs so C<--depth> works locally
+
+=item * Shallow cloning tags/branches via C<--branch>, falling back to C<init>/C<fetch>/C<checkout FETCH_HEAD> for
+full commit SHAs and detached refs, and initializing C<.gitmodules> recursively
+
+=back
+
+=head1 METHODS
+
+=head2 C<new( %params )>
+
+    my $git = Xeno::Tool::Git->new(
+        git_bin => '/usr/bin/git',
+        os      => $^O,
+        offline => false,
+    );
+
+Creates a C<Xeno::Tool::Git> helper instance.
+
+Expected parameters:
+
+=over
+
+=item C<git_bin> - Optional explicit path to the C<git> executable. Defaults to looking up C<git> on C<PATH> via
+L<Xeno::Util/find_bin>.
+
+=item C<os> - Optional OS name string used for binary lookup and Cygwin detection. Defaults to C<$^O>.
+
+=item C<offline> - Optional boolean forbidding remote clones in C<checkout()>. Defaults to true when
+C<$ENV{XENO_OFFLINE}> is set, otherwise false.
+
+=back
+
+=head2 C<git_bin()>
+
+    my $bin = $git->git_bin;
+
+Read-only accessor returning the resolved C<git> path, or C<undef> if not found. Takes no parameters.
+
+=head2 C<os()>
+
+    my $os = $git->os;
+
+Read-only accessor returning the configured OS string. Takes no parameters.
+
+=head2 C<offline()>
+
+    my $bool = $git->offline;
+
+Read-only accessor indicating whether remote operations are disabled. Takes no parameters.
+
+=head2 C<available()>
+
+    if ( $git->available ) { ... }
+
+Returns true when a non-empty C<git_bin> was found. Takes no parameters.
+
+=head2 C<is_windows_on_cygwin()>
+
+    if ( $git->is_windows_on_cygwin ) { ... }
+
+Returns true when running on Cygwin with a native Windows Git executable. Takes no parameters.
+
+=head2 C<path_for_cmd( $path )>
+
+    my $arg = $git->path_for_cmd('/tmp/repo');
+
+Converts C<$path> to a Windows path when C<is_windows_on_cygwin()> is true; otherwise returns C<$path> unchanged.
+
+Expected parameters:
+
+=over
+
+=item C<$path> - Required path string (or C<undef>).
+
+=back
+
+=head2 C<url_for_cmd( $url )>
+
+    my $clean = $git->url_for_cmd('git+https://github.com/owner/repo.git');
+
+Strips leading C<git+> schemes, converts local directories to C<file://> URIs (or forward-slashed Windows paths on
+Cygwin Windows Git), and rewrites C<file://> URIs as needed.
+
+Expected parameters:
+
+=over
+
+=item C<$url> - Required Git URL or local repository path string.
+
+=back
+
+=head2 C<run( $dir, @args )>
+
+    $git->run( $repo_dir, 'fetch', '--quiet' );
+
+Executes C<git [-C $dir] @args> directly and dies on spawn failure or non-zero exit status. Returns true on success.
+
+Expected parameters:
+
+=over
+
+=item C<$dir> - Optional repository directory passed to C<-C> (pass C<undef> to omit C<-C>).
+
+=item C<@args> - One or more Git arguments.
+
+=back
+
+=head2 C<run_checked( $err_label, $dir, @args )>
+
+    $git->run_checked( "git pull failed for 'default'", $repo_dir, 'pull', '--quiet', '--ff-only' );
+
+Same as C<run()>, except stdout is silenced and stderr is captured into a temporary log file so failures die with
+C<"$err_label: E<lt>stderrE<gt>">. Returns true on success.
+
+Expected parameters:
+
+=over
+
+=item C<$err_label> - Required prefix string for error messages.
+
+=item C<$dir> - Optional repository directory passed to C<-C> (or C<undef>).
+
+=item C<@args> - One or more Git arguments.
+
+=back
+
+=head2 C<capture( $dir, @args )>
+
+    my ( $out, $rc ) = $git->capture( $repo_dir, 'rev-parse', 'HEAD' );
+
+Runs C<git [-C $dir] @args> via L<Xeno::Util/capture_cmd> and returns C<($stdout, $exit_code)>. Returns C<('', -1)>
+when C<git_bin> isn't available.
+
+Expected parameters:
+
+=over
+
+=item C<$dir> - Optional repository directory passed to C<-C> (or C<undef>).
+
+=item C<@args> - One or more Git arguments.
+
+=back
+
+=head2 C<head_commit( $dir )>
+
+    my $sha = $git->head_commit($repo_dir);
+
+Runs C<git rev-parse HEAD> and returns the 40- or 64-character hex commit SHA, or C<undef> on failure.
+
+Expected parameters:
+
+=over
+
+=item C<$dir> - Required repository directory path string.
+
+=back
+
+=head2 C<checkout( $url, $dest_dir, %opts )>
+
+    my $sha = $git->checkout(
+        $url,
+        $dest_dir,
+        ref        => 'main',
+        depth      => 1,
+        submodules => true,
+    );
+
+Clones C<$url> into C<$dest_dir>, checks out any requested ref/tag/branch/commit (handling full SHAs without probing
+C<--branch>), recursively updates submodules when C<.gitmodules> exists, and returns the checked-out HEAD commit SHA
+(or C<undef>).
+
+Expected parameters:
+
+=over
+
+=item C<$url> - Required Git URL or local directory path.
+
+=item C<$dest_dir> - Required destination directory path.
+
+=item C<ref> / C<commit> / C<tag> / C<branch> - Optional Git ref to check out (checked in that precedence order).
+
+=item C<depth> - Optional shallow clone/fetch depth integer. Defaults to C<1>.
+
+=item C<submodules> - Optional boolean controlling recursive submodule initialization. Defaults to true.
+
+=item C<offline> - Optional boolean overriding the instance's C<offline> setting for this call.
+
+=back
+
+=head1 SEE ALSO
+
+L<Xeno::Fetch>, L<Xeno::Repo>, L<Xeno::Util>
+
+=head1 AUTHOR
+
+Sanko Robinson - L<https://github.com/sanko>
+
+=head1 COPYRIGHT
+
+Copyright (C) 2026 by Sanko Robinson.
+
+This library is free software; you can redistribute it and/or modify it under the terms of the Artistic License 2.0.
+
+=cut

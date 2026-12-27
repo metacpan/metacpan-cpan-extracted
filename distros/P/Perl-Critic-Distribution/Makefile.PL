@@ -33,6 +33,7 @@ my %WriteMakefileArgs = (
     "PPI" => 0,
     "Perl::Critic::Utils" => 0,
     "Readonly" => 0,
+    "Scalar::Util" => 0,
     "Time::HiRes" => 0,
     "autovivification" => 0,
     "parent" => 0,
@@ -45,11 +46,10 @@ my %WriteMakefileArgs = (
     "File::Temp" => 0,
     "IO::Handle" => 0,
     "IPC::Open3" => 0,
-    "Scalar::Util" => 0,
     "Test::Fatal" => 0,
     "Test::More" => 0
   },
-  "VERSION" => "0.005",
+  "VERSION" => "0.007",
   "test" => {
     "TESTS" => "t/*.t"
   }

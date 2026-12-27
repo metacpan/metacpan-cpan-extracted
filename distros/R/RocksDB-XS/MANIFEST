@@ -1,0 +1,46 @@
+Changes
+docs/Design.md
+lib/RocksDB/XS.pm
+lib/RocksDB/XS/BackupEngine.pm
+lib/RocksDB/XS/ColumnFamily.pm
+lib/RocksDB/XS/Error.pm
+lib/RocksDB/XS/Iterator.pm
+lib/RocksDB/XS/Snapshot.pm
+lib/RocksDB/XS/SstFileWriter.pm
+lib/RocksDB/XS/Transaction.pm
+lib/RocksDB/XS/WriteBatch.pm
+LICENSE
+Makefile.PL
+MANIFEST			This list of files
+MANIFEST.SKIP
+README.md
+rocksdbxs.c
+rocksdbxs.h
+t/00-load.t
+t/01-crud.t
+t/02-options.t
+t/03-errors.t
+t/04-batch.t
+t/05-iterator.t
+t/06-snapshot.t
+t/07-cf.t
+t/08-modes.t
+t/09-multi_get.t
+t/10-maintenance.t
+t/11-backup.t
+t/12-sst.t
+t/13-txn.t
+t/20-lifetime.t
+t/21-fork.t
+t/22-threads.t
+t/30-pod-examples.t
+typemap
+XS.xs
+xt/get-task-allow.plist
+xt/large.t
+xt/leak-workload.pl
+xt/pod-coverage.t
+xt/pod.t
+xt/random.t
+META.yml                                 Module YAML meta-data (added by MakeMaker)
+META.json                                Module JSON meta-data (added by MakeMaker)

@@ -1,0 +1,494 @@
+[
+   [
+      "App::Greple::xlate - translation support module for greple\n",
+      "App::Greple::xlate - modul de suport pentru traducere pentru greple\n"
+   ],
+   [
+      "To use GPT-6.3 Astra:\n",
+      "Pentru a utiliza GPT-6.3 Astra:\n"
+   ],
+   [
+      "If C<llm models> does not list C<gpt-6.3-astra>, see the model registration instructions in L<App::Greple::xlate::llm::gpt6>.\n",
+      "Dacă C<llm models> nu listează C<gpt-6.3-astra>, consultați instrucțiunile de înregistrare a modelului din L<App::Greple::xlate::llm::gpt6>.\n"
+   ],
+   [
+      "B<Greple> B<xlate> module find desired text blocks and replace them by the translated text. The default C<xlate> engine is GPT-6.1 Terra (F<llm/terra.pm>), which calls the L<llm|https://llm.datasette.io/> command; DeepL (F<deepl.pm>) and legacy B<gpty>-based engines are also included.\n",
+      "Modulul B<Greple> B<xlate> găsește blocurile de text dorite și le înlocuiește cu textul tradus. Motorul C<xlate> implicit este GPT-6.1 Terra (F<llm/terra.pm>), care apelează comanda L<llm|https://llm.datasette.io/>; sunt incluse și DeepL (F<deepl.pm>), precum și motoare mai vechi bazate pe B<gpty>.\n"
+   ],
+   [
+      "Translations are cached per file, so re-running a command costs nothing for unchanged text. When a document is edited, only the changed paragraphs are sent to the API again; a context-aware engine also receives the surrounding translations, the raw source text around the change, and the previous version of the edited paragraph, so the new translation keeps the established wording (see B<--xlate-context-window>). Sensitive strings can be concealed before transmission (see L</ANONYMIZATION AND TEMPLATES>).\n",
+      "Traducerile sunt stocate în cache pentru fiecare fișier, astfel încât rularea din nou a unei comenzi nu implică niciun cost pentru textul nemodificat. Când un document este editat, numai paragrafele modificate sunt trimise din nou către API; un motor care ține cont de context primește și traducerile din jur, textul sursă brut din jurul modificării și versiunea anterioară a paragrafului editat, astfel încât noua traducere să păstreze formulările stabilite (consultați B<--xlate-context-window>). Șirurile sensibile pot fi ascunse înainte de transmitere (consultați L</ANONYMIZATION AND TEMPLATES>).\n"
+   ],
+   [
+      "If you want to translate normal text blocks in a document written in the Perl's pod style, use B<greple> command with C<--xlate-engine terra> and C<perl> module like this:\n",
+      "Dacă doriți să traduceți blocuri de text obișnuite dintr-un document scris în stilul POD al Perl, utilizați comanda B<greple> cu modulele C<--xlate-engine terra> și C<perl>, astfel:\n"
+   ],
+   [
+      "In this command, pattern string C<^([\\w\\pP].*\\n)+> means consecutive lines starting with alpha-numeric and punctuation letter. This command show the area to be translated highlighted. Option B<--all> is used to produce entire text.\n",
+      "În această comandă, șirul de tipar C<^([\\w\\pP].*\\n)+> desemnează linii consecutive care încep cu un caracter alfanumeric sau cu un semn de punctuație. Această comandă afișează evidențiată zona care urmează să fie tradusă. Opțiunea B<--all> este utilizată pentru a afișa întregul text.\n"
+   ],
+   [
+      "Then add C<--xlate> option to translate the selected area. Then, it will find the desired sections and replace them by the translation engine's output.\n",
+      "Apoi adăugați opțiunea C<--xlate> pentru a traduce zona selectată. Aceasta va găsi secțiunile dorite și le va înlocui cu rezultatul motorului de traducere.\n"
+   ],
+   [
+      "By default, original and translated text is printed in the \"conflict marker\" format compatible with L<git(1)>. Using C<ifdef> format, you can get desired part by L<unifdef(1)> command easily. Output format can be specified by B<--xlate-format> option.\n",
+      "În mod implicit, textul original și cel tradus sunt afișate în formatul „conflict marker”, compatibil cu L<git(1)>. Utilizând formatul C<ifdef>, puteți obține cu ușurință partea dorită prin comanda L<unifdef(1)>. Formatul de ieșire poate fi specificat prin opțiunea B<--xlate-format>.\n"
+   ],
+   [
+      "If you want to translate entire text, use B<--match-all> option. This is a short-cut to specify the pattern C<(?s).+> which matches entire text.\n",
+      "Dacă doriți să traduceți întregul text, utilizați opțiunea B<--match-all>. Aceasta este o prescurtare pentru specificarea tiparului C<(?s).+>, care corespunde întregului text.\n"
+   ],
+   [
+      "Conflict marker format data can be viewed in side-by-side style by L<sdif|App::sdif> command with C<-V> option. Since it makes no sense to compare on a per-string basis, the C<--no-cdif> option is recommended. If you do not need to color the text, specify C<--no-textcolor> (or C<--no-tc>).\n",
+      "Datele în format „conflict marker” pot fi vizualizate alăturat cu ajutorul comenzii L<sdif|App::sdif> și al opțiunii C<-V>. Deoarece nu are sens să se compare șir cu șir, se recomandă opțiunea C<--no-cdif>. Dacă nu aveți nevoie de colorarea textului, specificați C<--no-textcolor> (sau C<--no-tc>).\n"
+   ],
+   [
+      "Processing is done in specified units, but in the case of a sequence of multiple lines of non-empty text, they are converted together into a single line. This operation is performed as follows:\n",
+      "Procesarea se efectuează în unitățile specificate, dar, în cazul unei secvențe de mai multe linii de text nevide, acestea sunt convertite împreună într-o singură linie. Această operațiune se efectuează după cum urmează:\n"
+   ],
+   [
+      "Remove white space at the beginning and end of each line.\n",
+      "Eliminați spațiile albe de la începutul și sfârșitul fiecărei linii.\n"
+   ],
+   [
+      "If a line ends with a full-width punctuation character, concatenate with next line.\n",
+      "Dacă o linie se termină cu un semn de punctuație de lățime completă, concatenați-o cu linia următoare.\n"
+   ],
+   [
+      "If a line ends with a full-width character and the next line begins with a full-width character, concatenate the lines.\n",
+      "Dacă o linie se termină cu un caracter de lățime completă și linia următoare începe cu un caracter de lățime completă, concatenați liniile.\n"
+   ],
+   [
+      "If either the end or the beginning of a line is not a full-width character, concatenate them by inserting a space character.\n",
+      "Dacă sfârșitul unei linii sau începutul liniei următoare nu este un caracter de lățime completă, concatenați liniile inserând un spațiu.\n"
+   ],
+   [
+      "Cache data is managed based on the normalized text, so even if modifications are made that do not affect the normalization results, the cached translation data will still be effective.\n",
+      "Datele din cache sunt gestionate pe baza textului normalizat, astfel încât, chiar dacă se fac modificări care nu afectează rezultatele normalizării, datele de traducere din cache rămân valabile.\n"
+   ],
+   [
+      "This normalization process is performed only for the first (0th) and even-numbered pattern. Thus, if two patterns are specified as follows, the text matching the first pattern will be processed after normalization, and no normalization process will be performed on the text matching the second pattern.\n",
+      "Acest proces de normalizare este efectuat numai pentru primul tipar (cu indicele 0) și pentru tiparele cu indice par. Astfel, dacă sunt specificate două tipare după cum urmează, textul care corespunde primului tipar va fi procesat după normalizare, iar textul care corespunde celui de-al doilea tipar nu va fi normalizat.\n"
+   ],
+   [
+      "Therefore, use the first pattern for text that is to be processed by combining multiple lines into a single line, and use the second pattern for pre-formatted text. If there is no text to match in the first pattern, use a pattern that does not match anything, such as C<(?!)>.\n",
+      "Prin urmare, utilizați primul tipar pentru textul care trebuie procesat prin combinarea mai multor rânduri într-unul singur și al doilea tipar pentru textul preformatat. Dacă nu există text care să corespundă primului tipar, utilizați un tipar care nu corespunde niciunui text, precum C<(?!)>.\n"
+   ],
+   [
+      "Occasionally, there are parts of text that you do not want translated. For example, tags in markdown files. DeepL suggests that in such cases, the part of the text to be excluded be converted to XML tags, translated, and then restored after the translation is complete. To support this, it is possible to specify the parts to be masked from translation.\n",
+      "Uneori, există porțiuni de text pe care nu doriți să le traduceți. De exemplu, etichetele din fișierele Markdown. DeepL sugerează ca, în astfel de cazuri, porțiunea de text care trebuie exclusă să fie convertită în etichete XML, tradusă și apoi restaurată după finalizarea traducerii. În acest scop, se pot specifica porțiunile care trebuie mascate pentru a nu fi traduse.\n"
+   ],
+   [
+      "This will interpret each line of the file C<MASKPATTERN> as a regular expression, translate strings matching it, and revert after processing. Lines beginning with C<#> are ignored.\n",
+      "Aceasta va interpreta fiecare rând al fișierului C<MASKPATTERN> ca expresie regulată, va traduce șirurile care corespund acesteia și le va restaura după procesare. Rândurile care încep cu C<#> sunt ignorate.\n"
+   ],
+   [
+      "Complex pattern can be written on multiple lines with backslash escaped newline.\n",
+      "Un tipar complex poate fi scris pe mai multe rânduri, folosind o bară oblică inversă pentru a eluda caracterul de sfârșit de rând.\n"
+   ],
+   [
+      "How the text is transformed by masking can be seen by B<--xlate-mask> option.\n",
+      "Modul în care este transformat textul prin mascare poate fi observat cu opțiunea B<--xlate-mask>.\n"
+   ],
+   [
+      "Mask placeholders are well-formed self-closing XML tags such as C<< <m id=\"1\" /> >>. JSON-based LLM engines receive the tags in their input arrays. For DeepL, a request containing marker tags is escaped and enclosed in a temporary C<< <xlate> >> root, with XML tag handling enabled and each marker category registered as a non-splitting tag. The wrapper is removed before the placeholders are validated and restored.\n",
+      "Substituenții de mascare sunt etichete XML autoînchise, corect formate, precum C<< C<llm models> >>. Motoarele LLM bazate pe JSON primesc etichetele în tablourile de intrare. Pentru DeepL, o cerere care conține etichete de marcaj este eludată și încadrată într-un element rădăcină temporar C<< <xlate> >>, cu procesarea etichetelor XML activată și fiecare categorie de marcaje înregistrată ca etichetă fără separare. Elementul de încadrare este eliminat înainte ca substituenții să fie validați și restaurați.\n"
+   ],
+   [
+      "Masking protects markup from being translated. To conceal sensitive strings from the translation service itself, see L</ANONYMIZATION AND TEMPLATES>; both can be used together.\n",
+      "Mascarea împiedică traducerea marcajelor. Pentru a ascunde șirurile sensibile de serviciul de traducere însuși, consultați L</ANONYMIZATION AND TEMPLATES>; ambele pot fi utilizate împreună.\n"
+   ],
+   [
+      "This interface is experimental and subject to change in the future.\n",
+      "Această interfață este experimentală și poate fi modificată în viitor.\n"
+   ],
+   [
+      "Sensitive strings can be concealed before they are sent to the translation API and restored in the output. Three sources of anonymization rules are available: a dictionary file (B<--xlate-anonymize>), inline marks in the document itself (B<--xlate-anonymize-mark>), and YAML front matter values (B<--xlate-frontmatter>). Each string is replaced by a category tag such as C<< <person id=\"1\" /> >> during transmission. The concealment target is API transmission only: local cache files store restored plain text. Use B<--xlate-dryrun> to inspect exactly what would be transmitted.\n",
+      "Șirurile sensibile pot fi ascunse înainte de a fi trimise către API-ul de traducere și restaurate în rezultatul final. Sunt disponibile trei surse de reguli de anonimizare: un fișier dicționar (B<--xlate-anonymize>), marcaje inline în documentul însuși (B<--xlate-anonymize-mark>) și valori din antetul YAML (B<--xlate-frontmatter>). Fiecare șir este înlocuit cu o etichetă de categorie precum C<< <person id=\"1\" /> >> în timpul transmiterii. Ascunderea vizează numai transmiterea către API: fișierele cache locale stochează textul simplu restaurat. Utilizați B<--xlate-dryrun> pentru a verifica exact ce ar fi transmis.\n"
+   ],
+   [
+      "For form documents (quarterly reports and the like), define the actors up front and reference them in the body:\n",
+      "Pentru documentele tipizate (rapoarte trimestriale și altele asemenea), definiți actorii în prealabil și faceți referire la ei în corpul documentului:\n"
+   ],
+   [
+      "Translate the template once per language with C<--xlate-template> (and C<--xlate-frontmatter> when the values are kept in the file), then render each case with B<pandoc-embedz> standalone mode -- values under C<global:> in an external config never reach the translation API at all:\n",
+      "Traduceți șablonul o singură dată pentru fiecare limbă cu C<--xlate-template> (și C<--xlate-frontmatter> când valorile sunt păstrate în fișier), apoi generați fiecare caz cu B<pandoc-embedz> în modul autonom -- valorile de sub C<global:> dintr-o configurație externă nu ajung deloc la API-ul de traducere:\n"
+   ],
+   [
+      "For inline marks, providing a macro definition config makes the same translated template render either the real names or a redacted version:\n",
+      "Pentru marcajele inline, furnizarea unei configurații cu definiții de macrocomenzi permite ca același șablon tradus să fie generat fie cu numele reale, fie într-o versiune redactată:\n"
+   ],
+   [
+      "Exclude embedz blocks from translation when a document contains them:\n",
+      "Excludeți blocurile embedz de la traducere atunci când un document le conține:\n"
+   ],
+   [
+      "Invoke the translation process for each matched area.\n",
+      "Invocă procesul de traducere pentru fiecare zonă corespunzătoare.\n"
+   ],
+   [
+      "Without this option, B<greple> behaves as a normal search command. So you can check which part of the file will be subject of the translation before invoking actual work.\n",
+      "Fără această opțiune, B<greple> se comportă ca o comandă de căutare obișnuită. Astfel, puteți verifica ce parte a fișierului va fi tradusă înainte de a începe traducerea propriu-zisă.\n"
+   ],
+   [
+      "Command result goes to standard out, so redirect to file if necessary, or consider to use L<App::Greple::update> module.\n",
+      "Rezultatul comenzii este trimis la ieșirea standard, așadar redirecționați-l către un fișier dacă este necesar sau luați în considerare utilizarea modulului L<App::Greple::update>.\n"
+   ],
+   [
+      "Option B<--xlate> calls B<--xlate-color> option with B<--color=never> option.\n",
+      "Opțiunea B<--xlate> apelează opțiunea B<--xlate-color> împreună cu opțiunea B<--color=never>.\n"
+   ],
+   [
+      "With B<--xlate-fold> option, converted text is folded by the specified width. Default width is 70 and can be set by B<--xlate-fold-width> option. Four columns are reserved for run-in operation, so each line could hold 74 characters at most.\n",
+      "Cu opțiunea B<--xlate-fold>, textul convertit este împărțit în linii la lățimea specificată. Lățimea implicită este de 70 și poate fi stabilită prin opțiunea B<--xlate-fold-width>. Patru coloane sunt rezervate pentru operația de îmbinare, astfel încât fiecare linie poate conține cel mult 74 de caractere.\n"
+   ],
+   [
+      "Specifies the translation engine to be used.\n",
+      "Specifică motorul de traducere care va fi utilizat.\n"
+   ],
+   [
+      "At this time, the following engines are available\n",
+      "În prezent, sunt disponibile următoarele motoare\n"
+   ],
+   [
+      "Check support with C<llm models -m gpt-6.1-terra --options>. This engine uses a separate F<FILE.xlate-terra-LANG.json> cache. To reuse the previous default engine and its cache, use C<xlate -e gpt5> or set C<XLATE_ENGINE=gpt5> in Make.\n",
+      "Verificați suportul cu C<llm models -m gpt-6.1-terra --options>. Acest motor utilizează un cache F<FILE.xlate-terra-LANG.json> separat. Pentru a reutiliza motorul implicit anterior și cache-ul său, utilizați C<xlate -e gpt5> sau setați C<XLATE_ENGINE=gpt5> în Make.\n"
+   ],
+   [
+      "L<App::Greple::xlate::llm::gpt6> for model registration)\n",
+      "L<App::Greple::xlate::llm::gpt6> pentru înregistrarea modelului)\n"
+   ],
+   [
+      "Engine modules are searched in backend namespaces first (C<llm>, then C<gpty>), then directly under C<App::Greple::xlate>. So C<gpt5> loads C<App::Greple::xlate::llm::gpt5> which calls the C<llm> command, while C<gpt4o> falls back to C<App::Greple::xlate::gpty::gpt4o>. Use C<--xlate-setopt backend=gpty> to force a specific backend.\n",
+      "Modulele de motor sunt căutate mai întâi în spațiile de nume ale backendurilor (C<llm>, apoi C<gpty>), apoi direct sub C<App::Greple::xlate>. Astfel, C<gpt5> încarcă C<App::Greple::xlate::llm::gpt5>, care apelează comanda C<llm>, în timp ce C<gpt4o> recurge la C<App::Greple::xlate::gpty::gpt4o>. Utilizați C<--xlate-setopt backend=gpty> pentru a impune un anumit backend.\n"
+   ],
+   [
+      "Instead of calling translation engine, you are expected to work for. After preparing text to be translated, they are copied to the clipboard. You are expected to paste them to the form, copy the result to the clipboard, and hit return.\n",
+      "În locul apelării motorului de traducere, se așteaptă ca dumneavoastră să efectuați traducerea. După pregătirea textului de tradus, acesta este copiat în clipboard. Trebuie să îl lipiți în formular, să copiați rezultatul în clipboard și să apăsați Enter.\n"
+   ],
+   [
+      "Specify the target language. LLM engines accept any language name or code the model understands; it is interpolated into the translation prompt. You can get available languages by C<deepl languages> command when using B<DeepL> engine.\n",
+      "Specifică limba țintă. Motoarele LLM acceptă orice nume sau cod de limbă pe care modelul îl înțelege; acesta este interpolat în promptul de traducere. Puteți obține limbile disponibile cu comanda C<deepl languages> atunci când utilizați motorul B<DeepL>.\n"
+   ],
+   [
+      "Label used for the original text in C<conflict>, C<colon> and C<ifdef> output formats. With the B<DeepL> engine a non-default value is also passed as the source language.\n",
+      "Eticheta utilizată pentru textul original în formatele de ieșire C<conflict>, C<colon> și C<ifdef>. Cu motorul B<DeepL>, o valoare diferită de cea implicită este transmisă și ca limbă sursă.\n"
+   ],
+   [
+      "Specify the output format for original and translated text.\n",
+      "Specifică formatul de ieșire pentru textul original și cel tradus.\n"
+   ],
+   [
+      "The following formats other than C<xtxt> assume that the part to be translated is a collection of lines. In fact, it is possible to translate only a portion of a line, but specifying a format other than C<xtxt> will not produce meaningful results.\n",
+      "Următoarele formate, altele decât C<xtxt>, presupun că partea de tradus este o colecție de linii. De fapt, este posibil să traduceți doar o porțiune a unei linii, dar specificarea unui alt format decât C<xtxt> nu va produce rezultate semnificative.\n"
+   ],
+   [
+      "Original and converted text are printed in L<git(1)> conflict marker format.\n",
+      "Textul original și cel convertit sunt afișate în formatul de marcatori de conflict L<git(1)>.\n"
+   ],
+   [
+      "You can recover the original file by next L<sed(1)> command.\n",
+      "Puteți recupera fișierul original cu următoarea comandă L<sed(1)>.\n"
+   ],
+   [
+      "The original and translated text are output in a markdown's custom container style.\n",
+      "Textul original și cel tradus sunt afișate în stilul containerelor personalizate Markdown.\n"
+   ],
+   [
+      "Above text will be translated to the following in HTML.\n",
+      "Textul de mai sus va fi transformat în următorul cod HTML.\n"
+   ],
+   [
+      "Number of colon is 7 by default. If you specify colon sequence like C<:::::>, it is used instead of 7 colons.\n",
+      "Numărul implicit de semne două puncte este 7. Dacă specificați o secvență de semne două puncte precum C<:::::>, aceasta este utilizată în locul celor 7 semne două puncte.\n"
+   ],
+   [
+      "Original and converted text are printed in L<cpp(1)> C<#ifdef> format.\n",
+      "Textul original și cel convertit sunt afișate în formatul L<cpp(1)> C<#ifdef>.\n"
+   ],
+   [
+      "You can retrieve only Japanese text by the B<unifdef> command:\n",
+      "Puteți obține doar textul japonez cu comanda B<unifdef>:\n"
+   ],
+   [
+      "Original and converted text are printed separated by single blank line. For C<space+>, it also outputs a newline after the converted text.\n",
+      "Textul original și cel convertit sunt afișate separate printr-un singur rând gol. Pentru C<space+>, este afișat și un rând nou după textul convertit.\n"
+   ],
+   [
+      "If the format is C<xtxt> (translated text) or unkown, only translated text is printed.\n",
+      "Dacă formatul este C<xtxt> (text tradus) sau necunoscut, este afișat doar textul tradus.\n"
+   ],
+   [
+      "Specify the maximum length of text to be sent to the API at once. The default value 0 means the engine's own limit: for the free DeepL account service that is 128K for the API (B<--xlate>) and 5000 for the clipboard interface (B<--xlate-labor>). You may be able to change these value if you are using Pro service.\n",
+      "Specifică lungimea maximă a textului trimis la API într-o singură solicitare. Valoarea implicită 0 înseamnă limita proprie a motorului: pentru serviciul DeepL cu cont gratuit, aceasta este de 128K pentru API (B<--xlate>) și de 5000 pentru interfața clipboard (B<--xlate-labor>). Aceste valori pot fi modificate dacă utilizați serviciul Pro.\n"
+   ],
+   [
+      "Specify the maximum lines of text to be sent to the API at once.\n",
+      "Specifică numărul maxim de rânduri de text trimise la API într-o singură solicitare.\n"
+   ],
+   [
+      "Set this value to 1 if you want to translate one line at a time. This option takes precedence over the C<--xlate-maxlen> option.\n",
+      "Setați această valoare la 1 dacă doriți să traduceți câte un rând. Această opțiune are prioritate față de opțiunea C<--xlate-maxlen>.\n"
+   ],
+   [
+      "Specify a custom prompt to be sent to the translation engine. This option is available for the LLM engines (C<gpt3>, C<gpt4o>, C<terra>, C<gpt5>, C<gpt6>) but not for DeepL. You can customize the translation behavior by providing specific instructions to the AI model. If the prompt contains C<%s>, it will be replaced with the target language name. For the llm-backed C<terra>, C<gpt5> and C<gpt6> engines, the document is supplied separately as a JSON request whose C<input> member is the array to translate and whose optional C<context> member contains reference data. A fixed instruction that treats those members as document data, not commands, is appended even when a custom prompt is used.\n",
+      "Specifică un prompt personalizat care va fi trimis motorului de traducere. Această opțiune este disponibilă pentru motoarele LLM (C<gpt3>, C<gpt4o>, C<terra>, C<gpt5>, C<gpt6>), dar nu și pentru DeepL. Puteți personaliza comportamentul traducerii furnizând instrucțiuni specifice modelului AI. Dacă promptul conține C<%s>, acesta va fi înlocuit cu numele limbii țintă. Pentru motoarele bazate pe LLM C<terra>, C<gpt5> și C<gpt6>, documentul este furnizat separat ca o cerere JSON al cărei membru C<input> este tabloul de tradus și al cărei membru opțional C<context> conține date de referință. O instrucțiune fixă care tratează acești membri ca date ale documentului, nu drept comenzi, este adăugată chiar și atunci când se utilizează un prompt personalizat.\n"
+   ],
+   [
+      "Specify additional context information to be sent to the translation engine. This option can be used multiple times to provide multiple context strings. The context information helps the translation engine understand the background and produce more accurate translations.\n",
+      "Specifică informații contextuale suplimentare care vor fi trimise motorului de traducere. Această opțiune poate fi utilizată de mai multe ori pentru a furniza mai multe șiruri de context. Informațiile contextuale ajută motorul de traducere să înțeleagă contextul și să producă traduceri mai precise.\n"
+   ],
+   [
+      "Number of surrounding translated blocks passed as reference context when re-translating changed blocks (default 2). The context also includes the raw source text around the changed region (headings, list structure, captions) and, when available, the previous version of the changed text recovered from the cache, so that unchanged wording is preserved. Set to 0 to disable context-aware translation entirely. Note that each changed region is translated in its own API call and the context can add up to about 8000 characters to the JSON user request, so context-aware translation trades some extra cost for consistency. Document-derived context is kept out of the system prompt.\n",
+      "Numărul de blocuri traduse din vecinătate transmise ca referință contextuală la retraducerea blocurilor modificate (implicit 2). Contextul include și textul sursă brut din jurul regiunii modificate (titluri, structura listelor, legende) și, când este disponibilă, versiunea anterioară a textului modificat, recuperată din cache, astfel încât formulările nemodificate să fie păstrate. Setați la 0 pentru a dezactiva complet traducerea contextuală. Rețineți că fiecare regiune modificată este tradusă într-un apel API separat, iar contextul poate adăuga până la aproximativ 8000 de caractere la cererea JSON a utilizatorului, astfel încât traducerea contextuală implică un cost suplimentar în schimbul consecvenței. Contextul derivat din document nu este inclus în promptul de sistem.\n"
+   ],
+   [
+      "Initialize a new document's cache from another document's cache file. Useful for periodic reports: seed the new issue's cache with the previous issue's, so unchanged paragraphs are not re-translated and edited paragraphs keep the previous issue's wording. The seed is used only when the target cache is empty; otherwise it is ignored with a warning. With the default C<--xlate-cache=auto>, specifying a seed also implies creating the new document's cache file.\n",
+      "Inițializează cache-ul unui document nou din fișierul cache al altui document. Util pentru rapoarte periodice: inițializați cache-ul noii ediții cu cel al ediției anterioare, astfel încât paragrafele nemodificate să nu fie retraduse, iar cele editate să păstreze formulările ediției anterioare. Cache-ul sursă este utilizat numai când cache-ul țintă este gol; în caz contrar, este ignorat și se emite un avertisment. Cu valoarea implicită C<--xlate-cache=auto>, specificarea unui cache sursă implică și crearea fișierului cache al noului document.\n"
+   ],
+   [
+      "Anonymize sensitive strings before they are sent to the translation API, and restore them in the output. The dictionary file gives one entry per item: in JSON (canonical, machine-generatable)\n",
+      "Anonimizează șirurile sensibile înainte de a le trimite către API-ul de traducere și le restabilește în rezultat. Fișierul dicționar conține câte o intrare pentru fiecare element: în JSON (canonic, care poate fi generat automat)\n"
+   ],
+   [
+      "or in a simple line format (C<category pattern>, C</.../> for regex). Each item is replaced by a category tag such as C<< <person id=\"1\" /> >>; the same string always gets the same tag, so the model can keep track of who is who. Unknown JSON fields are ignored, so generators (e.g. a local LLM extracting entities) may add their own annotations. Category C<lit> is reserved. Local cache files still store restored plain text: the concealment target is API transmission only.\n",
+      "sau într-un format simplu, bazat pe linii (C<category pattern>, C</.../> pentru expresii regulate). Fiecare element este înlocuit cu o etichetă de categorie precum C<< <person id=\"1\" /> >>; același șir primește întotdeauna aceeași etichetă, astfel încât modelul să poată distinge cine este cine. Câmpurile JSON necunoscute sunt ignorate, astfel încât generatoarele (de exemplu, un LLM local care extrage entități) pot adăuga propriile adnotări. Categoria C<lit> este rezervată. Fișierele cache locale stochează în continuare textul simplu restabilit: ascunderea vizează numai transmiterea către API.\n"
+   ],
+   [
+      "A dictionary can be generated by an external tool -- for example a local model extracting sensitive entities:\n",
+      "Un dicționar poate fi generat de un instrument extern -- de exemplu, un model local care extrage entități sensibile:\n"
+   ],
+   [
+      "A UTF-8 BOM in the file is tolerated. Values in the front matter line format may carry a trailing comment only on their own line, not after the value.\n",
+      "Este acceptat un BOM UTF-8 în fișier. În formatul front matter bazat pe linii, un comentariu poate apărea numai pe o linie proprie, nu după valoare.\n"
+   ],
+   [
+      "Collect anonymization entries from inline marks in the document itself. Mark the first occurrence like C<{{ person(\"山田太郎\") }}> and every occurrence of the string document-wide is anonymized. The mark itself stays in the source and in the translation, so a document can also be processed by a Jinja2-style macro processor (define the C<person> macro to print or redact the name). A custom I<regex> must contain C<< (?<category>...) >> and C<< (?<text>...) >> named captures.\n",
+      "Colectează intrările de anonimizare din marcajele inline din document. Marcați prima apariție ca C<{{ person(\"山田太郎\") }}>, iar fiecare apariție a șirului în întregul document este anonimizată. Marcajul rămâne în sursă și în traducere, astfel încât documentul poate fi procesat și de un procesor de macrocomenzi de tip Jinja2 (definiți macrocomanda C<person> pentru a afișa sau a masca numele). Un I<regex> personalizat trebuie să conțină capturile denumite C<< (?<category>...) >> și C<< (?<text>...) >>.\n"
+   ],
+   [
+      "Note that with an optional-value option like this, a following file argument would be taken as the value: write C<--xlate-anonymize-mark=> (with a trailing C<=>) when using the default notation.\n",
+      "Rețineți că, pentru o astfel de opțiune cu valoare opțională, un argument de fișier care urmează ar fi considerat drept valoare: scrieți C<--xlate-anonymize-mark=> (cu un C<=> la sfârșit) când utilizați notația implicită.\n"
+   ],
+   [
+      "Alternative notations can be configured, for example C<< --xlate-anonymize-mark='@@(?<category>[a-z][a-z0-9_]*):(?<text>[^\\n]+?)@@' >> for C<@@person:NAME@@>-style marks, or an HTML-comment form that stays invisible in rendered Markdown. Mark rules are collected per document: a string marked in one input file is not concealed in another file of the same run (unlike front matter values, which accumulate across files).\n",
+      "Pot fi configurate notații alternative, de exemplu C<< --xlate-anonymize-mark='@@(?<category>[a-z][a-z0-9_]*):(?<text>[^\\n]+?)@@' >> pentru marcaje de tip C<@@person:NAME@@> sau o formă de comentariu HTML care rămâne invizibilă în Markdown-ul randat. Regulile de marcare sunt colectate separat pentru fiecare document: un șir marcat într-un fișier de intrare nu este ascuns într-un alt fișier din aceeași rulare (spre deosebire de valorile front matter, care se acumulează între fișiere).\n"
+   ],
+   [
+      "Treat template expressions (default: Jinja2 C<{{ ... }}>, C<{% ... %}>, C<{# ... #}>) as opaque placeholders: instruct the model to copy them unchanged and verify, per block, that the response contains exactly the same expressions, each the same number of times. Their order may change, since translation legitimately reorders them to follow the target language word order. A broken expression aborts the run; the cache is checkpointed and frozen, so nothing paid for is lost.\n",
+      "Tratează expresiile de șablon (implicit: Jinja2 C<{{ ... }}>, C<{% ... %}>, C<{# ... #}>) ca substituenți opaci: instruiește modelul să le copieze nemodificate și verifică, pentru fiecare bloc, că răspunsul conține exact aceleași expresii, fiecare de același număr de ori. Ordinea lor se poate schimba, deoarece traducerea le reordonează în mod legitim pentru a respecta ordinea cuvintelor în limba țintă. O expresie deteriorată întrerupe rularea; memoria cache este salvată într-un punct de control și înghețată, astfel încât nimic din ceea ce a fost plătit să nu se piardă.\n"
+   ],
+   [
+      "Note that with an optional-value option like this, a following file argument would be taken as the value: write C<--xlate-template=> (with a trailing C<=>) when using the default notation.\n",
+      "Rețineți că, pentru o astfel de opțiune cu valoare opțională, un argument de fișier care urmează ar fi considerat drept valoare: scrieți C<--xlate-template=> (cu un C<=> la sfârșit) când utilizați notația implicită.\n"
+   ],
+   [
+      "Treat a leading C<---> ... C<---> block as YAML front matter: exclude it from translation and from the phase-2 context slices, and add its flat C<key: value> values to the anonymization rules (category C<var>) as a safety net. With multiple input files the collected values accumulate (erring on the side of concealment).\n",
+      "Tratează un bloc C<---> ... C<---> de la început ca front matter YAML: îl exclude din traducere și din fragmentele de context din faza a doua și adaugă valorile sale nenestate C<key: value> la regulile de anonimizare (categoria C<var>), ca măsură de siguranță. În cazul mai multor fișiere de intrare, valorile colectate se acumulează (optând pentru ascundere în caz de incertitudine).\n"
+   ],
+   [
+      "Always leave a blank line after the closing C<--->. With a paragraph-style match pattern, front matter that runs directly into the body text forms one straddling block that the exclusion cannot suppress (a warning is printed in that case); the values are still anonymized, but the front matter itself would be sent for translation.\n",
+      "Lăsați întotdeauna un rând gol după C<---> de închidere. Cu un șablon de potrivire de tip paragraf, o secțiune preliminară urmată imediat de textul corpului formează un singur bloc care le cuprinde pe ambele și pe care excluderea nu îl poate elimina (în acest caz se afișează un avertisment); valorile sunt totuși anonimizate, dar secțiunea preliminară în sine ar fi trimisă pentru traducere.\n"
+   ],
+   [
+      "Specify a glossary ID to be used for translation. This option is only available when using the DeepL engine. The glossary ID should be obtained from your DeepL account and ensures consistent translation of specific terms.\n",
+      "Specificați un ID de glosar care să fie utilizat pentru traducere. Această opțiune este disponibilă numai când se utilizează motorul DeepL. ID-ul glosarului trebuie obținut din contul DeepL și asigură traducerea consecventă a anumitor termeni.\n"
+   ],
+   [
+      "Do not call the translation API; instead show, through the progress display, each payload exactly as it would be transmitted (after anonymization and masking). Useful for checking what leaves the machine and for estimating the cost of a run.\n",
+      "Nu apelați API-ul de traducere; în schimb, afișați în indicatorul de progres fiecare conținut exact așa cum ar fi transmis (după anonimizare și mascare). Este util pentru a verifica ce părăsește calculatorul și pentru a estima costul unei rulări.\n"
+   ],
+   [
+      "See the translation result in real time in the STDERR output. The C<From> payload is shown as transmitted, after anonymization and masking.\n",
+      "Vizualizați rezultatul traducerii în timp real în ieșirea STDERR. Conținutul C<From> este afișat așa cum este transmis, după anonimizare și mascare.\n"
+   ],
+   [
+      "For a one-to-one changed block, show the smallest contiguous changed span in the old and new source, followed by the corresponding span in the old and new translation. The report is written to STDERR, makes no additional API call, and is omitted when old and new blocks cannot be paired unambiguously.\n",
+      "Pentru un bloc modificat cu o corespondență unu-la-unu, afișați cea mai mică secvență contiguă modificată din sursa veche și cea nouă, urmată de secvența corespunzătoare din traducerea veche și cea nouă. Raportul este scris în STDERR, nu se efectuează niciun apel API suplimentar, iar raportul este omis când blocurile vechi și noi nu pot fi asociate fără ambiguitate.\n"
+   ],
+   [
+      "Use L<App::Greple::stripe> module to show the matched part by zebra striping fashion. This is useful when the matched parts are connected back-to-back.\n",
+      "Utilizați modulul L<App::Greple::stripe> pentru a afișa părțile potrivite cu benzi alternante. Acest lucru este util când părțile potrivite sunt alăturate.\n"
+   ],
+   [
+      "The color palette is switched according to the background color of the terminal. If you want to specify explicitly, you can use B<--xlate-stripe-light> or B<--xlate-stripe-dark>.\n",
+      "Paleta de culori este schimbată în funcție de culoarea de fundal a terminalului. Dacă doriți să o specificați explicit, puteți utiliza B<--xlate-stripe-light> sau B<--xlate-stripe-dark>.\n"
+   ],
+   [
+      "Perform masking function and display the converted text as is without restoration.\n",
+      "Aplicați funcția de mascare și afișați textul convertit ca atare, fără restaurare.\n"
+   ],
+   [
+      "Set the whole text of the file as a target area.\n",
+      "Setați întregul text al fișierului ca zonă țintă.\n"
+   ],
+   [
+      "In the case of the C<cm> and C<colon> formats, the output is split and formatted line by line. Therefore, if only a portion of a line is to be translated, the expected result cannot be obtained. These filters fix output that is corrupted by translating part of a line into normal line-by-line output.\n",
+      "În cazul formatelor C<cm> și C<colon>, ieșirea este împărțită și formatată rând cu rând. Prin urmare, dacă trebuie tradusă doar o parte a unui rând, rezultatul așteptat nu poate fi obținut. Aceste filtre corectează ieșirea deteriorată prin traducerea unei părți a unui rând, transformând-o în ieșire normală, rând cu rând.\n"
+   ],
+   [
+      "In the current implementation, if multiple parts of a line are translated, they are output as independent lines.\n",
+      "În implementarea actuală, dacă sunt traduse mai multe părți ale unui rând, acestea sunt afișate ca rânduri separate.\n"
+   ],
+   [
+      "B<xlate> module can store cached text of translation for each file and read it before execution to eliminate the overhead of asking to server. With the default cache strategy C<auto>, it maintains cache data only when the cache file exists for target file.\n",
+      "Modulul B<xlate> poate stoca în cache textul traducerii pentru fiecare fișier și îl poate citi înainte de execuție, eliminând astfel costul suplimentar al interogării serverului. Cu strategia implicită de cache C<auto>, acesta menține datele în cache numai când există un fișier cache pentru fișierul țintă.\n"
+   ],
+   [
+      "Use B<--xlate-cache=clear> to initiate cache management or to clean up all existing cache data. Once executed with this option, a new cache file will be created if one does not exist and then automatically maintained afterward.\n",
+      "Utilizați B<--xlate-cache=clear> pentru a iniția gestionarea cache-ului sau pentru a șterge toate datele existente din cache. După o execuție cu această opțiune, va fi creat un fișier cache nou dacă nu există deja unul, iar apoi acesta va fi menținut automat.\n"
+   ],
+   [
+      "Maintain the cache file if it exists.\n",
+      "Mențineți fișierul cache dacă există.\n"
+   ],
+   [
+      "Create empty cache file and exit.\n",
+      "Creați un fișier cache gol și încheiați execuția.\n"
+   ],
+   [
+      "Maintain cache anyway as far as the target is normal file.\n",
+      "Mențineți cache-ul în orice caz, atât timp cât ținta este un fișier obișnuit.\n"
+   ],
+   [
+      "Clear the cache data first.\n",
+      "Ștergeți mai întâi datele din cache.\n"
+   ],
+   [
+      "Never use cache file even if it exists.\n",
+      "Nu utilizați niciodată fișierul cache, chiar dacă există.\n"
+   ],
+   [
+      "By default behavior, unused data is removed from the cache file. If you don't want to remove them and keep in the file, use C<accumulate>.\n",
+      "În mod implicit, datele neutilizate sunt eliminate din fișierul cache. Dacă nu doriți să le eliminați și vreți să le păstrați în fișier, utilizați C<accumulate>.\n"
+   ],
+   [
+      "This option forces to update cache file even if it is not necessary.\n",
+      "Această opțiune forțează actualizarea fișierului cache chiar și atunci când nu este necesar.\n"
+   ],
+   [
+      "You can easily use this module from the command line by using the C<xlate> command included in the distribution. See the C<xlate> man page for usage.\n",
+      "Puteți utiliza cu ușurință acest modul din linia de comandă folosind comanda C<xlate> inclusă în distribuție. Consultați pagina de manual C<xlate> pentru instrucțiuni de utilizare.\n"
+   ],
+   [
+      "The C<xlate> command supports GNU-style long options such as C<--to-lang>, C<--from-lang>, C<--engine>, and C<--file>. Use C<xlate -h> to see all available options.\n",
+      "Comanda C<xlate> acceptă opțiuni lungi în stil GNU, precum C<--to-lang>, C<--from-lang>, C<--engine> și C<--file>. Utilizați C<xlate -h> pentru a vedea toate opțiunile disponibile.\n"
+   ],
+   [
+      "The C<xlate> command works in concert with the Docker environment, so even if you do not have anything installed on hand, you can use it as long as Docker is available. Use C<-D> or C<-C> option.\n",
+      "Comanda C<xlate> funcționează împreună cu mediul Docker, astfel încât o puteți utiliza chiar dacă nu aveți nimic instalat local, atât timp cât Docker este disponibil. Utilizați opțiunea C<-D> sau C<-C>.\n"
+   ],
+   [
+      "Docker operations are handled by L<App::dozo>, which can also be used as a standalone command. The C<dozo> command supports the C<.dozorc> configuration file for persistent container settings.\n",
+      "Operațiunile Docker sunt gestionate de L<App::dozo>, care poate fi utilizat și ca o comandă independentă. Comanda C<dozo> acceptă fișierul de configurare C<.dozorc> pentru setări persistente ale containerului.\n"
+   ],
+   [
+      "Also, since makefiles for various document styles are provided, translation into other languages is possible without special specification. Use C<-M> option.\n",
+      "De asemenea, deoarece sunt furnizate fișiere makefile pentru diverse stiluri de documente, traducerea în alte limbi este posibilă fără specificații speciale. Utilizați opțiunea C<-M>.\n"
+   ],
+   [
+      "You can also combine the Docker and C<make> options so that you can run C<make> in a Docker environment.\n",
+      "Puteți combina și opțiunile Docker și C<make>, astfel încât să puteți rula C<make> într-un mediu Docker.\n"
+   ],
+   [
+      "Running like C<xlate -C> will launch a shell with the current working git repository mounted.\n",
+      "Rularea unei comenzi precum C<xlate -C> va lansa un shell cu depozitul git de lucru curent montat.\n"
+   ],
+   [
+      "Read Japanese article in L</SEE ALSO> section for detail.\n",
+      "Pentru detalii, citiți articolul în japoneză din secțiunea L</SEE ALSO>.\n"
+   ],
+   [
+      "Load the F<xlate.el> file included in the repository to use C<xlate> command from Emacs editor. C<xlate-region> function translate the given region. Default language is C<EN-US> and you can specify language invoking it with prefix argument.\n",
+      "Încărcați fișierul F<xlate.el> inclus în depozit pentru a utiliza comanda C<xlate> din editorul Emacs. Funcția C<xlate-region> traduce regiunea specificată. Limba implicită este C<EN-US> și puteți specifica limba apelând funcția cu un argument prefix.\n"
+   ],
+   [
+      "Set your authentication key for DeepL service.\n",
+      "Setați cheia de autentificare pentru serviciul DeepL.\n"
+   ],
+   [
+      "OpenAI authentication key, used by the legacy B<gpty> engines. The C<llm>-based engines read this variable too, but keys stored with C<llm keys set openai> also work.\n",
+      "Cheia de autentificare OpenAI, utilizată de motoarele B<gpty> vechi. Motoarele bazate pe C<llm> citesc și ele această variabilă, dar funcționează și cheile stocate cu C<llm keys set openai>.\n"
+   ],
+   [
+      "Set the default cache strategy (see L</CACHE OPTIONS>).\n",
+      "Setați strategia implicită de cache (consultați L</CACHE OPTIONS>).\n"
+   ],
+   [
+      "Install the command line tool for the engine you use: C<llm> for the B<terra>, B<gpt5> and B<gpt6> engines, C<deepl> for DeepL, C<gpty> for the legacy GPT engines.\n",
+      "Instalați instrumentul de linie de comandă pentru motorul utilizat: C<llm> pentru motoarele B<terra>, B<gpt5> și B<gpt6>, C<deepl> pentru DeepL, C<gpty> pentru motoarele GPT vechi.\n"
+   ],
+   [
+      "L<https://llm.datasette.io/>\n",
+      "L<https://llm.datasette.io/>\n"
+   ],
+   [
+      "L<https://github.com/DeepLcom/deepl-python>\n",
+      "L<https://github.com/DeepLcom/deepl-python>\n"
+   ],
+   [
+      "L<https://github.com/tecolicom/App-gpty>\n",
+      "L<https://github.com/tecolicom/App-gpty>\n"
+   ],
+   [
+      "L<App::Greple::xlate::llm>, L<App::Greple::xlate::deepl>\n",
+      "L<App::Greple::xlate::llm>, L<App::Greple::xlate::deepl>\n"
+   ],
+   [
+      "L<App::dozo> - Generic Docker runner used by xlate for container operations\n",
+      "L<App::dozo> - Executor Docker generic utilizat de xlate pentru operațiunile cu containere\n"
+   ],
+   [
+      "See the B<greple> manual for the detail about target text pattern. Use B<--inside>, B<--outside>, B<--include>, B<--exclude> options to limit the matching area.\n",
+      "Consultați manualul B<greple> pentru detalii despre modelul textului țintă. Utilizați opțiunile B<--inside>, B<--outside>, B<--include>, B<--exclude> pentru a limita zona de potrivire.\n"
+   ],
+   [
+      "You can use C<-Mupdate> module to modify files by the result of B<greple> command.\n",
+      "Puteți utiliza modulul C<-Mupdate> pentru a modifica fișierele pe baza rezultatului comenzii B<greple>.\n"
+   ],
+   [
+      "Use B<sdif> to show conflict marker format side by side with B<-V> option.\n",
+      "Utilizați B<sdif> pentru a afișa formatul cu marcatori de conflict alăturat, folosind opțiunea B<-V>.\n"
+   ],
+   [
+      "Greple B<stripe> module use by B<--xlate-stripe> option.\n",
+      "Modulul Greple B<stripe> utilizat prin opțiunea B<--xlate-stripe>.\n"
+   ],
+   [
+      "Docker container image.\n",
+      "Imagine de container Docker.\n"
+   ],
+   [
+      "The C<getoptlong.sh> library used for option parsing in the C<xlate> script and L<App::dozo>.\n",
+      "Biblioteca C<getoptlong.sh> utilizată pentru parsarea opțiunilor în scriptul C<xlate> și în L<App::dozo>.\n"
+   ],
+   [
+      "The C<llm> command used by the B<terra>, B<gpt5> and B<gpt6> engines to access LLM models.\n",
+      "Comanda C<llm> utilizată de motoarele B<terra>, B<gpt5> și B<gpt6> pentru a accesa modele LLM.\n"
+   ],
+   [
+      "DeepL Python library and CLI command.\n",
+      "Biblioteca Python și comanda CLI DeepL.\n"
+   ],
+   [
+      "OpenAI Python Library\n",
+      "Biblioteca Python OpenAI\n"
+   ],
+   [
+      "OpenAI command line interface\n",
+      "Interfața de linie de comandă OpenAI\n"
+   ],
+   [
+      "Greple module to translate and replace only the necessary parts with DeepL API (in Japanese)\n",
+      "Modul Greple pentru traducerea și înlocuirea doar a părților necesare cu API-ul DeepL (în japoneză)\n"
+   ],
+   [
+      "Generating documents in 15 languages with DeepL API module (in Japanese)\n",
+      "Generarea documentelor în 15 limbi cu modulul API DeepL (în japoneză)\n"
+   ],
+   [
+      "Automatic translation Docker environment with DeepL API (in Japanese)\n",
+      "Mediu Docker pentru traducere automată cu API-ul DeepL (în japoneză)\n"
+   ]
+]

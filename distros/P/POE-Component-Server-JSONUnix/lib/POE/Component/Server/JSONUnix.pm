@@ -19,7 +19,7 @@ use POE qw(
 	Driver::SysRW
 );
 
-our $VERSION = '0.2.1';
+our $VERSION = '0.3.0';
 
 =head1 NAME
 

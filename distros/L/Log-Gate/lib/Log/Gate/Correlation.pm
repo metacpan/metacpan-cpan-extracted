@@ -126,7 +126,7 @@ at all, a undef... never a partial join.
 
     - caps :: Hash ref of the line's captures or fields.
 
-    - envelope :: Hash ref of the C<syslog.*> envelope fields, or undef for
+    - envelope :: Hash ref of the `syslog.*` envelope fields, or undef for
           a rule type with none.
 
 Returns the joined key as a string, or undef.
@@ -166,7 +166,7 @@ then the soonest to expire is evicted.
 
     - scope :: The correlation scope, a name for the log.
 
-    - key :: The joined key, as L</correlation_key> gives it.
+    - key :: The joined key, as `correlation_key` gives it.
 
     - data :: Hash ref of what the capture line found.
 
@@ -201,7 +201,7 @@ scope or key that was never written is not created by the asking.
 
     - scope :: The correlation scope, a name for the log.
 
-    - key :: The joined key, as L</correlation_key> gives it.
+    - key :: The joined key, as `correlation_key` gives it.
 
     - now :: The current time.
 
@@ -264,7 +264,7 @@ then the key whose newest is the soonest to expire.
           to the passed hash does not reach it.
 
     - digested :: Optional. Hash ref of the vars a digest gate has put a
-          hash in for the line already, the C<digested> of its passage, for
+          hash in for the line already, the `digested` of its passage, for
           the completion to say so.
 
 Returns nothing.

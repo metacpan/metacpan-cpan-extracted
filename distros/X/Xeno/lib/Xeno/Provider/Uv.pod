@@ -1,0 +1,97 @@
+=pod
+
+=encoding utf-8
+
+=head1 NAME
+
+Xeno::Provider::Uv - PyPI package provider using uv virtual environments
+
+=head1 SYNOPSIS
+
+    use v5.40;
+    use Xeno::Provider::Uv;
+
+    my $uv   = Xeno::Provider::Uv->new;
+    my $info = $uv->info('ruff');
+    my $r    = $uv->install('meson@^1.5');
+
+=head1 DESCRIPTION
+
+C<Xeno::Provider::Uv> (also aliased as C<pip::>) installs Python CLI tools and packages from PyPI into isolated virtual
+environments inside L<Xeno::Store>. It looks up versions and metadata from PyPI's JSON API
+(C<https://pypi.org/pypi/E<lt>pkgE<gt>/json>) and exposes the environment's C<bin/> or Windows C<Scripts/> directory in
+the receipt's C<bin_dirs>.
+
+Inherits constructor parameters and helpers from L<Xeno::Provider>.
+
+=head1 METHODS
+
+=head2 C<id()>
+
+Returns C<'uv'>. Takes no parameters.
+
+=head2 C<supports_cross()>
+
+Returns false. Takes no parameters.
+
+=head2 C<uv_bin()>
+
+Returns C<bin_path> if set, otherwise C<find_bin('uv')> (or C<undef>). Takes no parameters.
+
+=head2 C<python_bin()>
+
+Returns the first executable found among C<python3> and C<python> (or C<undef>). Takes no parameters.
+
+=head2 C<available()>
+
+Returns true if C<uv_bin()> finds a C<uv> executable. Takes no parameters.
+
+=head2 C<info( $spec, %opts )>
+
+    my $r = $uv->info('meson@^1.5');
+
+Returns C<undef> if C<uv> isn't available. Otherwise fetches PyPI JSON metadata (soft-failing when offline), picks the
+best matching version, and returns a sandbox C<binary> L<Xeno::Receipt> or C<undef>.
+
+Expected parameters:
+
+=over
+
+=item C<$spec> - Required spec string or L<Xeno::Spec>.
+
+=item C<abi> - Optional target L<Xeno::ABI> or ABI string. Defaults to C<< Xeno::ABI->host_abi >>.
+
+=back
+
+=head2 C<install( $spec, %opts )>
+
+    my $r = $uv->install('meson@^1.5');
+
+Creates an isolated virtual environment inside L<Xeno::Store> via C<uv venv> and C<uv pip install> (with a C<python -m
+venv> + C<pip> code path as backup), scans C<Scripts/> and C<bin/>, and returns the promoted L<Xeno::Receipt>.
+
+Expected parameters:
+
+=over
+
+=item C<$spec> - Required spec string or L<Xeno::Spec>.
+
+=item C<abi> - Optional target L<Xeno::ABI> or ABI string. Defaults to C<< Xeno::ABI->host_abi >>.
+
+=back
+
+=head1 SEE ALSO
+
+L<Xeno::Provider>, L<Xeno::Store>, L<Xeno::ABI>
+
+=head1 AUTHOR
+
+Sanko Robinson - L<https://github.com/sanko>
+
+=head1 COPYRIGHT
+
+Copyright (C) 2026 by Sanko Robinson.
+
+This library is free software; you can redistribute it and/or modify it under the terms of the Artistic License 2.0.
+
+=cut

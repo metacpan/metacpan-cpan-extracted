@@ -1,5 +1,8 @@
 Revision history for Perl-Critic-Policy-Subroutines-ProhibitTailRecursion
 
+0.002 2026-12-26 TEODESIAN
+    - Check a document faster: find its package statements once, not once for each sub
+
 0.001 2026-09-27 TEODESIAN
     - Initial Release.  Reports a sub that calls itself, by name, through
       &name, as a method on its own invocant, or through __SUB__.  perl

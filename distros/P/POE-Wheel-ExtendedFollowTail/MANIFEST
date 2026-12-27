@@ -1,0 +1,16 @@
+Changes
+LICENSE
+Makefile.PL
+MANIFEST
+README.md
+lib/POE/Wheel/ExtendedFollowTail.pm
+t/00-load.t
+t/follow.t
+t/lib/TailRun.pm
+t/manifest.t
+t/pod-coverage.t
+t/pod.t
+t/positions.t
+t/wheel.t
+META.yml                                 Module YAML meta-data (added by MakeMaker)
+META.json                                Module JSON meta-data (added by MakeMaker)

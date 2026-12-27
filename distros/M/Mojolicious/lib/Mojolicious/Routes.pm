@@ -212,7 +212,8 @@ Mojolicious::Routes - Always find your destination with routes
 
 =head1 DESCRIPTION
 
-L<Mojolicious::Routes> is the core of the L<Mojolicious> web framework.
+L<Mojolicious::Routes> is the core of the L<Mojolicious> web framework. Routes are considered final once the
+application has started handling requests, changes after that are not supported and might be ignored by the L</"cache">.
 
 See L<Mojolicious::Guides::Routing> for more.
 
@@ -243,7 +244,8 @@ Base classes used to identify controllers, defaults to L<Mojolicious::Controller
   my $cache = $r->cache;
   $r        = $r->cache(Mojo::Cache->new);
 
-Routing cache, defaults to a L<Mojo::Cache> object.
+Routing cache, defaults to a L<Mojo::Cache> object. Note that cached results are not invalidated when routes change,
+see L</"DESCRIPTION">.
 
 =head2 conditions
 
@@ -324,8 +326,7 @@ Match routes with L</"match"> and dispatch with L</"continue">.
 
   my $route = $r->lookup('foo');
 
-Find route by name with L<Mojolicious::Routes::Route/"find"> and cache all results for future lookups, until routes
-get added, removed or renamed.
+Find route by name with L<Mojolicious::Routes::Route/"find"> and cache all results for future lookups.
 
 =head2 match
 

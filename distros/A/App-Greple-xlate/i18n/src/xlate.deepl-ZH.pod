@@ -6,29 +6,29 @@ App::Greple::xlate - greple的翻译支持模块
 
 =head1 SYNOPSIS
 
-    greple -Mxlate --xlate-engine gpt5 --xlate pattern target-file
+    greple -Mxlate --xlate-engine terra --xlate pattern target-file
 
     greple -Mxlate --xlate-engine deepl --xlate pattern target-file
 
-使用 GPT-6 Astra 的方法：
+使用 GPT-6.3 Astra 的方法：
 
     xlate -e gpt6 -t JA file.txt
 
-如果  未C<llm models>列出 C<gpt-6-astra>，请参阅  中的模型注册说明L<App::Greple::xlate::llm::gpt6>（
+如果 C<llm models> 未列出 C<gpt-6.3-astra>，请参阅  中的模型注册说明L<App::Greple::xlate::llm::gpt6>。
 
 =head1 VERSION
 
-Version 2.03
+Version 2.04
 
 =head1 DESCRIPTION
 
-B<Greple> B<xlate>  模块会查找目标文本块并将其替换为翻译后的文本。主要引擎是 GPT-5.6 Terra (F<llm/gpt5.pm>)，它会调用  命令L<llm|https://llm.datasette.io/>；DeepL (F<deepl.pm>) 以及B<gpty>基于旧版模型的引擎也包含在内。
+B<Greple> B<xlate> 模块会查找目标文本块并将其替换为翻译后的文本。默认的 C<xlate> 引擎是 GPT-6.1 Terra (F<llm/terra.pm>)，该引擎调用  命令L<llm|https://llm.datasette.io/>；DeepL (F<deepl.pm>) 以及B<gpty>基于旧版  的引擎也包含在内。
 
 翻译结果按文件进行缓存，因此对于未更改的文本，重新运行命令无需额外成本。 当文档被编辑时，仅将更改过的段落再次发送至 API；基于上下文的引擎还会接收周围的翻译内容、更改处周围的原始源文本以及被编辑段落的上一版本，因此新翻译能保持既定的措辞（参见 B<--xlate-context-window>）。 敏感字符串可在传输前进行隐藏（参见 L</ANONYMIZATION AND TEMPLATES>）。
 
-若要翻译采用 Perl pod 风格编写的文档中的普通文本块，请像这样结合 C<--xlate-engine gpt5> 和 C<perl> 模块使用 B<greple> 命令：
+若要翻译采用 Perl pod 风格编写的文档中的普通文本块，请像这样使用 B<greple> 命令配合 C<--xlate-engine terra> 和 C<perl> 模块：
 
-    greple -Mxlate --xlate-engine gpt5 -Mperl --pod --re '^([\w\pP].*\n)+' --all foo.pm
+    greple -Mxlate --xlate-engine terra -Mperl --pod --re '^([\w\pP].*\n)+' --all foo.pm
 
 在该命令中，模式字符串 C<^([\w\pP].*\n)+> 表示以字母和标点符号开头的连续行。该命令高亮显示要翻译的区域。选项 B<--all> 用于生成整个文本。
 
@@ -166,7 +166,11 @@ B<Greple> B<xlate>  模块会查找目标文本块并将其替换为翻译后的
 
 =over 2
 
-=item * B<gpt6>: gpt-6-astra (via the C<llm> command; see
+=item * B<terra>: gpt-6.1-terra (default for C<xlate> and F<XLATE.mk>)
+
+请通过  检查支持情况C<llm models -m gpt-6.1-terra --options>。该引擎使用独立的 F<FILE.xlate-terra-LANG.json> 缓存。若要复用之前的默认引擎及其缓存，请使用 C<xlate -e gpt5> 或在 Make 中C<XLATE_ENGINE=gpt5>设置  。
+
+=item * B<gpt6>: gpt-6.3-astra (via the C<llm> command; see
 L<App::Greple::xlate::llm::gpt6>用于模型注册）
 
 =item * B<gpt5>: gpt-5.6-terra (via the C<llm> command)
@@ -278,7 +282,7 @@ L<App::Greple::xlate::llm::gpt6>用于模型注册）
 
 =item B<--xlate-prompt>=I<text>
 
-指定要发送给翻译引擎的自定义提示词。此选项适用于 LLM 引擎（C<gpt3>, C<gpt4o>, C<gpt5>, C<gpt6>），但不适用于 DeepL。您可以通过向 AI 模型提供具体指令来自定义翻译行为。如果提示词中包含 C<%s>，它将被替换为目标语言名称。 对于基于 LLM 的  和C<gpt5>  引擎C<gpt6>，文档将作为单独的 JSON 请求提供，其中  C<input>成员是待翻译的数组，而可选的  C<context>成员包含参考数据。即使使用自定义提示，系统也会附加一条固定指令，将这些成员视为文档数据而非命令。
+指定要发送给翻译引擎的自定义提示词。此选项适用于 LLM 引擎（C<gpt3>, C<gpt4o>, C<terra>, C<gpt5>, C<gpt6>），但不适用于 DeepL。您可以通过向 AI 模型提供具体指令来自定义翻译行为。如果提示词中包含 C<%s>，它将被替换为目标语言名称。 对于基于 LLM 的 C<terra>、 和C<gpt5> 引擎C<gpt6>，文档将作为单独的 JSON 请求提供，其中 `document` C<input>成员是待翻译的数组，而可选的 `referenceC<context>` 成员包含参考数据。即使使用了自定义提示，系统也会附加一条固定指令，将这些成员视为文档数据而非命令。
 
 =item B<--xlate-context>=I<text>
 
@@ -452,7 +456,7 @@ Docker 操作由 L<App::dozo> 处理，该命令也可作为独立命令使用�
 
 =item OPENAI_API_KEY
 
-OpenAI 认证密钥，由旧版 B<gpty> 引擎使用。 基于 C<llm> 的 B<gpt5> 引擎也会读取此变量，但存储在 C<llm keys set openai> 中的密钥同样有效。
+OpenAI 认证密钥，由旧版 B<gpty> 引擎使用。C<llm>基于  的引擎也会读取此变量，但通过  存储的密钥C<llm keys set openai>同样有效。
 
 =item GREPLE_XLATE_CACHE
 
@@ -468,7 +472,7 @@ OpenAI 认证密钥，由旧版 B<gpty> 引擎使用。 基于 C<llm> 的 B<gpt5
 
 =head2 TOOLS
 
-安装您所用引擎对应的命令行工具：C<llm> 用于 B<gpt5> 引擎，C<deepl> 用于 DeepL，C<gpty> 用于旧版 GPT 引擎。
+安装您所用引擎对应的命令行工具：C<llm>针对  B<terra>、 B<gpt5> 和 B<gpt6> 引擎请使用  ，针对 DeepL 请C<deepl>使用  ，C<gpty>针对旧版 GPT 引擎请使用  。
 
 L<https://llm.datasette.io/>
 
@@ -520,7 +524,7 @@ C<getoptlong.sh> 库，用于在 C<xlate> 脚本和 L<App::dozo> 中进行选项
 
 =item * L<https://llm.datasette.io/>
 
-B<gpt5>引擎用于访问LLM模型的C<llm>命令。
+由  B<terra>、 B<gpt5> 和 B<gpt6> 引擎用于访问 LLM 模型的 C<llm> 命令。
 
 =item * L<https://github.com/DeepLcom/deepl-python>
 

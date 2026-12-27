@@ -1,6 +1,7 @@
 use strict;
 use warnings;
 use ExtUtils::MakeMaker;
+use PDL::Core::Dev;
 
 WriteMakefile(
   NAME => 'PDL::Graphics::Prima',
@@ -9,6 +10,7 @@ WriteMakefile(
   MIN_PERL_VERSION => '5.012', # Prima is minimum 5.12
   CONFIGURE_REQUIRES => {
     'ExtUtils::MakeMaker' => 0,
+    'PDL' => '2.106',
   },
   PREREQ_PM => {
     'PDL::Drawing::Prima' => '0.15',
@@ -34,3 +36,5 @@ WriteMakefile(
     },
   },
 );
+
+sub MY::postamble { pdldoc_add() }

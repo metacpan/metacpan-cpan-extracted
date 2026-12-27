@@ -100,11 +100,8 @@ subtest 'a lookup, a batch and the account calls each reach their route' => sub 
 };
 
 subtest 'an AS number or a domain is one path segment, whatever it holds' => sub {
-    my @paths;
     my $origin = InternetDataTest::Origin->new(sub {
-        my ($c) = @_;
-        push @paths, $c->req->url->path->to_string;
-        $c->render(json => { error => 'not a valid IP address, AS number or domain' }, status => 400);
+        shift->render(json => { error => 'not a valid IP address, AS number or domain' }, status => 400);
     });
     my $client = InternetData->new(base_url => $origin->url, retries => 0);
     for my $target ('a/b', 'x?y=1', 'z#w', '50%', 'b' . chr(0xfc) . 'cher.example') {
@@ -112,7 +109,7 @@ subtest 'an AS number or a domain is one path segment, whatever it holds' => sub
         is(ref $@ && $@->kind, 'bad_request', 'the API answers what it cannot read');
     }
     eval { $client->lookup_asn('AS 9009/x') };
-    is_deeply(\@paths, [
+    is_deeply([$origin->paths], [
         '/domain/a%2Fb', '/domain/x%3Fy%3D1', '/domain/z%23w', '/domain/50%25', '/domain/b%C3%BCcher.example',
         '/asn/AS%209009%2Fx',
     ], 'escaped as one segment, a character over its UTF-8 bytes');

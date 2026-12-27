@@ -11,6 +11,7 @@ use_ok $_ for qw(
     App::Greple::xlate::gpty::gpt5
     App::Greple::xlate::llm
     App::Greple::xlate::llm::gpt6
+    App::Greple::xlate::llm::terra
     App::Greple::xlate::llm::gpt5
     App::Greple::xlate::Cache
     App::Greple::xlate::Mask

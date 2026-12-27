@@ -1,0 +1,144 @@
+=pod
+
+=encoding utf-8
+
+=head1 NAME
+
+Xeno::Tool::Zig - Zig build driver and zig-cc / zig-cxx shim helper
+
+=head1 SYNOPSIS
+
+    use v5.40;
+    use Xeno::Tool::Zig;
+
+    my $zig    = Xeno::Tool::Zig->new;
+    my $target = Xeno::Tool::Zig->zig_target_for($abi);
+
+    $zig->run_all( $ctx, ['-Dshared=true'] );
+
+    # Or derive a context with zig-cc/zig-cxx wrapper scripts set as CC/CXX
+    my $zig_ctx = $zig->with_zig_cc($ctx);
+
+=head1 DESCRIPTION
+
+C<Xeno::Tool::Zig> wraps C<zig build>, maps L<Xeno::ABI> objects to Zig target triples, and generates the tiny
+C<zig-cc>/C<zig-cxx> shim scripts (C<.bat> on Windows, C<sh> on Unix) used by L<Xeno::Build::Context>,
+L<Xeno::Tool::Cmake>, L<Xeno::Tool::Meson>, L<Xeno::Tool::Autotools>, and L<Xeno::Tool::Ninja> when C<zig> is the
+available C/C++ compiler fallback.
+
+=head1 METHODS
+
+=head2 C<new()>
+
+    my $zig = Xeno::Tool::Zig->new;
+
+Creates a C<Xeno::Tool::Zig> helper instance. Takes no parameters.
+
+=head2 C<zig_target_for( $abi )>
+
+    my $target = Xeno::Tool::Zig->zig_target_for($abi);    # x86_64-linux-gnu, aarch64-macos, ...
+
+Class method mapping a L<Xeno::ABI> to its Zig C<-Dtarget=...> string (or C<undef> if C<$abi> is undefined).
+
+Expected parameters:
+
+=over
+
+=item C<$abi> - Required L<Xeno::ABI> instance.
+
+=back
+
+=head2 C<zig_bin( $ctx )>
+
+    my $bin = $zig->zig_bin($ctx);
+
+Returns the resolved C<zig> executable via C<< $ctx->tool_bin('zig') >>, falling back to C<'zig'>.
+
+Expected parameters:
+
+=over
+
+=item C<$ctx> - Required L<Xeno::Build::Context>.
+
+=back
+
+=head2 C<with_zig_cc( $ctx, $caps, %opts )>
+
+    my $updated_ctx = $zig->with_zig_cc( $ctx, $caps, skip_cxx => true );
+
+Checks L<Xeno::Capabilities> for C<zig-cc> / C<zig-c++> compilers. When active, writes wrapper scripts under C<<
+$ctx->build_dir/.xeno-zig-cc >> and returns a cloned L<Xeno::Build::Context> with C<CC> and/or C<CXX> pointed at them.
+Otherwise returns C<$ctx> unchanged.
+
+Expected parameters:
+
+=over
+
+=item C<$ctx> - Required L<Xeno::Build::Context>.
+
+=item C<$caps> - Optional L<Xeno::Capabilities> instance (created automatically from C<$ctx> if omitted).
+
+=item C<skip_c> - Optional boolean skipping C<CC> shim generation. Defaults to false.
+
+=item C<skip_cxx> - Optional boolean skipping C<CXX> shim generation. Defaults to false.
+
+=back
+
+=head2 C<build( $ctx, $driver_args, %opts )>
+
+    $zig->build( $ctx, ['-Dshared=true'], optimize => 'ReleaseSafe' );
+
+Runs C<zig build --prefix E<lt>stageE<gt> -Doptimize=E<lt>optE<gt>> (plus C<-Dtarget=...> when cross-compiling) inside
+the source root.
+
+Expected parameters:
+
+=over
+
+=item C<$ctx> - Required L<Xeno::Build::Context>.
+
+=item C<$driver_args> - Optional extra Zig build arguments (arrayref, coderef receiving C<$ctx>, or single scalar;
+hashrefs are ignored).
+
+=item C<subdir> - Optional subdirectory inside C<< $ctx->src_dir >> containing C<build.zig>.
+
+=item C<optimize> - Optional C<-Doptimize> mode string. Defaults to C<'Debug'> when C<< $ctx->is_debug >> is true,
+otherwise C<'ReleaseFast'>.
+
+=item C<configs> - Optional extra flag string or arrayref appended after C<$driver_args>.
+
+=back
+
+=head2 C<run_all( $ctx, $driver_args, %opts )>
+
+    $zig->run_all($ctx);
+
+Convenience wrapper forwarding straight to C<build()>.
+
+Expected parameters:
+
+=over
+
+=item C<$ctx> - Required L<Xeno::Build::Context>.
+
+=item C<$driver_args> - Optional arguments forwarded to C<build()>.
+
+=item C<%opts> - Optional flags forwarded to C<build()>.
+
+=back
+
+=head1 SEE ALSO
+
+L<Xeno::Build>, L<Xeno::Build::Context>, L<Xeno::Capabilities>, L<Xeno::ABI>
+
+=head1 AUTHOR
+
+Sanko Robinson - L<https://github.com/sanko>
+
+=head1 COPYRIGHT
+
+Copyright (C) 2026 by Sanko Robinson.
+
+This library is free software; you can redistribute it and/or modify it under the terms of the Artistic License 2.0.
+
+=cut

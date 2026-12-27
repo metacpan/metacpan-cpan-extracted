@@ -55,10 +55,12 @@ t/e2e/compile_check.t
 t/e2e/config.t
 t/e2e/config_custom_options.t
 t/e2e/config_value_token.t
+t/e2e/empty_option_values.t
 t/e2e/fake_missing_cpan.t
 t/e2e/find_lib_dir.t
 t/e2e/find_lib_dir_errors.t
 t/e2e/generated_script.t
+t/e2e/git_errors.t
 t/e2e/help.t
 t/e2e/inc_order.t
 t/e2e/install.t

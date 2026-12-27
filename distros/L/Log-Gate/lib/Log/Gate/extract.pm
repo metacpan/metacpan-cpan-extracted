@@ -49,10 +49,10 @@ A entry is told...
     - var :: The field to match against.
 
     - regexp :: The regexp, with named captures for what to lift. It may use
-          the tokens C<message_regexp> does.
+          the tokens `message_regexp` does.
 
-    - on_miss :: Optional. What a field it does not match does, C<pass> or
-          C<fail>.
+    - on_miss :: Optional. What a field it does not match does, `pass` or
+          `fail`.
         Default :: pass
 
 =cut

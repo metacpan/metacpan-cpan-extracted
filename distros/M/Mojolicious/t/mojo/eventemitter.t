@@ -115,6 +115,26 @@ subtest 'Nested one-time events' => sub {
   is $once, 1, 'event was not emitted again';
 };
 
+subtest 'Mixed one-time events' => sub {
+  my $e = Mojo::EventEmitter->new;
+  my @order;
+  $e->once(
+    foo => sub {
+      push @order, 1;
+      shift->once(foo => sub { push @order, 5 });
+    }
+  );
+  $e->once(foo => sub { push @order, 2 });
+  $e->on(foo => sub { push @order, 3 });
+  $e->once(foo => sub { push @order, 4 });
+  $e->emit('foo');
+  is_deeply \@order, [1, 2, 3, 4], 'right order';
+  is scalar @{$e->subscribers('foo')}, 2, 'two subscribers';
+  $e->emit('foo');
+  is_deeply \@order, [1, 2, 3, 4, 3, 5], 'right order';
+  is scalar @{$e->subscribers('foo')}, 1, 'one subscriber';
+};
+
 subtest 'One-time event used directly' => sub {
   my $e = Mojo::EventEmitter->new;
   ok !$e->has_subscribers('foo'), 'no subscribers';
@@ -146,6 +166,18 @@ subtest 'Unsubscribe' => sub {
   is $counter, 5, 'event was not emitted again';
 };
 
+subtest 'Subscribe while emitting' => sub {
+  my $e      = Mojo::EventEmitter->new;
+  my $buffer = '';
+  my $late   = sub { $buffer .= 'two' };
+  $e->on(foo => sub { shift->on(foo => $late) });
+  $e->on(foo => sub { $buffer .= 'one' });
+  $e->emit('foo');
+  is $buffer, 'one', 'new subscriber was not called';
+  $e->emit('foo');
+  is $buffer, 'oneonetwo', 'new subscriber was called';
+};
+
 subtest 'Manipulate events' => sub {
   my $e      = Mojo::EventEmitter->new;
   my $buffer = '';
@@ -157,6 +189,17 @@ subtest 'Manipulate events' => sub {
   @{$e->subscribers('foo')} = reverse @{$e->subscribers('foo')};
   $e->emit('foo');
   is $buffer, 'onetwothreethreetwoone', 'right result';
+};
+
+subtest 'Empty list of subscribers' => sub {
+  my $e = Mojo::EventEmitter->new;
+  is scalar @{$e->subscribers('foo')}, 0, 'empty list of subscribers';
+  ok !$e->has_subscribers('foo'), 'no subscribers after asking';
+  $e->on(error => sub { });
+  shift @{$e->subscribers('error')};
+  ok !$e->has_subscribers('error'), 'no subscribers after removing the last one';
+  eval { $e->emit(error => 'works') };
+  like $@, qr/^Mojo::EventEmitter: works/, 'unhandled error dies';
 };
 
 subtest 'Pass by reference and assignment to $_' => sub {

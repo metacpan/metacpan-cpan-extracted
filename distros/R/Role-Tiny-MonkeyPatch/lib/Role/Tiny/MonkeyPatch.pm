@@ -1,72 +1,49 @@
-use strict;
-use warnings;
-
 package Role::Tiny::MonkeyPatch;
-
 # ABSTRACT: monkey patch roles into existing classes
 
-use Role::Tiny;
-use Sub::Util qw(set_subname);
-use Carp;
+use strict;
+use warnings;
+use Role::Tiny ();
+use Carp qw(carp croak);
 
-sub monkey_patch {
+sub monkey_patch_roles {
+    my $class = ref $_[0] || $_[0] || '';
     # -----------------------------------------
     # shameless copy paste from Mojo::Util
     # -----------------------------------------
-    my ($class, %patch) = @_;
-    no strict 'refs';
-    no warnings 'redefine';
-    *{"${class}::$_"} = set_subname("${class}::$_", $patch{$_}) for keys %patch;
-}
 
-sub monkey_patch_roles {
-    my $package = shift;
-
-    my $class = ref $package || $package || "";
-
-    # print "$class\n";
-
-    croak (sprintf "%s does not look like a correct class name", ($class))
-	if ($class) !~ /^\w(?:[\w:']*\w)?$/;
-
-    croak (sprintf "Could not load class %s", ($class))
-	unless ($class->can('new') || eval "require $class; 1");
+    croak "'$class' does not look like a class name"
+        unless $class =~ /\A\w+(?:::\w+)*\z/;
+    croak "Could not load class $class: $@"
+        unless $class->can('new') || eval "require $class; 1";
 
     if ($class->can('with_roles')) {
-	warn (sprintf "Class %s already has roles", ($class));
-	return;
+        carp "$class already has a with_roles method";
+        return;
     }
-    monkey_patch $package, "with_roles", sub { with_roles(@_) };
+
+    no strict 'refs';
+    *{"${class}::with_roles"} = \&with_roles;
 }
 
 sub with_roles {
-    my $class = shift;
+    my ($self, @roles) = @_;
+    my $class = ref $self || $self;
+    s/\A\+/${class}::Role::/ for @roles;    # @roles is a copy
 
-    my $p = ((ref $class) || $class) . "::Role::";
-
-    my @roles = map { s/^\+/$p/r } @_;
-
-    if (ref $class) {
-	# print STDERR "object";
-	Role::Tiny->apply_roles_to_object($class, @roles);
-	return $class
-    } else {
-	# print STDERR "class";
-	Role::Tiny->apply_roles_to_package($class, @roles);
-	return $class
-    }
+    return ref $self
+        ? Role::Tiny->apply_roles_to_object($self, @roles)
+        : Role::Tiny->create_class_with_roles($class, @roles);
 }
 
 sub import {
-    my ($caller) = caller();
-    no strict "refs";
-    *{$caller . "::monkey_patch_roles"} = *monkey_patch_roles;
-    # print STDERR "$caller\n";
-    use strict "refs";
-    my ($class, @packages) = @_;
-    for my $package (@packages) {
-	monkey_patch_roles($package)
+    my (undef, @packages) = @_;
+    my $caller = caller;
+    {
+        no strict 'refs';
+        *{"${caller}::monkey_patch_roles"} = \&monkey_patch_roles;
     }
+    monkey_patch_roles($_) for @packages;
 }
 
 1;
@@ -83,7 +60,7 @@ Role::Tiny::MonkeyPatch - monkeypatch roles into existing classes
 
     use Role::Tiny::MonkeyPatch qw/Some::Existing::Class/;
 
-    my $something = Some::Existing::Class->new->withroles('+Some::Role');
+    my $something = Some::Existing::Class->new->with_roles('+Some::Role');
 
     $something->some_method_provided_by_role
 
@@ -126,8 +103,6 @@ or
     monkey_patch_roles($obj);
 
 monkey patch roles onto an existing class or object
-
-
 
 =head2 CAVEATS AND NOTES
 

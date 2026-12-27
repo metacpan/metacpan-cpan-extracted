@@ -65,16 +65,16 @@ A entry is told...
     - negate :: Optional. True to hold when no zone lists the address.
 
     - on_servfail :: Optional. What a lookup that failed does when no zone
-          lists the address, C<pass> or C<fail>.
+          lists the address, `pass` or `fail`.
         Default :: fail
 
     - zone_into / code_into :: Optional. The found vars the zone that
           listed the address, and the answer it listed it with, are lifted
           into, for what is below the gate and the counting to read. Either
-          needs a C<var>, a offense being able to have several offenders
+          needs a `var`, a offense being able to have several offenders
           and the var only one value. Neither is lifted over a value the
           offense already has, and a gate that holds on no listing, as
-          under C<negate>, lifts nothing.
+          under `negate`, lifts nothing.
 
 It needs the C<dnsbl> of the L<context|Log::Gate/THE CONTEXT>, and
 uses its C<internal> when it is there.

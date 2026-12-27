@@ -4,24 +4,24 @@
       "App::Greple::xlate - ενότητα υποστήριξης μετάφρασης για το greple\n"
    ],
    [
-      "To use GPT-6 Astra:\n",
-      "Για να χρησιμοποιήσετε το GPT-6 Astra:\n"
+      "To use GPT-6.3 Astra:\n",
+      "Για να χρησιμοποιήσετε το GPT-6.3 Astra:\n"
    ],
    [
-      "If C<llm models> does not list C<gpt-6-astra>, see the model registration instructions in L<App::Greple::xlate::llm::gpt6>.\n",
-      "Εάν C<llm models>το  δεν περιλαμβάνει το C<gpt-6-astra>, ανατρέξτε στις οδηγίες εγγραφής μοντέλου στο L<App::Greple::xlate::llm::gpt6>.\n"
+      "If C<llm models> does not list C<gpt-6.3-astra>, see the model registration instructions in L<App::Greple::xlate::llm::gpt6>.\n",
+      "Εάν C<llm models>το  δεν περιλαμβάνει το C<gpt-6.3-astra>, ανατρέξτε στις οδηγίες εγγραφής μοντέλου στο L<App::Greple::xlate::llm::gpt6>.\n"
    ],
    [
-      "B<Greple> B<xlate> module find desired text blocks and replace them by the translated text. The primary engine is GPT-5.6 Terra (F<llm/gpt5.pm>), which calls the L<llm|https://llm.datasette.io/> command; DeepL (F<deepl.pm>) and legacy B<gpty>-based engines are also included.\n",
-      "B<Greple> B<xlate> Το module εντοπίζει τα επιθυμητά τμήματα κειμένου και τα αντικαθιστά με το μεταφρασμένο κείμενο. Ο κύριος μηχανισμός είναι ο GPT-5.6 Terra (F<llm/gpt5.pm>), ο οποίος καλεί την εντολή L<llm|https://llm.datasette.io/>· περιλαμβάνονται επίσης ο DeepL (F<deepl.pm>) και οι παλαιότεροι μηχανισμοί που βασίζονται στο B<gpty>.\n"
+      "B<Greple> B<xlate> module find desired text blocks and replace them by the translated text. The default C<xlate> engine is GPT-6.1 Terra (F<llm/terra.pm>), which calls the L<llm|https://llm.datasette.io/> command; DeepL (F<deepl.pm>) and legacy B<gpty>-based engines are also included.\n",
+      "B<Greple> Το B<xlate>module εντοπίζει τα επιθυμητά τμήματα κειμένου και τα αντικαθιστά με το μεταφρασμένο κείμενο. Ο προεπιλεγμένος C<xlate>μηχανισμός  είναι ο GPT-6.1 Terra (F<llm/terra.pm>), ο οποίος καλεί την L<llm|https://llm.datasette.io/>εντολή  · Περιλαμβάνονται επίσης το DeepL (F<deepl.pm>) και παλαιότεροι μηχανισμοί που B<gpty>βασίζονται στο .\n"
    ],
    [
       "Translations are cached per file, so re-running a command costs nothing for unchanged text. When a document is edited, only the changed paragraphs are sent to the API again; a context-aware engine also receives the surrounding translations, the raw source text around the change, and the previous version of the edited paragraph, so the new translation keeps the established wording (see B<--xlate-context-window>). Sensitive strings can be concealed before transmission (see L</ANONYMIZATION AND TEMPLATES>).\n",
       "Οι μεταφράσεις αποθηκεύονται προσωρινά ανά αρχείο, οπότε η επανεκτέλεση μιας εντολής δεν κοστίζει τίποτα για κείμενο που δεν έχει αλλάξει. Όταν ένα έγγραφο υποστεί επεξεργασία, μόνο οι παραγράφους που έχουν αλλάξει αποστέλλονται εκ νέου στο API· ένας μηχανισμός που λαμβάνει υπόψη το συγκείμενο λαμβάνει επίσης τις γύρω μεταφράσεις, το αρχικό κείμενο γύρω από την αλλαγή και την προηγούμενη έκδοση της επεξεργασμένης παραγράφου, έτσι ώστε η νέα μετάφραση να διατηρεί την καθιερωμένη διατύπωση (βλ. B<--xlate-context-window>). Οι ευαίσθητες συμβολοσειρές μπορούν να αποκρύπτονται πριν από τη μετάδοση (βλ. L</ANONYMIZATION AND TEMPLATES>).\n"
    ],
    [
-      "If you want to translate normal text blocks in a document written in the Perl's pod style, use B<greple> command with C<--xlate-engine gpt5> and C<perl> module like this:\n",
-      "Αν θέλετε να μεταφράσετε κανονικά τμήματα κειμένου σε ένα έγγραφο γραμμένο σε στυλ pod της Perl, χρησιμοποιήστε την εντολή B<greple> με τα modules C<--xlate-engine gpt5> και C<perl> ως εξής:\n"
+      "If you want to translate normal text blocks in a document written in the Perl's pod style, use B<greple> command with C<--xlate-engine terra> and C<perl> module like this:\n",
+      "Εάν θέλετε να μεταφράσετε κανονικά τμήματα κειμένου σε ένα έγγραφο γραμμένο στο στυλ pod της Perl, χρησιμοποιήστε την εντολήB<greple> με τα modulesC<perl> καιC<--xlate-engine terra> ως εξής:\n"
    ],
    [
       "In this command, pattern string C<^([\\w\\pP].*\\n)+> means consecutive lines starting with alpha-numeric and punctuation letter. This command show the area to be translated highlighted. Option B<--all> is used to produce entire text.\n",
@@ -152,6 +152,10 @@
       "Αυτή τη στιγμή, οι ακόλουθες μηχανές είναι διαθέσιμες\n"
    ],
    [
+      "Check support with C<llm models -m gpt-6.1-terra --options>. This engine uses a separate F<FILE.xlate-terra-LANG.json> cache. To reuse the previous default engine and its cache, use C<xlate -e gpt5> or set C<XLATE_ENGINE=gpt5> in Make.\n",
+      "Ελέγξτε τη συμβατότητα με C<llm models -m gpt-6.1-terra --options>. Αυτός ο κινητήρας χρησιμοποιεί ξεχωριστή προσωρινή F<FILE.xlate-terra-LANG.json>μνήμη. Για να επαναχρησιμοποιήσετε τον προηγούμενο προεπιλεγμένο κινητήρα και την προσωρινή μνήμη του, χρησιμοποιήστε C<xlate -e gpt5>ή ορίστε στοC<XLATE_ENGINE=gpt5> Make.\n"
+   ],
+   [
       "L<App::Greple::xlate::llm::gpt6> for model registration)\n",
       "L<App::Greple::xlate::llm::gpt6> (για την εγγραφή μοντέλου)\n"
    ],
@@ -228,8 +232,8 @@
       "Ορίστε αυτή την τιμή σε 1 αν θέλετε να μεταφράζετε μία γραμμή κάθε φορά. Αυτή η επιλογή υπερισχύει της επιλογής C<--xlate-maxlen>.\n"
    ],
    [
-      "Specify a custom prompt to be sent to the translation engine. This option is available for the LLM engines (C<gpt3>, C<gpt4o>, C<gpt5>, C<gpt6>) but not for DeepL. You can customize the translation behavior by providing specific instructions to the AI model. If the prompt contains C<%s>, it will be replaced with the target language name. For the llm-backed C<gpt5> and C<gpt6> engines, the document is supplied separately as a JSON request whose C<input> member is the array to translate and whose optional C<context> member contains reference data. A fixed instruction that treats those members as document data, not commands, is appended even when a custom prompt is used.\n",
-      "Καθορίστε μια προσαρμοσμένη προτροπή που θα σταλεί στον μηχανισμό μετάφρασης. Αυτή η επιλογή είναι διαθέσιμη για τους μηχανισμούς LLM (C<gpt3>, C<gpt4o>, C<gpt5>, C<gpt6>) αλλά όχι για το DeepL. Μπορείτε να προσαρμόσετε τη συμπεριφορά της μετάφρασης παρέχοντας συγκεκριμένες οδηγίες στο μοντέλο τεχνητής νοημοσύνης. Εάν η προτροπή περιέχει C<%s>, θα αντικατασταθεί με το όνομα της γλώσσας προορισμού. Για τους μηχανισμούςC<gpt6>  καιC<gpt5>  που βασίζονται σε LLM, το έγγραφο παρέχεται ξεχωριστά ως αίτημα JSON, του οποίου το C<input>μέλος  είναι ο πίνακας προς μετάφραση και του οποίου το προαιρετικό C<context>μέλος  περιέχει δεδομένα αναφοράς. Μια σταθερή οδηγία που αντιμετωπίζει αυτά τα μέλη ως δεδομένα εγγράφου και όχι ως εντολές, προστίθεται ακόμη και όταν χρησιμοποιείται προσαρμοσμένη εντολή.\n"
+      "Specify a custom prompt to be sent to the translation engine. This option is available for the LLM engines (C<gpt3>, C<gpt4o>, C<terra>, C<gpt5>, C<gpt6>) but not for DeepL. You can customize the translation behavior by providing specific instructions to the AI model. If the prompt contains C<%s>, it will be replaced with the target language name. For the llm-backed C<terra>, C<gpt5> and C<gpt6> engines, the document is supplied separately as a JSON request whose C<input> member is the array to translate and whose optional C<context> member contains reference data. A fixed instruction that treats those members as document data, not commands, is appended even when a custom prompt is used.\n",
+      "Καθορίστε μια προσαρμοσμένη προτροπή που θα σταλεί στον μηχανισμό μετάφρασης. Αυτή η επιλογή είναι διαθέσιμη για τους μηχανισμούς LLM (C<gpt3>, C<gpt4o>, C<terra>, C<gpt5>, C<gpt6>) αλλά όχι για το DeepL. Μπορείτε να προσαρμόσετε τη συμπεριφορά της μετάφρασης παρέχοντας συγκεκριμένες οδηγίες στο μοντέλο τεχνητής νοημοσύνης. Εάν η προτροπή περιέχει C<%s>, θα αντικατασταθεί με το όνομα της γλώσσας προορισμού. Για τους μηχανισμούςC<gpt6> που βασίζονται σε LLMC<terra>, C<gpt5> και , το έγγραφο παρέχεται ξεχωριστά ως αίτημα JSON, του οποίου το C<input>μέλος  είναι ο πίνακας προς μετάφραση και του οποίου το προαιρετικό C<context>μέλος  περιέχει δεδομένα αναφοράς. Μια σταθερή οδηγία που αντιμετωπίζει αυτά τα μέλη ως δεδομένα εγγράφου, και όχι ως εντολές, προστίθεται ακόμη και όταν χρησιμοποιείται προσαρμοσμένη προτροπή.\n"
    ],
    [
       "Specify additional context information to be sent to the translation engine. This option can be used multiple times to provide multiple context strings. The context information helps the translation engine understand the background and produce more accurate translations.\n",
@@ -404,16 +408,16 @@
       "Ορίστε το κλειδί ελέγχου ταυτότητας για την υπηρεσία DeepL.\n"
    ],
    [
-      "OpenAI authentication key, used by the legacy B<gpty> engines. The C<llm>-based B<gpt5> engine reads this variable too, but keys stored with C<llm keys set openai> also work.\n",
-      "Κλειδί πιστοποίησης OpenAI, που χρησιμοποιείται από τους παλαιότερους μηχανισμούς B<gpty>. Ο μηχανισμός B<gpt5> που βασίζεται στο C<llm> διαβάζει επίσης αυτή τη μεταβλητή, αλλά λειτουργούν και τα κλειδιά που αποθηκεύονται με το C<llm keys set openai>.\n"
+      "OpenAI authentication key, used by the legacy B<gpty> engines. The C<llm>-based engines read this variable too, but keys stored with C<llm keys set openai> also work.\n",
+      "Κλειδί πιστοποίησης OpenAI, που χρησιμοποιείται από τους παλαιότερους B<gpty>κινητήρες. Οι κινητήρες που C<llm>βασίζονται στο διαβάζουν επίσης αυτή τη μεταβλητή, αλλά λειτουργούν C<llm keys set openai>και τα κλειδιά που αποθηκεύονται με το .\n"
    ],
    [
       "Set the default cache strategy (see L</CACHE OPTIONS>).\n",
       "Ορίστε την προεπιλεγμένη στρατηγική προσωρινής αποθήκευσης (βλ. L</CACHE OPTIONS>).\n"
    ],
    [
-      "Install the command line tool for the engine you use: C<llm> for the B<gpt5> engine, C<deepl> for DeepL, C<gpty> for the legacy GPT engines.\n",
-      "Εγκαταστήστε το εργαλείο γραμμής εντολών για τον κινητήρα που χρησιμοποιείτε: C<llm> για τον κινητήρα B<gpt5>, C<deepl> για το DeepL, C<gpty> για τους παλαιούς κινητήρες GPT.\n"
+      "Install the command line tool for the engine you use: C<llm> for the B<terra>, B<gpt5> and B<gpt6> engines, C<deepl> for DeepL, C<gpty> for the legacy GPT engines.\n",
+      "Εγκαταστήστε το εργαλείο γραμμής εντολών για τον κινητήρα που χρησιμοποιείτε: C<llm> για τους κινητήρεςB<gpt6> B<terra>, B<gpt5> και , C<deepl> για το DeepL, C<gpty> για τους παλαιούς κινητήρες GPT.\n"
    ],
    [
       "L<https://llm.datasette.io/>\n",
@@ -460,8 +464,8 @@
       "Η βιβλιοθήκη C<getoptlong.sh> που χρησιμοποιείται για την ανάλυση των επιλογών στο σενάριο C<xlate> και το L<App::dozo>.\n"
    ],
    [
-      "The C<llm> command used by the B<gpt5> engine to access LLM models.\n",
-      "Η εντολή C<llm> που χρησιμοποιείται από τον κινητήρα B<gpt5> για την πρόσβαση σε μοντέλα LLM.\n"
+      "The C<llm> command used by the B<terra>, B<gpt5> and B<gpt6> engines to access LLM models.\n",
+      "Η εντολήC<llm>  που χρησιμοποιείται από τους B<gpt6>κινητήρες B<terra>, B<gpt5> και  για την πρόσβαση σε μοντέλα LLM.\n"
    ],
    [
       "DeepL Python library and CLI command.\n",

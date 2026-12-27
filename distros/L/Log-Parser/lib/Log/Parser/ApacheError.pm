@@ -60,7 +60,7 @@ The keys are as below, undef where the line does not carry the field.
           address, matching what 2.4 actually logs.
 
     - os_error :: The error of the OS that 2.4 writes ahead of the client,
-          such as C<(13)Permission denied>. 2.2 writes it behind the client,
+          such as `(13)Permission denied`. 2.2 writes it behind the client,
           where it is a part of the message.
 
     - code :: The AHnnnnn error code of 2.4 lines.

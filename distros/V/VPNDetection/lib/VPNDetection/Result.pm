@@ -5,7 +5,7 @@ use warnings;
 
 use Carp ();
 
-our $VERSION = '4.2.1';
+our $VERSION = '4.2.3';
 
 our @FLAGS = qw(
     is_vpn is_hosting is_relay is_tor is_cdn is_bot is_resproxy is_dcproxy is_mobproxy
@@ -52,11 +52,8 @@ my %KNOWN = map { $_ => 1 } 'ip', 'is_bogon', @FLAGS, @DETAILS, @OBJECTS, @VERDI
 sub from_wire {
     my ($class, $body) = @_;
     my %answer = (ip => $body->{ip}, is_bogon => $body->{is_bogon} ? 1 : 0);
-    # A served null stays undef: read as 0 it would say the address is no hosting
-    # server, or that cap_reached was false, when nothing was said.
     for my $flag (@FLAGS, @MARKERS) {
-        next unless exists $body->{$flag};
-        $answer{$flag} = defined $body->{$flag} ? ($body->{$flag} ? 1 : 0) : undef;
+        $answer{$flag} = $body->{$flag} ? 1 : 0 if exists $body->{$flag};
     }
     for my $detail (@DETAILS, @OBJECTS, @VERDICTS) {
         $answer{$detail} = $body->{$detail} if exists $body->{$detail};

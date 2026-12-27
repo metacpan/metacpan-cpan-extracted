@@ -6,29 +6,29 @@ App::Greple::xlate - vertaalondersteuningsmodule voor greple
 
 =head1 SYNOPSIS
 
-    greple -Mxlate --xlate-engine gpt5 --xlate pattern target-file
+    greple -Mxlate --xlate-engine terra --xlate pattern target-file
 
     greple -Mxlate --xlate-engine deepl --xlate pattern target-file
 
-GPT-6 Astra gebruiken:
+GPT-6.3 Astra gebruiken:
 
     xlate -e gpt6 -t JA file.txt
 
-Als C<llm models> C<gpt-6-astra> niet vermeldt, raadpleeg dan de instructies voor modelregistratie in L<App::Greple::xlate::llm::gpt6>.
+Als C<llm models> C<gpt-6.3-astra> niet vermeldt, raadpleeg dan de instructies voor modelregistratie in L<App::Greple::xlate::llm::gpt6>.
 
 =head1 VERSION
 
-Version 2.03
+Version 2.04
 
 =head1 DESCRIPTION
 
-B<Greple> B<xlate> module vindt gewenste tekstblokken en vervangt deze door de vertaalde tekst. De primaire engine is GPT-5.6 Terra (F<llm/gpt5.pm>), die het L<llm|https://llm.datasette.io/>-commando aanroept; DeepL (F<deepl.pm>) en legacy B<gpty>-gebaseerde engines zijn ook inbegrepen.
+B<Greple> B<xlate> module vindt gewenste tekstblokken en vervangt deze door de vertaalde tekst. De standaard C<xlate>-engine is GPT-6.1 Terra (F<llm/terra.pm>), die het L<llm|https://llm.datasette.io/>-commando aanroept; DeepL (F<deepl.pm>) en legacy B<gpty>-gebaseerde engines zijn ook inbegrepen.
 
 Vertalingen worden per bestand gecachet, dus het opnieuw uitvoeren van een commando kost niets voor ongewijzigde tekst. Wanneer een document wordt bewerkt, worden alleen de gewijzigde alinea's opnieuw naar de API gestuurd; een contextbewuste engine ontvangt ook de omringende vertalingen, de ruwe brontekst rond de wijziging en de vorige versie van de bewerkte alinea, zodat de nieuwe vertaling de gevestigde formulering behoudt (zie B<--xlate-context-window>). Gevoelige strings kunnen vóór verzending worden verborgen (zie L</ANONYMIZATION AND TEMPLATES>).
 
-Als u normale tekstblokken wilt vertalen in een document dat is geschreven in de pod-stijl van Perl, gebruik dan de opdracht B<greple> met C<--xlate-engine gpt5> en de module C<perl> zoals dit:
+Als u normale tekstblokken wilt vertalen in een document dat is geschreven in de pod-stijl van Perl, gebruik dan de opdracht B<greple> met C<--xlate-engine terra> en de module C<perl> zoals dit:
 
-    greple -Mxlate --xlate-engine gpt5 -Mperl --pod --re '^([\w\pP].*\n)+' --all foo.pm
+    greple -Mxlate --xlate-engine terra -Mperl --pod --re '^([\w\pP].*\n)+' --all foo.pm
 
 In dit commando betekent de patroonstring C<^([\w\pP].*\n)+> opeenvolgende regels die beginnen met alfanumerieke en leestekens. Dit commando toont het te vertalen gebied gemarkeerd. Optie B<--all> wordt gebruikt om de volledige tekst te produceren.
 
@@ -166,7 +166,11 @@ Op dit moment zijn de volgende engines beschikbaar
 
 =over 2
 
-=item * B<gpt6>: gpt-6-astra (via the C<llm> command; see
+=item * B<terra>: gpt-6.1-terra (default for C<xlate> and F<XLATE.mk>)
+
+Controleer ondersteuning met C<llm models -m gpt-6.1-terra --options>. Deze engine gebruikt een afzonderlijke F<FILE.xlate-terra-LANG.json>-cache. Gebruik C<xlate -e gpt5> of stel C<XLATE_ENGINE=gpt5> in Make in om de vorige standaardengine en de bijbehorende cache opnieuw te gebruiken.
+
+=item * B<gpt6>: gpt-6.3-astra (via the C<llm> command; see
 L<App::Greple::xlate::llm::gpt6> voor modelregistratie)
 
 =item * B<gpt5>: gpt-5.6-terra (via the C<llm> command)
@@ -278,7 +282,7 @@ Stel deze waarde in op 1 als u één regel per keer wilt vertalen. Deze optie he
 
 =item B<--xlate-prompt>=I<text>
 
-Geef een aangepaste prompt op die naar de vertaalengine wordt gestuurd. Deze optie is beschikbaar voor de LLM-engines (C<gpt3>, C<gpt4o>, C<gpt5>, C<gpt6>), maar niet voor DeepL. U kunt het vertaalgedrag aanpassen door specifieke instructies aan het AI-model te geven. Als de prompt C<%s> bevat, wordt dit vervangen door de naam van de doeltaal. Voor de door llm ondersteunde engines C<gpt5> en C<gpt6> wordt het document afzonderlijk geleverd als een JSON-verzoek waarvan het lid C<input> de te vertalen array is en het optionele lid C<context> referentiegegevens bevat. Een vaste instructie die deze leden als documentgegevens behandelt, niet als opdrachten, wordt toegevoegd, zelfs wanneer een aangepaste prompt wordt gebruikt.
+Geef een aangepaste prompt op die naar de vertaalengine wordt gestuurd. Deze optie is beschikbaar voor de LLM-engines (C<gpt3>, C<gpt4o>, C<terra>, C<gpt5>, C<gpt6>), maar niet voor DeepL. U kunt het vertaalgedrag aanpassen door specifieke instructies aan het AI-model te geven. Als de prompt C<%s> bevat, wordt dit vervangen door de naam van de doeltaal. Voor de door llm ondersteunde engines C<terra>, C<gpt5> en C<gpt6> wordt het document afzonderlijk geleverd als een JSON-verzoek waarvan het lid C<input> de te vertalen array is en het optionele lid C<context> referentiegegevens bevat. Een vaste instructie die deze leden als documentgegevens behandelt, niet als opdrachten, wordt toegevoegd, zelfs wanneer een aangepaste prompt wordt gebruikt.
 
 =item B<--xlate-context>=I<text>
 
@@ -452,7 +456,7 @@ Stel je authenticatiesleutel in voor de DeepL-service.
 
 =item OPENAI_API_KEY
 
-OpenAI-authenticatiesleutel, gebruikt door de legacy B<gpty>-engines. De op C<llm> gebaseerde B<gpt5>-engine leest deze variabele ook, maar sleutels die met C<llm keys set openai> zijn opgeslagen werken ook.
+OpenAI-authenticatiesleutel, gebruikt door de legacy B<gpty>-engines. De op C<llm> gebaseerde engines lezen deze variabele ook, maar sleutels die met C<llm keys set openai> zijn opgeslagen werken ook.
 
 =item GREPLE_XLATE_CACHE
 
@@ -468,7 +472,7 @@ Stel de standaard cachestrategie in (zie L</CACHE OPTIONS>).
 
 =head2 TOOLS
 
-Installeer het commandoregelhulpmiddel voor de engine die je gebruikt: C<llm> voor de B<gpt5>-engine, C<deepl> voor DeepL, C<gpty> voor de legacy GPT-engines.
+Installeer het commandoregelhulpmiddel voor de engine die je gebruikt: C<llm> voor de B<terra>, B<gpt5> en B<gpt6>-engines, C<deepl> voor DeepL, C<gpty> voor de legacy GPT-engines.
 
 L<https://llm.datasette.io/>
 
@@ -520,7 +524,7 @@ De bibliotheek C<getoptlong.sh> die wordt gebruikt voor het parseren van opties 
 
 =item * L<https://llm.datasette.io/>
 
-Het C<llm>-commando dat door de B<gpt5>-engine wordt gebruikt om toegang te krijgen tot LLM-modellen.
+Het C<llm>-commando dat door de B<terra>-, B<gpt5>- en B<gpt6>-engines wordt gebruikt om toegang te krijgen tot LLM-modellen.
 
 =item * L<https://github.com/DeepLcom/deepl-python>
 

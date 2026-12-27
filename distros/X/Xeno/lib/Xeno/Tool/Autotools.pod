@@ -1,0 +1,151 @@
+=pod
+
+=encoding utf-8
+
+=head1 NAME
+
+Xeno::Tool::Autotools - Autotools configure, build, and install driver helper
+
+=head1 SYNOPSIS
+
+    use v5.40;
+    use Xeno::Tool::Autotools;
+
+    my $at = Xeno::Tool::Autotools->new;
+    $at->run_all( $ctx, ['--disable-docs'], in_source => false );
+
+    # Or run the three phases separately
+    $at->configure( $ctx, ['--with-pic'] );
+    $at->build( $ctx, jobs => 4 );
+    $at->install($ctx);
+
+=head1 DESCRIPTION
+
+C<Xeno::Tool::Autotools> wraps the three-step C<configure>, C<make -j>, and C<make install> workflow for L<Xeno::Build>
+and L<Xeno::Build::Context/autotools_install>. It automatically handles:
+
+=over
+
+=item * Passing C<--prefix>, C<--libdir>, C<--enable-shared>/C<--disable-static> (or the reverse), cross
+C<--host>/C<--build>, and C<--with-sysroot> flags
+
+=item * Out-of-tree builds by default (falling back to in-source builds when C<in_source> is set)
+
+=item * Touching timestamps on C<aclocal.m4>, C<configure>, C<config.h.in>, and C<Makefile.in> so unpacked tarballs
+don't trip missing C<autoconf>/C<automake>
+
+=item * Windows C<sh.exe> discovery, space-free short paths, C<CONFIG_SHELL>, relative C<configure> paths (so Git
+Bash/MSYS doesn't misparse drive letters), filtering C<rm.bat> when real C<rm.exe> is available, and C<clang> /
+C<MINGW_PREFIX> wiring
+
+=item * Choosing C<make> via L<Xeno::Tool::Make>, forwarding C<MAKE>/C<SHELL>, C<MSVC> / C<zig cc> environments, and
+merging compiler/linker flags from C<$ctx>
+
+=back
+
+=head1 METHODS
+
+=head2 C<new()>
+
+    my $at = Xeno::Tool::Autotools->new;
+
+Creates a C<Xeno::Tool::Autotools> helper instance. Takes no parameters.
+
+=head2 C<configure( $ctx, $driver_args, %opts )>
+
+    $at->configure( $ctx, ['--disable-silent-rules'], in_source => true );
+
+Prepares the build environment, refreshes autotools timestamps, and runs C<sh configure ...> with Xeno's defaults plus
+any extra arguments you pass.
+
+Expected parameters:
+
+=over
+
+=item C<$ctx> - Required L<Xeno::Build::Context>.
+
+=item C<$driver_args> - Optional extra configure arguments (arrayref, coderef receiving C<$ctx>, or single scalar;
+hashrefs are ignored).
+
+=item C<subdir> - Optional subdirectory inside C<< $ctx->src_dir >> containing C<configure>.
+
+=item C<in_source> - Optional boolean forcing C<configure> to run directly inside the source directory instead of
+C<< $ctx->build_dir >>. Overrides the C<in_source> key on C<< $ctx->source >>.
+
+=item C<configs> - Optional extra configure flag string or arrayref appended after C<$driver_args>.
+
+=item C<cflags>, C<cxxflags>, C<cxflags>, C<ldflags> - Optional extra compiler/linker flags (string or arrayref)
+merged into environment vars alongside flags already on C<$ctx>.
+
+=back
+
+=head2 C<build( $ctx, %opts )>
+
+    $at->build( $ctx, jobs => 2 );
+
+Runs C<make -jE<lt>jobsE<gt>> (plus C<MAKE=...> and, on Windows with a discovered C<sh.exe>, C<SHELL=...>) inside the
+configure run directory.
+
+Expected parameters:
+
+=over
+
+=item C<$ctx> - Required L<Xeno::Build::Context>.
+
+=item C<jobs> - Optional integer overriding C<< $ctx->jobs >> for C<-j>.
+
+=item C<subdir>, C<in_source>, C<cflags>, C<cxxflags>, C<cxflags>, C<ldflags> - Optional flags matching
+C<configure()>.
+
+=back
+
+=head2 C<install( $ctx, %opts )>
+
+    $at->install($ctx);
+
+Runs C<make install> (plus C<MAKE=...> / C<SHELL=...>) inside the configure run directory.
+
+Expected parameters:
+
+=over
+
+=item C<$ctx> - Required L<Xeno::Build::Context>.
+
+=item C<subdir>, C<in_source>, C<cflags>, C<cxxflags>, C<cxflags>, C<ldflags> - Optional flags matching
+C<configure()>.
+
+=back
+
+=head2 C<run_all( $ctx, $driver_args, %opts )>
+
+    $at->run_all( $ctx, ['--disable-docs'] );
+
+Convenience wrapper running C<configure()>, C<build()>, and C<install()> in order. Returns true on success.
+
+Expected parameters:
+
+=over
+
+=item C<$ctx> - Required L<Xeno::Build::Context>.
+
+=item C<$driver_args> - Optional arguments forwarded to C<configure()>.
+
+=item C<%opts> - Optional options forwarded to C<configure()>, C<build()>, and C<install()>.
+
+=back
+
+=head1 SEE ALSO
+
+L<Xeno::Build>, L<Xeno::Build::Context>, L<Xeno::Tool::Make>, L<Xeno::Tool::Cmake>, L<Xeno::Capabilities>
+
+=head1 AUTHOR
+
+Sanko Robinson - L<https://github.com/sanko>
+
+=head1 COPYRIGHT
+
+Copyright (C) 2026 by Sanko Robinson.
+
+This library is free software; you can redistribute it and/or modify it under the terms of the Artistic License 2.0.
+
+=cut

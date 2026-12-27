@@ -11,11 +11,13 @@ use Time::HiRes     qw(time);
 has color  => sub { $ENV{MOJO_LOG_COLOR} };
 has format => sub { $_[0]->short ? \&_short : $_[0]->color ? \&_color : \&_default };
 has handle => sub {
+  my $self = shift;
 
   # STDERR
-  return \*STDERR unless my $path = shift->path;
+  return \*STDERR unless my $path = $self->path;
 
-  # File
+  # File (reopened in forked processes)
+  $self->{pid} = $$;
   return Mojo::File->new($path)->open('>>');
 };
 has history          => sub { [] };
@@ -36,6 +38,7 @@ my %COLORS = (warn => ['yellow'], error => ['red'], fatal => ['white on_red']);
 sub append {
   my ($self, $msg) = @_;
 
+  delete @$self{qw(handle pid)} if ($self->{pid} // $$) != $$;
   return unless my $handle = $self->handle;
   flock $handle, LOCK_EX;
   $handle->print(encode('UTF-8', $msg)) or croak "Can't write to log: $!";
@@ -99,8 +102,11 @@ sub _default {
   my ($s, $m, $h, $day, $month, $year) = localtime $time;
   $time = sprintf '%04d-%02d-%02d %02d:%02d:%08.5f', $year + 1900, $month + 1, $day, $h, $m,
     "$s." . ((split /\./, $time)[1] // 0);
-  return "[$time] [$$] [$level] " . join(' ', @_) . "\n";
+  return "[$time] [$$] [$level] " . _escape(join(' ', @_)) . "\n";
 }
+
+# Line breaks and tabs are allowed for stack traces
+sub _escape { $_[0] =~ s/([\x00-\x08\x0b-\x1f\x7f-\x9f])/sprintf '\\x%02x', ord $1/ger }
 
 sub _log {
   my ($self, $level) = (shift, pop);
@@ -123,7 +129,7 @@ sub _message {
 sub _short {
   my ($time, $level) = (shift, shift);
   my ($magic, $short) = ("<$MAGIC{$level}>", substr($level, 0, 1));
-  return "${magic}[$$] [$short] " . join(' ', @_) . "\n";
+  return "${magic}[$$] [$short] " . _escape(join(' ', @_)) . "\n";
 }
 
 package Mojo::Log::_Capture;
@@ -209,7 +215,8 @@ A callback for formatting log messages.
   my $handle = $log->handle;
   $log       = $log->handle(IO::Handle->new);
 
-Log filehandle used by default L</"message"> event, defaults to opening L</"path"> or C<STDERR>.
+Log filehandle used by default L</"message"> event, defaults to opening L</"path"> or C<STDERR>. Note that L</"path">
+will be opened again in forked processes, so locking works between them.
 
 =head2 history
 

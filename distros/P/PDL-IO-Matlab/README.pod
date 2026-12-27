@@ -38,20 +38,18 @@ The functional interface.
 
 =head2 B<matlab_read>
 
-=head3 Usage
+=for ref
 
 Return all arrays in C<$filename>
 
+=for usage
+
  @pdls = matlab_read($filename);
  @pdls = matlab_read($filename, {OPTIONS});
-
-Return first array in C<$filename>
-
+ # Return first array in C<$filename>
  $x = matlab_read($filename);
-
-Do not automatically convert C<1xn> and C<nx1> arrays
-to 1-d arrays.
-
+ # Do not automatically convert C<1xn> and C<nx1> arrays
+ # to 1-d arrays.
  @pdls = matlab_read($filename, { onedr => 0 } );
 
 Reads all data in the file C<$filename>.
@@ -60,6 +58,10 @@ are passed to L</B<new>>.
 
 =cut
 =head2 B<matlab_write>
+
+=for ref
+
+Write ndarrays in MATLAB format.
 
 =head3 Usage
 
@@ -86,6 +88,11 @@ must be either C<'MAT5'> or C<'MAT73'>.
 =cut
 =head2 B<matlab_print_info>
 
+=for ref
+
+Print information about the contents of the matlab file C<$filename>,
+including the name, dimension and class type of the variables.
+
 =head3 Usage
 
  # print names and dimensions of variables.
@@ -94,9 +101,6 @@ must be either C<'MAT5'> or C<'MAT73'>.
  matlab_print_info($filename, { data => 1 });
  # This does the same thing.
  matlab_print_info($filename,  data => 1 );
-
-Print information about the contents of the matlab file C<$filename>,
-including the name, dimension and class type of the variables.
 
 =cut
 =head1 METHODS
@@ -107,19 +111,14 @@ including the name, dimension and class type of the variables.
 
  # open for writing
  $mat = PDL::IO::Matlab->new('file.dat', '>', {format => 'MAT5'});
-
  # default format is MAT5
  $mat = PDL::IO::Matlab->new('file.dat', '>');
-
  # may use 'w' or '>'
  $mat = PDL::IO::Matlab->new('file.dat', 'w');
-
  # supply header
  $mat = PDL::IO::Matlab->new('file.dat', '>', { header => 'some text'} );
-
  # read-write  with rw or <>
  $mat = PDL::IO::Matlab->new('file.dat', 'rw');
-
  # open for reading
  $mat = PDL::IO::Matlab->new('file.dat', '<');
 
@@ -305,7 +304,7 @@ in row-major order.
 
 You can write 1-d pdls to a file with this module. This module can then read the
 file. But, Octave will fail to read the file and print an error message.
-See L</B<write>> for how this is handled.
+See B<L</write>> for how this is handled.
 
 =item B<column- vs. row major>
 
@@ -321,7 +320,7 @@ pdl identifier, or variable, name), to a file in MAT5
 format. This module is then able to read all pdls from this file.
 But, Octave, when reading this file, will overwrite all but
 the last occurrence of the variable with the last
-occurrence. See the method L</B<write>>.
+occurrence. See the method B<L</write>>.
 
 Trying to write two pdls with the same matlab variable name in MAT73 format will cause
 an error.

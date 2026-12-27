@@ -1,0 +1,219 @@
+=pod
+
+=encoding utf-8
+
+=head1 NAME
+
+Xeno::Capabilities - Host compiler, build-tool, archive, and network capability probes
+
+=head1 SYNOPSIS
+
+    use v5.40;
+    use Xeno::Capabilities;
+
+    my $caps = Xeno::Capabilities->new;
+
+    my $cc = $caps->c_compiler;
+    say $cc->{available} ? "C compiler: $cc->{tool} ($cc->{via})" : 'No C compiler found';
+
+    my $check = $caps->can_run_driver('cmake');
+    unless ( $check->{ok} ) {
+        warn "Missing: " . join( ', ', $check->{missing}->@* ) . "\n";
+        warn "  $_\n" for $check->{hints}->@*;
+    }
+
+    my $report = $caps->report;    # used by `xeno doctor`
+
+=head1 DESCRIPTION
+
+C<Xeno::Capabilities> checks what compilers, build tools, Perl archive/SSL modules, and (on Windows) Visual Studio
+installs are actually available on the build host. Probes are memoized by default so repeated resolver preflight checks
+stay fast.
+
+=head1 METHODS
+
+=head2 C<new( %params )>
+
+    my $caps = Xeno::Capabilities->new(
+        host_abi     => $host_abi,
+        env          => \%env,
+        cache_probes => true,
+    );
+
+Creates a capability prober instance.
+
+Expected parameters:
+
+=over
+
+=item C<host_abi> - Optional host L<Xeno::ABI>. Defaults to C<< Xeno::ABI->host_abi >>.
+
+=item C<env> - Optional environment hashref to inspect instead of C<\%ENV>. Defaults to C<\%ENV>.
+
+=item C<cache_probes> - Optional boolean controlling memoization of probe results. Defaults to true.
+
+=back
+
+=head2 C<host_abi()>
+
+    my $abi = $caps->host_abi;
+
+Read-only accessor returning the probed host L<Xeno::ABI>. Takes no parameters.
+
+=head2 C<clear_cache()>
+
+    $caps->clear_cache;
+
+Wipes all memoized probe results and returns C<$self>. Takes no parameters.
+
+=head2 C<find_tool( $name )>
+
+    my $cmake = $caps->find_tool('cmake');
+
+Memoized lookup for executable C<$name> inside C<env->{PATH}> (honoring C<PATHEXT> on Windows). Returns the full path
+or C<undef>.
+
+Expected parameters:
+
+=over
+
+=item C<$name> - Required executable name string.
+
+=back
+
+=head2 C<find_first( @names )>
+
+    my $path = $caps->find_first( 'pkg-config', 'pkgconf' );
+    my ( $path, $matched_name ) = $caps->find_first( '7z', '7za' );
+
+Returns the first executable found from C<@names>. In list context returns C<($path, $name)>; in scalar context just
+returns C<$path> (or C<undef>).
+
+Expected parameters:
+
+=over
+
+=item C<@names> - One or more executable name strings checked in order.
+
+=back
+
+=head2 C<c_compiler()>
+
+    my $info = $caps->c_compiler;
+    # { available => true, tool => '/usr/bin/cc', via => 'cbuilder' }
+
+Checks C<$env->{CC}>, then L<ExtUtils::CBuilder>, then common compilers on C<PATH> (including C<zig cc>). Returns a
+hashref with C<available> (bool), C<tool> (path/string or C<undef>), and C<via> (C<'env:CC'>, C<'cbuilder'>,
+C<'zig-cc'>, C<'path'>, or C<undef>). Takes no parameters.
+
+=head2 C<cxx_compiler()>
+
+    my $info = $caps->cxx_compiler;
+
+C++ sibling of C<c_compiler()>, checking C<$env->{CXX}>, L<ExtUtils::CBuilder>'s C<have_cplusplus>, and C++ compilers
+on C<PATH> (including C<zig c++>). Takes no parameters.
+
+=head2 Tool Path & Presence Helpers
+
+All of these take no parameters:
+
+=over
+
+=item Path finders (return path string or C<undef>): C<make_bin()>, C<sh_bin()> (also checks Git for Windows'
+bundled C<sh.exe>), C<cmake_bin()>, C<ninja_bin()>, C<meson_bin()>, C<cargo_bin()>, C<zig_bin()>, C<git_bin()>,
+C<tar_bin()>, C<sevenz_bin()>, C<xmake_bin()>, C<msbuild_bin()>, and C<download_bin()>.
+
+=item Boolean checks: C<has_c_compiler()>, C<has_cxx_compiler()>, C<has_cmake_backend()>, C<has_make()>,
+C<has_sh()>, C<has_cmake()>, C<has_ninja()>, C<has_meson()>, C<has_cargo()>, C<has_zig()>, C<has_git()>,
+C<has_tar()>, C<has_7z()>, C<has_xmake()>, C<has_msbuild()>, C<has_download()>, C<has_ssl()> (L<IO::Socket::SSL>),
+C<has_bunzip2()> (L<IO::Uncompress::Bunzip2>), C<has_unxz()> (L<IO::Uncompress::UnXz>), and C<has_zlib()>
+(L<IO::Zlib>).
+
+=back
+
+=head2 C<remediation_for( @items )>
+
+    my @hints = $caps->remediation_for( 'cmake', 'ninja' );
+
+Returns human-readable, OS-specific installation hint strings for the listed missing capabilities (Windows
+MSYS2/VS/winget, macOS Xcode/Homebrew, Linux C<apt-get>/C<dnf>/C<apk>/C<pacman>, or a generic fallback).
+
+Expected parameters:
+
+=over
+
+=item C<@items> - One or more capability names (such as C<'c_compiler'>, C<'cxx_compiler'>, C<'make'>, C<'cmake'>,
+C<'ninja'>, C<'git'>, or C<'sh'>).
+
+=back
+
+=head2 C<can_run_driver( $driver, %opts )>
+
+    my $res = $caps->can_run_driver(
+        'cmake',
+        kind            => 'library',
+        available_tools => ['cmake', 'ninja'],
+    );
+    # { ok => true, missing => [], hints => [] }
+
+Checks whether the host (plus any tools being installed by the current plan) can run a given build driver. Always
+returns C<ok> for C<archive>, C<binary>, and C<header_only>, and skips compiler checks for C<header_only>/C<meta> kinds
+or when C<zig> is available.
+
+Expected parameters:
+
+=over
+
+=item C<$driver> - Required driver name string (defaults to C<'custom'> if C<undef>).
+
+=item C<kind> - Optional package kind string. Defaults to C<'library'>.
+
+=item C<available_tools> - Optional arrayref of tool names supplied by the build plan itself. Defaults to C<[]>.
+
+=back
+
+=head2 C<report()>
+
+    my $rep = $caps->report;
+
+Returns a structured diagnostic hashref containing C<host_abi>, C<compilers>, C<tools>, C<network>, and
+C<archive>—the same report emitted by C<xeno doctor --json>. Takes no parameters.
+
+=head2 C<vs_install_path()>
+
+    my $vs = $caps->vs_install_path;
+
+On Windows, returns the Visual Studio installation path (checking C<$env->{VSINSTALLDIR}> and then C<vswhere.exe>), or
+C<undef> on non-Windows hosts or when not found. Takes no parameters.
+
+=head2 C<msvc_env( $target_abi )>
+
+    my $delta = $caps->msvc_env($target_abi);
+
+On Windows, when MSVC isn't already activated in C<env>, runs C<vcvarsall.bat> for the matching host/target arch pair
+and returns a hashref containing only the newly added or changed environment variables. Returns C<{}> on non-Windows or
+when already initialized.
+
+Expected parameters:
+
+=over
+
+=item C<$target_abi> - Optional target L<Xeno::ABI>. Defaults to C<host_abi>.
+
+=back
+
+=head1 SEE ALSO
+
+L<Xeno::Resolver>, L<Xeno::Build>, L<Xeno::CLI>, L<Xeno::Tool::Cmake>, L<Xeno::Tool::Make>
+
+=head1 AUTHOR
+
+Sanko Robinson - L<https://github.com/sanko>
+
+=head1 COPYRIGHT
+
+Copyright (C) 2026 by Sanko Robinson.
+
+This library is free software; you can redistribute it and/or modify it under the terms of the Artistic License 2.0.
+
+=cut

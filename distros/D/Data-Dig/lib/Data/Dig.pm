@@ -3,7 +3,7 @@ package Data::Dig;
 use strict;
 use warnings;
 
-our $VERSION = '0.028';
+our $VERSION = '0.029';
 
 BEGIN {
     ## no critic (ClassHierarchies::ProhibitExplicitISA Variables::RequireLocalizedPunctuationVars)
@@ -22,6 +22,10 @@ BEGIN {
 use Carp qw(confess croak);
 use Exporter::Tiny 1.000000 ();
 use Scalar::Util qw(blessed);
+
+# Carp skips this package when it looks for the line to report, so a method's
+# croak or carp names the line that called dig or dig_m, not one in this file
+$Carp::Internal{ (__PACKAGE__) }++;    ## no critic (ProhibitPackageVars) the way Carp documents
 
 # An array index: an integer, which may be negative. Matched with /o, which
 # compiles it once, so it's as fast as the pattern written out; without /o,
@@ -367,7 +371,7 @@ each.
 
 =head1 SUPPORT
 
-Report bugs at L<https://github.com/tmhall/perl-Data-Dig/issues>.
+Report bugs at L<https://github.com/tmhall/perl-Data-Dig/issues>.  Report security vulnerabilities as L<https://github.com/tmhall/perl-Data-Dig/security/policy> says.
 
 =head1 SOURCE
 

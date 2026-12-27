@@ -1,0 +1,168 @@
+=pod
+
+=encoding utf-8
+
+=head1 NAME
+
+Xeno::Recipe::Context - Evaluation context passed to xenofile C<on_source>, C<on_load>, C<on_component>, C<on_check>,
+and C<on_fetch> hooks
+
+=head1 SYNOPSIS
+
+    on_load sub ($ctx) {
+        if ( $ctx->is_plat('linux') && $ctx->option('wayland') ) {
+            $ctx->add_requires('wayland@^1.22');
+            $ctx->add_syslinks('pthread');
+        }
+        $ctx->add_defines('MYLIB_STATIC') if $ctx->is_static;
+    };
+
+    on_source sub ($ctx) {
+        $ctx->add_urls('https://example.org/mylib-$(version).tar.gz');
+        $ctx->add_version( '2.1.0' => $sha256 );
+    };
+
+=head1 DESCRIPTION
+
+While L<Xeno::Build::Context> runs during actual building and testing, C<Xeno::Recipe::Context> runs earlier—when
+L<Xeno::Recipe/evaluate> is figuring out what version, sources, options, dependencies, and flags a package needs. It
+exposes ABI predicates, option read/write helpers, dynamic source/dependency mutators, policy setters, and xenofile
+path helpers.
+
+Note that C<dep()> always returns C<undef> during this phase because dependency receipts haven't been built or resolved
+yet.
+
+=head1 METHODS
+
+=head2 C<new( %params )>
+
+Creates a new evaluation context.
+
+Expected parameters:
+
+=over
+
+=item C<abi> - Required target L<Xeno::ABI>.
+
+=item C<host_abi> - Optional host L<Xeno::ABI>. Defaults to C<< Xeno::ABI->host_abi >>.
+
+=item C<version> - Optional resolved version string (populated after version selection).
+
+=item C<source> - Optional selected source hashref.
+
+=item C<xenofile> - Optional parent L<Xeno::Recipe> instance (used by C<xeno_dir()> and C<asset_path()>).
+
+=item C<options> - Optional hashref of coerced options. Defaults to C<{}>.
+
+=item C<explicit_options> - Optional hashref tracking which options were explicitly set. Defaults to C<{}>.
+
+=back
+
+=head2 Readers & ABI Predicates
+
+Taking no parameters unless noted:
+
+=over
+
+=item Readers: C<abi()>, C<host_abi()>, C<version()>, C<source()>, C<xenofile()>.
+
+=item ABI fields: C<plat()>, C<os()>, C<arch()>, C<crt()>, C<linkage()> (returns C<< $abi->linkage >>), C<host_os()>,
+C<host_arch()>.
+
+=item Boolean checks: C<is_cross()>, C<is_linux()>, C<is_windows()>, C<is_apple()>, C<is_darwin()>, C<is_bsd()>,
+C<is_posix()>, C<is_mingw()>, C<is_msvc()>, C<is_android()>, C<is_wasm()>, C<is_sunos()>, C<is_shared()>,
+C<is_static()>, C<is_termux()>, and C<is_debug()>.
+
+=item C<is_plat( @plats )>, C<is_arch( @archs )>, C<is_subhost( @hosts )> - Match target OS/arch or build host
+(including subhosts like C<'msys'> and C<'cygwin'>).
+
+=back
+
+=head2 Option Helpers
+
+=over
+
+=item C<options()> - Hashref copy of current options. Takes no parameters.
+
+=item C<explicit_options()> - Hashref copy of explicitly set option flags. Takes no parameters.
+
+=item C<option( $k )> / C<config( $k )> - Returns the value of option C<$k> (required string).
+
+=item C<config_was_set( $k )> - True if option C<$k> was set explicitly by the user or C<config_set()>.
+
+=item C<config_changed( $k )> - True if option C<$k> was modified via C<config_set()> / C<set_option()>.
+
+=item C<config_set( $k, $v )> / C<set_option( $k, $v )> - Sets option C<$k> to C<$v>, marking it explicit and
+changed. Returns C<$self>.
+
+=back
+
+=head2 Dependency Helpers
+
+=over
+
+=item Getters (no parameters): C<requires()>, C<requires_tool()>, C<recommends()>, C<conflicts()>,
+C<private_deps()>.
+
+=item C<is_private_dep( $name )> - True if dependency C<$name> was added with C<< private => true >>.
+
+=item C<add_requires( @args )> / C<add_dep( @args )> - Adds target dependency specs, accepting trailing or hashref
+options (C<private>, C<configs>/C<opts>, C<with>, C<without>, C<version>). Returns C<$self>.
+
+=item C<add_requires_tool( @args )> / C<add_tool( @args )> - Adds host build-tool specs using the same option parsing.
+Returns C<$self>.
+
+=item C<add_recommends( @specs )> - Adds optional recommendation specs (parsed via L<Xeno::Spec>).
+
+=item C<add_conflicts( @specs )> - Adds conflicting package specs.
+
+=item C<dep( $name )> - Always returns C<undef> during evaluation (dependencies aren't resolved yet).
+
+=back
+
+=head2 Flags, Policies, Sources & Receipt Environment
+
+=over
+
+=item Getters (no parameters): C<cflags()>, C<cxxflags()>, C<defines()>, C<ldflags()>, C<frameworks()>, C<libs()>,
+C<syslinks()>, C<include_dirs()>, C<linkdirs()>, C<rpathdirs()>, C<policies()>, C<policy( $name )>, C<link_groups()>,
+C<receipt_env()>, and C<pathenvs()>.
+
+=item Mutators (return C<$self>): C<set_policy( $name, $val = true )>, C<set_source( $s )>, C<set_sourcedir( $d )>,
+C<set_receipt_env( @args )>, C<mark_as_pathenv( @vars )>, C<add_cflags( @v )>, C<add_cxxflags( @v )>,
+C<add_cxflags( @v )>, C<add_defines( @v )>, C<add_ldflags( @v )>, C<add_frameworks( @v )>, C<add_libs( @v )>,
+C<add_links( @v )>, C<add_syslinks( @v )>, C<add_includedirs( @v )>, C<add_include_dirs( @v )>, C<add_linkdirs( @v )>,
+C<add_rpathdirs( @v )>, C<add_runenvs( $k, @v )>, C<add_linkgroups( @v )>, C<add_pathenv( $k, @dirs )>, and
+C<add_env( $k, @vals )>.
+
+=item Dynamic source helpers (for C<on_source>, returning C<$self>): C<add_urls( @args )>, C<add_versions( @args )>,
+and C<add_version( @args )>.
+
+=back
+
+=head2 Path Helpers
+
+=over
+
+=item C<xeno_dir()> / C<scriptdir()> - Directory containing the xenofile file, or C<undef>. Takes no parameters.
+
+=item C<asset_path( $rel )> - Resolves a relative filename against C<xeno_dir> first, then
+C<< <xeno_dir>/port >> (returning absolute paths unchanged).
+
+=back
+
+=head1 SEE ALSO
+
+L<Xeno::Recipe>, L<Xeno::Build::Context>, L<Xeno::ABI>, L<Xeno::Spec>
+
+=head1 AUTHOR
+
+Sanko Robinson - L<https://github.com/sanko>
+
+=head1 COPYRIGHT
+
+Copyright (C) 2026 by Sanko Robinson.
+
+This library is free software; you can redistribute it and/or modify it under the terms of the Artistic License 2.0.
+
+=cut

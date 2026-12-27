@@ -4,24 +4,24 @@
       "App::Greple::xlate - modul dukungan penerjemahan untuk greple\n"
    ],
    [
-      "To use GPT-6 Astra:\n",
-      "Untuk menggunakan GPT-6 Astra:\n"
+      "To use GPT-6.3 Astra:\n",
+      "Untuk menggunakan GPT-6.3 Astra:\n"
    ],
    [
-      "If C<llm models> does not list C<gpt-6-astra>, see the model registration instructions in L<App::Greple::xlate::llm::gpt6>.\n",
-      "Jika  C<llm models>tidak mencantumkan C<gpt-6-astra>, lihat petunjuk pendaftaran model di L<App::Greple::xlate::llm::gpt6>.\n"
+      "If C<llm models> does not list C<gpt-6.3-astra>, see the model registration instructions in L<App::Greple::xlate::llm::gpt6>.\n",
+      "Jika C<llm models> tidak mencantumkan C<gpt-6.3-astra>, lihat petunjuk pendaftaran model di L<App::Greple::xlate::llm::gpt6>.\n"
    ],
    [
-      "B<Greple> B<xlate> module find desired text blocks and replace them by the translated text. The primary engine is GPT-5.6 Terra (F<llm/gpt5.pm>), which calls the L<llm|https://llm.datasette.io/> command; DeepL (F<deepl.pm>) and legacy B<gpty>-based engines are also included.\n",
-      "B<Greple> B<xlate> modul akan menemukan blok teks yang diinginkan dan menggantinya dengan teks terjemahan. Mesin utama adalah GPT-5.6 Terra (F<llm/gpt5.pm>), yang memanggil perintah L<llm|https://llm.datasette.io/>; DeepL (F<deepl.pm>) dan mesin berbasis B<gpty> versi lama juga disertakan.\n"
+      "B<Greple> B<xlate> module find desired text blocks and replace them by the translated text. The default C<xlate> engine is GPT-6.1 Terra (F<llm/terra.pm>), which calls the L<llm|https://llm.datasette.io/> command; DeepL (F<deepl.pm>) and legacy B<gpty>-based engines are also included.\n",
+      "B<Greple> B<xlate> modul akan menemukan blok teks yang diinginkan dan menggantinya dengan teks terjemahan. C<xlate>Mesin  default adalah GPT-6.1 Terra (F<llm/terra.pm>), yang memanggil perintahL<llm|https://llm.datasette.io/> ; DeepL (F<deepl.pm>) dan mesin B<gpty>berbasis  versi lama juga disertakan.\n"
    ],
    [
       "Translations are cached per file, so re-running a command costs nothing for unchanged text. When a document is edited, only the changed paragraphs are sent to the API again; a context-aware engine also receives the surrounding translations, the raw source text around the change, and the previous version of the edited paragraph, so the new translation keeps the established wording (see B<--xlate-context-window>). Sensitive strings can be concealed before transmission (see L</ANONYMIZATION AND TEMPLATES>).\n",
       "Terjemahan disimpan dalam cache per berkas, sehingga menjalankan kembali perintah tidak memerlukan biaya tambahan untuk teks yang tidak berubah. Saat dokumen diedit, hanya paragraf yang berubah yang dikirim kembali ke API; mesin yang peka konteks juga menerima terjemahan di sekitarnya, teks sumber mentah di sekitar perubahan, dan versi sebelumnya dari paragraf yang diedit, sehingga terjemahan baru tetap mempertahankan gaya penulisan yang sudah ada (lihat B<--xlate-context-window>). String yang sensitif dapat disembunyikan sebelum dikirim (lihat L</ANONYMIZATION AND TEMPLATES>).\n"
    ],
    [
-      "If you want to translate normal text blocks in a document written in the Perl's pod style, use B<greple> command with C<--xlate-engine gpt5> and C<perl> module like this:\n",
-      "Jika Anda ingin menerjemahkan blok teks biasa dalam dokumen yang ditulis dalam gaya pod Perl, gunakan perintah B<greple> bersama modul C<--xlate-engine gpt5> dan C<perl> seperti ini:\n"
+      "If you want to translate normal text blocks in a document written in the Perl's pod style, use B<greple> command with C<--xlate-engine terra> and C<perl> module like this:\n",
+      "Jika Anda ingin menerjemahkan blok teks biasa dalam dokumen yang ditulis dalam gaya pod Perl, gunakan perintahB<greple> dengan C<perl>modul danC<--xlate-engine terra> seperti ini:\n"
    ],
    [
       "In this command, pattern string C<^([\\w\\pP].*\\n)+> means consecutive lines starting with alpha-numeric and punctuation letter. This command show the area to be translated highlighted. Option B<--all> is used to produce entire text.\n",
@@ -152,6 +152,10 @@
       "Pada saat ini, mesin berikut ini tersedia\n"
    ],
    [
+      "Check support with C<llm models -m gpt-6.1-terra --options>. This engine uses a separate F<FILE.xlate-terra-LANG.json> cache. To reuse the previous default engine and its cache, use C<xlate -e gpt5> or set C<XLATE_ENGINE=gpt5> in Make.\n",
+      "Periksa dukungan dengan C<llm models -m gpt-6.1-terra --options>. Mesin ini menggunakan cacheF<FILE.xlate-terra-LANG.json> terpisah. Untuk menggunakan kembali mesin default sebelumnya beserta cache-nya, gunakan C<xlate -e gpt5>atau atur diC<XLATE_ENGINE=gpt5> Make.\n"
+   ],
+   [
       "L<App::Greple::xlate::llm::gpt6> for model registration)\n",
       "L<App::Greple::xlate::llm::gpt6> (untuk pendaftaran model)\n"
    ],
@@ -228,8 +232,8 @@
       "Tetapkan nilai ini ke 1 jika Anda ingin menerjemahkan satu baris dalam satu waktu. Opsi ini lebih diutamakan daripada opsi C<--xlate-maxlen>.\n"
    ],
    [
-      "Specify a custom prompt to be sent to the translation engine. This option is available for the LLM engines (C<gpt3>, C<gpt4o>, C<gpt5>, C<gpt6>) but not for DeepL. You can customize the translation behavior by providing specific instructions to the AI model. If the prompt contains C<%s>, it will be replaced with the target language name. For the llm-backed C<gpt5> and C<gpt6> engines, the document is supplied separately as a JSON request whose C<input> member is the array to translate and whose optional C<context> member contains reference data. A fixed instruction that treats those members as document data, not commands, is appended even when a custom prompt is used.\n",
-      "Tentukan prompt khusus yang akan dikirim ke mesin terjemahan. Opsi ini tersedia untuk mesin LLM (C<gpt3>, C<gpt4o>, C<gpt5>, C<gpt6>) tetapi tidak untuk DeepL. Anda dapat menyesuaikan perilaku terjemahan dengan memberikan instruksi spesifik kepada model AI. Jika prompt berisi C<%s>, maka akan diganti dengan nama bahasa target. Untuk C<gpt6>mesin  danC<gpt5>  yang didukung LLM, dokumen disediakan secara terpisah sebagai permintaan JSON yang C<input>anggota  -nya adalah array yang akan diterjemahkan dan C<context>anggota  opsionalnya berisi data referensi. Instruksi tetap yang memperlakukan anggota-anggota tersebut sebagai data dokumen, bukan perintah, ditambahkan bahkan ketika prompt khusus digunakan.\n"
+      "Specify a custom prompt to be sent to the translation engine. This option is available for the LLM engines (C<gpt3>, C<gpt4o>, C<terra>, C<gpt5>, C<gpt6>) but not for DeepL. You can customize the translation behavior by providing specific instructions to the AI model. If the prompt contains C<%s>, it will be replaced with the target language name. For the llm-backed C<terra>, C<gpt5> and C<gpt6> engines, the document is supplied separately as a JSON request whose C<input> member is the array to translate and whose optional C<context> member contains reference data. A fixed instruction that treats those members as document data, not commands, is appended even when a custom prompt is used.\n",
+      "Tentukan prompt khusus yang akan dikirim ke mesin terjemahan. Opsi ini tersedia untuk mesin LLM (C<gpt3>, C<gpt4o>, C<terra>, C<gpt5>, C<gpt6>) tetapi tidak untuk DeepL. Anda dapat menyesuaikan perilaku terjemahan dengan memberikan instruksi spesifik kepada model AI. Jika prompt berisi C<%s>, maka akan diganti dengan nama bahasa target. Untuk mesinC<gpt6> yang didukung LLMC<terra>, C<gpt5> dan , dokumen disediakan secara terpisah sebagai permintaan JSON yang C<input>anggota  -nya adalah array yang akan diterjemahkan dan C<context>anggota  opsionalnya berisi data referensi. Instruksi tetap yang memperlakukan anggota-anggota tersebut sebagai data dokumen, bukan perintah, ditambahkan bahkan ketika prompt khusus digunakan.\n"
    ],
    [
       "Specify additional context information to be sent to the translation engine. This option can be used multiple times to provide multiple context strings. The context information helps the translation engine understand the background and produce more accurate translations.\n",
@@ -404,16 +408,16 @@
       "Tetapkan kunci autentikasi Anda untuk layanan DeepL.\n"
    ],
    [
-      "OpenAI authentication key, used by the legacy B<gpty> engines. The C<llm>-based B<gpt5> engine reads this variable too, but keys stored with C<llm keys set openai> also work.\n",
-      "Kunci otentikasi OpenAI, digunakan oleh mesin B<gpty> versi lama. Mesin B<gpt5> berbasis C<llm> juga membaca variabel ini, tetapi kunci yang disimpan dengan C<llm keys set openai> juga berfungsi.\n"
+      "OpenAI authentication key, used by the legacy B<gpty> engines. The C<llm>-based engines read this variable too, but keys stored with C<llm keys set openai> also work.\n",
+      "Kunci otentikasi OpenAI, yang digunakan oleh B<gpty>mesin-mesin versi lama. Mesin-mesin C<llm>berbasis juga membaca variabel ini, tetapi kunci yang disimpan dengan C<llm keys set openai>juga berfungsi.\n"
    ],
    [
       "Set the default cache strategy (see L</CACHE OPTIONS>).\n",
       "Tetapkan strategi cache default (lihat L</CACHE OPTIONS>).\n"
    ],
    [
-      "Install the command line tool for the engine you use: C<llm> for the B<gpt5> engine, C<deepl> for DeepL, C<gpty> for the legacy GPT engines.\n",
-      "Instal alat baris perintah untuk mesin yang Anda gunakan: C<llm> untuk mesin B<gpt5>, C<deepl> untuk DeepL, C<gpty> untuk mesin GPT lama.\n"
+      "Install the command line tool for the engine you use: C<llm> for the B<terra>, B<gpt5> and B<gpt6> engines, C<deepl> for DeepL, C<gpty> for the legacy GPT engines.\n",
+      "Instal alat baris perintah untuk mesin yang Anda gunakan: C<llm> untuk mesinB<gpt6> B<terra>, B<gpt5> dan , C<deepl> untuk DeepL, C<gpty> untuk mesin GPT lama.\n"
    ],
    [
       "L<https://llm.datasette.io/>\n",
@@ -460,8 +464,8 @@
       "Pustaka C<getoptlong.sh> yang digunakan untuk penguraian opsi dalam skrip C<xlate> dan L<App::dozo>.\n"
    ],
    [
-      "The C<llm> command used by the B<gpt5> engine to access LLM models.\n",
-      "Perintah C<llm> yang digunakan oleh mesin B<gpt5> untuk mengakses model LLM.\n"
+      "The C<llm> command used by the B<terra>, B<gpt5> and B<gpt6> engines to access LLM models.\n",
+      "Perintah C<llm> yang digunakan oleh B<gpt6>mesin B<terra>, B<gpt5> dan  untuk mengakses model LLM.\n"
    ],
    [
       "DeepL Python library and CLI command.\n",

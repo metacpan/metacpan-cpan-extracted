@@ -12,6 +12,7 @@ use Cwd qw( abs_path cwd );
 use DateTime::TimeZone::Local;
 use DateTime::TimeZone::Local::Unix;
 use File::Basename        qw( basename );
+use File::Copy            qw( copy );
 use File::Spec::Functions qw( catdir catfile curdir );
 use File::Path            qw( mkpath );
 use File::Temp            qw( tempdir );
@@ -255,7 +256,7 @@ SKIP:
 
 SKIP:
     {
-        skip 'These tests require a file system that supports symlinks', 2
+        skip 'These tests require a file system that supports symlinks', 4
             unless $CanSymlink;
 
         my $zoneinfo_dir = catdir( $etc_dir, qw( share zoneinfo ) );
@@ -281,6 +282,34 @@ SKIP:
         is(
             $tz->name(), 'America/Chicago',
             '/etc/localtime should link to America/Chicago'
+        );
+    }
+
+    {
+        my $zoneinfo_dir = catdir( $etc_dir, qw( share zoneinfo ) );
+        local $DateTime::TimeZone::Local::Unix::ZoneinfoDir = $zoneinfo_dir;
+
+        # A copied localtime file must also work when the zoneinfo directory
+        # is a relative symlink, resolved from its parent rather than cwd.
+        my $tzdata_dir = catdir( $etc_dir, qw( share tzdata ) );
+        rename $zoneinfo_dir, $tzdata_dir or die $!;
+        symlink 'tzdata' => $zoneinfo_dir or die $!;
+        unlink catfile( $etc_dir, 'localtime' ) or die $!;
+
+        my $tz_file = catfile( $zoneinfo_dir, 'America', 'Chicago' );
+
+        copy( $tz_file, catfile( $etc_dir, 'localtime' ) )
+            or die $!;
+
+        my $copied_tz;
+        is(
+            exception { $copied_tz = DateTime::TimeZone::Local->TimeZone() },
+            undef,
+            'copied localtime with a relative zoneinfo directory symlink should not die'
+        );
+        is(
+            $copied_tz && $copied_tz->name(), 'America/Chicago',
+            'relative zoneinfo directory symlink resolves the copied localtime'
         );
     }
 
@@ -397,8 +426,7 @@ SKIP:
     my $etc_dir = tempdir( CLEANUP => 1 );
     local $DateTime::TimeZone::Local::Unix::EtcDir = $etc_dir;
 
-    require File::Copy;
-    File::Copy::copy( $zone_file, catfile( $etc_dir, 'localtime' ) )
+    copy( $zone_file, catfile( $etc_dir, 'localtime' ) )
         or die
         "Cannot copy /usr/share/zoneinfo/Asia/Kolkata to '/etc/localtime': $!";
 

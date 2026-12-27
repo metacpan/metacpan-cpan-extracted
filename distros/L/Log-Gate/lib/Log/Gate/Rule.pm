@@ -53,20 +53,20 @@ L<Log::Parser> parser it comes from. A gate refuses a rule of a type that
 does not have what it reads.
 
     - syslog :: A syslog line, its message matched by regexp. From the
-          C<syslog>, C<bsd_syslog>, C<ietf_syslog>, C<json_syslog>, or
-          C<journal> parser.
+          `syslog`, `bsd_syslog`, `ietf_syslog`, `json_syslog`, or
+          `journal` parser.
 
     - raw :: A line of no known format, the whole of it the message. From
-          the C<raw> parser.
+          the `raw` parser.
 
     - http :: A access log line, matched on its fields. From the
-          C<http_access> parser.
+          `http_access` parser.
 
     - http_error :: A apache or nginx error log line, matched on its message
-          and fields. From the C<apache_error> or C<nginx_error> parser.
+          and fields. From the `apache_error` or `nginx_error` parser.
 
     - json :: A JSON record, matched on its flattened fields. From the
-          C<json> parser.
+          `json` parser.
 
 It may be subclassed by a program with more to a rule than its gates. The
 keys of the object C<name>, C<type>, C<rule_gates>, C<rule_gates_def>,
@@ -327,17 +327,17 @@ a line that is not of the rule's type, one a gate turned away outright, and
 one that made no offense.
 
     - bound :: The rule's gates bound over a context, as
-          L<Log::Gate/bind_rule_gates> returns, or as they are,
-          as L<Log::Gate/line_walk_of> returns.
+          `Log::Gate::bind_rule_gates` returns, or as they are,
+          as `Log::Gate::line_walk_of` returns.
 
-    - parsed :: The parsed line, as L<Log::Parser> returns.
+    - parsed :: The parsed line, as Log::Parser returns.
 
     - scope :: Optional. What walls the state kept for one log off from that
           of another, a name of the caller's choosing.
 
     - line_ctx :: Hash ref of the line context, the clock, the line's
           sequence and source, and the tracked store, or undef. What it
-          may have is under L<Log::Gate/THE PASSAGE>.
+          may have is under THE PASSAGE in Log::Gate.
 
     foreach my $offense ( @{ $rule->walk_line( $bound, $parsed, $scope, $line_ctx ) } ) { ... }
 

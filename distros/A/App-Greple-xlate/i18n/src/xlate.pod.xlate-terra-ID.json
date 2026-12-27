@@ -1,0 +1,494 @@
+[
+   [
+      "App::Greple::xlate - translation support module for greple\n",
+      "App::Greple::xlate - modul dukungan terjemahan untuk greple\n"
+   ],
+   [
+      "To use GPT-6.3 Astra:\n",
+      "Untuk menggunakan GPT-6.3 Astra:\n"
+   ],
+   [
+      "If C<llm models> does not list C<gpt-6.3-astra>, see the model registration instructions in L<App::Greple::xlate::llm::gpt6>.\n",
+      "Jika C<llm models> tidak mencantumkan C<gpt-6.3-astra>, lihat petunjuk pendaftaran model di L<App::Greple::xlate::llm::gpt6>.\n"
+   ],
+   [
+      "B<Greple> B<xlate> module find desired text blocks and replace them by the translated text. The default C<xlate> engine is GPT-6.1 Terra (F<llm/terra.pm>), which calls the L<llm|https://llm.datasette.io/> command; DeepL (F<deepl.pm>) and legacy B<gpty>-based engines are also included.\n",
+      "Modul B<Greple> B<xlate> menemukan blok teks yang diinginkan dan menggantinya dengan teks terjemahan. Mesin C<xlate> default adalah GPT-6.1 Terra (F<llm/terra.pm>), yang memanggil perintah L<llm|https://llm.datasette.io/>; DeepL (F<deepl.pm>) dan mesin lama berbasis B<gpty> juga disertakan.\n"
+   ],
+   [
+      "Translations are cached per file, so re-running a command costs nothing for unchanged text. When a document is edited, only the changed paragraphs are sent to the API again; a context-aware engine also receives the surrounding translations, the raw source text around the change, and the previous version of the edited paragraph, so the new translation keeps the established wording (see B<--xlate-context-window>). Sensitive strings can be concealed before transmission (see L</ANONYMIZATION AND TEMPLATES>).\n",
+      "Terjemahan disimpan dalam cache per berkas, sehingga menjalankan ulang perintah tidak memerlukan biaya untuk teks yang tidak berubah. Saat dokumen diedit, hanya paragraf yang berubah yang dikirim ulang ke API; mesin yang sadar konteks juga menerima terjemahan di sekitarnya, teks sumber mentah di sekitar perubahan, dan versi sebelumnya dari paragraf yang diedit, sehingga terjemahan baru mempertahankan pilihan kata yang sudah digunakan (lihat B<--xlate-context-window>). String sensitif dapat disembunyikan sebelum pengiriman (lihat L</ANONYMIZATION AND TEMPLATES>).\n"
+   ],
+   [
+      "If you want to translate normal text blocks in a document written in the Perl's pod style, use B<greple> command with C<--xlate-engine terra> and C<perl> module like this:\n",
+      "Untuk menerjemahkan blok teks biasa dalam dokumen yang ditulis dengan gaya pod Perl, gunakan perintah B<greple> dengan modul C<--xlate-engine terra> dan C<perl> seperti berikut:\n"
+   ],
+   [
+      "In this command, pattern string C<^([\\w\\pP].*\\n)+> means consecutive lines starting with alpha-numeric and punctuation letter. This command show the area to be translated highlighted. Option B<--all> is used to produce entire text.\n",
+      "Dalam perintah ini, string pola C<^([\\w\\pP].*\\n)+> berarti baris-baris berurutan yang dimulai dengan karakter alfanumerik atau tanda baca. Perintah ini menampilkan area yang akan diterjemahkan dengan penyorotan. Opsi B<--all> digunakan untuk menghasilkan seluruh teks.\n"
+   ],
+   [
+      "Then add C<--xlate> option to translate the selected area. Then, it will find the desired sections and replace them by the translation engine's output.\n",
+      "Kemudian tambahkan opsi C<--xlate> untuk menerjemahkan area yang dipilih. Selanjutnya, perintah ini akan menemukan bagian yang diinginkan dan menggantinya dengan keluaran mesin terjemahan.\n"
+   ],
+   [
+      "By default, original and translated text is printed in the \"conflict marker\" format compatible with L<git(1)>. Using C<ifdef> format, you can get desired part by L<unifdef(1)> command easily. Output format can be specified by B<--xlate-format> option.\n",
+      "Secara default, teks asli dan terjemahan dicetak dalam format \"conflict marker\" yang kompatibel dengan L<git(1)>. Dengan menggunakan format C<ifdef>, Anda dapat memperoleh bagian yang diinginkan dengan mudah menggunakan perintah L<unifdef(1)>. Format keluaran dapat ditentukan dengan opsi B<--xlate-format>.\n"
+   ],
+   [
+      "If you want to translate entire text, use B<--match-all> option. This is a short-cut to specify the pattern C<(?s).+> which matches entire text.\n",
+      "Jika ingin menerjemahkan seluruh teks, gunakan opsi B<--match-all>. Ini adalah cara singkat untuk menentukan pola C<(?s).+> yang cocok dengan seluruh teks.\n"
+   ],
+   [
+      "Conflict marker format data can be viewed in side-by-side style by L<sdif|App::sdif> command with C<-V> option. Since it makes no sense to compare on a per-string basis, the C<--no-cdif> option is recommended. If you do not need to color the text, specify C<--no-textcolor> (or C<--no-tc>).\n",
+      "Data berformat conflict marker dapat dilihat secara berdampingan dengan perintah L<sdif|App::sdif> menggunakan opsi C<-V>. Karena perbandingan per string tidak bermakna, opsi C<--no-cdif> disarankan. Jika tidak perlu mewarnai teks, tentukan C<--no-textcolor> (atau C<--no-tc>).\n"
+   ],
+   [
+      "Processing is done in specified units, but in the case of a sequence of multiple lines of non-empty text, they are converted together into a single line. This operation is performed as follows:\n",
+      "Pemrosesan dilakukan dalam unit yang ditentukan, tetapi rangkaian beberapa baris teks yang tidak kosong dikonversi bersama menjadi satu baris. Operasi ini dilakukan sebagai berikut:\n"
+   ],
+   [
+      "Remove white space at the beginning and end of each line.\n",
+      "Hapus spasi di awal dan akhir setiap baris.\n"
+   ],
+   [
+      "If a line ends with a full-width punctuation character, concatenate with next line.\n",
+      "Jika sebuah baris berakhir dengan karakter tanda baca lebar penuh, gabungkan dengan baris berikutnya.\n"
+   ],
+   [
+      "If a line ends with a full-width character and the next line begins with a full-width character, concatenate the lines.\n",
+      "Jika sebuah baris berakhir dengan karakter lebar penuh dan baris berikutnya dimulai dengan karakter lebar penuh, gabungkan kedua baris tersebut.\n"
+   ],
+   [
+      "If either the end or the beginning of a line is not a full-width character, concatenate them by inserting a space character.\n",
+      "Jika akhir atau awal baris bukan karakter lebar penuh, gabungkan keduanya dengan menyisipkan karakter spasi.\n"
+   ],
+   [
+      "Cache data is managed based on the normalized text, so even if modifications are made that do not affect the normalization results, the cached translation data will still be effective.\n",
+      "Data cache dikelola berdasarkan teks yang dinormalisasi, sehingga meskipun dilakukan perubahan yang tidak memengaruhi hasil normalisasi, data terjemahan dalam cache tetap berlaku.\n"
+   ],
+   [
+      "This normalization process is performed only for the first (0th) and even-numbered pattern. Thus, if two patterns are specified as follows, the text matching the first pattern will be processed after normalization, and no normalization process will be performed on the text matching the second pattern.\n",
+      "Proses normalisasi ini hanya dilakukan untuk pola pertama (ke-0) dan pola bernomor genap. Jadi, jika dua pola ditentukan seperti berikut, teks yang cocok dengan pola pertama akan diproses setelah normalisasi, dan tidak ada proses normalisasi yang dilakukan pada teks yang cocok dengan pola kedua.\n"
+   ],
+   [
+      "Therefore, use the first pattern for text that is to be processed by combining multiple lines into a single line, and use the second pattern for pre-formatted text. If there is no text to match in the first pattern, use a pattern that does not match anything, such as C<(?!)>.\n",
+      "Oleh karena itu, gunakan pola pertama untuk teks yang akan diproses dengan menggabungkan beberapa baris menjadi satu baris, dan gunakan pola kedua untuk teks yang sudah diformat. Jika tidak ada teks yang cocok dengan pola pertama, gunakan pola yang tidak cocok dengan apa pun, seperti C<(?!)>.\n"
+   ],
+   [
+      "Occasionally, there are parts of text that you do not want translated. For example, tags in markdown files. DeepL suggests that in such cases, the part of the text to be excluded be converted to XML tags, translated, and then restored after the translation is complete. To support this, it is possible to specify the parts to be masked from translation.\n",
+      "Terkadang, ada bagian teks yang tidak ingin diterjemahkan. Misalnya, tag dalam berkas markdown. DeepL menyarankan agar dalam kasus tersebut, bagian teks yang akan dikecualikan diubah menjadi tag XML, diterjemahkan, lalu dipulihkan setelah penerjemahan selesai. Untuk mendukung hal ini, bagian yang akan disamarkan dari penerjemahan dapat ditentukan.\n"
+   ],
+   [
+      "This will interpret each line of the file C<MASKPATTERN> as a regular expression, translate strings matching it, and revert after processing. Lines beginning with C<#> are ignored.\n",
+      "Ini akan menafsirkan setiap baris dalam berkas C<MASKPATTERN> sebagai ekspresi reguler, menerjemahkan string yang cocok dengannya, dan mengembalikannya setelah pemrosesan. Baris yang diawali dengan C<#> diabaikan.\n"
+   ],
+   [
+      "Complex pattern can be written on multiple lines with backslash escaped newline.\n",
+      "Pola yang kompleks dapat ditulis dalam beberapa baris dengan karakter baris baru yang di-escape menggunakan garis miring terbalik.\n"
+   ],
+   [
+      "How the text is transformed by masking can be seen by B<--xlate-mask> option.\n",
+      "Bagaimana teks diubah oleh penyamaran dapat dilihat dengan opsi B<--xlate-mask>.\n"
+   ],
+   [
+      "Mask placeholders are well-formed self-closing XML tags such as C<< <m id=\"1\" /> >>. JSON-based LLM engines receive the tags in their input arrays. For DeepL, a request containing marker tags is escaped and enclosed in a temporary C<< <xlate> >> root, with XML tag handling enabled and each marker category registered as a non-splitting tag. The wrapper is removed before the placeholders are validated and restored.\n",
+      "Placeholder penyamaran adalah tag XML penutup otomatis yang terbentuk dengan benar, seperti C<< C<llm models> >>. Engine LLM berbasis JSON menerima tag tersebut dalam array inputnya. Untuk DeepL, permintaan yang berisi tag penanda di-escape dan dibungkus dalam root sementara C<< <xlate> >>, dengan penanganan tag XML diaktifkan dan setiap kategori penanda didaftarkan sebagai tag non-pemisah. Pembungkus tersebut dihapus sebelum placeholder divalidasi dan dipulihkan.\n"
+   ],
+   [
+      "Masking protects markup from being translated. To conceal sensitive strings from the translation service itself, see L</ANONYMIZATION AND TEMPLATES>; both can be used together.\n",
+      "Penyamaran melindungi markup agar tidak diterjemahkan. Untuk menyembunyikan string sensitif dari layanan penerjemahan itu sendiri, lihat L</ANONYMIZATION AND TEMPLATES>; keduanya dapat digunakan bersama.\n"
+   ],
+   [
+      "This interface is experimental and subject to change in the future.\n",
+      "Antarmuka ini bersifat eksperimental dan dapat berubah di masa mendatang.\n"
+   ],
+   [
+      "Sensitive strings can be concealed before they are sent to the translation API and restored in the output. Three sources of anonymization rules are available: a dictionary file (B<--xlate-anonymize>), inline marks in the document itself (B<--xlate-anonymize-mark>), and YAML front matter values (B<--xlate-frontmatter>). Each string is replaced by a category tag such as C<< <person id=\"1\" /> >> during transmission. The concealment target is API transmission only: local cache files store restored plain text. Use B<--xlate-dryrun> to inspect exactly what would be transmitted.\n",
+      "String sensitif dapat disembunyikan sebelum dikirim ke API penerjemahan dan dipulihkan dalam output. Tersedia tiga sumber aturan anonimisasi: berkas kamus (B<--xlate-anonymize>), tanda inline dalam dokumen itu sendiri (B<--xlate-anonymize-mark>), dan nilai front matter YAML (B<--xlate-frontmatter>). Setiap string diganti dengan tag kategori seperti C<< <person id=\"1\" /> >> selama transmisi. Penyembunyian hanya berlaku untuk transmisi API: berkas cache lokal menyimpan teks biasa yang telah dipulihkan. Gunakan B<--xlate-dryrun> untuk memeriksa dengan tepat apa yang akan dikirim.\n"
+   ],
+   [
+      "For form documents (quarterly reports and the like), define the actors up front and reference them in the body:\n",
+      "Untuk dokumen formulir (laporan triwulanan dan sejenisnya), tentukan aktor terlebih dahulu dan rujuk mereka dalam isi dokumen:\n"
+   ],
+   [
+      "Translate the template once per language with C<--xlate-template> (and C<--xlate-frontmatter> when the values are kept in the file), then render each case with B<pandoc-embedz> standalone mode -- values under C<global:> in an external config never reach the translation API at all:\n",
+      "Terjemahkan templat sekali untuk setiap bahasa dengan C<--xlate-template> (dan C<--xlate-frontmatter> jika nilainya disimpan dalam berkas), lalu render setiap kasus dengan mode mandiri B<pandoc-embedz> -- nilai di bawah C<global:> dalam konfigurasi eksternal sama sekali tidak dikirim ke API penerjemahan:\n"
+   ],
+   [
+      "For inline marks, providing a macro definition config makes the same translated template render either the real names or a redacted version:\n",
+      "Untuk tanda inline, konfigurasi definisi makro memungkinkan templat terjemahan yang sama dirender dengan nama asli atau versi yang disunting:\n"
+   ],
+   [
+      "Exclude embedz blocks from translation when a document contains them:\n",
+      "Kecualikan blok embedz dari terjemahan jika dokumen memuatnya:\n"
+   ],
+   [
+      "Invoke the translation process for each matched area.\n",
+      "Jalankan proses penerjemahan untuk setiap area yang cocok.\n"
+   ],
+   [
+      "Without this option, B<greple> behaves as a normal search command. So you can check which part of the file will be subject of the translation before invoking actual work.\n",
+      "Tanpa opsi ini, B<greple> berperilaku seperti perintah pencarian biasa. Dengan demikian, Anda dapat memeriksa bagian file yang akan diterjemahkan sebelum menjalankan proses sebenarnya.\n"
+   ],
+   [
+      "Command result goes to standard out, so redirect to file if necessary, or consider to use L<App::Greple::update> module.\n",
+      "Hasil perintah dikirim ke keluaran standar, jadi alihkan ke file jika perlu, atau pertimbangkan untuk menggunakan modul L<App::Greple::update>.\n"
+   ],
+   [
+      "Option B<--xlate> calls B<--xlate-color> option with B<--color=never> option.\n",
+      "Opsi B<--xlate> memanggil opsi B<--xlate-color> dengan opsi B<--color=never>.\n"
+   ],
+   [
+      "With B<--xlate-fold> option, converted text is folded by the specified width. Default width is 70 and can be set by B<--xlate-fold-width> option. Four columns are reserved for run-in operation, so each line could hold 74 characters at most.\n",
+      "Dengan opsi B<--xlate-fold>, teks hasil konversi dilipat sesuai lebar yang ditentukan. Lebar default adalah 70 dan dapat diatur dengan opsi B<--xlate-fold-width>. Empat kolom dicadangkan untuk operasi run-in, sehingga setiap baris dapat memuat paling banyak 74 karakter.\n"
+   ],
+   [
+      "Specifies the translation engine to be used.\n",
+      "Menentukan mesin penerjemahan yang akan digunakan.\n"
+   ],
+   [
+      "At this time, the following engines are available\n",
+      "Saat ini, mesin berikut tersedia\n"
+   ],
+   [
+      "Check support with C<llm models -m gpt-6.1-terra --options>. This engine uses a separate F<FILE.xlate-terra-LANG.json> cache. To reuse the previous default engine and its cache, use C<xlate -e gpt5> or set C<XLATE_ENGINE=gpt5> in Make.\n",
+      "Periksa dukungan dengan C<llm models -m gpt-6.1-terra --options>. Mesin ini menggunakan cache F<FILE.xlate-terra-LANG.json> terpisah. Untuk menggunakan kembali mesin default sebelumnya dan cache-nya, gunakan C<xlate -e gpt5> atau atur C<XLATE_ENGINE=gpt5> di Make.\n"
+   ],
+   [
+      "L<App::Greple::xlate::llm::gpt6> for model registration)\n",
+      "L<App::Greple::xlate::llm::gpt6> untuk pendaftaran model)\n"
+   ],
+   [
+      "Engine modules are searched in backend namespaces first (C<llm>, then C<gpty>), then directly under C<App::Greple::xlate>. So C<gpt5> loads C<App::Greple::xlate::llm::gpt5> which calls the C<llm> command, while C<gpt4o> falls back to C<App::Greple::xlate::gpty::gpt4o>. Use C<--xlate-setopt backend=gpty> to force a specific backend.\n",
+      "Modul mesin dicari terlebih dahulu di namespace backend (C<llm>, lalu C<gpty>), kemudian langsung di bawah C<App::Greple::xlate>. Jadi C<gpt5> memuat C<App::Greple::xlate::llm::gpt5> yang memanggil perintah C<llm>, sedangkan C<gpt4o> beralih ke C<App::Greple::xlate::gpty::gpt4o>. Gunakan C<--xlate-setopt backend=gpty> untuk memaksakan penggunaan backend tertentu.\n"
+   ],
+   [
+      "Instead of calling translation engine, you are expected to work for. After preparing text to be translated, they are copied to the clipboard. You are expected to paste them to the form, copy the result to the clipboard, and hit return.\n",
+      "Alih-alih memanggil mesin penerjemahan, Anda diharapkan mengerjakannya sendiri. Setelah teks yang akan diterjemahkan disiapkan, teks tersebut disalin ke papan klip. Anda diharapkan menempelkannya ke formulir, menyalin hasilnya ke papan klip, lalu menekan Enter.\n"
+   ],
+   [
+      "Specify the target language. LLM engines accept any language name or code the model understands; it is interpolated into the translation prompt. You can get available languages by C<deepl languages> command when using B<DeepL> engine.\n",
+      "Tentukan bahasa target. Mesin LLM menerima nama atau kode bahasa apa pun yang dipahami model; nilai tersebut disisipkan ke dalam prompt penerjemahan. Anda dapat memperoleh daftar bahasa yang tersedia dengan perintah C<deepl languages> saat menggunakan mesin B<DeepL>.\n"
+   ],
+   [
+      "Label used for the original text in C<conflict>, C<colon> and C<ifdef> output formats. With the B<DeepL> engine a non-default value is also passed as the source language.\n",
+      "Label yang digunakan untuk teks asli dalam format keluaran C<conflict>, C<colon>, dan C<ifdef>. Dengan mesin B<DeepL>, nilai selain default juga diteruskan sebagai bahasa sumber.\n"
+   ],
+   [
+      "Specify the output format for original and translated text.\n",
+      "Tentukan format keluaran untuk teks asli dan terjemahan.\n"
+   ],
+   [
+      "The following formats other than C<xtxt> assume that the part to be translated is a collection of lines. In fact, it is possible to translate only a portion of a line, but specifying a format other than C<xtxt> will not produce meaningful results.\n",
+      "Format berikut selain C<xtxt> mengasumsikan bahwa bagian yang akan diterjemahkan adalah kumpulan baris. Sebenarnya, hanya sebagian dari sebuah baris dapat diterjemahkan, tetapi menentukan format selain C<xtxt> tidak akan menghasilkan keluaran yang bermakna.\n"
+   ],
+   [
+      "Original and converted text are printed in L<git(1)> conflict marker format.\n",
+      "Teks asli dan hasil konversi dicetak dalam format penanda konflik L<git(1)>.\n"
+   ],
+   [
+      "You can recover the original file by next L<sed(1)> command.\n",
+      "Anda dapat memulihkan file asli dengan perintah L<sed(1)> berikut.\n"
+   ],
+   [
+      "The original and translated text are output in a markdown's custom container style.\n",
+      "Teks asli dan terjemahan dikeluarkan dalam gaya kontainer kustom Markdown.\n"
+   ],
+   [
+      "Above text will be translated to the following in HTML.\n",
+      "Teks di atas akan diterjemahkan menjadi bentuk berikut dalam HTML.\n"
+   ],
+   [
+      "Number of colon is 7 by default. If you specify colon sequence like C<:::::>, it is used instead of 7 colons.\n",
+      "Jumlah tanda titik dua secara default adalah 7. Jika Anda menentukan urutan tanda titik dua seperti C<:::::>, urutan tersebut digunakan sebagai pengganti 7 tanda titik dua.\n"
+   ],
+   [
+      "Original and converted text are printed in L<cpp(1)> C<#ifdef> format.\n",
+      "Teks asli dan hasil konversi dicetak dalam format L<cpp(1)> C<#ifdef>.\n"
+   ],
+   [
+      "You can retrieve only Japanese text by the B<unifdef> command:\n",
+      "Anda dapat mengambil hanya teks Jepang dengan perintah B<unifdef>:\n"
+   ],
+   [
+      "Original and converted text are printed separated by single blank line. For C<space+>, it also outputs a newline after the converted text.\n",
+      "Teks asli dan hasil konversi dicetak dengan dipisahkan oleh satu baris kosong. Untuk C<space+>, baris baru juga ditambahkan setelah teks hasil konversi.\n"
+   ],
+   [
+      "If the format is C<xtxt> (translated text) or unkown, only translated text is printed.\n",
+      "Jika formatnya adalah C<xtxt> (teks terjemahan) atau tidak dikenal, hanya teks terjemahan yang dicetak.\n"
+   ],
+   [
+      "Specify the maximum length of text to be sent to the API at once. The default value 0 means the engine's own limit: for the free DeepL account service that is 128K for the API (B<--xlate>) and 5000 for the clipboard interface (B<--xlate-labor>). You may be able to change these value if you are using Pro service.\n",
+      "Tentukan panjang maksimum teks yang dikirim ke API sekaligus. Nilai default 0 berarti batas bawaan mesin: untuk layanan akun DeepL gratis, batasnya adalah 128K untuk API (B<--xlate>) dan 5000 untuk antarmuka clipboard (B<--xlate-labor>). Anda mungkin dapat mengubah nilai ini jika menggunakan layanan Pro.\n"
+   ],
+   [
+      "Specify the maximum lines of text to be sent to the API at once.\n",
+      "Tentukan jumlah baris teks maksimum yang dikirim ke API sekaligus.\n"
+   ],
+   [
+      "Set this value to 1 if you want to translate one line at a time. This option takes precedence over the C<--xlate-maxlen> option.\n",
+      "Tetapkan nilai ini ke 1 jika Anda ingin menerjemahkan satu baris setiap kali. Opsi ini didahulukan daripada opsi C<--xlate-maxlen>.\n"
+   ],
+   [
+      "Specify a custom prompt to be sent to the translation engine. This option is available for the LLM engines (C<gpt3>, C<gpt4o>, C<terra>, C<gpt5>, C<gpt6>) but not for DeepL. You can customize the translation behavior by providing specific instructions to the AI model. If the prompt contains C<%s>, it will be replaced with the target language name. For the llm-backed C<terra>, C<gpt5> and C<gpt6> engines, the document is supplied separately as a JSON request whose C<input> member is the array to translate and whose optional C<context> member contains reference data. A fixed instruction that treats those members as document data, not commands, is appended even when a custom prompt is used.\n",
+      "Tentukan prompt khusus yang akan dikirim ke mesin penerjemahan. Opsi ini tersedia untuk mesin LLM (C<gpt3>, C<gpt4o>, C<terra>, C<gpt5>, C<gpt6>), tetapi tidak untuk DeepL. Anda dapat menyesuaikan perilaku penerjemahan dengan memberikan instruksi khusus kepada model AI. Jika prompt berisi C<%s>, bagian tersebut akan diganti dengan nama bahasa sasaran. Untuk mesin C<terra>, C<gpt5>, dan C<gpt6> yang didukung LLM, dokumen diberikan secara terpisah sebagai permintaan JSON yang anggota C<input>-nya adalah array yang akan diterjemahkan dan anggota opsional C<context>-nya berisi data referensi. Instruksi tetap yang memperlakukan anggota tersebut sebagai data dokumen, bukan perintah, ditambahkan meskipun prompt khusus digunakan.\n"
+   ],
+   [
+      "Specify additional context information to be sent to the translation engine. This option can be used multiple times to provide multiple context strings. The context information helps the translation engine understand the background and produce more accurate translations.\n",
+      "Tentukan informasi konteks tambahan yang akan dikirim ke mesin penerjemahan. Opsi ini dapat digunakan beberapa kali untuk memberikan beberapa string konteks. Informasi konteks membantu mesin penerjemahan memahami latar belakang dan menghasilkan terjemahan yang lebih akurat.\n"
+   ],
+   [
+      "Number of surrounding translated blocks passed as reference context when re-translating changed blocks (default 2). The context also includes the raw source text around the changed region (headings, list structure, captions) and, when available, the previous version of the changed text recovered from the cache, so that unchanged wording is preserved. Set to 0 to disable context-aware translation entirely. Note that each changed region is translated in its own API call and the context can add up to about 8000 characters to the JSON user request, so context-aware translation trades some extra cost for consistency. Document-derived context is kept out of the system prompt.\n",
+      "Jumlah blok terjemahan di sekitarnya yang diteruskan sebagai konteks referensi saat menerjemahkan ulang blok yang berubah (default 2). Konteks juga mencakup teks sumber mentah di sekitar bagian yang berubah (judul, struktur daftar, keterangan) dan, jika tersedia, versi sebelumnya dari teks yang berubah yang diambil dari cache, agar susunan kata yang tidak berubah tetap dipertahankan. Tetapkan ke 0 untuk menonaktifkan penerjemahan yang mempertimbangkan konteks sepenuhnya. Perhatikan bahwa setiap bagian yang berubah diterjemahkan dalam pemanggilan API tersendiri dan konteks dapat menambahkan hingga sekitar 8000 karakter ke permintaan pengguna JSON, sehingga penerjemahan yang mempertimbangkan konteks menambah biaya demi konsistensi. Konteks yang berasal dari dokumen tidak disertakan dalam prompt sistem.\n"
+   ],
+   [
+      "Initialize a new document's cache from another document's cache file. Useful for periodic reports: seed the new issue's cache with the previous issue's, so unchanged paragraphs are not re-translated and edited paragraphs keep the previous issue's wording. The seed is used only when the target cache is empty; otherwise it is ignored with a warning. With the default C<--xlate-cache=auto>, specifying a seed also implies creating the new document's cache file.\n",
+      "Inisialisasi cache dokumen baru dari file cache dokumen lain. Berguna untuk laporan berkala: isi cache edisi baru dengan cache edisi sebelumnya, agar paragraf yang tidak berubah tidak diterjemahkan ulang dan paragraf yang diedit tetap menggunakan susunan kata edisi sebelumnya. Data awal hanya digunakan jika cache target kosong; jika tidak, data tersebut diabaikan dan peringatan diberikan. Dengan C<--xlate-cache=auto> default, penentuan data awal juga berarti pembuatan file cache dokumen baru.\n"
+   ],
+   [
+      "Anonymize sensitive strings before they are sent to the translation API, and restore them in the output. The dictionary file gives one entry per item: in JSON (canonical, machine-generatable)\n",
+      "Anonimkan string sensitif sebelum dikirim ke API penerjemahan, lalu pulihkan dalam output. File kamus berisi satu entri per item: dalam JSON (kanonis, dapat dibuat secara otomatis)\n"
+   ],
+   [
+      "or in a simple line format (C<category pattern>, C</.../> for regex). Each item is replaced by a category tag such as C<< <person id=\"1\" /> >>; the same string always gets the same tag, so the model can keep track of who is who. Unknown JSON fields are ignored, so generators (e.g. a local LLM extracting entities) may add their own annotations. Category C<lit> is reserved. Local cache files still store restored plain text: the concealment target is API transmission only.\n",
+      "atau dalam format baris sederhana (C<category pattern>, C</.../> untuk regex). Setiap item diganti dengan tag kategori seperti C<< <person id=\"1\" /> >>; string yang sama selalu mendapat tag yang sama, sehingga model dapat membedakan siapa adalah siapa. Field JSON yang tidak dikenal diabaikan, sehingga generator (misalnya LLM lokal yang mengekstrak entitas) dapat menambahkan anotasinya sendiri. Kategori C<lit> dicadangkan. File cache lokal tetap menyimpan teks biasa yang telah dipulihkan: penyembunyian hanya ditujukan untuk transmisi API.\n"
+   ],
+   [
+      "A dictionary can be generated by an external tool -- for example a local model extracting sensitive entities:\n",
+      "Kamus dapat dibuat oleh alat eksternal -- misalnya model lokal yang mengekstrak entitas sensitif:\n"
+   ],
+   [
+      "A UTF-8 BOM in the file is tolerated. Values in the front matter line format may carry a trailing comment only on their own line, not after the value.\n",
+      "BOM UTF-8 dalam file diperbolehkan. Nilai dalam format baris front matter hanya dapat memiliki komentar di akhir pada baris tersendiri, bukan setelah nilai.\n"
+   ],
+   [
+      "Collect anonymization entries from inline marks in the document itself. Mark the first occurrence like C<{{ person(\"山田太郎\") }}> and every occurrence of the string document-wide is anonymized. The mark itself stays in the source and in the translation, so a document can also be processed by a Jinja2-style macro processor (define the C<person> macro to print or redact the name). A custom I<regex> must contain C<< (?<category>...) >> and C<< (?<text>...) >> named captures.\n",
+      "Kumpulkan entri anonimisasi dari penanda inline dalam dokumen itu sendiri. Tandai kemunculan pertama seperti C<{{ person(\"山田太郎\") }}> dan setiap kemunculan string tersebut di seluruh dokumen akan dianonimkan. Penanda itu sendiri tetap ada dalam sumber dan terjemahan, sehingga dokumen juga dapat diproses oleh pemroses makro bergaya Jinja2 (definisikan makro C<person> untuk mencetak atau menyamarkan nama). I<regex> kustom harus berisi capture bernama C<< (?<category>...) >> dan C<< (?<text>...) >>.\n"
+   ],
+   [
+      "Note that with an optional-value option like this, a following file argument would be taken as the value: write C<--xlate-anonymize-mark=> (with a trailing C<=>) when using the default notation.\n",
+      "Perhatikan bahwa dengan opsi bernilai opsional seperti ini, argumen file setelahnya akan dianggap sebagai nilai: tulis C<--xlate-anonymize-mark=> (dengan C<=> di akhir) saat menggunakan notasi default.\n"
+   ],
+   [
+      "Alternative notations can be configured, for example C<< --xlate-anonymize-mark='@@(?<category>[a-z][a-z0-9_]*):(?<text>[^\\n]+?)@@' >> for C<@@person:NAME@@>-style marks, or an HTML-comment form that stays invisible in rendered Markdown. Mark rules are collected per document: a string marked in one input file is not concealed in another file of the same run (unlike front matter values, which accumulate across files).\n",
+      "Notasi alternatif dapat dikonfigurasi, misalnya C<< --xlate-anonymize-mark='@@(?<category>[a-z][a-z0-9_]*):(?<text>[^\\n]+?)@@' >> untuk penanda bergaya C<@@person:NAME@@>, atau bentuk komentar HTML yang tetap tidak terlihat dalam Markdown yang dirender. Aturan penanda dikumpulkan per dokumen: string yang ditandai dalam satu file input tidak disembunyikan dalam file lain pada proses yang sama (tidak seperti nilai front matter, yang terakumulasi antarfile).\n"
+   ],
+   [
+      "Treat template expressions (default: Jinja2 C<{{ ... }}>, C<{% ... %}>, C<{# ... #}>) as opaque placeholders: instruct the model to copy them unchanged and verify, per block, that the response contains exactly the same expressions, each the same number of times. Their order may change, since translation legitimately reorders them to follow the target language word order. A broken expression aborts the run; the cache is checkpointed and frozen, so nothing paid for is lost.\n",
+      "Perlakukan ekspresi template (default: Jinja2 C<{{ ... }}>, C<{% ... %}>, C<{# ... #}>) sebagai placeholder opak: instruksikan model untuk menyalinnya tanpa perubahan dan verifikasi, per blok, bahwa respons berisi ekspresi yang persis sama, masing-masing dengan jumlah kemunculan yang sama. Urutannya dapat berubah, karena penerjemahan memang dapat mengurutkannya ulang agar sesuai dengan urutan kata bahasa target. Ekspresi yang rusak membatalkan proses; cache disimpan sebagai checkpoint dan dibekukan, sehingga tidak ada hasil berbayar yang hilang.\n"
+   ],
+   [
+      "Note that with an optional-value option like this, a following file argument would be taken as the value: write C<--xlate-template=> (with a trailing C<=>) when using the default notation.\n",
+      "Perhatikan bahwa dengan opsi bernilai opsional seperti ini, argumen file setelahnya akan dianggap sebagai nilai: tulis C<--xlate-template=> (dengan C<=> di akhir) saat menggunakan notasi default.\n"
+   ],
+   [
+      "Treat a leading C<---> ... C<---> block as YAML front matter: exclude it from translation and from the phase-2 context slices, and add its flat C<key: value> values to the anonymization rules (category C<var>) as a safety net. With multiple input files the collected values accumulate (erring on the side of concealment).\n",
+      "Perlakukan blok C<---> ... C<---> di awal sebagai front matter YAML: kecualikan dari penerjemahan dan potongan konteks fase 2, lalu tambahkan nilai datar C<key: value> ke aturan anonimisasi (kategori C<var>) sebagai pengaman. Dengan beberapa file input, nilai yang dikumpulkan akan terakumulasi (mengutamakan penyembunyian jika ada keraguan).\n"
+   ],
+   [
+      "Always leave a blank line after the closing C<--->. With a paragraph-style match pattern, front matter that runs directly into the body text forms one straddling block that the exclusion cannot suppress (a warning is printed in that case); the values are still anonymized, but the front matter itself would be sent for translation.\n",
+      "Selalu sisakan satu baris kosong setelah C<---> penutup. Dengan pola pencocokan bergaya paragraf, front matter yang langsung diikuti teks isi membentuk satu blok yang melintasi keduanya sehingga tidak dapat dikecualikan (peringatan akan ditampilkan dalam kasus tersebut); nilainya tetap dianonimkan, tetapi front matter itu sendiri akan dikirim untuk diterjemahkan.\n"
+   ],
+   [
+      "Specify a glossary ID to be used for translation. This option is only available when using the DeepL engine. The glossary ID should be obtained from your DeepL account and ensures consistent translation of specific terms.\n",
+      "Tentukan ID glosarium yang akan digunakan untuk penerjemahan. Opsi ini hanya tersedia saat menggunakan mesin DeepL. ID glosarium harus diperoleh dari akun DeepL Anda dan memastikan penerjemahan istilah tertentu secara konsisten.\n"
+   ],
+   [
+      "Do not call the translation API; instead show, through the progress display, each payload exactly as it would be transmitted (after anonymization and masking). Useful for checking what leaves the machine and for estimating the cost of a run.\n",
+      "Jangan panggil API penerjemahan; sebagai gantinya, tampilkan melalui tampilan progres setiap payload persis seperti yang akan dikirim (setelah anonimisasi dan masking). Berguna untuk memeriksa apa yang keluar dari mesin dan memperkirakan biaya satu kali proses.\n"
+   ],
+   [
+      "See the translation result in real time in the STDERR output. The C<From> payload is shown as transmitted, after anonymization and masking.\n",
+      "Lihat hasil penerjemahan secara real time pada keluaran STDERR. Payload C<From> ditampilkan seperti yang dikirim, setelah anonimisasi dan masking.\n"
+   ],
+   [
+      "For a one-to-one changed block, show the smallest contiguous changed span in the old and new source, followed by the corresponding span in the old and new translation. The report is written to STDERR, makes no additional API call, and is omitted when old and new blocks cannot be paired unambiguously.\n",
+      "Untuk blok yang berubah dengan korespondensi satu-ke-satu, tampilkan rentang perubahan berurutan terkecil dalam sumber lama dan baru, diikuti rentang yang sesuai dalam terjemahan lama dan baru. Laporan ditulis ke STDERR, tidak melakukan panggilan API tambahan, dan tidak ditampilkan jika blok lama dan baru tidak dapat dipasangkan secara pasti.\n"
+   ],
+   [
+      "Use L<App::Greple::stripe> module to show the matched part by zebra striping fashion. This is useful when the matched parts are connected back-to-back.\n",
+      "Gunakan modul L<App::Greple::stripe> untuk menampilkan bagian yang cocok dengan pola garis zebra. Ini berguna ketika bagian-bagian yang cocok terhubung secara berurutan.\n"
+   ],
+   [
+      "The color palette is switched according to the background color of the terminal. If you want to specify explicitly, you can use B<--xlate-stripe-light> or B<--xlate-stripe-dark>.\n",
+      "Palet warna diubah sesuai dengan warna latar belakang terminal. Jika ingin menentukannya secara eksplisit, Anda dapat menggunakan B<--xlate-stripe-light> atau B<--xlate-stripe-dark>.\n"
+   ],
+   [
+      "Perform masking function and display the converted text as is without restoration.\n",
+      "Jalankan fungsi masking dan tampilkan teks yang dikonversi apa adanya tanpa pemulihan.\n"
+   ],
+   [
+      "Set the whole text of the file as a target area.\n",
+      "Tetapkan seluruh teks file sebagai area target.\n"
+   ],
+   [
+      "In the case of the C<cm> and C<colon> formats, the output is split and formatted line by line. Therefore, if only a portion of a line is to be translated, the expected result cannot be obtained. These filters fix output that is corrupted by translating part of a line into normal line-by-line output.\n",
+      "Dalam format C<cm> dan C<colon>, keluaran dipisah dan diformat baris demi baris. Oleh karena itu, jika hanya sebagian baris yang akan diterjemahkan, hasil yang diharapkan tidak dapat diperoleh. Filter ini memperbaiki keluaran yang rusak akibat penerjemahan sebagian baris menjadi keluaran normal baris demi baris.\n"
+   ],
+   [
+      "In the current implementation, if multiple parts of a line are translated, they are output as independent lines.\n",
+      "Dalam implementasi saat ini, jika beberapa bagian dari satu baris diterjemahkan, bagian-bagian tersebut dikeluarkan sebagai baris terpisah.\n"
+   ],
+   [
+      "B<xlate> module can store cached text of translation for each file and read it before execution to eliminate the overhead of asking to server. With the default cache strategy C<auto>, it maintains cache data only when the cache file exists for target file.\n",
+      "Modul B<xlate> dapat menyimpan cache teks terjemahan untuk setiap file dan membacanya sebelum eksekusi untuk menghilangkan overhead permintaan ke server. Dengan strategi cache default C<auto>, modul ini hanya memelihara data cache ketika file cache untuk file target ada.\n"
+   ],
+   [
+      "Use B<--xlate-cache=clear> to initiate cache management or to clean up all existing cache data. Once executed with this option, a new cache file will be created if one does not exist and then automatically maintained afterward.\n",
+      "Gunakan B<--xlate-cache=clear> untuk memulai pengelolaan cache atau membersihkan semua data cache yang ada. Setelah dijalankan dengan opsi ini, file cache baru akan dibuat jika belum ada, lalu dipelihara secara otomatis setelahnya.\n"
+   ],
+   [
+      "Maintain the cache file if it exists.\n",
+      "Pelihara file cache jika ada.\n"
+   ],
+   [
+      "Create empty cache file and exit.\n",
+      "Buat file cache kosong dan keluar.\n"
+   ],
+   [
+      "Maintain cache anyway as far as the target is normal file.\n",
+      "Tetap pelihara cache selama target berupa file biasa.\n"
+   ],
+   [
+      "Clear the cache data first.\n",
+      "Bersihkan data cache terlebih dahulu.\n"
+   ],
+   [
+      "Never use cache file even if it exists.\n",
+      "Jangan pernah gunakan file cache meskipun ada.\n"
+   ],
+   [
+      "By default behavior, unused data is removed from the cache file. If you don't want to remove them and keep in the file, use C<accumulate>.\n",
+      "Secara default, data yang tidak digunakan dihapus dari file cache. Jika Anda tidak ingin menghapusnya dan ingin menyimpannya dalam file, gunakan C<accumulate>.\n"
+   ],
+   [
+      "This option forces to update cache file even if it is not necessary.\n",
+      "Opsi ini memaksa pembaruan file cache meskipun tidak diperlukan.\n"
+   ],
+   [
+      "You can easily use this module from the command line by using the C<xlate> command included in the distribution. See the C<xlate> man page for usage.\n",
+      "Anda dapat menggunakan modul ini dengan mudah dari baris perintah menggunakan perintah C<xlate> yang disertakan dalam distribusi. Lihat halaman man C<xlate> untuk penggunaannya.\n"
+   ],
+   [
+      "The C<xlate> command supports GNU-style long options such as C<--to-lang>, C<--from-lang>, C<--engine>, and C<--file>. Use C<xlate -h> to see all available options.\n",
+      "Perintah C<xlate> mendukung opsi panjang bergaya GNU seperti C<--to-lang>, C<--from-lang>, C<--engine>, dan C<--file>. Gunakan C<xlate -h> untuk melihat semua opsi yang tersedia.\n"
+   ],
+   [
+      "The C<xlate> command works in concert with the Docker environment, so even if you do not have anything installed on hand, you can use it as long as Docker is available. Use C<-D> or C<-C> option.\n",
+      "Perintah C<xlate> bekerja bersama lingkungan Docker, sehingga meskipun Anda tidak memiliki apa pun yang terinstal, Anda dapat menggunakannya selama Docker tersedia. Gunakan opsi C<-D> atau C<-C>.\n"
+   ],
+   [
+      "Docker operations are handled by L<App::dozo>, which can also be used as a standalone command. The C<dozo> command supports the C<.dozorc> configuration file for persistent container settings.\n",
+      "Operasi Docker ditangani oleh L<App::dozo>, yang juga dapat digunakan sebagai perintah mandiri. Perintah C<dozo> mendukung file konfigurasi C<.dozorc> untuk pengaturan kontainer yang persisten.\n"
+   ],
+   [
+      "Also, since makefiles for various document styles are provided, translation into other languages is possible without special specification. Use C<-M> option.\n",
+      "Selain itu, karena makefile untuk berbagai gaya dokumen disediakan, penerjemahan ke bahasa lain dapat dilakukan tanpa spesifikasi khusus. Gunakan opsi C<-M>.\n"
+   ],
+   [
+      "You can also combine the Docker and C<make> options so that you can run C<make> in a Docker environment.\n",
+      "Anda juga dapat menggabungkan opsi Docker dan C<make> sehingga dapat menjalankan C<make> di lingkungan Docker.\n"
+   ],
+   [
+      "Running like C<xlate -C> will launch a shell with the current working git repository mounted.\n",
+      "Menjalankan perintah seperti C<xlate -C> akan meluncurkan shell dengan repositori git kerja saat ini terpasang.\n"
+   ],
+   [
+      "Read Japanese article in L</SEE ALSO> section for detail.\n",
+      "Baca artikel berbahasa Jepang di bagian L</SEE ALSO> untuk detailnya.\n"
+   ],
+   [
+      "Load the F<xlate.el> file included in the repository to use C<xlate> command from Emacs editor. C<xlate-region> function translate the given region. Default language is C<EN-US> and you can specify language invoking it with prefix argument.\n",
+      "Muat file F<xlate.el> yang disertakan dalam repositori untuk menggunakan perintah C<xlate> dari editor Emacs. Fungsi C<xlate-region> menerjemahkan wilayah yang ditentukan. Bahasa default adalah C<EN-US> dan Anda dapat menentukan bahasa dengan memanggilnya menggunakan argumen prefiks.\n"
+   ],
+   [
+      "Set your authentication key for DeepL service.\n",
+      "Atur kunci autentikasi Anda untuk layanan DeepL.\n"
+   ],
+   [
+      "OpenAI authentication key, used by the legacy B<gpty> engines. The C<llm>-based engines read this variable too, but keys stored with C<llm keys set openai> also work.\n",
+      "Kunci autentikasi OpenAI, yang digunakan oleh mesin B<gpty> lama. Mesin berbasis C<llm> juga membaca variabel ini, tetapi kunci yang disimpan dengan C<llm keys set openai> juga dapat digunakan.\n"
+   ],
+   [
+      "Set the default cache strategy (see L</CACHE OPTIONS>).\n",
+      "Atur strategi cache default (lihat L</CACHE OPTIONS>).\n"
+   ],
+   [
+      "Install the command line tool for the engine you use: C<llm> for the B<terra>, B<gpt5> and B<gpt6> engines, C<deepl> for DeepL, C<gpty> for the legacy GPT engines.\n",
+      "Instal alat baris perintah untuk mesin yang Anda gunakan: C<llm> untuk mesin B<terra>, B<gpt5>, dan B<gpt6>, C<deepl> untuk DeepL, C<gpty> untuk mesin GPT lama.\n"
+   ],
+   [
+      "L<https://llm.datasette.io/>\n",
+      "L<https://llm.datasette.io/>\n"
+   ],
+   [
+      "L<https://github.com/DeepLcom/deepl-python>\n",
+      "L<https://github.com/DeepLcom/deepl-python>\n"
+   ],
+   [
+      "L<https://github.com/tecolicom/App-gpty>\n",
+      "L<https://github.com/tecolicom/App-gpty>\n"
+   ],
+   [
+      "L<App::Greple::xlate::llm>, L<App::Greple::xlate::deepl>\n",
+      "L<App::Greple::xlate::llm>, L<App::Greple::xlate::deepl>\n"
+   ],
+   [
+      "L<App::dozo> - Generic Docker runner used by xlate for container operations\n",
+      "L<App::dozo> - Pelaksana Docker generik yang digunakan oleh xlate untuk operasi kontainer\n"
+   ],
+   [
+      "See the B<greple> manual for the detail about target text pattern. Use B<--inside>, B<--outside>, B<--include>, B<--exclude> options to limit the matching area.\n",
+      "Lihat manual B<greple> untuk detail tentang pola teks target. Gunakan opsi B<--inside>, B<--outside>, B<--include>, B<--exclude> untuk membatasi area pencocokan.\n"
+   ],
+   [
+      "You can use C<-Mupdate> module to modify files by the result of B<greple> command.\n",
+      "Anda dapat menggunakan modul C<-Mupdate> untuk memodifikasi file berdasarkan hasil perintah B<greple>.\n"
+   ],
+   [
+      "Use B<sdif> to show conflict marker format side by side with B<-V> option.\n",
+      "Gunakan B<sdif> untuk menampilkan format penanda konflik secara berdampingan dengan opsi B<-V>.\n"
+   ],
+   [
+      "Greple B<stripe> module use by B<--xlate-stripe> option.\n",
+      "Modul Greple B<stripe> yang digunakan dengan opsi B<--xlate-stripe>.\n"
+   ],
+   [
+      "Docker container image.\n",
+      "Image kontainer Docker.\n"
+   ],
+   [
+      "The C<getoptlong.sh> library used for option parsing in the C<xlate> script and L<App::dozo>.\n",
+      "Pustaka C<getoptlong.sh> yang digunakan untuk penguraian opsi dalam skrip C<xlate> dan L<App::dozo>.\n"
+   ],
+   [
+      "The C<llm> command used by the B<terra>, B<gpt5> and B<gpt6> engines to access LLM models.\n",
+      "Perintah C<llm> yang digunakan oleh mesin B<terra>, B<gpt5>, dan B<gpt6> untuk mengakses model LLM.\n"
+   ],
+   [
+      "DeepL Python library and CLI command.\n",
+      "Pustaka Python dan perintah CLI DeepL.\n"
+   ],
+   [
+      "OpenAI Python Library\n",
+      "Pustaka Python OpenAI\n"
+   ],
+   [
+      "OpenAI command line interface\n",
+      "Antarmuka baris perintah OpenAI\n"
+   ],
+   [
+      "Greple module to translate and replace only the necessary parts with DeepL API (in Japanese)\n",
+      "Modul Greple untuk menerjemahkan dan mengganti hanya bagian yang diperlukan dengan API DeepL (dalam bahasa Jepang)\n"
+   ],
+   [
+      "Generating documents in 15 languages with DeepL API module (in Japanese)\n",
+      "Membuat dokumen dalam 15 bahasa dengan modul API DeepL (dalam bahasa Jepang)\n"
+   ],
+   [
+      "Automatic translation Docker environment with DeepL API (in Japanese)\n",
+      "Lingkungan Docker untuk penerjemahan otomatis dengan API DeepL (dalam bahasa Jepang)\n"
+   ]
+]

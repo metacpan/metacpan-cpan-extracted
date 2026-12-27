@@ -216,7 +216,7 @@ my $client = InternetData->new(api_key => $key, timeout => 10, retries => 4);
 my $result = $client->lookup('146.70.116.130', timeout => 2.5, retries => 0);
 ```
 
-The timeout is in seconds and applies to each attempt, so a retried call can take longer in total. An attempt that runs out of time fails as a retryable `network` error. A database download isn't bound by it, since a large file takes as long as it takes, so `download` and `download_bytes` refuse a per-call `timeout` rather than quietly ignoring it.
+The timeout is in seconds and applies to each attempt, so a retried call can take longer in total. An attempt that runs out of time fails as a retryable `network` error. A database download isn't bound by it, since a large file takes as long as it takes, so `download` and `download_bytes` refuse a per-call `timeout` rather than quietly ignoring it. Mojolicious 9.56 applies the client's timeout all the same to a download through an HTTPS proxy, so give a client that downloads through one a timeout long enough for the file, or `0`.
 
 ### Non-blocking use
 

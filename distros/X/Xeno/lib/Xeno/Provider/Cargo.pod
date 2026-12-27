@@ -1,0 +1,108 @@
+=pod
+
+=encoding utf-8
+
+=head1 NAME
+
+Xeno::Provider::Cargo - Rust crates.io binary provider
+
+=head1 SYNOPSIS
+
+    use v5.40;
+    use Xeno::Provider::Cargo;
+
+    my $cargo = Xeno::Provider::Cargo->new;
+    my @hits  = $cargo->search('ripgrep');
+    my $info  = $cargo->info('ripgrep@^14.0');
+    my $r     = $cargo->install('ripgrep@^14.0');
+
+=head1 DESCRIPTION
+
+C<Xeno::Provider::Cargo> installs Rust CLI binaries straight from crates.io into isolated L<Xeno::Store> slots using
+C<cargo install --root>. It maps target L<Xeno::ABI> values to Rust target triples (like C<x86_64-unknown-linux-gnu>,
+C<aarch64-pc-windows-msvc>, or C<aarch64-apple-darwin>) for cross-compilation.
+
+Inherits constructor parameters and helpers from L<Xeno::Provider>.
+
+=head1 METHODS
+
+=head2 C<id()>
+
+Returns C<'cargo'>. Takes no parameters.
+
+=head2 C<supports_cross()>
+
+Returns true. Takes no parameters.
+
+=head2 C<available()>
+
+Returns true if C<cargo> is found via C<find_bin('cargo')>. Takes no parameters.
+
+=head2 C<info( $spec, %opts )>
+
+    my $r = $cargo->info( 'ripgrep@^14.0', abi => $abi );
+
+Runs C<cargo search --limit 5 E<lt>nameE<gt>> and picks the best matching version. If search doesn't return a match but
+your spec pins an exact SemVer string (like C<14.1.0> or C<=14.1.0>), it accepts that exact version directly so
+installs can still proceed. Returns a sandbox C<binary> L<Xeno::Receipt> or C<undef>.
+
+Expected parameters:
+
+=over
+
+=item C<$spec> - Required spec string or L<Xeno::Spec>.
+
+=item C<abi> - Optional target L<Xeno::ABI> or ABI string. Defaults to C<< Xeno::ABI->host_abi >>.
+
+=back
+
+=head2 C<search( $query, %opts )>
+
+    my @hits = $cargo->search('fd-find');
+
+Runs C<cargo search --limit 15> (stripping wildcards) and returns a list of C<< { name, version, description, provider
+=> 'cargo', repo => 'crates.io' } >> hashrefs.
+
+Expected parameters:
+
+=over
+
+=item C<$query> - Required (or C<''>/C<undef>) search string.
+
+=item C<%opts> - Optional unused extra options hash.
+
+=back
+
+=head2 C<install( $spec, %opts )>
+
+    my $r = $cargo->install( 'ripgrep@^14.0', abi => $target_abi );
+
+Resolves the version via C<info()>, runs C<cargo install E<lt>nameE<gt> --version E<lt>verE<gt> --root E<lt>stageE<gt>>
+(adding C<--target E<lt>tripleE<gt>> when cross-compiling), exposes C<< <stage>/bin >>, and returns the promoted
+L<Xeno::Receipt>.
+
+Expected parameters:
+
+=over
+
+=item C<$spec> - Required spec string or L<Xeno::Spec>.
+
+=item C<abi> - Optional target L<Xeno::ABI> or ABI string. Defaults to C<< Xeno::ABI->host_abi >>.
+
+=back
+
+=head1 SEE ALSO
+
+L<Xeno::Provider>, L<Xeno::Store>, L<Xeno::ABI>
+
+=head1 AUTHOR
+
+Sanko Robinson - L<https://github.com/sanko>
+
+=head1 COPYRIGHT
+
+Copyright (C) 2026 by Sanko Robinson.
+
+This library is free software; you can redistribute it and/or modify it under the terms of the Artistic License 2.0.
+
+=cut

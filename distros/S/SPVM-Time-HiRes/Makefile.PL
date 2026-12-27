@@ -18,7 +18,7 @@ unless ($meta) {
   # Do something such as environment check.
 }
 
-my %configure_and_runtime_requires = ('SPVM' => '0.990042');
+my %configure_and_runtime_requires = ('SPVM' => '0.990210');
 WriteMakefile(
   NAME              => 'SPVM::Time::HiRes',
   VERSION_FROM      => 'lib/SPVM/Time/HiRes.pm',

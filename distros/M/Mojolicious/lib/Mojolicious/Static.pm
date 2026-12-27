@@ -33,20 +33,15 @@ sub dispatch {
   my $method = $req->method;
   return undef unless $method eq 'GET' || $method eq 'HEAD';
 
-  # Canonical path
+  # Only canonical paths are served, so access checks can rely on the path they have seen
   my $stash = $c->stash;
-  my $path  = $req->url->path;
-  $path = $stash->{path} ? $path->new($stash->{path}) : $path->clone;
-  return undef unless my @parts = @{$path->canonicalize->parts};
-
-  # Serve static file and prevent path traversal
-  my $canon_path = join '/', @parts;
-  return undef if $canon_path =~ /^\.\.\/|\\/ || !$self->serve($c, $canon_path);
+  my $path  = $stash->{path} // $req->url->path->to_route;
+  $path =~ s!^/|/$!!g;
+  return undef if $path =~ m!(?:^|/)\.{0,3}(?:/|$)|\\! || !$self->serve($c, $path);
   $stash->{'mojo.static'} = 1;
 
   # Development assets will be rebuilt a lot, do not let browsers cache them
-  $c->res->headers->cache_control('no-cache')
-    if $c->app->mode eq 'development' && index($canon_path, $self->asset_dir) == 0;
+  $c->res->headers->cache_control('no-cache') if $c->app->mode eq 'development' && index($path, $self->asset_dir) == 0;
 
   return !!$c->rendered;
 }
@@ -182,7 +177,8 @@ sub _get_data_file {
   my ($self, $rel) = @_;
 
   # Protect files without extensions and templates with two extensions
-  return undef if $rel !~ /\.\w+$/ || $rel =~ /\.\w+\.\w+$/;
+  my $name = $rel =~ s/.*\///sr;
+  return undef if $name !~ /\.\w+$/ || $name =~ /\.\w+(?:\+[^\/]+)?\.\w+$/;
 
   # Find file
   my @args = ($self->{index}{$rel}, $rel);

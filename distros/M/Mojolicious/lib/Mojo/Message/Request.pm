@@ -3,11 +3,12 @@ use Mojo::Base 'Mojo::Message';
 
 use Digest::SHA qw(sha1_base64);
 use Mojo::Cookie::Request;
-use Mojo::Util qw(b64_encode b64_decode sha1_sum url_unescape);
+use Mojo::Util qw(b64_encode b64_decode sha1_sum url_escape url_unescape);
 use Mojo::URL;
 
-has env    => sub { {} };
-has method => 'GET';
+has env         => sub { {} };
+has max_cookies => sub { $ENV{MOJO_MAX_COOKIES} || 1000 };
+has method      => 'GET';
 has [qw(proxy reverse_proxy)];
 has request_id => sub {
   state $seed    = $$ . time . rand;
@@ -19,6 +20,7 @@ has request_id => sub {
 has trusted_proxies => sub { [] };
 has url             => sub { Mojo::URL->new };
 has via_proxy       => 1;
+has with_jar        => 1;
 
 sub clone {
   my $self = shift;
@@ -35,12 +37,17 @@ sub clone {
 sub cookies {
   my $self = shift;
 
-  # Parse cookies
+  # Parse cookies (and check number of cookies)
   my $headers = $self->headers;
-  return [map { @{Mojo::Cookie::Request->parse($_)} } $headers->cookie] unless @_;
+  my $cookie  = join '; ', @{$headers->every_header('Cookie')};
+  unless (@_) {
+    return Mojo::Cookie::Request->parse($cookie) if ($cookie =~ tr/;//) < $self->max_cookies;
+    $self->_limit('Maximum number of cookies exceeded');
+    return [];
+  }
 
   # Add cookies
-  my @cookies = map { ref $_ eq 'HASH' ? Mojo::Cookie::Request->new($_) : $_ } $headers->cookie || (), @_;
+  my @cookies = map { ref $_ eq 'HASH' ? Mojo::Cookie::Request->new($_) : $_ } $cookie || (), @_;
   $headers->cookie(join '; ', @cookies);
 
   return $self;
@@ -51,24 +58,28 @@ sub every_param { shift->params->every_param(@_) }
 sub extract_start_line {
   my ($self, $bufref) = @_;
 
-  # Ignore any leading empty lines
-  return undef unless $$bufref =~ s/^\s*(.*?)\x0d?\x0a//;
+  return undef unless $$bufref =~ s/^(.*?)\x0d?\x0a//;
 
   # We have a (hopefully) full request-line
-  return !$self->error({message => 'Bad request start-line'}) unless $1 =~ /^(\S+)\s+(\S+)\s+HTTP\/(\d\.\d)$/;
+  ++$self->{bad} and return !$self->error({message => 'Bad request start-line'})
+    unless $1 =~ /^(\S+)\s+(\S+)\s+HTTP\/(\d\.\d)$/;
   my $url    = $self->method($1)->version($3)->url;
   my $target = $2;
-  return !!$url->host_port($target)              if $1 eq 'CONNECT';
-  return !!$url->parse($target)->fragment(undef) if $target =~ /^[^:\/?#]+:/;
-  return !!$url->path_query($target);
+  return !!$url->host_port($target) if $1 eq 'CONNECT';
+  $target =~ /^[^:\/?#]+:/ ? $url->parse($target)->fragment(undef) : $url->path_query($target);
+  return $self->_normalize_path;
 }
 
 sub fix_headers {
   my $self = shift;
-  $self->{fix} ? return $self : $self->SUPER::fix_headers(@_);
+  return $self if $self->{fix};
+
+  # Headers might have been copied from another request with different content
+  my $headers = $self->headers;
+  unless ($self->content->is_dynamic) { $headers->remove($_) for qw(Content-Length Transfer-Encoding) }
+  $self->SUPER::fix_headers(@_);
 
   # Empty
-  my $headers = $self->headers;
   $headers->remove('Content-Length') if ($headers->content_length // '') eq '0' && $self->method eq 'GET';
 
   # Host
@@ -124,10 +135,21 @@ sub parse {
   # Check if we can fix things that require all headers
   return $self unless $self->is_finished;
 
+  # Invalid headers and ambiguous framing
+  my ($headers, $content) = ($self->headers, $self->content);
+  $self->{bad} = 1 if $headers->{invalid} || $content->{ambiguous};
+  unless ($self->{error}) {
+    $self->error({message => 'Bad request header'})  if $headers->{invalid};
+    $self->error({message => 'Bad request framing'}) if $content->{ambiguous};
+  }
+
+  # Requests with errors are only safe to handle if all of their headers could be parsed
+  $self->{bad} = 1
+    if $self->{error} && ($headers->is_limit_exceeded || !($content->is_parsing_body || $content->is_finished));
+
   # Base URL
   my $base = $self->url->base;
   $base->scheme('http') unless $base->scheme;
-  my $headers = $self->headers;
   if (!$base->host && (my $host = $headers->host)) { $base->host_port($host) }
 
   # Basic authentication
@@ -148,6 +170,16 @@ sub query_params { shift->url->query }
 sub start_line_size { length shift->_start_line->{start_buffer} }
 
 sub _basic { $_[0] && $_[0] =~ /^\s*Basic\s+(\S+)\s*$/i ? b64_decode $1 : undef }
+
+# Router, static files and access checks all have to see the same path, so "%2F" stays a path separator here
+sub _normalize_path {
+  my $self  = shift;
+  my $parts = $self->url->path->parts;
+  my $path  = join '/', @$parts;
+  @$parts = split /\//, $path, -1;
+  return 1 unless $path =~ m!(?:^|/)\.\.?(?:/|$)!;
+  ++$self->{bad} and return !$self->error({message => 'Bad request path'});
+}
 
 sub _parse_env {
   my ($self, $env) = @_;
@@ -187,8 +219,8 @@ sub _parse_env {
   # HTTPS
   $base->scheme('https') if uc($env->{HTTPS} // '') eq 'ON';
 
-  # Path
-  my $path = $url->path->parse($env->{PATH_INFO} ? $env->{PATH_INFO} : '');
+  # Path (already decoded by the server)
+  my $path = $url->path->parse(url_escape $env->{PATH_INFO} // '', '^A-Za-z0-9\-._~!$&\'()*+,;=:@/');
 
   # Base path
   if (my $value = $env->{SCRIPT_NAME}) {
@@ -196,14 +228,16 @@ sub _parse_env {
     # Make sure there is a trailing slash (important for merging)
     $base->path->parse($value =~ m!/$! ? $value : "$value/");
 
-    # Remove SCRIPT_NAME prefix if necessary (unless the server already did it)
+    # Remove SCRIPT_NAME prefix if necessary (only if the whole request path is in PATH_INFO)
     my $buffer = $path->to_string;
     $value =~ s!^/|/$!!g;
     my $uri = url_unescape(($env->{REQUEST_URI} // '') =~ s/\?.*$//r);
-    $buffer =~ s!^/?\Q$value\E(?:/|$)!! unless index($uri, "/$value" . ($env->{PATH_INFO} // '')) == 0;
+    $buffer =~ s!^/?\Q$value\E(?:/|$)!! if !defined $env->{REQUEST_URI} || $uri eq ($env->{PATH_INFO} // '');
     $buffer =~ s!^/!!;
     $path->parse($buffer);
   }
+
+  $self->_normalize_path;
 }
 
 sub _start_line {
@@ -288,6 +322,16 @@ Direct access to the C<CGI> or C<PSGI> environment hash if available.
   # Check PSGI version
   my $version = $req->env->{'psgi.version'};
 
+=head2 max_cookies
+
+  my $max = $req->max_cookies;
+  $req    = $req->max_cookies(100);
+
+Maximum number of cookies to parse from the C<Cookie> header, defaults to the value of the C<MOJO_MAX_COOKIES>
+environment variable or C<1000>. The limit applies whenever L</"cookies"> is used to parse cookies, for requests that
+have been received as well as for requests that are about to be sent. Note that this attribute is B<EXPERIMENTAL> and
+might change without warning!
+
 =head2 method
 
   my $method = $req->method;
@@ -328,7 +372,8 @@ Request ID, defaults to a reasonably unique value.
   my $url = $req->url;
   $req    = $req->url(Mojo::URL->new);
 
-HTTP request URL, defaults to a L<Mojo::URL> object.
+HTTP request URL, defaults to a L<Mojo::URL> object. Note that the path of received requests is normalized and that
+C<%2F> will be treated as C</> for security reasons.
 
   # Get request information
   my $info = $req->url->to_abs->userinfo;
@@ -341,6 +386,14 @@ HTTP request URL, defaults to a L<Mojo::URL> object.
   $req     = $req->via_proxy($bool);
 
 Request can be performed through a proxy server.
+
+=head2 with_jar
+
+  my $bool = $req->with_jar;
+  $req     = $req->with_jar($bool);
+
+Request can use the cookie jar of the user agent, defaults to a true value. Note that this attribute is
+B<EXPERIMENTAL> and might change without warning!
 
 =head1 METHODS
 

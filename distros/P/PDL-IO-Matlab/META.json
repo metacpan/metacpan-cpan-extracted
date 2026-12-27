@@ -29,12 +29,12 @@
          "requires" : {
             "Devel::CheckLib" : "1.14",
             "ExtUtils::MakeMaker" : "6.64",
-            "PDL" : "2.043"
+            "PDL" : "2.097"
          }
       },
       "runtime" : {
          "requires" : {
-            "PDL" : "2.043"
+            "PDL" : "2.097"
          }
       },
       "test" : {
@@ -47,15 +47,15 @@
    "release_status" : "stable",
    "resources" : {
       "bugtracker" : {
-         "web" : "https://github.com/jlapeyre/PDL-IO-Matlab/issues"
+         "web" : "https://github.com/PDLPorters/PDL-IO-Matlab/issues"
       },
       "repository" : {
          "type" : "git",
-         "url" : "git://github.com/jlapeyre/PDL-IO-Matlab.git",
-         "web" : "https://github.com/jlapeyre/PDL-IO-Matlab"
+         "url" : "git://github.com/PDLPorters/PDL-IO-Matlab.git",
+         "web" : "https://github.com/PDLPorters/PDL-IO-Matlab"
       },
       "x_IRC" : "irc://irc.perl.org/#pdl"
    },
-   "version" : "0.008",
+   "version" : "0.009",
    "x_serialization_backend" : "JSON::PP version 4.04"
 }

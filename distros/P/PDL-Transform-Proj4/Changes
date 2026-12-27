@@ -1,3 +1,9 @@
+2.101 2026-12-27
+- add repo metadata
+
+2.100 2026-12-27
+- add =for ref to help PDL::Doc
+
 2.099 2026-02-26
 - fix numerical change affecting tests of PROJ 9.8.0 (#1) - thanks @sebastic for report
 

@@ -1,0 +1,286 @@
+=pod
+
+=encoding utf-8
+
+=head1 NAME
+
+Xeno::Spec - Parser and value object for Xeno package specifications
+
+=head1 SYNOPSIS
+
+    use v5.40;
+    use Xeno::Spec;
+
+    my $spec = Xeno::Spec->parse('xrepo::libsdl3/video,audio@^3.4[+wayland,-x11,build_type=Release]');
+    say $spec->provider;            # xrepo
+    say $spec->name;                # libsdl3
+    say $spec->component_string;    # video,audio
+    say $spec->version_string;      # ^3.4
+    say $spec->option('wayland');   # true
+    say $spec->option('x11');       # false
+
+    # Layer overrides on top without mutating the original spec
+    my $tweaked = $spec->with_overrides(
+        version => '<4.0',
+        with    => ['vulkan'],
+        without => ['wayland']
+    );
+    say "$tweaked";
+
+    #
+    $spec = Xeno::Spec->parse('xrepo::boost/filesystem,system@>=1.80[+shared,-tests,pic="on"]');
+
+    say $spec->provider;          # 'xrepo'
+    say $spec->name;              # 'boost'
+    say $spec->component_string;  # 'filesystem,system'
+    say $spec->version_string;    # '>=1.80'
+    say $spec->option('shared');  # true
+    say $spec->option('pic');     # 'on'
+
+    if ( $spec->matches_version('1.84.0') ) {
+        say "Satisfied by 1.84.0";
+    }
+
+    # Produce an updated immutable copy with overrides
+    my $custom = $spec->with_overrides(
+        version => '<1.85',
+        without => ['shared'],
+        opts    => { cxxstd => '20' }
+    );
+
+    say "$custom"; # xrepo::boost/filesystem,system@(>=1.80) && (<1.85)[cxxstd=20,pic=on,-shared,-tests]
+
+=head1 DESCRIPTION
+
+C<Xeno::Spec> turns human-friendly package requirement strings into structured objects that the resolver, builder,
+providers, and lockfile all share. The syntax packs everything into one compact string:
+
+    [provider::]name[/comp1,comp2][@version][options]
+
+Only C<name> is required. Everything else can be omitted, mixed, or layered later with C<with_overrides()>. Objects
+stringify straight back to their canonical form via C<to_string()>.
+
+=head1 METHODS
+
+=head2 C<new( %params )>
+
+    my $spec = Xeno::Spec->new(
+        provider   => 'xrepo',
+        name       => 'fmt',
+        version    => '^11.0',
+        options    => { shared => true },
+        components => ['core']
+    );
+
+Constructs a C<Xeno::Spec> directly when you already have the pieces separated out. Validates the provider name,
+package name, and option keys, lowercases C<provider>, and parses C<version> into a L<Xeno::Version::Constraint> if it
+isn't one already.
+
+Expected parameters:
+
+=over
+
+=item C<name> - Required package name string matching C<@scope/pkg> or a standard identifier (letters, digits,
+underscores, dots, plus signs, colons, slashes, and hyphens).
+
+=item C<provider> - Optional provider name string (like C<'xeno'>, C<'xrepo'>, or C<'github'>). Lowercased on
+storage; dies if it contains invalid characters.
+
+=item C<version> - Optional version constraint string or L<Xeno::Version::Constraint> object. Defaults to C<undef>
+(any version).
+
+=item C<options> - Optional hashref of option key/value pairs (booleans, strings, etc.). Defaults to C<{}>.
+
+=item C<components> - Optional arrayref of component name strings. Defaults to C<[]>.
+
+=back
+
+=head2 C<parse( $input, %overrides )>
+
+    my $spec = Xeno::Spec->parse('zlib@^1.3[+pic]');
+    my $gh   = Xeno::Spec->parse('github::BurntSushi/ripgrep@^14.0');
+    my $comp = Xeno::Spec->parse('boost/filesystem+system@^1.85');
+    my $alt  = Xeno::Spec->parse( 'zlib', version => '^1.3', with => ['shared'] );
+
+Class method that parses a spec string into a C<Xeno::Spec>. It handles:
+
+=over
+
+=item * B<Option brackets> (C<[...]>): comma-separated C<+flag> (true), C<-flag> (false), and C<key=val> entries.
+Values with spaces, commas, or brackets can be wrapped in single or double quotes (double-quoted strings unescape
+C<\"> and C<\\>).
+
+=item * B<Components>: C<pkg/a,b> or C<pkg/a+b>, plus C<components=...> / C<component=...> inside the option
+brackets. Slashes stay part of the package name for providers whose names naturally contain them (C<github>, C<git>,
+C<clib>, C<go>, and C<conan>), for C<@scope/pkg> scoped names, and when the segment before the slash contains a dot
+(like C<github.com/org/repo>). Duplicate components are collapsed while keeping their original order.
+
+=item * B<Validation>: dies cleanly on unclosed or stray brackets, trailing commas, malformed option tokens, empty
+providers or versions, bare C<@scope> names, or trailing slashes.
+
+=back
+
+Expected parameters:
+
+=over
+
+=item C<$input> - Required non-empty package spec string.
+
+=item C<%overrides> - Optional overrides forwarded straight to C<with_overrides()> after parsing.
+
+=back
+
+=head2 C<provider()>
+
+    my $prov = $spec->provider;
+
+Read-only accessor returning the lowercased provider name, or C<undef> if none was specified. Takes no parameters.
+
+=head2 C<name()>
+
+    my $name = $spec->name;
+
+Read-only accessor returning the package name string. Takes no parameters.
+
+=head2 C<version()>
+
+    my $constraint = $spec->version;
+
+Read-only accessor returning the L<Xeno::Version::Constraint> object, or C<undef> if the spec isn't version-pinned.
+Takes no parameters.
+
+=head2 C<version_string()>
+
+    my $raw = $spec->version_string;    # '^1.3' or undef
+
+Returns the raw version constraint string (C<< $version->raw >>), or C<undef> when no constraint is set. Takes no
+parameters.
+
+=head2 C<options()>
+
+    my $opts = $spec->options;
+
+Returns a shallow hashref copy of the spec's options so tweaking the returned hash won't mutate the spec. Takes no
+parameters.
+
+=head2 C<option( $k )>
+
+    my $val = $spec->option('shared');
+
+Looks up a single option value by key, returning C<undef> if it wasn't set.
+
+Expected parameters:
+
+=over
+
+=item C<$k> - Required option name string.
+
+=back
+
+=head2 C<has_provider()>
+
+    if ( $spec->has_provider ) { ... }
+
+Returns true if a provider prefix was specified. Takes no parameters.
+
+=head2 C<has_version()>
+
+    if ( $spec->has_version ) { ... }
+
+Returns true if the spec carries a version constraint. Takes no parameters.
+
+=head2 C<has_options()>
+
+    if ( $spec->has_options ) { ... }
+
+Returns true if at least one option is set on the spec. Takes no parameters.
+
+=head2 C<components()>
+
+    my @comps = $spec->components;
+
+Returns the list of requested component names. Takes no parameters.
+
+=head2 C<has_components()>
+
+    if ( $spec->has_components ) { ... }
+
+Returns true if one or more components were requested. Takes no parameters.
+
+=head2 C<component_string()>
+
+    my $csv = $spec->component_string;    # 'video,audio'
+
+Returns the requested components joined by commas (or C<''> if none were requested). Takes no parameters.
+
+=head2 C<matches_version( $candidate )>
+
+    if ( $spec->matches_version('1.3.1') ) { ... }
+
+Checks whether C<$candidate> satisfies the spec's version constraint. If the spec doesn't have a constraint at all,
+this returns true for any candidate.
+
+Expected parameters:
+
+=over
+
+=item C<$candidate> - Required version string or L<Xeno::Version> object to test.
+
+=back
+
+=head2 C<with_overrides( %ov )>
+
+    my $narrow = $spec->with_overrides(
+        version    => '>=1.3.1',
+        with       => 'tls',
+        without    => ['docs', 'tests'],
+        opts       => { backend => 'openssl' },
+        components => ['net']
+    );
+
+Returns a new spec instance of the same class with your overrides applied—leaving the original untouched. When you
+override C<version> on a spec that already has one, the two constraints are intersected with
+L<Xeno::Version::Constraint/and> rather than blindly replacing the original.
+
+Expected parameters:
+
+=over
+
+=item C<provider> - Optional provider name string to replace the current one (ignored if C<undef>).
+
+=item C<version> - Optional version constraint string or L<Xeno::Version::Constraint> intersected onto the existing
+constraint (or set as the constraint if there wasn't one).
+
+=item C<with> - Optional feature name(s) (comma-separated string or arrayref) forced to C<true> in C<options>.
+
+=item C<without> - Optional feature name(s) (comma-separated string or arrayref) forced to C<false> in C<options>.
+
+=item C<opts> - Optional hashref of option key/value pairs merged on top of the current options.
+
+=item C<components> - Optional comma-separated string or arrayref replacing the spec's component list.
+
+=back
+
+=head2 C<to_string()>
+
+    my $str = $spec->to_string;
+
+Serializes the spec back into canonical string form (also wired up to C<""> stringification). Options are sorted
+alphabetically, booleans become C<+flag>/C<-flag>, safe plain values print unquoted as C<key=val>, and anything with
+spaces or special characters gets double-quoted with backslashes and quotes escaped. Takes no parameters.
+
+=head1 SEE ALSO
+
+L<Xeno>, L<Xeno::Version>, L<Xeno::Version::Constraint>, L<Xeno::Resolver>, L<Xeno::Meta>
+
+=head1 AUTHOR
+
+Sanko Robinson - L<https://github.com/sanko>
+
+=head1 COPYRIGHT
+
+Copyright (C) 2026 by Sanko Robinson.
+
+This library is free software; you can redistribute it and/or modify it under the terms of the Artistic License 2.0.
+
+=cut

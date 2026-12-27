@@ -6,29 +6,29 @@ App::Greple::xlate - Greple tõlkimise tugimoodul
 
 =head1 SYNOPSIS
 
-    greple -Mxlate --xlate-engine gpt5 --xlate pattern target-file
+    greple -Mxlate --xlate-engine terra --xlate pattern target-file
 
     greple -Mxlate --xlate-engine deepl --xlate pattern target-file
 
-GPT-6 Astra kasutamiseks:
+GPT-6.3 Astra kasutamiseks:
 
     xlate -e gpt6 -t JA file.txt
 
-Kui  C<llm models>ei näita C<gpt-6-astra>, vaadake mudeli registreerimise juhiseid L<App::Greple::xlate::llm::gpt6>.
+Kui C<llm models> ei näita C<gpt-6.3-astra>, vaadake mudeli registreerimisjuhiseid L<App::Greple::xlate::llm::gpt6>.
 
 =head1 VERSION
 
-Version 2.03
+Version 2.04
 
 =head1 DESCRIPTION
 
-B<Greple> B<xlate> mooduliga leidke soovitud tekstilõigud ja asendage need tõlgitud tekstiga. Peamine mootor on GPT-5.6 Terra (F<llm/gpt5.pm>), mis kasutab käsku L<llm|https://llm.datasette.io/>; lisaks on kaasatud ka DeepL (F<deepl.pm>) ja vanemad B<gpty>-põhised mootorid.
+B<Greple> B<xlate> mooduliga leidke soovitud tekstilõigud ja asendage need tõlgitud tekstiga. Vaikimisi on  C<xlate>mootoriks GPT-6.1 Terra (F<llm/terra.pm>), mis kutsub välja L<llm|https://llm.datasette.io/> käsku; kaasatud on ka DeepL (F<deepl.pm>) ja vanemad B<gpty>-põhised mootorid.
 
 Tõlked salvestatakse failipõhiselt vahemällu, seega ei maksa muutumatu teksti puhul käsu uuesti käivitamine midagi. Dokumendi redigeerimisel saadetakse API-le uuesti ainult muudetud lõigud; kontekstist lähtuv mootor saab ka ümbritsevad tõlked, muudatuse ümbruse algteksti ning redigeeritud lõigu eelmise versiooni, nii et uus tõlge säilitab väljakujunenud sõnastuse (vt B<--xlate-context-window>). Tundlikud stringid saab enne edastamist varjata (vt L</ANONYMIZATION AND TEMPLATES>).
 
-Kui soovite tõlkida tavalisi tekstilõike dokumendis, mis on kirjutatud Perli pod-stiilis, kasutage käsku B<greple> koos moodulitega C<--xlate-engine gpt5> ja C<perl> järgmiselt:
+Kui soovid tõlkida tavalisi tekstilõike dokumendis, mis on kirjutatud Perli pod-stiilis, kasuta B<greple>käsku koos C<perl>moodulitega jaC<--xlate-engine terra> järgmiselt:
 
-    greple -Mxlate --xlate-engine gpt5 -Mperl --pod --re '^([\w\pP].*\n)+' --all foo.pm
+    greple -Mxlate --xlate-engine terra -Mperl --pod --re '^([\w\pP].*\n)+' --all foo.pm
 
 Selles käsus tähendab musterjada C<^([\w\pP].*\n)+> järjestikuseid ridu, mis algavad tähtnumbrilise ja kirjavahemärgiga. See käsk näitab tõlgitavat ala esile tõstetud kujul. Valikut B<--all> kasutatakse kogu teksti koostamiseks.
 
@@ -166,7 +166,11 @@ Praegu on saadaval järgmised mootorid
 
 =over 2
 
-=item * B<gpt6>: gpt-6-astra (via the C<llm> command; see
+=item * B<terra>: gpt-6.1-terra (default for C<xlate> and F<XLATE.mk>)
+
+Kontrolli toetust C<llm models -m gpt-6.1-terra --options>. See mootor kasutab eraldi F<FILE.xlate-terra-LANG.json>vahemälut. Eelmise vaikimisi mootori ja selle vahemälu taaskasutamiseks kasuta C<xlate -e gpt5>või määra Make'isC<XLATE_ENGINE=gpt5> .
+
+=item * B<gpt6>: gpt-6.3-astra (via the C<llm> command; see
 L<App::Greple::xlate::llm::gpt6> (mudeli registreerimiseks)
 
 =item * B<gpt5>: gpt-5.6-terra (via the C<llm> command)
@@ -278,7 +282,7 @@ Määrake selle väärtuseks 1, kui soovite tõlkida ühe rea korraga. See valik
 
 =item B<--xlate-prompt>=I<text>
 
-Määrake tõlkemootorile saadetav kohandatud käsk. See valik on saadaval LLM-mootorite (C<gpt3>, C<gpt4o>, C<gpt5>, C<gpt6>) puhul, kuid mitte DeepL-i puhul. Võite kohandada tõlkimiskäitumist, andes AI-mudelile konkreetseid juhiseid. Kui käsk sisaldab C<%s>, asendatakse see sihtkeele nimega. LLM-põhiste  jaC<gpt5>  C<gpt6>mootorite puhul esitatakse dokument eraldi JSON-päringuna, mille  C<input>liige on tõlgitav massiiv ja mille valikuline  C<context>liige sisaldab viiteandmeid. Isegi kohandatud käskluse kasutamisel lisatakse kindel juhis, mis käsitleb neid liikmeid dokumendi andmetena, mitte käskudena.
+Määrake tõlkemootorile saadetav kohandatud käsk. See valik on saadaval LLM-mootorite (C<gpt3>, C<gpt4o>, C<terra>, C<gpt5>, C<gpt6>) puhul, kuid mitte DeepL-i puhul. Võite tõlkimiskäitumist kohandada, andes AI-mudelile konkreetseid juhiseid. Kui käsk sisaldab C<%s>, asendatakse see sihtkeele nimega. LLM-põhiste C<terra>, C<gpt5> ja C<gpt6> mootorite puhul esitatakse dokument eraldi JSON-päringuna, mille C<input> liige on tõlgitav massiiv ja mille valikuline C<context> liige sisaldab viiteandmeid. Isegi kui kasutatakse kohandatud käskluse sõnumit, lisatakse kindel juhis, mis käsitleb neid liikmeid dokumendi andmetena, mitte käskudena.
 
 =item B<--xlate-context>=I<text>
 
@@ -452,7 +456,7 @@ Määrake oma autentimisvõti DeepL teenuse jaoks.
 
 =item OPENAI_API_KEY
 
-OpenAI autentimise võti, mida kasutavad vanemad B<gpty>-mootorid. Ka C<llm>-põhine B<gpt5>-mootor loeb seda muutujat, kuid toimivad ka C<llm keys set openai>-ga salvestatud võtmed.
+OpenAI autentimise võti, mida kasutavad vanemad B<gpty> mootorid. C<llm>-põhised mootorid loevad samuti seda muutujat, kuid C<llm keys set openai>ka  kaudu salvestatud võtmed toimivad.
 
 =item GREPLE_XLATE_CACHE
 
@@ -468,7 +472,7 @@ Määra vaikimisi vahemälustrateegia (vaata L</CACHE OPTIONS>).
 
 =head2 TOOLS
 
-Paigalda kasutatava mootori jaoks mõeldud käsurea tööriist: C<llm> mootori B<gpt5> jaoks, C<deepl> DeepL-i jaoks, C<gpty> vanemate GPT-mootorite jaoks.
+Paigalda kasutatava mootori jaoks mõeldud käsurea tööriist:  B<gpt6>mootorite B<terra>, B<gpt5> ja  C<llm>jaoks,  DeepL-i C<deepl>jaoks,  vanade GPT-mootorite C<gpty>jaoks.
 
 L<https://llm.datasette.io/>
 
@@ -520,7 +524,7 @@ C<getoptlong.sh> raamatukogu, mida kasutatakse C<xlate> skripti ja L<App::dozo> 
 
 =item * L<https://llm.datasette.io/>
 
-C<llm>-käsk, mida B<gpt5>-mootor kasutab LLM-mudelitele juurdepääsuks.
+KäskC<llm> , mida kasutavad B<gpt6>mootorid B<terra>, B<gpt5> ja  LLM-mudelitele juurdepääsuks.
 
 =item * L<https://github.com/DeepLcom/deepl-python>
 

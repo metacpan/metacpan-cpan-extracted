@@ -12,7 +12,9 @@ has headers           => sub { Mojo::Headers->new };
 has max_buffer_size   => sub { $ENV{MOJO_MAX_BUFFER_SIZE}   || 262144 };
 has max_leftover_size => sub { $ENV{MOJO_MAX_LEFTOVER_SIZE} || 262144 };
 
-my $BOUNDARY_RE = qr!multipart.*boundary\s*=\s*(?:"([^"]+)"|([\w'(),.:?\-+/]+))!i;
+my $CHUNK_RE = qr/^(\x0d\x0a)?([0-9a-fA-F]{1,15})(?:[ \t]*;[^\x0d\x0a]*)?\x0d\x0a\z/;
+
+my $BOUNDARY_RE = qr!^\s*multipart.*boundary\s*=\s*(?:"([^"]+)"|([\w'(),.:?\-+/]+))!i;
 
 sub body_contains { croak 'Method "body_contains" not implemented by subclass' }
 sub body_size     { croak 'Method "body_size" not implemented by subclass' }
@@ -74,6 +76,9 @@ sub parse {
   $self->_parse_until_body(@_);
   return $self if $self->{state} eq 'headers';
 
+  # SSE connection established
+  $self->emit('sse') if $self->is_sse && !$self->{sse}++;
+
   # Chunked content
   $self->{real_size} //= 0;
   if ($self->is_chunked) {
@@ -81,12 +86,9 @@ sub parse {
     $self->{state} = 'finished' if ($self->{chunk_state} // '') eq 'finished';
   }
 
-  # SSE
-  elsif ($self->is_sse) { $self->_parse_sse }
-
   # Not chunked, pass through to second buffer
   else {
-    $self->{real_size} += length $self->{pre_buffer};
+    $self->{real_size} += length $self->{pre_buffer} unless $self->{chunk_state};
     my $limit = $self->is_finished && length($self->{buffer}) > $self->max_leftover_size;
     $self->{buffer} .= $self->{pre_buffer} unless $limit;
     $self->{pre_buffer} = '';
@@ -100,8 +102,8 @@ sub parse {
 
   # Relaxed parsing
   my $headers = $self->headers;
-  my $len     = $headers->content_length // '';
-  if ($self->auto_relax && !length $len) {
+  my $len = $self->{chunk_state} ? $self->{real_size} : ($self->{content_length} //= $headers->content_length // '');
+  if ($self->auto_relax && !length $len && !$self->is_chunked) {
     my $connection = lc($headers->connection // '');
     $self->relaxed(1) if $connection eq 'close' || !$connection;
   }
@@ -177,11 +179,12 @@ sub write_sse {
 sub _build_chunk {
   my ($self, $chunk) = @_;
 
-  # End
-  return "\x0d\x0a0\x0d\x0a\x0d\x0a" unless length $chunk;
-
   # First chunk has no leading CRLF
   my $crlf = $self->{chunks}++ ? "\x0d\x0a" : '';
+
+  # End
+  return "${crlf}0\x0d\x0a\x0d\x0a" unless length $chunk;
+
   return $crlf . sprintf('%x', length $chunk) . "\x0d\x0a$chunk";
 }
 
@@ -189,17 +192,21 @@ sub _decompress {
   my ($self, $chunk) = @_;
 
   # No compression
-  return $self->emit(read => $chunk) unless $self->auto_decompress && $self->is_compressed;
+  return $self->_parse_body($chunk) unless $self->auto_decompress && $self->is_compressed;
 
   # Decompress (in small pieces to limit memory usage)
   $self->{post_buffer} .= $chunk;
   my $gz = $self->{gz}
     //= Compress::Raw::Zlib::Inflate->new(WindowBits => WANT_GZIP, LimitOutput => 1, Bufsize => 131072);
+  my $max = $self->{max_size};
   my ($status, $out);
   do {
     $status = $gz->inflate(\$self->{post_buffer}, $out);
-    $self->emit(read => $out) if length $out;
-  } while ($status == Z_OK || $status == Z_BUF_ERROR) && (length $self->{post_buffer} || length $out);
+    $self->_parse_body($out) if length $out;
+  } while ($status == Z_OK || $status == Z_BUF_ERROR)
+    && (length $self->{post_buffer} || length $out)
+    && !$self->{limit}
+    && !($max && $max < $gz->total_out);
 
   # Replace Content-Encoding with Content-Length
   $self->headers->content_length($gz->total_out)->remove('Content-Encoding') if $status == Z_STREAM_END;
@@ -219,15 +226,27 @@ sub _headers {
 sub _parse_chunked {
   my $self = shift;
 
-  # Trailing headers
-  return $self->_parse_chunked_trailing_headers if ($self->{chunk_state} // '') eq 'trailing_headers';
-
   while (my $len = length $self->{pre_buffer}) {
+    last if ($self->{chunk_state} // '') eq 'trailing_headers';
 
-    # Start new chunk (ignore the chunk extension)
+    # Start new chunk (ignore the chunk extension, and only the first chunk has no leading CRLF)
     unless ($self->{chunk_len}) {
-      last unless $self->{pre_buffer} =~ s/^(?:\x0d?\x0a)?([0-9a-fA-F]+).*\x0a//;
-      next if $self->{chunk_len} = hex $1;
+      my $end = index($self->{pre_buffer}, "\x0a", 2) + 1;
+      if (substr($self->{pre_buffer}, 0, $end) =~ $CHUNK_RE && ($1 xor !$self->{real_size})) {
+        $self->{chunk_len} = hex $2;
+        substr $self->{pre_buffer}, 0, $end, '';
+      }
+
+      # Invalid chunk (only tolerated in responses)
+      elsif ($self->auto_relax) {
+        last unless $self->{pre_buffer} =~ s/^(?:\x0d?\x0a)?([0-9a-fA-F]++)[^\x0a]*\x0a//;
+        @$self{qw(ambiguous chunk_len)} = (1, hex $1);
+      }
+      else {
+        @$self{qw(ambiguous chunk_state)} = (1, 'finished') if $end;
+        last;
+      }
+      next if $self->{chunk_len};
 
       # Last chunk
       $self->{chunk_state} = 'trailing_headers';
@@ -251,12 +270,17 @@ sub _parse_chunked {
 sub _parse_chunked_trailing_headers {
   my $self = shift;
 
-  my $headers = $self->headers->parse(delete $self->{pre_buffer});
-  return unless $headers->is_finished;
+  # Trailing headers are discarded, they arrive too late to be trusted like normal headers
+  unless ($self->{pre_buffer} =~ /(?:^|\x0a)\x0d?\x0a/) {
+    substr $self->{pre_buffer}, 0, rindex($self->{pre_buffer}, "\x0a") + 1, '';
+    return;
+  }
+  substr $self->{pre_buffer}, 0, $+[0], '';
   $self->{chunk_state} = 'finished';
 
   # Take care of leftover and replace Transfer-Encoding with Content-Length
-  $self->{buffer} .= $headers->leftovers;
+  $self->{buffer} .= delete $self->{pre_buffer};
+  my $headers = $self->headers;
   $headers->remove('Transfer-Encoding');
   $headers->content_length($self->{real_size}) unless $headers->content_length;
 }
@@ -268,23 +292,14 @@ sub _parse_headers {
   return unless $headers->is_finished;
   $self->{state} = 'body';
 
+  # Ambiguous framing
+  my ($len, $te) = ($headers->content_length, $headers->transfer_encoding);
+  $self->{ambiguous} = 1
+    if defined $len && $len !~ /^\d+[ \t]*$/ || defined $te && (defined $len || $te !~ /^chunked[ \t]*$/i);
+
   # Take care of leftovers
   my $leftovers = $self->{pre_buffer} = $headers->leftovers;
   $self->{header_size} = $self->{raw_size} - length $leftovers;
-}
-
-sub _parse_sse {
-  my $self = shift;
-
-  # Connection established
-  $self->emit('sse') unless $self->{sse};
-  $self->{sse} = 1;
-
-  # Parse SSE
-  while (my $event = parse_event(\$self->{pre_buffer})) { $self->emit(sse => $event) }
-
-  # Check buffer size
-  @$self{qw(state limit)} = ('finished', 1) if length($self->{pre_buffer} // '') > $self->max_buffer_size;
 }
 
 sub _parse_until_body {
@@ -294,6 +309,24 @@ sub _parse_until_body {
   $self->{pre_buffer} .= $chunk;
   $self->_parse_headers if ($self->{state} ||= 'headers') eq 'headers';
   $self->emit('body')   if $self->{state} ne 'headers' && !$self->{body}++;
+}
+
+sub _parse_body {
+  my ($self, $chunk) = @_;
+
+  # Not SSE (events are only parsed if somebody is interested in them)
+  return $self->emit(read => $chunk) unless $self->is_sse && $self->has_subscribers('sse');
+
+  # Parse SSE (without transfer and content encoding)
+  my $offset = length($self->{sse_buffer} //= '') - 3;
+  $self->{sse_buffer} .= $chunk;
+  while (my $event = parse_event(\$self->{sse_buffer}, $offset)) {
+    $offset = 0;
+    $self->emit(sse => $event);
+  }
+
+  # Check buffer size
+  @$self{qw(state limit)} = ('finished', 1) if length $self->{sse_buffer} > $self->max_buffer_size;
 }
 
 1;

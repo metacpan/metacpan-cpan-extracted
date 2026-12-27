@@ -1,5 +1,9 @@
 Revision history for Dist-AutomationPolicy:
 
+v0.2.4    2026-12-26 15:38:51+00:00 Europe/London
+  [Security]
+  - Increased the recommended minimum versions of some prerequisites with known fixed security vulnerabities.
+
 v0.2.3    2026-12-23 16:48:35+00:00 Europe/London
   [Security]
   - Changed from_json to ignore keys that are not part of the format.

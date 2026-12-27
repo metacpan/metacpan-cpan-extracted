@@ -1,0 +1,197 @@
+=pod
+
+=encoding utf-8
+
+=head1 NAME
+
+Xeno::Util - Shared filesystem, JSON, environment, list, and equality helpers
+
+=head1 SYNOPSIS
+
+    use v5.40;
+    use Xeno::Util qw[:file :json dedup_first];
+
+    ensure_dir($stage);
+    write_json( "$stage/meta.json", { ok => true } );
+    my $data = read_json("$stage/meta.json");
+
+    my @uniq = dedup_first( '/opt/a', '/opt/b', '/opt/a' );    # ('/opt/a', '/opt/b')
+
+=head1 DESCRIPTION
+
+C<Xeno::Util> holds the small, boring-in-a-good-way utility functions reused across the entire Xeno codebase—atomic
+file writes, tree copies/moves, JSON codecs with real Perl core booleans, PATH lookup, Cygwin/Windows Git path
+translation, and order-preserving deduplication.
+
+Nothing is exported by default. Export tags available:
+
+=over
+
+=item C<:environment> - C<is_windows_os>, C<detect_jobs>, C<find_in_env_path>, C<quote_flag>, C<default_cache_dir>,
+C<capture_cmd>, C<is_subhost>, C<git_windows_on_cygwin>, C<git_path_for_cmd>, C<git_url_for_cmd>, C<win_short_path>
+
+=item C<:file> - C<find_bin>, C<copy>, C<copy_tree>, C<ensure_dir>, C<ensure_parent_dir>, C<find>,
+C<merge_move_tree>, C<remove_tree>, C<read_bytes>, C<write_bytes>, C<read_text>, C<write_text> (with C<copy>,
+C<find>, and C<remove_tree> re-exported from L<File::Copy>, L<File::Find>, and L<File::Path>)
+
+=item C<:json> - C<json_codec>, C<encode_json>, C<decode_json>, C<read_json>, C<write_json>
+
+=item C<:list> - C<dedup_first>, C<dedup_last>
+
+=item C<:equality> - C<values_equal>
+
+=item C<:all> - Every function above
+
+=back
+
+=head1 FUNCTIONS
+
+=head2 C<values_equal( $a, $b )>
+
+Compares two scalars safely, handling C<undef> and Perl core booleans (C<true>/C<false>) without stringification
+surprises. Both C<$a> and C<$b> are required.
+
+=head2 C<is_windows_os( $os )>
+
+Returns true for C<MSWin32>, C<windows>, C<win32>, or C<win64> (case-insensitive). C<$os> is optional and defaults to
+C<$^O>.
+
+=head2 C<detect_jobs()>
+
+Picks a sensible parallel build job count from C<$ENV{XENO_JOBS}>, C<$ENV{NUMBER_OF_PROCESSORS}>, C<nproc>, or C<sysctl
+-n hw.ncpu>, falling back to C<4>. Takes no parameters.
+
+=head2 C<find_in_env_path( $bin, $env_hash, $abi_or_os )>
+
+Searches C<< $env_hash->{PATH} >> for executable C<$bin>, honoring C<PATHEXT> on Windows. C<$bin> is required;
+C<$env_hash> defaults to C<\%ENV>, and C<$abi_or_os> (a L<Xeno::ABI> or OS string) defaults to C<$^O>. Returns the
+matched path or C<undef>.
+
+=head2 C<find_bin( $bin, $target_os )>
+
+Shortcut searching C<$ENV{PATH}> for executable C<$bin> using C<$target_os> (optional; defaults to C<$^O>). Returns the
+matched path or C<undef>.
+
+=head2 C<dedup_first( @items )>
+
+Filters out undefined/empty entries and duplicates while keeping the B<first> occurrence of each value (great for
+include paths and C<PATH>).
+
+=head2 C<dedup_last( @items )>
+
+Same as C<dedup_first()>, except it keeps the B<last> occurrence (great for linker C<-l> libraries).
+
+=head2 C<quote_flag( $flag )>
+
+Wraps C<$flag> in double quotes (escaping inner C<">) if it contains whitespace or quotes; otherwise returns it
+unchanged (or C<''> if C<undef>).
+
+=head2 C<copy_tree( $src, $dst )>
+
+Recursively copies directory C<$src> into C<$dst> (both required), preserving POSIX symlinks and file permission bits.
+
+=head2 C<merge_move_tree( $src, $dst )>
+
+Recursively moves contents of C<$src> into C<$dst> (both required), merging overlapping subdirectories and falling back
+to copy+unlink across filesystems.
+
+=head2 C<ensure_dir( $dir )>
+
+Creates directory C<$dir> (required) with C<make_path> if needed, dying if a non-directory file is in the way. Returns
+C<$dir>.
+
+=head2 C<ensure_parent_dir( $path )>
+
+Ensures the parent directory of file path C<$path> (required) exists and returns that directory path.
+
+=head2 C<read_bytes( $path )>
+
+Reads and returns raw bytes from file C<$path> (required).
+
+=head2 C<write_bytes( $path, $bytes )>
+
+Atomically writes raw bytes to C<$path> (required; C<$bytes> defaults to C<''>) via a temp file + rename, creating
+parent dirs and preserving POSIX file permissions if overwriting. Returns C<$path>.
+
+=head2 C<read_text( $path )>
+
+Reads and decodes UTF-8 text from file C<$path> (required).
+
+=head2 C<write_text( $path, $text )>
+
+Strict UTF-8 encodes C<$text> (with C<FB_CROAK>) and writes it atomically via C<write_bytes()>. Returns C<$path>.
+
+=head2 C<json_codec( %opts )>
+
+Returns a cached L<JSON::PP> instance with C<core_bools(1)>. Optional flags: C<pretty> (default false), C<utf8>
+(default true), and C<canonical> (default true).
+
+=head2 C<encode_json( $data, %opts )>
+
+Encodes C<$data> (required) using C<json_codec(%opts)>.
+
+=head2 C<decode_json( $json, %opts )>
+
+Decodes non-empty JSON string C<$json> (required) using C<json_codec(%opts)>.
+
+=head2 C<read_json( $path, %opts )>
+
+Reads raw bytes from C<$path> (required) and decodes them as UTF-8 JSON.
+
+=head2 C<write_json( $path, $data, %opts )>
+
+Atomically writes C<$data> as UTF-8 JSON to C<$path> (both required). C<pretty> defaults to true here (unlike
+C<encode_json()>). Returns C<$path>.
+
+=head2 C<default_cache_dir()>
+
+Returns the default cache directory: C<$ENV{XENO_CACHE}> if set, else OS defaults (C<%LOCALAPPDATA%>/C<%USERPROFILE%>
+on Windows, C<$XDG_CACHE_HOME/xeno> or C<~/.cache/xeno> elsewhere, or temp dir fallback). Takes no parameters.
+
+=head2 C<capture_cmd( @cmd )>
+
+Runs C<@cmd> (required) with C<STDERR> silenced and returns C<($stdout, $exit_code)> (or C<('', -1)> if spawning
+failed).
+
+=head2 C<git_windows_on_cygwin( $git_bin, $os )>
+
+Detects whether a Cygwin environment is invoking a native Windows Git build (which expects Windows-style paths). Both
+parameters are optional (defaulting to C<find_bin('git', $os)> and C<$^O>).
+
+=head2 C<git_path_for_cmd( $path, $win_git_on_cygwin )>
+
+Converts C<$path> (required) via C<Cygwin::posix_to_win_path> when C<$win_git_on_cygwin> (optional, default false) is
+true on Cygwin.
+
+=head2 C<git_url_for_cmd( $url, $win_git_on_cygwin )>
+
+Converts local directory paths into C<file://> URIs (so Git honors C<--depth> locally) and normalizes paths for Windows
+Git running under Cygwin. C<$url> is required; C<$win_git_on_cygwin> is optional (default false).
+
+=head2 C<win_short_path( $path )>
+
+On Windows, turns a path containing spaces (like C<C:\Program Files\...>) into a space-free path via
+C<Win32::GetShortPathName>, falling back to a directory junction in C<tmpdir> / C<default_cache_dir()> if 8.3 short
+names are disabled. Returns C<$path> unchanged on non-Windows or when no spaces are present.
+
+=head2 C<is_subhost( $host_abi, @hosts )>
+
+Checks whether C<$host_abi> (a L<Xeno::ABI> or OS string, required) matches any host/subhost name in C<@hosts>
+(including C<'msys'> under Windows when C<$ENV{MSYSTEM}> is set, C<'cygwin'>, C<'macos'>/C<'macosx'>, and any
+L<Xeno::ABI/is_plat> alias).
+
+=head1 SEE ALSO
+
+L<Xeno>, L<Xeno::Store>, L<Xeno::Fetch>, L<Xeno::Repo>, L<Xeno::Receipt>
+
+=head1 AUTHOR
+
+Sanko Robinson - L<https://github.com/sanko>
+
+=head1 COPYRIGHT
+
+Copyright (C) 2026 by Sanko Robinson.
+
+This library is free software; you can redistribute it and/or modify it under the terms of the Artistic License 2.0.
+
+=cut

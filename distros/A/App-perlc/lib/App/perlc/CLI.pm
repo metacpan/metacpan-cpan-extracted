@@ -20,6 +20,9 @@ use App::perlc::Util qw(
 # True for .perlcrc defaults: only savable options; command line overrides them
 has is_savable => ();
 
+# True from the first pass of new_from_argv: only first_pass options can be read
+has is_first_pass => ();
+
 # perlc config's action: add, delete or list, as given, validated by
 # App::perlc::Perlcrc.  Undef when running the compile check
 has config_action => ();
@@ -29,14 +32,23 @@ has config_action => ();
 has custom_option => ();
 
 # Custom options given, in the order given, as Getopt::Long read them: each
-# { name => 'db', value => 'reporting' }, value 1 for one taking none.  Only
-# from the strict parse of new_from_argv
-has given_custom_options => ( default => sub { [] } );
+# { name => 'db', value => 'reporting' }, value 1 for one taking none.  Dies
+# when read from the first pass of new_from_argv, which doesn't know them
+has given_custom_options => (
+    default => sub {
+        my $self = shift;
+
+        confess 'given_custom_options is not known until the second pass' if $self->is_first_pass;
+
+        return [];
+    },
+);
 
 has description => (
     is_option     => 1,
     type          => 'string',
     config_only   => 1,
+    first_pass    => 1,                                         # To check a new custom option, which needs one
     value_name    => '<text>',
     documentation => 'The description of the custom option.',
 );
@@ -107,6 +119,7 @@ has lib_dir => (
     is_option     => 1,
     type          => 'string',
     global        => 1,
+    first_pass    => 1,                                    # To find the lib dir, and so the .perlcrc
     cmd_flag      => 'lib',
     value_name    => '<directory>',
     documentation => 'Found from the cwd if not given.',
@@ -190,6 +203,7 @@ has help => (
     is_option          => 1,
     type               => 'flag',
     global             => 1,
+    first_pass         => 1,                                      # To print, even beside another option's mistake
     cmd_aliases        => [qw(?)],
     hidden_cmd_aliases => [qw(h usage)],
     documentation      => 'Print this summary of the options.',
@@ -197,11 +211,11 @@ has help => (
 
 # Parse of command line argv.  First, perlc config's words, before the options.
 #
-# Without perlcrc, lenient: built-in options only, the rest passed over, enough
-# to find the lib dir and print --help, even beside invalid options.  With the
-# lib dir's perlcrc, strict: its custom options too, unless perlc config, and
-# anything else a usage error.  Same spec both times, so both read argv alike:
-# --description --help gives a description.
+# First pass, without perlcrc, lenient: only first_pass options, enough to find
+# the lib dir and print --help, the rest passed over, mistakes and all.  Second
+# pass, with the lib dir's perlcrc, strict: every option, its custom options too,
+# unless perlc config, and anything else a usage error.  Same spec both times, so
+# both read argv alike: --description --help gives a description.
 sub new_from_argv {
     my ( $class, %args ) = @_;
 
@@ -210,46 +224,34 @@ sub new_from_argv {
 
     confess "Unrecognized parameters: @{[ keys %args ]}" if keys %args;
 
+    my $is_first_pass = !$perlcrc;
+
     my @argv = @$argv;
 
-    my %config_words = $class->_take_config_words( \@argv );
-
-    my %parsed;
-    my @given_custom_options;
-    my @getopt_errors;
-
-    my $is_parsed = do {
-        # String options as lists: keeps every value, so one given twice is caught below
-        my @getopt_specs = map { $_->getopt_spec( string_as_list => 1 ) } $class->meta->getopt_options;
-
-        if ( $perlcrc && !%config_words ) {
-            my $add_given_custom_option_sub = sub {
-                my ( $name, $value ) = @_;
-
-                # Name passed as an object that stringifies to it
-                push @given_custom_options, { name => "$name", value => $value };
-            };
-
-            push @getopt_specs, map { $_->getopt_spec => $add_given_custom_option_sub } $perlcrc->custom_options->sorted;
-        }
-
-        # Global configuration: default clears the last parse's pass_through
-        my @getopt_config = qw(default bundling no_ignore_case);
-        push @getopt_config, 'pass_through' if !$perlcrc;
-
-        # Getopt::Long reports errors only by warning
-        local $SIG{__WARN__} = sub { push @getopt_errors, @_ };
-
-        Getopt::Long::Configure(@getopt_config);
-        Getopt::Long::GetOptionsFromArray( \@argv, \%parsed, @getopt_specs );
-    };
+    my @getopt_errors = $class->_parse_argv(
+        argv                        => \@argv,                      # Edited in place: leaves what isn't parsed
+        perlcrc                     => $perlcrc,
+        return_config_words         => \my %config_words,
+        return_parsed               => \my %parsed,
+        return_given_custom_options => \my @given_custom_options,
+    );
 
     pod2usage( -verbose => 2, -exitval => 0 ) if $parsed{man};
 
-    if ($perlcrc) {
-        if ( !$is_parsed ) {
-            chomp( my $getopt_error = join '', @getopt_errors );
-            App::perlc::UsageError->throw($getopt_error);
+    if ($is_first_pass) {
+
+        # pass_through leaves an option missing its value in @argv: --lib=, or --lib last
+        for my $cli_field ( grep { $_->is_first_pass && !$_->is_flag } $class->meta->getopt_options ) {
+            my %is_missing_value = map { ( "--$_" => 1, "--$_=" => 1 ) } $cli_field->cmd_flags;
+
+            if ( any { $is_missing_value{$_} } @argv ) {
+                App::perlc::UsageError->throw("Option @{[ $cli_field->option_name ]} requires an argument");
+            }
+        }
+
+    } else {
+        if (@getopt_errors) {
+            App::perlc::UsageError->throw( join "\n", @getopt_errors );
         }
 
         if ( any { $_ eq 'config' } @argv ) {
@@ -261,20 +263,27 @@ sub new_from_argv {
         }
     }
 
-    # A string option holds one value.  Getopt::Long lets the last of several win; we
-    # don't, or --lib a --lib b checks b without a word.
-    # First pass, lenient: the last wins.  Second pass, strict: a usage error
-    for my $cli_field ( grep { $_->is_string } $class->meta->getopt_options ) {
+    for my $cli_field ( $class->meta->getopt_options ) {
         my $option_name = $cli_field->option_name;
-        my $values      = $parsed{$option_name};
 
-        next if !$values;
+        next if !exists $parsed{$option_name};
 
-        if ( $perlcrc && @$values > 1 ) {
-            App::perlc::UsageError->throw("--$option_name given more than once");
+        if ( $is_first_pass && !$cli_field->is_first_pass ) {
+            delete $parsed{$option_name};
+            next;
         }
 
-        $parsed{$option_name} = $values->[-1];
+        # Holds one value.  Getopt::Long lets the last of several win; we don't, or
+        # --script-id a --script-id b uses b without a word
+        if ( $cli_field->is_string ) {
+            my @values = @{ $parsed{$option_name} };
+
+            if ( @values > 1 ) {
+                App::perlc::UsageError->throw("--$option_name given more than once");
+            }
+
+            $parsed{$option_name} = $values[0];
+        }
     }
 
     my %builtin_options = do {
@@ -283,9 +292,77 @@ sub new_from_argv {
         map { $field_name_for_option_name{$_} => $parsed{$_} } keys %parsed;
     };
 
-    my $cli = $class->new( %config_words, %builtin_options, given_custom_options => \@given_custom_options );
+    my %pass_fields = $is_first_pass ? ( is_first_pass => 1 ) : ( given_custom_options => \@given_custom_options );
+
+    my $cli = $class->new( %config_words, %builtin_options, %pass_fields );
 
     return $cli;
+}
+
+# All the parsing of @$argv, editing it in place to leave what isn't parsed.  Fills
+# in each return_ reference; returns Getopt::Long's errors, a line each, if any.
+# Validates nothing.  Without perlcrc, the first pass: leaves unknown options too
+sub _parse_argv {
+    my ( $class, %args ) = @_;
+
+    my $argv                             = delete $args{argv} or confess 'argv is required';
+    my $perlcrc                          = delete $args{perlcrc};
+    my $return_config_words_href         = delete $args{return_config_words} or confess 'return_config_words is required';
+    my $return_parsed_href               = delete $args{return_parsed}       or confess 'return_parsed is required';
+    my $return_given_custom_options_aref = delete $args{return_given_custom_options}
+        or confess 'return_given_custom_options is required';
+
+    confess "Unrecognized parameters: @{[ keys %args ]}" if keys %args;
+
+    my $is_first_pass = !$perlcrc;
+
+    # Before the options
+    %$return_config_words_href = my %config_words = $class->_take_config_words($argv);
+
+    # String options as lists: keeps every value, so new_from_argv catches one given twice
+    my @getopt_specs = map { $_->getopt_spec( string_as_list => 1 ) } $class->meta->getopt_options;
+
+    if ( !$is_first_pass && !%config_words ) {
+        my $add_given_custom_option_sub = sub {
+            my ( $name, $value ) = @_;
+
+            # Name passed as an object that stringifies to it
+            push @$return_given_custom_options_aref, { name => "$name", value => $value };
+        };
+
+        push @getopt_specs, map { $_->getopt_spec => $add_given_custom_option_sub } $perlcrc->custom_options->sorted;
+    }
+
+    # Global configuration: default clears the last parse's pass_through
+    my @getopt_config = qw(default bundling no_ignore_case);
+    push @getopt_config, 'pass_through' if $is_first_pass;
+
+    my @getopt_errors;
+
+    my $is_parsed = do {
+        # Getopt::Long reports errors only by warning
+        local $SIG{__WARN__} = sub { push @getopt_errors, @_ };
+
+        Getopt::Long::Configure(@getopt_config);
+        Getopt::Long::GetOptionsFromArray( $argv, $return_parsed_href, @getopt_specs );
+    };
+
+    if ($is_parsed) {
+        @getopt_errors = ();    # Any were only warnings
+    }
+
+    chomp @getopt_errors;
+
+    return @getopt_errors;
+}
+
+# True if @$argv is for perlc config, even when the options in it are invalid
+sub is_config_argv {
+    my ( $class, $argv ) = @_;
+
+    my $is_config_argv = @$argv && $argv->[0] eq 'config';
+
+    return $is_config_argv;
 }
 
 # perlc config's words, taken off the front of @$argv: config_action (list when
@@ -298,7 +375,7 @@ sub _take_config_words {
 
     my %config_words;
 
-    if ( @$argv && $argv->[0] eq 'config' ) {
+    if ( $class->is_config_argv($argv) ) {
         shift @$argv;
 
         $config_words{config_action} = 'list';
@@ -318,9 +395,16 @@ sub _take_config_words {
     return %config_words;
 }
 
-# Dies when is_savable and given an option that can't be saved
+# Dies when given an option a value its type can't have, or when is_savable and
+# given one that can't be saved
 sub new {
     my ( $class, %args ) = @_;
+
+    for my $cli_field ( grep { exists $args{ $_->name } } $class->meta->getopt_options ) {
+        if ( my $error = $cli_field->value_error( $args{ $cli_field->name } ) ) {
+            App::perlc::UsageError->throw("The --@{[ $cli_field->option_name ]} $error");
+        }
+    }
 
     my $self = $class->SUPER::new(%args);
 
@@ -541,8 +625,8 @@ sub FROM_HASH {
         my $cli_field = $cli_field_for_name{$name}
             or App::perlc::UsageError->throw("$path has $field $name, which cannot be saved");
 
-        if ( !$cli_field->is_valid_value( $hash->{$name} ) ) {
-            App::perlc::UsageError->throw("$path has an invalid value for $field $name");
+        if ( my $error = $cli_field->value_error( $hash->{$name} ) ) {
+            App::perlc::UsageError->throw("$path has $field $name, which $error");
         }
     }
 

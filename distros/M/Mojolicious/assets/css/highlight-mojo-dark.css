@@ -1,0 +1,56 @@
+.hljs {
+  display: block;
+  overflow-x: auto;
+}
+
+.hljs-keyword,
+.hljs-selector-tag,
+.hljs-literal,
+.hljs-section,
+.hljs-link {
+  color:var(--hl-keyword, #fcf0a4);
+}
+
+.hljs,
+.hljs-subst {
+  color:var(--hl-text, #b4bfd1);
+}
+
+.hljs-string,
+.hljs-title,
+.hljs-name,
+.hljs-type,
+.hljs-attribute,
+.hljs-symbol,
+.hljs-bullet,
+.hljs-built_in,
+.hljs-addition,
+.hljs-variable,
+.hljs-template-tag,
+.hljs-template-variable {
+  color: var(--hl-string, #9daa7e);
+}
+
+.hljs-comment,
+.hljs-quote,
+.hljs-deletion,
+.hljs-meta {
+  color:var(--hl-comment, #959ca8);
+}
+
+.hljs-keyword,
+.hljs-selector-tag,
+.hljs-literal,
+.hljs-title,
+.hljs-section,
+.hljs-doctag,
+.hljs-type,
+.hljs-name,
+.hljs-strong {
+  font-weight: bold;
+  color:var(--hl-keyword, #d5b57c);
+}
+
+.hljs-emphasis {
+  font-style: italic;
+}

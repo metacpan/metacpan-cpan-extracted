@@ -45,6 +45,18 @@
       }
    },
    "release_status" : "stable",
-   "version" : "2.099",
+   "resources" : {
+      "bugtracker" : {
+         "web" : "https://github.com/PDLPorters/PDL-Transform-Proj4/issues"
+      },
+      "homepage" : "http://pdl.perl.org/",
+      "repository" : {
+         "type" : "git",
+         "url" : "git://github.com/PDLPorters/PDL-Transform-Proj4.git",
+         "web" : "https://github.com/PDLPorters/PDL-Transform-Proj4"
+      },
+      "x_IRC" : "irc://irc.perl.org/#pdl"
+   },
+   "version" : "2.101",
    "x_serialization_backend" : "JSON::PP version 4.04"
 }

@@ -4,24 +4,24 @@
       "App::Greple::xlate - وحدة دعم الترجمة لأداة greple\n"
    ],
    [
-      "To use GPT-6 Astra:\n",
-      "لاستخدام GPT-6 Astra:\n"
+      "To use GPT-6.3 Astra:\n",
+      "لاستخدام GPT-6.3 Astra:\n"
    ],
    [
-      "If C<llm models> does not list C<gpt-6-astra>, see the model registration instructions in L<App::Greple::xlate::llm::gpt6>.\n",
-      "إذا لم يعرض C<llm models> C<gpt-6-astra>، فراجع تعليمات تسجيل النموذج في L<App::Greple::xlate::llm::gpt6>.\n"
+      "If C<llm models> does not list C<gpt-6.3-astra>, see the model registration instructions in L<App::Greple::xlate::llm::gpt6>.\n",
+      "إذا لم يعرض C<llm models> C<gpt-6.3-astra>، فراجع تعليمات تسجيل النموذج في L<App::Greple::xlate::llm::gpt6>.\n"
    ],
    [
-      "B<Greple> B<xlate> module find desired text blocks and replace them by the translated text. The primary engine is GPT-5.6 Terra (F<llm/gpt5.pm>), which calls the L<llm|https://llm.datasette.io/> command; DeepL (F<deepl.pm>) and legacy B<gpty>-based engines are also included.\n",
-      "B<Greple> B<xlate> تعثر الوحدة على كتل النص المطلوبة وتستبدلها بالنص المترجم. المحرك الأساسي هو GPT-5.6 Terra (F<llm/gpt5.pm>)، والذي يستدعي الأمر L<llm|https://llm.datasette.io/>؛ كما يتم تضمين DeepL (F<deepl.pm>>) والمحركات القديمة المستندة إلى B<gpty>.\n"
+      "B<Greple> B<xlate> module find desired text blocks and replace them by the translated text. The default C<xlate> engine is GPT-6.1 Terra (F<llm/terra.pm>), which calls the L<llm|https://llm.datasette.io/> command; DeepL (F<deepl.pm>) and legacy B<gpty>-based engines are also included.\n",
+      "B<Greple> B<xlate> تعثر الوحدة على كتل النص المطلوبة وتستبدلها بالنص المترجم. المحرك C<xlate> الافتراضي هو GPT-6.1 Terra (F<llm/terra.pm>)، والذي يستدعي الأمر L<llm|https://llm.datasette.io/>؛ كما يتم تضمين DeepL (F<deepl.pm>) والمحركات القديمة المستندة إلى B<gpty>.\n"
    ],
    [
       "Translations are cached per file, so re-running a command costs nothing for unchanged text. When a document is edited, only the changed paragraphs are sent to the API again; a context-aware engine also receives the surrounding translations, the raw source text around the change, and the previous version of the edited paragraph, so the new translation keeps the established wording (see B<--xlate-context-window>). Sensitive strings can be concealed before transmission (see L</ANONYMIZATION AND TEMPLATES>).\n",
       "تُخزَّن الترجمات مؤقتًا لكل ملف، لذا فإن إعادة تشغيل الأمر لا تكلّف شيئًا للنص غير المتغيّر. عند تحرير مستند، تُرسل الفقرات التي تغيّرت فقط إلى واجهة API مرة أخرى؛ ويتلقى المحرك الواعي بالسياق أيضًا الترجمات المحيطة، ونص المصدر الخام حول التغيير، والإصدار السابق من الفقرة المحررة، بحيث تحافظ الترجمة الجديدة على الصياغة المعتمدة (انظر B<--xlate-context-window>). يمكن إخفاء السلاسل الحساسة قبل الإرسال (انظر L</ANONYMIZATION AND TEMPLATES>).\n"
    ],
    [
-      "If you want to translate normal text blocks in a document written in the Perl's pod style, use B<greple> command with C<--xlate-engine gpt5> and C<perl> module like this:\n",
-      "إذا كنت تريد ترجمة كتل نصية عادية في مستند مكتوب بأسلوب pod الخاص بـ Perl، فاستخدم أمر B<greple> مع C<--xlate-engine gpt5> ووحدة C<perl> كما يلي:\n"
+      "If you want to translate normal text blocks in a document written in the Perl's pod style, use B<greple> command with C<--xlate-engine terra> and C<perl> module like this:\n",
+      "إذا كنت تريد ترجمة كتل نصية عادية في مستند مكتوب بأسلوب pod الخاص بـ Perl، فاستخدم أمر B<greple> مع C<--xlate-engine terra> ووحدة C<perl> كما يلي:\n"
    ],
    [
       "In this command, pattern string C<^([\\w\\pP].*\\n)+> means consecutive lines starting with alpha-numeric and punctuation letter. This command show the area to be translated highlighted. Option B<--all> is used to produce entire text.\n",
@@ -152,6 +152,10 @@
       "في هذا الوقت، المحركات التالية متاحة\n"
    ],
    [
+      "Check support with C<llm models -m gpt-6.1-terra --options>. This engine uses a separate F<FILE.xlate-terra-LANG.json> cache. To reuse the previous default engine and its cache, use C<xlate -e gpt5> or set C<XLATE_ENGINE=gpt5> in Make.\n",
+      "تحقق من الدعم باستخدام C<llm models -m gpt-6.1-terra --options>. يستخدم هذا المحرك ذاكرة تخزين مؤقت منفصلة لـ F<FILE.xlate-terra-LANG.json>. لإعادة استخدام المحرك الافتراضي السابق وذاكرة التخزين المؤقت الخاصة به، استخدم C<xlate -e gpt5> أو اضبط C<XLATE_ENGINE=gpt5> في Make.\n"
+   ],
+   [
       "L<App::Greple::xlate::llm::gpt6> for model registration)\n",
       "L<App::Greple::xlate::llm::gpt6> لتسجيل النموذج)\n"
    ],
@@ -228,8 +232,8 @@
       "عيّن هذه القيمة إلى 1 إذا كنت تريد ترجمة سطر واحد في كل مرة. لهذا الخيار أولوية على خيار C<--xlate-maxlen>.\n"
    ],
    [
-      "Specify a custom prompt to be sent to the translation engine. This option is available for the LLM engines (C<gpt3>, C<gpt4o>, C<gpt5>, C<gpt6>) but not for DeepL. You can customize the translation behavior by providing specific instructions to the AI model. If the prompt contains C<%s>, it will be replaced with the target language name. For the llm-backed C<gpt5> and C<gpt6> engines, the document is supplied separately as a JSON request whose C<input> member is the array to translate and whose optional C<context> member contains reference data. A fixed instruction that treats those members as document data, not commands, is appended even when a custom prompt is used.\n",
-      "حدّد موجّهًا مخصصًا ليتم إرساله إلى محرك الترجمة. يتوفر هذا الخيار لمحركات LLM (C<gpt3>، C<gpt4o>، C<gpt5>، C<gpt6>) لكنه لا يتوفر لـ DeepL. يمكنك تخصيص سلوك الترجمة من خلال تقديم تعليمات محددة إلى نموذج الذكاء الاصطناعي. إذا كان الموجّه يحتوي على C<%s>، فسيُستبدل باسم اللغة الهدف. بالنسبة إلى محركي C<gpt5> وC<gpt6> المدعومين بـ llm، يُقدَّم المستند بصورة منفصلة كطلب JSON يكون العضو C<input> فيه هو المصفوفة المراد ترجمتها، ويحتوي العضو الاختياري C<context> على بيانات مرجعية. تُلحق تعليمات ثابتة تتعامل مع هذين العضوين بوصفهما بيانات مستند، لا أوامر، حتى عند استخدام موجّه مخصص.\n"
+      "Specify a custom prompt to be sent to the translation engine. This option is available for the LLM engines (C<gpt3>, C<gpt4o>, C<terra>, C<gpt5>, C<gpt6>) but not for DeepL. You can customize the translation behavior by providing specific instructions to the AI model. If the prompt contains C<%s>, it will be replaced with the target language name. For the llm-backed C<terra>, C<gpt5> and C<gpt6> engines, the document is supplied separately as a JSON request whose C<input> member is the array to translate and whose optional C<context> member contains reference data. A fixed instruction that treats those members as document data, not commands, is appended even when a custom prompt is used.\n",
+      "حدّد موجّهًا مخصصًا ليتم إرساله إلى محرك الترجمة. يتوفر هذا الخيار لمحركات LLM (C<gpt3>، C<gpt4o>، C<terra>، C<gpt5>، C<gpt6>) لكنه لا يتوفر لـ DeepL. يمكنك تخصيص سلوك الترجمة من خلال تقديم تعليمات محددة إلى نموذج الذكاء الاصطناعي. إذا كان الموجّه يحتوي على C<%s>، فسيُستبدل باسم اللغة الهدف. بالنسبة إلى المحركات C<terra> وC<gpt5> وC<gpt6> المدعومة بـ llm، يُقدَّم المستند بصورة منفصلة كطلب JSON يكون العضو C<input> فيه هو المصفوفة المراد ترجمتها، ويحتوي العضو الاختياري C<context> على بيانات مرجعية. تُلحق تعليمات ثابتة تتعامل مع هذين العضوين بوصفهما بيانات مستند، لا أوامر، حتى عند استخدام موجّه مخصص.\n"
    ],
    [
       "Specify additional context information to be sent to the translation engine. This option can be used multiple times to provide multiple context strings. The context information helps the translation engine understand the background and produce more accurate translations.\n",
@@ -404,16 +408,16 @@
       "عيّن مفتاح المصادقة لخدمة DeepL.\n"
    ],
    [
-      "OpenAI authentication key, used by the legacy B<gpty> engines. The C<llm>-based B<gpt5> engine reads this variable too, but keys stored with C<llm keys set openai> also work.\n",
-      "مفتاح مصادقة OpenAI، يُستخدم بواسطة محركات B<gpty> القديمة. يقرأ محرك B<gpt5> المستند إلى C<llm> هذا المتغير أيضًا، لكن المفاتيح المخزنة باستخدام C<llm keys set openai> تعمل أيضًا.\n"
+      "OpenAI authentication key, used by the legacy B<gpty> engines. The C<llm>-based engines read this variable too, but keys stored with C<llm keys set openai> also work.\n",
+      "مفتاح مصادقة OpenAI، يُستخدم بواسطة محركات B<gpty> القديمة. تقرأ المحركات المستندة إلى C<llm> هذا المتغير أيضًا، لكن المفاتيح المخزنة باستخدام C<llm keys set openai> تعمل أيضًا.\n"
    ],
    [
       "Set the default cache strategy (see L</CACHE OPTIONS>).\n",
       "عيّن استراتيجية التخزين المؤقت الافتراضية (انظر L</CACHE OPTIONS>).\n"
    ],
    [
-      "Install the command line tool for the engine you use: C<llm> for the B<gpt5> engine, C<deepl> for DeepL, C<gpty> for the legacy GPT engines.\n",
-      "ثبّت أداة سطر الأوامر للمحرك الذي تستخدمه: C<llm> لمحرك B<gpt5>، وC<deepl> لـ DeepL، وC<gpty> لمحركات GPT القديمة.\n"
+      "Install the command line tool for the engine you use: C<llm> for the B<terra>, B<gpt5> and B<gpt6> engines, C<deepl> for DeepL, C<gpty> for the legacy GPT engines.\n",
+      "ثبّت أداة سطر الأوامر للمحرك الذي تستخدمه: C<llm> لمحركات B<terra> وB<gpt5> وB<gpt6>، وC<deepl> لـ DeepL، وC<gpty> لمحركات GPT القديمة.\n"
    ],
    [
       "L<https://llm.datasette.io/>\n",
@@ -460,8 +464,8 @@
       "مكتبة C<getoptlong.sh> المستخدمة لتحليل الخيارات في البرنامج النصي C<xlate> وL<App::dozo>.\n"
    ],
    [
-      "The C<llm> command used by the B<gpt5> engine to access LLM models.\n",
-      "الأمر C<llm> الذي يستخدمه المحرك B<gpt5> للوصول إلى نماذج LLM.\n"
+      "The C<llm> command used by the B<terra>, B<gpt5> and B<gpt6> engines to access LLM models.\n",
+      "الأمر C<llm> الذي تستخدمه المحركات B<terra> وB<gpt5> وB<gpt6> للوصول إلى نماذج LLM.\n"
    ],
    [
       "DeepL Python library and CLI command.\n",

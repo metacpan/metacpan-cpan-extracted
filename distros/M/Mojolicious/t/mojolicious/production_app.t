@@ -117,10 +117,7 @@ subtest 'Foo::bar in production mode (missing action)' => sub {
 };
 
 subtest 'Path traversal in production mode' => sub {
-  $t->get_ok('/../../mojolicious/secret.txt')
-    ->status_is(404)
-    ->header_is(Server => 'Mojolicious (Perl)')
-    ->content_like(qr/Page Not Found/);
+  $t->get_ok('/../../mojolicious/secret.txt')->status_is(400)->header_is(Server => 'Mojolicious (Perl)');
 };
 
 subtest 'Path traversal in production mode (triple dot)' => sub {
@@ -142,6 +139,14 @@ subtest 'Path traversal in production mode (escaped backslashes)' => sub {
     ->status_is(404)
     ->header_is(Server => 'Mojolicious (Perl)')
     ->content_like(qr/Page Not Found/);
+};
+
+subtest 'Path traversal in production mode (escaped slashes)' => sub {
+  $t->get_ok('/assets%2F..%2F..%2Fsecret.txt')->status_is(400)->header_is(Server => 'Mojolicious (Perl)');
+};
+
+subtest 'Path traversal in production mode (mixed slashes)' => sub {
+  $t->get_ok('/assets/..%2F..%2Fsecret.txt')->status_is(400)->header_is(Server => 'Mojolicious (Perl)');
 };
 
 subtest 'Backslashes in query or fragment parts in production mode' => sub {
@@ -174,6 +179,15 @@ subtest 'MojoliciousTest::Baz::index (controller class precedence)' => sub {
     ->status_is(200)
     ->header_is(Server => 'Mojolicious (Perl)')
     ->content_is('Production namespace has low precedence!');
+};
+
+subtest 'Insecure default secret' => sub {
+  local $ENV{MOJO_LOG_LEVEL};
+  my $app  = Mojolicious->new;
+  my $logs = $app->log->capture;
+  is $app->log->level,   'info',        'right level';
+  is $app->secrets->[0], $app->moniker, 'secret defaults to moniker';
+  like $logs, qr/\[warn\] Your secret passphrase needs to be changed/, 'right message';
 };
 
 done_testing();

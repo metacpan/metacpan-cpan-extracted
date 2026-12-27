@@ -5,7 +5,7 @@ use warnings;
 
 use App::perlc::RelativeFile;
 use App::perlc::Util qw(
-    lazy_confess
+    lazy_longmess
     perl_file_to_pkg
 );
 
@@ -116,7 +116,8 @@ sub runtime_hooks {
 # generated script checks a package outside it, or before it checks any, such as
 # during --setup-do: other code uses it, the stack says which.  Only the
 # package being checked decides, so code outside each isolated namespace must
-# be checked first, as on_build_sort does.
+# be checked first, as on_build_sort does.  Code requiring it may catch the
+# error, so on_runtime_postprocess_use dies with the first again.
 sub on_runtime_require {
     my ( $self, $file_being_checked, $required_file ) = @_;
 
@@ -133,15 +134,31 @@ sub on_runtime_require {
         my $isolated_use_message = "--isolated-namespace $isolated_namespace_name was used by other code, $when.\n"
             . "Only code in $isolated_namespace_name may use it.  Required @{[ $required_file->pkg ]}";
 
-        {
+        my $isolated_use_error = do {
             # Report at the require, not in the hook or Runtime calling it
             ## no critic (ProhibitPackageVars) Carp's documented way to skip frames
             local $Carp::Internal{ +__PACKAGE__ } = 1;
             local $Carp::Internal{'App::perlc::Runtime'} = 1;
             ## use critic
 
-            lazy_confess($isolated_use_message);
-        }
+            lazy_longmess($isolated_use_message);
+        };
+
+        $self->{first_isolated_use_error} ||= $isolated_use_error;
+
+        die $isolated_use_error;
+    }
+
+    return;
+}
+
+# Still running after on_runtime_require died: something caught its error, such
+# as an eval around the require
+sub on_runtime_postprocess_use {
+    my $self = shift;
+
+    if ( my $caught_error = $self->{first_isolated_use_error} ) {
+        die $caught_error;
     }
 
     return;

@@ -7,7 +7,7 @@ use warnings;
 
 use Test2::V0;
 
-plan 22;
+plan 24;
 
 use FindBin qw($Bin);
 use lib "$Bin/../lib", "$Bin/../../lib";
@@ -294,6 +294,54 @@ END_OF_PM
         '--env-override-json' => '{"PERLC_TEST_REPEATED":"first"}',
     );
     is( $result->{exit}, 0, 'the repeat wins' ) or diag $result->{stderr};
+};
+
+subtest '--env-override-json with non-ASCII values' => sub {
+    plan 2;
+
+    my $lib_dir = make_lib_dir(
+        {   'PrintsEnv.pm' => <<'END_OF_PM',
+package PrintsEnv;
+use strict;
+use warnings;
+BEGIN { print join( ' ', map { unpack 'H*', $_ } @ENV{qw(PERLC_TEST_ACCENT PERLC_TEST_EURO)} ), "\n" }
+1;
+END_OF_PM
+        }
+    );
+
+    # JSON escapes, the same once decoded, as Windows may change other characters in arguments
+    my $result
+        = run_perlc( '--lib', $lib_dir, '--env-override-json' => '{"PERLC_TEST_ACCENT":"Zo\u00eb","PERLC_TEST_EURO":"\u20ac"}', );
+
+    is( $result->{stdout}, "5a6fc3ab e282ac\n", 'sets them as UTF-8, as a shell does' );
+    unlike( $result->{stderr}, qr/Wide character/, 'without a warning' );
+};
+
+subtest '--env-override-json with non-ASCII keys' => sub {
+    plan 2;
+
+    my $lib_dir = make_lib_dir(
+        {   'PrintsEnv.pm' => <<'END_OF_PM',
+package PrintsEnv;
+use strict;
+use warnings;
+my @names;
+BEGIN { @names = ( "PERLC_TEST_\xc3\x8b", "PERLC_TEST_\xe2\x82\xac", "PERLC_TEST_DELETED_\xc3\x8b" ) }
+BEGIN { print join( ' ', map { exists $ENV{$_} ? $ENV{$_} : 'missing' } @names ), "\n" }
+1;
+END_OF_PM
+        }
+    );
+
+    local $ENV{ 'PERLC_TEST_DELETED_' . pack 'H*', 'c38b' } = 'inherited';
+
+    # JSON escapes, as for the values above.  Uppercase, as Windows makes every name.
+    my $result = run_perlc( '--lib', $lib_dir,
+        '--env-override-json' => '{"PERLC_TEST_\u00cb":"accent","PERLC_TEST_\u20ac":"euro","PERLC_TEST_DELETED_\u00cb":null}', );
+
+    is( $result->{stdout}, "accent euro missing\n", 'sets and deletes the variables with UTF-8 names, as a shell does' );
+    unlike( $result->{stderr}, qr/Wide character/, 'without a warning' );
 };
 
 subtest "the checked process loads none of perlc's dependencies" => sub {

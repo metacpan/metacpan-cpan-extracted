@@ -19,11 +19,11 @@ HTML::D3 - A simple Perl module for generating charts using D3.js.
 
 =head1 VERSION
 
-Version 0.34
+Version 0.35
 
 =cut
 
-our $VERSION = '0.34';
+our $VERSION = '0.35';
 
 # A Content-Security-Policy nonce: base64 or base64url, so it cannot end the
 # attribute it is written into.
@@ -275,6 +275,33 @@ C<categorical_schemes()>, rather than quietly returning the default scheme's
 colours, so that a misspelt scheme is found where it is asked for.
 The arrayref returned is a copy: pushing onto it does not change the palette.
 
+=head3 API SPECIFICATION
+
+=head4 Input
+
+    {
+        scheme => {
+            type     => 'string',
+            memberof => [ 'category10', 'paired', 'set2', 'set3', 'tableau10' ],
+        },
+    }
+
+=head4 Output
+
+    { type => 'arrayref' }
+
+=cut
+
+sub palette
+{
+	my $self = shift;
+	my $params = Params::Validate::Strict::validate_strict({
+		args   => Params::Get::get_params('scheme', \@_) // {},
+		schema => { scheme => { type => 'string' } },
+	});
+	return [ @{_categorical_scheme($params->{scheme})->{colours}} ];
+}
+
 =head2 colour_at
 
     my $fill = HTML::D3->colour_at('tableau10', $index);
@@ -290,17 +317,23 @@ The British spelling matches the C<colour_by_series> option.
 Dies with C<Unknown scheme: E<lt>nameE<gt>> for an unknown scheme, and with
 C<Colour index must be a non-negative integer> for an index that is not one.
 
-=cut
+=head3 API SPECIFICATION
 
-sub palette
-{
-	my $self = shift;
-	my $params = Params::Validate::Strict::validate_strict({
-		args   => Params::Get::get_params('scheme', \@_) // {},
-		schema => { scheme => { type => 'string' } },
-	});
-	return [ @{_categorical_scheme($params->{scheme})->{colours}} ];
-}
+=head4 Input
+
+    {
+        scheme => {
+            type     => 'string',
+            memberof => [ 'category10', 'paired', 'set2', 'set3', 'tableau10' ],
+        },
+        index => { type => 'integer', min => 0 },
+    }
+
+=head4 Output
+
+    { type => 'string' }
+
+=cut
 
 sub colour_at
 {
@@ -2577,6 +2610,8 @@ None.  The method is read-only.
 
 =head3 API SPECIFICATION
 
+=head4 Input
+
     {
         data => { type => 'arrayref' },
         opts => {
@@ -2588,6 +2623,12 @@ None.  The method is read-only.
             },
         },
     }
+
+    Each element of C<$data> is C<[ Str, Num ]>, or C<[ Str, Num, HashRef ]>.
+
+=head4 Output
+
+    { type => 'hashref' }   # svg_id and html, both strings
 
 =cut
 
@@ -3810,6 +3851,20 @@ scheme (for example C<'category10'>, C<'set2'>, C<'set3'>, C<'paired'>).
 C<categorical_schemes()> lists the names, and C<palette()> hands a Perl caller
 the colours of one.
 
+=item * C<x_domain> (arrayref of labels, optional) - the X axis, in this order.
+Labels the data has and this list does not name follow it, in the order
+C<x_order> gives them.  Every line's points are drawn in axis order.  For a
+caller whose labels do not sort themselves, such as month names written
+C<Jan>, C<Feb>; a name this list has and no series does is an empty place on
+the axis.
+
+=item * C<colours> (arrayref of CSS colours, optional) - the colour of each
+series, in the order the series are given (C<< ['#1f6fd0', '#e6b800'] >>: the
+first series blue, the second yellow).  A series past the end of the list takes
+the colour at its place counted round again.  A value that is not a CSS colour
+(C<#rrggbb>, a name, C<rgb(...)>) is left out of the list.  It wins over
+C<scheme>.  An empty list, or one holding no colour, leaves the scheme in force.
+
 =item * C<x_label> (string, default C<''>) - Label shown below the X axis.
 
 =item * C<y_label> (string, default C<''>) - Label shown beside the Y axis.
@@ -3860,7 +3915,25 @@ C<auto>, C<data> or C<sort>.
 =head4 Input
 
     {
-        data => { type => 'arrayref' },
+        series_data => {
+            type   => 'arrayref',
+            schema => {
+                type   => 'hashref',
+                schema => {
+                    name => { type => 'string' },
+                    data => {
+                        type   => 'arrayref',
+                        schema => {
+                            type   => 'hashref',
+                            schema => {
+                                label => { type => 'string' },
+                                value => { type => 'number' },
+                            },
+                        },
+                    },
+                },
+            },
+        },
         opts => {
             type     => 'hashref',
             optional => 1,
@@ -3929,6 +4002,19 @@ sub render_multi_series_line_chart_snippet
 	} else {
 		$sorted = 0;
 	}
+
+	# x_domain => [...] names the axis outright: those labels first, in that
+	# order, then any label the data has that it does not name, in the order
+	# the rest of this sub chose.  A caller that writes its own label for a
+	# month ("Jan") cannot have the labels sort themselves as dates, so it says
+	# the order.
+	if (ref($opts->{x_domain}) eq 'ARRAY') {
+		my %named;
+		my @domain = grep { defined && !$named{$_}++ } map { defined($_) ? "$_" : undef } @{ $opts->{x_domain} };
+		push @domain, grep { !$named{$_}++ } @labels;
+		@labels = @domain;
+		$sorted = 1;
+	}
 	my %position;
 	@position{@labels} = (0 .. $#labels);
 	# Copies: the caller's series are not reordered.  Unsorted, each line keeps
@@ -3948,7 +4034,11 @@ sub render_multi_series_line_chart_snippet
 	my $svg_id   = _chart_id($opts->{id})       // 'chart';
 	my $tip_id   = $svg_id . '_tip';
 
-	my $scheme_js = _scheme_js($scheme);
+	# colours => [...] names each series' colour, in series order, and wins over
+	# the scheme.  A value a CSS colour cannot hold is dropped, as bar_color's is.
+	my @own_colours = grep { defined } map { _css_colour($_) }
+		(ref($opts->{colours}) eq 'ARRAY' ? @{ $opts->{colours} } : ());
+	my $scheme_js = @own_colours ? _script_json(\@own_colours) : _scheme_js($scheme);
 
 	my $js_esc = \&_js_string;
 
@@ -4199,6 +4289,8 @@ A hash reference with C<svg_id> (string) and C<html> (Perl character string).
 
 =head3 API SPECIFICATION
 
+=head4 Input
+
     {
         data => { type => 'arrayref' },
         opts => {
@@ -4220,6 +4312,13 @@ A hash reference with C<svg_id> (string) and C<html> (Perl character string).
             },
         },
     }
+
+    Each element of C<$data> is C<[ Num, Num ]>; a third and a fourth element,
+    both hashrefs, are optional.
+
+=head4 Output
+
+    { type => 'hashref' }   # svg_id and html, both strings
 
 =cut
 
@@ -4551,8 +4650,10 @@ table rather than an SVG chart.
 
 =head3 API SPECIFICATION
 
+=head4 Input
+
     {
-        data => { type => 'arrayref' },
+        data => { type => 'arrayref', min => 1, schema => { type => 'arrayref' } },
         opts => {
             type     => 'hashref',
             optional => 1,
@@ -4563,6 +4664,12 @@ table rather than an SVG chart.
             },
         },
     }
+
+    The first row is the header; every row has the same number of cells.
+
+=head4 Output
+
+    { type => 'hashref' }   # table_id and html, both strings
 
 =cut
 
@@ -4755,7 +4862,17 @@ Returns C<{ svg_id =E<gt> 'stacked_bar', html =E<gt> Str }>.
 =head4 Input
 
     {
-        data => { type => 'arrayref' },
+        data => {
+            type   => 'arrayref',
+            schema => {
+                type   => 'hashref',
+                schema => {
+                    cat => { type => 'string' },
+                    seg => { type => 'string' },
+                    val => { type => 'number' },
+                },
+            },
+        },
         opts => {
             type     => 'hashref',
             optional => 1,
@@ -4772,6 +4889,9 @@ Returns C<{ svg_id =E<gt> 'stacked_bar', html =E<gt> Str }>.
             },
         },
     }
+
+    The row keys shown are the defaults of C<cat_col>, C<seg_col> and
+    C<val_col>.
 
 =head4 Output
 
@@ -5098,7 +5218,17 @@ Returns C<{ svg_id =E<gt> 'combo_chart', html =E<gt> Str }>.
 =head4 Input
 
     {
-        data => { type => 'arrayref' },
+        data => {
+            type   => 'arrayref',
+            schema => {
+                type   => 'hashref',
+                schema => {
+                    x        => { type => 'string' },
+                    bar_val  => { type => 'number' },
+                    line_val => { type => 'number' },
+                },
+            },
+        },
         opts => {
             type     => 'hashref',
             optional => 1,
@@ -5116,6 +5246,9 @@ Returns C<{ svg_id =E<gt> 'combo_chart', html =E<gt> Str }>.
             },
         },
     }
+
+    The row keys shown are the defaults of C<x_col>, C<bar_col> and
+    C<line_col>.
 
 =head4 Output
 
@@ -5398,7 +5531,16 @@ C<color_value> and C<color_scheme> is not one of the sequential schemes.
 =head4 Input
 
     {
-        data => { type => 'arrayref | hashref' },
+        data => {
+            type   => 'arrayref | hashref',
+            schema => {
+                type   => 'hashref',
+                schema => {
+                    path  => { type => 'string' },
+                    value => { type => 'number' },
+                },
+            },
+        },
         opts => {
             type     => 'hashref',
             optional => 1,
@@ -5413,6 +5555,10 @@ C<color_value> and C<color_scheme> is not one of the sequential schemes.
             },
         },
     }
+
+    The C<schema> is that of a flat-path row; a hashref is a nested tree.
+    A row or node may also have a C<color_value>, a number other than C<Inf>
+    or C<NaN>.
 
 =head4 Output
 
@@ -5747,7 +5893,7 @@ when a pre-binned entry has neither a C<label> nor a numeric C<lo>/C<hi> pair.
 =head4 Input
 
     {
-        data => { type => 'arrayref' },
+        data => { type => 'arrayref', schema => { type => 'number' } },
         opts => {
             type     => 'hashref',
             optional => 1,
@@ -5762,6 +5908,8 @@ when a pre-binned entry has neither a C<label> nor a numeric C<lo>/C<hi> pair.
             },
         },
     }
+
+    With C<binned> set, each element is a hashref as described above.
 
 =head4 Output
 
@@ -6493,6 +6641,9 @@ Nigel Horne <njh@nigelhorne.com>
     post L = the labels of every series, first-seen order, as strings
     post opts.x_order ≠ 'data' ∧ ∀ l ∈ L . numeric(l)
                                     ⇒ the X domain is L sorted numerically
+    post opts.colours holds a CSS colour
+                                    ⇒ series i is drawn in the (i mod n)th of those colours,
+                                      whatever opts.scheme is
     post opts.x_order = 'auto' ∧ ∀ l ∈ L . iso_date(l)
                                     ⇒ the X domain is L sorted as strings
     post opts.x_order = 'sort' ∧ ∃ l ∈ L . ¬numeric(l)

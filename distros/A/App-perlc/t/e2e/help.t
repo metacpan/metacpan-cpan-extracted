@@ -7,7 +7,7 @@ use warnings;
 
 use Test2::V0;
 
-plan 12;
+plan 13;
 
 use FindBin qw($Bin);
 use lib "$Bin/../lib", "$Bin/../../lib";
@@ -164,6 +164,15 @@ subtest 'wins over an invalid .perlcrc' => sub {
         'ending with why the custom options are not listed'
     );
     is( $result->{stderr}, '', 'without the usage error' );
+};
+
+subtest 'wins over an empty option value' => sub {
+    plan 2;
+
+    my $lib_dir = make_lib_dir( \%files );
+    my $result  = run_perlc( '--lib', $lib_dir, '--ignore', '', '--help' );
+    is( $result->{exit}, 0, 'exits 0' ) or diag $result->{stderr};
+    like( $result->{stdout}, qr/^\s+--testdb\s+Point to the test db\n/m, 'and lists the custom options' );
 };
 
 subtest 'wins over an error finding the lib directory' => sub {

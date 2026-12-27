@@ -4,24 +4,24 @@
       "App::Greple::xlate - greple 用の翻訳サポートモジュール\n"
    ],
    [
-      "To use GPT-6 Astra:\n",
-      "GPT-6 Astra を使用するには：\n"
+      "To use GPT-6.3 Astra:\n",
+      "GPT-6.3 Astra を使用するには：\n"
    ],
    [
-      "If C<llm models> does not list C<gpt-6-astra>, see the model registration instructions in L<App::Greple::xlate::llm::gpt6>.\n",
-      "もし  に  が記載されていないC<llm models>場合はC<gpt-6-astra>、モデル登録の手順については  を参照してくださいL<App::Greple::xlate::llm::gpt6>（\n"
+      "If C<llm models> does not list C<gpt-6.3-astra>, see the model registration instructions in L<App::Greple::xlate::llm::gpt6>.\n",
+      "に がC<llm models>リストされていない場合はC<gpt-6.3-astra>、のモデル登録手順を参照してくださいL<App::Greple::xlate::llm::gpt6>。\n"
    ],
    [
-      "B<Greple> B<xlate> module find desired text blocks and replace them by the translated text. The primary engine is GPT-5.6 Terra (F<llm/gpt5.pm>), which calls the L<llm|https://llm.datasette.io/> command; DeepL (F<deepl.pm>) and legacy B<gpty>-based engines are also included.\n",
-      "B<Greple> B<xlate> モジュールを使用して、対象のテキストブロックを検索し、翻訳文に置き換えてください。 メインのエンジンは GPT-5.6 Terra (F<llm/gpt5.pm>) で、L<llm|https://llm.datasette.io/> コマンドを呼び出します。DeepL (F<deepl.pm>) や、従来の B<gpty> ベースのエンジンも含まれています。\n"
+      "B<Greple> B<xlate> module find desired text blocks and replace them by the translated text. The default C<xlate> engine is GPT-6.1 Terra (F<llm/terra.pm>), which calls the L<llm|https://llm.datasette.io/> command; DeepL (F<deepl.pm>) and legacy B<gpty>-based engines are also included.\n",
+      "B<Greple>モジュールB<xlate>は目的のテキストブロックを検索し、翻訳されたテキストに置き換えます。デフォルトのエンジC<xlate>ンは GPT-6.1 Terra (F<llm/terra.pm>) で、これはコマンドL<llm|https://llm.datasette.io/>を呼び出します。DeepL (F<deepl.pm>) やレガシーな -B<gpty>ベースのエンジンも含まれています。\n"
    ],
    [
       "Translations are cached per file, so re-running a command costs nothing for unchanged text. When a document is edited, only the changed paragraphs are sent to the API again; a context-aware engine also receives the surrounding translations, the raw source text around the change, and the previous version of the edited paragraph, so the new translation keeps the established wording (see B<--xlate-context-window>). Sensitive strings can be concealed before transmission (see L</ANONYMIZATION AND TEMPLATES>).\n",
       "翻訳結果はファイルごとにキャッシュされるため、変更のないテキストに対してコマンドを再実行してもコストはかかりません。 ドキュメントが編集された場合、変更された段落のみが再度APIに送信されます。また、コンテキスト認識型エンジンには、周囲の翻訳、変更箇所の前後の原文、および編集された段落の以前のバージョンも送信されるため、新しい翻訳でも従来の表現が維持されます（B<--xlate-context-window>を参照）。 機密性の高い文字列は、送信前に非表示にすることができます（L</ANONYMIZATION AND TEMPLATES>を参照）。\n"
    ],
    [
-      "If you want to translate normal text blocks in a document written in the Perl's pod style, use B<greple> command with C<--xlate-engine gpt5> and C<perl> module like this:\n",
-      "Perlのpodスタイルで記述されたドキュメント内の通常のテキストブロックを翻訳したい場合は、B<greple>コマンドをC<--xlate-engine gpt5>およびC<perl>モジュールと組み合わせて、次のように使用します：\n"
+      "If you want to translate normal text blocks in a document written in the Perl's pod style, use B<greple> command with C<--xlate-engine terra> and C<perl> module like this:\n",
+      "Perlのpodスタイルで書かれたドキュメント内の通常のテキストブロックを翻訳したい場合は、次のように `B<greple>` コマンドと `C<--xlate-engine terra>` および `C<perl>` モジュールを使用してください：\n"
    ],
    [
       "In this command, pattern string C<^([\\w\\pP].*\\n)+> means consecutive lines starting with alpha-numeric and punctuation letter. This command show the area to be translated highlighted. Option B<--all> is used to produce entire text.\n",
@@ -152,6 +152,10 @@
       "現時点では、以下のエンジンが利用可能です。\n"
    ],
    [
+      "Check support with C<llm models -m gpt-6.1-terra --options>. This engine uses a separate F<FILE.xlate-terra-LANG.json> cache. To reuse the previous default engine and its cache, use C<xlate -e gpt5> or set C<XLATE_ENGINE=gpt5> in Make.\n",
+      "対応状況については `` で確認してくださいC<llm models -m gpt-6.1-terra --options>。このエンジンは独立した `F<FILE.xlate-terra-LANG.json>` キャッシュを使用します。以前のデフォルトエンジンとそのキャッシュを再利用するには、`` を使用するかC<xlate -e gpt5>、MakeC<XLATE_ENGINE=gpt5>で `` を設定してください。\n"
+   ],
+   [
       "L<App::Greple::xlate::llm::gpt6> for model registration)\n",
       "L<App::Greple::xlate::llm::gpt6>モデル登録について）\n"
    ],
@@ -228,8 +232,8 @@
       "一度に1行ずつ翻訳したい場合は、この値を1に設定する。このオプションはC<--xlate-maxlen>オプションより優先される。\n"
    ],
    [
-      "Specify a custom prompt to be sent to the translation engine. This option is available for the LLM engines (C<gpt3>, C<gpt4o>, C<gpt5>, C<gpt6>) but not for DeepL. You can customize the translation behavior by providing specific instructions to the AI model. If the prompt contains C<%s>, it will be replaced with the target language name. For the llm-backed C<gpt5> and C<gpt6> engines, the document is supplied separately as a JSON request whose C<input> member is the array to translate and whose optional C<context> member contains reference data. A fixed instruction that treats those members as document data, not commands, is appended even when a custom prompt is used.\n",
-      "翻訳エンジンに送信するカスタムプロンプトを指定してください。このオプションは LLM エンジン（C<gpt3>, C<gpt4o>, C<gpt5>, C<gpt6>）で利用可能ですが、DeepL では利用できません。AI モデルに具体的な指示を与えることで、翻訳の挙動をカスタマイズできます。プロンプトに が含まれている場合C<%s>、それは対象言語名に置き換えられます。 LLM ベースの  およびC<gpt5>  エンジンC<gpt6>では、ドキュメントは JSON リクエストとして別途提供されます。このリクエストの  メンバーC<input>は翻訳対象の配列であり、オプションの  メンバーC<context>には参照データが含まれます。カスタムプロンプトを使用する場合でも、これらのメンバーをコマンドではなくドキュメントデータとして扱う固定の指示が末尾に追加されます。\n"
+      "Specify a custom prompt to be sent to the translation engine. This option is available for the LLM engines (C<gpt3>, C<gpt4o>, C<terra>, C<gpt5>, C<gpt6>) but not for DeepL. You can customize the translation behavior by providing specific instructions to the AI model. If the prompt contains C<%s>, it will be replaced with the target language name. For the llm-backed C<terra>, C<gpt5> and C<gpt6> engines, the document is supplied separately as a JSON request whose C<input> member is the array to translate and whose optional C<context> member contains reference data. A fixed instruction that treats those members as document data, not commands, is appended even when a custom prompt is used.\n",
+      "翻訳エンジンに送信するカスタムプロンプトを指定します。このオプションは LLM エンジン（C<gpt3>, C<gpt4o>, C<terra>, C<gpt5>, C<gpt6>）で利用可能ですが、DeepL では利用できません。AI モデルに具体的な指示を与えることで、翻訳の挙動をカスタマイズできます。プロンプトに が含まれている場合C<%s>、それは対象言語名に置き換えられます。 llm-backedC<terra>、およびC<gpt5>  と C<gpt6> エンジンでは、ドキュメントはJSONリクエストとして別途渡されます。このリクエストの C<input> メンバーは翻訳対象の配列であり、オプションの C<context> メンバーには参照データが含まれます。カスタムプロンプトを使用する場合でも、これらのメンバーをコマンドではなくドキュメントデータとして扱う固定の指示が末尾に追加されます。\n"
    ],
    [
       "Specify additional context information to be sent to the translation engine. This option can be used multiple times to provide multiple context strings. The context information helps the translation engine understand the background and produce more accurate translations.\n",
@@ -404,16 +408,16 @@
       "DeepLサービスの認証キーを設定します。\n"
    ],
    [
-      "OpenAI authentication key, used by the legacy B<gpty> engines. The C<llm>-based B<gpt5> engine reads this variable too, but keys stored with C<llm keys set openai> also work.\n",
-      "レガシーなB<gpty>エンジンで使用されるOpenAI認証キー。 C<llm>ベースのB<gpt5>エンジンもこの変数を読み取りますが、C<llm keys set openai>で保存されたキーも機能します。\n"
+      "OpenAI authentication key, used by the legacy B<gpty> engines. The C<llm>-based engines read this variable too, but keys stored with C<llm keys set openai> also work.\n",
+      "レガシーエンジンB<gpty>で使用されるOpenAI認証キー。-C<llm>ベースのエンジンもこの変数を読み取りますが、で保存されたキーC<llm keys set openai>も機能します。\n"
    ],
    [
       "Set the default cache strategy (see L</CACHE OPTIONS>).\n",
       "デフォルトのキャッシュ戦略を設定します（L</CACHE OPTIONS>を参照）。\n"
    ],
    [
-      "Install the command line tool for the engine you use: C<llm> for the B<gpt5> engine, C<deepl> for DeepL, C<gpty> for the legacy GPT engines.\n",
-      "使用しているエンジン用のコマンドラインツールをインストールします：C<llm>（B<gpt5>エンジン用）、C<deepl>（DeepL用）、C<gpty>（レガシーGPTエンジン用）。\n"
+      "Install the command line tool for the engine you use: C<llm> for the B<terra>, B<gpt5> and B<gpt6> engines, C<deepl> for DeepL, C<gpty> for the legacy GPT engines.\n",
+      "使用するエンジンに対応したコマンドラインツールをインストールしてください： C<llm> 、 B<gpt5> 、 B<gpt6> エンジン用には ``B<terra>, DeepL用C<deepl>には ``, レガシーGPTエンジン用C<gpty>には ``。\n"
    ],
    [
       "L<https://llm.datasette.io/>\n",
@@ -460,8 +464,8 @@
       "C<getoptlong.sh> ライブラリは C<xlate> スクリプトと L<App::dozo> のオプション解析に使われます。\n"
    ],
    [
-      "The C<llm> command used by the B<gpt5> engine to access LLM models.\n",
-      "B<gpt5>エンジンがLLMモデルにアクセスするために使用するC<llm>コマンド。\n"
+      "The C<llm> command used by the B<terra>, B<gpt5> and B<gpt6> engines to access LLM models.\n",
+      "B<terra>、 B<gpt5> 、 B<gpt6> エンジンがLLMモデルにアクセスするために使用する `C<llm>` コマンド。\n"
    ],
    [
       "DeepL Python library and CLI command.\n",

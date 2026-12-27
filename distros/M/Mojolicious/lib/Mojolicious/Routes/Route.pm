@@ -70,7 +70,6 @@ sub methods {
 sub name {
   my $self = shift;
   return $self->{name} unless @_;
-  _invalidate($self);
   @$self{qw(name custom)} = (shift, 1);
   return $self;
 }
@@ -230,7 +229,7 @@ sub _candidates {
 }
 
 sub _invalidate {
-  for (my $route = shift; $route; $route = $route->parent) { delete @$route{qw(prefixes reverse)} }
+  for (my $route = shift; $route; $route = $route->parent) { delete $route->{prefixes} }
 }
 
 # Text one of the paths matched by this route has to start with (undef if it could be anything)
@@ -333,7 +332,7 @@ The parent of this route, usually a L<Mojolicious::Routes::Route> object. Note t
   my $bool = $r->partial;
   $r       = $r->partial($bool);
 
-Route has no specific end, remaining characters will be captured in C<path>.
+Route has no specific end, the remaining path will be captured in C<path>.
 
 =head2 pattern
 
@@ -624,7 +623,7 @@ The L<Mojolicious::Routes> object this route is a descendant of.
   $r           = $r->requires([foo => 1, bar => {baz => 'yada'}]);
 
 Activate conditions for this route. Note that this automatically disables the routing cache, since conditions are too
-complex for caching.
+complex for caching, so it needs to happen before the application starts handling requests.
 
   # Route with condition and destination
   $r->get('/foo')->requires(host => qr/mojolicious\.org/)->to('foo#bar');

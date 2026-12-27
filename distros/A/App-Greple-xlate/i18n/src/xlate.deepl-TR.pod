@@ -6,29 +6,29 @@ App::Greple::xlate - greple için çeviri destek modülü
 
 =head1 SYNOPSIS
 
-    greple -Mxlate --xlate-engine gpt5 --xlate pattern target-file
+    greple -Mxlate --xlate-engine terra --xlate pattern target-file
 
     greple -Mxlate --xlate-engine deepl --xlate pattern target-file
 
-GPT-6 Astra'yı kullanmak için:
+GPT-6.3 Astra'yı kullanmak için:
 
     xlate -e gpt6 -t JA file.txt
 
-Eğer  listede C<llm models>yer almıyorsaC<gpt-6-astra>, model kaydı için  içindeki model kayıt talimatlarına bakınL<App::Greple::xlate::llm::gpt6>.
+Eğer  listede yer C<llm models>almıyorsaC<gpt-6.3-astra>,  içindeki model kayıt talimatlarına bakınL<App::Greple::xlate::llm::gpt6>.
 
 =head1 VERSION
 
-Version 2.03
+Version 2.04
 
 =head1 DESCRIPTION
 
-B<Greple> B<xlate>  Modül, istenen metin bloklarını bulur ve bunları çevrilmiş metinle değiştirir. Ana motor,  L<llm|https://llm.datasette.io/>komutunu çağıran GPT-5.6 Terra (F<llm/gpt5.pm>)'dır; DeepL (F<deepl.pm>) ve eski B<gpty>-tabanlı motorlar da dahildir.
+B<Greple> B<xlate> modülü, istenen metin bloklarını bulur ve bunları çevrilmiş metinle değiştirir. Varsayılan C<xlate> motor GPT-6.1 Terra (F<llm/terra.pm>)'dır ve bu motor L<llm|https://llm.datasette.io/> komutunu çağırır; DeepL (F<deepl.pm>) ve eski B<gpty>-tabanlı motorlar da dahildir.
 
 Çeviriler dosya başına önbelleğe alınır, bu nedenle değişmemiş metinler için komutu yeniden çalıştırmanın maliyeti yoktur. Bir belge düzenlendiğinde, yalnızca değiştirilen paragraflar API’ye yeniden gönderilir; bağlam farkında bir motor, çevredeki çevirileri, değişikliğin etrafındaki ham kaynak metni ve düzenlenmiş paragrafın önceki sürümünü de alır, böylece yeni çeviri yerleşik ifade biçimini korur (bkz. B<--xlate-context-window>). Hassas dizeler, aktarımdan önce gizlenebilir (bkz. L</ANONYMIZATION AND TEMPLATES>).
 
-Perl'in pod stilinde yazılmış bir belgedeki normal metin bloklarını çevirmek istiyorsanız, B<greple> komutunu C<--xlate-engine gpt5> ve C<perl> modülleriyle şu şekilde kullanın:
+Perl'in pod stilinde yazılmış bir belgedeki normal metin bloklarını çevirmek istiyorsanız,  B<greple>komutunu C<--xlate-engine terra> ve C<perl> modülüyle şu şekilde kullanın:
 
-    greple -Mxlate --xlate-engine gpt5 -Mperl --pod --re '^([\w\pP].*\n)+' --all foo.pm
+    greple -Mxlate --xlate-engine terra -Mperl --pod --re '^([\w\pP].*\n)+' --all foo.pm
 
 Bu komutta, C<^([\w\pP].*\n)+> kalıp dizesi alfa-sayısal ve noktalama harfleriyle başlayan ardışık satırlar anlamına gelir. Bu komut çevrilecek alanı vurgulanmış olarak gösterir. B<--all> seçeneği metnin tamamını üretmek için kullanılır.
 
@@ -166,7 +166,11 @@ Kullanılacak çeviri motorunu belirtir.
 
 =over 2
 
-=item * B<gpt6>: gpt-6-astra (via the C<llm> command; see
+=item * B<terra>: gpt-6.1-terra (default for C<xlate> and F<XLATE.mk>)
+
+Desteği  ile kontrol edinC<llm models -m gpt-6.1-terra --options>. Bu motor ayrı bir  F<FILE.xlate-terra-LANG.json>önbelleği kullanır. Önceki varsayılan motoru ve önbelleğini yeniden kullanmak için  komutunu kullanın C<xlate -e gpt5>veya Make'deC<XLATE_ENGINE=gpt5>  ayarını yapın.
+
+=item * B<gpt6>: gpt-6.3-astra (via the C<llm> command; see
 L<App::Greple::xlate::llm::gpt6>
 
 =item * B<gpt5>: gpt-5.6-terra (via the C<llm> command)
@@ -278,7 +282,7 @@ Her seferinde bir satır çevirmek istiyorsanız bu değeri 1 olarak ayarlayın.
 
 =item B<--xlate-prompt>=I<text>
 
-Çeviri motoruna gönderilecek özel bir komut satırı belirtin. Bu seçenek LLM motorları (C<gpt3>, C<gpt4o>, C<gpt5>, C<gpt6>) için kullanılabilir, ancak DeepL için geçerli değildir. AI modeline belirli talimatlar vererek çeviri davranışını özelleştirebilirsiniz. Komut satırı  içeriyorsaC<%s>, bu hedef dil adıyla değiştirilecektir. LLM destekli  veC<gpt5>  C<gpt6>motorları için belge,  C<input>üyesi çevrilecek dizi olan ve isteğe bağlı  C<context>üyesi referans verileri içeren bir JSON isteği olarak ayrı bir şekilde sağlanır. Özel bir komut satırı kullanıldığında bile, bu üyeleri komut olarak değil belge verisi olarak ele alan sabit bir talimat eklenir.
+Çeviri motoruna gönderilecek özel bir komut satırı belirtin. Bu seçenek LLM motorları (C<gpt3>, C<gpt4o>, C<terra>, C<gpt5>, C<gpt6>) için kullanılabilir, ancak DeepL için kullanılamaz. AI modeline belirli talimatlar vererek çeviri davranışını özelleştirebilirsiniz. Komut satırı  içeriyorsaC<%s>, hedef dil adıyla değiştirilecektir. llm destekli C<terra>, C<gpt5> ve C<gpt6> motorları için belge,  C<input>üyesi çevrilecek dizi olan ve isteğe bağlı C<context> üyesi referans verileri içeren bir JSON isteği olarak ayrı bir şekilde sağlanır. Özel bir komut satırı kullanıldığında bile, bu üyeleri komut olarak değil belge verisi olarak ele alan sabit bir talimat eklenir.
 
 =item B<--xlate-context>=I<text>
 
@@ -452,7 +456,7 @@ DeepL hizmeti için kimlik doğrulama anahtarınızı ayarlayın.
 
 =item OPENAI_API_KEY
 
-Eski B<gpty> motorları tarafından kullanılan OpenAI kimlik doğrulama anahtarı. C<llm> tabanlı B<gpt5> motoru da bu değişkeni okur, ancak C<llm keys set openai> ile depolanan anahtarlar da çalışır.
+Eski B<gpty>motorlar tarafından kullanılan OpenAI kimlik doğrulama anahtarı. C<llm>-tabanlı motorlar da bu değişkeni okur, ancak  ile depolanan anahtarlar C<llm keys set openai>da çalışır.
 
 =item GREPLE_XLATE_CACHE
 
@@ -468,7 +472,7 @@ Varsayılan önbellek stratejisini ayarlayın (L</CACHE OPTIONS>'e bakın).
 
 =head2 TOOLS
 
-Kullandığınız motor için komut satırı aracını yükleyin: C<llm> motoru için B<gpt5>, DeepL için C<deepl>, eski GPT motorları için C<gpty>.
+Kullandığınız motor için komut satırı aracını yükleyin:  veB<gpt5> B<gpt6> motorları C<llm>için B<terra>, DeepL C<deepl>için , eski GPT motorları C<gpty>için .
 
 L<https://llm.datasette.io/>
 
@@ -520,7 +524,7 @@ C<getoptlong.sh> kütüphanesi, C<xlate> komut dosyasında ve L<App::dozo>'de se
 
 =item * L<https://llm.datasette.io/>
 
-B<gpt5> motorunun LLM modellerine erişmek için kullandığı C<llm> komutu.
+B<terra>veB<gpt5> B<gpt6> motorları tarafından LLM modellerine erişmek için kullanılan  C<llm>komutu.
 
 =item * L<https://github.com/DeepLcom/deepl-python>
 

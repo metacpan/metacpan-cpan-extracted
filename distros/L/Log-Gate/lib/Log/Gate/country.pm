@@ -38,7 +38,7 @@ not be cleared.
 A entry is told...
 
     - is / isnot :: Never both. A 2-letter ISO 3166 code, a
-          C<%%%country_codes{name}%%%> import of a named list, or a array of
+          `%%%country_codes{name}%%%` import of a named list, or a array of
           either.
 
     - vars :: Optional. The found var or vars holding the addresses to

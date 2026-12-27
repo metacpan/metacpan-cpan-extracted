@@ -1,0 +1,93 @@
+=pod
+
+=encoding utf-8
+
+=head1 NAME
+
+Xeno::Provider::Conda - Conda / Mamba / Micromamba conda-forge provider
+
+=head1 SYNOPSIS
+
+    use v5.40;
+    use Xeno::Provider::Conda;
+
+    my $conda = Xeno::Provider::Conda->new;
+    my $info  = $conda->info('libpng@^1.6');
+    my $r     = $conda->install('libpng@^1.6');
+
+=head1 DESCRIPTION
+
+C<Xeno::Provider::Conda> (also aliased as C<mamba::> and C<micromamba::>) creates isolated conda-forge prefix
+environments inside L<Xeno::Store>. It automatically prefers C<micromamba>, then C<mamba>, then C<conda>, passes
+C<--platform> for cross targets (C<linux-64>, C<linux-aarch64>, C<win-64>, C<win-arm64>, C<osx-64>, C<osx-arm64>), and
+discovers both Windows (C<Library/bin>, C<Library/include>, C<Library/lib>, C<Scripts>) and POSIX (C<bin>, C<include>,
+C<lib>, C<lib64>, C<pkgconfig>) layouts.
+
+=head1 METHODS
+
+=head2 C<id()>
+
+Returns C<'conda'>. Takes no parameters.
+
+=head2 C<supports_cross()>
+
+Returns true. Takes no parameters.
+
+=head2 C<conda_bin()>
+
+Returns C<bin_path> if set, otherwise the first found executable among C<micromamba>, C<mamba>, and C<conda> (or
+C<undef>). Takes no parameters.
+
+=head2 C<available()>
+
+Returns true if C<conda_bin()> finds an executable. Takes no parameters.
+
+=head2 C<info( $spec, %opts )>
+
+    my $r = $conda->info( 'zlib@^1.3', abi => $abi );
+
+Runs C<search --json -c conda-forge E<lt>nameE<gt>> (falling back to C<repoquery search --json>), picks the best
+matching version, and returns a sandbox L<Xeno::Receipt> or C<undef>.
+
+Expected parameters:
+
+=over
+
+=item C<$spec> - Required spec string or L<Xeno::Spec>.
+
+=item C<abi> - Optional target L<Xeno::ABI> or ABI string. Defaults to C<< Xeno::ABI->host_abi >>.
+
+=back
+
+=head2 C<install( $spec, %opts )>
+
+    my $r = $conda->install( 'zlib@^1.3', abi => $target_abi );
+
+Creates an isolated prefix inside L<Xeno::Store> via C<create -y -c conda-forge -p E<lt>stageE<gt>>, scans the
+resulting directories, and returns the promoted L<Xeno::Receipt>.
+
+Expected parameters:
+
+=over
+
+=item C<$spec> - Required spec string or L<Xeno::Spec>.
+
+=item C<abi> - Optional target L<Xeno::ABI> or ABI string. Defaults to C<< Xeno::ABI->host_abi >>.
+
+=back
+
+=head1 SEE ALSO
+
+L<Xeno::Provider>, L<Xeno::Store>, L<Xeno::ABI>
+
+=head1 AUTHOR
+
+Sanko Robinson - L<https://github.com/sanko>
+
+=head1 COPYRIGHT
+
+Copyright (C) 2026 by Sanko Robinson.
+
+This library is free software; you can redistribute it and/or modify it under the terms of the Artistic License 2.0.
+
+=cut

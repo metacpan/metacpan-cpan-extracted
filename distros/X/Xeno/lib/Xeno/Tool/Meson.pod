@@ -1,0 +1,171 @@
+=pod
+
+=encoding utf-8
+
+=head1 NAME
+
+Xeno::Tool::Meson - Meson setup, compile, and install driver helper
+
+=head1 SYNOPSIS
+
+    use v5.40;
+    use Xeno::Tool::Meson;
+
+    my $meson = Xeno::Tool::Meson->new;
+    $meson->run_all( $ctx, ['-Dtests=disabled'] );
+
+    # Or run the three phases separately
+    $meson->setup( $ctx, ['-Dexamples=disabled'], build_type => 'release' );
+    $meson->compile( $ctx, jobs => 4 );
+    $meson->install($ctx);
+
+=head1 DESCRIPTION
+
+C<Xeno::Tool::Meson> wraps Meson's three-step C<setup>, C<compile>, and C<install> workflow for L<Xeno::Build> and
+L<Xeno::Build::Context/meson_install>. It automatically handles:
+
+=over
+
+=item * Passing C<--prefix>, C<--libdir=lib>, C<--buildtype>, and C<--default-library> (C<shared> or C<static>)
+
+=item * Generating a minimal C<xeno-cross.ini> cross file when cross-compiling (unless you supply your own
+C<cross_file>)
+
+=item * Activating C<MSVC> / C<zig cc> environments and folding compiler/linker flags from C<$ctx> into C<CFLAGS>,
+C<CXXFLAGS>, and C<LDFLAGS>
+
+=back
+
+=head1 METHODS
+
+=head2 C<new()>
+
+    my $meson = Xeno::Tool::Meson->new;
+
+Creates a C<Xeno::Tool::Meson> helper instance. Takes no parameters.
+
+=head2 C<meson_bin( $ctx )>
+
+    my $bin = $meson->meson_bin($ctx);
+
+Returns the resolved C<meson> executable via C<< $ctx->tool_bin('meson') >>, falling back to C<'meson'>.
+
+Expected parameters:
+
+=over
+
+=item C<$ctx> - Required L<Xeno::Build::Context>.
+
+=back
+
+=head2 C<write_cross_file( $ctx, $path )>
+
+    $meson->write_cross_file( $ctx, "$build_dir/xeno-cross.ini" );
+
+Writes a minimal Meson C<[host_machine]> cross file mapping C<< $ctx->abi >> OS, CPU architecture, and endianness
+(C<'big'> for C<ppc64>, C<s390x>, and C<sparc64>; C<'little'> otherwise) to C<$path>. Returns C<$path>.
+
+Expected parameters:
+
+=over
+
+=item C<$ctx> - Required L<Xeno::Build::Context>.
+
+=item C<$path> - Required destination file path string.
+
+=back
+
+=head2 C<setup( $ctx, $driver_args, %opts )>
+
+    $meson->setup( $ctx, ['-Ddocs=false'], build_type => 'debug' );
+
+Runs C<meson setup E<lt>bldE<gt> E<lt>srcE<gt> ...> with Xeno's defaults, optional C<--cross-file>, and any extra
+arguments you pass.
+
+Expected parameters:
+
+=over
+
+=item C<$ctx> - Required L<Xeno::Build::Context>.
+
+=item C<$driver_args> - Optional extra Meson arguments (arrayref, coderef receiving C<$ctx>, or single scalar;
+hashrefs are ignored).
+
+=item C<subdir> - Optional subdirectory inside C<< $ctx->src_dir >> containing C<meson.build>.
+
+=item C<build_type> - Optional C<--buildtype> value. Defaults to C<'debug'> when C<< $ctx->is_debug >> is true,
+otherwise C<'release'>.
+
+=item C<cross_file> - Optional explicit path to a Meson cross file. Overrides source metadata and the C<cross_file>
+option.
+
+=item C<configs> - Optional extra flag string or arrayref appended after C<$driver_args>.
+
+=item C<cflags>, C<cxxflags>, C<cxflags>, C<ldflags> - Optional extra compiler/linker flags (string or arrayref)
+merged into environment vars alongside flags already on C<$ctx>.
+
+=back
+
+=head2 C<compile( $ctx, %opts )>
+
+    $meson->compile( $ctx, jobs => 8 );
+
+Runs C<meson compile -C E<lt>bldE<gt> -j E<lt>jobsE<gt>>.
+
+Expected parameters:
+
+=over
+
+=item C<$ctx> - Required L<Xeno::Build::Context>.
+
+=item C<jobs> - Optional integer overriding C<< $ctx->jobs >> for C<-j>.
+
+=back
+
+=head2 C<install( $ctx, %opts )>
+
+    $meson->install($ctx);
+
+Runs C<meson install -C E<lt>bldE<gt>>.
+
+Expected parameters:
+
+=over
+
+=item C<$ctx> - Required L<Xeno::Build::Context>.
+
+=back
+
+=head2 C<run_all( $ctx, $driver_args, %opts )>
+
+    $meson->run_all( $ctx, ['-Dtests=disabled'] );
+
+Convenience wrapper running C<setup()>, C<compile()>, and C<install()> in order. Returns true on success.
+
+Expected parameters:
+
+=over
+
+=item C<$ctx> - Required L<Xeno::Build::Context>.
+
+=item C<$driver_args> - Optional arguments forwarded to C<setup()>.
+
+=item C<%opts> - Optional options forwarded to C<setup()>, C<compile()>, and C<install()>.
+
+=back
+
+=head1 SEE ALSO
+
+L<Xeno::Build>, L<Xeno::Build::Context>, L<Xeno::Tool::Ninja>, L<Xeno::Tool::Cmake>
+
+=head1 AUTHOR
+
+Sanko Robinson - L<https://github.com/sanko>
+
+=head1 COPYRIGHT
+
+Copyright (C) 2026 by Sanko Robinson.
+
+This library is free software; you can redistribute it and/or modify it under the terms of the Artistic License 2.0.
+
+=cut

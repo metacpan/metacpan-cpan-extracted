@@ -204,6 +204,7 @@ sub _apply_interrupt {
             session_id => $session_id,
             call => $call,
         );
+        my $approved_snapshot = _deep_copy($call);
         if ($handler) {
             my $decision = Praxo::Candidate::Boundary::call('hook.invoke', sub {
                 return $handler->($interrupt);
@@ -212,6 +213,9 @@ sub _apply_interrupt {
                 'agent: invalid interrupt decision')
                 unless ref($decision) eq 'HASH';
             my $action = $decision->{action} // '';
+            Praxo::Errors::praxo_error('AGENT_APPROVAL_DENIED',
+                'arguments changed after approval')
+                unless Praxo::Json::equals($call, $approved_snapshot);
             if ($action eq Praxo::Models::INTERRUPT_APPROVE()) {
                 return (0, undef);
             }
@@ -236,6 +240,9 @@ sub _apply_interrupt {
         my $approved = Praxo::Candidate::Boundary::call('hook.invoke', sub {
             return $approval->($interrupt);
         });
+        Praxo::Errors::praxo_error('AGENT_APPROVAL_DENIED',
+            'arguments changed after approval')
+            unless Praxo::Json::equals($call, $approved_snapshot);
         Praxo::Errors::praxo_error('AGENT_APPROVAL_DENIED',
             'agent: tool call denied by approval: ' . $call->{name})
             unless $approved;

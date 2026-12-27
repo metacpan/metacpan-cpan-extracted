@@ -1,0 +1,218 @@
+=pod
+
+=encoding utf-8
+
+=head1 NAME
+
+Xeno::Meta - Reader for the C<x_xeno> section of C<META.json> and C<MYMETA.json>
+
+=head1 SYNOPSIS
+
+    use v5.40;
+    use Xeno::Meta;
+
+    # Example META.json snippet:
+    # {
+    #   "x_xeno": {
+    #     "schema_version": 1,
+    #     "xeno_dir": "recipes",
+    #     "requires": [
+    #       "zlib@^1.3",
+    #       { "spec": "xrepo::liburing", "when": { "plat": "linux" } }
+    #     ],
+    #     "requires_tool": [ "cmake@>=3.20" ]
+    #   }
+    # }
+
+    my $path = Xeno::Meta->find_meta('.') // die "No metadata file\n";
+    my $meta = Xeno::Meta->from_file($path) // die "No x_xeno section\n";
+
+    my $specs = $meta->resolve_specs( Xeno::ABI->perl_abi );
+    say for $specs->{requires}->@*;
+    say for $specs->{requires_tool}->@*;
+
+=head1 DESCRIPTION
+
+C<Xeno::Meta> parses the optional C<x_xeno> block inside a CPAN distribution's C<META.json> or C<MYMETA.json> so build
+tools (L<Xeno/xs_args_from_meta>, L<Xeno/mb_args_from_meta>, L<Dist::Build::Xeno>, and C<xeno install>) can share one
+declarative dependency list.
+
+Entries inside C<requires> and C<requires_tool> can be plain spec strings or hashrefs with a C<spec> key and an
+optional C<when> filter hashref matching the target ABI:
+
+=over
+
+=item C<plat> / C<os> - Platform name or arrayref (checked with L<Xeno::ABI/is_plat>, so aliases like C<'apple'> or
+C<'bsd'> work too).
+
+=item C<arch> - Architecture name or arrayref (checked with L<Xeno::ABI/is_arch>).
+
+=item C<libc> - C runtime string or arrayref (case-insensitive match against C<< $target_abi->libc >>).
+
+=item C<linkage> - C<'shared'> or C<'static'> (case-insensitive match against C<< $target_abi->linkage >>).
+
+=item C<cross> - Boolean matching C<< $target_abi->is_cross($host_abi) >>.
+
+=back
+
+=head1 METHODS
+
+=head2 C<new( %params )>
+
+    my $meta = Xeno::Meta->new(
+        schema_version => 1,
+        xeno_dir       => 'xenofiles',
+        base_dir       => '/path/to/dist',
+        requires       => ['zlib@^1.3'],
+        requires_tool  => ['cmake@>=3.20'],
+    );
+
+Creates a new C<Xeno::Meta> object. If C<xeno_dir> is a relative path, it's resolved relative to C<base_dir> and
+canonicalized automatically.
+
+Expected parameters:
+
+=over
+
+=item C<schema_version> - Optional positive integer schema version. Defaults to C<1>.
+
+=item C<xeno_dir> - Optional path string to distribution-bundled xenofiles (relative paths are anchored to
+C<base_dir>).
+
+=item C<base_dir> - Optional distribution root directory string. Defaults to C<'.'>.
+
+=item C<requires> - Optional arrayref of library spec strings or conditional C<{ spec => ..., when => {...} }>
+hashrefs. Defaults to C<[]>.
+
+=item C<requires_tool> - Optional arrayref of host build-tool entries in the same format. Defaults to C<[]>.
+
+=back
+
+=head2 C<find_meta( $dir )>
+
+    my $path = Xeno::Meta->find_meta('.');
+
+Class method that looks for C<META.json> and then C<MYMETA.json> inside C<$dir>, returning the first existing path or
+C<undef>.
+
+Expected parameters:
+
+=over
+
+=item C<$dir> - Optional directory path string to search. Defaults to C<'.'>.
+
+=back
+
+=head2 C<from_hash( $meta_hash, %opts )>
+
+    my $meta = Xeno::Meta->from_hash( $decoded_json, base_dir => './mydist' );
+
+Class method that pulls C<x_xeno> out of a decoded metadata hashref. Returns C<undef> if there's no C<x_xeno> key, and
+dies if either C<$meta_hash> or C<< $meta_hash->{x_xeno} >> isn't a hashref.
+
+Expected parameters:
+
+=over
+
+=item C<$meta_hash> - Required decoded C<META.json> / C<MYMETA.json> hashref.
+
+=item C<base_dir> - Optional directory string used to anchor a relative C<xeno_dir>. Defaults to C<'.'>.
+
+=back
+
+=head2 C<from_file( $path )>
+
+    my $meta = Xeno::Meta->from_file('META.json');
+
+Class method that reads and parses a metadata JSON file, automatically setting C<base_dir> to the file's directory.
+Returns C<undef> if the file doesn't have an C<x_xeno> section, and dies if C<$path> doesn't exist.
+
+Expected parameters:
+
+=over
+
+=item C<$path> - Required path string to a C<META.json> or C<MYMETA.json> file.
+
+=back
+
+=head2 C<schema_version()>
+
+    my $ver = $meta->schema_version;
+
+Read-only accessor returning the schema version integer. Takes no parameters.
+
+=head2 C<xeno_dir()>
+
+    my $dir = $meta->xeno_dir;
+
+Read-only accessor returning the resolved C<xeno_dir> path string, or C<undef>. Takes no parameters.
+
+=head2 C<base_dir()>
+
+    my $dir = $meta->base_dir;
+
+Read-only accessor returning the metadata's base directory string. Takes no parameters.
+
+=head2 C<requires_raw()>
+
+    my @entries = $meta->requires_raw;
+
+Returns the unfiltered list of raw C<requires> entries (strings and/or hashrefs). Takes no parameters.
+
+=head2 C<requires_tool_raw()>
+
+    my @entries = $meta->requires_tool_raw;
+
+Returns the unfiltered list of raw C<requires_tool> entries. Takes no parameters.
+
+=head2 C<resolve_specs( $target_abi, %opts )>
+
+    my $res = $meta->resolve_specs( $xs_abi, host_abi => $host );
+    # { requires => [...], requires_tool => [...], xeno_dir => ..., base_dir => ... }
+
+Evaluates every C<when> condition against C<$target_abi> and C<host_abi> and returns a hashref holding parsed
+L<Xeno::Spec> arrayrefs for C<requires> and C<requires_tool>, along with C<xeno_dir> and C<base_dir>.
+
+Expected parameters:
+
+=over
+
+=item C<$target_abi> - Optional L<Xeno::ABI> to evaluate conditions against. Defaults to C<host_abi>.
+
+=item C<host_abi> - Optional host L<Xeno::ABI> used for C<cross> checks (and as the fallback for C<$target_abi>).
+Defaults to C<< Xeno::ABI->host_abi >>.
+
+=back
+
+=head2 C<all_specs( $target_abi, %opts )>
+
+    my @all = $meta->all_specs($xs_abi);
+
+Convenience wrapper returning all matching L<Xeno::Spec> objects from both C<requires> and C<requires_tool> in one flat
+list.
+
+Expected parameters:
+
+=over
+
+=item C<$target_abi> - Optional target L<Xeno::ABI> forwarded to C<resolve_specs()>.
+
+=item C<%opts> - Optional hash forwarded to C<resolve_specs()> (such as C<host_abi>).
+
+=back
+
+=head1 SEE ALSO
+
+L<Xeno>, L<Dist::Build::Xeno>, L<Xeno::Spec>, L<Xeno::ABI>, L<Xeno::CLI>
+
+=head1 AUTHOR
+
+Sanko Robinson - L<https://github.com/sanko>
+
+=head1 COPYRIGHT
+
+Copyright (C) 2026 by Sanko Robinson.
+
+This library is free software; you can redistribute it and/or modify it under the terms of the Artistic License 2.0.
+
+=cut

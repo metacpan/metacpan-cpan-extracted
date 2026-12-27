@@ -2,6 +2,22 @@
 
 What each release changed for you, newest first. Each line is a commit's summary, linked to its full description and diff. Releases before 3.3.2 are described by their release commits.
 
+## 4.2.3 - 2026-12-27
+
+### Fixes
+
+- Require Mojolicious 9.56, which keeps a proxy's password from the API ([`46bdce0`](https://github.com/vpndetection-io/sdk-perl/commit/46bdce06769091ce8674c5630a513d26e3c6c687))
+- Refuse a base URL whose login holds an unescaped backslash ([`452bea8`](https://github.com/vpndetection-io/sdk-perl/commit/452bea8f301fd2a67f2900f239e0ca4a91903815))
+- Let a download through an HTTPS proxy outlast the timeout again ([`20e2fbf`](https://github.com/vpndetection-io/sdk-perl/commit/20e2fbfaacb63087236945285c79d92778da5cc0))
+
+## 4.2.2 - 2026-12-27
+
+### Fixes
+
+- Lookup: a null anywhere in an answer is a server_error ([`1963e98`](https://github.com/vpndetection-io/sdk-perl/commit/1963e988f16f57b6970d0c98a103471d9b9adb16))
+- A dump of the client shows neither the API key nor a base URL's login ([`e3291f8`](https://github.com/vpndetection-io/sdk-perl/commit/e3291f8225abd8916473154d69f8dd7d2bc123fb))
+- Refuse a base URL whose login holds an unescaped @, /, ? or # ([`9642f26`](https://github.com/vpndetection-io/sdk-perl/commit/9642f26ad8595ea6175e59a718d9717dfed6de85), [`5306c99`](https://github.com/vpndetection-io/sdk-perl/commit/5306c997f305d55b88b354dfe55a22750fde0a00))
+
 ## 4.2.1 - 2026-12-26
 
 ### Fixes

@@ -51,7 +51,7 @@ at all. The offender tokens are as below.
 
     - HOST :: Any of the above.
 
-    - SUBNET :: A address with or with out a prefix length, C<192.0.2.0/24>.
+    - SUBNET :: A address with or with out a prefix length, `192.0.2.0/24`.
 
     - SRC / DEST :: A address, as ADDR. A regexp with both only matches when
           both captured.
@@ -107,8 +107,8 @@ if what it expands to does not compile.
     - regexp :: The regexp as the rule file wrote it, tokens and all.
 
     - where :: The lead in for the die messages, naming the rule and the
-          entry, such as C<The message_regexp entry 0 of the rule
-          "syslog/sshd">.
+          entry, such as `The message_regexp entry 0 of the rule
+          "syslog/sshd"`.
 
 Returns a hash ref as below.
 
@@ -118,7 +118,7 @@ Returns a hash ref as below.
 
     - aliases :: A hash of offender token name to the array of capture
           names its occurrences were given, the first the token's own and
-          each repeat numbered, which is what L</match_tokened> folds back.
+          each repeat numbered, which is what `match_tokened` folds back.
 
     - paired :: 1 when the regexp carries both SRC and DEST, else 0.
 
@@ -212,7 +212,7 @@ folded back under the plain token name here, the first occurrence that
 took part winning. A entry pairing SRC and DEST is only regarded as matched
 when both were captured.
 
-    - entry :: A compiled entry, as L</compile_tokened_regexp> returns.
+    - entry :: A compiled entry, as `compile_tokened_regexp` returns.
 
     - value :: The string to match, such as a syslog message or a JSON
           field's value. A undef never matches.

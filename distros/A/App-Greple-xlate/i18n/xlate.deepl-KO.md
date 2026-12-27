@@ -4,29 +4,29 @@ App::Greple::xlate - Greple용 번역 지원 모듈
 
 # SYNOPSIS
 
-    greple -Mxlate --xlate-engine gpt5 --xlate pattern target-file
+    greple -Mxlate --xlate-engine terra --xlate pattern target-file
 
     greple -Mxlate --xlate-engine deepl --xlate pattern target-file
 
-GPT-6 Astra를 사용하려면:
+GPT-6.3 Astra를 사용하려면:
 
     xlate -e gpt6 -t JA file.txt
 
-에 가 나열되어 있지 `llm models`않은 경우`gpt-6-astra`, 모델 등록에 대한 지침은 에서 확인하십시오[App::Greple::xlate::llm::gpt6](https://metacpan.org/pod/App%3A%3AGreple%3A%3Axlate%3A%3Allm%3A%3Agpt6).
+목록에  가 표시되지`llm models` 않는 경우`gpt-6.3-astra`, 의 모델 등록 지침을 참조하십시오[App::Greple::xlate::llm::gpt6](https://metacpan.org/pod/App%3A%3AGreple%3A%3Axlate%3A%3Allm%3A%3Agpt6).
 
 # VERSION
 
-Version 2.03
+Version 2.04
 
 # DESCRIPTION
 
-**Greple** **xlate** 모듈에서 원하는 텍스트 블록을 찾아 번역된 텍스트로 대체하십시오. 주 엔진은 GPT-5.6 Terra (`llm/gpt5.pm`)이며, 이 엔진은 [llm](https://llm.datasette.io/) 명령을 호출합니다. DeepL (`deepl.pm`) 및 기존 **gpty** 기반 엔진도 포함되어 있습니다.
+**Greple** **xlate** 모듈을 사용하여 원하는 텍스트 블록을 찾아 번역된 텍스트로 대체하십시오. 기본 `xlate` 엔진은 GPT-6.1 Terra (`llm/terra.pm`)이며, 이는  [llm](https://llm.datasette.io/)명령을 호출합니다. DeepL (`deepl.pm`) 및 레거시 **gpty**-기반 엔진도 포함되어 있습니다.
 
 번역 결과는 파일별로 캐시되므로, 변경되지 않은 텍스트에 대해서는 명령을 다시 실행해도 비용이 발생하지 않습니다. 문서가 편집되면 변경된 단락만 API로 다시 전송됩니다. 문맥 인식 엔진은 변경된 부분 주변의 번역문, 변경 전 원본 텍스트, 그리고 편집된 단락의 이전 버전도 함께 수신하므로, 새로운 번역은 기존 표현 방식을 유지합니다(**--xlate-context-window** 참조). 민감한 문자열은 전송 전에 숨길 수 있습니다(["ANONYMIZATION AND TEMPLATES"](#anonymization-and-templates) 참조).
 
-Perl의 pod 스타일로 작성된 문서의 일반 텍스트 블록을 번역하려면, 다음과 같이 **greple** 명령을 `--xlate-engine gpt5` 및 `perl` 모듈과 함께 사용하십시오:
+Perl의 pod 스타일로 작성된 문서의 일반 텍스트 블록을 번역하려면, 다음과 같이  **greple**명령어와 `--xlate-engine terra` 및 `perl` 모듈을 함께 사용하십시오:
 
-    greple -Mxlate --xlate-engine gpt5 -Mperl --pod --re '^([\w\pP].*\n)+' --all foo.pm
+    greple -Mxlate --xlate-engine terra -Mperl --pod --re '^([\w\pP].*\n)+' --all foo.pm
 
 이 명령에서 패턴 문자열 `^([\w\pP].*\n)+`은 영숫자 및 구두점으로 시작하는 연속된 줄을 의미합니다. 이 명령은 번역할 영역을 강조 표시합니다. 옵션 **--all**은 전체 텍스트를 생성하는 데 사용됩니다.
 
@@ -148,7 +148,11 @@ Perl의 pod 스타일로 작성된 문서의 일반 텍스트 블록을 번역�
 
     현재 사용 가능한 엔진은 다음과 같습니다.
 
-    - **gpt6**: gpt-6-astra (via the `llm` command; see
+    - **terra**: gpt-6.1-terra (default for `xlate` and `XLATE.mk`)
+
+        지원 여부를  로 확인하십시오`llm models -m gpt-6.1-terra --options`. 이 엔진은 별도의 `FILE.xlate-terra-LANG.json` 캐시를 사용합니다. 이전 기본 엔진과 해당 캐시를 재사용하려면  를 사용하거나`xlate -e gpt5` Make에서`XLATE_ENGINE=gpt5`  를 설정하십시오.
+
+    - **gpt6**: gpt-6.3-astra (via the `llm` command; see
     [App::Greple::xlate::llm::gpt6](https://metacpan.org/pod/App%3A%3AGreple%3A%3Axlate%3A%3Allm%3A%3Agpt6)
     - **gpt5**: gpt-5.6-terra (via the `llm` command)
     - **deepl**: DeepL API (via the `deepl` command)
@@ -248,7 +252,7 @@ Perl의 pod 스타일로 작성된 문서의 일반 텍스트 블록을 번역�
 
 - **--xlate-prompt**=_text_
 
-    번역 엔진에 전송할 사용자 지정 프롬프트를 지정하십시오. 이 옵션은 LLM 엔진(`gpt3`, `gpt4o`, `gpt5`, `gpt6`)에서 사용할 수 있으나 DeepL에서는 사용할 수 없습니다. AI 모델에 구체적인 지침을 제공하여 번역 동작을 맞춤 설정할 수 있습니다. 프롬프트에 가 포함되어 있으면`%s`, 이는 대상 언어 이름으로 대체됩니다. LLM 기반  및`gpt5`  `gpt6`엔진의 경우, 문서는 별도로 JSON 요청 형태로 제공되며, 이 요청의  `input`멤버는 번역할 배열이고, 선택적  `context`멤버에는 참조 데이터가 포함됩니다. 사용자 정의 프롬프트를 사용하는 경우에도, 해당 멤버들을 명령어가 아닌 문서 데이터로 취급하는 고정된 지침이 추가됩니다.
+    번역 엔진에 전송할 사용자 정의 프롬프트를 지정합니다. 이 옵션은 LLM 엔진(`gpt3`, `gpt4o`, `terra`, `gpt5`, `gpt6`)에서 사용할 수 있지만 DeepL에서는 사용할 수 없습니다. AI 모델에 구체적인 지침을 제공하여 번역 동작을 맞춤 설정할 수 있습니다. 프롬프트에 `%s`가 포함되어 있으면 대상 언어 이름으로 대체됩니다. llm 기반 `terra`, `gpt5` 및 `gpt6` 엔진의 경우, 문서는 별도로 JSON 요청 형태로 제공되며, 이 요청의 `input` 멤버는 번역할 배열이고, 선택적 `context` 멤버는 참조 데이터를 포함합니다. 사용자 정의 프롬프트를 사용하는 경우에도, 해당 멤버들을 명령어가 아닌 문서 데이터로 취급하는 고정된 지침이 추가됩니다.
 
 - **--xlate-context**=_text_
 
@@ -409,7 +413,7 @@ Docker와 `make` 옵션을 결합하여 `make`를 Docker 환경에서 실행할 
 
 - OPENAI\_API\_KEY
 
-    레거시 **gpty** 엔진에서 사용하는 OpenAI 인증 키입니다. `llm` 기반 **gpt5** 엔진도 이 변수를 읽지만, `llm keys set openai`에 저장된 키도 작동합니다.
+    레거시 **gpty**엔진에서 사용하는 OpenAI 인증 키입니다. `llm`-기반 엔진도 이 변수를 읽지만, 에 저장된 키도`llm keys set openai` 작동합니다.
 
 - GREPLE\_XLATE\_CACHE
 
@@ -423,7 +427,7 @@ Docker와 `make` 옵션을 결합하여 `make`를 Docker 환경에서 실행할 
 
 ## TOOLS
 
-사용 중인 엔진에 맞는 명령줄 도구를 설치하세요: `llm`는 **gpt5** 엔진용, `deepl`는 DeepL용, `gpty`는 레거시 GPT 엔진용입니다.
+사용 중인 엔진에 맞는 명령줄 도구를 설치하세요: **terra**, **gpt5** 및 **gpt6** 엔진의 경우`llm` , DeepL의 경우`deepl` , 레거시 GPT 엔진의 경우`gpty` .
 
 [https://llm.datasette.io/](https://llm.datasette.io/)
 
@@ -469,7 +473,7 @@ Docker와 `make` 옵션을 결합하여 `make`를 Docker 환경에서 실행할 
 
 - [https://llm.datasette.io/](https://llm.datasette.io/)
 
-    **gpt5** 엔진이 LLM 모델에 접근하기 위해 사용하는 `llm` 명령어입니다.
+    **terra**, **gpt5** 및 **gpt6** 엔진이 LLM 모델에 액세스하는 데 사용하는  `llm`명령어입니다.
 
 - [https://github.com/DeepLcom/deepl-python](https://github.com/DeepLcom/deepl-python)
 

@@ -1,4 +1,4 @@
-package Perl::Critic::Policy::Subroutines::ProhibitTailRecursion 0.001;
+package Perl::Critic::Policy::Subroutines::ProhibitTailRecursion 0.002;
 
 # ABSTRACT: Do not call a sub from itself: Perl gives every call a stack frame.
 
@@ -35,7 +35,7 @@ sub applies_to { return qw{PPI::Statement::Sub PPI::Token::Word} }
 
 
 sub violates {
-    my ( $self, $elem ) = @_;
+    my ( $self, $elem, $doc ) = @_;
 
     if ( $elem->isa('PPI::Token::Word') ) {
         return () unless $elem->content eq '__SUB__' && _calls_current_sub($elem);
@@ -47,10 +47,15 @@ sub violates {
     return () if !$block || !defined $name || $name eq q{};
 
     my ($short) = $name =~ m/(\w+)\z/xs;
-    my %names = map { $_ => 1 } ( $short, $name, _package_of($elem) . "::$short" );
+    my %names = map { $_ => 1 } ( $short, $name, _package_of( $elem, $doc ) . "::$short" );
 
     my $found = $block->find( sub { $_[1]->isa('PPI::Token::Word') || $_[1]->isa('PPI::Token::Symbol') } ) || [];
-    return map { $self->violation( $DESC, $EXPL, $_ ) } grep { !_in_nested_sub( $_, $elem ) && _calls( $_, \%names ) } @$found;
+    my @calls = grep { !_in_nested_sub( $_, $elem ) && _calls( $_, \%names ) } @$found;
+    my @violations;
+    foreach my $call (@calls) {
+        push @violations, $self->violation( $DESC, $EXPL, $call );
+    }
+    return @violations;
 }
 
 # Whether $e, a word or a symbol in the body of the sub, calls it.
@@ -100,10 +105,11 @@ sub _in_nested_sub {
 }
 
 # The package that $elem is declared in: the last package statement before it.
+# $doc is the Perl::Critic::Document, whose find by class name is cached.
 sub _package_of {
-    my ($elem) = @_;
+    my ( $elem, $doc ) = @_;
 
-    my $packages = $elem->top->find('PPI::Statement::Package') || [];
+    my $packages = $doc->find('PPI::Statement::Package') || [];
     my $package  = 'main';
     foreach my $statement (@$packages) {
         last unless _before( $statement, $elem );
@@ -133,7 +139,7 @@ Perl::Critic::Policy::Subroutines::ProhibitTailRecursion - Do not call a sub fro
 
 =head1 VERSION
 
-version 0.001
+version 0.002
 
 =head1 Perl::Critic::Policy::Subroutines::ProhibitTailRecursion
 
@@ -207,26 +213,47 @@ from anywhere.
 
 None.
 
+Returns nothing.
+
+    my @parameters = $policy->supported_parameters();
+
 =head3 default_severity
 
 Medium: the code works until an input is deep enough, and then it fails.
+
+Returns Int, the severity.
+
+    my $severity = $policy->default_severity();
 
 =head3 default_themes
 
 C<performance>.
 
+Returns a list of Str, the themes.
+
+    my @themes = $policy->default_themes();
+
 =head3 applies_to
 
 A named sub, for a call to it by name, and a word, for C<__SUB__>.
+
+Returns a list of Str, the classes of PPI element that L</violates> gets.
+
+    my @classes = $policy->applies_to();
 
 =head3 violates
 
 One violation for each call of the sub to itself.
 
+Returns a list of Perl::Critic::Violation objects, which is empty when the
+element calls nothing of itself.
+
+    my @violations = $policy->violates( $elem, $doc );
+
 =head1 BUGS
 
 Please report any bugs or feature requests on the bugtracker website
-L<https://github.com/teodesian/perl-critic-policy-prohibittailrecursion/issues>
+L<https://github.com/Troglodyne-Internet-Widgets/perl-critic-policy-prohibittailrecursion/issues>
 
 When submitting a bug or request, please include a test-file or a
 patch to an existing test-file that illustrates the bug or desired
@@ -241,6 +268,22 @@ Current Maintainers:
 =item *
 
 George S. Baugh <george@troglodyne.net>
+
+=back
+
+=head1 CONTRIBUTORS
+
+=for stopwords troglodyne-bot troglodyne-robot
+
+=over 4
+
+=item *
+
+troglodyne-bot <troglodyne-bot@users.noreply.github.com>
+
+=item *
+
+troglodyne-robot <trogbot@troglodyne.net>
 
 =back
 

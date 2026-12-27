@@ -97,7 +97,7 @@
             "Scalar::Util" : "0",
             "Types::Common" : "0",
             "URI" : "0",
-            "URI::PackageURL" : "0",
+            "URI::PackageURL" : "2.24",
             "URI::Template" : "0",
             "experimental" : "0",
             "namespace::clean" : "0",
@@ -131,7 +131,7 @@
    "provides" : {
       "Dist::CycloneDX" : {
          "file" : "lib/Dist/CycloneDX.pm",
-         "version" : "v0.4.3"
+         "version" : "v0.4.4"
       }
    },
    "release_status" : "stable",
@@ -146,7 +146,7 @@
       },
       "x_security_contact" : "https://github.com/robrwo/perl-Dist-CycloneDX/security/advisories"
    },
-   "version" : "v0.4.3",
+   "version" : "v0.4.4",
    "x_authority" : "cpan:RRWO",
    "x_contributors" : [
       "Leon Timmermans <fawaka@gmail.com>"

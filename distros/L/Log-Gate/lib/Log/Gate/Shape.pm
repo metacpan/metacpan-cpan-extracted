@@ -57,7 +57,7 @@ A shape is a hash ref of any of the below.
     - required :: Hash ref of key to kind. Each must be set and of its kind.
 
     - optional :: Hash ref of key to kind. Each must be of its kind when
-          set. A key in neither this nor C<required> is a unknown key.
+          set. A key in neither this nor `required` is a unknown key.
 
     - not_both :: Array ref of key pairs. At most one of a pair may be set.
 
@@ -80,7 +80,7 @@ place for a caller with a kind of its own.
 
     - string :: A non-empty string.
 
-    - name :: A string of letters, digits, C<_>, and C<->.
+    - name :: A string of letters, digits, `_`, and `-`.
 
     - positive_int / seconds :: A whole number of one or more.
 
@@ -88,8 +88,8 @@ place for a caller with a kind of its own.
 
     - positive_number :: A number above zero, with or with out a fraction.
 
-    - boolean :: True or false, as YAML and TOML read a bare C<true> or
-          C<false>, or a 1 or 0. Any other word is refused, C<no> and C<off>
+    - boolean :: True or false, as YAML and TOML read a bare `true` or
+          `false`, or a 1 or 0. Any other word is refused, `no` and `off`
           among them, as YAML hands those over as strings and a string is
           true.
 
@@ -97,15 +97,15 @@ place for a caller with a kind of its own.
 
     - severity :: One of info, low, medium, high, or critical.
 
-    - strings :: A non-empty array of C<string>.
+    - strings :: A non-empty array of `string`.
 
-    - string_list :: A array of C<string>, possibly empty.
+    - string_list :: A array of `string`, possibly empty.
 
-    - string_or_strings :: A C<string>, or C<strings>.
+    - string_or_strings :: A `string`, or `strings`.
 
-    - names :: A non-empty array of C<name>.
+    - names :: A non-empty array of `name`.
 
-    - name_or_names :: A C<name>, or C<names>.
+    - name_or_names :: A `name`, or `names`.
 
 A kind spelled out in place is a hash ref of C<says>, the words for failing
 it, and one of the below.
@@ -117,8 +117,8 @@ it, and one of the below.
 
     - in :: Array ref of the strings it may be.
 
-    - each :: The kind every item of a array must be. Beside it, C<min> is
-          the fewest items allowed, none when left off, and a true C<or_one>
+    - each :: The kind every item of a array must be. Beside it, `min` is
+          the fewest items allowed, none when left off, and a true `or_one`
           lets a lone item stand for a array of one.
 
 =cut
@@ -199,10 +199,10 @@ kind, then the pairs.
 
     - hash :: The hash ref as the author wrote it.
 
-    - shape :: The shape, as under L</SHAPES>.
+    - shape :: The shape, as under SHAPES.
 
     - where :: The lead in for the die messages, naming what the hash is,
-          such as C<The distinct of the rule "syslog/sshd">.
+          such as `The distinct of the rule "syslog/sshd"`.
 
 Returns nothing.
 
@@ -262,10 +262,10 @@ the message by its place in it, counted from zero.
 
     - list :: The array ref as the author wrote it.
 
-    - shape :: The shape every entry must have, as under L</SHAPES>.
+    - shape :: The shape every entry must have, as under SHAPES.
 
     - where :: The lead in for the die messages, naming what the list is,
-          such as C<The mark of the rule "syslog/sshd">.
+          such as `The mark of the rule "syslog/sshd"`.
 
 Returns nothing.
 
@@ -292,10 +292,10 @@ Checks one value against a kind, dying when it is not of it.
 
     - value :: The value as the author wrote it.
 
-    - kind :: The kind, as under L</KINDS>.
+    - kind :: The kind, as under KINDS.
 
     - where :: The lead in for the die message, naming what the value is,
-          such as C<The mungers of the rule "syslog/sshd">.
+          such as `The mungers of the rule "syslog/sshd"`.
 
 Returns nothing.
 
@@ -319,7 +319,7 @@ Says whether a value is of a kind, with out dying over it.
 
     - value :: The value to judge.
 
-    - kind :: The kind, as under L</KINDS>.
+    - kind :: The kind, as under KINDS.
 
 Returns 1 when it is, else 0. Dies only on a kind name that is not a known
 one, which is a mistake in the caller's shape and not in what was checked.

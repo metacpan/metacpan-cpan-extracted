@@ -10,6 +10,7 @@ use Pod::Wordlist;
 add_stopwords(<DATA>);
 all_pod_files_spelling_ok( qw( bin lib ) );
 __DATA__
+336562608
 AE
 AO
 API
@@ -125,6 +126,7 @@ Costa_Rica
 Coyhaique
 Cuiaba
 Cunha
+Curved
 Czechia
 DK
 DM
@@ -464,6 +466,7 @@ Tegucigalpa
 Tehran
 Tell_City
 Thimphu
+Thought
 Thule
 Tijuana
 TimeZone

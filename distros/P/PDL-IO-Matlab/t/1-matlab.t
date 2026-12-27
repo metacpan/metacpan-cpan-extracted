@@ -64,6 +64,39 @@ END { unlink 'tst.mat' }
 is_pdl $x,zeroes(10), 'matlab_read matlab_write 1';
 is_pdl $y,ones(5), 'matlab_read matlab_write 2';
 
+my @type_values = (
+  [sbyte, -128, 127], [byte, 1, 200], [short, -32768, 32767], [ushort, 1, 65535],
+  [long, -2147483648, 2147483647], [ulong, 1, 4294967295],
+  [longlong, -2, 5000000000], [ulonglong, 1, 5000000000],
+  [float, -0.5, 2], [double, -0.5, 1e300],
+);
+for my $format ('MAT5', PDL::IO::Matlab::_have_hdf5() ? 'MAT73' : ()) {
+  for (@type_values) {
+    my ($type, @values) = @$_;
+    my $in = pdl($type, @values, 3);
+    matlab_write('tst.mat', $format, $in);
+    is_pdl scalar(matlab_read('tst.mat')), $in, "$format $type round trip";
+  }
+}
+eval { matlab_write('tst.mat', cdouble(1,2)) };
+like $@, qr/No matlab class/, 'unsupported type throws';
+eval { matlab_write('tst.mat', indx(1,2)) };
+like $@, qr/indx.*convert/, 'indx throws';
+
+{ # a file with all sorts of variables
+  my $mat = PDL::IO::Matlab->new('matio-1.5.30/test/datasets/matio_test_cases_compressed_le.mat', '<');
+  my %errors;
+  while (1) {
+    my ($err) = eval { $mat->read_next };
+    if ($@) { $errors{$1}++ if $@ =~ /matvar_to_pdl: (.*?)\.? at /; next }
+    last if $err;
+  }
+  $mat->close;
+  ok $errors{'Complex matlab variables not supported'}, 'reading complex throws';
+  ok $errors{"No pdl data type corresponding to matlab data class '$_'"}, "reading $_ throws"
+    for 'Structure', 'Cell Array', 'Character Array', 'Sparse Array';
+}
+
 if (PDL::IO::Matlab::_have_hdf5()) {
   matlab_write('tst.mat', 'MAT73', zeroes(10));
   ($x) = matlab_read('tst.mat');
@@ -71,11 +104,11 @@ if (PDL::IO::Matlab::_have_hdf5()) {
 
   matlab_write('tst.mat', sequence(5));
   $x = matlab_read('tst.mat', {onedr => 0} );
-  is_pdl $x->shape, pdl [5, 1], 'onedr => 0';
+  is_pdl $x->shape, indx([5, 1]), 'onedr => 0';
 
   matlab_write('tst.mat', sequence(5), {onedw => 2} );
   $x = matlab_read('tst.mat', {onedr => 0} );
-  is_pdl $x->shape, pdl [1, 5], 'onedr => 0 , onedw => 2';
+  is_pdl $x->shape, indx([1, 5]), 'onedr => 0 , onedw => 2';
 } else {
   diag "no HDF5, skipping";
 }

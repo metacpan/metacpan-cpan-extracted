@@ -1,0 +1,39 @@
+---
+abstract: 'Find where in the source each operator of the optree came from'
+author:
+  - 'kobaken <kentafly88@gmail.com>'
+build_requires:
+  Test2::V0: '0.000147'
+configure_requires:
+  Module::Build::Tiny: '0.035'
+dynamic_config: 0
+generated_by: 'Minilla/v3.3.2, CPAN::Meta::Converter version 2.150010'
+license: perl
+meta-spec:
+  url: http://module-build.sourceforge.net/META-spec-v1.4.html
+  version: '1.4'
+name: B-SourceMap
+no_index:
+  directory:
+    - t
+    - xt
+    - inc
+    - share
+    - eg
+    - examples
+    - author
+    - builder
+provides:
+  B::SourceMap:
+    file: lib/B/SourceMap.pm
+    version: v0.0.1
+requires:
+  perl: v5.38.0
+resources:
+  bugtracker: https://github.com/kfly8/B-SourceMap/issues
+  homepage: https://github.com/kfly8/B-SourceMap
+  repository: https://github.com/kfly8/B-SourceMap.git
+version: v0.0.1
+x_authority: cpan:KFLY
+x_serialization_backend: 'CPAN::Meta::YAML version 0.020'
+x_static_install: 0

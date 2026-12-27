@@ -29,6 +29,8 @@ my @entries;
 my @sources = (
     glob(File::Spec->catfile($SELF, 'lib', 'Praxo', '*.pm')),
     glob(File::Spec->catfile($SELF, 'lib', 'Praxo', 'Candidate', '*.pm')),
+    map { File::Spec->catfile($SELF, 'lib', 'Praxo', 'Contract04', "$_.pm") }
+        qw(Assembly Config Delegation),
 );
 for my $path (sort @sources) {
     my $text = read_text($path);

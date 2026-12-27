@@ -13,5 +13,5 @@ BEGIN {
 
     require Role::Tiny::MonkeyPatch;
     Role::Tiny::MonkeyPatch->import( qw/Mojo::UserAgent/ );
-    ok($stderr =~ /already has roles/)
+    ok($stderr =~ /already has a with_roles method/)
 }

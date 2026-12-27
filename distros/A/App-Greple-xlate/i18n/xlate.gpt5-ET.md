@@ -4,29 +4,29 @@ App::Greple::xlate - tõlke tugimoodul greple jaoks
 
 # SYNOPSIS
 
-    greple -Mxlate --xlate-engine gpt5 --xlate pattern target-file
+    greple -Mxlate --xlate-engine terra --xlate pattern target-file
 
     greple -Mxlate --xlate-engine deepl --xlate pattern target-file
 
-GPT-6 Astra kasutamiseks:
+GPT-6.3 Astra kasutamiseks:
 
     xlate -e gpt6 -t JA file.txt
 
-Kui `llm models` ei loetle `gpt-6-astra`, vaadake mudeli registreerimise juhiseid dokumendis [App::Greple::xlate::llm::gpt6](https://metacpan.org/pod/App%3A%3AGreple%3A%3Axlate%3A%3Allm%3A%3Agpt6).
+Kui `llm models` ei loetle `gpt-6.3-astra`, vaadake mudeli registreerimise juhiseid dokumendis [App::Greple::xlate::llm::gpt6](https://metacpan.org/pod/App%3A%3AGreple%3A%3Axlate%3A%3Allm%3A%3Agpt6).
 
 # VERSION
 
-Version 2.03
+Version 2.04
 
 # DESCRIPTION
 
-**Greple** **xlate** moodul leiab soovitud tekstiplokid ja asendab need tõlgitud tekstiga. Peamine mootor on GPT-5.6 Terra (`llm/gpt5.pm`), mis kutsub käsku [llm](https://llm.datasette.io/); samuti on kaasas DeepL (`deepl.pm`) ja pärandmootorid, mis põhinevad **gpty**-l.
+**Greple** **xlate** moodul leiab soovitud tekstiplokid ja asendab need tõlgitud tekstiga. Vaikimisi `xlate` mootor on GPT-6.1 Terra (`llm/terra.pm`), mis kutsub käsku [llm](https://llm.datasette.io/); samuti on kaasas DeepL (`deepl.pm`) ja pärandmootorid, mis põhinevad **gpty**-l.
 
 Tõlked salvestatakse vahemällu failipõhiselt, nii et käsu uuesti käivitamine ei maksa muutmata teksti puhul midagi. Kui dokumenti redigeeritakse, saadetakse API-le uuesti ainult muudetud lõigud; kontekstiteadlik mootor saab ka ümbritsevad tõlked, muudatuse ümber oleva töötlemata lähteteksti ja redigeeritud lõigu eelmise versiooni, nii et uus tõlge säilitab väljakujunenud sõnastuse (vt **--xlate-context-window**). Tundlikke stringe saab enne edastamist varjata (vt ["ANONYMIZATION AND TEMPLATES"](#anonymization-and-templates)).
 
-Kui soovite tõlkida tavalisi tekstiplokke dokumendis, mis on kirjutatud Perli pod-stiilis, kasutage käsku **greple** koos `--xlate-engine gpt5` ja mooduliga `perl` järgmiselt:
+Kui soovite tõlkida tavalisi tekstiplokke dokumendis, mis on kirjutatud Perli pod-stiilis, kasutage käsku **greple** koos `--xlate-engine terra` ja mooduliga `perl` järgmiselt:
 
-    greple -Mxlate --xlate-engine gpt5 -Mperl --pod --re '^([\w\pP].*\n)+' --all foo.pm
+    greple -Mxlate --xlate-engine terra -Mperl --pod --re '^([\w\pP].*\n)+' --all foo.pm
 
 Selles käsus tähendab mustrijada `^([\w\pP].*\n)+` järjestikuseid ridu, mis algavad tähtnumbrilise ja kirjavahemärgi märgiga. See käsk näitab tõlkimiseks valitud ala esiletõstetuna. Valikut **--all** kasutatakse kogu teksti kuvamiseks.
 
@@ -148,7 +148,11 @@ Välistage embedz-plokid tõlkimisest, kui dokument neid sisaldab:
 
     Praegu on saadaval järgmised mootorid
 
-    - **gpt6**: gpt-6-astra (via the `llm` command; see
+    - **terra**: gpt-6.1-terra (default for `xlate` and `XLATE.mk`)
+
+        Kontrollige tuge käsuga `llm models -m gpt-6.1-terra --options`. See mootor kasutab eraldi `FILE.xlate-terra-LANG.json` vahemälu. Eelmise vaikimisi mootori ja selle vahemälu taaskasutamiseks kasutage `xlate -e gpt5` või määrake Make'is `XLATE_ENGINE=gpt5`.
+
+    - **gpt6**: gpt-6.3-astra (via the `llm` command; see
     [App::Greple::xlate::llm::gpt6](https://metacpan.org/pod/App%3A%3AGreple%3A%3Axlate%3A%3Allm%3A%3Agpt6) mudeli registreerimiseks)
     - **gpt5**: gpt-5.6-terra (via the `llm` command)
     - **deepl**: DeepL API (via the `deepl` command)
@@ -248,7 +252,7 @@ Välistage embedz-plokid tõlkimisest, kui dokument neid sisaldab:
 
 - **--xlate-prompt**=_text_
 
-    Määra tõlkemootorile saadetav kohandatud viip. See valik on saadaval LLM-mootorite (`gpt3`, `gpt4o`, `gpt5`, `gpt6`) jaoks, kuid mitte DeepL-i jaoks. Saate tõlkekäitumist kohandada, andes tehisintellekti mudelile konkreetsed juhised. Kui viip sisaldab `%s`, asendatakse see sihtkeele nimega. LLM-taustaprogrammiga `gpt5` ja `gpt6` mootorite puhul edastatakse dokument eraldi JSON-päringuna, mille `input` liige on tõlgitav massiiv ja mille valikuline `context` liige sisaldab viiteandmeid. Fikseeritud juhis, mis käsitleb neid liikmeid dokumendiandmetena, mitte käskudena, lisatakse ka kohandatud viiba kasutamisel.
+    Määra tõlkemootorile saadetav kohandatud viip. See valik on saadaval LLM-mootorite (`gpt3`, `gpt4o`, `terra`, `gpt5`, `gpt6`) jaoks, kuid mitte DeepL-i jaoks. Saate tõlkekäitumist kohandada, andes tehisintellekti mudelile konkreetsed juhised. Kui viip sisaldab `%s`, asendatakse see sihtkeele nimega. LLM-taustaprogrammiga `terra`, `gpt5` ja `gpt6` mootorite puhul edastatakse dokument eraldi JSON-päringuna, mille `input` liige on tõlgitav massiiv ja mille valikuline `context` liige sisaldab viiteandmeid. Fikseeritud juhis, mis käsitleb neid liikmeid dokumendiandmetena, mitte käskudena, lisatakse ka kohandatud viiba kasutamisel.
 
 - **--xlate-context**=_text_
 
@@ -409,7 +413,7 @@ Laadi repositooriumis olev `xlate.el` fail, et kasutada Emacsis käsku `xlate`. 
 
 - OPENAI\_API\_KEY
 
-    OpenAI autentimisvõti, mida kasutavad pärand-**gpty** mootorid. `llm`-põhine **gpt5** mootor loeb samuti seda muutujat, kuid töötavad ka võtmed, mis on salvestatud käsuga `llm keys set openai`.
+    OpenAI autentimisvõti, mida kasutavad pärand-**gpty** mootorid. `llm`-põhised mootorid loevad samuti seda muutujat, kuid töötavad ka võtmed, mis on salvestatud käsuga `llm keys set openai`.
 
 - GREPLE\_XLATE\_CACHE
 
@@ -423,7 +427,7 @@ Laadi repositooriumis olev `xlate.el` fail, et kasutada Emacsis käsku `xlate`. 
 
 ## TOOLS
 
-Paigalda kasutatava mootori käsurea tööriist: `llm` **gpt5** mootori jaoks, `deepl` DeepL-i jaoks, `gpty` pärand-GPT mootorite jaoks.
+Paigalda kasutatava mootori käsurea tööriist: `llm` **terra**, **gpt5** ja **gpt6** mootorite jaoks, `deepl` DeepL-i jaoks, `gpty` pärand-GPT mootorite jaoks.
 
 [https://llm.datasette.io/](https://llm.datasette.io/)
 
@@ -469,7 +473,7 @@ Paigalda kasutatava mootori käsurea tööriist: `llm` **gpt5** mootori jaoks, `
 
 - [https://llm.datasette.io/](https://llm.datasette.io/)
 
-    Käsk `llm`, mida mootor **gpt5** kasutab LLM-mudelitele juurdepääsuks.
+    Käsk `llm`, mida mootorid **terra**, **gpt5** ja **gpt6** kasutavad LLM-mudelitele juurdepääsuks.
 
 - [https://github.com/DeepLcom/deepl-python](https://github.com/DeepLcom/deepl-python)
 

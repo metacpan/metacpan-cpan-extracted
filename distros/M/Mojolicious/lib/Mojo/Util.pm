@@ -102,11 +102,12 @@ my %C1 = (
 my $EXPIRES_RE = qr/(\w+\W+\d+\W+\w+\W+\d+\W+\d+:\d+:\d+\W*\w+)/;
 
 # Header key/value pairs
+my $QUOTED_COOKIE_RE  = qr/\G=\s*("(?:\\\\|\\"|[^";])*")/;
 my $QUOTED_VALUE_RE   = qr/\G=\s*("(?:\\\\|\\"|[^"])*")/;
 my $UNQUOTED_VALUE_RE = qr/\G=\s*([^;, ]*)/;
 
-# HTML entities
-my $ENTITY_RE = qr/&(?:\#((?:[0-9]{1,7}|x[0-9a-fA-F]{1,6}));|(\w+[;=]?))/;
+# HTML entities (no longer than the longest name)
+my $ENTITY_RE = qr/&(?:\#((?:[0-9]{1,7}|x[0-9a-fA-F]{1,6}));|(\w{1,31}[;=]?))/;
 
 # Encoding, encryption and pattern caches
 my (%ENCODING, %ENCRYPTION, %PATTERN);
@@ -160,7 +161,7 @@ sub decamelize {
 }
 
 sub decrypt_cookie {
-  my ($value, $key, $salt) = @_;
+  my ($value, $key, $salt, $name) = @_;
   croak 'CryptX 0.080+ required for encrypted cookie support' unless CRYPTX;
 
   return undef unless $value =~ /^([^-]+)-([^-]+)-([^-]+)$/;
@@ -168,7 +169,7 @@ sub decrypt_cookie {
   ($ct, $iv, $tag) = (Crypt::Misc::decode_b64($ct), Crypt::Misc::decode_b64($iv), Crypt::Misc::decode_b64($tag));
 
   my $dk = $ENCRYPTION{$key}{$salt} ||= Crypt::KeyDerivation::pbkdf2($key, $salt);
-  return Crypt::AuthEnc::ChaCha20Poly1305::chacha20poly1305_decrypt_verify($dk, $iv, '', $ct, $tag);
+  return Crypt::AuthEnc::ChaCha20Poly1305::chacha20poly1305_decrypt_verify($dk, $iv, $name // '', $ct, $tag);
 }
 
 sub decode {
@@ -192,12 +193,13 @@ sub encode {
 }
 
 sub encrypt_cookie {
-  my ($value, $key, $salt) = @_;
+  my ($value, $key, $salt, $name) = @_;
   croak 'CryptX 0.080+ required for encrypted cookie support' unless CRYPTX;
 
   my $dk = $ENCRYPTION{$key}{$salt} ||= Crypt::KeyDerivation::pbkdf2($key, $salt);
   my $iv = Crypt::PRNG::random_bytes(12);
-  my ($ct, $tag) = Crypt::AuthEnc::ChaCha20Poly1305::chacha20poly1305_encrypt_authenticate($dk, $iv, '', $value);
+  my ($ct, $tag)
+    = Crypt::AuthEnc::ChaCha20Poly1305::chacha20poly1305_encrypt_authenticate($dk, $iv, $name // '', $value);
 
   return join '-', Crypt::Misc::encode_b64($ct), Crypt::Misc::encode_b64($iv), Crypt::Misc::encode_b64($tag);
 }
@@ -242,19 +244,7 @@ sub gzip {
 
 sub header_params {
   my $value = shift;
-
-  my $params = {};
-  while ($value =~ /\G[;\s]*([^=;, ]+)\s*/gc) {
-    my $name = $1;
-
-    # Quoted value
-    if ($value =~ /$QUOTED_VALUE_RE/gco) { $params->{$name} //= unquote($1) }
-
-    # Unquoted value
-    elsif ($value =~ /$UNQUOTED_VALUE_RE/gco) { $params->{$name} //= $1 }
-  }
-
-  return ($params, substr($value, pos($value) // 0));
+  return (_header_params(\$value), substr($value, pos($value) // 0));
 }
 
 sub html_attr_unescape { _html(shift, 1) }
@@ -279,6 +269,9 @@ sub network_contains {
   # Parse inputs
   my ($net, $mask) = split m!/!, $cidr, 2;
   my $v6 = $net =~ /:/;
+
+  # IPv4-mapped IPv6 address
+  $addr =~ s/^::ffff:(?=[0-9.]+\z)//i unless $v6;
   return undef if $v6 xor $addr =~ /:/;
 
   # Convert addresses to binary
@@ -569,8 +562,8 @@ sub _header {
     # Special "expires" value
     if ($expires && $str =~ /\G=\s*$EXPIRES_RE/gco) { $part[-1] = $1 }
 
-    # Quoted value
-    elsif ($str =~ /$QUOTED_VALUE_RE/gco) { $part[-1] = unquote $1 }
+    # Quoted value (quotes do not protect semicolons in cookies)
+    elsif ($cookie ? $str =~ /$QUOTED_COOKIE_RE/gco : $str =~ /$QUOTED_VALUE_RE/gco) { $part[-1] = unquote $1 }
 
     # Unquoted value
     elsif ($str =~ /$UNQUOTED_VALUE_RE/gco) { $part[-1] = $1 }
@@ -583,6 +576,23 @@ sub _header {
 
   # Take care of final part
   return [@part ? (@tree, \@part) : @tree];
+}
+
+sub _header_params {
+  my $ref = shift;
+
+  my $params = {};
+  while ($$ref =~ /\G[;\s]*([^=;, ]+)\s*/gc) {
+    my $name = $1;
+
+    # Quoted value
+    if ($$ref =~ /$QUOTED_VALUE_RE/gco) { $params->{$name} //= unquote($1) }
+
+    # Unquoted value
+    elsif ($$ref =~ /$UNQUOTED_VALUE_RE/gco) { $params->{$name} //= $1 }
+  }
+
+  return $params;
 }
 
 sub _html {
@@ -745,8 +755,10 @@ Decode bytes to characters with L<Encode>, or return C<undef> if decoding failed
 =head2 decrypt_cookie
 
   my $value = decrypt_cookie $encrypted, 'passw0rd', 'salt';
+  my $value = decrypt_cookie $encrypted, 'passw0rd', 'salt', 'foo';
 
-Decrypt cookie value encrypted with L</encrypt_cookie>, returns the decrypted value or C<undef>.
+Decrypt cookie value encrypted with L</encrypt_cookie>, returns the decrypted value or C<undef>. An optional name can be
+used to bind the value to a specific cookie name.
 
 =head2 deprecated
 
@@ -770,8 +782,9 @@ Encode characters to bytes with L<Encode>.
 =head2 encrypt_cookie
 
   my $encrypted = encrypt_cookie $value, 'passw0rd', 'salt';
+  my $encrypted = encrypt_cookie $value, 'passw0rd', 'salt', 'foo';
 
-Encrypt cookie value.
+Encrypt cookie value. An optional name can be used to bind the value to a specific cookie name.
 
 =head2 extract_usage
 
@@ -923,6 +936,7 @@ addresses must be equivalent.
   network_contains('10.0.0.0/8', '10.10.10.10');
   network_contains('10.10.10.10', '10.10.10.10');
   network_contains('fc00::/7', 'fc::c0:ff:ee');
+  network_contains('10.0.0.0/8', '::ffff:10.10.10.10');
 
   # False
   network_contains('10.0.0.0/29', '10.10.10.10');

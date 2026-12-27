@@ -60,7 +60,6 @@ if (check_lib(lib => 'matio')) {
   print "Found matio with pkg; got inc=($inc) libs=($libs)\n";
 } else {
   $inc .= " -DDISTRO_MATIO";
-  $libs .= ' -lmatio';
   print "Not found matio; got inc=($inc) libs=($libs)\n";
   %object = (OBJECT  =>  ' Matlab$(OBJ_EXT) matio_obj$(OBJ_EXT) ');
   if ( not -e "$matio_top_level/src/matio_pubconf.h" ) {
@@ -80,14 +79,14 @@ my %more_items = (
     CONFIGURE_REQUIRES => {
         'Devel::CheckLib' => '1.14',
         'ExtUtils::MakeMaker' => '6.64', # TEST_REQUIRES
-        'PDL' => '2.043',
+        'PDL' => '2.097',
     },
     TEST_REQUIRES => {
         'Test::More' => '0.88', # done_testing
         'Test::PDL' => '0.21',
     },
     PREREQ_PM => {
-        'PDL' => '2.043',
+        'PDL' => '2.097',
     },
     # note the file below that matio Makefile fails to clean.
     clean               => { FILES => ' PDL-IO-Matlab-* Matlab.* tst.mat testf.mat ' . 
@@ -114,11 +113,11 @@ distcleanall: distclean
 $hash{META_MERGE} = {
   "meta-spec" => { version => 2 },
   resources => {
-    bugtracker  => {web=>'https://github.com/jlapeyre/PDL-IO-Matlab/issues'},
+    bugtracker  => {web=>'https://github.com/PDLPorters/PDL-IO-Matlab/issues'},
     repository  => {
-       url => 'git://github.com/jlapeyre/PDL-IO-Matlab.git',
+       url => 'git://github.com/PDLPorters/PDL-IO-Matlab.git',
        type => 'git',
-       web => 'https://github.com/jlapeyre/PDL-IO-Matlab',
+       web => 'https://github.com/PDLPorters/PDL-IO-Matlab',
     },
     x_IRC => 'irc://irc.perl.org/#pdl',
   },

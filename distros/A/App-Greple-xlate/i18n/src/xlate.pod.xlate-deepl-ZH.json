@@ -4,24 +4,24 @@
       "App::Greple::xlate - greple的翻译支持模块\n"
    ],
    [
-      "To use GPT-6 Astra:\n",
-      "使用 GPT-6 Astra 的方法：\n"
+      "To use GPT-6.3 Astra:\n",
+      "使用 GPT-6.3 Astra 的方法：\n"
    ],
    [
-      "If C<llm models> does not list C<gpt-6-astra>, see the model registration instructions in L<App::Greple::xlate::llm::gpt6>.\n",
-      "如果  未C<llm models>列出 C<gpt-6-astra>，请参阅  中的模型注册说明L<App::Greple::xlate::llm::gpt6>（\n"
+      "If C<llm models> does not list C<gpt-6.3-astra>, see the model registration instructions in L<App::Greple::xlate::llm::gpt6>.\n",
+      "如果 C<llm models> 未列出 C<gpt-6.3-astra>，请参阅  中的模型注册说明L<App::Greple::xlate::llm::gpt6>。\n"
    ],
    [
-      "B<Greple> B<xlate> module find desired text blocks and replace them by the translated text. The primary engine is GPT-5.6 Terra (F<llm/gpt5.pm>), which calls the L<llm|https://llm.datasette.io/> command; DeepL (F<deepl.pm>) and legacy B<gpty>-based engines are also included.\n",
-      "B<Greple> B<xlate>  模块会查找目标文本块并将其替换为翻译后的文本。主要引擎是 GPT-5.6 Terra (F<llm/gpt5.pm>)，它会调用  命令L<llm|https://llm.datasette.io/>；DeepL (F<deepl.pm>) 以及B<gpty>基于旧版模型的引擎也包含在内。\n"
+      "B<Greple> B<xlate> module find desired text blocks and replace them by the translated text. The default C<xlate> engine is GPT-6.1 Terra (F<llm/terra.pm>), which calls the L<llm|https://llm.datasette.io/> command; DeepL (F<deepl.pm>) and legacy B<gpty>-based engines are also included.\n",
+      "B<Greple> B<xlate> 模块会查找目标文本块并将其替换为翻译后的文本。默认的 C<xlate> 引擎是 GPT-6.1 Terra (F<llm/terra.pm>)，该引擎调用  命令L<llm|https://llm.datasette.io/>；DeepL (F<deepl.pm>) 以及B<gpty>基于旧版  的引擎也包含在内。\n"
    ],
    [
       "Translations are cached per file, so re-running a command costs nothing for unchanged text. When a document is edited, only the changed paragraphs are sent to the API again; a context-aware engine also receives the surrounding translations, the raw source text around the change, and the previous version of the edited paragraph, so the new translation keeps the established wording (see B<--xlate-context-window>). Sensitive strings can be concealed before transmission (see L</ANONYMIZATION AND TEMPLATES>).\n",
       "翻译结果按文件进行缓存，因此对于未更改的文本，重新运行命令无需额外成本。 当文档被编辑时，仅将更改过的段落再次发送至 API；基于上下文的引擎还会接收周围的翻译内容、更改处周围的原始源文本以及被编辑段落的上一版本，因此新翻译能保持既定的措辞（参见 B<--xlate-context-window>）。 敏感字符串可在传输前进行隐藏（参见 L</ANONYMIZATION AND TEMPLATES>）。\n"
    ],
    [
-      "If you want to translate normal text blocks in a document written in the Perl's pod style, use B<greple> command with C<--xlate-engine gpt5> and C<perl> module like this:\n",
-      "若要翻译采用 Perl pod 风格编写的文档中的普通文本块，请像这样结合 C<--xlate-engine gpt5> 和 C<perl> 模块使用 B<greple> 命令：\n"
+      "If you want to translate normal text blocks in a document written in the Perl's pod style, use B<greple> command with C<--xlate-engine terra> and C<perl> module like this:\n",
+      "若要翻译采用 Perl pod 风格编写的文档中的普通文本块，请像这样使用 B<greple> 命令配合 C<--xlate-engine terra> 和 C<perl> 模块：\n"
    ],
    [
       "In this command, pattern string C<^([\\w\\pP].*\\n)+> means consecutive lines starting with alpha-numeric and punctuation letter. This command show the area to be translated highlighted. Option B<--all> is used to produce entire text.\n",
@@ -152,6 +152,10 @@
       "目前有以下引擎\n"
    ],
    [
+      "Check support with C<llm models -m gpt-6.1-terra --options>. This engine uses a separate F<FILE.xlate-terra-LANG.json> cache. To reuse the previous default engine and its cache, use C<xlate -e gpt5> or set C<XLATE_ENGINE=gpt5> in Make.\n",
+      "请通过  检查支持情况C<llm models -m gpt-6.1-terra --options>。该引擎使用独立的 F<FILE.xlate-terra-LANG.json> 缓存。若要复用之前的默认引擎及其缓存，请使用 C<xlate -e gpt5> 或在 Make 中C<XLATE_ENGINE=gpt5>设置  。\n"
+   ],
+   [
       "L<App::Greple::xlate::llm::gpt6> for model registration)\n",
       "L<App::Greple::xlate::llm::gpt6>用于模型注册）\n"
    ],
@@ -228,8 +232,8 @@
       "如果想一次翻译一行，则将该值设为 1。该选项优先于 C<--xlate-maxlen> 选项。\n"
    ],
    [
-      "Specify a custom prompt to be sent to the translation engine. This option is available for the LLM engines (C<gpt3>, C<gpt4o>, C<gpt5>, C<gpt6>) but not for DeepL. You can customize the translation behavior by providing specific instructions to the AI model. If the prompt contains C<%s>, it will be replaced with the target language name. For the llm-backed C<gpt5> and C<gpt6> engines, the document is supplied separately as a JSON request whose C<input> member is the array to translate and whose optional C<context> member contains reference data. A fixed instruction that treats those members as document data, not commands, is appended even when a custom prompt is used.\n",
-      "指定要发送给翻译引擎的自定义提示词。此选项适用于 LLM 引擎（C<gpt3>, C<gpt4o>, C<gpt5>, C<gpt6>），但不适用于 DeepL。您可以通过向 AI 模型提供具体指令来自定义翻译行为。如果提示词中包含 C<%s>，它将被替换为目标语言名称。 对于基于 LLM 的  和C<gpt5>  引擎C<gpt6>，文档将作为单独的 JSON 请求提供，其中  C<input>成员是待翻译的数组，而可选的  C<context>成员包含参考数据。即使使用自定义提示，系统也会附加一条固定指令，将这些成员视为文档数据而非命令。\n"
+      "Specify a custom prompt to be sent to the translation engine. This option is available for the LLM engines (C<gpt3>, C<gpt4o>, C<terra>, C<gpt5>, C<gpt6>) but not for DeepL. You can customize the translation behavior by providing specific instructions to the AI model. If the prompt contains C<%s>, it will be replaced with the target language name. For the llm-backed C<terra>, C<gpt5> and C<gpt6> engines, the document is supplied separately as a JSON request whose C<input> member is the array to translate and whose optional C<context> member contains reference data. A fixed instruction that treats those members as document data, not commands, is appended even when a custom prompt is used.\n",
+      "指定要发送给翻译引擎的自定义提示词。此选项适用于 LLM 引擎（C<gpt3>, C<gpt4o>, C<terra>, C<gpt5>, C<gpt6>），但不适用于 DeepL。您可以通过向 AI 模型提供具体指令来自定义翻译行为。如果提示词中包含 C<%s>，它将被替换为目标语言名称。 对于基于 LLM 的 C<terra>、 和C<gpt5> 引擎C<gpt6>，文档将作为单独的 JSON 请求提供，其中 `document` C<input>成员是待翻译的数组，而可选的 `referenceC<context>` 成员包含参考数据。即使使用了自定义提示，系统也会附加一条固定指令，将这些成员视为文档数据而非命令。\n"
    ],
    [
       "Specify additional context information to be sent to the translation engine. This option can be used multiple times to provide multiple context strings. The context information helps the translation engine understand the background and produce more accurate translations.\n",
@@ -404,16 +408,16 @@
       "为DeepL 服务设置你的认证密钥。\n"
    ],
    [
-      "OpenAI authentication key, used by the legacy B<gpty> engines. The C<llm>-based B<gpt5> engine reads this variable too, but keys stored with C<llm keys set openai> also work.\n",
-      "OpenAI 认证密钥，由旧版 B<gpty> 引擎使用。 基于 C<llm> 的 B<gpt5> 引擎也会读取此变量，但存储在 C<llm keys set openai> 中的密钥同样有效。\n"
+      "OpenAI authentication key, used by the legacy B<gpty> engines. The C<llm>-based engines read this variable too, but keys stored with C<llm keys set openai> also work.\n",
+      "OpenAI 认证密钥，由旧版 B<gpty> 引擎使用。C<llm>基于  的引擎也会读取此变量，但通过  存储的密钥C<llm keys set openai>同样有效。\n"
    ],
    [
       "Set the default cache strategy (see L</CACHE OPTIONS>).\n",
       "设置默认缓存策略（参见 L</CACHE OPTIONS>）。\n"
    ],
    [
-      "Install the command line tool for the engine you use: C<llm> for the B<gpt5> engine, C<deepl> for DeepL, C<gpty> for the legacy GPT engines.\n",
-      "安装您所用引擎对应的命令行工具：C<llm> 用于 B<gpt5> 引擎，C<deepl> 用于 DeepL，C<gpty> 用于旧版 GPT 引擎。\n"
+      "Install the command line tool for the engine you use: C<llm> for the B<terra>, B<gpt5> and B<gpt6> engines, C<deepl> for DeepL, C<gpty> for the legacy GPT engines.\n",
+      "安装您所用引擎对应的命令行工具：C<llm>针对  B<terra>、 B<gpt5> 和 B<gpt6> 引擎请使用  ，针对 DeepL 请C<deepl>使用  ，C<gpty>针对旧版 GPT 引擎请使用  。\n"
    ],
    [
       "L<https://llm.datasette.io/>\n",
@@ -460,8 +464,8 @@
       "C<getoptlong.sh> 库，用于在 C<xlate> 脚本和 L<App::dozo> 中进行选项解析。\n"
    ],
    [
-      "The C<llm> command used by the B<gpt5> engine to access LLM models.\n",
-      "B<gpt5>引擎用于访问LLM模型的C<llm>命令。\n"
+      "The C<llm> command used by the B<terra>, B<gpt5> and B<gpt6> engines to access LLM models.\n",
+      "由  B<terra>、 B<gpt5> 和 B<gpt6> 引擎用于访问 LLM 模型的 C<llm> 命令。\n"
    ],
    [
       "DeepL Python library and CLI command.\n",

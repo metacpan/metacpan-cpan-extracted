@@ -1,0 +1,128 @@
+=pod
+
+=encoding utf-8
+
+=head1 NAME
+
+Xeno::Tool::Ninja - Ninja build and install driver helper
+
+=head1 SYNOPSIS
+
+    use v5.40;
+    use Xeno::Tool::Ninja;
+
+    my $ninja = Xeno::Tool::Ninja->new;
+    $ninja->run_all( $ctx, [], no_install => false );
+
+    # Or run build and install separately
+    $ninja->build( $ctx, ['all'], jobs => 4 );
+    $ninja->install($ctx);
+
+=head1 DESCRIPTION
+
+C<Xeno::Tool::Ninja> wraps Ninja's build and C<DESTDIR>-staged install steps for L<Xeno::Build>. It activates C<MSVC> /
+C<zig cc> environments when needed and folds compiler/linker flags from C<$ctx> into C<CFLAGS>, C<CXXFLAGS>, and
+C<LDFLAGS>.
+
+=head1 METHODS
+
+=head2 C<new()>
+
+    my $ninja = Xeno::Tool::Ninja->new;
+
+Creates a C<Xeno::Tool::Ninja> helper instance. Takes no parameters.
+
+=head2 C<ninja_bin( $ctx )>
+
+    my $bin = $ninja->ninja_bin($ctx);
+
+Returns the resolved C<ninja> executable via C<< $ctx->tool_bin('ninja') >>, falling back to C<'ninja'>.
+
+Expected parameters:
+
+=over
+
+=item C<$ctx> - Required L<Xeno::Build::Context>.
+
+=back
+
+=head2 C<build( $ctx, $driver_args, %opts )>
+
+    $ninja->build( $ctx, ['-v'], jobs => 8 );
+
+Runs C<ninja -j E<lt>jobsE<gt> ...> inside the target directory.
+
+Expected parameters:
+
+=over
+
+=item C<$ctx> - Required L<Xeno::Build::Context>.
+
+=item C<$driver_args> - Optional extra Ninja arguments/targets (arrayref, coderef receiving C<$ctx>, or single scalar;
+hashrefs are ignored).
+
+=item C<dir> - Optional explicit working directory overriding C<subdir> and C<< $ctx->src_dir >>.
+
+=item C<subdir> - Optional subdirectory inside C<< $ctx->src_dir >> containing C<build.ninja>.
+
+=item C<jobs> - Optional integer overriding C<< $ctx->jobs >> for C<-j>.
+
+=item C<configs> - Optional extra flag string or arrayref appended after C<$driver_args>.
+
+=item C<cflags>, C<cxxflags>, C<cxflags>, C<ldflags> - Optional extra compiler/linker flags (string or arrayref)
+merged into environment vars alongside flags already on C<$ctx>.
+
+=back
+
+=head2 C<install( $ctx, %opts )>
+
+    $ninja->install($ctx);
+
+Runs C<ninja install> with C<< DESTDIR => $ctx->stage_dir >> set in the command environment.
+
+Expected parameters:
+
+=over
+
+=item C<$ctx> - Required L<Xeno::Build::Context>.
+
+=item C<dir>, C<subdir> - Optional working directory overrides matching C<build()>.
+
+=back
+
+=head2 C<run_all( $ctx, $driver_args, %opts )>
+
+    $ninja->run_all( $ctx, [], no_install => true );
+
+Runs C<build()>, followed by C<install()> unless C<no_install> is true (in C<%opts> or on C<< $ctx->source >>). Returns
+true on success.
+
+Expected parameters:
+
+=over
+
+=item C<$ctx> - Required L<Xeno::Build::Context>.
+
+=item C<$driver_args> - Optional arguments forwarded to C<build()>.
+
+=item C<no_install> - Optional boolean skipping the C<install()> step. Defaults to false.
+
+=item C<%opts> - Optional options forwarded to C<build()> and C<install()>.
+
+=back
+
+=head1 SEE ALSO
+
+L<Xeno::Build>, L<Xeno::Build::Context>, L<Xeno::Tool::Meson>, L<Xeno::Tool::Cmake>
+
+=head1 AUTHOR
+
+Sanko Robinson - L<https://github.com/sanko>
+
+=head1 COPYRIGHT
+
+Copyright (C) 2026 by Sanko Robinson.
+
+This library is free software; you can redistribute it and/or modify it under the terms of the Artistic License 2.0.
+
+=cut

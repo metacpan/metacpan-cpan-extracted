@@ -202,13 +202,18 @@ pure_all :: t/data/test_descriptor.bin t/data/compat_descriptor.bin t/data/wkt_d
 
 .PHONY: generate_test_protos
 generate_test_protos: build_protoc_plugin
+[% IF has_protoc %]
 	$(MKPATH) t/generated
 [% IF is_win32 %]
 	- $(FULLPERLRUN) -e "my @p = glob('t/protos/*.proto'); exit 0 unless @p; system('protoc', '--plugin=protoc-gen-perl-pb=bin/protoc-gen-perl-pb.exe', '--perl-pb_out=t/generated', '--proto_path=t/protos', @p) == 0 or exit 1"
 [% ELSE %]
 	- [% PROTOC %] --plugin=protoc-gen-perl-pb=bin/protoc-gen-perl-pb --perl-pb_out=t/generated --proto_path=t/protos t/protos/*.proto
 [% END %]
+[% ELSE %]
+	$(NOECHO) $(ECHO) "Skipping generate_test_protos (protoc not available)"
+[% END %]
 
+[% IF has_protoc %]
 t/data/test_descriptor.bin: t/c/test.proto
 	@echo "Generating t/data/test_descriptor.bin from t/c/test.proto"
 	$(MKPATH) t/data
@@ -245,6 +250,23 @@ t/data/types_descriptor.bin: t/protos/types.proto
 	@echo "Generating t/data/types_descriptor.bin from t/protos/types.proto"
 	$(MKPATH) t/data
 	- [% PROTOC %] --descriptor_set_out=t/data/types_descriptor.bin --include_imports --proto_path=t/protos --proto_path=. t/protos/types.proto
+[% ELSE %]
+t/data/test_descriptor.bin: t/fixtures/test_descriptor.bin
+	$(MKPATH) t/data
+	$(CP) t/fixtures/test_descriptor.bin t/data/test_descriptor.bin
+
+t/data/compat_descriptor.bin: t/fixtures/compat_descriptor.bin
+	$(MKPATH) t/data
+	$(CP) t/fixtures/compat_descriptor.bin t/data/compat_descriptor.bin
+
+t/data/wkt_descriptor.bin: t/fixtures/wkt_descriptor.bin
+	$(MKPATH) t/data
+	$(CP) t/fixtures/wkt_descriptor.bin t/data/wkt_descriptor.bin
+
+t/data/types_descriptor.bin: t/fixtures/types_descriptor.bin
+	$(MKPATH) t/data
+	$(CP) t/fixtures/types_descriptor.bin t/data/types_descriptor.bin
+[% END %]
 [% END %]
 
 [% BLOCK tsan_test %]

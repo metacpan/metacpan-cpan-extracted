@@ -4,29 +4,29 @@ App::Greple::xlate - وحدة دعم الترجمة لأداة greple
 
 # SYNOPSIS
 
-    greple -Mxlate --xlate-engine gpt5 --xlate pattern target-file
+    greple -Mxlate --xlate-engine terra --xlate pattern target-file
 
     greple -Mxlate --xlate-engine deepl --xlate pattern target-file
 
-لاستخدام GPT-6 Astra:
+لاستخدام GPT-6.3 Astra:
 
     xlate -e gpt6 -t JA file.txt
 
-إذا لم يعرض `llm models` `gpt-6-astra`، فراجع تعليمات تسجيل النموذج في [App::Greple::xlate::llm::gpt6](https://metacpan.org/pod/App%3A%3AGreple%3A%3Axlate%3A%3Allm%3A%3Agpt6).
+إذا لم يعرض `llm models` `gpt-6.3-astra`، فراجع تعليمات تسجيل النموذج في [App::Greple::xlate::llm::gpt6](https://metacpan.org/pod/App%3A%3AGreple%3A%3Axlate%3A%3Allm%3A%3Agpt6).
 
 # VERSION
 
-Version 2.03
+Version 2.04
 
 # DESCRIPTION
 
-**Greple** **xlate** تعثر الوحدة على كتل النص المطلوبة وتستبدلها بالنص المترجم. المحرك الأساسي هو GPT-5.6 Terra (`llm/gpt5.pm`)، والذي يستدعي الأمر [llm](https://llm.datasette.io/)؛ كما يتم تضمين DeepL (`deepl.pm`>) والمحركات القديمة المستندة إلى **gpty**.
+**Greple** **xlate** تعثر الوحدة على كتل النص المطلوبة وتستبدلها بالنص المترجم. المحرك `xlate` الافتراضي هو GPT-6.1 Terra (`llm/terra.pm`)، والذي يستدعي الأمر [llm](https://llm.datasette.io/)؛ كما يتم تضمين DeepL (`deepl.pm`) والمحركات القديمة المستندة إلى **gpty**.
 
 تُخزَّن الترجمات مؤقتًا لكل ملف، لذا فإن إعادة تشغيل الأمر لا تكلّف شيئًا للنص غير المتغيّر. عند تحرير مستند، تُرسل الفقرات التي تغيّرت فقط إلى واجهة API مرة أخرى؛ ويتلقى المحرك الواعي بالسياق أيضًا الترجمات المحيطة، ونص المصدر الخام حول التغيير، والإصدار السابق من الفقرة المحررة، بحيث تحافظ الترجمة الجديدة على الصياغة المعتمدة (انظر **--xlate-context-window**). يمكن إخفاء السلاسل الحساسة قبل الإرسال (انظر ["ANONYMIZATION AND TEMPLATES"](#anonymization-and-templates)).
 
-إذا كنت تريد ترجمة كتل نصية عادية في مستند مكتوب بأسلوب pod الخاص بـ Perl، فاستخدم أمر **greple** مع `--xlate-engine gpt5` ووحدة `perl` كما يلي:
+إذا كنت تريد ترجمة كتل نصية عادية في مستند مكتوب بأسلوب pod الخاص بـ Perl، فاستخدم أمر **greple** مع `--xlate-engine terra` ووحدة `perl` كما يلي:
 
-    greple -Mxlate --xlate-engine gpt5 -Mperl --pod --re '^([\w\pP].*\n)+' --all foo.pm
+    greple -Mxlate --xlate-engine terra -Mperl --pod --re '^([\w\pP].*\n)+' --all foo.pm
 
 في هذا الأمر، تعني سلسلة النمط `^([\w\pP].*\n)+` أسطرًا متتالية تبدأ بحروف وأرقام وعلامات ترقيم. يعرض هذا الأمر المنطقة المراد ترجمتها مميّزة. يُستخدم الخيار **--all** لإنتاج النص الكامل.
 
@@ -148,7 +148,11 @@ Version 2.03
 
     في هذا الوقت، المحركات التالية متاحة
 
-    - **gpt6**: gpt-6-astra (via the `llm` command; see
+    - **terra**: gpt-6.1-terra (default for `xlate` and `XLATE.mk`)
+
+        تحقق من الدعم باستخدام `llm models -m gpt-6.1-terra --options`. يستخدم هذا المحرك ذاكرة تخزين مؤقت منفصلة لـ `FILE.xlate-terra-LANG.json`. لإعادة استخدام المحرك الافتراضي السابق وذاكرة التخزين المؤقت الخاصة به، استخدم `xlate -e gpt5` أو اضبط `XLATE_ENGINE=gpt5` في Make.
+
+    - **gpt6**: gpt-6.3-astra (via the `llm` command; see
     [App::Greple::xlate::llm::gpt6](https://metacpan.org/pod/App%3A%3AGreple%3A%3Axlate%3A%3Allm%3A%3Agpt6) لتسجيل النموذج)
     - **gpt5**: gpt-5.6-terra (via the `llm` command)
     - **deepl**: DeepL API (via the `deepl` command)
@@ -248,7 +252,7 @@ Version 2.03
 
 - **--xlate-prompt**=_text_
 
-    حدّد موجّهًا مخصصًا ليتم إرساله إلى محرك الترجمة. يتوفر هذا الخيار لمحركات LLM (`gpt3`، `gpt4o`، `gpt5`، `gpt6`) لكنه لا يتوفر لـ DeepL. يمكنك تخصيص سلوك الترجمة من خلال تقديم تعليمات محددة إلى نموذج الذكاء الاصطناعي. إذا كان الموجّه يحتوي على `%s`، فسيُستبدل باسم اللغة الهدف. بالنسبة إلى محركي `gpt5` و`gpt6` المدعومين بـ llm، يُقدَّم المستند بصورة منفصلة كطلب JSON يكون العضو `input` فيه هو المصفوفة المراد ترجمتها، ويحتوي العضو الاختياري `context` على بيانات مرجعية. تُلحق تعليمات ثابتة تتعامل مع هذين العضوين بوصفهما بيانات مستند، لا أوامر، حتى عند استخدام موجّه مخصص.
+    حدّد موجّهًا مخصصًا ليتم إرساله إلى محرك الترجمة. يتوفر هذا الخيار لمحركات LLM (`gpt3`، `gpt4o`، `terra`، `gpt5`، `gpt6`) لكنه لا يتوفر لـ DeepL. يمكنك تخصيص سلوك الترجمة من خلال تقديم تعليمات محددة إلى نموذج الذكاء الاصطناعي. إذا كان الموجّه يحتوي على `%s`، فسيُستبدل باسم اللغة الهدف. بالنسبة إلى المحركات `terra` و`gpt5` و`gpt6` المدعومة بـ llm، يُقدَّم المستند بصورة منفصلة كطلب JSON يكون العضو `input` فيه هو المصفوفة المراد ترجمتها، ويحتوي العضو الاختياري `context` على بيانات مرجعية. تُلحق تعليمات ثابتة تتعامل مع هذين العضوين بوصفهما بيانات مستند، لا أوامر، حتى عند استخدام موجّه مخصص.
 
 - **--xlate-context**=_text_
 
@@ -409,7 +413,7 @@ Version 2.03
 
 - OPENAI\_API\_KEY
 
-    مفتاح مصادقة OpenAI، يُستخدم بواسطة محركات **gpty** القديمة. يقرأ محرك **gpt5** المستند إلى `llm` هذا المتغير أيضًا، لكن المفاتيح المخزنة باستخدام `llm keys set openai` تعمل أيضًا.
+    مفتاح مصادقة OpenAI، يُستخدم بواسطة محركات **gpty** القديمة. تقرأ المحركات المستندة إلى `llm` هذا المتغير أيضًا، لكن المفاتيح المخزنة باستخدام `llm keys set openai` تعمل أيضًا.
 
 - GREPLE\_XLATE\_CACHE
 
@@ -423,7 +427,7 @@ Version 2.03
 
 ## TOOLS
 
-ثبّت أداة سطر الأوامر للمحرك الذي تستخدمه: `llm` لمحرك **gpt5**، و`deepl` لـ DeepL، و`gpty` لمحركات GPT القديمة.
+ثبّت أداة سطر الأوامر للمحرك الذي تستخدمه: `llm` لمحركات **terra** و**gpt5** و**gpt6**، و`deepl` لـ DeepL، و`gpty` لمحركات GPT القديمة.
 
 [https://llm.datasette.io/](https://llm.datasette.io/)
 
@@ -469,7 +473,7 @@ Version 2.03
 
 - [https://llm.datasette.io/](https://llm.datasette.io/)
 
-    الأمر `llm` الذي يستخدمه المحرك **gpt5** للوصول إلى نماذج LLM.
+    الأمر `llm` الذي تستخدمه المحركات **terra** و**gpt5** و**gpt6** للوصول إلى نماذج LLM.
 
 - [https://github.com/DeepLcom/deepl-python](https://github.com/DeepLcom/deepl-python)
 

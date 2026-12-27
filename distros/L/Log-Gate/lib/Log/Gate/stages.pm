@@ -65,13 +65,13 @@ It is told a hash of...
           of one offender are never completed by the lines of another... a
           capture of the stages' regexps, or a array of them to join into
           one key. On a syslog rule a component may be one of the reserved
-          C<syslog.daemon>, C<syslog.host>, and C<syslog.pid>. A line with
+          `syslog.daemon`, `syslog.host`, and `syslog.pid`. A line with
           out a value for all of it is part of no sequence.
 
 Each stage is a hash of...
 
     - message_regexp :: A non-empty array of regexp strings, which may use
-          the C<%%%%TOKEN%%%%> tokens. The stage is hit by a line any of
+          the `%%%%TOKEN%%%%` tokens. The stage is hit by a line any of
           them matches.
 
     - count :: Optional. How many hits complete the stage, 1 by default.
@@ -82,7 +82,7 @@ Each stage is a hash of...
     - skip :: Optional. The most lines of the log that may come between the
           last hit of the sequence and this one. Lines are only counted with in
           the one file, so it does not bound a hit from another file of the
-          scope, which is left to the C<within>.
+          scope, which is left to the `within`.
 
 It is the whole matcher, so a rule with one can have no C<message_regexp>,
 C<capture_regexp>, or C<message_json>. Only a syslog or raw rule can have

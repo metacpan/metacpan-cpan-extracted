@@ -1,0 +1,338 @@
+=pod
+
+=encoding utf-8
+
+=head1 NAME
+
+Xeno::Build - Sandboxed build engine and plan executor
+
+=head1 SYNOPSIS
+
+    use v5.40;
+    use Xeno::Build;
+
+    my $builder = Xeno::Build->new(
+        store => $store,
+        jobs  => 8,
+    );
+
+    my $built = $builder->build_plan(
+        $plan,
+        pin_roots         => true,
+        parallel_packages => 4,
+    );
+
+    my $receipt = $built->{roots}[0];
+    say $receipt->prefix;
+
+=head1 DESCRIPTION
+
+C<Xeno::Build> takes plans produced by L<Xeno::Resolver> (or L<Xeno::Lockfile>) and turns them into real artifacts
+inside L<Xeno::Store>. For each xenofile-backed build node it:
+
+=over
+
+=item 1. Creates a clean C<.work/> sandbox with C<src/>, C<bld/>, and C<stage/> directories
+
+=item 2. Builds an isolated environment from dependencies and host tools (setting C<XENO_STAGE>, C<XENO_PREFIX>, and
+C<XENO_SRC>)
+
+=item 3. Fetches sources (archive, Git checkout, local directory, or custom C<on_download> hook) and applies any
+patches (plain files, directories, patch archives, inline diffs, or URLs)
+
+=item 4. Auto-detects the build driver if needed and runs C<on_prepare>, C<on_configure>, and C<on_install> (or the
+selected built-in driver)
+
+=item 5. Unnests C<DESTDIR>-style C<usr/local> layouts, scans C<stage/> for headers/libs/binaries/C<.pc>/CMake files,
+and fixes Apple Mach-O install names to C<@rpath/...>
+
+=item 6. Runs C<on_test> (unless skipped) and atomically promotes the staged tree into the store
+
+=back
+
+On POSIX systems, C<build_plan()> can also build independent dependency branches concurrently via C<fork()> when
+C<parallel_packages> is greater than 1 (as long as no custom C<cmd_runner> is attached).
+
+=head1 METHODS
+
+=head2 C<new( %params )>
+
+    my $builder = Xeno::Build->new(
+        store              => $store,
+        fetcher            => $fetcher,
+        jobs               => 4,
+        cmd_runner         => $runner,
+        provider_installer => sub ( $node, $deps, $tools ) { ... },
+    );
+
+Creates a new build engine instance.
+
+Expected parameters:
+
+=over
+
+=item C<store> - Optional L<Xeno::Store> instance where builds are staged and promoted. Defaults to
+C<< Xeno::Store->new >>.
+
+=item C<fetcher> - Optional L<Xeno::Fetch> instance used for downloading sources and patches. Defaults to
+C<< Xeno::Fetch->new >>.
+
+=item C<jobs> - Optional positive integer controlling per-package parallel compilation jobs. Defaults to
+L<Xeno::Util/detect_jobs>.
+
+=item C<cmd_runner> - Optional coderef passed through to L<Xeno::Build::Context> to intercept external commands
+(also disables parallel package forking in C<build_plan()>).
+
+=item C<provider_installer> - Optional coderef invoked for C<provider_install> plan nodes as
+C<< ($node, $dep_receipts, $tool_receipts) >>. Should return a L<Xeno::Receipt>.
+
+=back
+
+=head2 C<store()>
+
+    my $store = $builder->store;
+
+Read-only accessor returning the builder's L<Xeno::Store>. Takes no parameters.
+
+=head2 C<fetcher()>
+
+    my $fetcher = $builder->fetcher;
+
+Read-only accessor returning the builder's L<Xeno::Fetch>. Takes no parameters.
+
+=head2 C<jobs()>
+
+    my $n = $builder->jobs;
+
+Read-only accessor returning the default parallel job count per build. Takes no parameters.
+
+=head2 C<build_environment( $abi, $dep_receipts, $tool_receipts )>
+
+    my $env = $builder->build_environment( $abi, \@deps, \@tools );
+
+Constructs the merged environment hashref for a build starting from C<%ENV>. Dependency receipts are layered in reverse
+order so earlier deps win; tool C<bin_dirs> are prepended to C<PATH>; dependency C<pkgconfig_dirs> go onto
+C<PKG_CONFIG_PATH>; and C<cmake_prefix_dirs> plus dependency C<prefix> paths go onto C<CMAKE_PREFIX_PATH>. On native
+Windows it also prepends a tiny temporary C<rm.bat> shim to C<PATH> so Unix-style Makefiles don't trip on C<rm -rf>.
+
+Expected parameters:
+
+=over
+
+=item C<$abi> - Required target L<Xeno::ABI> (accepted for build-environment context).
+
+=item C<$dep_receipts> - Required arrayref of target dependency L<Xeno::Receipt> objects.
+
+=item C<$tool_receipts> - Required arrayref of host build-tool L<Xeno::Receipt> objects.
+
+=back
+
+=head2 C<unnest_destdir( $stage_dir )>
+
+    $builder->unnest_destdir($stage_dir);
+
+If C<$stage_dir> doesn't already have a top-level C<include/>, C<lib/>, C<lib64/>, or C<bin/> directory, checks for
+nested C<usr/local/> or C<usr/> layouts and moves their contents up to C<$stage_dir>, pruning the empty wrapper
+directories.
+
+Expected parameters:
+
+=over
+
+=item C<$stage_dir> - Required staging directory path string.
+
+=back
+
+=head2 C<fixup_apple_rpaths( $ctx, $shared_libs )>
+
+    $builder->fixup_apple_rpaths( $ctx, $scanned->{shared_libs} );
+
+On Apple targets, finds C<install_name_tool> and updates each real (non-symlink, Mach-O) shared library's install name
+to C<@rpath/E<lt>basenameE<gt>>. Non-Mach-O stubs and non-Apple builds are silently skipped.
+
+Expected parameters:
+
+=over
+
+=item C<$ctx> - Required L<Xeno::Build::Context>.
+
+=item C<$shared_libs> - Required arrayref of shared library file paths.
+
+=back
+
+=head2 C<scan_stage( $stage_dir, $abi, $kind )>
+
+    my $found = $builder->scan_stage( $stage_dir, $abi, 'library' );
+
+Inspects C<$stage_dir> for C<bin/>, C<include/>, C<lib/>, C<lib64/>, C<pkgconfig/>, C<cmake/>, shared libraries, import
+libraries, static archives, and link stems using platform-appropriate filename rules (Windows, Cygwin/MSYS, Apple, and
+POSIX). For C<binary>, C<toolchain>, and C<header_only> packages, C<libs> is left empty.
+
+Returns a hashref with arrayrefs for C<bin_dirs>, C<include_dirs>, C<lib_dirs>, C<pkgconfig_dirs>,
+C<cmake_prefix_dirs>, C<shared_libs>, C<static_libs>, and C<libs>.
+
+Expected parameters:
+
+=over
+
+=item C<$stage_dir> - Required staging directory path string.
+
+=item C<$abi> - Required L<Xeno::ABI> used to recognize OS-specific library extensions.
+
+=item C<$kind> - Optional package kind string. Defaults to C<'library'>.
+
+=back
+
+=head2 C<detect_driver( $src_dir, $ctx )>
+
+    my $drv = $builder->detect_driver($src_dir);
+
+Looks inside C<$src_dir> for well-known build files and returns the matching driver name—checking C<CMakeLists.txt>
+(C<cmake>), C<meson.build> (C<meson>), C<Cargo.toml> (C<cargo>), C<build.zig> (C<zig>), C<xmake.lua> (C<xmake>),
+C<build.ninja> (C<ninja>), C<configure> (C<autotools>, skipped on Windows), and C<Makefile>/C<makefile>/C<GNUmakefile>
+(C<make>). Returns C<undef> if nothing matches.
+
+Expected parameters:
+
+=over
+
+=item C<$src_dir> - Required source directory path string.
+
+=item C<$ctx> - Optional L<Xeno::Build::Context> used to check C<is_windows> (falls back to C<$^O>).
+
+=back
+
+=head2 C<run_driver( $driver_name, $ctx, $driver_args, %opts )>
+
+    $builder->run_driver( 'cmake', $ctx, ['-DWITH_TESTS=OFF'] );
+    $builder->run_driver( 'header_only', $ctx, { include_dir => 'inc' } );
+
+Runs one of the built-in build drivers: C<archive>, C<binary>, C<header_only>, C<autotools>, C<cargo>, C<cmake>,
+C<make>, C<meson>, C<msbuild>, C<ninja>, C<xmake>, or C<zig>. Dies on unknown driver names.
+
+Expected parameters:
+
+=over
+
+=item C<$driver_name> - Required driver name string (case-insensitive).
+
+=item C<$ctx> - Required L<Xeno::Build::Context>.
+
+=item C<$driver_args> - Optional extra arguments: an arrayref, a coderef receiving C<$ctx>, a single scalar, or (for
+C<archive>/C<binary> C<files> mapping or C<header_only> C<include_dir>) a hashref.
+
+=item C<subdir> - Optional subdirectory inside C<< $ctx->src_dir >> where the build root lives.
+
+=item C<configs> - Optional extra flag string or arrayref appended to the driver command.
+
+=item C<in_source> - Optional boolean forcing C<autotools> to build directly inside the source tree instead of
+C<build_dir>.
+
+=item C<build_type> - Optional build configuration name (for C<cmake>, C<meson>, C<msbuild>).
+
+=item C<project> - Optional solution/project file override for C<msbuild>.
+
+=item C<no_install> - Optional boolean skipping the install step for C<ninja>.
+
+=item C<cflags>, C<cxxflags>, C<cxflags>, C<ldflags> - Optional compiler/linker flags folded into environment vars
+for autotools, make, meson, ninja, and xmake.
+
+=back
+
+=head2 C<build_node( $node, %opts )>
+
+    my $receipt = $builder->build_node(
+        $node,
+        host_abi      => $host_abi,
+        dep_receipts  => \@deps,
+        tool_receipts => \@tools,
+        force         => false,
+        skip_test     => false,
+    );
+
+Builds a single xenofile-backed plan node from fetch through promotion and returns the resulting L<Xeno::Receipt>. If a
+matching slot already exists and C<force> isn't true, returns the cached receipt immediately.
+
+Expected parameters:
+
+=over
+
+=item C<$node> - Required plan node hashref (must carry a C<xenofile> object plus fields like C<version>, C<abi>,
+C<sources>, C<options>, etc.).
+
+=item C<on_event> - Optional progress callback invoked as C<< ($event, $node, $message) >> for C<'log'> events.
+
+=item C<host_abi> - Optional host L<Xeno::ABI>. Defaults to C<< Xeno::ABI->host_abi >>.
+
+=item C<dep_receipts> - Optional arrayref of target dependency L<Xeno::Receipt> objects. Defaults to C<[]>.
+
+=item C<tool_receipts> - Optional arrayref of host tool L<Xeno::Receipt> objects. Defaults to C<[]>.
+
+=item C<force> - Optional boolean forcing a rebuild even when the store slot already exists. Defaults to false.
+
+=item C<skip_test> - Optional boolean skipping the xenofile's C<on_test> hook. Defaults to false.
+
+=item C<strict_test> - Optional boolean passed into the test context so missing compilers fail instead of warning.
+Defaults to false.
+
+=back
+
+=head2 C<build_plan( $plan, %opts )>
+
+    my $built = $builder->build_plan(
+        $plan,
+        pin_roots         => true,
+        binary_caches     => ['./bincache'],
+        parallel_packages => 4,
+        on_event          => sub ( $ev, $node, $detail ) { ... },
+    );
+
+Walks a resolver plan hashref and fulfills every node—reusing store slots (C<reuse_store>) and system packages
+(C<reuse_system>), invoking C<provider_installer> for external providers (C<provider_install>), checking binary caches
+before building from source, and pinning built sandbox roots when C<pin_roots> is enabled.
+
+Returns C<< { plan => $plan, receipts => \%receipts, roots => \@root_receipts } >>.
+
+Expected parameters:
+
+=over
+
+=item C<$plan> - Required plan hashref containing C<order> and C<nodes> (from L<Xeno::Resolver/plan> or
+L<Xeno::Lockfile/to_plan>).
+
+=item C<pin_roots> - Optional boolean controlling whether built sandbox root slots are pinned in C<.roots/>. Defaults
+to true.
+
+=item C<on_event> - Optional callback receiving C<($event, $node, $detail)> where C<$event> is C<'start'>, C<'pass'>,
+C<'fail'>, or C<'log'>.
+
+=item C<parallel_packages> - Optional integer max number of concurrent package builds on POSIX systems (ignored on
+Windows or when C<cmd_runner> is set). Defaults to C<$ENV{XENO_PARALLEL_PACKAGES}> or C<1>.
+
+=item C<binary_caches> - Optional arrayref of cache directories/URLs checked via L<Xeno::Store/fetch_from_cache>
+before building from source.
+
+=item C<force> - Optional boolean disabling store/binary-cache reuse and forcing rebuilds. Defaults to false.
+
+=item C<skip_test> - Optional boolean skipping xenofile C<on_test> hooks. Defaults to false.
+
+=item C<strict_test> - Optional boolean forwarded to C<build_node()>. Defaults to false.
+
+=back
+
+=head1 SEE ALSO
+
+L<Xeno>, L<Xeno::Build::Context>, L<Xeno::Tool::Cmake>, L<Xeno::Tool::Make>, L<Xeno::Resolver>, L<Xeno::Store>,
+L<Xeno::Patch>
+
+=head1 AUTHOR
+
+Sanko Robinson - L<https://github.com/sanko>
+
+=head1 COPYRIGHT
+
+Copyright (C) 2026 by Sanko Robinson.
+
+This library is free software; you can redistribute it and/or modify it under the terms of the Artistic License 2.0.
+
+=cut

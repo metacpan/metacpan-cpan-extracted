@@ -44,6 +44,19 @@ subtest 'Bad PID file' => sub {
   $prefork->app->log->unsubscribe(message => $cb);
 };
 
+subtest 'PID file is a dangling symbolic link' => sub {
+  plan skip_all => 'Symbolic link support required!' unless eval { symlink '', ''; 1 };
+  my $dir    = tempdir;
+  my $target = $dir->child('target');
+  my $file   = $dir->child('prefork.pid');
+  symlink $target, $file or die "Can't create symbolic link: $!";
+  my $prefork = Mojo::Server::Prefork->new(pid_file => $file);
+  $prefork->app->log->level('fatal');
+  eval { $prefork->ensure_pid_file($$) };
+  like $@, qr/Can't create process id file/, 'right error';
+  ok !-e $target, 'link has not been followed';
+};
+
 subtest 'Multiple workers and graceful shutdown' => sub {
   my $dir     = tempdir;
   my $file    = $dir->child('prefork.pid');
@@ -135,6 +148,49 @@ subtest 'One worker and immediate shutdown' => sub {
   ok !$graceful, 'server has been stopped immediately';
   is $tx->res->code, 200,          'right status';
   is $tx->res->body, 'works too!', 'right content';
+};
+
+subtest 'Worker stopped right after it has been spawned' => sub {
+  my $port    = Mojo::IOLoop::Server->generate_port;
+  my $prefork = Mojo::Server::Prefork->new(heartbeat_interval => 0.5, listen => ["http://*:$port"], workers => 1);
+  my (@spawn, @reap, $count);
+  $prefork->on(
+    spawn => sub {
+      my ($prefork, $pid) = @_;
+      kill 'QUIT', $pid unless @spawn;
+      push @spawn, $pid;
+    }
+  );
+  $prefork->on(
+    heartbeat => sub {
+      my ($prefork, $pid) = @_;
+      kill 'TERM', $$ if $pid ne $spawn[0] || ++$count > 10;
+    }
+  );
+  $prefork->on(reap => sub { push @reap, pop });
+  $prefork->run;
+  is scalar @spawn, 2,         'two workers spawned';
+  is $reap[0],      $spawn[0], 'first worker stopped';
+};
+
+subtest 'Worker stopped before its heartbeat has been read' => sub {
+  my $port    = Mojo::IOLoop::Server->generate_port;
+  my $prefork = Mojo::Server::Prefork->new(heartbeat_interval => 0.5, listen => ["http://*:$port"], workers => 1);
+  my (@spawn, @reap, $graceful);
+  $prefork->on(spawn => sub { push @spawn, pop });
+  $prefork->once(
+    wait => sub {
+      kill 'QUIT', $spawn[0];
+      sleep 1 while kill 0, $spawn[0];
+    }
+  );
+  $prefork->on(heartbeat => sub { kill 'QUIT', $$ if pop ne $spawn[0] });
+  $prefork->on(reap      => sub { push @reap, pop });
+  $prefork->on(finish    => sub { $graceful = pop });
+  $prefork->run;
+  is scalar @spawn, 2,         'two workers spawned';
+  is $reap[0],      $spawn[0], 'first worker stopped';
+  ok $graceful, 'server has been stopped gracefully';
 };
 
 done_testing();

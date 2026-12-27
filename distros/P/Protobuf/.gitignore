@@ -53,6 +53,7 @@ t/c/**
 !t/c/**/*.json
 !t/c/**/*.proto
 !t/data/*.bin
+!t/fixtures/*.bin
 # Test
 /third_party/
 tmp/

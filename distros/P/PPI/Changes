@@ -1,5 +1,10 @@
 Revision history for Perl extension PPI
 
+1.298   2026-12-27 02:45:43Z
+	- fix complete dying with "CODE INCOMPLETE" when the last statement is
+	  a for, foreach, while, until or try statement or a bare block
+	  (GH#477); a try statement without a catch is not complete
+
 1.297   2026-12-24 11:29:44Z
 	- fix misparse of v1 as a version string before => and as a hash
 	  subscript, as in ( v1 => 1 ) and $h{v1} (GH#482)

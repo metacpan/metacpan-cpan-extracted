@@ -81,6 +81,37 @@ subtest 'xlate_with via stub' => sub {
     is_deeply(\@to, ["ONE\nTWO\n", "THREE\n"], 'line counts per block preserved');
 };
 
+subtest 'retry only a line with incorrect markers' => sub {
+    my $tag = '<m id="75" />';
+    my $name = '<person id="2" />';
+    my @calls;
+    my @responses = (["$name $name $tag", "$tag $tag", 'last'], ["fixed $tag"]);
+    no warnings 'redefine';
+    local *App::Greple::xlate::llm::run_llm = sub {
+        push @calls, JSON::decode_json($_[1])->{input};
+        return JSON::encode_json(shift @responses);
+    };
+    my ($log, @out);
+    {
+        local $opt{progress} = \1;
+        local *STDERR;
+        open STDERR, '>', \$log or die $!;
+        @out = App::Greple::xlate::llm::xlate_with(
+            \%param, "$tag $name $name\nchange $tag\n", "last\n");
+    }
+    like($log, qr/First translation: \Q$tag $tag\E\nRetry succeeded for element 1\./,
+         'reports the original faulty translation before confirming recovery');
+    is_deeply(\@out, ["$name $name $tag\nfixed $tag\n", "last\n"],
+              'preserves reordered tags, repeated IDs and block boundaries');
+    is_deeply($calls[1], ["change $tag\n"], 'only the faulty line is resent');
+    is(scalar @calls, 2, 'one additional request');
+
+    @responses = (['missing'], ['<m id="76" />']);
+    like(trap { App::Greple::xlate::llm::xlate_with(\%param, "$tag\n") },
+         qr/Masking error: .*after retry.*75.*76/, 'wrong ID after retry is fatal');
+    is(scalar @calls, 4, 'no further retries');
+};
+
 subtest 'batching by maxlen' => sub {
     local $ENV{PATH} = "$bin:$ENV{PATH}";
     my $log = "$tmpdir/batch.log";

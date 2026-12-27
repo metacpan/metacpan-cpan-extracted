@@ -1,0 +1,162 @@
+=pod
+
+=encoding utf-8
+
+=head1 NAME
+
+Xeno::Tool::Python - Python discovery, Cygwin path adaptation, and pip install helper
+
+=head1 SYNOPSIS
+
+    use v5.40;
+    use Xeno::Tool::Python;
+
+    my $pytool    = Xeno::Tool::Python->new;
+    my $py        = $pytool->python_bin($ctx);
+    my $is_win_py = $pytool->is_windows_python( $ctx, $py );
+
+    $pytool->pip_install( $ctx, $ctx->stage_dir, '.' );
+
+=head1 DESCRIPTION
+
+C<Xeno::Tool::Python> helps xenofiles like C<meson> invoke Python and C<pip> cleanly across Unix, Windows, and Cygwin.
+In particular, when Cygwin ends up resolving a native Windows C<python.exe> on C<PATH>, it detects C<sys.platform eq
+'win32'>, translates C<--target> and C<PYTHONPATH> via C<Cygwin::posix_to_win_path>, and uses C<;> as the C<PYTHONPATH>
+separator.
+
+=head1 METHODS
+
+=head2 C<new()>
+
+    my $pytool = Xeno::Tool::Python->new;
+
+Creates a C<Xeno::Tool::Python> helper instance. Takes no parameters.
+
+=head2 C<python_bin( $ctx )>
+
+    my $py = $pytool->python_bin($ctx);
+
+Checks C<< $ctx->tool_bin('python') >> first, then C<python> on Windows or C<python3> (falling back to C<python>)
+everywhere else.
+
+Expected parameters:
+
+=over
+
+=item C<$ctx> - Required L<Xeno::Build::Context>.
+
+=back
+
+=head2 C<platform( $ctx, $py )>
+
+    my $plat = $pytool->platform($ctx);    # 'linux', 'darwin', 'win32', 'cygwin', ...
+
+Runs C<import sys; print(sys.platform)> under C<< $ctx->env >> and returns the trimmed string, or C<undef> on failure.
+
+Expected parameters:
+
+=over
+
+=item C<$ctx> - Required L<Xeno::Build::Context>.
+
+=item C<$py> - Optional explicit Python executable path. Defaults to C<python_bin($ctx)>.
+
+=back
+
+=head2 C<is_windows_python( $ctx, $py )>
+
+    if ( $pytool->is_windows_python($ctx) ) { ... }
+
+Returns true when running on Cygwin and C<platform()> reports C<'win32'>.
+
+Expected parameters:
+
+=over
+
+=item C<$ctx> - Required L<Xeno::Build::Context>.
+
+=item C<$py> - Optional explicit Python executable path. Defaults to C<python_bin($ctx)>.
+
+=back
+
+=head2 C<purelib( $ctx, $py )>
+
+    my $dir = $pytool->purelib($ctx);
+
+Queries C<sysconfig.get_path("purelib")> under C<< $ctx->env >> and returns the trimmed path string (or C<''> on
+failure).
+
+Expected parameters:
+
+=over
+
+=item C<$ctx> - Required L<Xeno::Build::Context>.
+
+=item C<$py> - Optional explicit Python executable path. Defaults to C<python_bin($ctx)>.
+
+=back
+
+=head2 C<path_for_python( $path, $is_win_py )>
+
+    my $arg = $pytool->path_for_python( $ctx->stage_dir, $is_win_py );
+
+Converts a Cygwin POSIX path to a Windows path when C<$is_win_py> is true; otherwise returns C<$path> unchanged.
+
+Expected parameters:
+
+=over
+
+=item C<$path> - Required path string (or C<undef>).
+
+=item C<$is_win_py> - Optional boolean indicating a native Windows Python under Cygwin.
+
+=back
+
+=head2 C<path_sep( $is_win_py )>
+
+    my $sep = $pytool->path_sep($is_win_py);    # ';' or ':'
+
+Returns the C<PYTHONPATH> separator appropriate for the target Python interpreter.
+
+Expected parameters:
+
+=over
+
+=item C<$is_win_py> - Optional boolean indicating a native Windows Python under Cygwin.
+
+=back
+
+=head2 C<pip_install( $ctx, $target_dir, @args )>
+
+    $pytool->pip_install( $ctx, $ctx->stage_dir, '.' );
+
+Sets C<PYTHONPATH> on C<$ctx> (combining C<purelib()> and the converted C<$target_dir> with the right separator) and
+runs C<E<lt>pyE<gt> -m pip install --target=E<lt>targetE<gt> @args> inside C<< $ctx->src_dir >>.
+
+Expected parameters:
+
+=over
+
+=item C<$ctx> - Required L<Xeno::Build::Context>.
+
+=item C<$target_dir> - Required installation target directory path.
+
+=item C<@args> - Optional package/path arguments forwarded to C<pip install>. Defaults to C<('.')>.
+
+=back
+
+=head1 SEE ALSO
+
+L<Xeno::Build::Context>, L<Xeno::Util>, L<Xeno::Provider::Uv>
+
+=head1 AUTHOR
+
+Sanko Robinson - L<https://github.com/sanko>
+
+=head1 COPYRIGHT
+
+Copyright (C) 2026 by Sanko Robinson.
+
+This library is free software; you can redistribute it and/or modify it under the terms of the Artistic License 2.0.
+
+=cut

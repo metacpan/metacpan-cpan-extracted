@@ -1,0 +1,124 @@
+=pod
+
+=encoding utf-8
+
+=head1 NAME
+
+Xeno::Provider::Scoop - Windows user-space Scoop package provider
+
+=head1 SYNOPSIS
+
+    use v5.40;
+    use Xeno::Provider::Scoop;
+
+    my $scoop = Xeno::Provider::Scoop->new;
+    my @hits  = $scoop->search('ninja');
+    my $info  = $scoop->info('ninja');
+    my $r     = $scoop->install('ninja');
+
+=head1 DESCRIPTION
+
+C<Xeno::Provider::Scoop> is a non-mutating, user-space Windows provider for C<scoop::>—no admin privileges needed. It
+locates C<scoop> on C<PATH> or at C<%USERPROFILE%\scoop\shims\scoop.cmd>, reads package manifests with C<scoop cat>
+(falling back to C<scoop info>), installs into C<%SCOOP%\apps>, and exposes both the app's C<current> folder and
+Scoop's C<shims> directory on C<bin_dirs>.
+
+Inherits constructor parameters and helpers from L<Xeno::Provider>.
+
+=head1 METHODS
+
+=head2 C<id()>
+
+Returns C<'scoop'>. Takes no parameters.
+
+=head2 C<is_system_mutating()>
+
+Returns false. Takes no parameters.
+
+=head2 C<supports_cross()>
+
+Returns false. Takes no parameters.
+
+=head2 C<supported_oses()>
+
+Returns C<('windows')>. Takes no parameters.
+
+=head2 C<scoop_bin()>
+
+Returns C<bin_path> if configured; otherwise on Windows checks C<find_bin('scoop')> and
+C<%USERPROFILE%\scoop\shims\scoop.cmd> (returning C<undef> on non-Windows). Takes no parameters.
+
+=head2 C<scoop_root()>
+
+Returns C<$ENV{SCOOP}> if set, else C<%USERPROFILE%\scoop>, or C<undef>. Takes no parameters.
+
+=head2 C<available()>
+
+Returns true if C<scoop_bin()> returns a path. Takes no parameters.
+
+=head2 C<info( $spec, %opts )>
+
+    my $r = $scoop->info('cmake@^3.30');
+
+Queries C<scoop cat E<lt>nameE<gt>> for JSON manifest metadata (falling back to C<scoop info E<lt>nameE<gt>>),
+normalizes and checks any version constraint, and returns a sandbox C<binary> L<Xeno::Receipt> or C<undef>.
+
+Expected parameters:
+
+=over
+
+=item C<$spec> - Required spec string or L<Xeno::Spec>.
+
+=item C<abi> - Optional target L<Xeno::ABI>. Defaults to C<< Xeno::ABI->host_abi >>.
+
+=back
+
+=head2 C<search( $query, %opts )>
+
+    my @hits = $scoop->search('git');
+
+Runs C<scoop search> (stripping wildcards) and returns a list of C<< { name, version, provider => 'scoop', repo } >>
+hashrefs.
+
+Expected parameters:
+
+=over
+
+=item C<$query> - Required (or C<''>/C<undef>) search string.
+
+=item C<%opts> - Optional unused extra options hash.
+
+=back
+
+=head2 C<install( $spec, %opts )>
+
+    my $r = $scoop->install('ninja');
+
+Validates the package with C<info()>, runs C<scoop install E<lt>nameE<gt>>, and returns a sandbox C<binary>
+L<Xeno::Receipt> pointing at C<< <root>/apps/<name>/current >> and C<< <root>/shims >>.
+
+Expected parameters:
+
+=over
+
+=item C<$spec> - Required spec string or L<Xeno::Spec>.
+
+=item C<abi> - Optional target L<Xeno::ABI>. Defaults to C<< Xeno::ABI->host_abi >>.
+
+=back
+
+=head1 SEE ALSO
+
+L<Xeno::Provider>, L<Xeno::Provider::Winget>, L<Xeno::Receipt>
+
+=head1 AUTHOR
+
+Sanko Robinson - L<https://github.com/sanko>
+
+=head1 COPYRIGHT
+
+Copyright (C) 2026 by Sanko Robinson.
+
+This library is free software; you can redistribute it and/or modify it under the terms of the Artistic License 2.0.
+
+=cut

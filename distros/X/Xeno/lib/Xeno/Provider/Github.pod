@@ -1,0 +1,134 @@
+=pod
+
+=encoding utf-8
+
+=head1 NAME
+
+Xeno::Provider::Github - Pure-Perl GitHub Releases asset scorer and installer
+
+=head1 SYNOPSIS
+
+    use v5.40;
+    use Xeno::ABI;
+    use Xeno::Provider::Github;
+
+    my $gh  = Xeno::Provider::Github->new( token => $ENV{GITHUB_TOKEN} );
+    my $abi = Xeno::ABI->host_abi;
+
+    my $info    = $gh->info( 'jqlang/jq@1.7.1', abi => $abi );
+    my $receipt = $gh->install( 'BurntSushi/ripgrep@^14.0', abi => $abi );
+    say for $receipt->bin_dirs;
+
+=head1 DESCRIPTION
+
+C<Xeno::Provider::Github> is a pure-Perl, sandboxed provider for C<github::owner/repo> releases—no external CLI tools
+required. It queries the GitHub Releases API (honoring C<GITHUB_TOKEN> / C<GH_TOKEN> for higher rate limits), scores
+each release asset against the target L<Xeno::ABI> (OS, architecture, archive format, and CRT hints like C<musl>,
+C<gnu>, C<msvc>, or C<mingw>), downloads and extracts the best match, and stages executables and shared libraries into
+L<Xeno::Store>.
+
+Inherits shared HTTP, staging, and command helpers from L<Xeno::Provider>.
+
+=head1 METHODS
+
+=head2 C<new( %params )>
+
+    my $gh = Xeno::Provider::Github->new( token => $ENV{GITHUB_TOKEN} );
+
+Creates a GitHub Releases provider instance.
+
+Expected parameters:
+
+=over
+
+=item C<token> - Optional GitHub API bearer token string. Defaults to C<$ENV{GITHUB_TOKEN}> or C<$ENV{GH_TOKEN}>.
+
+=item C<store>, C<fetch>, C<http_client>, C<cmd_runner>, C<bin_path> - Optional base-class parameters inherited from
+L<Xeno::Provider/new>.
+
+=back
+
+=head2 C<id()>
+
+Returns C<'github'>. Takes no parameters.
+
+=head2 C<supports_cross()>
+
+Returns true (release assets are scored against whatever target L<Xeno::ABI> you pass). Takes no parameters.
+
+=head2 C<available()>
+
+Always returns true. Takes no parameters.
+
+=head2 C<score_asset( $fname, $abi )>
+
+    my $score = $gh->score_asset( 'ripgrep-14.1.0-x86_64-unknown-linux-musl.tar.gz', $abi );
+
+Scores a release asset filename for compatibility with C<$abi>. Returns C<-1> for incompatible or unwanted files
+(checksums, signatures, installers like C<.msi>/C<.deb>/C<.dmg>, source tarballs, or mismatched OS/architecture), and a
+positive integer when usable—favoring matching OS, architecture, preferred archive format (C<.zip> on Windows,
+C<.tar.gz>/C<.tgz> elsewhere), and matching C runtime hints.
+
+Expected parameters:
+
+=over
+
+=item C<$fname> - Required release asset filename string.
+
+=item C<$abi> - Required target L<Xeno::ABI> instance.
+
+=back
+
+=head2 C<info( $spec, %opts )>
+
+    my $r = $gh->info( 'Kitware/CMake@^3.30', abi => $target_abi );
+
+Queries GitHub releases for C<owner/repo>, skips drafts, filters by version constraint (preferring stable releases when
+unpinned), picks the highest-scoring compatible asset, and returns a sandbox L<Xeno::Receipt> (with C<asset_name> and
+C<asset_url> stored in C<metadata>) or C<undef>. Dies if the package name isn't in C<owner/repo> form.
+
+Expected parameters:
+
+=over
+
+=item C<$spec> - Required spec string or L<Xeno::Spec> whose name is C<owner/repo>.
+
+=item C<abi> - Optional target L<Xeno::ABI> or ABI string. Defaults to C<< Xeno::ABI->host_abi >>.
+
+=back
+
+=head2 C<install( $spec, %opts )>
+
+    my $r = $gh->install( 'mamba-org/micromamba-releases', bin_name => 'micromamba' );
+
+Calls C<info()>, downloads the winning release asset (extracting archives or staging bare executables), and promotes it
+into L<Xeno::Store>. Returns the promoted L<Xeno::Receipt>.
+
+If a downloaded asset is a bare binary rather than an archive, you can pass the C<bin_name> option inside the spec (for
+example C<github::owner/repo[bin_name=mytool]>) to control the staged executable filename.
+
+Expected parameters:
+
+=over
+
+=item C<$spec> - Required spec string or L<Xeno::Spec>.
+
+=item C<abi> - Optional target L<Xeno::ABI> or ABI string. Defaults to C<< Xeno::ABI->host_abi >>.
+
+=back
+
+=head1 SEE ALSO
+
+L<Xeno::Provider>, L<Xeno::Fetch>, L<Xeno::Store>, L<Xeno::ABI>, L<Xeno::Receipt>
+
+=head1 AUTHOR
+
+Sanko Robinson - L<https://github.com/sanko>
+
+=head1 COPYRIGHT
+
+Copyright (C) 2026 by Sanko Robinson.
+
+This library is free software; you can redistribute it and/or modify it under the terms of the Artistic License 2.0.
+
+=cut

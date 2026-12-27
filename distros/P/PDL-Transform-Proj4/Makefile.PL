@@ -5,8 +5,7 @@ use PDL::Core::Dev;
 use Alien::proj;
 
 my @pd_srcs;
-undef &MY::init_PM; # suppress warning
-*MY::init_PM = sub {
+sub MY::init_PM {
   package MY; # so that "SUPER" works right
   my ($self) = @_;
   $self->SUPER::init_PM;
@@ -14,8 +13,11 @@ undef &MY::init_PM; # suppress warning
 };
 sub MY::postamble { pdlpp_postamble(@pd_srcs) }
 
+my $package_name = "PDL::Transform::Proj4";
+(my $repo = $package_name) =~ s#::#-#g;
+$repo = "PDLPorters/$repo";
 WriteMakefile(
-  NAME  => 'PDL::Transform::Proj4',
+  NAME  => $package_name,
   VERSION_FROM => 'lib/PDL/Transform/Proj4.pd',
   MIN_PERL_VERSION => '5.016',
   AUTHOR => 'PerlDL Developers <pdl-general@lists.sourceforge.net>',
@@ -34,5 +36,17 @@ WriteMakefile(
   INC => Alien::proj->cflags,
   LIBS => [Alien::proj->libs],
   clean => { FILES => join ' ', qw(MANIFEST.bak) },
-  NO_MYMETA => 1,
+  META_MERGE => {
+    "meta-spec" => { version => 2 },
+    resources => {
+      homepage => 'http://pdl.perl.org/',
+      bugtracker  => {web=>"https://github.com/$repo/issues"},
+      repository  => {
+        url => "git://github.com/$repo.git",
+        type => 'git',
+        web => "https://github.com/$repo",
+      },
+      x_IRC => 'irc://irc.perl.org/#pdl',
+    },
+  },
 );

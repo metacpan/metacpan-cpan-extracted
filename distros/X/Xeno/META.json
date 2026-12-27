@@ -1,0 +1,315 @@
+{
+   "abstract" : "Cross-ecosystem C/C++ package resolver, sandboxed builder, and FFI/XS metadata engine",
+   "author" : [
+      "Sanko Robinson"
+   ],
+   "description" : "It's scoop, brew, vcpgk, cmake, apt, and more all in a single wrapper",
+   "dynamic_config" : 1,
+   "generated_by" : "App::mii v1.0.0",
+   "keywords" : [],
+   "license" : [
+      "artistic_2"
+   ],
+   "meta-spec" : {
+      "url" : "https://metacpan.org/pod/CPAN::Meta::Spec",
+      "version" : 2
+   },
+   "name" : "Xeno",
+   "no_index" : {
+      "directory" : [],
+      "file" : [],
+      "namespace" : [],
+      "package" : []
+   },
+   "prereqs" : {
+      "configure" : {
+         "requires" : {
+            "Module::Build::Tiny" : "0.034",
+            "perl" : "v5.40.0"
+         }
+      },
+      "runtime" : {
+         "requires" : {
+            "Data::Dump" : "0"
+         }
+      },
+      "test" : {
+         "recommends" : {},
+         "requires" : {
+            "Affix" : "0",
+            "Test2::V1" : "0"
+         }
+      }
+   },
+   "provides" : {
+      "Dist::Build::Xeno" : {
+         "file" : "lib/Dist/Build/Xeno.pm",
+         "version" : "v0.0.3"
+      },
+      "Xeno" : {
+         "file" : "lib/Xeno.pm",
+         "version" : "v0.0.3"
+      },
+      "Xeno::ABI" : {
+         "file" : "lib/Xeno/ABI.pm",
+         "version" : "v0.0.3"
+      },
+      "Xeno::Alien" : {
+         "file" : "lib/Xeno/Alien.pm",
+         "version" : "v0.0.3"
+      },
+      "Xeno::Build" : {
+         "file" : "lib/Xeno/Build.pm",
+         "version" : "v0.0.3"
+      },
+      "Xeno::Build::Context" : {
+         "file" : "lib/Xeno/Build/Context.pm",
+         "version" : "v0.0.3"
+      },
+      "Xeno::CLI" : {
+         "file" : "lib/Xeno/CLI.pm",
+         "version" : "v0.0.3"
+      },
+      "Xeno::Capabilities" : {
+         "file" : "lib/Xeno/Capabilities.pm",
+         "version" : "v0.0.3"
+      },
+      "Xeno::Fetch" : {
+         "file" : "lib/Xeno/Fetch.pm",
+         "version" : "v0.0.3"
+      },
+      "Xeno::Lockfile" : {
+         "file" : "lib/Xeno/Lockfile.pm",
+         "version" : "v0.0.3"
+      },
+      "Xeno::Meta" : {
+         "file" : "lib/Xeno/Meta.pm",
+         "version" : "v0.0.3"
+      },
+      "Xeno::Patch" : {
+         "file" : "lib/Xeno/Patch.pm",
+         "version" : "v0.0.3"
+      },
+      "Xeno::Probe" : {
+         "file" : "lib/Xeno/Probe.pm",
+         "version" : "v0.0.3"
+      },
+      "Xeno::Provider" : {
+         "file" : "lib/Xeno/Provider.pm",
+         "version" : "v0.0.3"
+      },
+      "Xeno::Provider::Alien" : {
+         "file" : "lib/Xeno/Provider/Alien.pm",
+         "version" : "v0.0.3"
+      },
+      "Xeno::Provider::Apk" : {
+         "file" : "lib/Xeno/Provider/Apk.pm",
+         "version" : "v0.0.3"
+      },
+      "Xeno::Provider::Apt" : {
+         "file" : "lib/Xeno/Provider/Apt.pm",
+         "version" : "v0.0.3"
+      },
+      "Xeno::Provider::Brew" : {
+         "file" : "lib/Xeno/Provider/Brew.pm",
+         "version" : "v0.0.3"
+      },
+      "Xeno::Provider::Cargo" : {
+         "file" : "lib/Xeno/Provider/Cargo.pm",
+         "version" : "v0.0.3"
+      },
+      "Xeno::Provider::Conan" : {
+         "file" : "lib/Xeno/Provider/Conan.pm",
+         "version" : "v0.0.3"
+      },
+      "Xeno::Provider::Conda" : {
+         "file" : "lib/Xeno/Provider/Conda.pm",
+         "version" : "v0.0.3"
+      },
+      "Xeno::Provider::Dnf" : {
+         "file" : "lib/Xeno/Provider/Dnf.pm",
+         "version" : "v0.0.3"
+      },
+      "Xeno::Provider::Github" : {
+         "file" : "lib/Xeno/Provider/Github.pm",
+         "version" : "v0.0.3"
+      },
+      "Xeno::Provider::Go" : {
+         "file" : "lib/Xeno/Provider/Go.pm",
+         "version" : "v0.0.3"
+      },
+      "Xeno::Provider::Nix" : {
+         "file" : "lib/Xeno/Provider/Nix.pm",
+         "version" : "v0.0.3"
+      },
+      "Xeno::Provider::Npm" : {
+         "file" : "lib/Xeno/Provider/Npm.pm",
+         "version" : "v0.0.3"
+      },
+      "Xeno::Provider::Nuget" : {
+         "file" : "lib/Xeno/Provider/Nuget.pm",
+         "version" : "v0.0.3"
+      },
+      "Xeno::Provider::Pacman" : {
+         "file" : "lib/Xeno/Provider/Pacman.pm",
+         "version" : "v0.0.3"
+      },
+      "Xeno::Provider::Pkg" : {
+         "file" : "lib/Xeno/Provider/Pkg.pm",
+         "version" : "v0.0.3"
+      },
+      "Xeno::Provider::Scoop" : {
+         "file" : "lib/Xeno/Provider/Scoop.pm",
+         "version" : "v0.0.3"
+      },
+      "Xeno::Provider::System" : {
+         "file" : "lib/Xeno/Provider/System.pm",
+         "version" : "v0.0.3"
+      },
+      "Xeno::Provider::Uv" : {
+         "file" : "lib/Xeno/Provider/Uv.pm",
+         "version" : "v0.0.3"
+      },
+      "Xeno::Provider::Vcpkg" : {
+         "file" : "lib/Xeno/Provider/Vcpkg.pm",
+         "version" : "v0.0.3"
+      },
+      "Xeno::Provider::Winget" : {
+         "file" : "lib/Xeno/Provider/Winget.pm",
+         "version" : "v0.0.3"
+      },
+      "Xeno::Provider::Xrepo" : {
+         "file" : "lib/Xeno/Provider/Xrepo.pm",
+         "version" : "v0.0.3"
+      },
+      "Xeno::Provider::Yum" : {
+         "file" : "lib/Xeno/Provider/Yum.pm",
+         "version" : "v0.0.3"
+      },
+      "Xeno::Provider::Zypper" : {
+         "file" : "lib/Xeno/Provider/Zypper.pm",
+         "version" : "v0.0.3"
+      },
+      "Xeno::Receipt" : {
+         "file" : "lib/Xeno/Receipt.pm",
+         "version" : "v0.0.3"
+      },
+      "Xeno::Recipe" : {
+         "file" : "lib/Xeno/Recipe.pm",
+         "version" : "v0.0.3"
+      },
+      "Xeno::Recipe::Context" : {
+         "file" : "lib/Xeno/Recipe/Context.pm",
+         "version" : "v0.0.3"
+      },
+      "Xeno::Repo" : {
+         "file" : "lib/Xeno/Repo.pm",
+         "version" : "v0.0.3"
+      },
+      "Xeno::Resolver" : {
+         "file" : "lib/Xeno/Resolver.pm",
+         "version" : "v0.0.3"
+      },
+      "Xeno::Spec" : {
+         "file" : "lib/Xeno/Spec.pm",
+         "version" : "v0.0.3"
+      },
+      "Xeno::Store" : {
+         "file" : "lib/Xeno/Store.pm",
+         "version" : "v0.0.3"
+      },
+      "Xeno::Tool::Autotools" : {
+         "file" : "lib/Xeno/Tool/Autotools.pm",
+         "version" : "v0.0.3"
+      },
+      "Xeno::Tool::Cargo" : {
+         "file" : "lib/Xeno/Tool/Cargo.pm",
+         "version" : "v0.0.3"
+      },
+      "Xeno::Tool::Cmake" : {
+         "file" : "lib/Xeno/Tool/Cmake.pm",
+         "version" : "v0.0.3"
+      },
+      "Xeno::Tool::Git" : {
+         "file" : "lib/Xeno/Tool/Git.pm",
+         "version" : "v0.0.3"
+      },
+      "Xeno::Tool::Make" : {
+         "file" : "lib/Xeno/Tool/Make.pm",
+         "version" : "v0.0.3"
+      },
+      "Xeno::Tool::Meson" : {
+         "file" : "lib/Xeno/Tool/Meson.pm",
+         "version" : "v0.0.3"
+      },
+      "Xeno::Tool::Msbuild" : {
+         "file" : "lib/Xeno/Tool/Msbuild.pm",
+         "version" : "v0.0.3"
+      },
+      "Xeno::Tool::Ninja" : {
+         "file" : "lib/Xeno/Tool/Ninja.pm",
+         "version" : "v0.0.3"
+      },
+      "Xeno::Tool::Python" : {
+         "file" : "lib/Xeno/Tool/Python.pm",
+         "version" : "v0.0.3"
+      },
+      "Xeno::Tool::Xmake" : {
+         "file" : "lib/Xeno/Tool/Xmake.pm",
+         "version" : "v0.0.3"
+      },
+      "Xeno::Tool::Zig" : {
+         "file" : "lib/Xeno/Tool/Zig.pm",
+         "version" : "v0.0.3"
+      },
+      "Xeno::UX" : {
+         "file" : "lib/Xeno/UX.pm",
+         "version" : "v0.0.3"
+      },
+      "Xeno::Util" : {
+         "file" : "lib/Xeno/Util.pm",
+         "version" : "v0.0.3"
+      },
+      "Xeno::Version" : {
+         "file" : "lib/Xeno/Version.pm",
+         "version" : "v0.0.3"
+      },
+      "Xeno::Version::Constraint" : {
+         "file" : "lib/Xeno/Version/Constraint.pm",
+         "version" : "v0.0.3"
+      },
+      "xenofile" : {
+         "file" : "lib/xenofile.pm",
+         "version" : "v0.0.3"
+      }
+   },
+   "release_status" : "stable",
+   "resources" : {
+      "bugtracker" : {
+         "web" : "https://github.com/sanko/Xeno.pm/issues"
+      },
+      "homepage" : "https://github.com/sanko/Xeno.pm",
+      "license" : [
+         "http://www.perlfoundation.org/artistic_license_2_0"
+      ],
+      "repository" : {
+         "type" : "git",
+         "url" : "git://github.com/sanko/Xeno.pm.git",
+         "web" : "https://github.com/sanko/Xeno.pm"
+      }
+   },
+   "version" : "v0.0.3",
+   "x_custom_builder" : 0,
+   "x_ignore" : [
+      ".tidyallrc",
+      ".gitignore",
+      ".clang-format",
+      ".github/**",
+      "docs/**",
+      "eg/Raylib/**",
+      "TODO.md"
+   ],
+   "x_plugins" : [
+      "GitHubActions"
+   ]
+}

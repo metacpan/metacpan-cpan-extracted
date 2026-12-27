@@ -1,0 +1,1963 @@
+=pod
+
+=encoding utf-8
+
+=head1 NAME
+
+Xeno::Cookbook - Practical recipes, porting guides, and copy-paste workflows for Xeno
+
+=head1 DESCRIPTION
+
+This cookbook is a pile of real-world examples showing how to get things done with L<Xeno>—from quick one-liners and
+CPAN XS builds to setting up your own xenofile repository, porting packages from C<xrepo>, migrating off
+L<Alien::Build>, cross-compiling, wiring up GitHub Actions CI, and debugging linker/Windows quirks.
+
+B<Quick terminology note:> What the codebase currently calls I<xenofiles> (implemented by L<Xeno::Recipe>) is being
+renamed to I<xenofiles> before public release. In this guide we use "xenofile" (and C<xenofile.pl>) in prose while
+keeping existing API/CLI names like C<Xeno::Recipe>, C<xeno_dirs>, and C<xeno::> accurate to the code as it stands
+right now.
+
+If you haven't read L<Xeno> yet, skim its package-spec and "How the Pieces Fit Together" sections first so the syntax
+feels familiar.
+
+=head1 QUICK ONE-LINERS & CLI TRICKS
+
+=head2 Auto-DSL in C<perl -e>
+
+When you load C<Xeno> with no arguments from C<package main> in a C<-e> one-liner (or reading from stdin), it
+automatically imports C<:dsl> for you:
+
+    # Print compiler flags for zlib
+    perl -MXeno -E 'say resolve("zlib@^1.3")->cflags_string'
+
+    # Print the path to a shared library for FFI
+    perl -MXeno -E 'say resolve("sqlite3")->primary_shared_lib'
+
+    # Dump a receipt as pretty JSON
+    perl -MXeno -E 'print resolve("fmt@^11.0")->to_json( pretty => true )'
+
+=head2 Everyday C<xeno> Commands
+
+    # See what Xeno would do before compiling anything
+    xeno install --dry-run libsdl3@^3.4[+wayland,-x11]
+
+    # Pick boolean/tristate features interactively
+    xeno install libsdl3@^3.4 --menu
+
+    # Inspect metadata without installing
+    xeno info curl
+    xeno info --depgraph curl
+    xeno info --depgraph --format dot curl | dot -Tpng -o deps.png
+
+    # Grab compiler/linker flags for a quick cc invocation
+    cc main.c $(xeno fetch --cflags --libs fmt) -o main
+
+    # Check your toolchain, compilers, terminal backend, and store health
+    xeno doctor
+
+=head1 WIRING XENO INTO CPAN XS DISTRIBUTIONS
+
+=head2 ExtUtils::MakeMaker (C<Makefile.PL>)
+
+For the simplest setup, let C<xs_args()> resolve your native libraries against Perl's own ABI (via C<< Xeno->perl_abi
+>>) and splice C<INC> and C<LIBS> straight into C<WriteMakefile()>:
+
+    use v5.40;
+    use ExtUtils::MakeMaker;
+    use Xeno ':dsl';
+
+    WriteMakefile(
+        NAME    => 'My::ZlibWrapper',
+        VERSION => '0.01',
+        xs_args('zlib@^1.3'),
+    );
+
+Need MSVC-style flags on Windows, static linking, or C<-isystem> so dependency headers don't trigger compiler warnings?
+Pass them right along:
+
+    WriteMakefile(
+        NAME => 'My::ZlibWrapper',
+        xs_args(
+            'zlib@^1.3',
+            external => true,
+            static   => true,
+        ),
+    );
+
+If you want rpath and C<-framework> flags placed in C<< dynamic_lib => { OTHERLDFLAGS => ... } >> instead of inside
+C<LIBS>, grab the receipt first and call C<< $receipt->xs_args( otherldflags => true ) >> directly (C<Xeno::xs_args>
+only forwards C<msvc>, C<external>, C<static>, C<rpath>, and C<os>):
+
+    my $r = receipt('libsdl3@^3.4');
+    WriteMakefile(
+        NAME => 'My::Game',
+        $r->xs_args( otherldflags => true ),
+    );
+
+=head2 Module::Build (C<Build.PL>)
+
+    use v5.40;
+    use Module::Build;
+    use Xeno ':dsl';
+
+    my $build = Module::Build->new(
+        module_name => 'My::FastFmt',
+        mb_args('fmt@^11.0'),
+    );
+    $build->create_build_script;
+
+=head2 Declarative C<x_xeno> in C<META.json>
+
+Rather than hardcoding specs in C<Makefile.PL> or C<Build.PL>, declare them once inside C<META.json>'s C<x_xeno>
+section—including platform conditions and distribution-bundled xenofiles:
+
+    {
+      "name": "My-Audio",
+      "version": "0.10",
+      "x_xeno": {
+        "schema_version": 1,
+        "xenos_dir": "xenofiles",
+        "requires_tool": [
+          "cmake@>=3.20",
+          { "spec": "ninja", "when": { "plat": ["linux", "macosx"] } }
+        ],
+        "requires": [
+          "zlib@^1.3",
+          { "spec": "xrepo::liburing", "when": { "plat": "linux", "arch": "x64" } },
+          { "spec": "mylib@^2.0[+static]", "when": { "linkage": "static" } }
+        ]
+      }
+    }
+
+Then your build script becomes a one-liner:
+
+    # Makefile.PL
+    use ExtUtils::MakeMaker;
+    use Xeno ':dsl';
+
+    WriteMakefile(
+        NAME => 'My::Audio',
+        xs_args_from_meta(),
+    );
+
+    # Build.PL
+    use Module::Build;
+    use Xeno ':dsl';
+
+    Module::Build->new(
+        module_name => 'My::Audio',
+        mb_args_from_meta(),
+    )->create_build_script;
+
+And contributors can pre-install all native deps (including build tools) just by running:
+
+    xeno install
+
+=head2 Dist::Build (C<Dist::Build::Xeno>)
+
+In a L<Dist::Build> planner script (like C<planner/xs.pl>):
+
+    load_extension('Dist::Build::XS');
+    load_extension('Dist::Build::Xeno');
+
+    # Mix x_xeno metadata, Xeno specs, Alien::* modules, and pkg-config freely
+    use_xeno(
+        'zlib@^1.3',
+        meta                 => '.',
+        alien                => ['SDL3'],
+        pkg_config           => [ { library => 'openssl', min_version => '3.0' } ],
+        extra_compiler_flags => ['-Wall'],
+    );
+
+    # Or inline the Xeno spec right next to add_xs() options
+    xeno_xs(
+        xeno   => ['fmt@^11.0'],
+        module => 'My::FastFmt',
+    );
+
+=head1 USING NATIVE LIBRARIES WITH FFI
+
+If you're binding a C library from pure Perl via  L<Affix> or L<FFI::Platypus>, ask Xeno for the concrete shared
+library paths (and activate runtime env vars if the library pulls in sibling DLLs on Windows):
+
+    use v5.40;
+    use Xeno ':dsl';
+    use Affix ':all';
+
+    my $r = receipt('sqlite3@^3.45');
+    activate_env($r);    # puts bin/ (and lib/ on Windows) onto PATH/loader paths
+
+    affix $r->ffi_libs, sqlite3_libversion => [] => String;
+
+    say sqlite3_libversion();
+
+...or...
+
+    use v5.40;
+    use Xeno ':dsl';
+    use FFI::Platypus;
+
+    my $r = receipt('sqlite3@^3.45');
+    activate_env($r);    # puts bin/ (and lib/ on Windows) onto PATH/loader paths
+
+    my $ffi = FFI::Platypus->new( api => 2 );
+    $ffi->lib( $r->ffi_libs );
+    $ffi->attach( sqlite3_libversion => [] => 'string' );
+
+    say sqlite3_libversion();
+
+If you just want the primary shared library path without touching C<%ENV>:
+
+    my $lib = Xeno->ffi_libs('sqlite3');
+
+=head1 WRAPPING A PACKAGE AS AN C<Alien::*> MODULE
+
+If downstream code already expects the L<Alien::Base> API—or you want to publish a CPAN C<Alien::*> distribution
+without rewriting a whole C<alienfile>—L<Xeno::Alien> bridges the gap nicely. Every method works both on the class
+(C<< Alien::Zlib->cflags >>, lazily caching a singleton per class) and on an instance (C<< $alien->cflags >>).
+
+=head2 One-Liner C<Alien::*> Module
+
+The quickest way is passing your spec straight to C<use Xeno::Alien>:
+
+    package Alien::Zlib;
+    use v5.40;
+    use Xeno::Alien 'zlib@^1.3',
+        inline_auto_include => ['zlib.h'];
+    1;
+
+You can also pass L<Xeno> constructor options (like C<xeno_dirs>, C<no_system>, C<store>, C<repo>, or C<abi>) right in
+the import list to spin up an isolated per-class session automatically:
+
+    package Alien::MyLib;
+    use v5.40;
+    use Xeno::Alien 'mylib@^2.0[+tls]',
+        xeno_dirs         => ['./xenofiles'],
+        no_system           => true,
+        abi                 => 'linux-x64-gnu',
+        inline_auto_include => ['mylib.h'];
+    1;
+
+=head2 Full Subclass (Custom Session, ABI, or Extra Methods)
+
+When you want dynamic logic—say picking a store directory at runtime or computing the target ABI lazily—subclass
+L<Xeno::Alien> directly and override C<xeno_spec()>, C<xeno_instance()>, and/or C<xeno_abi()>:
+
+    package Alien::MyCustomLib;
+    use v5.40;
+    use parent 'Xeno::Alien';
+    use Xeno;
+
+    sub xeno_spec ($class) { 'mycustomlib@^2.0[+tls]' }
+
+    sub xeno_instance ($class) {
+        state $x = Xeno->new(
+            xeno_dirs => ['./xenofiles'],
+            no_system   => ( $ENV{MYLIB_NO_SYSTEM} ? true : false ),
+        );
+        return $x;
+    }
+
+    sub xeno_abi ($class) {
+        return $class->xeno_instance->perl_abi;
+    }
+
+    1;
+
+=head2 Everyday Usage (XS, FFI, C<Inline::C>, and Components)
+
+Once your C<Alien::*> class is loaded, callers get all the familiar L<Alien::Base> methods—plus Xeno's own helpers:
+
+    use v5.40;
+    use Alien::Zlib;
+
+    say Alien::Zlib->version;
+    say Alien::Zlib->install_type;           # 'share' (sandbox) or 'system'
+    say Alien::Zlib->dist_dir;               # install prefix
+    say Alien::Zlib->cflags;
+    say Alien::Zlib->libs;
+    say Alien::Zlib->cflags_static;
+    say Alien::Zlib->libs_static;
+    say for Alien::Zlib->dynamic_libs;       # for Affix or FFI::Platypus
+    say for Alien::Zlib->bin_dir;
+    say for Alien::Zlib->rpath;
+
+    # Version checks
+    die "Too old!" unless Alien::Zlib->atleast_version('1.2.11');
+
+    # MakeMaker / Module::Build / env helpers straight off the Alien class
+    my %mm = Alien::Zlib->xs_args;
+    my %mb = Alien::Zlib->mb_args;
+    Alien::Zlib->activate_env;
+
+    # Inline::C / Inline::CPP integration (uses inline_auto_include)
+    use Inline C => Config => with => 'Alien::Zlib';
+
+    # Component slicing via alt()
+    if ( Alien::MyTLS->alt_exists('crypto') ) {
+        my $crypto = Alien::MyTLS->alt('crypto');
+        say $crypto->libs;
+    }
+
+=head2 On-the-Fly Instances (No Subclass Needed)
+
+If you just want an L<Alien::Base>-shaped object inside a script or test without declaring a package:
+
+    use v5.40;
+    use Xeno::Alien;
+
+    my $alien = Xeno::Alien->for('fmt@^11.0');
+    say $alien->cflags;
+    say $alien->libs;
+
+=head2 Minimal CPAN Distribution Skeleton
+
+A tiny C<Alien::Zlib> dist backed by Xeno only needs a couple of files:
+
+    # lib/Alien/Zlib.pm
+    package Alien::Zlib;
+    use v5.40;
+    our $VERSION = '0.01';
+    use Xeno::Alien 'zlib@^1.3', inline_auto_include => ['zlib.h'];
+    1;
+
+    # Makefile.PL
+    use v5.40;
+    use ExtUtils::MakeMaker;
+
+    WriteMakefile(
+        NAME          => 'Alien::Zlib',
+        VERSION_FROM  => 'lib/Alien/Zlib.pm',
+        PREREQ_PM     => { Xeno => 0 },
+        TEST_REQUIRES => { 'Test2::V0' => 0 },
+    );
+
+    # t/01-basic.t
+    use v5.40;
+    use Test2::V0;
+    use Alien::Zlib;
+
+    ok Alien::Zlib->cflags || Alien::Zlib->libs, 'got compiler or linker flags';
+    ok Alien::Zlib->atleast_version('1.2.0'),    'version satisfies minimum';
+    done_testing;
+
+=head2 Hooking Straight into an C<alienfile>
+
+Already using L<Alien::Build> and C<alienfile>? Call C<bind_alienfile()> right after C<use alienfile;>. It registers
+C<probe>, C<download>, C<extract>, C<build>, C<gather_share>, and C<gather_system> hooks directly on the C<alienfile>'s
+meta object—rewriting sandbox prefixes so staged Alien installs stay relocatable:
+
+    # alienfile
+    use alienfile;
+    use Xeno::Alien;
+
+    Xeno::Alien->for('zlib@^1.3')->bind_alienfile;
+
+=head1 WRITING XENOFILES (C<xenofile.pl>)
+
+Start from a template using the CLI:
+
+    xeno new mylib --github owner/mylib --version 1.2.0 --license MIT
+
+That drops a sharded xenofile at C<xenofiles/m/mylib/xenofile.pl> (or C<./mylib.pl> if there's no C<./xenofiles>
+directory).
+
+=head2 Standard CMake Library Xenofile
+
+    use v5.40;
+    use xenofile;
+
+    name        'zlib';
+    description 'General-purpose lossless data-compression library';
+    homepage    'https://zlib.net/';
+    license     'Zlib';
+    driver      'cmake';
+
+    add_urls 'https://zlib.net/zlib-$(version).tar.gz';
+    add_version '1.3.1' => '9a93b2b7dfdac77ceba5a558a580e74667dd6fede4585b91eefb60f03b72df23';
+
+    add_configs pic => {
+        type        => 'bool',
+        default     => true,
+        description => 'Build position-independent code',
+    };
+
+    add_tool_deps 'cmake@>=3.16';
+
+    add_extsources 'pkgconfig::zlib',
+        'apt::zlib1g-dev',
+        when => { plat => 'linux' };
+
+    add_extsources 'brew::zlib',
+        when => { plat => 'macosx' };
+
+    on_install sub ($ctx) {
+        my @cfg = (
+            '-DZLIB_BUILD_EXAMPLES=OFF',
+            '-DCMAKE_POSITION_INDEPENDENT_CODE=' . ( $ctx->option('pic') ? 'ON' : 'OFF' ),
+        );
+        $ctx->cmake_install(\@cfg);
+    };
+
+    on_test sub ($ctx) {
+        $ctx->check_csnippets(
+            zlib_version => <<~'C',
+                #include <zlib.h>
+                int main(void) { return zlibVersion() ? 0 : 1; }
+                C
+            run => true,
+        );
+    };
+
+Test your xenofile strictly (forcing a rebuild and requiring C<on_test> to pass):
+
+    xeno test zlib
+
+=head2 Header-Only Library
+
+    use v5.40;
+    use xenofile;
+
+    name        'single_header_json';
+    description 'Header-only JSON helper';
+    license     'MIT';
+    kind        'header_only';
+    driver      'header_only', { include_dir => 'include' };
+
+    github 'example/single_header_json';
+    add_urls archive => 'https://github.com/example/single_header_json/archive/refs/tags/v$(version).tar.gz';
+    add_version 'archive:1.0.0' => '0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef';
+
+Because C<kind> is C<'header_only'>, its ABI key collapses to C<noarch>—staged once and reused across every
+architecture.
+
+=head2 Patching Sources (Files, Inline Diffs, and Quick Replacements)
+
+    # Declarative patch applied before on_prepare / on_install
+    add_patches '^1.3', 'patches/fix-mingw-export.patch',
+        strip => 1,
+        when  => { plat => 'mingw' };
+
+    # Inline unified diff (great for tiny one-line fixes)
+    add_patches '*', {
+        strip   => 1,
+        content => <<~'PATCH',
+            --- a/CMakeLists.txt
+            +++ b/CMakeLists.txt
+            @@ -1,3 +1,3 @@
+            -cmake_minimum_required(VERSION 3.5)
+            +cmake_minimum_required(VERSION 3.16)
+            PATCH
+    };
+
+    # Or do a quick regex/plain tweak right inside on_prepare or on_install
+    on_prepare sub ($ctx) {
+        $ctx->replace_in_file( 'CMakeLists.txt', '-Werror', '', plain => true );
+    };
+
+Patch file SHA-256 digests are folded into the node's effective C<xeno_hash>, so editing a patch automatically triggers
+a fresh rebuild and updates lockfile verification.
+
+=head2 Conditional Dependencies, Private Deps, and Platform Flags
+
+    add_deps 'openssl@^3.0', when => '+tls';
+    add_deps 'zlib@^1.3',    private => true;    # linked during build, not leaked into consumers
+
+    add_syslinks 'pthread', 'dl', when => { plat => 'linux' };
+    add_frameworks 'CoreFoundation', 'Security', when => { plat => 'apple' };
+
+    on_load sub ($ctx) {
+        if ( $ctx->is_plat('linux') && $ctx->option('wayland') ) {
+            $ctx->add_requires('wayland@^1.22');
+        }
+        $ctx->add_defines('MYLIB_STATIC') if $ctx->is_static;
+    };
+
+=head2 Components
+
+    add_component core => (
+        links   => ['mylib_core'],
+        defines => ['MYLIB_HAVE_CORE'],
+    );
+
+    add_component net => (
+        links    => ['mylib_net'],
+        requires => ['core'],    # linker automatically gets: -lmylib_net -lmylib_core
+    );
+
+    default_components 'core';
+
+=head2 Custom Port Build & Runtime Environment Variables
+
+When an upstream library has no build system (or a broken one), drop your own C<CMakeLists.txt> inside a sibling
+C<port/> folder next to C<xenofile.pl> and copy it over:
+
+    on_install sub ($ctx) {
+        $ctx->copy_port;    # copies <xeno_dir>/port into $ctx->src_dir
+        $ctx->cmake_install;
+
+        $ctx->add_env( 'MYLIB_DATA', File::Spec->catdir( $ctx->stage_dir, 'share', 'mylib' ) );
+        $ctx->mark_as_pathenv('MYLIB_DATA');
+    };
+
+=head2 Extending an Existing Xenofile with C<set_base()>
+
+    use v5.40;
+    use xenofile;
+
+    name 'zlib';
+    set_base 'zlib';
+
+    add_patches '*', 'patches/custom-tuning.patch';
+    add_cflags '-O3';
+
+=head1 SETTING UP A XENOFILE REPOSITORY
+
+Whether you're maintaining a handful of internal libraries for a team or running a full public catalog, L<Xeno::Repo>
+recognizes three layouts inside a repository root (if a Git repo has a C<xenofiles/> subdirectory, Xeno automatically
+uses that; otherwise it scans the repo root itself).
+
+The shard name is always the lowercased first alphanumeric character of the package name—so C<zlib> goes in C<z>,
+C<7zip> goes in C<7>, and anything starting with punctuation like C<_foo> goes in C<_>.
+
+=head2 Lookup Order & Layouts
+
+For any package C<foo> (shard C<f>), Xeno checks these paths in order:
+
+    1. <base>/f/foo/xenofile.pl      # Full package-dir sharding (recommended)
+    2. <base>/f/foo/foo.pl           # Full package-dir sharding (named file)
+    3. <base>/f/foo.pl               # Single-level sharding
+    4. <base>/f/foo.pm               # Single-level sharding (.pm)
+    5. <base>/foo.pl                 # Flat (handy for tiny project-local dirs)
+    6. <base>/foo.pm                 # Flat (.pm)
+
+=head2 When to Use Single-Level vs. Full Sharding
+
+B<Single-level sharding> (C<xenofiles/z/zlib.pl>) is super clean for simple packages that don't need companion
+files—no deep nesting, easy to browse, and keeps large repos from dumping thousands of files in one folder:
+
+    my-xenofiles/
+    └── xenofiles/
+        ├── f/
+        │   └── fmt.pl
+        └── z/
+            └── zlib.pl
+
+B<Full package-dir sharding> (C<xenofiles/z/zlib/xenofile.pl>) shines the moment a package grows patches, external
+version lists, or custom port files. When the filename is C<xenofile.pl>, Xeno automatically uses the parent folder
+name as the default package name:
+
+    my-xenofiles/
+    └── xenofiles/
+        ├── f/
+        │   └── fmt/
+        │       ├── xenofile.pl
+        │       └── versions.txt
+        ├── m/
+        │   └── myoldlib/
+        │       ├── xenofile.pl
+        │       └── port/
+        │           └── CMakeLists.txt
+        └── z/
+            └── zlib/
+                ├── xenofile.pl
+                ├── versions.txt
+                └── patches/
+                    ├── 001-mingw-exports.patch
+                    └── 002-cmake-min-ver.patch
+
+=head2 Using C<versions.txt> and C<patches/>
+
+Keeping checksums out of C<xenofile.pl> makes version bumps a one-line diff:
+
+    # xenofiles/z/zlib/versions.txt
+    # Format: <version> <sha256>
+    1.3.1 9a93b2b7dfdac77ceba5a558a580e74667dd6fede4585b91eefb60f03b72df23
+    1.3.0 ff0ba4c292013dbc27530b3a81e1f9a813cd39de01ca5e0f8bf355702efa593e
+
+And load it straight from C<xenofile.pl> (paths are relative to the xenofile's directory):
+
+    add_urls 'https://zlib.net/zlib-$(version).tar.gz';
+    add_versionfiles 'versions.txt';
+
+    # Apply every patch in patches/ for 1.3.x (globs are sorted lexicographically)
+    add_patches '^1.3', 'patches/*.patch', strip => 1;
+
+    # Or apply a single patch on a specific platform
+    add_patches '*', 'patches/001-mingw-exports.patch',
+        strip => 1,
+        when  => { plat => 'mingw' };
+
+    # Inside on_install, find any extra companion file:
+    my $cfg = $ctx->asset_path('port/config.h.in');
+
+Note: if you host a repo for C<raw_url> (single-file HTTP fetching without C<git>), keep self-contained xenofiles where
+possible—raw mode downloads just the single C<xenofile.pl> / C<< <pkg>.pl >> file into the raw cache, not sibling
+patch or version files.
+
+=head2 Wiring Up Your Repo
+
+    # CLI (persisted to <cache_dir>/repos.json)
+    xeno repo add team https://github.com/myorg/xeno-files.git main
+    xeno update
+
+    # Or point directly via environment variables
+    XENO_RECIPES=./my-xenofiles:/opt/shared-xenofiles xeno install mylib
+    XENO_REPO_URL=https://github.com/myorg/xeno-xenofiles.git XENO_REPO_REV=v2026.10 xeno update
+
+    # Or in Perl with raw HTTP fallback (great for slim containers without git)
+    my $repo = Xeno::Repo->new(
+        allow_raw_fallback => true,
+        repos => [
+            {
+                name    => 'team',
+                url     => 'https://github.com/myorg/xeno-xenofiles.git',
+                raw_url => 'https://raw.githubusercontent.com/myorg/xeno-xenofiles/main',
+            },
+        ],
+    );
+    my $xeno = Xeno->new( repo => $repo );
+
+=head1 XENO & XREPO (AND PORTING PACKAGES)
+
+Xeno's architecture, package DSL, sharded repository layout, option syntax, and cross-ecosystem provider model are
+heavily based on B<xrepo> (from the Xmake ecosystem). If you've ever written an C<xmake.lua> package for C<xmake-repo>,
+reading a C<xenofile.pl> should feel like coming home—just with Perl v5.40 instead of Lua, plus a bunch of
+Perl/XS/FFI and zero-external-tool goodies baked right in.
+
+And because Xeno includes L<Xeno::Provider::Xrepo> as its default fallback provider, you don't even have to port a
+package before using it: C<xeno install xrepo::ffmpeg> works out of the box while native xenofiles grow.
+
+=head2 Feature Comparison: Xeno vs. xrepo (Right Now)
+
+    Feature                    Xeno (today)                         xrepo / xmake
+    -------------------------- ------------------------------------ ------------------------------------
+    Package DSL                Perl v5.40 (xenofile.pl)             Lua (xmake.lua)
+    Built-in catalog           Small / growing (falls back to       Massive curated xmake-repo catalog
+                               xrepo:: out of the box)
+    External providers         xrepo, vcpkg, conan, conda, github,  vcpkg, conan, conda, brew, apt,
+                               nuget, cargo, go, uv, npm, nix,      pacman, dnf, pkgconfig, clib,
+                               scoop, alien, pkgconfig, cmake,      cargo, go, nim, dub, etc.
+                               system + 9 OS managers
+    Pure-Perl core tools       Built-in .pc parser, unified diff    Relies on xmake's C/Lua runtime
+                               patcher, tar/tar.gz/zip extractor,   and bundled/host tools
+                               GitHub & NuGet API clients
+    Store & GC                 Content-addressed SHA-256 slots,     Hashed package dirs under
+                               .roots/ pinning, flock locking,      ~/.xmake/packages, xrepo clean
+                               mark-and-sweep gc, scan
+    Relocatable bundles        ${prefix} rewrite, export/import,    Package archives / xrepo export
+                               local & HTTP binary caches + sha256  and xrepo import
+    Lockfiles                  Multi-target xeno.lock (--merge),    xmake-requires.lock
+                               xeno_hash verify, --no-strict
+    Resolver & conflicts       Constraint AND/OR intersection,      Lua dependency solver
+                               option conflicts, optional cycle
+                               breaking, backtracking (budget 64)
+    Build drivers              cmake, meson, autotools, make,       All of those plus deep native
+                               ninja, cargo, zig, xmake, msbuild,   xmake toolchain/rule integration
+                               archive, binary, header_only
+    Components & link groups   add_component, default_components,   add_components, add_linkgroups
+                               add_linkgroups (--start/end-group)
+    Interactive TUI            --menu toggle tree, dep viewer,      --menu, progress output
+                               live spinner task monitor, ASCII /
+                               Win32 API / Affix fallbacks
+    Perl / XS / FFI tooling    perl_abi, xs_args, mb_args,          C/C++ build-system focused
+                               ffi_libs, META.json x_xeno,
+                               Dist::Build::Xeno, Xeno::Alien
+    Full build system?         No (defers compiling your XS/app to  Yes (xmake is a full build system)
+                               MakeMaker / Module::Build / etc.)
+
+=head2 Side-by-Side: Porting C<xmake.lua> to C<xenofile.pl>
+
+Here's a quick translation cheat sheet for the most common C<xmake-repo> calls:
+
+    xmake.lua                                  xenofile.pl
+    ------------------------------------------ ------------------------------------------------
+    package("foo")                             name 'foo';
+    set_kind("binary")                         kind 'binary';
+    set_kind("library", {headeronly = true})   kind 'header_only';
+    set_homepage("https://...")                homepage 'https://...';
+    set_description("...")                     description '...';
+    set_license("MIT")                         license 'MIT';
+    add_urls("...$(version).tar.gz")           add_urls '...$(version).tar.gz';
+    add_versions("1.2.3", "sha256...")         add_version '1.2.3' => 'sha256...';
+    add_versionfiles("versions.txt")           add_versionfiles 'versions.txt';
+    add_configs("tls", {default = true})       add_configs tls => { type => 'bool', default => true };
+    add_deps("zlib >=1.2")                     add_deps 'zlib@>=1.2';
+    add_deps("cmake", {build = true})          add_tool_deps 'cmake';
+    add_extsources("apt::zlib1g-dev")          add_extsources 'apt::zlib1g-dev';
+    add_patches("1.3", "p.patch", "sha...")    add_patches '1.3', 'p.patch', sha256 => 'sha...';
+    add_syslinks("pthread")                    add_syslinks 'pthread';
+    add_frameworks("Cocoa")                    add_frameworks 'Cocoa';
+    add_components("core")                     add_component core => ( links => ['foo_core'] );
+    on_load(function(package) ... end)         on_load sub ($ctx) { ... };
+    on_install(function(package) ... end)      on_install sub ($ctx) { ... };
+    on_test(function(package) ... end)         on_test sub ($ctx) { ... };
+    package:is_plat("linux", "macosx")         $ctx->is_plat('linux', 'macosx')
+    package:config("tls")                      $ctx->option('tls')
+    package:config("shared")                   $ctx->is_shared
+    import("package.tools.cmake").install(..)  $ctx->cmake_install(\@configs);
+    import("package.tools.meson").install(..)  $ctx->meson_install(\@configs);
+    import("package.tools.autoconf").install   $ctx->autotools_install(\@configs);
+    assert(package:has_cfuncs(...))            die unless $ctx->has_cfuncs(...);
+
+Notice the one subtle difference in C<add_deps>: Xeno uses C<@> between package name and version constraint
+(C<'zlib@>=1.2'> rather than C<'zlib >=1.2'>), and C<on_install> receives C<$ctx> (a L<Xeno::Build::Context>) while
+C<on_load> receives C<$ctx> (a L<Xeno::Recipe::Context>).
+
+A complete miniature port looks like this:
+
+    # Before: xmake-repo packages/f/fmt/xmake.lua
+    # package("fmt")
+    #     set_homepage("https://fmt.dev")
+    #     set_description("A modern formatting library")
+    #     set_license("MIT")
+    #     add_urls("https://github.com/fmtlib/fmt/archive/refs/tags/$(version).tar.gz")
+    #     add_versions("11.0.2", "6cb1e6d37bdcb756dbbe59be438790db409cdb4868c66e888d5df9f13f7c044f")
+    #     add_deps("cmake")
+    #     on_install(function (package)
+    #         local configs = {"-DFMT_TEST=OFF", "-DFMT_DOC=OFF"}
+    #         table.insert(configs, "-DBUILD_SHARED_LIBS=" .. (package:config("shared") and "ON" or "OFF"))
+    #         import("package.tools.cmake").install(package, configs)
+    #     end)
+    #     on_test(function (package)
+    #         assert(package:check_cxxsnippets({test = [[
+    #             #include <fmt/core.h>
+    #             void test() { fmt::print("{}", 42); }
+    #         ]]}, {configs = {languages = "c++17"}}))
+    #     end)
+
+    # After: xenofiles/f/fmt/xenofile.pl
+    use v5.40;
+    use xenofile;
+
+    name        'fmt';
+    homepage    'https://fmt.dev';
+    description 'A modern formatting library';
+    license     'MIT';
+    driver      'cmake';
+
+    add_urls 'https://github.com/fmtlib/fmt/archive/refs/tags/$(version).tar.gz';
+    add_version '11.0.2' => '6cb1e6d37bdcb756dbbe59be438790db409cdb4868c66e888d5df9f13f7c044f';
+    add_tool_deps 'cmake@>=3.16';
+
+    on_install sub ($ctx) {
+        $ctx->cmake_install( ['-DFMT_TEST=OFF', '-DFMT_DOC=OFF'] );
+    };
+
+    on_test sub ($ctx) {
+        $ctx->check_cxxsnippets(
+            fmt_print => <<~'CPP',
+                #include <fmt/core.h>
+                int main() { return fmt::format("{}", 42) == "42" ? 0 : 1; }
+                CPP
+            cxxflags => ['-std=c++17'],
+            run      => true,
+        );
+    };
+
+=head1 XENOFILES VS. C<alienfile> & XENO VS. C<Alien::Build>
+
+In the Perl world, L<Alien::Build> and C<alienfile> solved the "find or build a C library for CPAN" problem wonderfully
+for a long time. Xeno takes a different angle: instead of wrapping each C library as its own CPAN distribution with a
+fresh build per install, Xeno treats native packages as first-class, content-addressed, shared artifacts across
+projects, languages, and ecosystems.
+
+=head2 Feature Comparison: Xeno vs. C<Alien::Build>
+
+    Aspect                     Xeno                                 Alien::Build
+    -------------------------- ------------------------------------ ------------------------------------
+    Unit of distribution       Centralized/local xenofile repos     One CPAN dist per library (Alien::*)
+                               + 20+ external providers
+    Dependency graph           Full multi-package DAG, constraint   Mostly flat Perl prereqs between
+                               intersection, conflicts, tools       separate Alien::* dists
+    Storage & reuse            Content-addressed store shared       Per-Alien share_dir inside Perl's
+                               across Perl installs & CLI, + GC     @INC tree
+    Build isolation            Clean .work/ sandbox, atomic         Per-dist build temp dir + stage dir
+                               promote, flock locking
+    Cross-compilation          First-class target_abi / host_abi,   Limited; tied closely to running
+                               sysroot, tool vs. target split       Perl's %Config
+    Lockfiles & binary cache   Multi-target xeno.lock, cache push,  No built-in lockfile or shared
+                               HTTP/local cache, export/import      binary cache
+    Feature toggles            Typed configs (+feat/-feat/key=val)  Manual env vars / plugin flags
+                               + interactive --menu
+    Toolchains & CLI apps      First-class binary/toolchain kinds   Possible, but library-focused
+                               + xeno exec / xeno env / xeno shell
+    CPAN ecosystem maturity    Newer (but bridges existing Alien::* Huge existing catalog on CPAN
+                               modules via alien:: provider)
+    Compatibility              Drops in via Xeno::Alien and         Native Alien::Base ecosystem
+                               bind_alienfile()
+
+=head2 Side-by-Side: C<alienfile> vs. C<xenofile.pl>
+
+A typical C<alienfile> probes with C<pkg-config>, downloads a tarball, builds with CMake, and gathers flags:
+
+    # alienfile
+    use alienfile;
+
+    plugin 'PkgConfig' => 'zlib';
+
+    share {
+        start_url 'https://zlib.net/zlib-1.3.1.tar.gz';
+        plugin Download => ();
+        plugin Extract  => 'tar.gz';
+        plugin 'Build::CMake';
+        build [
+            [ '%{cmake}', @{ meta->prop->{plugin_build_cmake}->{args} }, '-DZLIB_BUILD_EXAMPLES=OFF', '%{.install.extract}' ],
+            '%{make}',
+            '%{make} install',
+        ];
+    };
+
+The equivalent C<xenofile.pl> also handles SHA-256 verification, ABI isolation, C<BUILD_SHARED_LIBS>, option toggles,
+and compile/link/run smoke tests:
+
+    # xenofiles/z/zlib/xenofile.pl
+    use v5.40;
+    use xenofile;
+
+    name   'zlib';
+    driver 'cmake';
+
+    add_urls 'https://zlib.net/zlib-$(version).tar.gz';
+    add_version '1.3.1' => '9a93b2b7dfdac77ceba5a558a580e74667dd6fede4585b91eefb60f03b72df23';
+    add_tool_deps 'cmake@>=3.16';
+    add_extsources 'pkgconfig::zlib';
+
+    on_install sub ($ctx) {
+        $ctx->cmake_install( ['-DZLIB_BUILD_EXAMPLES=OFF'] );
+    };
+
+    on_test sub ($ctx) {
+        $ctx->check_csnippets(
+            "#include <zlib.h>\nint main(void){return zlibVersion() ? 0 : 1;}\n",
+            run => true,
+        );
+    };
+
+=head2 Migrating from C<Alien::Build> in Three Easy Steps
+
+You don't have to rewrite everything overnight:
+
+=over
+
+=item B<Step 1 — Keep your existing C<Alien::*> dist, swap the guts to Xeno.>
+
+    # alienfile
+    use alienfile;
+    use Xeno::Alien;
+
+    Xeno::Alien->for('zlib@^1.3')->bind_alienfile;
+
+Your existing CPAN distribution keeps building and passing C<Alien::Base> callers with zero API changes.
+
+=item B<Step 2 — Replace the C<Alien::Build> runtime with a 3-line L<Xeno::Alien> class.>
+
+    package Alien::Zlib;
+    use v5.40;
+    use Xeno::Alien 'zlib@^1.3', inline_auto_include => ['zlib.h'];
+    1;
+
+=item B<Step 3 — Drop the wrapper dist entirely (for new XS/FFI modules).>
+
+Put C<x_xeno> in C<META.json> and call C<xs_args_from_meta()> in C<Makefile.PL>, C<mb_args_from_meta()> in C<Build.PL>,
+or C<use_xeno( meta => '.' )> with L<Dist::Build::Xeno>. And if you still depend on a legacy CPAN C<Alien::*> module
+that hasn't moved yet, just request C<alien::Foo> directly from Xeno!
+
+=back
+
+=head1 MIXING ECOSYSTEMS & PROVIDERS
+
+Use C<provider::> prefixes whenever you want to pull from a specific ecosystem:
+
+    # Pure-Perl sandboxed providers (no external CLI needed!)
+    xeno install github::BurntSushi/ripgrep@^14.0
+    xeno install nuget::zlib@^1.3
+
+    # Cross-ecosystem sandboxed providers
+    xeno install xrepo::ffmpeg
+    xeno install vcpkg::fmt@^11.0
+    xeno install conan::spdlog@^1.14
+    xeno install conda::libpng@^1.6
+    xeno install cargo::fd-find@^10.0
+    xeno install go::github.com/junegunn/fzf@^0.55
+    xeno install uv::ruff
+    xeno install npm::typescript@^5.0
+    xeno install nix::ripgrep
+    xeno install scoop::ninja
+    xeno install alien::SDL3
+
+    # Read-only host probes (never install anything)
+    xeno install pkgconfig::libcurl
+    xeno install cmake::fmt
+    xeno install system::zlib
+
+    # Opt-in host OS package managers (never chosen automatically)
+    xeno install apt::zlib1g-dev
+    xeno install brew::openssl@3
+    xeno install dnf::libpng-devel
+    xeno install pacman::mingw-w64-x86_64-SDL3
+    xeno install apk::zlib-dev
+    xeno install zypper::libpng16-devel
+    xeno install pkg::curl
+    xeno install winget::Kitware.CMake
+
+Check which providers are ready on the current host:
+
+    xeno providers --all
+    xeno providers --json
+
+=head1 WRITING A CUSTOM C<Xeno::Provider>
+
+Subclass L<Xeno::Provider> whenever you want to plug in an internal artifact store, a niche language package manager,
+or a custom prebuilt mirror. C<install_staged()> handles digest calculation, cache reuse, staging, and atomic promotion
+for you:
+
+    package Xeno::Provider::MyPM;
+    use v5.40;
+    use experimental qw[class];
+
+    class Xeno::Provider::MyPM : isa(Xeno::Provider) {
+        use File::Spec;
+        use Xeno::Receipt;
+        use Xeno::Spec;
+
+        method id ()             { 'mypm' }
+        method supports_cross () { true }
+        method available ()      { defined $self->find_bin('mypm') }
+
+        method info ( $spec, %opts ) {
+            $spec = Xeno::Spec->parse($spec) unless $spec isa Xeno::Spec;
+            my $bin = $self->find_bin('mypm') // return undef;
+            my ( $out, $rc ) = $self->capture( $bin, 'versions', $spec->name );
+            return undef unless $rc == 0 && $out =~ /\S/;
+
+            my $best = $self->select_best_version( $spec, split( /\s+/, $out ) ) // return undef;
+            my $abi  = $self->normalize_abi( $opts{abi} );
+            return Xeno::Receipt->new(
+                name     => $spec->name,
+                version  => $best,
+                kind     => 'binary',
+                source   => 'sandbox',
+                provider => $self->id,
+                abi_key  => $abi->abi_key('binary'),
+            );
+        }
+
+        method install ( $spec, %opts ) {
+            $spec = Xeno::Spec->parse($spec) unless $spec isa Xeno::Spec;
+            my $bin  = $self->find_bin('mypm') // die "mypm not found\n";
+            my $abi  = $self->normalize_abi( $opts{abi} );
+            my $info = $self->info( $spec, abi => $abi ) // die "Not found in mypm\n";
+            my $ver  = $info->version;
+
+            return $self->install_staged(
+                name        => $spec->name,
+                version     => $ver,
+                kind        => 'binary',
+                abi         => $abi,
+                xeno_hash => "mypm:$ver",
+                builder     => sub ($work) {
+                    $self->run_cmd( $bin, 'install', '--prefix', $work->{stage}, $spec->name, $ver )
+                        or die "mypm install failed\n";
+                    return { bin_dirs => [ File::Spec->catdir( $work->{stage}, 'bin' ) ] };
+                },
+            );
+        }
+    }
+
+You can inject your custom provider directly into a L<Xeno::Resolver> via C<providers_map> (and list it in
+C<fallback_providers> to use it without changing Xeno's built-in registry):
+
+    my $prov = Xeno::Provider::MyPM->new( store => $store );
+    my $res  = Xeno::Resolver->new(
+        store              => $store,
+        providers_map      => { mypm => $prov },
+        fallback_providers => ['mypm'],
+    );
+
+To expose C<mypm::> as an explicit prefix globally, register an entry in L<Xeno::Provider>'s C<@REGISTRY> array (or
+route it via C<provider_resolver> in L<Xeno::Resolver>).
+
+=head1 DEBUGGING LINKER ORDER & C<link_groups>
+
+Undefined-symbol errors during static linking almost always come down to link order. Here's how Xeno handles it:
+
+=over
+
+=item * B<First-wins vs. last-wins deduplication:> When receipts are merged with C<< $r->combine(@deps) >>,
+include dirs, lib dirs, defines, cflags, ldflags, and shared libs keep their B<first> occurrence. Library names
+(C<libs>) and static archives (C<static_libs>) keep their B<last> occurrence so a dependency always appears
+I<after> the library that uses it.
+
+=item * B<Component ordering:> When you declare C<< requires => ['core'] >> on a component like C<net>,
+C<for_components('net')> topologically sorts them so the linker sees C<-lnet -lcore>.
+
+=item * B<Mutual / circular static dependencies:> If library A calls B and B calls A, wrap them in a link group
+inside your xenofile:
+
+    add_linkgroups [ 'foo', 'bar' ];
+
+On non-Apple, non-MSVC linkers, L<Xeno::Receipt/libs_list> emits C<-Wl,--start-group -lfoo -lbar -Wl,--end-group>. On
+macOS and MSVC (whose linkers handle archive cycles differently), it emits the plain library list.
+
+=item * B<Static archives vs. C<-l> flags:> Passing C<< static => true >> to C<libs_list()> / C<libs_string()> emits
+concrete C<static_libs> paths (like C</.../libz.a>) and automatically drops the duplicate C<-lz> stem.
+
+=item * B<Inspecting the exact flags:>
+
+    xeno info --cflags --ldflags --libs mypkg
+    perl -MXeno -E 'say resolve("mypkg")->libs_string( static => true )'
+
+=item * B<MakeMaker stripping C<-Wl,-rpath> or C<-framework>:> L<ExtUtils::MakeMaker> sometimes drops linker flags it
+doesn't recognize inside C<LIBS>. Grab the receipt and move them into C<OTHERLDFLAGS>:
+
+    my $r = receipt('libsdl3@^3.4');
+    WriteMakefile( NAME => 'My::XS', $r->xs_args( otherldflags => true ) );
+
+=back
+
+=head1 WINDOWS MSVC VS. MINGW GOTCHAS
+
+Windows has two different C/C++ worlds (MSVC and MinGW), and mixing their binaries is a classic headache. A few things
+to keep in mind:
+
+=over
+
+=item * B<Which ABI does Xeno pick?> C<< Xeno::ABI->host_abi >> checks C<$ENV{MSYSTEM}> (C<UCRT64>, C<MINGW64>,
+C<MINGW32>, C<CLANG64>, C<CLANG32>, C<CLANGARM64>, C<MSYS>) first, then MSVC markers (C<VCToolsInstallDir> /
+C<VCINSTALLDIR>), and otherwise matches C<< Xeno::ABI->perl_abi >>. On Strawberry Perl without a VS developer
+shell, Xeno automatically targets MinGW (C<ucrt> or C<msvcrt>), not MSVC.
+
+=item * B<Compiler/linker syntax:> L<Xeno::Receipt> switches between GCC/Clang flags (C<-I>, C<-D>, C<-L>, C<-lfoo>)
+and MSVC flags (C</I>, C</external:I>, C</D>, C</LIBPATH:>, C<foo.lib>) via the C<msvc> boolean. C<Xeno::xs_args()>
+and C<Xeno::mb_args()> set C<msvc> automatically based on C<perl_abi()>.
+
+=item * B<CMake generators & MSVC runtimes:> On MinGW Windows, L<Xeno::Tool::Cmake> picks C<MinGW Makefiles> (with
+C<-DCMAKE_SH=CMAKE_SH-NOTFOUND>) when Ninja isn't active. On MSVC Windows, it uses Visual Studio's C<-A> flag and
+maps C<vs_runtime> / C<runtimes> options (C<mt>, C<mtd>, C<md>, C<mdd>) to C<CMAKE_MSVC_RUNTIME_LIBRARY>.
+
+=item * B<C<rm -rf> in Makefiles:> L<Xeno::Build/build_environment> automatically puts a tiny temporary C<rm.bat>
+shim on C<PATH> on native Windows so Unix-style Makefiles don't blow up during clean/install steps.
+
+=item * B<C<xrepo> on Strawberry Perl:> L<Xeno::Provider::Xrepo> detects Strawberry Perl's bundled MinGW compiler,
+sets up a space-free junction under the cache directory if needed, and falls back to MSVC builds for C<binary>,
+C<toolchain>, and C<header_only> packages when no MinGW SDK is available.
+
+=item * B<Loading DLLs at runtime:> C<< $receipt->build_env >> automatically adds C<lib_dirs> (in addition to
+C<bin_dirs>) to C<PATH> on Windows, Cygwin, and MSYS so the Windows loader finds sibling DLLs without copying them
+next to C<perl.exe>.
+
+=back
+
+=head1 CROSS-COMPILING & STATIC BUILDS
+
+When cross-compiling, Xeno resolves C<requires_tool> (like C<cmake> and C<ninja>) for C<host_abi>, while target
+libraries build for C<target_abi>. Host system probes are skipped automatically unless you provide a C<sysroot>.
+
+    # From the CLI
+    xeno install --no-system -t linux-a64 -k static zlib@^1.3
+    xeno install -p linux -a arm64 --sysroot /opt/sysroots/arm64 fmt@^11.0
+
+    # From Perl
+    use v5.40;
+    use Xeno;
+    use Xeno::ABI;
+
+    my $target = Xeno::ABI->from_target(
+        os      => 'linux',
+        arch    => 'a64',
+        libc    => 'musl',
+        static  => true,
+        sysroot => '/opt/musl-aarch64',
+    );
+
+    my $xeno = Xeno->new(
+        target_abi => $target,
+        no_system  => true,
+    );
+
+    my $r = $xeno->install('zlib@^1.3');
+    say $r->libs_string( static => true );
+
+=head1 LOCKFILES & REPRODUCIBLE BUILDS
+
+Generate a lockfile for your project, merge additional target platforms into the same C<xeno.lock>, and install
+strictly from it in CI:
+
+    # Lock Linux x64
+    xeno lock -f xeno.lock zlib@^1.3 fmt@^11.0
+
+    # Add Linux ARM64 entries into the exact same lockfile
+    xeno lock -f xeno.lock -t linux-a64 --merge zlib@^1.3 fmt@^11.0
+
+    # In CI: install strictly from xeno.lock (fails if xeno_hash drifted)
+    xeno install --locked --lock xeno.lock
+
+    # Bypass hash mismatch checks while iterating on a local xenofile
+    xeno install --locked --lock xeno.lock --no-strict
+
+From Perl:
+
+    my $xeno = Xeno->default;
+    $xeno->lock( 'zlib@^1.3', 'fmt@^11.0', file => 'xeno.lock' );
+    my $combined = $xeno->install_locked('xeno.lock');
+
+Protect every digest referenced by your lockfile during garbage collection:
+
+    xeno gc --dry-run --lock xeno.lock
+    xeno gc --lock xeno.lock --keep-latest
+
+=head1 BINARY CACHES, EXPORTS & AIR-GAPPED BUILDS
+
+=head2 Sharing a Binary Cache
+
+Push built store slots (along with C<.sha256> sidecars) to a shared directory, then serve it over local disk,
+C<file://>, or HTTP/HTTPS:
+
+    # Build machine / CI publish job
+    xeno install -j4 zlib@^1.3 fmt@^11.0
+    xeno cache push zlib ./bincache
+    xeno cache push fmt ./bincache
+
+    # Developer / CI consumer job
+    xeno install --binary-cache ./bincache zlib@^1.3 fmt@^11.0
+    XENO_BINARY_CACHE=https://cache.example.org/xeno xeno install zlib@^1.3 fmt@^11.0
+
+=head2 Portable Bundles (Sneakernet / Air-Gapped Transfer)
+
+    # On a connected machine
+    xeno export -o fmt-11.0.2.tar.gz fmt
+
+    # On an offline machine
+    xeno import -i fmt-11.0.2.tar.gz
+    XENO_OFFLINE=1 xeno info fmt
+
+Because stored receipts rewrite prefixes to C<${prefix}>, imported bundles work cleanly even if the store root lives at
+a completely different path.
+
+=head1 GITHUB ACTIONS CI EXAMPLE
+
+Here's a starter workflow that runs C<xeno doctor>, restores a binary cache directory across runs, builds from
+C<xeno.lock> in parallel, and pushes any freshly built slots back into the cache:
+
+    name: Build & Test
+
+    on:
+      push:
+      pull_request:
+
+    env:
+      XENO_NONINTERACTIVE: "1"
+      XENO_ASCII: "1"
+      XENO_NO_SYSTEM: "1"
+      GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+    jobs:
+      test:
+        strategy:
+          fail-fast: false
+          matrix:
+            os: [ubuntu-latest, macos-latest, windows-latest]
+        runs-on: ${{ matrix.os }}
+
+        steps:
+          - uses: actions/checkout@v4
+
+          - name: Set up Perl 5.40
+            uses: shogo82148/actions-setup-perl@v1
+            with:
+              perl-version: "5.40"
+
+          - name: Restore Xeno binary cache
+            uses: actions/cache@v4
+            with:
+              path: .xeno-bincache
+              key: xeno-${{ runner.os }}-${{ hashFiles('xeno.lock', 'xenofiless/**') }}
+              restore-keys: |
+                xeno-${{ runner.os }}-
+
+          - name: Check environment
+            run: xeno doctor
+
+          - name: Install native deps from lockfile
+            run: xeno install --locked --lock xeno.lock -j4 --binary-cache .xeno-bincache
+
+          - name: Build and test Perl distribution
+            run: |
+              perl Makefile.PL
+              make test
+
+          - name: Populate binary cache on main
+            if: github.ref == 'refs/heads/main'
+            shell: bash
+            run: |
+              mkdir -p .xeno-bincache
+              xeno cache push zlib .xeno-bincache
+              xeno cache push fmt .xeno-bincache
+
+On Windows, tweak C<make test> to C<gmake test> (Strawberry Perl) or C<nmake test> (MSVC).
+
+=head1 RUNNING TOOLS IN ISOLATED ENVIRONMENTS
+
+    # Run a single command with cmake + ninja on PATH
+    xeno exec cmake ninja -- cmake -S . -B build
+
+    # Print shell exports you can eval
+    eval "$(xeno env --shell sh libsdl3)"
+    xeno env --shell fish libsdl3 | source
+    xeno env --shell pwsh libsdl3 | Invoke-Expression
+
+    # Spawn a subshell with package env vars active (XENO_SHELL_ACTIVE=1)
+    xeno shell cmake ninja
+
+From Perl, inspect just the added/changed environment variables without touching C<%ENV>:
+
+    my ( $receipt, $merged, $delta ) = Xeno->env_for( 'cmake', 'ninja' );
+    say "$_=$delta->{$_}" for sort keys %$delta;
+
+=head1 TESTING XENO INTEGRATIONS OFFLINE
+
+When writing unit tests for your own xenofiles, providers, or build tools, isolate Xeno with a temp store, disable
+system probing and default repos, and inject a mock C<cmd_runner>:
+
+    use v5.40;
+    use File::Temp qw[tempdir];
+    use Xeno;
+    use Xeno::Store;
+    use Xeno::Resolver;
+
+    my $tmp   = tempdir( CLEANUP => 1 );
+    my $store = Xeno::Store->new( root_dir => "$tmp/store" );
+
+    my @ran;
+    my $runner = sub ( $cmd, %opts ) {
+        push @ran, $cmd;
+        return true;
+    };
+
+    my $xeno = Xeno->new(
+        store       => $store,
+        xeno_dirs => ['./t/xenofiles'],
+        repo_dir    => '',       # skip default remote repo
+        no_system   => true,     # never leak host OS libraries into tests
+        cmd_runner  => $runner,  # also disables preflight checks automatically
+    );
+
+    # For resolver-only tests, you can also inject fake provider nodes directly:
+    my $resolver = Xeno::Resolver->new(
+        store             => $store,
+        xeno_dirs       => ['./t/xenofiles'],
+        repo_dir          => '',
+        no_system         => true,
+        preflight         => false,
+        provider_resolver => sub ( $spec, $abi, $role ) {
+            return {
+                key           => $spec->name . "\0$role\0" . $abi->abi_key,
+                name          => $spec->name,
+                role          => $role,
+                abi           => $abi,
+                abi_key       => $abi->abi_key,
+                kind          => 'library',
+                provider      => $spec->provider // 'mock',
+                action        => 'provider_install',
+                spec          => $spec,
+                version       => '1.0.0',
+                options       => $spec->options,
+                requires      => [],
+                requires_tool => [],
+                recommends    => [],
+                conflicts     => [],
+                sources       => [],
+            };
+        },
+    );
+
+=head1 NON-CMAKE BUILD DRIVERS
+
+CMake gets most of the spotlight, but Xeno ships drivers for plenty of other build systems too. Most of the time,
+auto-detection picks the right one for you; when you want to pass flags or override it explicitly, here's how each
+looks inside C<xenofile.pl>:
+
+=head2 Autotools (C<./configure && make>)
+
+    driver 'autotools';
+    add_tool_deps 'make', when => { plat => 'windows' };
+
+    on_install sub ($ctx) {
+        $ctx->autotools_install(
+            [ '--disable-docs', '--with-pic' ],
+            in_source => false,    # set true if upstream breaks out-of-tree builds
+        );
+    };
+
+On Windows, Xeno looks for C<sh.exe> on C<PATH> (or bundled with Git for Windows) and normalizes paths for C<--prefix>
+and C<--libdir>. It also refreshes timestamps on C<aclocal.m4>, C<configure>, C<config.h.in>, and C<Makefile.in> so
+unpacked tarballs don't accidentally try to invoke missing C<autoconf>/C<automake>.
+
+=head2 Meson
+
+    driver 'meson';
+    add_tool_deps 'meson', 'ninja';
+
+    on_install sub ($ctx) {
+        $ctx->meson_install( ['-Dtests=disabled', '-Dexamples=disabled'] );
+    };
+
+For cross-compilation, Xeno generates a minimal C<xeno-cross.ini> automatically unless you supply a C<cross_file>
+option or source metadata key.
+
+=head2 Cargo (Rust Binaries & C Libraries)
+
+    # CLI binary crate (runs `cargo install --path ... --root <stage>`)
+    name   'myrusttool';
+    kind   'binary';
+    driver 'cargo';
+    add_tool_deps 'cargo';
+
+    # C-ABI library crate via cargo-c (add `cargo_c => true` on the source entry)
+    add_version '1.0.0' => {
+        url              => 'https://example.org/myrustlib-1.0.0.tar.gz',
+        sha256           => $sha256,
+        strip_components => 1,
+        cargo_c          => true,
+    };
+
+Without C<cargo_c>, library crates run C<cargo build --release> and copy built C<.so>/C<.dylib>/C<.dll>/C<.a>/C<.lib>
+files (and any C<include/> directory) into the staging tree.
+
+=head2 Make, Ninja, Zig, Xmake, and MSBuild
+
+    # Plain Makefile (picks nmake on MSVC, mingw32-make/make/gmake on MinGW, make/gmake on Unix)
+    on_install sub ($ctx) {
+        my $mk = Xeno::Tool::Make->new;
+        $mk->build( $ctx, { OPTIM => '-O2' }, makefile => 'Makefile.unix' );
+        $mk->install( $ctx, [ 'DESTDIR=' . $ctx->stage_dir ], no_prefix => true );
+    };
+
+    # Ninja (set no_install => true if build.ninja has no install target)
+    on_install sub ($ctx) {
+        $ctx->run_driver( 'ninja', [], no_install => false );
+    };
+
+    # Zig build (`zig build --prefix <stage> -Doptimize=...`)
+    on_install sub ($ctx) {
+        $ctx->run_driver( 'zig', ['-Dshared=true'] );
+    };
+
+    # Xmake (`xmake f ... && xmake && xmake install`)
+    on_install sub ($ctx) {
+        $ctx->run_driver( 'xmake', ['--tests=n'] );
+    };
+
+    # MSBuild (auto-picks the first .sln in src_dir unless `project` is set)
+    on_install sub ($ctx) {
+        $ctx->run_driver( 'msbuild', ['/p:UseTests=false'], project => 'MyLib.sln' );
+    };
+
+=head2 Prebuilt Archives & Binaries (File Mapping)
+
+When downloading a precompiled release tarball whose layout doesn't match C<bin/>, C<include/>, and C<lib/>, map files
+straight into C<stage_dir> with the C<archive> or C<binary> driver:
+
+    kind   'binary';
+    driver 'binary', {
+        files => {
+            'dist/mytool'      => 'bin/mytool',
+            'dist/README.md'   => 'share/doc/mytool/README.md',
+        },
+    };
+
+Omit the C<files> hashref to copy the entire extracted source tree verbatim into C<stage_dir>.
+
+=head1 DYNAMIC SOURCES, C<on_source>, & LOCAL CHECKOUTS
+
+=head2 Transforming Versions & GitHub Helpers
+
+Some upstream projects tag releases as C<1_3_1> or C<v1.3.1> instead of C<1.3.1>. Use a C<version> transform coderef on
+C<add_urls>, or let C<github_release> / C<github_archive> build the URL for you:
+
+    github 'example/mylib';
+
+    # Transform 1.3.1 -> 1_3_1 in the archive URL
+    add_urls 'https://example.org/mylib-$(version).tar.gz',
+        version => sub ( $ver, $ctx ) { return $ver =~ s/\./_/gr };
+
+    # Or use GitHub helpers directly
+    add_version '2.0.0' => github_release(
+        'mylib-$(version)-linux-x64.tar.gz',
+        tag => 'v$(version)',
+    ), when => { plat => 'linux', arch => 'x64' };
+
+    add_version '2.0.0' => github_archive( tag => 'v$(version)' );
+
+=head2 Multiple Schemes (C<add_schemes>)
+
+If a package offers both source archives and prebuilt binaries (or Git checkouts), C<add_schemes> registers a C<scheme>
+enum option defaulting to the first scheme you list:
+
+    add_schemes 'archive', 'git';
+
+    add_urls archive => 'https://example.org/foo-$(version).tar.gz';
+    add_urls git     => 'https://github.com/example/foo.git';
+
+    add_version 'archive:1.2.0' => $sha256;
+    add_version 'git:1.2.0'     => 'v1.2.0';
+
+Users can switch with C<foo[scheme=git]>.
+
+=head2 Dynamic Declarations via C<on_source>
+
+When URLs or versions depend on the target platform or options, add them dynamically inside C<on_source> (which
+receives a L<Xeno::Recipe::Context>):
+
+    on_source sub ($ctx) {
+        if ( $ctx->is_windows ) {
+            $ctx->add_urls('https://example.org/foo-$(version)-win64.zip');
+            $ctx->add_version( '1.4.0' => $win_sha256 );
+        }
+        else {
+            $ctx->add_urls('https://example.org/foo-$(version).tar.gz');
+            $ctx->add_version( '1.4.0' => $unix_sha256 );
+        }
+    };
+
+=head2 Hacking on a Local Source Tree (C<set_sourcedir>) & Git Refs
+
+Point a xenofile straight at a local checkout while iterating on a library patch:
+
+    set_sourcedir '../mylib-dev';
+
+And whenever C<github> or C<git_url> is set, consumers can pin directly to a branch, tag, or commit without editing the
+xenofile:
+
+    xeno install 'mylib@#main'
+    xeno install 'mylib@#release/2.x'
+
+=head2 Custom C<on_download>
+
+If upstream requires a weird mirror login, multi-archive fetch, or generated source bundle, take over fetching
+completely (just populate C<< $ctx->src_dir >>):
+
+    on_download sub ($ctx) {
+        my $fetch = Xeno::Fetch->new;
+        $fetch->fetch_and_extract( $part1_url, $ctx->src_dir, sha256 => $sha1, strip_components => 1 );
+        $fetch->fetch_and_extract( $part2_url, File::Spec->catdir( $ctx->src_dir, 'extra' ), sha256 => $sha2 );
+    };
+
+=head1 AUTO-DETECTED C<tristate> OPTIONS
+
+Sometimes you want an optional integration to turn itself on I<only> if the dependency is already sitting on the host
+(or in your store), while still letting users force it on or off explicitly. That's exactly what C<tristate> with C<<
+default => 'auto' >> is for:
+
+    add_configs zlib => {
+        type        => 'tristate',
+        default     => 'auto',
+        description => 'Enable zlib compression support',
+    };
+
+    add_deps 'zlib@^1.3', when => 'zlib=on';
+
+During evaluation, L<Xeno::Resolver> spots every unset C<'auto'> tristate option, looks for a matching requirement in
+C<requires> / C<recommends> (or falls back to probing the option's own name), calls C<probe_satisfied()>, and flips the
+value to C<'on'> or C<'off'> before finalizing the build plan. Users can always override with:
+
+    xeno install mylib[zlib=on]     # always enable (build zlib if needed)
+    xeno install mylib[zlib=off]    # always disable
+
+=head1 CUSTOM HOST PROBES (C<on_fetch>), C<on_check>, & C<package.fetch_only>
+
+=head2 Custom System Detection with C<on_fetch>
+
+If a system library doesn't ship a C<.pc> file or C<*Config.cmake> file (or hides in a non-standard directory), write a
+tiny C<on_fetch> hook returning a receipt-shaped hashref (or C<undef> if not found):
+
+    on_fetch sub ($ctx, $opt) {
+        my $hdr = '/opt/vendor/include/vendor.h';
+        my $lib = '/opt/vendor/lib/libvendor.so';
+        return undef unless -f $hdr && -f $lib;
+
+        return {
+            version      => '2.3.1',
+            prefix       => '/opt/vendor',
+            include_dirs => ['/opt/vendor/include'],
+            lib_dirs     => ['/opt/vendor/lib'],
+            libs         => ['vendor'],
+            shared_libs  => [$lib],
+        };
+    };
+
+C<on_fetch> is skipped automatically when C<no_system> is set or when cross-compiling without a C<sysroot>.
+
+=head2 Failing Cleanly with C<on_check> & C<package.fetch_only>
+
+Use C<on_check> to reject unsupported platforms or compiler setups early during planning, or set C<package.fetch_only>
+to forbid compiling from source altogether:
+
+    # Only allow prebuilt binaries or system installs—never compile from source
+    set_policy 'package.fetch_only' => true;
+
+    on_check sub ($ctx) {
+        die "mylib only supports 64-bit targets\n" unless $ctx->is_arch( 'x64', 'a64' );
+    };
+
+If C<on_check> dies or C<package.fetch_only> triggers during planning, L<Xeno::Resolver> automatically tries any
+prebuilt non-mutating C<extsources> (and then C<fallback_providers>) before giving up with all collected reasons.
+
+=head1 TOOL AUTO-BOOTSTRAPPING & COMPILER-LESS MACHINES
+
+Build-time tools declared via C<add_tool_deps> (or C<requires_tool> in C<META.json>) always resolve for C<host_abi>,
+even when cross-compiling target libraries.
+
+If a required tool isn't on C<PATH> yet, L<Xeno::Resolver> knows how to auto-bootstrap a handful of common ones from
+prebuilt providers (in preference order):
+
+    uv          -> github::astral-sh/uv, scoop::uv, conda::uv
+    micromamba  -> github::mamba-org/micromamba-releases, scoop::micromamba
+    bun         -> github::oven-sh/bun, scoop::bun
+    conan       -> uv::conan, conda::conan, scoop::conan
+    cmake       -> github::Kitware/CMake, xrepo::cmake, conda::cmake, scoop::cmake
+    ninja       -> github::ninja-build/ninja, xrepo::ninja, conda::ninja, scoop::ninja
+    zig         -> github::ziglang/zig, scoop::zig, conda::zig
+    xmake/xrepo -> github::xmake-io/xmake, scoop::xmake, conda::xmake
+    meson       -> uv::meson, conda::meson, scoop::meson, xrepo::meson
+    go          -> xrepo::go, conda::go, scoop::go
+    cargo       -> xrepo::rust, conda::rust, scoop::rustup
+    git         -> scoop::git, conda::git
+    vcpkg       -> scoop::vcpkg, xrepo::vcpkg
+
+And if a machine has C<zig> installed without C<gcc>/C<clang>/C<cl>, L<Xeno::Capabilities> recognizes C<zig> as a C/C++
+compiler fallback, and L<Xeno::Build::Context> generates tiny C<zig-cc>/C<zig-cxx> shim scripts (C<.bat> on Windows,
+C<sh> on Unix) and sets C<CC>/C<CXX> automatically for CMake, Meson, Autotools, Make, and Ninja builds. (One caveat:
+C<check_csnippets>/C<check_cxxsnippets> skip—or die under C<strict_test>—when using C<zig cc>, because
+L<ExtUtils::CBuilder> doesn't support it for snippet compilation.)
+
+If you want strictly host-only tool resolution in locked-down environments, turn bootstrapping off:
+
+    my $resolver = Xeno::Resolver->new( auto_bootstrap_tools => false );
+
+=head1 CONFLICT RESOLUTION & BACKTRACKING IN ACTION
+
+When two packages in your dependency graph ask for the same library:
+
+=over
+
+=item * B<Version constraints are intersected:> If C<app_a> wants C<fmt@E<gt>=10.0, E<lt>12.0> and C<app_b> wants
+C<fmt@^10.0>, Xeno intersects them down to C<E<gt>=10.0, E<lt>11.0.0>.
+
+=item * B<Backtracking finds a working combo:> Suppose C<app_a> declares versions C<2.0.0> (requiring
+C<fmt@^11.0>) and C<1.9.0> (requiring C<fmt@^10.0>), while C<app_b> pins C<fmt@^10.0>. On its first pass Xeno
+tries C<app_a@2.0.0>, hits the version conflict on C<fmt>, backtracks (up to a budget of 64 attempts), and settles
+on C<app_a@1.9.0> + C<fmt@10.x>.
+
+=item * B<Option and provider conflicts fail loudly:> If one branch asks for C<zlib[+shared]> and another asks for
+C<zlib[-shared]> (or C<xrepo::zlib> vs. C<vcpkg::zlib>), Xeno dies naming both values so you can override at the top
+level.
+
+=item * B<Declared C<add_conflicts>:> If a xenofile declares C<add_conflicts 'oldssl@E<lt>3.0'>, Xeno dies whenever
+a matching target package ends up in the graph (host build tools don't trigger target conflicts).
+
+=item * B<Keep internal deps out of consumers:> Mark build-only library dependencies with C<< private => true >> so
+their headers and libs aren't leaked into downstream receipts.
+
+=back
+
+Quick debug command whenever the solver complains:
+
+    xeno info --depgraph myapp
+
+=head1 SERVING A TEAM BINARY CACHE OVER HTTP
+
+Every call to C<xeno cache push> writes a predictable relative path plus a C<.sha256> sidecar:
+
+    bincache/zlib/1.3.1/linux-x64-gnu-libstdcxx-shared-9a93b2b7.tar.gz
+    bincache/zlib/1.3.1/linux-x64-gnu-libstdcxx-shared-9a93b2b7.tar.gz.sha256
+
+That means *any* static file server (nginx, S3, Cloudflare R2, GitHub Pages, or Python's built-in server for a quick
+LAN test) works as a remote Xeno binary cache:
+
+    # Quick LAN server
+    python3 -m http.server 8080 --directory ./bincache
+
+    # On developer machines or CI
+    XENO_BINARY_CACHE=http://buildhost.local:8080 xeno install zlib@^1.3 fmt@^11.0
+
+When fetching from a cache, L<Xeno::Store/fetch_from_cache> verifies the C<.sha256> sidecar (when present) and the
+receipt's exact store digest before promoting the slot. You can also list multiple caches separated by commas or
+semicolons—Xeno checks them in order and falls back to building from source on a miss.
+
+=head1 MULTI-STAGE DOCKER BUILDS
+
+Keep your runtime container slim by compiling native deps in a builder stage and importing just the relocatable bundles
+into the final image:
+
+    # Stage 1: build native deps and export bundles
+    FROM perl:5.40 AS builder
+    WORKDIR /src
+    COPY . .
+    ENV XENO_NONINTERACTIVE=1 XENO_NO_SYSTEM=1
+    RUN xeno install --locked --lock xeno.lock -j4
+    RUN mkdir -p /bundles && xeno export -o /bundles/fmt.tar.gz fmt
+
+    # Stage 2: tiny runtime image (no compilers needed)
+    FROM perl:5.40-slim
+    WORKDIR /app
+    COPY --from=builder /bundles /bundles
+    ENV XENO_OFFLINE=1 XENO_NONINTERACTIVE=1
+    RUN xeno import -i /bundles/fmt.tar.gz && rm -rf /bundles
+    COPY app.pl .
+    CMD ["xeno", "exec", "fmt", "--", "perl", "app.pl"]
+
+=head1 PLATFORM NOTES: TERMUX, MUSL, BSDS, & WEBASSEMBLY
+
+=over
+
+=item * B<Termux (Android):> Detected automatically when C<$ENV{TERMUX_VERSION}> is set or C<$ENV{PREFIX}> contains
+C<com.termux>. Use C<< when => { plat => 'termux' } >> in xenofiles or C<x_xeno>; L<Xeno::Probe> checks
+C<$PREFIX/lib/pkgconfig>, C<$PREFIX/include>, C<$PREFIX/lib>, and C<$PREFIX/bin>.
+
+=item * B<Linux musl (Alpine / static containers):> L<Xeno::ABI/perl_abi> detects musl via C<%Config>,
+C</lib/ld-musl-*.so*>, and C<ldd $^X>. To force musl explicitly on a glibc host, set
+C<XENO_ABI=linux-x64-musl-libstdcxx-shared> or pass C<--abi linux-x64-musl-libstdcxx-shared>.
+
+=item * B<FreeBSD / OpenBSD / NetBSD:> Match all of them at once with C<< plat => 'bsd' >>. L<Xeno::Probe>
+automatically adds C</usr/X11R7> on NetBSD and C</usr/X11R6> on OpenBSD, and L<Xeno::Provider::Pkg> strips FreeBSD
+C<PORTEPOCH> (C<,N>) and C<PORTREVISION> (C<_N>) suffixes during version matching.
+
+=item * B<WebAssembly / Emscripten:> Target Wasm with C<< Xeno::ABI->parse('wasm-w32-emscripten-libcxx-static') >>
+(maps to GNU triple C<wasm32-unknown-emscripten> and CMake system name C<Emscripten>). Match it in xenofiles with
+C<< when => { plat => 'wasm' } >>.
+
+=back
+
+=head1 CUSTOM PROGRESS UI WITH C<on_event> & C<Xeno::UX>
+
+If you're embedding Xeno inside your own Perl build tool or installer, you can reuse the exact same dep-tree viewer,
+feature toggle tree, and live spinner task monitor that C<xeno install> uses:
+
+    use v5.40;
+    use Xeno;
+    use Xeno::UX;
+
+    my $ux       = Xeno::UX->new;
+    my $xeno     = Xeno->default;
+    my $resolver = $xeno->_make_resolver;
+    my $plan     = $resolver->plan( 'zlib@^1.3', 'fmt@^11.0' );
+
+    # Show a scrollable, collapsible dependency plan before building
+    my $ok = $ux->show_deps( $resolver->plan_to_tree($plan) );
+    exit 0 unless $ok;
+
+    # Drive the live task monitor from build_plan's on_event hook
+    $ux->task_reset;
+    for my $k ( $plan->{order}->@* ) {
+        my $n = $plan->{nodes}{$k};
+        $ux->task_add( $n->{name}, "$n->{name}\@" . ( $n->{version} // 'latest' ) );
+    }
+
+    my $built = $xeno->_make_builder->build_plan(
+        $plan,
+        on_event => sub ( $event, $node, $detail = '' ) {
+            if    ( $event eq 'start' ) { $ux->task_update( $node->{name}, 'run', "[$detail]" ) }
+            elsif ( $event eq 'pass' )  { $ux->task_update( $node->{name}, 'pass', $detail ) }
+            elsif ( $event eq 'fail' )  { $ux->task_update( $node->{name}, 'fail', $detail ) }
+            elsif ( $event eq 'log' )   { $ux->task_log($detail) }
+            $ux->task_render;
+        },
+    );
+    $ux->task_finish;
+
+When run in CI or redirected to a pipe, L<Xeno::UX> automatically falls back to clean line-by-line output with no ANSI
+cursor juggling.
+
+=head1 STORE HOUSEKEEPING ROUTINE
+
+A quick cheat sheet for keeping your Xeno store tidy:
+
+    # Inspect what's installed (with resolved options)
+    xeno list -v
+
+    # Check every slot for missing directories or broken receipts
+    xeno scan
+
+    # Preview upgrades to pinned roots without rebuilding
+    xeno upgrade --dry-run
+
+    # Preview and run garbage collection, protecting xeno.lock and newest versions
+    xeno gc --dry-run --lock xeno.lock --keep-latest
+    xeno gc --lock xeno.lock --keep-latest
+
+    # Drop only leftover .work/ staging directories
+    xeno gc --work
+
+    # Wipe downloaded archives, raw xenofile cache, and cloned Git repos
+    xeno clean --cache
+
+=head1 WRITING A TEST SUITE FOR YOUR XENOFILE REPO
+
+Before merging a pull request in a shared xenofile repo, run a fast offline lint test that loads every C<xenofile.pl>,
+checks required metadata, verifies patches exist (and hash cleanly), and makes sure URL templates and SHA-256 checksums
+evaluate for your target ABIs:
+
+    # t/xenofiles.t
+    use v5.40;
+    use Test2::V0;
+    use Xeno::ABI;
+    use xenofile;
+    use Xeno::Repo;
+
+    my $repo = Xeno::Repo->new(
+        local_dirs        => ['./xenofiles'],
+        use_default_paths => false,
+    );
+
+    my @abis = (
+        Xeno::ABI->parse('linux-x64-gnu-libstdcxx-shared'),
+        Xeno::ABI->parse('macosx-a64-apple-libcxx-shared'),
+        Xeno::ABI->parse('windows-x64-msvc-msvc-shared'),
+    );
+
+    my @names = $repo->list_names;
+    ok @names > 0, 'found at least one xenofile';
+
+    for my $name (@names) {
+        subtest $name => sub {
+            my $file = $repo->find_xenofile($name);
+            ok $file && -f $file, "located $file";
+
+            my $xf = Xeno::Recipe->load_file($file);
+            is $xf->name, $name, 'name matches path';
+            ok $xf->description, 'has description';
+            ok $xf->license,     'has license';
+
+            for my $abi (@abis) {
+                my $eval = eval { $xf->evaluate($abi) };
+                if ( my $err = $@ ) {
+                    # Skip xenofiles that legitimately don't support this OS
+                    next if $err =~ /No matching version/;
+                    fail "evaluate($abi) died: $err";
+                    next;
+                }
+                pass "evaluate($abi) -> $eval->{version}";
+
+                for my $src ( $eval->{sources}->@* ) {
+                    if ( defined $src->{url} && !defined $src->{git_url} ) {
+                        like $src->{sha256}, qr/\A[0-9a-fA-F]{64}\z/,
+                            "archive source for $abi has valid SHA-256";
+                    }
+                }
+            }
+        };
+    }
+
+    done_testing;
+
+Because C<evaluate()> calls C<resolve_patches()>, missing patch files fail right here in milliseconds without
+downloading a single tarball.
+
+=head1 AUTOMATING VERSION BUMPS & SHA-256 UPDATES
+
+If your xenofile keeps checksums in C<versions.txt>, bumping to the latest GitHub release takes a tiny script using
+L<Xeno::Fetch>:
+
+    #!/usr/bin/env perl
+    use v5.40;
+    use File::Spec ();
+    use File::Temp qw[tempdir];
+    use Xeno::Fetch;
+    use Xeno::Util qw[read_text write_text];
+
+    my ( $gh_repo, $url_tpl, $ver_file ) = @ARGV;
+    die "Usage: $0 owner/repo 'https://.../foo-\$(version).tar.gz' xenofiles/f/foo/versions.txt\n"
+        unless $gh_repo && $url_tpl && $ver_file;
+
+    my $fetch = Xeno::Fetch->new;
+    my %hdrs  = ( Accept => 'application/vnd.github.v3+json' );
+    my $tok   = $ENV{GITHUB_TOKEN} // $ENV{GH_TOKEN};
+    $hdrs{Authorization} = "Bearer $tok" if defined $tok && $tok ne '';
+
+    my $rel = $fetch->get_json(
+        "https://api.github.com/repos/$gh_repo/releases/latest",
+        headers      => \%hdrs,
+        die_on_error => true,
+    );
+
+    my $tag = $rel->{tag_name} // die "No tag_name found\n";
+    ( my $ver = $tag ) =~ s/\Av(?=\d)//;
+
+    my $existing = -f $ver_file ? read_text($ver_file) : '';
+    if ( $existing =~ /^\Q$ver\E\s+/m ) {
+        say "$gh_repo is already at $ver";
+        exit 0;
+    }
+
+    ( my $url = $url_tpl ) =~ s/\$\((?:version|ver)\)/$ver/g;
+    my $tmp  = tempdir( CLEANUP => 1 );
+    my $dest = File::Spec->catfile( $tmp, "pkg-$ver.archive" );
+    $fetch->download( $url, $dest );
+
+    my $sha = $fetch->sha256_file($dest);
+    write_text( $ver_file, "$ver $sha\n$existing" );
+    say "Added $ver $sha to $ver_file";
+
+Run it on a cron job or scheduled GitHub Action to open automated bump PRs whenever upstream tags a release.
+
+=head1 SUBHOSTING QUIRKS: MSYS2, CYGWIN, & NATIVE WINDOWS GIT
+
+Windows developers often live inside a POSIX-like shell (MSYS2 or Cygwin) that calls native Windows binaries—or vice
+versa. A few helpers keep paths from turning into gibberish:
+
+=over
+
+=item * B<Matching the shell in C<when> filters:> Use C<subhost> when behavior depends on the shell running the
+build rather than the target ABI:
+
+    add_tool_deps 'make', when => { subhost => [ 'msys', 'cygwin' ] };
+
+    on_load sub ($ctx) {
+        if ( $ctx->is_subhost('msys') ) {
+            $ctx->add_cflags('-DUNDER_MSYS_SHELL');
+        }
+    };
+
+Under the hood, L<Xeno::Util/is_subhost> detects C<'msys'> when C<$^O eq 'MSWin32'> and C<$ENV{MSYSTEM}> is set, and
+C<'cygwin'> when C<$^O eq 'cygwin'>.
+
+=item * B<Windows Git running under Cygwin:> Some Cygwin environments have Git for Windows first on C<PATH>, which
+chokes on POSIX paths like C</tmp/...>. L<Xeno::Fetch> and L<Xeno::Repo> automatically probe C<git --exec-path>
+and C<git --version> to detect this and convert paths via L<Xeno::Util/git_path_for_cmd> and
+L<Xeno::Util/git_url_for_cmd>. If you're writing a custom Git helper, reuse those functions:
+
+    use Xeno::Util qw[git_windows_on_cygwin git_path_for_cmd git_url_for_cmd];
+
+    my $win_git = git_windows_on_cygwin();
+    my $git_dir = git_path_for_cmd( $dir, $win_git );
+    my $git_url = git_url_for_cmd( $url, $win_git );
+
+=item * B<Windows CMake under Cygwin:> L<Xeno::Tool::Cmake> automatically translates C<-S>, C<-B>, and
+C<CMAKE_INSTALL_PREFIX> to forward-slashed Windows paths whenever it sees a C</cygdrive/> path or a C<.exe> CMake
+binary.
+
+=item * B<MSYS2 environments:> C<< Xeno::ABI->host_abi >> inspects C<$ENV{MSYSTEM}> (C<UCRT64>, C<MINGW64>,
+C<MINGW32>, C<CLANG64>, C<CLANG32>, C<CLANGARM64>, or C<MSYS>) so switching terminals switches your detected CRT,
+C++ stdlib, and compiler automatically.
+
+=back
+
+=head1 EMBEDDING XENO IN A MONOREPO (C<dist::> & PROJECT-LOCAL XENOFILES)
+
+When your project carries its own internal C/C++ libraries alongside your Perl code, pin them strictly to the repo
+using C<dist::> specs so external repositories can never shadow them:
+
+    my-monorepo/
+    ├── META.json
+    ├── xeno.lock
+    ├── xenofiles/
+    │   └── c/
+    │       └── company_codec/
+    │           ├── xenofile.pl
+    │           └── patches/
+    └── services/
+        └── api/
+            └── Makefile.PL
+
+Inside C<META.json>, point C<xeno_dir> at the bundled directory:
+
+    {
+      "x_xeno": {
+        "schema_version": 1,
+        "xeno_dir": "recipes",
+        "requires": [
+          "dist::company_codec@^1.2",
+          "zlib@^1.3"
+        ]
+      }
+    }
+
+Or from Perl / CLI directly:
+
+    # CLI (uses $ENV{XENO_DIST_DIR} or '.' as the dist root)
+    XENO_DIST_DIR=. xeno install dist::company_codec
+
+    # Perl session strictly scoped to the monorepo (no external xenofile repo)
+    my $xeno = Xeno->new(
+        dist_dirs => ['.'],
+        repo_dir  => '',
+    );
+    my $r = $xeno->install('dist::company_codec');
+
+Commit C<xeno.lock> at the monorepo root (using C<xeno lock --merge> for each OS/arch you deploy to) and run C<xeno gc
+--lock xeno.lock> on build agents to keep shared caches lean without nuking active branches.
+
+=head1 SECURITY & AUDIT CHECKLIST
+
+A quick sanity checklist before trusting a Xeno build in CI or production:
+
+=over
+
+=item * B<Pin SHA-256 on every archive and remote patch:> Put full 64-hex digests on every source entry (or in
+C<versions.txt>) and pass C<< sha256 => ... >> on any URL-based C<add_patches> entry. Local patch files, patch
+directories, and inline diffs are hashed automatically and folded into C<xeno_hash>.
+
+=item * B<Pin external xenofile Git repositories:> Use C<XENO_REPO_REV=E<lt>commit-shaE<gt>> or
+C<< $repo->add_repo( ..., rev => $sha ) >> so upstream changes don't silently alter builds between runs.
+
+=item * B<Use locked, strict, sandboxed builds in CI:> Combine C<XENO_NO_SYSTEM=1> with
+C<xeno install --locked --lock xeno.lock> (keep default C<--strict> enabled—never pass C<--no-strict> in release
+pipelines).
+
+=item * B<Keep binary cache sidecars intact:> When serving a binary cache, always upload both the C<.tar.gz> and
+its C<.sha256> sidecar generated by C<xeno cache push>. L<Xeno::Store/fetch_from_cache> verifies both the sidecar
+and the receipt's expected store digest before accepting any cached slot.
+
+=item * B<Stay away from system-mutating providers in shared CI:> Providers like C<apt::>, C<brew::>, C<dnf::>,
+C<pacman::>, C<apk::>, C<zypper::>, C<pkg::>, and C<winget::> are opt-in for a reason—they mutate the host OS with
+C<sudo> and aren't content-addressed.
+
+=item * B<Watch out for unverified C<#ref> pins:> C<pkg@#main> is handy for local development, but lock to an
+immutable tag or full commit SHA (or archive + C<sha256>) for releases.
+
+=back
+
+=head1 TROUBLESHOOTING & QUICK FIXES
+
+=over
+
+=item * B<"My build picked up an old OS library instead of the xenofile."> — Pass C<--no-system> (or set
+C<XENO_NO_SYSTEM=1>), or pin explicitly with C<xeno::zlib>.
+
+=item * B<"A store slot looks broken after I moved/deleted something."> — Run C<xeno scan> to spot missing
+directories, then rebuild with C<xeno install --force E<lt>specE<gt>>.
+
+=item * B<"My disk is filling up with old builds."> — Preview with C<xeno gc --dry-run>, then run C<xeno gc> (or
+C<xeno clean --cache> to drop downloaded archives and cloned repos too).
+
+=item * B<"Box-drawing characters or colors look garbled in CI or an older terminal."> — Set C<XENO_ASCII=1>,
+C<NO_COLOR=1>, or C<XENO_NONINTERACTIVE=1> (or pass global C<--no-color>).
+
+=item * B<"Hitting GitHub API rate limits with C<github::>."> — Export C<GITHUB_TOKEN> (or C<GH_TOKEN>) before
+running C<xeno>.
+
+=item * B<"Two packages disagree on version or options."> — Run C<xeno info --depgraph E<lt>rootE<gt>> to see the
+full graph, then override at the top level with C<--with>/C<--without>/C<--version> or a matching constraint inside
+your spec.
+
+=back
+
+=head1 SEE ALSO
+
+L<Xeno>, L<Xeno::CLI>, L<Xeno::Recipe>, L<Xeno::Build::Context>, L<Xeno::Receipt>, L<Xeno::Store>, L<Xeno::Repo>,
+L<Xeno::Lockfile>, L<Xeno::Meta>, L<Xeno::Alien>, L<Dist::Build::Xeno>, L<Xeno::ABI>, L<Xeno::Provider>,
+L<https://xrepo.xmake.io/>, L<Alien::Build>
+
+=head1 AUTHOR
+
+Sanko Robinson - L<https://github.com/sanko>
+
+=head1 COPYRIGHT
+
+Copyright (C) 2026 by Sanko Robinson.
+
+This library is free software; you can redistribute it and/or modify it under the terms of the Artistic License 2.0.
+
+=cut

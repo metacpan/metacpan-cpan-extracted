@@ -1,0 +1,104 @@
+=pod
+
+=encoding utf-8
+
+=head1 NAME
+
+Xeno::Provider::Vcpkg - Microsoft vcpkg C/C++ package provider
+
+=head1 SYNOPSIS
+
+    use v5.40;
+    use Xeno::Provider::Vcpkg;
+
+    my $vcpkg = Xeno::Provider::Vcpkg->new;
+    my @hits  = $vcpkg->search('fmt');
+    my $r     = $vcpkg->install('fmt@^11.0');
+
+=head1 DESCRIPTION
+
+C<Xeno::Provider::Vcpkg> adapts the C<vcpkg> CLI for Xeno. It searches ports via C<vcpkg search>, maps target
+L<Xeno::ABI> values to vcpkg triplets (unless you pass an explicit C<pkg:triplet> name), installs with C<vcpkg
+install>, and scans the resulting installed tree (C<./vcpkg_installed/E<lt>tripletE<gt>> or
+C<$VCPKG_ROOT/installed/E<lt>tripletE<gt>>) using L<Xeno::Build/scan_stage>.
+
+=head1 METHODS
+
+=head2 C<id()>
+
+Returns C<'vcpkg'>. Takes no parameters.
+
+=head2 C<supports_cross()>
+
+Returns true. Takes no parameters.
+
+=head2 C<available()>
+
+Returns true if C<vcpkg> is found via C<find_bin('vcpkg')>. Takes no parameters.
+
+=head2 C<search( $query, %opts )>
+
+    my @hits = $vcpkg->search('zlib');
+
+Runs C<vcpkg search> (stripping wildcards) and returns a list of C<< { name, version, description, provider => 'vcpkg',
+repo => 'vcpkg' } >> hashrefs.
+
+Expected parameters:
+
+=over
+
+=item C<$query> - Required (or C<''>/C<undef>) search string.
+
+=item C<%opts> - Optional unused extra options hash.
+
+=back
+
+=head2 C<info( $spec, %opts )>
+
+    my $r = $vcpkg->info( 'fmt@^11.0', abi => $abi );
+
+Queries C<vcpkg search E<lt>nameE<gt>>, strips port-revision suffixes (like C<#2>), validates the version constraint,
+and returns a L<Xeno::Receipt> or C<undef>.
+
+Expected parameters:
+
+=over
+
+=item C<$spec> - Required spec string or L<Xeno::Spec>.
+
+=item C<abi> - Optional target L<Xeno::ABI>. Defaults to C<< Xeno::ABI->host_abi >>.
+
+=back
+
+=head2 C<install( $spec, %opts )>
+
+    my $r = $vcpkg->install( 'zlib:x64-linux', abi => $abi );
+
+Installs the matching port (appending C<< $abi->vcpkg_triplet >> if C<$spec>'s name doesn't already include a
+C<:triplet>), scans the installed prefix if located, and returns a L<Xeno::Receipt>.
+
+Expected parameters:
+
+=over
+
+=item C<$spec> - Required spec string or L<Xeno::Spec>.
+
+=item C<abi> - Optional target L<Xeno::ABI>. Defaults to C<< Xeno::ABI->host_abi >>.
+
+=back
+
+=head1 SEE ALSO
+
+L<Xeno::Provider>, L<Xeno::ABI>, L<Xeno::Build>
+
+=head1 AUTHOR
+
+Sanko Robinson - L<https://github.com/sanko>
+
+=head1 COPYRIGHT
+
+Copyright (C) 2026 by Sanko Robinson.
+
+This library is free software; you can redistribute it and/or modify it under the terms of the Artistic License 2.0.
+
+=cut

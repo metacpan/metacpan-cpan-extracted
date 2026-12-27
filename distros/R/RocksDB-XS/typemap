@@ -1,0 +1,31 @@
+TYPEMAP
+const char *	T_RDBX_STR
+rdbx_handle *	T_RDBX_HANDLE
+rdbx_batch *	T_RDBX_BATCH
+rdbx_iter *	T_RDBX_ITER
+rdbx_snap *	T_RDBX_SNAP
+rdbx_txn *	T_RDBX_TXN
+rdbx_backup *	T_RDBX_BACKUP
+rdbx_sst *	T_RDBX_SST
+
+INPUT
+T_RDBX_STR
+	$var = rdbx_str(aTHX_ $arg, \"$var\");
+T_RDBX_HANDLE
+	$var = ($type)rdbx_unwrap(aTHX_ $arg, RDBX_T_HANDLE, \"$var\");
+T_RDBX_BATCH
+	$var = ($type)rdbx_unwrap(aTHX_ $arg, RDBX_T_BATCH, \"$var\");
+T_RDBX_ITER
+	$var = ($type)rdbx_unwrap(aTHX_ $arg, RDBX_T_ITER, \"$var\");
+T_RDBX_SNAP
+	$var = ($type)rdbx_unwrap(aTHX_ $arg, RDBX_T_SNAP, \"$var\");
+T_RDBX_TXN
+	$var = ($type)rdbx_unwrap(aTHX_ $arg, RDBX_T_TXN, \"$var\");
+T_RDBX_BACKUP
+	$var = ($type)rdbx_unwrap(aTHX_ $arg, RDBX_T_BACKUP, \"$var\");
+T_RDBX_SST
+	$var = ($type)rdbx_unwrap(aTHX_ $arg, RDBX_T_SST, \"$var\");
+
+OUTPUT
+T_RDBX_STR
+	sv_setpv((SV*)$arg, $var);

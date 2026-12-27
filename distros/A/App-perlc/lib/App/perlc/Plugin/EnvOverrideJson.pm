@@ -15,19 +15,33 @@ use parent 'App::perlc::Plugin';
 sub build_add_config {
     my ( $self, $json ) = @_;
 
-    my $overrides = eval { lazy_decode_json($json) };
+    my $decoded = eval { lazy_decode_json($json) };
 
-    if ( ref $overrides ne 'HASH' ) {
+    if ( ref $decoded ne 'HASH' ) {
         $self->throw_usage_error("--env-override-json $json must be a json hash");
     }
 
-    for my $key ( sort keys %$overrides ) {
-        if ( ref $overrides->{$key} ) {
+    # Keys and values as bytes, as the environment holds them
+    my %overrides;
+
+    for my $decoded_key ( sort keys %$decoded ) {
+        my $key   = $decoded_key;
+        my $value = $decoded->{$decoded_key};
+
+        utf8::encode($key);
+
+        if ( ref $value ) {
             $self->throw_usage_error("--env-override-json $key must be a string, number, or null");
         }
+
+        if ( defined $value ) {
+            utf8::encode($value);
+        }
+
+        $overrides{$key} = $value;
     }
 
-    return $self->SUPER::build_add_config($overrides);
+    return $self->SUPER::build_add_config( \%overrides );
 }
 
 # Set %ENV before any package used

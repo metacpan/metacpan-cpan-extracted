@@ -1,0 +1,274 @@
+=pod
+
+=encoding utf-8
+
+=head1 NAME
+
+Xeno::Resolver - Dependency graph solver, conflict detector, and plan builder
+
+=head1 SYNOPSIS
+
+    use v5.40;
+    use Xeno::Resolver;
+
+    my $resolver = Xeno::Resolver->new(
+        xeno_dirs        => ['./xenofiles'],
+        fallback_providers => ['xrepo'],
+    );
+
+    # Read-only inspection
+    my $info = $resolver->info('zlib@^1.3');
+    my @hits = $resolver->search('sdl*');
+
+    # Full dependency resolution and execution plan
+    my $plan = $resolver->plan( 'libsdl3@^3.4[+wayland]', 'fmt@^11.0' );
+    my $tree = $resolver->plan_to_tree($plan);    # ready for Xeno::UX->show_deps
+
+=head1 DESCRIPTION
+
+C<Xeno::Resolver> is the brains behind deciding I<what> gets installed, I<which> version wins, and I<where> it comes
+from. Given one or more package specs, it:
+
+=over
+
+=item * Separates target libraries (resolved for C<target_abi>) from build tools (resolved for C<host_abi>)
+
+=item * Checks xenofiles (with optional system reuse), store slots, read-only system probes, C<fallback_providers>,
+and automatic build-tool bootstrapping (for tools like C<cmake>, C<ninja>, C<uv>, C<micromamba>, C<xmake>, C<zig>,
+C<meson>, C<conan>, C<go>, C<cargo>, C<git>, and C<vcpkg>)
+
+=item * Intersects version constraints across shared dependencies, rejects conflicting options/providers/declared
+C<conflicts>, breaks optional dependency cycles, and backtracks across older xenofile versions when the newest one
+doesn't fit
+
+=item * Computes deterministic digests, checks the store for cached slots, optionally prunes build tools for reused
+packages, and runs host capability preflight checks (falling back to prebuilt C<extsources> or C<fallback_providers>
+if a source build can't run on the host)
+
+=back
+
+=head1 METHODS
+
+=head2 C<new( %params )>
+
+    my $resolver = Xeno::Resolver->new(
+        store              => $store,
+        host_abi           => $host,
+        target_abi         => $target,
+        no_system          => false,
+        xeno_dirs        => ['./xenofiles'],
+        fallback_providers => ['xrepo'],
+        preflight          => true,
+    );
+
+Creates a new resolver instance. Every parameter is optional.
+
+Expected parameters:
+
+=over
+
+=item C<store> - Optional L<Xeno::Store>. Defaults to C<< Xeno::Store->new >>.
+
+=item C<host_abi> - Optional host L<Xeno::ABI> (used for build tools). Defaults to C<< Xeno::ABI->host_abi >>.
+
+=item C<target_abi> - Optional target L<Xeno::ABI>. Defaults to C<host_abi>.
+
+=item C<no_system> - Optional boolean disabling host OS probing. Defaults to true if C<$ENV{XENO_NO_SYSTEM}> is set,
+else false.
+
+=item C<dist_dirs> - Optional arrayref of distribution root paths for C<dist::> xenofiles.
+
+=item C<dist_xeno_dirs> - Optional arrayref of explicit distribution xenofile directories.
+
+=item C<xeno_dirs> - Optional arrayref of local xenofile directories.
+
+=item C<repo_dir> - Optional repository directory string (pass C<''> to disable default repo lookup).
+
+=item C<repo> - Optional L<Xeno::Repo> instance (built lazily by C<repo()> if omitted).
+
+=item C<probe_opts> - Optional hashref forwarded to L<Xeno::Probe/new>. Defaults to C<{}>.
+
+=item C<provider_resolver> - Optional coderef hook C<< ($spec, $abi, $role) -> $node >> overriding provider node
+creation (handy for tests).
+
+=item C<fallback_providers> - Optional arrayref of non-mutating provider IDs tried when no xenofile or system package
+matches. Defaults to C<[]> (note that L<Xeno> explicitly passes C<['xrepo']>).
+
+=item C<providers_map> - Optional hashref mapping provider IDs to pre-constructed provider objects. Defaults to C<{}>.
+
+=item C<capabilities> - Optional L<Xeno::Capabilities> instance. Defaults to a new one for C<host_abi>.
+
+=item C<preflight> - Optional boolean enabling driver/host capability checks before returning a build plan. Defaults
+to true.
+
+=item C<auto_bootstrap_tools> - Optional boolean allowing missing host tools to be auto-resolved via prebuilt
+providers. Defaults to true.
+
+=item C<prune_reused_tools> - Optional boolean dropping build-time tool edges on nodes satisfied by the store or
+host. Defaults to true.
+
+=item C<cmd_runner> - Optional coderef forwarded to dynamically loaded provider instances.
+
+=back
+
+=head2 Readers
+
+Simple read-only accessors taking no parameters: C<store()>, C<host_abi()>, C<target_abi()>, C<no_system()>,
+C<fallback_providers()>, and C<capabilities()>.
+
+=head2 C<repo()>
+
+    my $repo = $resolver->repo;
+
+Returns the resolver's L<Xeno::Repo>, creating it lazily if one wasn't passed (or returning C<undef> if C<repo_dir> is
+C<''> and no C<xeno_dirs> were given). Takes no parameters.
+
+=head2 C<known_providers()>
+
+    my @ids = $resolver->known_providers;
+
+Returns all registered provider IDs from L<Xeno::Provider/known_ids>. Takes no parameters.
+
+=head2 C<get_provider( $id )>
+
+    my $gh = $resolver->get_provider('github');
+
+Returns a cached provider object for C<$id> (resolving aliases like C<'xmake'> or C<'pip'>), dynamically loading its
+module via C<builtin::load_module> if needed. Dies if C<$id> is unknown.
+
+Expected parameters:
+
+=over
+
+=item C<$id> - Required provider ID or alias string.
+
+=back
+
+=head2 C<list_providers( %opts )>
+
+    my @matrix = $resolver->list_providers( all => true );
+
+Returns a list of hashrefs describing registered providers: C<id>, C<available>, C<supported_on_os>, C<supported_oses>,
+C<system_mutating>, and C<supports_cross>.
+
+Expected parameters:
+
+=over
+
+=item C<os> - Optional OS name string used for compatibility filtering. Defaults to C<< $target_abi->os >>.
+
+=item C<all> - Optional boolean; when true, includes providers not supported on C<os>. Defaults to false.
+
+=back
+
+=head2 C<probe_satisfied( $spec, $abi, %opts )>
+
+    my $hit = $resolver->probe_satisfied( $spec, $abi );
+
+Checks whether C<$spec> is already satisfied by the store first, or (unless C<no_system> is set) by a direct system
+probe, a xenofile's read-only C<extsources>, or its C<fetch_hook>. Returns a L<Xeno::Receipt> or C<undef>.
+
+Expected parameters:
+
+=over
+
+=item C<$spec> - Required L<Xeno::Spec> object.
+
+=item C<$abi> - Required target L<Xeno::ABI>.
+
+=item C<xenofile> - Optional already-loaded L<Xeno::Recipe> object.
+
+=item C<kind> - Optional package kind string (defaults to the xenofile's kind or C<'library'>).
+
+=back
+
+=head2 C<info( $spec_or_str, %opts )>
+
+    my $info = $resolver->info('curl@^8.0');
+
+Performs a read-only metadata lookup without building or installing anything. Checks explicit probe providers
+(including MetaCPAN fallback for C<alien::>), explicit external/system providers, xenofiles, store matches, read-only
+system probes, and finally C<fallback_providers>. Returns a rich metadata hashref (including C<installed>, C<version>,
+C<provider>, C<receipt>, C<abi>, and xenofile details when applicable).
+
+Expected parameters:
+
+=over
+
+=item C<$spec_or_str> - Required package spec string or L<Xeno::Spec>.
+
+=item C<abi> - Optional L<Xeno::ABI> override. Defaults to C<target_abi>.
+
+=item C<kind> - Optional package kind string. Defaults to C<'library'>.
+
+=item C<%opts> - Optional extra flags forwarded to provider C<info()> calls.
+
+=back
+
+=head2 C<search( $queries, %opts )>
+
+    my @groups = $resolver->search( ['sdl*', 'xrepo::fmt'], all => true );
+
+Runs one or more search queries against xenofiles and/or explicit C<provider::query> providers. When C<all> is true (or
+denofiles returned nothing), also queries C<fallback_providers>. Returns a list of C<< { query => $q, results => \@hits
+} >> hashrefs.
+
+Expected parameters:
+
+=over
+
+=item C<$queries> - Required (or empty/undef to default to C<'*'>) search string or arrayref of query strings.
+
+=item C<all> - Optional boolean forcing fallback providers to be queried even when xenofiles already matched. Defaults
+to false.
+
+=item C<%opts> - Optional flags forwarded to provider C<search()> methods.
+
+=back
+
+=head2 C<plan( @raw_specs )>
+
+    my $plan = $resolver->plan( 'zlib@^1.3', 'fmt@^11.0' );
+
+Solves the full dependency graph for C<@raw_specs> and returns a plan hashref ready for L<Xeno::Build/build_plan> or
+L<Xeno::Lockfile/from_plan>, containing: C<requests>, C<roots>, C<target_abi>, C<host_abi>, C<nodes>, C<order>
+(dependency-first build order), C<link_order> (reverse), and C<warnings>.
+
+Expected parameters:
+
+=over
+
+=item C<@raw_specs> - Required list of one or more spec strings or L<Xeno::Spec> objects.
+
+=back
+
+=head2 C<plan_to_tree( $plan )>
+
+    my $tree = $resolver->plan_to_tree($plan);
+    $ux->show_deps($tree);
+
+Transforms a C<plan()> hashref into a nested tree hashref formatted for L<Xeno::UX/show_deps>.
+
+Expected parameters:
+
+=over
+
+=item C<$plan> - Required resolver plan hashref containing C<nodes> (and C<roots>).
+
+=back
+
+=head1 SEE ALSO
+
+L<Xeno>, L<Xeno::Build>, L<Xeno::Probe>, L<Xeno::Recipe>, L<Xeno::Provider>, L<Xeno::Lockfile>, L<Xeno::Capabilities>
+
+=head1 AUTHOR
+
+Sanko Robinson - L<https://github.com/sanko>
+
+=head1 COPYRIGHT
+
+Copyright (C) 2026 by Sanko Robinson.
+
+This library is free software; you can redistribute it and/or modify it under the terms of the Artistic License 2.0.
+
+=cut

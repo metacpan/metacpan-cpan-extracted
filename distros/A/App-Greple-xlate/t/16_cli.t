@@ -3,6 +3,7 @@ use warnings;
 use utf8;
 
 use Test::More;
+use JSON::PP ();
 use File::Temp qw(tempdir);
 use Cwd qw(abs_path);
 
@@ -42,12 +43,27 @@ sub run_cli {
 my $doc = "$dir/f.txt";
 write_file($doc, "hello world\n");
 
-subtest 'defaults: gpt5 engine, API mode' => sub {
+subtest 'defaults: terra engine, API mode' => sub {
     my $r = run_cli(qw(-n -t JA), $doc);
     is($r->{status}, 0, 'exit 0');
-    like($r->{out}, qr/--xlate-engine=gpt5/, 'default engine is gpt5');
+    like($r->{out}, qr/--xlate-engine=terra/, 'default engine is terra');
     like($r->{out}, qr/--xlate(?:\s|$)/m, 'API mode (--xlate)');
     unlike($r->{out}, qr/--xlate-labor/, 'not labor mode');
+};
+
+subtest 'default model and explicit gpt5 use separate caches' => sub {
+    my $file = "$dir/model.txt";
+    write_file($file, "hello world\n");
+    for my $case (['terra', 'gpt-6.1-terra'], ['gpt5', 'gpt-5.6-terra', '-e', 'gpt5']) {
+        my ($engine, $model, @args) = @$case;
+        local $ENV{LLM_STUB_LOG} = "$dir/$engine.log";
+        my $r = run_cli(@args, '-t', 'JA', $file);
+        is($r->{status}, 0, "$engine translation succeeds") or diag $r->{err};
+        ok(-s "$file.xlate-$engine-JA.json", "$engine cache written");
+        open my $fh, '<', $ENV{LLM_STUB_LOG} or die $!;
+        my $call = JSON::PP->new->decode(scalar <$fh>);
+        is_deeply([@{$call->{argv}}[0, 1]], ['-m', $model], "$engine selects $model");
+    }
 };
 
 subtest '--no-api selects labor mode' => sub {
@@ -71,7 +87,7 @@ subtest '-nn runs greple with --xlate-dryrun' => sub {
     my $body = "hello dryrun world\n";
     my $d2 = "$dir/dry.txt";
     write_file($d2, $body);
-    write_file("$d2.xlate-gpt5-EN-US.json", '');
+    write_file("$d2.xlate-terra-EN-US.json", '');
     my $r = run_cli(qw(-nn -t EN-US), $d2);
     is($r->{status}, 0, 'exit 0');
     like($r->{out}, qr/\Qhello dryrun world\E/, 'original text passes through');
@@ -136,7 +152,7 @@ subtest 'XLATE.mk expansion' => sub {
         qx(cd '$sub' && '$gmake' -n -f '$mk' XLATE_LANG=JA @vars 2>&1);
     };
     my $out = $run->();
-    like($out, qr/-e gpt5/, 'default engine is gpt5');
+    like($out, qr/-e terra/, 'default engine is terra');
     $out = $run->('XLATE_ANONYMIZE=dict.json', 'XLATE_CONTEXT_WINDOW=3',
                   'XLATE_FRONTMATTER=1', 'XLATE_TEMPLATE=1',
                   'XLATE_MARK=1', 'XLATE_SEED=prev.json');
@@ -176,7 +192,7 @@ subtest 'XOPT quotes values so custom regexes survive the shell' => sub {
     # are a hard /bin/sh syntax error at recipe execution time (make -n
     # never shows it, since -n never invokes the shell).
     my $mark_re = '@@(?<category>[a-z]+):(?<text>[^@]+)@@';
-    my $target  = 'doc.gpt5-JA.xtxt';
+    my $target  = 'doc.terra-JA.xtxt';
     my $cmd = "cd '$sub2' && PATH='$sub2/bin:'\"\$PATH\" '$gmake' -f '$mk' " .
               "XLATE_LANG=JA 'XLATE_MARK=$mark_re' '$target' 2>&1";
     my $out = qx($cmd);

@@ -38,4 +38,20 @@ for my $t ([ "a", "a", "a" ],
     }
 }
 
+# Korean words are separated by spaces, and a line break is a space
+{
+    my %text = (
+        "라고 하기도 합니다만\n다른 널리 알려진\n" => "라고 하기도 합니다만 다른 널리 알려진\n",
+        "한글\n漢字\n"                             => "한글 漢字\n",
+        "日本語の文章で\n「引用」が行頭に来る\n"   => "日本語の文章で「引用」が行頭に来る\n",
+        "日本語の\n文章\n"                         => "日本語の文章\n",
+    );
+    for my $in (sort keys %text) {
+        my $obj = App::Greple::xlate::Text->new($in, paragraph => 1);
+        (my $got = $obj->normalized) =~ s/\s*\z/\n/;
+        ok($got eq $text{$in}, 'join lines of a paragraph')
+            or diag explain [ $got, $text{$in} ];
+    }
+}
+
 done_testing;

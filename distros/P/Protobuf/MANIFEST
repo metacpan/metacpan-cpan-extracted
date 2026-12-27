@@ -280,6 +280,10 @@ t/c/unknown_fields/set.c
 t/c/upb-perl-test.c
 t/c/upb-perl-test.h
 t/c/upb_descriptor_load.c
+t/fixtures/compat_descriptor.bin
+t/fixtures/test_descriptor.bin
+t/fixtures/types_descriptor.bin
+t/fixtures/wkt_descriptor.bin
 t/integration/260_descriptor_pool.t
 t/integration/280_descriptor.t
 t/integration/299_1_string_bytes.t

@@ -5,8 +5,13 @@ use Protobuf;
 use lib 't/lib';
 use lib 't/generated';
 use TestHelpers;
-use String::StringBytes;
-use Protobuf::Types;
+BEGIN {
+    eval {
+        require String::StringBytes;
+        require Protobuf::Types;
+        1;
+    } or plan skip_all => 'Generated test modules not available (protoc not installed)';
+}
 
 my $pool = TestHelpers->get_generated_pool();
 TestHelpers->load_test_protos($pool, 't/data/test_descriptor.bin');

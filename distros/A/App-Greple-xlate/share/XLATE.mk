@@ -37,7 +37,7 @@
 #
 
 XLATE_FORMAT ?= xtxt cm
-XLATE_ENGINE ?= gpt5
+XLATE_ENGINE ?= terra
 
 ifeq ($(strip $(XLATE_FILES)),)
 override XLATE_FILES := \

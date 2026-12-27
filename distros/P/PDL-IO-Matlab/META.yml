@@ -9,7 +9,7 @@ build_requires:
 configure_requires:
   Devel::CheckLib: '1.14'
   ExtUtils::MakeMaker: '6.64'
-  PDL: '2.043'
+  PDL: '2.097'
 dynamic_config: 1
 generated_by: 'ExtUtils::MakeMaker version 7.72, CPAN::Meta::Converter version 2.150010'
 license: unknown
@@ -22,10 +22,10 @@ no_index:
     - t
     - inc
 requires:
-  PDL: '2.043'
+  PDL: '2.097'
 resources:
   IRC: irc://irc.perl.org/#pdl
-  bugtracker: https://github.com/jlapeyre/PDL-IO-Matlab/issues
-  repository: git://github.com/jlapeyre/PDL-IO-Matlab.git
-version: '0.008'
+  bugtracker: https://github.com/PDLPorters/PDL-IO-Matlab/issues
+  repository: git://github.com/PDLPorters/PDL-IO-Matlab.git
+version: '0.009'
 x_serialization_backend: 'CPAN::Meta::YAML version 0.018'

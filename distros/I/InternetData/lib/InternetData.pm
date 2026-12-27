@@ -22,7 +22,7 @@ use InternetData::Error;
 use InternetData::Oauth;
 use InternetData::Result;
 
-our $VERSION = '2.5.0';
+our $VERSION = '2.5.1';
 our @EXPORT_OK = ('is_bogon');
 
 use constant DEFAULT_BASE_URL => 'https://api.internetdata.io';
@@ -52,11 +52,12 @@ my %OPTIONS = map { $_ => 1 } qw(
 # present has the spec's type at every depth. A detail requires no member, so `{}`,
 # its answer under a false flag, is one. A `format: date` member, a seen day among
 # them, is `date`: RFC 3339's full-date on a day that exists.
-# A field's third element is 1 for a member that is required, and NULLABLE for one
-# the spec lets be null. A shape marked NO_NULLS, an address's, an AS's or a
-# domain's answer, refuses a served null in any other member at any depth: read as
-# absent, or as false, it would say something the API never said. The other
-# shapes read a null in an optional member as an absent one.
+# A field's third element is 1 for a member that is required, NULLABLE for one the
+# spec lets be null, and InternetData::Database::SENT for one that is both. A shape
+# marked NO_NULLS, an address's, an AS's or a domain's answer, refuses a served
+# null in any other member at any depth: read as absent, or as false, it would say
+# something the API never said. The other shapes read a null in an optional member
+# as an absent one.
 use constant NULLABLE => 2;
 use constant NO_NULLS => 1;
 
@@ -238,11 +239,13 @@ our $BATCH = [fields => [[results => [map_of => ['any']], 1], [errors => [map_of
 our $ENTITLEMENT = [fields => [
     [org_id => ['string'], 1],
     [apikey => [fields => [
-        [id => ['string'], 1], [expires => ['date-time']], [allowed_cidrs => [list => ['string']], 1],
+        [id => ['string'], 1], [expires => ['date-time'], InternetData::Database::SENT],
+        [allowed_cidrs => [list => ['string']], 1],
     ]], 1],
     [plan => [fields => [[key => ['string'], 1], [name => ['string'], 1], [tier => ['string'], 1]]], 1],
     [usage => [fields => [
-        [requests => ['integer'], 1], [quota => ['integer'], 1], [hard_limit => ['integer']],
+        [requests => ['integer'], 1], [quota => ['integer'], 1],
+        [hard_limit => ['integer'], InternetData::Database::SENT],
         [window_start => ['date-time'], 1], [window_end => ['date-time'], 1],
     ]], 1],
 ]];
@@ -292,8 +295,9 @@ sub new {
     my $base_url = _base_url($args{base_url});
     Carp::croak('InternetData->new: base_url must be an http or https URL')
         unless _is_web_url($base_url) || (_is_path($base_url) && $ua->server->app);
-    # Every call of such a URL fails, and the sign-in link would carry the password.
-    Carp::croak('InternetData->new: base_url holds a login that cannot be read; percent-encode its @ / ? and #')
+    # A call of such a URL fails or goes to another host, and the sign-in link
+    # would carry the password.
+    Carp::croak('InternetData->new: base_url holds a login that cannot be read; percent-encode its @ / \ ? and #')
         if _is_misread_login($base_url);
 
     my $self = bless {
@@ -972,8 +976,10 @@ sub _nonconforming {
         my ($name, $member_shape, $mark) = @$field;
         $mark //= 0;
         if (!defined $value->{$name}) {
+            my $there = exists $value->{$name};
             return 'the API answered with no ' . join('.', @$at, $name)
-                if $mark == 1 || ($no_nulls && $mark != NULLABLE && exists $value->{$name});
+                if $mark == 1
+                || ($mark == InternetData::Database::SENT ? !$there : $no_nulls && $mark != NULLABLE && $there);
             next;
         }
         my $w = _nonconforming($member_shape, $value->{$name}, [@$at, $name], $no_nulls);
@@ -1138,15 +1144,19 @@ sub _is_web_url {
     return length($url->host // '') || defined $url->port ? 1 : 0;
 }
 
-# Whether a login holds a `@`, `/`, `?` or `#` written as itself, which ends the
-# host early. What is left to name the host then holds a `@` or the `:` of the
+# Whether a login holds a `@`, `/`, `\`, `?` or `#` written as itself, which ends
+# the host early. What is left to name the host then holds a `@` or the `:` of the
 # password, a bracketed IPv6 address having its colons; or the `@` is left in a
 # query or a fragment, which every path the client appends would fall into. A
+# backslash can leave a host that reads as one, the login's own first part, so a
+# `@` anywhere after one there is looked for by itself, in a socket URL too. A
 # password of digits before a `/` reads as a port, and cannot be told from a path
 # holding a `@`, which works.
 sub _is_misread_login {
     my ($base) = @_;
-    return 0 unless index($base, '@') >= 0 && $base =~ m{\Ahttps?://}i;
+    return 0 unless index($base, '@') >= 0;
+    return 1 if $base =~ m{\A[a-z+]+://[^/?#]*\\.*\@}is;
+    return 0 unless $base =~ m{\Ahttps?://}i;
     return 1 if $base =~ /[?#].*\@/s;
     return (Mojo::URL->new($base)->host // '') =~ /\A[^\[]*[\@:]/ ? 1 : 0;
 }
@@ -1252,8 +1262,8 @@ an application serves it: C<ua>'s own, or a L<Mojolicious::Lite> one.
 
 A user and password in it are sent as Basic authentication where no API key is,
 and are left out of L<InternetData::Oauth/authorization_url($client_id, $redirect_uri, $code_challenge, %options)>
-and of a dump of the client. Percent-encode a C<@>, C</>, C<?> or C<#> in them.
-Written as itself it ends the host early, and C<new> croaks on what is left,
+and of a dump of the client. Percent-encode a C<@>, C</>, C<\>, C<?> or C<#> in
+them. Written as itself it ends the host early, and C<new> croaks on what is left,
 except where the digits before a C</> read as a port, or a login with no colon as
 the host: such a URL cannot be told from one whose path holds a C<@>.
 
@@ -1285,7 +1295,9 @@ C<Retry-After> longer than about 24.8 days is waited out on that backoff instead
 Per-request timeout in seconds. Defaults to 30, and is overridable per call. It
 bounds each attempt, so a retried call can take longer in total, and it is
 lifted for a file transfer, which is not a request whose duration a caller can
-predict.
+predict. Mojolicious 9.56 arms it again for a transfer through an HTTPS proxy, so
+give a client that downloads through one a timeout long enough for the file, or
+0.
 
 =item ua
 
