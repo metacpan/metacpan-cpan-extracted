@@ -1,5 +1,9 @@
 Revision history for Perl extension Sub-Meta
 
+v0.151.2 2026-12-28T02:36:42Z
+
+v0.151.1 2026-12-28T02:02:31Z
+
 v0.151.0 2026-12-25T14:22:50Z
     - Default nshift to one for nested method parameter hashes.
     - Show the subroutine name "0" in signatures.

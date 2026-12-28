@@ -619,13 +619,14 @@ subtest 'an answer value outside a published vocabulary comes back as served' =>
         myEntitlement => [sub { $_[0]->my_entitlement }, undef],
         listDatabases => [sub { $_[0]->database->list }, 'databases'],
         listDownloads => [sub { $_[0]->database->downloads }, 'downloads'],
+        lookup => [sub { $_[0]->lookup($_[1]) }, undef],
     );
     for my $case (@$cases) {
         my $call = $calls{ $case->{call} };
         ok($call, "$case->{name}: the call $case->{call} is driven here") or next;
         my ($run, $unwrapped) = @$call;
         serve({ body => $case->{answer} });
-        my $answer = eval { $run->(client(retries => 0)) };
+        my $answer = eval { $run->(client(retries => 0), $case->{target}) };
         ok(defined $answer, "$case->{name}: the call answers") or do { diag($@); next };
         for my $path (sort keys %{ $case->{expect} }) {
             my @steps = split /\./, $path;
@@ -633,8 +634,9 @@ subtest 'an answer value outside a published vocabulary comes back as served' =>
             shift @steps if defined $unwrapped && $steps[0] eq $unwrapped;
             my $value = $answer;
             for my $step (@steps) {
-                $value = ref $value eq 'ARRAY' ? $value->[$step]
-                    : ref $value eq 'HASH' ? $value->{$step} : undef;
+                # A lookup's result is a blessed hash.
+                my $type = Scalar::Util::reftype($value) // '';
+                $value = $type eq 'ARRAY' ? $value->[$step] : $type eq 'HASH' ? $value->{$step} : undef;
             }
             is($value, $case->{expect}{$path}, "$case->{name}: $path");
         }

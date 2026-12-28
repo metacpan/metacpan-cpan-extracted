@@ -1,0 +1,98 @@
+{
+   "abstract" : "Fast mutation testing for Perl",
+   "author" : [
+      "kobaken <kentafly88@gmail.com>"
+   ],
+   "dynamic_config" : 0,
+   "generated_by" : "Minilla/v3.3.2",
+   "license" : [
+      "perl_5"
+   ],
+   "meta-spec" : {
+      "url" : "http://search.cpan.org/perldoc?CPAN::Meta::Spec",
+      "version" : "2"
+   },
+   "name" : "Test2-Mutation",
+   "no_index" : {
+      "directory" : [
+         "t",
+         "xt",
+         "inc",
+         "share",
+         "eg",
+         "examples",
+         "author",
+         "builder"
+      ]
+   },
+   "prereqs" : {
+      "configure" : {
+         "requires" : {
+            "Module::Build::Tiny" : "0.035"
+         }
+      },
+      "develop" : {
+         "requires" : {
+            "Test::CPAN::Meta" : "0",
+            "Test::MinimumVersion::Fast" : "0.04",
+            "Test::PAUSE::Permissions" : "0.07",
+            "Test::Pod" : "1.41",
+            "Test::Spellunker" : "v0.2.7"
+         }
+      },
+      "runtime" : {
+         "requires" : {
+            "B::SourceMap" : "v0.0.2",
+            "perl" : "v5.38.0"
+         }
+      },
+      "test" : {
+         "requires" : {
+            "Test2::V0" : "0.000147"
+         }
+      }
+   },
+   "provides" : {
+      "Test2::Mutation" : {
+         "file" : "lib/Test2/Mutation.pm",
+         "version" : "v0.0.4"
+      },
+      "Test2::Mutation::Diff" : {
+         "file" : "lib/Test2/Mutation/Diff.pm"
+      },
+      "Test2::Mutation::Marks" : {
+         "file" : "lib/Test2/Mutation/Marks.pm"
+      },
+      "Test2::Mutation::Mutators" : {
+         "file" : "lib/Test2/Mutation/Mutators.pm"
+      },
+      "Test2::Mutation::Pool" : {
+         "file" : "lib/Test2/Mutation/Pool.pm"
+      },
+      "Test2::Mutation::Report" : {
+         "file" : "lib/Test2/Mutation/Report.pm"
+      },
+      "Test2::Mutation::Worker" : {
+         "file" : "lib/Test2/Mutation/Worker.pm"
+      }
+   },
+   "release_status" : "stable",
+   "resources" : {
+      "bugtracker" : {
+         "web" : "https://github.com/kfly8/Test2-Mutation/issues"
+      },
+      "homepage" : "https://github.com/kfly8/Test2-Mutation",
+      "repository" : {
+         "type" : "git",
+         "url" : "https://github.com/kfly8/Test2-Mutation.git",
+         "web" : "https://github.com/kfly8/Test2-Mutation"
+      }
+   },
+   "version" : "v0.0.4",
+   "x_authority" : "cpan:KFLY",
+   "x_contributors" : [
+      "github-actions[bot] <41898282+github-actions[bot]@users.noreply.github.com>"
+   ],
+   "x_serialization_backend" : "JSON::PP version 4.16",
+   "x_static_install" : 0
+}

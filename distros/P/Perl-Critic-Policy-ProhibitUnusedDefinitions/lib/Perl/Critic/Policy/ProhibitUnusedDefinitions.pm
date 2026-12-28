@@ -1,5 +1,5 @@
-package Perl::Critic::Policy::ProhibitUnusedDefinitions;
-$Perl::Critic::Policy::ProhibitUnusedDefinitions::VERSION = '0.007';
+package Perl::Critic::Policy::ProhibitUnusedDefinitions 0.008;
+
 # ABSTRACT: A sub nobody calls, or a global nobody reads, is code nobody needs.
 
 use 5.014;
@@ -9,9 +9,13 @@ use warnings FATAL => 'all';
 
 use re '/aa';
 
+# A read through $h->{a}{b} does not create $h->{a}.
+no autovivification;
+
 use Readonly;
 
 use Digest::SHA  ();
+use List::Util   ();
 use PPI          ();
 use Scalar::Util ();
 
@@ -39,8 +43,6 @@ Readonly::Scalar my $DEFAULT_ALLOW_GLOBALS => join ' ', qw{
 Readonly::Hash my %AREA_OF => ( bin => 'code', lib => 'code', t => 'test', xt => 'test' );
 Readonly::Hash my %AREAS_FOR => ( sub => [qw{code}], constant => [qw{code test}], global => [qw{code test}] );
 
-Readonly::Array my @DIST_MARKERS => qw{ dist.ini Makefile.PL Build.PL META.json META.yml cpanfile .git };
-
 Readonly::Array my @INTERPOLATING => qw{
   PPI::Token::Quote::Double
   PPI::Token::Quote::Interpolate
@@ -53,15 +55,14 @@ Readonly::Array my @INTERPOLATING => qw{
 };
 
 # A variable inside a string, and what follows it: "$x[0]" is a use of @x.
-Readonly::Scalar my $INTERPOLATED_RX => qr/ (?<! \\ ) ([\$\@]) \{? (\w+ (?: ::\w+ )*) \}? ([\[\{])? /x;
+Readonly::Scalar my $INTERPOLATED_RX => qr/ (?<! \\ ) ([\$\@]) \{? (\w+ (?: ::\w+ )*) \}? ([\[\{])? /sx;
 
 # Code inside a string: "@{[ $obj->name ]}" and "${\ $obj->name }", braces and
 # all.  Only those two forms, because "${name}" and "@{name}" are variables.
-Readonly::Scalar my $INTERPOLATED_CODE_RX => qr/
-    (?<! \\ ) (?: \@ \{ (?= \s* \[ ) | \$ \{ (?= \s* \\ ) )
-    ( (?: [^{}]++ | (?<braces> \{ (?: [^{}]++ | (?&braces) )* \} ) )* )
-    \}
-/x;
+# In three chunks, so that none of them is a pattern too long to read.
+Readonly::Scalar my $CODE_OPEN_RX         => qr{ (?<! \\ ) (?: \@ \{ (?= \s* \[ ) | \$ \{ (?= \s* \\ ) ) }sx;
+Readonly::Scalar my $CODE_BODY_RX         => qr{ ( (?: [^{}]++ | (?<braces> \{ (?: [^{}]++ | (?&braces) )* \} ) )* ) }sx;
+Readonly::Scalar my $INTERPOLATED_CODE_RX => qr{ $CODE_OPEN_RX $CODE_BODY_RX \} }sx;
 
 # One index per distribution root, for the life of the process.  Per process
 # rather than per policy object, so a harness that builds a new Perl::Critic
@@ -70,7 +71,7 @@ Readonly::Scalar my $INTERPOLATED_CODE_RX => qr/
 our %INDEX_FOR;
 
 # Change it when what _parse returns, or what the stash holds, changes shape.
-Readonly::Scalar my $DATA_FORMAT => 4;
+Readonly::Scalar my $DATA_FORMAT => 5;
 
 
 sub supported_parameters {
@@ -91,14 +92,15 @@ sub supported_parameters {
     );
 }
 
+
 sub initialize_if_enabled {
     my ( $self, $config ) = @_;
 
     # 'string list' hands us the configured value in place of the default, and
     # somebody naming one plugin hook of their own did not mean to start
     # reporting DESTROY.
-    $self->{_allow_subs}{$_}    = 1 for split m/\s+/, $DEFAULT_ALLOW_SUBS;
-    $self->{_allow_globals}{$_} = 1 for split m/\s+/, $DEFAULT_ALLOW_GLOBALS;
+    $self->{_allow_subs}{$_}    = 1 for split m/\s+/sx, $DEFAULT_ALLOW_SUBS;
+    $self->{_allow_globals}{$_} = 1 for split m/\s+/sx, $DEFAULT_ALLOW_GLOBALS;
 
     # Through a closure, so that a test that replaces _parse is seen.
     Perl::Critic::Distribution->register(
@@ -110,21 +112,30 @@ sub initialize_if_enabled {
     return $self->SUPER::initialize_if_enabled($config);
 }
 
+
 sub default_severity { return $SEVERITY_LOW }
-sub default_themes   { return qw(maintenance) }
-sub applies_to       { return qw(PPI::Statement::Sub PPI::Statement::Variable PPI::Statement::Include) }
+
+
+sub default_themes { return qw(maintenance) }
+
+
+sub applies_to { return qw(PPI::Statement::Sub PPI::Statement::Variable PPI::Statement::Include) }
 
 
 sub violates {
     my ( $self, $elem, $doc ) = @_;
 
-    my $definitions = $self->_definitions_in($doc)                            or return;
-    my $defined     = $definitions->{by_elem}{ Scalar::Util::refaddr($elem) } or return;
+    my $definitions = $self->_definitions_in($doc)       or return;
+    my $defined     = _defined_by( $definitions, $elem ) or return;
 
     my $index = $INDEX_FOR{ $definitions->{root} } //= _build_index( $definitions->{dist} );
 
-    return map { $self->violation( sprintf( $DESC_FOR{ $_->[0] }, $_->[1] ), $EXPL, $elem ) }
-      grep { !$self->_is_needed( $index, @$_ ) } @$defined;
+    my @violations;
+    foreach my $definition (@$defined) {
+        next if $self->_is_needed( $index, @$definition );
+        push @violations, $self->violation( sprintf( $DESC_FOR{ $definition->[0] }, $definition->[1] ), $EXPL, $elem );
+    }
+    return @violations;
 }
 
 # What each statement in this document defines, keyed by the statement.  Kept
@@ -140,12 +151,27 @@ sub _definitions_in {
     my $definitions;
     my ( undef, $area ) = Perl::Critic::Distribution->root_of( $doc->filename() );
     if ( $area && $AREA_OF{$area} eq 'code' && ( my $dist = Perl::Critic::Distribution->for_file( $doc->filename(), cache => $self->{_cache}, cache_dir => $self->{_cache_dir} ) ) ) {
-        my %by_elem;
-        foreach my $def ( @{ _walk_document( $doc->ppi_document() )->{defs} } ) {
-            my ( $elem, @kind_and_key ) = @$def;
-            push @{ $by_elem{ Scalar::Util::refaddr($elem) } }, \@kind_and_key;
+        $definitions = { root => $dist->root(), dist => $dist };
+
+        # What the collector found in this very document, which the refresh
+        # already walked, by where each statement starts.
+        my $walk = $dist->collected_from( __PACKAGE__, $doc );
+        if ($walk) {
+            my %by_location;
+            foreach my $def ( @{ $walk->{defs} } ) {
+                my ( $kind, $key, $line, $column ) = @$def;
+                push @{ $by_location{"$line:$column"} }, [ $kind, $key ] if defined $column;
+            }
+            $definitions->{by_location} = \%by_location;
         }
-        $definitions = { root => $dist->root(), dist => $dist, by_elem => \%by_elem };
+        else {
+            my %by_elem;
+            foreach my $def ( @{ _walk_document( $doc->ppi_document() )->{defs} } ) {
+                my ( $elem, @kind_and_key ) = @$def;
+                push @{ $by_elem{ Scalar::Util::refaddr($elem) } }, \@kind_and_key;
+            }
+            $definitions->{by_elem} = \%by_elem;
+        }
     }
 
     # The document is held, not just its address, so the address cannot be
@@ -154,10 +180,18 @@ sub _definitions_in {
     return $definitions;
 }
 
+# What a statement defines, as pairs of a kind and a key.
+sub _defined_by {
+    my ( $definitions, $elem ) = @_;
+    return $definitions->{by_elem}{ Scalar::Util::refaddr($elem) } if $definitions->{by_elem};
+    my $location = $elem->location() or return;
+    return $definitions->{by_location}{"$location->[0]:$location->[1]"};
+}
+
 sub _is_needed {
     my ( $self, $index, $kind, $key ) = @_;
 
-    my ( $sigil, $bare ) = $key =~ m/\A([\$\@\%]?)(?:.*::)?(\w+)\z/;
+    my ( $sigil, $bare ) = $key =~ m/\A([\$\@\%]?)(?:.*::)?(\w+)\z/sx;
     my $allow = $kind eq 'global' ? $self->{_allow_globals} : $self->{_allow_subs};
     return 1 if $allow->{$key} || $allow->{ $sigil . $bare } || $index->{exported}{$key};
 
@@ -172,25 +206,32 @@ sub _is_needed {
 }
 
 # Every definition, export and use in the distribution.  A file's uses are
-# not resolved again while the file and the set of definitions are the ones
-# they were resolved against.
+# not resolved again while the file, and the definitions of each package that
+# its resolution looked in, are the ones they were resolved against.
 sub _build_index {
     my ($dist) = @_;
 
     my $walks = $dist->collected(__PACKAGE__);
-    my ( %defined, %exported );
+    my ( %defined, %exported, %in_package );
     foreach my $walk ( values %$walks ) {
-        $defined{$_}  = 1 for @{ $walk->{defs} };
+        foreach my $def ( @{ $walk->{defs} } ) {
+            my $key = $def->[1];
+            $defined{$key} = 1;
+            my $package = $key =~ m/\A[\$\@\%]?(.*)::/sx ? $1 : q{};
+            push @{ $in_package{$package} }, $key;
+        }
         $exported{$_} = 1 for @{ $walk->{exports} };
     }
 
     # Whether an unqualified bar() in package Baz means Baz::bar depends on
-    # whether some other file defines one.  So a file resolved against the
-    # same definitions keeps its answer, and every file is resolved again when
-    # the definitions change.
-    my $definitions = Digest::SHA::sha1_hex( join "\n", sort keys %defined );
-    my $kept        = $dist->stash(__PACKAGE__) // {};
-    my $held        = ( $kept->{definitions} // q{} ) eq $definitions && ref $kept->{resolved} eq 'HASH' ? $kept->{resolved} : {};
+    # whether some file defines one.  So a file keeps its resolved uses while
+    # each package that it looked in has the definitions that it had then.
+    my %digest;
+    foreach my $package ( keys %in_package ) {
+        $digest{$package} = Digest::SHA::sha1_hex( join "\n", sort @{ $in_package{$package} } );
+    }
+    my $kept = $dist->stash(__PACKAGE__) // {};
+    my $held = ref $kept->{resolved} eq 'HASH' ? $kept->{resolved} : {};
 
     my ( %used, %resolved );
     my $changed = 0;
@@ -198,46 +239,83 @@ sub _build_index {
         my $stamp = $dist->stamp_of($file);
         my $was   = $held->{$file};
 
-        if ( ref $was ne 'HASH' || ( $was->{stamp} // q{} ) ne $stamp || ref $was->{keys} ne 'ARRAY' ) {
-            my %keys = map { $_ => 1 } map { _resolve( \%defined, @$_ ) } @{ $walks->{$file}{uses} };
-            $was     = { stamp => $stamp, keys => [ sort keys %keys ] };
+        my $same =
+             ref $was eq 'HASH'
+          && ( $was->{stamp} // q{} ) eq $stamp
+          && ref $was->{keys} eq 'ARRAY'
+          && ref $was->{packages} eq 'HASH'
+          && !List::Util::any { ( $digest{$_} // q{} ) ne $was->{packages}{$_} } keys %{ $was->{packages} };
+        if ( !$same ) {
+            my ( %keys, %asked );
+            foreach my $use ( @{ $walks->{$file}{uses} } ) {
+                foreach my $key ( _resolve( \%defined, $use, \%asked ) ) {
+                    $keys{$key} = 1;
+                }
+            }
+            $was     = { stamp => $stamp, keys => [ sort keys %keys ], packages => { map { $_ => $digest{$_} // q{} } keys %asked } };
             $changed = 1;
         }
         $resolved{$file} = $was;
-        $used{ $AREA_OF{ $dist->area_of($file) } }{$_} = 1 for @{ $was->{keys} };
+        my $area = $AREA_OF{ $dist->area_of($file) };
+        foreach my $key ( @{ $was->{keys} } ) {
+            $used{$area}{$key} = 1;
+        }
     }
 
     # A file that is gone is a change too.
     $changed ||= grep { !$resolved{$_} } keys %$held;
-    $dist->keep( __PACKAGE__, { definitions => $definitions, resolved => \%resolved } ) if $changed;
+    $dist->keep( __PACKAGE__, { resolved => \%resolved } ) if $changed;
 
     return { exported => \%exported, used => \%used };
 }
 
 # What one file defines, exports and uses, as plain data that JSON can hold.
-# Perl::Critic::Distribution calls it, with the parsed file.
+# Perl::Critic::Distribution calls it, with the parsed file.  Each definition
+# is its kind, its key, and the line and column of its statement, by which
+# violates finds it in the same document.  A definition in code inside a
+# string is in a document of its own, so it has no place in the file.
 sub _parse {
     my ($ppi) = @_;
 
     my $found = _walk_document($ppi);
+    my @defs;
+    foreach my $def ( @{ $found->{defs} } ) {
+        my ( $elem, $kind, $key ) = @$def;
+        my $location = Scalar::Util::refaddr( $elem->top() ) == Scalar::Util::refaddr($ppi) ? $elem->location() : undef;
+        push @defs, [ $kind, $key, $location ? @$location[ 0, 1 ] : () ];
+    }
     return {
-        defs    => [ map { $_->[2] } @{ $found->{defs} } ],
+        defs    => \@defs,
         exports => $found->{exports},
         uses    => $found->{uses},
     };
 }
 
 # A use as the walk saw it -- sigil, name, package, enclosing sub, whether it
-# was a method call -- as the keys of whatever it could be a use of.
+# was a method call -- as the keys of whatever it could be a use of.  Each
+# package whose definitions decided the answer is noted in $asked.
 sub _resolve {
-    my ( $defined, $sigil, $name, $pkg, $in_sub, $method ) = @_;
+    my ( $defined, $use, $asked ) = @_;
 
-    if ( $sigil eq '*' ) {
-        return map { _resolve( $defined, $_, $name, $pkg, $in_sub, 0 ) } ( q{}, qw{$ @ %} );
+    my ( $sigil, $name, $pkg, $in_sub ) = @$use;
+    return _key_for( $defined, $use, $asked ) if $sigil ne '*';
+
+    # A glob is every variable of that name, and the sub.
+    my @keys;
+    foreach my $each ( q{}, qw{$ @ %} ) {
+        push @keys, _key_for( $defined, [ $each, $name, $pkg, $in_sub, 0 ], $asked );
     }
+    return @keys;
+}
+
+# One use that is not a glob, as the key of what it could be a use of.
+sub _key_for {
+    my ( $defined, $use, $asked ) = @_;
+
+    my ( $sigil, $name, $pkg, $in_sub, $method ) = @$use;
 
     if ($method) {
-        $name =~ s/\ASUPER:://;
+        $name =~ s/\ASUPER:://sx;
         return _qualify( $pkg, $name ) if index( $name, '::' ) >= 0;
         return "->$name";
     }
@@ -246,16 +324,19 @@ sub _resolve {
 
     # Unqualified and not defined in this package: a builtin, a lexical, or
     # somebody else's, and nothing of ours.
-    return if index( $name, '::' ) < 0 && !$defined->{$key};
-    return if defined $in_sub          && $key eq $in_sub;     # recursion is not a caller
+    if ( index( $name, '::' ) < 0 ) {
+        $asked->{$pkg} = 1 if $asked;
+        return             if !$defined->{$key};
+    }
+    return if defined $in_sub && $key eq $in_sub;    # recursion is not a caller
     return $key;
 }
 
 sub _qualify {
     my ( $pkg, $name ) = @_;
 
-    my ( $sigil, $bare ) = $name =~ m/\A([\$\@\%]?)(.*)\z/s;
-    $bare =~ s/\A::/main::/;
+    my ( $sigil, $bare ) = $name =~ m/\A([\$\@\%]?)(.*)\z/sx;
+    $bare =~ s/\A::/main::/sx;
     return $sigil . ( index( $bare, '::' ) >= 0 ? $bare : "${pkg}::$bare" );
 }
 
@@ -308,7 +389,12 @@ sub _constant_names {
     my $first = $stmt->schild(2) or return;
     if ( $first->isa('PPI::Structure::Constructor') ) {
         my ($expr) = $first->schildren() or return;
-        return map { _literal($_) } grep { is_hash_key($_) } $expr->schildren();
+        my @names;
+        foreach my $child ( $expr->schildren() ) {
+            next if !is_hash_key($child);
+            push @names, _literal($child);
+        }
+        return @names;
     }
     return _literal($first);
 }
@@ -333,10 +419,19 @@ sub _token {
     elsif ( $token->isa('PPI::Token::ArrayIndex') ) {
         push @{ $found->{uses} }, [ '@', substr( $token->content(), 2 ), $pkg, $in_sub, 0 ];
     }
-    elsif ( grep { $token->isa($_) } @INTERPOLATING ) {
+    elsif ( _is_interpolating($token) ) {
         _interpolated( $token, $pkg, $in_sub, $found );
     }
     return;
+}
+
+sub _is_interpolating {
+    my ($token) = @_;
+
+    foreach my $class (@INTERPOLATING) {
+        return 1 if $token->isa($class);
+    }
+    return 0;
 }
 
 sub _word {
@@ -352,8 +447,8 @@ sub _word {
     return if is_package_declaration($word) || is_included_module_name($word);
 
     my $name = $word->content();
-    $name =~ s/::\z//;
-    return if !length $name;
+    $name =~ s/::\z//sx;
+    return if $name eq q{};
     return if $method && _calls_itself( $word, $name );
 
     push @{ $found->{uses} }, [ q{}, $name, $pkg, $in_sub, $method ];
@@ -368,7 +463,7 @@ sub _calls_itself {
 
     my $sub = $word;
     $sub = $sub->parent() while $sub && !$sub->isa('PPI::Statement::Sub');
-    return 0 if !$sub || ( $sub->name() =~ m/(\w+)\z/ )[0] ne $name;
+    return 0 if !$sub || ( $sub->name() =~ m/(\w+)\z/sx )[0] ne $name;
 
     my $arrow    = $word->sprevious_sibling()  or return 0;
     my $invocant = $arrow->sprevious_sibling() or return 0;
@@ -389,21 +484,21 @@ sub _first_argument {
     # prototype elsewhere.
     my ($signature) = grep { $_->isa('PPI::Structure::Signature') } $sub->schildren();
     my $declared    = $signature ? $signature->content() : $sub->prototype() // q{};
-    my ($signed)    = $declared =~ m/\A[(]?\s*(\$\w+)/;
+    my ($signed)    = $declared =~ m/\A[(]?\s*(\$\w+)/sx;
     return $signed if $signed;
 
     my $block      = $sub->block()     or return;
     my $first      = $block->schild(0) or return;
-    my ($unpacked) = $first->content() =~ m/\Amy\s*[(]?\s*(\$\w+)[^=;]*=\s*(?:shift\b|\@_)/;
+    my ($unpacked) = $first->content() =~ m/\Amy\s*[(]?\s*(\$\w+)[^=;]*=\s*(?:shift\b|\@_)/sx;
     return $unpacked;
 }
 
 sub _symbol {
     my ( $symbol, $pkg, $in_sub, $found ) = @_;
 
-    my ( $sigil, $name ) = $symbol->symbol() =~ m/\A([\$\@\%\&\*])(.+)\z/s or return;
+    my ( $sigil, $name ) = $symbol->symbol() =~ m/\A([\$\@\%\&\*])(.+)\z/sx or return;
 
-    _exports( $symbol, $name, $pkg, $found ) if $name =~ m/(?:\A|::)EXPORT(?:_OK|_TAGS)?\z/;
+    _exports( $symbol, $name, $pkg, $found ) if $name =~ m/(?:\A|::)EXPORT(?:_OK|_TAGS)?\z/sx;
     return                                   if _is_declaration($symbol);
 
     $sigil = q{} if $sigil eq '&';
@@ -415,16 +510,19 @@ sub _symbol {
 sub _exports {
     my ( $symbol, $name, $pkg, $found ) = @_;
 
-    my $owner = $name =~ m/\A(.+)::/ ? $1 : $pkg;
+    my $owner = $name =~ m/\A(.+)::/sx ? $1 : $pkg;
     my $stmt  = $symbol->statement() or return;
 
-    my @literals = (
-        map( { $_->literal() } @{ $stmt->find('PPI::Token::QuoteLike::Words') || [] } ),
-        map( { $_->string() } @{ $stmt->find('PPI::Token::Quote')             || [] } ),
-    );
+    my @literals;
+    foreach my $words ( @{ $stmt->find('PPI::Token::QuoteLike::Words') || [] } ) {
+        push @literals, $words->literal();
+    }
+    foreach my $quote ( @{ $stmt->find('PPI::Token::Quote') || [] } ) {
+        push @literals, $quote->string();
+    }
     foreach my $literal (@literals) {
-        next if $literal =~ m/\A[:-]/;    # a tag, or an Exporter option
-        $literal =~ s/\A&//;
+        next if $literal =~ m/\A[:-]/sx;    # a tag, or an Exporter option
+        $literal =~ s/\A&//sx;
         push @{ $found->{exports} }, _qualify( $owner, $literal );
     }
     return;
@@ -459,7 +557,7 @@ sub _interpolated {
     my ( $token, $pkg, $in_sub, $found ) = @_;
 
     my $content = $token->isa('PPI::Token::HereDoc') ? join( q{}, $token->heredoc() ) : $token->content();
-    while ( $content =~ m/$INTERPOLATED_RX/g ) {
+    while ( $content =~ m/$INTERPOLATED_RX/gsx ) {
         my ( $sigil, $name, $subscript ) = ( $1, $2, $3 );
         $sigil = $subscript eq '[' ? '@' : '%' if defined $subscript;
         push @{ $found->{uses} }, [ $sigil, $name, $pkg, $in_sub, 0 ];
@@ -467,7 +565,7 @@ sub _interpolated {
 
     # Parsed as the code it is, so a call in it is a call and a string in it is
     # still only a string.
-    while ( $content =~ m/$INTERPOLATED_CODE_RX/g ) {
+    while ( $content =~ m{ $INTERPOLATED_CODE_RX }gsx ) {
         my $source = $1;
         my $code   = PPI::Document->new( \$source ) or next;
         _walk( $code, $pkg, $in_sub, $found );
@@ -489,7 +587,7 @@ Perl::Critic::Policy::ProhibitUnusedDefinitions - A sub nobody calls, or a globa
 
 =head1 VERSION
 
-version 0.007
+version 0.008
 
 =head1 Perl::Critic::Policy::ProhibitUnusedDefinitions
 
@@ -516,7 +614,7 @@ call is a sub only the tests need.
 =item C<our> variables and C<use constant> constants
 
 must be used at least once anywhere in F<bin/>, F<lib/>, F<t/> or F<xt/>.
-A global the test suite sets to change the code's behaviour is doing its job.
+A global the test suite sets to change the code's behavior is doing its job.
 
 =back
 
@@ -640,12 +738,19 @@ L<Perl::Critic::Distribution>, whose documentation says how.  A new process
 parses only the files that changed.  A new version of this policy, or an edit
 to it, parses every file again.
 
-Each file's uses are kept resolved, too, with a digest of every definition in
-the distribution when they were resolved.  An unqualified call means a sub in
-its own package only if some file defines one, so what a use means can change
-when another file changes.  While the definitions stay the same, an unchanged
-file keeps its resolved uses, and only the changed files are resolved.  When a
-definition is added, removed or renamed, every file is resolved again.
+Each file's uses are kept resolved, too.  An unqualified call means a sub in its
+own package only if some file defines one, so what a use means can change when
+another file changes.  So a file's resolved uses are kept with a digest of the
+definitions of each package that its unqualified uses looked in.  An unchanged
+file keeps its resolved uses while each of those packages has the same
+definitions.  When a definition in a package is added, removed or renamed, only
+the files that looked in that package are resolved again.
+
+An editor can give the document that it holds to
+L<Perl::Critic::Distribution/use_document>.  Then the collector of this policy
+walks that document, and C<violates> uses what the collector found, by the line
+and column of each statement.  If the document of a check is another one,
+C<violates> walks that document itself.
 
 =head2 CAVEATS
 
@@ -693,6 +798,10 @@ C<allow_subs> and C<allow_globals>, the names that are never reported, added
 to the built-in lists.  C<cache> and C<cache_dir>, which control
 L</THE INDEX ON DISK>.
 
+Returns a list of HashRef, one for each parameter.
+
+    my @parameters = $policy->supported_parameters();
+
 =head3 initialize_if_enabled
 
 Folds the built-in exemptions back into whatever was configured, so a user's
@@ -700,24 +809,45 @@ list adds to the defaults instead of replacing them.  Registers what this
 policy collects from each file with L<Perl::Critic::Distribution>, so that it
 is collected in the same parse as what any other enabled policy needs.
 
+Returns Bool, what L<Perl::Critic::Policy> returns: true to keep the policy.
+
+    my $enabled = $policy->initialize_if_enabled($config);
+
 =head3 default_severity
 
-SEVERITY_LOW
+Low: a definition that nothing uses costs a reader, and breaks nothing.
+
+Returns Int, the severity.
+
+    my $severity = $policy->default_severity();
 
 =head3 default_themes
 
-maintenance
+C<maintenance>.
+
+Returns a list of Str, the themes.
+
+    my @themes = $policy->default_themes();
 
 =head3 applies_to
 
-PPI::Statement::Sub, PPI::Statement::Variable and PPI::Statement::Include --
+PPI::Statement::Sub, PPI::Statement::Variable and PPI::Statement::Include,
 the three ways to define a sub, a global or a constant.
+
+Returns a list of Str, the classes of PPI element that L</violates> gets.
+
+    my @classes = $policy->applies_to();
 
 =head3 violates
 
-Standard L<Perl::Critic::Policy> interface.  Returns one violation for each
-sub, global or constant the statement defines that nothing in the distribution
-uses, builds the distribution's index the first time it is needed.
+One violation for each sub, global or constant that the statement defines and
+that nothing in the distribution uses.  Builds the index of the distribution
+the first time that it is needed.
+
+Returns a list of Perl::Critic::Violation objects, which is empty when the
+statement defines nothing unused.
+
+    my @violations = $policy->violates( $elem, $doc );
 
 =head1 BUGS
 
@@ -740,16 +870,29 @@ George S. Baugh <george@troglodyne.net>
 
 =back
 
-=head1 CONTRIBUTOR
+=head1 CONTRIBUTORS
 
-=for stopwords troglodyne-bot
+=for stopwords troglodyne-bot troglodyne-robot
+
+=over 4
+
+=item *
 
 troglodyne-bot <morpheus@troglodyne.net>
+
+=item *
+
+troglodyne-bot <troglodyne-bot@users.noreply.github.com>
+
+=item *
+
+troglodyne-robot <trogbot@troglodyne.net>
+
+=back
 
 =head1 COPYRIGHT AND LICENSE
 
 Copyright (c) 2026 Troglodyne LLC
-
 
 Permission is hereby granted, free of charge, to any person obtaining a copy
 of this software and associated documentation files (the "Software"), to deal
@@ -757,8 +900,10 @@ in the Software without restriction, including without limitation the rights
 to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
 copies of the Software, and to permit persons to whom the Software is
 furnished to do so, subject to the following conditions:
+
 The above copyright notice and this permission notice shall be included in all
 copies or substantial portions of the Software.
+
 THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
 IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
 FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE

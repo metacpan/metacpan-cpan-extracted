@@ -1,5 +1,7 @@
 Revision history for Perl extension Type-Alias
 
+v0.61.1 2026-12-28T02:40:35Z
+
 v0.61.0 2026-12-25T13:52:53Z
     - A type alias whose declaration fails keeps failing, instead of returning undef.
     - The message of an undefined alias or function names the one declared.

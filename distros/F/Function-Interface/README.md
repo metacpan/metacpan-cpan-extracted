@@ -1,4 +1,4 @@
-[![Build Status](https://travis-ci.org/kfly8/p5-Function-Interface.svg?branch=master)](https://travis-ci.org/kfly8/p5-Function-Interface) [![Coverage Status](https://img.shields.io/coveralls/kfly8/p5-Function-Interface/master.svg?style=flat)](https://coveralls.io/r/kfly8/p5-Function-Interface?branch=master) [![MetaCPAN Release](https://badge.fury.io/pl/Function-Interface.svg)](https://metacpan.org/release/Function-Interface)
+[![Actions Status](https://github.com/kfly8/p5-Function-Interface/actions/workflows/test.yml/badge.svg?branch=main)](https://github.com/kfly8/p5-Function-Interface/actions?workflow=test) [![Coverage Status](https://img.shields.io/coveralls/kfly8/p5-Function-Interface/main.svg?style=flat)](https://coveralls.io/r/kfly8/p5-Function-Interface?branch=main) [![MetaCPAN Release](https://badge.fury.io/pl/Function-Interface.svg)](https://metacpan.org/release/Function-Interface)
 # NAME
 
 Function::Interface - declare typed interface package
@@ -66,7 +66,7 @@ This module provides a typed interface.
 
 ## SUPPORT
 
-This module supports all perl versions starting from v5.14.
+This module requires Perl 5.24 or later.
 
 ## Declare function
 
@@ -78,7 +78,7 @@ fun hello(Str $msg) :Return(Str);
 method new(Num :$x, Num :$y) :Return(Point);
 ```
 
-The method of declaring abstract functions is the same as [Function::Parameters](https://metacpan.org/pod/Function::Parameters) and [Function::Return](https://metacpan.org/pod/Function::Return).
+The method of declaring abstract functions is the same as [Function::Parameters](https://metacpan.org/pod/Function%3A%3AParameters) and [Function::Return](https://metacpan.org/pod/Function%3A%3AReturn).
 
 ### declare parameters
 
@@ -115,7 +115,7 @@ fun bar3() :Return(Str, Num);
 
 ## requirements of type constraint
 
-The requirements of type constraint of `Function::Interface` is the same as for [Function::Parameters](https://metacpan.org/pod/Function::Parameters) and [Function::Return](https://metacpan.org/pod/Function::Return).
+The requirements of type constraint of `Function::Interface` is the same as for [Function::Parameters](https://metacpan.org/pod/Function%3A%3AParameters) and [Function::Return](https://metacpan.org/pod/Function%3A%3AReturn).
 
 # METHODS
 
@@ -137,11 +137,11 @@ $info->package; # => IBar
 $info->functions; # => list of Function::Interface::Info::Function
 ```
 
-It returns either `undef` if it knows nothing about the interface or an object of [Function::Interface::Info](https://metacpan.org/pod/Function::Interface::Info).
+It returns either `undef` if it knows nothing about the interface or an object of [Function::Interface::Info](https://metacpan.org/pod/Function%3A%3AInterface%3A%3AInfo).
 
 # SEE ALSO
 
-[Function::Interface::Impl](https://metacpan.org/pod/Function::Interface::Impl)
+[Function::Interface::Impl](https://metacpan.org/pod/Function%3A%3AInterface%3A%3AImpl)
 
 # LICENSE
 

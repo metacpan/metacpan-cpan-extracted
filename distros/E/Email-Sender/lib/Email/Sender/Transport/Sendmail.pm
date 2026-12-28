@@ -1,4 +1,4 @@
-package Email::Sender::Transport::Sendmail 2.603;
+package Email::Sender::Transport::Sendmail 2.604;
 # ABSTRACT: send mail via sendmail(1)
 
 use Moo;
@@ -167,7 +167,7 @@ Email::Sender::Transport::Sendmail - send mail via sendmail(1)
 
 =head1 VERSION
 
-version 2.603
+version 2.604
 
 =head1 PERL VERSION
 

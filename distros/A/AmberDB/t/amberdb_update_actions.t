@@ -13,8 +13,8 @@ use AmberDB;
 use AmberDB::Tools;
 
 my $perl_exe = $^X;
-my $script_path = File::Spec->catfile('bin', 'amberdb_cli.pl');
-ok( -f $script_path, "Found bin/amberdb_cli.pl" );
+my $script_path = File::Spec->catfile('bin', 'amberdb.pl');
+ok( -f $script_path, "Found bin/amberdb.pl" );
 
 # ==============================================================================
 # TEST 1: Check amberdb_cli.pl update version --check

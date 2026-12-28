@@ -1,0 +1,10 @@
+Revision history for Cn-Maps
+
+0.01 2026-12-27 America/Chicago
+    - First version: plot_states, from ~/ui/nursing/pub/requests.pl.
+    - plot_states takes its arguments as a list or as one hash reference.
+    - plot_states(help => 1) prints a help text laid out like Python's. A wrong argument prints it
+      too, and the error suggests words that a misspelled one resembles, as Matplotlib::Simple does.
+    - Color type "gray".
+    - A color may be given by name ("blue") as well as by type ("s3").
+    - On a terminal, the name of the file written is highlighted, as Matplotlib::Simple does.

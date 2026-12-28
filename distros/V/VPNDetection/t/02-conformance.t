@@ -98,7 +98,7 @@ subtest 'a bogon is answered locally in the widest shape' => sub {
 # Every member a lookup case's `expect` may compare whole. A key the runner reads
 # nowhere fails the case rather than passing it unread.
 my @COMPARED = qw(
-    vpn hosting dcproxy ispproxy pubproxy bot carrier satellite ssh smtp web dns_resolver bittorrent
+    vpn hosting resproxy dcproxy mobproxy ispproxy pubproxy bot carrier satellite ssh smtp web dns_resolver bittorrent
     location asn company hostname abuse
 );
 my %READ = map { $_ => 1 } qw(ip isBogon present absent emptyPresent raises heldAbsent), @COMPARED;
@@ -404,7 +404,10 @@ subtest 'a closed vocabulary hands back a value it was not built with' => sub {
     my $cases = $corpus->{vocabulary}{cases};
     ok(@$cases >= 6, 'the corpus carries a case per vocabulary');
     for my $case (@$cases) {
-        my ($path, $call) = @{ $vocabulary_calls{ $case->{call} } };
+        # A lookup's case names the address it asks about.
+        my ($path, $call) = $case->{call} eq 'lookup'
+            ? ("/$case->{target}", sub { $_[0]->lookup($case->{target}) })
+            : @{ $vocabulary_calls{ $case->{call} } };
         %routes = ($path => { body => $case->{answer} });
         $origin->reset;
         my $answer = eval { $call->(client(retries => 0)) };

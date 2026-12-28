@@ -2,7 +2,7 @@ package namespace::allclean;
 use v5.24;
 use warnings;
 
-our $VERSION = "v0.41.0";
+our $VERSION = "v0.41.1";
 
 use B::Hooks::EndOfScope;
 use namespace::clean;

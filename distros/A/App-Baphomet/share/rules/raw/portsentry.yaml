@@ -1,0 +1,38 @@
+---
+# Matches PortSentry blocked port scans. Based on the fail2ban portsentry
+# filter, translated to Baphomet and simplified. PortSentry leads each
+# line with an epoch and its own date/time, so this is a raw rule anchored
+# on that shape.
+rev: 3
+msg: "[PORTSENTRY] blocked port scan"
+severity: medium
+classtype: attempted-recon
+src_ip_var: SRC
+# fail2ban jail.conf's word for this filter, honored when the kur allows
+# per-rule thresholds
+max_score: 1
+rule_gates:
+  - message_regexp:
+      - '^\d+ - %%%%DATESTAMP%%%% Host: \S+/%%%%SRC%%%% Port: \d+ (?:TCP|UDP) Blocked$'
+  - ban_var:
+      - SRC
+  - mark:
+      name: recon
+      ttl: 86400
+  - mark:
+      name: honeypot
+      ttl: 86400
+tests:
+  positive:
+    - message: "1403884279 - 06/27/2014 17:51:19 Host: 192.168.56.1/192.168.56.1 Port: 1 TCP Blocked"
+      found: 1
+      data:
+        SRC: "192.168.56.1"
+    - message: "1403884279 - 06/27/2014 17:51:19 Host: 192.168.56.1/192.168.56.1 Port: 1 UDP Blocked"
+      found: 1
+      data:
+        SRC: "192.168.56.1"
+  negative:
+    - message: "1403884279 - 06/27/2014 17:51:19 Host: 192.168.56.1/192.168.56.1 Port: 1 TCP Allowed"
+      found: 0
+      undefed: ["SRC"]

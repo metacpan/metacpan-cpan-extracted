@@ -43,7 +43,7 @@
 
 ## 1. What is AmberDB?
 
-**AmberDB** is a **high-performance, complete, all-in-one database platform built in Perl**. Rather than wrapping an external database daemon, it provides an integrated, in-process engine that covers persistent ACID storage (Strict 2PL, undo journaling, crash recovery), optional object/hash hydration (`inflate` / `deflate`), schema-driven cross-table queries (`rdbm`), 1-to-N inline repeat blocks (`repeat_start` / `repeat_ids` eliminating separate child tables and complex SQL `JOIN`s), multilingual full-text search & AJAX autocomplete, faceted filtering, hot/cold ranking, TTL session/cache storage, backups, and a standalone CLI—without needing a separate SQL server, search engine, or cache service.
+**AmberDB** is a **high-performance, complete, all-in-one database platform built in Perl**. Rather than wrapping an external database daemon, it provides an integrated, in-process engine that covers persistent ACID storage (Strict 2PL, undo journaling, crash recovery), optional object/hash hydration (`inflate` / `deflate`), schema-driven cross-table queries (`rdbm`), 1-to-N inline repeat blocks (`repeat_start` / `repeat_ids` eliminating separate child tables and complex SQL `JOIN`s), multilingual full-text search & AJAX autocomplete, faceted filtering, hot/cold ranking, TTL session/cache storage, backups, and a standalone CLI-without needing a separate SQL server, search engine, or cache service.
 
 From a developer's perspective, a single CRUD call automatically maintains all derived pure-Perl indexes (forward/reverse indexes, prefix/infix trees, sorting buffers, facets, hot/cold tiers, and URL slugs), while `DB_File` serves strictly as a minimal persistent key-value storage layer using Berkeley DB's `$DB_HASH` access method (`put`, `get`, `del`, `sync`, `seq`, and `fd`).
 
@@ -58,7 +58,7 @@ AmberDB is self-contained and does not rely on heavy external dependencies:
 │  AmberDB::Base     → Schema parsing, paths, data serialization          │
 │  AmberDB::Index    → Binary indexes (.inx, .fld, .src, .fac, .slg)      │
 │  AmberDB::Transact → Undo-log transactions, rollback & recovery         │
-│  AmberDB::Ramdisk  → Native RAM-Disk (tmpfs/APFS/ImDisk) Shared Cache   │
+│  AmberDB::Ramdisk  → Native RAM-Disk (tmpfs/APFS) Shared Cache   │
 │  AmberDB::Date     → Date calculations, timestamps, formatting          │
 │  AmberDB::Locale   → Built-in multilingual collation & word search      │
 ├─────────────────────────────────────────────────────────────────────────┤
@@ -137,7 +137,7 @@ In AmberDB, every record (document) is natively represented as a Perl list/array
 > The primary methods used in everyday application workflows are:
 > * **Writing & Updating:** `insert_id`, `modify_id`, `delete_id`
 > * **Reading & Streaming:** `read_id`, `read_all`, `read_list`
-> * **Filtering & Search:** `field_fetch`, `search_table`
+> * **Filtering & Search:** `fetch_field`, `search_table`
 
 ```perl
 # =========================================================================
@@ -187,7 +187,7 @@ In AmberDB, core insertion, modification, deletion, and retrieval operations are
 
 Creating a `.table` schema file is **not strictly mandatory**; schemaless tables store and retrieve records by primary key with zero configuration. However, **if indexing directives are defined in the table schema** (`record_index`, `match_block`, `search_block`, `facet_block`, `sort_block`, `slug_block`):
 1. Every `insert_id`, `modify_id`, or `delete_id` call **automatically compiles, synchronizes, and maintains all secondary search, match, and sort indexes** in the background.
-2. Read, query, and search operations (`read_all`, `field_fetch`, `search_table`, `facet_menu`, etc.) **automatically utilize these precomputed indexes**, bypassing slow full disk scans and executing via direct index lookups.
+2. Read, query, and search operations (`read_all`, `fetch_field`, `search_table`, `facet_menu`, etc.) **automatically utilize these precomputed indexes**, bypassing slow full disk scans and executing via direct index lookups.
 
 ### 3.1 Inserting Records - `insert_id`
 
@@ -242,13 +242,13 @@ $product_data[0] = 5001;
 $adb->insert_id("catalog_product", @product_data);
 
 # =========================================================================
-# STEP 3: How Multi-Value Lookups (field_fetch) Work
+# STEP 3: How Multi-Value Lookups (fetch_field) Work
 # =========================================================================
 # AmberDB's 'field_to_list' feature automatically unpacks comma-delimited strings
 # ("5,12" and "7,9") and indexes each discrete ID into its respective .fld index.
 # Both of the following independent queries will immediately find the product via fast direct index lookup:
-my @cat12_items   = $adb->field_fetch("catalog_product", 1, "12"); # All products in Category 12
-my @author9_items = $adb->field_fetch("catalog_product", 3, "9");  # All products by Author 9
+my @cat12_items   = $adb->fetch_field("catalog_product", 1, "12"); # All products in Category 12
+my @author9_items = $adb->fetch_field("catalog_product", 3, "9");  # All products by Author 9
 ```
 
 ### 3.2 Updating Records - `modify_id`
@@ -319,7 +319,7 @@ if (@record) {
 > [!TIP]
 > **Best Practice: Why You Should Define Schemas (`.table`)**  
 > While AmberDB can operate in a schemaless mode, using schemas and index directives is **strongly recommended in production and essential for maintaining speed on growing tables**:
-> 1. **Query Performance:** As tables grow, queries like `field_fetch` and `search_table` rely on schema-defined indexes to execute instant direct key lookups without full disk scans.
+> 1. **Query Performance:** As tables grow, queries like `fetch_field` and `search_table` rely on schema-defined indexes to execute instant direct key lookups without full disk scans.
 > 2. **Block Layout Clarity & Living Documentation:** The schema's `blocks` definition provides a clear reference for your record layout (e.g., Block 1 = Category, Block 4 = Title, Block 10 = Price). It makes it easy to remember what data is stored in each block and prevents positional index confusion across developers.
 > 
 > *(For full schema parameters and configuration rules, see **[Section 9: Schema Configuration](#9-schema-configuration-table--in-memory)**)*
@@ -332,7 +332,7 @@ AmberDB provides flexible methods for listing, filtering, and sorting records.
 
 > [!CRITICAL]
 > **PAGINATION RETURN SIGNATURE & ARCHITECTURAL RATIONALE:**
-> For `read_all`, `field_fetch`, and `search_table`, the presence or absence of `$limit` governs the structure of the returned list:
+> For `read_all`, `fetch_field`, and `search_table`, the presence or absence of `$limit` governs the structure of the returned list:
 > 
 > * **1. Unpaginated Calls (`$limit == 0` or omitted):**  
 >   The method reads **all matching records**. Since the total count is intrinsically available via `scalar @records`, no separate count variable is prepended. The list consists solely of record array references:  
@@ -386,42 +386,42 @@ my ($total, @lowest_price) = $adb->read_all("catalog_product", { offset => 0, li
 my ($total, @tiered_page)  = $adb->read_all("catalog_product", { offset => 0, limit => 20, jnktype => 'AB' });
 ```
 
-### 4.2 `field_fetch` - Inverted Match Index (.fld) and Multi-Value Querying
+### 4.2 `fetch_field` - Inverted Match Index (.fld) and Multi-Value Querying
 
 Fields defined in `match_block` are retrieved via inverted match indexes (`.fld`) with O(1) average lookup time per indexed key (when querying multiple values, cost scales with the number of keys). Even if a record stores multiple comma-separated IDs (e.g. `"5,12"` or `"7,9"`), each value is indexed independently. If an index file (`.fld`) does not exist (unindexed tables), AmberDB seamlessly falls back to a sequential table scan (`recs_scan`) with identical results:
 
 ```perl
 # 1. Fetch all products where Category ID (Block 1) matches "5"
-my @products = $adb->field_fetch("catalog_product", 1, "5");
+my @products = $adb->fetch_field("catalog_product", 1, "5");
 
 # 2. Fetch all products by Author ID (Block 3) "9" (Matches even if record has "7,9")
-my @author_prods = $adb->field_fetch("catalog_product", 3, "9");
+my @author_prods = $adb->fetch_field("catalog_product", 3, "9");
 
 # 3. Paginated & sorted: Category 5 products sorted by Price (Block 10) ascending
 # tableid, block_index, block_value, \%options
-my ($count, @sorted_prods) = $adb->field_fetch(
+my ($count, @sorted_prods) = $adb->fetch_field(
     "catalog_product", 
     1, "5",
     { offset => 0, limit => 12, sort => { blk => 10, reverse => 1 } }
 );
 
 # 4. Multi-value matching (ARRAY ref, comma-separated string, or semicolon-separated)
-my @multi = $adb->field_fetch("catalog_product", 1, ["5", "8"]);
-my @multi = $adb->field_fetch("catalog_product", 1, "5, 8");
+my @multi = $adb->fetch_field("catalog_product", 1, ["5", "8"]);
+my @multi = $adb->fetch_field("catalog_product", 1, "5, 8");
 
 # 5. Fetch scalar record IDs only (Memory-efficient pipeline)
-my ($total, @id_list) = $adb->field_fetch("catalog_product", 1, "5", { offset => 0, limit => 50, keys_only => 1 });
-my @all_ids           = $adb->field_fetch("catalog_product", 1, "5", { keys_only => 1 });
+my ($total, @id_list) = $adb->fetch_field("catalog_product", 1, "5", { offset => 0, limit => 50, keys_only => 1 });
+my @all_ids           = $adb->fetch_field("catalog_product", 1, "5", { keys_only => 1 });
 ```
 
 > **Deduplication Guarantee:** Even if a record matches multiple query values simultaneously, automated deduplication guarantees that each record ID appears exactly once in the result set.
 
-### 4.3 `field_filter` - Multi-Criteria Faceted Filtering
+### 4.3 `filter_field` - Multi-Criteria Faceted Filtering
 
 Executes compound boolean queries (AND / OR) across multiple block conditions with automated bitmask intersection:
 
 ```perl
-my $result = $adb->field_filter("catalog_product", {
+my $result = $adb->filter_field("catalog_product", {
     type   => "and",
     filter => {
         1  => "5",            # Category ID == 5
@@ -476,7 +476,7 @@ my @all_ids           = $adb->search_table("catalog_product", "sony", { keys_onl
 `read_list` is AmberDB's high-throughput batch record resolution engine. It plays an essential role both in the engine's internal query pipeline and in developer application code:
 
 #### 1. Internal Engine Pipeline:
-All high-level listing and querying methods in AmberDB (`read_all`, `field_fetch`, `search_table`, `field_filter`, etc.) operate in two decoupled stages:
+All high-level listing and querying methods in AmberDB (`read_all`, `fetch_field`, `search_table`, `filter_field`, etc.) operate in two decoupled stages:
 1. **Index Filtering Stage:** The query method first reads lightweight record keys (`@ids`) from inverted index files (`.inx`, `.fld`, `.src`, `.slg`), evaluating Boolean logic (AND/OR), sorting, and pagination slicing (`recs_cutting`).
 2. **Batch Document Resolution Stage:** Once the final matched ID list is finalized, it is forwarded in a single call to **`read_list`**. `read_list` opens the data table in a single batch session (or leverages the RAM-Disk cache) to deserialize all requested records simultaneously, returning them in the **exact positional order** requested.
 
@@ -650,13 +650,13 @@ Since secondary index files are omitted, queries stream sequentially across the 
    my @sorted = $adb->read_all( 'items', { sort => -3, keys_only => 1 } );
    ```
 
-2. **Field Value Fetching (`field_fetch`):**
+2. **Field Value Fetching (`fetch_field`):**
    ```perl
    # Block 2: Category = 'Apparel'
-   my @apparel = $adb->field_fetch( 'catalog', 2, 'Apparel' );
+   my @apparel = $adb->fetch_field( 'catalog', 2, 'Apparel' );
    
    # Multi-value matching (Block 3: Color in ['Blue', 'Black'])
-   my ( $cnt, @results ) = $adb->field_fetch( 'catalog', 3, [ 'Blue', 'Black' ], { offset => 0, limit => 20, sort => -4 } );
+   my ( $cnt, @results ) = $adb->fetch_field( 'catalog', 3, [ 'Blue', 'Black' ], { offset => 0, limit => 20, sort => -4 } );
    ```
 
 3. **Full-Text Word Search (`search_table`):**
@@ -716,7 +716,7 @@ my $db_disk = AmberDB->new(
 );
 
 # 2. RAM-Disk instance (Zero-latency in-memory cache/session store)
-# (Linux: /dev/shm or tmpfs, Windows: ImDisk, macOS: APFS RAM-Disk /Volumes/AmberDB_RAM)
+# (Linux: /dev/shm or tmpfs, macOS: APFS RAM-Disk /Volumes/AmberDB_RAM)
 my $db_ramdisk = AmberDB->new(
     path => { dbase_dir => "/dev/shm/amberdb_cache" },
     cfg  => { use_simple => 1, no_backup => 1 }, # Disable backup for pure transient cache
@@ -745,7 +745,7 @@ Benefits of this dual-instance design:
 | **Table Scan (`read_all`)** | Binary `.inx` or Direct | Direct Streaming Scan |
 | **Pagination (`limit`) & `keys_only`** | Supported | Supported |
 | **In-Memory Sorting (`sort => 2`)** | Supported | Supported |
-| **Field Matching (`field_fetch`)** | Indexed `.fld` $O(1)$ | Sequential Streaming Scan |
+| **Field Matching (`fetch_field`)** | Indexed `.fld` $O(1)$ | Sequential Streaming Scan |
 | **Word Search (`search_table`)** | Inverted Index `.src` | Collation Streaming Scan |
 | **ACID Transactions (`transact_*`)** | Supported (Index Undo) | **Supported (Raw Undo)** |
 | **Continuous Daily Backup (`recs_back`)** | Supported (`backup/YYYY/*.backup`) | **Supported (Same Directory `YYYY-MM-DD.backup`)** |
@@ -769,7 +769,7 @@ AmberDB maintains structured binary index files based on the schema configuratio
 | Extension | Index Type | Description |
 |---|---|---|
 | `.inx` | Record Index | Packed binary array of all active IDs, total count, highest ID, and pre-sorted order arrays. |
-| `.fld` | Match Index | Block-level key-to-IDs inverted index (`field_fetch`). |
+| `.fld` | Match Index | Block-level key-to-IDs inverted index (`fetch_field`). |
 | `.unq` | Field Dictionary | Bidirectional string-to-numeric ID dictionary companion for `.fld` and unique validation (`.unq`). |
 | `.src` | Full-Text Index | Word-level token inverted index (`search_table`). |
 | `.fac` | Facet Index | Fast forward index for faceted filter navigation. |
@@ -788,13 +788,13 @@ This binary layout enables zero-copy slicing for pagination (`LIMIT/OFFSET`) dir
 For fields declared under `match_block`, AmberDB indexes data across two complementary tiers:
 
 1. **Packed Binary Inverted Match Index (`.fld`):**  
-   AmberDB consolidates all field matches into a single `<table_name>.fld` file per table. Keys use the `"$blk:$val"` format and map directly to 8-byte packed binary arrays (`(Q>)*`) containing matching record IDs. Queries via `field_fetch` perform direct $O(1)$ key lookups into this unified file.
+   AmberDB consolidates all field matches into a single `<table_name>.fld` file per table. Keys use the `"$blk:$val"` format and map directly to 8-byte packed binary arrays (`(Q>)*`) containing matching record IDs. Queries via `fetch_field` perform direct $O(1)$ key lookups into this unified file.
 
 2. **Bidirectional String-to-ID Dictionary (`.unq`):**  
    For non-relational free-text attributes (Category Name, Brand Name, Author, Status Tags), the engine automatically manages a companion `<table_name>.unq` dictionary:
    * **Forward Lookup (`s:<term>` $\rightarrow$ `$nid`):** Assigns an incremental numeric token ID to each unique textual string.
    * **Reverse Lookup (`n:$nid` $\rightarrow$ `<term>`):** Enables $O(1)$ reverse label translation from numeric IDs back to human-readable text.
-   * **Transparent Resolution:** When calling `field_fetch` or `field_filter`, developers can pass either the canonical numeric ID (`12`) or the textual label (`"Sony"`). The engine automatically resolves text terms via `.unq` and retrieves the matching records from `.fld`.
+   * **Transparent Resolution:** When calling `fetch_field` or `filter_field`, developers can pass either the canonical numeric ID (`12`) or the textual label (`"Sony"`). The engine automatically resolves text terms via `.unq` and retrieves the matching records from `.fld`.
 
 ### 6.4 Sorting Mechanism & Developer Guide
 
@@ -815,7 +815,7 @@ Define sortable blocks in your `.table` schema file. Specify a simple block inde
 ```
 
 #### 6.4.2 Using Sort in Query Methods
-Pass the `sort` option to `read_all`, `field_fetch`, or `search_table` to retrieve sorted datasets immediately:
+Pass the `sort` option to `read_all`, `fetch_field`, or `search_table` to retrieve sorted datasets immediately:
 
 ```perl
 # 1. Default Direction: Descending / Highest First (DESC: 99->0, Z->A)
@@ -829,8 +829,8 @@ my @products = $adb->read_all("catalog_product", { sort => { blk => 10, reverse 
 # 3. Primary Key (ID) Ascending Order:
 my @products = $adb->read_all("catalog_product", { sort => { reverse => 1 } }); # 1..N oldest first
 
-# 4. Sorting with field_fetch and search_table:
-my @cat_items        = $adb->field_fetch("catalog_product", 1, "electronics", { sort => { blk => 10, reverse => 1 } });
+# 4. Sorting with fetch_field and search_table:
+my @cat_items        = $adb->fetch_field("catalog_product", 1, "electronics", { sort => { blk => 10, reverse => 1 } });
 my ($count, @search) = $adb->search_table("catalog_product", "headphone", { offset => 0, limit => 20, sort => -10 });
 ```
 
@@ -971,7 +971,7 @@ AmberDB allows declaring tables with `no_transact => 1` (either in schema `.tabl
 
 ### 7.8 Multi-Process Concurrency, Lock Isolation, and Stress Verification
 
-AmberDB is engineered for high-concurrency production deployments (Apache, Plack/PSGI, Starman, FastCGI, Starlet) and background worker pools (cron jobs, async queues) where **dozens of independent processes simultaneously read and write to the same database tables and secondary indexes**.
+AmberDB is engineered for high-concurrency production deployments (Apache, Misk::Server) and background worker pools (cron jobs, async queues) where **dozens of independent processes simultaneously read and write to the same database tables and secondary indexes**.
 
 #### Operating System-Level Lock & Platform Isolation:
 1. **Linux / POSIX Environments:** Leveraging POSIX `fork()` and kernel-level `flock(LOCK_EX)` / `flock(LOCK_SH)` locks, every worker process operates within an isolated memory address space. Strict Two-Phase Locking (Strict 2PL) guarantees serializable transaction isolation across processes.
@@ -1158,7 +1158,7 @@ The following reference table details all top-level parameters supported in `.ta
 | :--- | :--- | :--- | :--- | :--- |
 | `name` | `string` | `"Table"` | - | Human-readable table title. |
 | `use_simple` | `0 / 1` | `0` | `simple` | When `1`, enables key-value mode allowing arbitrary string keys up to 255 bytes (UUIDs, slugs, tokens) with zero `.inx` index overhead. |
-| `record_index` | `0 / 1` | `0` | `readall` | When `1`, enables the `.inx` primary binary index, `table_count`, `table_lastid`, and auto-increment. |
+| `record_index` | `0 / 1` | `0` | `readall` | When `1`, enables the `.inx` primary binary index, `count_table`, `table_lastid`, and auto-increment. |
 | `search_block` | `ARRAY` | `[]` | - | Block numbers indexed in `.src` for full-text inverted search. |
 | `match_block` | `ARRAY` | `[]` | `fields` | Block numbers indexed in `.fld` for exact field-to-ID matching and relational lookup. |
 | `sort_block` | `ARRAY` | `[]` | - | Pre-computed `.inx` binary sort indexes (`[ 4, { blk => 10, type => 'num' } ]`). |
@@ -1174,7 +1174,7 @@ The following reference table details all top-level parameters supported in `.ta
 | `keep_deleted` | `0 / 1` | `0` | `nodelete` | Preserves deleted records in `.del` soft-delete archive instead of permanent deletion. |
 | `log_owner` | `0 / 1` | `0` | `authority` | Records user modification audit trails in `.aut` files. |
 | `use_alias` | `0 / 1` | `0` | `uselnk` | Enables `.lnk` alias routing table for tables where duplicate records are deleted and merged. |
-| `use_counter` | `0 / 1` | `0` | `usecnt` | Enables automated hit/view read counters in `.cnt` files. |
+| `use_counter` | `0 / 1` | `0` | `usecnt` | *Deprecated in schema.* No longer triggered from schema config; pass `{ use_counter => 1 }` explicitly to `read_id()` to increment `.cnt` and cache the count (`read_count()` reads/populates cache). |
 | `parent_table` | `string` | `""` | - | Parent table name for vertical partitioning (child table shares the same primary ID). |
 | `force` | `0 / 1` | `0` | - | When `1`, `insert_id` overwrites existing records rather than failing (Replace mode). |
 | `min_char` | `integer` | `2` | `minchar` | Minimum word length for full-text search indexing (1, 2, or 3). |
@@ -1216,7 +1216,7 @@ AmberDB uses **8 unified core storage types** across serialization (`db_encode`/
 | **`num`** / **`number`** | Numeric (Integer / Float / Boolean) | Numeric validation (`^[+-]?[0-9]+(?:\.[0-9]+)?$`), defaults empty to `0` | Numeric scalar cast (`0 + $val`) | Numerical sorting (`<=>`) in `.inx`, `.fld` filters |
 | **`ascii`** | ASCII-Only Text | ASCII normalization via `to_ascii` | Clean ASCII text | URL slug map (`.slg`), ASCII `.inx` sorting |
 | **`date`** | Date and Time | Assigns system date if `auto_date` is active | Date string | Chronological sort in `.inx` via `str2dateid` |
-| **`array`** / **`repeat`** | List / Repeating Rows | ARRAY ref or `[split /,/]` | Perl `ARRAY` ref (`[]`) | Multi-value matching (`field_fetch`) |
+| **`array`** / **`repeat`** | List / Repeating Rows | ARRAY ref or `[split /,/]` | Perl `ARRAY` ref (`[]`) | Multi-value matching (`fetch_field`) |
 | **`hash`** | Dictionary / Object (HASH ref) | HASH ref validation | Perl `HASH` ref (`{}`) | Schemaless nested key-value store |
 | **`binary`** | Binary Payload / Base64 | Raw bytes or Base64 string | Raw binary scalar | Direct flat file storage |
 
@@ -1456,7 +1456,7 @@ my @order = (
 my $order_id = $adb->insert_id("order_active", undef, @order);
 
 # 2. Query ALL Active Orders containing Product 101 via direct key seek:
-my @orders = $adb->field_fetch("order_active", 12, "101");
+my @orders = $adb->fetch_field("order_active", 12, "101");
 print "Found " . scalar(@orders) . " active orders containing product 101.\n";
 ```
 
@@ -1613,7 +1613,7 @@ When multiple records generate identical base slugs (e.g. two distinct products 
 
 ## 13. Transparent Physical RAM-Disk Acceleration & In-Memory Storage
 
-AmberDB provides native, transparent physical RAM-disk acceleration (Linux `tmpfs`, macOS `APFS RAM-Disk` via `hdiutil`, or Windows `ImDisk`). By mirroring database tables and index files directly onto an in-memory filesystem, AmberDB achieves microsecond read latencies without sacrificing data persistence or requiring external cache daemons.
+AmberDB provides native, transparent physical RAM-disk acceleration (Linux `tmpfs`, macOS `APFS RAM-Disk` via `hdiutil`). By mirroring database tables and index files directly onto an in-memory filesystem, AmberDB achieves microsecond read latencies without sacrificing data persistence or requiring external cache daemons.
 
 ```text
                                ┌─────────────────────────────────────────────────────────────┐
@@ -1626,7 +1626,7 @@ AmberDB provides native, transparent physical RAM-disk acceleration (Linux `tmpf
 
 ### 13.1 What is RAM-Disk Acceleration?
 
-Unlike network-based cache layers (such as Redis or Memcached), AmberDB's RAM-disk engine operates directly at the operating system filesystem block level. It maps tables and indexes directly to an operating-system-level in-memory mount point (Windows ImDisk `R:/amberdb_$dbname`, Linux tmpfs `/dev/shm/amberdb_$dbname`, or macOS APFS `/Volumes/amberdb_$dbname`).
+Unlike network-based cache layers (such as Redis or Memcached), AmberDB's RAM-disk engine operates directly at the operating system filesystem block level. It maps tables and indexes directly to an operating-system-level in-memory mount point (Linux tmpfs `/dev/shm/amberdb_$dbname`, or macOS APFS `/Volumes/amberdb_$dbname`).
 
 **Key Architectural Differences:**
 * **Zero External Daemons:** No Redis or Memcached server processes to install, configure, monitor, or manage.
@@ -1715,7 +1715,7 @@ $adb->modify_id("catalog_product", 101, @updated_data);
 
 AmberDB natively supports platform-specific RAM-disk mounts:
 
-- **Windows:** Mount via `bin\setup_windows.bat start 512M R:`, inspect status via `bin\setup_windows.bat status`, and unmount via `bin\setup_windows.bat stop R:`.
+- **Windows:** RAM-disk acceleration is not supported; AmberDB automatically falls back to local disk storage.
 - **Linux:** `/dev/shm` is automatically utilized as the native shared-memory mount point.
 - **macOS:** Mounted APFS RAM-disks under `/Volumes` are detected automatically.
 - **Background Sync Daemon (Tier 4):** Started via `perl bin/amberdb_daemon.pl start`, inspected with `status`, and gracefully stopped with `stop`.
@@ -1771,7 +1771,7 @@ $adb->config(
     no_backup    => 1,            # Disable daily Base64-TSV .backup audit logging for all tables
     use_simple   => 1,            # Direct unindexed mode: bypasses secondary index generation
     keys_only    => 1,            # read_all returns IDs only
-    ramdisk_size => '1024M',      # RAM-Disk (tmpfs/APFS/ImDisk) size (Default: 512M)
+    ramdisk_size => '1024M',      # RAM-Disk (tmpfs/APFS) size (Default: 512M)
 );
 
 # Single scalar getter:
@@ -1850,14 +1850,14 @@ $adb->recs_scan($table_path, sub {
 $adb->recs_del($table_path, 5001, 5002);
 ```
 
-### 15.4 Table Metadata and ID Helpers (`table_keys`, `table_count`, `table_lastid`, `table_autoid`, `table_create`)
+### 15.4 Table Metadata and ID Helpers (`keys_table`, `count_table`, `table_lastid`, `table_autoid`, `table_create`)
 
 ```perl
 # Retrieve array of all active primary keys
-my @all_ids = $adb->table_keys("catalog_product");
+my @all_ids = $adb->keys_table("catalog_product");
 
 # Total active record count
-my $total = $adb->table_count("catalog_product");
+my $total = $adb->count_table("catalog_product");
 
 # Highest (latest) primary key
 my $last_id = $adb->table_lastid("catalog_product");
@@ -2102,7 +2102,7 @@ AmberDB file extensions are classified into 3 operational tiers based on their a
 | `.fac` | Facet Navigation Index |  **Yes** (`set_index`) | Forward index for faceted filter navigation (`facet_block`). |
 | `.slg` | URL Slug Map |  **Yes** (`set_index`) | Bidirectional map: `_0.slg` (ID→Slug) and `_1.slg` (Slug→ID). |
 | **Runtime & Transient Files** | | | |
-| `.cnt` | View / Hit Counter | Counter state | Hit/read counter file (`use_counter`). |
+| `.cnt` | View / Hit Counter | Counter state | Hit/read counter file (updated only when `{ use_counter => 1 }` is passed to `read_id()`). |
 | `.tmp` | Disk Buffer File | Transient (Staging) | Disk staging buffer file under `dbstore/buffer/` (`buffer_write`). |
 | `.lock` | Process Mutex Lock | Transient (Mutex) | OS `flock` process synchronization lock file. |
 
@@ -2126,7 +2126,7 @@ dbstore/
 │   ├── catalog_product.slg      ← Bidirectional URL slug map ("0:$id", "1:$slug")
 │   ├── catalog_product.aut      ← Audit trail
 │   └── catalog_product.del      ← Soft-deleted records
-├── ramdisk/                     ← RAM-Disk Mount & Storage (Linux tmpfs, macOS APFS, Windows ImDisk)
+├── ramdisk/                     ← RAM-Disk Mount & Storage (Linux tmpfs, macOS APFS)
 ├── buffer/                      ← Transient Disk Buffer / Staging Files
 ├── journal/                     ← Active Transaction Journals (txn_*)
 ├── pids/                        ← Lock Files
@@ -2140,7 +2140,7 @@ dbstore/
 1. **Use `insert_list` for Bulk Ingestion:** When adding hundreds of records, use `insert_list` instead of looping over `insert_id`. Batch mode writes all records in a single file session and rebuilds indexes in one pass.
 2. **Wrap Multi-Step Writes in `transact_start`:** Always wrap inventory deductions, checkout sequences, or multi-table balance updates inside transactions.
 3. **Index Only Required Fields:** Only assign fields to `match_block` or `search_block` if they are actively queried to minimize disk write overhead.
-4. **Always Handle Pagination Return Signatures Correctly:** When passing `$limit > 0` to `read_all`, `field_fetch`, or `search_table`, remember that the first returned value is `$total_count` integer. Never unpack into a single array (`my @records = $adb->read_all("table", { offset => 0, limit => 20 })`) as `$records[0]` will be an integer scalar causing fatal crashes upon dereferencing. Always unpack paginated queries as `my ($total_count, @records)`.
+4. **Always Handle Pagination Return Signatures Correctly:** When passing `$limit > 0` to `read_all`, `fetch_field`, or `search_table`, remember that the first returned value is `$total_count` integer. Never unpack into a single array (`my @records = $adb->read_all("table", { offset => 0, limit => 20 })`) as `$records[0]` will be an integer scalar causing fatal crashes upon dereferencing. Always unpack paginated queries as `my ($total_count, @records)`.
 5. **Choose Primary Key Architecture Appropriately:** Standard relational tables enforce pure 64-bit integer IDs for optimal binary packing performance (`(Q>)*`). For arbitrary string identifiers (UUIDs, slugs, session tokens), configure the table with `use_simple => 1` for zero indexing overhead directly in Berkeley DB.
 6. **Standardize on Record Array ID at Index 0:** Always maintain the Primary Key ID at Index 0 (`$record[0]`) within record arrays (`@record`). For new records, initialize with `0` and assign the returned ID via `my $id = $record[0] = $adb->insert_id("table", @record);`. Performing retrieval (`read_id`), updating (`modify_id("table", @record)`), and deletion (`delete_id("table", $record[0])`) against this unified structure ensures clean code and eliminates positional argument shifting bugs.
 
@@ -2190,7 +2190,7 @@ my $slug_map = $adb->get_slug("catalog_product", 0, $product_id);
 print "2. Product URL -> /product/$slug_map->{$product_id}\n";
 
 # 5. Query Multi-Category (e.g. Category 12) Sorted by Price
-my ($total, @items) = $adb->field_fetch(
+my ($total, @items) = $adb->fetch_field(
     "catalog_product", 1, "12", {
         offset => 0,
         limit  => 10,
@@ -2241,9 +2241,9 @@ if ($txn->{status} eq "commit") {
 | `read_id` | `$table, $id` | `@fields` | Reads single record by primary key ID. |
 | `read_all` | `$table, [\%opts]` | `($count, @records)` | Paginated & sorted read of all records. |
 | `read_list` | `$table, \@id_list` | `@records` | Reads records in given ID order. |
-| `field_fetch` | `$table, $blk, $val, [\%opts]` | `($count, @records)` (paginated) / `@records` | Direct key lookup via inverted match index (`.fld`). |
+| `fetch_field` | `$table, $blk, $val, [\%opts]` | `($count, @records)` (paginated) / `@records` | Direct key lookup via inverted match index (`.fld`). |
 | `search_table` | `$table, $query, [\%opts]` | `($count, @records)` (paginated) / `@records` | Full-text keyword search via search index. |
-| `field_filter` | `$table, \%filter_opts` | `{ count, ids }` | Multi-block composite query with sorting. |
+| `filter_field` | `$table, \%filter_opts` | `{ count, ids }` | Multi-block composite query with sorting. |
 | `field_fltkeys` | `$table, \%facet_opts` | `\%counts` | Computes dynamic facet count maps. |
 | **Existence & Positional Lookups** | | | |
 | `exist_id` | `$table, $id` | `1/0` | Checks whether a record ID exists in table. |
@@ -2257,8 +2257,8 @@ if ($txn->{status} eq "commit") {
 | `table_read` | `$file_path` | `$db_obj` | Opens DB_File handle in read-only mode (`O_RDONLY`). |
 | `table_write` | `$file_path` | `$db_obj` | Opens DB_File handle in R/W mode with `flock LOCK_EX`. |
 | `table_close` | `$file_path` | `1` | Syncs DB_File, releases lock, and closes handle. |
-| `table_keys` | `$table` | `@ids` | Retrieves array of all active primary keys. |
-| `table_count` | `$table` | `$total` | Returns total active record count. |
+| `keys_table` | `$table` | `@ids` | Retrieves array of all active primary keys. |
+| `count_table` | `$table` | `$total` | Returns total active record count. |
 | `table_lastid` | `$table` | `$last_id` | Returns highest allocated primary key. |
 | `table_autoid` | `$table, [$id]` | `$new_id` | Generates or formats next auto-increment ID. |
 | `table_create` | `$table` | `1` | Creates empty `.db` table file on disk. |
@@ -2316,7 +2316,7 @@ The order record contains the array of product items in Block 3. When `match_blo
 
 ```perl
 # Fetch all order records containing Product 101:
-my @orders = $adb->field_fetch("orders", 3, 101);
+my @orders = $adb->fetch_field("orders", 3, 101);
 ```
 
 This operation executes a **single direct key lookup** from `orders.fld` for key `"3:101"`, retrieving all Order IDs matching the key `101` directly (with O(1) average-time lookup per indexed key):
@@ -2350,7 +2350,7 @@ Whenever you execute `$adb->insert_id(...)`, `$adb->modify_id(...)`, or `$adb->d
 ### 24.4 Direct Inverted Key Lookups (Zero Query Planner Overhead)
 In SQL, running `SELECT id FROM orders WHERE customer_id = 'A'` requires parsing, query plan evaluation, cost optimization, and virtual machine execution.
 
-In AmberDB, `field_fetch` is a direct hash key lookup on Berkeley DB returning packed binary buffers. Query planning overhead is zero.
+In AmberDB, `fetch_field` is a direct hash key lookup on Berkeley DB returning packed binary buffers. Query planning overhead is zero.
 
 ### 24.5 Built-in Lifecycle and Domain Features
 - **Automatic URL Slug Management:** When titles or categories change, clean slugs like `/products/laptop-pro-m3` and conflict resolution suffixes are generated automatically.

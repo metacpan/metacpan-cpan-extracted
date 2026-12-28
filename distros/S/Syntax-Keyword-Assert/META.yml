@@ -27,7 +27,7 @@ no_index:
 provides:
   Syntax::Keyword::Assert:
     file: lib/Syntax/Keyword/Assert.pm
-    version: v0.201.0
+    version: v0.201.1
 requires:
   XS::Parse::Keyword: '0.36'
   perl: v5.24.0
@@ -35,9 +35,10 @@ resources:
   bugtracker: https://github.com/kfly8/Syntax-Keyword-Assert/issues
   homepage: https://github.com/kfly8/Syntax-Keyword-Assert
   repository: https://github.com/kfly8/Syntax-Keyword-Assert.git
-version: v0.201.0
+version: v0.201.1
 x_authority: cpan:KFLY
 x_contributors:
   - 'dependabot[bot] <49699333+dependabot[bot]@users.noreply.github.com>'
+  - 'github-actions[bot] <41898282+github-actions[bot]@users.noreply.github.com>'
 x_serialization_backend: 'CPAN::Meta::YAML version 0.020'
 x_static_install: 0

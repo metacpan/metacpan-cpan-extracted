@@ -167,6 +167,10 @@ subtest 'replay' => sub {
     is $again->{counterexample}, [50], 'starts from the counterexample';
     is $again->{num_runs}, 1, 'only one run';
     is [ fc->sample(fc->nat, @params, num_runs => 1) ], [50], 'sample';
+
+    my $third = fc->property(fc->nat, sub ($n) { state $num_calls = 0; ++$num_calls != 3 });
+    is fc->check($third, seed => 1, path => '4', end_on_failure => 1)->{counterexample_path}, '6',
+       'the path of a failure after the one to start from';
     like dies { fc->assert($lt50, seed => 1, path => 'a:b') },
          qr/^Unable to replay, got invalid path=a:b at t\/runner\.t line \d+/, 'invalid path';
     like dies {
@@ -218,6 +222,14 @@ subtest 'sample and statistics' => sub {
 
     fc->sample($property, num_runs => 5, no_predicate_execution => 1);
     is $num_calls, 0, 'no_predicate_execution';
+
+    my $parity = sub ($n) { $n % 2 ? 'odd' : 'even' };
+    my $counts = fc->statistics(fc->nat, $parity, seed => 1);
+    is $counts->{num_values}, 100, 'statistics of an arbitrary';
+    is fc->statistics(fc->property(fc->nat, sub ($n) { 1 }), $parity, seed => 1), $counts,
+       'the same with a property';
+    is fc->statistics(fc->nat, fc->constant(1), sub (@values) { scalar @values }, num_runs => 3),
+       { counts => { 2 => 3 }, num_values => 3 }, 'and with several arbitraries';
 
     my $output = '';
     {

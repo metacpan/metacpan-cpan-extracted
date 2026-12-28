@@ -9,8 +9,8 @@ use Fcntl qw(:DEFAULT :flock);
 use AmberDB::Base::OS;
 use parent qw(AmberDB::Locale AmberDB::Array);
 
-our $VERSION = '5.26.7';
-my $CREATED  = '2014-12-20';
+our $VERSION = '5.26.8';
+my $CREATED  = '2012-06-06';
 
 # ------------------------------------------------
 sub new {
@@ -18,7 +18,7 @@ sub new {
     my %args  = ( ref $_[0] eq 'HASH' ) ? %{ $_[0] } : @_;
 
     # Initialise the Language engine with the supplied language tag.
-    # SUPER::new is AmberDB::Locale::new — it handles locale loading.
+    # SUPER::new is AmberDB::Locale::new - it handles locale loading.
     my $self = $class->SUPER::new(%args);
     return $self;
 }

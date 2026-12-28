@@ -58,7 +58,7 @@
    "provides" : {
       "JSON::UnblessObject" : {
          "file" : "lib/JSON/UnblessObject.pm",
-         "version" : "v0.21.0"
+         "version" : "v0.21.1"
       }
    },
    "release_status" : "stable",
@@ -73,9 +73,10 @@
          "web" : "https://github.com/kfly8/p5-JSON-UnblessObject"
       }
    },
-   "version" : "v0.21.0",
+   "version" : "v0.21.1",
    "x_authority" : "cpan:KFLY",
    "x_contributors" : [
+      "github-actions[bot] <41898282+github-actions[bot]@users.noreply.github.com>",
       "kobaken <kentafly88@gmail.com>"
    ],
    "x_serialization_backend" : "JSON::PP version 4.16",

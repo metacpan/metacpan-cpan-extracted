@@ -1,4 +1,4 @@
-package Email::Sender::Success 2.603;
+package Email::Sender::Success 2.604;
 # ABSTRACT: the result of successfully sending mail
 
 use Moo;
@@ -25,7 +25,7 @@ Email::Sender::Success - the result of successfully sending mail
 
 =head1 VERSION
 
-version 2.603
+version 2.604
 
 =head1 DESCRIPTION
 

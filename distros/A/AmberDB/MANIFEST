@@ -1,11 +1,11 @@
 bin/amberdb
 bin/amberdb.bat
+bin/amberdb.pl
 bin/amberdb_cli.pl
 bin/amberdb_daemon.pl
 bin/build_exe.bat
 bin/commands.md
 bin/push_wiki.pl
-bin/setup_windows.bat
 Changes
 CONTRIBUTING.md
 cpanfile
@@ -15,6 +15,7 @@ docs/EN.AmberDB-Cache_User-Guide.md
 docs/EN.AmberDB-Locale_User-Guide.md
 docs/EN.AmberDB-vs-SQL_User-Guide.md
 docs/EN.AmberDB-vs-SQLite_Benchmark.md
+docs/EN.AmberDB_FAQ.md
 docs/EN.AmberDB_Guide-CLI.md
 docs/EN.AmberDB_Schema_System.md
 docs/EN.AmberDB_User-Guide.md
@@ -25,6 +26,7 @@ docs/TR.AmberDB-Hakkinda.md
 docs/TR.AmberDB-Locale_Kullanim_Rehberi.md
 docs/TR.AmberDB-vs-SQL_Kullanim_Rehberi.md
 docs/TR.AmberDB-vs-SQLite_Benchmark.md
+docs/TR.AmberDB_FAQ.md
 docs/TR.AmberDB_Veritabani_Sistemi.md
 lib/AmberDB.pm
 lib/AmberDB/Array.pm
@@ -138,6 +140,8 @@ t/amberdb_tools.t
 t/amberdb_transact.t
 t/amberdb_update_actions.t
 t/amberdb_update_table.t
+t/amberdb_use_cache.t
+'TR.Amber Q&A.md'
 xt/amberdb_concurrency_stress.t
 xt/amberdb_ramdisk.t
 META.yml                                 Module YAML meta-data (added by MakeMaker)

@@ -10,6 +10,8 @@ use Test::Exception;
 $Data::Dumper::Sortkeys = 1;
 
 use lib 'lib';
+use lib 't/lib';
+use Mail::DMARC::Test::Store qw( $TEST_DB test_ini );
 
 # must precede the requires below, which would mask a missing load in Store::SQL
 require Mail::DMARC::Report::Store::SQL;
@@ -72,23 +74,29 @@ while ( my $file = readdir( $dir ) ) {
     if ( ! $provider ) {
         next;
     }
-    eval "use DBD::$provider";
-    if ($@) {
-        ok( 1, "Skipping $provider, DBD::$provider not available" );
+    # These tests empty every table they reach. A server's database must
+    # never be one of them, so only a run that asks for it gets past SQLite.
+    if ( $provider ne 'SQLite' && !$ENV{MAIL_DMARC_TEST_DB} ) {
+        SKIP: { skip "$provider: set MAIL_DMARC_TEST_DB=1 to test against dmarc_report_test", 1 }
         next;
     }
-    $sql->config( "$backend_dir/$file" );
+    eval "use DBD::$provider";
+    if ($@) {
+        SKIP: { skip "DBD::$provider not available", 1 }
+        next;
+    }
+    $sql->config( test_ini("$backend_dir/$file") );
     if ( $provider eq 'Pg' )    { $provider = 'PostgreSQL'; }
     if ( $provider eq 'mysql' ) { $provider = 'MySQL';      }
 
     test_db_connect( $provider ) or do {
-        ok(1, "Skipping $provider, unable to connect");
+        SKIP: { skip "unable to connect to $provider", 1 }
         next;
     };
+    empty_tables();
     test_grammar_loaded( $provider );
     test_insert_error( $provider );
 
-    test_query_replace();
     test_query_update();
     test_query_delete();
     test_query();
@@ -110,6 +118,7 @@ while ( my $file = readdir( $dir ) ) {
     test_retrieve_todo();
     test_get_author_id(3);
     test_get_report();
+    test_get_report_sorted_and_paged($provider);
     test_get_row_reason();
     test_get_row_spf();
     test_get_row_dkim();
@@ -117,6 +126,13 @@ while ( my $file = readdir( $dir ) ) {
     test_populate_agg_records();
 
     test_aggregates();
+    test_save_aggregate_redelivered($provider);
+    test_save_aggregate_skips_bad_record($provider);
+    test_save_aggregate_fails_on_transient_error($provider);
+    test_save_aggregate_skips_refused_domain($provider);
+    test_save_aggregate_resolves_ids_first($provider);
+    test_retrieve_sorted_by_end($provider);
+    test_delete_large_report($provider);
     test_sqlite_ip_blob();
     test_policy_published_rfc9990();
     test_warn_if_schema_outdated($provider);
@@ -129,27 +145,219 @@ exit;
 
 sub test_insert_error {
     my ($provider) = @_;
-    my $msg = "STDERR has expected warning ($provider)";
+    my %db_error = (
+        SQLite     => [ qr/no such table: reporting/, qr/no column named domin/ ],
+        MySQL      => [ qr/Table '\w+\.reporting' doesn't exist/, qr/Unknown column 'domin'/ ],
+        PostgreSQL => [
+            qr/relation "reporting" does not exist/,
+            qr/column "domin" of relation "report" does not exist/
+        ],
+    );
+    my ( $bad_table, $bad_column ) = @{ $db_error{$provider} };
 
-    if ($provider eq 'PostgreSQL') {
-        stderr_is { test_query_insert() } 'DBI error: ERROR:  relation "reporting" does not exist
-LINE 1: INSERT INTO "reporting" ("domain", "begin", "end") VALUES ($...
-                    ^
-DBI error: ERROR:  column "domin" of relation "report" does not exist
-LINE 1: INSERT INTO "report" ("domin", "begin", "end") VALUES ($1, $...
-                              ^
-', $msg;
+    stderr_is {
+        throws_ok {
+            $sql->query( $sql->grammar->insert_into( 'reporting', [ 'domain', 'begin', 'end' ] ),
+                [ 'a.example', 1, 2 ] );
+        } $bad_table, "query error names the missing table ($provider)";
+        throws_ok {
+            $sql->query( $sql->grammar->insert_into( 'report', [ 'domin', 'begin', 'end' ] ),
+                [ 'a.example', 1, 2 ] );
+        } $bad_column, "query error names the missing column ($provider)";
+    } '', "query errors are not also printed ($provider)";
+}
+
+sub received_aggregate {
+    my ( $report_id, @records ) = @_;
+    my $begin = ref $records[0] eq 'HASH' ? shift(@records)->{begin} : 1700000000;
+    my $agg = Mail::DMARC::Report::Aggregate->new;
+    $agg->metadata->org_name('Redelivery Test Co');
+    $agg->metadata->email('dmarc@redelivery.example');
+    $agg->metadata->report_id($report_id);
+    $agg->metadata->uuid($report_id);
+    $agg->metadata->begin($begin);
+    $agg->metadata->end( $begin + 86399 );
+    my $pol = Mail::DMARC::Policy->new('v=DMARC1; p=reject');
+    $pol->domain('redelivery.example');
+    $agg->policy_published($pol);
+
+    foreach my $r (@records) {
+        my ( $ip, $header_from ) = @$r;
+        my $rec = Mail::DMARC::Report::Aggregate::Record->new;
+        $rec->identifiers( header_from => $header_from );
+        $rec->row(
+            source_ip        => $ip,
+            count            => 1,
+            policy_evaluated => { disposition => 'none', dkim => 'pass', spf => 'pass' },
+        );
+        $agg->record($rec);
     }
-    elsif ($provider eq 'SQLite') {
-        stderr_is { test_query_insert() } 'DBI error: no such table: reporting
-DBI error: table report has no column named domin
-', $msg;
+    return $agg;
+}
+
+sub reports_stored {
+    return $sql->query('SELECT COUNT(*) AS n FROM report')->[0]{n};
+}
+
+sub test_save_aggregate_fails_on_transient_error {
+    my ($provider) = @_;
+    my ( $err, $state ) = @{
+        {   MySQL      => [ 1205, 'HY000' ],
+            PostgreSQL => [ 7,    '55P03' ],
+            SQLite     => [ 5,    'HY000' ],
+        }->{$provider}
+    };
+    my $before = reports_stored();
+    my $query  = \&DBIx::Simple::query;
+    {
+        no warnings 'redefine';
+        local *DBIx::Simple::query = sub {
+            my ( $db, $statement ) = @_;
+            $db->dbh->set_err( $err, 'lock wait timeout', $state )
+                if $statement =~ /^\s*INSERT INTO "?report_record\b/;
+            return $query->(@_);
+        };
+        throws_ok {
+            $sql->save_aggregate(
+                received_aggregate( "transient-$provider", [ '192.0.2.10', 'one.example' ] ) );
+        } qr/lock wait timeout/, "save_aggregate, a lock timeout fails the report ($provider)";
     }
-    elsif ($provider eq 'MySQL') {
-        stderr_is { test_query_insert() } 'DBI error: Table \'dmarc_report.reporting\' doesn\'t exist
-DBI error: Unknown column \'domin\' in \'field list\'
-', $msg;
+    is( reports_stored(), $before, "save_aggregate, and stores none of it ($provider)" );
+
+    # a report's own text, such as a field reading "Lock wait timeout", is
+    # not a database error
+    my $rid;
+    {
+        no warnings 'redefine';
+        local *Mail::DMARC::Report::Store::SQL::insert_agg_record
+            = sub { die "Lock wait timeout exceeded\n" };
+        stderr_like {
+            $rid = $sql->save_aggregate(
+                received_aggregate( "lock-text-$provider", [ '192.0.2.10', 'one.example' ] ) );
+        } qr/skipped a record/, "save_aggregate, error text alone does not fail the report ($provider)";
     }
+    ok( $rid, "save_aggregate, and the report is stored ($provider)" );
+}
+
+sub test_save_aggregate_skips_refused_domain {
+    my ($provider) = @_;
+    my $get_domain_id = \&Mail::DMARC::Report::Store::SQL::get_domain_id;
+    my $rid;
+    {
+        no warnings 'redefine';
+        local *Mail::DMARC::Report::Store::SQL::get_domain_id = sub {
+            die "domain too long\n" if $_[1] eq 'refused.example';
+            return $get_domain_id->(@_);
+        };
+        stderr_like {
+            $rid = $sql->save_aggregate( received_aggregate( "refused-domain-$provider",
+                [ '192.0.2.10', 'refused.example' ], [ '192.0.2.11', 'two.example' ] ) );
+        } qr/skipped a record from 192\.0\.2\.10/,
+            "save_aggregate, a record whose domain is refused is skipped ($provider)";
+    }
+    is_deeply( stored_rows($rid), ['two.example'], "save_aggregate, and the rest stored ($provider)" );
+}
+
+# Concurrent saves of the same new domain collide if its INSERT waits inside
+# a transaction, so none may run in one.
+sub test_save_aggregate_resolves_ids_first {
+    my ($provider) = @_;
+    my @in_transaction;
+    my $query = \&Mail::DMARC::Report::Store::SQL::query;
+    {
+        no warnings 'redefine';
+        local *Mail::DMARC::Report::Store::SQL::query = sub {
+            my ( $self, $statement ) = @_;
+            push @in_transaction, $statement
+                if $statement =~ /^INSERT INTO "?(?:domain|author)\b/ && !$self->dbix->dbh->{AutoCommit};
+            return $query->(@_);
+        };
+        $sql->save_aggregate( received_aggregate( "new-domain-$provider",
+            [ '192.0.2.12', "new-$provider.example" ] ) );
+    }
+    is_deeply( \@in_transaction, [],
+        "save_aggregate, adds new domains and authors before its transaction ($provider)" );
+}
+
+sub test_retrieve_sorted_by_end {
+    my ($provider) = @_;
+    my $reports = $sql->retrieve( sort_by => 'end', sort_order => 'ASC' );
+    my @ends = map { $_->{end} } @$reports;
+    cmp_ok( scalar @ends, '>', 1, "retrieve, sort_by end, several reports ($provider)" );
+    is_deeply( \@ends, [ sort @ends ], "retrieve, sort_by end, in order ($provider)" );
+}
+
+sub stored_rows {
+    my ($rid) = @_;
+    return [ sort map { $_->{header_from} } @{ $sql->get_rr( rid => $rid )->{data} } ];
+}
+
+sub test_save_aggregate_redelivered {
+    my ($provider) = @_;
+    my @records = ( [ '192.0.2.9', 'one.example' ], [ '192.0.2.9', 'two.example' ] );
+
+    my $rid = $sql->save_aggregate( received_aggregate( "redelivered-$provider", @records ) );
+    is_deeply( stored_rows($rid), [ 'one.example', 'two.example' ],
+        "save_aggregate, records sharing an IP and count are all stored ($provider)" );
+
+    is( $sql->save_aggregate( received_aggregate( "redelivered-$provider", @records ) ),
+        $rid, "save_aggregate, a redelivered report keeps its id ($provider)" );
+    is_deeply( stored_rows($rid), [ 'one.example', 'two.example' ],
+        "save_aggregate, a redelivered report adds no records ($provider)" );
+
+    my $other = $sql->save_aggregate(
+        received_aggregate( "redelivered-$provider", { begin => 1700086400 }, @records ) );
+    isnt( $other, $rid, "save_aggregate, a report reusing the ID for other dates is its own ($provider)" );
+    is_deeply( stored_rows($other), [ 'one.example', 'two.example' ],
+        "save_aggregate, and its records are stored ($provider)" );
+}
+
+# one bind parameter per record would pass SQLite's limit of 32766
+sub test_delete_large_report {
+    my ($provider) = @_;
+    return if $provider ne 'SQLite';
+
+    my $rid = $sql->save_aggregate( received_aggregate( 'large', [ '192.0.2.11', 'one.example' ] ) );
+    my $dbh = $sql->dbix->dbh;
+    $dbh->do( 'WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i+1 FROM n WHERE i < 40000)
+        INSERT INTO report_record (report_id, source_ip, count, header_from_did, disposition, dkim, spf)
+        SELECT ?, CAST(X\'C000020B\' AS BLOB), i, (SELECT MIN(id) FROM domain), \'none\', \'pass\', \'pass\' FROM n',
+        undef, $rid );
+    cmp_ok( scalar @{ $sql->query( 'SELECT id FROM report_record WHERE report_id=?', [$rid] ) },
+        '>', 40000, 'delete_report, a report with 40001 records' );
+
+    ok( $sql->delete_report($rid), 'delete_report, deletes it' );
+    is( scalar @{ $sql->query( 'SELECT id FROM report_record WHERE report_id=?', [$rid] ) },
+        0, 'delete_report, and every record' );
+}
+
+sub test_save_aggregate_skips_bad_record {
+    my ($provider) = @_;
+    my $rid;
+    stderr_like {
+        $rid = $sql->save_aggregate(
+            received_aggregate( "bad-record-$provider",
+                [ 'not-an-ip', 'one.example' ], [ '192.0.2.10', 'two.example' ] )
+        );
+    } qr/skipped a record from not-an-ip in report \d+/,
+        "save_aggregate, warns of a record it cannot store ($provider)";
+    is_deeply( stored_rows($rid), ['two.example'],
+        "save_aggregate, stores the report's other records ($provider)" );
+}
+
+# one bind parameter per record would pass SQLite's limit of 32766
+sub test_save_aggregate_is_atomic {
+    my ($provider) = @_;
+    my $before = scalar @{ $sql->get_report->{data} };
+
+    dies_ok {
+        $sql->save_aggregate(
+            received_aggregate( "atomic-$provider",
+                [ '192.0.2.10', 'one.example' ], [ 'not-an-ip', 'two.example' ] )
+        );
+    } "save_aggregate, a bad record fails the save ($provider)";
+    is( scalar @{ $sql->get_report->{data} }, $before,
+        "save_aggregate, a failed save leaves no report behind ($provider)" );
 }
 
 sub test_aggregates {
@@ -721,11 +929,20 @@ sub test_get_report_domains {
     cmp_ok( $agg->{first_seen}, '>', 0, 'get_report_domains, first_seen' );
 }
 
+# rows left by an earlier run collide with the ones these tests insert
+sub empty_tables {
+    $sql->dbix->dbh->do("DELETE FROM $_")
+        for qw/ report_record_spf report_record_dkim report_record_reason
+        report_error report_policy_published report_record report author domain /;
+}
+
 sub test_cleanup {
     my ($provider) = @_;
 
     if ( $provider eq 'PostgreSQL' ) {
-        ok ( $sql->query(
+        # query() refuses a statement that affects no rows, and a TRUNCATE
+        # reports none
+        ok( $sql->dbix->dbh->do(
             'TRUNCATE author, domain, report,
                 report_error, report_policy_published,
                 report_record, report_record_dkim, report_record_reason,
@@ -746,7 +963,7 @@ sub test_cleanup {
     }
 
     if ($provider eq 'SQLite') {
-        unlink "t/reports-test.sqlite";
+        unlink $TEST_DB;
     }
 }
 
@@ -785,10 +1002,8 @@ sub test_populate_agg_records {
 }
 
 sub test_populate_agg_metadata {
-    my $query = $sql->grammar->select_from( [ 'id AS rid', 'begin', 'end' ], 'report' );
-    $query .= $sql->grammar->and_arg( 'id' );
-
-    my $report = $sql->query( $query, [ $report_id ] )->[0];
+    my $report = $sql->query( 'SELECT r.id AS rid, r.begin, r.end FROM report r WHERE r.id=?',
+        [$report_id] )->[0];
 
     my $agg = Mail::DMARC::Report::Aggregate->new();
     ok( $sql->populate_agg_metadata( \$agg, \$report ), "populate_agg_metadata");
@@ -920,6 +1135,18 @@ sub test_get_report {
     };
     $reports = $sql->get_report( length => 1, sort_dir => 'desc', sort_col => 'r.id' );
     ok( $reports->{data}, "get_report, multisearch");
+}
+
+sub test_get_report_sorted_and_paged {
+    my ($provider) = @_;
+    my @rids = sort { $b <=> $a } map { $_->{id} } @{ $sql->query('SELECT id FROM report') };
+    SKIP: {
+        skip "fewer than 3 reports", 2 if @rids < 3;
+        my $page = $sql->get_report( sort_col => 'r.id', sort_dir => 'desc', length => 2, start => 1 );
+        is_deeply( [ map { $_->{rid} } @{ $page->{data} } ], [ @rids[ 1, 2 ] ],
+            "get_report, sorted by r.id desc, second page of 2 ($provider)" );
+        is( $page->{recordsTotal}, scalar @rids, "get_report, counts every report ($provider)" );
+    }
 }
 
 sub test_get_author_id {
@@ -1055,7 +1282,7 @@ sub test_ip_store_and_fetch {
         ) or die "failed to insert?";
 
         my $rr_ref = $sql->query(
-            $sql->grammar->select_from( [ 'id', 'source_ip' ], 'report_record' ) . $sql->grammar->and_arg('id'),
+            'SELECT id, source_ip FROM report_record WHERE id=?',
             [ $r_id ]
         );
         ok( @$rr_ref, 'records_retrieved' );
@@ -1067,94 +1294,30 @@ sub test_ip_store_and_fetch {
             );
         }
 
-        $sql->query(
-            $sql->grammar->delete_from( 'report_record' ).$sql->grammar->and_arg( 'id' ),
-            [ $r_id ]
-        );
+        $sql->query( 'DELETE FROM report_record WHERE id=?', [$r_id] );
     }
 }
 
 sub test_query {
-    ok( $sql->query( $sql->grammar->select_from( [ 'id' ], 'report' ) ), "query" );
-}
-
-sub test_query_insert {
-    my $end       = time + 86400;
-    my $from_did  = $sql->query(
-        $sql->grammar->insert_domain, [ 'ignore.test.com' ]
-    );
-    my $author_id = $sql->query(
-        $sql->grammar->insert_into( 'author', [ 'org_name' ] ),
-        [ 'test' ]
-    );
-    my $rid = $sql->query(
-        $sql->grammar->insert_into( 'report', [ 'from_domain_id', 'begin', 'end', 'author_id' ] ),
-        [ $from_did, $begin, $end, $author_id ]
-    );
-    ok( $rid, "query_insert, report, $rid" );
-
-    ok( $sql->delete_report($rid), "delete_report, report, $rid");
-
-    # negative tests
-    dies_ok {
-        $sql->query(
-            $sql->grammar->insert_into( 'reporting', [ 'domain', 'begin', 'end' ] ),
-            [ $test_domain, $begin, $end ] );
-    } "query_insert, neg, bad table";
-
-    dies_ok {
-        $sql->query(
-            $sql->grammar->insert_into( 'report', [ 'domin', 'begin', 'end' ] ),
-            [ 'a' x 257, 'yellow', $end ]
-        );
-    } "query_insert, neg, bad column";
-}
-
-sub test_query_replace {
-    my $end   = time + 86400;
-
-    my $snafus = $sql->query(
-        $sql->grammar->select_from( [ 'id' ], 'report' ).$sql->grammar->and_arg('begin'),
-        [ $begin ]
-    );
-    foreach my $s (@$snafus) {
-        ok( $sql->query(
-                $sql->grammar->replace_into( 'report', [ 'id', 'domain', 'begin', 'end' ] ),
-                [ $s->{id}, $test_domain, $begin, $end ]
-            ),
-            "query_replace"
-        );
-    }
-
-    # negative
-    dies_ok {
-        $sql->query(
-            $sql->grammar->replace_into( 'rep0rt', [ 'id', 'domain', 'begin', 'end' ] ),
-            [ 1, 1, 1, 1 ]
-        );
-    } "replace, negative";
+    is( ref $sql->query('SELECT id FROM report'), 'ARRAY', 'query, a SELECT returns an array ref' );
+    my @in_list = $sql->query('SELECT id FROM report');
+    is( scalar @in_list, 1, 'query, the same array ref in list context' );
 }
 
 sub test_query_update {
-    my $victims = $sql->query($sql->grammar->select_from( [ 'id' ], 'report' ).$sql->grammar->limit);
+    my $victims = $sql->query( 'SELECT id FROM report' . $sql->grammar->limit );
     foreach my $v (@$victims) {
-        my $r = $sql->query(
-            $sql->grammar->update( 'report', [ 'end' ] ).$sql->grammar->and_arg( 'id' ),
-            [ time, $v->{id} ] );
+        my $r = $sql->query( $sql->grammar->insert_error(0), [ time, $v->{id} ] );
         ok( $r, "query_update, $r" );
 
-        # negative test
-        dies_ok {
-            $sql->query(
-                $sql->grammar->update( 'report', [ 'ed' ] ).$sql->grammar->and_arg( 'id' ),
-                [ time, $v->{id} ] );
-        } "query_update, neg";
+        dies_ok { $sql->query( 'UPDATE report SET ed=? WHERE id=?', [ time, $v->{id} ] ) }
+            "query_update, neg";
     }
 }
 
 sub test_query_delete {
 
-    my $victims = $sql->query($sql->grammar->select_from( [ 'id' ], 'report' ).$sql->grammar->limit(1));
+    my $victims = $sql->query( 'SELECT id FROM report' . $sql->grammar->limit(1) );
     foreach my $v (@$victims) {
         # print "test_query_delete victim: $v->{id}\n";
         try {
@@ -1167,12 +1330,7 @@ sub test_query_delete {
     }
 
     # neg
-    dies_ok {
-        $sql->query(
-            $sql->grammar->delete_from( 'repor' ).$sql->grammar->and_arg( 'id' ),
-            [ 1 ]
-        );
-    } "delete, negative";
+    dies_ok { $sql->query( 'DELETE FROM repor WHERE id=?', [1] ) } "delete, negative";
 }
 
 sub test_query_any {

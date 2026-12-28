@@ -1,5 +1,12 @@
 Revision history for Perl extension Text-ANSI-Image
 
+0.08 2026-12-28T02:49:33Z
+
+    - SVG files are shown (type svg), drawn by rsvg-convert of librsvg at
+      the width they take on the screen, so that a small one is not
+      blurred.  Without the command they are not shown.  A file which is
+      not drawn in ten seconds is given up
+
 0.07 2026-12-14T04:23:15Z
 
     - The kitty method takes inline (file, data or rows) to put each

@@ -5,7 +5,7 @@ use warnings;
 
 use Carp ();
 
-our $VERSION = '2.5.1';
+our $VERSION = '2.6.0';
 
 our @FLAGS = qw(
     is_vpn is_tor is_relay is_resproxy is_dcproxy is_mobproxy is_ispproxy is_pubproxy is_hosting is_cdn
@@ -178,6 +178,9 @@ answer C<tor> and C<relay>; a paid plan answers them all. C<bot> names whose
 bot uses the address (C<provider>, C<provider_name>), its bots as their user
 agents name them (C<agents>), what they do (C<categories>) and whether the
 operator vouches for the address (C<verified>, C<identity>, C<verified_by>).
+C<resproxy> and C<mobproxy> say in C<match> how the address matched: C<address>,
+this address itself, or C<block>, another address in its IPv6 /64, and a value
+the API adds later as served. C<dcproxy> never carries it.
 C<ispproxy> names the proxy network where one is known (C<provider>,
 C<provider_name>), the likely one below C<high> confidence, the first and last
 day it was listed (C<first_seen>, C<last_seen>) and how sure we are

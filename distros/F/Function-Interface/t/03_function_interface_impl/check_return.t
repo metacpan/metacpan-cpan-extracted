@@ -34,7 +34,7 @@ subtest 'two return' => sub {
 sub check_return {
     my ($code, $types) = @_;
 
-    my $rinfo = Function::Return::info($code);
+    my $rinfo = Function::Interface::Impl::info_return($code);
     my $iinfo = iinfo($types);
 
     Function::Interface::Impl::check_return($rinfo, $iinfo);

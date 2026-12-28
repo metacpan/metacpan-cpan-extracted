@@ -3,11 +3,11 @@ abstract: 'declare typed interface package'
 author:
   - 'kfly8 <kfly@cpan.org>'
 build_requires:
-  Test2::V0: '0'
+  Test2::V0: '0.000135'
 configure_requires:
   Module::Build::Tiny: '0.035'
 dynamic_config: 0
-generated_by: 'Minilla/v3.1.4, CPAN::Meta::Converter version 2.150010'
+generated_by: 'Minilla/v3.3.2, CPAN::Meta::Converter version 2.150010'
 license: perl
 meta-spec:
   url: http://module-build.sourceforge.net/META-spec-v1.4.html
@@ -26,43 +26,45 @@ no_index:
 provides:
   Function::Interface:
     file: lib/Function/Interface.pm
-    version: '0.06'
+    version: v0.61.0
   Function::Interface::Impl:
     file: lib/Function/Interface/Impl.pm
-    version: '0.06'
+    version: v0.61.0
   Function::Interface::Info:
     file: lib/Function/Interface/Info.pm
-    version: '0.06'
+    version: v0.61.0
   Function::Interface::Info::Function:
     file: lib/Function/Interface/Info/Function.pm
-    version: '0.06'
+    version: v0.61.0
   Function::Interface::Info::Function::Param:
     file: lib/Function/Interface/Info/Function/Param.pm
-    version: '0.06'
+    version: v0.61.0
   Function::Interface::Info::Function::ReturnParam:
     file: lib/Function/Interface/Info/Function/ReturnParam.pm
-    version: '0.06'
+    version: v0.61.0
   Function::Interface::Types:
     file: lib/Function/Interface/Types.pm
-    version: '0.06'
+    version: v0.61.0
 requires:
+  B::Hooks::EndOfScope: '0'
   Carp: '0'
   Class::Load: '0'
   Function::Parameters: '2.000003'
-  Function::Return: '0.07'
+  Function::Return: v0.151.0
   Import::Into: '0'
   Keyword::Simple: '0.04'
   PPR: '0'
+  Sub::Meta: v0.151.0
   Type::Tiny: '1.000000'
-  perl: '5.014004'
+  perl: v5.24.0
 resources:
   bugtracker: https://github.com/kfly8/p5-Function-Interface/issues
   homepage: https://github.com/kfly8/p5-Function-Interface
-  repository: git://github.com/kfly8/p5-Function-Interface.git
-version: '0.06'
+  repository: https://github.com/kfly8/p5-Function-Interface.git
+version: v0.61.0
 x_authority: cpan:KFLY
 x_contributors:
-  - 'Kenta Kobayashi <kentafly88@gmail.com>'
   - 'Mohammad S Anwar <mohammad.anwar@yahoo.com>'
-x_serialization_backend: 'CPAN::Meta::YAML version 0.018'
+  - 'kobaken <kentafly88@gmail.com>'
+x_serialization_backend: 'CPAN::Meta::YAML version 0.020'
 x_static_install: 1

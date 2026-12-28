@@ -44,4 +44,16 @@ $t->get_ok('/default')
   ->content_like(qr/&quot;encryptHistory&quot;:1/)
   ->content_like(qr/&quot;clearHistory&quot;:0/);
 
+# Test clearing the history by default
+{
+    my $app = Mojolicious->new;
+    $app->plugin('Inertia' => { version => '1.0.0', layout => '<%= $data_page %>', clear_history => 1 });
+    $app->routes->get('/')->to(cb => sub { shift->inertia('Page', {}) });
+
+    Test::Mojo->new($app)->get_ok('/' => {'X-Inertia' => 'true'})
+      ->status_is(200)
+      ->json_is('/encryptHistory' => 0)
+      ->json_is('/clearHistory' => 1);
+}
+
 done_testing();

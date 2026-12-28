@@ -1,5 +1,7 @@
 Revision history for Perl extension App-PPE
 
+v0.41.1 2026-12-28T02:34:24Z
+
 v0.41.0 2026-12-25T14:54:09Z
     - Do not add an empty line after a line which is not an error.
     - Correct the example of --help.

@@ -1,4 +1,4 @@
-"Pod::Literate" Version 0.0.7
+"Pod::Literate" Version 0.0.9
 
 Abstract:
 ---------
@@ -6,7 +6,8 @@ This package provides a POD format mechanism that supports naming and referencin
 
 What's new in recent versions:
 ------------------------------
-* Import support
+* Import and Include support
+* tangle and weave commandline options
 * Indexing
 
 Copyright & License:

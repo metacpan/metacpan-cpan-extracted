@@ -24,20 +24,20 @@ my %WriteMakefileArgs = (
   "MIN_PERL_VERSION" => "5.014000",
   "NAME" => "Atomic::Pipe::XS",
   "PREREQ_PM" => {
-    "Atomic::Pipe" => "0.034",
+    "Atomic::Pipe" => "0.036",
     "XSLoader" => 0
   },
   "TEST_REQUIRES" => {
     "Test2::V0" => "0.000127"
   },
-  "VERSION" => "0.002",
+  "VERSION" => "0.004",
   "test" => {
     "TESTS" => "t/*.t t/shared/*.t"
   }
 );
 
 my %FallbackPrereqs = (
-  "Atomic::Pipe" => "0.034",
+  "Atomic::Pipe" => "0.036",
   "Test2::V0" => "0.000127",
   "XSLoader" => 0
 );

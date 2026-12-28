@@ -11,7 +11,7 @@ use POSIX ();
 use Scalar::Util qw(blessed);
 use Time::HiRes ();
 
-our $VERSION = '5.26.7';
+our $VERSION = '5.26.8';
 my  $CREATED = '2026-12-12';
 
 use constant {
@@ -60,6 +60,10 @@ sub os_sync_handle {
     return 0 unless $fh;
     defined( $fh->flush() ) or return 0;
     my $ok = eval { IO::Handle::sync($fh) };
+    if ( !defined $ok && IS_WIN32 ) {
+        return 1 if $! == EINVAL || ( defined(&Errno::ENOTSUP) && $! == Errno::ENOTSUP() ) || $@ =~ /not implemented|unimplemented/i;
+        return 1;
+    }
     return defined($ok) ? 1 : 0;
 }
 
@@ -289,11 +293,13 @@ sub os_is_pid_alive {
     return 0 unless defined $pid && $pid =~ /\A[1-9][0-9]*\z/;
 
     if (IS_WIN32) {
-        return 1 if kill( 0, $pid ) || $! == EPERM;
         my $output = `tasklist /FI "PID eq $pid" /FO CSV /NH 2>NUL`;
-        return _parse_tasklist_csv( $output, $pid );
+        return _parse_tasklist_csv( $output, $pid ) if $? == 0;
+        local $! = 0;
+        return ( kill( 0, $pid ) || $! == EPERM ) ? 1 : 0;
     }
 
+    local $! = 0;
     return ( kill( 0, $pid ) || $! == EPERM ) ? 1 : 0;
 }
 

@@ -1,5 +1,8 @@
 Revision history for App-fperlcritic
 
+0.003 2026-12-27 TEODESIAN
+    - The collectors of Perl::Critic::Distribution 0.008 and later run in child processes at the same time, and the worker reads the cache of the distribution once in its parent
+
 0.002 2026-12-27 TEODESIAN
     - The tests no longer parse the whole perl library when Perl::Critic::Distribution has no cache, as for an install by root
 

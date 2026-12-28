@@ -132,10 +132,10 @@ sub getReads {
     $r2 = $self->{R2}->getRead();
   }
 
-  if (! defined $r1->{name} and !defined $r2->{name}) {
+  if (!defined $r1 && !defined $r2) {
     return;
-  } elsif (! defined $r1->{name} or !defined $r2->{name}) {
-    my $r = $r1->{name} // $r2->{name};
+  } elsif (!defined $r1 || !defined $r2) {
+    my $r = defined $r1 ? ($r1->{name} // 'unknown') : ($r2->{name} // 'unknown');
     $self->{error} = "Premature termination, missing read mate for \"$r\"";
     return;
   }
@@ -184,7 +184,7 @@ sub getReads {
 sub _rc {
   my $sequence = shift @_;
   $sequence = reverse($sequence);
-  $sequence =~tr/ACGTacgt/TGCAtgca/;
+  $sequence =~tr/ACGTRYSWKMBDHVacgtryswkmbdhv/TGCAYRSWMKVHDBtgcayrswmkvhdb/;
   return $sequence;
 }
 1;
@@ -201,7 +201,7 @@ FASTX::ReaderPaired - Warning, Experimental Paired-End FASTQ files reader, based
 
 =head1 VERSION
 
-version 1.13.0
+version 1.15.0
 
 =head1 SYNOPSIS
 
@@ -216,14 +216,6 @@ version 1.13.0
     print $seq->{name}, "\t", $seq->{seq1}, "\t", $seq->{qual1}, "\n";
     print $seq->{name}, "\t", $seq->{seq2}, "\t", $seq->{qual2}, "\n";
   }
-
-=head1 NAME
-
-FASTX::ReaderPaired - Warning, Experimental Paired-End FASTQ files reader, based on FASTX::Reader.
-
-=head1 VERSION
-
-version 1.11.0
 
 =head1 METHODS
 
@@ -252,7 +244,9 @@ If a '_R2' file is not found, the module will try parsing as B<interleaved>. Thi
 
 =head2 getReads()
 
-Will return the next sequences in the FASTA / FASTQ file.
+Will return the next pair of sequences as a hashref, or C<undef> at end-of-file.
+If one mate is missing (premature EOF), returns C<undef> and sets C<< $reader->{error} >>
+with a description including the orphaned read name.
 The returned object has these attributes:
 
 =over 4

@@ -4,7 +4,7 @@ use 5.016;
 use warnings;
 use Carp qw(croak cluck);
 
-our $VERSION = '5.26.7';
+our $VERSION = '5.26.8';
 my $CREATED  = '2018-02-23';
 
 # TODO
@@ -459,6 +459,8 @@ sub array_sort {
 
 __END__
 
+=encoding utf-8
+
 =head1 NAME
 
 AmberDB::Array - Array, matrix manipulation, and set operations utility
@@ -633,11 +635,11 @@ Context-aware: Returns a list in list context or an array reference in scalar co
 
 =head1 AUTHOR
 
-Maruf Cetin <marufcetin@gmail.com>
+Maruf Çetin <marufcetin@gmail.com>
 
 =head1 LICENSE AND COPYRIGHT
 
-Copyright (C) 2018-2026 Maruf Cetin.
+Copyright (C) 2018-2026 Maruf Çetin.
 
 This library is free software; you can redistribute it and/or modify it under the terms of the Artistic License 2.0.
 

@@ -41,6 +41,44 @@ subtest register_awaitable => sub {
 
     $d = fc->check(fc->property(fc->nat, sub ($n) { TinyPromise->resolved($n < 5) }));
     is $d->{counterexample}, [5], 'registered';
+
+    my sub register ($class, $result) {
+        fc->register_awaitable(
+            $class,
+            then  => sub { },
+            defer => sub { },
+            wait  => sub ($value) { $result }
+        );
+    }
+
+    my sub result_of ($class) {
+        return Test2::Tools::FastCheck::Awaitable::wait_for(bless [], $class);
+    }
+
+    register('My::Awaitable', 'first');
+    register('My::Other', 'other');
+    register('My::Awaitable', 'second');
+    is result_of('My::Awaitable'), 'second', 'registered again';
+    is result_of('My::Other'), 'other', 'the other classes are kept';
+};
+
+subtest 'class of the awaitables without any clue' => sub {
+    my sub kind_with (@files) {
+        local @INC{@files} = @files;
+        return Test2::Tools::FastCheck::Awaitable::default_kind();
+    }
+
+    my @loaded =
+            grep { $INC{$_} } qw(Future.pm Mojo/Promise.pm Promise/XS.pm Promises.pm AnyEvent.pm);
+
+    is \@loaded, [], 'none of them is loaded by this test';
+
+    is kind_with(), undef, 'nothing is loaded';
+    is kind_with('Promises.pm'), 'Promises::Promise', 'the only one';
+    is kind_with('Promises.pm', 'AnyEvent.pm'), 'Promises::Promise', 'AnyEvent as its event loop';
+    is kind_with('AnyEvent.pm'), 'AnyEvent::CondVar', 'AnyEvent alone';
+    is kind_with('Promises.pm', 'Future.pm'), undef, 'no way to choose';
+    is kind_with('Promises.pm', 'Future.pm', 'AnyEvent.pm'), undef, 'AnyEvent does not help';
 };
 
 subtest schedule => sub {

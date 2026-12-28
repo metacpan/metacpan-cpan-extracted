@@ -8,7 +8,7 @@ use Mojo::URL;
 
 use InternetData::Error;
 
-our $VERSION = '2.5.1';
+our $VERSION = '2.6.0';
 
 # The formats a database is published in. Anything else is refused before it
 # reaches the API, whose 400 would cost a round trip and name nothing to act on.

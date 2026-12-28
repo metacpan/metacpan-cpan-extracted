@@ -1,4 +1,4 @@
-package Email::Sender::Success::Partial 2.603;
+package Email::Sender::Success::Partial 2.604;
 # ABSTRACT: a report of partial success when delivering
 
 use Moo;
@@ -37,7 +37,7 @@ Email::Sender::Success::Partial - a report of partial success when delivering
 
 =head1 VERSION
 
-version 2.603
+version 2.604
 
 =head1 DESCRIPTION
 

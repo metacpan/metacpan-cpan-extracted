@@ -13,7 +13,7 @@ our @ISA = qw(DynaLoader);
 # SQL_DRIVER_VER is formatted as dd.dd.dddd
 # for version 5.x please switch to 5.00(_00) version numbering
 # keep $VERSION in Bundle/DBD/mysql.pm in sync
-our $VERSION = '5.014';
+our $VERSION = '5.015';
 
 bootstrap DBD::mysql $VERSION;
 
@@ -61,7 +61,12 @@ sub _OdbcParse($$$) {
 	return;
     }
     while (length($dsn)) {
-	if ($dsn =~ /([^:;]*\[.*]|[^:;]*)[:;](.*)/) {
+	if ($dsn =~ /^([^:;=]*=[A-Za-z]:[\\\/][^:;]*)(?:[:;](.*))?$/) {
+	    # The first colon is part of a Windows path, for example:
+	    # mysql_ssl_ca_file=C:\certs\ca.pem
+	    $val = $1;
+	    $dsn = defined($2) ? $2 : '';
+	} elsif ($dsn =~ /([^:;]*\[.*]|[^:;]*)[:;](.*)/) {
 	    $val = $1;
 	    $dsn = $2;
 	    $val =~ s/\[|]//g; # Remove [] if present, the rest of the code prefers plain IPv6 addresses
@@ -480,6 +485,17 @@ sub column_info {
 	    # SQL_BINARY & SQL_VARBINARY are tempting here but don't match the
 	    # semantics for mysql (not hex). SQL_CHAR &  SQL_VARCHAR are correct here.
 	    $info->{DATA_TYPE} = ($basetype eq 'binary') ? SQL_CHAR() : SQL_VARCHAR();
+    }
+    elsif ($basetype =~ /^(geometry|(multi)?(point|linestring|polygon)|geom(etry)?collection)$/)
+    {
+      # Spatial types, these are stored and returned like a longblob.
+      # This must be before the integer types as 'point' matches /int/.
+      $info->{COLUMN_SIZE} = 4294967295;
+    }
+    elsif ($basetype eq 'vector')
+    {
+      # The parameter is the number of dimensions, each is a 4 byte float
+      $info->{COLUMN_SIZE} = $type_params[0] * 4 if $type_params[0];
     }
     elsif ($basetype =~ /^(enum|set)/)
     {
@@ -1138,6 +1154,9 @@ See L<DBD::mysql::INSTALL> for more details.
 
 The path to a file in PEM format that contains a list of trusted SSL
 certificate authorities.
+
+On Windows both C<C:/certs/ca.pem> and C<C:\certs\ca.pem> can be used. Note that
+a backslash has to be escaped in a double quoted Perl string.
 
 When set MySQL server certificate is checked that it is signed by some
 CA certificate in the list.  Common Name value is not verified unless

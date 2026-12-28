@@ -5,7 +5,7 @@ use warnings;
 
 use Carp ();
 
-our $VERSION = "v0.201.0";
+our $VERSION = "v0.201.1";
 
 require XSLoader;
 XSLoader::load( __PACKAGE__, $VERSION );

@@ -43,11 +43,11 @@ for my $nofork (0, 1) {
     like($r->{error}, qr/missing\.png: not found/, "$mode: a file not shown is told");
 
     $r = Command::Run->new(
-	command => [ \&App::ansipic::ansipic, @kitty, '-t', 'svg', $a ],
+	command => [ \&App::ansipic::ansipic, @kitty, '-t', 'webp', $a ],
 	stderr  => 'capture',
 	nofork  => $nofork,
     )->run;
-    like($r->{error}, qr/unknown type: svg/, "$mode: an error is told");
+    like($r->{error}, qr/unknown type: webp/, "$mode: an error is told");
 
     $r = Command::Run->new(command => [ \&App::ansipic::ansipic, '--version' ], nofork => $nofork)->run;
     like($r->{data}, qr/^ansipic \d/, "$mode: --version returns");
@@ -59,7 +59,7 @@ for my $nofork (0, 1) {
     open STDERR, '>', File::Spec->devnull or die;
     my @status = (
 	App::ansipic::ansipic(@kitty, "$dir/missing.png"),
-	App::ansipic::ansipic(@kitty, '-t', 'svg', $a),
+	App::ansipic::ansipic(@kitty, '-t', 'webp', $a),
 	App::ansipic::ansipic(@kitty),
     );
     open STDERR, '>&', $save or die;

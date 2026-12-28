@@ -26,13 +26,13 @@ no_index:
 provides:
   CDD:
     file: lib/CDD.pm
-    version: v0.41.0
+    version: v0.41.1
   Contextual::Diag:
     file: lib/Contextual/Diag.pm
-    version: v0.41.0
+    version: v0.41.1
   Contextual::Diag::Value:
     file: lib/Contextual/Diag/Value.pm
-    version: v0.41.0
+    version: v0.41.1
 requires:
   Carp: '0'
   Exporter: '0'
@@ -41,9 +41,10 @@ resources:
   bugtracker: https://github.com/kfly8/p5-Contextual-Diag/issues
   homepage: https://github.com/kfly8/p5-Contextual-Diag
   repository: https://github.com/kfly8/p5-Contextual-Diag.git
-version: v0.41.0
+version: v0.41.1
 x_authority: cpan:KFLY
 x_contributors:
+  - 'github-actions[bot] <41898282+github-actions[bot]@users.noreply.github.com>'
   - 'kobaken <kentafly88@gmail.com>'
 x_serialization_backend: 'CPAN::Meta::YAML version 0.020'
 x_static_install: 1

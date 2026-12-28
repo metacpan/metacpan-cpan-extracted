@@ -1,4 +1,4 @@
-package App::fperlcritic::Index 0.002;
+package App::fperlcritic::Index 0.003;
 
 # ABSTRACT: A flat index of a PPI document, and the find that reads it
 
@@ -49,6 +49,13 @@ sub install {
         );
     }
     return 1;
+}
+
+# Whether install was called in this process.
+# @returns Bool  true when find and find_first read the index
+# @example App::fperlcritic::Index->of($ppi) if App::fperlcritic::Index->installed;
+sub installed {
+    return !!$installed;
 }
 
 # Throw away the index of the document of each element given.
@@ -249,7 +256,7 @@ App::fperlcritic::Index - A flat index of a PPI document, and the find that read
 
 =head1 VERSION
 
-version 0.002
+version 0.003
 
 =head1 SYNOPSIS
 
@@ -352,6 +359,14 @@ Make find and find_first of PPI::Node read the index of the document, and make e
 Returns Bool, true.
 
     App::fperlcritic::Index->install;
+
+=head2 installed
+
+Whether install was called in this process.
+
+Returns Bool, true when find and find_first read the index.
+
+    App::fperlcritic::Index->of($ppi) if App::fperlcritic::Index->installed;
 
 =head2 of(node)
 

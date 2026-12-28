@@ -32,13 +32,12 @@ make install
 ### Requirements
 
 - Perl 5.14 or later
-- UnZip 6.00 or compatible
 - The following Perl modules:
   - Carp
   - Cwd
   - Term::ANSIColor
   - YAML::PP (v0.39.0+)
-  - Capture::Tiny
+  - IO::Uncompress::Unzip (core)
   - File::Basename
 
 ## Usage
@@ -66,10 +65,9 @@ my $version = $artifact->get('version');
 ### Advanced Usage
 
 ```perl
-# Initialize with custom unzip path and debug mode
+# Initialize with debug mode
 my $artifact = Qiime2::Artifact->new({
     filename => 'data/taxonomy.qzv',
-    unzip    => '/usr/bin/unzip',  # Specify custom unzip path
     debug    => 1,                 # Enable debug output
     verbose  => 1                  # Enable verbose mode
 });
@@ -88,7 +86,6 @@ my $parent_count = $artifact->get('parents_number');  # Number of parent artifac
 - **new(hash_ref)**: Creates a new Qiime2::Artifact object
   - Parameters (in hash reference):
     - `filename`: Path to the artifact file (required)
-    - `unzip`: Path to unzip program (optional)
     - `debug`: Enable debug mode (optional)
     - `verbose`: Enable verbose mode (optional)
 
@@ -110,7 +107,6 @@ my $parent_count = $artifact->get('parents_number');  # Number of parent artifac
 
 The module uses Carp for error handling and will die with detailed error messages if:
 - The artifact file is not found
-- The unzip program is not available
 - The artifact format is invalid
 - Requested attributes don't exist
 

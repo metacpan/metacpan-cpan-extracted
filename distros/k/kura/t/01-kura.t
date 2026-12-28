@@ -31,6 +31,14 @@ subtest 'Test `kura` features' => sub {
         eval 'use MyFoo qw(_PrivateFoo)';
         like $@, qr/^"_PrivateFoo" is not exported by the MyFoo module/;
     };
+
+    subtest 'A package which uses `kura` needs no file of its own' => sub {
+        package Inline::Package {
+            use kura Inline => MyConstraint->new;
+        }
+
+        ok lives { require Inline::Package }, 'it counts as loaded' or note $@;
+    };
 };
 
 subtest 'Test `kura` exceptions' => sub {

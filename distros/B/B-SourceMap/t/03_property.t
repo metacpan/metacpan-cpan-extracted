@@ -18,7 +18,20 @@ $SIG{__WARN__} = sub { };
 my $space    = fc->constant_from(' ', "\n", "\t", " # && || ( if\n", '  ');
 my $operator = fc->constant_from(qw(&& || // == != < > <= >= <=> eq ne lt gt le ge cmp + - * / % ** . x & | ^ << >> and or xor ?));
 my $variable = fc->constant_from(
-    '$_[0]', '$x', 'wantarray', '!$x', 'defined($x)', '"a$x"', '$h{and}', '${$x}{or}', 'f($x, $y)', '-$x', '[$x, $y]', 'sub { $x }', '&f', '$x =~ /&&/',
+    '$_[0]',
+    '$x',
+    'wantarray',
+    '!$x',
+    'defined($x)',
+    '"a$x"',
+    '$h{and}',
+    '${$x}{or}',
+    'f($x, $y)',
+    '-$x',
+    '[$x, $y]',
+    'sub { $x }',
+    '&f',
+    '$x =~ /&&/',
 );
 my $constant = fc->constant_from(1, 0, q{'||'}, "'a\n&&\nb'", 'ONE');
 
@@ -34,7 +47,10 @@ sub operation ($operand) {
 
 # Adds the source to the text, and returns the places of the operators from the outside to the inside
 sub write_source ($text, $node) {
-    if (!ref $node) { $$text .= $node; return $node =~ /^"/ ? 'concat: in a quote' : () }
+    if (!ref $node) {
+        $$text .= $node;
+        return $node =~ /^"/ ? 'concat: in a quote' : ()
+    }
     my ($operator, $left, $right, $other, $before, $after) = @$node;
 
     $$text .= '(';
@@ -43,7 +59,10 @@ sub write_source ($text, $node) {
     my $place = place($text, $operator);
     $$text .= $operator . $after;
     my @right = write_source($text, $right);
-    if ($operator eq '?') { $$text .= $before . ':' . $after; push @right, write_source($text, $other) }
+    if ($operator eq '?') {
+        $$text .= $before . ':' . $after;
+        push @right, write_source($text, $other)
+    }
     $$text .= ')';
     return ($place, @left, @right);
 }
@@ -52,22 +71,22 @@ sub place ($text, $token) { return sprintf '%s %d:%d', $token, 1 + ($$text =~ tr
 
 my $START = 'use constant ONE => 1; my ($x, $y, %h); sub f; sub { ';
 
-property 'every operator is found where it was written' => [operation($variable)], sub ($node) {
+property 'every operator is found where it was written' => [ operation($variable) ], sub ($node) {
     my $text   = $START;
     my @places = write_source(\$text, $node);
     is places_of("$text }"), \@places, $text;
 };
 
-property 'so is the keyword of a condition' => [operation($variable), fc->constant_from(qw(if unless while until)), fc->boolean, $space], sub ($node, $keyword, $is_block, $space) {
+property 'so is the keyword of a condition' => [ operation($variable), fc->constant_from(qw(if unless while until)), fc->boolean, $space ], sub ($node, $keyword, $is_block, $space) {
     my $text  = $START . ($is_block ? '' : "f(1)$space");
     my $place = place(\$text, $keyword);
     $text .= "$keyword$space(";
     my @places = write_source(\$text, $node);
     $text .= $is_block ? ')' . $space . '{ f(2) }' : ')';
-    is places_of("$text }"), [$place, @places], $text;
+    is places_of("$text }"), [ $place, @places ], $text;
 };
 
-property 'constants make operators disappear, but never misplace one' => [operation(fc->oneof($variable, $constant))], sub ($node) {
+property 'constants make operators disappear, but never misplace one' => [ operation(fc->oneof($variable, $constant)) ], sub ($node) {
     my $text   = $START;
     my @places = write_source(\$text, $node);
     for my $found (places_of("$text }")->@*) {

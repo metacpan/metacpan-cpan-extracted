@@ -1,0 +1,125 @@
+---
+# Recipient enumeration... one source rejected against MANY DIFFERENT unknown
+# recipients. The directory harvest attack: work a name list against the MX and
+# keep whichever addresses do not bounce, then sell the list. Per-hit counting
+# cannot see it, since one determined sender retrying a single bad address and
+# someone walking your whole address book both arrive as N rejects. What tells
+# them apart is how many DIFFERENT recipients were tried, which is what this
+# counts.
+#
+# The `postfix` munger decomposes the reject into fields and the rule reads three of
+# them: postfix_action to know it was one, postfix_to for the recipient being
+# counted, and postfix_client_ip for who to banish. The reason is read off the
+# message, see the gate below.
+#
+# The reject reason matters. A relay-access-denied or a sender-address-rejected
+# is not enumeration... those say something about the sender, not about whether
+# a mailbox exists, and counting them would make a busy spam source look like a
+# harvester. The same goes for a recipient rejected for some other reason, such as
+# greylisting or a policy service's "Access denied". Only the unknown-recipient
+# rejections tell an attacker anything, so only those are counted.
+#
+# ORDER AND OVERLAP MATTER. syslog/postfix matches these same reject lines, so
+# under the default overlap of `first` whichever is listed earlier consumes the
+# record and the other never counts. List both under `overlap = "all"`; they
+# cannot interfere, this rule's bucket being a set of recipient addresses keyed
+# by client rather than a sum of hits.
+#
+# In no group on purpose, %syslog/mail% being meant to drop whole into a maillog
+# watcher where this rule's overlap need would not hold. Opt in by listing.
+#
+# The threshold is the rule's own and wants allow_per_rule_thresholds; with out
+# it the watcher's max_score applies, still counting DISTINCT RECIPIENTS. Ten in
+# an hour is a list being worked... a legitimate sender does not guess. Raise it
+# if you run a mailing list that bounces heavily, and stand it up eve_only first.
+rev: 4
+msg: "[POSTFIX] recipient enumeration... many unknown recipients from one client"
+severity: high
+classtype: attempted-recon
+attack:
+  - T1589.002
+# the score is the number of distinct recipients tried, keyed by the client
+distinct:
+  of: postfix_to
+max_score: 10
+find_time: 3600
+src_ip_var: postfix_client_ip
+rule_gates:
+  - daemons:
+      - //^postfix(?:-[\w.-]+)?\/[\w.-]+(?:\/smtp[ds])?$//
+  - mungers:
+      - postfix
+  # no message_regexp at all... the gate is the matcher
+  - gate:
+      - field: postfix_action
+        op: eq
+        value: reject
+      # the unknown-recipient rejections alone, not every reject. it has to be right
+      # behind the status code, as a sender is rejected as a unknown user too. it is
+      # not read off postfix_status_message, as where postfix quotes what a remote
+      # server said, that may start inside of the quote
+      - field: MESSAGE
+        op: re
+        nocase: true
+        value: '^[^:]+: reject: \S+ from \S+: \d{3} \d\.\d+\.\d+ (?:<[^>]*>)?:? ?recipient address rejected: (?:user unknown|unknown user|no such user|undeliverable address)'
+  - ban_var:
+      - postfix_client_ip
+  - mark:
+      name: recon
+      ttl: 86400
+tests:
+  positive:
+    - message: "Jul 12 08:15:50 mail01 postfix/smtpd[8738]: NOQUEUE: reject: RCPT from unknown[203.0.113.7]: 550 5.1.1 <nosuch@example.com>: Recipient address rejected: User unknown in local recipient table; from=<spam@bad.example> to=<nosuch@example.com> proto=ESMTP helo=<bad.example>"
+      found: 1
+      data:
+        postfix_client_ip: "203.0.113.7"
+        postfix_to: "nosuch@example.com"
+    - message: "Jul 12 08:15:51 mail01 postfix/submission/smtpd[8739]: NOQUEUE: reject: RCPT from unknown[203.0.113.7]: 550 5.1.1 <alice@example.com>: Recipient address rejected: User unknown in local recipient table; from=<spam@bad.example> to=<alice@example.com> proto=ESMTP helo=<bad.example>"
+      found: 1
+      data:
+        postfix_client_ip: "203.0.113.7"
+        postfix_to: "alice@example.com"
+    # postfix having asked the next server, quoted or not, and a policy service such as dovecot's
+    - message: 'Jul 12 08:16:03 mail01 postfix/smtpd[8743]: NOQUEUE: reject: RCPT from unknown[203.0.113.7]: 550 5.1.1 <alice@example.com>: Recipient address rejected: undeliverable address: verification failed; from=<spam@bad.example> to=<alice@example.com> proto=ESMTP helo=<bad.example>'
+      found: 1
+      data:
+        postfix_client_ip: "203.0.113.7"
+        postfix_to: "alice@example.com"
+    - message: 'Jul 12 08:16:03 mail01 postfix/smtpd[8743]: NOQUEUE: reject: RCPT from unknown[203.0.113.7]: 554 5.7.1 <alice@example.com>: Recipient address rejected: Unknown user; from=<spam@bad.example> to=<alice@example.com> proto=ESMTP helo=<bad.example>'
+      found: 1
+      data:
+        postfix_client_ip: "203.0.113.7"
+        postfix_to: "alice@example.com"
+    - message: 'Jul 12 08:16:03 mail01 postfix/smtpd[8743]: NOQUEUE: reject: RCPT from unknown[203.0.113.7]: 550 5.1.1 <alice@example.com>: Recipient address rejected: undeliverable address: host mx2.example.com[198.51.100.9] said: 550 5.2.1 <alice@example.com>: mailbox disabled (in reply to RCPT TO command); from=<spam@bad.example> to=<alice@example.com> proto=ESMTP helo=<bad.example>'
+      found: 1
+      data:
+        postfix_client_ip: "203.0.113.7"
+        postfix_to: "alice@example.com"
+    # a service named with a hyphen in master.cf's syslog_name
+    - message: "Jul 12 08:15:52 mail01 postfix/smtp-25/smtpd[8744]: NOQUEUE: reject: RCPT from unknown[203.0.113.7]: 550 5.1.1 <bob@example.com>: Recipient address rejected: User unknown in local recipient table; from=<spam@bad.example> to=<bob@example.com> proto=ESMTP helo=<bad.example>"
+      found: 1
+      data:
+        postfix_client_ip: "203.0.113.7"
+        postfix_to: "bob@example.com"
+  negative:
+    # recipients rejected with out being unknown
+    - message: 'Jul 12 08:16:03 mail01 postfix/smtpd[8743]: NOQUEUE: reject: RCPT from unknown[203.0.113.10]: 450 4.2.0 <alice@example.com>: Recipient address rejected: Greylisted, see http://postgrey.example.com/; from=<spam@bad.example> to=<alice@example.com> proto=ESMTP helo=<bad.example>'
+      found: 0
+    - message: 'Jul 12 08:16:03 mail01 postfix/smtpd[8743]: NOQUEUE: reject: RCPT from unknown[203.0.113.10]: 554 5.7.1 <alice@example.com>: Recipient address rejected: Access denied; from=<spam@bad.example> to=<alice@example.com> proto=ESMTP helo=<bad.example>'
+      found: 0
+    - message: 'Jul 12 08:16:03 mail01 postfix/smtpd[8743]: NOQUEUE: reject: RCPT from unknown[203.0.113.10]: 450 4.1.1 <alice@example.com>: Recipient address rejected: unverified address: Address verification in progress; from=<spam@bad.example> to=<alice@example.com> proto=ESMTP helo=<bad.example>'
+      found: 0
+    # and a sender that is a unknown user, by our word or by that of its own server
+    - message: 'Jul 12 08:16:03 mail01 postfix/smtpd[8743]: NOQUEUE: reject: RCPT from unknown[203.0.113.11]: 550 5.1.0 <spam@bad.example>: Sender address rejected: User unknown in local recipient table; from=<spam@bad.example> to=<alice@example.com> proto=ESMTP helo=<bad.example>'
+      found: 0
+    - message: 'Jul 12 08:16:03 mail01 postfix/smtpd[8743]: NOQUEUE: reject: RCPT from unknown[203.0.113.11]: 550 5.1.7 <spam@bad.example>: Sender address rejected: undeliverable address: host mx.bad.example[198.51.100.9] said: 550 5.1.1 <spam@bad.example>: Recipient address rejected: User unknown (in reply to RCPT TO command); from=<spam@bad.example> to=<alice@example.com> proto=ESMTP helo=<bad.example>'
+      found: 0
+    # a relay refusal says nothing about whether a mailbox exists
+    - message: "Jul 12 08:16:00 mail01 postfix/smtpd[8740]: NOQUEUE: reject: RCPT from unknown[203.0.113.8]: 554 5.7.1 <smtp@example.org>: Relay access denied; from=<john@example.com> to=<smtp@example.org> proto=ESMTP helo=<bad.example>"
+      found: 0
+    # nor does a sender rejection
+    - message: "Jul 12 08:16:01 mail01 postfix/smtpd[8741]: NOQUEUE: reject: RCPT from unknown[203.0.113.9]: 554 5.7.1 <foo@bad.domain>: Sender address rejected: match bad.domain; from=<foo@bad.domain> to=<foo@example.org> proto=ESMTP helo=<bad.domain>"
+      found: 0
+    # and a delivery that was not rejected at all is no part of this
+    - message: "Jul 12 08:16:02 mail01 postfix/smtpd[8742]: DA9F81C0B: client=mail.example.net[198.51.100.9]"
+      found: 0

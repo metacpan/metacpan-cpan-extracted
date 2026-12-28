@@ -16,7 +16,10 @@ use Test::LeakTrace 'no_leaks_ok';	# and Test::LeakTrace::count_sv(), called by 
 #   against => 'col' - a two-column function (cor) gets ($col, $ref) over rows
 #                      where BOTH are defined (pairwise complete)
 # The predicate is called as $pred->($col, $name), or with against as
-# $pred->($col, $ref, $name).
+# $pred->($col, $ref, $name); this module's own functions are not given the name.
+#
+# t/cfilter.R.pandas.t holds the comparison with R's Filter(), dplyr's select()
+# and pandas' DataFrame.filter(); this file is what those have no equivalent of.
 
 # Three-column table with gaps, in all three shapes. z is constant where defined
 # (sd 0); y has one gap; z has two.
@@ -257,6 +260,321 @@ dies_ok { cfilter( 42, 'keep' => [ 'x' ] ) } 'non-reference data dies';
 	is_deeply( cfilter( \@ta, 'remove' => [ 'q' ] ), [ { 'p' => 1 }, { 'p' => 3 } ], 'tied AoH: remove by name' );
 }
 
+# 8g. Each error by its text: a dies_ok above also passes when the call dies of
+#     something else. The usage errors end the help screen, on its last line.
+{
+	my $d = { 'x' => [1], 'y' => [2] };
+	my $one = sub { 1 };
+	my $sel_msg = 'keep/remove must be an array ref of column names, a qr// regex, or a code ref / function name';
+	for my $c (
+		[ 'no arguments',        [], 'expected a table and keep or remove' ],
+		[ 'no selector',         [$d], 'need a keep or remove argument' ],
+		[ 'an odd option list',  [ $d, 'keep' ], 'trailing options must be name => value pairs' ],
+		[ 'four arguments',      [ $d, 'keep', ['x'], 'na' ], 'trailing options must be name => value pairs' ],
+		[ 'both selectors',      [ $d, 'keep' => ['x'], 'remove' => ['y'] ], 'give either keep or remove, not both' ],
+		[ 'an undef selector',   [ $d, 'keep' => undef ], $sel_msg ],
+		[ 'a hash ref selector', [ $d, 'keep' => {} ], $sel_msg ],
+		[ 'a scalar ref',        [ $d, 'remove' => \'x' ], $sel_msg ],
+		[ 'an unknown function', [ $d, 'keep' => 'no_such_function' ], q{unknown function 'no_such_function'} ],
+		[ 'an empty function',   [ $d, 'keep' => '' ], q{unknown function ''} ],
+		[ 'na of 4 letters',     [ $d, 'keep' => $one, 'na' => 'drop' ], q{na must be 'keep' or 'omit'} ],
+		[ 'na of 5 letters',     [ $d, 'keep' => $one, 'na' => 'omits' ], q{na must be 'keep' or 'omit'} ],
+		[ 'na => ""',            [ $d, 'keep' => $one, 'na' => '' ], q{na must be 'keep' or 'omit'} ],
+		[ 'na with names',       [ $d, 'keep' => ['x'], 'na' => undef ], 'na/against only apply to a predicate selector' ],
+		[ 'against with a qr//', [ $d, 'keep' => qr/x/, 'against' => 'x' ], 'na/against only apply to a predicate selector' ],
+		[ 'na and against',      [ $d, 'keep' => $one, 'na' => 'omit', 'against' => 'x' ], 'give na or against, not both' ],
+		[ 'against => undef',    [ $d, 'keep' => $one, 'against' => undef ], 'against must be a column name (string)' ],
+		[ 'against => a ref',    [ $d, 'keep' => $one, 'against' => ['x'] ], 'against must be a column name (string)' ],
+		[ 'undef data',          [ undef, 'keep' => ['x'] ], 'data must be a reference' ],
+		[ 'string data',         [ 'x', 'keep' => ['x'] ], 'data must be a reference' ],
+		[ 'code data',           [ $one, 'keep' => ['x'] ], 'data must be an array ref or hash ref' ],
+		( map { ( my $show = $_ ) =~ s/\0/\\0/; [ "option '$show'", [ $d, 'keep' => ['x'], $_ => 1 ], "unknown option '$_'" ] }
+			'', 'kee', 'kept', 'keeps', 'remova', 'nb', 'n', 'againsT', 'against_', "na\0" ),
+	) {
+		my ( $what, $args, $msg ) = @$c;
+		my $err = eval { &cfilter(@$args); 1 } ? 'it lived' : $@;
+		is( ( split /\n/, $err )[-1], "cfilter: error: $msg", "$what: the error" );
+	}
+	for my $c (
+		[ 'a HoA of scalars',         [ { 'x' => 1 }, 'keep' => ['x'] ], 'hash values must be array refs (HoA) or hash refs (HoH)' ],
+		[ 'a hash of code refs',      [ { 'x' => $one }, 'keep' => ['x'] ], 'hash values must be array refs (HoA) or hash refs (HoH)' ],
+		[ 'an AoA',                   [ [ [1] ], 'keep' => ['x'] ], 'array elements must be hash refs (array of hashes)' ],
+		[ 'an array with a hole',     [ do { my @a; $a[1] = {}; \@a }, 'keep' => [] ], 'array elements must be hash refs (array of hashes)' ],
+		[ 'a missing column',         [ $d, 'remove' => [ 'x', 'z' ] ], q{column 'z' not found in data} ],
+		[ 'a missing against column', [ $d, 'keep' => $one, 'against' => 'z' ], q{against column 'z' not found in data} ],
+		[ 'an undef name',            [ $d, 'keep' => [ 'x', undef ] ], 'column list contains an undefined entry' ],
+		[ 'a hole among the names',   [ $d, 'keep' => do { my @a; $a[1] = 'x'; \@a } ], 'column list contains an undefined entry' ],
+	) {
+		my ( $what, $args, $msg ) = @$c;
+		throws_ok { cfilter(@$args) } qr/\Acfilter: \Q$msg\E at /, "$what: the error";
+	}
+	# a frame of both kinds: which error depends on the value the hash gives first
+	throws_ok { cfilter( { 'x' => [1], 'y' => { 'a' => 1 } }, 'keep' => ['x'] ) } qr/every value must be an array ref \(hash of arrays\)|every value must be a hash ref \(hash of hashes\)/, 'a hash of an array and a hash dies';
+}
+
+# 8h. Names past ASCII, and one with a NUL. Up to 0.3508 an error showed a name's
+#     UTF-8 bytes one by one ("column 'I\x{94}x'" for a capital delta and an x)
+#     and stopped at a NUL, and from perl 5.16 on a function was not found.
+{
+	my ( $delta, $e8 ) = ( "\x{394}x", "\x{e9}t" ); # past Latin-1, and Latin-1 held as bytes
+	my $d = { 'x' => [ 1, 2 ], 'y' => [ 2, 1 ] };
+	for my $n ( $delta, $e8, "n\0u" ) {
+		( my $show = $n ) =~ s/([^ -~])/sprintf '\\x{%x}', ord $1/ge;
+		for my $c ( [ "column '$n' not found", 'keep' => [$n] ], [ "against column '$n' not found", 'keep' => sub { 1 }, 'against' => $n ],
+			[ "unknown function 'main::$n'", 'keep' => "main::$n" ], [ "unknown option '$n'", 'keep' => ['x'], $n => 1 ] ) {
+			my ( $msg, @args ) = @$c;
+			my $err = eval { cfilter( $d, @args ); 1 } ? '' : $@;
+			ok( index( $err, $msg ) >= 0, "$show: " . ( split / '/, $msg )[0] . ' has the name' );
+		}
+		is_deeply( cfilter( { $n => [1], 'z' => [2] }, 'keep' => [$n] ), { $n => [1] }, "column $show kept" );
+	}
+	no strict 'refs';
+	no warnings 'once';
+	for my $n ( "main::gr\x{f6}\x{df}er", "main::\x{3b4}" ) {
+		( my $show = $n ) =~ s/([^ -~])/sprintf '\\x{%x}', ord $1/ge;
+		( my $sym = $n ) =~ s/x/x/; # a copy: a symbolic reference may upgrade it
+		*{$sym} = sub { $_[0][0] > 1 };
+		is_deeply( cfilter( $d, 'keep' => $n ), { 'y' => [ 2, 1 ] }, "function $show is found by name" );
+	}
+}
+
+# 8i. What a predicate is called with. The column's name is the last argument of
+#     every sub but this module's own; up to 0.3508 those got it too, and
+#     keep => 'sd' died on it as a non-numeric value.
+sub yes_named { @_ == 2 && $_[1] eq 'x' }
+{
+	my $d = { 'x' => [ 1, 2 ], 'y' => [ 3, 3 ] };
+	is_deeply( cfilter( $d, 'keep' => 'main::yes_named' ), { 'x' => [ 1, 2 ] }, 'a sub of the script gets the name' );
+	{
+		no warnings 'once';
+		*Stats::LikeR::my_own_test = sub { @_ == 2 && $_[1] eq 'y' };
+		is_deeply( cfilter( $d, 'keep' => 'my_own_test' ), { 'y' => [ 3, 3 ] }, 'a bare name is looked up in Stats::LikeR, and a sub put there gets the name' );
+		eval q{package Stats::LikeR; sub my_named_test { @_ == 2 && $_[1] eq 'y' } 1} or die $@;
+		is_deeply( cfilter( $d, 'keep' => 'my_named_test' ), { 'y' => [ 3, 3 ] }, '... as does one declared there' );
+	}
+	{
+		package CfMine;
+		sub mean { return @_ == 2 && $_[1] eq 'y' }
+	}
+	eval { cfilter( $d, 'keep' => 'no_such_function' ) };
+	ok( !exists $Stats::LikeR::{'no_such_function'}, 'an unknown function name is not created by the lookup' );
+	{
+		no warnings 'once';
+		local *main::cf_first3 = sub { $_[0][0] == 3 };
+		is_deeply( cfilter( $d, 'keep' => '::cf_first3' ), cfilter( $d, 'keep' => sub { $_[0][0] == 3 } ), 'a function name that starts with :: is in main' );
+	}
+	is_deeply( cfilter( $d, 'keep' => $_ ), { 'y' => [ 3, 3 ] }, "a sub of the script's own package that is called mean gets the name" ) for 'CfMine::mean', \&CfMine::mean;
+	for my $w ( \&Stats::LikeR::ncol, 'ncol', 'main::ncol', 'Stats::LikeR::ncol' ) { # a perl sub of the module, not an XSUB
+		lives_ok { cfilter( { 'x' => [ [ 1, 2 ] ] }, 'keep' => $w ) } "keep => $w: a perl function of the module runs";
+	}
+	my @ctx;
+	cfilter( { 'x' => [1] }, 'keep' => sub { push @ctx, wantarray; 1 } );
+	is_deeply( [ map { defined $_ ? !!$_ : undef } @ctx ], [ !!0 ], 'the predicate is called in scalar context' );
+	is_deeply( cfilter( $d, 'keep' => sub { return } ), {}, 'a bare return is false' );
+	cfilter( $d, 'keep' => sub { $_[0][0] = 99; $_[-1] = 'q'; 1 }, 'against' => 'x' );
+	cfilter( $d, 'keep' => sub { $_[1][0] = 99; is( $_[0][1], $d->{ $_[2] }[1], 'the against column is a fresh copy for ' . $_[2] ); 1 }, 'against' => 'x' );
+	is_deeply( $d, { 'x' => [ 1, 2 ], 'y' => [ 3, 3 ] }, 'a predicate that writes to its arguments changes nothing' );
+	my %n;
+	my $gap = { 'x' => [ 1, 2, 3 ], 'y' => [4], 'z' => [] };
+	cfilter( $gap, 'keep' => sub { $n{ $_[1] } = $_[0]; 1 } );
+	is_deeply( \%n, { 'x' => [ 1, 2, 3 ], 'y' => [ 4, undef, undef ], 'z' => [ undef, undef, undef ] }, 'a short HoA column is padded with undef for the predicate' );
+	is_deeply( cfilter( $gap, 'keep' => sub { 1 } ), $gap, '... and not in the result' );
+	is( scalar keys %{ cfilter( $d, 'keep' => sub { join( '', sort keys %{ cfilter( $d, 'remove' => [ $_[1] ] ) } ) eq 'y' } ) }, 1, 'cfilter() inside a predicate' );
+	# a sub that redefines its own name runs to the end
+	{
+		no warnings;
+		my $calls = 0;
+		*main::once_only = sub { undef *main::once_only; $calls++; 1 };
+		is( scalar keys %{ cfilter( $d, 'keep' => 'main::once_only' ) }, 2, 'a named predicate that undefines itself' );
+		is( $calls, 2, '... is still called for each column' );
+	}
+}
+
+# 8j. Tied values. A selector, an option or a name in a list can be one, and each
+#     cell is FETCHed once, before the first predicate call, so that the
+#     predicate and the result see the same value.
+{
+	package CfTied; # a scalar whose FETCH is a sub
+	sub TIESCALAR { my ( $c, $f ) = @_; return bless { 'f' => $f, 'n' => 0 }, $c }
+	sub FETCH { my $s = shift; $s->{'n'}++; return $s->{'f'}->( $s->{'n'} ) }
+	sub STORE { }
+	package CfCountA;
+	require Tie::Array;
+	our ( @ISA, $n );
+	BEGIN { @ISA = ('Tie::StdArray') }
+	sub FETCH { $n++; return $_[0][ $_[1] ] }
+	package CfCountH;
+	require Tie::Hash;
+	our ( @ISA, $n );
+	BEGIN { @ISA = ('Tie::StdHash') }
+	sub FETCH { $n++; return $_[0]{ $_[1] } }
+	package CfOrdered; # a hash whose keys come in the order given
+	sub TIEHASH { my ( $c, @kv ) = @_; my @k = @kv[ grep { !( $_ % 2 ) } 0 .. $#kv ]; return bless [ \@k, {@kv}, 0 ], $c }
+	sub FETCH { return $_[0][1]{ $_[1] } }
+	sub FIRSTKEY { $_[0][2] = 0; return $_[0][0][0] }
+	sub NEXTKEY { return $_[0][0][ ++$_[0][2] ] }
+	sub EXISTS { return exists $_[0][1]{ $_[1] } }
+}
+{
+	my $d = { 'x' => [ 1, 2 ], 'y' => [ 3, 3 ] };
+	my $tied = sub { my $v = shift; tie my $t, 'CfTied', sub { $v }; return \$t };
+	my $x = { 'x' => [ 1, 2 ] };
+	is_deeply( cfilter( $d, 'keep' => ${ $tied->( ['x'] ) } ), $x, 'a tied list of names' );
+	is_deeply( cfilter( $d, 'keep' => ${ $tied->(qr/x/) } ), $x, 'a tied qr//' );
+	is_deeply( cfilter( $d, 'keep' => ${ $tied->( sub { $_[1] eq 'x' } ) } ), $x, 'a tied code ref' );
+	is_deeply( cfilter( $d, 'keep' => ${ $tied->('main::yes_named') } ), $x, 'a tied function name' );
+	is_deeply( cfilter( ${ $tied->($d) }, 'keep' => ['x'] ), $x, 'a tied scalar holding the table' );
+	is_deeply( cfilter( $d, ${ $tied->('keep') } => ['x'] ), $x, 'a tied option name' );
+	my @seen;
+	cfilter( { 'x' => [ 1, undef ], 'y' => [ 1, 2 ] }, 'keep' => sub { push @seen, scalar @{ $_[0] } }, 'against' => ${ $tied->('x') } );
+	is_deeply( \@seen, [ 1, 1 ], 'a tied against' );
+	@seen = ();
+	cfilter( { 'x' => [ 1, undef ] }, 'keep' => sub { push @seen, scalar @{ $_[0] } }, 'na' => ${ $tied->('omit') } );
+	is_deeply( \@seen, [1], 'a tied na' );
+	tie my @names, 'Tie::StdArray';
+	@names = ('x');
+	is_deeply( cfilter( $d, 'keep' => \@names ), $x, 'a tied array of names' );
+	my @one = ('y');
+	tie $one[0], 'CfTied', sub { 'x' };
+	is_deeply( cfilter( $d, 'keep' => \@one ), $x, 'a tied name' );
+
+	tie my %o, 'CfOrdered', map { ( "r$_" => { 'v' => $_ } ) } 1 .. 12;
+	my @rows;
+	cfilter( \%o, 'keep' => sub { @rows = @{ $_[0] }; 1 } );
+	is_deeply( \@rows, [ 1 .. 12 ], 'a tied HoH: the predicate gets the rows in the order of the tie' );
+
+	# every FETCH gives another number
+	my $new = sub { tie my $t, 'CfTied', sub { shift }; return \$t };
+	for my $opt ( [], [ 'na' => 'omit' ], [ 'against' => 'a' ] ) {
+		for my $shape (qw(HoA AoH HoH tied)) {
+			my ( $f, $c );
+			if ( $shape eq 'HoA' ) { $f = { 'a' => [5], 'b' => [6] }; $c = \$f->{'a'}[0] }
+			else { my $row = { 'a' => 5, 'b' => 6 }; $c = \$row->{'a'}; $f = $shape eq 'AoH' ? [ $row, $row ] : { 'r' => $row } }
+			my $obj = tie $$c, 'CfTied', sub { shift };
+			if ( $shape eq 'tied' ) { tie my %t, 'Tie::StdHash'; %t = %$f; $f = \%t }
+			my $saw;
+			my $r = cfilter( $f, 'keep' => sub { $saw = $_[0][0] if $_[-1] eq 'a'; 1 }, @$opt );
+			my $got = $shape eq 'HoA' ? $r->{'a'}[0] : $shape eq 'AoH' ? $r->[0]{'a'} : $r->{'r'}{'a'};
+			is_deeply( [ $saw, $got, $obj->{'n'} ], [ 1, 1, 1 ], "$shape @$opt: a tied cell is FETCHed once, for the predicate and the result" );
+		}
+	}
+	# a predicate that deletes a column or a row: what is left keeps its own name
+	for my $gone ( 'a' .. 'e' ) {
+		my %h = map { ( $_ => [ ord, 1 ] ) } 'a' .. 'e';
+		my %want = map { ( $_ => [ ord, 1 ] ) } grep { $_ ne $gone } 'a' .. 'e';
+		is_deeply( cfilter( \%h, 'keep' => sub { delete $h{$gone}; 1 } ), \%want, "a predicate that deletes column $gone" );
+		my %r = map { ( $_ => { 'v' => ord } ) } 'a' .. 'e';
+		%want = map { ( $_ => { 'v' => ord } ) } grep { $_ ne $gone } 'a' .. 'e';
+		is_deeply( cfilter( \%r, 'keep' => sub { delete $r{$gone}; 1 } ), \%want, "a predicate that deletes row $gone" );
+	}
+	{ # an array element that was never assigned, and columns with no cells
+		my @hole;
+		$hole[2] = 7;
+		is_deeply( cfilter( { 'a' => \@hole, 'b' => [1] }, 'keep' => ['a'] ), { 'a' => [ undef, undef, 7 ] }, 'a hole in a column is copied as undef' );
+		my @seen;
+		is_deeply( cfilter( { 'a' => [], 'b' => [] }, 'keep' => sub { push @seen, scalar @{ $_[0] }; 1 } ), { 'a' => [], 'b' => [] }, 'columns with no cells' );
+		is_deeply( \@seen, [ 0, 0 ], '... are given to the predicate empty' );
+	}
+	# a tied column and a tied row, whose cells are all tied
+	for my $opt ( [], [ 'na' => 'omit' ], [ 'against' => 'b' ] ) {
+		tie my @c, 'CfCountA';
+		@c = ( 5, 6, 7 );
+		$CfCountA::n = 0;
+		is_deeply( cfilter( { 'a' => \@c, 'b' => [ 1, 2, 3 ] }, 'keep' => sub { 1 }, @$opt ), { 'a' => [ 5, 6, 7 ], 'b' => [ 1, 2, 3 ] }, "a tied column, @$opt" );
+		is( $CfCountA::n, 3, '... each cell FETCHed once' );
+		tie my %r, 'CfCountH';
+		%r = ( 'a' => 5, 'b' => 6 );
+		$CfCountH::n = 0;
+		is_deeply( cfilter( [ \%r, { 'a' => 1, 'b' => 1 }, \%r ], 'keep' => sub { 1 }, @$opt ), [ { 'a' => 5, 'b' => 6 }, { 'a' => 1, 'b' => 1 }, { 'a' => 5, 'b' => 6 } ], "a tied row that is in the table twice, @$opt" );
+		is( $CfCountH::n, 2, '... each cell FETCHed once' );
+	}
+	# a frame's value that is tied: one FETCH, whatever the selector
+	for my $sel ( ['a'], sub { 1 } ) {
+		my $f = { 'b' => [2] };
+		my $obj = tie $f->{'a'}, 'CfTied', sub { [ shift ] };
+		is_deeply( [ cfilter( $f, 'keep' => $sel )->{'a'}, $obj->{'n'} ], [ [1], 1 ], 'a tied column of a plain hash is FETCHed once, ' . ref $sel );
+		my $g = [ {} ];
+		$obj = tie $g->[1], 'CfTied', sub { +{ 'a' => shift } };
+		is_deeply( [ cfilter( $g, 'keep' => $sel ), $obj->{'n'} ], [ [ {}, { 'a' => 1 } ], 1 ], 'a tied row of a plain array is FETCHed once, ' . ref $sel );
+	}
+}
+
+# 8k. A FETCH that changes the table, or the caller's variables, in the middle of
+#     the call. Up to 0.3508 the entry marked * read freed memory and could end
+#     the process; each now reads the table and the arguments as they were.
+{
+	my $junk = sub { my @j = map { my $s = "junk$_"; [ $s, { $s => 1 } ] } 1 .. 200; return scalar @j };
+	my $hoa = sub { return +{ map { ( $_ => [ 1 .. 3 ] ) } 'a' .. 'f' } };
+	my $aoh = sub { return [ map { +{ 'a' => $_, 'b' => 2 } } 1 .. 5 ] };
+	my $all = sub { 1 };
+	my ( $d, $sel, $n, $obj );
+	$d = $hoa->();
+	tie $d->{'a'}[0], 'CfTied', sub { delete $d->{'a'}; $junk->(); 'v' };
+	is_deeply( cfilter( $d, 'keep' => [ 'a', 'b' ] ), { 'a' => [ 'v', 2, 3 ], 'b' => [ 1 .. 3 ] }, '* a cell that deletes its column' );
+	$d = $hoa->();
+	tie $d->{'c'}, 'CfTied', sub { %$d = (); $junk->(); [ 1, 2 ] };
+	is_deeply( cfilter( $d, 'keep' => [ 'a', 'c' ] ), { 'a' => [ 1 .. 3 ], 'c' => [ 1, 2 ] }, '* a column that empties the table' );
+	$d = $hoa->();
+	tie $d->{'c'}, 'CfTied', sub { shift() > 1 ? 5 : [ 1, 2 ] };
+	is_deeply( cfilter( $d, 'keep' => sub { $_[2] eq 'c' }, 'against' => 'c' ), { 'c' => [ 1, 2 ] }, '* an against column that is an array only once' );
+	$sel = ['a'];
+	$d = $hoa->();
+	tie $d->{'c'}, 'CfTied', sub { undef $sel; $junk->(); [ 1, 2 ] };
+	is_deeply( cfilter( $d, 'keep' => $sel ), { 'a' => [ 1 .. 3 ] }, '* a column that undefines the list of names' );
+	$sel = qr/a/;
+	$d = $hoa->();
+	tie $d->{'c'}, 'CfTied', sub { $sel = 5; $junk->(); [ 1, 2 ] };
+	is_deeply( cfilter( $d, 'keep' => $sel ), { 'a' => [ 1 .. 3 ] }, '* a column that replaces the qr//' );
+	SKIP: {
+		skip 'perl 5.10 has no regexp scalars', 1 if $] < 5.011;
+		$sel = ${ qr/a/ };
+		$d = $hoa->();
+		tie $d->{'c'}, 'CfTied', sub { $sel = 5; $junk->(); [ 1, 2 ] };
+		is_deeply( cfilter( $d, 'keep' => $sel ), { 'a' => [ 1 .. 3 ] }, '* a column that replaces a scalar that is the regexp itself' );
+	}
+	$sel = 'a';
+	$d = $hoa->();
+	tie $d->{'c'}, 'CfTied', sub { $sel = 'zz'; [ 1, 2 ] };
+	$n = 0;
+	cfilter( $d, 'keep' => sub { $n += @{ $_[0] }; 1 }, 'against' => $sel );
+	is( $n, 17, 'a column that changes the variable given as against' );
+	$d = $aoh->();
+	tie $d->[1], 'CfTied', sub { push @$d, map { +{ 'a' => 1 } } 1 .. 500 if @$d < 9; $junk->(); +{ 'a' => 7 } };
+	is_deeply( cfilter( $d, 'keep' => ['a'] ), [ map { +{ 'a' => $_ } } 1, 7, 3, 4, 5 ], '* a row that grows the array it is in' );
+	$d = $aoh->();
+	tie $d->[1], 'CfTied', sub { @$d = (); $junk->(); +{ 'a' => 7 } };
+	throws_ok { cfilter( $d, 'keep' => ['a'] ) } qr/array elements must be hash refs/, 'a row that empties the array dies: the later rows are gone';
+	for my $s ( ['a'], $all ) {
+		my $row;
+		$d = $aoh->();
+		$row = $d->[1];
+		tie $row->{'a'}, 'CfTied', sub { %$row = (); @$d = (); $junk->(); 'v' };
+		is_deeply( cfilter( $d, 'keep' => $s ), [ map { my $v = $_; +{ 'a' => $v == 2 ? 'v' : $v, ref $s eq 'CODE' ? ( 'b' => 2 ) : () } } 1 .. 5 ], 'a cell that empties its row and the array, ' . ref $s );
+		$row = { 'a' => 1, map { ( "k$_" => 1 ) } 1 .. 20 };
+		tie $row->{'k7'}, 'CfTied', sub { my $c = keys %$row; return $c }; # resets the row's iterator
+		is( scalar keys %{ cfilter( [$row], 'remove' => ['a'] )->[0] }, 20, 'a cell that walks its own row' );
+	}
+	tie my @col, 'CfShrink';
+	@col = ( 1 .. 50 );
+	$d = { 'a' => [ 1 .. 3 ], 'c' => \@col };
+	{
+		local $CfShrink::HOOK = sub { delete $d->{'c'}; $junk->() };
+		is_deeply( cfilter( $d, 'keep' => $all )->{'a'}, [ 1 .. 3 ], '* a tied column whose FETCHSIZE deletes it' );
+	}
+	# a predicate that ties a cell its own later calls read
+	$d = [ { 'a' => 1, 'b' => 2 } ];
+	$n = 0;
+	is_deeply( cfilter( $d, 'keep' => sub { tie $d->[0]{ $_[1] eq 'a' ? 'b' : 'a' }, 'CfTied', sub { 8 } unless $n++; 1 } )->[0], do { my %h = %{ $d->[0] }; \%h }, 'a predicate that ties a cell' );
+}
+{
+	package CfShrink;
+	require Tie::Array;
+	our @ISA;
+	BEGIN { @ISA = ('Tie::StdArray') }
+	our $HOOK;
+	sub FETCHSIZE { $HOOK->() if $HOOK; return scalar @{ $_[0] } }
+}
+
 # 9. No memory leaks across the by-name, default, omit and against paths.
 # Test::LeakTrace reports Devel::Cover's instrumentation SVs as leaks, so skip
 # the leak checks (which are the last tests here) when running under coverage.
@@ -283,6 +601,30 @@ no_leaks_ok { cfilter( \%hoa, 'keep' => sub { sd( $_[0] ) == 0 }, 'na' => 'omit'
 no_leaks_ok { cfilter( \%corr, 'keep' => sub { cor( $_[0], $_[1] ) > 0 }, 'against' => 'a' ) } 'no leaks: against';
 no_leaks_ok { cfilter( \@aoh, 'keep' => sub { 1 }, 'against' => 'x' ) } 'no leaks: AoH against';
 no_leaks_ok { cfilter( \%hoh, 'remove' => [ 'z' ] ) } 'no leaks: HoH remove by name';
+no_leaks_ok { cfilter( \%hoa, 'keep' => 'sd', 'na' => 'omit' ) } 'no leaks: a function by name';
+no_leaks_ok { eval { cfilter( \%hoa, 'keep' => 'no_such' ) } } 'no leaks: an unknown function';
+# A FETCH that dies. Before perl 5.18 newSVsv() leaks its copy then, and up to
+# 0.3508 each of these lost one or two SVs a call on such a perl.
+for my $sel ( ['a'], sub { 1 } ) {
+	my $die = sub { die "no\n" };
+	my ( $c, $r, $f ) = ( { 'a' => [ 1, 2 ] }, [ { 'a' => 1 } ], { 'b' => [1] } );
+	tie $c->{'a'}[1], 'CfTied', $die;
+	tie $r->[0]{'a'}, 'CfTied', $die;
+	tie $f->{'a'}, 'CfTied', $die;
+	tie my %t, 'CfOrdered', 'a' => 1;
+	tie my $s, 'CfTied', $die;
+	no_leaks_ok { eval { cfilter( $c, 'keep' => $sel ) } } 'no leaks: a cell of a HoA dies, ' . ref $sel;
+	no_leaks_ok { eval { cfilter( $r, 'keep' => $sel ) } } 'no leaks: a cell of an AoH dies, ' . ref $sel;
+	no_leaks_ok { eval { cfilter( $f, 'keep' => $sel ) } } 'no leaks: a column dies, ' . ref $sel;
+	no_leaks_ok { eval { cfilter( $s, 'keep' => $sel ) } } 'no leaks: a tied scalar for the table dies, ' . ref $sel;
+	no warnings 'redefine';
+	local *CfOrdered::FETCH = $die;
+	no_leaks_ok { eval { cfilter( \%t, 'keep' => $sel ) } } 'no leaks: a tied table dies, ' . ref $sel;
+	# csort() copies the tied table with untie_copy(). A function that copies it
+	# in Perl, such as select_cols(), cannot be tested here: { %$t } itself leaks
+	# before perl 5.18 when a FETCH dies.
+	no_leaks_ok { eval { csort( \%t, 'a' ) } } 'no leaks: a tied table dies in csort()';
+}
 # Every croak after the scratch tables exist. Up to 0.3212 these were plain
 # newHV()/newAV() freed only at the end, so each of these leaked them, and a
 # dying predicate leaked the whole copied table.

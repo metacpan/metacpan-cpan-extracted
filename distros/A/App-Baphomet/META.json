@@ -1,0 +1,84 @@
+{
+   "abstract" : "Log watcher that banishes misbehaving IPs to Kur via Ereshkigal.",
+   "author" : [
+      "Zane C. Bowers-Hadley <vvelox@vvelox.net>"
+   ],
+   "dynamic_config" : 1,
+   "generated_by" : "ExtUtils::MakeMaker version 7.76, CPAN::Meta::Converter version 2.150010",
+   "license" : [
+      "gpl_2"
+   ],
+   "meta-spec" : {
+      "url" : "http://search.cpan.org/perldoc?CPAN::Meta::Spec",
+      "version" : 2
+   },
+   "name" : "App-Baphomet",
+   "no_index" : {
+      "directory" : [
+         "t",
+         "inc"
+      ]
+   },
+   "prereqs" : {
+      "build" : {
+         "requires" : {
+            "ExtUtils::MakeMaker" : "0"
+         }
+      },
+      "configure" : {
+         "requires" : {
+            "ExtUtils::MakeMaker" : "0",
+            "File::ShareDir::Install" : "0.06"
+         }
+      },
+      "runtime" : {
+         "recommends" : {
+            "IP::Geolocation::MMDB" : "0",
+            "Net::DNS" : "0",
+            "POE::Component::Client::DNS" : "0",
+            "Redis::Fast" : "0"
+         },
+         "requires" : {
+            "App::Cmd" : "0",
+            "Ereshkigal::Client" : "0",
+            "Error::Helper" : "0",
+            "File::ShareDir" : "0",
+            "JSON::MaybeXS" : "0",
+            "Log::Drek" : "0",
+            "Log::Gate" : "0",
+            "Log::Munger" : "v0.1.0",
+            "Log::Parser" : "0",
+            "Net::Server::Daemonize" : "0",
+            "POE" : "0",
+            "POE::Component::Server::JSONUnix" : "v0.3.0",
+            "POE::Wheel::ExtendedFollowTail" : "0",
+            "POE::Wheel::Run::DaemonHelper" : "v0.2.0",
+            "Path::Tiny" : "0",
+            "Ref::Util" : "0",
+            "TOML::Tiny" : "0",
+            "Text::CSV_XS" : "0",
+            "YAML::XS" : "0",
+            "perl" : "5.040"
+         }
+      },
+      "test" : {
+         "recommends" : {
+            "Net::EmptyPort" : "0",
+            "Test::RedisServer" : "0"
+         },
+         "requires" : {
+            "Test::More" : "0"
+         }
+      }
+   },
+   "release_status" : "stable",
+   "resources" : {
+      "repository" : {
+         "type" : "git",
+         "url" : "https://github.com/LilithSec/Baphomet.git",
+         "web" : "https://github.com/LilithSec/Baphomet"
+      }
+   },
+   "version" : "v0.0.1",
+   "x_serialization_backend" : "JSON::PP version 4.16"
+}

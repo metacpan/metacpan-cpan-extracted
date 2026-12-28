@@ -3,6 +3,8 @@ use utf8;
 use Test2::V0;
 use Test2::Tools::FastCheck;
 
+my $STRING_MATCHING = 'Test2::Tools::FastCheck::Arbitrary::StringMatching';
+
 # Everything generated or shrunk by string_matching has to match the regex,
 # according to the regex engine of Perl itself.
 
@@ -47,8 +49,11 @@ my @regexes = (
     qr/^a(?s).b$/,
     qr/^(?s:.)(?-s:.)$/,
     qr/^(?^:a.)$/s,
+    qr/^(?^:a b)$/x,
+    qr/^(?-x:a b)$/x,
     qr/^a$/m,
     qr/^a{ 1, 3 }$/,
+    qr/^a{,3}$/,
     qr/^a+?b*?$/,
     qr/^(?:(?:a{2}){2}b)+$/,
     qr/^é+ü$/,
@@ -105,6 +110,73 @@ subtest 'length' => sub {
     ok !(grep { length > 6 }
         fc->sample(fc->string_matching(qr/^(?:ab|cd)*$/, max_length => 6), 300)),
        'max_length with groups';
+
+    # As many repetitions as max_length allows: most of the strings would be rejected with more.
+    # As in fast-check, "*" does not take the length of what it repeats into account.
+    for (
+        [ 'a*', 5, '(a){0,5}' ],
+        [ '(?:ab)*', 5, '((ab)){0,5}' ],
+        [ 'a{3}', 5, '(a){3,3}' ],
+        [ '(?:ab)+', 5, '((ab)){1,2}' ],
+        [ '(?:ab){2,}', 7, '((ab)){2,3}' ],
+        [ '(?:ab){1,3}', 6, '((ab)){1,3}' ],
+        [ '(?:ab){1,3}', 5, '((ab)){1,2}' ],
+        [ '(?:abc)?', 3, '((abc)){0,1}' ],
+        [ '(?:abc)?', 2, '((abc)){0,0}' ],
+        [ 'a{2}b*', 5, '(a){2,2}(b){0,3}' ],
+        [ 'b*a{2}', 5, '(b){0,3}(a){2,2}' ],
+        [ '(?:ab){2}c*', 7, '((ab)){2,2}(c){0,3}' ],
+        [ '(?:a{2}b*){2}', 8, '(((a){2,2}(b){0,2})){2,2}' ],
+        [ 'ab|c', 2, 'ab|c' ],
+        [ 'ab|c', 1, 'c' ],
+        [ 'c|ab', 1, 'c' ],
+        [ 'ab|', 2, 'ab|' ],
+        [ 'ab|', 1, '|' ],
+        [ '|ab', 1, '|' ],
+    ) {
+        my ($pattern, $max_length, $expected) = @$_;
+
+        my ($node)    = $STRING_MATCHING->can('parse_regex')->(qr/$pattern/);
+        my ($clamped) = $STRING_MATCHING->can('_clamp')->($node, $max_length);
+        is outline($clamped), $expected, "$pattern in $max_length characters";
+    }
+};
+
+sub outline ($node) {
+    return '' unless defined $node;
+    my $type = $node->{type};
+    return $node->{symbol} if $type eq 'char';
+    return '(' . outline($node->{expression}) . ')' if $type eq 'group';
+    return join '', map { outline($_) } @{ $node->{expressions} } if $type eq 'sequence';
+    return outline($node->{left}) . '|' . outline($node->{right}) if $type eq 'disjunction';
+    return '(' . outline($node->{expression}) . "){$node->{from},$node->{to}}";
+}
+
+subtest 'code points of the properties' => sub {
+    my sub ranges_of ($negative, $name) {
+        return $STRING_MATCHING->can('_property')->($negative, $name)->{ranges};
+    }
+
+    is ranges_of(0, 'ASCII_Hex_Digit'), [ [ 48, 57 ], [ 65, 70 ], [ 97, 102 ] ], 'only these ones';
+
+    is ranges_of(1, 'ASCII_Hex_Digit'),
+       [ [ 0, 47 ], [ 58, 64 ], [ 71, 96 ], [ 103, 0xd7ff ], [ 0xe000, 0x10ffff ] ],
+       'the other ones, without the surrogates';
+
+    is ranges_of(1, 'ASCII'), [ [ 128, 0xd7ff ], [ 0xe000, 0x10ffff ] ], 'without the first one';
+    ok scalar(grep { $_->[0] == 0xaa && $_->[1] == 0xaa } @{ ranges_of(0, 'L') }), 'ranges of one';
+
+    is $STRING_MATCHING->can('_posix_class')->('', 'alpha')->{ranges},
+       [ [ 65, 90 ], [ 97, 122 ] ], 'a POSIX class';
+};
+
+subtest 'several lines' => sub {
+    my sub samples ($regex) { fc->sample(fc->string_matching($regex), seed => 1) }
+
+    is [ grep { $_ ne 'a' } samples(qr/^a$/) ], [], 'no other line without the flag m';
+    my @texts = samples(qr/^a$/m);
+    ok scalar(grep { /\n(?=a)/ } @texts), 'a line before';
+    ok scalar(grep { /a\n/ } @texts), 'a line after';
 };
 
 subtest unsupported => sub {

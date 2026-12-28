@@ -4,7 +4,7 @@ use 5.016;
 use warnings;
 use Carp qw(croak cluck);
 
-our $VERSION = '5.26.7';
+our $VERSION = '5.26.8';
 my $CREATED  = '2026-08-11';
 
 # ============================================================================
@@ -67,9 +67,9 @@ sub set_cache {
     return $self->{_cache}{$group}{$key} = $store_val;
 }
 
-# $adb->clear_cache( [$group], [$key] );
+# $adb->del_cache( [$group], [$key] );
 # ------------------------------------------------
-sub clear_cache {
+sub del_cache {
     my ( $self, $group, $key ) = @_;
 
     if ( !defined $group || $group eq '' ) {
@@ -91,20 +91,93 @@ sub clear_cache {
     return 1;
 }
 
-# Backward compatibility aliases for in-memory caching
-sub cache_read {
-    my $self = shift;
-    return $self->get_cache(@_);
+# ============================================================================
+# Shared Storage (shared) Operations - RAM-Disk DB_File (${group}.shm)
+# Uses AmberDB's own table_*/recs_* API and db_encode/db_decode.
+# Strictly active only when RAM-disk is mounted (zero fallback to disk).
+# ============================================================================
+
+sub set_shared {
+    my ( $self, $group, $key, $val, $ttl ) = @_;
+    return $self->del_shared( $group, $key ) unless defined $val;
+    return unless defined $group && length $group && defined $key && length $key;
+
+    my $shm_dir = $self->get_path( 'shared', { type => 'ram', make => 1 } );
+    return unless defined $shm_dir && -d $shm_dir;
+
+    ( my $safe_g = $group ) =~ s{[^a-zA-Z0-9_.-]}{_}g;
+    my $file = "$shm_dir/$safe_g.shm";
+
+    my $payload = {
+        expire => ( defined $ttl && $ttl > 0 ) ? ( time + $ttl ) : 0,
+        data   => $val,
+    };
+
+    $self->table_write($file) or return;
+    my $ok = $self->recs_put( $file, [ $key, $payload ] );
+    $self->table_close($file);
+    return $ok ? 1 : undef;
 }
 
-sub cache_write {
-    my $self = shift;
-    return $self->set_cache(@_);
+sub get_shared {
+    my ( $self, $group, $key ) = @_;
+    return unless defined $group && length $group && defined $key && length $key;
+
+    my $shm_dir = $self->get_path( 'shared', { type => 'ram' } );
+    return unless defined $shm_dir && -d $shm_dir;
+
+    ( my $safe_g = $group ) =~ s{[^a-zA-Z0-9_.-]}{_}g;
+    my $file = "$shm_dir/$safe_g.shm";
+    return unless -f $file;
+
+    $self->table_read($file) or return;
+    my $res = $self->recs_get( $file, $key );
+    $self->table_close($file);
+
+    my $raw = $res ? $res->{$key} : undef;
+    return unless defined $raw && length $raw;
+
+    my $payload = $self->db_decode($raw);
+    return unless ref($payload) eq 'HASH';
+
+    if ( $payload->{expire} && $payload->{expire} < time ) {
+        $self->del_shared( $group, $key );
+        return;
+    }
+
+    return $payload->{data};
 }
 
-sub cache_delete {
-    my $self = shift;
-    return $self->clear_cache(@_);
+sub del_shared {
+    my ( $self, $group, $key ) = @_;
+
+    my $shm_dir = $self->get_path( 'shared', { type => 'ram' } );
+    return 0 unless defined $shm_dir && -d $shm_dir;
+
+    if ( !defined $group || !length $group ) {
+        my $n = 0;
+        for my $f ( glob "$shm_dir/*.shm" ) {
+            $self->table_close($f);
+            $n++ if unlink $f;
+        }
+        return $n;
+    }
+
+    ( my $safe_g = $group ) =~ s{[^a-zA-Z0-9_.-]}{_}g;
+    my $file = "$shm_dir/$safe_g.shm";
+
+    if ( !defined $key || !length $key ) {
+        $self->table_close($file);
+        return unlink $file if -e $file;
+        return 0;
+    }
+
+    return 0 unless -f $file;
+
+    my $db = $self->table_write($file) or return 0;
+    my $ret = $db->del( $self->utf_encode("$key") );
+    $self->table_close($file);
+    return $ret == 0 ? 1 : 0;
 }
 
 # ============================================================================
@@ -193,6 +266,8 @@ sub buffer_delete {
 
 __END__
 
+=encoding utf-8
+
 =head1 NAME
 
 AmberDB::Base::Cache - In-memory (L1 process) object cache and persistent staging buffer engine
@@ -202,12 +277,7 @@ AmberDB::Base::Cache - In-memory (L1 process) object cache and persistent stagin
   # 1. In-Memory L1 Object Cache:
   $adb->set_cache("catalog_product", "featured_items", @product_records);
   my @records = $adb->get_cache("catalog_product", "featured_items");
-  $adb->clear_cache("catalog_product", "featured_items");
-
-  # Aliases:
-  # cache_read  -> get_cache
-  # cache_write -> set_cache
-  # cache_delete -> clear_cache
+  $adb->del_cache("catalog_product", "featured_items");
 
   # 2. Persistent Disk Buffer Staging (stored in dbase_dir/buffer/):
   $adb->buffer_write("export_job", @large_dataset_chunks);

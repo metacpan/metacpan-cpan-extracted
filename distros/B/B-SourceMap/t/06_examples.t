@@ -20,7 +20,9 @@ for my $name (qw(operators mutants with-b)) {
     like $pod, qr/\n\n\Q$output\E\n/, "what $name prints";
 }
 
-my $source = join '', map { /\A[0-9](?:  (.*))?\n/ ? ($1 // '') . "\n" : () } split /^/, $pod;
-is $source, read_file('eg/lib/Price.pm') =~ s/\n1;\n\z//r, 'the source of Price.pm';
+my $source = read_file('eg/lib/Price.pm') =~ s/\n1;\n\z//r;
+like $pod, qr/\n\n\Q$source\E\n/, 'the source of Price.pm';
+my ($program) = read_file('eg/operators.pl') =~ /(\nmy \$operators.*)\z/s;
+like $pod, qr/\Q$program\E\n/, 'and the program';
 
 done_testing;

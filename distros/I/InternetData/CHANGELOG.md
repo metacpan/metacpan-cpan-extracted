@@ -2,6 +2,19 @@
 
 What each release changed for you, newest first. Each line is a commit's summary, linked to its full description and diff. Releases before 1.6.1 are described by their release commits.
 
+## 2.6.0 - 2026-12-28
+
+### Features
+
+- Say how a residential or mobile proxy matched the address, in match ([`46cf19b`](https://github.com/internetdata/sdk-perl/commit/46cf19b3d831bb8f0c73ba56c0eae3c7389ef9f7))
+
+### Fixes
+
+- HTTPS proxy: a download is not cut off, a call's timeout is its own ([`b07cca1`](https://github.com/internetdata/sdk-perl/commit/b07cca1b356d862257e9e5ad370d34d714c91b1b))
+- HTTPS proxy: hold the handshake and a client with no timeout to the call's ([`23a2ef1`](https://github.com/internetdata/sdk-perl/commit/23a2ef1326a50afd86010a97a1c259d6b6b3dd93))
+- Require Mojolicious 9.56, which keeps a proxy's password from the API ([`c1049d6`](https://github.com/internetdata/sdk-perl/commit/c1049d660850ed6694d7d912aef1da9404790c23))
+- Keep over-long batch lines from failing the addresses sent with them ([`a29c848`](https://github.com/internetdata/sdk-perl/commit/a29c848301bdd22686d516843d74038a50a780e9))
+
 ## 2.5.1 - 2026-12-27
 
 ### Fixes

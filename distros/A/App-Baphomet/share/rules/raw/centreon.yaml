@@ -1,0 +1,43 @@
+---
+# Matches Centreon Web authentication failures in login.log. Based on the
+# fail2ban centreon filter, translated to Baphomet.
+# Centreon leads each line with its own YYYY-MM-DD HH:MM:SS timestamp
+# followed by pipe-delimited fields, so this is a raw rule anchored on
+# that shape.
+rev: 4
+msg: "[CENTREON] web authentication failure"
+severity: high
+classtype: brute-force
+src_ip_var: SRC
+rule_gates:
+  - message_regexp:
+      # the account is behind the address, so what it holds is of no matter
+      - '^%%%%TIMESTAMP_ISO8601%%%%(?:\|-?\d+){3}\|\[[^\]]*\] \[%%%%SRC%%%%\] Authentication failed for '''
+  - ban_var:
+      - SRC
+  - mark:
+      name: brute_force
+      ttl: 21600
+tests:
+  positive:
+    - message: "2019-10-21 18:55:15|-1|0|0|[WEB] [50.97.225.132] Authentication failed for 'admin' : password mismatch"
+      found: 1
+      data:
+        SRC: "50.97.225.132"
+    # an account with a space, one that starts with a quote, and none
+    - message: '2019-10-21 18:55:15|-1|0|0|[WEB] [192.0.2.8] Authentication failed for ''john doe'' : password mismatch'
+      found: 1
+      data:
+        SRC: '192.0.2.8'
+    - message: '2019-10-21 18:55:15|-1|0|0|[WEB] [192.0.2.8] Authentication failed for ''''x'' : password mismatch'
+      found: 1
+      data:
+        SRC: '192.0.2.8'
+    - message: '2019-10-21 18:55:15|-1|0|0|[WEB] [192.0.2.8] Authentication failed for '''' : password mismatch'
+      found: 1
+      data:
+        SRC: '192.0.2.8'
+  negative:
+    - message: "2019-10-21 18:55:15|-1|0|0|[WEB] [50.97.225.132] Authentication succeeded for 'admin'"
+      found: 0
+      undefed: ["SRC"]

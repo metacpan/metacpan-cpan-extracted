@@ -1,5 +1,5 @@
 package Mail::DMARC::Report::Store::SQL;
-our $VERSION = '2.20261225';
+our $VERSION = '2.20261227';
 use strict;
 use warnings;
 use feature 'signatures';
@@ -65,20 +65,128 @@ sub save_aggregate( $self, $agg ) {
         croak "meta field $f required" if !$agg->metadata->$f;
     }
 
-    my $rid = $self->get_report_id($agg)
-        or croak "failed to create report!";
+    local $self->{_resolved} = $self->_resolve_ids($agg);
+    return $self->in_transaction(
+        sub {
+            my ( $rid, $stored ) = $self->_report_id($agg);
+            $rid or croak "failed to create report!";
 
-    # on 6/8/2013, Microsoft spat out a bunch of reports with zero records.
-    if ( !$agg->record ) {
-        warn "\ta report with ZERO records! Illegal.\n";    ## no critic (Carp)
-        return $rid;
+            # a reporter's report ID names one report, so a second delivery of
+            # it would count every message twice
+            return $rid if $stored && $agg->metadata->uuid;
+
+            # on 6/8/2013, Microsoft spat out a bunch of reports with zero records.
+            if ( !$agg->record ) {
+                warn "\ta report with ZERO records! Illegal.\n";    ## no critic (Carp)
+                return $rid;
+            }
+
+            foreach my $rec ( @{ $agg->record } ) {
+                $self->_insert_record_or_skip( $rid, $rec );
+            }
+            return $rid;
+        }
+    );
+}
+
+# Found or created before the save's transaction. Inside it, a second process
+# adding the same new domain would wait for this one, then fail on the unique
+# key. A save that later fails leaves its new domains behind, which is harmless.
+sub _resolve_ids( $self, $agg ) {
+    my $policy_domain = $agg->policy_published->domain;
+    my %domain_id     = ( $policy_domain => $self->get_domain_id($policy_domain) );
+    foreach my $domain ( _record_domains($agg) ) {
+        next if $domain_id{$domain};
+        try { $domain_id{$domain} = $self->get_domain_id($domain) }
+        catch ($e) {
+            # left out, so its record fails again under its savepoint and is
+            # skipped there
+            die $e if $self->_transient_db_error;    ## no critic (Carp)
+        }
     }
+    return { author_id => $self->get_author_id( $agg->metadata ), domain_id => \%domain_id };
+}
 
-    foreach my $rec ( @{ $agg->record } ) {
+sub _record_domains($agg) {
+    my @domains;
+    foreach my $rec ( @{ $agg->record || [] } ) {
+        push @domains, map { $rec->identifiers->$_ } qw/ header_from envelope_to envelope_from /;
+        push @domains, map { $_->{domain} } @{ $rec->auth_results->spf || [] },
+            grep {$_} @{ $rec->auth_results->dkim || [] };
+    }
+    return grep {$_} @domains;
+}
+
+# Locks, deadlocks, timeouts and lost connections say nothing about the
+# record, so the report fails whole and its redelivery can store it. Known by
+# the driver's code, not its message, which can quote the report's values.
+my %is_transient = (
+    mysql      => sub ( $err, $state ) { grep { $err == $_ } 1205, 1213, 2006, 2013 },
+    postgresql => sub ( $err, $state ) { $state =~ /\A(?:40|08|57|55P03)/ },
+    sqlite     => sub ( $err, $state ) { $err == 5 || $err == 6 },    # BUSY, LOCKED
+);
+
+sub _transient_db_error($self) {
+    my $db_error = $self->{_db_error} or return 0;
+    my ( $err, $state ) = @$db_error;
+    return $is_transient{ $self->grammar->language }->( $err // 0, $state // '' ) ? 1 : 0;
+}
+
+# A record the database refuses, such as an overlong DKIM selector, costs that
+# record and not the report. The savepoint undoes its partial rows, and also
+# clears PostgreSQL's aborted state so the rest of the report can be stored.
+sub _insert_record_or_skip( $self, $rid, $rec ) {
+    $self->_savepoint('savepoint');
+    try {
         $self->insert_agg_record( $rid, $rec );
+        $self->_savepoint('release');
     }
+    catch ($e) {
+        die $e if $self->_transient_db_error;    ## no critic (Carp)
+        $self->_savepoint('rollback_to');
+        $self->_savepoint('release');
+        my $ip = $rec->row->source_ip // '';
+        carp "skipped a record from $ip in report $rid: $e";
+    }
+    return;
+}
 
-    return $rid;
+my %SAVEPOINT_SQL = (
+    savepoint   => 'SAVEPOINT',
+    rollback_to => 'ROLLBACK TO SAVEPOINT',
+    release     => 'RELEASE SAVEPOINT',
+);
+
+# When DBD::Pg frees a statement in a failed transaction, it rolls the whole
+# transaction back unless it holds a savepoint, and it only knows of those
+# made through its pg_savepoint
+sub _savepoint( $self, $action ) {
+    my $dbh  = $self->dbix->dbh;
+    my $name = 'mail_dmarc_record';
+    if ( $self->grammar->language eq 'postgresql' ) {
+        my $method = "pg_$action";
+        return $dbh->$method($name);
+    }
+    return $dbh->do("$SAVEPOINT_SQL{$action} $name");
+}
+
+# A report is saved or deleted whole, so a failure partway leaves no fragment
+# of it behind. Inside a transaction already open, $code joins it.
+sub in_transaction( $self, $code ) {
+    my $dbix = $self->dbix;
+    return $code->() if !$dbix->dbh->{AutoCommit};
+
+    $dbix->begin_work;
+    my $result;
+    try {
+        $result = $code->();
+        $dbix->commit;
+    }
+    catch ($e) {
+        try { $dbix->rollback } catch ($ignored) { };
+        die $e;    ## no critic (Carp)
+    }
+    return $result;
 }
 
 sub retrieve( $self, @args ) {
@@ -156,81 +264,56 @@ sub next_todo($self) {
         delete $self->{_todo_list};
         return;
     }
-
-    my $agg = Mail::DMARC::Report::Aggregate->new();
-    $self->populate_agg_metadata( \$agg, \$next_todo );
-
-    my $pp = $self->get_report_policy_published( $next_todo->{rid} );
-    $pp->{domain} = $next_todo->{from_domain};
-    $agg->policy_published( Mail::DMARC::Policy->new(%$pp) );
-
-    $self->populate_agg_records( \$agg, $next_todo->{rid} );
-    return $agg;
+    return $self->_todo_aggregate($next_todo);
 }
 
 sub retrieve_todo( $self, @args ) {
-
-    # this method extracts the data from the SQL tables and populates a
-    # list of Aggregate report objects with them.
     my $reports
         = $self->query( $self->grammar->select_todo_query, [ $self->time ] );
-    my @reports_todo;
-    return \@reports_todo if !@$reports;
+    return [ map { $self->_todo_aggregate($_) } @$reports ];
+}
 
-    foreach my $report ( @{$reports} ) {
+sub _todo_aggregate( $self, $report ) {
+    my $agg = Mail::DMARC::Report::Aggregate->new();
+    $self->populate_agg_metadata( \$agg, \$report );
 
-        my $agg = Mail::DMARC::Report::Aggregate->new();
-        $self->populate_agg_metadata( \$agg, \$report );
+    my $pp = $self->get_report_policy_published( $report->{rid} );
+    $pp->{domain} = $report->{from_domain};
+    $agg->policy_published( Mail::DMARC::Policy->new(%$pp) );
 
-        my $pp = $self->get_report_policy_published( $report->{rid} );
-        $pp->{domain} = $report->{from_domain};
-        $agg->policy_published( Mail::DMARC::Policy->new(%$pp) );
-
-        $self->populate_agg_records( \$agg, $report->{rid} );
-        push @reports_todo, $agg;
-    }
-    return \@reports_todo;
+    $self->populate_agg_records( \$agg, $report->{rid} );
+    return $agg;
 }
 
 sub delete_report( $self, $report_id = undef ) {
     $report_id or croak "missing report ID";
     print "deleting report $report_id\n" if $self->verbose;
 
-    # deletes with FK don't cascade in SQLite? Clean each table manually
-    my $rows    = $self->query( $self->grammar->report_record_id, [$report_id] );
-    my @row_ids = map { $_->{id} } @$rows;
+    return $self->in_transaction(
+        sub {
+            # SQLite does not cascade deletes through its FKs, so clean each
+            # table. A subquery, not a list of row ids, so a report of any
+            # size stays under the database's limit on bind parameters.
+            foreach my $table (qw/ report_record_spf report_record_dkim report_record_reason /) {
+                $self->query( $self->grammar->delete_from_where_report_record($table),
+                    [$report_id] );
+            }
+            foreach my $table (qw/ report_policy_published report_record report_error /) {
+                $self->query( $self->grammar->delete_from_where_report($table),
+                    [$report_id] );
+            }
 
-    if (@row_ids) {
-        foreach my $table (
-            qw/ report_record_spf report_record_dkim report_record_reason /)
-        {
-            print "deleting $table rows " . join( ',', @row_ids ) . "\n"
-                if $self->verbose;
-            eval {
-                $self->query( $self->grammar->delete_from_where_record_in($table),
-                    \@row_ids );
-            };
-
-            # warn $@ if $@;
+            $self->query( $self->grammar->delete_report, [$report_id] )
+                or croak "no report $report_id to delete";
+            return 1;
         }
-    }
-    foreach my $table (qw/ report_policy_published report_record report_error /) {
-        print "deleting $table rows for report $report_id\n" if $self->verbose;
-        eval {
-            $self->query( $self->grammar->delete_from_where_report($table),
-                [$report_id] );
-        };
-
-        # warn $@ if $@;
-    }
-
-    # In MySQL, where FK constraints DO cascade, this is the only query needed
-    $self->query( $self->grammar->delete_report, [$report_id] );
-    return 1;
+    );
 }
 
 sub get_domain_id( $self, $domain ) {
     croak "missing domain calling " . ( caller(0) )[3] if !$domain;
+    my $resolved = $self->{_resolved};
+    return $resolved->{domain_id}{$domain} if $resolved && $resolved->{domain_id}{$domain};
     my $r = $self->query( $self->grammar->select_domain_id, [$domain] );
     if ( $r && @$r ) {
         return $r->[0]{id};
@@ -240,6 +323,7 @@ sub get_domain_id( $self, $domain ) {
 
 sub get_author_id( $self, $meta ) {
     croak "missing author name" if !$meta->org_name;
+    return $self->{_resolved}{author_id} if $self->{_resolved};
     my $r = $self->query( $self->grammar->select_author_id, [ $meta->org_name ] );
     if ( $r && @$r ) {
         return $r->[0]{id};
@@ -250,6 +334,12 @@ sub get_author_id( $self, $meta ) {
 }
 
 sub get_report_id( $self, $aggr ) {
+    my ($rid) = $self->_report_id($aggr);
+    return $rid;
+}
+
+# the report's id, and whether it was already stored
+sub _report_id( $self, $aggr ) {
 
     my $meta = $aggr->metadata;
     my $pol  = $aggr->policy_published;
@@ -259,11 +349,13 @@ sub get_report_id( $self, $aggr ) {
     my $from_dom_id = $self->get_domain_id( $pol->domain ) or croak;
 
     my $ids;
-    if ( $meta->report_id ) {
+    if ( $meta->uuid ) {
 
-        # reports arriving via the wire will have an author ID & report ID
+        # received reports are stored under their uuid. The domain and dates
+        # must match as well, so a forged report reusing a reporter's ID is
+        # not taken for its redelivery.
         $ids = $self->query( $self->grammar->select_report_id,
-            [ $meta->report_id, $author_id ] );
+            [ $meta->uuid, $author_id, $from_dom_id, $meta->begin, $meta->end ] );
     }
     else {
         # Reports submitted by our local MTA will not have a report ID
@@ -274,8 +366,8 @@ sub get_report_id( $self, $aggr ) {
         );
     }
 
-    if (@$ids) {    # report already exists
-        return $self->{report_id} = $ids->[0]{id};
+    if (@$ids) {
+        return ( $self->{report_id} = $ids->[0]{id}, 1 );
     }
 
     my $rid = $self->{report_id} = $self->query( $self->grammar->insert_report,
@@ -283,7 +375,7 @@ sub get_report_id( $self, $aggr ) {
         or return;
 
     $self->insert_policy_published( $rid, $pol );
-    return $rid;
+    return ( $rid, 0 );
 }
 
 sub get_report( $self, @args ) {
@@ -352,8 +444,8 @@ sub get_report( $self, @args ) {
     if ( $args{length} ) {
         my $start = $args{start} || 0;
         $start = 0 if $start < 0;
-        $query .= $self->grammar->limit_args(2);
-        push @params, $start, $args{length};
+        $query .= $self->grammar->limit_offset;
+        push @params, $args{length}, $start;
     }
 
     # warn "query: $query\n" . join(", ", @params) . "\n";
@@ -512,23 +604,7 @@ sub populate_agg_records( $self, $agg_ref, $rid ) {
     return $$agg_ref->record;
 }
 
-sub row_exists( $self, $rid, $rec ) {
-
-    if ( !defined $rec->{row}{count} ) {
-        print "new record\n" if $self->verbose;
-        return;
-    }
-
-    my $rows = $self->query( $self->grammar->select_report_record,
-        [ $rid, $rec->{row}{source_ip}, $rec->{row}{count}, ] );
-
-    return 1 if @$rows;
-    return;
-}
-
 sub insert_agg_record( $self, $report_id, $rec ) {
-
-    return 1 if $self->row_exists( $report_id, $rec );
 
     my $row_id = $self->insert_rr( $report_id, $rec )
         or croak "failed to insert report row";
@@ -708,8 +784,9 @@ sub db_connect($self) {
         croak "can't determine database type, so unable to load grammar.\n";
     }
 
-    $self->{dbix} = DBIx::Simple->connect( $dsn, $user, $pass, \%opts )
-        or return $self->error( DBIx::Simple->error );
+    $self->{dbix} = DBIx::Simple->connect( $dsn, $user, $pass,
+        { %opts, RaiseError => 1, PrintError => 0 } )
+        or croak DBIx::Simple->error;
 
     if ($needs_tables) {
         $self->apply_db_schema($needs_tables);
@@ -789,14 +866,6 @@ sub upgrade_sqlite_source_ip( $self, $dsn ) {
     return $converted;
 }
 
-sub db_check_err( $self, $err ) {
-    ## no critic (PackageVars)
-    return if !defined $DBI::errstr;
-    return if !$DBI::errstr;
-    return if $DBI::errstr eq 'DBI error: ';
-    croak $err . $DBI::errstr;
-}
-
 sub dbix($self) {
     return $self->{dbix} if $self->{dbix};
     return $self->db_connect();
@@ -805,8 +874,7 @@ sub dbix($self) {
 sub apply_db_schema( $self, $file ) {
     my $setup = $self->slurp($file);
     foreach ( split /;/, $setup ) {
-
-        # warn "$_\n";
+        next if !/\S/;
         $self->dbix->query($_);
     }
     return;
@@ -818,64 +886,35 @@ sub get_db_schema( $self, $file ) {
 }
 
 sub query( $self, $query, $params = undef, @extra ) {
-
-    my @c   = caller;
-    my $err = sprintf( "query called by %s, %s\n", $c[0], $c[2] ) . "\t$query\n\t";
-
-    my @params;
-    if ( defined $params ) {
-        @params = ref $params eq 'ARRAY' ? @$params : $params;
-        no warnings;    ## no critic (NoWarnings)
-        $err .= join( ', ', @params );
-    }
-
     croak "too many arguments to exec_query!" if @extra;
 
-    my $dbix = $self->db_connect() or croak DBIx::Simple->error;
+    my @params = !defined $params ? () : ref $params eq 'ARRAY' ? @$params : ($params);
 
-    return $self->query_insert( $query, $err, @params ) if $query =~ /^INSERT/ix;
-    return $self->query_replace( $query, $err, @params )
-        if $query =~ /^(?:REPLACE|UPDATE)/ix;
-    return $self->query_delete( $query, $err, @params )
-        if $query =~ /^(?:DELETE|TRUNCATE)/ix;
-    return $self->query_any( $query, $err, @params );
+    my $result;
+    $self->{_db_error} = undef;
+    try {
+        $result = $self->db_connect->query( $query, @params );
+    }
+    catch ($e) {
+        $self->{_db_error} = [ $DBI::err, $DBI::state ];
+        my @c = caller;
+        no warnings 'uninitialized';    ## no critic (NoWarnings)
+        croak "query called by $c[0], $c[2] failed: $e\t$query\n\t" . join( ', ', @params );
+    }
+
+    return $self->_last_insert_id($query) if $query =~ /^INSERT/ix;
+    return 1 if $query =~ /^UPDATE/ix;
+    return $result->rows if $query =~ /^(?:DELETE|TRUNCATE)/ix;
+    return scalar $result->hashes;
 }
 
-sub query_any( $self, $query, $err, @params ) {
-
-    # warn "query: $query\n" . join(", ", @params) . "\n";
-    my $r;
-    eval { $r = $self->dbix->query( $query, @params )->hashes; } or print '';
-    $self->db_check_err($err);
-    die "something went wrong with: $err\n" if !$r;    ## no critic (Carp)
-    return $r;
-}
-
-sub query_insert( $self, $query, $err, @params ) {
-    eval { $self->dbix->query( $query, @params ) } or do {
-        warn DBIx::Simple->error . "\n";
-        croak $err;
-    };
-    $self->db_check_err($err);
-
-    # If the table has no autoincrement field, last_insert_id is zero
+# If the table has no autoincrement field, last_insert_id is zero
+sub _last_insert_id( $self, $query ) {
     my ( undef, undef, $table ) = split /\s+/, $query;
     ($table) = split( /\(/, $table ) if $table =~ /\(/;
     $table =~ s/^"|"$//g;
     croak "unable to determine table in query: $query" if !$table;
     return $self->dbix->last_insert_id( undef, undef, $table, undef );
-}
-
-sub query_replace( $self, $query, $err, @params ) {
-    $self->dbix->query( $query, @params ) or croak $err;
-    $self->db_check_err($err);
-    return 1;    # sorry, no indication of success
-}
-
-sub query_delete( $self, $query, $err, @params ) {
-    my $affected = $self->dbix->query( $query, @params )->rows or croak $err;
-    $self->db_check_err($err);
-    return $affected;
 }
 
 sub get_row_spf( $self, $rowid ) {
@@ -1161,7 +1200,7 @@ Mail::DMARC::Report::Store::SQL - store and retrieve reports from a SQL RDBMS
 
 =head1 VERSION
 
-version 2.20261225
+version 2.20261227
 
 =head1 DESCRIPTION
 

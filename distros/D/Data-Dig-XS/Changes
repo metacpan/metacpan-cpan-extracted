@@ -1,0 +1,13 @@
+Revision history for Data-Dig-XS
+
+0.012  2026-12-28
+    [Changed]
+    - Promoting 0.011 trial to a full release (#27).
+
+0.011  2026-12-28 (TRIAL RELEASE)
+    [Added]
+    - First release: Data::Dig's dig and dig_m in XS, several times faster.
+      Data::Dig 0.030 and later uses it when it is installed (#20)
+    [Internal]
+    - Versions 0.001 to 0.010 were never released; their history is in git
+      and the GitHub issues (#20)

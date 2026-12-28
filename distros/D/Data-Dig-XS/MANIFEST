@@ -1,0 +1,31 @@
+Changes
+CONTRIBUTING.md
+lib/Data/Dig/XS.pm
+LICENSE
+Makefile.PL
+MANIFEST
+MANIFEST.SKIP
+ppport.h
+README.md
+SECURITY.md
+t/00-load.t
+t/10-handover.t
+t/15-without-data-dig.t
+t/20-walk.t
+t/lib/Local/Item.pm
+t/lib/Local/Order.pm
+t/lib/Local/RandomWalk.pm
+t/lib/Local/RandomWalk/Autoloaded.pm
+t/lib/Local/RandomWalk/List.pm
+t/lib/Local/RandomWalk/Node.pm
+t/lib/Local/RandomWalk/OverloadsArray.pm
+t/lib/Local/RandomWalk/TiedScalar.pm
+t/lib/Local/TiedUndef.pm
+XS.xs
+xt/benchmark.t
+xt/changes.t
+xt/memory.t
+xt/random-walks.t
+xt/self-audit.t
+META.yml                                 Module YAML meta-data (added by MakeMaker)
+META.json                                Module JSON meta-data (added by MakeMaker)

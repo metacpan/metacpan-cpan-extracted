@@ -1,0 +1,49 @@
+---
+# Worse than walking in... a vsftpd upload by a source holding any of the
+# standard brands (see rules.md, the standard brands). A branded source
+# writing files is staging, exfil scaffolding, or a dropped payload. From
+# sagan-rules vsftpd-correlated, its four per-bit upload rules folded
+# into one by the any-of names gate. The login sibling is
+# syslog/vsftpd-breach.
+#
+# Detection-only... flip detection_var to ban_var to make it act. The
+# embedded tests seed the brand (marks_before) and so prove the gate
+# both ways... a branded source fires, the unbranded does not.
+#
+# The vsftpd munger names the account, and the path and size of what was
+# written... the upload line carries all three and the regexp takes none.
+rev: 3
+msg: "[VSFTPD] upload by a branded source... the condemned is moving in"
+severity: critical
+classtype: successful-user
+src_ip_var: SRC
+user_var: vsftpd_user
+max_score: 1
+rule_gates:
+  - daemons:
+      - vsftpd
+  - mungers:
+      - vsftpd
+  - message_regexp:
+      - '^(?:\[pid \d+\] )?\[[^\]]+\] OK UPLOAD: Client "(?:::ffff:)?%%%%SRC%%%%"(?:\s*$|,)'
+  - marked:
+      names: [ brute_force, recon, exploit_attempt, honeypot ]
+      var: SRC
+  - detection_var: [ SRC ]
+tests:
+  positive:
+    - message: 'Jul 12 08:25:49 mail01 vsftpd[12345]: [pid 12345] [ftpuser] OK UPLOAD: Client "::ffff:192.0.2.60", "/srv/ftp/sh.php", 4823 bytes, 122.13Kbyte/sec'
+      marks_before:
+        - name: exploit_attempt
+          key: "192.0.2.60"
+      found: 1
+      data:
+        SRC: "192.0.2.60"
+  negative:
+    - message: 'Jul 12 08:25:49 mail01 vsftpd[12345]: [pid 12345] [ftpuser] OK DOWNLOAD: Client "::ffff:192.0.2.60", "/srv/ftp/readme.txt", 120 bytes, 12.1Kbyte/sec'
+      found: 0
+      undefed: ["SRC"]
+    # an upload from a source holding no brand at all passes unremarked...
+    # the gate vetoes
+    - message: 'Jul 12 08:25:49 mail01 vsftpd[12345]: [pid 12345] [ftpuser] OK UPLOAD: Client "::ffff:192.0.2.60", "/srv/ftp/sh.php", 4823 bytes, 122.13Kbyte/sec'
+      found: 0

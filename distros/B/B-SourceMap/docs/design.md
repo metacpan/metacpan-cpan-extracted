@@ -51,7 +51,37 @@ The operator between two operands is the token that
 If more than one is left the answer is "ambiguous", never a guess. `if (...) { ... }` has no token between
 its operands: it is the keyword before the parentheses that hold the whole condition.
 
-Then the text at the place is compared with the token. They differ when a `#line` lies.
+## Where a condition or an expression is
+
+The condition of `if (...)` is between two parentheses. The one of `? :` has nothing in front that tells where
+it starts: `return $x ? 1 : 2` and `defined $x ? 1 : 2` are not the same. Only the parser knows, in its stack:
+
+```
+return  $x  ==  1  ?  2  :  3        when the op of ? : is made:   return  [$x == 1]  ?  2  :  3
+  1     2   3   4  3  4  5  6                                        1         2      3  4  5  6
+```
+
+The number is the height of the stack with this token on top. The condition is at the height below the one of
+the `?`. So it starts with the first token before the `?` that was put there or higher, with all of them higher
+in between. A pair of brackets counts as one token.
+
+The same works for `$x == 1 && $y`, and any other operator with its operands. The end is where the token starts that
+the parser has read ahead, to know that the expression is complete.
+
+- The height of a token is only known when the lexer looks for the next one.
+- Strings, numbers and names such as `Foo::bar` have no hook. The op that the lexer makes for them tells of them.
+- `if (...) { ... } $x ? 1 : 2`: the parser first looks at the `$` to know that no `else` follows, and the
+  `if` still is in the stack. `PL_parser->expect` tells that a statement starts there.
+- For the lexer a statement also starts after the block of `first { ... } @list or return`. Then `first` is still in
+  the stack, below the next token. The stack also tells `if (...) { ... }` from `... if (...) || ...`.
+- When the text between the token before and the first one is not empty, there is something that no hook has told
+  of, such as `CORE::die`. Then the answer is that the condition is not known. It is the same with `CORE::` in
+  the condition, as in `return CORE::length($x) ? 1 : 2`: the height of `return` is not known there.
+- Nor is it known with a here-document in between, as nothing can be written behind its last line.
+
+## A last check
+
+The text at the place is compared with the token. They differ when a `#line` lies.
 
 ## Traps
 
@@ -75,6 +105,8 @@ Each one was a real defect of an earlier version. The tests keep them away.
 
 - `author/verify.pl` changes the source at each place, lets perl compile it again, and requires that exactly
   that op is what changed. This does not depend on how the place was found.
+- It also puts parentheses around each condition, which must not change any op, and another operator in front of
+  these, which must get all of the condition as its operand.
 - `t/03_property.t` makes expressions at random, together with the places of their operators.
 - `t/02_same_optree.t` compares the ops with and without the hooks.
 - `t/04_again.t` lets Perl reuse the memory of many ops.

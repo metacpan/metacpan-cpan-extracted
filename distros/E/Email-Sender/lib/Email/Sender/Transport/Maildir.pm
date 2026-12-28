@@ -1,4 +1,4 @@
-package Email::Sender::Transport::Maildir 2.603;
+package Email::Sender::Transport::Maildir 2.604;
 # ABSTRACT: deliver mail to a maildir on disk
 
 use Moo;
@@ -186,7 +186,7 @@ Email::Sender::Transport::Maildir - deliver mail to a maildir on disk
 
 =head1 VERSION
 
-version 2.603
+version 2.604
 
 =head1 DESCRIPTION
 

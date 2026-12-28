@@ -157,11 +157,16 @@ SKIP: {
 		'a cell count that wraps size_t croaks');
 }
 
-# 6. r x c p-values.  Tolerances: 1e-12 against the exact values (observed 5e-14
-# on double), as $TOL_EXACT in t/fisher_test.R.scipy.t; 1e-11 against R, whose
+# 6. r x c p-values.  Tolerances: 1e-12 against the exact values (observed 8.1e-13
+# on double, for 28,50,15/50,44,60/27,23,24, and 2.3e-13 for the rest), as
+# $TOL_EXACT in t/fisher_test.R.scipy.t; 1e-11 against R, whose
 # FEXACT merges path weights to 3.45e-7 (observed 1.3e-12), as its $TOL_RXC; and
 # 1e-7 for the table of total 1e7, where rounding of the log weights alone is
 # 2.9e-8 at worst (see FT_RXC_TOTAL_MAX in LikeR.xs; observed 5.2e-10).
+# The 28,50,15 table was 1.1e-12 off in 0.3508 with illumos's lgamma() (perl 5.18.3
+# on OmniOS): the log factorials now come from log().  With log(), exp(), log1p()
+# and lgamma() each moved at random by up to an ulp it is 8.8e-13 at worst in 200
+# runs, and was past 1e-12 in 43 of 200 before.
 my @rxc = (
 	[ [ [58,15,2], [14,31,47], [27,22,23] ], 3.14468178102603259941818e-17, 1e-12, 'exact' ],
 	[ [ [28,50,15], [50,44,60], [27,23,24] ], 0.0002589123678012884328406367, 1e-12, 'exact' ],

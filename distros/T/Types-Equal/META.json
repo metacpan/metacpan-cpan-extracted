@@ -55,23 +55,23 @@
    "provides" : {
       "Type::Tiny::Eq" : {
          "file" : "lib/Type/Tiny/Eq.pm",
-         "version" : "v0.31.0"
+         "version" : "v0.31.1"
       },
       "Type::Tiny::Equ" : {
          "file" : "lib/Type/Tiny/Equ.pm",
-         "version" : "v0.31.0"
+         "version" : "v0.31.1"
       },
       "Type::Tiny::NumEq" : {
          "file" : "lib/Type/Tiny/NumEq.pm",
-         "version" : "v0.31.0"
+         "version" : "v0.31.1"
       },
       "Type::Tiny::NumEqu" : {
          "file" : "lib/Type/Tiny/NumEqu.pm",
-         "version" : "v0.31.0"
+         "version" : "v0.31.1"
       },
       "Types::Equal" : {
          "file" : "lib/Types/Equal.pm",
-         "version" : "v0.31.0"
+         "version" : "v0.31.1"
       }
    },
    "release_status" : "stable",
@@ -86,9 +86,10 @@
          "web" : "https://github.com/kfly8/Type-Equal"
       }
    },
-   "version" : "v0.31.0",
+   "version" : "v0.31.1",
    "x_authority" : "cpan:KFLY",
    "x_contributors" : [
+      "github-actions[bot] <41898282+github-actions[bot]@users.noreply.github.com>",
       "kobaken <kentafly88@gmail.com>"
    ],
    "x_serialization_backend" : "JSON::PP version 4.16",

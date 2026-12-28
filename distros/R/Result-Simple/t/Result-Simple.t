@@ -115,6 +115,19 @@ subtest 'Test `result_for` function' => sub {
 
         sub invalid_type_E { err(42) };
         like dies { result_for invalid_type_E => Int, 'World' }, qr!result_for E requires `check` method!;
+
+        my $object = bless {}, 'NoCheckMethod';
+        like dies { result_for invalid_type_T => $object, NonEmptyStr }, qr!result_for T requires `check` method!;
+        like dies { result_for invalid_type_E => Int, $object }, qr!result_for E requires `check` method!;
+    };
+
+    subtest 'The place of the declaration can be the one of a caller' => sub {
+        sub declare { my ($name, $T, $E) = @_; result_for $name, $T, $E, package => __PACKAGE__, caller_level => 1 }
+
+        my $error = dies { declare(no_such_function => Int, undef) };
+        my $line  = __LINE__ - 1;
+        my $file  = __FILE__;
+        like $error, qr!function `no_such_function` not found in package `main` at \Q$file\E line $line$!m;
     };
 
     subtest 'E should not allow falsy values' => sub {
@@ -331,6 +344,7 @@ subtest 'Test `combine_with_all_errors` with pipeline' => sub {
 subtest 'Test `flatten` function' => sub {
     is [flatten(( [ok(1)], [ok(2)], [ok(3)] ))], [ok(1), ok(2), ok(3)];
     is [flatten(( [ok(1)], [err('foo')], [ok(3)] ))], [ok(1), err('foo'), ok(3)];
+    is [flatten( ok({ id => 1 }), [err('foo')] )], [ok({ id => 1 }), err('foo')], 'only array references are flattened';
 
     subtest 'Combine the results of the documentation' => sub {
         my @result1 = ok(1);
@@ -353,6 +367,9 @@ subtest 'Test `match` function' => sub {
     is $code->(err('bar')), 'Error: bar';
 
     like dies { my $v = $code->(1) }, qr/`match` function arguments must be result like \(T, E\)/;
+
+    like dies { match(sub { }, 'foo') }, qr/`match` arguments must be two coderefs/;
+    like dies { match('foo', sub { }) }, qr/`match` arguments must be two coderefs/;
 
     subtest 'stacktrace' => sub {
         sub test_match_stacktrace { Carp::confess('on_success') }

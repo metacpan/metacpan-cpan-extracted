@@ -1,5 +1,25 @@
 Revision history for Perl extension Email::MIME::ContentType
 
+1.030     2026-12-27 20:22:53-05:00 America/New_York
+        - This release fixes more problems in parsing, found by Hank
+          Leininger, with patches; thanks!
+        - removing comments from a header no longer takes time quadratic in
+          the number of comments
+        - with $STRICT_PARAMS off, a value with many escaped quotes no longer
+          takes quadratic time to parse
+        - two spellings of one RFC 2231 section, like boundary*0 and
+          boundary*00, are treated as duplicates: the last is used, and for
+          boundary, a warning is given
+        - an empty RFC 2231 section is taken as the empty string, without an
+          "uninitialized value" warning
+        - an RFC 2231 extended value with no charset, like boundary*0*=b, is
+          taken as it is, as Python's email package does, instead of being
+          left under its extended name; for boundary, a warning is given
+        - a parameter name with "**", like boundary**0, is left alone instead
+          of being taken for the name it looks like, which could make the
+          boundary depend on hash order; for boundary, a warning is given
+        - the timing tests run only when AUTHOR_TESTING is set
+
 1.029     2026-12-20 11:29:25-05:00 America/New_York
         - This release fixes a number of security problems reported by the
           CPAN Security Group, with thanks to Robert Rothenberg.

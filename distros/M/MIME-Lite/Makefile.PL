@@ -34,7 +34,7 @@ my %WriteMakefileArgs = (
     "Test::More" => "0.96",
     "Time::HiRes" => 0
   },
-  "VERSION" => "3.039",
+  "VERSION" => "3.040",
   "test" => {
     "TESTS" => "t/*.t"
   }

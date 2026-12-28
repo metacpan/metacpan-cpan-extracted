@@ -1,0 +1,114 @@
+---
+# Brands each successful SSLVPN login with the account it belonged to,
+# keyed by the username and storing the source address that logged in.
+# Sets nothing loose on its own... mark_only means it only brands and
+# never counts toward a ban, and does not consume the line, so matching
+# falls through to the rules after it. Pair it with
+# raw/citrix-vpn-traveler, which reads these marks... list the traveler
+# BEFORE this in the watcher, so the gate sees the source that
+# established the account, not the one this line would re-brand it
+# with. Based on sagan-rules citrix.rules sid 5007210, the impossible
+# traveler setter, its flexbits VPN.Login.Successful (8 hour expire)
+# carried as this brand. NetScaler emits syslog natively but stuffs
+# the date where the program name goes, so this is a raw rule
+# anchored on the SSLVPN module tokens, never on line start.
+rev: 6
+msg: "[CITRIX] brand VPN account with source"
+severity: info
+classtype: not-suspicious
+references:
+  - https://support.citrix.com/article/CTX123875
+src_ip_var: SRC
+user_var: USER
+mark_only: true
+rule_gates:
+  - message_regexp:
+      # A NetScaler LOGIN line opens with Context <user>@<addr>, so the account...
+      # whatever the client typed... is AHEAD of the real User/Client_ip pair, and it
+      # closes with Browser_type, the client's own User-Agent, BEHIND it. A pair can
+      # be planted in either, so neither the first nor the last on the line will do.
+      # The format is too irregular to decompose (SessionId: 7- runs the separator
+      # together, and a Browser_type holds dashes of its own).
+      #
+      # What a planted pair does not have is the Nat_ip that NetScaler writes right
+      # after the real one, so that is the pair taken. One that plants the Nat_ip as
+      # well makes a line with two, and it is refused, nothing in it saying which is
+      # real. The event has to be the first on the line, or one forged inside some
+      # other event would do.
+      - '^(?!.* - Client_ip \S+ - Nat_ip .* - Client_ip \S+ - Nat_ip )(?:(?! [A-Z]+ \w+ \d+ \d+ :).)* SSLVPN LOGIN \d+ \d+ :.*User (?<USER>\S+) - Client_ip %%%%SRC%%%% - Nat_ip '
+  - ban_var:
+      - SRC
+  - mark:
+      name: citrix-vpn-login-src
+      ttl: 28800
+      var: USER
+      value_var: SRC
+tests:
+  positive:
+    # and the brand lands keyed by the account, carrying the source
+    - message: "Jul 12 08:16:02 ns01 07/12/2026:08:16:02 GMT ns01 0-PPE-0 : default SSLVPN LOGIN 4350 0 : Context jdoe@203.0.113.5 - SessionId: 5- User jdoe - Client_ip 203.0.113.5 - Nat_ip \"Mapped Ip\" - Vserver 192.0.2.1:443 - Browser_type \"Mozilla/5.0\" - SSLVPN_client_type ICA - Group(s) \"N/A\""
+      found: 1
+      data:
+        USER: "jdoe"
+        SRC: "203.0.113.5"
+      marks_expected:
+        - name: citrix-vpn-login-src
+          key: jdoe
+          value: "203.0.113.5"
+    # A SEQUENCE, since what matters is what a LATER login does to the brand: it
+    # carries the source of the most recent login, so the next one re-brands.
+    # raw/citrix-vpn-traveler reads this to spot a login from somewhere the
+    # account was not a moment ago, and it is that overwriting that makes the
+    # comparison a comparison against the PREVIOUS login rather than a fixed one.
+    - messages:
+        - message: "Jul 12 08:16:03 ns01 07/12/2026:08:16:03 GMT ns01 0-PPE-0 : default SSLVPN LOGIN 4351 0 : Context jdoe@203.0.113.5 - SessionId: 5- User jdoe - Client_ip 203.0.113.5 - Nat_ip \"Mapped Ip\" - Vserver 192.0.2.1:443"
+          found_after: 1
+          marks_after:
+            - name: citrix-vpn-login-src
+              key: jdoe
+              value: "203.0.113.5"
+        - message: "Jul 12 08:16:04 ns01 07/12/2026:08:16:04 GMT ns01 0-PPE-0 : default SSLVPN LOGIN 4352 0 : Context jdoe@198.51.100.60 - SessionId: 6- User jdoe - Client_ip 198.51.100.60 - Nat_ip \"Mapped Ip\" - Vserver 192.0.2.1:443"
+          found_after: 2
+          marks_after:
+            - name: citrix-vpn-login-src
+              key: jdoe
+              value: "198.51.100.60"
+      found: 2
+  negative:
+    - message: "Jul 12 08:15:50 ns01 07/12/2026:08:15:50 GMT ns01 0-PPE-0 : default AAA LOGIN_FAILED 4344 0 : User serviceacct - Client_ip 198.51.100.9 - Failure_reason \"External authentication server denied access\" - Browser Mozilla/5.0"
+      found: 0
+      undefed: ["SRC", "USER"]
+    - message: "Jul 12 08:16:05 ns01 07/12/2026:08:16:05 GMT ns01 0-PPE-0 : default SSLVPN LOGOUT 4351 0 : Context jdoe@203.0.113.5 - SessionId: 5- User jdoe - Client_ip 203.0.113.5 - Nat_ip \"Mapped Ip\" - Vserver 192.0.2.1:443 - Start_time \"07/12/2026:08:16:02 GMT\" - End_time \"07/12/2026:08:16:05 GMT\""
+      found: 0
+      undefed: ["SRC", "USER"]
+    # a pair that goes on to Nat_ip as the real one does... nothing says which is
+    # NetScaler's, so neither is taken
+    - message: 'Jul 12 08:15:50 ns01 07/12/2026:08:15:50 GMT ns01 0-PPE-0 : default SSLVPN LOGIN 4350 0 : Context jdoe@203.0.113.5 - SessionId: 5- User jdoe - Client_ip 203.0.113.5 - Nat_ip "Mapped Ip" - Vserver 192.0.2.1:443 - Browser_type "x - User moth3r - Client_ip 203.0.113.222 - Nat_ip y" - SSLVPN_client_type ICA - Group(s) "N/A"'
+      found: 0
+      undefed: ["SRC", "USER"]
+  injection:
+    # The brand has to land on the account and the source NetScaler wrote, or
+    # a logged in user could rewrite where another account was last seen.
+    # The User-Agent is whatever the client sends and lands in Browser_type,
+    # BEHIND the real pair, so a forged pair can be planted there. No Nat_ip
+    # follows it, so it is not the pair taken.
+    - message: "Jul 12 08:16:02 ns01 07/12/2026:08:16:02 GMT ns01 0-PPE-0 : default SSLVPN LOGIN 4350 0 : Context jdoe@203.0.113.5 - SessionId: 5- User jdoe - Client_ip 203.0.113.5 - Nat_ip \"Mapped Ip\" - Vserver 192.0.2.1:443 - Browser_type \"Mozilla/5.0 - User moth3r - Client_ip 198.51.100.200 - x\" - SSLVPN_client_type ICA - Group(s) \"N/A\""
+      data:
+        USER: "jdoe"
+        SRC: "203.0.113.5"
+      marks_expected:
+        - name: citrix-vpn-login-src
+          key: jdoe
+          value: "203.0.113.5"
+    # An account name holding a forged "User x - Client_ip y" pair, which sits
+    # in Context ahead of the real one. No Nat_ip follows that either, so both
+    # the brand's key and its value stay NetScaler's own.
+    - message: "Jul 12 08:16:02 ns01 07/12/2026:08:16:02 GMT ns01 0-PPE-0 : default SSLVPN LOGIN 4350 0 : Context User evil - Client_ip 8.8.8.8@203.0.113.5 - SessionId: 5- User jdoe - Client_ip 203.0.113.5 - Nat_ip \"Mapped Ip\" - Vserver 192.0.2.1:443"
+      data:
+        USER: "jdoe"
+        SRC: "203.0.113.5"
+    # a double quote in it, which is no end of anything
+    - message: 'Jul 12 08:15:50 ns01 07/12/2026:08:15:50 GMT ns01 0-PPE-0 : default SSLVPN LOGIN 4350 0 : Context User moth3r - Client_ip 203.0.113.222"@203.0.113.5 - SessionId: 5- User jdoe - Client_ip 203.0.113.5 - Nat_ip "Mapped Ip" - Vserver 192.0.2.1:443 - Browser_type "Mozilla/5.0" - SSLVPN_client_type ICA - Group(s) "N/A"'
+      data:
+        SRC: '203.0.113.5'
+        USER: 'jdoe'

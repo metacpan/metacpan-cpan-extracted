@@ -2,7 +2,7 @@ package Type::Alias;
 use v5.24;
 use warnings;
 
-our $VERSION = "v0.61.0";
+our $VERSION = "v0.61.1";
 
 use Carp qw(croak);
 use Scalar::Util qw(blessed);

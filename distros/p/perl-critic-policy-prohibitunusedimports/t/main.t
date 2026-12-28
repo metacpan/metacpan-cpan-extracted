@@ -1,5 +1,5 @@
 use strict;
-use warnings;
+use warnings FATAL => 'all';
 
 use re '/aa';
 
@@ -8,7 +8,6 @@ use 5.014;
 use Test::More;
 
 use Perl::Critic;
-use Perl::Critic::Policy::ProhibitUnusedImports;
 
 # -profile => q{} because Perl::Critic otherwise walks up from cwd looking for
 # a .perlcriticrc, finds this dist's own, and runs every policy in it against
@@ -29,11 +28,13 @@ sub violations {
 }
 
 my %prohibited = (
-    'empty parens, name never used' => qq{use FindBin();\nprint "hi";\n},
-    'named import never called'     => qq{use List::Util qw{first};\nmy \$x = 1;\n},
-    'hidden behind a sibling use'   => qq{use FindBin();\nuse FindBin::libs;\nmy \$x = 1;\n},
-    'several, none called'          => qq{use List::Util qw{first any};\nmy \$x = 1;\n},
-    'default import never used'     => qq{use File::Basename;\nmy \$x = 1;\n},
+    'empty parens, name never used'     => qq{use FindBin();\nprint "hi";\n},
+    'named import never called'         => qq{use List::Util qw{first};\nmy \$x = 1;\n},
+    'hidden behind a sibling use'       => qq{use FindBin();\nuse FindBin::libs;\nmy \$x = 1;\n},
+    'several, none called'              => qq{use List::Util qw{first any};\nmy \$x = 1;\n},
+    'default import never used'         => qq{use File::Basename;\nmy \$x = 1;\n},
+    'only an option, defaults unused'   => qq{use English qw{-no_match_vars};\nmy \$x = 1;\n},
+    'an option and a name, name unused' => qq{use English qw{-no_match_vars \$PROCESS_ID};\nmy \$x = \$BASETIME;\n},
 );
 
 foreach my $case ( sort keys %prohibited ) {
@@ -41,27 +42,29 @@ foreach my $case ( sort keys %prohibited ) {
 }
 
 my %allowed = (
-    'package variable used' => qq{use FindBin();\nprint \$FindBin::Bin;\n},
-    'used inside a string'  => qq{use FindBin();\nmy \$p = "\$FindBin::Bin/../lib";\n},
-    'used inside a heredoc' => qq{use FindBin();\nmy \$p = <<"END";\n\$FindBin::Bin\nEND\n},
-    'fully qualified call'  => qq{use POSIX();\nPOSIX::floor(1.5);\n},
-    'class method call'     => qq{use Trog::Thing();\nTrog::Thing->new();\n},
-    'named import called'   => qq{use List::Util qw{any};\nany { \$_ } \@x;\n},
-    'one of several used'   => qq{use List::Util qw{first any};\nany { \$_ } \@x;\n},
-    'default import used'   => qq{use File::Basename;\nbasename('/a/b');\n},
-    'a pragma'              => qq{use strict;\nmy \$x = 1;\n},
-    'warnings'              => qq{use warnings;\nmy \$x = 1;\n},
-    'FindBin::libs'         => qq{use FindBin::libs;\nmy \$x = 1;\n},
-    'Test::NoWarnings'      => qq{use Test::NoWarnings;\nmy \$x = 1;\n},
-    'Test2 NoWarnings'      => qq{use Test2::Plugin::NoWarnings;\nmy \$x = 1;\n},
-    'Mojo::Base flags'      => qq{use Mojo::Base -base, -signatures;\nmy \$x = 1;\n},
-    'a version check'       => qq{use 5.014;\nmy \$x = 1;\n},
-    'parent'                => qq{use parent qw{Some::Base};\nmy \$x = 1;\n},
-    'constant'              => qq{use constant PI => 3;\nmy \$x = 1;\n},
-    'import tag'            => qq{use POSIX qw{:sys_wait_h};\nWNOHANG();\n},
-    'ampersand call'        => qq{use List::Util qw{first};\n\&first;\n},
-    'import from Exporter'  => qq{use Exporter qw{import};\nour \@EXPORT_OK = qw{f};\n},
-    'unimport as well'      => qq{use Exporter qw{import unimport};\nmy \$x = 1;\n},
+    'package variable used'           => qq{use FindBin();\nprint \$FindBin::Bin;\n},
+    'used inside a string'            => qq{use FindBin();\nmy \$p = "\$FindBin::Bin/../lib";\n},
+    'used inside a heredoc'           => qq{use FindBin();\nmy \$p = <<"END";\n\$FindBin::Bin\nEND\n},
+    'fully qualified call'            => qq{use POSIX();\nPOSIX::floor(1.5);\n},
+    'class method call'               => qq{use Trog::Thing();\nTrog::Thing->new();\n},
+    'named import called'             => qq{use List::Util qw{any};\nany { \$_ } \@x;\n},
+    'one of several used'             => qq{use List::Util qw{first any};\nany { \$_ } \@x;\n},
+    'default import used'             => qq{use File::Basename;\nbasename('/a/b');\n},
+    'a pragma'                        => qq{use strict;\nmy \$x = 1;\n},
+    'warnings'                        => qq{use warnings;\nmy \$x = 1;\n},
+    'FindBin::libs'                   => qq{use FindBin::libs;\nmy \$x = 1;\n},
+    'Test::NoWarnings'                => qq{use Test::NoWarnings;\nmy \$x = 1;\n},
+    'Test2 NoWarnings'                => qq{use Test2::Plugin::NoWarnings;\nmy \$x = 1;\n},
+    'Mojo::Base flags'                => qq{use Mojo::Base -base, -signatures;\nmy \$x = 1;\n},
+    'a version check'                 => qq{use 5.014;\nmy \$x = 1;\n},
+    'parent'                          => qq{use parent qw{Some::Base};\nmy \$x = 1;\n},
+    'constant'                        => qq{use constant PI => 3;\nmy \$x = 1;\n},
+    'import tag'                      => qq{use POSIX qw{:sys_wait_h};\nWNOHANG();\n},
+    'only an option, a default used'  => qq{use English qw{-no_match_vars};\nmy \$x = \$PROCESS_ID;\n},
+    'an option and a name, name used' => qq{use English qw{-no_match_vars \$PROCESS_ID};\nmy \$x = \$PROCESS_ID;\n},
+    'ampersand call'                  => qq{use List::Util qw{first};\n\&first;\n},
+    'import from Exporter'            => qq{use Exporter qw{import};\nour \@EXPORT_OK = qw{f};\n},
+    'unimport as well'                => qq{use Exporter qw{import unimport};\nmy \$x = 1;\n},
 );
 
 foreach my $case ( sort keys %allowed ) {
@@ -104,3 +107,5 @@ is(
 }
 
 done_testing();
+
+1;

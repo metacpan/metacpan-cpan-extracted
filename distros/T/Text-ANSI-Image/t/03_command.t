@@ -78,7 +78,7 @@ my $b = png("$dir/b.png", 32, 34);	# 2 x 1 cells
     is($? >> 8, 1, '--types: a PNG is not shown without png');
     $out = `$kitty -t png $a 2>&1`;
     is(placeholders($out), 8, '--types: a PNG is shown with png');
-    $out = `$kitty -t svg $a 2>&1`;
+    $out = `$kitty -t webp $a 2>&1`;
     is($? >> 8, 2, '--types: an unknown type is an error');
 }
 

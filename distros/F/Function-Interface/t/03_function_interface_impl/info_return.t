@@ -6,7 +6,10 @@ sub hello :Return() {}
 
 my $info = Function::Interface::Impl::info_return \&hello;
 
-isa_ok $info, 'Function::Return::Info';
-is $info->types, [];
+isa_ok $info, 'Sub::Meta::Returns';
+is $info->list, [];
+
+sub plain {}
+is Function::Interface::Impl::info_return(\&plain), undef, 'no return types';
 
 done_testing;

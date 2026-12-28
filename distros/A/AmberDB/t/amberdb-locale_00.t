@@ -13,7 +13,7 @@ use lib "$Bin/../lib", 'lib';
 use AmberDB::Locale;
 
 # ============================================================
-# 1. Constructor — Turkish locale
+# 1. Constructor - Turkish locale
 # ============================================================
 my $tr = AmberDB::Locale->new( language => 'tr' );
 is( $tr->language, 'tr', 'Constructor: language tag stored' );
@@ -33,13 +33,13 @@ my $xx;
 is( $xx->language, 'gb', 'Constructor: unknown locale falls back to gb' );
 
 # ============================================================
-# 3. Turkish casing — uc()
+# 3. Turkish casing - uc()
 # ============================================================
 is( $tr->uc('istanbul'), 'İSTANBUL', 'tr->uc: i → İ' );
 is( $tr->uc('ankara'),   'ANKARA',   'tr->uc: plain ASCII' );
 
 # ============================================================
-# 4. Turkish casing — lc()
+# 4. Turkish casing - lc()
 # ============================================================
 # In Turkish: uppercase I → lowercase ı (dotless), İ → i
 is( $tr->lc('I'),  'ı', 'tr->lc: I → ı' );
@@ -48,7 +48,7 @@ is( $tr->lc('İ'),  'i', 'tr->lc: İ → i' );
 is( $tr->lc('ISTANBUL'), 'ıstanbul', 'tr->lc: ISTANBUL → ıstanbul (Turkish I→ı rule)' );
 
 # ============================================================
-# 5. English casing — no Turkish rules
+# 5. English casing - no Turkish rules
 # ============================================================
 is( $en->uc('istanbul'), 'ISTANBUL', 'en->uc: plain uc no dotted-I' );
 is( $en->lc('I'),        'i',        'en->lc: plain I → i' );
@@ -103,11 +103,11 @@ is( $tr->decode_entities('&amp;lt;'), '&lt;', 'decode_entities: &amp; → &' );
 is( $tr->decode_entities('&#199;'),   'Ç',    'decode_entities: &#199; → Ç' );
 is( $tr->decode_entities('&ccedil;'), 'ç',    'decode_entities: &ccedil; → ç (tr locale)' );
 
-# English locale has no &ccedil; extra — should pass through unchanged
+# English locale has no &ccedil; extra - should pass through unchanged
 is( $en->decode_entities('&amp;'), '&', 'en->decode_entities: &amp; → &' );
 
 # ============================================================
-# 11. num2text — Turkish
+# 11. num2text - Turkish
 # ============================================================
 is( $tr->num2text(0),     'Sıfır',       'num2text: 0 → Sıfır' );
 is( $tr->num2text(1),     'Bir TL',      'num2text: 1 → Bir TL' );
@@ -117,7 +117,7 @@ is( $tr->num2text(1000),  'Bin TL',      'num2text: 1000 → Bin (not Bir Bin)' 
 is( $tr->num2text(2000),  'İki Bin TL',  'num2text: 2000 → İki Bin TL' );
 is( $tr->num2text(1000000), 'Bir Milyon TL', 'num2text: 1000000' );
 
-# num2text — external numbers hash override
+# num2text - external numbers hash override
 my %custom = (
     zero    => 'Zero',
     ones    => [qw(One Two Three Four Five Six Seven Eight Nine)],

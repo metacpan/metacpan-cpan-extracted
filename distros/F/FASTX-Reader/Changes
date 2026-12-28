@@ -1,6 +1,39 @@
 This is the changelog for FASTX::Reader. Version prior to v 0.1 are preliminary (alpha) release, not to be used in production.
 Some APIs *can change* with the release of the first stable release (v 1.0).
 
+1.15.0 2026-12-26
+  * Fix Seq::is_fasta()/is_fastq(): replace fragile (defined ...) > 0 with plain defined check
+  * Fix Seq::seq()/qual() setters: now validate seq/qual length consistency so asfastq()
+    cannot emit mismatched output after a setter call
+  * Fix Reader.pm: remove unused Data::Dumper and File::Basename imports
+  * Fix Reader::getFileFormat(): use package-level $GZIP_BIN so it works correctly
+    as a class method without autovivifying the caller into a hash
+  * Fix ScriptHelper::new(): guard keys loop against undef $args
+  * Fix ScriptHelper::download(): remove leftover debug say Dumper line
+  * Fix fqc: die on GetOptions failure instead of silently ignoring invalid flags
+  * Fix fqc: -j and -p together no longer die as "two formats" (-p subsumes -j)
+  * Fix fqc: sort label names now match their actual sort direction; default sort
+    direction corrected from internal 'desc' (compensating) to 'asc' — no behaviour
+    change for end users
+
+1.14.0 2026-12-25
+  * Fix truncated FASTQ handling in getRead(): now returns undef and sets status=0/message
+    instead of silently returning a partial record as FASTA (was Reader.pm:210-219)
+  * Fix getRead(): quality longer than sequence is now trimmed to sequence length;
+    a diagnostic is stored in $reader->{message} (was Reader.pm:198)
+  * Fix getRead(): filehandle is no longer closed when reading from STDIN on FASTQ truncation
+  * Fix getRead(): undefined $c variable no longer triggers uninitialized-value warning
+    when a FASTA/FASTQ header is immediately followed by EOF
+  * Fix new(): binary files now correctly set status=0 (error) instead of status=1
+  * Fix ReaderPaired::getReads(): check $r1/$r2 are defined before dereferencing,
+    preventing autovivification of undef into a hashref when getRead() returns undef
+  * Fix Seq::translate(): validate code_number is in range and refers to an assigned
+    code (7, 8, 17-20 are unassigned); lowercase nucleotide input is now uppercased
+    before translation instead of silently emitting '-' for every codon
+  * Fix Seq::asfasta(): now respects the stored line_len attribute; a $len argument
+    still overrides it for that call
+  * Fix Seq::rev(): removed redundant reverse() call in the qual guard condition
+
 1.13.0 2026-12-24
   * Improved release toolchain
   * Bug fixes

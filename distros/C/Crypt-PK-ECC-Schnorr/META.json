@@ -4,7 +4,7 @@
       "Pavel Gulchuk <gul@gul.kiev.ua>"
    ],
    "dynamic_config" : 0,
-   "generated_by" : "ExtUtils::MakeMaker version 7.64, CPAN::Meta::Converter version 2.150010",
+   "generated_by" : "ExtUtils::MakeMaker version 7.62, CPAN::Meta::Converter version 2.150015",
    "license" : [
       "unknown"
    ],
@@ -33,12 +33,13 @@
       "runtime" : {
          "requires" : {
             "Crypt::PK::ECC" : "0",
+            "Crypt::PRNG" : "0",
             "Digest::SHA" : "0",
             "Math::GMPz" : "0"
          }
       }
    },
    "release_status" : "stable",
-   "version" : "0.01",
-   "x_serialization_backend" : "JSON::PP version 4.02"
+   "version" : "0.03",
+   "x_serialization_backend" : "JSON::PP version 4.06"
 }

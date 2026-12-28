@@ -57,6 +57,15 @@ subtest cyclic => sub {
     pop @$array;
 };
 
+subtest 'arrays with holes' => sub {
+    my sub with_length ($length) { my @array; $array[ $length - 1 ] = 1; return \@array }
+
+    is fc->stringify(with_length(3)), '[undef,undef,1]', 'short';
+    is fc->stringify(with_length(49)), '[' . 'undef,' x 48 . '1]', 'the longest in full';
+    is fc->stringify(with_length(50)), 'do { my @a; $#a=49;$a[49]=1;\@a }', 'long';
+    is fc->stringify([ (1) x 50 ]), '[' . join(',', (1) x 50) . ']', 'long, but without a hole';
+};
+
 subtest 'recorded stringifier' => sub {
     my $ref = [1];
     ok !fc->has_to_string_method($ref), 'before';

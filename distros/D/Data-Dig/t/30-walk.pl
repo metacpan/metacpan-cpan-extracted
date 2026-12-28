@@ -5,8 +5,9 @@ use warnings;
 # exceptions. 30-walk-dig.t and 30-walk-dig_m.t each run this script with
 # their function's name, so both meet every case here
 
-use Test::More tests => 10;
+use Test::More tests => 11;
 
+use Carp qw(confess);
 use FindBin ();
 
 use Data::Dig qw(dig dig_m);
@@ -392,6 +393,80 @@ subtest "$function_name(...) when a method croaks or carps" => sub {
         qr{ \A \Qcarped in a method at ${\__FILE__} line $line\E \.? \n \z }x,
         q{a carp warns from the caller's line}
     );
+};
+
+subtest "$function_name(...) when a method runs last, next or redo, in the caller's loop" => sub {
+    # Each pass, then what the call returned if the pass got that far
+    my @left_loop   = ('pass 1');
+    my @every_pass  = ( 'pass 1', 'pass 2' );
+    my @redone_pass = ( 'pass 1', 'pass 1', 'Oakland', 'pass 2', 'Oakland' );
+
+    my @cases = (
+        {   test_name    => 'last in the first step',
+            steps        => [qw(leave_loop city)],
+            expected_log => \@left_loop,
+        },
+        {   test_name    => 'last in a middle step',
+            steps        => [qw(customer leave_loop city)],
+            expected_log => \@left_loop,
+        },
+        {   test_name    => 'last in the last step',
+            steps        => [qw(customer leave_loop)],
+            expected_log => \@left_loop,
+        },
+        {   test_name    => 'last with a label',
+            steps        => [qw(leave_labeled_loop city)],
+            expected_log => \@left_loop,
+        },
+        {   test_name    => 'next in the first step',
+            steps        => [qw(start_next_pass city)],
+            expected_log => \@every_pass,
+        },
+        {   test_name    => 'next in a middle step',
+            steps        => [qw(customer start_next_pass city)],
+            expected_log => \@every_pass,
+        },
+        {   test_name    => 'next in the last step',
+            steps        => [qw(customer start_next_pass)],
+            expected_log => \@every_pass,
+        },
+        {   test_name    => 'redo, which runs pass 1 again',
+            steps        => [qw(redo_pass_once city)],
+            expected_log => \@redone_pass,
+        },
+    );
+
+    plan tests => scalar @cases;
+
+    for my $case (@cases) {
+        my $test_name    = delete $case->{test_name}    or confess 'test_name is required';
+        my $steps        = delete $case->{steps}        or confess 'steps is required';
+        my $expected_log = delete $case->{expected_log} or confess 'expected_log is required';
+
+        confess "Unrecognized keys: @{[ keys %$case ]}" if keys %$case;
+
+    SKIP: {
+            skip "$test_name: with Data::Dig::XS, it dies", 1 if Data::Dig->backend eq 'XS';
+
+            my $order = Local::Fixture::Record->new(
+                city     => 'Oakland',
+                customer => Local::Fixture::Record->new( city => 'Berkeley' ),
+            );
+
+            my @log;
+
+        CALLERS_LOOP:
+            for my $pass ( 1, 2 ) {
+                push @log, "pass $pass";
+
+                my $returned = $function->( $order, @$steps );
+
+                push @log, $returned;
+            }
+
+            is_deeply( \@log, $expected_log, $test_name );
+        }
+    }
 };
 
 subtest "\$object->$function_name(...)" => sub {

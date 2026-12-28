@@ -1,0 +1,31 @@
+---
+# Matches Nagios NRPE unauthorized access attempts. Based on the fail2ban
+# nagios filter, translated to Baphomet.
+rev: 3
+msg: "[NAGIOS] NRPE host not allowed"
+severity: medium
+classtype: attempted-recon
+src_ip_var: SRC
+# fail2ban jail.conf's word for this filter, honored when the kur allows
+# per-rule thresholds
+max_score: 1
+rule_gates:
+  - daemons:
+      - nrpe
+  - message_regexp:
+      - '^Host %%%%SRC%%%% is not allowed to talk to us!\s*$'
+  - ban_var:
+      - SRC
+  - mark:
+      name: recon
+      ttl: 86400
+tests:
+  positive:
+    - message: "Feb  3 11:22:44 valhalla nrpe[63284]: Host 50.97.225.132 is not allowed to talk to us!"
+      found: 1
+      data:
+        SRC: "50.97.225.132"
+  negative:
+    - message: "Feb  3 11:22:45 valhalla nrpe[63285]: Host 50.97.225.132 is allowed"
+      found: 0
+      undefed: ["SRC"]

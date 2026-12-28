@@ -1,0 +1,43 @@
+---
+# Matches Group-Office failed logins in its info.log. Based on the fail2ban
+# groupoffice filter, translated to Baphomet. Group-Office writes its own
+# bracketed timestamp ([YYYY-MM-DD HH:MM:SS]) rather than a syslog prefix,
+# so this is a raw rule anchored on that shape.
+rev: 4
+msg: "[GROUPOFFICE] failed login"
+severity: high
+classtype: brute-force
+src_ip_var: SRC
+rule_gates:
+  - message_regexp:
+      # the account may hold anything, and nothing of it is behind the address
+      - '^\[%%%%TIMESTAMP_ISO8601%%%%\]LOGIN FAILED for user: ".*" from IP: %%%%SRC%%%%$'
+  - ban_var:
+      - SRC
+  - mark:
+      name: brute_force
+      ttl: 21600
+tests:
+  positive:
+    - message: '[2014-01-06 10:59:38]LOGIN FAILED for user: "asdsad" from IP: 127.0.0.1'
+      found: 1
+      data:
+        SRC: "127.0.0.1"
+    # an account with a space, and one with a quote
+    - message: '[2014-01-06 10:59:38]LOGIN FAILED for user: "john doe" from IP: 192.0.2.8'
+      found: 1
+      data:
+        SRC: '192.0.2.8'
+    - message: '[2014-01-06 10:59:38]LOGIN FAILED for user: "a"b" from IP: 192.0.2.8'
+      found: 1
+      data:
+        SRC: '192.0.2.8'
+  negative:
+    - message: '[2014-01-06 10:59:49]LOGIN SUCCESS for user: "admin" from IP: 127.0.0.1'
+      found: 0
+      undefed: ["SRC"]
+  injection:
+    # an account holding a address of its own
+    - message: '[2014-01-06 10:59:38]LOGIN FAILED for user: "x" from IP: 203.0.113.222" from IP: 192.0.2.8'
+      data:
+        SRC: '192.0.2.8'

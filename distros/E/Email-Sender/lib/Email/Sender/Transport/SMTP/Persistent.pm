@@ -1,4 +1,4 @@
-package Email::Sender::Transport::SMTP::Persistent 2.603;
+package Email::Sender::Transport::SMTP::Persistent 2.604;
 # ABSTRACT: an SMTP client that stays online
 
 use Moo;
@@ -69,7 +69,7 @@ Email::Sender::Transport::SMTP::Persistent - an SMTP client that stays online
 
 =head1 VERSION
 
-version 2.603
+version 2.604
 
 =head1 DESCRIPTION
 

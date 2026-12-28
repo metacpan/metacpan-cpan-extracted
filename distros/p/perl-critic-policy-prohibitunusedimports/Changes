@@ -1,5 +1,8 @@
 Revision history for perl-critic-policy-prohibitunusedimports
 
+1.004 2026-12-28 TEODESIAN
+    - A use whose import list has only options, such as use English qw{-no_match_vars}, is judged by the defaults that the module exports
+
 1.003 2026-11-21 TEODESIAN
     - Never report an import of import or unimport, as in
       use Exporter qw{import}.  perl calls them when another file uses

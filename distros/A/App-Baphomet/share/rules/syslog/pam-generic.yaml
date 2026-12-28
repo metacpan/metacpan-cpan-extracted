@@ -1,0 +1,115 @@
+---
+# Matches PAM authentication failures logged by any daemon. Based on the
+# fail2ban pam-generic filter, translated to Baphomet.
+#
+# The rhost of a PAM failure is not always a IP... some services hand PAM a
+# hostname, so this uses the HOST token and ban_var and whatever matched is
+# what gets sent to Ereshkigal.
+#
+# The pam munger names the service the stack was running under, the account
+# the failure was about, and the tty... all of which this rule steps over on
+# its way to the rhost. It reads the modern pam_unix(service:type) phrasing
+# only, so the older `(pam_unix)` and bare `pam_unix:` forms the regexp still
+# matches arrive with the offender alone.
+rev: 5
+msg: "[PAM] authentication failure"
+severity: high
+classtype: brute-force
+user_var: pam_user
+rule_gates:
+  - daemons:
+      - //.//
+  - mungers:
+      - pam
+  - message_regexp:
+      # Who writes user= is the module's doing. pam_unix names it only for an account
+      # that exists, so there the last rhost= is pam's own whatever ruser holds.
+      # Others, pam_sss for one, always do, so there the client writes on both sides
+      # of the address. One rhost= on the line is pam's, and so is the last where no
+      # user= follows it. With more, it is the one with the same account on either
+      # side of it, and a line that has none is refused, nothing in it saying which
+      # is real.
+      - '^\(?pam_unix(?:\(\S+\))?\)?:? authentication failure;(?:\s*(?:logname|e?uid|tty)=\S*){0,4}\s+ruser=(?:\S*|.*?) rhost=%%%%HOST%%%%(?:\s+user=(?:\S*| +(?!rhost=))*)?\s*$'
+      # sshd tells pam no ruser, so there the first rhost= is pam's own
+      - '^\(?pam_(?!unix\b)[a-z0-9_]+\(sshd:\S+\)\)?:? authentication failure;(?:\s*(?:logname|e?uid|tty)=\S*){0,4}\s+ruser=\S*\s+rhost=%%%%HOST%%%%(?:\s+user=.*)?\s*$'
+      - '^\(?pam_(?!unix\b)[a-z0-9_]+(?:\(\S+\))?\)?:? authentication failure;(?:\s*(?:logname|e?uid|tty)=\S*){0,4}\s+ruser=(?:(?! rhost=).)* rhost=%%%%HOST%%%%(?: +user=(?:(?! rhost=).)*)?\s*$'
+      - '^\(?pam_(?!unix\b)[a-z0-9_]+(?:\(\S+\))?\)?:? authentication failure;(?:\s*(?:logname|e?uid|tty)=\S*){0,4}\s+ruser=(?:(?! user=).)* rhost=%%%%HOST%%%%\s*$'
+      - '^\(?pam_(?!unix\b)[a-z0-9_]+(?:\(\S+\))?\)?:? authentication failure;(?:\s*(?:logname|e?uid|tty)=\S*){0,4}\s+ruser=(?<RUSER>\S.*) rhost=%%%%HOST%%%% +user=\k<RUSER>\s*$'
+  - ban_var:
+      - HOST
+  - mark:
+      name: brute_force
+      ttl: 21600
+tests:
+  positive:
+    - message: "Feb  7 15:10:42 example pure-ftpd: (pam_unix) authentication failure; logname= uid=0 euid=0 tty=pure-ftpd ruser=sample-user rhost=192.168.1.1 "
+      found: 1
+      data:
+        HOST: "192.168.1.1"
+    - message: "May 12 09:47:54 vaio sshd[16004]: (pam_unix) authentication failure; logname= uid=0 euid=0 tty=ssh ruser= rhost=71-13-115-12.static.mdsn.wi.charter.com  user=root"
+      found: 1
+      data:
+        HOST: "71-13-115-12.static.mdsn.wi.charter.com"
+    - message: "Jul 19 18:11:26 srv2 vsftpd: pam_unix(vsftpd:auth): authentication failure; logname= uid=0 euid=0 tty=ftp ruser=an8767 rhost=www.google.com"
+      found: 1
+      data:
+        HOST: "www.google.com"
+    - message: "Jul 19 18:11:26 srv2 vsftpd: pam_unix: authentication failure; logname= uid=0 euid=0 tty=ftp ruser=an8767 rhost=www.google.com"
+      found: 1
+      data:
+        HOST: "www.google.com"
+    # an account with a space in it, as ruser
+    - message: "Jul 19 18:11:30 srv2 vsftpd: pam_unix(vsftpd:auth): authentication failure; logname= uid=0 euid=0 tty=ftp ruser=a b rhost=192.0.2.9"
+      found: 1
+      data:
+        HOST: "192.0.2.9"
+    # the same module and an ordinary account
+    - message: 'Jul 12 08:15:50 mail01 dovecot-auth: pam_sss(dovecot:auth): authentication failure; logname= uid=0 euid=0 tty=dovecot ruser=web rhost=192.0.43.12 user=web'
+      found: 1
+      data:
+        HOST: '192.0.43.12'
+    # and one that names no account behind the address
+    - message: 'Jul 12 08:15:50 mail01 dovecot-auth: pam_sss(dovecot:auth): authentication failure; logname= uid=0 euid=0 tty=dovecot ruser=a b rhost=192.0.43.12'
+      found: 1
+      data:
+        HOST: '192.0.43.12'
+  negative:
+    # pam in the daemon position rather than leading the message
+    - message: "Nov 25 17:12:13 webmail pop(pam_unix)[4920]: authentication failure; logname= uid=0 euid=0 tty= ruser= rhost=192.168.10.3 user=mailuser"
+      found: 0
+      undefed: ["HOST"]
+    - message: "Jul 19 18:11:27 srv2 vsftpd: pam_unix(vsftpd:auth): session opened for user neti by (uid=0)"
+      found: 0
+      undefed: ["HOST"]
+    # forged on both sides of the address and with no account the same on either, so
+    # nothing says which is pam's, and neither is taken
+    - message: 'Jul 12 08:15:50 mail01 dovecot-auth: pam_sss(dovecot:auth): authentication failure; logname= uid=0 euid=0 tty=dovecot ruser=x rhost=203.0.113.222 y rhost=192.0.43.12 user=z rhost=203.0.113.222'
+      found: 0
+      undefed: ["HOST"]
+  injection:
+    # A forged rhost= in ruser, which pam writes ahead of the real one, and in
+    # user= after it. Following fail2ban (789571aa), user= may not hold
+    # " rhost=" and ruser may hold anything, so a forgery on both sides is
+    # read as ruser's... pam_unix names user= only for an account that exists,
+    # so it is not the client's to write.
+    - message: "Jul 19 18:11:50 srv2 daemon: pam_unix(auth): authentication failure; logname= uid=0 euid=0 tty=xxx ruser=test rhost=192.0.2.100 rhost=192.0.2.200"
+      data:
+        HOST: "192.0.2.200"
+    - message: "Jul 19 18:11:52 srv2 daemon: pam_unix(auth): authentication failure; logname= uid=0 euid=0 tty=xxx ruser= rhost=192.0.2.101 user=test rhost=192.0.2.201"
+      data:
+        HOST: "192.0.2.201"
+    - message: "Jul 19 18:11:54 host auth[4242]: pam_unix(someservice:auth): authentication failure; logname= uid=0 euid=0 tty=someservice ruser=a rhost=192.0.2.102 user=a rhost=192.0.2.103 user=a rhost=192.0.2.202 user="
+      data:
+        HOST: "192.0.2.202"
+    - message: "Jul 19 18:11:54 host auth[4242]: pam_unix(someservice:auth): authentication failure; logname= uid=0 euid=0 tty=someservice ruser=a rhost=192.0.2.102 user=a rhost=192.0.2.103 user=a rhost=192.0.2.202"
+      data:
+        HOST: "192.0.2.202"
+    # sshd, which tells pam no ruser, under a module that always names the account
+    - message: 'Jul 12 08:15:50 mail01 sshd[7113]: pam_sss(sshd:auth): authentication failure; logname= uid=0 euid=0 tty=ssh ruser= rhost=192.0.2.33 user=a rhost=203.0.113.222'
+      data:
+        HOST: '192.0.2.33'
+    # a module that always names the account has the client's text on both sides of
+    # the address... the real one is that with the same account either side of it
+    - message: 'Jul 12 08:15:50 mail01 dovecot-auth: pam_sss(dovecot:auth): authentication failure; logname= uid=0 euid=0 tty=dovecot ruser=a rhost=203.0.113.222 rhost=192.0.43.12 user=a rhost=203.0.113.222'
+      data:
+        HOST: '192.0.43.12'

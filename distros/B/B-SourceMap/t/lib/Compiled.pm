@@ -26,7 +26,7 @@ sub operators_of ($code) {
 
 # The same, as text: "&& 1:5", or "concat: in a quote"
 sub places_of ($code) {
-    return [map { $_->{unknown} ? "$_->{op}: $_->{unknown}" : "$_->{text} $_->{line}:$_->{column}" } operators_of($code)->@*];
+    return [ map { $_->{unknown} ? "$_->{op}: $_->{unknown}" : "$_->{text} $_->{line}:$_->{column}" } operators_of($code)->@* ];
 }
 
 1;

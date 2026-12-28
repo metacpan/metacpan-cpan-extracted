@@ -1,4 +1,4 @@
-package Email::Sender::Transport::Test 2.603;
+package Email::Sender::Transport::Test 2.604;
 # ABSTRACT: deliver mail in memory for testing
 
 use Moo;
@@ -142,7 +142,7 @@ Email::Sender::Transport::Test - deliver mail in memory for testing
 
 =head1 VERSION
 
-version 2.603
+version 2.604
 
 =head1 DESCRIPTION
 

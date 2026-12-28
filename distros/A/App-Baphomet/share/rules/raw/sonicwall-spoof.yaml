@@ -1,0 +1,61 @@
+---
+# SonicOS dropping packets whose source address is forged. From
+# sagan-rules sonicwall.rules, the ones raw/sonicwall-attack can not ban:
+#
+# - IP spoof :: the firewall saying the source is not who it claims.
+# - Land attack :: a packet with the target's own address as its source, so
+#   the source logged is always the machine under attack. The name is that of
+#   the exploit, land.c.
+# - Smurf attack :: a ping to a whole network with the victim's address as its
+#   source, so that all of it answers the victim.
+# - Spank attack :: the same idea by way of a multicast address.
+#
+# Detection-only, and not to be flipped to ban_var... the address is what the
+# attacker wrote there, so a ban lands on whoever they named. It sets no brand
+# either, as that would have every reader of the brands accuse the same victim.
+# Sagan split these over exploit-attempt and suspicious-traffic... the latter
+# is carried, there being no attacker named.
+rev: 1
+msg: "[SONICWALL] packet with a forged source dropped"
+severity: medium
+classtype: suspicious-traffic
+references:
+  - https://www.sonicwall.com/downloads/SonicOS_Log_Event_Reference_Guide.pdf
+src_ip_var: sw_offender_ip
+dest_ip_var: sw_dst_ip
+src_port_var: sw_src_port
+dest_port_var: sw_dst_port
+rule_gates:
+  - mungers:
+      - sonicwall
+  - gate:
+      - field: sw_msg
+        op: re
+        value: '^(?:Land attack dropped|IP [sS]poof (?:[dD]etected|[dD]ropped)|Smurf (?:Amplification )?[aA]ttack|Spank attack multicast packet dropped)'
+  - detection_var:
+      - sw_offender_ip
+tests:
+  positive:
+    - message: 'Jul 12 04:06:14 fw01 id=firewall sn=0017C5C0A63C time="2026-07-12 04:06:14 UTC" fw=203.0.113.1 pri=1 c=32 m=23 msg="IP spoof dropped" n=12 src=192.0.2.77:137:X1 dst=203.0.113.1:137:X0 note="MAC address: 00:06:b1:12:34:56"'
+      found: 1
+      data:
+        sw_offender_ip: "192.0.2.77"
+    # the source is the target... here the firewall itself
+    - message: 'Jul 12 04:03:29 fw01 id=firewall sn=0017C5C0A63C time="2026-07-12 04:03:29 UTC" fw=203.0.113.1 pri=1 c=32 m=27 msg="Land attack dropped" n=1 src=203.0.113.1:80:X1 dst=203.0.113.1:80:X1'
+      found: 1
+      data:
+        sw_offender_ip: "203.0.113.1"
+    - message: 'Jul 12 04:08:23 fw01 id=firewall sn=0017C5C0A63C time="2026-07-12 04:08:23 UTC" fw=203.0.113.1 pri=1 c=32 m=1306 msg="Smurf Amplification attack dropped" n=2 src=198.51.100.13:0:X1 dst=203.0.113.255:0:X0'
+      found: 1
+      data:
+        sw_offender_ip: "198.51.100.13"
+    - message: 'Jul 12 04:08:23 fw01 id=firewall sn=0017C5C0A63C time="2026-07-12 04:08:23 UTC" fw=203.0.113.1 pri=1 c=32 m=606 msg="Spank attack multicast packet dropped" n=1 src=198.51.100.13:0:X1 dst=203.0.113.255:0:X0'
+      found: 1
+      data:
+        sw_offender_ip: "198.51.100.13"
+  negative:
+    # a real source to accuse is raw/sonicwall-attack's
+    - message: 'Jul 12 04:02:11 fw01 id=firewall sn=0017C5C0A63C time="2026-07-12 04:02:11 UTC" fw=203.0.113.1 pri=1 c=32 m=606 msg="Back Orifice attack dropped" n=2 src=203.0.113.66:31337:X1 dst=192.0.2.10:31337:X0'
+      found: 0
+    - message: 'Jul 12 04:05:37 fw01 id=firewall sn=0017C5C0A63C time="2026-07-12 04:05:37 UTC" fw=203.0.113.1 pri=1 c=64 m=567 msg="PASV response spoof attack dropped" n=1 src=198.51.100.90:20:X1 dst=192.0.2.20:21:X0'
+      found: 0

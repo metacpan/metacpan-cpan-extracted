@@ -1,4 +1,4 @@
-#!/usr/bin/env perl
+#!perl
 use strict;
 use warnings FATAL => 'all';
 
@@ -32,11 +32,14 @@ use File::Path ();
 use File::Temp ();
 use Perl::Critic;
 use Perl::Critic::Distribution ();
+use Perl::Critic::Document     ();
+use PPI::Document              ();
+use Scalar::Util               ();
+use Test::MockModule;
 
 # Loaded so that a syntax error in it is a compile failure here rather than
-# Perl::Critic reporting no such policy.  Named as a string below, which is
-# what ProhibitUnusedImports cannot see.
-use Perl::Critic::Policy::ControlStructures::ProhibitMutatingListFunctionsStricter ();    ## no critic (ProhibitUnusedImports)
+# Perl::Critic reporting no such policy.
+use Perl::Critic::Policy::ControlStructures::ProhibitMutatingListFunctionsStricter ();
 
 # -profile => q{} because Perl::Critic otherwise walks up from cwd looking for a
 # .perlcriticrc, finds this dist's own, and runs every policy in it against
@@ -205,7 +208,7 @@ my %EXPR_LINES = (
 );
 foreach my $case ( sort keys %EXPR_LINES ) {
     my ( $lines, $source ) = @{ $EXPR_LINES{$case} };
-    is_deeply( [ map { $_->line_number } $critic->critique( \$source ) ], $lines, "map EXPR, reported where its list changes: $case" ) or diag $source;
+    is_deeply( [ map { local ($_) = $_; $_->line_number } $critic->critique( \$source ) ], $lines, "map EXPR, reported where its list changes: $case" ) or diag $source;
 }
 
 # report_unresolved_calls and report_postfix_for_calls, which are off unless a
@@ -396,6 +399,7 @@ is( scalar $funcs->critique( \q{my @r = map { f($_) } @x;} ), 1, 'and the defaul
         'lib/Some/Same.pm'  => "package Some;\nsub tidy { my \@t = map { trim(); \$_ } \@_; return \@t }\n1;\n",
         'lib/Some/Other.pm' => "package Some::Other;\nsub one { my \@t = map { Some::trim(); \$_ } \@_; return \@t }\nsub two { my \@t = map { trim(); \$_ } \@_; return \@t }\n1;\n",
         'lib/Some/Reads.pm' => "package Some::Reads;\nsub one { my \@t = grep { Some::has_x() } \@_; return \@t }\n1;\n",
+        'lib/Some/Edit.pm'  => "package Some::Edit;\n1;\n",
         'lib/Some/Calls.pm' => join(
             q{},
             "package Some::Calls;\n",
@@ -415,7 +419,7 @@ is( scalar $funcs->critique( \q{my @r = map { f($_) } @x;} ), 1, 'and the defaul
 
     my $found = sub {
         my ( $file, $by ) = @_;
-        return [ map { $_->line_number } ( $by // $critic )->critique("$root/$file") ];
+        return [ map { local ($_) = $_; $_->line_number } ( $by // $critic )->critique("$root/$file") ];
     };
 
     is_deeply( $found->('lib/Some/Same.pm'),  [2], 'another file: a bare call in the package of the sub' );
@@ -425,6 +429,52 @@ is( scalar $funcs->critique( \q{my @r = map { f($_) } @x;} ), 1, 'and the defaul
 
     is_deeply( $found->( 'lib/Some/Calls.pm', $aliased ), [ 3, 4, 6 ], 'another file, with both reports: a sub of none, a bare call from another package, and a postfix for of a sub that changes $_, but not one that only reads it' );
     is_deeply( $found->( 'lib/Some/Other.pm', $aliased ), [ 2, 3 ], 'another file, with both reports: a sub that changes $_ once, and a bare call from another package as a call that cannot be read' );
+
+    # What an editor holds, which is not what is on disk.  The subs of the file
+    # are what the collector read, and what violates must not read again.
+    my $path   = "$root/lib/Some/Edit.pm";
+    my $source = join(
+        q{},
+        "package Some::Edit;\n",
+        "my sub lex { s/x//; return }\n",
+        "sub here { tr/a-z/A-Z/; return }\n",
+        "sub reads { return /x/ }\n",
+        "sub one { my \@t = map { lex(); \$_ } \@_; return \@t }\n",
+        "sub two { my \@t = map { here(); \$_ } \@_; return \@t }\n",
+        "sub three { my \@t = map { reads(); \$_ } \@_; return \@t }\n",
+        "sub four { my \@t = map { Some::Edit::lex(); \$_ } \@_; return \@t }\n",
+        "sub five { my \@t = map { Some::trim(); \$_ } \@_; return \@t }\n",
+        "sub six { my \@t = map { f(); \$_ } \@_; return \@t }\n",
+        "sub seven { lex() for \@_; return }\n",
+        "1;\n"
+    );
+    my $ppi = PPI::Document->new( \$source );
+
+    my $walks = 0;
+    my $walk  = Perl::Critic::Policy::ControlStructures::ProhibitMutatingListFunctionsStricter->can('mutating_subs_in');
+    my $mock  = Test::MockModule->new('Perl::Critic::Policy::ControlStructures::ProhibitMutatingListFunctionsStricter');
+    $mock->redefine( mutating_subs_in => sub { $walks++ if Scalar::Util::refaddr( $_[0]->ppi_document ) == Scalar::Util::refaddr($ppi); return $walk->(@_) } );
+
+    # A new Perl::Critic::Document of $ppi for each check, because the policy
+    # keeps what it knows of the last one.
+    my $lines = sub {
+        my $doc = Perl::Critic::Document->new( -source => $ppi, '-filename-override' => $path );
+        return [ map { local ($_) = $_; $_->line_number } $aliased->critique($doc) ];
+    };
+
+    my $want = [ 5, 6, 9, 10, 11 ];
+    %Perl::Critic::Distribution::FOR = ();
+    Perl::Critic::Distribution->use_document( $path, $ppi );
+    is_deeply( $lines->(), $want, 'a document that the refresh read: the subs of the document, a sub of another file, and calls that cannot be read' );
+    Perl::Critic::Distribution->use_document( $path, undef );
+    is( $walks, 1, 'which the collector walked, and violates did not walk again' );
+
+    $walks                           = 0;
+    %Perl::Critic::Distribution::FOR = ();
+    Perl::Critic::Distribution->use_document( $path, PPI::Document->new( \$source ) );
+    is_deeply( $lines->(), $want, 'a document that is not the one that the refresh read finds the same' );
+    Perl::Critic::Distribution->use_document( $path, undef );
+    is( $walks, 1, 'by its own walk' );
 }
 
 done_testing;

@@ -6,11 +6,11 @@ fun hello() {}
 
 my $info = Function::Interface::Impl::info_params \&hello;
 
-isa_ok $info, 'Function::Parameters::Info';
-is $info->keyword, 'fun';
-is [$info->positional_required], [];
-is [$info->positional_optional], [];
-is [$info->named_required], [];
-is [$info->named_optional], [];
+isa_ok $info, 'Sub::Meta';
+ok !$info->is_method;
+is $info->parameters->args, [];
+
+sub plain {}
+is Function::Interface::Impl::info_params(\&plain), undef, 'not a function of Function::Parameters';
 
 done_testing;

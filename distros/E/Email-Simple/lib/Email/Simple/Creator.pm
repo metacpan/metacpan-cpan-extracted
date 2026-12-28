@@ -1,6 +1,6 @@
 use v5.12.0;
 use warnings;
-package Email::Simple::Creator 2.220;
+package Email::Simple::Creator 2.221;
 # ABSTRACT: private helper for building Email::Simple objects
 
 use Carp ();
@@ -49,7 +49,7 @@ Email::Simple::Creator - private helper for building Email::Simple objects
 
 =head1 VERSION
 
-version 2.220
+version 2.221
 
 =head1 PERL VERSION
 

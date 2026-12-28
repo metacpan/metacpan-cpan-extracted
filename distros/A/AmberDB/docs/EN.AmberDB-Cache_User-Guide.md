@@ -35,7 +35,7 @@ Neither should be confused with **Physical RAM-Disk Acceleration (`use_ramdisk`)
 | :--- | :--- | :--- | :--- |
 | **L1 Process Cache** (`get_cache` / `set_cache`) | Single Perl process / request / worker | In-memory Perl hash (`$adb->{_cache}`) | Eliminate repeated disk/index/word-normalization work inside a process |
 | **Disk Staging Buffer** (`buffer_write` / `buffer_read`) | Cross-request, persists on disk until deleted | ABR-encoded `.tmp` file under `dbstore/buffer/` | Stage precomputed application working sets across steps |
-| **Physical RAM-Disk** (`use_ramdisk` Tiers 1–4) | Cross-process, OS shared memory (`tmpfs` / `ImDisk` / APFS) | Native `DB_File` tables & indexes in RAM | Accelerate all table & index reads/writes transparently |
+| **Physical RAM-Disk** (`use_ramdisk` Tiers 1–4) | Cross-process, OS shared memory (`tmpfs` / APFS) | Native `DB_File` tables & indexes in RAM | Accelerate all table & index reads/writes transparently |
 | **Transaction Journal** (`transact_start` / `transact_commit`) | Active transaction duration | Base64 undo journal under `dbstore/journal/` | Atomic multi-table ACID rollback & crash recovery |
 
 ---

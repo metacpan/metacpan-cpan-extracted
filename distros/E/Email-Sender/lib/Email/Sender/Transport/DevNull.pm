@@ -1,4 +1,4 @@
-package Email::Sender::Transport::DevNull 2.603;
+package Email::Sender::Transport::DevNull 2.604;
 # ABSTRACT: happily throw away your mail
 
 use Moo;
@@ -28,7 +28,7 @@ Email::Sender::Transport::DevNull - happily throw away your mail
 
 =head1 VERSION
 
-version 2.603
+version 2.604
 
 =head1 DESCRIPTION
 

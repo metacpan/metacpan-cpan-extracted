@@ -10,8 +10,6 @@ my $basefile = basename($file);
 
 SKIP: {
 	skip "missing input file" unless (-e "$file");
-	system('unzip > /dev/null');
-	skip "\nunzip not found, but a path could be specified\nwhen creating the instance of Qiime2::Artifact\n" if ($?);
 
   eval {
    print STDERR "$basefile is not a valid artifact.\n";

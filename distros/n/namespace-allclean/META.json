@@ -56,7 +56,7 @@
    "provides" : {
       "namespace::allclean" : {
          "file" : "lib/namespace/allclean.pm",
-         "version" : "v0.41.0"
+         "version" : "v0.41.1"
       }
    },
    "release_status" : "stable",
@@ -71,9 +71,10 @@
          "web" : "https://github.com/kfly8/p5-namespace-allclean"
       }
    },
-   "version" : "v0.41.0",
+   "version" : "v0.41.1",
    "x_authority" : "cpan:KFLY",
    "x_contributors" : [
+      "github-actions[bot] <41898282+github-actions[bot]@users.noreply.github.com>",
       "kfly8 <kfly@cpan.org>",
       "kobaken <kentafly88@gmail.com>"
    ],

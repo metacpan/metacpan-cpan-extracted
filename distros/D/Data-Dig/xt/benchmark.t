@@ -11,6 +11,9 @@ use Benchmark qw(cmpthese timethese);
 use English qw(-no_match_vars);
 use FindBin ();
 
+# The walk in Data::Dig, even where Data::Dig::XS is installed
+BEGIN { $ENV{PERL_DATA_DIG_BACKEND} = 'PP' }    ## no critic (RequireLocalizedPunctuationVars) for this process
+
 use Data::Dig qw(dig dig_m);
 
 use lib "$FindBin::Bin/../t/lib";

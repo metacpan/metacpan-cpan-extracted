@@ -1,4 +1,4 @@
-package Perl::Critic::Distribution 0.007;
+package Perl::Critic::Distribution 0.010;
 
 # ABSTRACT: Parse a distribution once, for every policy that needs all of it.
 
@@ -51,6 +51,10 @@ our %DOCUMENT;
 # name a directory of its own.
 our @INSTALL_DIRS = grep { ( $_ // q{} ) ne q{} } @Config::Config{qw{ privlibexp archlibexp sitelibexp sitearchexp vendorlibexp vendorarchexp }};
 
+# Runs the collector jobs of a refresh, as the POD of runner says.  our, so that a
+# test can count the jobs.
+our $RUNNER = \&run_serially;
+
 # Counts the documents given to use_document, so that each has a stamp of its own.
 my $documents_given = 0;
 
@@ -88,6 +92,21 @@ my $cache_path = sub {
 # version of this module, or by this one before an edit, has a different key.
 my $cache_key = sub {
     return join q{/}, $CACHE_FORMAT, __PACKAGE__->stamp(__FILE__) // q{};
+};
+
+# The cache on disk, or undef when there is none that this version can use.
+# A cache that is not there fails to read, like one that is unreadable.
+my $read_cache = sub {
+    my ($self) = @_;
+
+    my $path = $self->$cache_path() or return;
+    my $read = eval {
+        my $gz = File::Slurper::read_binary($path);
+        IO::Uncompress::Gunzip::gunzip( \$gz => \my $json ) or return;
+        Cpanel::JSON::XS->new->decode($json);
+    };
+    return if ref $read ne 'HASH' || ( $read->{key} // q{} ) ne $cache_key->() || ref $read->{files} ne 'HASH';
+    return $read;
 };
 
 # Replaces the file whole, so a reader never sees half of it.  A cache that
@@ -145,17 +164,7 @@ my $refresh = sub {
     # file, in this process.
     return if $self->{files} && !List::Util::any { ( $self->{current}{$_} // q{} ) ne $COLLECTORS{$_}{version} } keys %COLLECTORS;
 
-    my $cache = $self->{files} ? { files => $self->{files} } : {};
-    if ( !$self->{files} && ( my $path = $self->$cache_path() ) ) {
-
-        # A cache that is not there fails to read, like one that is unreadable.
-        my $read = eval {
-            my $gz = File::Slurper::read_binary($path);
-            IO::Uncompress::Gunzip::gunzip( \$gz => \my $json ) or return;
-            Cpanel::JSON::XS->new->decode($json);
-        };
-        $cache = $read if ref $read eq 'HASH' && ( $read->{key} // q{} ) eq $cache_key->() && ref $read->{files} eq 'HASH';
-    }
+    my $cache = $self->{files} ? { files => $self->{files} } : $self->$read_cache() // {};
 
     my $cached = $cache->{files} // {};
     my $saved  = $self->{saved}  // {};
@@ -175,6 +184,11 @@ my $refresh = sub {
         push @files, [ $file, $area ] if defined $root && $root eq $self->{root};
     }
 
+    # Each job runs collectors on one file and returns what each returned, by
+    # name, or undef when PPI cannot parse the file.  A document is parsed here
+    # and gets a job for each collector, because the runner can share one parse
+    # among its workers.  A file on disk gets one job, which parses it once.
+    my ( @jobs, @job_file );
     foreach my $found (@files) {
         my ( $file, $area ) = @$found;
         my $document = $DOCUMENT{$file};
@@ -205,20 +219,47 @@ my $refresh = sub {
             !( ref $held eq 'HASH' && exists $held->{data} && ( $held->{version} // q{} ) eq $COLLECTORS{$_}{version} )
         } sort keys %COLLECTORS;
 
-        if (@needed) {
-
-            # Not kept, so a file that PPI cannot read is tried again by
-            # the next process, as it would be with no cache.
-            my $ppi = $document ? ( $document->{ppi} //= PPI::Document->new( \$document->{source} ) ) : PPI::Document->new($file);
-            next if !$ppi;
-            foreach my $name (@needed) {
-                my $collector = $COLLECTORS{$name};
-                $entry->{collected}{$name} = { version => $collector->{version}, data => $collector->{collect}->( $ppi, $file, $area ) };
-            }
-            $changed ||= !$document;
-        }
         $now{$file} = $entry;
+        next if !@needed;
+
+        if ($document) {
+            my $ppi = $document->{ppi} //= PPI::Document->new( \$document->{source} );
+            foreach my $name (@needed) {
+                push @jobs,     sub { return $ppi && { $name => $COLLECTORS{$name}{collect}->( $ppi, $file, $area ) } };
+                push @job_file, $file;
+            }
+        }
+        else {
+            push @jobs, sub {
+                my $ppi = PPI::Document->new($file) or return;
+                my %got;
+                foreach my $name (@needed) {
+                    $got{$name} = $COLLECTORS{$name}{collect}->( $ppi, $file, $area );
+                }
+                return \%got;
+            };
+            push @job_file, $file;
+        }
     }
+
+    # Not kept, so a file that PPI cannot read is tried again by the next
+    # process, as it would be with no cache.
+    my $results = @jobs ? $RUNNER->( \@jobs ) : [];
+    my %unread;
+    foreach my $i ( 0 .. $#jobs ) {
+        my $file = $job_file[$i];
+        my $got  = $results->[$i];
+        if ( ref $got ne 'HASH' ) {
+            $unread{$file} = 1;
+            next;
+        }
+        $now{$file}{collected}{$_} = { version => $COLLECTORS{$_}{version}, data => $got->{$_} } for keys %$got;
+        $changed ||= !$DOCUMENT{$file};
+    }
+
+    # One key at a time, because an empty slice here makes the target of a //=
+    # in the caller read-only.
+    delete $now{$_} for keys %unread;
 
     # A file in the cache that is gone is a change too.
     $changed ||= List::Util::any { !$now{$_} && !( ref $cached->{$_} eq 'HASH' && $cached->{$_}{from_document} ) } keys %$cached;
@@ -229,7 +270,8 @@ my $refresh = sub {
         $self->{saved_stash} = ref $cache->{stash} eq 'HASH' ? $cache->{stash} : {};
         $self->{stash}       = { %{ $self->{saved_stash} } };
     }
-    $self->{current} = { map { $_ => $COLLECTORS{$_}{version} } keys %COLLECTORS };
+    $self->{current}   = { map { $_ => $COLLECTORS{$_}{version} } keys %COLLECTORS };
+    $self->{refreshed} = 1;
 
     $self->$write_cache() if $changed;
     return;
@@ -337,6 +379,16 @@ sub use_document {
 }
 
 
+sub document_of {
+    my ( $class, $file ) = @_;
+
+    my $path = defined $file ? Cwd::abs_path($file) : undef;
+    return if !defined $path;
+    my $document = $DOCUMENT{$path} or return;
+    return $document->{ppi};
+}
+
+
 sub root {
     my ($self) = @_;
     return $self->{root};
@@ -351,6 +403,55 @@ sub collected {
 
     my $files = $self->{files};
     return { map { $_ => $files->{$_}{collected}{$name}{data} } keys %$files };
+}
+
+
+sub collected_from {
+    my ( $self, $name, $doc ) = @_;
+
+    die "No collector is registered as $name\n" if !$COLLECTORS{$name};
+    my $file = $doc->filename()     // return;
+    my $path = Cwd::abs_path($file) // return;
+    my $held = $DOCUMENT{$path}{ppi} or return;
+    return if Scalar::Util::refaddr($held) != Scalar::Util::refaddr( $doc->ppi_document() );
+
+    $self->$refresh();
+    my $entry = $self->{files}{$path} or return;
+    return $entry->{collected}{$name}{data};
+}
+
+
+sub load_cache {
+    my ($self) = @_;
+
+    return 0 if $self->{refreshed};
+    my $cache = $self->$read_cache() or return 0;
+    $self->{files}       = $cache->{files};
+    $self->{saved_stash} = ref $cache->{stash} eq 'HASH' ? $cache->{stash} : {};
+    $self->{stash}       = { %{ $self->{saved_stash} } };
+    return 1;
+}
+
+
+sub runner {
+    my ( $class, $runner ) = @_;
+
+    if ( @_ > 1 ) {
+        die "The runner must be a code reference\n" if ref $runner ne 'CODE';
+        $RUNNER = $runner;
+    }
+    return $RUNNER;
+}
+
+
+sub run_serially {
+    my ($jobs) = @_;
+
+    my @results;
+    foreach my $job (@$jobs) {
+        push @results, scalar $job->();
+    }
+    return \@results;
 }
 
 
@@ -477,7 +578,7 @@ Perl::Critic::Distribution - Parse a distribution once, for every policy that ne
 
 =head1 VERSION
 
-version 0.007
+version 0.010
 
 =head1 SYNOPSIS
 
@@ -706,6 +807,21 @@ Returns Str, the absolute path of the file, by which C<collected> keys it.
 Returns undef, and keeps nothing, when the directory of C<$file> does not
 exist, since no distribution holds such a file.
 
+=head3 document_of
+
+    my $ppi = Perl::Critic::Distribution->document_of($file);
+
+The L<PPI::Document> that C<use_document> holds for C<$file>.  A policy that
+checks a document can compare it with this one.  If they are the same object,
+the entry of C<$file> in C<collected> comes from that document, so the policy
+does not have to walk the document again.
+
+A document that C<use_document> got as a string has a PPI::Document only
+after a collector in this process parsed it.
+
+Returns InstanceOf["PPI::Document"], or undef when C<use_document> holds no
+document for C<$file>, or holds only its source.
+
 =head3 root
 
 The root directory of the distribution.
@@ -725,6 +841,74 @@ and again for a collector that registered after that.  Dies on a name that is
 not registered.
 
 Returns HashRef, from each file to what the collector returned for it.
+
+=head3 collected_from
+
+    my $found = $dist->collected_from( $name, $doc );
+
+What the collector C<$name> returned for the file of a
+L<Perl::Critic::Document>, when the PPI document of C<$doc> is the one that
+L</use_document> holds for that file.  Then the entry comes from that
+document, and a policy that checks C<$doc> does not have to walk it again.
+See L</A FILE THAT IS OPEN IN AN EDITOR>.
+
+Only the entry of that file is looked up, so it costs less than
+C<collected>.  Dies on a name that is not registered.
+
+Returns Any, the entry, or undef when C<use_document> holds another document
+or none for the file, when C<$doc> has no file, or when the distribution does
+not read the file.
+
+=head3 load_cache
+
+    my $loaded = $dist->load_cache();
+
+Reads the cache on disk into this object, and marks nothing as current.  So
+the next C<collected> still compares the stamp of each file, and collects each
+file that changed, as it does after a read of the cache.
+
+A worker that forks a child for each check calls this in the parent, so that
+no child reads the whole cache again.  What a child collects stays in the
+child, so a file that changed after the read is collected again by each child.
+The parent calls this again, for example after each check, to read what the
+children wrote to the cache.
+
+Does nothing on an object that refreshed in this process, because what it
+holds is then newer than the cache.
+
+Returns Bool: true when the cache was read, false when this object refreshed
+already or no cache could be read.
+
+=head3 runner
+
+    Perl::Critic::Distribution->runner( sub { my ($jobs) = @_; ...; return \@results } );
+    my $runner = Perl::Critic::Distribution->runner();
+
+Sets, for this process, the sub that runs the collectors of a refresh, and
+returns the sub that is set.  Without an argument, returns the sub only.
+
+The sub gets an array of jobs.  Each job is a sub that takes no arguments and
+returns a hash of what each of its collectors returned, by name, or undef
+when PPI cannot parse its file.  The sub returns an array of what each job
+returned, in the order of the jobs, and dies when a job dies.
+
+The jobs change nothing outside themselves, and what they return is data that
+JSON can hold.  So a runner can run them at the same time in child
+processes, and send each result back to the parent.  A file that changed in an
+editor gets one job for each collector, so its collectors can run at the same
+time, on the one parse of the file that each child shares.
+
+The default is L</run_serially>.
+
+Returns CodeRef, the runner.
+
+=head3 run_serially
+
+    my $results = Perl::Critic::Distribution::run_serially( \@jobs );
+
+The default runner: runs each job in turn, in this process.
+
+Returns ArrayRef, what each job returned, in the order of the jobs.
 
 =head3 area_of
 

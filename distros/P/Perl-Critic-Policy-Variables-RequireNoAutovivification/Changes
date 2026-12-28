@@ -1,4 +1,7 @@
 Revision history for Perl-Critic-Policy-Variables-RequireNoAutovivification
 
+0.002 2026-12-28 TEODESIAN
+    - Add ProhibitSliceDeleteUnderNoAutovivification, for the slice deletes that autovivification 0.18 gets wrong
+
 0.001 2026-11-03 TEODESIAN
     - Initial Release

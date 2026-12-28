@@ -2,7 +2,7 @@ package Test2::Harness::UI::Controller::Binary;
 use strict;
 use warnings;
 
-our $VERSION = '0.001001';
+our $VERSION = '0.001002';
 
 use Test2::Harness::UI::Response qw/resp error/;
 use Test2::Harness::Util qw/looks_like_uuid/;

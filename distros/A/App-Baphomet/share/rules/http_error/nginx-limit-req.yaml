@@ -1,0 +1,76 @@
+---
+# Matches nginx limit_req rate limiting rejections, the ngx_http_limit_req_module
+# limiting requests lines. Based on the fail2ban nginx-limit-req filter,
+# translated to Baphomet and simplified... all zones match, as with the
+# fail2ban default.
+#
+# limit_conn's "limiting connections" is matched as well, and limit_req's
+# "delaying request" for a request held back rather than refused. What level
+# they are at is up to limit_req_log_level, the delay being one below it, so
+# all it can be set to are let through.
+rev: 3
+msg: "[NGINX] limit_req rate-limit rejection"
+severity: medium
+classtype: denial-of-service
+test_parser: nginx_error
+rule_gates:
+  - level:
+      - error
+      - warn
+      - notice
+      - info
+  - message_regexp:
+      - '^(?:limiting|delaying) (?:request|connection)s?(?:, excess: [\d.]+,?)? by zone "[^"]+"$'
+  - ban_var: [ client ]
+tests:
+  positive:
+    - message: '2015/10/29 20:01:02 [error] 256554#0: *99927 limiting requests, excess: 1.852 by zone "one", client: 1.2.3.4, server: example.com, request: "POST /index.htm HTTP/1.0", host: "exmaple.com"'
+      found: 1
+      data:
+        client: "1.2.3.4"
+        server: "example.com"
+    - message: '2015/10/29 19:24:05 [error] 12684#12684: *22174 limiting requests, excess: 1.495 by zone "one", client: 192.0.2.0, server: example.com, request: "GET /index.php HTTP/1.1", host: "example.com", referrer: "https://example.com"'
+      found: 1
+      data:
+        client: "192.0.2.0"
+        referrer: "https://example.com"
+    - message: '2016/09/30 08:36:06 [error] 22923#0: *4758725916 limiting requests, excess: 15.243 by zone "one", client: 13.123.1.123, server: example.com, request: "GET / HTTP/1.1", host: "example.com"'
+      found: 1
+      data:
+        client: "13.123.1.123"
+    - message: '2016/09/30 08:36:06 [error] 22923#0: *4758725916 limiting requests, excess: 15.243 by zone "one", client: 2606:2800:220:1:248:1893:25c8:1946, server: example.com, request: "GET / HTTP/1.1", host: "example.com"'
+      found: 1
+      data:
+        client: "2606:2800:220:1:248:1893:25c8:1946"
+    # limit_req holding a request back rather than refusing it, at warn
+    - message: '2025/08/01 04:24:17 [warn] 4772#4772: *68 delaying request, excess: 0.841, by zone "req_limit", client: 192.0.2.97, server: myserver.net, request: "GET /ab2h HTTP/1.1", host: "192.0.2.49"'
+      found: 1
+      data:
+        client: "192.0.2.97"
+    # limit_conn refusing a connection
+    - message: '2025/08/03 03:17:28 [error] 25808#25808: *598 limiting connections by zone "conn_limit", client: 192.0.2.141, server: myserver.net, request: "GET /favicon.ico HTTP/1.1", host: "192.0.2.49", referrer: "https://example.com/"'
+      found: 1
+      data:
+        client: "192.0.2.141"
+    # with a limit_req_log_level of notice
+    - message: '2023/12/09 21:35:20 [notice] 983479#983479: *22174 limiting requests, excess: 1.495 by zone "one", client: 192.0.2.2, server: example.com, request: "GET /index.htm HTTP/1.1", host: "example.com"'
+      found: 1
+      data:
+        client: '192.0.2.2'
+    - message: '2023/12/09 21:35:20 [info] 983479#983479: *22174 delaying request, excess: 0.841, by zone "one", client: 192.0.2.2, server: example.com, request: "GET /index.htm HTTP/1.1", host: "example.com"'
+      found: 1
+      data:
+        client: '192.0.2.2'
+  negative:
+    # the lower levels are let through for these, not for anything else
+    - message: '2015/10/29 20:01:04 [warn] 256554#0: *99928 an upstream response is buffered to a temporary file /var/cache/nginx/1/00/0000000001 while reading upstream, client: 192.0.2.98, server: example.com, request: "GET / HTTP/1.1", host: "example.com"'
+      found: 0
+      undefed: ["client"]
+    # an ordinary missing file is not rate limiting
+    - message: '2012/04/09 11:53:37 [error] 2865#0: *66648 open() "/var/www/favicon.ico" failed (2: No such file or directory), client: 192.0.43.11, server: www.myhost.com, request: "GET /favicon.ico HTTP/1.1", host: "www.myhost.com"'
+      found: 0
+      undefed: ["client"]
+    # no client at all
+    - message: '2015/10/29 20:01:03 [notice] 256554#0: using the "epoll" event method'
+      found: 0
+      undefed: ["client"]

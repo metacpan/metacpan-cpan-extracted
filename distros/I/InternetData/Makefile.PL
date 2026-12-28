@@ -19,8 +19,10 @@ WriteMakefile(
         # calls; the floor still moves past them, as cpanm keeps any installed
         # copy that satisfies it. 9.55 counts a gzipped answer's inflated bytes
         # against max_response_size, where 9.54 counted the compressed ones, so
-        # it is what bounds a JSON answer.
-        'Mojolicious' => '9.55',
+        # it is what bounds a JSON answer. 9.55 also sends the user name and
+        # password of an HTTPS proxy to the server behind it, on every request
+        # but the first of a connection, which 9.56 fixes.
+        'Mojolicious' => '9.56',
         # Mojolicious makes TLS optional; the default base URL is HTTPS, so we do not.
         'IO::Socket::SSL' => '2.009',
         # The PKCE verifier's random bytes, which core perl has no secure source

@@ -1,0 +1,10 @@
+# Nginx error-log rules... auth, bot/scanner probes, requests refused by an
+# access rule, and rate-limit hits.
+# Reference as %http_error/nginx%.
+#
+# See docs/rules.md (Rule groups).
+
+http_error/nginx-botsearch
+http_error/nginx-forbidden
+http_error/nginx-http-auth
+http_error/nginx-limit-req

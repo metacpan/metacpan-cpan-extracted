@@ -1,6 +1,6 @@
 # Copyright (c) 2016-2017 by Pali <pali@cpan.org>
 
-package Email::MIME::Header::AddressList 1.955;
+package Email::MIME::Header::AddressList 1.956;
 
 # ABSTRACT: MIME support for list of Email::Address::XS objects
 
@@ -341,7 +341,7 @@ Email::MIME::Header::AddressList - MIME support for list of Email::Address::XS o
 
 =head1 VERSION
 
-version 1.955
+version 1.956
 
 =head1 SYNOPSIS
 

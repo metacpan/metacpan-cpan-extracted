@@ -43,6 +43,13 @@ subtest 'StrictSubMeta' => sub {
     like $m[3], qr/Got\s*:\s*sub\(Str, Int\) => Str/;
 };
 
+subtest 'only the strict check has a reason' => sub {
+    my $named = Sub::Meta->new(subname => 'add', args => ['Int', 'Int'], returns => 'Int');
+
+    like $SubMeta->get_detail_message($named), qr/Reason : \n/;
+    like $StrictSubMeta->get_detail_message($named), qr/Reason : should not have subname. got: add/;
+};
+
 subtest "empty other/SubMeta" => sub {
     my $message = $SubMeta->get_message(undef);
     my @m = split /\n/, $message;

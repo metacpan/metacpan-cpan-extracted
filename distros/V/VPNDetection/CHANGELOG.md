@@ -2,6 +2,17 @@
 
 What each release changed for you, newest first. Each line is a commit's summary, linked to its full description and diff. Releases before 3.3.2 are described by their release commits.
 
+## 4.3.0 - 2026-12-28
+
+### Features
+
+- Say how a residential or mobile proxy matched the address, in match ([`60415d2`](https://github.com/vpndetection-io/sdk-perl/commit/60415d293eb3a98dbef35fb5d07478954c33ad7d))
+
+### Fixes
+
+- Keep over-long batch lines from failing the addresses sent with them ([`59bb935`](https://github.com/vpndetection-io/sdk-perl/commit/59bb935dd73fdea9f605b3e729fe2039676ade0b))
+- HTTPS proxy: a call's own timeout is its own ([`5a2d65b`](https://github.com/vpndetection-io/sdk-perl/commit/5a2d65ba3f3b11f888bd8867cc13b962a773e6d4))
+
 ## 4.2.3 - 2026-12-27
 
 ### Fixes

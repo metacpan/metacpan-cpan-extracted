@@ -1,0 +1,71 @@
+---
+# Matches SOGo web login failures in sogo.log. Based on the fail2ban
+# sogo-auth filter, translated to Baphomet and simplified. SOGo prefixes
+# its own syslog-style timestamp, so this is a raw rule leading with that
+# shape. Where the line lists several addresses the client is the last public
+# one, a client being free to send a list of its own for the proxy to add to.
+#
+# That holds from the outside. A client on a private network of yours is not told
+# from a proxy, so one behind a proxy may still name somebody else... and nothing
+# holds behind a proxy that passes the header on as it came. Have it add to or
+# replace the header.
+rev: 3
+msg: "[SOGO] web login failure"
+severity: high
+classtype: brute-force
+src_ip_var: SRC
+rule_gates:
+  - message_regexp:
+      # The list is the X-Forwarded-For header, and all of it ahead of what your own
+      # proxies added is the client's to write. Each adds the address it was
+      # reached from at the end, so the client is the last address that is not one
+      # of a private network, those behind it being your proxies.
+      - '^\w{3}\s+\d{1,2} \d{2}:\d{2}:\d{2} sogod \[\d+\]: SOGoRootPage Login from ''(?:[^'']*,\s*)?(?!(?:(?:::ffff:)?(?:10|127|169\.254|172\.(?:1[6-9]|2\d|3[01])|192\.168)\.[\d.]+|f[cd][\da-fA-F]{2}:[\da-fA-F:]+|fe80:[\da-fA-F:]+|::1)(?:,|''))%%%%SRC%%%%(?:,\s*(?:(?:::ffff:)?(?:10|127|169\.254|172\.(?:1[6-9]|2\d|3[01])|192\.168)\.[\d.]+|f[cd][\da-fA-F]{2}:[\da-fA-F:]+|fe80:[\da-fA-F:]+|::1))*'' for user ''[^'']*'' might not have worked(?: - password policy: -?\d*  grace: -?\d*  expire: -?\d*  bound: -?\d*)?\s*$'
+      # a lone address, or a list of nothing but private ones
+      - '^\w{3}\s+\d{1,2} \d{2}:\d{2}:\d{2} sogod \[\d+\]: SOGoRootPage Login from ''%%%%SRC%%%%(?:,\s*(?:(?:::ffff:)?(?:10|127|169\.254|172\.(?:1[6-9]|2\d|3[01])|192\.168)\.[\d.]+|f[cd][\da-fA-F]{2}:[\da-fA-F:]+|fe80:[\da-fA-F:]+|::1))*'' for user ''[^'']*'' might not have worked(?: - password policy: -?\d*  grace: -?\d*  expire: -?\d*  bound: -?\d*)?\s*$'
+  - ban_var:
+      - SRC
+  - mark:
+      name: brute_force
+      ttl: 21600
+tests:
+  positive:
+    - message: "Mar 24 08:58:32 sogod [26818]: SOGoRootPage Login from '173.194.44.31' for user 'hack0r' might not have worked - password policy: 65535  grace: -1  expire: -1  bound: 0"
+      found: 1
+      data:
+        SRC: "173.194.44.31"
+    - message: "Mar 24 19:29:32 sogod [1526]: SOGoRootPage Login from '192.0.2.16, 10.0.0.1' for user 'admin' might not have worked - password policy: 65535  grace: -1  expire: -1  bound: 0"
+      found: 1
+      data:
+        SRC: "192.0.2.16"
+    # a client on a private network
+    - message: 'Mar 24 19:29:33 sogod [1526]: SOGoRootPage Login from ''10.0.0.5'' for user ''admin'' might not have worked - password policy: 65535  grace: -1  expire: -1  bound: 0'
+      found: 1
+      data:
+        SRC: '10.0.0.5'
+    # and one behind a proxy
+    - message: 'Mar 24 19:29:33 sogod [1526]: SOGoRootPage Login from ''10.0.0.5, 10.0.0.1'' for user ''admin'' might not have worked - password policy: 65535  grace: -1  expire: -1  bound: 0'
+      found: 1
+      data:
+        SRC: '10.0.0.5'
+  negative:
+    - message: 'Mar 24 08:58:32 sogod [26818]: <0x0xb8537990[LDAPSource]> <NSException: 0xb87c3008> NAME:LDAPException REASON:operation bind failed: Invalid credentials (0x31) INFO:{login = "uid=hack0r,ou=users,dc=mail,dc=example,dc=org"; }'
+      found: 0
+      undefed: ["SRC"]
+    - message: '173.194.44.31 - - [24/Mar/2013:08:58:32 GMT] "POST /SOGo/connect HTTP/1.1" 403 34/38 0.311 - - 2M'
+      found: 0
+      undefed: ["SRC"]
+  injection:
+    # an address the client sent in a X-Forwarded-For of its own, which the proxy adds
+    # the real one behind
+    - message: 'Mar 24 19:29:33 sogod [1526]: SOGoRootPage Login from ''203.0.113.222, 192.0.2.17'' for user ''admin'' might not have worked - password policy: 65535  grace: -1  expire: -1  bound: 0'
+      data:
+        SRC: '192.0.2.17'
+    # through two proxies
+    - message: 'Mar 24 19:29:33 sogod [1526]: SOGoRootPage Login from ''203.0.113.222, 192.0.2.17, 10.0.0.1'' for user ''admin'' might not have worked - password policy: 65535  grace: -1  expire: -1  bound: 0'
+      data:
+        SRC: '192.0.2.17'
+    # and over IPv6
+    - message: 'Mar 24 19:29:33 sogod [1526]: SOGoRootPage Login from ''10.0.0.9, 203.0.113.222, 2001:db8::7, fd00::1'' for user ''admin'' might not have worked - password policy: 65535  grace: -1  expire: -1  bound: 0'
+      data:
+        SRC: '2001:db8::7'

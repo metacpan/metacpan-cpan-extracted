@@ -1,0 +1,58 @@
+---
+# Matches courier imap/pop3 login failures. Based on the fail2ban
+# courier-auth filter, translated to Baphomet.
+rev: 3
+msg: "[COURIER] IMAP/POP3 login failure"
+severity: high
+classtype: brute-force
+src_ip_var: SRC
+rule_gates:
+  - daemons:
+      - '//^(?:courier)?(?:imapd?|pop3d?)(?:login)?(?:-ssl)?$//'
+  - message_regexp:
+      # the account is the client's to write and may hold a ", ip=[...]" of its own,
+      # so the last ip= is the one taken, nothing after it being the client's
+      - '^LOGIN FAILED, (?:.*, )?ip=\[(?:::ffff:)?%%%%SRC%%%%\](?:, (?!ip=)\w+=(?:\[[^\]]*\]|[^,\[\]]*))*\s*$'
+  - ban_var:
+      - SRC
+  - mark:
+      name: brute_force
+      ttl: 21600
+tests:
+  positive:
+    - message: "Apr 23 21:59:01 dns2 imapd: LOGIN FAILED, user=sales@example.com, ip=[::ffff:1.2.3.4]"
+      found: 1
+      data:
+        SRC: "1.2.3.4"
+    - message: "Apr 23 21:59:38 dns2 pop3d: LOGIN FAILED, user=info@example.com, ip=[::ffff:198.51.100.76]"
+      found: 1
+      data:
+        SRC: "198.51.100.76"
+    - message: "Nov 13 08:11:53 server imapd-ssl: LOGIN FAILED, user=user@domain.tld, ip=[::ffff:198.51.100.33]"
+      found: 1
+      data:
+        SRC: "198.51.100.33"
+    - message: "Apr 17 19:17:11 SERVER courierpop3login: LOGIN FAILED, user=USER@EXAMPLE.org, ip=[::ffff:1.2.3.4]"
+      found: 1
+      data:
+        SRC: "1.2.3.4"
+    - message: "Apr 17 19:17:12 server imapd-ssl: LOGIN FAILED, method=PLAIN, ip=[::ffff:192.0.2.4]"
+      found: 1
+      data:
+        SRC: "192.0.2.4"
+    - message: "Apr 27 09:00:00 servername imapd: LOGIN FAILED, user=tester, ip=[::ffff:192.0.2.5], port=[255]"
+      found: 1
+      data:
+        SRC: "192.0.2.5"
+  negative:
+    - message: "Jul 12 08:15:50 mail01 imapd: LOGIN, user=neti, ip=[::ffff:192.0.2.5], port=[38542], protocol=IMAP"
+      found: 0
+      undefed: ["SRC"]
+    - message: "Jul 12 08:15:50 mail01 dovecot: LOGIN FAILED, user=neti, ip=[::ffff:192.0.2.5]"
+      found: 0
+      undefed: ["SRC"]
+  injection:
+    # an account holding an ip= of its own ahead of the real one
+    - message: 'Jul 12 08:15:50 mail01 imapd: LOGIN FAILED, user=a, ip=[203.0.113.222], ip=[::ffff:192.0.2.6], port=[255]'
+      data:
+        SRC: '192.0.2.6'

@@ -1,0 +1,167 @@
+---
+# The rest of fail2ban's postfix filter, its "ddos" and "aggressive" modes:
+# clients that trip postfix's own limits, fail postscreen's tests, or come and
+# go with out sending mail. syslog/postfix counts the rejects and
+# syslog/postfix-sasl the failed logins, and this takes what they leave:
+#
+#   lost connection after CONNECT from ...           connected and left
+#   PREGREET 14 after 0.08 from [<addr>]:<port>      spoke ahead of the greeting
+#   HANGUP after 16 from [<addr>]:<port>             left during postscreen's tests
+#   COMMAND TIME LIMIT from [<addr>]:<port>          and COUNT and LENGTH
+#   warning: Connection rate limit exceeded: ...     and Message delivery request
+#   warning: hostname <h> does not resolve to address <addr>
+#   warning: ... SASL CRAM-MD5 authentication failed: Invalid authentication mechanism
+#
+# The lost connections and the hostname warning are not abuse on their own...
+# monitoring checks, bad links, and honest servers with bad DNS write them too.
+# Opt in knowingly, beside those two and not instead of them. No line is taken
+# by more than one of the three.
+#
+# Left out, as fail2ban has them:
+#
+#   disconnect from ... auth=0/1 ...   a failed login, which postfix mostly warns
+#                                      of as well, so syslog/postfix-sasl has
+#                                      counted it already
+#   lost connection after AUTH         the same, the client leaving once refused
+#   lost connection after DATA         lawful, a sender cut off mid-message, and
+#                                      BDAT is DATA by another name
+#
+# The address comes ahead of anything the client wrote on every line. The names
+# ahead of it are from DNS and hold no space or bracket.
+rev: 1
+msg: "[POSTFIX] SMTP abuse (aggressive)"
+severity: medium
+classtype: network-scan
+src_ip_var: SRC
+rule_gates:
+  # smtpd and postscreen, whatever syslog_name put ahead of them, such as
+  # postfix/submission/smtpd or postfix/smtp-25/smtpd
+  - daemons:
+      - //^postfix(?:-[\w.-]+)?(?:\/[\w.-]+)*\/(?:smtpd|postscreen)$//
+  - mungers:
+      - postfix
+  - message_regexp:
+      # the queue id, or NOQUEUE, ahead is optional
+      - '^(?:\w+: )?lost connection after (?!(?:AUTH|DATA|BDAT)\b)[A-Z]+ from [^\[\s]*\[%%%%SRC%%%%\](?::\d+)?\s*$'
+      # postscreen, which never looks up a name. What the client said may follow
+      - '^(?:PREGREET \d+|HANGUP) after \S+ from \[%%%%SRC%%%%\](?::\d+)?(?::? |:?$)'
+      - '^COMMAND (?:TIME|COUNT|LENGTH) LIMIT from \[%%%%SRC%%%%\](?::\d+)? after '
+      - '^warning: (?:Connection|Message delivery request) rate limit exceeded: \d+ from [^\[\s]*\[%%%%SRC%%%%\](?::\d+)? for service '
+      - '^warning: hostname \S+ does not resolve to address %%%%SRC%%%%(?::|\s*$)'
+      # the one failure syslog/postfix-sasl leaves alone
+      - '^warning: [^\[\s]*\[%%%%SRC%%%%\](?::\d+)?: SASL (?i:LOGIN|PLAIN|(?:CRAM|DIGEST)-MD5) authentication failed: Invalid authentication mechanism'
+  - ban_var:
+      - SRC
+  - mark:
+      name: recon
+      ttl: 86400
+tests:
+  positive:
+    - message: 'Feb 18 09:45:10 mail01 postfix/smtpd[42]: lost connection after CONNECT from spammer.example.com[192.0.2.10]'
+      found: 1
+      data:
+        SRC: "192.0.2.10"
+    - message: 'Feb 18 09:45:12 mail01 postfix/smtpd[42]: lost connection after STARTTLS from spammer.example.com[192.0.2.42]'
+      found: 1
+      data:
+        SRC: "192.0.2.42"
+    - message: 'Sep 17 18:19:20 mail01 postfix/smtpd[12345]: NOQUEUE: lost connection after CONNECT from unknown[192.0.2.25]'
+      found: 1
+      data:
+        SRC: "192.0.2.25"
+    - message: 'Dec 23 19:39:13 mail01 postfix/postscreen[21057]: PREGREET 14 after 0.08 from [192.0.2.2]:59415: EHLO ylmf-pc\r\n'
+      found: 1
+      data:
+        SRC: "192.0.2.2"
+    - message: 'Dec 24 00:54:36 mail01 postfix/postscreen[22515]: HANGUP after 16 from [192.0.2.3]:48119 in tests after SMTP handshake'
+      found: 1
+      data:
+        SRC: "192.0.2.3"
+    - message: 'Jun  8 23:14:28 mail01 postfix/postscreen[473]: COMMAND TIME LIMIT from [192.0.2.77]:3608 after CONNECT'
+      found: 1
+      data:
+        SRC: "192.0.2.77"
+    - message: 'Jun  8 23:14:54 mail01 postfix/postscreen[473]: COMMAND COUNT LIMIT from [192.0.2.26]:15592 after RCPT'
+      found: 1
+      data:
+        SRC: "192.0.2.26"
+    - message: 'Sep 19 12:10:57 mail01 postfix/smtpd[23244]: warning: Connection rate limit exceeded: 31 from spamhost.example.org[192.0.2.123] for service smtpd'
+      found: 1
+      data:
+        SRC: "192.0.2.123"
+    - message: 'Sep 19 12:10:58 mail01 postfix/smtpd[14059]: warning: Message delivery request rate limit exceeded: 334 from spam.example.com[192.0.2.227] for service submission'
+      found: 1
+      data:
+        SRC: "192.0.2.227"
+    - message: 'Aug 14 10:00:01 mail01 postfix/smtpd[1234]: warning: hostname bad.example.com does not resolve to address 192.0.2.44: Name or service not known'
+      found: 1
+      data:
+        SRC: "192.0.2.44"
+    - message: 'Aug 14 10:00:02 mail01 postfix/smtpd[1234]: warning: hostname bad.example.com does not resolve to address 192.0.2.45'
+      found: 1
+      data:
+        SRC: "192.0.2.45"
+    - message: 'Jan 14 16:18:16 mail01 postfix/smtpd[14933]: warning: host[192.0.2.5]: SASL CRAM-MD5 authentication failed: Invalid authentication mechanism'
+      found: 1
+      data:
+        SRC: "192.0.2.5"
+    # IPv6
+    - message: 'Dec 23 19:39:14 mail01 postfix/postscreen[21057]: PREGREET 14 after 0.08 from [2001:db8::2]:59415: EHLO ylmf-pc\r\n'
+      found: 1
+      data:
+        SRC: "2001:db8::2"
+    - message: 'Aug 14 10:00:03 mail01 postfix/smtpd[1234]: warning: hostname bad.example.com does not resolve to address 2001:db8::44: Name or service not known'
+      found: 1
+      data:
+        SRC: "2001:db8::44"
+    # a syslog_name of its own per service, and per instance
+    - message: 'Feb 18 09:45:13 mail01 postfix/smtp-25/smtpd[43]: lost connection after EHLO from unknown[192.0.2.46]'
+      found: 1
+      data:
+        SRC: "192.0.2.46"
+    - message: 'Feb 18 09:45:14 mail01 postfix-mta-in/smtpd[44]: lost connection after UNKNOWN from unknown[192.0.2.47]'
+      found: 1
+      data:
+        SRC: "192.0.2.47"
+  negative:
+    # a failed login, which is syslog/postfix-sasl's to count
+    - message: 'Feb 10 13:26:34 mail01 postfix/smtpd[123]: disconnect from unknown[192.0.2.1] helo=1 auth=0/1 quit=1 commands=2/3'
+      found: 0
+      undefed: ["SRC"]
+    - message: 'Feb 18 09:48:04 mail01 postfix/smtpd[50903]: lost connection after AUTH from unknown[192.0.2.23]'
+      found: 0
+      undefed: ["SRC"]
+    - message: 'Mar 10 13:33:30 mail01 postfix/smtpd[3937]: warning: unknown[192.0.2.24]: SASL LOGIN authentication failed: authentication failure'
+      found: 0
+      undefed: ["SRC"]
+    # the auth server's fault and not the client's
+    - message: 'Feb  3 08:29:28 mail01 postfix/smtpd[21022]: warning: unknown[192.0.2.24]: SASL LOGIN authentication failed: Connection lost to authentication server'
+      found: 0
+      undefed: ["SRC"]
+    # a message cut off part way
+    - message: 'Feb 18 09:50:05 mail01 postfix/smtpd[42]: lost connection after DATA from good-host.example.com[192.0.2.10]'
+      found: 0
+      undefed: ["SRC"]
+    - message: 'Feb 18 09:50:06 mail01 postfix/smtpd[42]: lost connection after BDAT (1024 bytes) from good-host.example.com[192.0.2.10]'
+      found: 0
+      undefed: ["SRC"]
+    # syslog/postfix's
+    - message: 'Jun  3 06:25:43 mail01 postfix/smtpd[29306]: too many errors after RCPT from example.com[192.0.2.11]'
+      found: 0
+      undefed: ["SRC"]
+    # postscreen passing a client, and an ordinary session
+    - message: 'Dec 23 19:39:15 mail01 postfix/postscreen[21057]: PASS NEW [192.0.2.12]:59415'
+      found: 0
+      undefed: ["SRC"]
+    - message: 'Feb 10 13:26:35 mail01 postfix/smtpd[123]: disconnect from mail.example.com[192.0.2.12] ehlo=1 mail=1 rcpt=1 data=1 quit=1 commands=5'
+      found: 0
+      undefed: ["SRC"]
+    # postfix as the client, losing the server it was sending to
+    - message: 'Feb 18 09:50:07 mail01 postfix/smtp[45]: 32A991CA0A7F: lost connection after CONNECT from mx.example.org[192.0.2.13]'
+      found: 0
+      undefed: ["SRC"]
+  injection:
+    # what the client said ahead of its turn, forging the head of the line
+    - message: 'Dec 23 19:39:16 mail01 postfix/postscreen[21057]: PREGREET 60 after 0.08 from [192.0.2.14]:59415: PREGREET 14 after 0.08 from [203.0.113.222]:1: x\r\n'
+      data:
+        SRC: "192.0.2.14"

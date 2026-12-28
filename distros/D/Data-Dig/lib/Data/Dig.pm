@@ -3,7 +3,7 @@ package Data::Dig;
 use strict;
 use warnings;
 
-our $VERSION = '0.029';
+our $VERSION = '0.030';
 
 BEGIN {
     ## no critic (ClassHierarchies::ProhibitExplicitISA Variables::RequireLocalizedPunctuationVars)
@@ -47,45 +47,52 @@ sub _exporter_expand_tag {    ## no critic (Subroutines::ProhibitUnusedPrivateSu
 }
 
 sub dig {    ## no critic (RequireArgUnpacking) hands @_ on to _dig_generic
-    unshift @_, 'dig';
+    unshift @_, 'dig', 1;
     goto &_dig_generic;
 }
 
 sub dig_m {    ## no critic (RequireArgUnpacking) hands @_ on to _dig_generic
-    unshift @_, 'dig_m';
+    unshift @_, 'dig_m', 1;
     goto &_dig_generic;
 }
 
+# Digs through the steps it is given. first_step_number is the first one's number
+# in the caller's call, which errors count from: 1, unless Data::Dig::XS took the
+# steps before it and handed over the rest. A change to the parameters, or to
+# what they mean, needs a new _HANDOVER_VERSION.
+#
 # Entered by goto from dig and dig_m, in the caller's context, which the last
 # step inherits. Perl's own errors from a step itself are croaked from the
 # caller's line, naming the step; the rest pass untouched.
 sub _dig_generic {    ## no critic (RequireArgUnpacking) shifts off what dig or dig_m added
-    my $function_name = shift;
+    my $function_name     = shift;
+    my $first_step_number = shift;
 
     my ( $start, @steps ) = @_;
 
-    my $last_step_number = @steps;
+    my $checked_step_number = $first_step_number - 1;
 
-    for my $step_number ( 1 .. $last_step_number ) {
-        my $step_value = $steps[ $step_number - 1 ];
+    for my $step_value (@steps) {
+        $checked_step_number++;
 
         if ( !defined $step_value ) {
-            croak "$function_name: step $step_number is undef";
+            croak "$function_name: step $checked_step_number is undef";
         }
 
         if ( ref $step_value ) {
-            croak "$function_name: step $step_number is a reference, not a method name, hash key or array index";
+            croak "$function_name: step $checked_step_number is a reference, not a method name, hash key or array index";
         }
     }
 
     return        if !defined $start;
-    return $start if !$last_step_number;
+    return $start if !@steps;
 
     my $is_dig    = $function_name eq 'dig';
     my $wantarray = wantarray;
 
     # Set as the walk goes, for the error message and the return
-    my ( $step_number, $step_value, $stopped, @result, $error );
+    my ( $step_value, $stopped, @result, $error );
+    my $step_number = $first_step_number - 1;
 
     # One eval for the whole walk. The caller's $@ is restored as the block
     # ends; rethrown only after, since before 5.14 a die while $@ is localized
@@ -94,9 +101,11 @@ sub _dig_generic {    ## no critic (RequireArgUnpacking) shifts off what dig or 
         local $@ = '';
 
         my $walk_lived = eval {
-            for my $this_step_number ( 1 .. $last_step_number ) {
-                $step_number = $this_step_number;
-                $step_value  = $steps[ $step_number - 1 ];
+            # Not a for loop: a last, next or redo in a method would act on it,
+            # not on the caller's loop. Perl doesn't count a do block as a loop
+            do {
+                $step_number++;
+                $step_value = shift @steps;
 
                 # In dig the start decides, in dig_m the step; a non-reference
                 # is a class name to Perl, so can call methods too
@@ -107,18 +116,17 @@ sub _dig_generic {    ## no critic (RequireArgUnpacking) shifts off what dig or 
 
                 # Steps before the last, in scalar context by assignment; each
                 # result is the next step's start
-                if ( $step_number < $last_step_number ) {
+                if (@steps) {
                     $start = $is_method_call ? $start->$step_value : _step_into_data( $is_dig, $start, $step_value );
 
                     if ( !defined $start ) {
                         $stopped = 1;
-                        last;
                     }
 
                 } else {
                     @result = _take_last_step( $wantarray, $is_dig, $is_method_call, $start, $step_value );
                 }
-            }
+            } while ( @steps && !$stopped );    ## no critic (ProhibitPostfixControls) see above
 
             1;
         };
@@ -187,6 +195,84 @@ sub _step_into_data {
     }
 
     die "can't dig into an unblessed $ref reference";
+}
+
+# Data::Dig::XS is used only if it gives the same number
+sub _HANDOVER_VERSION {
+    return 1;
+}
+
+# Which walk dig and dig_m are: XS, Data::Dig::XS's, or PP, the one above
+sub _choose_backend {
+    my $forced_backend = $ENV{PERL_DATA_DIG_BACKEND};
+
+    my $backend;
+
+    if ( !defined $forced_backend ) {
+        $backend = defined _load_xs_error() ? 'PP' : 'XS';
+
+    } elsif ( $forced_backend eq 'PP' ) {
+        $backend = 'PP';
+
+    } elsif ( $forced_backend eq 'XS' ) {
+        my $error = _load_xs_error();
+
+        if ( defined $error ) {
+            die "PERL_DATA_DIG_BACKEND is XS, but $error";
+        }
+
+        $backend = 'XS';
+
+    } else {
+        die "PERL_DATA_DIG_BACKEND is '$forced_backend', not PP or XS\n";
+    }
+
+    return $backend;
+}
+
+# Loads Data::Dig::XS, and returns why it can't be used, or undef if it can
+sub _load_xs_error {
+    my $xs_handover_version;
+
+    # The caller's $@ and __DIE__ handler don't see a failure
+    my $error = do {
+        local $@ = '';
+        local $SIG{__DIE__};    ## no critic (RequireInitializationForLocalVars) undef is no handler
+
+        my $loaded = eval {
+            require Data::Dig::XS;
+            $xs_handover_version = Data::Dig::XS->handover_version;
+            1;
+        };
+
+        $loaded ? undef : "Data::Dig::XS can't be loaded: $@";
+    };
+
+    my $handover_version = _HANDOVER_VERSION();
+
+    if ( !defined $error && $xs_handover_version != $handover_version ) {
+        $error
+            = "Data::Dig::XS doesn't work with Data::Dig $VERSION: "
+            . "its handover version is $xs_handover_version, not $handover_version\n";
+    }
+
+    return $error;
+}
+
+# Runs as this file loads, so before anything can import dig or dig_m
+{
+    my $backend = _choose_backend();
+
+    if ( $backend eq 'XS' ) {
+        no warnings 'redefine';
+
+        *dig   = \&Data::Dig::XS::dig;
+        *dig_m = \&Data::Dig::XS::dig_m;
+    }
+
+    sub backend {
+        return $backend;
+    }
 }
 
 1;
@@ -312,6 +398,16 @@ This makes C<dig_m> the stricter of the two, for walking objects, such as ORM
 rows, where meeting a plain hash is a mistake: it croaks rather than reading a
 key.
 
+=head1 METHODS
+
+=head2 backend
+
+    my $backend = Data::Dig->backend;
+
+Returns which C<dig> and C<dig_m> are in use: C<XS> for the faster ones in
+Data::Dig::XS, or C<PP> for Data::Dig's own, in pure Perl. See
+L</FASTER WALKS WITH DATA::DIG::XS>.
+
 =head1 BEHAVIOR SHARED BY BOTH
 
 =head2 Stopping
@@ -359,6 +455,36 @@ number, counting from 1, and the step:
 
 An error from inside the code a step runs, such as a C<die> in a method, or an
 exception object, is rethrown untouched.
+
+=head1 FASTER WALKS WITH DATA::DIG::XS
+
+Data::Dig is pure Perl. When Data::Dig::XS, a separate distribution that needs
+a C compiler, is also installed, C<dig> and C<dig_m> are its versions, several
+times faster, with no change to the code that calls them.
+
+If Data::Dig::XS doesn't load, or doesn't work with this version of Data::Dig,
+C<dig> and C<dig_m> are Data::Dig's own. To see why, set
+C<PERL_DATA_DIG_BACKEND> to C<XS>; see L</ENVIRONMENT>.
+
+Both versions return the same results. L<Data::Dig::XS/CAVEATS> lists the few
+ways they differ.
+
+=head1 ENVIRONMENT
+
+=over 4
+
+=item C<PERL_DATA_DIG_BACKEND>
+
+Choose which C<dig> and C<dig_m> to use: C<PP> for Data::Dig's own, or C<XS>
+for the ones in Data::Dig::XS. By default, they are the ones in Data::Dig::XS if
+they can be used, and Data::Dig's own if not. See
+L</FASTER WALKS WITH DATA::DIG::XS>.
+
+When the variable is explicitly set to C<XS>, C<use Data::Dig> dies if
+Data::Dig::XS can't be used, and says why. The variable is read once, as
+Data::Dig loads.
+
+=back
 
 =head1 SEE ALSO
 

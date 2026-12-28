@@ -1,0 +1,32 @@
+---
+# Matches Tine 2.0 login failures in tine20.log. Based on the fail2ban
+# tine20 filter, translated to Baphomet and simplified. Tine leads each
+# line with two hex ids and its own ISO8601 timestamp, so this is a raw
+# rule anchored on that shape.
+rev: 2
+msg: "[TINE20] login failure"
+severity: high
+classtype: brute-force
+src_ip_var: SRC
+rule_gates:
+  - message_regexp:
+      - '^[\da-f]{5,} [\da-f]{5,} (?:-- none --|.*?)(?: \d+(?:\.\d+)?(?:h|m|s|ms)){0,2} - \s*\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}[+-]\d{2}:\d{2} WARN \(\d+\): Tinebase_Controller::login::\d+ Login with username .*? from %%%%SRC%%%% failed \(-[13]\)!$'
+  - ban_var:
+      - SRC
+  - mark:
+      name: brute_force
+      ttl: 21600
+tests:
+  positive:
+    - message: "78017 00cff -- none -- - 2014-01-13T05:02:22+00:00 WARN (4): Tinebase_Controller::login::106 Login with username sdfsadf from 127.0.0.1 failed (-1)!"
+      found: 1
+      data:
+        SRC: "127.0.0.1"
+    - message: "8e035 ffff3 -- none -- - 2014-01-21T04:38:14+00:00 WARN (4): Tinebase_Controller::login::106 Login with username testuser from 127.0.0.1 failed (-3)!"
+      found: 1
+      data:
+        SRC: "127.0.0.1"
+  negative:
+    - message: "78017 00cff -- none -- - 2014-01-13T05:02:22+00:00 INFO (6): Tinebase_Controller::login::106 Login with username sdfsadf from 127.0.0.1 succeeded"
+      found: 0
+      undefed: ["SRC"]

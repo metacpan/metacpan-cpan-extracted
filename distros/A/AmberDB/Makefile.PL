@@ -1,11 +1,12 @@
 use 5.016;
 use strict;
 use warnings;
+use utf8;
 use ExtUtils::MakeMaker;
 
 WriteMakefile(
     NAME             => 'AmberDB',
-    AUTHOR           => 'Maruf Cetin <marufcetin@gmail.com>',
+    AUTHOR           => 'Maruf Çetin <marufcetin@gmail.com>',
     VERSION_FROM     => 'lib/AmberDB.pm',
     ABSTRACT_FROM    => 'lib/AmberDB.pm',
     LICENSE          => 'artistic_2',
@@ -13,6 +14,7 @@ WriteMakefile(
     PL_FILES         => {},
     EXE_FILES        => [
         'bin/amberdb',
+        'bin/amberdb.pl',
         'bin/amberdb_cli.pl',
         'bin/amberdb_daemon.pl',
     ],

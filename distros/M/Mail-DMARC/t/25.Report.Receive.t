@@ -3,6 +3,7 @@ use warnings;
 
 use Test::More;
 use Test::Exception;
+use Test::Output;
 
 use Email::MIME;
 use Email::Simple;
@@ -12,16 +13,18 @@ use IO::Compress::Zip  ();
 
 # Receive builds its own Report, which reads the config from here rather than
 # from the receiver; without it reports land in the bundled default store.
-$ENV{MAIL_DMARC_CONFIG_FILE} = 't/mail-dmarc.ini';
 
 use lib 'lib';
+use lib 't/lib';
+use Mail::DMARC::Test::Store qw( $TEST_DB $TEST_INI );
+$ENV{MAIL_DMARC_CONFIG_FILE} = $TEST_INI;
 use Test::File::ShareDir -share => { -dist => { 'Mail-DMARC' => 'share' } };
 
 my $mod = 'Mail::DMARC::Report::Receive';
 use_ok($mod);
 isa_ok( $mod->new, $mod );
 
-my $DB = 't/reports-test.sqlite';
+my $DB = $TEST_DB;
 
 my %fixture = (
     xml => slurp('t/fixtures/test_dmarc.xml'),
@@ -41,6 +44,8 @@ test_from_file_zip();
 test_from_file_rfc9990_namespace();
 test_from_file_fo_zero();
 test_max_report_size();
+test_xml_external_entity();
+test_redelivered_report();
 test_decompression_bomb();
 test_from_file_errors();
 test_from_mbox();
@@ -333,6 +338,28 @@ sub test_from_email_file {
     is( scalar @{ stored_reports($recv) }, 1, 'its report is stored' );
 }
 
+sub test_xml_external_entity {
+    my $dir    = File::Temp->newdir;
+    my $secret = "$dir/secret.txt";
+    open my $fh, '>', $secret or die "open $secret: $!";
+    print {$fh} "local-file-contents";
+    close $fh;
+
+    my $xml = $fixture{xml};
+    $xml =~ s{\?>}{?>\n<!DOCTYPE feedback [<!ENTITY leak SYSTEM "file://$secret">]>};
+    $xml =~ s{<org_name>[^<]*</org_name>}{<org_name>Test Sender&leak;</org_name>};
+
+    # the defaults of older XML::LibXML, which loaded and expanded them
+    no warnings 'once';
+    local $XML::LibXML::XML_LIBXML_PARSE_DEFAULTS = XML::LibXML::XML_PARSE_NODICT()
+        | XML::LibXML::XML_PARSE_DTDLOAD() | XML::LibXML::XML_PARSE_NOENT();
+
+    my $recv = fresh_receiver();
+    $recv->handle_body($xml);
+    unlike( $recv->report->aggregate->metadata->org_name // '', qr/local-file-contents/,
+        'handle_body, an external entity does not read a local file' );
+}
+
 sub test_from_file_xml {
     my $recv = fresh_receiver();
     is( $recv->from_file('t/fixtures/test_dmarc.xml'), 'aggregate', 'from_file with XML file' );
@@ -349,6 +376,31 @@ sub test_from_file_xml {
     is( $recv->from_file($file), 'aggregate', 'from_file with an RFC named XML file' );
     is( stored_reports($recv)->[0]{rows}[0]{envelope_to},
         'receiver.example', 'RFC named file, receiver from the filename' );
+}
+
+sub test_redelivered_report {
+    my $recv = fresh_receiver();
+    for ( 1 .. 2 ) {
+        is( $recv->from_file('t/fixtures/test_dmarc.xml'), 'aggregate', "from_file, delivery $_" );
+    }
+    my $reports = stored_reports($recv);
+    is( scalar @$reports,                  1, 'a report read twice is stored once' );
+    is( scalar @{ $reports->[0]{rows} }, 1, 'with its one record once' );
+
+    # the Subject's Report-ID differs from the XML's, and the report is
+    # stored under the Subject's
+    $recv = fresh_receiver();
+    my $email = report_email(
+        content_type => 'application/gzip',
+        filename     => 'google.example!example.com!1!2.xml.gz',
+        body         => $fixture{gz},
+    );
+    for ( 1 .. 2 ) {
+        is( $recv->from_email_simple($email), 'aggregate', "from_email_simple, delivery $_" );
+    }
+    $reports = stored_reports($recv);
+    is( scalar @$reports,                  1, 'a report emailed twice is stored once' );
+    is( scalar @{ $reports->[0]{rows} }, 1, 'with its one record once' );
 }
 
 sub test_max_report_size {
@@ -563,6 +615,8 @@ sub test_get_submitter_from_subject {
         is( $recv->get_submitter_from_subject( $subjects{$dom} ),
             $dom, "get_submitter_from_subject, $dom" );
     }
+    stdout_is { $recv->get_submitter_from_subject( $subjects{'aol.com'} ) } '',
+        'get_submitter_from_subject, prints nothing';
 
     $recv->report->init();
     my $meta = $recv->report->aggregate->metadata;

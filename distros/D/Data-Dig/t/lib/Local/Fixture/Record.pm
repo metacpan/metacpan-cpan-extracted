@@ -1,9 +1,9 @@
 package Local::Fixture::Record;
 
 # A hash-based class to dig through: an accessor per field, and methods that
-# show context, return lists and strings, warn and throw. Each field is kept
-# under a private key, _customer for customer, so reading a key by a
-# method's name never finds what the method returns
+# show context, return lists and strings, warn, throw and leave loops. Each
+# field is kept under a private key, _customer for customer, so reading a key
+# by a method's name never finds what the method returns
 
 use strict;
 use warnings;
@@ -80,6 +80,32 @@ sub fail_with_string {
 
 sub fail_with_object {
     die Local::Fixture::Record->new( name => 'an exception object' );
+}
+
+# These act on whatever loop the call is in
+sub leave_loop {    ## no critic (RequireFinalReturn) last leaves it
+    no warnings 'exiting';
+    last;
+}
+
+sub leave_labeled_loop {    ## no critic (RequireFinalReturn) last leaves it
+    no warnings 'exiting';
+    last CALLERS_LOOP;
+}
+
+sub start_next_pass {    ## no critic (RequireFinalReturn) next leaves it
+    no warnings 'exiting';
+    next;
+}
+
+# Only the first time it is called, or the loop would never end
+sub redo_pass_once {
+    my ($self) = @_;
+
+    no warnings 'exiting';
+    redo if !$self->{_redone}++;
+
+    return $self;
 }
 
 # Reports the line that called it

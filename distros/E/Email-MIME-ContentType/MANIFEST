@@ -12,9 +12,12 @@ t/00-report-prereqs.dd
 t/00-report-prereqs.t
 t/build_content_disposition.t
 t/build_content_type.t
+t/build_invalid.t
+t/duplicate_parameters.t
+t/linear_time.t
 t/parse_content_disposition.t
 t/parse_content_type.t
-t/security.t
+t/rfc2231.t
 xt/author/00-compile.t
 xt/author/pod-syntax.t
 xt/release/changes_has_content.t

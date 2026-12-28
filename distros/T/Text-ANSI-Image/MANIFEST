@@ -19,6 +19,7 @@ t/04_function.t
 t/05_cellsize.t
 t/06_pixels.t
 t/07_probe.t
+t/08_svg.t
 t/lib/Images.pm
 META.yml
 MANIFEST

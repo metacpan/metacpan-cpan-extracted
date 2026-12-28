@@ -1,6 +1,6 @@
 #!/usr/bin/perl
 
-# t/amberdb_cli.t - Comprehensive tests for bin/amberdb_cli.pl
+# t/amberdb_cli.t - Comprehensive tests for bin/amberdb.pl
 
 use 5.016000;
 use strict;
@@ -16,9 +16,9 @@ $ENV{AMBERDB_TEST_RAMDISK} = '0';
 
 my $perl_bin = $^X;
 my $script_dir = dirname(abs_path(__FILE__));
-my $cli_path   = abs_path(File::Spec->catfile($script_dir, "..", "bin", "amberdb_cli.pl"));
+my $cli_path   = abs_path(File::Spec->catfile($script_dir, "..", "bin", "amberdb.pl"));
 
-ok(-f $cli_path, "amberdb_cli.pl exists at $cli_path");
+ok(-f $cli_path, "amberdb.pl exists at $cli_path");
 
 my $test_tmpdir = tempdir(CLEANUP => 1);
 my $test_dbdir  = File::Spec->catdir($test_tmpdir, "dbstore");
@@ -156,9 +156,9 @@ subtest '5. CRUD operations & no_write protection' => sub {
     is($read_data->[1], "Book", "read_id field 1 is Book");
 
     # Count table
-    my $cnt_ok = `"$perl_bin" -Ilib "$cli_path" token=$token action=table_count table=cli_items format=json`;
+    my $cnt_ok = `"$perl_bin" -Ilib "$cli_path" token=$token action=count_table table=cli_items format=json`;
     my $cnt_data = eval { decode_json($cnt_ok) };
-    is($cnt_data->{count}, 1, "table_count is 1");
+    is($cnt_data->{count}, 1, "count_table is 1");
 
     # Read all
     my $all_ok = `"$perl_bin" -Ilib "$cli_path" token=$token action=read_all table=cli_items format=json`;

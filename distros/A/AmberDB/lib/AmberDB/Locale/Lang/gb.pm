@@ -4,13 +4,13 @@ use 5.016;
 use warnings;
 use utf8;
 
-our $VERSION = '5.26.7';
+our $VERSION = '5.26.8';
 my $CREATED  = '2026-09-03';
 
 # -------------------------------------------------------
 # Global Base (gb) Locale Data for AmberDB::Locale.
 #
-# Pure data module — no logic, no methods other than data().
+# Pure data module - no logic, no methods other than data().
 #
 # Design Principles for Global Base (gb):
 # 1. Universal Multilingual Support: Designed for international,
@@ -164,7 +164,7 @@ sub data {
             "\x{152}\x{153}\x{18F}\x{259}",                  # Œ œ Ə ə (French / Azeri)
 
         # ---------------------------------------------------------
-        # Accent normalization map — used by normalize().
+        # Accent normalization map - used by normalize().
         # Maps accented/regional characters to their clean base Latin forms.
         # ---------------------------------------------------------
         accent_map => {
@@ -229,7 +229,7 @@ sub data {
         },
 
         # ---------------------------------------------------------
-        # ASCII transliteration pre-map — used BEFORE NFD in to_ascii().
+        # ASCII transliteration pre-map - used BEFORE NFD in to_ascii().
         # Converts non-decomposable ligatures and special glyphs.
         # ---------------------------------------------------------
         ascii_map => {
@@ -312,11 +312,11 @@ Provides Global Base (gb) universal casing, multilingual extended Latin characte
 
 =head1 AUTHOR
 
-Maruf Cetin <marufcetin@gmail.com>
+Maruf Çetin <marufcetin@gmail.com>
 
 =head1 LICENSE AND COPYRIGHT
 
-Copyright (C) 2026 Maruf Cetin.
+Copyright (C) 2026 Maruf Çetin.
 
 This library is free software; you can redistribute it and/or modify it under the terms of the Artistic License 2.0.
 

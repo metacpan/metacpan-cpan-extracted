@@ -58,7 +58,7 @@ AmberDB, harici üçüncü parti kütüphanelere bağımlı olmaksızın kendi i
 │  AmberDB::Base     → Şema yükleme, dosya yolları, veri serileştirme        │
 │  AmberDB::Index    → Binary indeksler (.inx, .fld, .src, .fac, .slg)       │
 │  AmberDB::Transact → Undo-log transaction, rollback & crash recovery       │
-│  AmberDB::Ramdisk  → RAM-Disk (tmpfs/APFS/ImDisk) Paylaşımlı Bellek        │
+│  AmberDB::Ramdisk  → RAM-Disk (tmpfs/APFS) Paylaşımlı Bellek        │
 │  AmberDB::Date     → Tarih hesaplamaları ve format dönüşümleri             │
 │  AmberDB::Locale   → Dahili çok dilli sıralama ve arama motoru             │
 ├────────────────────────────────────────────────────────────────────────────┤
@@ -137,7 +137,7 @@ AmberDB'de her bir kayıt (döküman), doğal bir Perl dizi/liste yapısı (`@re
 > Günlük uygulama geliştirmede en sık kullanılan temel çekirdek işlemler şunlardır:
 > * **Yazma & Değiştirme:** `insert_id`, `update_id`, `delete_id`
 > * **Okuma & Listeleme:** `read_id`, `read_all`, `read_list`
-> * **Filtreleme & Arama:** `field_fetch`, `search_table`
+> * **Filtreleme & Arama:** `fetch_field`, `search_table`
 
 ```perl
 # =========================================================================
@@ -187,7 +187,7 @@ AmberDB'de temel veri ekleme, güncelleme, silme ve okuma işlemleri doğrudan v
 
 Tablolar için önceden bir `.table` şema dosyası oluşturmak **zorunlu değildir**; şemasız tablolarda da veri depolama ve ID bazlı doğrudan okuma tam verimle çalışır. Ancak **şemada indeksleme kuralları tanımlandıysa** (`record_index`, `match_block`, `search_block`, `facet_block`, `sort_block`, `slug_block`):
 1. Yapılan her `insert_id`, `update_id` veya `delete_id` çağrısı, şemada belirtilen tüm arama, eşleştirme ve sıralama indekslerini **arka planda otomatik ve senkronize olarak oluşturur ve günceller**.
-2. Okuma, arama ve sorgulama metotları (`read_all`, `field_fetch`, `search_table`, `facet_menu` vb.) bu önceden hesaplanmış indeksleri **otomatik olarak kullanarak** disk taraması (full table scan) yapmadan doğrudan anahtar eşleşmesiyle çalışır.
+2. Okuma, arama ve sorgulama metotları (`read_all`, `fetch_field`, `search_table`, `facet_menu` vb.) bu önceden hesaplanmış indeksleri **otomatik olarak kullanarak** disk taraması (full table scan) yapmadan doğrudan anahtar eşleşmesiyle çalışır.
 
 ### 3.1 Kayıt Ekleme - `insert_id`
 
@@ -245,13 +245,13 @@ $urun_bilgileri[0] = 5001;
 $adb->insert_id("catalog_product", @urun_bilgileri);
 
 # =========================================================================
-# ADIM 3: Çoklu Değer Eşleştirmesi (field_fetch) Nasıl Çalışır?
+# ADIM 3: Çoklu Değer Eşleştirmesi (fetch_field) Nasıl Çalışır?
 # =========================================================================
 # AmberDB'nin 'field_to_list' mekanizması virgülle ayrılmış "5,12" ve "7,9" değerlerini
 # otomatik olarak ayrıştırır ve her bir ID'yi ilgili eşleştirme indekslerine bağımsız olarak yazar.
 # Böylece aşağıdaki bağımsız sorguların her ikisi de ürünü tekil indeks aramasıyla doğrudan bulur:
-my @kat12_urunleri  = $adb->field_fetch("catalog_product", 1, "12"); # 12 nolu kategorideki ürünler
-my @yazar9_urunleri = $adb->field_fetch("catalog_product", 3, "9");  # 9 nolu yazarın ürünleri
+my @kat12_urunleri  = $adb->fetch_field("catalog_product", 1, "12"); # 12 nolu kategorideki ürünler
+my @yazar9_urunleri = $adb->fetch_field("catalog_product", 3, "9");  # 9 nolu yazarın ürünleri
 ```
 
 ### 3.2 Kayıt Güncelleme - `update_id`
@@ -323,7 +323,7 @@ if (@kayit) {
 > [!TIP]
 > **En İyi Pratik: Neden Şema (`.table`) Tanımlamalısınız?**  
 > AmberDB şemasız da çalışabilse bile, özellikle **büyüyen tablolarda şema ve indeks kullanımı performansı korumak için şarttır**:
-> 1. **Performans ve Hız:** Kayıt sayısı arttıkça `field_fetch` veya `search_table` gibi sorguların tam disk taraması (full table scan) yapmadan anında sonuç getirmesi için ilgili alanların şema üzerinden indekslenmesi şarttır.
+> 1. **Performans ve Hız:** Kayıt sayısı arttıkça `fetch_field` veya `search_table` gibi sorguların tam disk taraması (full table scan) yapmadan anında sonuç getirmesi için ilgili alanların şema üzerinden indekslenmesi şarttır.
 > 2. **Blok Takibi ve Dokümantasyon:** Şema dosyaları (`blocks`), tablonun hangi indeksinde hangi alanın yer aldığını (örneğin 1. blok Kategori, 4. blok Ürün Adı, 10. blok Fiyat vb.) düzenli bir şekilde takip edebilmeniz için çok elverişlidir. Bu sayede kod yazarken hangi blokta ne olduğunu hatırlamak kolaylaşır ve karışıklıklar önlenir.
 > 
 > *(Detaylı şema parametreleri ve dosya yapısı için bkz: **[Bölüm 9: Şema Yapılandırması](#9-şema-yapılandırması-table-ve-kod-içi--in-memory)**)*
@@ -336,7 +336,7 @@ AmberDB, kayıtları hızlıca listelemek, belirli bloklara göre filtrelemek ve
 
 > [!CRITICAL]
 > **DÖNEN SONUÇ İMZASI (RETURN SIGNATURE) VE SAYFALAMA MANTIĞI:**
-> `read_all`, `field_fetch` ve `search_table` metotlarında `$limit` parametresinin varlığı veya yokluğu dönen listenin yapısını belirler:
+> `read_all`, `fetch_field` ve `search_table` metotlarında `$limit` parametresinin varlığı veya yokluğu dönen listenin yapısını belirler:
 > 
 > * **1. Limitsiz Çağrılar (`$limit == 0` veya hiç belirtilmemişse):**  
 >   Metot tablodaki veya filtredeki **tüm kayıtları** okur. Dönen `@kayitlar` dizisinin eleman sayısı zaten `scalar @kayitlar` ile toplamı verdiği için liste başına ayrıca bir `$toplam` sayısı eklenmez. Doğrudan kayıt dizi referansları listesi döner:  
@@ -390,41 +390,41 @@ my ($toplam, @ucuz_ilk)   = $adb->read_all("catalog_product", { offset => 0, lim
 my ($toplam, @katmanli)   = $adb->read_all("catalog_product", { offset => 0, limit => 20, jnktype => 'AB' });
 ```
 
-### 4.2 `field_fetch` - Blok Eşleştirme İndeksi (.fld) ve Çoklu Değer Araması
+### 4.2 `fetch_field` - Blok Eşleştirme İndeksi (.fld) ve Çoklu Değer Araması
 
 Şemada `match_block` olarak belirlenmiş alanlar, tersine eşleştirme indeksleri (`.fld`) üzerinden indeksli anahtar başına ortalama O(1) arama maliyetiyle getirilir (çoklu değer sorgularında maliyet sorgulanan anahtar sayısıyla orantılıdır). Kayıtta birden fazla değer virgülle saklansa dahi (`"5,12"` veya `"7,9"`), her değer bağımsız olarak indekslenir. İndeks dosyası (`.fld`) olmayan tablolarda sistem otomatik olarak `recs_scan` üzerinden tam tarama yaparak aynı sonuçları şeffafça üretir:
 
 ```perl
 # 1. Kategori ID'si (Blok 1) "5" olan tüm ürünler
-my @urunler = $adb->field_fetch("catalog_product", 1, "5");
+my @urunler = $adb->fetch_field("catalog_product", 1, "5");
 
 # 2. Yazar / Katkıda Bulunan ID'si (Blok 3) "9" olan ürünler (Kayıtta "7,9" yazsa bile 9 ile eşleşir)
-my @yazar_urunleri = $adb->field_fetch("catalog_product", 3, "9");
+my @yazar_urunleri = $adb->fetch_field("catalog_product", 3, "9");
 
 # 3. Kategori 5 içindeki ürünleri Fiyata (Blok 10) göre ucuzdan pahalıya sıralı ve sayfalı alma
-my ($sayi, @sirali_urunler) = $adb->field_fetch(
+my ($sayi, @sirali_urunler) = $adb->fetch_field(
     "catalog_product", 
     1, "5",
     { offset => 0, limit => 12, sort => { blk => 10, reverse => 1 } }
 );
 
 # 4. Çoklu değer eşleştirme (Dizi referansı, virgüllü string veya noktalı virgüllü)
-my @coklu = $adb->field_fetch("catalog_product", 1, ["5", "8"]);
-my @coklu = $adb->field_fetch("catalog_product", 1, "5, 8");
+my @coklu = $adb->fetch_field("catalog_product", 1, ["5", "8"]);
+my @coklu = $adb->fetch_field("catalog_product", 1, "5, 8");
 
 # 5. Sadece Kayıt ID'lerini alma (Bellek tasarruflu liste)
-my ($toplam, @id_listesi) = $adb->field_fetch("catalog_product", 1, "5", { offset => 0, limit => 50, keys_only => 1 });
-my @tum_idlar             = $adb->field_fetch("catalog_product", 1, "5", { keys_only => 1 });
+my ($toplam, @id_listesi) = $adb->fetch_field("catalog_product", 1, "5", { offset => 0, limit => 50, keys_only => 1 });
+my @tum_idlar             = $adb->fetch_field("catalog_product", 1, "5", { keys_only => 1 });
 ```
 
 > **Tekilleştirme (Deduplication) Garantisi:** Bir kayıt sorgulanan birden çok değerle aynı anda eşleşse dahi sonuç listesinde mükerrer olarak yer almaz, sadece bir kez döndürülür.
 
-### 4.3 `field_filter` - Çok Bloklu Birleşik Filtreleme (AND / OR)
+### 4.3 `filter_field` - Çok Bloklu Birleşik Filtreleme (AND / OR)
 
 Kullanıcının birden fazla kriter seçtiği arama ve filtreleme sayfaları için idealdir:
 
 ```perl
-my $sonuc = $adb->field_filter("catalog_product", {
+my $sonuc = $adb->filter_field("catalog_product", {
     type   => "and",                        # Kriterlerin tümü sağlansın ("and" veya "or")
     filter => {
         1  => "5",                          # Kategori ID = 5
@@ -480,7 +480,7 @@ my @tum_idlar           = $adb->search_table("catalog_product", "sony", { keys_o
 `read_list`, AmberDB'nin yüksek verimli toplu kayıt çözümleme çekirdeğidir. Hem motorun dahili sorgu işlemcisinde hem de geliştirici API'sinde kritik bir role sahiptir:
 
 #### 1. AmberDB Dahili Çalışma Mantığı (Internal Pipeline):
-AmberDB'deki tüm üst seviye liste ve arama metotları (`read_all`, `field_fetch`, `search_table`, `field_filter` vb.) iki aşamalı bir mimariyle çalışır:
+AmberDB'deki tüm üst seviye liste ve arama metotları (`read_all`, `fetch_field`, `search_table`, `filter_field` vb.) iki aşamalı bir mimariyle çalışır:
 1. **İndeks Filtreleme Aşaması:** İlgili fonksiyon önce ikili ve blok sıralaması (`.inx`), eşleştirme (`.fld`), arama (`.src`) ters indekslerinden yalnızca kayıt anahtarlarını (`@ids`) çeker; bu anahtarlar üzerinde kesişim (AND/OR), sıralama ve sayfalama dilimlemesi (`recs_cutting`) uygular.
 2. **Toplu Veri Çözümleme Aşaması:** Filtrelenen ve nihai hale gelen kayıt ID listesi tek seferde **`read_list`** metoduna iletilir. `read_list`, veritabanı dosyasını tek oturumda açıp (veya RAM önbellekten) tüm kayıtları topluca çözer ve parametrede verilen ID sırasını **birebir koruyarak** kayıt referansları listesi (`@kayitlar`) olarak döner.
 
@@ -655,13 +655,13 @@ my $del_status = $adb->delete_list( 'orders', 'o_1', 'o_2' );
    my @sirali = $adb->read_all( 'items', { sort => -3, keys_only => 1 } );
    ```
 
-2. **Alana Göre Eşleştirme (`field_fetch`):**
+2. **Alana Göre Eşleştirme (`fetch_field`):**
    ```perl
    # Blok 2: Kategori = 'Giyim' olanları getir
-   my @giyimler = $adb->field_fetch( 'catalog', 2, 'Giyim' );
+   my @giyimler = $adb->fetch_field( 'catalog', 2, 'Giyim' );
    
    # Çoklu değer eşleme (Blok 3: Renk in ['Mavi', 'Siyah'])
-   my ( $adet, @sonuclar ) = $adb->field_fetch( 'catalog', 3, [ 'Mavi', 'Siyah' ], { offset => 0, limit => 20, sort => -4 } );
+   my ( $adet, @sonuclar ) = $adb->fetch_field( 'catalog', 3, [ 'Mavi', 'Siyah' ], { offset => 0, limit => 20, sort => -4 } );
    ```
 
 3. **Tam Metin Arama (`search_table`):**
@@ -721,7 +721,7 @@ my $db_kalici = AmberDB->new(
 );
 
 # 2. RAM-Disk nesnesi (Sıfır gecikmeli hızlı oturum/önbellek tabloları için)
-# (Linux: /dev/shm veya tmpfs, Windows: ImDisk, macOS: APFS RAM-Disk /Volumes/AmberDB_RAM)
+# (Linux: /dev/shm veya tmpfs, macOS: APFS RAM-Disk /Volumes/AmberDB_RAM)
 my $db_ramdisk = AmberDB->new(
     path => { dbase_dir => "/dev/shm/amberdb_cache" },
     cfg  => { use_simple => 1, no_backup => 1 }, # Önbellek için yedekleme kapatılabilir
@@ -750,7 +750,7 @@ Bu çift nesneli mimari sayesinde:
 | **Tüm Tablo Okuma (`read_all`)** | `.inx` veya doğrudan | Doğrudan Dosya Taraması |
 | **Sayfalama (`start`/`limit`) ve `keys_only`** | Desteklenir | Desteklenir |
 | **Bellek İçi Sıralama (`sort => 2`)** | Desteklenir | Desteklenir |
-| **Alana Göre Filtre (`field_fetch`)** | `.fld` İndeksli $O(1)$ | Sıralı Dosya Taraması |
+| **Alana Göre Filtre (`fetch_field`)** | `.fld` İndeksli $O(1)$ | Sıralı Dosya Taraması |
 | **Tam Metin Arama (`search_table`)** | `.src` Ters İndeksli | Sıralı Dosya Taraması (Türkçe Normalizasyonlu) |
 | **ACID İşlemler (`transact_*`)** | Desteklenir (İndeks Geri Alma Dahil) | **Desteklenir (Ham Veri Geri Alma)** |
 | **Sürekli Yedekleme Akışı (`recs_back`)** | Desteklenir (`backup/YYYY/*.backup`) | **Desteklenir (Aynı Dizinde `YYYY-MM-DD.backup`)** |
@@ -774,7 +774,7 @@ AmberDB, tablolara hızlı erişim sağlamak için veriyi şemada tanımlanan ku
 | Dosya Uzantısı | İndeks Türü | Açıklama |
 |---|---|---|
 | `.inx` | Kayıt İndeksi | Tablodaki tüm aktif ID'lerin sıralı ikili dizisi, toplam kayıt ve son ID bilgisi. |
-| `.fld` | Eşleştirme (Match) | Blok bazlı değer eşleştirmesi (`field_fetch`). Değer → ID ikili dizisi. |
+| `.fld` | Eşleştirme (Match) | Blok bazlı değer eşleştirmesi (`fetch_field`). Değer → ID ikili dizisi. |
 | `.unq` | Tekillik & Alan Sözlüğü | `.fld` eşlikçisi ve tekillik denetimi; serbest metinleri sayısal ID'lere bağlayan çift yönlü sözlük (`.unq`). |
 | `.src` | Tam Metin (Search) | Kelime bazlı ters indeks (`search_table`). Kelime → ID ikili dizisi. |
 | `.inx` | Sıralama (Sort) | Belirlenen bloklara göre önceden sıralanmış ikili RID dizisi (`sort_block`). |
@@ -794,13 +794,13 @@ Bu sayede milyonlarca kayıt içeren indeks dosyalarında sayfalama (`LIMIT/OFFS
 AmberDB'de `match_block` içinde tanımlanan alanlar için indeksleme iki tamamlayıcı katmanda gerçekleşir:
 
 1. **İkili Eşleştirme İndeksi (`.fld`):**  
-   AmberDB'de her blok için ayrı dosya açılmaz; tüm alan eşleşmeleri tek bir `<tablo>.fld` dosyasında toplanır. Bu dosya, `"$blok:$deger"` anahtarları karşılığında ilgili kayıt ID'lerini 8-baytlık ikili paketlenmiş diziler (`(Q>)*`) olarak saklar. `field_fetch` sorguları bu dosyadan doğrudan $O(1)$ tekil anahtar okuması yapar.
+   AmberDB'de her blok için ayrı dosya açılmaz; tüm alan eşleşmeleri tek bir `<tablo>.fld` dosyasında toplanır. Bu dosya, `"$blok:$deger"` anahtarları karşılığında ilgili kayıt ID'lerini 8-baytlık ikili paketlenmiş diziler (`(Q>)*`) olarak saklar. `fetch_field` sorguları bu dosyadan doğrudan $O(1)$ tekil anahtar okuması yapar.
 
 2. **Çift Yönlü Alan Sözlüğü (`.unq`):**  
    Eğer indekslenen alan serbest metin (kategori adı, marka adı, yazar, etiket vb.) içeriyorsa, motor otomatik olarak `<tablo>_<blok>.unq` sözlük dosyasını yönetir:
    * **İleri Yön (`s:<metin>` $\rightarrow$ `$nid`):** Metin ifadelerine benzersiz artan sayısal bir kimlik (`$nid`) atar.
    * **Geri Yön (`n:$nid` $\rightarrow$ `<metin>`):** Sayısal kimlikten orijinal metin etiketine anında dönüş sağlar.
-   * **Otomatik Çözümleme:** `field_fetch` veya `field_filter` çağrıldığında geliştirici ister sayısal ID (`12`) ister metin dizesi (`"Sony"`) versin, motor `.unq` sözlüğünden değeri otomatik çözümler ve `.fld` üzerinden anında eşleşen kayıtları getirir.
+   * **Otomatik Çözümleme:** `fetch_field` veya `filter_field` çağrıldığında geliştirici ister sayısal ID (`12`) ister metin dizesi (`"Sony"`) versin, motor `.unq` sözlüğünden değeri otomatik çözümler ve `.fld` üzerinden anında eşleşen kayıtları getirir.
 
 ### 6.4 Sıralama Mekanizması ve Kullanım Rehberi
 
@@ -821,7 +821,7 @@ Sıralama yapılacak alanlar tablo şema dosyasında (`.table`) tanımlanır. Sa
 ```
 
 #### 6.4.2 Sorgularda Sıralama Kullanımı
-`read_all`, `field_fetch` ve `search_table` fonksiyonlarında `sort` parametresi kullanılarak sorgular anında sıralı şekilde alınır:
+`read_all`, `fetch_field` ve `search_table` fonksiyonlarında `sort` parametresi kullanılarak sorgular anında sıralı şekilde alınır:
 
 ```perl
 # 1. Varsayılan Yön: Azalan / Büyükten Küçüğe (DESC: 99->0, Z->A)
@@ -835,8 +835,8 @@ my @urunler = $adb->read_all("catalog_product", { sort => { blk => 10, reverse =
 # 3. Birincil Anahtar (ID) Artan Sıralama:
 my @urunler = $adb->read_all("catalog_product", { sort => { reverse => 1 } }); # 1..N en eski ilk
 
-# 4. field_fetch ve search_table ile Sıralı Filtreleme:
-my @kat_urunleri = $adb->field_fetch("catalog_product", 1, "elektronik", { sort => { blk => 10, reverse => 1 } });
+# 4. fetch_field ve search_table ile Sıralı Filtreleme:
+my @kat_urunleri = $adb->fetch_field("catalog_product", 1, "elektronik", { sort => { blk => 10, reverse => 1 } });
 my ($adet, @arama) = $adb->search_table("catalog_product", "kulaklık", { offset => 0, limit => 20, sort => -10 });
 ```
 
@@ -978,7 +978,7 @@ AmberDB, şemada veya çalışma zamanında `no_transact => 1` tanımlanmış ta
 
 ### 7.8 Çoklu Süreç Eşzamanlılığı, Kilit İzolasyonu ve Stres Testi Doğrulaması
 
-AmberDB, web sunucuları (Apache, Plack/PSGI, Starman, FastCGI, Starlet) ve arka plan işçileri (cron, kuyruk yöneticileri) gibi **onlarca eşzamanlı sürecin aynı anda aynı tablolara ve indekslere eriştiği** yoğun üretim ortamları için tasarlanmıştır.
+AmberDB, web sunucuları (Apache, Misk::Server) ve arka plan işçileri (cron, kuyruk yöneticileri) gibi **onlarca eşzamanlı sürecin aynı anda aynı tablolara ve indekslere eriştiği** yoğun üretim ortamları için tasarlanmıştır.
 
 #### İşletim Sistemi Seviyesinde Kilit ve Platform İzolasyonu:
 1. **Linux / POSIX Ortamı:** POSIX `fork()` mekanizması ve çekirdek seviyesindeki `flock(LOCK_EX)` / `flock(LOCK_SH)` kilitleri sayesinde her işçi süreç tamamen yalıtılmış bellek alanında çalışır ve dosya kilitleri süreçler arasında tam seri (serializable) izolasyon sağlar.
@@ -1195,7 +1195,7 @@ Aşağıdaki tablo, bir `.table` dosyasında kullanılabilecek tüm üst düzey 
 | :--- | :--- | :--- | :--- | :--- |
 | `name` | `string` | `"Tablo"` | - | Tablonun insan tarafından okunabilir adı/başlığı. |
 | `use_simple` | `0 / 1` | `0` | `simple` | `1` ise 255 bayta kadar serbest metin anahtarlarla (UUID, slug vb.) çalışan basit anahtar-değer modunu açar; `.inx` ikili indeksi üretilmez. |
-| `record_index` | `0 / 1` | `0` | `readall` | `1` ise `.inx` birincil indeksini, `table_count`, `table_lastid` ve otomatik sayaç desteğini aktif eder. |
+| `record_index` | `0 / 1` | `0` | `readall` | `1` ise `.inx` birincil indeksini, `count_table`, `table_lastid` ve otomatik sayaç desteğini aktif eder. |
 | `search_block` | `ARRAY` | `[]` | - | `.src` tam metin arama (inverted keyword) indeksine dahil edilecek blok numaraları. |
 | `match_block` | `ARRAY` | `[]` | `fields` | `.fld` birebir eşleşme / filtrelenmiş okuma indeksine dahil edilecek blok numaraları. |
 | `sort_block` | `ARRAY` | `[]` | - | `.inx` önceden sıralanmış binary ID indeksleri oluşturulacak bloklar (`[ 4, { blk => 10, type => 'num' } ]`). |
@@ -1211,12 +1211,14 @@ Aşağıdaki tablo, bir `.table` dosyasında kullanılabilecek tüm üst düzey 
 | `keep_deleted` | `0 / 1` | `0` | `nodelete` | Silinen kayıtları yok etmek yerine `.del` arşiv dosyasında saklar (Soft-delete). |
 | `log_owner` | `0 / 1` | `0` | `authority` | Kaydı ekleyen, düzenleyen ve silen kullanıcıları `.aut` denetim izinde saklar. |
 | `use_alias` | `0 / 1` | `0` | `uselnk` | Mükerrer kayıtların silinip birleştirildiği tablolarda `.lnk` alias yönlendirme tablosunu aktif eder. |
-| `use_counter` | `0 / 1` | `0` | `usecnt` | `.cnt` dosyasında kayıt okuma/görüntülenme sayaçlarını otomatik artırır. |
+| `use_counter` | `0 / 1` | `0` | `usecnt` | *Şemada kullanımdan kaldırıldı.* Artık şema tanımından okunmaz; yalnızca `read_id($tableid, $rid, { use_counter => 1 })` parametresi ile verildiğinde `.cnt` sayacını artırır ve değeri önbelleğe (`set_cache`) yazar. `read_count()` önce önbellekten okur. |
 | `parent_table` | `string` | `""` | - | Dikey bölümlemede üst tablo adı. Bağlı tablo aynı ID'yi paylaşarak ana tabloyu hafif tutar. |
 | `force` | `0 / 1` | `0` | - | `1` ise `insert_id` çağrısında kayıt zaten varsa hata vermek yerine üstüne yazar (Replace modu). |
 | `min_char` | `integer` | `2` | `minchar` | Arama indeksine (`.src`) alınacak kelimeler için asgari karakter uzunluğu (1, 2 veya 3). |
 | `stop_word` | `string` | `""` | `nextkey` | Arama indeksine dahil edilmeyecek durak kelimeler (örn: `"bu ve ile için de da"`). |
-| `repeat_ids` | `integer` | `undef` | - | Tekrarlayan alt blokların ID listesinin otomatik toplanacağı hedef blok indeksi. |
+| `repeat_ids` | `integer` | `undef` | - | Tekrarlayan alt blokların birincil ID (`$_->[0]`) listesinin virgülle yazılacağı hedef blok indeksi. |
+| `repeat_field` | `ARRAY-ref` | `undef` | - | Alt alanları (`[hedef_blok, alt_indeks]` veya `[[hedef_blok, alt_indeks], ...]`) tekil, sıralı ve virgüllü olarak hedef bloklara yazar. |
+| `repeat_search` | `ARRAY-ref` | `undef` | - | Alt metin alanlarını (`[hedef_blok, alt_indeks]` veya `[[hedef_blok, alt_indeks], ...]`) `get_words()` ile sanitize edip sıralı olarak hedef bloklara yazar. |
 | `repeat_start` | `integer` | `undef` | - | Dinamik değişken alt elemanların (sipariş kalemleri vb.) başladığı blok indeksi. |
 | `view_block` | `ARRAY` | `[]` | - | Arayüz (Dbapp / CMS) listeleme ekranında gösterilecek öncelikli blok numaraları. |
 | `use_menu` | `0 / 1` | `1` | - | Arayüz yönetim panelinde tablo için menü sekmesi gösterilip gösterilmeyeceği. |
@@ -1250,7 +1252,7 @@ AmberDB motoru, serileştirme (`db_encode`/`db_decode`), indeksleme ve sıralama
 | **`num`** / **`number`** | Sayısal (Tamsayı / Ondalık / Boolean) | Sayısal doğrulama (`^[+-]?[0-9]+(?:\.[0-9]+)?$`), boşsa `0` | Sayı dönüşümü (`0 + $val`) | `.inx` sayısal (`<=>`) sıralama, `.fld` filtre |
 | **`ascii`** | Salt ASCII karakterli metin | `to_ascii` ile ASCII normalizasyonu | ASCII metin | `.slg` slug haritası, `.inx` ASCII sıralama |
 | **`date`** | Tarih ve Zaman | `auto_date` ise sistem tarihi atama | Tarih dizesi | `str2dateid` ile tarihsel kronolojik sıralama |
-| **`array`** / **`repeat`** | Dizi / Tekrarlayan Satırlar | ARRAY ref veya `[split /,/]` | Perl `ARRAY` ref (`[]`) | Çoklu değer eşleşmesi (`field_fetch` multi-value) |
+| **`array`** / **`repeat`** | Dizi / Tekrarlayan Satırlar | ARRAY ref veya `[split /,/]` | Perl `ARRAY` ref (`[]`) | Çoklu değer eşleşmesi (`fetch_field` multi-value) |
 | **`hash`** | Sözlük / Nesne (HASH ref) | HASH ref kontrolü | Perl `HASH` ref (`{}`) | İç içe şemasız nesne saklama |
 | **`binary`** | İkili Veri / Base64 | Ham binary bayt veya Base64 | Ham / Base64 skaler | Doğrudan dosya depolaması |
 
@@ -1281,32 +1283,41 @@ UI ve yönetim paneli katmanında form elemanının nasıl görüntüleneceğini
 | `selectbyfind` | Arayarak Seç | İlişkili tablodan dinamik arama ile seçim bileşeni. |
 | `selectbylist` | Listeden Seç | Listeden çoklu seçim bileşeni. |
 
-#### 9.7.4 Tekrarlayan Alt Satır Blokları (`repeat_start` ve `repeat_ids`)
+#### 9.7.4 Tekrarlayan Alt Satır Blokları (`repeat_start`, `repeat_ids`, `repeat_field`, `repeat_search`)
 
 AmberDB, ilişkisel alt tablolara (child table) ve `JOIN` sorgularına ihtiyaç duymadan, ana kayıt içerisine gömülü tekrarlayan dinamik alt satırları (örn. sipariş kalemleri, fatura ürün satırları) yatay düzende doğrudan destekler:
 
-- **Yatay Dizi Yapısı (`@record[15..$#record]`):** Tekrarlayan alt satırlar, sabit bloklardan sonra gelen her bir indeks (`$record[15]`, `$record[16]`, `$record[17]`, ...), bağımsız birer alt satır kaydıdır (örn: `[ 101, 'Kitap', 2, 150.00 ]`).
+- **Yatay Dizi Yapısı (`@record[15..$#record]`):** Tekrarlayan alt satırlar, sabit bloklardan sonra gelen her bir indeks (`$record[15]`, `$record[16]`, `$record[17]`, ...), bağımsız birer alt satır kaydıdır (örn: `[ 101, 'F10', 'Kitap', 2, 150.00 ]`).
 - **`repeat_start`**: Tekrarlayan dinamik blokların başladığı blok indeksini belirtir (örn. `repeat_start => 15`). Şemada 15. blok şablon olarak tanımlanır ve 15 ve sonraki tüm alanlar bu şablonun tip kurallarıyla doğrulanır.
-- **`repeat_ids`**: Motor (`repeat_fields`), `@record[15..$#record]` dilimindeki tüm alt satırların birinci elemanını (sayısal ürün ID'si) otomatik olarak toplayıp virgülle birleştirir (`"101,102,103"`) ve `repeat_ids` (örn. 12) bloğuna yazar. Bu blok numarası `match_block` içine eklenerek alt kalem ID'leri üzerinden anında hızlı eşleşme ve arama sağlanır.
+- **`repeat_ids`**: Motor (`repeat_fields`), `@record[15..$#record]` dilimindeki tüm alt satırların birinci elemanını (`$_->[0]`, ürün ID'si) otomatik olarak toplayıp virgülle birleştirir (`"101,102,103"`) ve `repeat_ids` (örn. 12) bloğuna yazar. Bu blok numarası `match_block` içine eklenerek alt kalem ID'leri üzerinden hızlı eşleşme sağlanır.
+- **`repeat_field`**: `[ hedef_blok, alt_indeks ]` veya `[ [hedef_blok, alt_indeks], ... ]` biçiminde tanımlanır; her hedef bloğa ilgili alt alandaki **tekil (unique), sıralı ve virgülle ayrılmış** değerleri yazar (örn. firma, yazar, kategori ID'leri). `.fld` indekslemesi için hedef bloklar `match_block` listesine eklenir.
+- **`repeat_search`**: `[ hedef_blok, alt_indeks ]` veya `[ [hedef_blok, alt_indeks], ... ]` biçiminde tanımlanır; alt metin alanlarını boşlukla birleştirip `get_words($joined, "write", $tableid)` ile sanitize ederek sıralı biçimde hedef bloğa yazar. `.src` araması için hedef bloklar `search_block` listesine eklenir.
 
 ```perl
 # Şema Tanımı Örneği (Sipariş Tablosu):
-repeat_ids   => 12,    # Alt ürün ID'lerinin toplanacağı indeks bloğu (Örn: "101,102,103")
-repeat_start => 15,    # 15. bloktan itibaren başlayan tekrarlayan satırlar
+repeat_ids    => 12,               # Alt ürün ID'lerinin toplanacağı blok (Örn: "101,102,103")
+repeat_field  => [ [ 13, 1 ] ],    # 13. blok <- repeat[1] (firma ID'leri, tekil)
+repeat_search => [ 14, 2 ],        # 14. blok <- repeat[2] (ürün başlıkları, sanitize kelimeler)
+repeat_start  => 15,               # 15. bloktan itibaren başlayan tekrarlayan satırlar
+match_block   => [ 12, 13 ],
+search_block  => [ 14 ],
 blocks => [
-    { id => "id",         name => "Sipariş No",    type => "auto_id", input => "hidden" },  # 0
+    { id => "id",         name => "Sipariş No",     type => "auto_id", input => "hidden" },  # 0
     # ... sabit sipariş üst bilgileri (tarih, müşteri, adres vb.) ...
-    { id => "prod_ids",   name => "Ürün Listesi",  type => "text",    input => "hidden" },  # 12 (repeat_ids hedefi)
-    # ...
-    { id => "products",   name => "Ürün Kalemleri",type => "repeat",  input => "repeats" }, # 15 (repeat_start şablonu)
+    { id => "prod_ids",   name => "Ürün Listesi",   type => "text",    input => "hidden" },  # 12 (repeat_ids hedefi)
+    { id => "vendor_ids", name => "Firma Listesi",  type => "text",    input => "hidden" },  # 13 (repeat_field hedefi)
+    { id => "item_search",name => "Ürün Arama",     type => "text",    input => "hidden" },  # 14 (repeat_search hedefi)
+    { id => "products",   name => "Ürün Kalemleri", type => "repeat",  input => "repeats" }, # 15 (repeat_start şablonu)
 ];
 
 # Veri Satırı Yapısı (Kayıt Örneği):
-# $record[0]  = 1001;               # Sipariş ID (Sayısal anahtar)
-# $record[12] = "101,102,103";      # Motor tarafından repeat_fields ile otomatik üretilir
-# $record[15] = [ 101, 'Kitap', 2, '150.00' ]; # 1. Ürün
-# $record[16] = [ 102, 'Defter', 1, '85.00' ];  # 2. Ürün
-# $record[17] = [ 103, 'Kalem', 5, '20.00' ];   # 3. Ürün
+# $record[0]  = 1001;                             # Sipariş ID (Sayısal anahtar)
+# $record[12] = "101,102,103";                    # repeat_ids ile otomatik üretilir
+# $record[13] = "F10,F20";                        # repeat_field ile tekil üretilir
+# $record[14] = "defter kalem kitap";             # repeat_search ile sanitize üretilir
+# $record[15] = [ 101, 'F10', 'Kitap', 2, '150.00' ];  # 1. Ürün
+# $record[16] = [ 102, 'F10', 'Defter', 1, '85.00' ];  # 2. Ürün
+# $record[17] = [ 103, 'F20', 'Kalem', 5, '20.00' ];   # 3. Ürün
 ```
 
 #### 9.7.5 Otomatik Doğrulama Kuralları (`valid`)
@@ -1453,7 +1464,7 @@ my @siparis = (
 my $siparis_id = $adb->insert_id("order_active", undef, @siparis);
 
 # 2. 101 ürününü içeren TÜM aktif siparişleri doğrudan tekil anahtar aramasıyla getirme:
-my ($toplam, @siparisler) = $adb->field_fetch("order_active", 12, "101", { offset => 0, limit => 20 });
+my ($toplam, @siparisler) = $adb->fetch_field("order_active", 12, "101", { offset => 0, limit => 20 });
 print "101 ürününü içeren $toplam adet aktif sipariş bulundu.\n";
 ```
 
@@ -1612,7 +1623,7 @@ Aynı başlığa sahip birden fazla kayıt eklendiğinde (örneğin "Kablosuz Ku
 
 ## 13. Şeffaf Fiziksel RAM-Disk Hızlandırması ve Bellek İçi Depolama
 
-AmberDB, yerel ve şeffaf bir fiziksel RAM-Disk hızlandırma motoruna sahiptir (Linux `tmpfs`, macOS `APFS RAM-Disk` / `hdiutil` veya Windows `ImDisk`). Veritabanı tablolarını ve indeks dosyalarını doğrudan bellek tabanlı bir dosya sistemine aynalayarak, harici bir önbellek sunucusuna veya ağ soketine ihtiyaç duymadan mikrosaniye düzeyinde okuma başarımı sunar; aynı zamanda kalıcı disk güvenliğini korur.
+AmberDB, yerel ve şeffaf bir fiziksel RAM-Disk hızlandırma motoruna sahiptir (Linux `tmpfs`, macOS `APFS RAM-Disk` / `hdiutil`). Veritabanı tablolarını ve indeks dosyalarını doğrudan bellek tabanlı bir dosya sistemine aynalayarak, harici bir önbellek sunucusuna veya ağ soketine ihtiyaç duymadan mikrosaniye düzeyinde okuma başarımı sunar; aynı zamanda kalıcı disk güvenliğini korur.
 
 ```text
                                ┌─────────────────────────────────────────────────────────────┐
@@ -1714,7 +1725,7 @@ $adb->update_id("catalog_product", 101, @guncel_veri);
 
 AmberDB, işletim sistemine özgü RAM-disk bağlama noktalarını yerleşik olarak destekler:
 
-- **Windows:** `bin\setup_windows.bat start 512M R:` ile ImDisk sanal sürücüsü oluşturulur. Durum denetimi `bin\setup_windows.bat status`, bağlantı sonlandırma ise `bin\setup_windows.bat stop R:` ile yapılır.
+- **Windows:** RAM-disk hızlandırma desteklenmez; AmberDB otomatik olarak yerel disk depolamaya fallback yapar.
 - **Linux:** `/dev/shm` dizini otomatik olarak paylaşımlı bellek alanı olarak tanınır.
 - **macOS:** `/Volumes` altındaki APFS RAM-disk birimleri otomatik olarak kullanılır.
 - **Arka Plan Eşitleme Daemon'ı (Tier 4):** `perl bin/amberdb_daemon.pl start` komutuyla başlatılır, `status` ile izlenir ve `stop` ile güvenle durdurulur.
@@ -1770,7 +1781,7 @@ $adb->config(
     no_backup    => 1,            # Tüm tablolar için günlük Base64-TSV .backup denetim yedeklerini kapat
     use_simple   => 1,            # İndekssiz doğrudan yazım modu (İkincil indeksler devre dışı bırakılır)
     keys_only    => 1,            # read_all çağrılarında sadece ID'leri döndür
-    ramdisk_size => '1024M',      # RAM-Disk (tmpfs/APFS/ImDisk) boyutu (Varsayılan: 512M)
+    ramdisk_size => '1024M',      # RAM-Disk (tmpfs/APFS) boyutu (Varsayılan: 512M)
 );
 
 # Tekil okuma:
@@ -1849,14 +1860,14 @@ $adb->recs_scan($tablo_yolu, sub {
 $adb->recs_del($tablo_yolu, 5001, 5002);
 ```
 
-### 15.4 Tablo Metadata ve ID Yardımcıları (`table_keys`, `table_count`, `table_lastid`, `table_autoid`, `table_create`)
+### 15.4 Tablo Metadata ve ID Yardımcıları (`keys_table`, `count_table`, `table_lastid`, `table_autoid`, `table_create`)
 
 ```perl
 # Tablodaki tüm aktif ID'leri alma
-my @tum_idlar = $adb->table_keys("catalog_product");
+my @tum_idlar = $adb->keys_table("catalog_product");
 
 # Tablodaki toplam kayıt sayısı
-my $toplam_kayit = $adb->table_count("catalog_product");
+my $toplam_kayit = $adb->count_table("catalog_product");
 
 # Tablodaki en son (en büyük) ID
 my $son_id = $adb->table_lastid("catalog_product");
@@ -2101,7 +2112,7 @@ AmberDB dosya uzantıları rollerine ve yeniden üretilebilirlik durumlarına g�
 | `.fac` | Facet Filtreleme İndeksi |  **Evet** (`set_index`) | E-ticaret filtre sayaç ve durum haritası (`facet_block`). |
 | `.slg` | Slug Haritası |  **Evet** (`set_index`) | `_0.slg` (ID→Slug) ve `_1.slg` (Slug→ID) çift yönlü eşleştirici. |
 | **Çalışma Zamanı ve Geçici Dosyalar** | | | |
-| `.cnt` | Sayaç Dosyası | Sayaç verisi | Kayıt görüntülenme/tıklanma sayaçları (`use_counter`). |
+| `.cnt` | Sayaç Dosyası | Sayaç verisi | Kayıt görüntülenme/tıklanma sayaçları (yalnızca `read_id(..., { use_counter => 1 })` ile artırılır). |
 | `.tmp` | Disk Buffer Dosyası | Geçici (Staging) | `dbstore/buffer/` altında geçici aktarım/ETL dosyası (`buffer_write`). |
 | `.lock` | Süreç Kilit Dosyası | Geçici (Mutex) | İşletim sistemi `flock` process senkronizasyon dosyası. |
 
@@ -2125,7 +2136,7 @@ dbstore/
 │   ├── catalog_product.slg      ← Çift yönlü URL slug haritası ("0:$id", "1:$slug")
 │   ├── catalog_product.aut      ← Denetim logu
 │   └── catalog_product.del      ← Silinen kayıtlar
-├── ramdisk/                     ← RAM-Disk Paylaşımlı Bellek ve Hızlı Depolama (Linux tmpfs, macOS APFS, Windows ImDisk)
+├── ramdisk/                     ← RAM-Disk Paylaşımlı Bellek ve Hızlı Depolama (Linux tmpfs, macOS APFS)
 ├── buffer/                      ← Geçici Disk Buffer / Staging Dosyaları
 ├── journal/                     ← Aktif Transaction Günlükleri (txn_*)
 ├── pids/                        ← Dosya ve Kayıt Kilitleri
@@ -2139,7 +2150,7 @@ dbstore/
 1. **Toplu Veri Girişinde `insert_list` Kullanın:** Yüzlerce kaydı tek tek döngüde `insert_id` ile eklemek yerine tek seferde `insert_list` ile ekleyin; disk I/O ve indeksleme süresi 10 kat hızlanacaktır.
 2. **Kritik İş Mantıklarında `transact_start` Kullanın:** Stok düşme, bakiye güncelleme ve sipariş onaylama gibi adımları mutlaka transaction bloğu içine alın.
 3. **Şemalarda Gereksiz Blokları İndekslemeyin:** Yalnızca filtrelenecek alanları `match_block`, aranacak alanları `search_block` olarak tanımlayın.
-4. **Sayfalama Dönen Değer İmzasını Doğru Karşılayın:** `read_all`, `field_fetch` ve `search_table` metotlarında `$limit > 0` verildiğinde dönen listenin ilk elemanının `$toplam` tamsayısı olduğunu unutmayın. Asla `my @kayitlar = $adb->read_all("tablo", { offset => 0, limit => 20 })` şeklinde tek diziye almayın (fatal crash verir); mutlaka `my ($toplam, @kayitlar)` şeklinde ilk elemanı toplam sayı olarak karşılayın.
+4. **Sayfalama Dönen Değer İmzasını Doğru Karşılayın:** `read_all`, `fetch_field` ve `search_table` metotlarında `$limit > 0` verildiğinde dönen listenin ilk elemanının `$toplam` tamsayısı olduğunu unutmayın. Asla `my @kayitlar = $adb->read_all("tablo", { offset => 0, limit => 20 })` şeklinde tek diziye almayın (fatal crash verir); mutlaka `my ($toplam, @kayitlar)` şeklinde ilk elemanı toplam sayı olarak karşılayın.
 5. **Kayıt ID Tipi ve Basit Mod Seçimi:** Standart ilişkisel tablolar 64-bit tam sayı ID'ler ile çalışarak ikili sabit boyutlu ofsetler (`(Q>)*`) üzerinde en yüksek dilimleme hızını sunar. UUID, slug veya oturum belirteçleri gibi serbest metin anahtarları gerektiğinde ise tablo şemasına `use_simple => 1` vererek sıfır indeks ek yüküyle doğrudan anahtar-değer modunu kullanın.
 6. **Kayıt Dizisinde ID Standartı:** Kayıt dizilerinde (`@record`) her zaman 0. indisi Kayıt ID'si (`$record[0]`) olarak konumlandırın. Yeni kayıtta `0` verip `my $id = $record[0] = $adb->insert_id("tablo", @record);` şeklinde atayın. Okuma (`read_id`), güncelleme (`update_id("tablo", @record)`) ve silme (`delete_id("tablo", $record[0])`) işlemlerini bu bütüncül dizi üzerinden yürütmek parametre kaymalarını ve hataları tamamen önler.
 
@@ -2189,7 +2200,7 @@ my $slug_harita = $adb->get_slug("catalog_product", 0, $urun_id);
 print "2. Oluşan URL -> /urun/$slug_harita->{$urun_id}\n";
 
 # 5. Çoklu Kategoriden (Örn: 12 nolu Taşınabilir) Fiyat Sıralı Listeleme, ilk 20 kayıt
-my ($toplam, @urunler) = $adb->field_fetch(
+my ($toplam, @urunler) = $adb->fetch_field(
     "catalog_product", 1, "12", {
         offset => 0,
         limit  => 20,
@@ -2241,9 +2252,9 @@ if ($txn->{status} eq "commit") {
 | `read_id` | `$tablo, $id` | `@alanlar` | Birincil anahtara göre kaydı okur. |
 | `read_all` | `$tablo, [\%ayarlar]` | `($toplam, @kayitlar)` | Tablodaki kayıtları sıralı ve sayfalı okur. |
 | `read_list` | `$tablo, \@id_listesi` | `@kayitlar` | ID listesindeki kayıtları verilen sırada getirir. |
-| `field_fetch` | `$tablo, $blok, $deger, [\%ayarlar]` | `($toplam, @kayitlar)` (sayfalı) / `@kayitlar` | Blok eşleştirme indeksinden (`.fld`) doğrudan tekil anahtar araması yapar. |
+| `fetch_field` | `$tablo, $blok, $deger, [\%ayarlar]` | `($toplam, @kayitlar)` (sayfalı) / `@kayitlar` | Blok eşleştirme indeksinden (`.fld`) doğrudan tekil anahtar araması yapar. |
 | `search_table` | `$tablo, $metin, [\%ayarlar]` | `($toplam, @kayitlar)` (sayfalı) / `@kayitlar` | Tam metin arama indeksinden arama yapar. |
-| `field_filter` | `$tablo, \%filtre_ayarlari` | `{ count, ids }` | Çok kriterli birleşik filtreleme ve sıralama. |
+| `filter_field` | `$tablo, \%filtre_ayarlari` | `{ count, ids }` | Çok kriterli birleşik filtreleme ve sıralama. |
 | `field_fltkeys` | `$tablo, \%facet_ayarlari` | `\%sayilar` | Facet filtre sayaçlarını hesaplar. |
 | **Varlık ve Konumsal Okumalar** | | | |
 | `exist_id` | `$tablo, $id` | `1/0` | Kaydın tabloda var olup olmadığını kontrol eder. |
@@ -2257,8 +2268,8 @@ if ($txn->{status} eq "commit") {
 | `table_read` | `$dosya_yolu` | `$db_obj` | DB_File tablosunu salt-okunur (`O_RDONLY`) açar. |
 | `table_write` | `$dosya_yolu` | `$db_obj` | Tabloyu yazma/okuma modunda açar ve `flock LOCK_EX` kilitler. |
 | `table_close` | `$dosya_yolu` | `1` | Tabloyu `sync()` eder, kilidi çözer ve kapatır. |
-| `table_keys` | `$tablo` | `@idlar` | Tablodaki tüm aktif birincil anahtarların listesini döner. |
-| `table_count` | `$tablo` | `$toplam` | Tablodaki toplam kayıt sayısını döner. |
+| `keys_table` | `$tablo` | `@idlar` | Tablodaki tüm aktif birincil anahtarların listesini döner. |
+| `count_table` | `$tablo` | `$toplam` | Tablodaki toplam kayıt sayısını döner. |
 | `table_lastid` | `$tablo` | `$son_id` | Tablodaki en yüksek son ID numarasını döner. |
 | `table_autoid` | `$tablo, [$id]` | `$yeni_id` | Yeni artan sayısal veya formatlı ID üretir. |
 | `table_create` | `$tablo` | `1` | Tablo için boş bir `.db` veri dosyası oluşturur. |
@@ -2316,7 +2327,7 @@ Sipariş kaydında ürün listesi Blok 3'te bir ARRAY olarak tutulur. Şemada `m
 
 ```perl
 # 101 nolu ürünü içeren tüm sipariş bilgilerini getirme:
-my @siparisler = $adb->field_fetch("orders", 3, 101);
+my @siparisler = $adb->fetch_field("orders", 3, 101);
 ```
 
 Bu işlemde motor, `orders.fld` dosyasından `"3:101"` anahtarına **tek bir doğrudan anahtar erişimi (direct key lookup)** yaparak `101` anahtarının karşılığındaki tüm sipariş ID'lerini doğrudan (indeksli anahtar başına ortalama O(1) arama maliyetiyle) alır:
@@ -2350,7 +2361,7 @@ Siz yalnızca `$adb->insert_id(...)`, `$adb->update_id(...)` veya `$adb->delete_
 ### 24.4 Doğrudan Tersine İndeks Erişimi (Sorgu Planlayıcı Yükü Yok)
 SQL'de `SELECT id FROM orders WHERE customer_id = 'A'` sorgusu çalıştırıldığında SQL parser, query optimizer ve execution engine devreye girer.
 
-AmberDB'de `field_fetch` doğrudan Berkeley DB hash ve packed binary blok okumasıdır. Sorgu yorumlama veya yürütme planı maliyeti sıfırdır.
+AmberDB'de `fetch_field` doğrudan Berkeley DB hash ve packed binary blok okumasıdır. Sorgu yorumlama veya yürütme planı maliyeti sıfırdır.
 
 ### 24.5 Dahili Yaşam Döngüsü ve Ek Özellikler
 - **Otomatik URL Slug Yönetimi:** Başlık değiştiğinde `/urun/ahmet-umit/istanbul-hatirasi` gibi URL slug'ları ve çakışma kontrolleri motor tarafından yönetilir.

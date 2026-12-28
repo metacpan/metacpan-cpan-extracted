@@ -215,7 +215,7 @@ Before writing queries, keep these 4 operational rules in mind:
 
 * **AmberDB:**
   ```perl
-  my $total = $adb->table_count("products");
+  my $total = $adb->count_table("products");
   ```
 
 * **Explanation:** Reads the active key count directly without scanning table rows.
@@ -235,12 +235,12 @@ Before writing queries, keep these 4 operational rules in mind:
 * **AmberDB:**
   ```perl
   # Block 4: category_id
-  my ($total, @products) = $adb->field_fetch("products", 4, 5);
+  my ($total, @products) = $adb->fetch_field("products", 4, 5);
   print "Found $total products in Category 5.\n";
   ```
 
 * **Explanation:** When `match_block => [4]` is declared, the engine retrieves matching records directly from the unified `.fld` inverted index file under the key `"4:5"` in $O(1)$ time.
-* **Reference:** [User Guide Section 4.2: field_fetch](EN.AmberDB_User-Guide.html#42-field_fetch--inverted-match-index-fld-and-multi-value-querying)
+* **Reference:** [User Guide Section 4.2: fetch_field](EN.AmberDB_User-Guide.html#42-fetch_field--inverted-match-index-fld-and-multi-value-querying)
 
 ---
 
@@ -295,7 +295,7 @@ Before writing queries, keep these 4 operational rules in mind:
 
 * **AmberDB:**
   ```perl
-  my $res = $adb->field_filter("products", {
+  my $res = $adb->filter_field("products", {
       filter => {
           4 => 5,       # Block 4 (category_id) = 5
           3 => "Sony",  # Block 3 (brand) = "Sony"
@@ -306,8 +306,8 @@ Before writing queries, keep these 4 operational rules in mind:
   my @records = $adb->read_list("products", $res->{ids});
   ```
 
-* **Explanation:** `field_filter` combines index lookups using fast binary set intersections (bitmask AND/OR) and returns matching IDs. `read_list` reads the full records.
-* **Reference:** [User Guide Section 4.3: field_filter](EN.AmberDB_User-Guide.html#43-field_filter--multi-criteria-faceted-filtering)
+* **Explanation:** `filter_field` combines index lookups using fast binary set intersections (bitmask AND/OR) and returns matching IDs. `read_list` reads the full records.
+* **Reference:** [User Guide Section 4.3: filter_field](EN.AmberDB_User-Guide.html#43-filter_field--multi-criteria-faceted-filtering)
 
 ---
 
@@ -327,7 +327,7 @@ Before writing queries, keep these 4 operational rules in mind:
   print "Displaying 40-60 of $total records:\n";
   ```
 
-* **Explanation:** `read_all` performs direct zero-copy byte offset slicing on the 8-byte binary ID array in `.inx`, completely avoiding SQLite/MySQL offset scan degradation on deep pages.
+* **Explanation:** `read_all` performs direct zero-copy byte offset slicing on the 8-byte binary ID array in `.inx`, outperforming SQLite on large datasets and deep pagination without offset scan degradation. When `offset`/`limit` are passed, it also returns the exact total match count (`$total`) first in the same single call. This contract is standard across `read_all`, `fetch_field`, and `search_table`. In SQL, pagination usually requires a second `SELECT COUNT(*)` query, and `COUNT(*) OVER()` cannot return the total when an out-of-range offset produces zero rows.
 * **Reference:** [User Guide Section 4.1: read_all](EN.AmberDB_User-Guide.html#41-sequential-and-bulk-reading)
 
 ---
@@ -345,9 +345,9 @@ Before writing queries, keep these 4 operational rules in mind:
 
 * **AmberDB:**
   ```perl
-  # Dynamic sorting inside field_fetch:
+  # Dynamic sorting inside fetch_field:
   # tableid, block_index, block_val, \%options
-  my ($total, @sorted) = $adb->field_fetch(
+  my ($total, @sorted) = $adb->fetch_field(
       "products", 4, 5,
       { offset => 0, limit => 20, sort => { blk => 2, reverse => 0 } } # Block 2 (price) ascending
   );
@@ -358,7 +358,7 @@ Before writing queries, keep these 4 operational rules in mind:
 
 ---
 
-### 4.2 Multilingual and Turkish Character Collation
+### 4.2 Multilingual and Non-ASCII Character Collation
 
 * **SQL:**
   ```sql
@@ -369,11 +369,11 @@ Before writing queries, keep these 4 operational rules in mind:
 * **AmberDB:**
   ```perl
   # Configured language collation applies automatically:
-  # cfg => { language => 'tr' }
+  # cfg => { language => 'tr' } # or 'de', 'fr', 'es', ...
   my ($total, @members) = $adb->read_all("members", { offset => 0, limit => 50, sort => { blk => 1 } });
   ```
 
-* **Explanation:** AmberDB embeds its own multilingual collation engine (`AmberDB::Locale`). Non-ASCII characters (`Ç, Ğ, I, İ, Ö, Ş, Ü`) are properly alphabetized without external OS libc dependencies.
+* **Explanation:** AmberDB embeds its own multilingual collation engine (`AmberDB::Locale`). In non-English languages carrying non-ASCII characters (such as Turkish, German, French, or Spanish), language-specific letters (for example Turkish `Ç, Ğ, I, İ, Ö, Ş, Ü`) are properly alphabetized according to the selected locale without external OS libc dependencies.
 * **Reference:** [AmberDB::Locale Guide](EN.AmberDB-Locale_User-Guide.html)
 
 ---
@@ -426,14 +426,14 @@ Schema declaration (`orders.table`):
 
 * **AmberDB Code:**
   ```perl
-  my @orders = $adb->field_fetch("orders", 3, 101);
+  my @orders = $adb->fetch_field("orders", 3, 101);
   foreach my $ord (@orders) {
       print "Order ID: $ord->[0], Customer: $ord->[1]\n";
   }
   ```
 
 * **Why No JOIN is Needed:**
-  All block matching indexes are consolidated into a single `<tableid>.fld` file (`orders.fld`). When an order is saved, IDs `101` and `105` inside the nested array are indexed under keys `"3:101"` and `"3:105"`. Querying `field_fetch("orders", 3, 101)` executes a **single direct hash seek** on `"3:101"` in $O(1)$ time.
+  All block matching indexes are consolidated into a single `<tableid>.fld` file (`orders.fld`). When an order is saved, IDs `101` and `105` inside the nested array are indexed under keys `"3:101"` and `"3:105"`. Querying `fetch_field("orders", 3, 101)` executes a **single direct hash seek** on `"3:101"` in $O(1)$ time.
 * **Result:** Zero JOIN overhead, no secondary `order_items` junction table, and absolute data encapsulation.
 * **Reference:** [User Guide Section 9: match_block](EN.AmberDB_User-Guide.html#9-schema-configuration-table-and-in-memory) & [Section 24.2: Low-I/O Relationships](EN.AmberDB_User-Guide.html#242-resolving-relationships-with-low-io-via-match_block)
 
@@ -463,11 +463,11 @@ In e-commerce, sidebar facet counters such as *"Sony (12), Apple (8), Samsung (5
 
   # 2. Fetch Records When User Selects a Facet (read_list):
   # When user clicks "Sony", retrieve matching records:
-  my $res = $adb->field_filter("products", {
+  my $res = $adb->filter_field("products", {
       filter => { 4 => 5, 3 => "Sony" }
   });
   my @records = $adb->read_list("products", $res->{ids});
-  # (Or directly for single block: my @prods = $adb->field_fetch("products", 3, "Sony");)
+  # (Or directly for single block: my @prods = $adb->fetch_field("products", 3, "Sony");)
   ```
 
 * **Explanation:** `field_fltkeys` returns the distribution count map directly from `.fac` columnar indexes in microseconds, avoiding heavy SQL `GROUP BY` temporary table builds. Records are then retrieved in batch via `read_list`.
@@ -584,10 +584,10 @@ A side-by-side mapping for common database operations:
 | `UPDATE t SET ... WHERE id = ?` | `update_id` | `$adb->update_id("t", @updated_rec);` |
 | `DELETE FROM t WHERE id = ?` | `delete_id` | `$adb->delete_id("t", $id);` |
 | `DELETE FROM t WHERE id IN (...)` | `delete_list` | `$adb->delete_list("t", @id_list);` |
-| `SELECT COUNT(*) FROM t` | `table_count` | `my $count = $adb->table_count("t");` |
-| `SELECT * FROM t WHERE col = val` | `field_fetch` | `my @recs = $adb->field_fetch("t", $blk, $val);` |
+| `SELECT COUNT(*) FROM t` | `count_table` | `my $count = $adb->count_table("t");` |
+| `SELECT * FROM t WHERE col = val` | `fetch_field` | `my @recs = $adb->fetch_field("t", $blk, $val);` |
 | `SELECT * FROM t WHERE col LIKE '%s%'` | `search_table` | `my @recs = $adb->search_table("t", "term");` |
-| `SELECT * FROM t WHERE a=? AND b=?` | `field_filter` | `$adb->field_filter("t", { filter => { 1 => $a, 2 => $b } });` |
+| `SELECT * FROM t WHERE a=? AND b=?` | `filter_field` | `$adb->filter_field("t", { filter => { 1 => $a, 2 => $b } });` |
 | `SELECT col, COUNT(*) GROUP BY col` | `field_fltkeys`| `$adb->field_fltkeys("t", { target_block => $blk, filter => { $fld => $val } });` |
 | `START TRANSACTION` / `COMMIT` | `transact_*` | `$adb->transact_start(); ... $adb->transact_end();` |
 | `CREATE TABLE` / `CREATE INDEX` | `table_attr` | `$adb->table_attr("t", { match_block => [ 1, 2 ] });` |

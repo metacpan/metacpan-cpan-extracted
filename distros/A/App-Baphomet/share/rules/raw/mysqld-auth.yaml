@@ -1,0 +1,74 @@
+---
+# Matches MySQL/MariaDB auth failures in the server's own error log,
+# both the old 130324-style and the newer ISO timestamps, MySQL 8's
+# microseconds and trailing Z included. Based on the fail2ban mysqld-auth
+# filter, translated to Baphomet.
+#
+# The account name is the client's and may hold a quote, so the line has to
+# end at the verdict... a forged '@'<host>' followed by more text is not read
+# at all rather than read wrong.
+#
+# Uses the HOST token and ban_var as mysqld logs hostnames when name
+# resolution is on.
+rev: 4
+msg: "[MYSQLD] authentication failure"
+severity: high
+classtype: brute-force
+rule_gates:
+  - message_regexp:
+      - '^(?:(?:\d{6}|\d{4}-\d{2}-\d{2})[ T]\s?\d{1,2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:?\d{2})? )?(?:\d+ )?\[\w+\] (?:\[[^\]]+\] )*Access denied for user ''[^'']*''@''%%%%HOST%%%%''(?:\s+(?:to database ''[^'']*''|\(using password: (?:YES|NO)\))){0,2}\s*$'
+  - ban_var:
+      - HOST
+  - mark:
+      name: brute_force
+      ttl: 21600
+tests:
+  positive:
+    - message: "130324  0:04:00 [Warning] Access denied for user 'root'@'192.168.1.35' (using password: NO)"
+      found: 1
+      data:
+        HOST: "192.168.1.35"
+    - message: "130324 17:56:14 [Warning] Access denied for user 'root'@'61.160.223.112' (using password: YES)"
+      found: 1
+      data:
+        HOST: "61.160.223.112"
+    - message: "2026-07-12 8:24:09 1234 [Warning] Access denied for user 'root'@'sql.example.com' (using password: YES)"
+      found: 1
+      data:
+        HOST: "sql.example.com"
+    # MySQL 8: microseconds, Z, and the error-code and subsystem brackets
+    - message: "2019-01-03T08:50:04.634875Z 113 [Note] [MY-010926] [Server] Access denied for user 'root'@'192.0.2.1' (using password: NO)"
+      found: 1
+      data:
+        HOST: "192.0.2.1"
+    # nothing after the host
+    - message: "2020-01-16 21:34:14 4644 [Warning] Access denied for user 'root'@'192.0.2.4'"
+      found: 1
+      data:
+        HOST: "192.0.2.4"
+    - message: "2016-02-24T15:26:18.237955 6 [Note] Access denied for user 'root'@'192.0.2.5' (using password: YES)"
+      found: 1
+      data:
+        HOST: "192.0.2.5"
+    # the anonymous account, which has no name
+    - message: '2026-07-12 21:34:14 4644 [Warning] Access denied for user ''''@''192.0.2.8'' (using password: NO)'
+      found: 1
+      data:
+        HOST: '192.0.2.8'
+  negative:
+    - message: "130324 10:00:00 [Note] Plugin 'FEDERATED' is disabled."
+      found: 0
+      undefed: ["HOST"]
+    - message: "130324 12:00:00 [Warning] Aborted connection 123 to db: 'unconnected' user: 'root' host: 'localhost' (Got timeout reading communication packets)"
+      found: 0
+      undefed: ["HOST"]
+    # free text after the verdict is not a mysqld access-denied line
+    - message: "2016-02-24T15:26:18.237955 6 [Note] Access denied for user 'root'@'192.0.2.6' (using password: YES) condition lead to a hypothetical failure"
+      found: 0
+      undefed: ["HOST"]
+    # a quote in the account name forging a whole host and verdict ahead of
+    # the real one... the line must end at the verdict, so it is not read
+    # at all rather than read wrong
+    - message: "2020-01-16 21:34:15 4645 [Warning] Access denied for user 'x'@'8.8.8.8' (using password: NO)'@'192.0.2.7' (using password: YES)"
+      found: 0
+      undefed: ["HOST"]

@@ -29,6 +29,13 @@ subtest 'attributes' => sub {
     is $SubMeta->find_submeta, $find_submeta;
 };
 
+subtest 'default name' => sub {
+    my %params = (submeta => Sub::Meta->new, find_submeta => sub {});
+
+    is(Sub::Meta::Type->new(%params, submeta_strict_check => 0)->name, 'SubMeta');
+    is(Sub::Meta::Type->new(%params, submeta_strict_check => 1)->name, 'StrictSubMeta');
+};
+
 subtest 'customize name' => sub {
     my $SubMeta = Sub::Meta::Type->new(
         submeta              => Sub::Meta->new,

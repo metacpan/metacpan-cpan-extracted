@@ -2,7 +2,7 @@ package Crypt::PK::ECC::Schnorr;
 use strict;
 use warnings;
 
-our $VERSION = '0.02';
+our $VERSION = '0.03';
 
 use parent 'Crypt::PK::ECC';
 use Math::GMPz qw(:mpz);

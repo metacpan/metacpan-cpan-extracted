@@ -1,6 +1,6 @@
 use v5.12.0;
 use warnings;
-package Email::Simple 2.220;
+package Email::Simple 2.221;
 # ABSTRACT: simple parsing of RFC2822 message format and headers
 
 use Carp ();
@@ -362,7 +362,7 @@ Email::Simple - simple parsing of RFC2822 message format and headers
 
 =head1 VERSION
 
-version 2.220
+version 2.221
 
 =head1 SYNOPSIS
 
@@ -565,7 +565,7 @@ Ricardo SIGNES <cpan@semiotic.systems>
 
 =head1 CONTRIBUTORS
 
-=for stopwords Brian Cassidy Christian Walde Marc Bradshaw Michael Stevens Pali Ricardo Signes Ronald F. Guilmette William Yardley
+=for stopwords Brian Cassidy Christian Walde Hank Leininger Marc Bradshaw Michael Stevens Pali Ricardo Signes Ronald F. Guilmette William Yardley
 
 =over 4
 
@@ -576,6 +576,10 @@ Brian Cassidy <bricas@cpan.org>
 =item *
 
 Christian Walde <walde.christian@googlemail.com>
+
+=item *
+
+Hank Leininger <hlein@korelogic.com>
 
 =item *
 

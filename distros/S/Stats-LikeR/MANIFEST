@@ -76,6 +76,8 @@ t/bedroc.python.t
 t/bedroc.t
 t/better.coverage.t
 t/binom_test.R.scipy.t
+t/binom_test.edges.R.mpmath.t
+t/binom_test.edges.py
 t/binom_test.large_n.py
 t/binom_test.t
 t/bioChemists.csv
@@ -84,6 +86,9 @@ t/bladder2.csv
 t/bodyfat.csv
 t/build.optimize.t
 t/callback.next_last.t
+t/cfilter.R.pandas.R
+t/cfilter.R.pandas.py
+t/cfilter.R.pandas.t
 t/cfilter.t
 t/chisq_test.R.scipy.t
 t/chisq_test.t
@@ -113,6 +118,7 @@ t/cor_test.spearman_continuity.R.R
 t/cor_test.spearman_continuity.R.t
 t/cor_test.tails.t
 t/cor_test.validation.t
+t/count.tables.overload.t
 t/cov.croak_leak.t
 t/coxph.R.R
 t/coxph.R.t
@@ -135,6 +141,8 @@ t/density.R.scipy.R
 t/density.R.scipy.py
 t/density.R.scipy.t
 t/density.t
+t/design.scaling.R.R
+t/design.scaling.R.t
 t/df2h.t
 t/df_shape.t
 t/dftype.t
@@ -161,6 +169,7 @@ t/epi_2x2.R.statsmodels.R
 t/epi_2x2.R.statsmodels.py
 t/epi_2x2.R.statsmodels.t
 t/epi_2x2.t
+t/error.names.utf8.t
 t/eta_squared.R.R
 t/eta_squared.R.t
 t/exports.t
@@ -269,7 +278,14 @@ t/lm.design.R.R
 t/lm.design.R.t
 t/lm.edge.R.R
 t/lm.edge.R.t
+t/lm.fixes.R.R
+t/lm.fixes.R.t
 t/lm.formula_parens.R.t
+t/lm.names.R.R
+t/lm.names.R.t
+t/lm.types.R.R
+t/lm.types.R.t
+t/lm.wrap32.t
 t/lm_glm_shared.t
 t/lm_read_rows.order.t
 t/lme00.csv
@@ -358,6 +374,8 @@ t/prcomp.R.t
 t/prcomp.small_scale.R.t
 t/prcomp.t
 t/predict.long_names.t
+t/predict.missing_column.R.R
+t/predict.missing_column.R.t
 t/predict.offset.R.R
 t/predict.offset.R.t
 t/predict.svyglm_quasi.R.t
@@ -437,6 +455,8 @@ t/read_table.xlsx.t
 t/read_table.xlsx.utf8.t
 t/read_table.xlsx.xml.t
 t/read_write_table.roundtrip.t
+t/response.dropped.R.R
+t/response.dropped.R.t
 t/roc.R.R
 t/roc.R.t
 t/roc.t
@@ -486,15 +506,18 @@ t/table_one.R.datasets.t
 t/table_one.edges.t
 t/table_one.t
 t/tied.fetch.once.t
+t/tied.fetch_dies.leaks.t
 t/tied.frames.t
 t/tied.hashes.t
 t/tied.overflow.reread.t
+t/tied.scalar.args.t
 t/tied_cell.borrowed_after_fetch.t
 t/tied_cell.double_fetch.t
 t/tied_cell.filter_clears_row.t
 t/tied_cell.free_mid_read.t
 t/tied_cell.magic_order.t
 t/tied_cell.mutation.t
+t/tied_cell.option_string.t
 t/tied_cell.reshape_mid_copy.t
 t/transpose.t
 t/tukey.t

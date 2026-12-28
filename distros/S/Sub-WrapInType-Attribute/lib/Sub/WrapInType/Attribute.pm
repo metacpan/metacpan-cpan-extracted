@@ -3,7 +3,7 @@ use v5.24.0;
 use strict;
 use warnings;
 
-our $VERSION = "v0.21.0";
+our $VERSION = "v0.21.1";
 
 use Attribute::Handlers;
 use B::Hooks::EndOfScope;

@@ -1,5 +1,246 @@
 Revision history for Stats-LikeR
 
+0.3509 2026-12-26 CST
+
+ [fisher_test(): r x c p-values no longer depend on the C library's lgamma()]
+
+ - t/fisher_test.edges.R.exact.t failed 1 of 120 subtests (35) on
+   OmniOS perl 5.18.3 (one CPAN Testers report of 0.3508). The p-value of
+   a table larger than 2x2 is summed from log factorials, which came from
+   the platform's lgamma(). illumos's is less accurate than glibc's, and
+   the p-value was 1.1e-12 off, past the test's 1e-12. The module was at
+   fault: the log factorials are now sums of log(), and the tolerance is
+   unchanged. A table with a total of 1e6 also takes 18 ms where it took
+   32.
+
+ [cfilter(): functions as predicates, tied data, and names past ASCII]
+
+ - A function of this module could not be the predicate, though the
+   documentation said so: `keep => 'sd'`, `keep => 'cor'` with `against`,
+   and `keep => \&cor` died, because cfilter() passed the column's name
+   as another argument. These functions no longer get the name. Every
+   other sub still does.
+ - The documentation's own example with cor() died on its constant column.
+ - A tied value whose FETCH changed the table, the list of names or the
+   qr// during the call could crash perl. Everything the call needs is now
+   read before it is used or held.
+ - A tied list of names, a tied name in a list, and a tied `against` were
+   refused.
+ - The predicate got the rows of a tied hash of hashes in the order of a
+   plain hash, not of the tie. A test that depends on row order, such as
+   whether a column increases, could then choose the wrong columns.
+ - Each tied cell was FETCHed once for the predicate, again for the result
+   and more with `against`, so a predicate could test a value the result
+   did not hold. A tied value is now FETCHed once.
+ - An error showed a name past ASCII as its UTF-8 bytes, and stopped at a
+   NUL. The same is fixed in chisq_test(), col2col(), hoa2hoh(),
+   hoh2hoa(), merge(), p_adjust() and predict(). From perl 5.16 on, a
+   function with such a name was not found by cfilter() or col2col().
+   A mutation analysis and a comparison with a model in plain Perl found
+   these. t/cfilter.R.pandas.t is new, with R's Filter(), dplyr's select()
+   and pandas' DataFrame.filter().
+
+ [A tied scalar as an argument]
+
+ - A frame kept in a tied hash and passed as `$t{df}`, or held in a tied
+   scalar, was refused by aoh2hoa(), cfilter(), col2col(), csort(),
+   filter(), group_by(), hoa2aoh(), hoh2hoa(), merge(), sample() and
+   vals(), among others, because its value was tested before it was
+   fetched. Every function in C now fetches each argument once, first.
+
+ [Leaks when a tied value cannot be fetched]
+
+ - A FETCH that died during the call leaked in most functions that take a
+   frame. select_cols(), drop_cols() and rename_cols() lost everything they
+   had built, on every perl, and colnames() a list. Before perl 5.18, where
+   perl's own copy of a tied value leaks when its FETCH dies, and so does a
+   tied hash's walk that is cut short, agg(), assign(), concat(), csort(),
+   filter(), group_by(), h2aoh(), hoa2aoh(), interpolate(), ncol(), vals()
+   and a dozen others lost one or more values a call. None of them does now.
+   t/tied.fetch_dies.leaks.t calls 27 functions with a FETCH that dies early
+   and late. A sub of the caller's own that reads a tied value still leaks on
+   such a perl, which no module can prevent.
+ - A read of a tied hash by this module leaked the entry that the caller's
+   own each() on it was at, before perl 5.18.
+
+ [lm() and glm(): wrong fits on nearly collinear designs, and other fixes]
+
+ - lm() and glm() could return a badly wrong fit, with no warning, when a
+   design was close to collinear, such as a date near 2.46e6 crossed with
+   two other terms on 18 rows. The step of iterative refinement after the
+   fit made the coefficients worse instead of better: a residual sum of
+   squares of 2.93 came out as 1.04e12, and a glm() deviance of 1.8 as
+   2.5e30. The step is now kept only when it does not lengthen the
+   residual. anova() and aov() never had the step.
+ - On a perl with a 32-bit size_t, lm() and glm() segfaulted when rows
+   times columns passed 2**32. They now croak, as do coxph(), glmer(),
+   hurdle(), ivreg(), lmer(), svyglm() and zerotrunc(), which allocated
+   their designs the same way.
+ - A numeric column named Intercept was left out of the model without a
+   word by every function that takes a formula. It is now an error, since
+   its coefficient would have the intercept's name; I(Intercept) fits it.
+   A factor of that name is fitted.
+ - `y ~ .` took its columns from the first row of an array or hash of
+   hashes. A column that row lacked was not in the model, and in a hash of
+   hashes the first row, and so the model, changed from run to run. It now
+   takes the columns of every row. So do the two lookups that shared the
+   fault: a column named `a-b`, and whether a name is characters or bytes.
+ - lm(), glm(), aov() and anova() gave NaN or infinite coefficients for a
+   column of values past about 1e154, or all below 1e-154, whose squares
+   overflow or vanish. R fits such a column, and now they do.
+ - lm(), glm(), aov(), coxph(), glmer(), hurdle(), ivreg(), lmer(),
+   svyglm() and zerotrunc() refused data held in a tied scalar, because
+   its value was not fetched before it was tested.
+ - A response written as arithmetic, such as `y/2 ~ x` or `y-z ~ x`, died
+   with "0 degrees of freedom", and a response column named `a-b` with
+   "object 'a' not found". Both are fitted, as in R.
+   A mutation analysis and a comparison with R on random formulas found
+   these. t/lm.fixes.R.t also covers what the analysis showed no test did.
+
+ [Two coefficients or two rows with one name are now an error]
+
+ - Results are keyed by name, so of two coefficients with one name the
+   later silently replaced the earlier: with a level b in a factor g,
+   `y ~ g + gb` returned one coefficient `gb` for two. lm(), glm(),
+   aov(), coxph(), glmer(), hurdle(), ivreg(), lmer(), svyglm() and
+   zerotrunc() now croak and name both terms. ivreg() also refuses a
+   regressor and an instrument that are different columns with one name,
+   which it took for the same column. anova() and vif() report terms, so
+   they still take such a model.
+ - Two rows with one name in a `row_names`, `_row`, `rownames` or
+   `.rownames` column lost a fitted value, a residual or a prediction the
+   same way. The functions above but coxph(), and predict() for its new
+   data, now croak, as R's data.frame() does. Code that resamples named
+   rows with replacement has to rename them or drop the column.
+
+ [A predictor with text in any row is a factor]
+
+ - Every function that reads a formula took a predictor for numbers or a
+   factor by its first cell with a value. With numbers and text in one
+   column, the order of the rows chose the model without a word, and in a
+   hash of hashes that order changes from run to run. A column is now a
+   factor when any cell is text, as in R, the rows the fit drops
+   included. A blank or "NA" among numbers is a missing number, and no
+   longer makes a factor when it comes first.
+ - So a column of numbers that marks a missing value some other way, such
+   as "N/A" or ".", is a factor now, as in R. When a number came first,
+   those rows were dropped. Read such a file with read_table()'s
+   na_strings.
+
+ [The response as a predictor of itself is dropped, with a warning]
+
+ - `y ~ y + x` fitted y to itself, a perfect fit that means nothing. Every
+   function that takes a formula now drops a term that is the response,
+   and warns, as R does: lm(), glm(), aov(), anova(), vif(), svyglm(),
+   ivreg(), zerotrunc(), hurdle(), lmer() and glmer(). An interaction the
+   response is in stays, as in R, and is named with the response first:
+   `y ~ x:y` has the coefficient "y:x", where it was "x:y".
+
+ [Predictors of any magnitude, in the other functions that fit a formula]
+
+ - svyglm(), ivreg(), zerotrunc(), hurdle(), coxph(), lmer() and glmer()
+   now divide a very large or very small column by a power of two for the
+   fit, as lm() and glm() do, and report its coefficient in the column's
+   own units. Ordinary columns are fitted as before, but for the random
+   slopes below.
+ - zerotrunc(), hurdle(), coxph(), lmer() and glmer() took a column of
+   values near 1e-18 for a column of zeros. Its coefficient was NaN, and
+   the others were those of a model without it, with no warning.
+ - All seven gave NaN, or died, for a column past about 1e154. svyglm()
+   and ivreg() did so below 1e-154 too, where ivreg() also warned that its
+   instruments were collinear.
+ - The Wald test of coxph() and ivreg() left out a coefficient whose
+   variance was below 1e-24, such as that of a column of values near
+   1e12, or any with a response near 1e-12 in ivreg(). ivreg()'s
+   Wu-Hausman statistic was 0 there with a robust vcov, and coxph()'s
+   robust score test was 0 for case weights near 1e-12.
+ - lmer()'s Satterthwaite degrees of freedom were wrong when sigma was
+   below 1e-3, a response in small units: 1.31 for 17 with sleepstudy's
+   response times 1e-6, and so p = 0.06 for 3e-6. They were NaN when
+   sigma was past about 1e13. They no longer depend on the units.
+ - lmer() and glmer() stopped short of the optimum when a random slope's
+   column was large. With a column that reaches 5000, lmer()'s standard
+   error was 2e-5 off and its degrees of freedom were wrong by a factor of
+   3, or NaN; with one that reaches 320, glmer()'s standard error was 2e-3
+   off. `converged` was 0. A random-effects column that reaches 16, or
+   stays below 1/32, is now scaled, so its fit does not depend on its
+   units, and neither does `singular`, which was 1 for any slope on a
+   large enough column.
+
+ [predict(): every row of the new data must have the model's columns]
+
+ - predict() looked for the model's columns in the first row of an array
+   or hash of hashes only. A key missing from the first row was an error,
+   and the same key missing from any other row gave NaN without a word;
+   in a hash of hashes the first row changes from run to run. The error
+   now comes whichever row lacks the key, and names the row. A key whose
+   value is undef is a missing value and gives NaN, as before.
+ - A column the model uses only in a call such as I(x^2), in a product of
+   numeric columns such as x:z, or in an offset was never looked for, and
+   every prediction was NaN when the new data lacked it. That is now the
+   same error, as in R.
+ - The new data's columns must now have one length, as lm() requires.
+   predict() took the number of rows from whichever entry perl's hash
+   order gave first, so the same call returned more or fewer predictions
+   from run to run. It did so for valid data too: with a row_names column
+   shorter than the others, or an entry that is not an array, such as
+   note => 'text', rows were left out of the result in some runs.
+
+ [aov(): the terms have a hash of their own]
+
+ - aov() keyed the rows of its terms beside its own entries, so a
+   predictor named Residuals, coefficients, family, fitted_values,
+   group_stats or xlevels lost its row to the entry of that name, without
+   a word. The result has a new entry, `terms`, with the row of every term
+   whatever its name. The rows are still at the top as well, except for a
+   term with the name of one of aov()'s own entries, which `terms` now is
+   too. eta_squared() reads `terms`. Code that finds the terms by
+   skipping the entries it knows of has to skip `terms`, or read it.
+ - anova() returns the table alone and still has no such entry, so it now
+   croaks for a predictor named Residuals, whose row its residual row
+   replaced. Comparing two or more models still takes one.
+
+ [binom_test(): n from $1 or a tied scalar, and bounds at a high conf_level]
+
+ - binom_test($1, $2) croaked that n was missing, because n was tested
+   before its value was fetched. So did a tied n, and a tied scalar
+   holding [successes, failures] was "not a number".
+ - The upper confidence bound was wrong at a conf_level very near 1: up to
+   6e-8 off at 1 - 1e-10 and 0.4% off at 1 - 1e-15, and at 1 - 2**-53 the
+   two-sided one was 1. It is now solved for in the tail it leaves out,
+   and is right to 2e-14 at any level. R's own two-sided bounds have the
+   same fault. A one-sided bound at a conf_level near 0 lost digits the
+   same way: 6e-9 off at 1e-10, and the upper one was 0 below 1e-17.
+ - An alternative could be freed or rewritten by the overloaded conversion
+   of an option after it. The call then gave the two-sided p-value and
+   read freed memory for the alternative.
+ - An n that is undef or not a number is reported as that, not as missing.
+   A mutation analysis found these.
+
+ [Counts may be objects, such as a Math::BigInt]
+
+ - binom_test(), chisq_test(), cmh_test(), epi_2x2() and fisher_test() read
+   an object that overloads its numeric value as that number. They called
+   it "not a number", while sum() and pbinom() took it. binom_test()
+   keeps an integer past 2**53 exact, and chisq_test() takes such objects
+   in p as well. What an object converts to must be a number, as any other
+   value must.
+ - In a one-way hash given to chisq_test(), a hash-based object that
+   overloads 0+ is a count, not a row.
+
+ [Data whose FETCH changes the call's other arguments]
+
+ - t_test(), cor_test(), var_test(), fisher_test() and prop_test() gave
+   the two-sided p-value for alternative => 'less' or 'greater', with no
+   error, when reading a tied value ran code that changed or freed the
+   variable holding the alternative. ks_test() and wilcox_test() reported
+   the wrong alternative and cor_test() the wrong method, beside the right
+   p-value. power_t_test() refused its alternative or type when an
+   overloaded number did it. Each now copies the string as it reads its
+   arguments.
+ - A paired t_test() read freed memory when the FETCH of one sample's value
+   emptied the other sample, and could take an unrelated number for data.
+
 0.3508 2026-12-19 CST
 
  [cor(): answers past 1, overflow, tied matrices and arrays of hashes]

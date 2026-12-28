@@ -6,7 +6,7 @@ use Carp qw(cluck);
 use Fcntl qw(:DEFAULT :flock);
 use AmberDB::Base::OS ();
 
-our $VERSION = '5.26.7';
+our $VERSION = '5.26.8';
 my $CREATED  = '2026-12-12';
 
 # ============================================================================

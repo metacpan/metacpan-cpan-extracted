@@ -12,7 +12,7 @@ use File::Path qw(make_path);
 use Term::ANSIColor qw(:constants);
 use File::Spec;
 use Carp;
-my $VERSION = '0.15.0';
+my $VERSION = '0.16.0';
 
 # Command line options
 my $opt = {
@@ -205,7 +205,7 @@ qzoom - A script to print metadata from Qiime2 artifacts
 
 =head1 VERSION
 
-version 0.15.0
+version 0.16.0
 
 =head1 SYNOPSIS
 

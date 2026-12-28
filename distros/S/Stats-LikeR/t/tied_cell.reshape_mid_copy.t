@@ -269,10 +269,11 @@ for my $pred ([col('a') > 0, 'a col() predicate'], [sub { 1 }, 'a closure']) {
 	$df = { x => [1 .. 8], y => [@y] };
 	$x = $df->{x};
 	tie $x->[2], 'OnceThen', 3, sub { @$x = () };
-	# rows 1 and 2, and row 3's cell, are all that is left; without that cell
-	# (before 5.18) the fit has no degrees of freedom, and says so
+	# lm() reads every cell of x for its type, and so clears x, before it fits:
+	# no row is left, and it says so.  Up to 0.3508 it read one cell for that,
+	# and fitted the rows before the FETCH.
 	my $ok = eval { lm(formula => 'y ~ x', data => $df); 1 };
-	ok($ok || (!$cell_survives && $@ =~ /0 degrees of freedom/), 'lm: a FETCH that clears its column does not read a NULL slot')
+	ok(!$ok && $@ =~ /0 degrees of freedom/, 'lm: a FETCH that clears its column does not read a NULL slot')
 		or diag("died: $@");
 	$df = { x => [1 .. 8], y => [@y] };
 	$x = $df->{x};

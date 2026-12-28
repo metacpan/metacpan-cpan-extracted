@@ -1,4 +1,4 @@
-package Email::Sender 2.603;
+package Email::Sender 2.604;
 # ABSTRACT: a library for sending email
 
 use Moo::Role;
@@ -68,7 +68,7 @@ Email::Sender - a library for sending email
 
 =head1 VERSION
 
-version 2.603
+version 2.604
 
 =head1 SYNOPSIS
 

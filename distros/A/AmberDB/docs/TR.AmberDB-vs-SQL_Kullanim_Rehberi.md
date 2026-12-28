@@ -215,11 +215,11 @@ AmberDB ile kod geliştirmeye başlamadan önce bilmeniz gereken 4 pratik kural:
 
 * **AmberDB:**
   ```perl
-  my $total = $adb->table_count("products");
+  my $total = $adb->count_table("products");
   ```
 
 * **Açıklama:** Tablodaki toplam etkin kayıt sayısını anında döner. Bütün tabloyu taramaz; Berkeley DB anahtar sayısını doğrudan okur.
-* **Referans:** [Tutorial Bölüm 15: table_count](TR.AmberDB_Veritabani_Sistemi.html#15-veri-yapıları-düşük-seviyeli-tablo-ve-akış-işlemleri)
+* **Referans:** [Tutorial Bölüm 15: count_table](TR.AmberDB_Veritabani_Sistemi.html#15-veri-yapıları-düşük-seviyeli-tablo-ve-akış-işlemleri)
 
 ---
 
@@ -235,12 +235,12 @@ AmberDB ile kod geliştirmeye başlamadan önce bilmeniz gereken 4 pratik kural:
 * **AmberDB:**
   ```perl
   # 4. blok: category_id
-  my ($total, @products) = $adb->field_fetch("products", 4, 5);
+  my ($total, @products) = $adb->fetch_field("products", 4, 5);
   print "Toplam $total adet kategori-5 ürünü bulundu.\n";
   ```
 
 * **Açıklama:** Şemada `match_block => [4]` tanımlanmışsa, motor `.fld` tersine indeksinden doğrudan `5` anahtarını arar ve eşleşen kayıtları getirir.
-* **Referans:** [Tutorial Bölüm 4.2: field_fetch](TR.AmberDB_Veritabani_Sistemi.html#42-blok-indeksiyle-filtreleme-ve-sayfalama-field_fetch)
+* **Referans:** [Tutorial Bölüm 4.2: fetch_field](TR.AmberDB_Veritabani_Sistemi.html#42-blok-indeksiyle-filtreleme-ve-sayfalama-fetch_field)
 
 ---
 
@@ -274,13 +274,16 @@ AmberDB ile kod geliştirmeye başlamadan önce bilmeniz gereken 4 pratik kural:
 
 * **AmberDB:**
   ```perl
-  my ($total, @results) = $adb->search_table("products", "kulaklık");
+  my @results = $adb->search_table("products", "kulaklık");
+
+  # offset veya limit verilirse başta toplam sayıyı döner.
+  my ($total, @results) = $adb->search_table("products", "kulaklık", $offset, $limit);
   foreach my $item (@results) {
       print "Bulunan ID: $item->[0], Ad: $item->[1]\n";
   }
   ```
 
-* **Açıklama:** `search_table` hem şemasız basit modda hem de `.src` tam metin indeksi tanımlı tablolarda çalışır. İç içe dizilerin derinliklerindeki kelimeleri de bulur. Harici arama motoru gerektirmeden `AmberDB::Locale` altyapısıyla Türkçe aksan ve büyük/küçük harf duyarsızlığını (İ/ı, ç/c) doğal olarak çözer.
+* **Açıklama:** `search_table` hem şemasız basit modda hem de `.src` tam metin indeksi tanımlı tablolarda çalışır. İç içe dizilerin derinliklerindeki kelimeleri de bulur. Harici arama motoru gerektirmeden `AmberDB::Locale` altyapısıyla Türkçe benzeri dillerdeki aksan ve büyük/küçük harf duyarsızlığını (İ/ı, ç/c) doğal olarak çözer.
 * **Referans:** [Tutorial Bölüm 6: İndeksleme ve Arama Mekanizması](TR.AmberDB_Veritabani_Sistemi.html#6-indeksleme-ve-arama-mekanizması)
 
 ---
@@ -295,7 +298,7 @@ AmberDB ile kod geliştirmeye başlamadan önce bilmeniz gereken 4 pratik kural:
 
 * **AmberDB:**
   ```perl
-  my $res = $adb->field_filter("products", {
+  my $res = $adb->filter_field("products", {
       filter => {
           4 => 5,       # Blok 4 (category_id) = 5
           3 => "Sony",  # Blok 3 (brand) = "Sony"
@@ -306,8 +309,8 @@ AmberDB ile kod geliştirmeye başlamadan önce bilmeniz gereken 4 pratik kural:
   my @records = $adb->read_list("products", $res->{ids}); 
   ```
 
-* **Açıklama:** `field_filter`, birden fazla alanın eşleşme indekslerini binary küme kesişimi (set intersection) ile birleştirir.
-* **Referans:** [Tutorial Bölüm 4.3: field_filter](TR.AmberDB_Veritabani_Sistemi.html#43-gelişmiş-arama-ve-dinamik-kombinasyonlar-field_filter)
+* **Açıklama:** `filter_field`, birden fazla alanın eşleşme indekslerini binary küme kesişimi (set intersection) ile birleştirir.
+* **Referans:** [Tutorial Bölüm 4.3: filter_field](TR.AmberDB_Veritabani_Sistemi.html#43-gelişmiş-arama-ve-dinamik-kombinasyonlar-filter_field)
 
 ---
 
@@ -327,7 +330,7 @@ AmberDB ile kod geliştirmeye başlamadan önce bilmeniz gereken 4 pratik kural:
   print "Toplam $total kayıttan 40-60 arası gösteriliyor:\n";
   ```
 
-* **Açıklama:** `read_all` metodu veritabanının kayıt ID dizisi üzerinde doğrudan ikili arama ve dilimleme yapar. SQLite ve MySQL'in yüksek offset değerlerinde yaşadığı derin sayfalama yavaşlığını yaşamaz.
+* **Açıklama:** `read_all` metodu veritabanının kayıt ID dizisi üzerinde doğrudan ikili arama ve dilimleme yapar; büyük tablolarda ve derin sayfalarda B-Tree kullanan veritabanı motorlara göre belirgin hız avantajı sağlar. Üstelik `offset`/`limit` verildiğinde en başa toplam eşleşme sayısını (`$total`) da tek çağrıda ekler. Aynı sözleşme `read_all`, `fetch_field` ve `search_table` metotlarında standarttır. SQL'de hem sayfayı hem toplam sayıyı almak için genellikle ayrı bir `SELECT COUNT(*)` sorgusu gerekir; `COUNT(*) OVER()` ise `offset` toplamı aşıp boş sonuç döndüğünde toplam sayıyı veremez.
 * **Referans:** [Tutorial Bölüm 4.1: read_all](TR.AmberDB_Veritabani_Sistemi.html#41-toplu-ve-sıralı-okuma)
 
 ---
@@ -345,9 +348,9 @@ AmberDB ile kod geliştirmeye başlamadan önce bilmeniz gereken 4 pratik kural:
 
 * **AmberDB:**
   ```perl
-  # field_fetch içinde dinamik sıralama:
+  # fetch_field içinde dinamik sıralama:
   # tabloid, blok_indis, blok_değeri, \%secenekler
-  my ($total, @sorted) = $adb->field_fetch(
+  my ($total, @sorted) = $adb->fetch_field(
       "products", 4, 5,
       { offset => 0, limit => 20, sort => { blk => 2, reverse => 0 } } # Blok 2 (fiyat) artan
   );
@@ -358,7 +361,7 @@ AmberDB ile kod geliştirmeye başlamadan önce bilmeniz gereken 4 pratik kural:
 
 ---
 
-### 4.2 Türkçe ve Çok Dilli Karakter Sıralaması (Collation)
+### 4.2 Çok Dilli ve ASCII Dışı Karakter Sıralaması (Collation)
 
 * **SQL:**
   ```sql
@@ -369,11 +372,11 @@ AmberDB ile kod geliştirmeye başlamadan önce bilmeniz gereken 4 pratik kural:
 * **AmberDB:**
   ```perl
   # Nesne başlatılırken belirtilen dil motoru otomatik çalışır:
-  # cfg => { language => 'tr' }
+  # cfg => { language => 'tr' } # veya 'de', 'fr', 'es', ...
   my ($total, @members) = $adb->read_all("members", { offset => 0, limit => 50, sort => { blk => 1 } });
   ```
 
-* **Açıklama:** AmberDB, harici veritabanı collation paketlerine veya işletim sistemi yereline bağımlı olmadan kendi bünyesindeki `AmberDB::Locale` motorunu çalıştırır. Türkçe `Ç, Ğ, I, İ, Ö, Ş, Ü` harfleri ASCII karmaşasına uğramadan evrensel standartta doğru sırada dizilir.
+* **Açıklama:** AmberDB, harici veritabanı collation paketlerine veya işletim sistemi yereline bağımlı olmadan kendi bünyesindeki `AmberDB::Locale` motorunu çalıştırır. ASCII dışındaki karakter taşıyan (Türkçe, Almanca, Fransızca, İspanyolca vb.) İngilizce dışındaki dillerde, örneğin Türkçe `Ç, Ğ, I, İ, Ö, Ş, Ü` harfleri gibi özel karakterler ASCII karmaşasına uğramadan seçili dilin kurallarına göre doğru sırada dizilir.
 * **Referans:** [AmberDB::Locale Rehberi](TR.AmberDB-Locale_Kullanim_Rehberi.html)
 
 ---
@@ -431,14 +434,14 @@ my $order_id = $adb->insert_id("orders", @order);
 
 * **AmberDB Kodu:**
   ```perl
-  my @orders = $adb->field_fetch("orders", 3, 101);
+  my @orders = $adb->fetch_field("orders", 3, 101);
   foreach my $ord (@orders) {
       print "Sipariş ID: $ord->[0], Müşteri: $ord->[1]\n";
   }
   ```
 
 * **Neden JOIN Gerektirmez?**
-  AmberDB'de her blok için ayrı dosya açılmaz; tüm alan eşleşmeleri tek bir `<tablo>.fld` (burada `orders.fld`) dosyasında toplanır. Kayıt eklenirken iç içe dizideki `101` ve `105` ID'leri otomatik olarak `3:101` ve `3:105` anahtarlarıyla `orders.fld` tersine indeksine yazılır. `field_fetch("orders", 3, 101)` çağrıldığında motor, `orders.fld` dosyasından `"3:101"` anahtarına **tek bir doğrudan hash aramasıyla** bu ürünü içeren tüm sipariş ID'lerini ($O(1)$) anında döner.
+  AmberDB'de her blok için ayrı dosya açılmaz; tüm alan eşleşmeleri tek bir `<tablo>.fld` (burada `orders.fld`) dosyasında toplanır. Kayıt eklenirken iç içe dizideki `101` ve `105` ID'leri otomatik olarak `3:101` ve `3:105` anahtarlarıyla `orders.fld` tersine indeksine yazılır. `fetch_field("orders", 3, 101)` çağrıldığında motor, `orders.fld` dosyasından `"3:101"` anahtarına **tek bir doğrudan hash aramasıyla** bu ürünü içeren tüm sipariş ID'lerini ($O(1)$) anında döner.
 * **Sonuç:** JOIN overhead'i sıfırdır; ekstra `order_items` tablosu gerekmez; veri bütünlüğü bozulmaz.
 * **Referans:** [Tutorial Bölüm 9: match_block](TR.AmberDB_Veritabani_Sistemi.html#9-şema-yapılandırması-table-ve-kod-içi--in-memory) ve [Tutorial Bölüm 24.2: match_block İlişki Kurma](TR.AmberDB_Veritabani_Sistemi.html#242-birleşik-kayıtlarda-match_block-ile-düşük-io-ile-ilişki-kurma)
 
@@ -468,11 +471,11 @@ E-ticaret ve arama sayfalarında kullanıcıların sol tarafta gördüğü *"Son
 
   # 2. Seçilen Facet Değerine Göre Kayıtları Çekme (read_list):
   # Kullanıcı "Sony" filtresine tıkladığında kayıtları getirmek için:
-  my $res = $adb->field_filter("products", {
+  my $res = $adb->filter_field("products", {
       filter => { 4 => 5, 3 => "Sony" }
   });
   my @records = $adb->read_list("products", $res->{ids});
-  # (Veya tekil blok için doğrudan: my @prods = $adb->field_fetch("products", 3, "Sony");)
+  # (Veya tekil blok için doğrudan: my @prods = $adb->fetch_field("products", 3, "Sony");)
   ```
 
 * **Açıklama:** `field_fltkeys` doğrudan kayıtları değil, yalnızca belirtilen filtre altındaki alan dağılım sayaçlarını döner. SQL büyük tablolarda `GROUP BY` yaparken geçici tablolar oluşturup yüksek CPU harcarken; AmberDB'nin Facet motoru `.fac` ikili indekslerini kullanarak sayaçları mikro-saniye seviyesinde üretir. Kayıtların kendisi ise filtrelenen ID'ler üzerinden `read_list` ile diskten tek seferde çekilir.
@@ -592,10 +595,10 @@ Günlük kod yazarken başvurabileceğiniz hızlı dönüşüm tablosu:
 | `UPDATE t SET ... WHERE id = ?` | `update_id` | `$adb->update_id("t", @guncel_kayit);` |
 | `DELETE FROM t WHERE id = ?` | `delete_id` | `$adb->delete_id("t", $id);` |
 | `DELETE FROM t WHERE id IN (...)` | `delete_list` | `$adb->delete_list("t", @id_list);` |
-| `SELECT COUNT(*) FROM t` | `table_count` | `my $count = $adb->table_count("t");` |
-| `SELECT * FROM t WHERE col = val` | `field_fetch` | `my @recs = $adb->field_fetch("t", $blk, $val);` |
+| `SELECT COUNT(*) FROM t` | `count_table` | `my $count = $adb->count_table("t");` |
+| `SELECT * FROM t WHERE col = val` | `fetch_field` | `my @recs = $adb->fetch_field("t", $blk, $val);` |
 | `SELECT * FROM t WHERE col LIKE '%s%'` | `search_table` | `my @recs = $adb->search_table("t", "kelime");` |
-| `SELECT * FROM t WHERE a=? AND b=?` | `field_filter` | `$adb->field_filter("t", { filter => { 1 => $a, 2 => $b } });` |
+| `SELECT * FROM t WHERE a=? AND b=?` | `filter_field` | `$adb->filter_field("t", { filter => { 1 => $a, 2 => $b } });` |
 | `SELECT col, COUNT(*) GROUP BY col` | `field_fltkeys`| `$adb->field_fltkeys("t", { target_block => $blk, filter => { $fld => $val } });` |
 | `START TRANSACTION` / `COMMIT` | `transact_*` | `$adb->transact_start(); ... $adb->transact_end();` |
 | `CREATE TABLE` / `CREATE INDEX` | `table_attr` | `$adb->table_attr("t", { match_block => [ 1, 2 ] });` |

@@ -4,12 +4,12 @@ use 5.016;
 use warnings;
 use utf8;
 
-our $VERSION = '5.26.7';
+our $VERSION = '5.26.8';
 my $CREATED  = '2026-07-23';
 
 # -------------------------------------------------------
 # Azerbaijani locale data for AmberDB::Locale.
-# Pure data module — no logic.
+# Pure data module - no logic.
 #
 # Casing rules:
 #   I → ı, İ → i, E → e, Ə → ə
@@ -132,6 +132,8 @@ __END__
 
 =encoding utf8
 
+=encoding utf-8
+
 =head1 NAME
 
 AmberDB::Locale::Lang::az - Azerbaijani Language Definition and Locale Data for AmberDB
@@ -147,11 +149,11 @@ Provides Azerbaijani (az) casing, character maps, number/currency formats, date 
 
 =head1 AUTHOR
 
-Maruf Cetin <marufcetin@gmail.com>
+Maruf Çetin <marufcetin@gmail.com>
 
 =head1 LICENSE AND COPYRIGHT
 
-Copyright (C) 2026 Maruf Cetin.
+Copyright (C) 2026 Maruf Çetin.
 
 This library is free software; you can redistribute it and/or modify it under the terms of the Artistic License 2.0.
 

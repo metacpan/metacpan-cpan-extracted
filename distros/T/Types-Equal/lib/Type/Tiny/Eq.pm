@@ -3,7 +3,7 @@ use 5.024000;
 use strict;
 use warnings;
 
-our $VERSION = "v0.31.0";
+our $VERSION = "v0.31.1";
 
 use parent qw( Type::Tiny );
 

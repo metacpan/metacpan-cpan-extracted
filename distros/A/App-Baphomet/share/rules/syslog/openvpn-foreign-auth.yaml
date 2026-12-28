@@ -1,0 +1,133 @@
+---
+# ANY openvpn authentication event from outside your home countries, failed or
+# successful. See syslog/sshd-foreign-auth for the reasoning, the ordering
+# rule, and the traveler risk, all of which apply here unchanged.
+#
+# Read the traveler risk twice for this one. A VPN is the service people most
+# often reach from abroad ON PURPOSE... that is frequently the entire reason it
+# exists. A foreign-auth ban here banishes the remote worker it was built for.
+# Enable it only where the VPN is meant to be reached from home soil alone,
+# and stand it up with eve_only first regardless.
+#
+# The failure patterns are syslog/openvpn's, entire and verbatim. The success
+# pattern is written from openvpn's own output rather than mined from a
+# corpus... fail2ban's openvpn filter counts failures only, so there was
+# nothing to mine it from. Confirm it against your own log.
+#
+# List AHEAD of syslog/openvpn: a domestic event is vetoed here without being
+# consumed, and falls through to be counted there exactly as before.
+rev: 4
+msg: "[OPENVPN] authentication from outside the home countries"
+severity: high
+classtype: suspicious-login
+src_ip_var: SRC
+user_var: USER
+max_score: 1
+rule_gates:
+  - daemons:
+      # the same tag set syslog/openvpn reads... ovpn-server on Debian
+      - //^(?:openvpn|ovpn)(?:[-_@]\w+)?$//
+  - message_regexp:
+      # the success... the peer is up
+      - '^%%%%SRC%%%%:\d+ \[(?<USER>[^\]]*)\] Peer Connection Initiated with \[AF_INET\d?\]'
+      # and everything syslog/openvpn counts, verbatim
+      - '^(?:[^/:]+/)?%%%%SRC%%%%:\d+ (?:TLS Auth Error:|VERIFY ERROR:|TLS Error: TLS handshake failed\b|SIGUSR1\[soft,connection-reset\] received\b|Decrypt packet error)'
+      - '^(?:(?:[^/:]+/)?[\da-fA-F.:]+:\d+ )?TLS Error: (?:incoming packet authentication failed|cannot locate HMAC in incoming packet|tls-crypt unwrapping failed) from \[AF_INET6?\]\s*%%%%SRC%%%%:\d+'
+  - country:
+      isnot:
+        - "%%%country_codes{home}%%%"
+      vars:
+        - SRC
+  - ban_var:
+      - SRC
+tests:
+  positive:
+    # a foreign peer that got in
+    - message: "Jul 12 08:25:49 mail01 openvpn[12345]: 203.0.113.9:41842 [neti] Peer Connection Initiated with [AF_INET]203.0.113.9:41842"
+      geo:
+        countries:
+          "203.0.113.9": NL
+        lists:
+          home: [ US ]
+      found: 1
+      data:
+        SRC: "203.0.113.9"
+        USER: "neti"
+    # a foreign credential failure
+    - message: "Jul 12 08:15:50 mail01 openvpn[12345]: 198.51.100.23:41843 TLS Auth Error: Auth Username/Password verification failed for peer"
+      geo:
+        countries:
+          "198.51.100.23": DE
+        lists:
+          home: [ US, CA ]
+      found: 1
+      data:
+        SRC: "198.51.100.23"
+    - message: "Jul 12 08:15:50 mail01 openvpn[12345]: TLS Error: incoming packet authentication failed from [AF_INET]203.0.113.14:41844"
+      geo:
+        countries:
+          "203.0.113.14": CN
+        lists:
+          home: [ US ]
+      found: 1
+      data:
+        SRC: "203.0.113.14"
+    # the decrypt-error pattern, which no test reached
+    - message: "Jul 12 08:15:50 vpngw openvpn[1234]: 203.0.113.56:44321 Decrypt packet error: packet HMAC authentication failed"
+      geo:
+        countries:
+          "203.0.113.56": RU
+        lists:
+          home: [ US ]
+      found: 1
+      data:
+        SRC: "203.0.113.56"
+    # the Debian per-instance tag, and a fail2ban form
+    - message: "Apr 25 11:19:00 vpngw ovpn-server[13818]: 203.0.113.57:55329 VERIFY ERROR: depth=2, error=unable to get issuer certificate: <ROOT CA>"
+      geo:
+        countries:
+          "203.0.113.57": RU
+        lists:
+          home: [ US ]
+      found: 1
+      data:
+        SRC: "203.0.113.57"
+  negative:
+    # a domestic peer that got in... vetoed, falls through
+    - message: "Jul 12 08:25:49 mail01 openvpn[12345]: 198.51.100.5:41842 [neti] Peer Connection Initiated with [AF_INET]198.51.100.5:41842"
+      geo:
+        countries:
+          "198.51.100.5": US
+        lists:
+          home: [ US ]
+      found: 0
+    # domestic failure... syslog/openvpn's business
+    - message: "Jul 12 08:15:50 mail01 openvpn[12345]: 198.51.100.5:41843 TLS Auth Error: Auth Username/Password verification failed for peer"
+      geo:
+        countries:
+          "198.51.100.5": US
+        lists:
+          home: [ US ]
+      found: 0
+    # unplaceable... fails closed
+    - message: "Jul 12 08:15:50 mail01 openvpn[12345]: 192.0.2.66:41843 TLS Auth Error: Auth Username/Password verification failed for peer"
+      geo:
+        countries:
+          "192.0.2.66": unknown
+        lists:
+          home: [ US ]
+      found: 0
+    # a routine keepalive is not an authentication event
+    - message: "Jul 12 08:25:49 mail01 openvpn[12345]: 203.0.113.9:41842 SIGUSR1[soft,ping-restart] received, client-instance restarting"
+      geo:
+        countries:
+          "203.0.113.9": NL
+        lists:
+          home: [ US ]
+      found: 0
+      undefed: ["SRC"]
+    # a client's own peer info naming a failure of somebody else... it is no failure
+    # of anybody's
+    - message: 'Jul 12 08:15:50 mail01 openvpn[1234]: 192.0.2.250:4184 peer info: UV_X=TLS Error: incoming packet authentication failed from [AF_INET]203.0.113.222:1194'
+      found: 0
+      undefed: ["SRC"]

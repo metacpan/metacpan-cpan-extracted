@@ -73,6 +73,9 @@ sub partial {
 }
 
 partial('/keys', 'Old/Keys', 'extra')->json_is('/props' => { '0' => 'zero', empty => undef, extra => 1 });
+$t->get_ok('/keys' => { 'X-Inertia' => 'true', 'X-Inertia-Partial-Component' => 'Keys' })
+  ->status_is(200)
+  ->json_is('/props' => { '0' => 'zero', empty => undef, extra => 1 }, 'all props without the names of some');
 partial('/keys', 'Keys', 'empty,unknown')->json_is('/props' => { empty => undef });
 partial('/keys', 'Keys', '0')->json_is('/props' => { '0' => 'zero' });
 partial('/zero', '0', 'name')->json_is('/props' => { name => 'Zero' });

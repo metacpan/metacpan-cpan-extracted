@@ -6,7 +6,7 @@ use Pod::Usage;
 use Pod::Literate;
 sub tangle {
 	my ($fn,%opt)=@_;
-	my $parser=Pod::Literate->new(noindex=>!$opt{indexing});
+	my $parser=Pod::Literate->new(noindex=>!$opt{indexing},listtargets=>$opt{listtargets});
 	$parser->parse_from_file($fn);
 }
 
@@ -15,6 +15,7 @@ my %opt=(
 	verbose=>undef,
 	files  =>[],
 	'indexing'=>1,
+	'listtargets'=>0, # just list the targets
 );
 sub forFile {
 	my ($fn)=@_;
@@ -28,7 +29,8 @@ GetOptions(
 	'v|verbose'=>\$opt{verbose},
 	'files=s'  =>\@{$opt{files}},
 	'<>'       =>\&forFile,
-	'index!'=>\$opt{indexing},
+	'index!' =>\$opt{indexing},
+	'targets'=>\$opt{listtargets},
 );
 if($opt{help}) { pod2usage(-verbose=>2,-exitval=>2) }
 
@@ -42,10 +44,11 @@ podtangle.pl - Tangle a Pod::Literate document to its targets
 
 =head1 SYNOPSIS
 
-  podtangle.pl [--help] [--no-index] <file...>
+  podtangle.pl [--help] [--no-index] [--targets] <file...>
 
   options:
-    --index:  generate the index file (default true)
+    --index:    generate the index file (default true)
+    --targets:  list the files that would be generated
 
 =cut
 

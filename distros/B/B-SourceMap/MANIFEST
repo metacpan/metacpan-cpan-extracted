@@ -19,6 +19,8 @@ t/03_property.t
 t/04_again.t
 t/05_threads.t
 t/06_examples.t
+t/07_ranges.t
+t/08_class.t
 t/lib/Compiled.pm
 META.yml
 MANIFEST

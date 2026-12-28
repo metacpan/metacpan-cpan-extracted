@@ -1,4 +1,4 @@
-package Email::Sender::Transport::SMTP 2.603;
+package Email::Sender::Transport::SMTP 2.604;
 # ABSTRACT: send email over SMTP
 
 use Moo;
@@ -379,7 +379,7 @@ Email::Sender::Transport::SMTP - send email over SMTP
 
 =head1 VERSION
 
-version 2.603
+version 2.604
 
 =head1 DESCRIPTION
 

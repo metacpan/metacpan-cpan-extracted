@@ -1,6 +1,6 @@
 Revision history for Crypt-PK-ECC-Schnorr
 
-0.02  Thu Dec 24 17:16:03 UTC 2026
+0.03  Thu Dec 24 17:16:03 UTC 2026
     - verify_message() rejects signatures that are not exactly 64 bytes:
       trailing data was ignored, a shorter signature caused a read past
       the end of the string.

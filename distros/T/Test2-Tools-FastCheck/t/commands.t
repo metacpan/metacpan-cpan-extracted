@@ -11,6 +11,8 @@ package My::Command {
     }
 
     sub check { 1 }
+
+    sub run { }
 }
 
 package My::Push {
@@ -116,6 +118,27 @@ sub circular (%params) {
         }
     );
 }
+
+package My::Described {
+    our @ISA = 'My::Command';
+
+    sub to_string { 'to_string' }
+
+    sub FC_TO_STRING { 'FC_TO_STRING' }
+}
+
+subtest 'text of a command' => sub {
+    my sub text_of ($command) {
+        my $arb = fc->commands([ fc->constant($command) ], max_commands => 1, size => 'max');
+        my ($cmds) = grep { $_->commands } fc->sample($arb, seed => 1, num_runs => 20);
+        fc->model_run(sub { +{ model => { list => [] }, real => My::List->new } }, $cmds);
+        return fc->stringify($cmds) =~ s{ ?/\*.*}{}r;
+    }
+
+    is text_of(My::Push->new(3)), 'push(3)', 'to_string';
+    is text_of(My::Described->new(3)), 'FC_TO_STRING', 'FC_TO_STRING comes first';
+    is text_of(My::Command->new(3)), 'bless({"v"=>3}, "My::Command")', 'neither of them';
+};
 
 subtest 'wrong implementation' => sub {
     my $details = fc->check(circular(), seed => 11);

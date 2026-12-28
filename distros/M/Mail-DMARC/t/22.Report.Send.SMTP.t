@@ -4,6 +4,7 @@ use warnings;
 use Data::Dumper;
 use Net::DNS::Resolver::Mock;
 use Test::More;
+use Test::Output;
 
 use IO::Compress::Gzip;
 
@@ -42,6 +43,7 @@ $agg->metadata->report_id( '2013.06.01.6789' );
 
 test_get_subject();
 test_get_domain_mx();
+test_get_domain_mx_quiet();
 test_get_smtp_hosts();
 test_human_summary();
 test_get_filename();
@@ -85,6 +87,25 @@ sub test_get_domain_mx {
     };
 };
 
+sub test_get_domain_mx_quiet {
+    stdout_is { $smtp->get_domain_mx('tnpi.net') } '',
+        'get_domain_mx, prints nothing unless verbose';
+
+    my $failing = $mod->new;
+    $failing->set_resolver( bless {}, 'Mail::DMARC::Test::DyingResolver' );
+    my $mx;
+    stdout_is {
+        stderr_like { $mx = $failing->get_domain_mx('tnpi.net') }
+            qr/MX lookup for tnpi\.net failed: no route/,
+            'get_domain_mx, warns of a failed lookup';
+    } '', 'get_domain_mx, and prints nothing';
+    is_deeply( $mx, [], 'get_domain_mx, and finds no MX' );
+}
+
+package Mail::DMARC::Test::DyingResolver {
+    sub send { die "no route\n" }
+}
+
 sub test_human_summary {
     my $record = Mail::DMARC::Report::Aggregate::Record->new(
         auth_results => { spf => [] },
@@ -120,7 +141,10 @@ sub test_get_filename {
 sub test_assemble_message {
     my $mess = $smtp->assemble_message_object( \$agg, 'matt@example.com', $zipped )->as_string;
     ok( $mess, "assemble_message_object" );
-    #warn print $mess;
+    like( $mess, qr/^Auto-Submitted: auto-generated\r?$/m, 'report is marked auto-generated' );
+
+    my $notice = $smtp->assemble_too_big_message_object( 'matt@example.com', 'too big' )->as_string;
+    like( $notice, qr/^Auto-Submitted: auto-generated\r?$/m, 'too big notice is marked auto-generated' );
 }
 
 sub test_get_smtp_hosts {

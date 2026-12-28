@@ -1,5 +1,7 @@
 Revision history for Perl extension Test2-Tools-FastCheck
 
+v0.0.5 2026-12-28T03:23:58Z
+
 v0.0.4 2026-12-25T23:58:19Z
     - Document what happens when a property modifies the values it receives
     - Assigning to $_[0] in a property, or in the function of map or chain_until, no longer changes

@@ -4,12 +4,12 @@ use 5.016;
 use warnings;
 use utf8;
 
-our $VERSION = '5.26.7';
+our $VERSION = '5.26.8';
 my $CREATED  = '2026-07-22';
 
 # -------------------------------------------------------
 # German locale data for AmberDB::Locale.
-# Pure data module — no logic.
+# Pure data module - no logic.
 #
 # German-specific sort order:
 #   DIN 5007 Variant 1 (dictionary sorting): ä ≈ a, ö ≈ o, ü ≈ u (Unicode::Collate default)
@@ -61,7 +61,7 @@ sub data {
         #                   ä      Ä      ö      Ö      ü      Ü      ß
 
         # ---------------------------------------------------------
-        # Accent normalization — map accented chars to German equivalents
+        # Accent normalization - map accented chars to German equivalents
         # ---------------------------------------------------------
         accent_map => {
             "\x{E0}" => 'a', "\x{E1}" => 'a', "\x{E2}" => 'a',
@@ -79,17 +79,17 @@ sub data {
         },
 
         # ---------------------------------------------------------
-        # ASCII transliteration pre-map — used BEFORE NFD in to_ascii().
+        # ASCII transliteration pre-map - used BEFORE NFD in to_ascii().
         #
         # NFD handles automatically (no entry needed):
         #   à→a  á→a  â→a  è→e  é→e  ê→e  ì→i  í→i  î→i
         #   ò→o  ó→o  ô→o  ù→u  ú→u  û→u  ñ→n  ç→c  (and uppercase)
         #
-        # German DIN 5007-1 exceptions — must be pre-mapped BEFORE NFD
+        # German DIN 5007-1 exceptions - must be pre-mapped BEFORE NFD
         # because NFD would give ä→a (loses the -e suffix convention):
         #   ä → ae   ö → oe   ü → ue
         #   Ä → AE   Ö → OE   Ü → UE
-        #   ß (U+00DF) — has no NFD decomposition → must map manually
+        #   ß (U+00DF) - has no NFD decomposition → must map manually
         # ---------------------------------------------------------
         ascii_map => {
             "\x{E4}"  => 'ae',  "\x{C4}"  => 'AE',   # ä → ae, Ä → AE  (DIN 5007)
@@ -169,6 +169,8 @@ __END__
 
 =encoding utf8
 
+=encoding utf-8
+
 =head1 NAME
 
 AmberDB::Locale::Lang::de - German Language Definition and Locale Data for AmberDB
@@ -184,11 +186,11 @@ Provides German (de) casing, character maps, number/currency formats, date templ
 
 =head1 AUTHOR
 
-Maruf Cetin <marufcetin@gmail.com>
+Maruf Çetin <marufcetin@gmail.com>
 
 =head1 LICENSE AND COPYRIGHT
 
-Copyright (C) 2026 Maruf Cetin.
+Copyright (C) 2026 Maruf Çetin.
 
 This library is free software; you can redistribute it and/or modify it under the terms of the Artistic License 2.0.
 

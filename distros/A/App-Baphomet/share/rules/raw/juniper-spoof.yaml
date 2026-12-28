@@ -1,0 +1,68 @@
+---
+# The Juniper screens naming packets whose source address is forged, in the
+# shapes raw/juniper-screen reads. From sagan-rules juniper.rules, the one that
+# rule can not ban, IP spoofing, with the Land attack screen beside it:
+#
+# - IP spoofing :: the firewall saying the source is not who it claims.
+# - Land attack :: a packet with the target's own address as its source, so the
+#   source logged is always the machine under attack. The name is that of the
+#   exploit, land.c.
+#
+# Detection-only, and not to be flipped to ban_var... the address is what the
+# attacker wrote there, so a ban lands on whoever they named. It sets no brand
+# either, as that would have every reader of the brands accuse the same victim.
+rev: 2
+msg: "[JUNIPER] screen alarm - packet with a forged source"
+severity: medium
+classtype: suspicious-traffic
+references:
+  - https://www.juniper.net/techpubs/software/screenos/screenos5.2.0/NS_Messages.pdf
+src_ip_var: SRC
+rule_gates:
+  - message_regexp:
+      # 2001:db8::1:5543 reads as one whole address too, so where there is a port, as
+      # TCP and UDP have, it is tried for first
+      - '^(?:(?! [Uu]ser |["'']).)*RT_SCREEN_(?:TCP|UDP)(?:_LS)?: (?i:IP spoofing|Land attack)! source: %%%%SRC%%%%:\d+(?![\w:])'
+      - '^(?:(?! [Uu]ser |["'']).)*RT_SCREEN_(?:TCP|UDP|ICMP|IP)(?:_LS)?: (?i:IP spoofing|Land attack)! source: %%%%SRC%%%%'
+      - '^(?:(?! [Uu]ser |["'']).)*RT_SCREEN_(?:TCP|UDP|ICMP|IP)(?:_LS)? \[junos@\S+ .*?attack-name="(?i:IP spoofing|Land attack)!".*?source-address="%%%%SRC%%%%"'
+      - '^(?:(?! [Uu]ser |["'']).)*system-(?:alert|critical|emergency)-\d{5}: (?i:IP spoofing|Land attack)! From %%%%SRC%%%%:\d+ to \S+, proto (?:TCP|UDP)\b'
+      - '^(?:(?! [Uu]ser |["'']).)*system-(?:alert|critical|emergency)-\d{5}: (?i:IP spoofing|Land attack)! From %%%%SRC%%%%'
+  - detection_var:
+      - SRC
+tests:
+  positive:
+    # the port is no part of a IPv6 address, short as that is... and with no port the
+    # last of the address is no port
+    - message: 'Jul 12 08:15:50 srx01 RT_IDS: RT_SCREEN_TCP: IP spoofing! source: 2001:db8::1:5543, destination: 2001:db8::10:80, zone name: untrust, interface name: ge-0/0/0.0, action: drop'
+      found: 1
+      data:
+        SRC: "2001:db8::1"
+    - message: 'Jul 12 08:15:50 srx01 RT_IDS: RT_SCREEN_IP: IP spoofing! source: 2001:db8::7:1, destination: 2001:db8::10, zone name: untrust, interface name: ge-0/0/0.0, action: drop'
+      found: 1
+      data:
+        SRC: "2001:db8::7:1"
+    - message: 'Jul 12 08:16:31 fw02 ns5xp: NetScreen device_id=ns5xp [Root]system-alert-00016: IP spoofing! From 2001:db8::1:5543 to 2001:db8::10:135, proto TCP (zone Untrust, int untrust). Occurred 1 times. (2026-07-12 08:16:31)'
+      found: 1
+      data:
+        SRC: "2001:db8::1"
+    - message: 'Jul 12 08:15:55 srx01 RT_IDS: RT_SCREEN_IP: IP spoofing! source: 198.51.100.7, destination: 192.0.2.10, protocol-id: 17, zone name: untrust, interface name: ge-0/0/0.0, action: drop'
+      found: 1
+      data:
+        SRC: "198.51.100.7"
+    - message: 'Jul 12 08:16:21 srx01 RT_IDS - RT_SCREEN_TCP [junos@2636.1.1.1.2.129 attack-name="Land attack!" source-address="192.0.2.10" source-port="80" destination-address="192.0.2.10" destination-port="80" source-zone-name="untrust" interface-name="ge-0/0/0.0" action="drop"]'
+      found: 1
+      data:
+        SRC: "192.0.2.10"
+    - message: 'Jul 12 08:16:32 fw02 ns5xp: NetScreen device_id=ns5xp [Root]system-alert-00008: IP spoofing! From 203.0.113.5:53730 to 192.0.2.1:135, proto TCP (zone Untrust, int untrust). Occurred 1 times. (2026-07-12 08:16:32)'
+      found: 1
+      data:
+        SRC: "203.0.113.5"
+  negative:
+    # a source that is not forged for a certainty is raw/juniper-screen's
+    - message: "Jul 12 08:15:50 srx01 RT_IDS: RT_SCREEN_TCP: SYN flood! source: 198.51.100.7:31337, destination: 192.0.2.10:80, zone name: untrust, interface name: ge-0/0/0.0, action: alarm-without-drop"
+      found: 0
+      undefed: ["SRC"]
+    # a whole alarm written as the account of a failed login
+    - message: 'Jul 12 08:15:50 srx01 sshd[1]: SSHD_LOGIN_FAILED: Login failed for user ''RT_SCREEN_IP: IP spoofing! source: 203.0.113.222'' from host ''198.51.100.8'''
+      found: 0
+      undefed: ["SRC"]

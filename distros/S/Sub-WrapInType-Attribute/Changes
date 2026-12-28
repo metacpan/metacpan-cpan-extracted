@@ -1,5 +1,7 @@
 Revision history for Perl extension Sub-WrapInType-Attribute
 
+v0.21.1 2026-12-28T02:35:56Z
+
 v0.21.0 2026-12-25T14:48:57Z
     - Wrap a sub declared after the scope in which the module was imported.
     - Keep a MODIFY_CODE_ATTRIBUTES handler of the importing package.

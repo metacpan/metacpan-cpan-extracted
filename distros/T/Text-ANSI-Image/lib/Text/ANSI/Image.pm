@@ -1,6 +1,6 @@
 package Text::ANSI::Image;
 
-our $VERSION = "0.07";
+our $VERSION = "0.08";
 
 use v5.16;
 use warnings;
@@ -16,7 +16,7 @@ use Time::HiRes ();
 our @METHODS = qw(kitty);
 
 # The types of images which are known
-our @TYPES = qw(png jpeg gif);
+our @TYPES = qw(png jpeg gif svg);
 
 # The pixels of an image which a cell takes, unless term or
 # TERM_CELLSIZE tells another: about a character of the text of a web
@@ -30,6 +30,14 @@ our $MARGIN = 4;
 
 # The commands which make an image PNG, or smaller
 our $SIPS = '/usr/bin/sips';
+
+# The command which draws an SVG, of librsvg: sips leaves out the images
+# in it, and ImageMagick runs this one.  It takes no file but those in
+# the directory of the SVG and below, nothing from the network, and runs
+# no script.  An SVG which takes more seconds than the limit is given up.
+our $RSVG = 'rsvg-convert';
+our $RSVG_LIMIT = 10;
+our $LIMIT;		# of the command being run
 
 # new(method => NAME, ...): an object of the method NAME, which is the
 # module Text::ANSI::Image::NAME.  With "auto" (the default), of the
@@ -130,7 +138,7 @@ sub screen_cell {
     $w && $h ? ($w, $h) : ();
 }
 
-# Width, height and type (png, jpeg or gif) of an image file, read
+# Width, height and type (png, jpeg, gif or svg) of an image file, read
 # from its header.  Only what the header says is believed, not the
 # name of the file.  An empty list when it is none of them.
 sub info {
@@ -157,8 +165,47 @@ sub info {
 	    }
 	    seek $fh, $len - 2, 1;
 	}
+	return;
+    }
+    if ($head =~ /\A(?:\xef\xbb\xbf)?\s*</) {
+	seek $fh, 0, 0;
+	read $fh, my $text, 65536;
+	my @size = svg_size($text) or return;
+	return (@size, 'svg');
     }
     return;
+}
+
+# Pixels of CSS in a unit of length
+my %UNIT = ('' => 1, px => 1, pt => 96 / 72, pc => 16, in => 96,
+	    cm => 96 / 2.54, mm => 96 / 25.4, em => 16, ex => 8);
+
+# Width and height of an SVG, in pixels of CSS, from its beginning: the
+# width and height of its <svg>, or those of the viewBox for what is
+# not there or is a percentage.  An empty list when it is not an SVG,
+# or tells no size.
+sub svg_size {
+    my $text = shift;
+    my($attr) = $text =~ m{\A
+	(?: \xef\xbb\xbf )?
+	(?> \s+ | <\?.*?\?> | <!--.*?--> | <!DOCTYPE [^>\[]* (?: \[ .*? \] \s* )? > )*
+	<(?:[\w.-]+:)?svg (?= [\s/>] ) ( (?: [^>"'] | "[^"]*" | '[^']*' )*+ ) >
+    }xs or return;
+    my %attr;
+    $attr{$1} = $2 // $3
+	while $attr =~ /\G\s*([^\s=]+)\s*=\s*(?:"([^"]*)"|'([^']*)')/gc;
+    my $num = qr/[-+]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][-+]?\d+)?/;
+    my @box = ($attr{viewBox} // '') =~ /\A\s*$num[\s,]+$num[\s,]+($num)[\s,]+($num)\s*\z/;
+    my($w, $h) = map {
+	my($n, $unit) = ($attr{$_} // '') =~ /\A\s*($num)([a-z]*)\s*\z/;
+	defined $n && defined $UNIT{$unit} ? $n * $UNIT{$unit} : undef;
+    } qw(width height);
+    if (@box and $box[0] > 0 and $box[1] > 0) {
+	$w //= defined $h ? $h * $box[0] / $box[1] : $box[0];
+	$h //= $w * $box[1] / $box[0];
+    }
+    grep { !defined or $_ <= 0 } $w, $h and return;
+    map { ceil($_ - 1e-6) } $w, $h;
 }
 
 # The size of an image of WxH pixels in cells: as large as its pixels,
@@ -222,8 +269,9 @@ sub flush { }
 
 # A PNG of the image, not wider than MAX pixels: the file itself when
 # it is such a PNG, or one made by sips (macOS) or ImageMagick.  A
-# larger PNG is the file itself when neither is there.  undef when it
-# cannot be made.  The path is given to the command as an argument of
+# larger PNG is the file itself when neither is there.  An SVG is drawn
+# by rsvg-convert, as wide as MAX even when it is smaller, as it has no
+# pixels of its own.  undef when it cannot be made.  The path is given to the command as an argument of
 # its own, never through a shell, and with a directory in front, so
 # that it cannot be taken as an option or as a "coder:" of
 # ImageMagick.  The file made is kept until temp_done.  Its name has
@@ -236,7 +284,12 @@ sub png {
     my $tmp = File::Temp->new(TEMPLATE => 'tty-graphics-protocol-XXXXXXXX',
 			      TMPDIR => 1, SUFFIX => '.png');
     my @cmd;
-    if (-x $SIPS) {
+    my $limit = 0;
+    if ($type eq 'svg') {
+	my $rsvg = which($RSVG) // return undef;
+	@cmd = ($rsvg, '--format=png', '--width=' . int $max, "--output=$tmp", $in);
+	$limit = $RSVG_LIMIT;
+    } elsif (-x $SIPS) {
 	@cmd = ($SIPS, '-s', 'format', 'png',
 		($w > $max ? ('--resampleWidth', int $max) : ()),
 		$in, '--out', "$tmp");
@@ -245,13 +298,14 @@ sub png {
     } else {
 	return $type eq 'png' ? $file : undef;
     }
+    local $LIMIT = $limit;
     run(@cmd) and -s "$tmp" or return undef;
     push @{$self->{_temp}}, $tmp;
     "$tmp";
 }
 
 # Run a command without a shell, its output thrown away: true when it
-# exits with 0
+# exits with 0.  With $LIMIT, it is stopped by SIGALRM after the seconds.
 sub run {
     # a path given as a string of characters goes as its bytes of UTF-8
     my @cmd = map { my $s = $_; utf8::encode($s) if utf8::is_utf8($s); $s } @_;
@@ -259,6 +313,11 @@ sub run {
     if ($pid == 0) {
 	open STDOUT, '>', File::Spec->devnull;
 	open STDERR, '>', File::Spec->devnull;
+	if ($LIMIT) {
+	    local $SIG{ALRM} = 'DEFAULT';
+	    alarm $LIMIT;
+	    exec { $cmd[0] } @cmd or POSIX::_exit(127);
+	}
 	exec { $cmd[0] } @cmd or POSIX::_exit(127);
     }
     waitpid $pid, 0;
@@ -273,7 +332,11 @@ sub run {
 sub pixels {
     my($self, $file, $max) = @_;
     my $in = File::Spec->rel2abs($file);
-    my($w, $h) = $self->info($file) or return undef;
+    my($w, $h, $type) = $self->info($file) or return undef;
+    if ($type eq 'svg') {
+	my $png = $self->png($file, $w, $type, $max || $w) // return undef;
+	return $self->pixels($png);
+    }
     my $nw = $max && $w > $max ? int $max : undef;
     if (-x $SIPS) {
 	my $tmp = File::Temp->new(SUFFIX => '.tiff');
@@ -540,7 +603,7 @@ Text::ANSI::Image - images as lines of text for the terminal
 
 =head1 VERSION
 
-Version 0.07
+Version 0.08
 
 =head1 DESCRIPTION
 
@@ -572,10 +635,15 @@ its C<kitty_graphics> on.
 
 =back
 
-PNG, JPEG and GIF files are shown.  The type is detected from the
+PNG, JPEG, GIF and SVG files are shown.  The type is detected from the
 content, not the name of the file.  The C<kitty> method sends PNG; a
 JPEG or a GIF is converted to PNG by C<sips> (macOS) or ImageMagick,
-and is not shown without them.  A PNG much larger than the room is
+and is not shown without them.  An SVG is drawn as a PNG, as fine as
+its cells need, by C<rsvg-convert> of librsvg, and is not shown without
+it: C<sips> leaves out the images in an SVG.  It takes only the files in
+the directory of the SVG and below, nothing from the network, and runs
+no script; the text of C<foreignObject> is not drawn.  A compressed SVG
+(C<.svgz>) is not shown.  A PNG much larger than the room is
 reduced by the same tools to send less data, or sent as it is without
 them.
 
@@ -615,7 +683,8 @@ terminal width, and its height but four lines).
 
 =item B<types> => [ I<TYPE>, ... ]
 
-The types of images shown: C<png>, C<jpeg> and C<gif> (default: all).
+The types of images shown: C<png>, C<jpeg>, C<gif> and C<svg>
+(default: all).
 
 =item B<osc> => I<BOOL>
 
@@ -656,7 +725,7 @@ B<flush> sends nothing then, and B<resend> is not written.
 
 The path of the file, at the beginning of the first row: short, but
 the file must be there when the rows are shown, on the host of the
-terminal.  herdr does not read the files: C<data> is the way there.  A PNG is sent as it is, however large; a JPEG or a GIF,
+terminal.  herdr does not read the files: C<data> is the way there.  A PNG is sent as it is, however large; a JPEG, a GIF or an SVG,
 which is made PNG in a temporary file, is sent as C<data>, or by the
 path of the PNG in B<cache>.
 
@@ -676,7 +745,7 @@ padded with transparent pixels to the right and the bottom for it.
 It is made no wider than the pixels of its cells, as all of it is
 sent again whenever it is shown.
 The pixels are made by C<sips> or ImageMagick; the image is not shown
-without them.  B<osc> does not go with it.
+without them, nor an SVG without C<rsvg-convert>.  B<osc> does not go with it.
 With B<cache>, each slice is a PNG file in it, and the row has its
 path in place of the pixels, as with C<file>: the rows are short.
 
@@ -689,7 +758,7 @@ it): it takes them for OS commands of number 0.
 =item B<cache> =E<gt> I<DIRECTORY>
 
 A directory where the files made for B<inline> are kept: the slices of
-C<rows>, and the PNG of a JPEG or a GIF, which C<file> sends by its
+C<rows>, and the PNG of a JPEG, a GIF or an SVG, which C<file> sends by its
 path then.  Each is named by the path, the size and the time of the
 image and by its cells, and is made only when it is not there.  They
 are not removed; the terminal reads them whenever the rows are shown.
@@ -750,7 +819,9 @@ placeholders, which I<name> may.
 
 =item B<info>(I<FILE>)
 
-Width, height and type of an image file, or an empty list.  It is a
+Width, height and type of an image file, or an empty list.  Those of an
+SVG are its C<width> and C<height>, or those of its C<viewBox>, in
+pixels of CSS.  It is a
 class method too.
 
 =item B<cells>(I<W>, I<H>, I<OPTIONS>)

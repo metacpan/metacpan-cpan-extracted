@@ -9,15 +9,14 @@ use Cwd qw();
 use Term::ANSIColor qw(:constants);
 use Data::Dumper;
 use YAML::PP;
-use Capture::Tiny ':all';
+use IO::Uncompress::Unzip qw($UnzipError);
 use File::Basename;
 
-$Qiime2::Artifact::VERSION = '0.15.0';
+$Qiime2::Artifact::VERSION = '0.16.0';
 
 use constant {
     VALID_PARAMETERS => {
         'filename' => 'Path to the artifact',
-        'unzip'    => 'Path to the unzip program (default: search in PATH)',
         'debug'    => 'Enable debug mode (not implemented)',
         'verbose'  => 'Enable verbose mode (not implemented)'
     }
@@ -36,13 +35,9 @@ sub new {
 
 
     my $abs_path = Cwd::abs_path($args->{filename});
-   	my $unzip_path = $args->{unzip} // 'unzip';
-    chomp($unzip_path);
 
    	# Check supplied filename (abs_path uses the filesystem and return undef if file not found)
     _crash undef, "Filename not found: $args->{filename}" unless defined $abs_path;
-    # Check unzip
-    _crash undef, "UnZip not found as <$unzip_path>.\n" unless _check_unzip($unzip_path);
 
     my $self = {
 
@@ -50,7 +45,6 @@ sub new {
         debug         => $args->{debug} // 0,
         verbose       => $args->{verbose} // 0,
         filename      => $abs_path,
-        unzip_path    => $unzip_path,
     };
 
 
@@ -71,57 +65,67 @@ sub _read_artifact {
 
   # Initialize attributes
   $self->{visualization} = 0  ;
+  $self->{_contents} = {};
 
 	if (not defined $self->{filename}) {
 		_crash $self, "_read_artifact: filename not defined $self";
 	}
-  if (not defined $self->{unzip_path}) {
-		_crash $self, "_read_artifact: <unzip> path not defined $self";
-	}  # Read files content in the artifact
-  my $artifact_raw = _run( [$self->{unzip_path}, '-t', $self->{filename}] );
 
-      if ($artifact_raw->{status} != 0) {
-        # Unzip -t failed: not a zip file
-        _crash $self, "$self->{filename} is not a ZIP file";
-      }
+  _crash $self, "$self->{filename} is not a ZIP file"
+    unless _is_zip($self->{filename});
+
+  my $zip = IO::Uncompress::Unzip->new($self->{filename});
+  _crash $self, "$self->{filename} is not a ZIP file: $UnzipError"
+    unless defined $zip;
 
   my $artifact_id;
 	my @artifact_data;
 	my %artifact_parents;
-	my %artifact_files;
 
-  # Read all files
-  for my $line ( @{$artifact_raw->{'lines'}} ) {
-    chomp($line);
-    if ($line=~/testing:\s+(.+?)\s+OK/) {
-        my ($id, $root, @path) = split /\//, $1;
+  my $status = 1;
+  while ($status > 0) {
+    my $header = $zip->getHeaderInfo();
+    my $name = (ref($header) eq 'HASH') ? $header->{Name} : undef;
+    my $skip = 1;
+    if (defined $name and $name !~ m{/$}) {
+      $skip = 0;
+      my ($id, $root, @path) = split /\//, $name;
 
-        _crash $self, "$self->{filename} is not a valid artifact:\n  \"{id}/directory/data\" structure expected, found:\n  \"$1\"" unless (defined $root);
-        my $stripped_path = $root;
-        $stripped_path.= '/' . join('/', @path) if ($path[0]);
-        $artifact_files{$stripped_path} = $1;
+      _crash $self, "$self->{filename} is not a valid artifact:\n  \"{id}/directory/data\" structure expected, found:\n  \"$name\"" unless (defined $root);
+      my $stripped_path = $root;
+      $stripped_path.= '/' . join('/', @path) if ($path[0]);
 
-        if (! defined $artifact_id) {
-          $artifact_id = $id;
-        } elsif ($artifact_id ne $id) {
-          _crash $self, "Artifact format error: Artifact $self->{filename} has multiple roots ($artifact_id but also $id).\n";
+      if (! defined $artifact_id) {
+        $artifact_id = $id;
+      } elsif ($artifact_id ne $id) {
+        _crash $self, "Artifact format error: Artifact $self->{filename} has multiple roots ($artifact_id but also $id).\n";
+      }
+      if ($root eq 'data') {
+        if (basename($stripped_path) eq 'index.html') {
+          $self->{visualization} = 1;
         }
-        if ($root eq 'data') {
-          if (basename($stripped_path) eq 'index.html') {
-            $self->{visualization} = 1;
-          }
-          push(@artifact_data, basename($stripped_path));
-
-
-        } elsif ($root eq 'provenance') {
-          if ($path[0] eq 'artifacts') {
-            $artifact_parents{$path[1]}++;
-          }
-
+        push(@artifact_data, basename($stripped_path));
+      } else {
+        # Cache metadata/provenance entries to avoid reopening the archive
+        my $content = '';
+        my $buffer;
+        while (1) {
+          my $read = $zip->read($buffer);
+          last if $read <= 0;
+          $content .= $buffer;
         }
+        $self->{_contents}->{$stripped_path} = $content;
 
+        if ($root eq 'provenance' and defined $path[0] and $path[0] eq 'artifacts') {
+          $artifact_parents{$path[1]}++;
+        }
+      }
     }
+    $status = $zip->nextStream();
   }
+
+  _crash $self, "Error reading ZIP file $self->{filename}: $UnzipError"
+    if $status < 0;
 
   $self->{data} = \@artifact_data;
 
@@ -144,12 +148,22 @@ sub _read_artifact {
   $self->{version} = 'Unknown';
   $self->{version} = 'archive';
 
-  my $root_version = _getArtifactText($self, $self->{id}.'/VERSION');
+  my $root_version = _getArtifactText($self, $self->{id}.'/VERSION') // '';
   $self->{version} = $1 if ($root_version=~/framework:\s*\"?(.+)\"?/);
   $self->{archive} = $1 if ($root_version=~/archive:\s*\"?(.+)\"?/);
   $self->{loaded} = 1;
   $self->{parents_number} = scalar( keys %{ $self->{parents} } ) - 1  ;
 
+}
+
+sub _is_zip {
+  my ($file) = @_;
+  open my $fh, '<:raw', $file or return 0;
+  my $magic;
+  my $read = read($fh, $magic, 4);
+  close $fh;
+  return 0 unless defined $read and $read == 4;
+  return ($magic eq "PK\x03\x04" or $magic eq "PK\x05\x06" or $magic eq "PK\x07\x08") ? 1 : 0;
 }
 
 
@@ -211,55 +225,6 @@ sub _getAncestry {
   return \@output;
 }
 
-sub _check_unzip {
-  my $unzip_path = shift;
-  my $cmd_list = [$unzip_path];
-  my $pattern = 'UnZip 6.00';
-  
-  # Return codes:
-  # 1 = pattern found in STDOUT
-  # 2 = pattern found in STDERR
-  # 3 = file exists but pattern not tested (Windows)
-  # 10 = binary present but version not tested (non-Linux/macOS)
-  # 0 = pattern not found
-
-  # uncoverable branch false
-  if ($^O eq 'linux' or $^O eq 'darwin') {
-    # Check if command produces output containing version string
-    my $output = _run($cmd_list);
-
-    if ($output->{status} != 0) {
-        _crash(undef, "Unable to test <$unzip_path>, execution returned $output->{status}.\n".
-        "Under Linux and macOS $unzip_path is expected to print its help when invoked.\n");
-    }
-
-    return 1 if $output->{stdout} =~ /$pattern/;  # Found in STDOUT
-    return 2 if $output->{stderr} =~ /$pattern/;  # Found in STDERR
-    return 0;  # Not found
-  } 
-  
-  # Non-Linux/macOS systems
-  if (-e $unzip_path) {
-    return 3;  # File exists, don't test further on Windows
-  }
-  
-  # Try generic detection for other systems
-  $pattern = 'unzip';
-  my $output = _run($cmd_list);
-  return 1 if $output->{stdout} =~ /$pattern/i;
-  return 2 if $output->{stderr} =~ /$pattern/i;
-
-  # Last resort: check if binary is in PATH
-  system('which', $unzip_path);
-  if ($?) {
-    _crash(undef, "Trying under non Linux/MacOS: <which $unzip_path> returned $?.\n".
-    "#Debug: $output->{stdout}\n#Debug: $output->{stderr}\n");
-  }
-  
-  # Binary is present, but version not tested
-  return 10;
-}
-
 sub _get_parent {
   my ($self, $key) = @_;
   my $parent;
@@ -290,34 +255,31 @@ sub _get_parent {
 
 sub _getArtifactText {
   my ($self, $file) = @_;
-  my @command_list = ($self->{unzip_path}, '-p', $self->{filename}, $file);
 
-  my $out = _run(\@command_list);
+  return $self->{_contents}->{$file} if exists $self->{_contents}->{$file};
+  return undef unless _is_zip($self->{filename});
 
+  my $zip = IO::Uncompress::Unzip->new($self->{filename});
+  return undef unless defined $zip;
 
-  return $out->{stdout};
-}
+  my $status = 1;
+  while ($status > 0) {
+    my $header = $zip->getHeaderInfo();
+    my $name = (ref($header) eq 'HASH') ? $header->{Name} : undef;
+    if (defined $name and $name eq $file) {
+      my $content = '';
+      my $buffer;
+      while (1) {
+        my $read = $zip->read($buffer);
+        last if $read <= 0;
+        $content .= $buffer;
+      }
+      return $content;
+    }
+    $status = $zip->nextStream();
+  }
 
-sub _run {
-  my ($command_list, $opt) = @_;
-
-  return 0 unless defined ${ $command_list }[0];
-
-  # Prepare output data
-  my $out = {};
-
-  my ($STDOUT, $STDERR, $OK) = capture {
-    system(@{ $command_list });
-  };
-
-  $out->{cmd} = join(' ', @{ $command_list });
-  $out->{status} = $OK;
-  $out->{stdout} = $STDOUT;
-  $out->{stderr} = $STDERR;
-  my @output = split /\n/, $STDOUT;
-  $out->{lines} = \@output;
-
-  return $out;
+  return undef;
 }
 
 
@@ -349,24 +311,37 @@ sub extract_file {
     
     # Debug output
     _verbose($self, "Extracting $internal_path to $target_path");
-    
-    # Run unzip command to extract the file
-    my @command = ($self->{unzip_path}, '-p', $self->{filename}, $internal_path);
-    my $result = _run(\@command);
-    
-    if ($result->{status} != 0) {
-        _crash($self, "Failed to extract file: $data_file\nCommand: $result->{cmd}\nError: $result->{stderr}");
+
+    my $zip = IO::Uncompress::Unzip->new($self->{filename});
+    _crash($self, "Failed to open artifact: $self->{filename}: $UnzipError")
+      unless defined $zip;
+
+    my $found = 0;
+    my $status = 1;
+    while ($status > 0) {
+      my $header = $zip->getHeaderInfo();
+      my $name = (ref($header) eq 'HASH') ? $header->{Name} : undef;
+      if (defined $name and $name eq $internal_path) {
+        $found = 1;
+        open my $fh, '>', $target_path;
+        binmode $fh;
+        my $buffer;
+        while (1) {
+          my $read = $zip->read($buffer);
+          last if $read <= 0;
+          print $fh $buffer;
+        }
+        close $fh;
+        last;
+      }
+      $status = $zip->nextStream();
     }
-    
-    # Write extracted content to the target file
-    open my $fh, '>', $target_path;
-    binmode $fh;
-    print $fh $result->{stdout};
-    close $fh;
-    
+
+    _crash($self, "Failed to extract file: $data_file (not found in artifact)") unless $found;
+
     # Debug output if successful
     _debug($self, "Successfully extracted $data_file to $target_path") if $self->{debug};
-    
+
     return 1;  # Return success
 }
 
@@ -480,7 +455,7 @@ Qiime2::Artifact - A parser for Qiime2 artifact files
 
 =head1 VERSION
 
-version 0.15.0
+version 0.16.0
 
 =head1 Wiki
 
@@ -510,10 +485,6 @@ Load artifact from file. Parameters are:
 =item I<filename> (path, required)
 
 Path to the artifact file to be imported (typical extensions are qza and qzv, but they are not enforced)
-
-=item I<unzip> (path)
-
-To specify the absolute path to C<unzip> binary. By default system unzip will be used.
 
 =item I<verbose> (bool)
 

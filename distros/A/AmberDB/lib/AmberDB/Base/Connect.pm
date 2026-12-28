@@ -6,7 +6,7 @@ use Carp qw(croak cluck);
 use Digest::SHA qw(sha256_hex hmac_sha256);
 use AmberDB::Base::OS;
 
-our $VERSION      = '5.26.7';
+our $VERSION      = '5.26.8';
 my $CREATED       = '2026-12-05';
 our $PBKDF2_ITERS = 100_000;
 my $_rtlgenrand;

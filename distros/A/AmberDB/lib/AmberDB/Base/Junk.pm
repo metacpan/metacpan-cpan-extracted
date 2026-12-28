@@ -4,7 +4,7 @@ use 5.016;
 use warnings;
 use Carp qw(croak cluck);
 
-our $VERSION = '5.26.7';
+our $VERSION = '5.26.8';
 my $CREATED  = '2026-08-28';
 
 # $rdbm_recs = $adb->prefetch_junk_rdbm($table_info, \@records);
@@ -244,6 +244,8 @@ sub junk_transition {
     return 1;
 }
 
+=encoding utf-8
+
 =head1 NAME
 
 AmberDB::Index::Junk - Schema-driven Tiered (Hot/Cold) Indexing and Lifecycle Management for AmberDB
@@ -406,11 +408,11 @@ Calculates state changes between Active and Junk tiers during update operations,
 
 =head1 AUTHOR
 
-Maruf Cetin <marufcetin@gmail.com>
+Maruf Çetin <marufcetin@gmail.com>
 
 =head1 LICENSE AND COPYRIGHT
 
-Copyright (C) 2012-2026 Maruf Cetin.
+Copyright (C) 2012-2026 Maruf Çetin.
 
 This library is free software; you can redistribute it and/or modify it under the terms of the Artistic License 2.0.
 

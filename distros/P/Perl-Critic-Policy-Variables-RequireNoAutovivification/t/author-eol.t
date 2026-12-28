@@ -15,15 +15,18 @@ use Test::More 0.88;
 use Test::EOL;
 
 my @files = (
+    'lib/Perl/Critic/Autovivification.pm',
+    'lib/Perl/Critic/Policy/Variables/ProhibitSliceDeleteUnderNoAutovivification.pm',
     'lib/Perl/Critic/Policy/Variables/RequireNoAutovivification.pm',
     't/00-compile.t',
+    't/Perl-Critic-Policy-Variables-ProhibitSliceDeleteUnderNoAutovivification.t',
     't/author-critic.t',
     't/author-distmeta.t',
     't/author-eol.t',
     't/author-minimum-version.t',
     't/author-mojibake.t',
     't/author-no-tabs.t',
-    't/author-pod-coverage.t',
+    't/author-pod-coverage-more.t',
     't/author-pod-linkcheck.t',
     't/author-pod-syntax.t',
     't/author-synopsis.t',

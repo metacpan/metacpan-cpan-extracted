@@ -5,7 +5,7 @@ use warnings;
 
 use Carp ();
 
-our $VERSION = '4.2.3';
+our $VERSION = '4.3.0';
 
 our @FLAGS = qw(
     is_vpn is_hosting is_relay is_tor is_cdn is_bot is_resproxy is_dcproxy is_mobproxy
@@ -33,9 +33,8 @@ our @LOCATION = qw(
 our @ASN = qw(asn name domain type prefix country rpki_status);
 our @COMPANY = qw(name domain type country);
 our @ABUSE = qw(email name phone address country network validated unvalidated_since);
-# On every answer to a key, and so never on a bogon's: false on every answer the
-# API serves now. A true one raises quota_exceeded, so it is read from the
-# error's result.
+# The API no longer sends it, and it stays for the code that reads it. A true one
+# raises quota_exceeded, so it is read from the error's result.
 our @MARKERS = qw(cap_reached);
 # What the user agent sent with the lookup names, and whether the address bears
 # it out: on an answer from a plan that answers it, to a lookup that sent one, and on no
@@ -195,6 +194,11 @@ C<1>, C<0>, or C<undef> when your plan omits it.
 
 The detail objects, as plain hash references, or C<undef> when your plan omits
 them. C<vpn> carries C<provider>, C<provider_name>, C<last_seen> and C<confidence>.
+C<resproxy> and C<mobproxy> say in C<match> how the address matched: C<address>,
+this address itself, or, for IPv6 alone, C<block>, another address in the same
+home's or phone's /64 in the last 7 days, whose days the rest of the detail then
+describes. A value the API adds later is handed back as served. C<dcproxy> never
+carries it, so there it is C<undef>.
 C<ispproxy> carries C<provider> (an empty string where unattributed, and the likely
 one below C<high> confidence), C<provider_name>, C<first_seen>, C<last_seen> and
 C<confidence>: how sure we are that the address is an ISP proxy, C<high> where we're
@@ -273,11 +277,12 @@ confirm, and C<not_bot> for a browser, an app or a script.
 
 =head2 cap_reached
 
-On every answer to a key, and on no other: C<0> on every answer the API serves
-now. An answer with C<cap_reached> C<1> would leave out C<is_vpn> and the AS's
+Deprecated: the API no longer sends it, so it reads C<undef> and
+C<has('cap_reached')> is C<0>. It stays until the next major version, for the
+code that reads it. An answer with C<cap_reached> C<1> would leave out C<is_vpn> and the AS's
 C<type>; it is never returned: the call raises C<quota_exceeded> with it as the
 error's C<result> (L<VPNDetection::Error/result>), and a batch entry is that
-error. C<undef> on any other answer, a bogon's included.
+error.
 
 =head2 has($field)
 

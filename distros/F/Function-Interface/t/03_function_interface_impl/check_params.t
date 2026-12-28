@@ -1,6 +1,7 @@
 use Test2::V0;
 
 use Function::Parameters;
+use Function::Return;
 use Types::Standard -types;
 
 use Function::Interface::Impl;
@@ -34,6 +35,21 @@ subtest 'basic' => sub {
 
     method foo7() { }
     test(foo7 => ['method', 'foo7', [ ] ]);
+};
+
+subtest 'with return types' => sub {
+    fun baz(Str $msg, Int $i=) :Return(Str) { }
+    my @params = ([Str, '$msg', positional, required], [Int, '$i', positional, optional]);
+    test(baz => ['fun', 'baz', [ @params ] ]);
+    ok not Function::Interface::Impl::check_params(info(\&baz), iinfo('fun', 'baz', [ $params[0] ]));
+    ok not Function::Interface::Impl::check_params(info(\&baz), iinfo('method', 'baz', [ @params ]));
+
+    fun baz1(Int :$n, Str :$s=) :Return(Str, Int) { }
+    test(baz1 => ['fun', 'baz1', [ [Int, '$n', named, required], [Str, '$s', named, optional] ] ]);
+
+    method baz2(Str $msg) :Return() { }
+    test(baz2 => ['method', 'baz2', [ [Str, '$msg', positional, required] ] ]);
+    ok not Function::Interface::Impl::check_params(info(\&baz2), iinfo('fun', 'baz2', [ [Str, '$msg', positional, required] ]));
 };
 
 subtest 'ng' => sub {
@@ -72,7 +88,7 @@ sub test {
 
 sub info {
     my $code = shift;
-    Function::Parameters::info $code;
+    Function::Interface::Impl::info_params($code);
 }
 
 sub iinfo {

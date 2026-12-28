@@ -6,14 +6,14 @@ use utf8;
 use Encode qw(decode encode);
 use Carp qw(croak cluck);
 
-our $VERSION = '5.26.7';
+our $VERSION = '5.26.8';
 my $CREATED  = '2017-07-22';
 
 my %LOCALE_CACHE;
 my %WARNED_LOCALES;
 
 # -------------------------------------------------------
-# AmberDB::Locale — Locale-aware string operations
+# AmberDB::Locale - Locale-aware string operations
 #
 # Formerly a Turkish-only module; now a generic locale
 # engine that loads per-language data from AmberDB::Locale::Lang::*
@@ -38,10 +38,10 @@ sub new {
     my $lang;
 
     # Handle calling conventions:
-    #   1. new(language => "gb")     — named-param API
-    #   2. new({ language => "gb" }) — unblessed hash ref API
-    #   3. new("gb")                 — positional string API
-    #   4. new()                     — no args; use default ("gb")
+    #   1. new(language => "gb")     - named-param API
+    #   2. new({ language => "gb" }) - unblessed hash ref API
+    #   3. new("gb")                 - positional string API
+    #   4. new()                     - no args; use default ("gb")
     if ( @_ ) {
         if ( @_ == 1 && !ref( $_[0] ) ) {
             $lang = $_[0];
@@ -154,20 +154,20 @@ sub _load_locale {
 
 # -------------------------------------------------------
 # Pre-compile regex patterns from locale data
-# Called once at construction time — not on each method call.
+# Called once at construction time - not on each method call.
 # -------------------------------------------------------
 sub _compile_patterns {
     my ($self) = @_;
     my $loc = $self->{_locale};
 
-    # uc_map regex — sort keys by length descending to match longer patterns first
+    # uc_map regex - sort keys by length descending to match longer patterns first
     if ( my %uc = %{ $loc->{uc_map} || {} } ) {
         my @keys = sort { length($b) <=> length($a) } keys %uc;
         my $chars = join '|', map { quotemeta $_ } @keys;
         $self->{_uc_re} = qr/($chars)/;
     }
 
-    # lc_map regex — sort keys by length descending
+    # lc_map regex - sort keys by length descending
     if ( my %lc = %{ $loc->{lc_map} || {} } ) {
         my @keys = sort { length($b) <=> length($a) } keys %lc;
         my $chars = join '|', map { quotemeta $_ } @keys;
@@ -252,7 +252,7 @@ sub _compile_patterns {
 }
 
 # =======================================================
-# PUBLIC API — UTF-8 Encoding / Decoding & String Operations
+# PUBLIC API - UTF-8 Encoding / Decoding & String Operations
 # =======================================================
 
 # -------------------------------------------------------
@@ -435,7 +435,7 @@ sub ieq {
 }
 
 # -------------------------------------------------------
-# Locale-aware ucfirst — capitalize first letter of each word.
+# Locale-aware ucfirst - capitalize first letter of each word.
 # my $str = $lang->ucfirst($string);
 # -------------------------------------------------------
 sub ucfirst {
@@ -655,7 +655,7 @@ sub num2text {
 
     # Check for negative sign
     my $is_negative = 0;
-    if ( $num =~ s/^\s*[-–—]\s*// ) {
+    if ( $num =~ s/^\s*[-–-]\s*// ) {
         $is_negative = 1;
     }
 
@@ -1736,11 +1736,11 @@ Returns an array reference containing the 7 localized day names starting from Su
 
 =head1 AUTHOR
 
-Maruf Cetin <marufcetin@gmail.com>
+Maruf Çetin <marufcetin@gmail.com>
 
 =head1 LICENSE AND COPYRIGHT
 
-Copyright (C) 2017-2026 Maruf Cetin.
+Copyright (C) 2017-2026 Maruf Çetin.
 
 This library is free software; you can redistribute it and/or modify it under the terms of the Artistic License 2.0.
 

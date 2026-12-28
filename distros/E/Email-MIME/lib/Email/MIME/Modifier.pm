@@ -1,6 +1,6 @@
 use strict;
 use warnings;
-package Email::MIME::Modifier 1.955;
+package Email::MIME::Modifier 1.956;
 # ABSTRACT: obsolete do-nothing library
 
 1;
@@ -17,7 +17,7 @@ Email::MIME::Modifier - obsolete do-nothing library
 
 =head1 VERSION
 
-version 1.955
+version 1.956
 
 =head1 PERL VERSION
 

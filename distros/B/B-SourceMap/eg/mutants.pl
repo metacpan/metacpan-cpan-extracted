@@ -6,16 +6,16 @@ use FindBin;
 use lib "$FindBin::Bin/lib";
 use B::SourceMap;
 
-my %other = ('&&' => '||', '||' => '&&', '>=' => '>', '*' => '/');
+my %other = ('if' => 'unless', '&&' => '||', '>=' => '>');
 
 my $operators = B::SourceMap->record('Price.pm', sub { require Price });
 
 open my $in, '<', $INC{'Price.pm'} or die $!;
 my @source = <$in>;
 
-for my $operator (grep { !$_->{unknown} && $other{ $_->{text} } } @$operators) {
-    my ($line, $column, $text) = $operator->@{qw(line column text)};
-    my $changed = $source[$line - 1];
+for my $operator (@$operators) {
+    my ($line, $column, $text) = $operator->@{ qw(line column text) };
+    my $changed = $source[ $line - 1 ];
     substr($changed, $column, length $text) = $other{$text};
-    print "$line:$column", $changed;
+    print $changed =~ s{^ +}{}r;
 }

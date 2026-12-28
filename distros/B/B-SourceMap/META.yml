@@ -26,14 +26,16 @@ no_index:
 provides:
   B::SourceMap:
     file: lib/B/SourceMap.pm
-    version: v0.0.1
+    version: v0.0.4
 requires:
   perl: v5.38.0
 resources:
   bugtracker: https://github.com/kfly8/B-SourceMap/issues
   homepage: https://github.com/kfly8/B-SourceMap
   repository: https://github.com/kfly8/B-SourceMap.git
-version: v0.0.1
+version: v0.0.4
 x_authority: cpan:KFLY
+x_contributors:
+  - 'github-actions[bot] <41898282+github-actions[bot]@users.noreply.github.com>'
 x_serialization_backend: 'CPAN::Meta::YAML version 0.020'
 x_static_install: 0

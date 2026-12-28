@@ -93,6 +93,20 @@ subtest outcome => sub {
     is $d->{error_instance}, 'Property timeout: exceeded limit of 30 milliseconds', 'timeout';
 };
 
+subtest 'failure given back by the scheduler' => sub {
+    my $scheduler = fc->scheduler_for([1]);
+    my $condvar   = AnyEvent->condvar;
+    my $error;
+
+    $condvar->croak('out of stock');
+
+    $scheduler->schedule($condvar)
+            ->cb(sub ($condvar) { $error = eval { $condvar->recv; 'none' } // $@ });
+
+    $scheduler->wait_idle->recv;
+    like $error, qr/^out of stock/, 'same reason';
+};
+
 subtest 'callback set by the code under test' => sub {
     my $scheduler = fc->scheduler_for([1]);
     my $condvar   = later('value');

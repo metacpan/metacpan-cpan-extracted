@@ -16,7 +16,7 @@ use parent qw(
     AmberDB::Tools::Update
 );
 
-our $VERSION = '5.26.7';
+our $VERSION = '5.26.8';
 my $CREATED  = '2018-10-08';
 
 # Constructor
@@ -55,6 +55,8 @@ sub new {
 1;
 
 __END__
+
+=encoding utf-8
 
 =head1 NAME
 
@@ -239,11 +241,11 @@ Options: C<check>, C<cpanm>.
 
 =head1 AUTHOR
 
-Maruf Cetin <marufcetin@gmail.com>
+Maruf Çetin <marufcetin@gmail.com>
 
 =head1 LICENSE AND COPYRIGHT
 
-Copyright (C) 2018-2026 Maruf Cetin.
+Copyright (C) 2018-2026 Maruf Çetin.
 
 This library is free software; you can redistribute it and/or modify it under the terms of the Artistic License 2.0.
 

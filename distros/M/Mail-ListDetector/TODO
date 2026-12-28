@@ -15,3 +15,36 @@ Definately
 Fill in all the blanks in the docs.
 
 More fully document the API for writing your own plugin.
+
+Detector correctness
+
+- Parse List-Post alternatives individually. Test multiple URLs, NO,
+  empty mailboxes and invalid URIs. Strip mailto queries on Mailman's
+  Sender and X-BeenThere paths as well.
+- Extract the mailbox from a Mailman Sender with a display name before
+  matching owner, admin or bounce addresses.
+- Compare Smartlist X-Loop addresses literally, including plus signs.
+- Handle missing LISTSERV Sender headers without warnings or returning
+  a list with no usable identity.
+- Reject malformed List-ID values, including whitespace inside the ID.
+- Test mixed headers (e.g. LISTSERV with List-ID), decide when specific
+  detectors should win over RFC fallbacks and document the actual order.
+
+API and tests
+
+- Document when listname and posting_address can be undefined and make
+  examples/sample.pl handle those cases.
+- Add small synthetic header tests alongside the historical messages.
+  Exercise another Email::Abstract adapter as well as Mail::Internet.
+- Validate plugin package names and replace string eval with a module
+  loader and ordinary method calls.
+- Check compatibility before removing unused AutoLoader and Exporter code.
+
+Packaging and releases
+
+- Choose and declare a minimum Perl version. Test it and a current Perl
+  in CI and check the declared minimum dependency versions.
+- Add the GitHub Issues URL to the distribution metadata.
+- Before release, date the Changes entry, check the version and generated
+  README, run author and release tests, and inspect and test the tarball
+  from a clean checkout.

@@ -1,5 +1,10 @@
 Revision history for Perl extension Function-Interface
 
+v0.61.0 2026-12-28T06:00:46Z
+    - [BUGFIX] Work with Function::Return 0.08 or later, which has no Function::Return::info.
+      Function::Interface::Impl::info_params and info_return give objects of Sub::Meta.
+    - Require Perl 5.24, use versions like v1.2.3, and release via GitHub Actions.
+
 0.06 2019-06-19T15:28:30Z
     - use B::Hooks::EndOfScope instead of CHECK phase #11
 

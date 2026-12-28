@@ -1,5 +1,16 @@
 Revision history for Perl-Critic-Policy-ProhibitMisplacedMethods
 
+{{$NEXT}}
+    - A string that starts with a digit, such as 1Foo, in use parent, use base,
+      extends or @ISA is no longer taken as a parent class.
+
+0.003 2026-12-28 TEODESIAN
+    - Use Perl::Critic::Distribution helper to not redo sub lookups
+
+0.002 2026-12-28 TEODESIAN
+    - Require Perl::Critic::Distribution 0.004, which places blib/lib and blib/script in the distribution, so a build judges its copies as it judges lib/ and bin/
+    - Do not walk again a document that the refresh of Perl::Critic::Distribution read
+
 0.001 2026-10-22 TEODESIAN
     - Initial release.  Reports a sub that only one subclass uses, and a sub
       that two subclasses define where the class above them defines none.

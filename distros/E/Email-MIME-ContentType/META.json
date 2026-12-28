@@ -66,7 +66,7 @@
          "web" : "https://github.com/rjbs/Email-MIME-ContentType"
       }
    },
-   "version" : "1.029",
+   "version" : "1.030",
    "x_Dist_Zilla" : {
       "perl" : {
          "version" : "5.040001"
@@ -478,7 +478,7 @@
                   "branch" : null,
                   "changelog" : "Changes",
                   "signed" : 0,
-                  "tag" : "1.029",
+                  "tag" : "1.030",
                   "tag_format" : "%v",
                   "tag_message" : "v%V"
                },
@@ -585,6 +585,7 @@
       }
    },
    "x_contributors" : [
+      "Hank Leininger <hlein@korelogic.com>",
       "Matthew Green <mrg@eterna.com.au>",
       "Pali <pali@cpan.org>",
       "Ricardo Signes <rjbs@semiotic.systems>",

@@ -1,5 +1,10 @@
 Revision history for Perl-Critic-Policy-ProhibitUnusedDefinitions
 
+0.008 2026-12-28 TEODESIAN
+    - Require Perl::Critic::Distribution 0.004, which places blib/lib and blib/script in the distribution, so a build judges its copies as it judges lib/ and bin/
+    - Do not walk again a document that an editor gave to use_document, and resolve again only the files that a new definition can change
+    - Do not walk again a document that an editor gave to use_document, and resolve again only the files that a change can affect.  Requires Perl::Critic::Distribution 0.010
+
 0.007 2026-10-24 TEODESIAN
     - Count a method call from a sub of the same name as a use, unless its
       invocant is the sub's own first argument.  Delegation to another

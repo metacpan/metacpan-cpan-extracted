@@ -1,5 +1,10 @@
 Revision history for Perl extension Amon2-Plugin-Web-CpanelJSON
 
+v0.11.0 2026-12-28T06:00:51Z
+
+    - Set allow_nonref to false by default, as Cpanel::JSON::XS did before 4.42: missing data is an error, and not "null".
+    - Require Perl 5.24, use versions like v1.2.3, and release via GitHub Actions.
+
 0.01 2022-06-03T13:25:32Z
 
     - original version

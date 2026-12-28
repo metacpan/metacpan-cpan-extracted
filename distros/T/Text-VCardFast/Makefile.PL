@@ -6,9 +6,10 @@ WriteMakefile(
     NAME              => 'Text::VCardFast',
     VERSION_FROM      => 'lib/Text/VCardFast.pm', # finds $VERSION
     LICENSE           => 'Perl_5',
-    PREREQ_PM         => {
-      'JSON::XS' => '0',        # needed for testing
-    }, # e.g., Module::Name => 1.1
+    # (ExtUtils::MakeMaker before 6.64 has no TEST_REQUIRES)
+    ($ExtUtils::MakeMaker::VERSION >= 6.64 ? 'TEST_REQUIRES' : 'PREREQ_PM') => {
+      'JSON::XS' => '0',
+    },
     ($] >= 5.005 ?     ## Add these new keywords supported since 5.005
       (ABSTRACT_FROM  => 'lib/Text/VCardFast.pm', # retrieve abstract from module
        AUTHOR         => 'Bron Gondwana <brong@fastmailteam.com>') : ()),

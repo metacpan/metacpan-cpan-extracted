@@ -4,11 +4,11 @@ use 5.016;
 use warnings;
 use utf8;
 
-our $VERSION = '5.26.7';
+our $VERSION = '5.26.8';
 my $CREATED  = '2026-07-22';
 
 # -------------------------------------------------------
-# Pure data module — no logic, no methods other than data().
+# Pure data module - no logic, no methods other than data().
 # Returns a hash-ref consumed by AmberDB::Locale.
 #
 # Global Base (gb) is the default/fallback locale.
@@ -58,12 +58,12 @@ sub data {
         # ---------------------------------------------------------
         # Alphabet character class for normalize().
         # Used inside a character class: [a-zA-Z$alphabet_chars]
-        # Leave empty for English — only a-zA-Z is kept.
+        # Leave empty for English - only a-zA-Z is kept.
         # ---------------------------------------------------------
         alphabet_chars => '',
 
         # ---------------------------------------------------------
-        # Accent normalization map — used by normalize().
+        # Accent normalization map - used by normalize().
         # Maps accented/exotic chars to their locale equivalent.
         # For English: map accented chars back to plain ASCII base.
         # ---------------------------------------------------------
@@ -83,17 +83,17 @@ sub data {
         },
 
         # ---------------------------------------------------------
-        # ASCII transliteration pre-map — used BEFORE NFD in to_ascii().
+        # ASCII transliteration pre-map - used BEFORE NFD in to_ascii().
         #
         # For English, NFD + \p{M} strip handles ALL accented chars
         # automatically (à→a, é→e, ü→u, ç→c, etc.).
         #
         # Only exceptions that NFD cannot decompose:
-        #   ß (U+00DF) — no NFD decomposition → ss
-        #   æ (U+00E6) — no NFD decomposition → ae  (ligature)
-        #   Æ (U+00C6) — no NFD decomposition → AE
-        #   œ (U+0153) — no NFD decomposition → oe  (ligature)
-        #   Œ (U+0152) — no NFD decomposition → OE
+        #   ß (U+00DF) - no NFD decomposition → ss
+        #   æ (U+00E6) - no NFD decomposition → ae  (ligature)
+        #   Æ (U+00C6) - no NFD decomposition → AE
+        #   œ (U+0153) - no NFD decomposition → oe  (ligature)
+        #   Œ (U+0152) - no NFD decomposition → OE
         # ---------------------------------------------------------
         ascii_map => {
             "\x{DF}"  => 'ss',   # ß → ss
@@ -171,6 +171,8 @@ __END__
 
 =encoding utf8
 
+=encoding utf-8
+
 =head1 NAME
 
 AmberDB::Locale::Lang::en - English Language Definition and Locale Data for AmberDB
@@ -186,11 +188,11 @@ Provides English (en) casing, character maps, number/currency formats, date temp
 
 =head1 AUTHOR
 
-Maruf Cetin <marufcetin@gmail.com>
+Maruf Çetin <marufcetin@gmail.com>
 
 =head1 LICENSE AND COPYRIGHT
 
-Copyright (C) 2026 Maruf Cetin.
+Copyright (C) 2026 Maruf Çetin.
 
 This library is free software; you can redistribute it and/or modify it under the terms of the Artistic License 2.0.
 

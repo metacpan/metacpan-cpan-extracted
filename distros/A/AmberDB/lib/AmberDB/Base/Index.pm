@@ -4,7 +4,7 @@ use 5.016;
 use warnings;
 use Carp qw(croak cluck);
 
-our $VERSION = '5.26.7';
+our $VERSION = '5.26.8';
 my $CREATED  = '2021-05-24';
 
 # =====================================================================
@@ -198,25 +198,83 @@ sub rdbm_target {
     return ( $t, $b );
 }
 
-# my @record = $self->repeat_fields($table_info, @record);
+# my @record = $self->repeat_fields($table_info, $tableid, @record);
 # ------------------------------------------------
 sub repeat_fields {
 
-    my ( $self, $table_info, @record ) = @_;
+    my ( $self, $table_info, $tableid, @record ) = @_;
 
     ref($table_info) eq 'HASH' or return @record;
 
-    my $rep_ids   = $table_info->{repeat_ids};
-    my $rep_start = $table_info->{repeat_start};
+    my $rep_start  = $table_info->{repeat_start};
+    my $rep_ids    = $table_info->{repeat_ids};
+    my $rep_field  = $table_info->{repeat_field};
+    my $rep_search = $table_info->{repeat_search};
 
-    return @record unless $rep_ids && $rep_start;
+    my $has_rep_field  = ( ref($rep_field) eq 'ARRAY' && @$rep_field ) ? 1 : 0;
+    my $has_rep_search = ( ref($rep_search) eq 'ARRAY' && @$rep_search ) ? 1 : 0;
 
-    if ( $rep_start <= $#record ) {
-        my @repeat = @record[ $rep_start .. $#record ];
-        $record[$rep_ids] = join ",", grep { defined $_ && length($_) } map { ref($_) eq 'ARRAY' ? $_->[0] : $_ } @repeat;
+    return @record unless $rep_start && ( $rep_ids || $has_rep_field || $has_rep_search );
+
+    my @repeat = ( $rep_start <= $#record ) ? @record[ $rep_start .. $#record ] : ();
+
+    if ($rep_ids) {
+        if (@repeat) {
+            $record[$rep_ids] = join ",", grep { defined $_ && length($_) } map { ref($_) eq 'ARRAY' ? $_->[0] : $_ } @repeat;
+        }
+        else {
+            $record[$rep_ids] = "" if $rep_ids < @record;
+        }
     }
-    else {
-        $record[$rep_ids] = "" if $rep_ids < @record;
+
+    if ($has_rep_field) {
+        my @pairs = ( ref( $rep_field->[0] ) eq 'ARRAY' ) ? @$rep_field : ($rep_field);
+        foreach my $pair (@pairs) {
+            next unless ref($pair) eq 'ARRAY' && @$pair >= 2;
+            my ( $t_blk, $sub_idx ) = @$pair;
+            next unless defined $t_blk && $t_blk =~ /^\d+$/ && $t_blk > 0;
+            next unless defined $sub_idx && $sub_idx =~ /^\d+$/;
+
+            if (@repeat) {
+                my %uniq;
+                for my $item (@repeat) {
+                    next unless ref($item) eq 'ARRAY';
+                    my $val = $item->[$sub_idx];
+                    next unless defined $val && length($val);
+                    $uniq{$val} = 1;
+                }
+                $record[$t_blk] = %uniq ? join( ",", sort keys %uniq ) : "";
+            }
+            else {
+                $record[$t_blk] = "" if $t_blk < @record;
+            }
+        }
+    }
+
+    if ($has_rep_search) {
+        my @pairs = ( ref( $rep_search->[0] ) eq 'ARRAY' ) ? @$rep_search : ($rep_search);
+        foreach my $pair (@pairs) {
+            next unless ref($pair) eq 'ARRAY' && @$pair >= 2;
+            my ( $s_blk, $sub_idx ) = @$pair;
+            next unless defined $s_blk && $s_blk =~ /^\d+$/ && $s_blk > 0;
+            next unless defined $sub_idx && $sub_idx =~ /^\d+$/;
+
+            if (@repeat) {
+                my $joined = join " ",
+                  grep { defined $_ && length($_) }
+                  map  { ref($_) eq 'ARRAY' ? $_->[$sub_idx] : undef } @repeat;
+                if ( length($joined) ) {
+                    my %words = $self->get_words( $joined, "write", $tableid );
+                    $record[$s_blk] = %words ? join( " ", sort keys %words ) : "";
+                }
+                else {
+                    $record[$s_blk] = "";
+                }
+            }
+            else {
+                $record[$s_blk] = "" if $s_blk < @record;
+            }
+        }
     }
 
     return @record;
@@ -1298,7 +1356,8 @@ sub set_slug {
             if ( $self->table_read($slg_path) ) {
                 my $val = $self->recs_get( $slg_path, "0:$rid" )->{"0:$rid"};
                 $rw_link = $val if defined $val;
-                $self->table_close($slg_path);
+                # Keep read handle open for the request lifecycle; close_all() closes at request end.
+                # $self->table_close($slg_path);
             }
         }
     }
@@ -1324,7 +1383,7 @@ sub get_slug {
     my $table_info = $self->table_info($table);
     return {} unless $table_info && $table_info->{slug_block};
 
-    my $use_ramdisk = $table_info ? ( $table_info->{use_ramdisk} // $table_info->{use_cache} // 0 ) : 0;
+    my $use_ramdisk = $table_info ? ( $table_info->{use_ramdisk} // 0 ) : 0;
     if ($use_ramdisk) {
         $self->ramdisk_ensure($table);
     }
@@ -1344,7 +1403,8 @@ sub get_slug {
         for my $rid (@rids) {
             $links->{$rid} = $vals->{"$type:$rid"};
         }
-        $self->table_close($unified_slg);
+        # Keep read handle open for the request lifecycle; close_all() closes at request end.
+        # $self->table_close($unified_slg);
     }
 
     return $links;
@@ -2323,7 +2383,7 @@ sub range_slice {
     }
     return undef unless $is_match;
 
-    my $use_ramdisk = $table_info ? ( $table_info->{use_ramdisk} // $table_info->{use_cache} // 0 ) : 0;
+    my $use_ramdisk = $table_info ? ( $table_info->{use_ramdisk} // 0 ) : 0;
     if ($use_ramdisk) {
         $self->ramdisk_ensure($tableid);
     }
@@ -2440,7 +2500,7 @@ sub filter_ids_by_range {
 
     my $table_path  = $self->table_path($tableid);
     my $table_info  = $self->table_info($tableid);
-    my $use_ramdisk = $table_info ? ( $table_info->{use_ramdisk} // $table_info->{use_cache} // 0 ) : 0;
+    my $use_ramdisk = $table_info ? ( $table_info->{use_ramdisk} // 0 ) : 0;
     if ($use_ramdisk) {
         $self->ramdisk_ensure($tableid);
     }
@@ -2585,6 +2645,8 @@ sub filter_ids_by_range {
 
 __END__
 
+=encoding utf-8
+
 =head1 NAME
 
 AmberDB::Index - Inverted search, exact field match, binary sort, and URL slug rewrite indexing engine
@@ -2659,9 +2721,12 @@ Returns C<($target_table, $target_blk)> if the specified schema block is configu
 
   my ($target_table, $target_blk) = $adb->rdbm_target($schema, 2);
 
-=head2 repeat_fields($table_info, @record)
+=head2 repeat_fields($table_info, $tableid, @record)
 
-Consolidates dynamic repeat columns (defined in C<$table_info-E<gt>{repeat_ids}> and C<repeat_start>) into a single comma-separated value.
+Synchronizes summary blocks from dynamic repeat columns starting at C<$table_info-E<gt>{repeat_start}>:
+C<repeat_ids> joins each row's primary ID (C<$_-E<gt>[0]>) with commas;
+C<repeat_field> (C<[ [target_blk, sub_idx], ... ]>) writes unique sorted comma-separated values for each mapped sub-field;
+C<repeat_search> (C<[target_blk, sub_idx]> or C<[ [target_blk, sub_idx], ... ]>) writes sanitized sorted search words produced by C<get_words($joined, "write", $tableid)>.
 
 =head2 Low-Level Index Maintenance Methods
 
@@ -2681,11 +2746,11 @@ These methods are called automatically by AmberDB during CRUD operations (C<inse
 
 =head1 AUTHOR
 
-Maruf Cetin <marufcetin@gmail.com>
+Maruf Çetin <marufcetin@gmail.com>
 
 =head1 LICENSE AND COPYRIGHT
 
-Copyright (C) 2006-2026 Maruf Cetin.
+Copyright (C) 2006-2026 Maruf Çetin.
 
 This library is free software; you can redistribute it and/or modify it under the terms of the Artistic License 2.0.
 

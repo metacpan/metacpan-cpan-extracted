@@ -1,0 +1,140 @@
+---
+# Matches exim auth failures, rejects, and SMTP protocol abuse where exim logs
+# to syslog (log_file_path = syslog) or the journal. The regexps are raw/exim's,
+# which reads exim's own mainlog, behind a daemon gate... keep the two in step.
+# The one difference is that the account closing out an auth failure may be cut
+# short, for the pieces below, and the address is well ahead of it.
+#
+# Exim stamps a line it sends to syslog as it does its own file, unless told
+# not to with syslog_timestamp, and adds a [pid] with log_selector +pid, so
+# both are optional behind the header syslog gave it.
+#
+# An entry with a newline in it or over 870 characters is sent in pieces, each
+# led by a "[1/3] " or a "[1\18] ". Only the first has the verdict and the
+# address, so only a 1 is taken... the later ones are the message's own headers
+# and the client's to write.
+#
+# Exim writes many a line to both its main and its reject log, and with
+# syslog_duplication left on, as it is by default, both copies reach syslog
+# and each is counted. Set syslog_duplication = false in the exim config, or
+# take max_score to be half of what it says for those.
+rev: 1
+msg: "[EXIM] auth failure / SMTP abuse"
+severity: high
+classtype: brute-force
+src_ip_var: SRC
+rule_gates:
+  - daemons:
+      - exim
+      - exim4
+  - message_regexp:
+      - '^(?:\[1[\/\\]\d+\] )?(?:\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}(?:\.\d+)?(?: [+-]\d{4})? )?(?:\[\d+\] )?\w+ authenticator failed for (?:[^\[\( ]* )?(?:\(\S*\) )?\[%%%%SRC%%%%\](?::\d+)?(?: I=\[\S+\](?::\d+)?)?(?: Ci=\d+)?(?: X=\S+)?(?: CV=\S+)?(?: SNI=\S+)?: 535 Incorrect authentication data(?: \(set_id=.*|: \d+ Time\(s\)\s*|\s*)$'
+      - '^(?:\[1[\/\\]\d+\] )?(?:\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}(?:\.\d+)?(?: [+-]\d{4})? )?(?:\[\d+\] )?(?:H=(?:[\w.-]+ )?(?:\(\S+\) )?)?\[%%%%SRC%%%%\](?::\d+)?(?: I=\[\S+\](?::\d+)?)?(?: Ci=\d+)?(?: X=\S+)?(?: CV=\S+)?(?: SNI=\S+)?(?: U=\S+)?(?: P=e?smtp)?(?: F=(?:<>|[^@]+@\S+))? sender verify fail for <\S+>: (?:Unknown user|Unrouteable address|all relevant MX records point to non-existent hosts)\s*$'
+      - '^(?:\[1[\/\\]\d+\] )?(?:\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}(?:\.\d+)?(?: [+-]\d{4})? )?(?:\[\d+\] )?(?:H=(?:[\w.-]+ )?(?:\(\S+\) )?)?\[%%%%SRC%%%%\](?::\d+)?(?: I=\[\S+\](?::\d+)?)?(?: Ci=\d+)?(?: X=\S+)?(?: CV=\S+)?(?: SNI=\S+)?(?: U=\S+)?(?: P=e?smtp)?(?: F=(?:<>|[^@]+@\S+))? rejected RCPT [^@]+@\S+: (?:relay not permitted|Sender verify failed|Unknown user|Unrouteable address)\s*$'
+      - '^(?:\[1[\/\\]\d+\] )?(?:\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}(?:\.\d+)?(?: [+-]\d{4})? )?(?:\[\d+\] )?SMTP protocol synchronization error \([^)]*\): rejected (?:connection from|"\S+") (?:H=(?:[\w.-]+ )?(?:\(\S+\) )?)?\[%%%%SRC%%%%\](?::\d+)?(?: I=\[\S+\](?::\d+)?)?(?: Ci=\d+)?(?: X=\S+)?(?: CV=\S+)?(?: SNI=\S+)? (?:next )?input=".*"\s*$'
+      - '^(?:\[1[\/\\]\d+\] )?(?:\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}(?:\.\d+)?(?: [+-]\d{4})? )?(?:\[\d+\] )?SMTP call from (?:[^\[\( ]* )?(?:H=(?:[\w.-]+ )?(?:\(\S+\) )?)?\[%%%%SRC%%%%\](?::\d+)?(?: I=\[\S+\](?::\d+)?)?(?: Ci=\d+)?(?: X=\S+)?(?: CV=\S+)?(?: SNI=\S+)? dropped: too many (?:nonmail commands|syntax or protocol errors) \(last (?:command )?was "[^"]*"\)\s*$'
+  - ban_var:
+      - SRC
+  - mark:
+      name: brute_force
+      ttl: 21600
+tests:
+  positive:
+    - message: "Jan  4 17:03:46 mail01 exim[101]: 2013-01-04 17:03:46 login authenticator failed for rrcs-24-106-174-74.se.biz.rr.com ([192.168.2.33]) [24.106.174.74]: 535 Incorrect authentication data (set_id=brian)"
+      found: 1
+      data:
+        SRC: "24.106.174.74"
+    - message: "Jun 12 03:57:58 mail01 exim[102]: 2013-06-12 03:57:58 login authenticator failed for (ylmf-pc) [120.196.140.45]: 535 Incorrect authentication data: 1 Time(s)"
+      found: 1
+      data:
+        SRC: "120.196.140.45"
+    - message: "Jun 12 13:18:11 mail01 exim[103]: 2013-06-12 13:18:11 login authenticator failed for (USER-KVI9FGS9KP) [101.66.165.86]: 535 Incorrect authentication data"
+      found: 1
+      data:
+        SRC: "101.66.165.86"
+    - message: "Jun 10 10:10:59 mail01 exim[104]: 2013-06-10 10:10:59 H=ufficioestampa.it (srv.ufficioestampa.it) [193.169.56.211] sender verify fail for <user@example.com>: Unrouteable address"
+      found: 1
+      data:
+        SRC: "193.169.56.211"
+    - message: "Jun 10 18:33:32 mail01 exim[105]: 2013-06-10 18:33:32 [10099] H=(yakult.com.tw) [202.132.70.178]:3755 I=[1.2.3.4]:25 F=menacedsj04@listserv.eurasia.org rejected RCPT dir@ml3.ru: relay not permitted"
+      found: 1
+      data:
+        SRC: "202.132.70.178"
+    - message: 'Jun  2 06:54:20 mail01 exim[106]: 2013-06-02 06:54:20 [13314] SMTP protocol synchronization error (input sent without waiting for greeting): rejected connection from H=[211.148.195.192]:25936 I=[1.2.3.4]:25 input="GET / HTTP/1.1\r\n\r\n"'
+      found: 1
+      data:
+        SRC: "211.148.195.192"
+    - message: 'Jun  2 09:05:48 mail01 exim[107]: 2013-06-02 09:05:48 [18505] SMTP protocol synchronization error (next input sent too soon: pipelining was not advertised): rejected "RSET" H=ba77.mx83.fr [82.96.160.77]:58302 I=[1.2.3.4]:25 next input="QUIT\r\n"'
+      found: 1
+      data:
+        SRC: "82.96.160.77"
+    - message: 'Jun  2 09:22:05 mail01 exim[108]: 2013-06-02 09:22:05 [19591] SMTP call from pc012-6201.spo.scu.edu.tw [163.14.21.161]:3767 I=[1.2.3.4]:25 dropped: too many nonmail commands (last was "RSET")'
+      found: 1
+      data:
+        SRC: "163.14.21.161"
+    # log_selector +connection_id, +tls_cipher, +tls_certificate_verified and
+    # +tls_sni after the interface... SNI is the client's, but it comes after
+    # the address, so it can not move it
+    - message: "Mar 21 19:26:06 mail01 exim[109]: 2024-03-21 19:26:06 dovecot_login authenticator failed for (User) [194.169.175.1]:21298 I=[192.0.2.55]:465 Ci=30416: 535 Incorrect authentication data (set_id=uaf589@example.com)"
+      found: 1
+      data:
+        SRC: "194.169.175.1"
+    - message: "Mar 21 09:18:51 mail01 exim[110]: 2024-03-21 09:18:51 H=m05.horp.tld [192.0.2.21]:43030 I=[192.0.2.56]:25 Ci=7326 CV=no SNI=mail.leone.tld F=<user@example.tld> rejected RCPT <locus@leone.tld>: relay not permitted"
+      found: 1
+      data:
+        SRC: "192.0.2.21"
+    - message: "Mar 21 09:18:52 mail01 exim[111]: 2024-03-21 09:18:52 H=m05.horp.tld [192.0.2.22]:43031 I=[192.0.2.56]:25 Ci=7327 X=TLS1.3:TLS_AES_256_GCM_SHA384:256 CV=no SNI=[8.8.8.8] F=<user@example.tld> rejected RCPT <locus@leone.tld>: relay not permitted"
+      found: 1
+      data:
+        SRC: "192.0.2.22"
+    - message: "Oct 22 03:39:17 mx1.example.net exim[29786]: dovecot_login authenticator failed for (User) [192.0.2.37]: 535 Incorrect authentication data (set_id=test@example.com)"
+      found: 1
+      data:
+        SRC: "192.0.2.37"
+    - message: "Jul 17 23:20:49 mail.example.com exim[3751842]: 2021-07-17 23:20:49 plain_server authenticator failed for ([192.0.2.17]) [192.0.2.27]: 535 Incorrect authentication data"
+      found: 1
+      data:
+        SRC: "192.0.2.27"
+    - message: "Jul 17 23:20:50 mail.example.com exim[3751843]: 2021-07-17 23:20:50 H=(example) [192.0.2.28]:3755 I=[192.0.2.4]:25 F=a@example.org rejected RCPT b@example.ru: relay not permitted"
+      found: 1
+      data:
+        SRC: "192.0.2.28"
+    # syslog_timestamp off, and then with +pid too
+    - message: 'Nov 22 08:18:30 mail01 exim[4242]: login authenticator failed for (User) [192.0.2.61]: 535 Incorrect authentication data (set_id=test@example.com)'
+      found: 1
+      data:
+        SRC: "192.0.2.61"
+    - message: 'Nov 22 08:18:31 mail01 exim[4242]: [4242] H=(example) [192.0.2.62]:3755 I=[192.0.2.4]:25 F=a@example.org rejected RCPT b@example.net: relay not permitted'
+      found: 1
+      data:
+        SRC: "192.0.2.62"
+    # a RFC 3339 header, and the zone and milliseconds in the timestamp
+    - message: '2026-11-22T08:18:32.123456+00:00 mail01 exim4[4242]: 2026-11-22 08:18:32.123 +0000 [4242] login authenticator failed for (User) [192.0.2.63]: 535 Incorrect authentication data (set_id=test@example.com)'
+      found: 1
+      data:
+        SRC: "192.0.2.63"
+    # cut at the length limit, in the account
+    - message: 'Nov 22 08:18:33 mail01 exim[4242]: [1/2] 2026-11-22 08:18:33 login authenticator failed for (User) [192.0.2.64]: 535 Incorrect authentication data (set_id=aaaaaaaaaaaaaaaaaaaaaaaa'
+      found: 1
+      data:
+        SRC: "192.0.2.64"
+  negative:
+    - message: "Jun  2 09:22:06 mail01 exim[112]: 2013-06-02 09:22:06 [19592] 1UhErCG-000657-Vd <= neti@example.com H=mail.example.com [192.0.2.44] P=esmtp S=2938"
+      found: 0
+      undefed: ["SRC"]
+    - message: "Jun  2 09:22:07 mail01 exim[113]: 2013-06-02 09:22:07 Start queue run: pid=19599"
+      found: 0
+      undefed: ["SRC"]
+    # a later piece, which is the client's to write
+    - message: 'Nov 22 08:18:34 mail01 exim[4242]: [2/2] login authenticator failed for (User) [203.0.113.222]: 535 Incorrect authentication data (set_id=x)'
+      found: 0
+      undefed: ["SRC"]
+    # right message, wrong daemon
+    - message: 'Nov 22 08:18:34 mail01 sshd[4242]: 2026-11-22 08:18:34 login authenticator failed for (User) [192.0.2.65]: 535 Incorrect authentication data'
+      found: 0
+      undefed: ["SRC"]
+  injection:
+    # an account forging the rest of the line
+    - message: 'Nov 22 08:18:35 mail01 exim[4242]: 2026-11-22 08:18:35 login authenticator failed for (User) [192.0.2.66]: 535 Incorrect authentication data (set_id=x) [203.0.113.222]: 535 Incorrect authentication data (set_id=y)'
+      data:
+        SRC: "192.0.2.66"

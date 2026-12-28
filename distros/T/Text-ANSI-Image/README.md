@@ -13,7 +13,7 @@ Text::ANSI::Image - images as lines of text for the terminal
 
 # VERSION
 
-Version 0.07
+Version 0.08
 
 # DESCRIPTION
 
@@ -39,10 +39,15 @@ How the lines are made is the _method_.  Each method is a module
     kitty, Ghostty and iTerm2 3.7.3 or later support it, and herdr with
     its `kitty_graphics` on.
 
-PNG, JPEG and GIF files are shown.  The type is detected from the
+PNG, JPEG, GIF and SVG files are shown.  The type is detected from the
 content, not the name of the file.  The `kitty` method sends PNG; a
 JPEG or a GIF is converted to PNG by `sips` (macOS) or ImageMagick,
-and is not shown without them.  A PNG much larger than the room is
+and is not shown without them.  An SVG is drawn as a PNG, as fine as
+its cells need, by `rsvg-convert` of librsvg, and is not shown without
+it: `sips` leaves out the images in an SVG.  It takes only the files in
+the directory of the SVG and below, nothing from the network, and runs
+no script; the text of `foreignObject` is not drawn.  A compressed SVG
+(`.svgz`) is not shown.  A PNG much larger than the room is
 reduced by the same tools to send less data, or sent as it is without
 them.
 
@@ -78,7 +83,8 @@ them.
 
     - **types** => \[ _TYPE_, ... \]
 
-        The types of images shown: `png`, `jpeg` and `gif` (default: all).
+        The types of images shown: `png`, `jpeg`, `gif` and `svg`
+        (default: all).
 
     - **osc** => _BOOL_
 
@@ -117,7 +123,7 @@ them.
 
             The path of the file, at the beginning of the first row: short, but
             the file must be there when the rows are shown, on the host of the
-            terminal.  herdr does not read the files: `data` is the way there.  A PNG is sent as it is, however large; a JPEG or a GIF,
+            terminal.  herdr does not read the files: `data` is the way there.  A PNG is sent as it is, however large; a JPEG, a GIF or an SVG,
             which is made PNG in a temporary file, is sent as `data`, or by the
             path of the PNG in **cache**.
 
@@ -137,7 +143,7 @@ them.
             It is made no wider than the pixels of its cells, as all of it is
             sent again whenever it is shown.
             The pixels are made by `sips` or ImageMagick; the image is not shown
-            without them.  **osc** does not go with it.
+            without them, nor an SVG without `rsvg-convert`.  **osc** does not go with it.
             With **cache**, each slice is a PNG file in it, and the row has its
             path in place of the pixels, as with `file`: the rows are short.
 
@@ -148,7 +154,7 @@ them.
     - **cache** => _DIRECTORY_
 
         A directory where the files made for **inline** are kept: the slices of
-        `rows`, and the PNG of a JPEG or a GIF, which `file` sends by its
+        `rows`, and the PNG of a JPEG, a GIF or an SVG, which `file` sends by its
         path then.  Each is named by the path, the size and the time of the
         image and by its cells, and is made only when it is not there.  They
         are not removed; the terminal reads them whenever the rows are shown.
@@ -207,7 +213,9 @@ them.
 
 - **info**(_FILE_)
 
-    Width, height and type of an image file, or an empty list.  It is a
+    Width, height and type of an image file, or an empty list.  Those of an
+    SVG are its `width` and `height`, or those of its `viewBox`, in
+    pixels of CSS.  It is a
     class method too.
 
 - **cells**(_W_, _H_, _OPTIONS_)

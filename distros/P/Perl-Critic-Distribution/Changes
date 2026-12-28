@@ -1,5 +1,15 @@
 Revision history for Perl-Critic-Distribution
 
+0.010 2026-12-28 TEODESIAN
+    - Add collected_from, which gives a policy what a collector found in the document that use_document holds, so that the policy does not walk that document again
+
+0.009 2026-12-28 TEODESIAN
+    - document_of gives the PPI::Document that use_document holds for a file, so that a policy can use what its collector found in that document
+    - Fix "Modification of a read-only value" in a policy that assigns what it builds from collected data with //=
+
+0.008 2026-12-27 TEODESIAN
+    - The collectors of a refresh run through a runner that the program can set, so that a program that forks can run them at the same time, and load_cache reads the cache ahead of a check
+
 0.007 2026-12-27 TEODESIAN
     - A module under a directory of installed modules, of perl or of PERL5LIB, has no distribution when no root marker is above it, rather than the whole library
 

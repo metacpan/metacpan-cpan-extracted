@@ -3,12 +3,12 @@ use strict;
 use warnings;
 use Getopt::Long;
 use Pod::Usage;
+use Pod::Literate;
 my ($title,%seen);
 my (%index);
 
 sub indexNames {
 	my ($ifn)=@_;
-	my @res;
 	if(!%index) {
 	if((-r $ifn)&&open(my $fh,'<',"$ifn.idx")) {
 		local($/);
@@ -17,23 +17,11 @@ sub indexNames {
 		eval $idx;
 		if($@) { die($@) }
 	} }
-	foreach my $name (sort {$a cmp $b} keys(%{$index{declaration}//{}})) {
-		my (@decls,%seen);
-		foreach my $decl (@{$index{declaration}{$name}}) {
-			my $tgt=$$decl{loc}[-1]; $tgt=~s/ \([^()]*\d+\)$//;
-			my $short=sprintf('%s %s',join('.',@{$$decl{idx}}),join(' ',@{$$decl{loc}})); $short=~s/\//E<sol>/g;
-			my $reference=sprintf('L<%s|/"%s">',$short,$tgt);
-			if(!$seen{$reference}) { push @decls,$reference; $seen{$reference}=1 }
-		}
-		push @res,sprintf('=item "%s":  %s',$name,join('; ',@decls));
-	}
-	if(!@res) { return '' }
-	return sprintf("\n=over\n\n%s\n\n=back\n\n",join("\n\n",@res));
+	return Pod::Literate::indexDeclarationList(%index);
 }
 
 sub indexUsage {
 	my ($ifn)=@_;
-	my @res;
 	if(!%index) {
 	if((-r $ifn)&&open(my $fh,'<',"$ifn.idx")) {
 		local($/);
@@ -42,12 +30,7 @@ sub indexUsage {
 		eval $idx;
 		if($@) { die($@) }
 	} }
-	foreach my $name (sort {$a cmp $b} keys(%{$index{reference}//{}})) {
-		my @callers=sort {$a cmp $b} keys(%{$index{reference}{$name}});
-		push @res,sprintf('=item "%s":  %s',$name,join('; ',@callers));
-	}
-	if(!@res) { return '' }
-	return sprintf("\n=over\n\n%s\n\n=back\n\n",join("\n\n",@res));
+	return Pod::Literate::indexUsageList(%index);
 }
 
 sub weave {
@@ -69,6 +52,7 @@ sub weave {
 			if   ($cmd eq 'names') { print indexNames($fn) }
 			elsif($cmd eq 'usage') { print indexUsage($fn) }
 		}
+		elsif(/^=for\h+literate:command\h+include\h*=/) { $ignore=1 }
 		elsif(/^=for\h+literate:command\h+import\h*=\h*(.*)$/) {
 			my $ifn=$1;
 			weave($ifn,1);

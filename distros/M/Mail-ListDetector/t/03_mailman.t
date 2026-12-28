@@ -1,9 +1,10 @@
 #!/usr/bin/perl -w
 
 use strict;
-use Test::More tests => 8;
+use Test::More tests => 22;
 use Mail::Internet;
 use Mail::ListDetector;
+use Mail::ListDetector::Detector::Mailman;
 
 my $mail;
 
@@ -24,6 +25,38 @@ ok(defined($list), 'list defined');
 is($list->listname, 'templates', 'listname is templates');
 is($list->listsoftware, 'GNU Mailman version 2.0rc1');
 is($list->posting_address, 'templates@template-toolkit.org', 'posting address is templates@template-toolkit.org');
+
+$mail->head->delete('X-BeenThere');
+$list = Mail::ListDetector->new($mail);
+ok(defined $list, 'List-ID identifies the list without Sender or X-BeenThere');
+is($list->listname, 'templates.template-toolkit.org', 'full List-ID is the name');
+is($list->listsoftware, 'GNU Mailman version 2.0rc1', 'keeps Mailman version');
+is($list->posting_address, 'templates@template-toolkit.org', 'keeps List-Post');
+
+$mail->head->replace('List-Post', '<mailto:templates@template-toolkit.org?subject=hello>');
+$list = Mail::ListDetector->new($mail);
+is($list->posting_address, 'templates@template-toolkit.org', 'List-ID fallback excludes the mailto query');
+is($list->listname, 'templates.template-toolkit.org', 'query preserves List-ID');
+is($list->listsoftware, 'GNU Mailman version 2.0rc1', 'query preserves Mailman version');
+$mail->head->replace('List-Post', '<mailto:templates@template-toolkit.org>');
+
+$mail->head->add('Sender', 'writer@example.org');
+$list = Mail::ListDetector->new($mail);
+is($list->listname, 'templates.template-toolkit.org', 'unrelated Sender allows List-ID');
+is($list->listsoftware, 'GNU Mailman version 2.0rc1', 'still identifies Mailman');
+is($list->posting_address, 'templates@template-toolkit.org', 'ignores original sender address');
+
+my $detector = Mail::ListDetector::Detector::Mailman->new;
+$mail->head->add('X-BeenThere', 'templates@template-toolkit.org');
+is($detector->match($mail)->listname, 'templates', 'X-BeenThere wins over List-ID with unrelated Sender');
+$mail->head->delete('X-BeenThere');
+$mail->head->delete('List-ID');
+is($detector->match($mail), undef, 'no Mailman match without a list name');
+$mail->head->add('List-ID', 'invalid');
+is($detector->match($mail), undef, 'malformed List-ID gives no Mailman match');
+$mail->head->replace('List-ID', '<templates.template-toolkit.org>');
+$mail->head->delete('X-Mailman-Version');
+is($detector->match($mail), undef, 'List-ID alone does not identify Mailman');
 
 __DATA__
 From templates-admin@template-toolkit.org Tue Nov 28 21:17:30 2000

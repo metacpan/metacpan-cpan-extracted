@@ -1,0 +1,29 @@
+---
+# Matches Oracle IMS (Messaging Server) bad password auth failures in the
+# XML connection log. Based on the fail2ban oracleims filter, translated
+# to Baphomet and simplified. Each record is a <co ...> XML element led by
+# its own ts="ISO8601" attribute, so this is a raw rule anchored on that
+# shape. The offender is the fourth pipe field of the tr= transport info.
+rev: 3
+msg: "[ORACLEIMS] bad password auth failure"
+severity: high
+classtype: brute-force
+src_ip_var: SRC
+rule_gates:
+  - message_regexp:
+      - '^<co ts="%%%%TIMESTAMP_ISO8601%%%%".*? tr="[A-Z]+\|[0-9.]+\|\d+\|%%%%SRC%%%%\|\d+" ap="[^"]*" mi="Bad password" us="[^"]*" di="535 5\.7\.8 Bad username or password(?: \(Authentication failed\))?\."/>$'
+  - ban_var:
+      - SRC
+  - mark:
+      name: brute_force
+      ttl: 21600
+tests:
+  positive:
+    - message: '<co ts="2014-06-02T16:06:33.99" pi="72aa.17f0.25622" sc="tcp_local" dr="+" ac="U" tr="TCP|192.245.12.223|25|89.96.245.78|4299" ap="SMTP" mi="Bad password" us="nic@transcend.com" di="535 5.7.8 Bad username or password (Authentication failed)."/>'
+      found: 1
+      data:
+        SRC: "89.96.245.78"
+  negative:
+    - message: '<co ts="2014-06-02T22:02:13.94" pi="72a9.3b4.3774" sc="tcp_submit" dr="+" ac="U" tr="TCP|192.245.12.223|465|23.122.129.179|60766" ap="SMTP/TLS-128-RC4" mi="Authentication successful - switched to channel tcp_submit" us="jaugustine@example.org" di="235 2.7.0 LOGIN authentication successful."/>'
+      found: 0
+      undefed: ["SRC"]

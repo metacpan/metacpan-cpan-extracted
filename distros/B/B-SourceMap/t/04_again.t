@@ -16,7 +16,7 @@ use B::SourceMap;
 # these lines differ, the more kinds of ops take the place of one another.
 my $condition = 'sub { if ($_[0] eq 1) { goto &main::a } elsif ($_[0] eq 2) { goto &main::b } };';
 my @columns;
-push @columns, [$1, $-[1]] while $condition =~ /\b(if|elsif|eq)\b/g;
+push @columns, [ $1, $-[1] ] while $condition =~ /\b(if|elsif|eq)\b/g;
 
 my (@lines, @expected);
 for my $count (1 .. 80) {

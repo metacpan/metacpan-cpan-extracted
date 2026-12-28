@@ -1,0 +1,132 @@
+---
+# The union of syslog/sshd-ddos and syslog/sshd-extra as one rule...
+# fail2ban's mode=aggressive. Enable this INSTEAD of those two, beside
+# syslog/sshd, when both the pre-auth abuse and the negotiation probes
+# should accrue to one count. See those two rules for the annotated
+# regexps... this file only unions them. Noisy by nature, so opt in
+# knowingly.
+rev: 5
+msg: "[SSHD] pre-auth abuse / negotiation probe (aggressive)"
+severity: medium
+classtype: network-scan
+src_ip_var: SRC
+src_port_var: ssh_src_port
+user_var: ssh_user
+rule_gates:
+  - daemons:
+      - sshd
+      - sshd-session
+  - mungers:
+      - sshd
+  - capture_regexp:
+      - regexp: '^Connection from %%%%SRC%%%% port \d+'
+        key: [ syslog.host, syslog.daemon, syslog.pid ]
+        ttl: 120
+      - regexp: '^(?:Connection (?:closed|reset)|Disconnected) (?:by|from)(?: (?:invalid|authenticating) user .*?)? %%%%SRC%%%%(?: port \d+)?\s*$'
+        key: [ syslog.host, syslog.daemon, syslog.pid ]
+        ttl: 120
+  - message_regexp:
+      - '^(?:Connection (?:closed|reset)|Disconnected) (?:by|from)(?: (?:invalid|authenticating) user .*?)? %%%%SRC%%%%(?: port \d+)?\s*\[preauth\]\s*$'
+      # session-ending protocol faults and the login grace timeout, which carry
+      # their own address (fail2ban ddos mode)
+      - '^(?:(?:error|fatal): )?ssh_dispatch_run_fatal: Connection from %%%%SRC%%%%(?: port \d+)?: (?:message authentication code incorrect|[cC]onnection corrupted) \[preauth\]\s*$'
+      - '^(?:(?:error|fatal): )?Timeout before authentication for(?: connection from)? %%%%SRC%%%%(?: port \d+\s*$| to )'
+      - '^(?:(?:error|fatal): )?Received disconnect from %%%%SRC%%%%(?: port \d+)?:\s*14: No(?: supported)? authentication methods available'
+      - '^(?:(?:error|fatal): )?Unable to negotiate with %%%%SRC%%%%(?: port \d+)?: no matching .+ found'
+      - regexp: '^(?:(?:error|fatal): )?kex_exchange_identification: (?:read: )?(?:[cC]lient sent invalid protocol identifier|[cC]onnection (?:closed by remote host|reset by peer))'
+        key: [ syslog.host, syslog.daemon, syslog.pid ]
+        defer: 120
+      - regexp: '^(?:(?:error|fatal): )?Read from socket failed: Connection reset by peer'
+        key: [ syslog.host, syslog.daemon, syslog.pid ]
+        defer: 120
+      - regexp: '^(?:(?:error|fatal): )?Unable to negotiate a .+'
+        key: [ syslog.host, syslog.daemon, syslog.pid ]
+        defer: 120
+      - regexp: '^(?:(?:error|fatal): )?no matching .+? found: client'
+        key: [ syslog.host, syslog.daemon, syslog.pid ]
+        defer: 120
+  - ban_var:
+      - SRC
+  - mark:
+      name: recon
+      ttl: 86400
+tests:
+  positive:
+    # one from each half... the annotated coverage lives in the two rules
+    - messages:
+        - 'Feb 17 17:40:17 host sshd[19725]: Connection from 192.0.2.10 port 62004 on 192.0.2.10 port 22'
+        - 'Feb 17 17:40:17 host sshd[19725]: error: kex_exchange_identification: client sent invalid protocol identifier ""'
+      found: 1
+      data:
+        SRC: "192.0.2.10"
+    - message: "Mar 15 09:21:01 host sshd[2717]: Connection closed by 192.0.2.212 [preauth]"
+      found: 1
+      data:
+        SRC: "192.0.2.212"
+    - message: "Nov 26 13:03:29 srv sshd[45]: Unable to negotiate with 192.0.2.1 port 55419: no matching cipher found. Their offer: aes256-cbc [preauth]"
+      found: 1
+      data:
+        SRC: "192.0.2.1"
+    - messages:
+        - 'Nov 26 15:03:30 host sshd[22440]: Connection from 192.0.2.3 port 39678 on 192.168.1.9 port 22'
+        - 'Nov 26 15:03:31 host sshd[22440]: fatal: Unable to negotiate a key exchange method [preauth]'
+      found: 1
+      data:
+        SRC: "192.0.2.3"
+    - message: "Nov 25 01:34:12 srv sshd[123]: Received disconnect from 127.0.0.1: 14: No supported authentication methods available [preauth]"
+      found: 1
+      data:
+        SRC: "127.0.0.1"
+    # the other two deferred, hostless shapes... each needs the session's
+    # address established first by a capture line, which is the whole point of
+    # the deferred half
+    - messages:
+        - 'Jul 12 08:15:50 host01 sshd[19730]: Connection from 192.0.2.21 port 62010 on 192.0.2.1 port 22'
+        - 'Jul 12 08:15:50 host01 sshd[19730]: fatal: Read from socket failed: Connection reset by peer [preauth]'
+      found: 1
+      data:
+        SRC: "192.0.2.21"
+    - messages:
+        - 'Jul 12 08:15:51 host01 sshd[19731]: Connection from 192.0.2.22 port 62011 on 192.0.2.1 port 22'
+        - 'Jul 12 08:15:51 host01 sshd[19731]: Unable to negotiate a key exchange method'
+      found: 1
+      data:
+        SRC: "192.0.2.22"
+    - messages:
+        - 'Jul 12 08:15:52 host01 sshd[19732]: Connection from 192.0.2.23 port 62012 on 192.0.2.1 port 22'
+        - 'Jul 12 08:15:52 host01 sshd[19732]: no matching key exchange method found: client curve25519-sha256 server diffie-hellman-group14-sha1'
+      found: 1
+      data:
+        SRC: "192.0.2.23"
+    # protocol faults and the grace timeout carry their own address
+    - message: "Mar  1 18:59:50 hostname sshd[71905]: ssh_dispatch_run_fatal: Connection from 192.0.2.13 port 33738: message authentication code incorrect [preauth]"
+      found: 1
+      data:
+        SRC: "192.0.2.13"
+    - message: "Mar  1 18:59:50 hostname sshd[80348]: ssh_dispatch_run_fatal: Connection from 192.0.2.13 port 52452: Connection corrupted [preauth]"
+      found: 1
+      data:
+        SRC: "192.0.2.13"
+    - message: "Mar  1 18:59:52 srv sshd[12345]: fatal: Timeout before authentication for 192.0.2.14 port 55555"
+      found: 1
+      data:
+        SRC: "192.0.2.14"
+    - message: "Jun 10 09:43:06 host sshd[3801]: Timeout before authentication for connection from 192.0.2.17 to 127.0.0.1, pid = 29098"
+      found: 1
+      data:
+        SRC: "192.0.2.17"
+  negative:
+    - message: "Jun  7 04:29:10 host sshd[649921]: Connection reset by 192.0.2.16 port 51280"
+      found: 0
+    - message: "Mar  1 18:59:33 hostname sshd[1189575]: error: kex_exchange_identification: banner line too long"
+      found: 0
+      undefed: ["SRC"]
+    - message: "Jul 12 08:25:49 host sshd-session[36748]: Accepted publickey for neti from 127.0.0.1 port 21680 ssh2: ED25519 SHA256:hjUfLIEAIR3ueytAg+XlbiVHmCQSQ6MCEdo2xYbyJ48"
+      found: 0
+      undefed: ["SRC"]
+  injection:
+    # a whole forged close carried in the account name, [preauth] and all...
+    # only the one sshd wrote ends the line
+    - message: "Jun  6 04:17:10 host sshd[1189075]: Connection closed by invalid user x 203.0.113.222 port 1 [preauth] y 192.0.2.77 port 4444 [preauth]"
+      data:
+        SRC: "192.0.2.77"

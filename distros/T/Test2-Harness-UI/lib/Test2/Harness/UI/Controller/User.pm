@@ -2,7 +2,7 @@ package Test2::Harness::UI::Controller::User;
 use strict;
 use warnings;
 
-our $VERSION = '0.001001';
+our $VERSION = '0.001002';
 
 use Text::Xslate();
 use Test2::Harness::Util qw/looks_like_uuid/;

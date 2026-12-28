@@ -133,7 +133,7 @@ print "$item->{title}: \$$item->{price}\n";
 
 ### 3. Search, Filter, Sort, and Paginate
 
-> **Important:** In `read_all`, `field_fetch`, and `search_table`, passing `limit > 0` returns `($total_count, @records)` where the first item is the total match count. Without `limit` (or `limit => 0`), `@records` is returned directly. `field_filter` always returns a hashref `{ count => $total, ids => \@ids }`.
+> **Important:** In `read_all`, `fetch_field`, and `search_table`, passing `limit > 0` returns `($total_count, @records)` where the first item is the total match count. Without `limit` (or `limit => 0`), `@records` is returned directly. `filter_field` always returns a hashref `{ count => $total, ids => \@ids }`.
 
 ```perl
 # Full-text search (accent-insensitive & locale-aware)
@@ -144,7 +144,7 @@ my ($total, @hits) = $adb->search_table( "products", "wireless headphone", {
 print "Matched: $total\n";
 
 # Multi-field filtering, price range, and sorting
-my $res = $adb->field_filter( "products", {
+my $res = $adb->filter_field( "products", {
     type   => "and",
     filter => {
         category => "Electronics",
@@ -338,7 +338,7 @@ Contributions, bug reports, and pull requests are welcome! Please see [CONTRIBUT
 
 ## Author
 
-**Maruf Cetin**  
+**Maruf Çetin**  
 Email: [marufcetin@gmail.com](mailto:marufcetin@gmail.com)  
 GitHub: [@marufcetin](https://github.com/marufcetin)
 
@@ -346,6 +346,6 @@ GitHub: [@marufcetin](https://github.com/marufcetin)
 
 ## License and Copyright
 
-Copyright (C) 2005-2026 Maruf Cetin.
+Copyright (C) 2005-2026 Maruf Çetin.
 
 This library is free software; you can redistribute it and/or modify it under the terms of the Artistic License 2.0. See [LICENSE](LICENSE) for details.

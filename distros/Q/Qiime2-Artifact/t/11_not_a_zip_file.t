@@ -9,9 +9,6 @@ my $file = "$Bin/../data/sample_metadata.tsv";
 my $basename = basename($file);
 
 SKIP: {
-		system('unzip > /dev/null');
-		skip "unzip not found, but a path could be specified when creating the instance of Qiime2::Artifact\n" if ($?);
-
 
 	  eval {
 	   print STDERR "Raise exception:\n";

@@ -4,12 +4,12 @@ use 5.016;
 use warnings;
 use utf8;
 
-our $VERSION = '5.26.7';
+our $VERSION = '5.26.8';
 my $CREATED  = '2026-07-23';
 
 # -------------------------------------------------------
 # Russian (Cyrillic) locale data for AmberDB::Locale.
-# Pure data module — no logic.
+# Pure data module - no logic.
 # -------------------------------------------------------
 sub data {
     return {
@@ -136,6 +136,8 @@ __END__
 
 =encoding utf8
 
+=encoding utf-8
+
 =head1 NAME
 
 AmberDB::Locale::Lang::ru - Russian Language Definition and Locale Data for AmberDB
@@ -151,11 +153,11 @@ Provides Russian (ru) casing, character maps, number/currency formats, date temp
 
 =head1 AUTHOR
 
-Maruf Cetin <marufcetin@gmail.com>
+Maruf Çetin <marufcetin@gmail.com>
 
 =head1 LICENSE AND COPYRIGHT
 
-Copyright (C) 2026 Maruf Cetin.
+Copyright (C) 2026 Maruf Çetin.
 
 This library is free software; you can redistribute it and/or modify it under the terms of the Artistic License 2.0.
 

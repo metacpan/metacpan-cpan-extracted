@@ -1,21 +1,24 @@
 use strict;
 use warnings;
 
+use File::Copy qw(copy);
+use File::Temp qw(tempdir);
 use FindBin;
-
-BEGIN {
-    system "mv $FindBin::Bin/../examples/lib/Hello.pm $FindBin::Bin/../examples/lib/Hello.🧅";
-}
-
 use Test::More;
 
-use lib 'examples/lib';
+# A copy, as the repository has the example as Hello.pm
+my $lib;
+
+BEGIN {
+    $lib = tempdir(CLEANUP => 1);
+    copy("$FindBin::Bin/../examples/lib/Hello.pm", "$lib/Hello.🧅") or die $!;
+}
+
+use lib $lib;
 
 use Acme::Onion;
 use Hello;
 
 ok +Hello->onion;
-
-system "mv $FindBin::Bin/../examples/lib/Hello.🧅 $FindBin::Bin/../examples/lib/Hello.pm";
 
 done_testing;

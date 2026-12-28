@@ -317,6 +317,42 @@ subtest 'an ISP proxy reads as served, and its confidence is the API\'s to exten
     is_deeply($answers->{'9.9.9.1'}->ispproxy, \%isp, 'a batch entry reads it too');
 };
 
+# How a residential or mobile proxy matched is the API's to extend, so any string, and no other type.
+subtest 'a proxy detail says how the address matched' => sub {
+    my %proxy = (
+        provider => 'proxyco', provider_name => 'ProxyCo', first_seen => '2026-09-05', last_seen => '2026-11-20',
+        hits => 3, hits_days_pct => 14, providers_num => 1,
+    );
+    my $body;
+    my $origin = InternetDataTest::Origin->new(sub {
+        my ($c) = @_;
+        return $c->render(json => { results => { '9.9.9.1' => { %$body, ip => '9.9.9.1' } }, errors => {} })
+            if $c->req->url->path->to_string eq '/batch';
+        $c->render(json => $body);
+    });
+    my $client = InternetData->new(base_url => $origin->url, retries => 0, cache_size => 0);
+
+    for my $kind (qw(resproxy mobproxy)) {
+        for my $match (qw(address block range), '') {
+            $body = lookup_body("is_$kind" => \1, $kind => { %proxy, match => $match });
+            my $read = eval { $client->lookup('9.9.9.9') };
+            is($read && $read->$kind->{match}, $match, "$kind: a match of '$match' comes back as served");
+        }
+        for my $case (['1', 1], ['null', undef], ['a list', []]) {
+            my ($label, $match) = @$case;
+            $body = lookup_body("is_$kind" => \1, $kind => { %proxy, match => $match });
+            my $read = eval { $client->lookup('9.9.9.9') };
+            is($read, undef, "$kind: a match of $label is refused");
+            is($@ && $@->kind, 'server_error', "$kind: a match of $label: as a server_error");
+            isa_ok($client->lookup_batch(['9.9.9.1'])->{'9.9.9.1'}, 'InternetData::Error',
+                "$kind: a batch entry with a match of $label");
+        }
+        $body = lookup_body("is_$kind" => \1, $kind => { %proxy });
+        my $read = eval { $client->lookup('9.9.9.9') };
+        ok($read && !exists $read->$kind->{match}, "$kind: an answer without a match is read, and gains none");
+    }
+};
+
 # IP Place's row names the place an address's range serves. Its point is the spec's one nullable
 # pair: a null is no coordinate, never 0, and a number reads as the double it is.
 subtest 'a place reads as served, and its point is undef when the API sends null' => sub {

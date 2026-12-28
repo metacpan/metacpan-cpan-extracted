@@ -1,0 +1,296 @@
+---
+# ANY ssh authentication event from outside your home countries, failed or
+# successful. A banishing rule, and the blunt one of the family: the drive-by
+# that tries three passwords and moves on never reaches syslog/sshd's
+# threshold, but from a country you do no business with the first touch is
+# already the whole verdict. max_score 1... one is enough.
+#
+# The pattern list is syslog/sshd's, entire and verbatim, plus the successful
+# login on top. Nothing is carved out: if syslog/sshd would have counted the
+# line, this rule counts it too when it comes from abroad, and a login that
+# WORKED counts the same as one that failed. That is the point of the rule...
+# from outside the home countries there is no such thing as a harmless
+# authentication event, and a right password is worse news than a wrong one.
+#
+# The sibling syslog/sshd-foreign-login sights a foreign success and banishes
+# nobody. This rule is the other policy... run one or the other, not both.
+# Listed together, whichever comes first consumes the successes.
+#
+# ORDER MATTERS, and in your favor. A rule whose gate vetoes does not consume
+# the line, so a domestic event falls straight through to syslog/sshd and is
+# counted there exactly as before. List this one AHEAD of syslog/sshd and the
+# foreign traffic is peeled off the top while the domestic path is untouched.
+#
+# The country gate is your policy, not the rule's... it imports the named list
+# country_codes{home}, which you define in the config. Ship nothing and the
+# rule refuses to load, loudly. Needs geoip_db and IP::Geolocation::MMDB. The
+# gate fails closed: an address the database cannot place does not count, so a
+# database gap misses rather than banishes wrongly. Internal addresses do not
+# locate either, so they are excluded for free.
+#
+# Read the traveler risk before turning this on: an admin logging in from
+# abroad is banished by their own successful login, mid-session. Stand it up
+# with eve_only first and watch what it would have caught.
+rev: 5
+msg: "[SSHD] authentication from outside the home countries"
+severity: high
+classtype: suspicious-login
+src_ip_var: SRC
+src_port_var: ssh_src_port
+user_var: USER
+max_score: 1
+rule_gates:
+  - daemons:
+      - sshd
+      - sshd-session
+  - mungers:
+      - sshd
+  - message_regexp:
+      # the success... the same line sshd-foreign-login reads
+      - '^Accepted \S+ for (?<USER>\S+) from %%%%SRC%%%%'
+      # and everything syslog/sshd counts, verbatim
+      - '^(?:(?:error|fatal): (?:PAM: )?)?[iI](?:llegal|nvalid) user .*? from %%%%SRC%%%%(?: port \d+)?(?: \[preauth\])?\s*$'
+      - '^(?:(?:error|fatal): (?:PAM: )?)?[aA]uthentication (?:failure|error|failed) for .* from %%%%SRC%%%%(?: via \S+)?(?: port \d+)?(?: \[preauth\])?\s*$'
+      # the account may not hold " from ", so the first one is sshd's own... and
+      # what may follow "sshN: " is only what sshd writes there, a key type and
+      # fingerprint plus, for hostbased, the quoted client user and host
+      - '^(?:(?:error|fatal): (?:PAM: )?)?Failed \S+ for (?:invalid user )?(?:(?! from ).)*? from %%%%SRC%%%%(?: port \d+)?(?: ssh\d*(?:: \S+ \S+(?:, client user "[^"]*", client host "[^"]*")?)?)?(?: \[preauth\])?\s*$'
+      # an account that does hold " from "... the last one wins, and nothing may
+      # follow the port and protocol for a forgery to hide in
+      - '^(?:(?:error|fatal): (?:PAM: )?)?Failed \S+ for (?:invalid user )?.* from %%%%SRC%%%% port \d+ ssh\d*(?: \[preauth\])?\s*$'
+      - '^(?:(?:error|fatal): (?:PAM: )?)?maximum authentication attempts exceeded for .* from %%%%SRC%%%%(?: port \d+)?(?: ssh\d*)?(?: \[preauth\])?\s*$'
+      - '^(?:(?:error|fatal): (?:PAM: )?)?User not known to the underlying authentication module for .*? from %%%%SRC%%%%(?: port \d+)?(?: \[preauth\])?\s*$'
+      # the account is on the line twice, on either side of the address, so one
+      # holding this same text leaves nothing to say which copy is sshd's... such a
+      # line is refused, its "Invalid user" line being counted all the same
+      - '^(?!.*Change of username or service not allowed.*Change of username or service not allowed)Disconnecting(?: from)? (?:invalid|authenticating) user .* %%%%SRC%%%%(?: port \d+)?:\s*Change of username or service not allowed:\s*.*\[preauth\]\s*$'
+      - '^(?:(?:error|fatal): (?:PAM: )?)?User \S+ from %%%%SRC%%%% not allowed because'
+      - '^(?:(?:error|fatal): (?:PAM: )?)?ROOT LOGIN REFUSED.* FROM %%%%SRC%%%%(?: (?:port \d+|\[preauth\])){0,2}\s*$'
+      - '^(?:(?:error|fatal): (?:PAM: )?)?refused connect from \S+ \(%%%%SRC%%%%\)'
+      # sshd tells pam no ruser, so the first rhost= is pam's own. some modules,
+      # pam_sss for one, name the account in user= whether or not there is one, and
+      # it is the client's to write, spaces and all, so nothing in it is read
+      - '^pam_[a-z0-9_]+\(sshd:auth\):\s+authentication failure;(?:\s+(?:logname|e?uid|tty)=\S*){0,4}\s+ruser=\S*\s+rhost=%%%%SRC%%%%(?:\s+user=.*)?\s*$'
+      - '^(?:(?:error|fatal): )?Received disconnect from %%%%SRC%%%%(?: port \d+)?:\s*3: .*Auth fail'
+      - '^Did not receive identification string from %%%%SRC%%%%'
+      - '^Bad protocol version identification .* from %%%%SRC%%%%(?: port \d+)?\s*$'
+      - '^banner exchange: Connection from %%%%SRC%%%%(?: port \d+)?: invalid format'
+  - country:
+      isnot:
+        - "%%%country_codes{home}%%%"
+      vars:
+        - SRC
+  - ban_var:
+      - SRC
+tests:
+  positive:
+    # a success from abroad... banished, traveler or thief alike
+    - message: "Jul 12 08:25:49 mail01 sshd-session[36748]: Accepted publickey for neti from 203.0.113.9 port 21680 ssh2: ED25519 SHA256:hjUf"
+      geo:
+        countries:
+          "203.0.113.9": NL
+        lists:
+          home: [ US ]
+      found: 1
+      data:
+        SRC: "203.0.113.9"
+        USER: "neti"
+    # a failure from abroad... the drive-by this rule exists for
+    - message: "Jul 12 08:15:50 mail01 sshd[2278]: Failed password for invalid user admin from 198.51.100.23 port 4711 ssh2"
+      geo:
+        countries:
+          "198.51.100.23": DE
+        lists:
+          home: [ US, CA ]
+      found: 1
+      data:
+        SRC: "198.51.100.23"
+    - message: "Jul 12 08:15:50 mail01 sshd-session[66891]: Invalid user moth3r from 203.0.113.14 port 34640"
+      geo:
+        countries:
+          "203.0.113.14": CN
+        lists:
+          home: [ US ]
+      found: 1
+      data:
+        SRC: "203.0.113.14"
+    # not a credential, still a touch from abroad, still counted
+    - message: "Jul 12 08:15:50 mail01 sshd[2278]: Did not receive identification string from 203.0.113.77"
+      geo:
+        countries:
+          "203.0.113.77": RU
+        lists:
+          home: [ US ]
+      found: 1
+      data:
+        SRC: "203.0.113.77"
+    # One per pattern the tests did not reach, shapes taken from fail2ban's sshd
+    # corpus with addresses in the documentation ranges. Each carries the geo
+    # fixture the country gate needs, so every pattern is proven to count from
+    # abroad rather than only the four that were.
+    - message: "Jul 12 08:15:50 mail01 sshd[13709]: error: PAM: Authentication failure for myhlj1374 from 203.0.113.31"
+      geo:
+        countries:
+          "203.0.113.31": NL
+        lists:
+          home: [ US ]
+      found: 1
+      data:
+        SRC: "203.0.113.31"
+    - message: "Jul 12 08:15:51 mail01 sshd[21810]: error: maximum authentication attempts exceeded for root from 203.0.113.32 port 49940 ssh2 [preauth]"
+      geo:
+        countries:
+          "203.0.113.32": CN
+        lists:
+          home: [ US ]
+      found: 1
+      data:
+        SRC: "203.0.113.32"
+    - message: "Jul 12 08:15:52 mail01 sshd[5154]: User root from 203.0.113.33 not allowed because listed in DenyUsers"
+      geo:
+        countries:
+          "203.0.113.33": RU
+        lists:
+          home: [ US ]
+      found: 1
+      data:
+        SRC: "203.0.113.33"
+    - message: "Jul 12 08:15:53 mail01 sshd[1643]: ROOT LOGIN REFUSED FROM 203.0.113.34"
+      geo:
+        countries:
+          "203.0.113.34": DE
+        lists:
+          home: [ US ]
+      found: 1
+      data:
+        SRC: "203.0.113.34"
+    # the offender arriving IPv4 mapped, captured whole
+    - message: "Jul 12 08:15:54 mail01 sshd[5174]: refused connect from bad.example.net@::ffff:203.0.113.35 (::ffff:203.0.113.35)"
+      geo:
+        countries:
+          "::ffff:203.0.113.35": BR
+        lists:
+          home: [ US ]
+      found: 1
+      data:
+        SRC: "::ffff:203.0.113.35"
+    - message: "Jul 12 08:15:55 mail01 sshd[2716]: pam_unix(sshd:auth): authentication failure; logname= uid=0 euid=0 tty=ssh ruser= rhost=203.0.113.36  user=root"
+      geo:
+        countries:
+          "203.0.113.36": FR
+        lists:
+          home: [ US ]
+      found: 1
+      data:
+        SRC: "203.0.113.36"
+    - message: "Jul 12 08:15:56 mail01 sshd[4931]: Received disconnect from 203.0.113.37: 3: com.jcraft.jsch.JSchException: Auth fail"
+      geo:
+        countries:
+          "203.0.113.37": IN
+        lists:
+          home: [ US ]
+      found: 1
+      data:
+        SRC: "203.0.113.37"
+    - message: "Jul 12 08:15:57 mail01 sshd[8783]: Bad protocol version identification 'dummy string' from 203.0.113.38 port 31778"
+      geo:
+        countries:
+          "203.0.113.38": NL
+        lists:
+          home: [ US ]
+      found: 1
+      data:
+        SRC: "203.0.113.38"
+    - message: "Jul 12 08:15:58 mail01 sshd[1189575]: banner exchange: Connection from 203.0.113.39 port 44105: invalid format"
+      geo:
+        countries:
+          "203.0.113.39": CN
+        lists:
+          home: [ US ]
+      found: 1
+      data:
+        SRC: "203.0.113.39"
+    # the PAM unknown-user and change-of-username shapes (fail2ban normal mode)
+    - message: "Dec 12 20:04:39 aragorn sshd[1328]: error: PAM: User not known to the underlying authentication module for illegal user kernelitshell from 203.0.113.40 "
+      geo:
+        countries:
+          "203.0.113.40": CN
+        lists:
+          home: [ US ]
+      found: 1
+      data:
+        SRC: "203.0.113.40"
+    - message: "Mar 19 16:47:49 test sshd[5672]: Disconnecting invalid user admin 203.0.113.41 port 44004: Change of username or service not allowed: (admin,ssh-connection) -> (user,ssh-connection) [preauth]"
+      geo:
+        countries:
+          "203.0.113.41": CN
+        lists:
+          home: [ US ]
+      found: 1
+      data:
+        SRC: "203.0.113.41"
+  negative:
+    # a domestic success... vetoed here, and the line falls through untouched
+    - message: "Jul 12 08:25:49 mail01 sshd[2278]: Accepted password for root from 198.51.100.5 port 4711 ssh2"
+      geo:
+        countries:
+          "198.51.100.5": US
+        lists:
+          home: [ US ]
+      found: 0
+    # a domestic failure... syslog/sshd's business, at syslog/sshd's pace
+    - message: "Jul 12 08:15:50 mail01 sshd[2278]: Failed password for root from 198.51.100.5 port 4711 ssh2"
+      geo:
+        countries:
+          "198.51.100.5": US
+        lists:
+          home: [ US ]
+      found: 0
+    # unplaceable... fails closed rather than banishing on a database gap
+    - message: "Jul 12 08:15:50 mail01 sshd[2278]: Failed password for root from 192.0.2.66 port 4711 ssh2"
+      geo:
+        countries:
+          "192.0.2.66": unknown
+        lists:
+          home: [ US ]
+      found: 0
+    # nothing to do with authentication at all
+    - message: "Jul 12 08:15:50 mail01 sshd[2278]: Server listening on 0.0.0.0 port 22."
+      found: 0
+      undefed: ["SRC"]
+    # an account holding this whole message ahead of the real address. Another could
+    # hold it behind, so nothing says which is sshd's, and neither is taken
+    - message: 'Jul 12 08:15:50 mail01 sshd[5672]: Disconnecting invalid user x 203.0.113.222 port 1: Change of username or service not allowed:  192.0.2.118 port 44004: Change of username or service not allowed: (x,ssh-connection) -> (user,ssh-connection) [preauth]'
+      found: 0
+      undefed: ["SRC"]
+  injection:
+    # a forged domestic address in the account name must not stand in for the
+    # foreign one that actually connected
+    - message: "Jul 12 08:15:50 mail01 sshd[2278]: Failed password for invalid user x from 203.0.113.222 port 1: y from 198.51.100.77 port 4444 ssh2"
+      geo:
+        countries:
+          "203.0.113.222": US
+          "198.51.100.77": DE
+        lists:
+          home: [ US ]
+      data:
+        SRC: "198.51.100.77"
+    # pam_sss names the account in user= even for one that does not exist, so a
+    # forged rhost= can come after pam's own as well
+    - message: 'Jul 12 08:15:50 mail01 sshd[7113]: pam_sss(sshd:auth): authentication failure; logname= uid=0 euid=0 tty=ssh ruser= rhost=192.0.2.33 user=a rhost=203.0.113.222'
+      geo:
+        countries:
+          "192.0.2.33": NL
+        lists:
+          home: [ US ]
+      data:
+        SRC: '192.0.2.33'
+    # an account holding an address and a port, spaces and all
+    - message: 'Jul 12 08:15:50 mail01 sshd[5672]: Disconnecting invalid user x 203.0.113.222 port 1: 192.0.2.118 port 44004: Change of username or service not allowed: (x 203.0.113.222 port 1:,ssh-connection) -> (user,ssh-connection) [preauth]'
+      geo:
+        countries:
+          "192.0.2.118": NL
+        lists:
+          home: [ US ]
+      data:
+        SRC: '192.0.2.118'

@@ -1,0 +1,100 @@
+---
+# The condemned walked in... a successful SSLVPN login from a source
+# holding any of the standard brands (see rules.md, the standard
+# brands). The scanning, the exploit attempts, the hammering may have
+# happened here or against any host feeding the same galla... wherever
+# the brand was earned, a success from that source is a likely
+# credential compromise. From sagan-rules citrix-correlated.rules, its
+# four per-bit SSLVPN LOGIN rules (sids 5003228-5003231) folded into
+# one by the any-of names gate.
+#
+# Detection-only... banning a source that just SUCCEEDED is a policy
+# call, so this sights rather than banishes. Flip detection_var to
+# ban_var to make it act. NetScaler emits syslog natively but stuffs
+# the date where the program name goes, so this is a raw rule anchored
+# on the SSLVPN module tokens, never on line start. The embedded tests
+# seed the brand (marks_before) and so prove the gate both ways... a
+# branded source fires, the unbranded does not.
+rev: 5
+msg: "[CITRIX] the condemned walked in... VPN login success from a branded source"
+severity: critical
+classtype: correlated-attack
+references:
+  - https://support.citrix.com/article/CTX123875
+src_ip_var: SRC
+user_var: USER
+max_score: 1
+rule_gates:
+  - message_regexp:
+      # A NetScaler LOGIN line opens with Context <user>@<addr>, so the account...
+      # whatever the client typed... is AHEAD of the real User/Client_ip pair, and it
+      # closes with Browser_type, the client's own User-Agent, BEHIND it. A pair can
+      # be planted in either, so neither the first nor the last on the line will do.
+      # The format is too irregular to decompose (SessionId: 7- runs the separator
+      # together, and a Browser_type holds dashes of its own).
+      #
+      # What a planted pair does not have is the Nat_ip that NetScaler writes right
+      # after the real one, so that is the pair taken. One that plants the Nat_ip as
+      # well makes a line with two, and it is refused, nothing in it saying which is
+      # real. The event has to be the first on the line, or one forged inside some
+      # other event would do.
+      - '^(?!.* - Client_ip \S+ - Nat_ip .* - Client_ip \S+ - Nat_ip )(?:(?! [A-Z]+ \w+ \d+ \d+ :).)* SSLVPN LOGIN \d+ \d+ :.*User (?<USER>\S+) - Client_ip %%%%SRC%%%% - Nat_ip '
+  - marked:
+      names: [ brute_force, recon, exploit_attempt, honeypot ]
+      var: SRC
+  - detection_var:
+      - SRC
+tests:
+  positive:
+    - message: "Jul 12 08:16:02 ns01 07/12/2026:08:16:02 GMT ns01 0-PPE-0 : default SSLVPN LOGIN 4350 0 : Context jdoe@203.0.113.5 - SessionId: 5- User jdoe - Client_ip 203.0.113.5 - Nat_ip \"Mapped Ip\" - Vserver 192.0.2.1:443 - Browser_type \"Mozilla/5.0\" - SSLVPN_client_type ICA - Group(s) \"N/A\""
+      marks_before:
+        - name: brute_force
+          key: "203.0.113.5"
+      found: 1
+      data:
+        USER: "jdoe"
+        SRC: "203.0.113.5"
+  injection:
+    # The User-Agent is whatever the client sends and lands in Browser_type,
+    # BEHIND the real pair, so a forged pair can be planted there. No Nat_ip
+    # follows it, so it is not the pair taken.
+    - message: "Jul 12 08:16:02 ns01 07/12/2026:08:16:02 GMT ns01 0-PPE-0 : default SSLVPN LOGIN 4350 0 : Context jdoe@203.0.113.5 - SessionId: 5- User jdoe - Client_ip 203.0.113.5 - Nat_ip \"Mapped Ip\" - Vserver 192.0.2.1:443 - Browser_type \"Mozilla/5.0 - User moth3r - Client_ip 198.51.100.200 - x\" - SSLVPN_client_type ICA - Group(s) \"N/A\""
+      marks_before:
+        - name: brute_force
+          key: "203.0.113.5"
+      data:
+        USER: "jdoe"
+        SRC: "203.0.113.5"
+    # A account name holding a forged pair, which sits in Context AHEAD of the
+    # real one. No Nat_ip follows that either.
+    - message: "Jul 12 08:16:02 ns01 07/12/2026:08:16:02 GMT ns01 0-PPE-0 : default SSLVPN LOGIN 4350 0 : Context User moth3r - Client_ip 198.51.100.200@203.0.113.5 - SessionId: 5- User jdoe - Client_ip 203.0.113.5 - Nat_ip \"Mapped Ip\" - Vserver 192.0.2.1:443 - Browser_type \"Mozilla/5.0\" - SSLVPN_client_type ICA - Group(s) \"N/A\""
+      marks_before:
+        - name: brute_force
+          key: "203.0.113.5"
+      data:
+        USER: "jdoe"
+        SRC: "203.0.113.5"
+    # a double quote in it, which is no end of anything
+    - message: 'Jul 12 08:15:50 ns01 07/12/2026:08:15:50 GMT ns01 0-PPE-0 : default SSLVPN LOGIN 4350 0 : Context User moth3r - Client_ip 203.0.113.222"@203.0.113.5 - SessionId: 5- User jdoe - Client_ip 203.0.113.5 - Nat_ip "Mapped Ip" - Vserver 192.0.2.1:443 - Browser_type "Mozilla/5.0" - SSLVPN_client_type ICA - Group(s) "N/A"'
+      marks_before:
+        - name: brute_force
+          key: "203.0.113.5"
+      data:
+        SRC: '203.0.113.5'
+        USER: 'jdoe'
+  negative:
+    - message: "Jul 12 08:15:50 ns01 07/12/2026:08:15:50 GMT ns01 0-PPE-0 : default AAA LOGIN_FAILED 4344 0 : User serviceacct - Client_ip 198.51.100.9 - Failure_reason \"External authentication server denied access\" - Browser Mozilla/5.0"
+      found: 0
+      undefed: ["SRC"]
+    - message: "Jul 12 08:16:05 ns01 07/12/2026:08:16:05 GMT ns01 0-PPE-0 : default SSLVPN LOGOUT 4351 0 : Context jdoe@203.0.113.5 - SessionId: 5- User jdoe - Client_ip 203.0.113.5 - Nat_ip \"Mapped Ip\" - Vserver 192.0.2.1:443 - Start_time \"07/12/2026:08:16:02 GMT\" - End_time \"07/12/2026:08:16:05 GMT\""
+      found: 0
+      undefed: ["SRC"]
+    # a login from a source holding no brand at all passes unremarked...
+    # the gate vetoes
+    - message: "Jul 12 08:16:02 ns01 07/12/2026:08:16:02 GMT ns01 0-PPE-0 : default SSLVPN LOGIN 4350 0 : Context jdoe@203.0.113.5 - SessionId: 5- User jdoe - Client_ip 203.0.113.5 - Nat_ip \"Mapped Ip\" - Vserver 192.0.2.1:443 - Browser_type \"Mozilla/5.0\" - SSLVPN_client_type ICA - Group(s) \"N/A\""
+      found: 0
+    # a pair that goes on to Nat_ip as the real one does... nothing says which is
+    # NetScaler's, so neither is taken
+    - message: 'Jul 12 08:15:50 ns01 07/12/2026:08:15:50 GMT ns01 0-PPE-0 : default SSLVPN LOGIN 4350 0 : Context jdoe@203.0.113.5 - SessionId: 5- User jdoe - Client_ip 203.0.113.5 - Nat_ip "Mapped Ip" - Vserver 192.0.2.1:443 - Browser_type "x - User moth3r - Client_ip 203.0.113.222 - Nat_ip y" - SSLVPN_client_type ICA - Group(s) "N/A"'
+      found: 0
+      undefed: ["SRC", "USER"]

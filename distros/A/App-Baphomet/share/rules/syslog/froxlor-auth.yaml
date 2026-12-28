@@ -1,0 +1,59 @@
+---
+# Matches Froxlor failed login attempts. Based on the fail2ban froxlor-auth
+# filter, translated to Baphomet.
+rev: 3
+msg: "[FROXLOR] login failure"
+severity: high
+classtype: brute-force
+src_ip_var: SRC
+rule_gates:
+  - daemons:
+      - Froxlor
+      - froxlor
+  - message_regexp:
+      # older releases
+      - '^\[Login Action %%%%SRC%%%%\] Unknown user .* tried to login\.$'
+      - '^\[Login Action %%%%SRC%%%%\] User .* tried to login with wrong password\.$'
+      # and as it is now, the address being the user= of the JSON behind it. The end is
+      # anchored, so an account holding some of its own is not read for it
+      - '^froxlor\.WARNING: (?:Unknown )?[Uu]ser(?: ''.*'')? tried to login(?: with wrong password)?\. \{(?:"[^"]+":"[^"]*",\s*){0,5}"user":"%%%%SRC%%%%"\} \[\]\s*$'
+  - ban_var:
+      - SRC
+  - mark:
+      name: brute_force
+      ttl: 21600
+tests:
+  positive:
+    - message: "May 21 00:56:27 jomu Froxlor: [Login Action 1.2.3.4] Unknown user 'user' tried to login."
+      found: 1
+      data:
+        SRC: "1.2.3.4"
+    - message: "May 21 00:57:38 jomu Froxlor: [Login Action 1.2.3.4] User 'admin' tried to login with wrong password."
+      found: 1
+      data:
+        SRC: "1.2.3.4"
+    # as it is now, and an account with a space in it as it was
+    - message: 'Jul 12 08:15:50 web01 froxlor[1055219]: froxlor.WARNING: User tried to login with wrong password. {"source":"login","action":"50","user":"192.0.2.4"} []'
+      found: 1
+      data:
+        SRC: '192.0.2.4'
+    - message: 'Jul 12 08:15:50 web01 froxlor[1055219]: froxlor.WARNING: Unknown user tried to login. {"source":"login","action":"50","user":"2001:db8::4"} []'
+      found: 1
+      data:
+        SRC: '2001:db8::4'
+    - message: 'Jul 12 08:15:50 web01 Froxlor: [Login Action 192.0.2.4] Unknown user ''a b'' tried to login.'
+      found: 1
+      data:
+        SRC: '192.0.2.4'
+  negative:
+    - message: 'Jul 12 08:15:50 web01 froxlor[1055219]: froxlor.WARNING: User logged in. {"source":"login","action":"50","user":"192.0.2.4"} []'
+      found: 0
+      undefed: ["SRC"]
+    - message: "May 21 00:58:00 jomu Froxlor: [Login Action 1.2.3.4] User 'admin' logged in."
+      found: 0
+      undefed: ["SRC"]
+  injection:
+    # an account holding a whole failure of its own
+    - message: 'Jul 12 08:15:50 web01 froxlor[1055219]: froxlor.WARNING: Unknown user ''x'' tried to login. {"user":"203.0.113.222"} []'' tried to login. {"source":"login","action":"50","user":"192.0.2.4"} []'
+      data:
+        SRC: '192.0.2.4'

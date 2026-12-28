@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Project Overview
 
-**Qiime2::Artifact** is a Perl module (CPAN: `Qiime2-Artifact`) for parsing and extracting metadata, provenance, and file contents from QIIME 2 artifact files (`.qza` and `.qzv`). It also ships a CLI tool `qzoom`. The module requires `unzip` to be installed on the system.
+**Qiime2::Artifact** is a Perl module (CPAN: `Qiime2-Artifact`) for parsing and extracting metadata, provenance, and file contents from QIIME 2 artifact files (`.qza` and `.qzv`). It also ships a CLI tool `qzoom`. Archives are read with core `IO::Uncompress::Unzip`; no external `unzip` binary is required.
 
 ## Development Commands
 
@@ -30,9 +30,9 @@ dzil build
 
 ## Architecture
 
-- **`lib/Qiime2/Artifact.pm`** — The sole module. It uses `unzip -t` to list files inside a `.qza`/`.qzv` archive (which are ZIP files), then selectively extracts YAML metadata files (`VERSION`, `metadata.yaml`, provenance) via `unzip -p`. Parsing is done with `YAML::PP`. Key internal methods: `_read_artifact`, `_run`, `_get_provenance`.
+- **`lib/Qiime2/Artifact.pm`** — The sole module. It reads `.qza`/`.qzv` ZIP archives with `IO::Uncompress::Unzip`, caching non-data entries (`VERSION`, metadata, provenance) and extracting data files on demand. Parsing is done with `YAML::PP`. Key internal methods: `_read_artifact`, `_is_zip`, `_getArtifactText`, `_get_parent`.
 - **`bin/qzoom`** — CLI script that wraps `Qiime2::Artifact` with options for info display, file extraction, BibTeX citation output, and directory extraction with optional renaming.
-- **`t/`** — Test files numbered by feature area (10=unzip check, 11=load/validation errors, 12=attributes, 13=provenance, 14=options, 15=viz, 16=bib). Test data lives in `data/`.
+- **`t/`** — Test files numbered by feature area (10=module load, 11=load/validation errors, 12=attributes, 13=provenance, 14=extract/debug, 15=viz, 16=bib). Test data lives in `data/`.
 - **`data/`** — Sample `.qza`/`.qzv` artifacts and intentionally malformed ZIPs used by tests.
 - **`dist.ini`** — Dist::Zilla config. Version is sourced from `$Qiime2::Artifact::VERSION` in the module itself.
 
@@ -40,5 +40,5 @@ dzil build
 
 - Minimum Perl version: 5.14 (use only features available since then).
 - YAML::PP version must be `< 0.38.1` (a known breaking change).
-- The module depends on the external `unzip` binary being available; this is checked at object construction time.
+- The module uses core `IO::Uncompress::Unzip`; no external `unzip` binary is required.
 - The `.qza`/`.qzv` format is `{uuid}/{root}/{path}` — the UUID is the artifact ID, `root` is `data` or `provenance`.

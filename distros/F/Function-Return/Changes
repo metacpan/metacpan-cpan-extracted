@@ -1,5 +1,7 @@
 Revision history for Perl extension Function-Return
 
+v0.151.1 2026-12-28T02:35:56Z
+
 v0.151.0 2026-12-25T13:57:47Z
     - Accept a type whose name has characters such as "!", and die if the wrapper cannot be built.
     - Require Perl 5.24, use versions like v1.2.3, and release via GitHub Actions.

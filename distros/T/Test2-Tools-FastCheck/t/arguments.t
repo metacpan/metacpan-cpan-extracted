@@ -35,6 +35,7 @@ my @cases = (
     [ sub { fc->float(min => 0.1) }, qr/^fc->float constraints\.min must be a 32-bit float/ ],
     [ sub { fc->date(min => 2, max => 1) }, qr/^fc->date max must be greater or equal to min/ ],
     [ sub { fc->date(min => 'today') }, qr/^fc->date min must be a number of seconds/ ],
+    [ sub { fc->date(min => fc->nat) }, qr/^fc->date min must be a number of seconds/ ],
     [ sub { fc->constant_from }, qr/^fc->constant_from expects at least one parameter/ ],
     [ sub { fc->map_to_constant }, qr/^fc->map_to_constant expects at least one option/ ],
     [
@@ -76,6 +77,12 @@ my @cases = (
         sub { fc->subarray([1], min_length => 2) },
         qr/^fc->subarray expects the minimal length to be between 0 and/
     ],
+    [
+        sub { fc->subarray([1], max_length => 2) },
+        qr/^fc->subarray expects the maximal length to be between 0 and/
+    ],
+    [ sub { fc->big_int(min => 'inf') }, qr/^fc->big_int expects min and max to be integers/ ],
+    [ sub { fc->big_int(max => 'one') }, qr/^fc->big_int expects min and max to be integers/ ],
     [
         sub { fc->shuffled_subarray([ 1, 2 ], min_length => 2, max_length => 1) },
         qr/^fc->shuffled_subarray expects the minimal length to be inferior/
@@ -132,6 +139,20 @@ subtest 'missing arguments' => sub {
     like dies { fc->array() }, qr/^Too few arguments.* at \Q$0\E line/, 'reports the caller';
 };
 
+subtest 'equal bounds' => sub {
+    my @texts = fc->sample(fc->base64_string(min_length => 8, max_length => 8), 20);
+    is [ grep { length != 8 } @texts ], [], 'base64_string';
+
+    my @arrays = fc->sample(fc->sparse_array($nat, min_num_elements => 3, max_length => 3), 20);
+
+    my @wrong = grep {
+        my $items = $_;
+        @$items != 3 || grep { !exists $items->[$_] } 0 .. 2;
+    } @arrays;
+
+    is \@wrong, [], 'sparse_array: no room for a hole';
+};
+
 subtest letrec => sub {
     my $letrec = fc->letrec(sub ($tie) { +{ x => $tie->('y') } });
 
@@ -156,6 +177,20 @@ subtest entity_graph => sub {
     for my $message (sort keys %invalid) {
         like dies { fc->entity_graph(\%arbs, $invalid{$message}) },
              qr/\Q$message\E.* at \Q$0\E line/, $message;
+    }
+
+    my sub to_b (@strategy) { return { arity => '1', type => 'b', @strategy } }
+
+    my @alone = (strategy => 'exclusive');
+
+    for my $fields ([ x => to_b(@alone), y => to_b() ], [ x => to_b(), y => to_b(@alone) ]) {
+        like dies { fc->entity_graph(\%arbs, [ a => $fields ]) },
+             qr/^Cannot mix exclusive with other strategies for type b at \Q$0\E line/,
+             'exclusive and any';
+    }
+
+    for my $fields ([ x => to_b(@alone), y => to_b(@alone) ], [ x => to_b(), y => to_b() ]) {
+        ok lives { fc->entity_graph(\%arbs, [ a => $fields ]) }, 'the same strategy twice';
     }
 };
 

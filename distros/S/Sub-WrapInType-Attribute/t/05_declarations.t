@@ -14,6 +14,7 @@ use Test2::V0;
 isa_ok \&Later::number, ['Sub::WrapInType'], 'a later sub is wrapped';
 isa_ok \&Later::method, ['Sub::WrapInType'], 'a later method is wrapped';
 like dies { Later::number() }, qr/Int/, '... and checked';
+like dies { Later->method() }, qr/Int/, '... as the method is';
 
 {
     package Own;

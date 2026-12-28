@@ -1,0 +1,25 @@
+# Version control
+^\.git
+
+# Build output
+^Makefile$
+^Makefile\.old$
+^MYMETA\.
+^blib/
+^pm_to_blib$
+^XS\.(?:c|o|obj|bs|def)$
+^XS_def\.old$
+^dll\.(?:base|exp)$
+^Data-Dig-XS-
+\.bak$
+\.DS_Store$
+
+# Development only: lint, hooks, CI and agent instructions
+^\.githooks/
+^\.github/
+^\.perlcriticrc$
+^\.perltidyrc$
+/\.perlcrc$
+^AGENTS\.md$
+^CLAUDE\.md$
+^tools/

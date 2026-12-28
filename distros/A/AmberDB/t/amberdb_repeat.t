@@ -64,7 +64,7 @@ subtest 'order_active schema repeat_fields unit test' => sub {
     }
 
     # Calling repeat_fields with full record [$rid, @fields]
-    my @processed = $db->repeat_fields( $table_info, $rid, @fields );
+    my @processed = $db->repeat_fields( $table_info, 'order_active', $rid, @fields );
 
     # Index 0 is $rid
     is( $processed[0], 'REC101', 'First element in returned array is $rid' );
@@ -113,9 +113,90 @@ subtest 'repeat_fields skips empty / undef blocks without double commas' => sub 
         ['85', 'Item 85'],
     );
 
-    my @processed = $db->repeat_fields( $table_info, @full_record );
+    my @processed = $db->repeat_fields( $table_info, 'test_tbl', @full_record );
 
     is( $processed[2], '14,26,85', 'Empty/undef blocks are skipped; output is "14,26,85" without double commas' );
+};
+
+# ---------------------------------------------------------------------------
+subtest 'repeat_field maps multiple sub-fields with unique deduplicated values' => sub {
+    my $db = AmberDB->new( cfg => { use_simple => 1 } );
+
+    my $table_info = {
+        repeat_ids   => 2,
+        repeat_field => [ [ 3, 1 ], [ 4, 2 ] ],
+        repeat_start => 5,
+    };
+
+    my @full_record = (
+        '201',
+        'Order A',
+        '',
+        '',
+        '',
+        ['P1', 'F10', 'A200'],
+        ['P2', 'F10', 'A100'],
+        ['P3', 'F20', 'A200'],
+        ['P4', '',    undef],
+    );
+
+    my @processed = $db->repeat_fields( $table_info, 'orders', @full_record );
+
+    is( $processed[2], 'P1,P2,P3,P4', 'repeat_ids (block 2) holds item primary keys' );
+    is( $processed[3], 'F10,F20',     'repeat_field [3,1] holds unique sorted vendor IDs' );
+    is( $processed[4], 'A100,A200',   'repeat_field [4,2] holds unique sorted author IDs' );
+
+    # Single pair form [target_blk, sub_idx]
+    my $single_info = {
+        repeat_field => [ 3, 1 ],
+        repeat_start => 5,
+    };
+    my @empty_rep = ( '202', 'Order B', 'keep', 'F99', 'keep' );
+    my @cleared   = $db->repeat_fields( $single_info, 'orders', @empty_rep );
+    is( $cleared[2], 'keep', 'block 2 untouched without repeat_ids' );
+    is( $cleared[3], '',     'repeat_field single pair cleared when no repeat items exist' );
+};
+
+# ---------------------------------------------------------------------------
+subtest 'repeat_search joins sub-block strings and sanitizes with get_words' => sub {
+    my $db = AmberDB->new( cfg => { use_simple => 1 } );
+
+    my $table_info = {
+        repeat_ids    => 2,
+        repeat_field  => [ [ 3, 1 ] ],
+        repeat_search => [ 4, 2 ],
+        repeat_start  => 5,
+    };
+
+    my @full_record = (
+        '301',
+        'Order B',
+        '',
+        '',
+        '',
+        ['P1', 'F10', 'Mavi Kazak, Kışlık!'],
+        ['P2', 'F10', 'Siyah Kazak a'],
+        ['P3', 'F20', ''],
+    );
+
+    my @processed = $db->repeat_fields( $table_info, 'orders', @full_record );
+
+    is( $processed[2], 'P1,P2,P3', 'repeat_ids (block 2) is populated independently' );
+    is( $processed[3], 'F10,F20',  'repeat_field (block 3) holds unique sorted vendor IDs' );
+    my %expected = $db->get_words( 'Mavi Kazak, Kışlık! Siyah Kazak a', 'write', 'orders' );
+    is( $processed[4], join( ' ', sort keys %expected ), 'repeat_search [4,2] holds sanitized deduplicated sorted words from repeat[2]' );
+
+    # Multi-pair repeat_search [[4, 2], [5, 1]] and standalone clear
+    my $search_only_info = {
+        repeat_search => [ [ 4, 2 ], [ 5, 1 ] ],
+        repeat_start  => 6,
+    };
+    my @no_repeat = ( '302', 'Order C', 'untouched', 'untouched', 'old words', 'old vendor' );
+    my @cleared   = $db->repeat_fields( $search_only_info, 'orders', @no_repeat );
+    is( $cleared[2], 'untouched', 'block 2 untouched in search-only mode' );
+    is( $cleared[3], 'untouched', 'block 3 untouched in search-only mode' );
+    is( $cleared[4], '', 'repeat_search block 4 cleared when no repeat items exist' );
+    is( $cleared[5], '', 'repeat_search block 5 cleared when no repeat items exist' );
 };
 
 done_testing();

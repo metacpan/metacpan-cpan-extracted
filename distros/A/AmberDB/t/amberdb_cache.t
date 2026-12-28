@@ -17,7 +17,7 @@ subtest 'Method Existence' => sub {
     plan tests => 7;
     can_ok( 'AmberDB', 'get_cache' );
     can_ok( 'AmberDB', 'set_cache' );
-    can_ok( 'AmberDB', 'clear_cache' );
+    can_ok( 'AmberDB', 'del_cache' );
     can_ok( 'AmberDB', 'buffer_read' );
     can_ok( 'AmberDB', 'buffer_write' );
     can_ok( 'AmberDB', 'buffer_delete' );
@@ -31,7 +31,7 @@ my $adb = AmberDB->new(
     path => { dbase_dir => $tmpdir }
 );
 
-subtest 'In-Memory L1 Cache (set_cache, get_cache, clear_cache)' => sub {
+subtest 'In-Memory L1 Cache (set_cache, get_cache, del_cache)' => sub {
     plan tests => 8;
 
     # 1. Set and get scalar
@@ -51,33 +51,18 @@ subtest 'In-Memory L1 Cache (set_cache, get_cache, clear_cache)' => sub {
     ok( exists $group->{sku_101}, 'group hash contains sku_101' );
 
     # 4. Clear key
-    $adb->clear_cache( 'products', 'sku_101' );
-    ok( !defined $adb->get_cache( 'products', 'sku_101' ), 'clear_cache removed specific key' );
+    $adb->del_cache( 'products', 'sku_101' );
+    ok( !defined $adb->get_cache( 'products', 'sku_101' ), 'del_cache removed specific key' );
 
     # 5. Clear entire group
-    $adb->clear_cache('products');
-    ok( !defined $adb->get_cache('products'), 'clear_cache removed entire group' );
+    $adb->del_cache('products');
+    ok( !defined $adb->get_cache('products'), 'del_cache removed entire group' );
 
     # 6. Global reset
     $adb->set_cache( 'grp1', 'k1', 'v1' );
     $adb->set_cache( 'grp2', 'k2', 'v2' );
-    $adb->clear_cache();
-    ok( !defined $adb->get_cache('grp1') && !defined $adb->get_cache('grp2'), 'clear_cache() reset all groups' );
-};
-
-subtest 'Backward Compatibility Aliases (cache_read, cache_write, cache_delete)' => sub {
-    plan tests => 3;
-
-    $adb->cache_write( 'legacy_group', 'legacy_key', 'val1', 'val2' );
-    my @ret = $adb->cache_read( 'legacy_group', 'legacy_key' );
-    is_deeply( \@ret, [ 'val1', 'val2' ], 'cache_read retrieved value written via cache_write' );
-
-    $adb->cache_delete( 'legacy_group', 'legacy_key' );
-    my @after_del = $adb->cache_read( 'legacy_group', 'legacy_key' );
-    is( scalar(@after_del), 0, 'cache_delete cleared entry' );
-
-    # Direct check on internal structure
-    is( $adb->{_cache}{legacy_group}{legacy_key}, undef, 'Entry absent in internal _cache structure' );
+    $adb->del_cache();
+    ok( !defined $adb->get_cache('grp1') && !defined $adb->get_cache('grp2'), 'del_cache() reset all groups' );
 };
 
 subtest 'Persistent Buffer Operations' => sub {

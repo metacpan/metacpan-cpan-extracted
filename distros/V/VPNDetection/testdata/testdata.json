@@ -1920,6 +1920,163 @@
       }
     },
     {
+      "name": "max-proxy-match",
+      "why": "A Max answer for an IPv6 address says how each proxy network matched: `address`, this address itself, or `block`, another address in its /64, whose days the rest of the detail then describes. resproxy and mobproxy alone carry `match`: dcproxy shares their shape and never does, so there it reads as absent.",
+      "status": 200,
+      "body": {
+        "ip": "2a02:8388:1a02:9d80::7a",
+        "is_bogon": false,
+        "is_vpn": true,
+        "is_hosting": true,
+        "is_relay": false,
+        "is_tor": false,
+        "is_cdn": false,
+        "is_resproxy": true,
+        "is_dcproxy": true,
+        "is_mobproxy": true,
+        "is_ispproxy": true,
+        "is_pubproxy": true,
+        "vpn": {
+          "provider": "mullvad",
+          "provider_name": "Mullvad",
+          "last_seen": "2026-09-02",
+          "confidence": "high"
+        },
+        "hosting": {
+          "provider": "m247",
+          "provider_name": "M247",
+          "confidence": "high",
+          "last_seen": "2026-09-02"
+        },
+        "relay": {},
+        "tor": {},
+        "cdn": {},
+        "resproxy": {
+          "match": "address",
+          "provider": "oxylabs",
+          "provider_name": "Oxylabs",
+          "first_seen": "2026-10-04",
+          "last_seen": "2026-12-19",
+          "hits": 41,
+          "hits_days_pct": 57,
+          "providers_num": 3
+        },
+        "dcproxy": {
+          "provider": "brightdata",
+          "provider_name": "Bright Data",
+          "first_seen": "2026-06-14",
+          "last_seen": "2026-09-02",
+          "hits": 42,
+          "hits_days_pct": 63,
+          "providers_num": 2
+        },
+        "mobproxy": {
+          "match": "block",
+          "provider": "soax",
+          "provider_name": "SOAX",
+          "first_seen": "2026-12-22",
+          "last_seen": "2026-12-26",
+          "hits": 6,
+          "hits_days_pct": 43,
+          "providers_num": 1
+        },
+        "ispproxy": {
+          "provider": "brightdata",
+          "provider_name": "Bright Data",
+          "first_seen": "2026-08-11",
+          "last_seen": "2026-09-02",
+          "confidence": "medium"
+        },
+        "pubproxy": {
+          "entry": true,
+          "exit": true,
+          "protocols": [
+            "http",
+            "https"
+          ],
+          "num_ports": 3,
+          "num_proxies": 2,
+          "last_seen": "2026-10-17",
+          "last_usable": ""
+        }
+      },
+      "expect": {
+        "ip": "2a02:8388:1a02:9d80::7a",
+        "isBogon": false,
+        "present": {
+          "is_vpn": true,
+          "is_dcproxy": true,
+          "is_ispproxy": true,
+          "is_resproxy": true,
+          "is_pubproxy": true,
+          "is_mobproxy": true
+        },
+        "absent": [
+          "cap_reached"
+        ],
+        "vpn": {
+          "provider": "mullvad",
+          "provider_name": "Mullvad",
+          "last_seen": "2026-09-02",
+          "confidence": "high"
+        },
+        "hosting": {
+          "provider": "m247",
+          "provider_name": "M247",
+          "confidence": "high",
+          "last_seen": "2026-09-02"
+        },
+        "resproxy": {
+          "match": "address",
+          "provider": "oxylabs",
+          "provider_name": "Oxylabs",
+          "first_seen": "2026-10-04",
+          "last_seen": "2026-12-19",
+          "hits": 41,
+          "hits_days_pct": 57,
+          "providers_num": 3
+        },
+        "dcproxy": {
+          "provider": "brightdata",
+          "provider_name": "Bright Data",
+          "first_seen": "2026-06-14",
+          "last_seen": "2026-09-02",
+          "hits": 42,
+          "hits_days_pct": 63,
+          "providers_num": 2
+        },
+        "mobproxy": {
+          "match": "block",
+          "provider": "soax",
+          "provider_name": "SOAX",
+          "first_seen": "2026-12-22",
+          "last_seen": "2026-12-26",
+          "hits": 6,
+          "hits_days_pct": 43,
+          "providers_num": 1
+        },
+        "ispproxy": {
+          "provider": "brightdata",
+          "provider_name": "Bright Data",
+          "first_seen": "2026-08-11",
+          "last_seen": "2026-09-02",
+          "confidence": "medium"
+        },
+        "pubproxy": {
+          "entry": true,
+          "exit": true,
+          "protocols": [
+            "http",
+            "https"
+          ],
+          "num_ports": 3,
+          "num_proxies": 2,
+          "last_seen": "2026-10-17",
+          "last_usable": ""
+        }
+      }
+    },
+    {
       "name": "unattributed-range-keeps-empty-provider",
       "why": "A populated object always carries every key. An unattributed range has an empty provider string, never a missing one, and an empty provider_name with it.",
       "status": 200,
@@ -10060,6 +10217,166 @@
         }
       },
       {
+        "name": "proxy-match-matches",
+        "why": "A condition reaches how a residential proxy matched, so a site can treat a home's block apart from the address itself.",
+        "body": {
+          "ip": "45.83.91.1",
+          "is_vpn": true,
+          "is_hosting": true,
+          "is_relay": false,
+          "is_tor": false,
+          "is_cdn": false,
+          "is_resproxy": true,
+          "is_dcproxy": false,
+          "is_mobproxy": false,
+          "is_ispproxy": false,
+          "vpn": {
+            "provider": "nordvpn",
+            "confidence": "high",
+            "last_seen": "2026-09-01"
+          },
+          "hosting": {
+            "provider": "ovh",
+            "confidence": "medium",
+            "last_seen": "2026-09-01"
+          },
+          "relay": {},
+          "tor": {},
+          "cdn": {},
+          "resproxy": {
+            "match": "block",
+            "provider": "brightdata",
+            "first_seen": "2026-06-01",
+            "last_seen": "2026-09-01",
+            "hits": 7,
+            "hits_days_pct": 42,
+            "providers_num": 2
+          },
+          "dcproxy": {},
+          "mobproxy": {},
+          "ispproxy": {}
+        },
+        "condition": {
+          "resproxy": {
+            "match": "block"
+          }
+        },
+        "expect": {
+          "blocked": true,
+          "missing": []
+        }
+      },
+      {
+        "name": "proxy-match-misses",
+        "why": "A value that disagrees with the served one does not block, and the member is there, so nothing is reported.",
+        "body": {
+          "ip": "45.83.91.1",
+          "is_vpn": true,
+          "is_hosting": true,
+          "is_relay": false,
+          "is_tor": false,
+          "is_cdn": false,
+          "is_resproxy": true,
+          "is_dcproxy": false,
+          "is_mobproxy": false,
+          "is_ispproxy": false,
+          "vpn": {
+            "provider": "nordvpn",
+            "confidence": "high",
+            "last_seen": "2026-09-01"
+          },
+          "hosting": {
+            "provider": "ovh",
+            "confidence": "medium",
+            "last_seen": "2026-09-01"
+          },
+          "relay": {},
+          "tor": {},
+          "cdn": {},
+          "resproxy": {
+            "match": "block",
+            "provider": "brightdata",
+            "first_seen": "2026-06-01",
+            "last_seen": "2026-09-01",
+            "hits": 7,
+            "hits_days_pct": 42,
+            "providers_num": 2
+          },
+          "dcproxy": {},
+          "mobproxy": {},
+          "ispproxy": {}
+        },
+        "condition": {
+          "resproxy": {
+            "match": "address"
+          }
+        },
+        "expect": {
+          "blocked": false,
+          "missing": []
+        }
+      },
+      {
+        "name": "proxy-match-on-a-datacenter-proxy",
+        "why": "dcproxy shares the shape of resproxy and mobproxy but no answer gives it a match, so a condition on it can never match and is reported by its path.",
+        "body": {
+          "ip": "45.83.91.1",
+          "is_vpn": true,
+          "is_hosting": true,
+          "is_relay": false,
+          "is_tor": false,
+          "is_cdn": false,
+          "is_resproxy": true,
+          "is_dcproxy": true,
+          "is_mobproxy": false,
+          "is_ispproxy": false,
+          "vpn": {
+            "provider": "nordvpn",
+            "confidence": "high",
+            "last_seen": "2026-09-01"
+          },
+          "hosting": {
+            "provider": "ovh",
+            "confidence": "medium",
+            "last_seen": "2026-09-01"
+          },
+          "relay": {},
+          "tor": {},
+          "cdn": {},
+          "resproxy": {
+            "match": "block",
+            "provider": "brightdata",
+            "first_seen": "2026-06-01",
+            "last_seen": "2026-09-01",
+            "hits": 7,
+            "hits_days_pct": 42,
+            "providers_num": 2
+          },
+          "dcproxy": {
+            "provider": "brightdata",
+            "provider_name": "Bright Data",
+            "first_seen": "2026-06-14",
+            "last_seen": "2026-09-02",
+            "hits": 42,
+            "hits_days_pct": 63,
+            "providers_num": 2
+          },
+          "mobproxy": {},
+          "ispproxy": {}
+        },
+        "condition": {
+          "dcproxy": {
+            "match": "address"
+          }
+        },
+        "expect": {
+          "blocked": false,
+          "missing": [
+            "dcproxy.match"
+          ]
+        }
+      },
+      {
         "name": "empty-detail-is-no-gap",
         "why": "An empty detail object is a false flag's, so nothing inside it is missing: the plan serves the member and this address has none.",
         "body": {
@@ -12090,7 +12407,7 @@
     }
   },
   "vocabulary": {
-    "why": "A closed vocabulary in an ANSWER (a plan's tier, a database's standing and license type, a format, a download's outcome) is the API's to extend. Each case serves a well-formed answer carrying a value no published list holds, and the call must hand that value back as served, a raw string or an unknown case that carries it, and never fail: a binding that refuses it breaks every installed copy of itself the day the API adds a value, and a release cannot reach the copies already installed. A wrong TYPE (a number, a null where the member is required) is still refused, and refusing an unpublished value in a REQUEST before the network is unchanged. Each `expect` key is a path through the answer's wire names, a number indexing a list; each suite reads it through its own typed result.",
+    "why": "A closed vocabulary in an ANSWER (a plan's tier, a database's standing and license type, a format, a download's outcome, how a proxy matched) is the API's to extend. Each case serves a well-formed answer carrying a value no published list holds, and the call must hand that value back as served, a raw string or an unknown case that carries it, and never fail: a binding that refuses it breaks every installed copy of itself the day the API adds a value, and a release cannot reach the copies already installed. A wrong TYPE (a number, a null where the member is required) is still refused, and refusing an unpublished value in a REQUEST before the network is unchanged. Each `expect` key is a path through the answer's wire names, a number indexing a list; each suite reads it through its own typed result.",
     "cases": [
       {
         "name": "entitlement-plan-name",
@@ -12301,6 +12618,85 @@
           "downloads.0.dataset_id": "vpn_ip_extended_v1",
           "downloads.0.outcome": "throttled"
         }
+      },
+      {
+        "name": "proxy-match-unknown",
+        "why": "A residential proxy's `match` in a value no published list holds: the lookup reads, and the value comes back as served.",
+        "call": "lookup",
+        "target": "2a02:8388:1a02:9d80::7a",
+        "answer": {
+          "ip": "2a02:8388:1a02:9d80::7a",
+          "is_bogon": false,
+          "is_vpn": true,
+          "is_hosting": true,
+          "is_relay": false,
+          "is_tor": false,
+          "is_cdn": false,
+          "is_resproxy": true,
+          "is_dcproxy": true,
+          "is_mobproxy": false,
+          "is_ispproxy": true,
+          "is_pubproxy": true,
+          "vpn": {
+            "provider": "mullvad",
+            "provider_name": "Mullvad",
+            "last_seen": "2026-09-02",
+            "confidence": "high"
+          },
+          "hosting": {
+            "provider": "m247",
+            "provider_name": "M247",
+            "confidence": "high",
+            "last_seen": "2026-09-02"
+          },
+          "relay": {},
+          "tor": {},
+          "cdn": {},
+          "resproxy": {
+            "match": "range",
+            "provider": "oxylabs",
+            "provider_name": "Oxylabs",
+            "first_seen": "2026-10-04",
+            "last_seen": "2026-12-19",
+            "hits": 41,
+            "hits_days_pct": 57,
+            "providers_num": 3
+          },
+          "dcproxy": {
+            "provider": "brightdata",
+            "provider_name": "Bright Data",
+            "first_seen": "2026-06-14",
+            "last_seen": "2026-09-02",
+            "hits": 42,
+            "hits_days_pct": 63,
+            "providers_num": 2
+          },
+          "mobproxy": {},
+          "ispproxy": {
+            "provider": "brightdata",
+            "provider_name": "Bright Data",
+            "first_seen": "2026-08-11",
+            "last_seen": "2026-09-02",
+            "confidence": "medium"
+          },
+          "pubproxy": {
+            "entry": true,
+            "exit": true,
+            "protocols": [
+              "http",
+              "https"
+            ],
+            "num_ports": 3,
+            "num_proxies": 2,
+            "last_seen": "2026-10-17",
+            "last_usable": ""
+          }
+        },
+        "expect": {
+          "ip": "2a02:8388:1a02:9d80::7a",
+          "resproxy.provider": "oxylabs",
+          "resproxy.match": "range"
+        }
       }
     ]
   },
@@ -12400,6 +12796,7 @@
       "adretriever",
       "adyen",
       "ahrefssiteaudit",
+      "aioryshopdiscovery",
       "alertsite",
       "amazon-kendra",
       "amzn-user",
@@ -12464,6 +12861,7 @@
       "feedotter/",
       "flipboardproxy",
       "flipboardrss",
+      "funnelback",
       "geedoproductfinder",
       "geedoshopproductfinder",
       "ghost inspector",
@@ -12493,6 +12891,7 @@
       "keenable-user",
       "klaviyo/",
       "known agent/",
+      "kosadalinkchecker/",
       "legalmonster",
       "linkcheck by siteimprove",
       "logicmonitor sitemonitor",
@@ -12569,6 +12968,8 @@
       "snipcart/",
       "sogou",
       "solarwinds/",
+      "specificfeeds- http://",
+      "specificfeeds- https://",
       "spider",
       "stape",
       "statuscake",
@@ -12576,6 +12977,7 @@
       "trustedsite/",
       "ttd-content",
       "twilioproxy/",
+      "twinagent/",
       "updown.io daemon",
       "uptime",
       "uptimia",
@@ -12609,6 +13011,14 @@
       "CertChief/8714fb40 (+https://cert.chief.app)",
       "CertChiefBot/1.0 (+https://cert.chief.app)",
       "UptimeBot/1.0 EU-1 (+https://uptime.bot/hello)",
+      "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_11_6) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/63.0.3239.132 Safari/537.36 Specificfeeds- http://www.specificfeeds.com https://follow.it",
+      "Mozilla/5.0 (compatible; Funnelback)",
+      "KosadaLinkChecker/1.0",
+      "Mozilla/5.0 (compatible; Google-InspectionTool/1.0)",
+      "Mozilla/5.0 (X11; Linux x86_64; Storebot-Google/1.0) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/79.0.3945.88 Safari/537.36",
+      "TwinAgent/1.0",
+      "Mozilla/5.0 (compatible; AioryBot/1.0; +https://aiory.app/bot)",
+      "Mozilla/5.0 (compatible; AioryBot-User/1.0; +https://aiory.app/bot)",
       "UptimeBot/1.0 (+https://www.getuptime.co)",
       "FeedOtter/2.1",
       "Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)",
@@ -12699,6 +13109,7 @@
       "Dalvik/1.6.0 (Linux; U; Android 4.4W.2; G Watch R Build/KNX01V)",
       "Mozilla/5.0 (Linux; U; Android 11; en; Galaxy Watch4) AppleWebKit/537.36 Chrome/61 Mobile Safari/537.36",
       "Stopwatch%20App/3 CFNetwork/1410 Darwin/22.6.0",
+      "WordPress/6.9; https://follow.it",
       "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/124.0.0.0 Safari/537.36 DomainScopeWatch/1.0",
       "Mozilla/5.0 (compatible; competitor-watch/1.0)",
       "Mozilla/5.0 (Linux; Android 4.4.2; C6833 Build/14.3.A.0.681) AppleWebKit/537.36 (KHTML, like Gecko) Version/4.0 Chrome/30.0.0.0 Mobile Safari/537.36 SmartWatch(Sony;SW2;660x800)",

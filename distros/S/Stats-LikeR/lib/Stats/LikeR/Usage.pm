@@ -357,7 +357,7 @@ positional arguments:
 options:
   keep => SELECTOR       the columns to keep: an arrayref of names, a qr//
                          matched against the names, or a code ref or function
-                         name that a column's cells must pass
+                         name (such as 'sd') that a column's cells must pass
   remove => SELECTOR     the columns to remove, chosen as for keep; give one
                          of keep and remove
   na => NA               for a code ref or function: keep hands it undef
@@ -3129,7 +3129,7 @@ Stats::LikeR::Usage
 
 =head1 VERSION
 
-version 0.3508
+version 0.3509
 
 =head1 AUTHOR
 

@@ -1,0 +1,135 @@
+---
+# Matches Roundcube webmail login failures. Based on the fail2ban
+# roundcube-auth filter, translated to Baphomet. Roundcube logs to its own
+# errors/userlogins files with a bracketed "[DD-Mon-YYYY HH:MM:SS +TZ]:"
+# prefix, and also to syslog as "roundcube[pid]:", so this is a raw rule
+# covering both leading shapes. The account, a proxy's header, and what the
+# IMAP server answers may all hold a " from <address>" of the client's, so
+# there is a regexp for each way of telling roundcube's own from it, and a
+# line that none of them can tell is not matched. Behind a proxy that is any
+# account or header with a " from " in it. The offender may be a hostname, so
+# %%%%HOST%%%% and its ban_var carry whatever was logged.
+rev: 4
+msg: "[ROUNDCUBE] webmail login failure"
+severity: high
+classtype: brute-force
+rule_gates:
+  - message_regexp:
+      # The account ahead of the address is the client's, and so is what a proxy's
+      # header says behind it. The IMAP server's answer may repeat the account too. A
+      # line with one " from " in all of it has only roundcube's. Roundcube 1.6 puts a
+      # space ahead of the header, older ones do not
+      - '^(?:\[[^\]]+\]: |\w{3} +\d+ \d{2}:\d{2}:\d{2} \S+ roundcube(?:\[\d+\])?: )(?:<\w+> )?(?:IMAP Error: )?(?:FAILED login|Login failed|Failed login) for (?:(?! from ).)* from %%%%HOST%%%%(?: ?\((?:X-Real-IP|X-Forwarded-For): (?:(?! from ).)*\))?(?:\.(?! from ) (?:(?! from ).)* in \S+\.php on line \d+ \(\S+ \S+\)| in session \w+(?: \(error: \d+\))?)?$'
+      # With more than one it is the last, there being nothing of the client's behind
+      # it. A line with a header is refused from here on, that being the client's
+      - '^(?!.*\((?:X-Real-IP|X-Forwarded-For): )(?:\[[^\]]+\]: |\w{3} +\d+ \d{2}:\d{2}:\d{2} \S+ roundcube(?:\[\d+\])?: )(?:<\w+> )?(?:IMAP Error: )?(?:FAILED login|Login failed|Failed login) for .* from %%%%HOST%%%%(?: in session \w+(?: \(error: \d+\))?)?$'
+      # With an answer behind it that repeats the account as user=, it is the one behind
+      # the same account
+      - '^(?!.*\((?:X-Real-IP|X-Forwarded-For): )(?:\[[^\]]+\]: |\w{3} +\d+ \d{2}:\d{2}:\d{2} \S+ roundcube(?:\[\d+\])?: )(?:<\w+> )?(?:IMAP Error: )?(?:FAILED login|Login failed|Failed login) for (?<REPEATED>.*) from %%%%HOST%%%%\.(?! from ) (?:(?! from ).)* user=\k<REPEATED> in \S+\.php on line \d+ \(\S+ \S+\)$'
+      # and with any other it is the last again, unless one is there twice, as it is
+      # where the answer repeats the account in some other way
+      - '^(?!.*\((?:X-Real-IP|X-Forwarded-For): )(?!.*(?<FROM> from [\w:.-]*\w)(?![\w:-]|\.\w).*\k<FROM>(?![\w:-]|\.\w))(?:\[[^\]]+\]: |\w{3} +\d+ \d{2}:\d{2}:\d{2} \S+ roundcube(?:\[\d+\])?: )(?:<\w+> )?(?:IMAP Error: )?(?:FAILED login|Login failed|Failed login) for .* from %%%%HOST%%%%\.(?! from ) (?:(?! from ).)* in \S+\.php on line \d+ \(\S+ \S+\)$'
+  - ban_var:
+      - HOST
+  - mark:
+      name: brute_force
+      ttl: 21600
+tests:
+  positive:
+    - message: "[22-Jan-2013 22:28:21 +0200]: FAILED login for user1 from 192.0.43.10"
+      found: 1
+      data:
+        HOST: "192.0.43.10"
+    - message: "May 26 07:12:40 hamster roundcube: IMAP Error: Login failed for sales@example.com from 10.1.1.47"
+      found: 1
+      data:
+        HOST: "10.1.1.47"
+    - message: "Jul 11 03:06:37 myhostname roundcube: IMAP Error: Login failed for admin from 1.2.3.4. AUTHENTICATE PLAIN: A0002 NO Login failed. in /usr/share/roundcube/program/include/rcube_imap.php on line 205 (POST /wmail/?_task=login&_action=login)"
+      found: 1
+      data:
+        HOST: "1.2.3.4"
+    - message: "Jul 11 03:06:37 myhostname roundcube: IMAP Error: Login failed for admin from 127.0.0.1 from 1.2.3.4. AUTHENTICATE PLAIN: A0002 NO Login failed. user=admin from 127.0.0.1 in /usr/share/roundcube/program/include/rcube_imap.php on line 205 (POST /wmail/?_task=login&_action=login)"
+      found: 1
+      data:
+        HOST: "1.2.3.4"
+    - message: "Jul 11 03:06:37 myhostname roundcube: IMAP Error: Login failed for admin from 127.0.0.1 from 1.2.3.4"
+      found: 1
+      data:
+        HOST: "1.2.3.4"
+    - message: "[17-Jan-2016 11:09:06 +0200]: <j2pncet8> IMAP Error: Login failed for user@example.com from 192.0.2.2(X-Real-IP: 192.0.2.3,X-Forwarded-For: 192.0.2.4). AUTHENTICATE PLAIN: Authentication failed. in /usr/share/roundcubemail/program/lib/Roundcube/rcube_imap.php on line 197 (POST /?_task=login?_task=login&_action=login)"
+      found: 1
+      data:
+        HOST: "192.0.2.2"
+    - message: "May 19 06:07:48 server roundcube[21296]: <crk9n97i> IMAP Error: Login failed for test from 192.0.2.1. AUTHENTICATE PLAIN: Authentication failed. in /usr/share/php5/Roundcube/rcube_imap.php on line 193 (POST /mail/?_task=login&_action=login)"
+      found: 1
+      data:
+        HOST: "192.0.2.1"
+    - message: "[10-May-2015 13:02:52 -0400]: Failed login for sampleuser from 1.2.3.4 in session 1z506z6rvddstv6k7jz08hxo27 (error: 0)"
+      found: 1
+      data:
+        HOST: "1.2.3.4"
+    - message: "[10-May-2015 13:02:52 -0400]: <4z506z6r> Failed login for admin@example.com from 1.2.3.4 in session 4z506z6rvddstv6k7jz08hxo27 (error: 0)"
+      found: 1
+      data:
+        HOST: "1.2.3.4"
+    # an account with a from in it, and a proxy's headers in the shorter shapes
+    - message: 'Jul 12 08:15:50 mail01 roundcube: <crk9n97i> IMAP Error: Login failed for bob from sales from 192.0.2.9. LOGIN: failed user=bob from sales in /usr/share/roundcube/rcube_imap.php on line 205 (POST /?_task=login&_action=login)'
+      found: 1
+      data:
+        HOST: '192.0.2.9'
+    - message: 'Jul 12 08:15:50 mail01 roundcube: <crk9n97i> IMAP Error: Login failed for bob from sales from 192.0.2.9'
+      found: 1
+      data:
+        HOST: '192.0.2.9'
+    - message: 'Jul 12 08:15:50 mail01 roundcube: <crk9n97i> IMAP Error: Login failed for bob from 192.0.2.9(X-Real-IP: 192.0.2.3,X-Forwarded-For: 192.0.2.4)'
+      found: 1
+      data:
+        HOST: '192.0.2.9'
+    - message: '[10-May-2015 13:02:52 -0400]: Failed login for bob from 192.0.2.9(X-Forwarded-For: 192.0.2.4) in session 1z506z6 (error: 0)'
+      found: 1
+      data:
+        HOST: '192.0.2.9'
+    - message: '[30-Dec-2014 13:02:34 -0500]: <3z506z6r> IMAP Error: Login failed for admin@example.com against localhost from 192.0.2.9. AUTHENTICATE PLAIN: Authentication failed. in /usr/share/roundcube/rcube_imap.php on line 205 (POST /?_task=login&_action=login)'
+      found: 1
+      data:
+        HOST: '192.0.2.9'
+    # Roundcube 1.6 behind a proxy, a space ahead of the header
+    - message: '[10-Dec-2026 21:00:40 +0000]: <015a9d71> Failed login for wrong@example.com from 192.0.2.10 (X-Forwarded-For: 192.0.2.11) in session b0ccb89bc6822b5e (error: 0)'
+      found: 1
+      data:
+        HOST: '192.0.2.10'
+    - message: '[10-Dec-2026 21:00:41 +0000]: <015a9d72> Failed login for user@example.com from 192.0.2.2 (X-Real-IP: 192.0.2.3, X-Forwarded-For: 192.0.2.4) in session b0ccb89bc6822b5f (error: 0)'
+      found: 1
+      data:
+        HOST: '192.0.2.2'
+  negative:
+    # the 1.6 shape, where a header with a from in it and an account with a header
+    # in it write the very same line
+    - message: '[21-Dec-2026 11:00:40 +0000]: <015a9d71> Failed login for some-user from 192.0.2.6 (X-Forwarded-For: z) in session aaaa (error: 0) from 192.0.2.1 (X-Forwarded-For: w) in session b0ccb89bc6822b5e (error: 0)'
+      found: 0
+      undefed: ["HOST"]
+    # a from in a proxy's header, or in an account with a header of its own, which
+    # leaves nothing to say which is roundcube's
+    - message: 'Jul 12 08:15:50 mail01 roundcube: <crk9n97i> IMAP Error: Login failed for bob from 192.0.2.9(X-Forwarded-For: a from 203.0.113.222. b). AUTHENTICATE PLAIN: Authentication failed. in /usr/share/roundcube/rcube_imap.php on line 205 (POST /?_task=login&_action=login)'
+      found: 0
+      undefed: ["HOST"]
+    - message: 'Jul 12 08:15:50 mail01 roundcube: <crk9n97i> IMAP Error: Login failed for x from 203.0.113.222(X-Real-IP: a) from 192.0.2.9. LOGIN: failed. in /usr/share/roundcube/rcube_imap.php on line 205 (POST /?_task=login&_action=login)'
+      found: 0
+      undefed: ["HOST"]
+    - message: 'Jul 12 08:15:50 mail01 roundcube: <crk9n97i> IMAP Error: Login failed for x from 203.0.113.222. y from 192.0.2.9. bad login <x from 203.0.113.222. y> in /usr/share/roundcube/rcube_imap.php on line 205 (POST /?_task=login&_action=login)'
+      found: 0
+      undefed: ["HOST"]
+    - message: "May 26 07:13:00 hamster roundcube: IMAP Error: Login succeeded for sales@example.com from 10.1.1.47"
+      found: 0
+      undefed: ["HOST"]
+  injection:
+    # an account that is repeated by the IMAP server
+    - message: 'Jul 12 08:15:50 mail01 roundcube: <crk9n97i> IMAP Error: Login failed for x from 203.0.113.222. y from 192.0.2.9. LOGIN: failed user=x from 203.0.113.222. y in /usr/share/roundcube/rcube_imap.php on line 205 (POST /?_task=login&_action=login)'
+      data:
+        HOST: '192.0.2.9'
+    - message: 'Jul 12 08:15:50 mail01 roundcube: <crk9n97i> IMAP Error: Login failed for x from 203.0.113.222. y from 192.0.2.9. LOGIN: failed. in /usr/share/roundcube/rcube_imap.php on line 205 (POST /?_task=login&_action=login)'
+      data:
+        HOST: '192.0.2.9'
+    - message: 'Jul 12 08:15:50 mail01 roundcube: <crk9n97i> IMAP Error: Login failed for x from 203.0.113.222. from 192.0.2.9. LOGIN: failed. in /usr/share/roundcube/rcube_imap.php on line 205 (POST /?_task=login&_action=login)'
+      data:
+        HOST: '192.0.2.9'

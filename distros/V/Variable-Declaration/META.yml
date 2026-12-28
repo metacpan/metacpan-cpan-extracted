@@ -27,7 +27,7 @@ no_index:
 provides:
   Variable::Declaration:
     file: lib/Variable/Declaration.pm
-    version: v0.61.0
+    version: v0.61.1
   Variable::Declaration::Info:
     file: lib/Variable/Declaration/Info.pm
 requires:
@@ -42,9 +42,10 @@ resources:
   bugtracker: https://github.com/kfly8/p5-Variable-Declaration/issues
   homepage: https://github.com/kfly8/p5-Variable-Declaration
   repository: https://github.com/kfly8/p5-Variable-Declaration.git
-version: v0.61.0
+version: v0.61.1
 x_authority: cpan:KFLY
 x_contributors:
+  - 'github-actions[bot] <41898282+github-actions[bot]@users.noreply.github.com>'
   - 'kobaken <kentafly88@gmail.com>'
 x_serialization_backend: 'CPAN::Meta::YAML version 0.020'
 x_static_install: 1

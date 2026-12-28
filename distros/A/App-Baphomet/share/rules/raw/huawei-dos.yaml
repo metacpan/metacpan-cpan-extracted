@@ -1,0 +1,64 @@
+---
+# The attack-defense module crying flood... SEC/4/ATCKDF is the VRP
+# anti-attack engine of the Secospace/Eudemon line, one event however
+# many attacks it knows, and sagan-rules huawei.rules spent one rule per
+# name. Seven of the ten attempted-dos shapes... ICMP flood, TCP flood,
+# Winnuke, Ping of death, Tear drop, Syn flood, Large ICMP... fold into
+# one alternation here, banning the flooder. The other three, fraggle,
+# Smurf, and land, work by forging the victim's address as the source,
+# so they are raw/huawei-spoof's, which bans nobody. VRP speaks syslog
+# natively; the %%01 info-center framing with a (Key=Value, ...) tail
+# carrying SourceIp= is the one realistic shape assumed, the severity
+# digit left loose. Skipped from the source: "Too much Half Con of SYN
+# Flood", an aggregate half-open-connection alarm naming no offender.
+# Worth remembering when weighing the ban... a flood source is the
+# easiest thing in a packet to forge.
+rev: 3
+msg: "[HUAWEI] flood attack detected by attack-defense"
+severity: high
+classtype: attempted-dos
+references:
+  - http://www.huaweisymantec.com/en/download.do?id=658891
+src_ip_var: hw_offender_ip
+dest_ip_var: hw_DestinationIp
+rule_gates:
+  - mungers:
+      - huawei
+  # As raw/huawei-attack, on the flood and malformed-packet classes.
+  - gate:
+      - field: hw_module
+        op: eq
+        value: SEC
+      - field: hw_mnemonic
+        op: startswith
+        value: ATCKDF
+      - field: hw_AttackType
+        op: re
+        nocase: true
+        value: '^(?:ICMP flood|TCP flood|Winnuke|Ping of death|Tear drop|Syn flood|Large ICMP) attack$'
+  - ban_var:
+      - hw_offender_ip
+tests:
+  positive:
+    - message: 'Jul 12 08:15:50 fw01 %%01SEC/4/ATCKDF(l): The anti-attack module detected an attack. (AttackType=Syn flood attack, SourceIp=203.0.113.21, DestinationIp=192.0.2.10, ReceiveInterface=GigabitEthernet0/0/1, TotalPackets=2038)'
+      found: 1
+      data:
+        hw_offender_ip: "203.0.113.21"
+    - message: 'Jul 12 08:15:52 fw01 %%01SEC/4/ATCKDF(l): The anti-attack module detected an attack. (AttackType=ICMP flood attack, SourceIp=2001:db8::66, DestinationIp=2001:db8::1, ReceiveInterface=GigabitEthernet0/0/2, TotalPackets=9000)'
+      found: 1
+      data:
+        hw_offender_ip: "2001:db8::66"
+    - message: 'Jul 12 08:15:53 fw01 %%01SEC/4/ATCKDF(l): The anti-attack module detected an attack. (AttackType=Tear drop attack, SourceIp=203.0.113.99, DestinationIp=192.0.2.10, ReceiveInterface=GigabitEthernet0/0/1, TotalPackets=12)'
+      found: 1
+      data:
+        hw_offender_ip: "203.0.113.99"
+  negative:
+    # a forged source is raw/huawei-spoof's
+    - message: 'Jul 12 08:15:51 fw01 %%01SEC/4/ATCKDF(l): The anti-attack module detected an attack. (AttackType=Smurf attack, SourceIp=198.51.100.9, DestinationIp=192.0.2.255, ReceiveInterface=GigabitEthernet0/0/1, TotalPackets=511)'
+      found: 0
+    - message: 'Jul 12 08:15:51 fw01 %%01SEC/4/ATCKDF(l): The anti-attack module detected an attack. (AttackType=land attack, SourceIp=192.0.2.10, DestinationIp=192.0.2.10, ReceiveInterface=GigabitEthernet0/0/1, TotalPackets=511)'
+      found: 0
+    - message: 'Jul 12 08:25:49 fw01 %%01SEC/4/ATCKDF(l): The anti-attack module detected an attack. (AttackType=Port scan attack, SourceIp=203.0.113.50, DestinationIp=192.0.2.10, ReceiveInterface=GigabitEthernet0/0/1, TotalPackets=200)'
+      found: 0
+    - message: 'Jul 12 08:25:50 fw01 %%01SEC/4/ATCKDF(l): Too much Half Con of SYN Flood. (Zone=untrust, DestinationIp=192.0.2.10, HalfConCount=2048)'
+      found: 0

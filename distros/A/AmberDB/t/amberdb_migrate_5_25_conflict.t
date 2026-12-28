@@ -202,7 +202,7 @@ sub read_db_record {
     my $today_stamp = sprintf("%04d-%02d-%02d", $year + 1900, $mon + 1, $mday);
 
     my $perl_exe = $^X;
-    my $setup_script = File::Spec->catfile('bin', 'amberdb_cli.pl');
+    my $setup_script = File::Spec->catfile('bin', 'amberdb.pl');
     my $cmd = qq{"$perl_exe" -Ilib "$setup_script" update storage --dbase_dir="$tmpdir" --all};
     my $out = `$cmd`;
 

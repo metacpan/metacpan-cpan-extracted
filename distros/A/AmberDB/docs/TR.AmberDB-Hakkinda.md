@@ -21,7 +21,7 @@ Modern bir uygulamanın normalde birden fazla harici servisten topladığı yete
 - **Alt Tablosuz 1'e Çok Repeat Bloklar:** SQL sunucularında olduğu gibi ana-detay verileri (sipariş ve sipariş kalemleri gibi) birden fazla tabloya bölüp karmaşık `JOIN`'ler yazmak yerine, şema üzerindeki küçük bir yapılandırmayla (`repeat_start` / `repeat_ids`) tekrar eden alt satırlar doğrudan ana kayıt içinde tutulur ve alt ID'ler otomatik indekslenir. Böylece blokları genişleyen tablolar da otomatik olarak indexlenir.
 - **Dahili Tam Metin Arama ve AJAX Otomatik Tamamlama:** Çok dilli, aksan duyarsız arama, anlık önek/ifade önerileri ve çok alanlı aralık/sıralama sorguları.
 - **Facet Filtreleme ve Sıcak/Soğuk Öncelik Sıralaması:** Canlı kayıt sayılarına sahip kategori filtre menüleri ile eşleşen aktif kayıtları öne çıkaran kural tabanlı katmanlama (`.db` / `.jnk`).
-- **Oturumlar, Önbellekler ve Web Uygulaması Araçları:** Otomatik süre dolumu (TTL) ve işletim sistemi düzeyinde RAM-Disk hızlandırmalı (`tmpfs`, `APFS`, `ImDisk`) anahtar-değer depolama; otomatik URL slug, hit sayacı, yumuşak silme ve denetim kayıtları.
+- **Oturumlar, Önbellekler ve Web Uygulaması Araçları:** Otomatik süre dolumu (TTL) ve işletim sistemi düzeyinde RAM-Disk hızlandırmalı (`tmpfs`, `APFS`) anahtar-değer depolama; otomatik URL slug, hit sayacı, yumuşak silme ve denetim kayıtları.
 - **10 Dilde Yerelleştirme, Toplu ETL ve Taşınabilir Yedekler:** Dahili `AmberDB::Locale`, tek geçişli toplu aktarım (`insert_list`, `modify_list`, `delete_list`), SHA-256 doğrulamalı `.amberdb` yedekleri (`dump`/`restore`) ve bağımsız `amberdb` CLI konsolu.
 
 AmberDB, basit bir ilke üzerine kurulmuştur:

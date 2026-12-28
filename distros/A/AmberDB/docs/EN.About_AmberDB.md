@@ -23,7 +23,7 @@ Everything a modern application normally pieces together from multiple services 
 * **1-to-N Repeat Blocks Without Child Tables:** Instead of splitting master-detail records (such as orders and order items) across separate tables with complex SQL `JOIN`s, a small schema configuration (`repeat_start` / `repeat_ids`) stores dynamic repeating child rows inline in the parent record and automatically indexes child IDs.
 * **Built-In Full-Text Search & AJAX Autocomplete:** Multilingual accent-tolerant search, instant prefix/phrase suggestions, and multi-field range/sorting queries.
 * **Faceted Storefront Filtering & Hot/Cold Ranking:** Live-count category filters plus rule-based priority tiering (`.db` / `.jnk`) that promotes active matches and pushes lower-priority records back.
-* **Sessions, Caches & Everyday Web App Tools:** Schemaless key-value storage with TTL expiration and OS-level RAM-Disk acceleration (`tmpfs`, `APFS`, `ImDisk`), alongside automatic URL slugs, hit counters, soft-delete trash, and audit logs.
+* **Sessions, Caches & Everyday Web App Tools:** Schemaless key-value storage with TTL expiration and OS-level RAM-Disk acceleration (`tmpfs`, `APFS`), alongside automatic URL slugs, hit counters, soft-delete trash, and audit logs.
 * **10-Language Localization, Bulk ETL & Portable Backups:** Built-in `AmberDB::Locale` (10 languages), single-pass batch ingestion (`insert_list`, `modify_list`, `delete_list`), SHA-256 verified `.amberdb` backups (`dump`/`restore`), and a standalone `amberdb` CLI console.
 
 > **Core Principle:**  
@@ -214,7 +214,7 @@ A database can be exported into a portable `.amberdb` archive containing the aut
 
 ## Epilogue
 
-AmberDB is a complete, all-in-one database platform built in Perl—delivering transactional storage, full-text search, AJAX autocomplete, faceted filtering, priority ranking, TTL sessions/caches, localization, backups, and a standalone CLI in a single embedded package with minimal footprint and cost. It requires no standalone server installation, embeds directly into your application, consumes minimal system resources, and scales cleanly from tiny workloads to multi-million-record projects.
+AmberDB is a complete, all-in-one database platform built in Perl-delivering transactional storage, full-text search, AJAX autocomplete, faceted filtering, priority ranking, TTL sessions/caches, localization, backups, and a standalone CLI in a single embedded package with minimal footprint and cost. It requires no standalone server installation, embeds directly into your application, consumes minimal system resources, and scales cleanly from tiny workloads to multi-million-record projects.
 
 AmberDB is released under the **Artistic License 2.0**. Source code, documentation, and examples are available and actively maintained on CPAN and GitHub.
 

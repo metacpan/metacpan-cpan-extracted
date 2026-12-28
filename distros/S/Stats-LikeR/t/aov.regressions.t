@@ -144,9 +144,7 @@ sub near {
 	   "'.' over $ncol long column names keeps every predictor");
 	near($dot->{Residuals}{'Sum Sq'}, $full->{Residuals}{'Sum Sq'},
 	     "'.' over $ncol long column names fits the same model");
-	is(scalar(grep { !/\A(?:Residuals|coefficients|family|fitted_values|group_stats|xlevels)\z/ }
-	          keys %$dot),
-	   $ncol, "'.' produced all $ncol terms");
+	is(scalar(keys %{ $dot->{terms} }), $ncol, "'.' produced all $ncol terms");
 	DOT_DONE:
 }
 

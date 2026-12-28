@@ -33,8 +33,8 @@ POE::Kernel->run();
 Requirements...
 
 - POE
-- Algorithm::Backoff
 - Error::Helper
+- File::Slurp
 - Sys::Syslog
 
 Via CPANM

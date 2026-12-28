@@ -1,7 +1,7 @@
 {
    "abstract" : "Complete, all-in-one embedded database platform built in Perl",
    "author" : [
-      "Maruf Cetin <marufcetin@gmail.com>"
+      "Maruf Çetin <marufcetin@gmail.com>"
    ],
    "dynamic_config" : 1,
    "generated_by" : "ExtUtils::MakeMaker version 7.68, CPAN::Meta::Converter version 2.150010",
@@ -91,6 +91,6 @@
          "web" : "https://github.com/marufcetin/amberdb"
       }
    },
-   "version" : "v5.26.7",
+   "version" : "v5.26.8",
    "x_serialization_backend" : "JSON::PP version 4.16"
 }

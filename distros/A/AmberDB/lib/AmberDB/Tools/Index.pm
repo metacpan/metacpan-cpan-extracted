@@ -6,7 +6,7 @@ use strict;
 use Carp qw(croak cluck);
 use File::Spec;
 
-our $VERSION = '5.26.7';
+our $VERSION = '5.26.8';
 my $CREATED  = '2018-10-08';
 
 sub new {
@@ -74,7 +74,7 @@ sub set_index {
             }
         }
     }
-    $adb->clear_cache($tableid);
+    $adb->del_cache($tableid);
 
     # 2. Read records if list empty.
     if ( !@records ) {

@@ -1,4 +1,4 @@
-package Email::Sender::Role::HasMessage 2.603;
+package Email::Sender::Role::HasMessage 2.604;
 # ABSTRACT: an object that has a message
 
 use Moo::Role;
@@ -29,7 +29,7 @@ Email::Sender::Role::HasMessage - an object that has a message
 
 =head1 VERSION
 
-version 2.603
+version 2.604
 
 =head1 PERL VERSION
 

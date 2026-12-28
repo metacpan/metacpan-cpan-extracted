@@ -1,5 +1,7 @@
 Revision history for Perl extension Mojolicious-Plugin-Inertia
 
+v0.11.1 2026-12-28T02:35:10Z
+
 v0.11.0 2026-12-25T13:46:21Z
 
     - Preserve Unicode props in the HTML data-page attribute.

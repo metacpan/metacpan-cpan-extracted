@@ -7,14 +7,12 @@ use FindBin qw($Bin);
 
 
 my $file = "$Bin/../data/table.qza";
-my $unzip_path = `which unzip`;
-chomp($unzip_path);
-print "Testing:\t$file\nWith:\t$unzip_path\n";
+print "Testing:\t$file\n";
 
 
 
 SKIP: {
-	skip "Unable to guess unzip path" if ($? != 0 or (not $unzip_path));
+	skip "missing input file" unless (-e "$file");
 	my $artifact = Qiime2::Artifact->new({
 		filename   => "$file",
 		verbose    => 1,

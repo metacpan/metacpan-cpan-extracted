@@ -48,6 +48,11 @@ subtest install => sub {
     ok( App::fperlcritic::->install,              'install returns true' );
     ok( PPI::Node->can('find') != $original_find, 'install replaces the find of PPI' );
 
+    # Only Perl::Critic::Distribution 0.008 and later take a runner.
+    if ( Perl::Critic::Distribution->can('runner') ) {
+        is( Perl::Critic::Distribution->runner, \&App::fperlcritic::Runner::run, 'and sets the runner of the collectors' );
+    }
+
     is( $violations->(), $before, 'the check with the speedups finds the same violations' );
 };
 

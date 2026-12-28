@@ -1,5 +1,7 @@
 Revision history for Perl extension HTTP-SecureHeaders
 
+v0.21.1 2026-12-28T02:39:00Z
+
 v0.21.0 2026-12-25T06:39:35Z
     - Versions are now like v1.2.3, and released by GitHub Actions with an attestation of where they come from
     - Require Perl 5.24 or later

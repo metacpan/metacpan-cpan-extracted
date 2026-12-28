@@ -37,7 +37,7 @@ resources:
   bugtracker: https://github.com/rjbs/MIME-Lite/issues
   homepage: https://github.com/rjbs/MIME-Lite
   repository: https://github.com/rjbs/MIME-Lite.git
-version: '3.039'
+version: '3.040'
 x_Dist_Zilla:
   perl:
     version: '5.040001'
@@ -358,7 +358,7 @@ x_Dist_Zilla:
           branch: ~
           changelog: Changes
           signed: 0
-          tag: '3.039'
+          tag: '3.040'
           tag_format: '%v'
           tag_message: v%V
         Dist::Zilla::Role::Git::Repo:
@@ -467,6 +467,7 @@ x_contributors:
   - 'David Steinbrunner <dsteinbrunner@pobox.com>'
   - 'Florian <fschlich@zedat.fu-berlin.de>'
   - 'Gabor Szabo <gabor@szabgab.com>'
+  - 'Hank Leininger <hlein@korelogic.com>'
   - 'Jan Willamowius <jan@willamowius.de>'
   - 'John Bokma <contact@johnbokma.com>'
   - 'Karen Etheridge <ether@cpan.org>'

@@ -18,7 +18,7 @@ is $parameters->set_nshift(1), $parameters, 'if set nshift';
 is $parameters->nshift, 1;
 is $parameters->invocant, param(invocant => 1), 'then set default invocant';
 
-like dies { $parameters->set_nshift(2) }, qr/^Can't set this nshift: /, $parameters;
+like dies { $parameters->set_nshift(2) }, qr/^Can't set this nshift: 2 at /, $parameters;
 like dies { $parameters->set_nshift(undef) }, qr/^Can't set this nshift: /, $parameters;
 
 is $parameters->set_nshift(0), $parameters, 'if set nshift:0';

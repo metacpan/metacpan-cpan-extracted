@@ -1,0 +1,84 @@
+---
+# A detection-only rule... a failed su is an attempt to become another user
+# (usually root), a local escalation signal rather than a thing to firewall,
+# and the offender is the invoking local user, not an address. It counts by
+# that user via detection_var, so an account failing su repeatedly raises a
+# sighting per attempt and a sighted at the threshold, banishing nobody. The
+# sudo twin is syslog/sudo-policy. Only failures match... the success forms
+# (a bare "(to root) user on tty", a "+" prefixed line, or FreeBSD's bare
+# "user to root on tty") are left to sail
+# past, so a normal su never trips it. See docs/rules and docs/eve.
+#
+# The pam munger joins the su one for the third pattern... the su decoder does
+# not read a PAM stack line, and pam names the target account and the tty on
+# it.
+rev: 4
+msg: "[SU] authentication failure"
+severity: medium
+classtype: attempted-admin
+user_var: USER
+rule_gates:
+  - daemons:
+      - su
+  - mungers:
+      - su
+      - pam
+  - message_regexp:
+      # util-linux, verbose... "FAILED SU (to root) neti on pts/0"
+      - '^FAILED SU \(to \S+\) (?<USER>\S+) on \S+'
+      # util-linux, terse... a "-" prefix is the failure, "+" the success
+      - '^- \S+ (?<USER>[^:\s]+):\S+\s*$'
+      # PAM stack under su / su -l
+      - '^pam_unix\(su(?:-l)?:auth\): authentication failure;.*\bruser=(?<USER>\S+)'
+      # the shadow-suite phrasing seen on some distros
+      - '^FAILED su for \S+ by (?<USER>\S+)'
+      # FreeBSD... the same with out the BAD SU is the success
+      - '^BAD SU (?<USER>\S+) to \S+ on \S+'
+  - detection_var:
+      - USER
+tests:
+  positive:
+    # the verbose failure, enriched by the su munger from the same line
+    - message: "Jul 12 08:15:50 mail01 su[4092]: FAILED SU (to root) neti on pts/0"
+      found: 1
+      data:
+        USER: "neti"
+        su_by_user: "neti"
+        su_result: "FAILED"
+    # the terse "-" failure
+    - message: "Jul 12 08:15:51 mail01 su[4093]: - pts/0 eve:root"
+      found: 1
+      data:
+        USER: "eve"
+        su_by_user: "eve"
+    # the PAM phrasing... the munger does not decode this shape, so USER is
+    # the rule's own capture and no su_* rides along
+    - message: "Jul 12 08:15:52 mail01 su[4094]: pam_unix(su:auth): authentication failure; logname=mallory uid=1000 euid=0 tty=pts/2 ruser=mallory rhost=  user=root"
+      found: 1
+      data:
+        USER: "mallory"
+    # the shadow-suite phrasing, which no test reached
+    - message: "Jul 12 08:15:53 host01 su[4095]: FAILED su for root by bob"
+      found: 1
+      data:
+        USER: "bob"
+    # FreeBSD's own
+    - message: 'Jul 12 08:15:54 host01 su[4097]: BAD SU neti to root on /dev/pts/3'
+      found: 1
+      data:
+        USER: 'neti'
+        su_by_user: 'neti'
+        su_target_user: 'root'
+  negative:
+    # a successful su on FreeBSD
+    - message: 'Jul 12 08:15:55 host01 su[4098]: neti to root on /dev/pts/3'
+      found: 0
+      undefed: ["USER"]
+    # a successful su, verbose form... not this rule's business
+    - message: "Jul 12 08:15:53 mail01 su[4095]: (to root) neti on pts/0"
+      found: 0
+      undefed: ["USER"]
+    # a successful su, the "+" prefix
+    - message: "Jul 12 08:15:54 mail01 su[4096]: + pts/0 neti:root"
+      found: 0
+      undefed: ["USER"]

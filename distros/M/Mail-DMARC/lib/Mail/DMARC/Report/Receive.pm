@@ -5,7 +5,7 @@ use feature 'signatures';
 use feature 'try';
 no warnings 'experimental::try';    ## no critic (ProhibitNoWarnings)
 
-our $VERSION = '2.20261225';
+our $VERSION = '2.20261227';
 
 use Carp;
 use Data::Dumper;
@@ -320,7 +320,6 @@ sub get_submitter_from_subject( $self, $subject ) {
     # to a supplied ABNF. Rather than "require" such conformance, this method is
     # more concerned with reliably extracting the submitter domain. Quickly.
     $subject = lc Encode::decode( 'MIME-Header', $subject );
-    print $subject . "\n";
     $subject = substr( $subject, 8 ) if 'subject:' eq substr( $subject, 0, 8 );
     $subject =~ s/(?:report\sdomain|submitter|report-id)//gx;   # strip keywords
     $subject =~ s/\s+//g;                                       # remove white space
@@ -350,7 +349,14 @@ sub handle_body( $self, $body ) {
         $body =~ s/\s+xmlns="[^"]*"//g;
     }
 
-    my $dom  = XML::LibXML->load_xml( string => $body );
+    # Reports come from strangers, and older XML::LibXML loaded external DTDs
+    # and expanded entities by default, which reads local files into a report.
+    my $dom = XML::LibXML->load_xml(
+        string          => $body,
+        no_network      => 1,
+        load_ext_dtd    => 0,
+        expand_entities => 0,
+    );
     my $meta = $self->do_node_report_metadata( $dom->findnodes("/feedback/report_metadata") );
 
     # the reporter's own domain, when neither Subject nor filename named the receiver
@@ -526,7 +532,7 @@ Mail::DMARC::Report::Receive - process incoming DMARC reports
 
 =head1 VERSION
 
-version 2.20261225
+version 2.20261227
 
 =head1 DESCRIPTION
 

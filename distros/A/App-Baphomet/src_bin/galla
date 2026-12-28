@@ -1,0 +1,115 @@
+#!perl
+
+=head1 NAME
+
+galla - Log watching worker for Baphomet.
+
+=head1 SYNOPSIS
+
+galla B<--name>=<name> [B<--config>=<config>] [B<-f>|B<--foreground>]
+
+galla -v|--version
+
+galla -h|--help
+
+=head1 DESCRIPTION
+
+Runs a single L<App::Baphomet::Galla> instance, handling one kur from the
+config... following the logs of its watchers, matching lines against the
+rules, and banishing IPs that rack up too many matches to Kur via the
+Ereshkigal manager socket.
+
+The socket and PID file go under C<$run_base_dir/galla/>, named for the
+kur... C<< <name>.sock >> and C<< <name>.pid >>.
+
+Normally spawned and supervised by C<baphomet>, but usable standalone.
+
+=head1 FLAGS
+
+=head2 -v|--version
+
+Show version info.
+
+=head2 -h|--help
+
+Show help info.
+
+=head2 --name=<name>
+
+The name of the kur under the config this galla is for.
+
+This must be specified.
+
+=head2 --config=<config>
+
+Path to the TOML config file.
+
+Default is /usr/local/etc/baphomet/config.toml
+
+=head2 -f|--foreground
+
+Do not daemonize. This is used by baphomet when spawning galla instances so
+they can be supervised.
+
+=cut
+
+use v5.40;
+# log data is raw bytes of unknown encoding... under unicode_strings \s, \w,
+# lc, and /i would read a high byte as a Latin-1 character, so it stays off
+no feature 'unicode_strings';
+use Getopt::Long;
+use Pod::Usage;
+use App::Baphomet::Config qw( pidfile_or_daemonize );
+use App::Baphomet::Galla;
+
+sub main::VERSION_MESSAGE {
+	print 'galla v. ' . $App::Baphomet::Galla::VERSION . "\n";
+	exit 0;
+}
+
+sub main::HELP_MESSAGE {
+	pod2usage( -exitval => 0, -verbose => 2, -output => \*STDOUT, );
+}
+
+my $name;
+my $config = '/usr/local/etc/baphomet/config.toml';
+my $foreground;
+my $version;
+my $help;
+GetOptions(
+	'version|v'    => \$version,
+	'help|h'       => \$help,
+	'name=s'       => \$name,
+	'config=s'     => \$config,
+	'foreground|f' => \$foreground,
+) || pod2usage( -exitval => 255, -verbose => 1, -output => \*STDERR, );
+
+# print version or help if requested... both exit themselves
+if ($help) {
+	main::HELP_MESSAGE;
+}
+if ($version) {
+	main::VERSION_MESSAGE;
+}
+
+if ( !defined($name) || $name eq '' ) {
+	pod2usage(
+		-exitval => 255,
+		-verbose => 1,
+		-output  => \*STDERR,
+		-message => '--name must be specified',
+	);
+}
+
+my $galla = App::Baphomet::Galla->new(
+	'config' => $config,
+	'name'   => $name,
+);
+
+# supervised by baphomet or ran by hand with -f, the PID file is written
+# plain... else daemonize
+pidfile_or_daemonize( $galla->pid_path, $foreground );
+
+$galla->start_server;
+
+unlink( $galla->pid_path ) if -e $galla->pid_path;

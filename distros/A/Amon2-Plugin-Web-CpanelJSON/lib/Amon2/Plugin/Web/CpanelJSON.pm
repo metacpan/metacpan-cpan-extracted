@@ -1,4 +1,5 @@
 package Amon2::Plugin::Web::CpanelJSON;
+use v5.24;
 use strict;
 use warnings;
 
@@ -7,7 +8,7 @@ use Cpanel::JSON::XS ();
 use Scalar::Util qw(blessed);
 use HTTP::SecureHeaders;
 
-our $VERSION = "0.01";
+our $VERSION = "v0.11.0";
 
 my %DEFAULT_CONFIG = (
     name => 'render_json',
@@ -36,6 +37,9 @@ my %DEFAULT_CONFIG = (
     # JSON config
     json => {
         ascii => !!1, # for security
+
+        # Missing data is an error, and not "null". Cpanel::JSON::XS changed its default in 4.42
+        allow_nonref => !!0,
     },
 
     # for convenience
@@ -253,7 +257,10 @@ C<< $json_spec >> is a structure for JSON encoding defined in L<Cpanel::JSON::XS
 
 Parameters of L<Cpanel::JSON::XS>. Default is as follows:
 
-    ascii => !!1,
+    ascii        => !!1,
+    allow_nonref => !!0,
+
+So C<< $c->render_json(undef) >> is an error. With C<< allow_nonref => 1 >> it renders C<null>.
 
 Any parameters can be set:
 

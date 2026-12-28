@@ -6,6 +6,7 @@ use warnings;
 use Carp ();
 use Exporter 'import';
 use Mojo::IOLoop;
+use Mojo::JSON ();
 use Mojo::Promise;
 use Mojo::URL;
 use Mojo::UserAgent;
@@ -22,7 +23,7 @@ use InternetData::Error;
 use InternetData::Oauth;
 use InternetData::Result;
 
-our $VERSION = '2.5.1';
+our $VERSION = '2.6.0';
 our @EXPORT_OK = ('is_bogon');
 
 use constant DEFAULT_BASE_URL => 'https://api.internetdata.io';
@@ -30,6 +31,12 @@ use constant DEFAULT_BASE_URL => 'https://api.internetdata.io';
 # The most addresses POST /batch takes in one call; a larger batch is sent in
 # chunks of this size.
 use constant BATCH_MAX => 1000;
+
+# The longest body POST /batch reads: a longer one is refused whole, with a 413.
+use constant BATCH_MAX_BYTES => 512 * 1024;
+
+# A batch's body before any address is in it.
+use constant BATCH_ENVELOPE => '{"ips":[],"user_agents":{}}';
 
 # The most bytes of a JSON answer the client reads, inflated bytes included: the
 # largest the API serves is about 5 MB (an AS announcing 23,000 prefixes), and a
@@ -64,8 +71,11 @@ use constant NO_NULLS => 1;
 my $CLASS_DETAIL = [fields => [
     (map { [$_ => ['string']] } qw(provider provider_name confidence)), [last_seen => ['date']],
 ]];
+# Shared by the three proxy kinds; the API puts `match` on the residential and mobile
+# ones only, and may extend its values, so a string.
 my $PROXY_DETAIL = [fields => [
-    (map { [$_ => ['string']] } qw(provider provider_name)), (map { [$_ => ['date']] } qw(first_seen last_seen)),
+    (map { [$_ => ['string']] } qw(match provider provider_name)),
+    (map { [$_ => ['date']] } qw(first_seen last_seen)),
     (map { [$_ => ['integer']] } qw(hits hits_days_pct providers_num)),
 ]];
 # An ISP proxy's detail: no hit counts, and a confidence the API may extend, so a string.
@@ -572,8 +582,8 @@ sub lookup_batch_p {
     my $retries = defined $options{retries} ? $options{retries} : $self->{retries};
 
     # Bogons are answered locally and cached answers are reused; everything else
-    # goes to the batch endpoint in chunks of up to 1000 addresses, with at most
-    # `limit` chunks in flight. An IPv4-mapped address is sent as the address it
+    # goes to the batch endpoint in chunks of up to 1000 addresses and 512 KB of
+    # body, with at most `limit` chunks in flight. An IPv4-mapped address is sent as the address it
     # carries, and any other IPv6 address in its canonical text, once however many
     # of its spellings were asked, and answered under each one asked.
     my @asked = grep { defined && length } @$ips;
@@ -621,8 +631,7 @@ sub lookup_batch_p {
     # meanwhile waits for this batch's answer.
     my %boarded = map { ($_ => $self->_board(_key($_, $agents{$_}))) }
         grep { InternetData::Bogon::is_ip($_) } @pending;
-    my @queue;
-    push @queue, [splice @pending, 0, BATCH_MAX] while @pending;
+    my @queue = _batch_chunks(\@pending, \%agents);
 
     my $batch = {
         queue => \@queue, answers => \%answers, active => 0, limit => $limit,
@@ -647,6 +656,39 @@ sub lookup_batch_p {
             ($_ => _capped($answer) || $answer);
         } @asked };
     });
+}
+
+# The requests a batch is sent in, each of at most BATCH_MAX addresses and a body
+# the API reads, so over-long lines never take the others down with them. One too
+# long on its own is sent alone, and the API's 413 is its error. Measured entry by
+# entry, since many enormous lines together are more than need be held at once.
+sub _batch_chunks {
+    my ($ips, $agents) = @_;
+    my (@chunks, @chunk);
+    my $bytes = length BATCH_ENVELOPE;
+    for my $ip (@$ips) {
+        my $agent = $agents->{$ip};
+        # Its text and a comma in `ips`, and the text again beside its agent in `user_agents`.
+        my $text = _json_size($ip);
+        my $entry = $text + 1 + (defined $agent ? $text + _json_size($agent) + 2 : 0);
+        if (@chunk == BATCH_MAX || (@chunk && $bytes + $entry > BATCH_MAX_BYTES)) {
+            push @chunks, [splice @chunk];
+            $bytes = length BATCH_ENVELOPE;
+        }
+        push @chunk, $ip;
+        $bytes += $entry;
+    }
+    push @chunks, \@chunk if @chunk;
+    return @chunks;
+}
+
+# The bytes a string takes in a request's body, by the encoder that writes it. One
+# longer than any body is not encoded, and one the encoder dies on is counted at
+# its longest: sizing a batch must not fail it.
+sub _json_size {
+    my ($text) = @_;
+    return length $text if length $text > BATCH_MAX_BYTES;
+    return eval { length Mojo::JSON::encode_json($text) } // 6 * length($text) + 2;
 }
 
 # The licensed database downloads. Built per call rather than held, so the
@@ -859,13 +901,50 @@ sub _start_p {
     my $bound = $ua->request_timeout;
     # A number, for the reason new gives: a per-call '0.0' is otherwise a timer
     # that fires at once.
-    $ua->request_timeout(defined $timeout ? 0 + $timeout : $self->{timeout});
+    my $limit = defined $timeout ? 0 + $timeout : $self->{timeout};
+    my $watch = _bound_tunnel($ua, $tx, $limit);
+    $ua->request_timeout($limit);
     my $promise = eval { $ua->start_p($tx) };
     my $failed = $@;
     $ua->request_timeout($bound);
+    $ua->unsubscribe(start => $watch);
     die InternetData::Error->wrap($failed) unless $promise;
     return $promise->catch(sub {
         die InternetData::Error->new(kind => 'network', message => "$_[0]");
+    });
+}
+
+# From Mojolicious 9.56 a request sent through an HTTPS proxy is given a second
+# time limit once the proxy has answered CONNECT, taken from the agent's
+# request_timeout, which _start_p has put back by then: a download was cut off at
+# the client's timeout, and a call's own was replaced by it. Mojo has no public
+# way to set that limit, so on the tick after CONNECT finishes, and before the TLS
+# handshake ends, the timer of this request's connection is replaced, where Mojo
+# keeps it, by one ending at the call's own deadline, or by none. Should Mojo move
+# it, nothing is done. Returns the handler to unsubscribe once the request is
+# handed over, which is when its CONNECT has started.
+sub _bound_tunnel {
+    my ($ua, $tx, $limit) = @_;
+    my $deadline = Mojo::Util::steady_time() + $limit;
+    Scalar::Util::weaken($ua);
+    Scalar::Util::weaken($tx);
+    my $rebound = sub {
+        return unless $ua && $tx && ref $ua->{connections} eq 'HASH';
+        for my $id (keys %{ $ua->{connections} }) {
+            my $held = $ua->{connections}{$id};
+            next unless ref $held eq 'HASH' && $held->{ioloop} && ref $held->{tx} && $held->{tx} == $tx;
+            $held->{ioloop}->remove(delete $held->{timeout}) if $held->{timeout};
+            next unless $limit;
+            my $left = $deadline - Mojo::Util::steady_time();
+            $held->{timeout} = $held->{ioloop}->timer(($left > 0 ? $left : 0) => sub {
+                $ua->_error($id, 'Request timeout') if $ua;
+            });
+        }
+    };
+    return $ua->on(start => sub {
+        my (undef, $started) = @_;
+        return unless uc $started->req->method eq 'CONNECT';
+        $started->on(finish => sub { Mojo::IOLoop->next_tick($rebound) });
     });
 }
 
@@ -1295,9 +1374,7 @@ C<Retry-After> longer than about 24.8 days is waited out on that backoff instead
 Per-request timeout in seconds. Defaults to 30, and is overridable per call. It
 bounds each attempt, so a retried call can take longer in total, and it is
 lifted for a file transfer, which is not a request whose duration a caller can
-predict. Mojolicious 9.56 arms it again for a transfer through an HTTPS proxy, so
-give a client that downloads through one a timeout long enough for the file, or
-0.
+predict.
 
 =item ua
 
@@ -1436,10 +1513,11 @@ one: where they carry different agents, the first listed is sent, and each
 spelling is answered with its verdict.
 
 One call takes any number of addresses: everything not answered locally goes out
-in chunks of up to 1000, the most one request carries. The batch endpoint needs a
-paid plan: a free key's request of two or more addresses is a C<bad_request>
-L<InternetData::Error> for each (HTTP 402). A request of one address is answered
-as its lookup would be.
+in chunks of up to 1000 addresses and 512 KB, the most one request carries, so
+over-long lines in a list never fail the addresses sent with them. The batch
+endpoint needs a paid plan: a free key's request of two or more addresses is a
+C<bad_request> L<InternetData::Error> for each (HTTP 402). A request of one
+address is answered as its lookup would be.
 
 Perl hashes have no insertion order, so iterate your own list if order matters:
 

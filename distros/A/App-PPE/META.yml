@@ -26,7 +26,7 @@ no_index:
 provides:
   App::PPE:
     file: lib/App/PPE.pm
-    version: v0.41.0
+    version: v0.41.1
 requires:
   Parse::ErrorString::Perl: '0'
   Term::ANSIColor: '0'
@@ -35,6 +35,8 @@ resources:
   bugtracker: https://github.com/kfly8/p5-App-PPE/issues
   homepage: https://github.com/kfly8/p5-App-PPE
   repository: https://github.com/kfly8/p5-App-PPE.git
-version: v0.41.0
+version: v0.41.1
+x_contributors:
+  - 'github-actions[bot] <41898282+github-actions[bot]@users.noreply.github.com>'
 x_serialization_backend: 'CPAN::Meta::YAML version 0.020'
 x_static_install: 1

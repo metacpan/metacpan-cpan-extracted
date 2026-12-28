@@ -1,9 +1,9 @@
 package Function::Interface;
 
-use v5.14.0;
+use v5.24.0;
 use warnings;
 
-our $VERSION = "0.06";
+our $VERSION = "v0.61.0";
 
 use Carp qw(croak);
 use Keyword::Simple;
@@ -269,7 +269,7 @@ C<Function::Interface::Impl> checks if the abstract functions are implemented at
 
 =head2 SUPPORT
 
-This module supports all perl versions starting from v5.14.
+This module requires Perl 5.24 or later.
 
 =head2 Declare function
 

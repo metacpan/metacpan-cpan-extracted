@@ -3,7 +3,7 @@ use v5.24.0;
 use strict;
 use warnings;
 
-our $VERSION = "v0.61.0";
+our $VERSION = "v0.61.1";
 
 use Keyword::Simple;
 use PPR;

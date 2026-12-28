@@ -1,0 +1,204 @@
+---
+# Matches sshd auth failures. Based on the fail2ban sshd filter in its
+# normal mode, translated to Baphomet and simplified... the multi-line
+# machinery, the mode switching, and the nofail/forget tagging are all
+# dropped, so only lines that are themselves failures match.
+rev: 6
+msg: "[SSHD] authentication failure / brute force"
+severity: high
+classtype: brute-force
+src_ip_var: SRC
+src_port_var: ssh_src_port
+user_var: ssh_user
+rule_gates:
+  - daemons:
+      - sshd
+      - sshd-session
+  - mungers:
+      - sshd
+  - message_regexp:
+      - '^(?:(?:error|fatal): (?:PAM: )?)?[iI](?:llegal|nvalid) user .*? from %%%%SRC%%%%(?: port \d+)?(?: \[preauth\])?\s*$'
+      - '^(?:(?:error|fatal): (?:PAM: )?)?[aA]uthentication (?:failure|error|failed) for .* from %%%%SRC%%%%(?: via \S+)?(?: port \d+)?(?: \[preauth\])?\s*$'
+      # the account may not hold " from ", so the first one is sshd's own... and
+      # what may follow "sshN: " is only what sshd writes there, a key type and
+      # fingerprint plus, for hostbased, the quoted client user and host
+      - '^(?:(?:error|fatal): (?:PAM: )?)?Failed \S+ for (?:invalid user )?(?:(?! from ).)*? from %%%%SRC%%%%(?: port \d+)?(?: ssh\d*(?:: \S+ \S+(?:, client user "[^"]*", client host "[^"]*")?)?)?(?: \[preauth\])?\s*$'
+      # an account that does hold " from "... the last one wins, and nothing may
+      # follow the port and protocol for a forgery to hide in
+      - '^(?:(?:error|fatal): (?:PAM: )?)?Failed \S+ for (?:invalid user )?.* from %%%%SRC%%%% port \d+ ssh\d*(?: \[preauth\])?\s*$'
+      - '^(?:(?:error|fatal): (?:PAM: )?)?maximum authentication attempts exceeded for .* from %%%%SRC%%%%(?: port \d+)?(?: ssh\d*)?(?: \[preauth\])?\s*$'
+      - '^(?:(?:error|fatal): (?:PAM: )?)?User not known to the underlying authentication module for .*? from %%%%SRC%%%%(?: port \d+)?(?: \[preauth\])?\s*$'
+      # the account is on the line twice, on either side of the address, so one
+      # holding this same text leaves nothing to say which copy is sshd's... such a
+      # line is refused, its "Invalid user" line being counted all the same
+      - '^(?!.*Change of username or service not allowed.*Change of username or service not allowed)Disconnecting(?: from)? (?:invalid|authenticating) user .* %%%%SRC%%%%(?: port \d+)?:\s*Change of username or service not allowed:\s*.*\[preauth\]\s*$'
+      - '^(?:(?:error|fatal): (?:PAM: )?)?User \S+ from %%%%SRC%%%% not allowed because'
+      - '^(?:(?:error|fatal): (?:PAM: )?)?ROOT LOGIN REFUSED.* FROM %%%%SRC%%%%(?: (?:port \d+|\[preauth\])){0,2}\s*$'
+      - '^(?:(?:error|fatal): (?:PAM: )?)?refused connect from \S+ \(%%%%SRC%%%%\)'
+      # sshd tells pam no ruser, so the first rhost= is pam's own. some modules,
+      # pam_sss for one, name the account in user= whether or not there is one, and
+      # it is the client's to write, spaces and all, so nothing in it is read
+      - '^pam_[a-z0-9_]+\(sshd:auth\):\s+authentication failure;(?:\s+(?:logname|e?uid|tty)=\S*){0,4}\s+ruser=\S*\s+rhost=%%%%SRC%%%%(?:\s+user=.*)?\s*$'
+      - '^(?:(?:error|fatal): )?Received disconnect from %%%%SRC%%%%(?: port \d+)?:\s*3: .*Auth fail'
+      - '^Did not receive identification string from %%%%SRC%%%%'
+      - '^Bad protocol version identification .* from %%%%SRC%%%%(?: port \d+)?\s*$'
+      - '^banner exchange: Connection from %%%%SRC%%%%(?: port \d+)?: invalid format'
+  - ban_var:
+      - SRC
+  - mark:
+      name: brute_force
+      ttl: 21600
+tests:
+  positive:
+    - message: "Jul 12 08:15:50 mail01 sshd-session[66891]: Invalid user moth3r from 216.137.179.214 port 34640"
+      found: 1
+      data:
+        SRC: "216.137.179.214"
+    - message: "Jul 12 08:15:50 mail01 sshd[1094]: error: PAM: Authentication failure for root from 192.0.2.11"
+      found: 1
+      data:
+        SRC: "192.0.2.11"
+    - message: "Jul 12 08:15:50 mail01 sshd[2278]: Failed password for invalid user admin from 192.0.2.7 port 4711 ssh2"
+      found: 1
+      data:
+        SRC: "192.0.2.7"
+    - message: "Jul 12 08:15:50 mail01 sshd-session[2279]: Failed password for root from 2001:db8::badc:0ffe port 62022 ssh2"
+      found: 1
+      data:
+        SRC: "2001:db8::badc:0ffe"
+    - message: "Jul 12 08:15:50 mail01 sshd[3161]: error: maximum authentication attempts exceeded for root from 203.0.113.4 port 4321 ssh2 [preauth]"
+      found: 1
+      data:
+        SRC: "203.0.113.4"
+    - message: "Jul 12 08:15:50 mail01 sshd[4189]: User root from 198.51.100.9 not allowed because not listed in AllowUsers"
+      found: 1
+      data:
+        SRC: "198.51.100.9"
+    - message: "Jul 12 08:15:50 mail01 sshd[5911]: ROOT LOGIN REFUSED FROM 198.51.100.1"
+      found: 1
+      data:
+        SRC: "198.51.100.1"
+    - message: "Jul 12 08:15:50 mail01 sshd[6021]: refused connect from bad.example.com (192.0.2.99)"
+      found: 1
+      data:
+        SRC: "192.0.2.99"
+    - message: "Jul 12 08:15:50 mail01 sshd[7113]: pam_unix(sshd:auth): authentication failure; logname= uid=0 euid=0 tty=ssh ruser= rhost=192.0.2.33  user=root"
+      found: 1
+      data:
+        SRC: "192.0.2.33"
+    - message: "Jul 12 08:15:50 mail01 sshd[8231]: Received disconnect from 192.0.2.55 port 48372: 3: com.jcraft.jsch.JSchException: Auth fail [preauth]"
+      found: 1
+      data:
+        SRC: "192.0.2.55"
+    - message: "Jul 12 08:15:50 mail01 sshd[9145]: Did not receive identification string from 198.51.100.77 port 9922"
+      found: 1
+      data:
+        SRC: "198.51.100.77"
+    - message: "Jul 12 08:15:50 mail01 sshd[9250]: Bad protocol version identification 'GET / HTTP/1.1' from 203.0.113.66 port 44444"
+      found: 1
+      data:
+        SRC: "203.0.113.66"
+    - message: "Jul 12 08:15:50 mail01 sshd[9366]: banner exchange: Connection from 203.0.113.67 port 33321: invalid format"
+      found: 1
+      data:
+        SRC: "203.0.113.67"
+    # the auth-info tail a publickey failure carries, which must not be read
+    # as a forgery and must not cost the match either
+    - message: "Jul 12 08:15:50 mail01 sshd[4669]: Failed publickey for invalid user bob from 192.0.2.7 port 37954 ssh2: RSA SHA256:v3dpapGleDaUKf4V1vKyR9ZyUgjaJAmoCTcb2PLljI"
+      found: 1
+      data:
+        SRC: "192.0.2.7"
+    # hostbased auth-info, the longest tail sshd writes after "ssh2: "
+    - message: 'Sep 29 17:15:02 spaceman sshd[12946]: Failed hostbased for dan from 192.0.2.80 port 45785 ssh2: RSA 8c:e3:aa:0f:64:51:02:f7:14:79:89:3f:65:84:7c:30, client user "dan", client host "localhost.localdomain"'
+      found: 1
+      data:
+        SRC: "192.0.2.80"
+    # older sshd puts error: ahead of the disconnect
+    - message: "Jan  2 01:18:41 host sshd[11808]: error: Received disconnect from 10.0.0.1 port 7736:3: com.jcraft.jsch.JSchException: Auth fail [preauth]"
+      found: 1
+      data:
+        SRC: "10.0.0.1"
+    - message: "Dec 12 20:04:39 aragorn sshd[1328]: error: PAM: User not known to the underlying authentication module for illegal user kernelitshell from 10.215.4.227 "
+      found: 1
+      data:
+        SRC: "10.215.4.227"
+    - message: "Mar 19 16:47:49 test sshd[5672]: Disconnecting invalid user admin 192.0.2.117 port 44004: Change of username or service not allowed: (admin,ssh-connection) -> (user,ssh-connection) [preauth]"
+      found: 1
+      data:
+        SRC: "192.0.2.117"
+    # a IPv4 mapped IPv6 offender is captured whole, not clipped at "::ffff:1"
+    - message: "Jul 12 08:15:50 mail01 sshd[1643]: ROOT LOGIN REFUSED FROM ::ffff:1.2.3.4"
+      found: 1
+      data:
+        SRC: "::ffff:1.2.3.4"
+  negative:
+    - message: "Jul 12 08:25:49 mail01 sshd-session[36748]: Accepted publickey for neti from 127.0.0.1 port 21680 ssh2: ED25519 SHA256:hjUfLIEAIR3ueytAg+XlbiVHmCQSQ6MCEdo2xYbyJ48"
+      found: 0
+      undefed: ["SRC"]
+    - message: "Jul 12 08:25:49 mail01 sshd[36749]: Connection closed by authenticating user root 192.0.2.3 port 5555 [preauth]"
+      found: 0
+      undefed: ["SRC"]
+    - message: "Jul 12 08:25:49 mail01 sshd[1]: Server listening on 0.0.0.0 port 22."
+      found: 0
+      undefed: ["SRC"]
+    - message: "Jul 12 08:25:49 mail01 sshd[8232]: Received disconnect from 192.0.2.55 port 48372: 11: disconnected by user"
+      found: 0
+      undefed: ["SRC"]
+    - message: "Jul 12 08:25:49 mail01 cron[1234]: Invalid user moth3r from 216.137.179.214 port 34640"
+      found: 0
+      undefed: ["SRC"]
+    # an account name forging a whole "from <addr> port N ssh2: <key>" ahead of a
+    # real publickey tail... neither address can be trusted, so neither is taken
+    - message: "Jul 12 08:15:50 mail01 sshd[4669]: Failed publickey for x from 203.0.113.222 port 1 ssh2: RSA SHA256:a from 192.0.2.77 port 4444 ssh2: RSA SHA256:v3dpapGleDaUKf4V1vKyR9ZyUgjaJAmoCTcb2PLljI"
+      found: 0
+      undefed: ["SRC"]
+    # an account holding this whole message ahead of the real address. Another could
+    # hold it behind, so nothing says which is sshd's, and neither is taken
+    - message: 'Jul 12 08:15:50 mail01 sshd[5672]: Disconnecting invalid user x 203.0.113.222 port 1: Change of username or service not allowed:  192.0.2.118 port 44004: Change of username or service not allowed: (x,ssh-connection) -> (user,ssh-connection) [preauth]'
+      found: 0
+      undefed: ["SRC"]
+  injection:
+    # An account name is attacker chosen and may hold spaces, so a login as
+    # "moth3r from 203.0.113.222" forges a second "from <addr>" ahead of the
+    # real one. Every pattern here is anchored past the address for that
+    # reason... the tail sshd itself appends is what the match has to land on,
+    # so a forged copy can not satisfy it and the offender stays the offender.
+    # One entry per sshd shape that carries a wildcard ahead of the address.
+    # the same forgery through pam's ruser, which is attacker chosen too
+    - message: "Jul 12 08:15:50 mail01 sshd[7113]: pam_unix(sshd:auth): authentication failure; logname= uid=0 euid=0 tty=ssh ruser=rhost=203.0.113.222 rhost=192.0.2.33  user=root"
+      data:
+        SRC: "192.0.2.33"
+    - message: "Jul 12 08:15:50 mail01 sshd[3161]: error: maximum authentication attempts exceeded for bob from 203.0.113.222 port 1 ssh2 from 203.0.113.4 port 4321 ssh2 [preauth]"
+      data:
+        SRC: "203.0.113.4"
+    - message: "Jul 12 08:15:50 mail01 sshd[1094]: error: PAM: Authentication failure for bob from 203.0.113.222 from 192.0.2.11"
+      data:
+        SRC: "192.0.2.11"
+    - message: "Jul 12 08:15:50 mail01 sshd[2278]: Failed password for invalid user bob from 203.0.113.222 port 55555 ssh2 from 216.137.179.214 port 58946 ssh2"
+      data:
+        SRC: "216.137.179.214"
+    - message: "Jul 12 08:15:50 mail01 sshd[2278]: Invalid user moth3r from 203.0.113.222 from 216.137.179.214 port 34640"
+      data:
+        SRC: "216.137.179.214"
+    # the forged copy followed by a ": " tail, which the old lazy auth-info
+    # suffix let swallow the real address
+    - message: "Jul 12 08:15:50 mail01 sshd[2278]: Failed password for invalid user x from 203.0.113.222 port 1: y from 192.0.2.77 port 4444 ssh2"
+      data:
+        SRC: "192.0.2.77"
+    # "on <addr>" is no longer a tail sshd writes, so it can not end a forgery
+    # (fail2ban ddd879d2)
+    - message: "Jul 12 08:15:50 mail01 sshd[2278]: Invalid user x 203.0.113.222 on from 192.0.2.77 port 4444"
+      data:
+        SRC: "192.0.2.77"
+    - message: "Jul 12 08:15:50 mail01 sshd[1328]: error: PAM: User not known to the underlying authentication module for illegal user x from 203.0.113.222 from 192.0.2.77 "
+      data:
+        SRC: "192.0.2.77"
+    # pam_sss names the account in user= even for one that does not exist, so a
+    # forged rhost= can come after pam's own as well
+    - message: 'Jul 12 08:15:50 mail01 sshd[7113]: pam_sss(sshd:auth): authentication failure; logname= uid=0 euid=0 tty=ssh ruser= rhost=192.0.2.33 user=a rhost=203.0.113.222'
+      data:
+        SRC: '192.0.2.33'
+    # an account holding an address and a port, spaces and all
+    - message: 'Jul 12 08:15:50 mail01 sshd[5672]: Disconnecting invalid user x 203.0.113.222 port 1: 192.0.2.118 port 44004: Change of username or service not allowed: (x 203.0.113.222 port 1:,ssh-connection) -> (user,ssh-connection) [preauth]'
+      data:
+        SRC: '192.0.2.118'

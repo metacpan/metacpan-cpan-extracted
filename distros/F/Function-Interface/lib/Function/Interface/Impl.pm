@@ -1,9 +1,9 @@
 package Function::Interface::Impl;
 
-use v5.14.0;
+use v5.24.0;
 use warnings;
 
-our $VERSION = "0.06";
+our $VERSION = "v0.61.0";
 
 use Class::Load qw(try_load_class is_class_loaded);
 use Scalar::Util qw(blessed);
@@ -13,6 +13,8 @@ use B::Hooks::EndOfScope;
 use Function::Interface;
 use Function::Parameters;
 use Function::Return;
+use Sub::Meta;
+use Sub::Meta::Finder::FunctionParameters;
 
 sub import {
     my $class = shift;
@@ -102,22 +104,29 @@ sub info_interface {
 
 sub info_params {
     my $code = shift;
-    Function::Parameters::info($code)
+
+    # Function::Return replaces the function, and keeps the parameters of the original one
+    my $meta = Function::Return::meta($code);
+    return $meta if $meta && $meta->parameters && $meta->parameters->has_args;
+
+    my $materials = Sub::Meta::Finder::FunctionParameters::find_materials($code) or return;
+    return Sub::Meta->new($materials);
 }
 
 sub info_return {
     my $code = shift;
-    Function::Return::info($code)
+    my $meta = Function::Return::meta($code) or return;
+    return $meta->returns;
 }
 
 sub check_params {
     my ($pinfo, $ifunction_info) = @_;
 
-    return unless $ifunction_info->keyword eq $pinfo->keyword;
+    return unless $ifunction_info->keyword eq ($pinfo->is_method ? 'method' : 'fun');
 
     my $params_count = 0;
     for my $key (qw/positional_required positional_optional named_required named_optional/) {
-        my @params = $pinfo->$key;
+        my @params = @{$pinfo->parameters->$key};
         $params_count += @params;
 
         for my $i (0 .. $#{$ifunction_info->$key}) {
@@ -141,12 +150,15 @@ sub check_param {
 sub check_return {
     my ($rinfo, $ifunction_info) = @_;
 
-    return unless @{$rinfo->types} == @{$ifunction_info->return};
+    # A single type is not in an array
+    my $list  = $rinfo->list;
+    my @types = ref $list eq 'ARRAY' ? @$list : $list;
+
+    return unless @types == @{$ifunction_info->return};
 
     for my $i (0 .. $#{$ifunction_info->return}) {
         my $ifr = $ifunction_info->return->[$i];
-        my $type = $rinfo->types->[$i];
-        return unless $ifr->type eq $type;
+        return unless $ifr->type eq $types[$i];
     }
     return !!1;
 }
@@ -213,11 +225,11 @@ get the object of Function::Interface::Info.
 
 =head2 info_params($code)
 
-get the object of Function::Parameters.
+get the object of L<Sub::Meta> that has the parameters of the function.
 
 =head2 info_return($code)
 
-get the object of Function::Return.
+get the object of L<Sub::Meta::Returns> that has the return types of the function.
 
 =head2 check_params($params_info, $interface_function_info)
 
@@ -237,7 +249,7 @@ check if specified package is an implementation of specified interface package.
 
 =head1 SEE ALSO
 
-L<Function::Parameters>, L<Function::Return>
+L<Function::Parameters>, L<Function::Return>, L<Sub::Meta>
 
 =head1 LICENSE
 

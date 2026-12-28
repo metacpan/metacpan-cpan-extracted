@@ -32,6 +32,37 @@ static int parse_number(char *string, STRLEN len, char **end);
 
 DBISTATE_DECLARE;
 
+/*
+ * mysql_library_init() and mysql_library_end() are not thread safe, and
+ * mysql_init() calls mysql_library_init() implicitly. With ithreads (e.g.
+ * mod_perl with a threaded MPM) multiple threads can connect at the same time,
+ * so calls to these functions have to be serialized for the whole process.
+ *
+ * The lock must be initialized statically: there is no place where it could
+ * be initialized at runtime without having the same race, as the BOOT section
+ * may also be run by multiple interpreters at the same time.
+ */
+#if defined(USE_ITHREADS) && defined(_WIN32)
+/* A perl_mutex can't be initialized statically on Windows */
+static volatile LONG client_library_lock = 0;
+#define CLIENT_LIBRARY_LOCK \
+    STMT_START {\
+        while (InterlockedExchange(&client_library_lock, 1))\
+            Sleep(1);\
+    } STMT_END
+#define CLIENT_LIBRARY_UNLOCK \
+    STMT_START {\
+        InterlockedExchange(&client_library_lock, 0);\
+    } STMT_END
+#elif defined(USE_ITHREADS) && defined(I_PTHREAD)
+static perl_mutex client_library_mutex = PTHREAD_MUTEX_INITIALIZER;
+#define CLIENT_LIBRARY_LOCK   MUTEX_LOCK(&client_library_mutex)
+#define CLIENT_LIBRARY_UNLOCK MUTEX_UNLOCK(&client_library_mutex)
+#else
+#define CLIENT_LIBRARY_LOCK   NOOP
+#define CLIENT_LIBRARY_UNLOCK NOOP
+#endif
+
 typedef struct sql_type_info_s
 {
     const char *type_name;
@@ -1181,6 +1212,8 @@ MYSQL *mysql_dr_connect(
 {
   int portNr;
   unsigned int client_flag;
+  bool library_failed;
+  bool init_failed;
   MYSQL* result;
   dTHX;
   D_imp_xxh(dbh);
@@ -1206,9 +1239,15 @@ MYSQL *mysql_dr_connect(
 #else
     client_flag = CLIENT_FOUND_ROWS;
 #endif
-    if (mysql_library_init(0, NULL, NULL))
+    /* Don't croak while holding the lock, that would never release it */
+    CLIENT_LIBRARY_LOCK;
+    library_failed = mysql_library_init(0, NULL, NULL) != 0;
+    init_failed = !library_failed && !mysql_init(sock);
+    CLIENT_LIBRARY_UNLOCK;
+
+    if (library_failed)
       croak("failed to initialize client library");
-    if (!mysql_init(sock))
+    if (init_failed)
       croak("mysql_init failed");
 
     if (imp_dbh)
@@ -1829,7 +1868,9 @@ int dbd_discon_all (SV *drh, imp_drh_t *imp_drh) {
   dTHX;
   PERL_UNUSED_ARG(drh);
 
+  CLIENT_LIBRARY_LOCK;
   mysql_library_end();
+  CLIENT_LIBRARY_UNLOCK;
 
   /* The disconnect_all concept is flawed and needs more work */
   if (!PL_dirty && !SvTRUE(perl_get_sv("DBI::PERL_ENDING",0))) {
@@ -2915,8 +2956,8 @@ my_ulonglong mysql_st_internal_execute41(
   }
   if (DBIc_TRACE_LEVEL(imp_xxh) >= 2)
     PerlIO_printf(DBIc_LOGPIO(imp_xxh),
-                  "\t<- mysql_internal_execute_41 returning %lu rows\n",
-                  rows);
+                  "\t<- mysql_internal_execute_41 returning %" UVuf " rows\n",
+                  (UV) rows);
   return(rows);
 
 error:
@@ -3088,7 +3129,7 @@ int dbd_st_execute(SV* sth, imp_sth_t* imp_sth)
       PerlIO_printf doesn't always handle imp_sth->row_num %llu 
       consistently!!
     */
-    sprintf(actual_row_num, "%lu", imp_sth->row_num);
+    sprintf(actual_row_num, "%" UVuf, (UV) imp_sth->row_num);
     PerlIO_printf(DBIc_LOGPIO(imp_xxh),
                   " <- dbd_st_execute returning imp_sth->row_num %s\n",
                   actual_row_num);
@@ -3487,10 +3528,10 @@ process:
       PerlIO_printf(DBIc_LOGPIO(imp_xxh), "\timp_sth->result=%p\n", imp_sth->result);
       PerlIO_printf(DBIc_LOGPIO(imp_xxh), "\tmysql_num_fields=%u\n",
                     mysql_num_fields(imp_sth->result));
-      PerlIO_printf(DBIc_LOGPIO(imp_xxh), "\tmysql_num_rows=%lu\n",
-                    mysql_num_rows(imp_sth->result));
-      PerlIO_printf(DBIc_LOGPIO(imp_xxh), "\tmysql_affected_rows=%lu\n",
-                    mysql_affected_rows(imp_dbh->pmysql));
+      PerlIO_printf(DBIc_LOGPIO(imp_xxh), "\tmysql_num_rows=%" UVuf "\n",
+                    (UV) mysql_num_rows(imp_sth->result));
+      PerlIO_printf(DBIc_LOGPIO(imp_xxh), "\tmysql_affected_rows=%" UVuf "\n",
+                    (UV) mysql_affected_rows(imp_dbh->pmysql));
       PerlIO_printf(DBIc_LOGPIO(imp_xxh), "\tdbd_st_fetch for %p, currow= %d\n",
                     sth,imp_sth->currow);
     }
@@ -4093,7 +4134,7 @@ dbd_st_FETCH_internal(
       {
         /* We cannot return an IV, because the insertid is a long.  */
         if (DBIc_TRACE_LEVEL(imp_xxh) >= 2)
-          PerlIO_printf(DBIc_LOGPIO(imp_xxh), "INSERT ID %lu\n", imp_sth->insertid);
+          PerlIO_printf(DBIc_LOGPIO(imp_xxh), "INSERT ID %" UVuf "\n", (UV) imp_sth->insertid);
 
         return sv_2mortal(my_ulonglong2sv(aTHX_ imp_sth->insertid));
       }

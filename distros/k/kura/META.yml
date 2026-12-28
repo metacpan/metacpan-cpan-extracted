@@ -26,7 +26,7 @@ no_index:
 provides:
   kura:
     file: lib/kura.pm
-    version: v0.101.0
+    version: v0.101.1
 requires:
   Sub::Util: '1.40'
   perl: '5.024'
@@ -34,7 +34,9 @@ resources:
   bugtracker: https://github.com/kfly8/kura/issues
   homepage: https://github.com/kfly8/kura
   repository: https://github.com/kfly8/kura.git
-version: v0.101.0
+version: v0.101.1
 x_authority: cpan:KFLY
+x_contributors:
+  - 'github-actions[bot] <41898282+github-actions[bot]@users.noreply.github.com>'
 x_serialization_backend: 'CPAN::Meta::YAML version 0.020'
 x_static_install: 1

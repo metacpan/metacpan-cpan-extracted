@@ -25,6 +25,7 @@ t/data.t
 t/fold-header.t
 t/head.t
 t/mime-version.t
+t/paranoid.t
 t/parts.t
 t/sendmail.t
 t/stupid-params.t

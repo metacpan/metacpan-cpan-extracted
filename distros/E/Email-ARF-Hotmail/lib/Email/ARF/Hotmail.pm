@@ -5,6 +5,7 @@ use strict;
 use warnings;
 use Email::ARF::Report;
 use Email::MIME;
+use Email::Simple::Header;
 use Regexp::Common qw/net/;
 
 require Exporter;
@@ -28,8 +29,7 @@ our @EXPORT = qw(
 	
 );
 
-our $VERSION = '0.12';
-$VERSION = eval $VERSION;
+our $VERSION = '0.13';
 
 use constant HOTMAIL_SENDER => 'staff@hotmail.com';
 
@@ -106,54 +106,77 @@ sub create_report {
   }
 
 1;
+
 __END__
+
+=pod
+
 =head1 NAME
 
-Email::ARF::Hotmail - Perl extension for Hotmail Abuse reports
+Email::ARF::Hotmail - Convert legacy Hotmail complaints to ARF (deprecated)
+
+=head1 DEPRECATION
+
+Microsoft began switching its Junk Email Reporting Program (JMRP) to
+standard Abuse Reporting Format (ARF) in June 2026. For these reports,
+pass the complete message directly to L<Email::ARF::Report>:
+
+    use Email::ARF::Report;
+
+    my $report = Email::ARF::Report->new($message);
+
+The new reports can omit the original recipient address. If you need to
+identify a recipient, match a unique Message-ID from the original message
+against your delivery records.
 
 =head1 SYNOPSIS
 
-  use Email::ARF::Hotmail;
+For archived complaints in Hotmail's proprietary format:
 
-  my $report = Email::ARF::Hotmail->create_report($message);
+    use Email::ARF::Hotmail;
+
+    my $report = Email::ARF::Hotmail->create_report($message);
+    my $ip = $report->field('Source-IP');
 
 =head1 DESCRIPTION
 
-This is a perl module to process Hotmail abuse reports (which are not in ARF) and generate
-Email::ARF::Report objects.
+This module converts legacy Hotmail complaints into L<Email::ARF::Report>
+objects. It extracts the source IPv4 address from the subject and, when
+present, the recipient from the C<X-HmXmrOriginalRecipient> header.
 
 =head1 METHODS
 
 =head2 create_report
 
-  my $report = Email::ARF::Hotmail->create_report($message);
+Accepts a raw legacy complaint message and returns an L<Email::ARF::Report>
+object. Dies if the sender or subject is unrecognised. Matching the sender
+header does not authenticate the complaint.
 
-Creates an Email::ARF::Report object or dies with an error if the message
-cannot be parsed as a hotmail abuse report.
+=head1 LIMITATIONS
 
-=head1 BUGS
-
-Something weird is going on with encoding of the original email. For the
-moment, you may need to decode it from quoted printable.
+The embedded original message may still need quoted-printable decoding.
 
 =head1 SEE ALSO
 
-* Email::ARF::Report
-
-* http://postmaster.live.com/Services.aspx
+L<Microsoft Smart Network Data Services|https://substrate.office.com/ip-domain-management-snds/snds>,
+L<Postmastery's report on the JMRP transition|https://www.postmastery.com/outlook-feedback-loop-is-transitioning-to-arf-recipient-address-no-longer-available/>
 
 =head1 AUTHOR
 
-Michael Stevens, E<lt>mstevens@etla.orgE<gt>
+Michael Stevens E<lt>mstevens@mstevens.orgE<gt>
 
-Also with contributions from Mark Zealey E<lt>mark.zealey@webfusion.comE<gt>
+=head1 CONTRIBUTORS
+
+Mark Zealey
 
 =head1 COPYRIGHT AND LICENSE
 
-Copyright (C) 2010 by Michael Stevens
+This software is copyright (c) 2010-2026 by Michael Stevens.
 
-This library is free software; you can redistribute it and/or modify
-it under the same terms as Perl itself, either Perl version 5.8.9 or,
-at your option, any later version of Perl 5 you may have available.
+This is free software; you can redistribute it and/or modify it under
+the same terms as the Perl 5 programming language system itself.
+
+The full text of the license can be found in the
+F<LICENSE> file included with this distribution.
 
 =cut

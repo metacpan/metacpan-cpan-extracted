@@ -10,13 +10,16 @@ build_requires:
   FindBin::libs: '0'
   IO::Handle: '0'
   IPC::Open3: '0'
+  PPI::Document: '0'
   Perl::Critic: '1.140'
+  Perl::Critic::Document: '0'
+  Test::MockModule: '0'
   Test::More: '0'
   Test::NoWarnings: '0'
 configure_requires:
   ExtUtils::MakeMaker: '0'
 dynamic_config: 0
-generated_by: 'Dist::Zilla version 6.037, CPAN::Meta::Converter version 2.150013'
+generated_by: 'Dist::Zilla version 6.040, CPAN::Meta::Converter version 2.150013'
 license: mit
 meta-spec:
   url: http://module-build.sourceforge.net/META-spec-v1.4.html
@@ -30,15 +33,16 @@ no_index:
 provides:
   Perl::Critic::Policy::ProhibitMisplacedMethods:
     file: lib/Perl/Critic/Policy/ProhibitMisplacedMethods.pm
-    version: '0.001'
+    version: '0.003'
 requires:
   List::Util: '1.33'
   Perl::Critic: '1.140'
-  Perl::Critic::Distribution: '0.002'
+  Perl::Critic::Distribution: '0.010'
   Perl::Critic::Policy: '0'
   Perl::Critic::Utils: '0'
   Readonly: '0'
   Scalar::Util: '0'
+  autovivification: '0'
   parent: '0'
   perl: '5.014'
   re: '0'
@@ -48,7 +52,19 @@ resources:
   bugtracker: https://github.com/Troglodyne-Internet-Widgets/perl-critic-policy-prohibitmisplacedmethods/issues
   homepage: https://github.com/Troglodyne-Internet-Widgets/perl-critic-policy-prohibitmisplacedmethods
   repository: https://github.com/Troglodyne-Internet-Widgets/perl-critic-policy-prohibitmisplacedmethods.git
-version: '0.001'
+version: '0.003'
+x_contributors:
+  - 'troglodyne-bot <troglodyne-bot@users.noreply.github.com>'
+  - 'troglodyne-robot <trogbot@troglodyne.net>'
 x_generated_by_perl: v5.44.0
 x_serialization_backend: 'YAML::Tiny version 1.76'
 x_spdx_expression: MIT
+x_system_packages:
+  aspell:
+    deb: aspell
+    rpm: aspell
+    test: 'aspell --version'
+  aspell-en:
+    deb: aspell-en
+    rpm: aspell-en
+    test: 'aspell --lang=en_US -a'

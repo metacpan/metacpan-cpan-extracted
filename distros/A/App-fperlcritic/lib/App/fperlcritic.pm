@@ -1,4 +1,4 @@
-package App::fperlcritic 0.002;
+package App::fperlcritic 0.003;
 
 # ABSTRACT: Check Perl with Perl::Critic, faster, and with the same results
 
@@ -7,7 +7,8 @@ use 5.014;
 use strict;
 use warnings FATAL => 'all';
 
-use App::fperlcritic::Index ();
+use App::fperlcritic::Index  ();
+use App::fperlcritic::Runner ();
 
 
 # Turn on every speedup of the distribution, for this process.  A second call
@@ -15,6 +16,7 @@ use App::fperlcritic::Index ();
 # @returns Bool  true
 # @example App::fperlcritic->install;
 sub install {
+    App::fperlcritic::Runner->install;
     return App::fperlcritic::Index->install;
 }
 
@@ -32,7 +34,7 @@ App::fperlcritic - Check Perl with Perl::Critic, faster, and with the same resul
 
 =head1 VERSION
 
-version 0.002
+version 0.003
 
 =head1 SYNOPSIS
 
@@ -66,6 +68,12 @@ place of a walk of its tree.
 
 The policies of one check run in parallel, in workers that take the next
 policy from one queue.
+
+=item L<App::fperlcritic::Runner>
+
+The collectors of L<Perl::Critic::Distribution> run at the same time, in
+child processes, so that a refresh takes about as long as its slowest
+collector.
 
 =back
 

@@ -5,7 +5,7 @@ use Mojo::JSON qw(to_json);
 use Scalar::Util qw(reftype);
 use Carp qw(croak);
 
-our $VERSION = "v0.11.0";
+our $VERSION = "v0.11.1";
 
 sub register {
     my ($self, $app, $conf) = @_;

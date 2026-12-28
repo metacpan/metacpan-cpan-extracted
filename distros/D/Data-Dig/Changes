@@ -1,5 +1,15 @@
 Revision history for Data-Dig
 
+0.030  2026-12-28
+    [Added]
+    - dig and dig_m are several times faster when Data::Dig::XS, a separate
+      distribution, is installed (#109)
+    - Data::Dig->backend says which version is in use, and
+      PERL_DATA_DIG_BACKEND chooses one (#109)
+    [Fixed]
+    - dig and dig_m let a method's last, next or redo act on the caller's
+      loop, as in a direct call (#120)
+
 0.029  2026-12-27
     [Added]
     - SECURITY.md says how to report a vulnerability privately (#102)

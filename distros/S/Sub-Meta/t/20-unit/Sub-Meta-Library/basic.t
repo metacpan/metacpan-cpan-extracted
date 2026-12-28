@@ -82,6 +82,7 @@ subtest 'remove' => sub {
     is( Sub::Meta::Library->get(\&hello), Sub::Meta->new(sub => \&hello) );
     is( Sub::Meta::Library->remove(\&hello), Sub::Meta->new(sub => \&hello) );
     is( Sub::Meta::Library->get(\&hello), undef );
+    is( Sub::Meta::Library->get_all_subnames_by_stash('main'), ['world'], 'its name is gone too' );
 };
 
 subtest 'package variable' => sub {

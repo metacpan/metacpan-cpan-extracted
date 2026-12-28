@@ -3,7 +3,7 @@ use 5.024;
 use strict;
 use warnings;
 
-our $VERSION = "v0.151.0";
+our $VERSION = "v0.151.2";
 
 use Sub::Meta;
 use Sub::Meta::Type;

@@ -1,5 +1,9 @@
 Revision history for Perl-Critic-Policy-ControlStructures-ProhibitMutatingListFunctionsStricter
 
+0.004 2026-12-28 TEODESIAN
+    - Require Perl::Critic::Distribution 0.004, which places blib/lib and blib/script in the distribution, so a build judges its copies as it judges lib/ and bin/
+    - A file that an editor holds is no longer read a second time after the refresh of Perl::Critic::Distribution, so the first check of a large file is about four times faster
+
 0.003 2026-11-03 TEODESIAN
     - An inner anonymous sub with a signature, a prototype or attributes,
       as sub ($x) { }, sub ($) { } or sub :lvalue { }, now counts as an

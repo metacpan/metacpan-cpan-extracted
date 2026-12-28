@@ -1,0 +1,54 @@
+---
+abstract: 'Fast mutation testing for Perl'
+author:
+  - 'kobaken <kentafly88@gmail.com>'
+build_requires:
+  Test2::V0: '0.000147'
+configure_requires:
+  Module::Build::Tiny: '0.035'
+dynamic_config: 0
+generated_by: 'Minilla/v3.3.2, CPAN::Meta::Converter version 2.150010'
+license: perl
+meta-spec:
+  url: http://module-build.sourceforge.net/META-spec-v1.4.html
+  version: '1.4'
+name: Test2-Mutation
+no_index:
+  directory:
+    - t
+    - xt
+    - inc
+    - share
+    - eg
+    - examples
+    - author
+    - builder
+provides:
+  Test2::Mutation:
+    file: lib/Test2/Mutation.pm
+    version: v0.0.4
+  Test2::Mutation::Diff:
+    file: lib/Test2/Mutation/Diff.pm
+  Test2::Mutation::Marks:
+    file: lib/Test2/Mutation/Marks.pm
+  Test2::Mutation::Mutators:
+    file: lib/Test2/Mutation/Mutators.pm
+  Test2::Mutation::Pool:
+    file: lib/Test2/Mutation/Pool.pm
+  Test2::Mutation::Report:
+    file: lib/Test2/Mutation/Report.pm
+  Test2::Mutation::Worker:
+    file: lib/Test2/Mutation/Worker.pm
+requires:
+  B::SourceMap: v0.0.2
+  perl: v5.38.0
+resources:
+  bugtracker: https://github.com/kfly8/Test2-Mutation/issues
+  homepage: https://github.com/kfly8/Test2-Mutation
+  repository: https://github.com/kfly8/Test2-Mutation.git
+version: v0.0.4
+x_authority: cpan:KFLY
+x_contributors:
+  - 'github-actions[bot] <41898282+github-actions[bot]@users.noreply.github.com>'
+x_serialization_backend: 'CPAN::Meta::YAML version 0.020'
+x_static_install: 0

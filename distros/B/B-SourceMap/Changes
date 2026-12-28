@@ -1,5 +1,16 @@
 Revision history for Perl extension B-SourceMap
 
+v0.0.4 2026-12-28T07:19:44Z
+
+v0.0.3 2026-12-27T15:42:25Z
+
+    - Tell where an operator with its operands is in the default of a signature
+
+v0.0.2 2026-12-27T13:57:23Z
+
+    - Tell where the condition of ? :, if, unless, elsif, while, until and for (;;) is
+    - Tell where an infix operator with its operands is
+
 v0.0.1 2026-12-26T12:59:54Z
 
     - First version: finds the place of infix operators, and of the keywords of conditions and loops

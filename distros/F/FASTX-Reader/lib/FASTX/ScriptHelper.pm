@@ -35,9 +35,11 @@ sub new {
 
     my $valid_attributes = join(', ', keys %accepted_parameters);
 
-    for my $parameter (keys %{ $args} ) {
-      confess("Attribute <$parameter> is not expected. Valid attributes are: $valid_attributes\n")
-        if (! $accepted_parameters{$parameter} );
+    if ($args) {
+      for my $parameter (keys %{ $args} ) {
+        confess("Attribute <$parameter> is not expected. Valid attributes are: $valid_attributes\n")
+          if (! $accepted_parameters{$parameter} );
+      }
     }
 
 
@@ -229,7 +231,6 @@ sub download  {
   my $downloader = File::Fetch->new(uri => $url);
   my $file_path = $downloader->fetch( to => $destination ) or confess($downloader->error);
   my $end_time = time();
-  say Dumper $downloader;
   my $duration = sprintf("%.2fs", $end_time - $begin_time);
   return $file_path;
 }
@@ -344,15 +345,7 @@ FASTX::ScriptHelper - Shared routines for binaries using FASTX::Reader and FASTX
 
 =head1 VERSION
 
-version 1.13.0
-
-=head1 NAME
-
-FASTX::ScriptHelper - Shared routines for binaries using FASTX::Reader and FASTX::PE.
-
-=head1 VERSION
-
-version 1.11.0
+version 1.15.0
 
 =head2 new()
 

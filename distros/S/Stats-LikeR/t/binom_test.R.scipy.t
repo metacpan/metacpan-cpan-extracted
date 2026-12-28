@@ -55,23 +55,10 @@ use Stats::LikeR 'binom_test';
 # for other NV widths.  It is still three orders tighter than the 9e-5 error
 # that used to be here, which is the point: see @BIG_CORPUS.
 #
-# $TOL_CI is the Clopper-Pearson limit for bounds of ordinary size; worst
-# observed over the 1560 bounds in @CI_CORPUS is 1.6e-12.
-#
-# $TOL_CI_TINY covers bounds many orders of magnitude below 1.  These are
-# genuinely less accurate, and the reason is structural rather than sloppy: the
-# regularized incomplete beta switches to its complement branch, I_x(a,b) =
-# 1 - I_{1-x}(b,a), once x exceeds (a+1)/(a+b+2), and for x ~ 5e-9 the double
-# 1-x pins x down only to an absolute 1.1e-16 -- a relative 2e-8.  No amount of
-# bisection can resolve past that plateau, so the *upper* bound for a handful
-# of successes in a billion trials carries ~1e-9 of relative error where R,
-# which has TOMS 708's asymptotic expansions instead of one continued fraction,
-# holds 1e-15.  The lower bound is unaffected (it stays on the direct branch),
-# and 1e-9 on a bound that is itself deliberately conservative changes no
-# inference.  Fixing it properly means porting bratio(), not tightening a loop.
+# $TOL_CI is the Clopper-Pearson limit; worst observed over every bound in this
+# file is 2.0e-14 (0.3509), the bounds of 1e-19 at n = 1e18 included.
 my $TOL_P       = 1e-9;
 my $TOL_CI      = 1e-10;
-my $TOL_CI_TINY = 5e-8;
 
 # Relative compare, with an absolute fallback for an expected value of exactly
 # 0 -- which here means "underflowed", not "small", so the bar is 1e-300.
@@ -1382,10 +1369,9 @@ for my $c (@SLOW_CORPUS) {
 # sits, with a guard for lo and hi becoming adjacent doubles, so the lower
 # bounds below now hold ~1e-15.
 #
-# The upper bounds ('less') are checked at $TOL_CI_TINY instead: they run
-# through the incomplete beta's complement branch, which cannot resolve a tiny x
-# past the 1.1e-16 spacing of 1-x.  See the tolerance comments at the top.  The
-# figures were confirmed against a 60-digit mpmath solution of the defining
+# The upper bounds ('less') had a tolerance of 5e-8 while the incomplete beta was
+# one continued fraction, which lost a tiny x in 1 - x.  It has been TOMS 708's
+# since 0.3429, and they are held to $TOL_CI like the lower ones.  The figures were confirmed against a 60-digit mpmath solution of the defining
 # equation sum_{i<=x} C(n,i) p^i (1-p)^(n-i) = 1 - conf.level, which agreed with
 # R to 1e-15 in every case -- so these are R's numbers being right, not merely
 # R's numbers being pinned.
@@ -1429,7 +1415,7 @@ for my $c (@TINY_CI) {
 		close_to($r->{'conf_int'}[0], $exp, "C5 x=$x n=$n conf=$conf lower bound", $TOL_CI);
 		is($r->{'conf_int'}[1], 1, "C5 x=$x n=$n conf=$conf greater upper is 1");
 	} else {
-		close_to($r->{'conf_int'}[1], $exp, "C5 x=$x n=$n conf=$conf upper bound", $TOL_CI_TINY);
+		close_to($r->{'conf_int'}[1], $exp, "C5 x=$x n=$n conf=$conf upper bound", $TOL_CI);
 		is($r->{'conf_int'}[0], 0, "C5 x=$x n=$n conf=$conf less lower is 0");
 	}
 }
@@ -1717,8 +1703,8 @@ SKIP: {
 	for my $c (@LARGE_CI) {
 		my ($x, $n, $alt, $lo, $hi) = @$c;
 		my $ci = binom_test($x, $n, alternative => $alt)->{conf_int};
-		close_to($ci->[0], $lo, "C10 x=$x n=$n $alt lower bound", $TOL_CI_TINY);
-		close_to($ci->[1], $hi, "C10 x=$x n=$n $alt upper bound", $TOL_CI_TINY);
+		close_to($ci->[0], $lo, "C10 x=$x n=$n $alt lower bound", $TOL_CI);
+		close_to($ci->[1], $hi, "C10 x=$x n=$n $alt upper bound", $TOL_CI);
 	}
 	# x = 3 in n = 1e18: dbinom(3) underflows, so R's rule counts every index whose
 	# density does, and the far tail P(X >= n - y + 1) is what is left: a denormal

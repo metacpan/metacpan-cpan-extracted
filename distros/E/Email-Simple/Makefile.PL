@@ -25,9 +25,10 @@ my %WriteMakefileArgs = (
   "TEST_REQUIRES" => {
     "ExtUtils::MakeMaker" => 0,
     "File::Spec" => 0,
-    "Test::More" => "0.96"
+    "Test::More" => "0.96",
+    "Time::HiRes" => 0
   },
-  "VERSION" => "2.220",
+  "VERSION" => "2.221",
   "test" => {
     "TESTS" => "t/*.t"
   }
@@ -40,6 +41,7 @@ my %FallbackPrereqs = (
   "ExtUtils::MakeMaker" => 0,
   "File::Spec" => 0,
   "Test::More" => "0.96",
+  "Time::HiRes" => 0,
   "strict" => 0,
   "warnings" => 0
 );

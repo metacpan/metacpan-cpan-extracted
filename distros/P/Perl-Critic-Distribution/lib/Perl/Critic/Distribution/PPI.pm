@@ -1,4 +1,4 @@
-package Perl::Critic::Distribution::PPI 0.007;
+package Perl::Critic::Distribution::PPI 0.010;
 
 # ABSTRACT: Questions about a PPI document that more than one policy asks.
 
@@ -65,7 +65,7 @@ Perl::Critic::Distribution::PPI - Questions about a PPI document that more than 
 
 =head1 VERSION
 
-version 0.007
+version 0.010
 
 =head1 SYNOPSIS
 

@@ -13,8 +13,6 @@ print "$file\n";
 
 SKIP: {
 	skip "missing input file" unless (-e "$file");
-	system('unzip > /dev/null');
-	skip "unzip not found, but a path could be specified when creating the instance of Qiime2::Artifact\n" if ($?);
 	my $artifact = Qiime2::Artifact->new({ filename => "$file" });
 	ok($artifact->{loaded} == 1, 'Artifact was loaded');
 }

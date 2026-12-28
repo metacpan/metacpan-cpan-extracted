@@ -62,7 +62,7 @@
    "provides" : {
       "Function::Return" : {
          "file" : "lib/Function/Return.pm",
-         "version" : "v0.151.0"
+         "version" : "v0.151.1"
       }
    },
    "release_status" : "stable",
@@ -77,11 +77,12 @@
          "web" : "https://github.com/kfly8/p5-Function-Return"
       }
    },
-   "version" : "v0.151.0",
+   "version" : "v0.151.1",
    "x_authority" : "cpan:KFLY",
    "x_contributors" : [
       "Mohammad S Anwar <mohammad.anwar@yahoo.com>",
       "bayashi <bayashi@cpan.org>",
+      "github-actions[bot] <41898282+github-actions[bot]@users.noreply.github.com>",
       "kobaken <kentafly88@gmail.com>",
       "ybrliiu <raian@reeshome.org>"
    ],

@@ -30,7 +30,7 @@ resources:
   bugtracker: https://github.com/rjbs/Email-MIME-ContentType/issues
   homepage: https://github.com/rjbs/Email-MIME-ContentType
   repository: https://github.com/rjbs/Email-MIME-ContentType.git
-version: '1.029'
+version: '1.030'
 x_Dist_Zilla:
   perl:
     version: '5.040001'
@@ -351,7 +351,7 @@ x_Dist_Zilla:
           branch: ~
           changelog: Changes
           signed: 0
-          tag: '1.029'
+          tag: '1.030'
           tag_format: '%v'
           tag_message: v%V
         Dist::Zilla::Role::Git::Repo:
@@ -431,6 +431,7 @@ x_Dist_Zilla:
       is_trial: 0
     version: '6.040'
 x_contributors:
+  - 'Hank Leininger <hlein@korelogic.com>'
   - 'Matthew Green <mrg@eterna.com.au>'
   - 'Pali <pali@cpan.org>'
   - 'Ricardo Signes <rjbs@semiotic.systems>'

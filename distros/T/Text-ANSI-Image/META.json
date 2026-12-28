@@ -4,7 +4,7 @@
       "Kazumasa Utashiro"
    ],
    "dynamic_config" : 0,
-   "generated_by" : "Minilla/v3.1.29",
+   "generated_by" : "Minilla/v3.3.2",
    "license" : [
       "perl_5"
    ],
@@ -64,11 +64,11 @@
    "provides" : {
       "App::ansipic" : {
          "file" : "lib/App/ansipic.pm",
-         "version" : "0.07"
+         "version" : "0.08"
       },
       "Text::ANSI::Image" : {
          "file" : "lib/Text/ANSI/Image.pm",
-         "version" : "0.07"
+         "version" : "0.08"
       },
       "Text::ANSI::Image::kitty" : {
          "file" : "lib/Text/ANSI/Image/kitty.pm"
@@ -86,7 +86,7 @@
          "web" : "https://github.com/tecolicom/Text-ANSI-Image"
       }
    },
-   "version" : "0.07",
+   "version" : "0.08",
    "x_authority" : "cpan:UTASHIRO",
    "x_contributors" : [
       "Kazumasa Utashiro <kaz@utashiro.com>"

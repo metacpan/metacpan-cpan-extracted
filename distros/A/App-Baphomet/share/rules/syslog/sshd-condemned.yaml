@@ -1,0 +1,119 @@
+---
+# The condemned returns... a sshd auth failure from a source already
+# branded brute_force. The brand is the standard one every shipped
+# brute-force rule sets (see rules.md, the standard brands), so the
+# source may have earned it here, against the mail host's IMAP, or on
+# another galla entirely when the marks tablet is a bus... this rule only
+# reads.
+#
+# List it AHEAD of syslog/sshd in the watcher. For a source not yet
+# branded the marked gate vetoes and the line falls through to the
+# normal rule untouched; for a branded one this rule speaks instead,
+# counting the same failure at weight 10 into its own bucket, one hit a
+# verdict. The weight and score are honored only under
+# allow_per_rule_thresholds... without that consent it counts like any
+# other hit, just under this rule's name. It re-brands as it counts, so
+# the branding never lapses by being read.
+rev: 6
+msg: "[SSHD] the condemned returns... auth failure from a branded brute forcer"
+severity: critical
+classtype: brute-force
+src_ip_var: SRC
+src_port_var: ssh_src_port
+user_var: ssh_user
+weight: 10
+max_score: 10
+rule_gates:
+  - daemons:
+      - sshd
+      - sshd-session
+  - mungers:
+      - sshd
+  - message_regexp:
+      - '^(?:(?:error|fatal): (?:PAM: )?)?[iI](?:llegal|nvalid) user .*? from %%%%SRC%%%%(?: port \d+)?(?: \[preauth\])?\s*$'
+      - '^(?:(?:error|fatal): (?:PAM: )?)?[aA]uthentication (?:failure|error|failed) for .* from %%%%SRC%%%%(?: via \S+)?(?: port \d+)?(?: \[preauth\])?\s*$'
+      # the account may not hold " from ", so the first one is sshd's own... and
+      # what may follow "sshN: " is only what sshd writes there, a key type and
+      # fingerprint plus, for hostbased, the quoted client user and host
+      - '^(?:(?:error|fatal): (?:PAM: )?)?Failed \S+ for (?:invalid user )?(?:(?! from ).)*? from %%%%SRC%%%%(?: port \d+)?(?: ssh\d*(?:: \S+ \S+(?:, client user "[^"]*", client host "[^"]*")?)?)?(?: \[preauth\])?\s*$'
+      # an account that does hold " from "... the last one wins, and nothing may
+      # follow the port and protocol for a forgery to hide in
+      - '^(?:(?:error|fatal): (?:PAM: )?)?Failed \S+ for (?:invalid user )?.* from %%%%SRC%%%% port \d+ ssh\d*(?: \[preauth\])?\s*$'
+      # sshd tells pam no ruser, so the first rhost= is pam's own. some modules,
+      # pam_sss for one, name the account in user= whether or not there is one, and
+      # it is the client's to write, spaces and all, so nothing in it is read
+      - '^pam_[a-z0-9_]+\(sshd:auth\):\s+authentication failure;(?:\s+(?:logname|e?uid|tty)=\S*){0,4}\s+ruser=\S*\s+rhost=%%%%SRC%%%%(?:\s+user=.*)?\s*$'
+  - marked:
+      name: brute_force
+      var: SRC
+  - ban_var:
+      - SRC
+  - mark:
+      name: brute_force
+      ttl: 21600
+tests:
+  positive:
+    - message: "Jul 12 08:15:50 mail01 sshd-session[66891]: Invalid user moth3r from 216.137.179.214 port 34640"
+      marks_before:
+        - name: brute_force
+          key: "216.137.179.214"
+      found: 1
+      data:
+        SRC: "216.137.179.214"
+      # and the seizure re-brands, so the branding never lapses by being read
+      marks_expected:
+        - name: brute_force
+          key: "216.137.179.214"
+    - message: "Jul 12 08:15:50 mail01 sshd[2278]: Failed password for invalid user admin from 192.0.2.7 port 4711 ssh2"
+      marks_before:
+        - name: brute_force
+          key: "192.0.2.7"
+      found: 1
+      data:
+        SRC: "192.0.2.7"
+    - message: "Jul 12 08:15:50 mail01 sshd[7113]: pam_unix(sshd:auth): authentication failure; logname= uid=0 euid=0 tty=ssh ruser= rhost=192.0.2.33  user=root"
+      marks_before:
+        - name: brute_force
+          key: "192.0.2.33"
+      found: 1
+      data:
+        SRC: "192.0.2.33"
+    # the PAM authentication-failure shape, which no test reached
+    - message: "Jul 12 08:15:51 mail01 sshd[13709]: error: PAM: Authentication failure for bob from 203.0.113.41"
+      marks_before:
+        - name: brute_force
+          key: "203.0.113.41"
+      found: 1
+      data:
+        SRC: "203.0.113.41"
+      marks_expected:
+        - name: brute_force
+          key: "203.0.113.41"
+  negative:
+    - message: "Jul 12 08:25:49 mail01 sshd-session[36748]: Accepted publickey for neti from 127.0.0.1 port 21680 ssh2: ED25519 SHA256:hjUfLIEAIR3ueytAg+XlbiVHmCQSQ6MCEdo2xYbyJ48"
+      found: 0
+      undefed: ["SRC"]
+    - message: "Jul 12 08:25:49 mail01 cron[1234]: Invalid user moth3r from 216.137.179.214 port 34640"
+      found: 0
+      undefed: ["SRC"]
+    # a matching failure from a source never branded... the gate vetoes and
+    # the line falls through to syslog/sshd
+    - message: "Jul 12 08:15:50 mail01 sshd[2278]: Failed password for invalid user admin from 192.0.2.7 port 4711 ssh2"
+      found: 0
+  injection:
+    # a forged "from <addr>" in the account name, followed by a ": " tail the
+    # old lazy auth-info suffix let swallow the real address
+    - message: "Jul 12 08:15:50 mail01 sshd[2278]: Failed password for invalid user x from 203.0.113.222 port 1: y from 192.0.2.77 port 4444 ssh2"
+      marks_before:
+        - name: brute_force
+          key: "192.0.2.77"
+      data:
+        SRC: "192.0.2.77"
+    # pam_sss names the account in user= even for one that does not exist, so a
+    # forged rhost= can come after pam's own as well
+    - message: 'Jul 12 08:15:50 mail01 sshd[7113]: pam_sss(sshd:auth): authentication failure; logname= uid=0 euid=0 tty=ssh ruser= rhost=192.0.2.33 user=a rhost=203.0.113.222'
+      marks_before:
+        - name: brute_force
+          key: "192.0.2.33"
+      data:
+        SRC: '192.0.2.33'

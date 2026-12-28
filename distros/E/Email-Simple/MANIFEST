@@ -20,6 +20,7 @@ t/ct-header.t
 t/folding.t
 t/header-case.t
 t/header-junk.t
+t/header-long-fold.t
 t/header-many.t
 t/header-max-fields.t
 t/header-names.t

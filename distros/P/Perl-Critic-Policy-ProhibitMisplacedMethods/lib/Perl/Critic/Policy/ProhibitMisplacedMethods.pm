@@ -1,4 +1,4 @@
-package Perl::Critic::Policy::ProhibitMisplacedMethods 0.001;
+package Perl::Critic::Policy::ProhibitMisplacedMethods 0.003;
 
 # ABSTRACT: A method goes in the class whose subclasses all need it, no higher and no lower.
 
@@ -8,6 +8,9 @@ use strict;
 use warnings FATAL => 'all';
 
 use re '/aa';
+
+# A read of $index->{a}{b} does not create $index->{a}.
+no autovivification;
 
 use Readonly;
 
@@ -26,7 +29,7 @@ Readonly::Hash my %EXPL_FOR => (
 
 Readonly::Hash my %DESC_FOR => (
     down => q{Sub %s is used only by %s, a subclass of %s},
-    up   => q{Sub %s is also defined in %s, and %s, which they inherit from, does not define it},
+    up   => q{Sub %s is also defined in %s, under %s, which does not define it},
 );
 
 Readonly::Scalar my $DEFAULT_ALLOW_SUBS => join ' ', Perl::Critic::Distribution->called_by_perl();
@@ -56,7 +59,7 @@ Readonly::Scalar my $NAME_RX              => qr/ \A \w+ \z /xs;
 our %INDEX_FOR;
 
 # Change it when what _parse returns changes shape.
-Readonly::Scalar my $DATA_FORMAT => 1;
+Readonly::Scalar my $DATA_FORMAT => 2;
 
 # The record of a package in what walk found, made on first mention.
 my $package = sub {
@@ -83,6 +86,7 @@ sub supported_parameters {
     );
 }
 
+
 sub initialize_if_enabled {
     my ( $self, $config ) = @_;
 
@@ -99,16 +103,21 @@ sub initialize_if_enabled {
     return $self->SUPER::initialize_if_enabled($config);
 }
 
+
 sub default_severity { return $SEVERITY_LOW }
-sub default_themes   { return qw(maintenance) }
-sub applies_to       { return qw(PPI::Statement::Sub) }
+
+
+sub default_themes { return qw(maintenance) }
+
+
+sub applies_to { return qw(PPI::Statement::Sub) }
 
 
 sub violates {
     my ( $self, $elem, $doc ) = @_;
 
-    my $subs = $self->subs_in($doc)                             or return;
-    my $def  = $subs->{by_elem}{ Scalar::Util::refaddr($elem) } or return;
+    my $subs = $self->subs_in($doc)    or return;
+    my $def  = _def_at( $subs, $elem ) or return;
     my ( $pkg, $name ) = @$def;
     return if $self->{_allow_subs}{$name} || $self->{_allow_subs}{"${pkg}::$name"};
 
@@ -119,7 +128,8 @@ sub violates {
         push @found, $self->violation( sprintf( $DESC_FOR{down}, "${pkg}::$name", $below, $pkg ), $EXPL_FOR{down}, $elem );
     }
     if ( my ( $above, @others ) = defined_beside( $index, $pkg, $name ) ) {
-        push @found, $self->violation( sprintf( $DESC_FOR{up}, "${pkg}::$name", join( ', ', @others ), $above ), $EXPL_FOR{up}, $elem );
+        my $others = @others > 1 ? join( ', ', @others[ 0 .. $#others - 1 ] ) . " and $others[-1]" : $others[0];
+        push @found, $self->violation( sprintf( $DESC_FOR{up}, "${pkg}::$name", $others, $above ), $EXPL_FOR{up}, $elem );
     }
     return @found;
 }
@@ -136,9 +146,21 @@ sub subs_in {
     my ( undef, $area ) = Perl::Critic::Distribution->root_of($file);
     if ( $area && $CODE_AREA{$area} ) {
 
-        my $dist = Perl::Critic::Distribution->for_file( $file, cache => $self->{_cache}, cache_dir => $self->{_cache_dir} );
-        if ($dist) {
-            my %by_elem = map { Scalar::Util::refaddr( $_->[0] ) => [ @$_[ 1, 2 ] ] } @{ walk( $doc->ppi_document() )->{defs} };
+        my $dist      = Perl::Critic::Distribution->for_file( $file, cache => $self->{_cache}, cache_dir => $self->{_cache_dir} );
+        my $collected = $dist && $dist->collected_from( __PACKAGE__, $doc );
+        if ($collected) {
+            my %by_location;
+            foreach my $def ( @{ $collected->{defs} } ) {
+                my ( $pkg, $name, $line, $column ) = @$def;
+                $by_location{"$line:$column"} = [ $pkg, $name ];
+            }
+            $subs = { dist => $dist, by_location => \%by_location };
+        }
+        elsif ($dist) {
+            my %by_elem;
+            foreach my $def ( @{ walk( $doc->ppi_document() )->{defs} } ) {
+                $by_elem{ Scalar::Util::refaddr( $def->[0] ) } = [ @{$def}[ 1, 2 ] ];
+            }
             $subs = { dist => $dist, by_elem => \%by_elem };
         }
     }
@@ -147,6 +169,14 @@ sub subs_in {
     # handed to the next document while we still think we know what is in it.
     $self->{_last} = { doc => $doc, subs => $subs };
     return $subs;
+}
+
+# The package and the name of the sub that the statement $elem defines.
+sub _def_at {
+    my ( $subs, $elem ) = @_;
+    return $subs->{by_elem}{ Scalar::Util::refaddr($elem) } if $subs->{by_elem};
+    my $location = $elem->location() or return;
+    return $subs->{by_location}{"$location->[0]:$location->[1]"};
 }
 
 
@@ -257,7 +287,12 @@ sub collect {
         my $declared = $found->{packages}{$pkg};
         $packages{$pkg} = { parents => $declared->{parents}, subs => [ sort keys %{ $declared->{subs} } ] };
     }
-    return { packages => \%packages, uses => [ map { [ split m/\0/xs, $_, 3 ] } sort keys %{ $found->{uses} } ] };
+    my @defs;
+    foreach my $def ( @{ $found->{defs} } ) {
+        my ( $statement, $pkg, $name ) = @$def;
+        push @defs, [ $pkg, $name, @{ $statement->location() }[ 0, 1 ] ];
+    }
+    return { packages => \%packages, uses => [ map { [ split m/\0/xs, $_, 3 ] } sort keys %{ $found->{uses} } ], defs => \@defs };
 }
 
 
@@ -312,10 +347,14 @@ sub parents_named {
     }
     return if !$names;
 
-    return grep { m/\A\w+(?:::\w+)*\z/xs } (
-        map( { $_->literal() } @{ $stmt->find('PPI::Token::QuoteLike::Words') || [] } ),
-        map( { $_->string() } @{ $stmt->find('PPI::Token::Quote')             || [] } ),
-    );
+    my @candidates;
+    foreach my $words ( @{ $stmt->find('PPI::Token::QuoteLike::Words') || [] } ) {
+        push @candidates, $words->literal();
+    }
+    foreach my $quote ( @{ $stmt->find('PPI::Token::Quote') || [] } ) {
+        push @candidates, $quote->string();
+    }
+    return grep { m/\A[[:alpha:]_]\w*(?:::\w+)*\z/xs } @candidates;
 }
 
 
@@ -362,7 +401,7 @@ Perl::Critic::Policy::ProhibitMisplacedMethods - A method goes in the class whos
 
 =head1 VERSION
 
-version 0.001
+version 0.003
 
 =head1 Perl::Critic::Policy::ProhibitMisplacedMethods
 
@@ -520,41 +559,75 @@ share a parse.
 C<allow_subs>, the names that are never reported, added to the built-in list.
 C<cache> and C<cache_dir>, as L<Perl::Critic::Distribution> keeps them.
 
+Returns a list of HashRef, one for each parameter.
+
+    my @parameters = $policy->supported_parameters();
+
 =head3 initialize_if_enabled
 
 Folds the built-in exemptions back into whatever was configured, and registers
 C<collect> with L<Perl::Critic::Distribution>, so that it runs in the same
 parse as what any other enabled policy needs.
 
+Returns Bool, what L<Perl::Critic::Policy> returns: true to keep the policy.
+
+    my $enabled = $policy->initialize_if_enabled($config);
+
 =head3 default_severity
 
-SEVERITY_LOW
+Low: the sub works where it is, and is only harder to find.
+
+Returns Int, the severity.
+
+    my $severity = $policy->default_severity();
 
 =head3 default_themes
 
-maintenance
+C<maintenance>.
+
+Returns a list of Str, the themes.
+
+    my @themes = $policy->default_themes();
 
 =head3 applies_to
 
-PPI::Statement::Sub
+A sub statement, which is what the policy judges.
+
+Returns a list of Str, the classes of PPI element that L</violates> gets.
+
+    my @classes = $policy->applies_to();
 
 =head3 violates
 
-Standard L<Perl::Critic::Policy> interface.  Returns a violation for a sub
-that only one subclass uses, and one for a sub that another class defines
-where the class above both does not.
+A violation for a sub that only one subclass uses, and one for a sub that
+another class defines where the class above both does not.
+
+Returns a list of Perl::Critic::Violation objects, which is empty when the sub
+is where it belongs.
+
+    my @violations = $policy->violates( $elem, $doc );
 
 =head3 subs_in
 
     my $subs = $policy->subs_in($doc);
 
 The distribution of a L<Perl::Critic::Document>, and the package and the name
-of each sub that it defines, keyed by the address of the statement:
-C<< { dist => $dist, by_elem => { $address => [ $package, $name ] } } >>.
-Undef for a file outside F<bin/> and F<lib/> of a distribution.
+of each sub that it defines:
+C<< { dist => $dist, by_elem => { $address => [ $package, $name ] } } >>, keyed
+by the address of the statement, or
+C<< { dist => $dist, by_location => { "$line:$column" => [ $package, $name ] } } >>,
+keyed by where the statement starts.  Undef for a file outside F<bin/> and
+F<lib/> of a distribution.
+
+The second is for the document that L<Perl::Critic::Distribution/use_document>
+holds for the file, which the refresh already walked.  The locations come from
+what C<collect> kept, which L<Perl::Critic::Distribution/collected_from> gives,
+so the document is not walked again.
 
 It keeps the answer for the document that it was last asked about, because
 C<violates> asks once for each sub of a file.
+
+Returns HashRef, or undef.
 
 =head2 FUNCTIONS
 
@@ -571,6 +644,8 @@ C<< { parents => { $package => [ @parents ] }, defines => { $package => { $sub =
 C<$in_sub> is the qualified name of the sub that the use is in, or the empty
 string.
 
+Returns HashRef, the index.
+
 =head3 ancestry
 
     my ( $chain, $outside ) = ancestry( $index, $package );
@@ -579,6 +654,8 @@ C<$package> and each class above it, nearest first, as far as the distribution
 declares them.  C<$outside> is true when the last of them has a parent that
 the distribution does not declare.  An empty list when a class on the way has
 more than one parent, or when the parents loop.
+
+Returns ArrayRef and Bool, or an empty list.
 
 =head3 used_only_below
 
@@ -589,6 +666,8 @@ below that subclass.  A definition of the same name in a subclass counts as a
 use.  Undef when C<$package> itself or anything outside its subclasses uses
 the sub, and when nothing uses it.
 
+Returns Str or Undef: the name of the subclass, or undef.
+
 =head3 defined_beside
 
     my ( $above, @others ) = defined_beside( $index, $package, $sub );
@@ -598,13 +677,19 @@ with it, and the classes that have that definition.  An empty list when there
 is none, when a class above C<$package> defines the sub, and when a class above
 it is outside the distribution.
 
+Returns a list of Str: the class above, then the other classes.
+
 =head3 collect
 
     my $found = collect($ppi);
 
 What one L<PPI::Document> declares and uses, as plain data that JSON can hold:
-C<< { packages => { $package => { parents => [ ... ], subs => [ ... ] } }, uses => [ [ $package, $in_sub, $name ], ... ] } >>.
+C<< { packages => { $package => { parents => [ ... ], subs => [ ... ] } }, uses => [ [ $package, $in_sub, $name ], ... ], defs => [ [ $package, $name, $line, $column ], ... ] } >>.
+C<defs> has each sub statement, where it starts, so that L</subs_in> needs
+no walk of a document that the refresh read.
 L<Perl::Critic::Distribution> calls it for each file.
+
+Returns HashRef.
 
 =head3 walk
 
@@ -615,6 +700,8 @@ statement, with its package and its name.  A lexical sub is not a method, and
 is left out.  L<Perl::Critic::Distribution/walk> says which package and which
 sub each element is in.
 
+Returns HashRef, with C<defs> as an array of C<[ $statement, $package, $name ]>.
+
 =head3 parents_named
 
     my @parents = parents_named($statement);
@@ -622,6 +709,8 @@ sub each element is in.
 The classes that a statement names as the parents of its package, if it is
 one that does: C<use parent>, C<use base>, an assignment or a C<push> to
 C<@ISA>, or C<extends>.
+
+Returns a list of Str, which is empty for any other statement.
 
 =head3 names_used
 
@@ -631,6 +720,8 @@ Each name that a token can use: the name that a method or function call calls,
 the last part of it when it is qualified, the name of a C<\&name>, a string or
 C<qw{}> word that spells a name, and each method that an interpolating string
 calls.
+
+Returns a list of Str, which is empty for a token that uses no name.
 
 =head1 BUGS
 
@@ -653,10 +744,25 @@ George S. Baugh <george@troglodyne.net>
 
 =back
 
+=head1 CONTRIBUTORS
+
+=for stopwords troglodyne-bot troglodyne-robot
+
+=over 4
+
+=item *
+
+troglodyne-bot <troglodyne-bot@users.noreply.github.com>
+
+=item *
+
+troglodyne-robot <trogbot@troglodyne.net>
+
+=back
+
 =head1 COPYRIGHT AND LICENSE
 
 Copyright (c) 2026 Troglodyne LLC
-
 
 Permission is hereby granted, free of charge, to any person obtaining a copy
 of this software and associated documentation files (the "Software"), to deal
@@ -664,8 +770,10 @@ in the Software without restriction, including without limitation the rights
 to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
 copies of the Software, and to permit persons to whom the Software is
 furnished to do so, subject to the following conditions:
+
 The above copyright notice and this permission notice shall be included in all
 copies or substantial portions of the Software.
+
 THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
 IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
 FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE

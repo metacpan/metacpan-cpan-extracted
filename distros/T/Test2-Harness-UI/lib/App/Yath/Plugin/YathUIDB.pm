@@ -2,7 +2,7 @@ package App::Yath::Plugin::YathUIDB;
 use strict;
 use warnings;
 
-our $VERSION = '0.001001';
+our $VERSION = '0.001002';
 
 use Test2::Harness::UI::Util qw/config_from_settings/;
 use Test2::Harness::Util::JSON qw/decode_json/;
@@ -192,7 +192,7 @@ option_group {prefix => 'yathui-db', category => "YathUI Options"} => sub {
 
     option multi_statements => (
         type        => 'b',
-        description => 'Send each write and the read-back of its row in one request on MySQL, MariaDB, and Percona, saving round trips (default: off)',
+        description => 'Does nothing, and is accepted so that existing configurations keep working. Turning it on only warns',
         default     => sub { undef },
     );
 };

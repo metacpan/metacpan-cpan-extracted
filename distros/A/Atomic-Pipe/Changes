@@ -1,3 +1,11 @@
+0.037     2026-12-27 17:31:54-08:00 America/Los_Angeles
+
+    - Fix t/max_read.t hanging on Windows (#5).
+
+0.036     2026-12-27 09:50:58-08:00 America/Los_Angeles
+
+    - No Changes, re-release due to metacpan index issues
+
 0.035     2026-12-24 00:22:42-08:00 America/Los_Angeles
 
     - Limit each non-blocking get_line_burst_or_data() call to reading about 128 KiB, so a fast writer cannot keep it from returning. Use max_read() to change the limit.

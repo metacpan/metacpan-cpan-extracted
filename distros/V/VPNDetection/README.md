@@ -99,6 +99,8 @@ $answer->has('is_resproxy');               # 0 there, and 1 on a plan with the f
 ($answer->vpn // {})->{provider_name};     # undef there, "Mullvad" on a paid plan
 ```
 
+Where your plan answers the proxy objects, `resproxy` and `mobproxy` also say in `match` how the address matched. `address` means this very address was in the proxy network; `block`, on IPv6 alone, means another address in the same home's or phone's /64 was, in the last 7 days, so ask for more rather than refuse.
+
 Ask `has` once, when the script starts, if a rule depends on the field ([which plan has what](https://docs.vpndetection.io/get-started/plans-and-fields?utm_source=readme&utm_medium=referral&utm_campaign=sdk-perl#a-missing-field-is-not-false)). Without the `// {}`, the last line dies on a free key with `Can't use an undefined value as a HASH reference`. Call the methods and leave the hash inside alone, because `$answer->is_vpnn` dies and names the typo where `$answer->{is_vpnn}` is a silent `undef`.
 
 ## Read last night's sign-ins
@@ -141,7 +143,7 @@ perl sign-ins.pl /var/log/mail.log.1
 
 Two mailboxes from one Tor node in one night is worth a phone call. Ann's VPN by itself may be how she always reads her mail.
 
-`lookup_batch` sends 1,000 addresses in a request, several requests side by side, and returns a hash reference from each address to its answer. **An address that failed has a `VPNDetection::Error` there**, so ask `isa` before you read a flag. Batches need a paid plan, and without one two addresses or more are a `bad_request`. This line does the same with a free key, one address after another:
+`lookup_batch` sends up to 1,000 addresses and 3 MB in a request, several requests side by side, and returns a hash reference from each address to its answer. **An address that failed has a `VPNDetection::Error` there**, so ask `isa` before you read a flag. Batches need a paid plan, and without one two addresses or more are a `bad_request`. This line does the same with a free key, one address after another:
 
 ```perl
 my $answers = { map { $_ => eval { $client->lookup($_) } || $@ } keys %mailboxes };

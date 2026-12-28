@@ -84,11 +84,11 @@
    "provides" : {
       "Sub::Meta" : {
          "file" : "lib/Sub/Meta.pm",
-         "version" : "v0.151.0"
+         "version" : "v0.151.2"
       },
       "Sub::Meta::Creator" : {
          "file" : "lib/Sub/Meta/Creator.pm",
-         "version" : "v0.151.0"
+         "version" : "v0.151.2"
       },
       "Sub::Meta::CreatorFunction" : {
          "file" : "lib/Sub/Meta/CreatorFunction.pm"
@@ -104,19 +104,19 @@
       },
       "Sub::Meta::Library" : {
          "file" : "lib/Sub/Meta/Library.pm",
-         "version" : "v0.151.0"
+         "version" : "v0.151.2"
       },
       "Sub::Meta::Param" : {
          "file" : "lib/Sub/Meta/Param.pm",
-         "version" : "v0.151.0"
+         "version" : "v0.151.2"
       },
       "Sub::Meta::Parameters" : {
          "file" : "lib/Sub/Meta/Parameters.pm",
-         "version" : "v0.151.0"
+         "version" : "v0.151.2"
       },
       "Sub::Meta::Returns" : {
          "file" : "lib/Sub/Meta/Returns.pm",
-         "version" : "v0.151.0"
+         "version" : "v0.151.2"
       },
       "Sub::Meta::Test" : {
          "file" : "lib/Sub/Meta/Test.pm"
@@ -129,7 +129,7 @@
       },
       "Types::Sub" : {
          "file" : "lib/Types/Sub.pm",
-         "version" : "v0.151.0"
+         "version" : "v0.151.2"
       }
    },
    "release_status" : "stable",
@@ -144,9 +144,10 @@
          "web" : "https://github.com/kfly8/p5-Sub-Meta"
       }
    },
-   "version" : "v0.151.0",
+   "version" : "v0.151.2",
    "x_authority" : "cpan:KFLY",
    "x_contributors" : [
+      "github-actions[bot] <41898282+github-actions[bot]@users.noreply.github.com>",
       "kobaken <kentafly88@gmail.com>"
    ],
    "x_serialization_backend" : "JSON::PP version 4.16",

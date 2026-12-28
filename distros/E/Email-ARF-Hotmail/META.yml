@@ -1,25 +1,28 @@
 ---
-abstract: 'Perl extension for Hotmail Abuse reports'
+abstract: 'Convert legacy Hotmail complaints to ARF (deprecated)'
 author:
-  - 'Michael Stevens <mstevens@etla.org'
+  - 'Michael Stevens <mstevens@mstevens.org>'
 build_requires:
-  ExtUtils::MakeMaker: 0
+  Test::More: '0.94'
 configure_requires:
-  ExtUtils::MakeMaker: 0
-dynamic_config: 1
-generated_by: 'ExtUtils::MakeMaker version 6.82, CPAN::Meta::Converter version 2.132830'
+  ExtUtils::MakeMaker: '0'
+dynamic_config: 0
+generated_by: 'Dist::Zilla version 6.040, CPAN::Meta::Converter version 2.150013'
 license: perl
 meta-spec:
   url: http://module-build.sourceforge.net/META-spec-v1.4.html
-  version: 1.4
+  version: '1.4'
 name: Email-ARF-Hotmail
-no_index:
-  directory:
-    - t
-    - inc
 requires:
-  Email::ARF: 0.005
-  Email::MIME: 1.903
-  Regexp::Common: 2.122
-  Test::More: 0.94
-version: 0.12
+  Email::ARF::Report: '0.005'
+  Email::MIME: '1.903'
+  Email::Simple::Header: '0'
+  Regexp::Common: '2.122'
+  perl: '5.010'
+resources:
+  bugtracker: https://github.com/mstevens/Email--ARF--Hotmail/issues
+  repository: https://github.com/mstevens/Email--ARF--Hotmail.git
+version: '0.13'
+x_generated_by_perl: v5.44.0
+x_serialization_backend: 'YAML::Tiny version 1.77'
+x_spdx_expression: 'Artistic-1.0-Perl OR GPL-1.0-or-later'

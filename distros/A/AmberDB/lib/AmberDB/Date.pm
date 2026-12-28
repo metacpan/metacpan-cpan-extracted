@@ -6,8 +6,8 @@ use Carp qw(croak cluck);
 use Encode;         # Encoding management if needed
 use Time::Local;    # Core module for time operations
 
-our $VERSION = '5.26.7';
-my $CREATED  = '2008-02-07';
+our $VERSION = '5.26.8';
+my  $CREATED = '2002-01-04';
 
 # Default English Month Names
 my $DEFAULT_MONTHS = [
@@ -664,6 +664,8 @@ sub reset_date {
 
 __END__
 
+=encoding utf-8
+
 =head1 NAME
 
 AmberDB::Date - Date manipulation, chronological ID generation, range calculation, and formatting utility
@@ -827,11 +829,11 @@ Returns the 0-indexed month index and a 12-element list containing the number of
 
 =head1 AUTHOR
 
-Maruf Cetin <marufcetin@gmail.com>
+Maruf Çetin <marufcetin@gmail.com>
 
 =head1 LICENSE AND COPYRIGHT
 
-Copyright (C) 2008-2026 Maruf Cetin.
+Copyright (C) 2008-2026 Maruf Çetin.
 
 This library is free software; you can redistribute it and/or modify it under the terms of the Artistic License 2.0.
 

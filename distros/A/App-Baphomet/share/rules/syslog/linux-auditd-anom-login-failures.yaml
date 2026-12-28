@@ -1,0 +1,53 @@
+---
+# Matches the auditd ANOM_LOGIN_FAILURES record forwarded to syslog... the
+# audit subsystem's own verdict that an account has crossed its failed-login
+# threshold (pam_faillock and friends raise it). When the record names a
+# remote addr, this bans that source outright: the kernel has already done
+# the counting, so one such record is the alarm, not a tally to accumulate...
+# max_score 1, honored when the kur allows per-rule thresholds.
+# A record with no address (addr=?) is a local lockout and is left alone. The
+# auditd munger enriches the hit with the decoded audit_* fields. See
+# docs/rules and docs/eve.
+rev: 3
+msg: "[AUDITD] login-failure anomaly... account threshold crossed"
+severity: critical
+classtype: brute-force
+src_ip_var: SRC
+user_var: audit_msg_acct
+max_score: 1
+rule_gates:
+  - daemons:
+      - //^audisp(?:-syslog|d)?$//
+      - audit
+  - mungers:
+      - auditd
+  - message_regexp:
+      # \s and not \b, as acct="addr=192.0.2.1" is a name anybody may try
+      - '^type=ANOM_LOGIN_FAILURES msg=audit\([\d.]+:\d+\): .*\saddr=%%%%SRC%%%%\b'
+  - ban_var:
+      - SRC
+  - mark:
+      name: brute_force
+      ttl: 21600
+tests:
+  positive:
+    - message: "Nov 14 10:05:00 mail01 audisp-syslog[1300]: type=ANOM_LOGIN_FAILURES msg=audit(1700000100.1:500): pid=1 uid=0 auid=1000 ses=3 msg='op=pam_faillock acct=\"oracle\" exe=\"/usr/sbin/sshd\" hostname=? addr=198.51.100.7 terminal=ssh res=failed'"
+      found: 1
+      data:
+        SRC: "198.51.100.7"
+        audit_type: "ANOM_LOGIN_FAILURES"
+        audit_msg_acct: "oracle"
+  negative:
+    # a local account lockout carries no address
+    - message: "Nov 14 10:05:01 mail01 audisp-syslog[1301]: type=ANOM_LOGIN_FAILURES msg=audit(1700000101.1:501): pid=1 uid=0 auid=1000 ses=4 msg='op=pam_faillock acct=\"neti\" exe=\"/usr/bin/login\" hostname=? addr=? terminal=tty1 res=failed'"
+      found: 0
+      undefed: ["SRC"]
+    # an account named for the addr field, where the record has no address
+    - message: 'Nov 14 10:00:05 mail01 audisp-syslog[1239]: type=ANOM_LOGIN_FAILURES msg=audit(1700000005.1:461): pid=1239 uid=0 auid=4294967295 ses=4294967295 msg=''op=PAM:authentication acct="addr=203.0.113.222" exe="/usr/sbin/saslauthd" hostname=? addr=? terminal=? res=failed'''
+      found: 0
+      undefed: ["SRC"]
+  injection:
+    # an account named for the addr field, ahead of the real one
+    - message: 'Nov 14 10:00:05 mail01 audisp-syslog[1239]: type=ANOM_LOGIN_FAILURES msg=audit(1700000005.1:461): pid=1239 uid=0 auid=4294967295 ses=4294967295 msg=''op=PAM:authentication acct="addr=203.0.113.222" exe="/usr/sbin/saslauthd" hostname=192.0.2.8 addr=192.0.2.8 terminal=? res=failed'''
+      data:
+        SRC: '192.0.2.8'

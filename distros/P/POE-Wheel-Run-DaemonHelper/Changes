@@ -1,13 +1,23 @@
 Revision history for POE-Wheel-Run-DaemonHelper
 
+0.2.0   2026-12-27/22:00
+        - restarts now wait for the backoff, was always 3 seconds
+        - + backoff doubles from initial_delay to max_delay however it exited
+        - + add new option reset_after for how long it has to run to start over
+        - + no longer depends on Algorithm::Backoff
+        - add start_cb, stdout_cb, stderr_cb, and exit_cb
+        - add program method for getting and changing the program
+        - pid is now undef once it has exited, so kill no longer signals a old PID
+        - setting restart_ctl to false now calls off a waiting restart
+
 0.1.0   2024-01-27/15:30
-		 - add support for PID files created by child procs for their child proc
-		 - + add new option pid_file
-		 - + add pids method for returning child pid and the pid from the PID file
-		 - + add pid_from_pid_file for returning the PID from the PID file
-		 - + reads PID file via File::Slurp, so new depend
-		 - add kill method for killing the procs
+        - add support for PID files created by child procs for their child proc
+        - + add new option pid_file
+        - + add pids method for returning child pid and the pid from the PID file
+        - + add pid_from_pid_file for returning the PID from the PID file
+        - + reads PID file via File::Slurp, so new depend
+        - add kill method for killing the procs
 
 0.0.1   2024-01-14/18:00
-		 - Initial release.
+        - Initial release.
 

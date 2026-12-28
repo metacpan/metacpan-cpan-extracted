@@ -1,0 +1,106 @@
+---
+# Catches a single sshd account being hit from more than one source... the
+# distributed-brute-force and credential-stuffing signature that per-IP
+# counting can not see, since each source alone stays under the threshold.
+# It matches the same failures as syslog/sshd-mark-users and gates on that
+# rule's marks: the account is branded (marked) and the source stored on
+# it differs from this line's source (value_not SRC), meaning a second,
+# different address is working the same account. max_score 1 banishes it
+# at once where allow_per_rule_thresholds is on... with out it, it counts
+# against the watcher's max_score like any other rule.
+#
+# Requires syslog/sshd-mark-users to run in the same watcher, listed AFTER
+# this rule so the gate reads the established source rather than this
+# line's. The embedded tests seed that rule's brand (marks_before) and so
+# prove the gate both ways... a second source fires, the established one
+# and the unbranded do not.
+rev: 6
+msg: "[SSHD] distributed brute force across sources"
+severity: high
+classtype: brute-force
+src_ip_var: SRC
+src_port_var: ssh_src_port
+user_var: USER
+max_score: 1
+rule_gates:
+  - daemons:
+      - sshd
+      - sshd-session
+  - mungers:
+      - sshd
+  - message_regexp:
+      - '^(?:(?:error|fatal): (?:PAM: )?)?[iI](?:llegal|nvalid) user (?<USER>\S+) from %%%%SRC%%%%(?: port \d+)?(?: \[preauth\])?\s*$'
+      - '^(?:(?:error|fatal): (?:PAM: )?)?Failed \S+ for (?:invalid user )?(?<USER>\S+) from %%%%SRC%%%%(?: port \d+)?(?: ssh\d*(?:: \S+ \S+(?:, client user "[^"]*", client host "[^"]*")?)?)?(?: \[preauth\])?\s*$'
+      - '^(?:(?:error|fatal): (?:PAM: )?)?[aA]uthentication (?:failure|error|failed) for (?<USER>\S+) from %%%%SRC%%%%(?: via \S+)?(?: port \d+)?(?: \[preauth\])?\s*$'
+      - '^(?:(?:error|fatal): (?:PAM: )?)?maximum authentication attempts exceeded for (?:invalid user )?(?<USER>\S+) from %%%%SRC%%%%(?: port \d+)?(?: ssh\d*)?(?: \[preauth\])?\s*$'
+  - marked:
+      name: sshd-account-src
+      var: USER
+      value_not: SRC
+  - ban_var:
+      - SRC
+  - mark:
+      name: brute_force
+      ttl: 21600
+tests:
+  positive:
+    - message: "Jul 12 08:15:50 mail01 sshd-session[66891]: Invalid user moth3r from 216.137.179.214 port 34640"
+      marks_before:
+        - name: sshd-account-src
+          key: moth3r
+          value: "203.0.113.9"
+      found: 1
+      data:
+        USER: "moth3r"
+        SRC: "216.137.179.214"
+    - message: "Jul 12 08:15:50 mail01 sshd[2278]: Failed password for invalid user admin from 192.0.2.7 port 4711 ssh2"
+      marks_before:
+        - name: sshd-account-src
+          key: admin
+          value: "203.0.113.9"
+      found: 1
+      data:
+        USER: "admin"
+        SRC: "192.0.2.7"
+    # the PAM authentication-failure shape, which no test reached
+    - message: "Jul 12 08:15:51 mail01 sshd[13709]: error: PAM: Authentication failure for bob from 203.0.113.43"
+      marks_before:
+        - name: sshd-account-src
+          key: bob
+          value: "198.51.100.9"
+      found: 1
+      data:
+        USER: "bob"
+        SRC: "203.0.113.43"
+    # and the max-attempts shape
+    - message: "Jul 12 08:15:52 mail01 sshd[21810]: error: maximum authentication attempts exceeded for root from 203.0.113.44 port 49940 ssh2 [preauth]"
+      marks_before:
+        - name: sshd-account-src
+          key: root
+          value: "198.51.100.10"
+      found: 1
+      data:
+        USER: "root"
+        SRC: "203.0.113.44"
+  negative:
+    - message: "Jul 12 08:25:49 mail01 sshd-session[36748]: Accepted publickey for neti from 127.0.0.1 port 21680 ssh2: ED25519 SHA256:hjUf"
+      found: 0
+      undefed: ["SRC", "USER"]
+    # a matching failure with no brand on the account... the gate vetoes
+    - message: "Jul 12 08:15:50 mail01 sshd[2278]: Failed password for invalid user admin from 192.0.2.7 port 4711 ssh2"
+      found: 0
+    # and the established source on its own account is not a spray
+    - message: "Jul 12 08:15:50 mail01 sshd[2278]: Failed password for invalid user admin from 203.0.113.9 port 4711 ssh2"
+      marks_before:
+        - name: sshd-account-src
+          key: admin
+          value: "203.0.113.9"
+      found: 0
+    # a forged "from <addr>" carried in the account name... the account is one
+    # word here, so the forged line is not read at all rather than read wrong
+    - message: "Jul 12 08:15:50 host01 sshd[123]: Invalid user x from 203.0.113.222 port 1 y from 192.0.2.77 port 4444"
+      marks_before:
+        - name: sshd-account-src
+          key: x
+          value: "198.51.100.9"
+      found: 0

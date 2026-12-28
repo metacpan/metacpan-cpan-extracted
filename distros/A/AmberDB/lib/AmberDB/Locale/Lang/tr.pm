@@ -4,12 +4,12 @@ use 5.016;
 use warnings;
 use utf8;
 
-our $VERSION = '5.26.7';
+our $VERSION = '5.26.8';
 my $CREATED  = '2026-07-22';
 
 # -------------------------------------------------------
 # Turkish locale data for AmberDB::Locale.
-# Pure data module — no logic.
+# Pure data module - no logic.
 #
 # Turkish-specific casing rules (dotted/dotless-I):
 #   Lowercase:  I  → ı (U+0131)   dotless i
@@ -76,7 +76,7 @@ sub data {
         #                   ç      Ç      ğ      Ğ      ı    I  İ      ö      Ö      ş      Ş      ü      Ü
 
         # ---------------------------------------------------------
-        # Accent normalization map — used by normalize().
+        # Accent normalization map - used by normalize().
         # Maps accented characters to the closest Turkish equivalent.
         # Note: î → i (not İ) since we are in text normalization,
         #       ô → ö (Turkish convention), etc.
@@ -100,7 +100,7 @@ sub data {
         },
 
         # ---------------------------------------------------------
-        # ASCII transliteration pre-map — used BEFORE NFD in to_ascii().
+        # ASCII transliteration pre-map - used BEFORE NFD in to_ascii().
         #
         # Only list chars that Unicode NFD cannot decompose automatically,
         # or chars that need language-specific transliteration different
@@ -111,10 +111,10 @@ sub data {
         #   â→a  î→i  û→u  (and all other accented vowels)
         #
         # Exceptions for Turkish:
-        #   ı (U+0131, dotless-i) — has no NFD decomposition → must map manually
+        #   ı (U+0131, dotless-i) - has no NFD decomposition → must map manually
         # ---------------------------------------------------------
         ascii_map => {
-            "\x{131}" => 'i',   # ı (U+0131, dotless-i) — no NFD decomposition
+            "\x{131}" => 'i',   # ı (U+0131, dotless-i) - no NFD decomposition
         },
 
 
@@ -196,6 +196,8 @@ __END__
 
 =encoding utf8
 
+=encoding utf-8
+
 =head1 NAME
 
 AmberDB::Locale::Lang::tr - Turkish Language Definition and Locale Data for AmberDB
@@ -211,11 +213,11 @@ Provides Turkish (tr) casing (including dotted/dotless I rules: C<i -E<gt> İ>, 
 
 =head1 AUTHOR
 
-Maruf Cetin <marufcetin@gmail.com>
+Maruf Çetin <marufcetin@gmail.com>
 
 =head1 LICENSE AND COPYRIGHT
 
-Copyright (C) 2005-2026 Maruf Cetin.
+Copyright (C) 2005-2026 Maruf Çetin.
 
 This library is free software; you can redistribute it and/or modify it under the terms of the Artistic License 2.0.
 

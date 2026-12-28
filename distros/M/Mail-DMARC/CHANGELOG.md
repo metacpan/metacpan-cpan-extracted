@@ -1,5 +1,31 @@
 ### Unreleased
 
+### 2.20261227
+
+- ci: cache the installed Perl modules, refreshed monthly
+- test(validate): t/04 tests non-existent domains with real NXDOMAIN
+- test(sql): test MySQL and PostgreSQL only on request, in a test db
+- test: give each test file its own database, so prove -j works
+- test(validate): t/30 runs the real DNS lookups against a mock zone
+- fix(receive): never load external DTDs or entities from a report
+- fix: print the PSL path, MX lookups and subjects only when verbose
+- fix(validate): warn when auto_save fails, not drop it silently
+- fix(base): has_dns_rr no longer dies on types like CNAME
+- fix(sender): name the error when Mail::DKIM won't load
+- refactor(sender): parse options in dmarc_send_reports, not in run()
+- fix(store): sort the report list on PostgreSQL
+- refactor(store): write the SQL once, in a grammar base class
+- fix(store): store a redelivered report once, not once per delivery
+- fix(store): save and delete each report in one transaction
+- fix(store): skip, with a warning, a record the database refuses
+- fix(store): delete a report of any size, not past the bind limit
+- fix(store): a failed query croaks with the database error, no warning
+- test(sql): t/12 empties its tables first, and skips with skip()
+- feat(sender): mark report emails Auto-Submitted: auto-generated
+- ci: install modules with the cpanm in the perl image
+- ci: test the PostgreSQL and MySQL stores
+- chore(release): publish the GitHub release after the CPAN upload
+
 ### 2.20261225
 
 - fix(base): warn once per process when mail-dmarc.ini is not found

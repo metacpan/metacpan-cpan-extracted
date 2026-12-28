@@ -51,6 +51,44 @@ is $alarms, 2, 'alarm before the limit: triggered';
 is $d->{failed}, 1, 'timeout after it';
 ok Time::HiRes::time() - $start > 0.11, 'not too early';
 
+{
+    local $SIG{ALRM} = 'IGNORE';
+    Time::HiRes::alarm(0.03);
+    $start = Time::HiRes::time();
+    $d     = fc->check($never_ends, plugins => [ fc->timeout(120) ], end_on_failure => 1);
+
+    is $d->{error_instance}, 'Property timeout: exceeded limit of 120 milliseconds',
+       'an alarm which is ignored';
+
+    ok Time::HiRes::time() - $start > 0.11, 'not too early';
+
+    sub count_alarm { ++$alarms }
+
+    local $SIG{ALRM} = 'main::count_alarm';
+    Time::HiRes::alarm(0.03);
+    $d = fc->check($never_ends, plugins => [ fc->timeout(120) ], end_on_failure => 1);
+    is $alarms, 3, 'a handler given by its name';
+
+    is $d->{error_instance}, 'Property timeout: exceeded limit of 120 milliseconds',
+       'the limit still counts after it';
+}
+
+# Only the closest limit counts, whatever the order
+for my $limits ([ 30, 60_000 ], [ 60_000, 30 ]) {
+    $start = Time::HiRes::time();
+
+    $d = fc->check(
+        $never_ends,
+        plugins        => [ map { fc->timeout($_) } @$limits ],
+        end_on_failure => 1
+    );
+
+    is $d->{error_instance}, 'Property timeout: exceeded limit of 30 milliseconds',
+       "limits: @$limits";
+
+    ok Time::HiRes::time() - $start < 5, 'on time';
+}
+
 # Without any handler, an alarm kills the process: ours must not outlive the run
 $SIG{ALRM} = 'DEFAULT';
 

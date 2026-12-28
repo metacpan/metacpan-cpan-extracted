@@ -1,6 +1,6 @@
 use v5.16.0;
 use warnings;
-package Email::MIME::Encode 1.955;
+package Email::MIME::Encode 1.956;
 # ABSTRACT: a private helper for MIME header encoding
 
 use Carp ();
@@ -182,7 +182,7 @@ Email::MIME::Encode - a private helper for MIME header encoding
 
 =head1 VERSION
 
-version 1.955
+version 1.956
 
 =head1 PERL VERSION
 

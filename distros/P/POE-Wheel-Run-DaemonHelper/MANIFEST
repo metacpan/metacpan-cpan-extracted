@@ -7,6 +7,8 @@ t/manifest.t
 t/00-load.t
 t/pod.t
 t/early.t
+t/callbacks.t
+t/restart.t
 MANIFEST
 META.yml                                 Module YAML meta-data (added by MakeMaker)
 META.json                                Module JSON meta-data (added by MakeMaker)

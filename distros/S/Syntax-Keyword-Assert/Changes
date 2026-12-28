@@ -1,5 +1,7 @@
 Revision history for Perl extension Syntax-Keyword-Assert
 
+v0.201.1 2026-12-28T02:36:42Z
+
 v0.201.0 2026-12-25T13:06:16Z
     - Fail <= and >= assertions for unordered comparisons with NaN.
     - Honor Perl overloads in numeric and string comparison assertions.

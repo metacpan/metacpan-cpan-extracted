@@ -1,4 +1,4 @@
-Text-VCardFast version 0.16
+Text-VCardFast version 0.17
 ===========================
 
 Text::VCardFast is a module for parsing and creating vCards, and other
@@ -24,9 +24,14 @@ What hash2vcard writes reads back as the same structure, whatever the
 names and values hold.  It dies on a name it can't write that way, and
 vcard2hash accepts some of those, so call hash2vcard in an eval too.
 
+Another parser can read the original text differently: vcard2hash drops
+NUL and CR, for example.  If you check a card with this module and then
+pass it on, pass on what hash2vcard writes.
+
 It does not limit the size of its input, and the hash it builds is much
-larger than the text it came from: about 130 MB for 1 MB of the shortest
-possible properties.  Limit the size of what you pass it.
+larger than the text it came from: up to about 270 MB for 1 MB of the
+shortest possible properties (on a 64-bit perl).  Limit the size of what
+you pass it.
 
 INSTALLATION
 

@@ -1,6 +1,6 @@
 use v5.16.0;
 use warnings;
-package Email::MIME::Header 1.955;
+package Email::MIME::Header 1.956;
 # ABSTRACT: the header of a MIME message
 
 use parent 'Email::Simple::Header';
@@ -174,7 +174,7 @@ Email::MIME::Header - the header of a MIME message
 
 =head1 VERSION
 
-version 1.955
+version 1.956
 
 =head1 DESCRIPTION
 

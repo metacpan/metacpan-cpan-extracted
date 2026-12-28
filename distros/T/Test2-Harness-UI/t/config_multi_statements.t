@@ -5,7 +5,7 @@ use lib 't/lib';
 use Test2::Harness::UI::Test qw/do_for_all_dbs/;
 use Test2::Harness::UI::Test::Fixture qw/new_database/;
 
-# Batching is off unless the multi_statements setting turns it on, and writes work either way.
+# The multi_statements setting does nothing: off is silent, on warns, and writes work either way.
 
 do_for_all_dbs {
     my ($db) = @_;
@@ -15,15 +15,19 @@ do_for_all_dbs {
 
     require Test2::Harness::UI::Config;
 
-    my $orm = Test2::Harness::UI::Config->new(%creds)->orm;
-    is($orm->multi_statements, 0, "With multi_statements unset, batching is off");
-    my $session = $orm->txn(sub { $orm->insert(sessions => {active => 1}) });
-    ok($orm->find(sessions => $session->field('session_id')), "and a transaction inserts a row");
+    for my $case (['unset'], ['off', 0], ['on', 1], ['auto', 'auto']) {
+        my ($name, @value) = @$case;
 
-    $orm = Test2::Harness::UI::Config->new(%creds, multi_statements => 'auto')->orm;
-    is($orm->multi_statements, 'auto', "The setting reaches the ORM");
-    $session = $orm->txn(sub { $orm->insert(sessions => {active => 1}) });
-    ok($orm->find(sessions => $session->field('session_id')), "and a transaction inserts a row with batching on");
+        my ($orm, $session);
+        my $warnings = warnings {
+            $orm     = Test2::Harness::UI::Config->new(%creds, @value ? (multi_statements => $value[0]) : ())->orm;
+            $session = $orm->txn(sub { $orm->insert(sessions => {active => 1}) });
+        };
+
+        is($warnings, $value[0] ? [match qr/'multi_statements' setting no longer does anything/] : [], "$name: warns only when turned on");
+        is($orm->multi_statements, 0, "$name: the ORM never batches");
+        ok($orm->find(sessions => $session->field('session_id')), "$name: a transaction inserts a row");
+    }
 };
 
 done_testing;

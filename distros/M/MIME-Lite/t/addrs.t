@@ -58,6 +58,11 @@ my @pairs = (
     1,
     '<me@myhost.com>'],
 
+    # A quoted display name holding an escaped quote and an address.
+    ['"\\"<attacker@evil.example>," <alice@example.org>, "Bob" <bob@example.org>',
+    2,
+    '<alice@example.org> <bob@example.org>'],
+
     ['"<other@example.net" <me@myhost.com>',
     1,
     '<me@myhost.com>'],

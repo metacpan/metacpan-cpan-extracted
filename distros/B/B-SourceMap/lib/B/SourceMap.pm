@@ -1,7 +1,7 @@
 package B::SourceMap;
 use v5.38;
 
-our $VERSION = "v0.0.1";
+our $VERSION = "v0.0.4";
 
 use XSLoader;
 XSLoader::load(__PACKAGE__, $VERSION);
@@ -16,7 +16,7 @@ sub record ($class, $paths, $code) {
 }
 
 sub start ($class, @paths) {
-    _start([map { "$_" } @paths]);
+    _start([ map { "$_" } @paths ]);
     return;
 }
 
@@ -27,9 +27,12 @@ sub stop ($class) {
     for my $operator (@$found) {
         next if $operator->{unknown} || !defined $operator->{line};
         my $lines = $lines{ $operator->{file} } //= _read_lines($operator->{file});
-        next if _is_there($operator, $lines);
+        if (_is_there($operator, $lines)) {
+            _trim($operator, $lines);
+            next;
+        }
         # A "#line" may claim a place that is not the real one.
-        delete $operator->@{qw(line column text)};
+        delete $operator->@{ qw(line column text condition expression) };
         $operator->{unknown} = 'other text';
     }
     return $found;
@@ -38,8 +41,91 @@ sub stop ($class) {
 sub _read_lines ($path) {
     open my $in, '<:raw', $path or return [];
     local $/ = "\n";
-    return [<$in>];
+    return [ <$in> ];
 }
+
+# The ranges of an operator, or none of those that are not sure
+sub _trim ($operator, $lines) {
+    for my $name (grep { $operator->{$_} } qw(condition expression)) {
+        # A keyword and its parentheses are always known
+        my $is_sure = $name eq 'condition' && $operator->{text} ne '?';
+        my $range   = _trimmed((delete $operator->{$name}), $is_sure, $lines);
+        $operator->{$name} = $range if $range;
+    }
+    return;
+}
+
+# One that surely ends here: not the "q" of q#...#
+my $SIMPLE_TOKEN = qr/[)\]}]|[\$\@%&]\w+(?:::\w+)*|(?!(?:q[qrwx]?|[msy]|tr)\b)\w+(?:::\w+)*|[0-9_]+\.[0-9_]+|'[^'\\]*'|"[^"\\]*"/;
+
+# The place of a condition or an expression, which is all there is between two others, without the space and the comments
+# around it. Returns nothing when this is not sure.
+sub _trimmed ($places, $is_sure, $lines) {
+    my %at;
+    @at{ qw(line column first_line first_column gap_line gap_column last_line last_column end_line end_column is_after_name) } = @$places;
+
+    my ($line, $column) = _start_of(\%at, $lines) or return;
+    if (!$is_sure) {
+        # The lexer does not tell of CORE::die. When it is in front of the first token, it could be a part of
+        # the condition. When it is not, the token before it could be none.
+        my $is_first = $at{first_line}
+            ? $line == $at{first_line} && $column == $at{first_column}
+            : substr($lines->[ $line - 1 ], $column) =~ /\A["`<]/;
+        return if !$is_first;
+    }
+    my ($end_line, $end_column) = _end_of(\%at, $lines) or return;
+    return if $line == $end_line && $column >= $end_column;
+
+    my @inside = $lines->@[ $line - 1 .. $end_line - 1 ];
+    substr($inside[-1], $end_column) = '';
+    return if !$is_sure && substr(join('', @inside), $column) =~ /\bCORE::/;
+    return { line => $line, column => $column, end_line => $end_line, end_column => $end_column };
+}
+
+# The first place that is no space, comment or POD
+sub _start_of ($at, $lines) {
+    my ($line, $column) = $at->{line} ? $at->@{ qw(line column) } : (1, 0);
+    if ($at->{is_after_name}) {
+        # Or after the "=" of a default in a signature
+        substr($lines->[ $line - 1 ] // '', $column) =~ /\A((?:::)?\w+(?:::\w+)*|(?:\/\/|\|\|)?=)/ or return;
+        $column += length $1;
+    }
+    my $in_pod;
+    for (; $line <= $at->{end_line}; $line++, $column = 0) {
+        my $rest = $lines->[ $line - 1 ] // return;
+        $in_pod = 1 if !$column && $rest =~ /\A=[a-zA-Z]/;
+        return ($line, $column + length $1) if !$in_pod && substr($rest, $column) =~ /\A(\s*)[^\s#]/;
+        $in_pod = 0 if $in_pod && $rest =~ /\A=cut\b/;
+    }
+    return;
+}
+
+# The place after the last character
+sub _end_of ($at, $lines) {
+    my ($last_line, $last_column, $end_line, $end_column) = $at->@{ qw(last_line last_column end_line end_column) };
+    # Perl adds a ";" at the end of a file
+    my $before = $lines->[ $end_line - 1 ] // return;
+    return if substr($before, $end_column) !~ /\A[^\s#]/;
+    $before = substr $before, 0, $end_column;
+    return ($end_line, _length_of($before)) if $before =~ /\S/;
+
+    my @between = $lines->@[ $last_line - 1 .. $end_line - 2 ];
+    substr($between[0], 0, $last_column) = ' ' x $last_column if @between;
+    if (grep { /#|\A=[a-zA-Z]/ } @between) {
+        # A comment, or a part of the last token?
+        return if grep { /\bCORE::/ } @between;
+        return if $at->{gap_line} != $last_line || substr($lines->[ $last_line - 1 ], $at->{gap_column}, $last_column - $at->{gap_column}) =~ /\S/;
+        return $between[0] =~ /\A(\s*$SIMPLE_TOKEN)\s*(?:#.*)?$/ ? ($last_line, length $1) : ();
+    }
+    while (@between) {
+        $end_line--;
+        $before = pop @between;
+        return ($end_line, _length_of($before)) if $before =~ /\S/;
+    }
+    return;
+}
+
+sub _length_of ($text) { return length($text =~ s/\s+\z//r) }
 
 sub _is_there ($operator, $lines) {
     my $line = $lines->[ $operator->{line} - 1 ] // return 0;
@@ -48,6 +134,7 @@ sub _is_there ($operator, $lines) {
 }
 
 1;
+
 __END__
 
 =encoding utf-8
@@ -60,32 +147,30 @@ B::SourceMap - Find where in the source each operator of the optree came from
 
 With this F<Price.pm>:
 
-    1  package Price;
-    2  use v5.38;
-    3
-    4  sub discounted ($price, $member, $coupon) {
-    5      # Members, and big orders with a coupon
-    6      if ($member || $coupon && $price >= 5000) { return $price * 0.9 }
-    7      return $price;
-    8  }
+    package Price;
+    use v5.38;
+
+    sub shipping ($total, $is_member) {
+        return 0 if $is_member && $total >= 5000;
+        return 500;
+    }
 
 this program:
 
+    use v5.38;
     use B::SourceMap;
 
     my $operators = B::SourceMap->record('Price.pm', sub { require Price });
 
-    for my $operator (grep { !$_->{unknown} } @$operators) {
-        printf "%d:%-3d %-3s %s\n", $operator->@{qw(line column text op)};
+    for my $operator (@$operators) {
+        say "line $operator->{line}, column $operator->{column}: $operator->{text}";
     }
 
-prints where each operator is, and the op that perl made of it:
+prints:
 
-    6:4   if  and
-    6:16  ||  or
-    6:27  &&  and
-    6:37  >=  ge
-    6:62  *   multiply
+    line 5, column 13: if
+    line 5, column 27: &&
+    line 5, column 37: >=
 
 =head1 DESCRIPTION
 
@@ -96,20 +181,18 @@ exact place in the source, for operators such as C<&&>, C<==>, C<+>, C<? :> and 
 =head2 Why not B?
 
 L<B> tells everything about the ops, and this module does not replace it. But for B, the C<if> and
-the C<&&> above are the same thing: an C<and>, on line 6. The two together, from F<eg/with-b.pl>:
+the C<&&> above are the same thing: an C<and>, on line 5. The two together, from F<eg/with-b.pl>:
 
-    and                B: line 6   B::SourceMap: if at 6:4
-      or               B: line 6   B::SourceMap: || at 6:16
-        and            B: line 6   B::SourceMap: && at 6:27
-          ge           B: line 6   B::SourceMap: >= at 6:37
-      multiply         B: line 6   B::SourceMap: * at 6:62
+    and      B: line 5   B::SourceMap: line 5, column 13: if
+      and    B: line 5   B::SourceMap: line 5, column 27: &&
+        ge   B: line 5   B::SourceMap: line 5, column 37: >=
 
 =over 4
 
 =item * To look at the ops of a sub, use L<B::Concise>.
 
 =item * To get code from the ops, use L<B::Deparse>. It writes new code that does the same: here
-C<||> becomes C<or>, and the comment is gone.
+C<&&> becomes C<and>, and comments are gone.
 
 =item * When the line is enough, use L<B>.
 
@@ -120,12 +203,11 @@ C<||> becomes C<or>, and the comment is gone.
 =head2 What it is good for
 
 A tool can change one operator and leave the rest of the source alone. This is what mutation testing
-needs, to see whether the tests notice. From F<eg/mutants.pl>:
+needs, to see whether the tests notice, as L<Test2::Mutation> does. From F<eg/mutants.pl>:
 
-    6:16    if ($member && $coupon && $price >= 5000) { return $price * 0.9 }
-    6:27    if ($member || $coupon || $price >= 5000) { return $price * 0.9 }
-    6:37    if ($member || $coupon && $price > 5000) { return $price * 0.9 }
-    6:62    if ($member || $coupon && $price >= 5000) { return $price / 0.9 }
+    return 0 unless $is_member && $total >= 5000;
+    return 0 if $is_member || $total >= 5000;
+    return 0 if $is_member && $total > 5000;
 
 Others could tell which part of a condition the tests never made true, which operator gave a warning,
 or draw the value of each operand below a failed assertion.
@@ -162,6 +244,19 @@ as the sub exists. Perl frees the code outside of any sub as soon as it has run.
 The place. The line starts at 1, and the column, in bytes, at 0. The text is what is written
 there, which is not always what the op does: perl compiles C<return if !$x> into an C<or>.
 
+=item condition
+
+    { line => 5, column => 16, end_line => 5, end_column => 44 }
+
+Where the condition of a C<? :> or of a keyword is, without the parentheses of C<if (...)>. The end is
+the place after its last character. This is missing in the few cases when it is not sure, such as a
+comment at its end.
+
+=item expression
+
+The same for all of the operator with its operands, for the infix ones and C<? :>. What is in front of the
+operator in there is the left operand, or the condition. Of a here-document, only the C<<< <<END >>> is in the range.
+
 =item parent
 
 The index of the nearest operator around this one, if there is one.
@@ -195,7 +290,11 @@ C<require__before> hook of L<perlvar/%{^HOOK}>.
 
 =item * Prefix operators, such as C<!> and C<++>, are not reported yet.
 
+=item * Operators that a module adds, as with L<XS::Parse::Infix>, are not reported. The ones of Perl next to them are.
+
 =item * In C<< $x < $y < $z >>, the place of the second operator is unknown.
+
+=item * In C<< field $x :param //= 1 >> of a C<class>, the place of C<//=> is unknown.
 
 =item * With threads, only what the current one compiles is recorded.
 

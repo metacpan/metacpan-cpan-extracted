@@ -23,8 +23,8 @@ my $opt_invalid = 'n/a';
 my $opt_separator ="\t";
 my $opt_sortby = 'order';
 my ($opt_abs, $opt_basename, $opt_thousand, $opt_fastx, $opt_csv, $opt_json, $opt_rev, $opt_screen, $opt_tsv, $opt_help, $opt_pretty_json, $opt_verbose);
-my $sort_direction = 'desc';
-my $_opt = GetOptions(
+my $sort_direction = 'asc';
+GetOptions(
   'a|abspath'    => \$opt_abs,
   'b|basename'   => \$opt_basename,
   'c|csv'        => \$opt_csv,
@@ -38,9 +38,7 @@ my $_opt = GetOptions(
   't|tsv'        => \$opt_tsv,
   'v|verbose'    => \$opt_verbose,
   'x|screen'     => \$opt_screen,
-
-);
-
+) or die "Error in command-line options. Use --help for usage.\n";
 
 init();
 
@@ -162,6 +160,9 @@ sub init {
 
 END
   }
+  # -p (--pretty) is a modifier of JSON output; -j -p together is valid — treat as pretty JSON
+  $opt_json = undef if (defined $opt_pretty_json);
+
   my $count_options = 0;
   $count_options++ if (defined $opt_screen);
   $count_options++ if (defined $opt_json);
@@ -170,7 +171,7 @@ END
   $count_options++ if (defined $opt_pretty_json);
 
   die "FATAL ERROR:\n",
-  "Just select one (or none) output format: either --csv, --tsv, --screen  or --json (none for default).\n" if ($count_options>1);
+  "Just select one (or none) output format: either --csv, --tsv, --screen, --json or --pretty (none for default).\n" if ($count_options>1);
   if ($opt_screen) {
     eval {
       require Text::ASCIITable;
@@ -187,10 +188,10 @@ END
   # SORT BY
 
   our %sorters = (
-     num_asc         => sub { $output{$b}{$opt_sortby} <=> $output{$a}{$opt_sortby} },
-     num_desc        => sub { $output{$a}{$opt_sortby} <=> $output{$b}{$opt_sortby} },
-     string_desc     => sub { $a cmp $b },
-     string_asc      => sub { $b cmp $a },
+     num_asc         => sub { $output{$a}{$opt_sortby} <=> $output{$b}{$opt_sortby} },
+     num_desc        => sub { $output{$b}{$opt_sortby} <=> $output{$a}{$opt_sortby} },
+     string_asc      => sub { $a cmp $b },
+     string_desc     => sub { $b cmp $a },
   );
 
   my %valid_sort = (
@@ -200,7 +201,7 @@ END
   );
 
 
-  $sort_direction = 'asc' if ($opt_rev);
+  $sort_direction = 'desc' if ($opt_rev);
 
   if (not defined $valid_sort{$opt_sortby}) {
     die " Fatal error: Sort by '$opt_sortby' not supported. Valid options are: ", join(', ', keys %valid_sort), "\n";
@@ -222,7 +223,7 @@ fqc - A FASTA/FASTQ sequence counter
 
 =head1 VERSION
 
-version 1.13.0
+version 1.15.0
 
 =head1 SYNOPSIS
 

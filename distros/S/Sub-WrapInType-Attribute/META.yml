@@ -26,7 +26,7 @@ no_index:
 provides:
   Sub::WrapInType::Attribute:
     file: lib/Sub/WrapInType/Attribute.pm
-    version: v0.21.0
+    version: v0.21.1
 requires:
   Attribute::Handlers: '0'
   B::Hooks::EndOfScope: '0.23'
@@ -38,9 +38,10 @@ resources:
   bugtracker: https://github.com/kfly8/p5-Sub-WrapInType-Attribute/issues
   homepage: https://github.com/kfly8/p5-Sub-WrapInType-Attribute
   repository: https://github.com/kfly8/p5-Sub-WrapInType-Attribute.git
-version: v0.21.0
+version: v0.21.1
 x_authority: cpan:KFLY
 x_contributors:
+  - 'github-actions[bot] <41898282+github-actions[bot]@users.noreply.github.com>'
   - 'kobaken <kentafly88@gmail.com>'
 x_serialization_backend: 'CPAN::Meta::YAML version 0.020'
 x_static_install: 1

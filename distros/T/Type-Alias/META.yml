@@ -27,7 +27,7 @@ no_index:
 provides:
   Type::Alias:
     file: lib/Type/Alias.pm
-    version: v0.61.0
+    version: v0.61.1
 requires:
   Type::Tiny: '1.010002'
   Types::Equal: '0.02'
@@ -36,9 +36,10 @@ resources:
   bugtracker: https://github.com/kfly8/Type-Alias/issues
   homepage: https://github.com/kfly8/Type-Alias
   repository: https://github.com/kfly8/Type-Alias.git
-version: v0.61.0
+version: v0.61.1
 x_authority: cpan:KFLY
 x_contributors:
+  - 'github-actions[bot] <41898282+github-actions[bot]@users.noreply.github.com>'
   - 'kobaken <kentafly88@gmail.com>'
 x_serialization_backend: 'CPAN::Meta::YAML version 0.020'
 x_static_install: 1

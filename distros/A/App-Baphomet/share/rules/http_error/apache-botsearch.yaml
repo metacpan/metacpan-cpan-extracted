@@ -1,0 +1,120 @@
+---
+# Matches Apache requests for a fixed vocabulary of exploitable or
+# valuable web things that do not exist under the webroot... webmail,
+# phpmyadmin, wordpress logins, cgi-bin, and the like. Based on the
+# fail2ban apache-botsearch filter with the path vocabulary of
+# botsearch-common.conf expanded inline, translated to Baphomet and
+# simplified. The webroot is /var/www/, matching the fail2ban default.
+#
+# The word has to be in the last name of the path. A site may be in a
+# directory named from the vocabulary, such as /var/www/mail.example.com/,
+# and with more behind it that is all it is, as Apache stops at the first
+# name that is missing. cgi-bin is the exception, being where scripts are
+# looked for and never a site. httpd 2.4 writes what is behind the missing
+# name as well, so there /var/www/pma/index.php reads as a site and is left
+# to http_error/apache-noscript.
+#
+# mail starts plenty of honest names, so it has to be a name with no
+# extension, which leaves out mail.png and the broken mailto: links
+# crawlers ask for.
+rev: 4
+msg: "[APACHE] bot probe for missing admin panel"
+severity: medium
+classtype: web-application-attack
+# fail2ban jail.conf's word for this filter, honored when the kur allows
+# per-rule thresholds
+max_score: 2
+rule_gates:
+  # httpd 2.4 logs a missing file at core:info, where 2.2 has it at error
+  - level:
+      - error
+      - info
+  - message_regexp:
+      - '^(?:File does not exist|script not found or unable to stat): /var/www/\/?(?:(?:roundcube|horde|(?:v-?)?webmail|(?:typo3/|xampp/|admin/)?(?:pma|(?:php)?[Mm]y[Aa]dmin)|wp-(?:login|signup|admin)\.php|mysqladmin)[^,/]*/?|(?:ext)?mail[\w-]*/?|cgi-bin(?:/[^,]*)?)(?:, referer: \S+)?\s*$'
+      - '^script ''/var/www/\/?(?:(?:roundcube|horde|(?:v-?)?webmail|(?:typo3/|xampp/|admin/)?(?:pma|(?:php)?[Mm]y[Aa]dmin)|wp-(?:login|signup|admin)\.php|mysqladmin)[^,/]*/?|(?:ext)?mail[\w-]*/?|cgi-bin(?:/[^,]*)?)'' not found or unable to stat(?:, referer: \S+)?\s*$'
+  - ban_var: [ client ]
+  - mark:
+      name: exploit_attempt
+      ttl: 86400
+tests:
+  positive:
+    - message: '[Mon Dec 23 09:49:10 2013] [error] [client 115.249.248.145] File does not exist: /var/www/pma'
+      found: 1
+      data:
+        client: "115.249.248.145"
+    - message: '[Mon Dec 23 09:49:10 2013] [error] [client 115.249.248.145] File does not exist: /var/www/phpmyadmin'
+      found: 1
+      data:
+        client: "115.249.248.145"
+    - message: '[Fri Jan 03 09:33:53 2014] [error] [client 46.23.77.174] File does not exist: /var/www/v-webmail'
+      found: 1
+      data:
+        client: "46.23.77.174"
+    - message: '[Fri Jan 03 09:20:25 2014] [error] [client 46.23.77.174] File does not exist: /var/www/mail_this_entry'
+      found: 1
+      data:
+        client: "46.23.77.174"
+    - message: '[Mon Dec 23 21:21:39 2013] [error] [client 183.60.244.49] File does not exist: /var/www/extmail, referer: http://www.baidu.com'
+      found: 1
+      data:
+        client: "183.60.244.49"
+    - message: '[Tue Jul 22 06:48:30 2008] [error] [client 198.51.100.86] script not found or unable to stat: /var/www/wp-login.php'
+      found: 1
+      data:
+        client: "198.51.100.86"
+    - message: '[Tue Dec 31 09:13:47 2013] [error] [client 176.102.37.56] script ''/var/www/wp-login.php'' not found or unable to stat'
+      found: 1
+      data:
+        client: "176.102.37.56"
+    # a version behind the word, a word in a directory, and a script in cgi-bin
+    - message: '[Fri Jan 03 09:20:25 2014] [error] [client 192.0.2.7] File does not exist: /var/www/phpMyAdmin-2.8.2.3'
+      found: 1
+      data:
+        client: "192.0.2.7"
+    - message: '[Fri Jan 03 09:20:25 2014] [error] [client 192.0.2.7] File does not exist: /var/www/admin/pma/'
+      found: 1
+      data:
+        client: "192.0.2.7"
+    - message: '[Fri Jan 03 09:20:25 2014] [error] [client 192.0.2.7] script not found or unable to stat: /var/www/cgi-bin/php4'
+      found: 1
+      data:
+        client: "192.0.2.7"
+    - message: '[Fri Jan 03 09:20:25 2014] [error] [client 192.0.2.7] File does not exist: /var/www/mails, referer: http://www.example.com/a/b'
+      found: 1
+      data:
+        client: "192.0.2.7"
+    # as httpd 2.4 has it, with a LogLevel of core:info
+    - message: '[Wed Jun 26 05:20:26.182799 2024] [core:info] [pid 2928] [client 192.0.2.39:37924] AH00128: File does not exist: /var/www/phpmyadmin/, referer: http://www.example.com/'
+      found: 1
+      data:
+        client: '192.0.2.39'
+  negative:
+    # a missing file of a site in 2.4
+    - message: '[Wed Jun 26 05:20:26.182799 2024] [core:info] [pid 2928] [client 192.0.2.39:37924] AH00128: File does not exist: /var/www/webmail/favicon.ico'
+      found: 0
+      undefed: ["client"]
+    # a site in a directory named from the vocabulary
+    - message: '[Fri Jan 03 09:20:25 2014] [error] [client 192.0.2.7] File does not exist: /var/www/mail.example.com/favicon.ico'
+      found: 0
+      undefed: ["client"]
+    - message: '[Fri Jan 03 09:20:25 2014] [error] [client 192.0.2.7] File does not exist: /var/www/webmail/favicon.ico, referer: http://www.example.com/'
+      found: 0
+      undefed: ["client"]
+    - message: '[Fri Jan 03 09:20:25 2014] [error] [client 192.0.2.7] script ''/var/www/roundcube/old.php'' not found or unable to stat'
+      found: 0
+      undefed: ["client"]
+    # and honest names starting with mail
+    - message: '[Fri Jan 03 09:20:25 2014] [error] [client 192.0.2.7] File does not exist: /var/www/mail.png'
+      found: 0
+      undefed: ["client"]
+    - message: '[Fri Jan 03 09:20:25 2014] [error] [client 192.0.2.7] File does not exist: /var/www/mailto:neti@example.com'
+      found: 0
+      undefed: ["client"]
+    # mail.php is not directly under the webroot, so not the vocabulary
+    - message: '[Fri Jan 03 14:50:39 2014] [error] [client 92.43.20.165] script ''/var/www/forum/mail.php'' not found or unable to stat'
+      found: 0
+      undefed: ["client"]
+    # right vocabulary but the wrong sort of failure
+    - message: '[Fri Dec 06 09:29:34 2013] [error] [client 122.49.201.178] client denied by server configuration: /var/www/webmail/.htaccess'
+      found: 0
+      undefed: ["client"]

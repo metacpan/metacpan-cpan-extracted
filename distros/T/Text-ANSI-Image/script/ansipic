@@ -21,7 +21,7 @@ ansipic [options] file ...
     -m#, --method=#      method: kitty, or auto (default)
     -w#, --width=#       columns that an image may take (number or RPN)
     -H#, --height=#      rows that an image may take (number or RPN)
-    -t#, --types=#       types of images shown: png,jpeg,gif (default)
+    -t#, --types=#       types of images shown: png,jpeg,gif,svg (default)
          --term=CxR:WxH  size of the terminal and of a cell in pixels
          --tty=#         where the images are sent (default: /dev/tty)
     -h,  --help          show help
@@ -29,7 +29,7 @@ ansipic [options] file ...
 
 =head1 VERSION
 
-Version 0.07
+Version 0.08
 
 =head1 EXAMPLES
 
@@ -51,7 +51,7 @@ cells of the image, which the terminal draws.  The lines can be paged
 by C<less> and put in columns by L<ansicolumn(1)|App::ansicolumn>, as
 any other text.
 
-PNG, JPEG and GIF files are shown.  The image itself is sent to the
+PNG, JPEG, GIF and SVG files are shown (an SVG by C<rsvg-convert>).  The image itself is sent to the
 terminal (F</dev/tty>), so the lines may go to a pipe, and are shown
 when they come to the terminal.
 
@@ -136,8 +136,8 @@ B<-w=2/> is the same as B<-w 2/>.
 
 =item B<-t> I<list>, B<--types>=I<list>
 
-The types of images shown, separated by commas: C<png>, C<jpeg> and
-C<gif> (default: all).
+The types of images shown, separated by commas: C<png>, C<jpeg>,
+C<gif> and C<svg> (default: all).
 
 =item B<--term>=I<COLS>B<x>I<ROWS>[B<:>I<W>B<x>I<H>]
 

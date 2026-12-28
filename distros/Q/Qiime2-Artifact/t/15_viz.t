@@ -13,7 +13,7 @@ SKIP: {
 	my $artifact = Qiime2::Artifact->new({
 		filename => "$file",
   });
-	ok($artifact->{loaded} == 1, 'Artifact was loaded with custom unzip path');
+	ok($artifact->{loaded} == 1, 'Artifact was loaded');
 	ok($artifact->{visualization}, 'Artifact is a visualization');
 }
 

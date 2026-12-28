@@ -1,4 +1,4 @@
-package Email::Sender::Transport::Print 2.603;
+package Email::Sender::Transport::Print 2.604;
 # ABSTRACT: print email to a filehandle (like stdout)
 
 use Moo;
@@ -53,7 +53,7 @@ Email::Sender::Transport::Print - print email to a filehandle (like stdout)
 
 =head1 VERSION
 
-version 2.603
+version 2.604
 
 =head1 DESCRIPTION
 

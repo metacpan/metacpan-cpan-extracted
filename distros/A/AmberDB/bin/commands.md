@@ -2,11 +2,6 @@
 
 ## Setup & Maintenance
 ```bash
-# RAM-Disk yönetimi (Windows ImDisk):
-bin\setup_windows.bat start 512M R:
-bin\setup_windows.bat status
-bin\setup_windows.bat stop R:
-
 # Depolama & İndeks bakımı:
 amberdb reindex --all
 amberdb update storage --check

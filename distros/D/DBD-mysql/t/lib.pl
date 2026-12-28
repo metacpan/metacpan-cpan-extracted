@@ -108,7 +108,7 @@ sub byte_string {
 sub SQL_VARCHAR { 12 };
 sub SQL_INTEGER { 4 };
 
-=item CheckRoutinePerms()
+=head1 CheckRoutinePerms()
 
 Check if the current user of the DBH has permissions to create/drop procedures
 
@@ -130,7 +130,7 @@ sub CheckRoutinePerms {
     return 1;
 };
 
-=item MinimumVersion()
+=head1 MinimumVersion()
 
 Check to see if the database where the test run against is
 of a certain minimum version
@@ -158,6 +158,41 @@ sub MinimumVersion {
 
         # check minor version
         return 1 if $2 >= $minor;
+    }
+
+    return;
+}
+
+=head1 ServerSupportsSSL()
+
+Check whether the server accepts SSL/TLS connections.
+
+Returns 1 if it does, 0 if it does not and undef if this can't be determined.
+
+    my $ssl = ServerSupportsSSL($dbh);
+
+The C<have_ssl> variable is used where available (MySQL before 8.4).
+It was deprecated in MySQL 8.0.26 and removed in MySQL 8.4.0, so for newer
+versions C<performance_schema.tls_channel_status> (MySQL 8.0.21+) is used.
+
+=cut
+
+sub ServerSupportsSSL {
+    my $dbh = shift @_;
+
+    local $dbh->{PrintError} = 0;
+    local $dbh->{RaiseError} = 1;
+
+    my $have_ssl = eval { $dbh->selectrow_hashref("SHOW VARIABLES WHERE Variable_name = 'have_ssl'") };
+    if ($have_ssl and defined $have_ssl->{Value}) {
+        return $have_ssl->{Value} eq 'YES' ? 1 : 0;
+    }
+
+    my $enabled = eval {
+        $dbh->selectrow_array("SELECT VALUE FROM performance_schema.tls_channel_status WHERE CHANNEL = 'mysql_main' AND PROPERTY = 'Enabled'")
+    };
+    if (defined $enabled) {
+        return lc($enabled) eq 'yes' ? 1 : 0;
     }
 
     return;

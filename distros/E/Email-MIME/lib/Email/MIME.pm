@@ -1,6 +1,6 @@
 use v5.16.0;
 use warnings;
-package Email::MIME 1.955;
+package Email::MIME 1.956;
 # ABSTRACT: easy MIME message handling
 
 use Email::Simple 2.220; # CVE-2026-120599, -120600; folds only at spaces
@@ -434,6 +434,22 @@ sub parts_multipart {
   my ($body, $epilogue) = split $close, $self->body_raw, 2;
   my $open_ended = !defined $epilogue && ($body // '') !~ /$delim\z/;
   undef $epilogue;
+
+  # Refuse a message with too many parts before splitting it, since split
+  # makes a scalar for every part, which for many tiny parts costs many times
+  # the size of the message.  This counts delimiters, so it allows one more
+  # than the limit, for a trailing empty part, but no more: split would drop
+  # a run of trailing empty parts, and that run would still cost a scalar
+  # each while split built it.  (CVE-2024-4140)
+  if ($MAX_PARTS and defined $body) {
+    my $room = $MAX_PARTS - ($DEPTH == 0 ? 0 : $CUR_PARTS) + 1;
+    my $seen = 0;
+    while ($body =~ /$delim/g) {
+      Carp::croak("attempted to parse a MIME message with more than $MAX_PARTS parts")
+        if ++$seen > $room;
+    }
+  }
+
   my @bits = split $delim, ($body // '');
   undef $body;
 
@@ -1010,7 +1026,7 @@ Email::MIME - easy MIME message handling
 
 =head1 VERSION
 
-version 1.955
+version 1.956
 
 =head1 SYNOPSIS
 
@@ -1458,7 +1474,7 @@ Simon Cozens <simon@cpan.org>
 
 =head1 CONTRIBUTORS
 
-=for stopwords Alex Vandiver Anirvan Chatterjee Arthur Axel 'fREW' Schmidt Brian Cassidy Damian Lukowski Dan Book David Steinbrunner Dotan Dimet dxdc Eric Wong Geraint Edwards ivulfson Jesse Luehrs Kurt Anderson Lance A. Brown Matthew Horsfall memememomo Michael McClimon Mishrakk Pali Ricardo Signes Shawn Sorichetti Tomohiro Hosaka
+=for stopwords Alex Vandiver Anirvan Chatterjee Arthur Axel 'fREW' Schmidt Brian Cassidy Damian Lukowski Dan Book David Steinbrunner Dotan Dimet dxdc Eric Wong Geraint Edwards Hank Leininger ivulfson Jesse Luehrs Kurt Anderson Lance A. Brown Matthew Horsfall memememomo Michael McClimon Mishrakk Pali Ricardo Signes Shawn Sorichetti Tomohiro Hosaka
 
 =over 4
 
@@ -1505,6 +1521,10 @@ Eric Wong <e@80x24.org>
 =item *
 
 Geraint Edwards <gedge-oss@yadn.org>
+
+=item *
+
+Hank Leininger <hlein@korelogic.com>
 
 =item *
 

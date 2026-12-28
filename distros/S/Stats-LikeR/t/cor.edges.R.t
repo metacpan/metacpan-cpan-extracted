@@ -255,6 +255,51 @@ my @METHODS = qw(pearson spearman kendall);
 	dies_like(sub { &cor([ 1, 2 ], [ 2, 1 ], 'pearson', 1) }, qr/^cor: error: expected 1 to 3 arguments, got 4/m, 'four arguments');
 	dies_like(sub { cor(\@M) }, qr/^cor: standard deviation is 0 in x column 2/, 'a constant last x column');
 	dies_like(sub { cor([ map { [ @$_[0, 1] ] } @M ], \@M) }, qr/^cor: standard deviation is 0 in y column 2/, 'a constant last y column');
+	# An undef method is refused by decision (2026-12-26): it is more likely a
+	# mistake than a request for the default.  R's match.arg() takes NULL as
+	# "pearson".  Reading the undef also warns, which FATAL would make the error.
+	no warnings 'uninitialized';
+	my $re = qr/^cor: error: unknown method ''/m;
+	dies_like(sub { cor([ 1, 2, 3 ], [ 1, 2, 4 ], undef) }, $re, 'an undef method: vectors');
+	dies_like(sub { cor([ map { [ @$_[0, 1] ] } @M ], undef, undef) }, $re, 'an undef method: a matrix');
+	tie my $undef, 't::Cell', undef;
+	dies_like(sub { cor([ 1, 2, 3 ], [ 1, 2, 4 ], $undef) }, $re, 'an undef method: a tied scalar');
+}
+
+# 9. cor(X, Y) with X the wider, and with Y the longer.  Every cross matrix
+#    tested before had no fewer columns in y than in x, and every y of the wrong
+#    length was too short, so two mutants lived through the whole suite on
+#    2026-12-26 (Kimi K3.1 Pro proposed both): storing the diagonal of 1s of
+#    cor(X) in cor(X, Y) as well, which leaves extra cells in the rows past y's
+#    width, and `ny != nrows' written `ny < nrows', which drops y's extra rows.
+#
+#    Values: R 4.6.2, options(digits=17), cor(x, y, method = m) with
+#      x <- cbind(1:4, 4:1, c(2,3,4,5.5), c(3,2,1,5)); y <- cbind(c(1,2,4,3), c(2,1,1,7))
+#    R says "incompatible dimensions" for the shapes refused here.
+{
+	my @X = ([ 1, 4, 2, 3 ], [ 2, 3, 3, 2 ], [ 3, 2, 4, 1 ], [ 4, 1, 5.5, 5 ]);
+	my @Y = ([ 1, 2 ], [ 2, 1 ], [ 4, 1 ], [ 3, 7 ]);
+	my %R = (
+		pearson  => [ [ 0.80000000000000004, 0.67419986246324204 ], [ -0.80000000000000004, -0.67419986246324204 ],
+		              [ 0.73497409198409880, 0.74813718123899753 ], [ -0.22677868380553634, 0.93435318430231351 ] ],
+		spearman => [ [ 0.80000000000000004, 0.31622776601683794 ], [ -0.80000000000000004, -0.31622776601683794 ],
+		              [ 0.80000000000000004, 0.31622776601683794 ], [ -0.40000000000000002, 0.94868329805051388 ] ],
+		kendall  => [ [ 0.66666666666666674, 0.18257418583505536 ], [ -0.66666666666666674, -0.18257418583505536 ],
+		              [ 0.66666666666666674, 0.18257418583505536 ], [ -0.33333333333333337, 0.91287092917527690 ] ],
+	);
+	for my $m (@METHODS) {
+		for my $q (1, 2) { # columns of y
+			my @y    = map { [ @$_[ 0 .. $q - 1 ] ] } @Y;
+			my $want = [ map { [ @$_[ 0 .. $q - 1 ] ] } @{ $R{$m} } ];
+			my $got  = cor(\@X, \@y, $m);
+			is(join(',', map { scalar @$_ } @$got), join(',', ($q) x 4), "$m: 4 columns by $q: each row has $q cell(s)");
+			mat_near($got, $want, "$m: 4 columns by $q: the values");
+		}
+		dies_like(sub { cor([ @X[ 0 .. 2 ] ], \@Y, $m) }, qr/^cor: x and y must have the same number of rows \(3 vs 4\)/,
+			"$m: a y with one row more than x is refused");
+		dies_like(sub { cor([ @X[ 0, 1 ] ], [ @Y, @Y ], $m) }, qr/^cor: x and y must have the same number of rows \(2 vs 8\)/,
+			"$m: a y with many rows more than x is refused");
+	}
 }
 
 done_testing;

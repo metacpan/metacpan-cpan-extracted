@@ -1,4 +1,4 @@
-[![Actions Status](https://github.com/kfly8/p5-Amon2-Plugin-Web-CpanelJSON/actions/workflows/test.yml/badge.svg)](https://github.com/kfly8/p5-Amon2-Plugin-Web-CpanelJSON/actions) [![Coverage Status](http://codecov.io/github/kfly8/p5-Amon2-Plugin-Web-CpanelJSON/coverage.svg?branch=main)](https://codecov.io/github/kfly8/p5-Amon2-Plugin-Web-CpanelJSON?branch=main) [![MetaCPAN Release](https://badge.fury.io/pl/Amon2-Plugin-Web-CpanelJSON.svg)](https://metacpan.org/release/Amon2-Plugin-Web-CpanelJSON)
+[![Actions Status](https://github.com/kfly8/p5-Amon2-Plugin-Web-CpanelJSON/actions/workflows/test.yml/badge.svg?branch=main)](https://github.com/kfly8/p5-Amon2-Plugin-Web-CpanelJSON/actions?workflow=test) [![Coverage Status](https://img.shields.io/coveralls/kfly8/p5-Amon2-Plugin-Web-CpanelJSON/main.svg?style=flat)](https://coveralls.io/r/kfly8/p5-Amon2-Plugin-Web-CpanelJSON?branch=main) [![MetaCPAN Release](https://badge.fury.io/pl/Amon2-Plugin-Web-CpanelJSON.svg)](https://metacpan.org/release/Amon2-Plugin-Web-CpanelJSON)
 # NAME
 
 Amon2::Plugin::Web::CpanelJSON - Cpanel::JSON::XS plugin
@@ -49,8 +49,11 @@ The differences from Amon2::Plugin::Web::JSON are as follows.
     Parameters of [Cpanel::JSON::XS](https://metacpan.org/pod/Cpanel%3A%3AJSON%3A%3AXS). Default is as follows:
 
     ```perl
-    ascii => !!1,
+    ascii        => !!1,
+    allow_nonref => !!0,
     ```
+
+    So `$c->render_json(undef)` is an error. With `allow_nonref => 1` it renders `null`.
 
     Any parameters can be set:
 

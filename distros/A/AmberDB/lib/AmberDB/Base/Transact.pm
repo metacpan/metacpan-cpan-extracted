@@ -6,7 +6,7 @@ use Carp qw(croak cluck);
 use Fcntl qw(:flock);
 use IO::Handle;
 
-our $VERSION = '5.26.7';
+our $VERSION = '5.26.8';
 my $CREATED  = '2026-08-11';
 
 # $adb->transact_error($file_path, $message);
@@ -361,7 +361,8 @@ sub _txn_apply_rollback {
 
     # Clear in-memory caches for affected tables
     foreach my $tableid ( keys %affected_tables ) {
-        $self->clear_cache($tableid);
+        $self->del_cache($tableid);
+        $self->del_cache("rec:$tableid");
         delete $self->{_auth}->{$tableid} if $self->{_auth};
     }
 
@@ -404,7 +405,7 @@ sub transact_recover {
                 next;
             }
 
-            # Confirmed orphan: process is dead — read journal and rollback
+            # Confirmed orphan: process is dead - read journal and rollback
             cluck "[DB_TXN] Orphan transaction rollback: $orphan\n";
             seek( $ofh, 0, 0 );
             binmode $ofh;
@@ -423,7 +424,7 @@ sub transact_recover {
             $self->_txn_apply_rollback(\@lines);
         }
         else {
-            # File is actively locked by a living process — skip safely (race-condition free)
+            # File is actively locked by a living process - skip safely (race-condition free)
             close $ofh;
             next;
         }
@@ -448,6 +449,8 @@ sub _txn_timestamp {
 1;
 
 __END__
+
+=encoding utf-8
 
 =head1 NAME
 
@@ -540,11 +543,11 @@ Logs a context-aware error during transaction processing. Errors originating fro
 
 =head1 AUTHOR
 
-Maruf Cetin <marufcetin@gmail.com>
+Maruf Çetin <marufcetin@gmail.com>
 
 =head1 LICENSE AND COPYRIGHT
 
-Copyright (C) 2026 Maruf Cetin.
+Copyright (C) 2026 Maruf Çetin.
 
 This library is free software; you can redistribute it and/or modify it under the terms of the Artistic License 2.0.
 

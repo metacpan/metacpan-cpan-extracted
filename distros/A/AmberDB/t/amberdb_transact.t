@@ -297,7 +297,7 @@ subtest 'Transaction Journal Base64 Payload Encoding & Complex Binary Rollback' 
     plan tests => 8;
 
     # 1. Insert complex record before transaction
-    my $complex_payload = "Line1\nLine2\r\nTab\tSeparated\x1eRecordSep" . " — Türkçe şçöğüİı";
+    my $complex_payload = "Line1\nLine2\r\nTab\tSeparated\x1eRecordSep" . " - Türkçe şçöğüİı";
     my $rid90 = $adb->insert_id( 'test_table', 90, $complex_payload, 'ComplexCat', 999 );
     is( $rid90, 90, 'Pre-transaction complex record inserted' );
 

@@ -1,0 +1,87 @@
+---
+# The inside host showing infection signs... URL-filter blocks on the
+# malware, phishing, and spyware-and-adware categories, and the spyware
+# engine's Suspicious DNS Query, the beacon a compromised machine can
+# not help sending. PAN-OS speaks syslog natively, every line a
+# comma-separated ledger, so this is a raw rule anchored on the
+# ,THREAT,url, and ,THREAT,spyware, tokens with the client lifted from
+# its CSV seat, never on the line's head. Detection-only... the source
+# here is your own client, an infection lead to chase, not an attacker
+# to banish. From sagan-rules palo-alto.rules... the three bad-category
+# URL blocks (sids 5002749-5002751) and the suspicious DNS rule (sid
+# 5002763, its network-event classtype squashed into the family's
+# suspicious-traffic) consolidated into one rule. Skipped: the
+# blocked-by-mere-policy URL rule (sid 5002752)... a user hitting a
+# blocked gambling site is policy noise, not an offense.
+# online-personal-storage is ignored per the source, which does not say
+# if it is the app or the URL category. As the app it is ignored below, and
+# as the category it is none of the three looked for.
+rev: 2
+msg: "[PALO-ALTO] internal host malware/phishing/spyware indicator"
+severity: medium
+classtype: suspicious-traffic
+references:
+  - https://www.brightcloud.com/tools/url-ip-lookup.php
+  - https://threatvault.paloaltonetworks.com
+src_ip_var: SRC
+rule_gates:
+  - ignore_regexp:
+      # the app, by its place in the ledger... the URL is the client's to write, and
+      # may hold the name as well. A field with a comma in it is quoted, so a quoted
+      # one is counted as the one
+      - '^[^"]*,THREAT,(?:url|spyware),(?:(?:"(?:[^"]|"")*"|[^,"]*),){9}online-personal-storage,'
+  - message_regexp:
+      # nothing ahead of the log type is quoted, so with out the ^[^"]* a URL in some
+      # other log could hold a whole entry of this one. The action and the category
+      # are read by their place as well
+      - '^[^"]*,THREAT,url,[^,]*,[^,]*,%%%%SRC%%%%,(?:(?:"(?:[^"]|"")*"|[^,"]*),){22}block-url,(?:(?:"(?:[^"]|"")*"|[^,"]*),){2}(?:malware(?:-sites)?|phishing(?:-and-other-frauds)?|spyware-and-adware),'
+      - '^[^"]*,THREAT,spyware,[^,]*,[^,]*,%%%%SRC%%%%,.*Suspicious DNS Quer(?:y|ies)'
+  - detection_var:
+      - SRC
+tests:
+  positive:
+    - message: 'Jul 12 08:15:50 pan01 1,2026/07/12 08:15:50,001801010101,THREAT,url,9999,2026/07/12 08:15:50,10.0.1.23,203.0.113.200,192.0.2.1,203.0.113.200,allow-out,acme\jdoe,,web-browsing,vsys1,Trust,Untrust,ethernet1/2,ethernet1/1,default-log,,34567,1,52144,80,25411,80,0x40b000,tcp,block-url,"badsite.example/dropper.exe",(9999),malware,informational,client-to-server,7132570,0x0,10.0.0.0-10.255.255.255,US'
+      found: 1
+      data:
+        SRC: "10.0.1.23"
+    - message: 'Jul 12 08:15:51 pan01 1,2026/07/12 08:15:51,001801010101,THREAT,url,9999,2026/07/12 08:15:51,10.0.1.31,203.0.113.201,192.0.2.1,203.0.113.201,allow-out,acme\mallory,,web-browsing,vsys1,Trust,Untrust,ethernet1/2,ethernet1/1,default-log,,34568,1,52145,443,25412,443,0x40b000,tcp,block-url,"login-veriify.example/account",(9999),phishing-and-other-frauds,informational,client-to-server,7132571,0x0,10.0.0.0-10.255.255.255,US'
+      found: 1
+      data:
+        SRC: "10.0.1.31"
+    - message: 'Jul 12 08:15:52 pan01 1,2026/07/12 08:15:52,001801010101,THREAT,spyware,4021052,2026/07/12 08:15:52,10.0.1.44,192.0.2.53,0.0.0.0,0.0.0.0,allow-dns,,,dns,vsys1,Trust,Untrust,ethernet1/2,ethernet1/1,default-log,,41234,1,50223,53,0,0,0x2000,udp,alert,"badc2.example",Suspicious DNS Query (generic:badc2.example)(4021052),any,medium,client-to-server,7132572,0x0,10.0.0.0-10.255.255.255,US'
+      found: 1
+      data:
+        SRC: "10.0.1.44"
+  negative:
+    # online-personal-storage as the category
+    - message: 'Jul 12 08:15:53 pan01 1,2026/07/12 08:15:53,001801010101,THREAT,url,9999,2026/07/12 08:15:53,10.0.1.23,203.0.113.200,192.0.2.1,203.0.113.200,allow-out,acme\jdoe,,web-browsing,vsys1,Trust,Untrust,ethernet1/2,ethernet1/1,default-log,,34567,1,52144,80,25411,80,0x40b000,tcp,block-url,"share.example/file.exe",(9999),online-personal-storage,informational,client-to-server,7132570,0x0,10.0.0.0-10.255.255.255,US'
+      found: 0
+      undefed: ["SRC"]
+    # a action and a category that are only in the URL
+    - message: 'Jul 12 08:15:53 pan01 1,2026/07/12 08:15:53,001801010101,THREAT,url,9999,2026/07/12 08:15:53,10.0.1.23,203.0.113.200,192.0.2.1,203.0.113.200,allow-out,acme\jdoe,,web-browsing,vsys1,Trust,Untrust,ethernet1/2,ethernet1/1,default-log,,34567,1,52144,80,25411,80,0x40b000,tcp,alert,"news.example/?a=,block-url,x",(9999),malware,informational,client-to-server,7132570,0x0,10.0.0.0-10.255.255.255,US'
+      found: 0
+      undefed: ["SRC"]
+    - message: 'Jul 12 08:15:53 pan01 1,2026/07/12 08:15:53,001801010101,THREAT,url,9999,2026/07/12 08:15:53,10.0.1.23,203.0.113.200,192.0.2.1,203.0.113.200,allow-out,acme\jdoe,,web-browsing,vsys1,Trust,Untrust,ethernet1/2,ethernet1/1,default-log,,34567,1,52144,80,25411,80,0x40b000,tcp,block-url,"lucky7.example/?a=,malware,",(9999),gambling,informational,client-to-server,7132570,0x0,10.0.0.0-10.255.255.255,US'
+      found: 0
+      undefed: ["SRC"]
+    # a whole entry of this log written as the URL of another
+    - message: 'Jul 12 08:15:53 pan01 1,2026/07/12 08:15:53,001801010101,THREAT,vulnerability,9999,2026/07/12 08:15:53,10.0.1.23,203.0.113.200,192.0.2.1,203.0.113.200,allow-out,acme\jdoe,,web-browsing,vsys1,Trust,Untrust,ethernet1/2,ethernet1/1,default-log,,34567,1,52144,80,25411,80,0x40b000,tcp,alert,"/x,THREAT,spyware,1,2,10.0.1.99,Suspicious DNS Query",(9999),any,informational,client-to-server,7132570,0x0,10.0.0.0-10.255.255.255,US'
+      found: 0
+      undefed: ["SRC"]
+    - message: 'Jul 12 08:25:49 pan01 1,2026/07/12 08:25:49,001801010101,THREAT,url,9999,2026/07/12 08:25:49,10.0.1.23,203.0.113.210,192.0.2.1,203.0.113.210,allow-out,acme\jdoe,,web-browsing,vsys1,Trust,Untrust,ethernet1/2,ethernet1/1,default-log,,34570,1,52150,443,25415,443,0x40b000,tcp,block-url,"lucky7.example/",(9999),gambling,informational,client-to-server,7132575,0x0,10.0.0.0-10.255.255.255,US'
+      found: 0
+      undefed: ["SRC"]
+    - message: 'Jul 12 08:25:50 pan01 1,2026/07/12 08:25:50,001801010101,THREAT,url,9999,2026/07/12 08:25:50,10.0.1.23,203.0.113.211,192.0.2.1,203.0.113.211,allow-out,acme\jdoe,,online-personal-storage,vsys1,Trust,Untrust,ethernet1/2,ethernet1/1,default-log,,34571,1,52151,443,25416,443,0x40b000,tcp,block-url,"share.example/file.exe",(9999),malware,informational,client-to-server,7132576,0x0,10.0.0.0-10.255.255.255,US'
+      found: 0
+      undefed: ["SRC"]
+    - message: 'Jul 12 08:25:51 pan01 1,2026/07/12 08:25:51,001801010101,THREAT,url,9999,2026/07/12 08:25:51,10.0.1.23,203.0.113.212,192.0.2.1,203.0.113.212,allow-out,acme\jdoe,,web-browsing,vsys1,Trust,Untrust,ethernet1/2,ethernet1/1,default-log,,34572,1,52152,80,25417,80,0x40b000,tcp,alert,"newsy.example/story",(9999),malware,informational,client-to-server,7132577,0x0,10.0.0.0-10.255.255.255,US'
+      found: 0
+      undefed: ["SRC"]
+  injection:
+    # the ignored name in the URL hides nothing
+    - message: 'Jul 12 08:15:53 pan01 1,2026/07/12 08:15:53,001801010101,THREAT,url,9999,2026/07/12 08:15:53,10.0.1.23,203.0.113.200,192.0.2.1,203.0.113.200,allow-out,acme\jdoe,,web-browsing,vsys1,Trust,Untrust,ethernet1/2,ethernet1/1,default-log,,34567,1,52144,80,25411,80,0x40b000,tcp,block-url,"badsite.example/?a=,online-personal-storage,",(9999),malware,informational,client-to-server,7132570,0x0,10.0.0.0-10.255.255.255,US'
+      data:
+        SRC: "10.0.1.23"
+    - message: 'Jul 12 08:15:53 pan01 1,2026/07/12 08:15:53,001801010101,THREAT,url,9999,2026/07/12 08:15:53,10.0.1.23,203.0.113.200,192.0.2.1,203.0.113.200,allow-out,"cn=jdoe,ou=staff",,web-browsing,vsys1,Trust,Untrust,ethernet1/2,ethernet1/1,default-log,,34567,1,52144,80,25411,80,0x40b000,tcp,block-url,"badsite.example/?a="",online-personal-storage,""",(9999),malware,informational,client-to-server,7132570,0x0,10.0.0.0-10.255.255.255,US'
+      data:
+        SRC: "10.0.1.23"

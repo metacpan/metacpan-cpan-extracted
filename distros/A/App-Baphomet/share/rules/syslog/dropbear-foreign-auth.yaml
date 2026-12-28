@@ -1,0 +1,181 @@
+---
+# ANY dropbear authentication event from outside your home countries, failed
+# or successful. See syslog/sshd-foreign-auth for the reasoning, the ordering
+# rule, and the traveler risk, all of which apply here unchanged.
+#
+# The dropbear munger rides along for the source port and, on the shapes it
+# reads, the method... see syslog/dropbear for what it does not read. The
+# account stays the rule's own USER capture, which covers every pattern here.
+#
+# The failure patterns are syslog/dropbear's, entire and verbatim. The success
+# pattern is written from dropbear's own output rather than mined from a
+# corpus... fail2ban annotates only failures, so no shipped test log carries a
+# successful line. Confirm it against a live log before trusting the success
+# half; the failure half is corpus-proven either way.
+#
+# List AHEAD of syslog/dropbear: a domestic event is vetoed here without being
+# consumed, and falls through to be counted there exactly as before.
+rev: 5
+msg: "[DROPBEAR] authentication from outside the home countries"
+severity: high
+classtype: suspicious-login
+src_ip_var: SRC
+src_port_var: dropbear_src_port
+user_var: USER
+max_score: 1
+rule_gates:
+  - daemons:
+      - dropbear
+  - mungers:
+      - dropbear
+  - message_regexp:
+      # the success... password and pubkey alike
+      - '^(?:\[\d+\] \w{3} +\d+ [\d:]+ )?(?:Password|Pubkey) auth succeeded for ''(?<USER>[^'']*)''(?: with \S+ key \S+)? from (?:::ffff:)?%%%%SRC%%%%:\d+'
+      # and everything syslog/dropbear counts, verbatim
+      - '^(?:\[\d+\] \w{3} +\d+ [\d:]+ )?[Ll]ogin attempt for nonexistent user (?:''.*'' )?from (?:::ffff:)?%%%%SRC%%%%:\d+$'
+      # a port may be left off, and is tried for first as 2001:db8::1:5543 reads as one
+      # whole address too
+      - '^(?:\[\d+\] \w{3} +\d+ [\d:]+ )?[Bb]ad (?:PAM )?password attempt for .+ from (?:::ffff:)?(?:%%%%SRC%%%%:\d+|%%%%SRC%%%%)$'
+      - '^(?:\[\d+\] \w{3} +\d+ [\d:]+ )?[Ee]xit before auth \(user ''.+'', \d+ fails\): Max auth tries reached - user ''.+'' from (?:::ffff:)?%%%%SRC%%%%:\d+\s*$'
+      # newer releases have the address ahead of what the client had a say in
+      - '^(?:\[\d+\] \w{3} +\d+ [\d:]+ )?[Ee]xit before auth from <?(?:::ffff:)?%%%%SRC%%%%:\d+>?: (?:\(user ''.*'', \d+ fails\): )?Max auth tries reached - user ''.*''\s*$'
+  - country:
+      isnot:
+        - "%%%country_codes{home}%%%"
+      vars:
+        - SRC
+  - ban_var:
+      - SRC
+tests:
+  positive:
+    # the port is no part of a IPv6 address, short as that is, and may be missing
+    - message: 'Jul 27 01:04:12 mail01 dropbear[1335]: Bad password attempt for ''root'' from 2001:db8::1:5543'
+      found: 1
+      geo:
+        countries:
+          "2001:db8::1": NL
+        lists:
+          home: [ US ]
+      data:
+        SRC: "2001:db8::1"
+    - message: 'Jul 27 01:04:12 mail01 dropbear[1335]: Bad password attempt for ''root'' from 2001:db8::1'
+      found: 1
+      geo:
+        countries:
+          "2001:db8::1": NL
+        lists:
+          home: [ US ]
+      data:
+        SRC: "2001:db8::1"
+    # a foreign login that worked
+    - message: "Mar 24 15:25:51 buffalo1 dropbear[4092]: Password auth succeeded for 'neti' from 203.0.113.9:5543"
+      geo:
+        countries:
+          "203.0.113.9": NL
+        lists:
+          home: [ US ]
+      found: 1
+      data:
+        SRC: "203.0.113.9"
+        USER: "neti"
+    - message: "Mar 24 15:25:51 buffalo1 dropbear[4092]: Pubkey auth succeeded for 'moth3r' with ssh-ed25519 key SHA256:hjUf from ::ffff:198.51.100.23:5544"
+      geo:
+        countries:
+          "198.51.100.23": DE
+        lists:
+          home: [ US, CA ]
+      found: 1
+      data:
+        SRC: "198.51.100.23"
+        USER: "moth3r"
+    # a foreign failure, from the corpus
+    - message: "Mar 24 15:25:51 buffalo1 dropbear[4092]: bad password attempt for 'root' from 203.0.113.14:5543"
+      geo:
+        countries:
+          "203.0.113.14": CN
+        lists:
+          home: [ US ]
+      found: 1
+      data:
+        SRC: "203.0.113.14"
+    # the two patterns the tests did not reach, from the base syslog/dropbear...
+    # the nonexistent-user attempt and the max-tries exit
+    - message: "Jul 12 08:15:50 mail01 dropbear[1252]: login attempt for nonexistent user from ::ffff:203.0.113.54:60495"
+      geo:
+        countries:
+          "203.0.113.54": NL
+        lists:
+          home: [ US ]
+      found: 1
+      data:
+        SRC: "203.0.113.54"
+    - message: "Jul 12 08:15:51 mail01 dropbear[1335]: Exit before auth (user 'root', 10 fails): Max auth tries reached - user 'root' from 203.0.113.55:60588"
+      geo:
+        countries:
+          "203.0.113.55": CN
+        lists:
+          home: [ US ]
+      found: 1
+      data:
+        SRC: "203.0.113.55"
+    # the newer shape, and dropbear's own pid and time left on by some journals
+    - message: 'Jul 10 23:57:29 mail01 dropbear[825]: [825] Jul 10 23:57:29 Exit before auth from <203.0.113.3:52289>: (user ''root'', 10 fails): Max auth tries reached - user ''root'''
+      geo:
+        countries:
+          "203.0.113.3": NL
+        lists:
+          home: [ US ]
+      found: 1
+      data:
+        SRC: '203.0.113.3'
+    - message: 'Jul 10 23:57:29 mail01 dropbear[825]: Exit before auth from <2001:db8::3:5228>: Max auth tries reached - user ''is invalid'''
+      geo:
+        countries:
+          "2001:db8::3": NL
+        lists:
+          home: [ US ]
+      found: 1
+      data:
+        SRC: '2001:db8::3'
+    - message: 'Jul 10 23:57:29 mail01 dropbear[825]: [825] Jul 10 23:53:52 Bad password attempt for ''root'' from 203.0.113.3:52289'
+      geo:
+        countries:
+          "203.0.113.3": NL
+        lists:
+          home: [ US ]
+      found: 1
+      data:
+        SRC: '203.0.113.3'
+  negative:
+    # a session that ended with no try at all, or not too many
+    - message: 'Jul 10 23:57:29 mail01 dropbear[825]: Exit before auth from <203.0.113.3:52289>: Exited normally'
+      found: 0
+      undefed: ["SRC"]
+    # domestic success... vetoed, falls through
+    - message: "Mar 24 15:25:51 buffalo1 dropbear[4092]: Password auth succeeded for 'neti' from 198.51.100.5:5543"
+      geo:
+        countries:
+          "198.51.100.5": US
+        lists:
+          home: [ US ]
+      found: 0
+    # domestic failure... syslog/dropbear's business
+    - message: "Mar 24 15:25:51 buffalo1 dropbear[4092]: bad password attempt for 'root' from 198.51.100.5:5543"
+      geo:
+        countries:
+          "198.51.100.5": US
+        lists:
+          home: [ US ]
+      found: 0
+    # unplaceable... fails closed
+    - message: "Mar 24 15:25:51 buffalo1 dropbear[4092]: bad password attempt for 'root' from 192.0.2.66:5543"
+      geo:
+        countries:
+          "192.0.2.66": unknown
+        lists:
+          home: [ US ]
+      found: 0
+    # an exit with no auth verdict
+    - message: "Mar 24 15:25:51 buffalo1 dropbear[4092]: Exit (neti): Disconnect received"
+      found: 0
+      undefed: ["SRC"]

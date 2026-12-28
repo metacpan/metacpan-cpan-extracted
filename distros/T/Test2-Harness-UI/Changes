@@ -1,3 +1,7 @@
+0.001002  2026-12-27 10:58:56-08:00 America/Los_Angeles
+
+    - The multi_statements setting and --yathui-db-multi-statements no longer do anything, since DBIx::QuickORM is dropping batched writes. Turning them on warns, and 0 is still accepted.
+
 0.001001  2026-12-17 08:50:22-08:00 America/Los_Angeles
 
     - Batched writes on MySQL, MariaDB, and Percona are now off by default, and the new multi_statements setting or --yathui-db-multi-statements turns them on. Requires DBIx::QuickORM 0.000039.

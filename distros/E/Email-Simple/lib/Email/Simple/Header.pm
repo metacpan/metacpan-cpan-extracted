@@ -1,6 +1,6 @@
 use v5.12.0;
 use warnings;
-package Email::Simple::Header 2.220;
+package Email::Simple::Header 2.221;
 # ABSTRACT: the header of an Email::Simple message
 
 use Carp ();
@@ -84,8 +84,12 @@ sub _header_to_list {
       # the previous header.
       next if !@headers;  # Well, that sucks.  We're continuing nothing?
 
+      # The unfolded value is empty or starts with a non-space, so testing its
+      # length is the same as testing it for /\S/.  A match would take a
+      # copy-on-write snapshot of the value, so the append below would copy
+      # it, making a field folded over many lines cost quadratic time.
       (my $trimmed = $_) =~ s/^\s+//;
-      $headers[-1][0] .= $headers[-1][0] =~ /\S/ ? " $trimmed" : $trimmed;
+      $headers[-1][0] .= length $headers[-1][0] ? " $trimmed" : $trimmed;
       $headers[-1][1] .= "$mycrlf$_";
     } else {
       # Each element of @headers is a field name or a value, so a header block
@@ -424,7 +428,9 @@ sub _fold {
   # (CVE-2026-120599)
   my $bare_cr = $line =~ s/\x0d(?!\x0a)/ /g;
   my $blank   = $line =~ s/(?:\x0d?\x0a[ \t]*)+(?=\x0d?\x0a)//g;
-  if ($bare_cr or $blank) {
+  # ...and a last line of only whitespace, which no line break follows.
+  my $blank_end = $line =~ s/(?:\x0d?\x0a[ \t]+)+\z//;
+  if ($bare_cr or $blank or $blank_end) {
     Carp::carp("removed bare CR or blank line from header: $line");
   }
 
@@ -459,7 +465,11 @@ sub __fold_objless {
   # unfolding turns them back into a space.
   my $folded = "";
   while (length $line) {
-    if ($line =~ s/^(.{0,$limit})( |\z)//) {
+    # Break only at a space that a non-blank follows, so that the next line
+    # isn't made only of whitespace, which some readers take as the blank line
+    # that ends the header.  Each line after the first starts with that
+    # non-blank, so the line before a break isn't only whitespace either.
+    if ($line =~ s/^(.{0,$limit})\z// or $line =~ s/^(.{0,$limit}) (?=[^ \t])//) {
       $folded .= $1 . $crlf;
       $folded .= $indent if length $line;
     } else {
@@ -504,7 +514,7 @@ Email::Simple::Header - the header of an Email::Simple message
 
 =head1 VERSION
 
-version 2.220
+version 2.221
 
 =head1 SYNOPSIS
 

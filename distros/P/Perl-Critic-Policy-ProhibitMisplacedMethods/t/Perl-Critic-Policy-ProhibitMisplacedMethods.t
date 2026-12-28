@@ -1,4 +1,4 @@
-#!/usr/bin/env perl
+#!perl
 
 use 5.014;
 
@@ -31,7 +31,12 @@ use File::Basename qw{dirname};
 
 use FindBin::libs;
 
-use Perl::Critic ();
+use Scalar::Util ();
+use Test::MockModule;
+
+use Perl::Critic           ();
+use Perl::Critic::Document ();
+use PPI::Document          ();
 
 use_ok('Perl::Critic::Policy::ProhibitMisplacedMethods');
 
@@ -66,13 +71,23 @@ sub dist {
     return $root;
 }
 
+# The description of each violation, through a named variable and not $_.
+sub descriptions {
+    my (@violations) = @_;
+    my @described;
+    foreach my $violation (@violations) {
+        push @described, $violation->description();
+    }
+    return \@described;
+}
+
 sub found {
     my ( $root, $file, $critic ) = @_;
-    return [ map { $_->description() } ( $critic // critic() )->critique("$root/$file") ];
+    return descriptions( ( $critic // critic() )->critique("$root/$file") );
 }
 
 sub only_below { return "Sub $_[0] is used only by $_[1], a subclass of $_[2]" }
-sub beside     { return "Sub $_[0] is also defined in $_[1], and $_[2], which they inherit from, does not define it" }
+sub beside     { return "Sub $_[0] is also defined in $_[1], under $_[2], which does not define it" }
 
 # A class in lib/, from its name, its parent and its body.
 sub class_file {
@@ -151,6 +166,9 @@ subtest 'a sub that two subclasses define goes up into the class above them' => 
     is_deeply( found( $root, 'lib/Base/One.pm' ), [ beside(qw{Base::One::release Base::Two Base}) ], 'each definition is reported' );
     is_deeply( found( $root, 'lib/Base/Two.pm' ), [ beside(qw{Base::Two::release Base::One Base}) ], 'and names the other' );
 
+    my $four = dist( class_file( 'Base', undef, 'sub new { 1 }' ), map { class_file( "Base::$_", 'Base', 'sub release { 1 }' ) } qw{One Two Three Four} );
+    is_deeply( found( $four, 'lib/Base/One.pm' ), [ beside( 'Base::One::release', 'Base::Four, Base::Three and Base::Two', 'Base' ) ], 'and lists three others with commas and an and' );
+
     my $cousins = dist(
         class_file( 'Base',         undef,     q{} ),
         class_file( 'Base::A',      'Base',    q{} ),
@@ -164,7 +182,7 @@ subtest 'a sub that two subclasses define goes up into the class above them' => 
         [ beside(qw{Base::A::One::release Base::A::Two Base::A}) ],
         'the nearest class that shares one is named, with the others that share it'
     );
-    is_deeply( found( $cousins, 'lib/Base/B/One.pm' ), [ beside( 'Base::B::One::release', 'Base::A::One, Base::A::Two', 'Base' ) ], 'and a cousin gets the class above both' );
+    is_deeply( found( $cousins, 'lib/Base/B/One.pm' ), [ beside( 'Base::B::One::release', 'Base::A::One and Base::A::Two', 'Base' ) ], 'and a cousin gets the class above both' );
 
     my $override = dist(
         class_file( 'Base',           undef,       'sub new { 1 }' ),
@@ -229,10 +247,63 @@ subtest 'every way to name a parent is read' => sub {
     }
 };
 
+subtest 'only a name that a package can have is a parent' => sub {
+    my %statement_for = (
+        'use parent' => "use parent -norequire, '%s';\n",
+        'use base'   => "use base '%s';\n",
+        'our @ISA'   => "our \@ISA = ('%s');\n",
+        'push @ISA'  => "push \@ISA, '%s';\n",
+        'extends'    => "extends '%s';\n",
+    );
+    my %want = ( '1Foo' => [], 'Foo::Bar' => ['Foo::Bar'], '_Foo' => ['_Foo'], 'Foo::1Bar' => ['Foo::1Bar'] );
+    foreach my $how ( sort keys %statement_for ) {
+        foreach my $name ( sort keys %want ) {
+            my $doc = PPI::Document->new( \sprintf( $statement_for{$how}, $name ) );
+            my ($statement) = grep { $_->isa('PPI::Statement') } $doc->schildren();
+            is_deeply( [ Perl::Critic::Policy::ProhibitMisplacedMethods::parents_named($statement) ], $want{$name}, "$how: $name" );
+        }
+    }
+};
+
 subtest 'only a file in bin/ or lib/ is checked' => sub {
     my $root = dist( class_file( 'Base', undef, 'sub new { 1 }' ), 't/lib/Base/One.pm' => "package Base::One;\nuse parent -norequire, 'Base';\nsub release { 1 }\n1;\n" );
-    is_deeply( found( $root, 't/lib/Base/One.pm' ),                                                          [], 'a test is not' );
-    is_deeply( [ map { $_->description() } critic()->critique( \"package Base;\nsub helper { 1 }\n1;\n" ) ], [], 'nor source with no file' );
+    is_deeply( found( $root, 't/lib/Base/One.pm' ),                                            [], 'a test is not' );
+    is_deeply( descriptions( critic()->critique( \"package Base;\nsub helper { 1 }\n1;\n" ) ), [], 'nor source with no file' );
+};
+
+subtest 'a document that the refresh read is not walked again' => sub {
+    my $root = dist(
+        class_file( 'Base',      undef,  'sub new { 1 }' ),
+        class_file( 'Base::One', 'Base', 'sub release { 1 }' ),
+        class_file( 'Base::Two', 'Base', 'sub release { 2 }' ),
+    );
+    my $path = "$root/lib/Base/One.pm";
+
+    # What an editor holds, which is not what is on disk: the sub is lower down.
+    my $source = "package Base::One;\nuse parent -norequire, 'Base';\n\n\nsub release { 1 }\n1;\n";
+    my $ppi    = PPI::Document->new( \$source );
+
+    local %Perl::Critic::Policy::ProhibitMisplacedMethods::INDEX_FOR;
+    local %Perl::Critic::Distribution::FOR;
+    my $walks = 0;
+    my $walk  = Perl::Critic::Policy::ProhibitMisplacedMethods->can('walk');
+    my $mock  = Test::MockModule->new('Perl::Critic::Policy::ProhibitMisplacedMethods');
+    $mock->redefine( walk => sub { $walks++ if Scalar::Util::refaddr( $_[0] ) == Scalar::Util::refaddr($ppi); return $walk->(@_) } );
+
+    my $want = [ beside(qw{Base::One::release Base::Two Base}) ];
+    Perl::Critic::Distribution->use_document( $path, $ppi );
+    my $doc = Perl::Critic::Document->new( -source => $ppi, '-filename-override' => $path );
+    is_deeply( descriptions( critic()->critique($doc) ), $want, 'the sub of the document, where the document has it' );
+    Perl::Critic::Distribution->use_document( $path, undef );
+    is( $walks, 1, 'which the collector walked, and violates did not walk again' );
+
+    $walks                                                     = 0;
+    %Perl::Critic::Policy::ProhibitMisplacedMethods::INDEX_FOR = ();
+    %Perl::Critic::Distribution::FOR                           = ();
+    Perl::Critic::Distribution->use_document( $path, PPI::Document->new( \$source ) );
+    is_deeply( descriptions( critic()->critique($doc) ), $want, 'a document that is not the one that the refresh read finds the same' );
+    Perl::Critic::Distribution->use_document( $path, undef );
+    is( $walks, 1, 'by its own walk' );
 };
 
 Test::NoWarnings::had_no_warnings();

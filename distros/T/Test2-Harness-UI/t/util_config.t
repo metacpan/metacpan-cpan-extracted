@@ -42,7 +42,7 @@ subtest legacy_uuid_lookup => sub {
 };
 
 subtest multi_statements => sub {
-    is(config_for(driver => 'MariaDB', name => 'ui')->multi_statements, undef, "Unset by default, so batching stays off");
+    is(config_for(driver => 'MariaDB', name => 'ui')->multi_statements, undef, "Unset by default");
     is(config_for(driver => 'MariaDB', name => 'ui', multi_statements => 0)->multi_statements, 0, "Turned off");
     is(config_for(driver => 'MariaDB', name => 'ui', multi_statements => 1)->multi_statements, 1, "Turned on");
 };

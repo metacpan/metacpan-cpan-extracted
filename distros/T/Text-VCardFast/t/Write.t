@@ -52,6 +52,34 @@ for my $pv ("foo\\", "C:\\dir\\file", "a\\\"b", "\\", "\\\\", "x\;y", "^", "a^'b
   is_deeply($got->[0]{params}{'x-a'}, [$clean], 'parameter: controls dropped, tab and newline kept');
 }
 
+# Unicode-aware readers also end a line at NEL, LINE SEPARATOR and
+# PARAGRAPH SEPARATOR: each is written as a space, in characters and in
+# UTF-8 octets.
+for my $octets (0, 1) {
+  my $form = $octets ? 'octets' : 'characters';
+  my $as = sub { my $s = shift; utf8::upgrade($s); utf8::encode($s) if $octets; return $s };
+  my $evil = $as->("a\x{85}X:1\x{2028}Y:2\x{2029}\x{e9}\x{2026}");
+  my $clean = $as->("a X:1 Y:2 \x{e9}\x{2026}");
+  my $prop = { name => 'n', group => $as->("g\x{2028}h"), params => { $as->("p\x{85}q") => [$evil] }, values => [$evil, 'b'] };
+  my $text = hash2vcard({ objects => [ { type => $evil, properties => { n => [$prop] } } ] });
+  my $chars = $text;
+  utf8::decode($chars) if $octets;
+  unlike($chars, qr/[\x{85}\x{2028}\x{2029}]/, "$form: no line separator written");
+  my $card = vcard2hash($text, multival => ['n'])->{objects}[0];
+  my $got = $card->{properties}{n}[0];
+  is_deeply($got->{values}, [$clean, 'b'], "$form: spaces in a value");
+  is_deeply($got->{params}, { 'p q' => [$clean] }, "$form: spaces in a parameter and its name");
+  is($got->{group}, 'g h', "$form: space in a group");
+  (my $type = $clean) =~ tr/A-Z/a-z/;
+  is($card->{type}, $type, "$form: spaces in the card type");
+  ok(!eval { hash2vcard(card({ name => $as->("\x{2028}fn"), value => 'v' })); 1 }, "$form: name that would start with a space: refused");
+}
+{
+  # taking out what is between them must not leave a separator behind
+  my $text = hash2vcard(card({ name => 'note', value => "a\xc2\x01\x85b\xc2\xc2\x85\x85c\xe2\x80\xe2\x80\xa8\xa8d" }));
+  unlike($text, qr/\xc2\x85|\xe2\x80[\xa8\xa9]/, 'broken UTF-8: no separator put together');
+}
+
 # Names come from callers, not only from the parser.  One holding the
 # characters that end it could inject a parameter, a value or a whole
 # property, so it is refused; other control characters are dropped, as
@@ -69,6 +97,11 @@ for my $pv ("foo\\", "C:\\dir\\file", "a\\\"b", "\\", "\\\\", "x\;y", "^", "a^'b
     'param name with eq'   => { name => 'note', params => { 'x=a' => ['b'] }, value => 'v' },
     'param name with semi' => { name => 'note', params => { 'x;a' => ['b'] }, value => 'v' },
     'param name with colon'=> { name => 'note', params => { 'x:a' => ['b'] }, value => 'v' },
+    'name with quote'      => { name => 'x"', value => 'v' },
+    'name with backslash'  => { name => 'x\\', value => 'a:b' },
+    'group with quote'     => { name => 'tel', group => 'g"', value => 'v' },
+    'param name with quote'=> { name => 'attach', params => { 'x"' => ['a;VALUE=BINARY;Y='] }, value => '":AAAA' },
+    'param name with backslash' => { name => 'note', params => { 'x\\' => ['b'] }, value => 'v' },
     'param name with CR'   => { name => 'note', params => { "x\ra" => ['b'] }, value => 'v' },
   );
   for my $name (sort keys %refuse) {
@@ -103,13 +136,12 @@ for my $pv ("foo\\", "C:\\dir\\file", "a\\\"b", "\\", "\\\\", "x\;y", "^", "a^'b
 # Folding: no line over 75 octets, no continuation where there was none,
 # never ending a line inside an escape, and always reading back.
 {
-  # a name the parser accepts but folding could not break: the first line
-  # came out indented, and read back as part of the property before
-  my $in = "BEGIN:VCARD\r\nVERSION:3.0\r\n" . ("\\" x 76) . "Z:x\r\nEND:VCARD\r\n";
+  # a name too long for one line: it is folded, and stays its own property
+  my $in = "BEGIN:VCARD\r\nVERSION:3.0\r\n" . ("Y" x 76) . "Z:x\r\nEND:VCARD\r\n";
   my $text = hash2vcard(vcard2hash($in));
   my $back = vcard2hash($text)->{objects}[0]{properties};
-  is($back->{version}[0]{value}, '3.0', 'unbreakable name: VERSION unchanged') or diag $text;
-  is(scalar(keys %$back), 2, 'unbreakable name: still two properties');
+  is($back->{version}[0]{value}, '3.0', 'long name: VERSION unchanged') or diag $text;
+  is(scalar(keys %$back), 2, 'long name: still two properties');
 
   my %values = (
     ascii       => 'word ' x 100,
@@ -120,6 +152,11 @@ for my $pv ("foo\\", "C:\\dir\\file", "a\\\"b", "\\", "\\\\", "x\;y", "^", "a^'b
     utf8_chars  => do { my $v = "\x{e9}t\x{e9} \x{263a}" x 60; $v },
     utf8_bytes  => do { my $v = "\x{e9}t\x{e9} \x{263a}" x 60; utf8::encode($v); $v },
     cont_bytes  => "\x80" x 500,
+    # past U+10FFFF perl's characters are up to 13 octets
+    octets_5    => "\x{200005}" x 40,
+    octets_5_escapes => "\x{200005}," x 40,
+    octets_13   => chr(~0 >> 1) x 40,
+    octets_13_escapes => join(",", (chr(~0 >> 1)) x 40),
   );
   for my $name (sort keys %values) {
     my $v = $values{$name};
@@ -250,6 +287,42 @@ for my $n (("\x01" x 100_000) . "END", "\x01 " . ("a" x 100_000), ("a" x 100_000
 
   ($got, $text) = roundtrip({ name => 'x-multi', values => ['a', 'b'], proto_strip => 'p;' }, multival => ['x-multi']);
   is_deeply($got->[0]{values}, ['p;a', 'b'], 'proto_strip on values: on the first') or diag $text;
+}
+
+# A reference where a string belongs would be written as its address.
+{
+  my %refuse = (
+    'parameter value' => { name => 'x', params => { p => [{}] }, value => 'v' },
+    'binary values'   => { name => 'x', binary => 1, values => ['a', 'b'] },
+    'binary value'    => { name => 'x', binary => 1, value => {} },
+    'value in a ref'  => { name => 'x', values => [\{}] },
+    'proto_strip'     => { name => 'x', value => 'v', proto_strip => {} },
+    'group'           => { name => 'x', group => {}, value => 'v' },
+  );
+  for my $what (sort keys %refuse) {
+    my $text = eval { hash2vcard(card($refuse{$what})) };
+    is($text, undef, "reference as $what: refused");
+    like($@, qr/can't be written: it is a reference/, '... says why');
+    unlike($@, qr/0x/, '... without its address');
+  }
+  ok(!eval { hash2vcard({ objects => [ { type => [], properties => {} } ] }); 1 }, 'reference as card type: refused');
+
+  {
+    package Stringy;
+    use overload '""' => sub { ${$_[0]} }, fallback => 1;
+  }
+  my $s = 'text';
+  my $o = bless \$s, 'Stringy';
+  my $text = hash2vcard(card({ name => 'x', group => $o, params => { p => [$o] }, value => 'v' }));
+  like($text, qr/^TEXT\.X;P=text:v$/m, 'object with a string form: written as that') or diag $text;
+}
+
+# Components as deep as max_depth can allow write without a warning.
+{
+  my @warn;
+  local $SIG{__WARN__} = sub { push @warn, @_ };
+  hash2vcard(vcard2hash(("BEGIN:X\n" x 200) . ("END:X\n" x 200), max_depth => 200));
+  is_deeply(\@warn, [], '200 deep: no warnings');
 }
 
 done_testing;

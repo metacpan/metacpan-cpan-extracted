@@ -1,4 +1,4 @@
-[Home](index.html) &nbsp;•&nbsp; [About](EN.About_AmberDB.html) &nbsp;•&nbsp; [Quick Start](#quick-start) &nbsp;•&nbsp; [Tutorial](EN.AmberDB_User-Guide.html) &nbsp;•&nbsp; [Benchmark](EN.AmberDB-vs-SQLite_Benchmark.html) &nbsp;•&nbsp; [Locale](EN.AmberDB-Locale_User-Guide.html) &nbsp;•&nbsp; [SQL Guide](EN.AmberDB-vs-SQL_User-Guide.html) &nbsp;•&nbsp; [Changes](https://github.com/marufcetin/amberdb/blob/main/Changes) &nbsp;•&nbsp; [Wiki](wiki/Home.html) &nbsp;•&nbsp; [Türkçe](index_tr.html)
+[Home](index.html) &nbsp;•&nbsp; [About](EN.About_AmberDB.html) &nbsp;•&nbsp; [Quick Start](#quick-start) &nbsp;•&nbsp; [Tutorial](EN.AmberDB_User-Guide.html) &nbsp;•&nbsp; [Benchmark](EN.AmberDB-vs-SQLite_Benchmark.html) &nbsp;•&nbsp; [Locale](EN.AmberDB-Locale_User-Guide.html) &nbsp;•&nbsp; [SQL Guide](EN.AmberDB-vs-SQL_User-Guide.html) &nbsp;•&nbsp; [FAQ](EN.AmberDB_FAQ.html) &nbsp;•&nbsp; [Changes](https://github.com/marufcetin/amberdb/blob/main/Changes) &nbsp;•&nbsp; [Wiki](wiki/Home.html) &nbsp;•&nbsp; [Türkçe](index_tr.html)
 
 ---
 
@@ -9,7 +9,7 @@
 [![Documentation](https://img.shields.io/badge/docs-GitHub_Pages-blue.svg)](https://marufcetin.github.io/amberdb/)
 [![GitHub Repository](https://img.shields.io/badge/GitHub-marufcetin%2Famberdb-181717?logo=github)](https://github.com/marufcetin/amberdb)
 
-**AmberDB** is a high-performance, complete, all-in-one database platform built in Perl. Rather than acting as a driver for external services, it embeds transactional ACID storage, JOIN-free cross-table search, 1-to-N repeat blocks, AJAX autocomplete, faceted filtering, hot/cold priority ranking, TTL sessions/caches, localization, backups, and a standalone CLI into a single pure-Perl package—no external SQL, search, or cache server required.
+**AmberDB** is a high-performance, complete, all-in-one database platform built in Perl. Rather than acting as a driver for external services, it embeds transactional ACID storage, JOIN-free cross-table search, 1-to-N repeat blocks, AJAX autocomplete, faceted filtering, hot/cold priority ranking, TTL sessions/caches, localization, backups, and a standalone CLI into a single pure-Perl package-no external SQL, search, or cache server required.
 
 ---
 
@@ -18,6 +18,7 @@
 | Section | Description | Link |
 | :--- | :--- | :--- |
 | **About AmberDB** | Architecture overview, design philosophy, why AmberDB, and core capabilities. | [Read About AmberDB](EN.About_AmberDB.html) |
+| **Questions & Answers (FAQ)** | Common technical questions: `DB_File`, array storage, schemas, ACID/2PL, backups, and why no `DBD::AmberDB`. | [Open FAQ](EN.AmberDB_FAQ.html) |
 | **Tutorial & Developer Guide** | Comprehensive manual covering CRUD operations, schemas, transactions, indexing, search, and best practices. | [Open Developer Guide](EN.AmberDB_User-Guide.html) |
 | **Cache & Staging Buffer Guide** | In-memory L1 process cache (`get_cache` / `set_cache`), internal `_cache` namespaces, and disk staging buffers (`buffer_*`). | [Open Cache Guide](EN.AmberDB-Cache_User-Guide.html) |
 | **Schema System Guide** | `.table` block definitions, 9 canonical field types, `.dbase` inheritance, hash inflate/deflate, and `use_simple`. | [Open Schema Guide](EN.AmberDB_Schema_System.html) |
@@ -104,13 +105,13 @@ $adb->delete_id( "products", $id );
 ## Core Architecture & Capabilities
 
 ### 1. Custom Pure-Perl Database Architecture
-AmberDB runs directly inside your Perl application and implements its own forward and reverse indexes, prefix/infix trees, sorting structures, facets, hot/cold streams, and query engine in pure Perl. `DB_File` is used minimally for fast key-value reads and writes—instead of relying on B-Tree, AmberDB builds its own indexing system.
+AmberDB runs directly inside your Perl application and implements its own forward and reverse indexes, prefix/infix trees, sorting structures, facets, hot/cold streams, and query engine in pure Perl. `DB_File` is used minimally for fast key-value reads and writes-instead of relying on B-Tree, AmberDB builds its own indexing system.
 
 ### 2. Document-Oriented & Flexible (Array-First Storage)
-Start schemaless with plain Perl arrays (recommended for faster processing, smaller storage footprint, and smooth transition when adding a schema later), while still supporting nested JSON-like hashes and lists where needed. Even with a schema attached for typed fields, validation, and multi-index querying—plus optional `inflate` / `deflate` hash mapping—AmberDB maps records to compact positional arrays internally.
+Start schemaless with plain Perl arrays (recommended for faster processing, smaller storage footprint, and smooth transition when adding a schema later), while still supporting nested JSON-like hashes and lists where needed. Even with a schema attached for typed fields, validation, and multi-index querying-plus optional `inflate` / `deflate` hash mapping-AmberDB maps records to compact positional arrays internally.
 
 ### 3. JOIN-Free Relationships & Repeat Blocks
-Schema `rdbm` links treat foreign tables as native blocks of the parent table across indexing and query execution, eliminating costly SQL `JOIN`s while keeping normalized references intact. For 1-to-N structures (like orders and order items), a small schema setting (`repeat_start` / `repeat_ids`) lets dynamic repeating child rows live inline inside the parent record while automatically collecting and indexing child IDs—no separate child tables or complex `JOIN`s needed.
+Schema `rdbm` links treat foreign tables as native blocks of the parent table across indexing and query execution, eliminating costly SQL `JOIN`s while keeping normalized references intact. For 1-to-N structures (like orders and order items), a small schema setting (`repeat_start` / `repeat_ids`) lets dynamic repeating child rows live inline inside the parent record while automatically collecting and indexing child IDs-no separate child tables or complex `JOIN`s needed.
 
 ### 4. 64-Bit Big-Endian Binary Indexing
 Primary and secondary indexes use fixed 8-byte packed Big-Endian unsigned integer buffers (`Q*`). This guarantees $O(1)$ binary slicing, zero string-unpacking heuristics, and sub-millisecond pagination even across datasets scaling into millions of rows.

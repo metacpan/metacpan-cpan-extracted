@@ -1,0 +1,10 @@
+# The base SSH daemons. Leaves out the sshd-* variants, each a choice to make
+# by hand: sshd-ddos and sshd-extra run beside syslog/sshd, adding pre-auth
+# abuse and negotiation probes it does not count, and sshd-aggressive is those
+# two as one rule, listed beside syslog/sshd in their place. sshd-spray reads
+# sshd-mark-users' brands and needs it listed after. Reference as %syslog/ssh%.
+#
+# See docs/rules.md (Rule groups).
+
+syslog/dropbear
+syslog/sshd

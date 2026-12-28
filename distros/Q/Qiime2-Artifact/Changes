@@ -1,5 +1,10 @@
 # NOTE THAT v0.xx ARE PRE-RELEASES
 
+0.16.0	2026-12-26
+	* Replaced external unzip binary with core IO::Uncompress::Unzip
+	* Removed custom unzip path option and Capture::Tiny dependency
+	* Updated tests to run without external unzip
+
 0.15.0	2026-12-25
 	* Updated CI images
 	* Updated YAML::PP to address incompatibility

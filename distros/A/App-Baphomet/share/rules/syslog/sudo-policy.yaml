@@ -1,0 +1,46 @@
+---
+# A detection-only rule... sudo authorization failures are a policy signal,
+# not a thing to firewall, and the offender is a local user, not an address.
+# It counts by the username via detection_var, so a user tripping sudo
+# repeatedly raises a sighting per attempt and a sighted at the threshold,
+# banishing nobody. See docs/rules and docs/eve.
+rev: 3
+msg: "[SUDO] authorization failure"
+severity: medium
+classtype: policy-violation
+user_var: USER
+rule_gates:
+  - daemons:
+      - sudo
+  - mungers:
+      - sudo
+  - message_regexp:
+      # sudo pads a name of under eight characters with spaces ahead of it
+      - '^\s*(?<USER>\S+) : user NOT (?:in sudoers|authorized on host)'
+      - '^\s*(?<USER>\S+) : command not allowed'
+      - '^\s*(?<USER>\S+) : \d+ incorrect password attempts?'
+  - detection_var:
+      - USER
+tests:
+  positive:
+    - message: "Jul 12 08:15:50 mail01 sudo[4092]:     neti : user NOT in sudoers ; TTY=pts/0 ; PWD=/home/neti ; USER=root ; COMMAND=/bin/bash"
+      found: 1
+      data:
+        USER: "neti"
+    - message: "Jul 12 08:15:51 mail01 sudo[4093]:      eve : command not allowed ; TTY=pts/1 ; PWD=/tmp ; USER=root ; COMMAND=/usr/bin/id"
+      found: 1
+      data:
+        USER: "eve"
+    - message: "Jul 12 08:15:52 mail01 sudo[4094]:  mallory : 3 incorrect password attempts ; TTY=pts/2 ; PWD=/ ; USER=root ; COMMAND=/bin/sh"
+      found: 1
+      data:
+        USER: "mallory"
+    # in sudoers, but not for this host, and a name long enough to need no padding
+    - message: 'Jul 12 08:15:50 mail01 sudo[4096]: operator1 : user NOT authorized on host ; TTY=pts/0 ; PWD=/home/operator1 ; USER=root ; COMMAND=/bin/sh'
+      found: 1
+      data:
+        USER: 'operator1'
+  negative:
+    - message: "Jul 12 08:15:53 mail01 sudo[4095]:     neti : TTY=pts/0 ; PWD=/home/neti ; USER=root ; COMMAND=/bin/ls"
+      found: 0
+      undefed: ["USER"]

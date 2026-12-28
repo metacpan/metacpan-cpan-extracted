@@ -1,4 +1,4 @@
-#!/usr/bin/env perl
+#!perl
 
 use 5.014;
 
@@ -29,7 +29,10 @@ use File::Temp         qw{tempdir};
 use File::Path         qw{make_path};
 use File::Basename     qw{dirname};
 use Test::MockModule   qw{strict};
+use File::Slurper      ();
 use IO::Compress::Gzip ();
+use PPI                ();
+use Scalar::Util       ();
 
 use FindBin::libs;
 
@@ -39,7 +42,10 @@ use_ok('Perl::Critic::Policy::ProhibitUnusedDefinitions');
 
 # The index on disk goes somewhere of its own, never into the cache of whoever
 # runs the tests.
-$ENV{XDG_CACHE_HOME} = tempdir( CLEANUP => 1 );
+local $ENV{XDG_CACHE_HOME} = tempdir( CLEANUP => 1 );
+
+# The two bytes a gzip file starts with.
+my $GZIP_MAGIC = pack 'C2', 0x1f, 0x8b;
 
 # -profile => q{} so Perl::Critic does not find this dist's own .perlcriticrc
 # and run every policy in it against the fixtures.
@@ -76,7 +82,16 @@ sub dist_file {
 
 sub found {
     my ( $root, $file, $critic ) = @_;
-    return [ map { $_->description() } ( $critic // critic() )->critique("$root/$file") ];
+    return descriptions( ( $critic // critic() )->critique("$root/$file") );
+}
+
+sub descriptions {
+    my (@violations) = @_;
+    my @descriptions;
+    foreach my $violation (@violations) {
+        push @descriptions, $violation->description();
+    }
+    return \@descriptions;
 }
 
 sub sub_unused    { return "Sub $_[0] is never called from bin/ or lib/" }
@@ -438,6 +453,42 @@ subtest 'the distribution is read once' => sub {
     is_deeply( found( $fresh, 'lib/Foo.pm' ), [ sub_unused('Foo::bar') ], 'while another distribution gets its own' );
 };
 
+subtest 'a document that the refresh read is not walked again' => sub {
+    my $root = dist(
+        'lib/Baz.pm' => "package Baz;\nsub used { 1 }\nsub unused { 1 }\n1;\n",
+        'bin/tool'   => "#!/usr/bin/env perl\nBaz::used();\n",
+    );
+    my $path = "$root/lib/Baz.pm";
+
+    # What an editor holds, which is not what is on disk.
+    my $source = "package Baz;\nsub used { 1 }\nsub unused { 1 }\n\nsub fresh { 1 }\n1;\n";
+    my $ppi    = PPI::Document->new( \$source );
+
+    local %Perl::Critic::Policy::ProhibitUnusedDefinitions::INDEX_FOR;
+    local %Perl::Critic::Distribution::FOR;
+    my $walks = 0;
+    my $walk  = Perl::Critic::Policy::ProhibitUnusedDefinitions->can('_walk_document');
+    my $mock  = Test::MockModule->new('Perl::Critic::Policy::ProhibitUnusedDefinitions');
+    $mock->redefine( _walk_document => sub { $walks++ if Scalar::Util::refaddr( $_[0] ) == Scalar::Util::refaddr($ppi); return $walk->(@_) } );
+
+    Perl::Critic::Distribution->use_document( $path, $ppi );
+    my $doc   = Perl::Critic::Document->new( -source => $ppi, '-filename-override' => $path );
+    my $found = descriptions( critic()->critique($doc) );
+    Perl::Critic::Distribution->use_document( $path, undef );
+
+    is_deeply( [ sort @$found ], [ sub_unused('Baz::fresh'), sub_unused('Baz::unused') ], 'what is unused in the document, where the document has it' );
+    is( $walks, 1, 'which the collector walked, and violates did not walk again' );
+
+    $walks                                                      = 0;
+    %Perl::Critic::Policy::ProhibitUnusedDefinitions::INDEX_FOR = ();
+    %Perl::Critic::Distribution::FOR                            = ();
+    Perl::Critic::Distribution->use_document( $path, PPI::Document->new( \$source ) );
+    $found = descriptions( critic()->critique($doc) );
+    Perl::Critic::Distribution->use_document( $path, undef );
+    is_deeply( [ sort @$found ], [ sub_unused('Baz::fresh'), sub_unused('Baz::unused') ], 'a document that is not the one that the refresh read finds the same' );
+    is( $walks, 1, 'by its own walk' );
+};
+
 # --- The index on disk ---------------------------------------------------
 # A new process is an empty %INDEX_FOR, and an empty %FOR in
 # Perl::Critic::Distribution, so emptying both is how these start a new run.
@@ -463,8 +514,8 @@ sub new_run {
     my $parse    = Perl::Critic::Policy::ProhibitUnusedDefinitions->can('_parse');
     my $resolve  = Perl::Critic::Policy::ProhibitUnusedDefinitions->can('_resolve');
     my $mock     = Test::MockModule->new('Perl::Critic::Policy::ProhibitUnusedDefinitions');
-    $mock->redefine( _parse   => sub { push @parsed, $_[1] =~ s{\A\Q$root\E/}{}r; return $parse->(@_) } );
-    $mock->redefine( _resolve => sub { $resolved++;                               return $resolve->(@_) } );
+    $mock->redefine( _parse   => sub { push @parsed, $_[1] =~ s{\A\Q$root\E/}{}rsx; return $parse->(@_) } );
+    $mock->redefine( _resolve => sub { $resolved++;                                 return $resolve->(@_) } );
 
     my $found = found( $root, $file, critic($profile) );
     return ( $found, [ sort @parsed ], $resolved );
@@ -480,9 +531,8 @@ subtest 'the index is kept on disk, and only what changed is read again' => sub 
     is_deeply( $parsed, [qw{bin/tool lib/Baz.pm lib/Foo.pm}], 'the first run reads every file' );
     my ($written) = glob("$cache/*.json.gz");
     ok( $written, 'and writes the index to cache_dir' );
-    open( my $gzfh, '<:raw', $written // '/bogus' ) or die "no cache in $cache";
-    read( $gzfh, my $magic, 2 );
-    is( $magic, "\x1f\x8b", 'compressed with gzip' );
+    my $magic = substr( File::Slurper::read_binary( $written // '/bogus' ), 0, 2 );
+    is( $magic, $GZIP_MAGIC, 'compressed with gzip' );
 
     ( $found, $parsed ) = new_run( $root, 'lib/Foo.pm', $profile );
     is_deeply( $found,  [], 'a second run finds the same' );
@@ -523,13 +573,19 @@ subtest 'uses are resolved again only when they can mean something new' => sub {
     ( $found, $parsed, $resolved ) = new_run( $root, 'lib/Foo.pm', $profile );
     ok( $resolved > 0 && $resolved < $all, "a changed body resolves its own uses and no others ($resolved of $all)" );
 
+    # No use looked in package Bar, so a definition there changes no answer.
+    dist_file( $root, 'lib/Bar.pm', "package Bar;\nsub thing { 1 }\n1;\n" );
+    ( $found, $parsed, $resolved ) = new_run( $root, 'lib/Foo.pm', $profile );
+    is( $resolved, 0, 'a new definition in a package that no use looked in resolves no use again' );
+
     # helper() in lib/Foo.pm meant nothing, because nothing defined Foo::helper.
     # Now a new file does, and the untouched call means it.
     make_path("$root/lib/Foo");
     dist_file( $root, 'lib/Foo/More.pm', "package Foo;\nsub helper { 1 }\n1;\n" );
     ( $found, $parsed, $resolved ) = new_run( $root, 'lib/Foo/More.pm', $profile );
     is_deeply( $parsed, [qw{lib/Foo/More.pm}], 'a new definition reads only its own file' );
-    is_deeply( $found,  [],                    'but an unchanged call that now means it counts' );
+    ok( $resolved > 0 && $resolved < $all, "and resolves again only the files that looked in its package ($resolved of $all)" );
+    is_deeply( $found, [], 'so an unchanged call that now means it counts' );
 };
 
 subtest 'a cache that cannot be used is rebuilt, not trusted' => sub {
@@ -541,10 +597,10 @@ subtest 'a cache that cannot be used is rebuilt, not trusted' => sub {
 
     # Perl::Critic::Distribution owns the format, and its tests cover each way
     # a cache can be broken.  These two show that this policy goes through it.
-    foreach my $case ( [ 'a cache that is not gzip', "\x1f\x8b not gzip", 0 ], [ 'a cache that does not parse', "{ not json", 1 ] ) {
+    foreach my $case ( [ 'a cache that is not gzip', $GZIP_MAGIC . ' not gzip', 0 ], [ 'a cache that does not parse', "{ not json", 1 ] ) {
         my ( $name, $content, $compress ) = @$case;
         IO::Compress::Gzip::gzip( \( my $plain = $content ) => \$content ) if $compress;
-        dist_file( $cache, ( $file =~ s{\A\Q$cache\E/}{}r ), $content );
+        dist_file( $cache, ( $file =~ s{\A\Q$cache\E/}{}rsx ), $content );
 
         my ( $found, $parsed ) = new_run( $root, 'lib/Foo.pm', $profile );
         ok( scalar( grep { $_ eq 'bin/tool' } @$parsed ), "$name: the file is read again" );

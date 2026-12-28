@@ -40,6 +40,9 @@ t/22-shared-answers.t
 t/23-served-null.t
 t/24-printed.t
 t/25-proxy.t
+t/26-proxy-match.t
+t/27-batch-bytes.t
+t/28-base-url-login.t
 t/lib/VPNDetectionTest.pm
 t/lib/VPNDetectionTest/Origin.pm
 testdata/testdata.json

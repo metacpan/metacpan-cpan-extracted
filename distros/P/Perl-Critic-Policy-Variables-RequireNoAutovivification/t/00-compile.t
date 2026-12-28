@@ -5,9 +5,11 @@ use warnings;
 
 use Test::More;
 
-plan tests => 1 + ($ENV{AUTHOR_TESTING} ? 1 : 0);
+plan tests => 3 + ($ENV{AUTHOR_TESTING} ? 1 : 0);
 
 my @module_files = (
+    'Perl/Critic/Autovivification.pm',
+    'Perl/Critic/Policy/Variables/ProhibitSliceDeleteUnderNoAutovivification.pm',
     'Perl/Critic/Policy/Variables/RequireNoAutovivification.pm'
 );
 

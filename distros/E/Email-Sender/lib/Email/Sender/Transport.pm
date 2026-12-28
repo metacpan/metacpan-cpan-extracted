@@ -1,4 +1,4 @@
-package Email::Sender::Transport 2.603;
+package Email::Sender::Transport 2.604;
 # ABSTRACT: a role for email transports
 
 use Moo::Role;
@@ -52,7 +52,7 @@ Email::Sender::Transport - a role for email transports
 
 =head1 VERSION
 
-version 2.603
+version 2.604
 
 =head1 DESCRIPTION
 

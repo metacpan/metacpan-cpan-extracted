@@ -3,7 +3,8 @@ use Atomic::Pipe;
 
 # This reader simulates a writer that is always faster than it. More data is
 # written just before each of the first $LIMIT reads, and then the writer
-# closes.
+# closes. Each write must fit in an empty pipe, because nothing reads until it
+# returns, and a pipe on Windows holds only 512 bytes.
 package Busy::Pipe {
     use parent -norequire, 'Atomic::Pipe';
     our ($WRITER, $READS, $LIMIT);
@@ -17,7 +18,7 @@ package Busy::Pipe {
 
     sub fill_buffer {
         my $self = shift;
-        if    ($READS < $LIMIT)  { syswrite($WRITER->wh, 'x' x 4096) }
+        if    ($READS < $LIMIT)  { syswrite($WRITER->wh, 'x' x 512) }
         elsif ($READS == $LIMIT) { $WRITER->close }
         $READS++;
         return $self->SUPER::fill_buffer(@_);
@@ -37,30 +38,30 @@ subtest accessor => sub {
 };
 
 subtest flood_without_newline => sub {
-    my $r = Busy::Pipe->busy_reader(200);
+    my $r = Busy::Pipe->busy_reader(1600);
 
-    is([$r->get_line_burst_or_data], [], "one call returns an empty list while the line is unfinished");
-    is($Busy::Pipe::READS,           32, "the first call read 128 KiB");
+    is([$r->get_line_burst_or_data], [],  "one call returns an empty list while the line is unfinished");
+    is($Busy::Pipe::READS,           256, "the first call read 128 KiB");
 
-    is([$r->get_line_burst_or_data(peek_line => 1)], [peek => 'x' x (64 * 4096)], "the next call carries on and peeks");
-    is($Busy::Pipe::READS,                           64,                          "the second call read another 128 KiB");
+    is([$r->get_line_burst_or_data(peek_line => 1)], [peek => 'x' x (512 * 512)], "the next call carries on and peeks");
+    is($Busy::Pipe::READS,                           512,                         "the second call read another 128 KiB");
 
     my @got;
     my $calls = 0;
     @got = $r->get_line_burst_or_data until @got || $calls++ > 200;
-    is(\@got, [line => 'x' x (200 * 4096)], "the whole line arrives once the writer closes");
+    is(\@got, [line => 'x' x (1600 * 512)], "the whole line arrives once the writer closes");
 };
 
 subtest no_limit => sub {
     for my $max (0, -1, 9**9**9) {
-        my $r = Busy::Pipe->busy_reader(50, max_read => $max);
-        is([$r->get_line_burst_or_data], [line => 'x' x (50 * 4096)], "with max_read => $max, one call returns the whole line");
+        my $r = Busy::Pipe->busy_reader(400, max_read => $max);
+        is([$r->get_line_burst_or_data], [line => 'x' x (400 * 512)], "with max_read => $max, one call returns the whole line");
     }
 };
 
 subtest blocking => sub {
-    my $r = Busy::Pipe->busy_reader(50, max_read => 4096, read_blocking => 1);
-    is([$r->get_line_burst_or_data], [line => 'x' x (50 * 4096)], "a blocking reader ignores the limit");
+    my $r = Busy::Pipe->busy_reader(400, max_read => 4096, read_blocking => 1);
+    is([$r->get_line_burst_or_data], [line => 'x' x (400 * 512)], "a blocking reader ignores the limit");
 };
 
 subtest long_message => sub {

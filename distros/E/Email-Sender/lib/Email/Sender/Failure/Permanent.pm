@@ -1,4 +1,4 @@
-package Email::Sender::Failure::Permanent 2.603;
+package Email::Sender::Failure::Permanent 2.604;
 # ABSTRACT: a permanent delivery failure
 
 use Moo;
@@ -19,7 +19,7 @@ Email::Sender::Failure::Permanent - a permanent delivery failure
 
 =head1 VERSION
 
-version 2.603
+version 2.604
 
 =head1 PERL VERSION
 

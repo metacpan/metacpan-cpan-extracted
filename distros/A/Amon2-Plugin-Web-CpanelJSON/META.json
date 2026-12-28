@@ -4,7 +4,7 @@
       "kfly8 <kfly@cpan.org>"
    ],
    "dynamic_config" : 0,
-   "generated_by" : "Minilla/v3.1.18",
+   "generated_by" : "Minilla/v3.3.2",
    "license" : [
       "perl_5"
    ],
@@ -45,12 +45,11 @@
             "Amon2" : "0",
             "Cpanel::JSON::XS" : "0",
             "HTTP::SecureHeaders" : "0",
-            "perl" : "5.010000"
+            "perl" : "v5.24.0"
          }
       },
       "test" : {
          "requires" : {
-            "Module::Build::Tiny" : "0.035",
             "Test::More" : "0.98",
             "Test::Requires" : "0.06"
          }
@@ -59,7 +58,7 @@
    "provides" : {
       "Amon2::Plugin::Web::CpanelJSON" : {
          "file" : "lib/Amon2/Plugin/Web/CpanelJSON.pm",
-         "version" : "0.01"
+         "version" : "v0.11.0"
       }
    },
    "release_status" : "stable",
@@ -74,8 +73,11 @@
          "web" : "https://github.com/kfly8/p5-Amon2-Plugin-Web-CpanelJSON"
       }
    },
-   "version" : "0.01",
+   "version" : "v0.11.0",
    "x_authority" : "cpan:KFLY",
-   "x_serialization_backend" : "JSON::PP version 4.06",
+   "x_contributors" : [
+      "kobaken <kentafly88@gmail.com>"
+   ],
+   "x_serialization_backend" : "JSON::PP version 4.16",
    "x_static_install" : 1
 }

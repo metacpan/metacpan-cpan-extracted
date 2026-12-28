@@ -1,4 +1,4 @@
-[Ana Sayfa](index_tr.html) &nbsp;•&nbsp; [Hakkında](TR.AmberDB-Hakkinda.html) &nbsp;•&nbsp; [Hızlı Başlangıç](#hızlı-başlangıç) &nbsp;•&nbsp; [Tutorial](TR.AmberDB_Veritabani_Sistemi.html) &nbsp;•&nbsp; [Benchmark](TR.AmberDB-vs-SQLite_Benchmark.html) &nbsp;•&nbsp; [Locale](TR.AmberDB-Locale_Kullanim_Rehberi.html) &nbsp;•&nbsp; [SQL Rehberi](TR.AmberDB-vs-SQL_Kullanim_Rehberi.html) &nbsp;•&nbsp; [Changes](https://github.com/marufcetin/amberdb/blob/main/Changes) &nbsp;•&nbsp; [Wiki](wiki/TR-Home.html) &nbsp;•&nbsp; [English](index.html)
+[Ana Sayfa](index_tr.html) &nbsp;•&nbsp; [Hakkında](TR.AmberDB-Hakkinda.html) &nbsp;•&nbsp; [Hızlı Başlangıç](#hızlı-başlangıç) &nbsp;•&nbsp; [Tutorial](TR.AmberDB_Veritabani_Sistemi.html) &nbsp;•&nbsp; [Benchmark](TR.AmberDB-vs-SQLite_Benchmark.html) &nbsp;•&nbsp; [Locale](TR.AmberDB-Locale_Kullanim_Rehberi.html) &nbsp;•&nbsp; [SQL Rehberi](TR.AmberDB-vs-SQL_Kullanim_Rehberi.html) &nbsp;•&nbsp; [SSS](TR.AmberDB_FAQ.html) &nbsp;•&nbsp; [Changes](https://github.com/marufcetin/amberdb/blob/main/Changes) &nbsp;•&nbsp; [Wiki](wiki/TR-Home.html) &nbsp;•&nbsp; [English](index.html)
 
 ---
 
@@ -18,6 +18,7 @@
 | Bölüm | Açıklama | Bağlantı |
 | :--- | :--- | :--- |
 | **AmberDB Hakkında** | Mimari genel bakış, tasarım felsefesi, neden AmberDB ve temel yetenekler. | [AmberDB Hakkında Oku](TR.AmberDB-Hakkinda.html) |
+| **Sorular ve Cevaplar (SSS)** | Sık sorulan teknik sorular: `DB_File`, dizi yapısı, şema, ACID/2PL, yedekleme ve neden `DBD::AmberDB` yok. | [SSS Sayfasını Aç](TR.AmberDB_FAQ.html) |
 | **Tutorial & Geliştirici Kılavuzu** | Tüm CRUD işlemleri, Şema mimarisi, ACID işlemler, İndeksleme, Arama motoru, Facet ve En İyi Pratikler. | [Geliştirici Kılavuzunu Aç](TR.AmberDB_Veritabani_Sistemi.html) |
 | **SQL Karşılaştırmalı Kullanım Rehberi** | SQL'den gelen geliştiriciler için "SQL'de şu şekilde, AmberDB'de bu şekilde" eşleştirmeleri, pratik kod örnekleri ve kopya kağıdı. | [SQL Rehberini Aç](TR.AmberDB-vs-SQL_Kullanim_Rehberi.html) |
 | **Büyük Benchmark Raporu (600K Film)** | 600,000 gerçek IMDb kaydıyla AmberDB vs SQLite 3 derin sayfalama, arama, filtreleme ve nokta okuma karşılaştırması. | [Benchmark Raporunu Oku](TR.AmberDB-vs-SQLite_Benchmark.html) |
@@ -107,7 +108,7 @@ AmberDB doğrudan Perl uygulamanızın içinde çalışır ve kendi ileri/ters i
 Daha hızlı işleme, daha küçük depolama alanı ve sonradan şema eklendiğinde sorunsuz geçiş için sade Perl dizileriyle (array) şemasız başlayabilir, gerektiğinde JSON benzeri iç içe hash ve listeler de kullanabilirsiniz. Tipli alanlar, doğrulama ve çoklu indeks sorgulama için şema bağlandığında (ve isteğe bağlı `inflate` / `deflate` hash eşlemesi kullanıldığında) dahi AmberDB kayıtları dahili olarak kompakt konumsal dizilere eşler.
 
 ### 3. JOIN Olmadan Şema İlişkileri ve Repeat Bloklar
-Şema `rdbm` bağlantıları, indeksleme ve sorgu yürütme boyunca yabancı tabloları ana tablonun doğal blokları gibi ele alır; böylece maliyetli SQL `JOIN` işlemlerini ortadan kaldırır. Sipariş ve sipariş kalemleri gibi 1'e çok yapılarda ise şemadaki küçük bir yapılandırma (`repeat_start` / `repeat_ids`), tekrar eden alt satırların doğrudan ana kayıt içinde tutulmasını ve alt ID'lerin otomatik indekslenmesini sağlar — ayrı alt tablolar ve karmaşık `JOIN`'ler gerekmez.
+Şema `rdbm` bağlantıları, indeksleme ve sorgu yürütme boyunca yabancı tabloları ana tablonun doğal blokları gibi ele alır; böylece maliyetli SQL `JOIN` işlemlerini ortadan kaldırır. Sipariş ve sipariş kalemleri gibi 1'e çok yapılarda ise şemadaki küçük bir yapılandırma (`repeat_start` / `repeat_ids`), tekrar eden alt satırların doğrudan ana kayıt içinde tutulmasını ve alt ID'lerin otomatik indekslenmesini sağlar - ayrı alt tablolar ve karmaşık `JOIN`'ler gerekmez.
 
 ### 4. 64-Bit Big-Endian İkili İndeksleme ($O(1)$)
 Birincil ve ikincil indeksler sabit 8-byte Big-Endian paketlenmiş tamsayı tamponları (`Q*`) kullanır. Bu sayede milyonlarca kayıtta dahi $O(1)$ ikili dilimleme ve alt milisaniye seviyesinde sayfalama (pagination) elde edilir.

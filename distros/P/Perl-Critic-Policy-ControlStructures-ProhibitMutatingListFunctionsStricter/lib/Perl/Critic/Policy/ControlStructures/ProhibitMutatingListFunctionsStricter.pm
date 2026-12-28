@@ -1,4 +1,4 @@
-package Perl::Critic::Policy::ControlStructures::ProhibitMutatingListFunctionsStricter 0.003;
+package Perl::Critic::Policy::ControlStructures::ProhibitMutatingListFunctionsStricter 0.004;
 
 # ABSTRACT: Do not change $_ in a list function, directly or through a sub that the block calls.
 
@@ -6,6 +6,7 @@ use strict;
 use warnings FATAL => 'all';
 use 5.014;
 use re '/aa';
+no autovivification;
 use Readonly;
 use List::Util                 qw{any first};
 use Scalar::Util               ();
@@ -45,7 +46,7 @@ Readonly::Hash my %LOOP          => map { $_ => 1 } qw{ for foreach };
 Readonly::Hash my %LIST_FUNCTION => map { $_ => 1 } split m/\s+/xs, ( first { $_->{name} eq 'list_funcs' } $CORE->supported_parameters )->{default_string};
 
 # Change it when what the collector returns changes shape.
-Readonly::Scalar my $DATA_FORMAT => 2;
+Readonly::Scalar my $DATA_FORMAT => 3;
 
 # The definition of what changes $_ is the core policy's, in a sub that it does
 # not export.  Said at load, not at the first file.
@@ -98,13 +99,8 @@ sub initialize_if_enabled {
         name    => __PACKAGE__,
         version => join( q{/}, $DATA_FORMAT, $CORE->VERSION, Perl::Critic::Distribution->stamp(__FILE__) // q{} ),
         collect => sub {
-            my ($ppi)    = @_;
-            my $doc      = Perl::Critic::Document->new( -source => $ppi );
-            my $packages = packages_in($doc);
-            return {
-                mutating_subs => [ map { $_->[1] } grep { !$_->[0]->type } mutating_subs_in( $doc, $packages ) ],
-                subs          => [ map { $_->[1] } grep { !$_->[0]->type } subs_in( $doc, $packages ) ],
-            };
+            my ($ppi) = @_;
+            return sub_names_in( Perl::Critic::Document->new( -source => $ppi ) );
         },
     );
     return $enabled;
@@ -119,7 +115,7 @@ sub violates {
 
     if ( $self->{_report_postfix_for_calls} && ( my $statement = postfix_statement($elem) ) ) {
         my $known = $self->known_subs($doc);
-        my $call  = $self->first_call( $known, 1, [ topic_owned_in( $statement, $self->{_block_funcs} ) ], grep { precedes( $_, $elem ) } $statement->schildren ) or return;
+        my $call  = $self->first_call( $known, 1, [ topic_owned_in( $statement, $self->{_block_funcs} ) ], grep { local ($_) = $_; precedes( $_, $elem ) } $statement->schildren ) or return;
         return $self->violation( $DESC_POSTFIX, $EXPL_POSTFIX, $call );
     }
 
@@ -134,9 +130,9 @@ sub violates {
     }
     elsif ( @aliased = expression_of($elem) ) {
         my $copy = PPI::Statement->new;
-        $copy->add_element( $_->clone ) for @aliased;
+        for my $part (@aliased) { $copy->add_element( $part->clone ) }
         return $self->violation( $DESC, $EXPL, $elem ) if mutates_topic( $copy, $doc );
-        %expression = map { Scalar::Util::refaddr($_) => 1 } @aliased;
+        %expression = map { local ($_) = $_; Scalar::Util::refaddr($_) => 1 } @aliased;
     }
     else {
         return;
@@ -146,11 +142,12 @@ sub violates {
     # finds the expression itself.
     my $known = $self->known_subs($doc);
     my $owner = $arg->isa('PPI::Structure::Block') ? $arg : $elem->statement;
-    my @owned = grep { !$expression{ Scalar::Util::refaddr($_) } } topic_owned_in( $owner, $self->{_block_funcs} );
-    my %owned = map  { Scalar::Util::refaddr($_) => 1 } @owned;
-    foreach my $word ( map { $_->isa('PPI::Node') ? @{ $_->find('PPI::Token::Word') || [] } : $_ } @aliased ) {
+    my @owned = grep { local ($_) = $_; !$expression{ Scalar::Util::refaddr($_) } } topic_owned_in( $owner, $self->{_block_funcs} );
+    my %owned = map  { local ($_) = $_; Scalar::Util::refaddr($_) => 1 } @owned;
+    my ( $mutating, $packages ) = @{$known}{qw{mutating packages}};
+    foreach my $word ( map { local ($_) = $_; $_->isa('PPI::Node') ? @{ $_->find('PPI::Token::Word') || [] } : $_ } @aliased ) {
         next                                                  if !$word->isa('PPI::Token::Word') || !is_function_call($word) || is_inside( $word, \%owned );
-        return $self->violation( $DESC_CALLED, $EXPL, $elem ) if calls_sub_in( $word, $word->content, $known->{mutating}, $known->{packages} );
+        return $self->violation( $DESC_CALLED, $EXPL, $elem ) if calls_sub_in( $word, $word->content, $mutating, $packages );
     }
 
     return if !$self->{_report_unresolved_calls};
@@ -162,8 +159,8 @@ sub violates {
 sub first_call {
     my ( $self, $known, $mutating_too, $owned, @elements ) = @_;
 
-    my %owned = map { Scalar::Util::refaddr($_) => 1 } @$owned;
-    foreach my $token ( map { $_->isa('PPI::Node') ? $_->tokens : $_ } @elements ) {
+    my %owned = map { local ($_) = $_; Scalar::Util::refaddr($_) => 1 } @$owned;
+    foreach my $token ( map { local ($_) = $_; $_->isa('PPI::Node') ? $_->tokens : $_ } @elements ) {
         next          if !$token->significant || is_inside( $token, \%owned );
         return $token if $self->is_unsafe_call( $token, $known, $mutating_too );
     }
@@ -179,7 +176,7 @@ sub is_unsafe_call {
         $name = $token->content;
         return !$self->{_allow_calls}{$name} if is_method_call($token);
         return                               if !is_function_call($token) || $self->{_block_funcs}{$name};
-        ( my $core = $name ) =~ s/\ACORE::(?:GLOBAL::)?//xms;
+        ( my $core = $name ) =~ s/\ACORE::(?:GLOBAL::)?//xs;
         return if is_perl_builtin($core);
     }
     elsif ( $token->isa('PPI::Token::Symbol') && $token->raw_type eq q{&} ) {
@@ -196,7 +193,8 @@ sub is_unsafe_call {
         return;
     }
 
-    return $mutating_too && calls_sub_in( $token, $name, $known->{mutating}, $known->{packages} ) if calls_sub_in( $token, $name, $known->{defined}, $known->{packages} );
+    my ( $defined, $mutating, $packages ) = @{$known}{qw{defined mutating packages}};
+    return $mutating_too && calls_sub_in( $token, $name, $mutating, $packages ) if calls_sub_in( $token, $name, $defined, $packages );
     return !$self->{_allow_calls}{$name};
 }
 
@@ -209,23 +207,26 @@ sub known_subs {
     my $last = $self->{_known};
     return $last->{subs} if $last && Scalar::Util::refaddr( $last->{doc} ) == Scalar::Util::refaddr($doc);
 
-    my $packages = packages_in($doc);
-    my @here     = subs_in( $doc, $packages );
+    my $filename = $doc->filename;
+    my $dist     = defined $filename && Perl::Critic::Distribution->for_file($filename);
+    my $here     = ( $dist && $dist->collected_from( __PACKAGE__, $doc ) ) || sub_names_in($doc);
     my %subs     = (
-        packages => $packages,
-        mutating => { local => { map { ( $_->[0]->name => 1 ) } mutating_subs_in( $doc, $packages ) }, remote => {} },
-        defined  => { local => { map { ( $_->[0]->name => 1 ) } @here },                               remote => { map { ( $_->[1] => 1 ) } @here } },
+        packages => packages_in($doc),
+        mutating => { local => { map { ( $_ => 1 ) } @{ $here->{local}{mutating} } }, remote => {} },
+        defined  => {
+            local  => { map { ( $_ => 1 ) } @{ $here->{local}{defined} } },
+            remote => { map { ( $_ => 1 ) } @{ $here->{subs} }, @{ $here->{lexical_subs} } },
+        },
     );
 
-    my $filename = $doc->filename;
-    if ( my $dist = defined $filename && Perl::Critic::Distribution->for_file($filename) ) {
+    if ($dist) {
         foreach my $file ( values %{ $dist->collected(__PACKAGE__) } ) {
             $subs{mutating}{remote}{$_} = 1 for @{ $file->{mutating_subs} };
             $subs{defined}{remote}{$_}  = 1 for @{ $file->{subs} };
         }
     }
     foreach my $set ( @subs{qw{ mutating defined }} ) {
-        $set->{bare} = { map { ( $bare_name->($_) => 1 ) } keys %{ $set->{remote} } };
+        $set->{bare} = { map { local ($_) = $_; ( $bare_name->($_) => 1 ) } keys %{ $set->{remote} } };
     }
 
     $self->{_known} = { doc => $doc, subs => \%subs };
@@ -271,12 +272,31 @@ sub postfix_statement {
 }
 
 
+sub sub_names_in {
+    my ($doc) = @_;
+
+    my $packages = packages_in($doc);
+    my @subs     = subs_in( $doc, $packages );
+    my @mutating = mutating_subs_in( $doc, $packages );
+    return {
+        mutating_subs => [ map { local ($_) = $_; $_->[1] } grep { local ($_) = $_; !$_->[0]->type } @mutating ],
+        subs          => [ map { local ($_) = $_; $_->[1] } grep { local ($_) = $_; !$_->[0]->type } @subs ],
+        lexical_subs  => [ map { local ($_) = $_; $_->[1] } grep { local ($_) = $_; $_->[0]->type } @subs ],
+        local         => {
+            mutating => [ map { local ($_) = $_; $_->[0]->name } @mutating ],
+            defined  => [ map { local ($_) = $_; $_->[0]->name } @subs ],
+        },
+    };
+}
+
+
 sub subs_in {
     my ( $doc, $packages ) = @_;
     return map {
+        local ($_) = $_;
         my $name = $_->name;
         [ $_, index( $name, '::' ) >= 0 ? $name : package_at( $_, $packages ) . "::$name" ]
-    } grep { $_->block } @{ $doc->find('PPI::Statement::Sub') || [] };
+    } grep { local ($_) = $_; $_->block } @{ $doc->find('PPI::Statement::Sub') || [] };
 }
 
 
@@ -285,11 +305,9 @@ sub mutating_subs_in {
 
     my @found;
     foreach my $found ( subs_in( $doc, $packages ) ) {
-        my $block = $found->[0]->block;
-        next if any {
-            $_->type eq 'local' && any { $_ eq q{$_} }
-              $_->variables
-        } @{ $block->find('PPI::Statement::Variable') || [] };
+        my $block      = $found->[0]->block;
+        my @localizers = grep { local ($_) = $_; localizes_topic($_) } @{ $block->find('PPI::Statement::Variable') || [] };
+        next if @localizers;
         next if !mutates_topic( own_topic_removed($block), $doc );
 
         push @found, $found;
@@ -324,7 +342,7 @@ sub topic_owned_in {
         elsif ( $statement->isa('PPI::Statement::Sub') ) {
             push @owned, $statement;
         }
-        elsif ( my $loop = first { $parts[$_]->isa('PPI::Token::Word') && $LOOP{ $parts[$_]->content } } 1 .. $#parts ) {
+        elsif ( my ($loop) = grep { local ($_) = $_; $parts[$_]->isa('PPI::Token::Word') && $LOOP{ $parts[$_]->content } } 1 .. $#parts ) {
             push @owned, @parts[ 0 .. $loop - 1 ];
         }
     }
@@ -378,15 +396,22 @@ sub aliased_statements {
     my @statements;
     foreach my $statement ( $block->schildren ) {
         push @statements, $statement;
-        last if $statement->isa('PPI::Statement::Variable') && $statement->type eq 'local' && any { $_ eq q{$_} } $statement->variables;
+        last if localizes_topic($statement);
     }
     return @statements;
 }
 
 
+sub localizes_topic {
+    my ($statement) = @_;
+    return $statement->isa('PPI::Statement::Variable') && $statement->type eq 'local' && any { $_ eq q{$_} } $statement->variables;
+}
+
+
 sub chops_topic {
     my ($block) = @_;
-    return any {
+    return scalar grep {
+        local ($_) = $_;
         my $arg = first_arg($_);
         $CHOPS{ $_->content } && is_function_call($_) && ( !$arg || ( $arg->isa('PPI::Token::Structure') && $arg->content eq q{;} ) )
     } @{ $block->find('PPI::Token::Word') || [] };
@@ -432,7 +457,7 @@ Perl::Critic::Policy::ControlStructures::ProhibitMutatingListFunctionsStricter -
 
 =head1 VERSION
 
-version 0.003
+version 0.004
 
 =head1 DESCRIPTION
 
@@ -682,6 +707,10 @@ name them too to keep them.
 Those of the core policy, and C<report_unresolved_calls>,
 C<report_postfix_for_calls> and C<allow_calls>.
 
+Returns a list of HashRef, one for each parameter.
+
+    my @parameters = $policy->supported_parameters();
+
 =head3 default_severity
 
 =head3 default_themes
@@ -692,12 +721,24 @@ Those of the core policy.
 
 =head3 initialize_if_enabled
 
-What the core policy does, and registers what this policy needs from each file
-of a distribution with L<Perl::Critic::Distribution>: the package subs that
-change C<$_>, and all the package subs.  A lexical sub is left out, because no
-other file can call it.
+What the core policy does, and registers C<sub_names_in> with
+L<Perl::Critic::Distribution>, which calls it for each file of a distribution.
+
+Returns Bool, what the core policy returns: true to keep the policy.
+
+    my $enabled = $policy->initialize_if_enabled($config);
 
 =head3 violates
+
+The violations of the core policy.  If it finds none, a violation for a list
+function whose block or expression changes C<$_>, directly or through a sub
+that it calls.  With C<report_unresolved_calls> or C<report_postfix_for_calls>,
+also a violation for a call that this policy cannot read.
+
+Returns a list of Perl::Critic::Violation objects, which is empty when there is
+nothing to report.
+
+    my @violations = $policy->violates( $elem, $doc );
 
 =head3 first_call
 
@@ -709,6 +750,8 @@ C<$mutating_too>, a call of a sub that changes C<$_> counts as well.  Nothing
 inside an element of C<@owned>, from C<topic_owned_in>, counts.  C<$known> is
 from C<known_subs>.
 
+Returns a PPI::Token object, or an empty list when no token is such a call.
+
 =head3 is_unsafe_call
 
     my $unsafe = $self->is_unsafe_call( $token, $known, $mutating_too );
@@ -716,6 +759,8 @@ from C<known_subs>.
 Whether a token calls a sub or method that C<first_call> counts: one that this
 policy cannot read and C<allow_calls> does not name, or, with
 C<$mutating_too>, a sub that changes C<$_>.  A builtin is not a call.
+
+Returns Bool.
 
 =head3 known_subs
 
@@ -725,6 +770,15 @@ C<defined> all of them.  Each holds the names in the document under C<local>,
 the full names under C<remote>, and the part after the last C<::> of each full
 name under C<bare>.  Worked out once for each document, since C<violates> is
 called once for each word.
+
+The names in the document come from C<sub_names_in>.  For the document that
+L<Perl::Critic::Distribution/use_document> holds, they come from what the
+collector kept, through L<Perl::Critic::Distribution/collected_from>, so the
+document is not walked again.
+
+Returns HashRef, with C<packages>, C<mutating> and C<defined>.
+
+    my $known = $policy->known_subs($doc);
 
 =head2 FUNCTIONS
 
@@ -736,12 +790,16 @@ The steps of C<violates>, for its tests.
 
 Whether C<$elem> starts before C<$mark> in the document.
 
+Returns Bool.
+
 =head3 is_inside
 
     my $inside = is_inside( $elem, \%by_address );
 
 Whether C<$elem>, or a node around it, is in a hash keyed by the address of
 each element.
+
+Returns Bool.
 
 =head3 calls_sub_in
 
@@ -751,10 +809,39 @@ Whether a call of C<$name> at C<$elem> runs a sub of a set from C<known_subs>:
 one of the document by its name, or one of the distribution by its full name,
 where a bare name is in the package of C<$elem>.
 
+Returns Bool.
+
 =head3 postfix_statement
+
+    my $statement = postfix_statement($elem);
 
 The statement of C<$elem>, when C<$elem> is the C<for> or C<foreach> of a
 postfix C<for>.
+
+Returns a PPI::Statement object, or an empty list for any other element.
+
+=head3 sub_names_in
+
+    my $names = sub_names_in($doc);
+
+The names of the subs of a L<Perl::Critic::Document>, as plain data that JSON
+can hold, for C<known_subs> and for the collector.  The other files of a
+distribution can call a package sub, but not a lexical one:
+
+    {
+        mutating_subs => [ $full_name, ... ],    # the package subs that change $_
+        subs          => [ $full_name, ... ],    # all the package subs
+        lexical_subs  => [ $full_name, ... ],    # the lexical subs
+        local => {
+            mutating => [ $name, ... ],          # as the document names them
+            defined  => [ $name, ... ],
+        },
+    }
+
+C<local> has every sub that changes C<$_>, and every sub, by the name in its
+statement, lexical subs as well.
+
+Returns HashRef, as above.
 
 =head3 subs_in
 
@@ -763,6 +850,8 @@ postfix C<for>.
 Each sub of a L<Perl::Critic::Document> that has a body, as a pair of its
 statement and its full name.
 
+Returns a list of ArrayRef, each C<[ $statement, $full_name ]>.
+
 =head3 mutating_subs_in
 
     my @found = mutating_subs_in( $doc, packages_in($doc) );
@@ -770,9 +859,15 @@ statement and its full name.
 Each sub of a L<Perl::Critic::Document> that changes C<$_>, as a pair of its
 statement and its full name.  L</A sub that changes $_> says which.
 
+Returns a list of ArrayRef, each C<[ $statement, $full_name ]>.
+
 =head3 own_topic_removed
 
+    my $copy = own_topic_removed($block);
+
 A copy of a block without the parts that C<topic_owned_in> finds.
+
+Returns a PPI::Structure::Block object, the copy.
 
 =head3 topic_owned_in
 
@@ -786,6 +881,8 @@ function is the caller's, because perl evaluates it before it aliases C<$_>.
 The list functions are those of the core's C<list_funcs> unless
 C<\%list_functions> names others.
 
+Returns a list of PPI::Element objects.
+
 =head3 expression_of
 
     my @parts = expression_of($elem);
@@ -794,18 +891,29 @@ The parts of the expression of C<map EXPR, LIST> or C<grep EXPR, LIST>, when
 C<$elem> is its C<map> or C<grep>, up to the comma before the list.  None for
 the block form, or for any other word.
 
+Returns a list of PPI::Element objects, which is empty when there is no such
+expression.
+
 =head3 is_sub_header
+
+    my $header = is_sub_header($elem);
 
 Whether an element is one of those that L<PPI> puts between the word
 C<sub> of an anonymous sub and its block: a signature or a prototype, which it
 gives as a L<PPI::Token::Prototype>, and the C<:> and L<PPI::Token::Attribute>
 of each attribute, with a signature after them as a L<PPI::Structure::List>.
 
+Returns Bool.
+
 =head3 mutates_topic
+
+    my $mutates = mutates_topic( $block, $doc );
 
 Whether a block changes C<$_>: the core policy's test, and C<chomp;> or
 C<chop;>, which it misses.  C<$doc> is a L<Perl::Critic::Document>, which the
 core test reads a regular expression with.
+
+Returns Bool.
 
 =head3 aliased_statements
 
@@ -815,15 +923,34 @@ The statements at the top level of a block, up to and with the first that
 says C<local $_>.  The statements after it run with a C<$_> of the block's
 own.
 
+Returns a list of PPI::Statement objects.
+
+=head3 localizes_topic
+
+    my $localizes = localizes_topic($statement);
+
+Whether a statement says C<local $_>.  It is not a call of a list function, so
+that its caller can say it inside the block of one.
+
+Returns Bool.
+
 =head3 chops_topic
+
+    my $chops = chops_topic($block);
 
 Whether a block calls C<chop> or C<chomp> with no argument, including one that
 ends its statement, as C<chomp;>.
 
+Returns Int, the count of such calls, which is true when there is one.
+
 =head3 packages_in
+
+    my $packages = packages_in($ppi);
 
 The C<package> statements of a document, in order, for C<package_at>.  A
 document is searched once, and not once for each element.
+
+Returns ArrayRef of PPI::Statement::Package objects.
 
 =head3 package_at
 
@@ -832,10 +959,12 @@ document is searched once, and not once for each element.
 The package that an element is in: that of the block of a C<package NAME { }>
 around it, or else that of the last C<package NAME;> before it, or C<main>.
 
+Returns Str, the name of the package.
+
 =head1 BUGS
 
 Please report any bugs or feature requests on the bugtracker website
-L<https://github.com/teodesian/perl-critic-policy-prohibitmutatinglistfunctionsstricter/issues>
+L<https://github.com/Troglodyne-Internet-Widgets/perl-critic-policy-prohibitmutatinglistfunctionsstricter/issues>
 
 When submitting a bug or request, please include a test-file or a
 patch to an existing test-file that illustrates the bug or desired
@@ -853,16 +982,29 @@ George S. Baugh <george@troglodyne.net>
 
 =back
 
-=head1 CONTRIBUTOR
+=head1 CONTRIBUTORS
 
-=for stopwords troglodyne-bot
+=for stopwords troglodyne-bot troglodyne-robot
+
+=over 4
+
+=item *
 
 troglodyne-bot <morpheus@troglodyne.net>
+
+=item *
+
+troglodyne-bot <troglodyne-bot@users.noreply.github.com>
+
+=item *
+
+troglodyne-robot <trogbot@troglodyne.net>
+
+=back
 
 =head1 COPYRIGHT AND LICENSE
 
 Copyright (c) 2026 Troglodyne LLC
-
 
 Permission is hereby granted, free of charge, to any person obtaining a copy
 of this software and associated documentation files (the "Software"), to deal
@@ -870,8 +1012,10 @@ in the Software without restriction, including without limitation the rights
 to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
 copies of the Software, and to permit persons to whom the Software is
 furnished to do so, subject to the following conditions:
+
 The above copyright notice and this permission notice shall be included in all
 copies or substantial portions of the Software.
+
 THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
 IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
 FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE

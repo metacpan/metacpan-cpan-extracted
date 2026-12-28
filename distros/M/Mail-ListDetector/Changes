@@ -70,3 +70,17 @@ Revision history for Perl extension Mail::ListDetector.
 
 1.04 19 Feb 2011
   - Fix pod warnings.
+
+1.05 27 Dec 2026
+  - Update Michael Stevens's contact address.
+  - Build with Dist::Zilla and validate META.yml and META.json during
+    author and release testing.
+  - Generate the full Perl 5 license and add copyright and license
+    information to each module's documentation.
+  - Generate the CPAN and GitHub READMEs from the main module POD.
+  - Fall back to List-ID when Sender and X-BeenThere do not identify
+    a Mailman list. Adapted from Peter Oliver's patch and regression test
+    in mavit/mail-listdetector commit de9367df4d5463212326b197272c94de1c3df889.
+  - Preserve the parsed posting address when Mailman's List-ID fallback
+    encounters a mailto URL with a query string.
+  - Exclude untracked files from distribution archives.

@@ -1,0 +1,184 @@
+#!/usr/bin/env perl
+use v5.38;
+use Getopt::Long qw(:config no_auto_abbrev bundling);
+use Pod::Usage;
+use Test2::Mutation;
+
+my (@include, @tests);
+GetOptions(
+    'I|include=s' => \@include,
+    'b|blib'      => sub { push @include, 'blib/lib', 'blib/arch' },
+    't|test=s'    => \@tests,
+    'j|jobs=i'    => \my $jobs,
+    'timeout=f'   => \my $timeout,
+    'exact'       => \my $exact,
+    'in-diff=s'   => \my $diff,
+    'v|verbose'   => \my $verbose,
+    'version'     => \my $version,
+    'h|help'      => \my $help,
+) or pod2usage(2);
+pod2usage(-exitval => 0, -verbose => 1) if $help;
+if ($version) {
+    say "test2-mutation $Test2::Mutation::VERSION";
+    exit 0
+}
+
+my $result = eval {
+    Test2::Mutation->new(
+        (@include ? (include => \@include) : ()),
+        (@ARGV ? (files => \@ARGV) : ()),
+        (@tests ? (tests => \@tests) : ()),
+        timeout => $timeout,
+        exact   => $exact,
+        jobs    => $jobs,
+        (defined $diff ? (in_diff => read_diff($diff)) : ()),
+    )->run;
+} or do { print STDERR "test2-mutation: $@"; exit 2 };
+
+if (defined $diff && !$result->{mutants}->@* && !$result->{unused}->@* && !$result->{broken}->@*) {
+    say 'The diff changes nothing that could have a mutant.';
+    exit 0;
+}
+
+my %source;
+for my $mutant ($result->{mutants}->@*) {
+    next if !$verbose && $mutant->{status} =~ /\A(?:killed|timeout)\z/;
+    my $lines = $source{ $mutant->{path} } //= do { open my $in, '<', $mutant->{path} or die "$mutant->{path}: $!"; [ <$in> ] };
+    say Test2::Mutation->format_mutant($mutant, $lines);
+}
+say "$_: no test loads it\n" for $result->{unused}->@*;
+print Test2::Mutation->format_summary($result->{mutants});
+for my $broken ($result->{broken}->@*) {
+    # What has passed would hide the reason
+    my @lines = grep { !/^\s*(?:$|ok \d+(?: [-#{]|$)|1\.\.\d+\s*$|\}\s*$|# (?:Subtest: |Seeded srand ))/ } split /^/, $broken->{output};
+    print STDERR "\n$broken->{test}: $broken->{reason}\n", map { "    $_" } @lines;
+}
+
+exit($result->{broken}->@* ? 2 : $result->{unused}->@* || (grep { $_->{status} !~ /\A(?:killed|timeout)\z/ } $result->{mutants}->@*) ? 1 : 0);
+
+sub read_diff ($path) {
+    my $in = \*STDIN;
+    if ($path ne '-') {
+        open $in, '<', $path or die "$path: $!\n"
+    }
+    binmode $in;
+    local $/;
+    return <$in> // die "$path: $!\n";    # such as for a directory. An empty file is ''.
+}
+
+__END__
+
+=encoding utf-8
+
+=head1 NAME
+
+test2-mutation - Run mutation testing on Perl modules
+
+=head1 SYNOPSIS
+
+    test2-mutation [options] [files]
+
+    test2-mutation
+    test2-mutation lib/Price.pm
+    test2-mutation -t t/price.t lib/Price.pm
+    git diff --merge-base main | test2-mutation --in-diff -
+
+=head1 OPTIONS
+
+=over 4
+
+=item files
+
+The modules to change. By default, all of F<lib>.
+
+=item -t, --test FILE
+
+A test to run, by default all of F<t>. Can be repeated.
+
+=item -I, --include DIRECTORY
+
+Where the modules are, by default F<lib>. Can be repeated.
+
+=item -b, --blib
+
+The same as C<-I blib/lib -I blib/arch>, for a module in XS.
+
+=item -j, --jobs NUMBER
+
+How many processes run tests at the same time, by default 1. As with C<prove -j>, the tests must not get in the way of
+each other, such as by a file or a port that several of them use. A slow test also runs several times at once. When it
+fails then, it runs again on its own.
+
+=item --in-diff FILE
+
+Changes only the lines that a unified diff adds or changes, for a big module or a pull request. C<-> reads it from the
+standard input:
+
+    git diff --merge-base main | test2-mutation --in-diff -
+
+The files have to be the ones after the change. The paths of the diff start at the current directory, after the C<a/> and
+C<b/> of git. When this is not the top of the repository, C<git diff --relative> writes them so.
+
+This does not find what the change does to the rest of the code, or that a test is gone. Run it without the option now and
+then, too.
+
+=item --timeout SECONDS
+
+How long a mutant may wait for something, by default 5. One that computes for much longer than the
+test does is stopped earlier.
+
+=item --exact
+
+Lets each mutant run to the end of the test file, and not only to the end of the last subtest that runs the
+changed code. This is slower, and also notices what one subtest leaves behind for another one. A loop
+that never ends is only found by the time it takes, and not by counting.
+
+Also, each test starts a second time for its mutants. Otherwise it runs in two processes up to its end, first without
+mutations. A file that the first one removes, or text that it reads from a pipe, is not there for the other.
+
+=item -v, --verbose
+
+Also shows the mutants that the tests have noticed.
+
+=item --version, -h, --help
+
+=back
+
+=head1 OUTPUT
+
+It prints each mutant that the tests do not kill as a diff, and a summary. The mutation score tells how many are killed.
+L<Test2::Mutation/DESCRIPTION> has an example. When a change cannot be shown as a diff, such as in C<while (each %{$h})>,
+it is told in words, with a mark at its place. Each mutant has one of these statuses:
+
+=over 4
+
+=item killed
+
+A test has failed, as it should.
+
+=item timeout
+
+The mutant takes too long, such as in a loop that never ends. This counts as killed.
+
+=item survived
+
+The tests run this code, but none fails with the mutation. Add a test, or remove code that does not matter. When the mutant does
+the same as the original code, leave it.
+
+=item not reached
+
+No test runs this code. Another program that a test starts, such as a second C<perl>, does not count.
+
+=item not tried
+
+This code only runs in a child process of a test, or while there is one. A mutant cannot be tried there.
+
+=back
+
+=head1 EXIT STATUS
+
+    0    All mutants are killed
+    1    A mutant is not killed, or no test loads one of the modules
+    2    A test cannot be used, or something else is wrong, such as an option
+
+=cut

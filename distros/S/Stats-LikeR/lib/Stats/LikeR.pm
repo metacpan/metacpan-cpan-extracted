@@ -3,7 +3,7 @@
 require 5.010001;
 use strict;
 package Stats::LikeR;
-our $VERSION = '0.3508';	# quoted: a bare version ending in 0, such as 0.320, is the number 0.32, which the dist would be named
+our $VERSION = '0.3509';	# quoted: a bare version ending in 0, such as 0.320, is the number 0.32, which the dist would be named
 require XSLoader;
 use warnings FATAL => 'all';
 use Exporter 'import';
@@ -822,6 +822,7 @@ sub _html_fold {
 sub colnames {
 	my ($df) = @_;
 	_usage_error('colnames', 'undefined data in first position') unless defined $df;
+	$df = _untied($df);
 	my $shape = _df_shape($df, 'colnames');
 	my @cols;
 	if ($shape eq 'AoA') {                       # widest row -> 0 .. m-1
@@ -1068,7 +1069,7 @@ sub rename_cols {
 		if $shape eq 'AoA';
 
 	my @present = $shape eq 'HoA' ? keys %$df
-	                              : keys %{ _present_keys($df, $shape) };
+	                              : keys %{ _present_keys(_untied($df), $shape) };
 	my %present = map { $_ => 1 } @present;
 	for my $o (keys %map) {
 		die "rename_cols: column '$o' not found\n" unless $present{$o};
@@ -1240,7 +1241,7 @@ sub _opt_names_defined {
 }
 
 sub h2aoh {
-	my $h = shift;
+	my $h = _untied(shift);
 	_usage_error('h2aoh', 'first argument is undefined') unless defined $h;
 	_usage_error('h2aoh', 'first argument must be a hashref') unless ref($h) eq 'HASH';
 	_usage_error('h2aoh', 'arguments after the hash must be name => value pairs')
@@ -1315,11 +1316,10 @@ sub df2h {
 	my @bad   = sort grep { !$known{$_} } keys %arg;
 	_usage_error('df2h', "unknown argument(s): @bad") if @bad;
 
-	# A tied frame is copied once, as _untied() does, so that deciding its
-	# shape here does not FETCH a row the XS then FETCHes again.  _untied()
-	# itself is not used because it asks ref(), which a blessed frame fails.
-	if ($type eq 'ARRAY') { $df = [ @$df ] if tied @$df }
-	else                  { $df = { %$df } if tied %$df }
+	# A tied frame is copied once, by _untied(), so that deciding its
+	# shape here does not FETCH a row the XS then FETCHes again.  The 1 copies
+	# a blessed frame too.
+	$df = _untied($df, 1);
 
 	# The shape, by _df_shape()'s rules but with reftype().  An array is an
 	# AoA when its first defined element is an array, and is otherwise read as
@@ -1408,18 +1408,7 @@ sub df2h {
 # agg / concat / rbind
 # rbind is a true glob-alias synonym for concat.
 
-# A tied frame, as a plain copy of it; anything else, as it is. Each pass over a
-# tied frame -- _df_shape, _present_keys, the XS read -- FETCHes every row or
-# column again, so a read-only function copies it once, here, and makes its
-# passes over the copy. The copy holds the same row and column references.
-# Only for functions that leave the frame unchanged: one that writes to it
-# must write to the frame it was given.
-sub _untied {
-	my $df = shift;
-	return { %$df } if ref $df eq 'HASH'  && tied %$df;
-	return [ @$df ] if ref $df eq 'ARRAY' && tied @$df;
-	return $df;
-}
+# _untied($df), a plain copy of a tied frame, is in LikeR.xs.
 
 # _df_shape($df [, $caller]) is in LikeR.xs, where its rules are written out.
 
@@ -1648,6 +1637,12 @@ sub map_cell (&) {
 	return bless { code => $code }, 'Stats::LikeR::map_cell';
 }
 
+# Perl's own read of a tied cell leaks a value before 5.18 when the FETCH dies,
+# so there assign() reads cells with _cell(), and concat() and interpolate()
+# copy columns with _push_cells() (both in LikeR.xs). A constant, so that a later
+# perl compiles the plain read and pays nothing.
+use constant OLD_PERL => $] < 5.018;
+
 sub assign {
 	my $df = shift;
 	my $current_sub = (split(/::/,(caller(0))[3]))[-1];
@@ -1656,6 +1651,7 @@ sub assign {
 		unless ref $df;
 	_usage_error($current_sub, 'expected an even list of (name => value) pairs') if @_ % 2;
 
+	my $src = _untied($df);                         # what the frame is read from
 	my $r = ref $df;
 	my $shape;                                      # 'AoH', 'HoA' or 'HoH'
 	if ($r eq 'ARRAY') {
@@ -1672,7 +1668,7 @@ sub assign {
 		# A statement-modifier count runs in 0.013s on 200000 rows, against 0.019s
 		# for the same test written as a loop with if/elsif.
 		my %kind;                                   # ref() of each value => how many
-		$kind{ ref $_ }++ for values %$df;
+		$kind{ ref $_ }++ for values %$src;
 		my $saw_arr = $kind{ARRAY} || 0;
 		my $n_hash  = $kind{HASH}  || 0;
 		die "$current_sub: hashref mixes array and hash values (ambiguous HoA/HoH)"
@@ -1683,12 +1679,17 @@ sub assign {
 		if ($n_hash and @_ and $n_hash != keys %$df) {
 			# Name the first bad row in visiting (sorted) order, as the row loops would.
 			for my $k (sort keys %$df) {
-				die "$current_sub: row '$k' is not a hashref" unless ref $df->{$k} eq 'HASH';
+				die "$current_sub: row '$k' is not a hashref" unless ref $src->{$k} eq 'HASH';
 			}
 		}
 	} else {
 		_usage_error($current_sub, 'data frame must be an arrayref (AoH) or hashref (HoA/HoH)');
 	}
+
+	# The rows of an AoH or HoH are written through their references, never the
+	# frame, so from here on they are read from the copy.
+	my $frame = $df;                                # what the caller gave, and gets back
+	$df = $src if $shape ne 'HoA';
 
 	# Row count. For a HoA it is the longest column; with no column at all yet
 	# (an empty hash) it is undef until the first arrayref value fixes it.
@@ -1699,7 +1700,7 @@ sub assign {
 		@rk = sort keys %$df;
 		$n  = @rk;
 	} else {
-		for my $v (values %$df) {
+		for my $v (values %$src) {
 			next unless ref $v eq 'ARRAY';
 			$n = @$v if not defined $n or @$v > $n;
 		}
@@ -1710,7 +1711,7 @@ sub assign {
 	# applied and the frame half-modified.
 	my %hoa_col;                                    # HoA: columns that exist by each pair
 	if ($shape eq 'HoA') {
-		$hoa_col{$_} = 1 for grep { ref $df->{$_} eq 'ARRAY' } keys %$df;
+		$hoa_col{$_} = 1 for grep { ref $src->{$_} eq 'ARRAY' } keys %$src;
 	}
 	for (my $p = 0; $p < @_; $p += 2) {
 		my ($name, $spec) = @_[$p, $p + 1];
@@ -1779,7 +1780,7 @@ sub assign {
 				my $code = $spec->{code};
 				for my $i (0 .. $n - 1) {
 					my $row = $is_hoh ? $df->{ $rk[$i] } : $df->[$i];
-					$_ = $row->{$name};
+					$_ = OLD_PERL ? _cell($row, $name) : $row->{$name};
 					next unless defined $_;   # undef cells pass through untouched (undef in -> undef out)
 					my $arg = $row;
 					if ($is_hoh) { my $key = $rk[$i]; $code->($arg, $i, $key) }
@@ -1826,7 +1827,7 @@ sub assign {
 				}
 			}
 		}
-		return $df;
+		return $frame;
 	}
 
 	# ----- HoA -----
@@ -1839,15 +1840,16 @@ sub assign {
 	# hands the block copies: aliasing a tied element would alias the proxy SV
 	# FETCH returns, not the element.
 	my $tied = tied(%$df)
-		|| grep { ref $df->{$_} eq 'ARRAY' and tied @{ $df->{$_} } } keys %$df;
+		|| grep { ref $src->{$_} eq 'ARRAY' and tied @{ $src->{$_} } } keys %$src;
 	my $snapshot = sub {
 		my (@akeys, @acols, @skeys, @svals);
-		for my $k (keys %$df) {
-			my $c = $df->{$k};
+		my $now = _untied($df);                     # with the columns of earlier pairs
+		for my $k (keys %$now) {
+			my $c = $now->{$k};
 			if (ref $c eq 'ARRAY') { push @akeys, $k; push @acols, $c }
 			else                   { push @skeys, $k; push @svals, $c }
 		}
-		return (\@akeys, \@acols, \@skeys, \@svals);
+		return (\@akeys, \@acols, \@skeys, \@svals, $now);
 	};
 	while (@_) {
 		my ($name, $spec) = (shift, shift);
@@ -1871,20 +1873,20 @@ sub assign {
 		}
 
 		# The perl loop, for a tied frame only (see $tied above).
-		my ($akeys, $acols, $skeys, $svals) = $snapshot->();
+		my ($akeys, $acols, $skeys, $svals, $now) = $snapshot->();
 		if ($sref eq 'Stats::LikeR::map_cell') {   # in-place per-cell edit; $_ = current cell
 			my $code = $spec->{code};
-			my $tgt  = $df->{$name};
+			my $tgt  = $now->{$name};
 			# The view is built only for the rows the block will see: on a
 			# 64-column frame whose target column is all undef, building it for
 			# every row was the whole cost of the call (0.161s of 0.165s).
 			# It is a fresh hash per row, so that a key the block adds is gone on
 			# the next one.
 			for my $i (0 .. $n - 1) {
-				$_ = $tgt->[$i];
+				$_ = OLD_PERL ? _cell($tgt, $i) : $tgt->[$i];
 				next unless defined $_;   # undef cells pass through untouched (undef in -> undef out)
 				my %view;
-				@view{@$akeys} = map { $_->[$i] } @$acols;
+				@view{@$akeys} = map { OLD_PERL ? _cell($_, $i) : $_->[$i] } @$acols;
 				@view{@$skeys} = @$svals;
 				my $at = $i;              # the block's own: $i says where to store
 				$code->(\%view, $at);
@@ -1896,7 +1898,7 @@ sub assign {
 		# A fresh hash every row here too: a plain coderef may keep the hash it
 		# is given (return it, push it somewhere).
 		my %v0;
-		@v0{@$akeys} = map { $_->[0] } @$acols;
+		@v0{@$akeys} = map { OLD_PERL ? _cell($_, 0) : $_->[0] } @$acols;
 		@v0{@$skeys} = @$svals;
 		$_ = \%v0;
 		my $i0 = 0;                         # not a literal: the block may edit $_[1]
@@ -1912,7 +1914,7 @@ sub assign {
 		$new[0] = $out[0];
 		for my $i (1 .. $n - 1) {
 			my %view;
-			@view{@$akeys} = map { $_->[$i] } @$acols;
+			@view{@$akeys} = map { OLD_PERL ? _cell($_, $i) : $_->[$i] } @$acols;
 			@view{@$skeys} = @$svals;
 			$_ = \%view;
 			my $at = $i;                    # the block's own: $i says where to store
@@ -2202,7 +2204,7 @@ sub col { Stats::LikeR::col::_new(@_) }
 #        made unique R-style (name, name.1, name.2, ...) and a single warning is
 #        emitted noting that row names collided.
 sub concat {
-	my @frames = grep { defined } @_;
+	my @frames = map { _untied($_) } grep { defined } @_;
 	_usage_error('concat', 'needs at least one data frame') unless @frames;
 
 	for my $f (@frames) {
@@ -2266,7 +2268,8 @@ sub concat {
 			}
 			for my $c (@cols) {
 				if (ref $f->{$c} eq 'ARRAY') {
-					push @{ $out{$c} }, @{ $f->{$c} };
+					if (OLD_PERL) { _push_cells($out{$c}, $f->{$c}) }
+					else          { push @{ $out{$c} }, @{ $f->{$c} } }
 					push @{ $out{$c} }, (undef) x ($n - @{ $f->{$c} })
 						if @{ $f->{$c} } < $n;   # ragged short column
 				} else {
@@ -2569,6 +2572,7 @@ sub ncol {
 	_usage_error('ncol', 'expected an ARRAY or HASH ref (got '
 		. (defined $data ? (ref($data) || 'non-ref scalar') : 'undef') . ')')
 		unless defined $type && ($type eq 'ARRAY' || $type eq 'HASH');
+	$data = _untied($data, 1);
 
 	if ($type eq 'ARRAY') {
 		return 0 unless @$data;                     # empty frame
@@ -2632,6 +2636,9 @@ sub nrow {
 	return scalar @$data if $type eq 'ARRAY';
 
 	# HASH: HoA (keys are columns) or HoH (keys are rows, one per key).
+	# On a perl whose own reads do not leak, a plain frame is not looked over for
+	# tied values first: the pass was 14% of the time of a 200,000-row HoH.
+	$data = _untied($data, 1) if OLD_PERL or tied %$data;
 	return 0 unless %$data;                     # empty frame, either form
 	return scalar keys %$data if _hash_frame_form('nrow', $data) eq 'HoH';
 
@@ -2788,7 +2795,7 @@ sub summary {
 	my ($data, %args);
 	if (@_ && ref $_[0]) {
 		# summary(\@arr, ...) / summary(\%h, ...)
-		$data = shift;
+		$data = _untied(shift);
 		_usage_error($current_sub, 'arguments after the data must be name => value pairs')
 			if @_ % 2;
 		%args = @_;
@@ -5310,7 +5317,7 @@ sub fillna {
 # are not extended); AoA rows are not extended past their own length.  Returns
 # a NEW frame; the original is never modified.  Not exported.
 sub _impute_prop {
-	my $df   = shift;
+	my $df   = _untied(shift);
 	my $name = shift;
 	my $dir  = shift;
 	_usage_error($name, 'undefined data in first position') unless defined $df;
@@ -5392,7 +5399,7 @@ sub bfill { _impute_prop( shift, 'bfill', -1, @_ ) }
 # blocks interpolation across it).  Interpolated cells are floats.  Fills within
 # each column's existing length only; a non-ref row is passed through untouched.
 sub interpolate {
-	my $df = shift;
+	my $df = _untied(shift);
 	_usage_error('interpolate', 'undefined data in first position') unless defined $df;
 	my $shape = _df_shape($df, 'interpolate');
 	_usage_error('interpolate', 'arguments after the data frame must be name => value pairs')
@@ -5499,12 +5506,12 @@ sub interpolate {
 	if ($shape eq 'HoA') {
 		my %out;
 		for my $c (keys %$df) {
-			$out{$c} = ref $df->{$c} eq 'ARRAY' ? [ @{ $df->{$c} } ] : [];
+			$out{$c} = ref $df->{$c} eq 'ARRAY' ? (OLD_PERL ? _push_cells([], $df->{$c}) : [ @{ $df->{$c} } ]) : [];
 		}
 		for my $c (@targets) {
 			my $arr = $out{$c};
 			my $xcolseq = $x_is_col
-				? [ @{ ref $df->{$x_col} eq 'ARRAY' ? $df->{$x_col} : [] } ]
+				? _push_cells([], ref $df->{$x_col} eq 'ARRAY' ? $df->{$x_col} : [])
 				: undef;
 			my $coords = $mkcoords->(scalar @$arr, $xcolseq);
 			_interp_column_xs($arr, $coords, $method, $order, $dir, $limit, $area);
@@ -5858,14 +5865,18 @@ sub eta_squared {
 	# SS_total below is SS_effect + SS_resid, which is the total only when there
 	# is one effect term.  Up to 0.3217 a two-factor result was answered for
 	# whichever term sorted first, with partial eta-squared reported as eta_sq.
-	my @terms = grep { $_ ne 'Residuals' && ref $aov_res->{$_} eq 'HASH'
-		&& exists $aov_res->{$_}{'Sum Sq'} } sort keys %$aov_res;
+	# aov() has every term's row in {terms}, whatever its name; oneway_test() has
+	# its one row at the top, where a factor named terms has a 'Sum Sq'
+	my $rows = $aov_res;
+	$rows = $aov_res->{terms} if ref $aov_res->{terms} eq 'HASH' && !exists $aov_res->{terms}{'Sum Sq'};
+	my @terms = grep { ($rows != $aov_res || $_ ne 'Residuals') && ref $rows->{$_} eq 'HASH'
+		&& exists $rows->{$_}{'Sum Sq'} } sort keys %$rows;
 	die "eta_squared: could not find an effect term\n" unless @terms;
 	die 'eta_squared: the aov() result has ' . @terms . " effect terms (@terms); "
 	  . "eta_squared() measures a one-way design, which has one\n" if @terms > 1;
 	my $term = $terms[0];
-	my $ss_eff = $aov_res->{$term}{'Sum Sq'};
-	my $df_eff = $aov_res->{$term}{'Df'};
+	my $ss_eff = $rows->{$term}{'Sum Sq'};
+	my $df_eff = $rows->{$term}{'Df'};
 	my $ss_tot = $ss_eff + $ss_resid;
 	return {
 		term            => $term,
@@ -5982,10 +5993,20 @@ sub vif {
 		_usage_error('vif', 'expected a formula string or an array ref of predictors');
 	}
 	# the XS croaks from this line, so its messages would name a line of this
-	# file; vif()'s own messages carry no location, and neither do these
-	my $ds = eval { _vif_design($data, $formula) };
+	# file; vif()'s own messages carry no location, and neither do these or its
+	# warnings
+	my @warned;
+	my $ds = do {
+		local $SIG{__WARN__} = sub { push @warned, $_[0] };
+		eval { _vif_design($data, $formula) };
+	};
+	my $died = $@; # a caller's handler, run by the warn, may change $@
+	for my $w (@warned) {
+		$w =~ s/ at \S+ line \d+\.\n\z/\n/;
+		warn $w;
+	}
 	if (!$ds) {
-		(my $e = $@) =~ s/ at \S+ line \d+\.\n\z/\n/;
+		(my $e = $died) =~ s/ at \S+ line \d+\.\n\z/\n/;
 		die $e;
 	}
 	die 'vif: there are aliased coefficients in the model (' . join(', ', @{ $ds->{aliased} }) . ")\n"
@@ -6841,7 +6862,7 @@ Stats::LikeR - Get basic statistical functions, like in R, but with Perl using X
 
 =head1 VERSION
 
-version 0.3508
+version 0.3509
 
 =head1 Synopsis
 
@@ -7688,8 +7709,12 @@ call (and the only one that stacks), C<anova> is the minimal "give me the
 table" call. Note that both are B<Type-I / sequential>, so the order of terms
 of the same degree matters, and both share this module's C<pf>, so p-values
 agree with C<oneway_test> and the rest of Stats::LikeR. Both read the formula
-with C<lm>'s parser and fit it the same way, so any formula one accepts the
-other fits identically.
+with C<lm>'s parser and fit it the same way, so any formula both accept they
+fit identically.
+
+C<anova> returns the table alone, so a predictor cannot be named C<Residuals>: that
+is the table's residual row. Rename the column, or write a numeric one as
+C<I(Residuals)>. C<aov> has room for one; see its C<terms>.
 
 Comparing nested models -- C<anova(m1, m2)> in R -- is done by giving C<anova>
 two or more formulas, or two or more fitted models; see above.
@@ -7897,8 +7922,8 @@ interaction), C<.>, C<- 1>/C<0 +> and C<offset()>. Factors are coded by R's marg
 rule, so an interaction need not have its main effects: C<y ~ a:b> spans every
 cell, C<y ~ a + a:b> nests b in a, and C<y ~ g + g:x> fits a slope per group.
 Terms are taken in R's order (main effects, then two-way interactions, …),
-and C<a:b> and C<b:a> are one term, named as R names it. A column of strings is
-a factor with its levels sorted; a column of numbers is a covariate.
+and C<a:b> and C<b:a> are one term, named as R names it. A column with text in any
+row is a factor with its levels sorted; a column of numbers is a covariate.
 
 It is robust against rank deficiency: a column is aliased when what the
 earlier columns leave of it has a norm below 1e-7 of its own, R's C<lm.fit>
@@ -7967,6 +7992,13 @@ The function returns a single C<HashRef> containing the evaluated statistical re
   <td><code>{'Df' =&gt; 1, 'Sum Sq' =&gt; 14.2, 'Mean Sq' =&gt; 14.2, 'F value' =&gt; 25.81, 'Pr(&gt;F)' =&gt; 0.0004}</code></td>
 </tr>
 <tr>
+  <td><code>terms</code></td>
+  <td><code>HashRef</code></td>
+  <td><code>undef</code></td>
+  <td>The rows of all the terms, by name, without <code>Residuals</code>. Each is the same hash as the one at the top of the result.</td>
+  <td><code>{'Group' =&gt; {'Df' =&gt; 1, 'Sum Sq' =&gt; 0.72, …}}</code></td>
+</tr>
+<tr>
   <td><code>Residuals</code></td>
   <td><code>HashRef</code></td>
   <td><code>undef</code></td>
@@ -8003,6 +8035,19 @@ The function returns a single C<HashRef> containing the evaluated statistical re
 </tr>
 </tbody>
 </table>
+
+Read the table from C<terms> when the column names are not known beforehand. A
+term named C<Residuals>, C<coefficients>, C<family>, C<fitted_values>, C<group_stats>,
+C<terms> or C<xlevels> has its row there only, since at the top of the result that
+name is C<aov>'s own entry:
+
+ my $res = aov($data, 'yield ~ family');
+ $res->{terms}{family}{'F value'};   # the column family
+ $res->{family};                     # 'gaussian'
+
+ for my $term (sort keys %{ $res->{terms} }) {
+     printf "%s: F = %.4g\n", $term, $res->{terms}{$term}{'F value'};
+ }
 
 The coefficients are steps away from one reference cell, which is the first
 level of each factor in C<xlevels>. Because the levels are sorted, R's
@@ -8522,16 +8567,17 @@ you have wins and losses instead of wins and a total.
 
 Every count must be a whole number (to within 1e-7, as in R) that is not
 negative. A count held as an integer, or spelled as one in a string, is read
-exactly at any size, so odd counts in [2*I<52, 2>I<53) and counts past 2>I<< 53 are
+exactly at any size, so odd counts in [2**52, 2**53) and counts past 2**53 are
 neither refused nor rounded on a double perl; only a non-integer number takes
-the floating-point route. C<NaN>, an infinity, C<undef> or a string that is not a number croaks, as R's C<binom.test>
-stops on them. So does a count, or a successes + failures sum, of perl's C<IV_MAX>
-or more: 9223372036854775807 on a 64-bit perl, 2147483647 on a perl with 32-bit
+the floating-point route. C<NaN>, an infinity, C<undef> or a string that is not a
+number croaks, as R's C<binom.test> stops on them. An object that overloads its
+numeric value, such as a C<Math::BigInt>, is read as that number. A
+count, or a successes + failures sum, of perl's C<IV_MAX> or more: 9223372036854775807 on a 64-bit perl, 2147483647 on a perl with 32-bit
 integers. The width of C's C<long> does not matter, so Windows has the same limit
 as Linux. The two-sided p-value finds the far boundary of R's tail-counting rule
 by binary search rather than by visiting every index up to C<n>, so
 C<binom_test(3, 1e18)> returns at once (R tries to allocate 37 GB there), with the
-same answer as R wherever R can run. Above 2 >>*53 a double cannot name every
+same answer as R wherever R can run. Above 2**53 a double cannot name every
 count, so on a perl whose NV is a double the boundary, and with it the two-sided
 p-value, is good to about 1e-7 relative at C<n> = 1e18; a long double or
 C<__float128> perl is better.
@@ -8552,8 +8598,8 @@ matching columns; C<remove> returns everything except them. The result is the
 same shape as the input (HoH → HoH, HoA → HoA, AoH → AoH), with cell values
 copied and the original structure left untouched. That includes the position
 of an C<each> loop you are part-way through on the data or on one of its rows,
-which carries on where it was. Tied hashes and arrays are accepted anywhere in
-the data.
+which carries on where it was. Tied hashes, arrays and scalars are accepted
+anywhere in the data and the arguments, and each tied value is fetched once.
 
 The selector — the value of C<keep> or C<remove> — can be given three ways:
 
@@ -8603,7 +8649,8 @@ function name — evaluated once per column. It is called as
 where C<$column_values> is an array ref of a copy of B<every> cell in the
 column, in row order, with undef standing in for an undef or missing cell.
 With C<keep>, columns for which the predicate is true are kept; with C<remove>,
-those columns are dropped.
+those columns are dropped. A function of this module, such as C<sd>, is not
+given the name, which it would take for data, so it can be the predicate itself.
 
 Two options change what the predicate is given, for functions that cannot take
 undef:
@@ -8617,7 +8664,8 @@ such as C<sd> gets clean input. C<< na =E<gt> 'keep' >> is the default described
 predicate is called with three arguments,
 C<< $predicate-E<gt>($column_values, $col_values, $column_name) >>, and both arrays
 hold only the rows where B<both> columns are defined (pairwise complete),
-so a two-column function such as C<cor> can take them directly.
+so a two-column function such as C<cor> can take them directly. C<cor> dies on
+a constant column, so test for one first, as below.
 
 =back
 
@@ -8627,12 +8675,14 @@ C<na> and C<against> cannot be given together.
  my $const = cfilter(\%hoa, keep => sub { sd($_[0]) == 0 });   # { z => [0,0,0] }
  # Drop the constant columns instead:
  my $varying = cfilter(\%hoa, remove => sub { sd($_[0]) == 0 }); # { x=>..., y=>... }
+ # The same by function name, since a standard deviation of 0 is false:
+ cfilter(\%hoa, keep => 'sd');                                  # { x=>..., y=>... }
  # A bare function name resolves in Stats::LikeR:: (use a package for your own):
- cfilter(\%hoa, keep => 'some_predicate');
+ cfilter(\%hoa, keep => 'main::some_predicate');
  # Drop the constant columns of data with gaps: sd() gets only defined cells
  cfilter(\%gappy, remove => sub { sd($_[0]) == 0 }, na => 'omit');
  # Keep the columns strongly correlated with y (y itself included)
- cfilter(\%hoa, keep => sub { abs(cor($_[0], $_[1])) > 0.9 }, against => 'y');
+ cfilter(\%hoa, keep => sub { sd($_[0]) > 0 && abs(cor($_[0], $_[1])) > 0.9 }, against => 'y');
 
 A bare string is always treated as a B<function name>, not a single column
 name, so to keep one column by name use an array ref: C<< keep =E<gt> ['x'] >>.
@@ -8712,7 +8762,7 @@ For 2x2 matrices, Yates' Continuity Correction is applied automatically.
 </tbody>
 </table>
 
-Every entry must be a nonnegative, finite number, and at least one of them must be positive; anything else — an C<undef>, a string, a negative count, an infinity — is a fatal error rather than a silent zero, exactly as in R. A 2D array must not be ragged, and every row of a 2D hash must carry the same column keys.
+Every entry must be a nonnegative, finite number, and at least one of them must be positive; anything else — an C<undef>, a string, a negative count, an infinity — is a fatal error rather than a silent zero, exactly as in R. An object that overloads its numeric value, such as a C<Math::BigInt>, is read as that number, among the counts and in C<p>; a hash-based object that overloads C<0+> is a count, not a row. A 2D array must not be ragged, and every row of a 2D hash must carry the same column keys.
 
 A table with only one row or only one column is not a contingency table: as in R, it collapses to its cells and the goodness-of-fit test is run on them. So C<[[10, 20, 30]]> and C<[10, 20, 30]> give the same test, with C<df = 2> — not the vacuous C<df = 0>.
 
@@ -8999,7 +9049,8 @@ the common OR), and C<k> (number of strata).
 As in R, the continuity correction of 0.5 is applied only when the observed
 count is at least 0.5 away from its expectation, and C<method> says whether it
 was ("with" or "without continuity correction"). A cell that is C<NaN> or
-infinite is a fatal error, as C<NA> is in R, and so is a stratum whose total is
+infinite is a fatal error, as C<NA> is in R (an object that overloads its numeric
+value, such as a C<Math::BigInt>, is read as that number), and so is a stratum whose total is
 below 2 ("sample size in each stratum must be > 1"). Degenerate tables give what R
 gives: when every stratum has zero variance the statistic and p-value are
 C<NaN>, and when no stratum has off-diagonal counts the common odds ratio is
@@ -11280,8 +11331,9 @@ done automatically when a cell is 0). An exposure group with no subjects
 difference and their intervals, C<nnt> and that group's risk are C<NaN>, as
 epitools' C<riskratio()> and C<oddsratio()> give; the +0.5 would otherwise report
 a ratio of exactly 1 for C<[[0,0],[5,5]]>. Every cell must be a finite,
-non-negative number in either call form; anything else is a fatal error that
-names the cell. Result keys: C<odds_ratio>, C<risk_ratio>,
+non-negative number in either call form, or an object that overloads its numeric
+value, such as a C<Math::BigInt>; anything else is a fatal error that names the
+cell. Result keys: C<odds_ratio>, C<risk_ratio>,
 C<risk_diff> (each with a matching C<*_ci>), C<risk_exposed>, C<risk_unexposed>, and
 C<nnt>. For a significance test use L<C<fisher_test>|/"fisher_test"> or
 L<C<chisq_test>|/"chisq_test">; to adjust across strata use L<C<cmh_test>|/"cmh_test">.
@@ -11739,8 +11791,9 @@ For those, use C<chisq_test>, or R's C<simulate.p.value>.
 
 Cells are read as R's C<fisher.test> reads them. A negative, C<NaN> or infinite
 cell, an C<undef> or a string croaks, as does a count past R's
-C<.Machine$integer.max> (2147483647). A count that is not a whole number is
-rounded to the nearest one (halves to even, as R's C<round()> does) with R's
+C<.Machine$integer.max> (2147483647). An object that overloads its numeric value,
+such as a C<Math::BigInt>, is read as that number. A count that is not a whole
+number is rounded to the nearest one (halves to even, as R's C<round()> does) with R's
 warning:
 
  fisher_test: 'x' has been rounded to integer: Mean relative difference: 0.1111111
@@ -13802,6 +13855,14 @@ every non-empty subset of the three (C<a>, C<b>, C<c>, C<a:b>, C<a:c>, C<b:c>,
 C<a:b:c>), ordered by degree as R's C<terms()> orders them. Writing C<a:b> directly
 gives just that one product.
 
+A term that is the response itself is dropped with a warning, as in R, so
+C<y ~ y + x> fits C<y ~ x>. The same expression counts too: C<log(y) ~ log(y) + x>
+fits C<log(y) ~ x>. An interaction that the response is in stays, and so does any
+other expression in it, such as C<I(y^2)>. Every function that takes a formula
+follows this rule, except where R does not: C<coxph> keeps a time that is also a
+predictor, and the response may be an instrument in C<ivreg>, a regressor in
+C<hurdle>'s zero part, or a random slope in C<lmer> and C<glmer>.
+
 Either side of an interaction may be a string (categorical) column, in which
 case it expands to indicator columns the same way a main effect does:
 C<len ~ dose * supp> yields C<dose>, C<suppVC> and C<dose:suppVC>.
@@ -13817,12 +13878,24 @@ because coding both in full would be rank deficient. A bare C<y ~ a:b> with
 neither main effect present codes both in full and spans the whole
 cross-classification.
 
+A column is a factor when any of its cells is text, as in R, whichever row holds
+it: C<4, 6, 'rotary', 8> has four levels. A cell that is C<undef>, blank or C<NA> is
+missing in a column of numbers and does not make it a factor. Any other mark for
+a missing value, such as C<N/A> or C<.>, is text, and turns a column of numbers into
+a factor with a level for each: read the file with
+L<C<read_table>|/"read_table">'s C<na_strings>, or make those cells C<undef>. In a
+column of text, C<NA> is a level.
+
 If your data contains missing numbers (C<NA> or C<undef>), C<lm> handles listwise deletion dynamically to ensure mathematical integrity before fitting. A row whose categorical value is missing is dropped the same way.
 
 The fit factors the design matrix itself (AS 274 Givens rotations, refined by
 one step on the residuals), as R's QR does, rather than solving the normal
 equations, so it loses digits only in proportion to the condition number of X,
-not to its square. Columns are tested left to right, and one is aliased —
+not to its square. A step of iterative refinement follows, and is kept only when
+it does not lengthen the residual. A column of any magnitude can be fitted: one
+whose squares would overflow or underflow is scaled by a power of two first, and
+its coefficient is scaled back. C<glm>, C<svyglm>, C<ivreg>, C<zerotrunc>, C<hurdle>,
+C<coxph>, C<lmer> and C<glmer> do the same. Columns are tested left to right, and one is aliased —
 reported as C<NaN>, R's C<NA> — when what the columns before it leave of it has a
 norm below 1e-7 of its own: C<lm.fit()>'s C<tol>. C<glm> uses the same fit on each
 iteration's weighted least squares, with C<glm.fit()>'s tolerance,
@@ -13848,6 +13921,21 @@ The intercept markers act in order and the last one wins, as in R: C<y ~ x - 1 +
 and C<y ~ 0 + x + 1> have an intercept, C<y ~ x + 1 - 1> has none. With a
 transformed response C<.> leaves out every variable the response mentions:
 C<log(y) ~ .> omits C<y>, and C<I(y + x) ~ .> omits both C<y> and C<x>.
+
+The response may be arithmetic, with or without C<I()>: C<y/2 ~ x>, C<y - z ~ x>
+and C<-y ~ x> are fitted as R fits them. A response that is the name of a column,
+such as C<a-b>, is that column.
+
+C<.> stands for every column that any row has, and a row that lacks one is
+dropped as a row with a missing value is. A numeric column named C<Intercept>
+cannot be a term of its own, because its coefficient would have the name of the
+model's intercept: rename it, write C<I(Intercept)>, or leave it out of C<.> with
+C<- Intercept>.
+
+Two coefficients with one name are an error, because a result is keyed by name:
+with a factor C<g> that has a level C<b>, C<y ~ g + gb> would have two named C<gb>.
+Rename the column or the level. C<anova> and C<vif> report terms and fit such a
+model.
 
 A formula that R refuses is refused here: an operator with no operand
 (C<y ~ x +>), two operands with no operator between them (C<y ~ x z>), a column
@@ -13914,7 +14002,10 @@ the data has one (a HoH labels rows with its outer keys, which needs no such
 column), and 1-based integers otherwise. Those labels are the keys of
 C<fitted_values> and C<residuals>, and the row names C<predict> returns. A row-name
 column is a label rather than a measurement, so C<y ~ .> leaves it out of the
-predictors.
+predictors. Two rows with one name are an error, as R's C<data.frame> has it
+("duplicate row.names"), in every function whose result is keyed by row name:
+make the names unique, or take that column out to have the rows numbered. A
+sample drawn with replacement from named rows needs one or the other.
 
 The overall model F test is returned as C<fstatistic> (an array ref of C<F>,
 numerator df, denominator df) and C<f_pvalue>. C<f_pvalue> is evaluated in the
@@ -14016,7 +14107,12 @@ C<fitted_values> (including the predicted random effects), C<sigma> (residual
 sd), C<theta> (C<lme4>'s relative covariance factor, C<getME(fit, "theta")>),
 C<REML> or C<deviance> (the criterion minimised), C<loglik>, C<AIC>, C<BIC>,
 C<nobs>, C<reml>, C<converged> and C<singular> (a variance component on its
-boundary, C<lme4>'s "singular fit"). C<varcor> is C<VarCorr()>: one entry per
+boundary, C<lme4>'s "singular fit": a diagonal entry of C<theta> below 1e-4).
+A random-effects column whose largest value is 16 or more, or below 1/32, is
+divided by a power of two for the fit, and so for that test. The units of such
+a column therefore change neither the fit nor C<singular>; C<lme4> stops short of
+the optimum when they are large, and calls the fit singular when C<theta> is
+small in them. C<varcor> is C<VarCorr()>: one entry per
 random-effects term, in formula order, each with C<group>, C<levels>, C<names>,
 C<sd> by name and the correlation matrix C<corr>.
 
@@ -15379,7 +15475,7 @@ fits are put on the response scale with C<exp>.
 
 A hashref keyed by row name → prediction, exactly like C<lm>/C<glm> key
 C<fitted_values>: a C<row_names> column (or HoH key) if present, otherwise 1-based
-integer labels.
+integer labels. Two rows of C<newdata> with one name are an error.
 
  my $m = lm(formula => 'y ~ x + I(x^2)', data => $train);
  my $p = predict($m, { x => [1, 2, 3] });
@@ -15409,8 +15505,20 @@ or C<I()> transforms.
 
 =over
 
-=item * A prediction comes back as B<NaN> when a required term can't be evaluated in
-the new data (a missing column, or a value that makes the term undefined).
+=item * A prediction comes back as B<NaN> when a term can't be evaluated in its row: a
+value is C<undef>, or makes the term undefined.
+
+=item * Every row of an AoH or a HoH must have a key for each column the model uses,
+including one inside a call such as C<I(x^2)> or in an offset. C<predict> dies
+naming the column and the row when a key is absent, whichever row it is; give a
+missing value as C<undef>. A term whose coefficient is NaN (aliased) needs no
+column.
+
+=item * The columns of a HoA must all have the same length, the ones the model does not
+use included, as for C<lm>. The row-name column may be shorter, and the rows
+past its end are numbered. A hash with any array in it is a HoA, and its
+entries that are not arrays are ignored; C<predict> dies if the model uses one
+as a column.
 
 =item * B<Factors are a limitation.> The fitted object stores only the dummy term
 I<names> (e.g. C<genderM>), not the underlying factor levels, so C<predict>
@@ -15419,7 +15527,9 @@ cannot re-expand a raw categorical column in new data. Either pass pre-expanded
 to retain the factor levels.
 
 =item * B<It dies> on: a model that isn't a hashref or has no C<coefficients>; an
-invalid C<type>; or C<newdata> that isn't a HoA/HoH hashref or AoH arrayref.
+invalid C<type>; C<newdata> that isn't a HoA/HoH hashref or AoH arrayref,
+whose columns have unequal lengths, or in which a row lacks one of the model's
+columns, as above.
 
 =back
 
@@ -19761,7 +19871,7 @@ This software is free.  It is licensed under the same terms as Perl itself
 
 =head1 Thanks
 
-A lot of this work used Claude AI, which was paid for by the University of Idaho's IMCI
+A lot of this work used Claude AI, which was paid for by the University of Idaho's IMCI, as well as Kimi3.1Pro also from the University of Idaho.
 
 =head1 AUTHOR
 

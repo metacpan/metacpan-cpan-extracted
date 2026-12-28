@@ -93,6 +93,28 @@ subtest gen => sub {
        'a clone starts again from the beginning';
 };
 
+subtest 'the same arguments give the same arbitrary' => sub {
+    my sub nested ($depth) { my $data = 1; $data = [$data] for 1 .. $depth; return $data }
+
+    my sub is_same ($x, $y) {
+        return Test2::Tools::FastCheck::Arbitrary::Generator::_is_equal($x, $y) ? 1 : 0;
+    }
+
+    is is_same(@$_), 1, 'same: ' . fc->stringify($_)
+            for [ 1, 1 ], [ undef, undef ], [ [ 1, [2] ], [ 1, [2] ] ],
+            [ { a => 1, b => [2] }, { b => [2], a => 1 } ],
+            [ bless({ a => 1 }, 'A'), bless({ a => 1 }, 'A') ];
+
+    is is_same(@$_), 0, 'not the same: ' . fc->stringify($_)
+            for [ 1, '1' ], [ [1], 1 ], [ 1, [1] ], [ [1], [ 1, 2 ] ], [ [ 1, 2 ], [ 1, 3 ] ],
+            [ [], {} ], [ { a => 1 }, { a => 2 } ], [ { a => undef }, { b => undef } ],
+            [ { a => 1 }, { a => 1, b => 2 } ], [ { a => 1, b => 2 }, { a => 1 } ],
+            [ {}, bless({}, 'A') ], [ bless({}, 'A'), {} ], [ bless({}, 'A'), bless({}, 'B') ];
+
+    is is_same(nested(51), nested(51)), 1, 'compared up to 50 levels';
+    is is_same(nested(52), nested(52)), 0, 'then given up';
+};
+
 sub My::Test::text_of ($char, $max) { fc->string(unit => fc->constant($char), max_length => $max) }
 
 subtest iterator => sub {
@@ -107,6 +129,8 @@ subtest iterator => sub {
     my @first = $it->next;
 
     is fc->stringify($it), "iterator($first[0],... 2 others)", 'one value';
+    push @first, $it->next;
+    is fc->stringify($it), "iterator($first[0],$first[1],... 1 other)", 'two values';
     push @first, $it->take(10);
     is scalar @first, 3, 'number of values';
     is [ $it->next ], [], 'nothing left';

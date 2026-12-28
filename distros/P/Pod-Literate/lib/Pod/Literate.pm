@@ -1,6 +1,6 @@
 package Pod::Literate;
 use parent 'Pod::Simple';
-our $VERSION='0.0.7';
+our $VERSION='0.0.9';
 use strict;
 use warnings;
 use Data::Dumper; # index dump
@@ -29,6 +29,8 @@ sub new {
 		index    =>{},    # holds all locations that define or use named sections
 		#
 		parents  =>{map {$_=>1} @{$opt{parents}//[]}}, # Anything listed here will not be imported again
+		listTargets => $opt{listtargets},
+		buildTargets=>!$opt{nobuildtargets}&&!$opt{listtargets},
 		dep      =>{},    # used during tangling to compute dependencies
 	};
 	$self->accept_targets('literate','literate:command');
@@ -120,6 +122,37 @@ sub storeIndex {
 	push @{$$self{$cache}{index}{declaration}{$section}},{ idx=>[@{$$self{$cache}{idxidx}}],loc=>[@{$$self{$cache}{idxloc}}] };
 }
 
+sub indexDeclarationList {
+	my (%index)=@_;
+	my @res;
+	foreach my $name (sort {$a cmp $b} keys(%{$index{declaration}//{}})) {
+		my (@decls,%seen);
+		foreach my $decl (@{$index{declaration}{$name}}) {
+			my $reference='(no heading)';
+			if(my $tgt=$$decl{loc}[-1]) {
+				$tgt=~s/ \([^()]*\d+\)$//;
+				my $short=sprintf('%s %s',join('.',@{$$decl{idx}}),join(' ',@{$$decl{loc}})); $short=~s/\//E<sol>/g;
+				$reference=sprintf('L<%s|/"%s">',$short,$tgt);
+			}
+			if(!$seen{$reference}) { push @decls,$reference; $seen{$reference}=1 }
+		}
+		push @res,sprintf('=item "%s":  %s',$name,join('; ',@decls));
+	}
+	if(!@res) { return "\n(No entries)\n\n" }
+	return sprintf("\n=over\n\n%s\n\n=back\n\n",join("\n\n",@res));
+}
+
+sub indexUsageList {
+	my (%index)=@_;
+	my @res;
+	foreach my $name (sort {$a cmp $b} keys(%{$index{reference}//{}})) {
+		my @callers=sort {$a cmp $b} keys(%{$index{reference}{$name}});
+		push @res,sprintf('=item "%s":  %s',$name,join('; ',@callers));
+	}
+	if(!@res) { return "\n(No entries)\n\n" }
+	return sprintf("\n=over\n\n%s\n\n=back\n\n",join("\n\n",@res));
+}
+
 sub mergeIndex {
 	my ($self,$index)=@_;
 	my $dst=$$self{$cache}{index};
@@ -188,8 +221,8 @@ sub _handle_element_end {
 			push @{$$self{$cache}{ofn}},$1;
 			$self->clearCollection();
 		}
-		elsif(($mode eq 'command')&&($collected=~/^import=(.+)$/)) {
-			my $filename=$1;
+		elsif(($mode eq 'command')&&($collected=~/^(import|include)=(.+)$/)) {
+			my ($type,$filename)=($1,$2);
 			if(!-r $filename) { print STDERR "Import unreadable for $filename\n" }
 			elsif($$self{$cache}{parents}{$filename}) {
 				my $ourname=$self->source_filename()//'stdin';
@@ -197,8 +230,10 @@ sub _handle_element_end {
 			}
 			else {
 				my $child=$self->new(
-					noindex=>!$$self{$cache}{buildidx},
-					parents=>[grep {$_} $self->source_filename(),keys(%{$$self{$cache}{parents}})]);
+					noindex       =>!$$self{$cache}{buildidx},
+					listtargets   =>$$self{$cache}{listTargets},
+					nobuildtargets=>($type eq 'include'),
+					parents       =>[grep {$_} $self->source_filename(),keys(%{$$self{$cache}{parents}})]);
 				$child->parse_from_file($filename);
 				$self->mergeIndex($$child{$cache}{index});
 				#
@@ -264,16 +299,22 @@ sub tangle {
 	foreach my $name (@todo) { $self->tangleSection($name) }
 	foreach my $ofn (@{$$self{$cache}{ofn}}) {
 	if(my $oft=$self->section($ofn)) {
-		make_path(dirname($ofn));
-		open(my $fh,'>',$ofn) or die "write $ofn:  $!";
-		print $fh $oft;
-		close($fh);
+		if($$self{$cache}{buildTargets}) {
+			make_path(dirname($ofn));
+			open(my $fh,'>',$ofn) or die "write $ofn:  $!";
+			print $fh $oft;
+			close($fh);
+		}
+		elsif($$self{$cache}{listTargets}) { print "$ofn\n" }
 	} }
 	if(!$self->importing()&&$$self{$cache}{buildidx}&&(my $ifn=$self->source_filename())) {
-	if(open(my $fh,'>',"$ifn.idx")) {
-		print $fh Data::Dumper->new([$$self{$cache}{index}],['*index'])->Indent(0)->Purity(0)->Dump();
-		close($fh);
-	} }
+		if($$self{$cache}{buildTargets}) {
+			open(my $fh,'>',"$ifn.idx") or die "write $ifn.idx:  $!";
+			print $fh Data::Dumper->new([$$self{$cache}{index}],['*index'])->Indent(0)->Purity(0)->Dump();
+			close($fh);
+		}
+		elsif($$self{$cache}{listTargets}) { print "$ifn.idx\n" }
+	}
 	return $self;
 }
 
@@ -338,7 +379,7 @@ Pod::Literate - Literate programming through POD, for general applications or sp
 
 =head1 VERSION
 
-Version 0.0.7
+Version 0.0.9
 
 =head1 SYNOPSIS
 
@@ -598,6 +639,12 @@ Files may be imported multiple times, but import cycles are not permitted.  At t
 
 Index entries from imports are rendered as the imported filename and the location in I<the imported file>.  Note that document links may misbehave if files are imported multiple times.
 
+=head3 Includes
+
+To include the named section definitions from a file, but not import its POD contents use
+
+	=for literate:command include=filename
+
 =head1 TODO
 
 The following are being considered.  No particular priority order here.
@@ -606,13 +653,35 @@ The following are being considered.  No particular priority order here.
 
 =item done Support C<=for literate:command import=filename>
 
-Import support is basic and not fully tested.  Please report issues and fall back to single document tangle/weave operations pending investigation and repair.
+Done with 0.0.7.
 
-=item done Handle multiple output filenames
+=item done Support C<=for literate:command include=filename>
 
-Multiple C<target=filename> calls can be made.
+Done with 0.0.8.
+
+=item todo Table of contents
+
+Some POD renderings generate their own tables of contents.  Others do not, notably github.
+
+=item todo Output file selection
+
+Something like C<tangle --include=regexp --exclude=regexp> to select which output files should be generated.
+
+=item todo No make directories
+
+Provide C<tangle --no-mkdir> to skip writing files that would require making a directory chain.
+
+=item todo Cross reference formatting
+
+Formatting and content control for the cross references.
+
+=item todo Tangle cleaning mode
+
+Not straightforward due to subdirectory creation, and can be handled with C<tangle --targets> and suitable tools, but a direct C<--clean> option would be the traditional "distclean" Makefile target.  Philosophy here would be "it's easier to remove everything and restore the repository copy", but this could be misinterpreted and dangerous.  Lower priority unless some better use cases and guardrails can be defined.  EG "remove all directory chains if they are empty, but not otherwise".
 
 =item todo Detect/reject invalid sequences like begin/for, begin/begin, for title/for title
+
+Unknown status.  POD itself can identify some of these.
 
 =item todo Blank code lines
 
@@ -621,10 +690,6 @@ Blank lines after subroutines have improved with updates to C<=begin>, but there
 This may be entirely the responsibility of a later style tool, but it should be possible to get actual blank lines without having to put those blank lines around the reference.  Maybe some C<#nl> or equivalent, which would still look nicer than some lengthy C<# blank line #> type of comment.
 
 Another approach would be, since this is Perl POD, to permit enabling spaces around balanced blocks that are denoted, such as C<sub>.
-
-=item done Cross reference
-
-Lexicographic index of all section name declarations.  Cross reference of callers.  Not well tested.
 
 =item todo Tests
 

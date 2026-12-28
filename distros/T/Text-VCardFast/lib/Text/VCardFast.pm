@@ -6,6 +6,7 @@ use warnings;
 use Carp qw(croak);
 use Scalar::Util qw(looks_like_number);
 use MIME::Base64 qw(encode_base64);
+use overload ();
 
 require Exporter;
 
@@ -30,7 +31,7 @@ our @EXPORT = qw(
 	hash2vcard
 );
 
-our $VERSION = '0.16';
+our $VERSION = '0.17';
 
 require XSLoader;
 XSLoader::load('Text::VCardFast', $VERSION);
@@ -66,7 +67,8 @@ sub _max_depth {
 sub vcard2hash_c {
     # the input by reference: it is only copied where something has to
     # change in it (which _vcard2hash does for CRs, in C)
-    my $vcard = \$_[0];
+    # (an object is read as its string form, which may be characters)
+    my $vcard = ref $_[0] ? \"$_[0]" : \$_[0];
     my %params = @_[1 .. $#_];
     # (the usual case, no option and the default left alone, without
     # the call)
@@ -116,7 +118,9 @@ sub _prepare {
   my ($vcard) = @_;
   # (each tr only where it has something to drop: tr copies the input)
   $vcard =~ tr/\0//d if index($vcard, "\0") >= 0;
-  unless ($vcard =~ m/\n\S/) {
+  # (/a: only ASCII whitespace counts, as in vcard2hash_c, which tests
+  # the UTF-8 octets)
+  unless ($vcard =~ m/\n\S/a) {
     # cruddy card with \r as line separator?
     $vcard =~ tr/\r/\n/;
   }
@@ -209,8 +213,11 @@ sub _pp_parse {
 sub _pp_die {
   my ($reason, $line) = @_;
   $line = substr($line, 0, 120) . '...' if length $line > 120;
-  die "$reason: $line\n";
+  die "$reason: " . _escape($line) . "\n";
 }
+
+# text for an error message, with anything but printable ASCII as \x{..}
+sub _escape { (my $s = shift) =~ s/([^\x20-\x7e])/sprintf '\x{%x}', ord $1/ge; return $s }
 
 # one escaped character, after a backslash
 sub _pp_unescape {
@@ -245,17 +252,19 @@ sub _pp_property {
   my @Params;    # [name, value], in order
   if ($Sep eq ';') {
     PARAM: while (1) {
-      $line =~ /\G([^=;:]*)([=;:]?)/gc;
+      # (the ; or : of a bare parameter is only looked at, for the loop
+      # below to read: on a character string, setting pos back over it
+      # would cost a walk along the whole line)
+      $line =~ /\G([^=;:]*+)(=|(?=[;:]))/gc
+        or _pp_die('End of line while parsing parameter key', $line);
       my ($PKey, $PSep) = ($1, $2);
-      _pp_die('End of line while parsing parameter key', $line) if $PSep eq '';
       my ($PName, $PValue, $HasEq);
       if ($PSep eq '=') {
         $PName = _lc($PKey);
         $HasEq = 1;
       }
       else {
-        # a bare parameter (vCard 2.1); the ; or : is read below
-        pos($line)--;
+        # a bare parameter (vCard 2.1)
         if ($args->{barekeys}) {
           $PName = _lc($PKey);
         }
@@ -356,6 +365,8 @@ sub hash2vcard_pp {
 }
 
 sub hash2vcardlines_pp {
+  # nested as deep as the hash is, which max_depth limits for parsed input
+  no warnings 'recursion';
   my $Objects = shift->{objects} // [];
 
   my @Lines;
@@ -416,16 +427,17 @@ sub hash2vcardlines_pp {
       my $LName = $_->{name};
       my $Group = $_->{group};
 
+      # rfc6350 3.3 - it is RECOMMENDED that property and parameter names be upper-case on output.
+      my $HasGroup = _has_group($_);
+      my $Line = _write_name('property name', $LName, $NameEnds, !$HasGroup);
+
       # a BEGIN or END line marks a component, so such a property would
       # read back as one (or, in a group, not at all).  Checked on the
       # name as written: without its control characters.
       croak "hash2vcard: property name " . _show($LName) . " can't be written: BEGIN and END mark components"
-        if _lc(_drop_ctl($LName // '')) =~ /\A(?:begin|end)\z/;
+        if $Line eq 'BEGIN' or $Line eq 'END';
 
-      # rfc6350 3.3 - it is RECOMMENDED that property and parameter names be upper-case on output.
-      my $Line = _has_group($_)
-        ? _write_name('group', $Group, $NameEnds, 1) . "." . _write_name('property name', $LName, $NameEnds)
-        : _write_name('property name', $LName, $NameEnds, 1);
+      $Line = _write_name('group', $Group, $NameEnds, 1) . "." . $Line if $HasGroup;
 
       # in a fixed order (not each: a croak part way through would leave
       # the hash's iterator there, losing parameters from the next call)
@@ -441,10 +453,10 @@ sub hash2vcardlines_pp {
             $Line .= ";" . $PName;
             next;
           }
-          my $PV = $_; # Modify copy
+          my $PV = ref $_ ? _string('parameter value', $_) : $_; # Modify copy
           # no control characters but TAB and LF (escaped below): other
           # parsers end a line at a bare CR, VT, FF...
-          $PV =~ tr/\x00-\x08\x0b-\x1f\x7f//d;
+          $PV = _clean($PV) if $PV =~ tr/\t\n\x20-\x7e//c;
           # both parsers read a backslash in a parameter value as an
           # escape, so a bare one would eat the next character (a closing
           # quote, say, moving where the value starts)
@@ -460,14 +472,14 @@ sub hash2vcardlines_pp {
       my $Value = $_->{values} || $_->{value};
 
       if ($_->{binary}) {
-        $Value = encode_base64($Value, '');
+        $Value = encode_base64(_string('binary value', $Value), '');
 
       } else {
-        my @Values = map { my $V = ref($_) ? $$_ : $_; $V // '' } ref $Value ? @$Value : $Value;
+        my @Values = map { my $V = ref($_) ? _string('value', $$_) : $_; $V // '' } ref $Value ? @$Value : $Value;
 
         # a prefix the caller cut off the value (a URI scheme, say) goes
         # back on before escaping, so it is written as part of the value
-        my $ProtoStrip = $_->{proto_strip};
+        my $ProtoStrip = _string('proto_strip', $_->{proto_strip});
         $Values[0] = $ProtoStrip . ($Values[0] // '') if defined $ProtoStrip and length $ProtoStrip;
 
         @Values = map {
@@ -491,7 +503,7 @@ sub hash2vcardlines_pp {
 
         # no control characters but TAB (LF is escaped above): other
         # parsers end a line at a bare CR, VT, FF...
-        $Value =~ tr/\x00-\x08\x0b-\x1f\x7f//d;
+        $Value = _clean($Value) if $Value =~ tr/\t\n\x20-\x7e//c;
       }
 
       $Line .= $Value;
@@ -507,6 +519,15 @@ sub hash2vcardlines_pp {
   return @Lines;
 }
 
+# $V, unless it is a reference with no string form of its own: that would be
+# written as its address in memory
+sub _string {
+  my ($What, $V) = @_;
+  croak "hash2vcard: $What can't be written: it is a reference"
+    if ref $V and !overload::Overloaded($V);
+  return $V;
+}
+
 sub _has_group { defined $_[0]{group} && length $_[0]{group} }
 
 # A name (of a property, group or parameter) must read back as itself.
@@ -516,19 +537,39 @@ sub _has_group { defined $_[0]{group} && length $_[0]{group} }
 # characters are dropped, as in values.
 sub _write_name {
   my ($What, $Name, $Ends, $First) = @_;
+  _string($What, $Name) if ref $Name;
+  # the usual name, which passes every check below
+  return _uc($Name) if $Name =~ /\A[A-Za-z0-9-]+\z/;
   croak "hash2vcard: $What " . _show($Name) . " can't be written: it holds a character that ends it"
     if $Name =~ $Ends;
+  # RFC 6350 allows neither in a name.  Other parsers pair quotes across the
+  # whole line, so one here moves where they see the parameters end.
+  croak "hash2vcard: $What " . _show($Name) . " can't be written: it holds a quote or a backslash"
+    if $Name =~ /["\\]/;
   # the first thing on a line can't start with whitespace, or the line
   # would read as folded into the one before.  Checked on the name as
   # written: dropping a control character can leave whitespace first.
-  my $N = _drop_ctl($Name);
+  my $N = _clean($Name);
   croak "hash2vcard: $What " . _show($Name) . " can't be written: it starts with whitespace"
     if $First and $N =~ /^[ \t]/;
   return _uc($N);
 }
 
-# without the control characters that are never written (all but TAB and LF)
-sub _drop_ctl { (my $s = shift) =~ tr/\x00-\x08\x0b-\x1f\x7f//d; return $s }
+# Without the control characters that are never written (all but TAB and
+# LF), and with a space for each NEL, LINE SEPARATOR and PARAGRAPH
+# SEPARATOR, where a Unicode-aware reader would end the line.  A space, not
+# nothing: in broken UTF-8, dropping one could join up another.
+sub _clean {
+  my $s = shift;
+  $s =~ tr/\x00-\x08\x0b-\x1f\x7f//d;
+  if (utf8::is_utf8($s)) {
+    $s =~ tr/\x{85}\x{2028}\x{2029}/ /;
+  }
+  else {
+    $s =~ s/\xc2\x85|\xe2\x80[\xa8\xa9]/ /g;
+  }
+  return $s;
+}
 
 # ASCII-only uppercasing, the inverse of _lc: uc would turn a name like
 # "straße" into "STRASSE", which reads back as "strasse"
@@ -537,19 +578,17 @@ sub _uc { (my $s = shift) =~ tr/a-z/A-Z/; return $s }
 # a name for an error message: at most its first 60 characters
 sub _show {
   my $Name = shift;
-  my $Text = substr($Name, 0, 60);
-  $Text =~ s/([^\x20-\x7e])/sprintf '\\x{%x}', ord $1/ge;
+  my $Text = _escape(substr($Name, 0, 60));
   $Text .= '...' if length $Name > 60;
   return "'$Text'";
 }
 
 # a value as written: escaped, with no control characters but TAB
 sub _write_value {
-  my $V = shift // '';
+  my $V = _string('card type', shift // '');
   $V =~ s/([\,\;\\])/\\$1/g;
   $V =~ s/\n/\\n/g;
-  $V =~ tr/\x00-\x08\x0b-\x1f\x7f//d;
-  return $V;
+  return _clean($V);
 }
 
 # Fold a line (RFC 6350 3.2): no line over 75 octets, the leading space
@@ -585,13 +624,13 @@ sub _foldpoint {
   my $Window = substr($$Ref, $Pos, $Max + 1);
 
   # no escape in reach, so no escape to split: as much as fits, or a
-  # space past 60, backing off at most three octets so as not to split a
-  # UTF-8 character
+  # space past 60, backing off at most 12 octets so as not to split a
+  # UTF-8 character (perl's own, past U+10FFFF, are up to 13 octets)
   if ($Window !~ /\\/) {
     return $Left if $Left <= $Max;
     return length $1 if $Window =~ /^(.{60,$Max})(?<![ \t])(?=[ \t])/s;
     my $End = $Max;
-    $End-- while $Max - $End < 3 and substr($Window, $End, 1) =~ /[\x80-\xbf]/;
+    $End-- while $Max - $End < 12 and substr($Window, $End, 1) =~ /[\x80-\xbf]/;
     return substr($Window, $End, 1) =~ /[\x80-\xbf]/ ? $Max : $End;
   }
 
@@ -612,7 +651,7 @@ sub _foldpoint {
   $Fit =~ /^((?:[^\\]|\\.)*)/s;
   my $Any = length $1;
   my $End = $Any;
-  for (1 .. 3) {
+  for (1 .. 12) {
     last if substr($$Ref, $Pos + $End, 1) !~ /[\x80-\xbf]/;
     $End--;
     # off the second half of an escape too
@@ -773,7 +812,8 @@ Wikipedia:
   On malformed input vcard2hash dies, so call it in an eval.
   vcard2hash_c dies with "error <reason> at line N char M: <context>",
   vcard2hash_pp with "<reason>: <line>"; the reasons are the same.  Both
-  quote only part of a long line.
+  quote only part of a long line, with anything but printable ASCII
+  written as \x{..}.
 
   vcard2hash is vcard2hash_c.  vcard2hash_pp takes the same options and
   reads the same grammar, giving the same result (t/Consistency.t checks
@@ -801,18 +841,23 @@ Wikipedia:
   are generated in UPPERCASE in the card, for maximum compatibility with
   other implementations.
 
-  The output reads back as what was given, whatever the values hold
-  (but a comma in a parameter value is written as it is, so reading back
+  The output reads back as what was given, whatever the values hold,
+  apart from the control characters and line separators described below
+  (and a comma in a parameter value is written as it is, so reading back
   with that parameter in multiparam splits the value there).
   hash2vcard croaks if a property name or group contains CR, LF, ':', ';'
   or '.', if a parameter name contains CR, LF, '=', ';' or ':', or if the
   name that starts a line begins with a space or tab: written out, such a
-  name would end early and inject what follows it.  It also croaks on a
+  name would end early and inject what follows it.  It croaks on a '"' or
+  '\' in any name, because other parsers disagree on where such a name
+  ends.  It also croaks on a
   property named BEGIN or END (in any case), which would read back as
   the start or end of a component.  Other control
   characters (and DEL) are dropped from names and values (and a name is
   checked as it is without them); TAB is kept,
-  and LF in a value is written as \n.  vcard2hash accepts some names that
+  and LF in a value is written as \n.  U+0085, U+2028 and U+2029, which
+  some readers take as the end of a line, are each written as a space (a
+  byte string is read as UTF-8 to find them).  vcard2hash accepts some names that
   hash2vcard refuses ("\x01END", say), so call hash2vcard in an eval too if
   the hash came from untrusted input.  A parameter value of undef is
   written as a bare parameter (;HOME), as barekeys reads it.

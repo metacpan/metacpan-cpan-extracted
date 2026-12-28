@@ -5,7 +5,7 @@ use feature 'signatures';
 use feature 'try';
 no warnings 'experimental::try';    ## no critic (ProhibitNoWarnings)
 
-our $VERSION = '2.20261225';
+our $VERSION = '2.20261227';
 
 use Carp;
 use Email::MIME;
@@ -17,13 +17,13 @@ use POSIX;
 use parent 'Mail::DMARC::Base';
 
 sub get_domain_mx( $self, $domain ) {
-    print "getting MX for $domain\n";
+    print "getting MX for $domain\n" if $self->verbose;
     my $query;
     try {
         $query = $self->get_resolver->send( $domain, 'MX' );
     }
-    catch ($error) {
-        print "\terror: $error";
+    catch ($e) {
+        carp "MX lookup for $domain failed: $e";
     }
     return [] if !$query;
 
@@ -31,11 +31,9 @@ sub get_domain_mx( $self, $domain ) {
     for my $rr ( $query->answer ) {
         next if $rr->type ne 'MX';
         push @mx, { pref => $rr->preference, addr => $rr->exchange };
-        print $rr->exchange if $self->verbose;
+        print $rr->exchange . "\n" if $self->verbose;
     }
-    if ( $self->verbose ) {
-        print "found " . scalar @mx . "MX exchanges\n";
-    }
+    print "found " . scalar @mx . " MX exchanges\n" if $self->verbose;
     return \@mx;
 }
 
@@ -126,6 +124,10 @@ sub assemble_too_big_message_object( $self, $to, $body ) {
             To      => $to,
             Date    => $self->get_timestamp_rfc2822,
             Subject => 'DMARC too big report',
+
+            # RFC 3834: autoresponders must not reply, else their reply is
+            # itself reported on, and the report draws another reply
+            'Auto-Submitted' => 'auto-generated',
         ],
         parts => [@parts],
     ) or croak "unable to assemble message\n";
@@ -168,6 +170,7 @@ sub assemble_message_object( $self, $agg_ref, $to, $shrunk ) {
             To      => $to,
             Date    => $self->get_timestamp_rfc2822,
             Subject => $self->get_subject($agg_ref),
+            'Auto-Submitted' => 'auto-generated',
         ],
         parts => [@parts],
     ) or croak "unable to assemble message\n";
@@ -217,7 +220,7 @@ Mail::DMARC::Report::Send::SMTP - utility methods for sending reports via SMTP
 
 =head1 VERSION
 
-version 2.20261225
+version 2.20261227
 
 =head2 SUBJECT FIELD
 

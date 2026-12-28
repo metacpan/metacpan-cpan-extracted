@@ -1,5 +1,7 @@
 Revision history for Perl extension Variable-Declaration
 
+v0.61.1 2026-12-28T02:37:28Z
+
 v0.61.0 2026-12-25T14:10:31Z
     - Check every typed array element at initialization, rejecting previously accepted invalid elements.
     - Check typed hash values instead of keys, rejecting previously accepted invalid values.

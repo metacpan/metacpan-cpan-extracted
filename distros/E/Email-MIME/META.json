@@ -76,7 +76,7 @@
          "web" : "https://github.com/rjbs/Email-MIME"
       }
    },
-   "version" : "1.955",
+   "version" : "1.956",
    "x_Dist_Zilla" : {
       "perl" : {
          "version" : "5.040001"
@@ -488,7 +488,7 @@
                   "branch" : null,
                   "changelog" : "Changes",
                   "signed" : 0,
-                  "tag" : "1.955",
+                  "tag" : "1.956",
                   "tag_format" : "%v",
                   "tag_message" : "v%V"
                },
@@ -622,6 +622,7 @@
       "dxdc <dan@element26.net>",
       "Eric Wong <e@80x24.org>",
       "Geraint Edwards <gedge-oss@yadn.org>",
+      "Hank Leininger <hlein@korelogic.com>",
       "ivulfson <9122139+ivulfson@users.noreply.github.com>",
       "Jesse Luehrs <doy@tozt.net>",
       "Kurt Anderson <kboth@drkurt.com>",

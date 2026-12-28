@@ -1,4 +1,4 @@
-package MIME::Lite 3.039;
+package MIME::Lite 3.040;
 # ABSTRACT: low-calorie MIME generator
 use v5.12.0;
 use warnings;
@@ -333,9 +333,15 @@ use File::Basename;
 #pod =item $MIME::Lite::PARANOID
 #pod
 #pod If true, we won't attempt to use MIME::Base64, MIME::QuotedPrint,
-#pod or MIME::Types, even if they're available.
+#pod MIME::Types, or Mail::Address, even if they're available.
 #pod Default is B<false>.  Please consider keeping it false,
 #pod and trusting these other packages to do the right thing.
+#pod
+#pod These modules are loaded, or not, when MIME::Lite is loaded, so this must be
+#pod set before then, in a C<BEGIN> block:
+#pod
+#pod     BEGIN { $MIME::Lite::PARANOID = 1 }
+#pod     use MIME::Lite;
 #pod
 #pod
 #pod =back
@@ -360,8 +366,10 @@ our $AUTO_ENCODE = 1;
 ### Check paths right before printing:
 our $AUTO_VERIFY = 1;
 
-### Set this true if you don't want to use MIME::Base64/QuotedPrint/Types:
-our $PARANOID = 0;
+### Set this true if you don't want to use MIME::Base64/QuotedPrint/Types or
+### Mail::Address.  The optional modules are loaded, or not, as this file is,
+### so a caller can only set this before loading MIME::Lite, in a BEGIN block.
+our $PARANOID //= 0;
 
 ### Don't warn me about dangerous activities:
 our $QUIET = undef;
@@ -492,7 +500,7 @@ sub is_mime_field {
 # Unless paranoid, we try to load the real code before supplying our own.
 BEGIN {
     my $ATOM      = '[^ \000-\037()<>@,;:\134"\056\133\135]+';
-    my $QSTR      = '".*?"';
+    my $QSTR      = '"(?:[^"\\\\]|\\\\.)*"';
     my $WORD      = '(?:' . $QSTR . '|' . $ATOM . ')';
     my $DOMAIN    = '(?:' . $ATOM . '(?:' . '\\.' . $ATOM . ')*' . ')';
     my $LOCALPART = '(?:' . $WORD . '(?:' . '\\.' . $WORD . ')*' . ')';
@@ -3138,7 +3146,7 @@ sub quiet {
 
 #============================================================
 
-package MIME::Lite::SMTP 3.039;
+package MIME::Lite::SMTP 3.040;
 
 #============================================================
 # This class just adds a print() method to Net::SMTP.
@@ -3181,7 +3189,7 @@ sub print {
 
 #============================================================
 
-package MIME::Lite::IO_Handle 3.039;
+package MIME::Lite::IO_Handle 3.040;
 
 #============================================================
 
@@ -3211,7 +3219,7 @@ sub print {
 
 #============================================================
 
-package MIME::Lite::IO_Scalar 3.039;
+package MIME::Lite::IO_Scalar 3.040;
 
 #============================================================
 
@@ -3231,7 +3239,7 @@ sub print {
 
 #============================================================
 
-package MIME::Lite::IO_ScalarArray 3.039;
+package MIME::Lite::IO_ScalarArray 3.040;
 
 #============================================================
 
@@ -3261,7 +3269,7 @@ MIME::Lite - low-calorie MIME generator
 
 =head1 VERSION
 
-version 3.039
+version 3.040
 
 =head1 WAIT!
 
@@ -3581,9 +3589,15 @@ Default is B<true>.
 =item $MIME::Lite::PARANOID
 
 If true, we won't attempt to use MIME::Base64, MIME::QuotedPrint,
-or MIME::Types, even if they're available.
+MIME::Types, or Mail::Address, even if they're available.
 Default is B<false>.  Please consider keeping it false,
 and trusting these other packages to do the right thing.
+
+These modules are loaded, or not, when MIME::Lite is loaded, so this must be
+set before then, in a C<BEGIN> block:
+
+    BEGIN { $MIME::Lite::PARANOID = 1 }
+    use MIME::Lite;
 
 =back
 
@@ -5025,7 +5039,7 @@ Yves Orton
 
 =head1 CONTRIBUTORS
 
-=for stopwords Damien Krotkine David Steinbrunner Florian Gabor Szabo Jan Willamowius John Bokma Karen Etheridge Max Maischein Michael Schout Stevens Peder Stray Peter Heirich Ricardo Signes Tom Hukins
+=for stopwords Damien Krotkine David Steinbrunner Florian Gabor Szabo Hank Leininger Jan Willamowius John Bokma Karen Etheridge Max Maischein Michael Schout Stevens Peder Stray Peter Heirich Ricardo Signes Tom Hukins
 
 =over 4
 
@@ -5044,6 +5058,10 @@ Florian <fschlich@zedat.fu-berlin.de>
 =item *
 
 Gabor Szabo <gabor@szabgab.com>
+
+=item *
+
+Hank Leininger <hlein@korelogic.com>
 
 =item *
 

@@ -1,7 +1,7 @@
 use v5.12.0;
 use warnings;
 
-use Test::More tests => 17;
+use Test::More tests => 20;
 
 # This time, with folding!
 
@@ -114,3 +114,20 @@ folded_value_roundtrips(
   ("x" x 70) . "\xC3\xA0" . ("y" x 20),
   "a UTF-8 character with an 0xA0 byte is not a fold point",
 );
+
+# Set a header long enough to be folded, and check that every line of the
+# rendered header fits within the folding limit.
+sub folded_lines_fit {
+  my ($value, $desc) = @_;
+
+  my $email = Email::Simple->new("From: a\@example.com\n\nbody\n");
+  $email->header_set(Subject => $value);
+
+  my ($head) = split /\x0d?\x0a\x0d?\x0a/, $email->as_string, 2;
+  my @long = grep { length > 78 } split /\x0d?\x0a/, $head;
+  is(scalar @long, 0, $desc) or diag explain \@long;
+}
+
+folded_lines_fit(join(q{  }, map {; "tests=ITEM_$_" } 1 .. 40), "a value with only double spaces");
+folded_lines_fit(join(q{   }, map {; "col$_" } 1 .. 60), "a value with only triple spaces");
+folded_value_roundtrips(join(q{  }, map {; "tests=ITEM_$_" } 1 .. 40), "a value with only double spaces round-trips");

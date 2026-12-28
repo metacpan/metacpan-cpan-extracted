@@ -1,4 +1,4 @@
-package Email::Sender::Role::CommonSending 2.603;
+package Email::Sender::Role::CommonSending 2.604;
 # ABSTRACT: the common sending tasks most Email::Sender classes will need
 
 use Moo::Role;
@@ -127,7 +127,7 @@ Email::Sender::Role::CommonSending - the common sending tasks most Email::Sender
 
 =head1 VERSION
 
-version 2.603
+version 2.604
 
 =head1 DESCRIPTION
 

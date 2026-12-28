@@ -56,7 +56,7 @@
    "provides" : {
       "Syntax::Keyword::Assert" : {
          "file" : "lib/Syntax/Keyword/Assert.pm",
-         "version" : "v0.201.0"
+         "version" : "v0.201.1"
       }
    },
    "release_status" : "stable",
@@ -71,10 +71,11 @@
          "web" : "https://github.com/kfly8/Syntax-Keyword-Assert"
       }
    },
-   "version" : "v0.201.0",
+   "version" : "v0.201.1",
    "x_authority" : "cpan:KFLY",
    "x_contributors" : [
-      "dependabot[bot] <49699333+dependabot[bot]@users.noreply.github.com>"
+      "dependabot[bot] <49699333+dependabot[bot]@users.noreply.github.com>",
+      "github-actions[bot] <41898282+github-actions[bot]@users.noreply.github.com>"
    ],
    "x_serialization_backend" : "JSON::PP version 4.16",
    "x_static_install" : 0

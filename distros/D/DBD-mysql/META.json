@@ -72,7 +72,7 @@
       "x_IRC" : "irc://irc.perl.org/#dbi",
       "x_MailingList" : "mailto:dbi-dev@perl.org"
    },
-   "version" : "5.014",
+   "version" : "5.015",
    "x_contributors" : [
       "Alceu Rodrigues de Freitas Junior <arfreitas@cpan.org>",
       "Alexandr Ciornii <alexchorny@gmail.com>",
@@ -134,5 +134,5 @@
       "zefram <zefram@fysh.org>",
       "zentooo <ankerasoy@gmail.com>"
    ],
-   "x_serialization_backend" : "JSON::PP version 4.18"
+   "x_serialization_backend" : "JSON::PP version 4.19"
 }

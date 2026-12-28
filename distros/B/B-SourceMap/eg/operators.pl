@@ -7,6 +7,6 @@ use B::SourceMap;
 
 my $operators = B::SourceMap->record('Price.pm', sub { require Price });
 
-for my $operator (grep { !$_->{unknown} } @$operators) {
-    printf "%d:%-3d %-3s %s\n", $operator->@{qw(line column text op)};
+for my $operator (@$operators) {
+    say "line $operator->{line}, column $operator->{column}: $operator->{text}";
 }

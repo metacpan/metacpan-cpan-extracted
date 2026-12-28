@@ -1,4 +1,4 @@
-package Email::Sender::Transport::Wrapper 2.603;
+package Email::Sender::Transport::Wrapper 2.604;
 # ABSTRACT: a mailer to wrap a mailer for mailing mail
 
 use Moo;
@@ -68,7 +68,7 @@ Email::Sender::Transport::Wrapper - a mailer to wrap a mailer for mailing mail
 
 =head1 VERSION
 
-version 2.603
+version 2.604
 
 =head1 DESCRIPTION
 

@@ -29,7 +29,7 @@ use vars qw(@DETECTORS);
 	
 );
 
-$VERSION = '1.04';
+$VERSION = '1.05';
 
 my @default_detectors = qw(Mailman Ezmlm Smartlist Listar Ecartis Yahoogroups CommuniGatePro GoogleGroups Listbox AutoShare RFC2919 Fml ListSTAR RFC2369 CommuniGate LetterRip Lyris Onelist Majordomo Listserv);
 
@@ -76,7 +76,10 @@ sub register_plugin {
 }
 
 1;
+
 __END__
+
+=pod
 
 =head1 NAME
 
@@ -84,13 +87,39 @@ Mail::ListDetector - Perl extension for detecting mailing list messages
 
 =head1 SYNOPSIS
 
+  use Mail::Internet;
   use Mail::ListDetector;
+
+  my $message = Mail::Internet->new(\*STDIN);
+  my $list = Mail::ListDetector->new($message);
+  if (defined $list) {
+      print $list->listname, "\n";
+  }
+
+For a complete example that also prints the list software and posting
+address, pass a raw email message to F<examples/sample.pl> on standard input.
+
+  perl examples/sample.pl < message.eml
+
+=head1 INSTALLATION
+
+Unpack the CPAN archive and run these commands in its top directory.
+
+  perl Makefile.PL
+  make
+  make test
+  make install
+
+Only builds from Git require Dist::Zilla. See
+L<CONTRIBUTING.md|https://github.com/mstevens/Mail--ListDetector/blob/main/CONTRIBUTING.md>
+for instructions.
 
 =head1 DESCRIPTION
 
 This module analyzes mail objects in any of the classes handled by
 L<Email::Abstract>. It returns a Mail::ListDetector::List object
-representing the mailing list.
+representing the mailing list, or C<undef> if no list is detected.
+The API is still experimental and may change.
 
 The RFC2369 mailing list detector is also capable of matching some
 Mailman and Ezmlm messages. It is deliberately checked last to allow
@@ -151,11 +180,13 @@ types.
 
 =head1 AUTHORS
 
+See F<AUTHORS> for the full list of copyright holders.
+
 =over 4
 
 =item *
 
-Michael Stevens - michael@etla.org.
+Michael Stevens - mstevens@mstevens.org.
 
 =item *
 
@@ -195,5 +226,15 @@ Simon Cozens - simon@simon-cozens.org
 
 perl(1). The Mail::Audit::List module, which is a convenient way of using
 Mail::Audit and Mail::ListDetector together.
+
+=head1 COPYRIGHT AND LICENSE
+
+This software is copyright (c) 2001-2010 by Michael Stevens and contributors.
+
+This is free software; you can redistribute it and/or modify it under
+the same terms as the Perl 5 programming language system itself.
+
+The full text of the license can be found in the
+F<LICENSE> file included with this distribution.
 
 =cut

@@ -5,7 +5,7 @@ use warnings;
 use Carp qw(croak cluck);
 use MIME::Base64 qw(encode_base64 decode_base64);
 
-our $VERSION = '5.26.7';
+our $VERSION = '5.26.8';
 my $CREATED  = '2026-09-06';
 
 # Cross-platform 64-bit integer packing:
@@ -38,7 +38,7 @@ sub _pack_single_id {
 }
 
 # =====================================================================
-# RECORD ENCODING / DECODING — ABR v5 (AmberDB Binary Record)
+# RECORD ENCODING / DECODING - ABR v5 (AmberDB Binary Record)
 # Native Pure Perl Binary Format with Zero CPAN Dependencies
 # Format Specification:
 #   Header:      \x00 A B R \x05  (5 bytes: NUL + Magic "ABR" + Version 5)

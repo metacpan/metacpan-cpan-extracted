@@ -122,7 +122,13 @@ subtest 'the refresh of Perl::Critic::Distribution' => sub {
     # the policies of Distribution register theirs.  A call in a worker is in
     # another process, so each call that the test sees came before the fork.
     my $registered = 'Perl::Critic::Policy::CodeLayout::ProhibitHardTabs';
-    my ( @asked, @roots );
+    my ( @asked, @roots, @indexed );
+    my $index = Test::MockModule->new('App::fperlcritic::Index')->redefine( installed => sub { 1 } )->redefine(
+        of => sub {
+            push @indexed, $_[1];
+            return;
+        }
+    );
     my $distribution = Test::MockModule->new( 'Perl::Critic::Distribution', no_auto => 1 )->redefine(
         for_file => sub {
             my ( undef, $file ) = @_;
@@ -148,6 +154,8 @@ subtest 'the refresh of Perl::Critic::Distribution' => sub {
     is( \@roots,                                                                                                   [ $file->filename ], 'the worker asks for the Distribution of the file, once' );
     is( $asked[-1],                                                                                                $registered,         'and asks it for the collector of the first policy that has one' );
     ok( ( List::Util::none { $_ eq 'Perl::Critic::Policy::Miscellanea::ProhibitUselessNoCritic' } @asked ), 'and not for one of the policies that run after the queue' );
+    is( scalar @indexed, 1, 'and builds the index of the document before the refresh, so that the children of a runner share it' );
+    ok( $indexed[0]->isa('PPI::Document'), 'the index of the PPI document' );
 
     ( @asked, @roots ) = ();
     App::fperlcritic::Worker->new( critic => $critic->(), jobs => 3 )->critique( \$fixture );
@@ -155,6 +163,35 @@ subtest 'the refresh of Perl::Critic::Distribution' => sub {
 
     App::fperlcritic::Worker->new( critic => $critic->(), jobs => 1 )->critique( $file->filename );
     is( \@roots, [], 'one job has no refresh, since nothing forks' );
+};
+
+subtest load_cache => sub {
+    my @asked;
+    my $distribution = Test::MockModule->new( 'Perl::Critic::Distribution', no_auto => 1 )->redefine(
+        for_file => sub {
+            push @asked, $_[1];
+            return bless {}, 'Fake::Loading';
+        }
+    );
+    my $loading = Test::MockModule->new( 'Fake::Loading', no_auto => 1 )->define( load_cache => sub { 1 } );
+    my $worker  = App::fperlcritic::Worker->new( critic => $critic->() );
+
+    ok( $worker->load_cache('/bogus/lib/Foo.pm'), 'load_cache reads the cache of the Distribution of the file' );
+    is( \@asked, ['/bogus/lib/Foo.pm'], 'the Distribution of that file' );
+    ok( !$worker->load_cache(undef), 'and reads nothing for no file' );
+
+    my $file = File::Temp->new( SUFFIX => '.pm' );
+    print {$file} $fixture;
+    $file->close;
+    @asked = ();
+    $worker->warm( $file->filename );
+    is( \@asked, [ $file->filename ], 'warm of a file reads its cache, in the process that called warm' );
+    @asked = ();
+    $worker->warm( \$fixture );
+    is( \@asked, [], 'and warm of source with no file reads none' );
+
+    $loading->unmock('load_cache');
+    ok( !$worker->load_cache('/bogus/lib/Foo.pm'), 'nor does a Distribution that has no load_cache' );
 };
 
 subtest 'the configuration' => sub {

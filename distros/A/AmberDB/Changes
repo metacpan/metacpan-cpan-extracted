@@ -1,5 +1,32 @@
 Revision history for AmberDB
 
+5.26.8  2026-12-25
+        - [2026-12-27] Moved `set_shared()` / `get_shared()` / `del_shared()` (renamed from `*_shmem`) from `AmberDB::Base::Ramdisk` to `AmberDB::Base::Cache`, renamed `shmem_dir` / `shmem` path to `shared_dir` / `shared`, upgraded `*_shared` to `($group, $key, $val, $ttl)` reusing AmberDB's `table_read`/`table_write`/`table_close`/`recs_get`/`recs_put` API (`${shared_dir}/${group}.shm`) via `get_path('shared', { type => 'ram' })` (with automatic disk fallback when RAM-disk is unmounted); renamed `clear_cache()` to `del_cache()` and removed legacy aliases `cache_read`, `cache_write`, `cache_delete`; updated `AmberDB`, `Transact`, `Tools::{Index,Update}`, `t/amberdb_cache.t`, `t/amberdb_use_cache.t`, and `xt/amberdb_ramdisk.t`.
+        - [API & CLI CONSOLIDATION]
+          * Removed Windows ImDisk (`R:`) RAM-disk support from `AmberDB::Base::Ramdisk`; Windows now falls back directly to local disk storage, while Linux (`/dev/shm`) and macOS (`/Volumes`) RAM-disk acceleration remains unchanged.
+          * Renamed `field_fetch()` to `fetch_field()`, `field_count()` to `count_field()`, `field_filter()` to `filter_field()`, `field_keys()` to `keys_field()`, `field_keyvals()` to `scan_field()`, `table_count()` to `count_table()`, and `table_keys()` to `keys_table()` following the `<verb>_<scope>` naming convention; kept all old names (alongside `modify_id()` and `modify_list()`) in a dedicated `# BACKWARD-COMPATIBILITY ALIASES` block at the bottom of `AmberDB.pm`.
+          * Updated CLI to expose only active methods (`fetch_field` / `fetch`, `count_table` / `count`), removing legacy aliases.
+          * Renamed `bin/amberdb_cli.pl` to `bin/amberdb.pl` as the primary CLI entrypoint, added `amberdb daemon ...` subcommand dispatch to `bin/amberdb_daemon.pl`, and kept `bin/amberdb`, `bin/amberdb.bat`, and `bin/amberdb_cli.pl` as real file wrappers forwarding to `bin/amberdb.pl`.
+
+        - [REPEAT BLOCKS: repeat_field & repeat_search]
+          * Added `repeat_field` schema mapping (`[target_blk, sub_idx]` or `[[target_blk, sub_idx], ...]`) to project unique, sorted, comma-separated values from repeating child sub-fields into parent blocks for `.fld` (`match_block`) indexing, keeping `repeat_ids` intact for primary child IDs (`$_->[0]`).
+          * Added `repeat_search` schema mapping (`[target_blk, sub_idx]` or `[[target_blk, sub_idx], ...]`) to join repeating child text sub-fields with spaces, sanitize via `get_words($joined, "write", $tableid)`, and store sorted deduplicated words for `.src` (`search_block`) indexing.
+          * Updated internal `AmberDB::Base::Index::repeat_fields()` signature to `($table_info, $tableid, @record)` so table-specific `min_char` and `stop_word` settings apply during sanitization; updated all call sites in `AmberDB.pm`.
+          * Fixed `update_list()` (alias `modify_list()`) `$has_repeat` check (previously checked nonexistent `$table_info->{repeat}`) and unified repeat checks across `insert_list`, `update_list`, `update_field`, `insert_field`, `delete_field`, and `deflate`.
+          * Updated `AmberDB::Base::Schema` Tier 3/simple stripping and `table_infset()` serialization for `repeat_field` and `repeat_search` pair/array-of-pairs structures.
+          * Expanded `t/amberdb_repeat.t` and updated Repeat Blocks documentation (POD, EN/TR guides, and Wiki pages with JOIN-free cross-search examples).
+
+        - [READ_ID & POSITIONAL READS]
+          * Delegated `first`, `last`, and `rand` reads in `read_id()` to standalone `read_firstid()`, `read_lastid()`, and `read_randid()` methods.
+          * `read_firstid()`, `read_lastid()`, and `read_randid()` now run independently using `table_readid()` instead of calling back into `read_id()`, preserving `sort`, `range`, `dec_validate`, and `inflate` support (`use_counter` stays on `read_id()`).
+          * Fixed `sort desc` ordering in `read_firstid()`.
+          * `use_counter` is no longer read from table/database schema; read counters are only incremented when explicitly passed to `read_id()` (e.g. `{ use_counter => 1 }`), and the latest count is cached via `set_cache("counter", "${tableid}-${rid}", $count)`.
+          * `read_count()` now checks the `counter` memory cache first and populates it on misses (both singular and arrayref calls).
+
+        - [REQUEST-SCOPED READ HANDLE REUSE]
+          * Kept read-only `DB_File` handles open in `$self->{_db}` for the request lifecycle instead of closing them after each read; handles are closed together by `close_all()` at request end (`table_write()` still reopens read-only handles in read/write mode with locking).
+          * Applied across read-only paths in `AmberDB` and `AmberDB::Base::Index` (including `read_list`, `read_links`, `table_readid`, `exist_id`, `auth_read`, `read_all`, `field_*`, `search_table`, `table_count`, `table_lastid`, `table_keys`, and `get_slug`), significantly reducing repeated file opens on read-heavy pages.
+
 5.26.7  2026-12-14
         - [UNIFIED SUGGEST INDEX (.ajx) & INDEXING OPTIMIZATIONS]
           * Consolidated dual autocomplete index files (`.ajw` word prefixes and `.ajn` next-word transitions) into a single unified `.ajx` index using `w:*` and `n:*` key prefixes across `AmberDB::suggest_table()`, `AmberDB::Base::Index::suggest_add()`, `AmberDB::Tools::Index::set_suggest()`, `set_index()`, and `AmberDB::Tools::Update::update_table()`, with automatic cleanup of legacy `.ajw`/`.ajn` files on rebuild/update.

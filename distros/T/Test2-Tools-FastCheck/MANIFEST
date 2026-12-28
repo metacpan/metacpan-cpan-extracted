@@ -86,11 +86,15 @@ t/parity/arbitraries.json
 t/parity/asynchronous.json
 t/parity/scenarios.json
 t/plugins.t
+t/random.t
+t/real_time_limits.t
 t/runner.t
 t/scheduler.t
 t/shrink.t
 t/string_matching.t
 t/stringify.t
 t/test2.t
+t/time_limits.t
+t/util.t
 META.yml
 MANIFEST

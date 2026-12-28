@@ -27,7 +27,7 @@ no_index:
 provides:
   Plack::Middleware::SecureHeaders:
     file: lib/Plack/Middleware/SecureHeaders.pm
-    version: v0.11.0
+    version: v0.11.1
 requires:
   HTTP::SecureHeaders: '0'
   List::Util: '1.29'
@@ -37,9 +37,10 @@ resources:
   bugtracker: https://github.com/kfly8/p5-Plack-Middleware-SecureHeaders/issues
   homepage: https://github.com/kfly8/p5-Plack-Middleware-SecureHeaders
   repository: https://github.com/kfly8/p5-Plack-Middleware-SecureHeaders.git
-version: v0.11.0
+version: v0.11.1
 x_authority: cpan:KFLY
 x_contributors:
+  - 'github-actions[bot] <41898282+github-actions[bot]@users.noreply.github.com>'
   - 'kobaken <kentafly88@gmail.com>'
 x_serialization_backend: 'CPAN::Meta::YAML version 0.020'
 x_static_install: 1

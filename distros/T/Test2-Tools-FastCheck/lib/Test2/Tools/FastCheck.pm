@@ -2,7 +2,7 @@ package Test2::Tools::FastCheck;
 
 use v5.36;
 
-our $VERSION = "v0.0.4";
+our $VERSION = "v0.0.5";
 
 use Exporter 'import';
 use Test2::API ();

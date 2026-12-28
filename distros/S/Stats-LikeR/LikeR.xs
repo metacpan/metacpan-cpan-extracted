@@ -16,6 +16,37 @@
 #include <string.h>
 #include <stdint.h> // uint64_t — harmless if perl.h already pulled it in
 
+/*A new copy of a cell, its get magic run once.
+
+The cell is held while its FETCH runs: one that empties the cell's container
+would otherwise free the cell, and perls before 5.18 then lost the value.  The
+magic runs before the copy is made, because newSVsv() on those perls leaked the
+copy when the FETCH died.*/
+static SV *sv_copy_once(pTHX_ SV *sv) { // no restrict: perl-managed
+	if (SvGMAGICAL(sv)) {
+		(void)sv_2mortal(SvREFCNT_inc_simple_NN(sv));
+		SvGETMAGIC(sv);
+	}
+	SV *c = newSV(0);
+	sv_setsv_flags(c, sv, SV_NOSTEAL);
+	return c;
+}
+/*newSVsv() and sv_mortalcopy() that leak nothing when a FETCH dies.
+
+perl's own, before 5.18, allocate the copy and then run the get magic, so a
+FETCH that dies leaves the copy behind.  Every copy this file makes of a cell
+that may be tied goes through one of these two names, so they are replaced here
+and not at each call.  Up to 0.3508 csort(), filter(), vals(), value_counts()
+and a dozen others leaked one SV a call that way.*/
+#if PERL_VERSION < 18
+static SV *newSVsv_noleak(pTHX_ SV *sv) { // no restrict: perl-managed
+	return sv ? sv_copy_once(aTHX_ sv) : NULL; // NULL in, NULL out, as perl's
+}
+#  undef newSVsv
+#  define newSVsv(sv)	newSVsv_noleak(aTHX_ sv)
+#  undef sv_mortalcopy
+#  define sv_mortalcopy(sv)	sv_2mortal(newSVsv_noleak(aTHX_ sv))
+#endif
 /*Every XSUB holds what its reference arguments refer to.
 
 An XSUB that takes SvRV() of an argument borrows the referent: perl's
@@ -27,12 +58,39 @@ cell after taking SvRV().  xs_args_hold() takes a reference on each
 referent, as a mortal, so it lives until the statement that made the call
 is over; dXSARGS, which xsubpp opens every XSUB with, is redefined to call it,
 so no XSUB can be added without it.  It costs a refcount pair and a tmps slot
-per reference argument.  Containers *inside* an argument (an AoA's rows) are
+per reference argument.
+
+An argument with get magic -- a tied scalar, or an element of a tied hash or
+array, such as the $t{df} of a frame kept in one -- is replaced first by a
+mortal copy, which is what `my ($x) = @_` does for a Perl sub: its value is
+FETCHed here, once, and everything after reads a plain scalar.  Up to 0.3508
+such an argument had no value until some code ran its magic, and a dozen XSUBs
+(csort, filter, merge, vals, ...) tested SvROK() first and refused the frame.
+The plain arguments beside it are copied too, before any FETCH runs, so that one
+which assigns to the caller's variables does not change them: the stack holds
+the variables themselves.
+
+Containers *inside* an argument (an AoA's rows) are
 held where they are read; see sv_hold().  The redefinition is perl's own
 (XSUB.h, the same text from 5.10 to 5.44) plus the call.*/
 static void xs_args_hold(pTHX_ SSize_t ax, SSize_t items) {
+	bool magic = FALSE; // an argument has get magic
 	for (SSize_t i = 0; i < items; i++) {
 		SV *a = PL_stack_base[ax + i];
+		if (a && SvGMAGICAL(a)) magic = TRUE;
+	}
+	for (SSize_t i = 0; magic && i < items; i++) {
+		SV *a = PL_stack_base[ax + i];
+		if (a && SvGMAGICAL(a)) (void)sv_2mortal(SvREFCNT_inc_simple_NN(a)); // held: an earlier argument's FETCH can free it
+		else if (a) PL_stack_base[ax + i] = sv_mortalcopy(a);
+	}
+	for (SSize_t i = 0; i < items; i++) {
+		SV *a = PL_stack_base[ax + i];
+		if (a && SvGMAGICAL(a)) {
+			SV *copy = sv_newmortal(); // mortal before the FETCH, so one that dies leaks nothing
+			sv_setsv(copy, a);
+			PL_stack_base[ax + i] = a = copy;
+		}
 		if (a && SvROK(a)) (void)sv_2mortal(SvREFCNT_inc_simple_NN(SvRV(a)));
 	}
 }
@@ -1170,6 +1228,27 @@ made without SV_GMAGIC carries the fetched value and no magic, so both read it
 as it is.*/
 PERL_STATIC_INLINE SV *sv_fetched(pTHX_ SV *sv){
 	return SvGMAGICAL(sv) ? sv_mortalcopy_flags(sv, SV_NOSTEAL) : sv;
+}
+
+/*An argument, FETCHed once when it is tied: a tied scalar holding a data frame
+is no reference until then, and up to 0.3508 lm() and glm() refused it.*/
+static SV *sv_arg(pTHX_ SV *sv) {
+	SvGETMAGIC(sv);
+	return sv_fetched(aTHX_ sv);
+}
+
+/*An option's string, as a copy that lives until the statement that made the
+call is over.
+
+SvPV() lends a pointer into the caller's scalar.  An option such as
+alternative is compared again after the data have been read, and a FETCH or an
+overloaded number among them is perl code that can change or free that scalar.
+Up to 0.3508 t_test(alternative => $alt) then gave the two-sided p-value for
+"less", from freed memory if $alt was undefined.*/
+static const char *sv_opt_str(pTHX_ SV *val) {
+	STRLEN len;
+	const char *s = SvPV(val, len);
+	return SvPVX(sv_2mortal(newSVpvn(s, len)));
 }
 
 PERL_STATIC_INLINE NV nv_arg_at(pTHX_ SV *sv, const char *fname, UV j, UV argi){
@@ -3165,7 +3244,7 @@ headroom on the sample.  A long double or __float128 build is far better, but
 the limit is the same on every build so that an answer does not depend on the
 perl.  The 2x2 test does not use the network and has no such limit.*/
 #define FT_RXC_TOTAL_MAX 10000000.0
-/*lgamma(k + 1) is tabulated up to this k and called beyond it, so that a
+/*log(k!) is tabulated up to this k, and lgamma(k + 1) called beyond it, so that a
 table with a large total costs no more memory than one with a small one.*/
 #define FT_NET_LF_MAX ((int64_t)1048576)
 
@@ -3189,7 +3268,7 @@ typedef struct {
 typedef struct {
 	size_t r, c; //node length (shorter side), stage count (longer side)
 	const int64_t *R, *C; // both sorted ascending
-	const NV *lf; //lf[k] = lgamma(k + 1) for k <= lfmax
+	const NV *lf; //lf[k] = log(k!) for k <= lfmax
 	int64_t lfmax;
 	const NV *sumlc; //sumlc[s] = sum over columns l >= s of lgamma(C_l + 1)
 	NV T; //threshold on the path sum: log P(obs) + FT_NET_TOL, less the constant
@@ -3570,7 +3649,17 @@ static NV fisher_rxc_pvalue(pTHX_ const int64_t *restrict cells, size_t nrow, si
 	NV *restrict lf = NULL;
 	Newx(lf, N.lfmax + 1, NV);
 	lf[0] = 0.0;
-	for (int64_t k = 1; k <= N.lfmax; k++) lf[k] = nv_lgamma((NV)k + 1.0);
+	/*log(k!) as the compensated running sum of log(1) .. log(k), not lgamma(k + 1):
+	log() is good to about an ulp of a small term in every libm, so each entry is
+	right to about its last bit everywhere, and lgamma() is only as good as the
+	platform's.  illumos's is 0.7 ulp off at k = 324, where glibc's is 0.3, which
+	put 0.3508's p-value for the 3x3 table 28,50,15/50,44,60/27,23,24 1.1e-12
+	off there.*/
+	NV lf_sum = 0.0, lf_comp = 0.0;
+	for (int64_t k = 1; k <= N.lfmax; k++) {
+		nv_two_sum(&lf_sum, &lf_comp, nv_log((NV)k));
+		lf[k] = lf_sum + lf_comp;
+	}
 	N.lf = lf;
 	NV *restrict sumlc = NULL;
 	Newx(sumlc, N.c + 1, NV);
@@ -3706,9 +3795,40 @@ typedef struct {
 	size_t nchanged;
 } ft_round_t;
 
+/*The number an object stands for: what its numeric conversion returns, or the
+string one where that is all it overloads, as perl converts it.  Anything else
+comes back as it is, and so does a reference that converts to nothing.  The
+caller has run the get magic and tests the result with looks_like_number(), so
+an object that reads as "abc" is refused as the string is.
+
+For the count tables: fisher_test(), chisq_test(), epi_2x2(), cmh_test() and
+binom_test() refused every object up to 0.3508.  The converted value is
+returned, not an NV, so that an integer past 2**53 stays exact.  The method is
+perl code and may free the container of sv, which is not read again here.*/
+static SV *sv_num_value(pTHX_ SV *sv) { // no restrict: perl-managed
+	while (SvROK(sv) && SvAMAGIC(sv)) {
+		SV *n = amagic_call(sv, &PL_sv_undef, numer_amg, AMGf_noright | AMGf_unary);
+		if (!n || (SvROK(n) && SvRV(n) == SvRV(sv))) break; //no conversion, or one that returns the object
+		sv = n;
+	}
+	return sv;
+}
+/*Whether sv is an object whose class overloads 0+ itself, so that a hash-based
+one (a Math::BigInt) is a number and not a row of a table.  A row object that
+only overloads "" is still a row.  overload.pm stores the method as "(0+".*/
+static bool sv_is_num_object(pTHX_ SV *sv) { // no restrict: perl-managed
+	return SvROK(sv) && SvAMAGIC(sv)
+	    && gv_fetchmeth(SvSTASH(SvRV(sv)), "(0+", 3, -1) != NULL; // -1 = do not cache a glob in the class
+}
+//The container of a table or of one of its rows, held until the call returns: a cell's conversion or FETCH may drop the last reference
+static SV *sv_held(pTHX_ SV *sv) { // no restrict: perl-managed
+	return sv_2mortal(SvREFCNT_inc_simple_NN(sv));
+}
+
 static int64_t ft_cell(pTHX_ SV *sv, const char *what, ft_round_t *restrict rd) { // sv: no restrict, perl-managed
 	if (sv) SvGETMAGIC(sv); //once: a tied cell is a placeholder until fetched, and SvNV() would FETCH again
 	if (!sv || !SvOK(sv)) croak("fisher_test: %s is undef", what);
+	sv = sv_num_value(aTHX_ sv);
 	if (!sv_lln_nomg(aTHX_ sv)) croak("fisher_test: %s is not a number", what);
 	NV v = SvNV_nomg(sv);
 	if (nv_isnan(v) || v < 0.0)
@@ -3796,7 +3916,7 @@ static NV ct_cell(pTHX_ SV *sv, const char *pat, ...) {
 	short int why = -1; //-1 = fine, else as ct_croak_cell()
 	NV v = 0.0;
 	if (!sv || !SvOK(sv)) why = 0;
-	else if (!looks_like_number(sv)) why = 1;
+	else if (!sv_lln_nomg(aTHX_ (sv = sv_num_value(aTHX_ sv)))) why = 1;
 	else {
 		v = SvNV_nomg(sv);
 		if (!nv_isfinite(v) || v < 0.0) why = 2;
@@ -3814,7 +3934,7 @@ static NV ct_prob(pTHX_ SV *sv, const char *pat, ...) {
 	if (sv) SvGETMAGIC(sv); //as ct_cell()
 	short int why = -1; //-1 = fine, 0 = undef, 1 = not a number
 	if (!sv || !SvOK(sv)) why = 0;
-	else if (!looks_like_number(sv)) why = 1;
+	else if (!sv_lln_nomg(aTHX_ (sv = sv_num_value(aTHX_ sv)))) why = 1;
 	if (why >= 0) {
 		va_list ap;
 		va_start(ap, pat);
@@ -3866,6 +3986,37 @@ static int sweep_matrix_ols(NV *restrict A, size_t n, bool *restrict aliased) {
 	}
 	Safefree(orig_diag);
 	return rank;
+}
+
+/*b'V^-1 b, a Wald or score statistic, over the q entries of b and of the
+symmetric V (ld columns a row) that idx names, or the first q when it is NULL;
+an entry V does not identify is left out.
+
+Each entry is first divided by a power of two near its standard error.  That is
+exact and cancels, and keeps sweep_matrix_ols() from taking a variance below
+its absolute 1e-24 for a column of zeros: through 0.3508 ivreg()'s Wald test was
+0 for a response near 1e-12.*/
+static NV wald_quad(const NV *restrict V, size_t ld, const size_t *restrict idx, size_t q, const NV *restrict b) {
+	NV *restrict A, *restrict c, stat = 0.0;
+	int *restrict e; // int: what nv_frexp() and nv_ldexp() take
+	bool *restrict al;
+	Newx(A, q ? q * q : 1, NV); Newx(c, q ? q : 1, NV);
+	Newxz(e, q ? q : 1, int);   Newx(al, q ? q : 1, bool);
+	for (size_t j = 0; j < q; j++) {
+		const size_t k = idx ? idx[j] : j;
+		const NV v = V[k * ld + k];
+		if (v > 0.0 && nv_isfinite(v)) (void)nv_frexp(nv_sqrt(v), &e[j]);
+		c[j] = nv_ldexp(b[k], -e[j]);
+	}
+	for (size_t j = 0; j < q; j++)
+		for (size_t l = 0; l < q; l++)
+			A[j * q + l] = nv_ldexp(V[(idx ? idx[j] : j) * ld + (idx ? idx[l] : l)], -e[j] - e[l]);
+	sweep_matrix_ols(A, q, al);
+	for (size_t j = 0; j < q; j++)
+		for (size_t l = 0; l < q; l++)
+			if (!al[j] && !al[l]) stat += c[j] * A[j * q + l] * c[l];
+	Safefree(A); Safefree(c); Safefree(e); Safefree(al);
+	return stat;
 }
 
 /*hv_fetch() for a column or coefficient name taken from a formula.
@@ -3963,7 +4114,7 @@ deleted and freed it. The check compares pointers along the entry's bucket
 chain, using the hash read while the entry was known to be live, so it never
 reads a freed one; if the entry has gone, the iterator is left reset, which is
 what every walk did before. A tied hash's iterator is FIRSTKEY/NEXTKEY,
-which any walk restarts, so it is left alone.
+which any walk restarts, so it is not kept, only freed: see iter_tied_free().
 
 Every hash, tied or not, is held for the scope, so a FETCH, or a predicate,
 that frees it from its container cannot free it under the walk.  Up to 0.3504
@@ -4011,10 +4162,29 @@ static void S_iter_restore(pTHX_ void *p) {
 	}
 	SvREFCNT_dec((SV*)hv);
 }
+/*Free the entry a tied hash's iterator holds, if it holds one.
+
+perl before 5.18 does not flag that entry, so the next hv_iterinit() dropped it
+and its key: a leak for every walk cut short, by a FETCH that died above all.
+The entry is known by its key, which is an SV; one that is in the buckets, of a
+hash since untied, has none and is left alone. Later perls set the flag
+themselves, and this only resets the iterator early.*/
+static void iter_tied_free(pTHX_ HV *hv) {
+	HE *he = HvEITER_get(hv);
+	if (!he || HeKLEN(he) != HEf_SVKEY) return;
+	HvLAZYDEL_on(hv);
+	hv_iterinit(hv);
+}
+static void S_iter_tied_end(pTHX_ void *p) {
+	HV *hv = (HV*)p;
+	iter_tied_free(aTHX_ hv);
+	SvREFCNT_dec((SV*)hv);
+}
 static void iter_keep(pTHX_ HV *hv) {
 	SvREFCNT_inc_simple_void_NN((SV*)hv);
 	if (SvRMAGICAL(hv) && mg_find((SV*)hv, PERL_MAGIC_tied)) {
-		SAVEFREESV((SV*)hv); // held, with no iterator to keep
+		iter_tied_free(aTHX_ hv); // the caller's own each(), which the walk restarts
+		SAVEDESTRUCTOR_X(S_iter_tied_end, hv); // held until then
 		return;
 	}
 	HE *eiter = HvEITER_get(hv);
@@ -4057,8 +4227,11 @@ empty or malformed (lm, chisq_test, hoa2aoh, ...).
 he_val() is the value of an iterated entry with its magic run, and hv_nkeys()
 a count that walks a tied hash. A tied iterator is also why key pointers from
 HePV() must be copied before the next hv_iternext(): it replaces its key SV at
-every step. And a tied walk must run to the end -- see cfilter for the leak
-perl before 5.18 has when hv_iterinit() cuts one short.*/
+every step. And a tied walk must run to the end or be made under iter_keep():
+perl before 5.18 does not mark the entry a tied iterator holds for freeing, so
+an hv_iterinit() that cuts a walk short leaks it and its key (t/cfilter.t's tied
+leak test failed on 5.10.1, 5.12.5 and 5.16.3). Finishing the walk only calls
+NEXTKEY; iter_keep() frees the entry on the way out, a dying FETCH included.*/
 #define HV_IS_TIED(hv)	(SvRMAGICAL(hv) && mg_find((const SV *)(hv), PERL_MAGIC_tied))
 /*Hold sv until the enclosing scope is left, and return it.
 
@@ -4075,6 +4248,23 @@ static SV *sv_hold(pTHX_ SV *sv) {
 	return sv;
 }
 
+/*The sub a function name names, or NULL.  A bare name is looked up in
+Stats::LikeR.  The lookup takes the SV and not its bytes, so a name past ASCII
+keeps its UTF-8 flag: up to 0.3508 cfilter() and col2col() did not find
+'main::gr\x{f6}\x{df}e' from perl 5.16 on, where symbol names are characters.*/
+static CV *cv_by_name(pTHX_ SV *name) { // no restrict: perl-managed
+	STRLEN nl;
+	const char *s = SvPV(name, nl);
+	SV *fq = name;
+	bool qualified = FALSE;
+	for (STRLEN i = 0; i + 1 < nl && !qualified; i++) qualified = s[i] == ':' && s[i + 1] == ':';
+	if (!qualified) fq = sv_2mortal(newSVpvf("Stats::LikeR::%" SVf, SVfARG(name)));
+	GV *gv = gv_fetchsv(fq, 0, SVt_PVCV);
+	if (!gv) return NULL;
+	if (SvROK((SV *)gv)) // from 5.22 a stash can hold a reference to the sub in place of a glob
+		return SvTYPE(SvRV((SV *)gv)) == SVt_PVCV ? (CV *)SvRV((SV *)gv) : NULL;
+	return isGV((SV *)gv) ? GvCVu(gv) : NULL;
+}
 /*A holder for the rows of a frame that are read after perl code has run, and
 the same row taken into it.  A tied cell's FETCH, or a later row's, can empty
 the frame, and up to 0.3503 lm(), glm() and predict() then read the rows they
@@ -4160,10 +4350,12 @@ static int64_t *ft_cells(size_t nrow, size_t ncol) {
 		croak("fisher_test: a %" UVuf "x%" UVuf " table is too large", (UV)nrow, (UV)ncol);
 	return (int64_t *)ft_mem(nrow * ncol, sizeof(int64_t));
 }
+static void cf_copy_row(pTHX_ HV *row, HV *nr, HV *keepset); // defined with cfilter()'s helpers, further down
+
 /*A plain, mortal copy of a tied hash or array c: each value copied by
-newSVsv(), which runs its FETCH once. A blessed container's copy keeps the
-class.*/
-static SV *untie_copy(pTHX_ SV *c) { // no restrict: perl-managed
+sv_copy_once(), which runs its FETCH once.  A hash is walked to its end before
+any FETCH runs, since one that dies would cut the walk short (see HV_IS_TIED).*/
+static SV *untie_plain(pTHX_ SV *c) { // no restrict: perl-managed
 	SV *dst;
 	if (SvTYPE(c) == SVt_PVAV) {
 		AV *src = (AV *)c;
@@ -4172,17 +4364,24 @@ static SV *untie_copy(pTHX_ SV *c) { // no restrict: perl-managed
 		if (n > 0) av_extend(d, n - 1);
 		for (SSize_t i = 0; i < n; i++) {
 			SV **p = av_fetch(src, i, 0);
-			av_push(d, p ? newSVsv(*p) : newSV(0));
+			av_push(d, p ? sv_copy_once(aTHX_ *p) : newSV(0));
 		}
 		dst = (SV *)d;
 	} else {
 		HV *src = (HV *)c;
 		HV *d = (HV *)sv_2mortal((SV *)newHV());
-		hv_iterinit(src); //a tied walk restarts FIRSTKEY anyway: nothing to keep (see hv_nkeys)
-		for (HE *e; (e = hv_iternext(src)) != NULL; )
-			(void)hv_store_ent(d, hv_iterkeysv(e), newSVsv(hv_iterval(src, e)), 0);
+		ENTER;
+		SAVETMPS;
+		cf_copy_row(aTHX_ src, d, NULL);
+		FREETMPS;
+		LEAVE;
 		dst = (SV *)d;
 	}
+	return dst;
+}
+//untie_plain(), with a blessed container's copy put in the same class.
+static SV *untie_copy(pTHX_ SV *c) { // no restrict: perl-managed
+	SV *dst = untie_plain(aTHX_ c);
 	if (SvOBJECT(c)) { //sv_bless() wants a reference
 		SV *rv = sv_2mortal(newRV_inc(dst));
 		(void)sv_bless(rv, SvSTASH(c));
@@ -4327,19 +4526,31 @@ is perl's own, it takes the comparator without a context argument problem, and
 sv_cmp() is the same string comparison the rest of this file orders names by.*/
 static AV* get_all_columns(pTHX_ HV *data_hoa, HV **row_hashes, size_t n) {
 	AV *cols = newAV();
-	HV *src = data_hoa ? data_hoa
-	        : (row_hashes && n > 0 && row_hashes[0]) ? row_hashes[0] : NULL;
-	if (src) {
+	/*Rows that are hashes may each lack a column, so the columns are the keys of
+	every row.  Up to 0.3508 they were the first row's: a column missing there
+	was left out of the model, and which row is first in a hash of hashes is
+	perl's hash order, so the same call fitted different models from one run to
+	the next.*/
+	HV *seen = data_hoa ? NULL : (HV *)sv_2mortal((SV *)newHV());
+	const size_t nsrc = data_hoa ? 1 : row_hashes ? n : 0;
+	for (size_t i = 0; i < nsrc; i++) {
+		HV *src = data_hoa ? data_hoa : row_hashes[i];
 		HE *entry;
-		SSize_t k;
+		if (!src) continue;
 		ITER_KEEP_BEGIN(src);
 		hv_iterinit(src);
-		while ((entry = hv_iternext(src)))
-			av_push(cols, newSVsv(hv_iterkeysv(entry)));
+		while ((entry = hv_iternext(src))) {
+			SV *key = hv_iterkeysv(entry);
+			if (seen) {
+				if (hv_exists_ent(seen, key, 0)) continue;
+				(void)hv_store_ent(seen, key, newSV(0), 0);
+			}
+			av_push(cols, newSVsv(key));
+		}
 		ITER_KEEP_END;
-		k = av_len(cols) + 1;
-		if (k > 1) sortsv(AvARRAY(cols), (size_t)k, Perl_sv_cmp);
 	}
+	const SSize_t k = av_len(cols) + 1;
+	if (k > 1) sortsv(AvARRAY(cols), (size_t)k, Perl_sv_cmp);
 	return cols;
 }
 
@@ -4587,16 +4798,36 @@ static bool lm_term_readable(pTHX_ const char *restrict term) {
 	return TRUE;
 }
 
-// Helper to infer column type from its first valid element
+/*Is a cell that is no number a missing one, "NA" or blank, rather than text?
+lm() has always dropped such a row of a numeric column, and R's read.table()
+reads both as NA there.*/
+static bool cell_is_na_text(pTHX_ SV *v) {
+	STRLEN len;
+	const char *s = SvPV_nomg(v, len);
+	if (len == 2 && s[0] == 'N' && s[1] == 'A') return TRUE;
+	for (STRLEN k = 0; k < len; k++)
+		if (!isSPACE_A(s[k])) return FALSE;
+	return TRUE;
+}
+
+/*TRUE when var is a factor: some row holds text in it.  As in R, where one
+string makes the whole column character, every row is asked, the ones the fit
+will drop included.  Up to 0.3508 the first cell with a value decided, so the
+same rows in another order fitted another model, and a hash of hashes has no
+order of its own.
+
+A cell_is_na_text() cell does not make a column of numbers a factor.  A column
+with nothing else is one: its values are text, and there is no number to fit.*/
 static bool is_column_categorical(pTHX_ HV *data_hoa, HV **row_hashes, size_t n, const char *var) {
+	bool number = FALSE, na_text = FALSE;
 	for (size_t i = 0; i < n; i++) {
 		SV *v = formula_cell(aTHX_ data_hoa, row_hashes, i, var);
-		if (v && SvOK(v)) {
-			if (sv_lln_nomg(aTHX_ v)) return 0; // First valid is number -> Numeric Column
-			return 1; // First valid is string -> Categorical Column
-		}
+		if (!v || !SvOK(v)) continue;
+		if (sv_lln_nomg(aTHX_ v)) number = TRUE;
+		else if (cell_is_na_text(aTHX_ v)) na_text = TRUE;
+		else return TRUE;
 	}
-	return 0;
+	return na_text && !number;
 }
 
 //Internal extractor resolving single data string values using dynamic allocation.
@@ -4772,6 +5003,86 @@ static size_t lm_max_cols(void) {
 	return (size_t)lo;
 }
 
+/*n * p, the cells of a design of n rows and p columns (0 counts as 1), or a
+croak when that many NVs would not fit the address space.  Newx() checks the
+bytes but not the product it is handed: on a 32-bit perl 1e6 rows of 4295
+columns wrapped to 32704 cells, and through 0.3508 the fill ran off their end.*/
+static size_t lm_cells(pTHX_ const char *restrict fname, size_t n, size_t p) {
+	if (n == 0) n = 1;
+	if (p == 0) p = 1;
+	if (n > (size_t)-1 / sizeof(NV) / p)
+		croak("%s: a design of %" UVuf " rows and %" UVuf " columns is too large for this perl", fname, (UV)n, (UV)p);
+	return n * p;
+}
+
+/*Exponents that bring a design's columns within reach of a sum of squares.
+
+The fit squares every entry, so a column near 1e155 overflows a double and one
+near 1e-155 vanishes; through 0.3508 their coefficients were NaN or infinite,
+where R's QR, whose norms are scaled, fits them.  Dividing column j by 2**e[j]
+is exact, leaves the fitted values and every sum of squares alone, and divides
+the coefficient's standard error as it does the coefficient, so a fit undoes it
+with nv_ldexp(beta[j], -e[j]).
+
+xmax[j] is the largest |x| in column j.  Returns NULL, which is nearly always,
+when every column is 0 or within 2**+-lim; otherwise p exponents on the save
+stack, 0 for a column that needs none.  lim is one of the three bounds here.*/
+#define LM_EXP_MAX 400 // 2**400 = 2.6e120; squared, times 1e60 of rows and weights, it still fits a double (2**1024)
+/*For a fit that sweeps X'X, or the variance of its coefficients, with
+sweep_matrix_ols(), which takes a pivot below 1e-24 for a zero column.  A
+column of 2**-60 was dropped that way through 0.3508, and a Wald test lost its
+coefficients at 2**40.  At 2**-21, the least a column left alone can reach, the
+smallest pivot the sweep's relative test (1e-10) keeps is 2.3e-23.*/
+#define LM_EXP_SWEEP 20
+/*For a random-effects column.  The search for theta starts at 1 and takes
+steps of 1e-3 for a theta below 1e-3, and theta is in units of 1/column.
+Measured 2026-12-27: glmer()'s random-slope standard errors were off by 2e-5
+for a column reaching 80 and 2e-3 at 320, and lmer()'s degrees of freedom by a
+factor of 3 at 5000, against 1e-10 and 1e-7 for a column reaching 5.*/
+#define LM_EXP_RANEF 4
+static int *lm_col_exps(pTHX_ const NV *restrict xmax, size_t p, int lim) { // int: compared with nv_frexp()'s
+	int *e = NULL; // int: what nv_frexp() and nv_ldexp() take
+	for (size_t j = 0; j < p; j++) {
+		int k = 0;
+		if (xmax[j] == 0.0) continue;
+		(void)nv_frexp(xmax[j], &k);
+		if (k >= -lim && k <= lim) continue;
+		if (!e) { Newxz(e, p, int); SAVEFREEPV(e); }
+		e[j] = k;
+	}
+	return e;
+}
+
+// Column j of the n x p row-major X over 2**e[j], in place; e NULL leaves X alone.
+static void lm_apply_exps(NV *restrict X, size_t n, size_t p, const int *restrict e) {
+	if (!e) return;
+	for (size_t i = 0; i < n; i++)
+		for (size_t j = 0; j < p; j++) if (e[j]) X[i * p + j] = nv_ldexp(X[i * p + j], -e[j]);
+}
+
+// lm_col_exps() for the n x p row-major X, which is divided by them in place.
+static int *lm_scale_design(pTHX_ NV *restrict X, size_t n, size_t p, int lim) {
+	NV *restrict xmax;
+	Newxz(xmax, p ? p : 1, NV); SAVEFREEPV(xmax);
+	for (size_t i = 0; i < n; i++)
+		for (size_t j = 0; j < p; j++) {
+			const NV a = nv_fabs(X[i * p + j]);
+			if (a > xmax[j]) xmax[j] = a;
+		}
+	int *e = lm_col_exps(aTHX_ xmax, p, lim); // no restrict: the save stack holds it too
+	lm_apply_exps(X, n, p, e);
+	return e;
+}
+
+// A coefficient, or its standard error, of scaled column j in the caller's units.
+static NV lm_unscale(NV v, const int *restrict e, size_t j) {
+	return e ? nv_ldexp(v, -e[j]) : v;
+}
+// A covariance of the coefficients of scaled columns j and l in the caller's units.
+static NV lm_unscale2(NV v, const int *restrict e, size_t j, size_t l) {
+	return e ? nv_ldexp(v, -e[j] - e[l]) : v;
+}
+
 /*Split a term on top-level ':' only, so that a ':' inside I(...) is left
 alone. Returns the component count and fills starts[]/lens[].*/
 static unsigned lm_split_term(const char *restrict term,
@@ -4838,13 +5149,26 @@ a term list that has had `- x*z` taken out of it can no longer show.  Only a
 variable some term uses is named, so naming one adds no factor.*/
 #define LM_VAR_DECL '\x01'
 
+/*An entry of that list that names the response behind this byte, there when a
+term is the response and nothing else.  lm_design_build() gives that term no
+column, as R's model.matrix() does, but codes the factors of the other terms
+as if it were in the model: in `y ~ y*g` the g of y:g is coded by contrasts.*/
+#define LM_RESPONSE '\x02'
+
+/*Is entry i of that list the model's own intercept?  lm_formula_terms() puts it
+first or leaves it out.  A term that is a column named Intercept comes after
+the LM_VAR_DECL entry naming that column, so it is never first; up to 0.3508
+every "Intercept" was taken for the intercept, and the column was silently left
+out of the model.*/
+#define LM_IS_ICEPT(uniq, i) ((i) == 0 && strEQ((uniq)[i], "Intercept"))
+
 /*Build the design description for a set of unique model terms. Returns NULL
 only on an allocation path that cannot happen; croaks nowhere, so callers can
 free their own state. xlevels_hv, when non-NULL, receives every factor's
 sorted level list.
 
 as_factor, when non-NULL, names a variable that is a factor whatever its values
-look like. is_column_categorical() decides by whether the first value looks like
+look like. is_column_categorical() decides by whether every value looks like
 a number, which is right for a data column and wrong for aov()'s stacked Group,
 whose values are the caller's hash keys: groups named 1, 2, 3 were fitted as
 one slope with 1 df where R's stack() makes a 3-level factor.
@@ -4858,8 +5182,12 @@ row some variable leaves out is no level, and its column would be all zeros
 
 A design that cannot be fitted croaks, with fname in front of the message, after
 freeing what this function holds: a single-level factor that would be coded by
-contrasts, which R refuses, and a column count whose X'X and packed triangle
-would not fit in LM_COL_BYTES (see lm_max_cols()).*/
+contrasts, which R refuses; a column count whose X'X and packed triangle
+would not fit in LM_COL_BYTES (see lm_max_cols()); and a numeric column named
+Intercept as a term of its own.  R can fit the last because it calls its
+intercept "(Intercept)"; here both coefficients would have one name, and
+predict() reads that name as the intercept.  Other names that coincide are
+lm_coef_names_unique()'s to refuse, since not every caller uses them as keys.*/
 static LmDesign *lm_design_build(pTHX_ const char *restrict fname, HV *data_hoa, HV **row_hashes, size_t n,
  char **uniq_terms, unsigned num_uniq, bool has_intercept, HV *xlevels_hv, const char *as_factor,
  const bool *restrict keep) {
@@ -4869,6 +5197,8 @@ static LmDesign *lm_design_build(pTHX_ const char *restrict fname, HV *data_hoa,
 	unsigned *restrict tvar = NULL; //flat variable indices per term
 	int *restrict vfac = NULL; //variable -> factor index or -1
 	unsigned nwords;
+	const char *resp = NULL; // the response, when a term is just that: see LM_RESPONSE
+	unsigned dropped; // that term's index, or tcount
 	UV *restrict tmask = NULL, *restrict margin = NULL;
 	bool *restrict full = NULL; //per flat component: full coding?
 	bool *restrict isfac = NULL, *restrict rowok = NULL; //variable is categorical; row survives na.omit (NULL: all)
@@ -4876,7 +5206,8 @@ static LmDesign *lm_design_build(pTHX_ const char *restrict fname, HV *data_hoa,
 	SV *err = NULL; //a mortal message, set before `goto bail`
 	Newxz(d, 1, LmDesign);
 	for (i = 0; i < num_uniq; i++) {//pass 1: intern variables, record each term's component list
-		if (uniq_terms[i][0] == LM_VAR_DECL || strEQ(uniq_terms[i], "Intercept")) continue;
+		if (uniq_terms[i][0] == LM_RESPONSE) resp = uniq_terms[i] + 1;
+		if (uniq_terms[i][0] == LM_VAR_DECL || uniq_terms[i][0] == LM_RESPONSE || LM_IS_ICEPT(uniq_terms, i)) continue;
 		max_comp += lm_split_term(uniq_terms[i], NULL, NULL, 0);
 		tcount++;
 	}
@@ -4901,7 +5232,7 @@ static LmDesign *lm_design_build(pTHX_ const char *restrict fname, HV *data_hoa,
 				if (!found) d->var[d->nvar++] = savepv(uniq_terms[i] + 1);
 				continue;
 			}
-			if (strEQ(uniq_terms[i], "Intercept")) continue;
+			if (uniq_terms[i][0] == LM_RESPONSE || LM_IS_ICEPT(uniq_terms, i)) continue;
 			nc = lm_split_term(uniq_terms[i], cs, cl, max_comp);
 			tstart[t] = flat;
 			tlen[t]   = nc;
@@ -4938,11 +5269,14 @@ static LmDesign *lm_design_build(pTHX_ const char *restrict fname, HV *data_hoa,
 	for (j = 0; j < d->nvar && !d->utf8; j++) {
 	/*A name whose bytes hit no key as they stand but do as UTF-8 is a column
 	named in characters (see formula_hv_fetch()).*/
-		HV *probe = row_hashes ? (n ? row_hashes[0] : NULL) : data_hoa;
 		const STRLEN nl = strlen(d->var[j]);
-		if (probe && lm_name_is_utf8(d->var[j], nl) && !hv_exists(probe, d->var[j], (I32)nl)
-		    && hv_exists(probe, d->var[j], -(I32)nl))
-			d->utf8 = TRUE;
+		if (!lm_name_is_utf8(d->var[j], nl)) continue;
+		for (size_t r = 0; r < (row_hashes ? n : 1); r++) { // to the first row that has the column
+			HV *probe = row_hashes ? row_hashes[r] : data_hoa;
+			if (!probe) continue;
+			if (hv_exists(probe, d->var[j], (I32)nl)) break;
+			if (hv_exists(probe, d->var[j], -(I32)nl)) { d->utf8 = TRUE; break; }
+		}
 	}
 	Newxz(vfac, d->nvar ? d->nvar : 1, int);
 	Newxz(isfac, d->nvar ? d->nvar : 1, bool);
@@ -5082,16 +5416,20 @@ static LmDesign *lm_design_build(pTHX_ const char *restrict fname, HV *data_hoa,
 	/*Term labels, for the callers that report by term (anova(), aov()). Pass 1
 	left each term's variables in R's order, so `y ~ a + b:a` labels its
 	interaction "a:b".*/
+	for (dropped = 0; dropped < tcount; dropped++)
+		if (resp && tlen[dropped] == 1 && strEQ(d->var[tvar[tstart[dropped]]], resp)) break;
 	Newxz(d->term, tcount ? tcount : 1, char*);
-	d->nterm = tcount;
 	for (t = 0; t < tcount; t++) {
 		size_t len = 0;
+		char *label;
+		if (t == dropped) continue;
 		for (c = 0; c < tlen[t]; c++) len += strlen(d->var[tvar[tstart[t] + c]]) + 1;
-		Newxz(d->term[t], len + 1, char);
+		Newxz(label, len + 1, char);
 		for (c = 0; c < tlen[t]; c++) {
-			if (c) strcat(d->term[t], ":");
-			strcat(d->term[t], d->var[tvar[tstart[t] + c]]);
+			if (c) strcat(label, ":");
+			strcat(label, d->var[tvar[tstart[t] + c]]);
 		}
+		d->term[d->nterm++] = label;
 	}
  // pass 4: R's TermCode()
 	nwords = (d->nvar + (unsigned)(8 * sizeof(UV)) - 1) / (unsigned)(8 * sizeof(UV));
@@ -5169,6 +5507,12 @@ static LmDesign *lm_design_build(pTHX_ const char *restrict fname, HV *data_hoa,
 				goto bail;
 			}
 		}
+	for (t = 0; t < tcount; t++) // see the header: a factor's columns have its levels in their names, so only a number collides
+		if (t != dropped && tlen[t] == 1 && vfac[tvar[tstart[t]]] < 0 && strEQ(d->var[tvar[tstart[t]]], "Intercept")) {
+			err = sv_2mortal(newSVpvf("%s: the column 'Intercept' has the name the model's intercept is reported under; "
+			                          "rename it, write it as I(Intercept), or leave it out with '- Intercept'", fname));
+			goto bail;
+		}
  //pass 5: emit the columns
 	{
 		const size_t pmax = lm_max_cols();
@@ -5185,6 +5529,7 @@ static LmDesign *lm_design_build(pTHX_ const char *restrict fname, HV *data_hoa,
 			unsigned *restrict lo = NULL, *restrict hi = NULL, *restrict at = NULL;
 			size_t combos = 1;
 			bool wide = FALSE;
+			if (t == dropped) continue;
 			if (nc > comp_cap) comp_cap = nc;
 			Newxz(lo, nc ? nc : 1, unsigned);
 			Newxz(hi, nc ? nc : 1, unsigned);
@@ -5248,7 +5593,7 @@ static LmDesign *lm_design_build(pTHX_ const char *restrict fname, HV *data_hoa,
 				d->col[d->ncol].name  = nm;
 				d->col[d->ncol].comp  = cm;
 				d->col[d->ncol].ncomp = nc;
-				d->col[d->ncol].term  = t;
+				d->col[d->ncol].term  = t - (t > dropped); // d->term has no entry for the dropped one
 				d->ncol++;
  //Odometer, leftmost component fastest, which is R's column order within a term
 				for (c = 0; c < nc; c++) {
@@ -5273,6 +5618,53 @@ bail:
 	lm_design_free(aTHX_ d);
 	croak("%" SVf, SVfARG(err));
 	return NULL; //not reached
+}
+
+/*Croak when two coefficients of design d would have one name.
+
+A coefficient's name is its key in every hash a fit returns, so of two with one
+name the later replaced the earlier: up to 0.3508 level "b" of a factor g next
+to a column gb gave one coefficient "gb" for two.  R reports both, as a named
+vector can.  anova() and vif() key nothing by these names and do not ask.
+
+from is the first column reported: 1 when the caller leaves the Intercept
+column out.  z, when not NULL, is ivreg()'s instruments, whose columns are
+matched to d's by name: a name both have must then stand for the same column.*/
+static void lm_coef_names_unique(pTHX_ const char *restrict fname, const LmDesign *restrict d, size_t from, const LmDesign *restrict z) {
+	HV *at = (HV *)sv_2mortal((SV *)newHV()); // name => the first column that has it
+	for (unsigned short int pass = 0; pass < (z ? 2 : 1); pass++) { // 0 = d, 1 = z
+		const LmDesign *e = pass ? z : d; // no restrict: an alias of one of the two
+		for (size_t j = pass ? 0 : from; j < e->ncol; j++) {
+			const LmCol *b = &e->col[j];
+			SV *name = LM_NSV(e, b->name);
+			HE *hit = hv_fetch_ent(at, name, 0, 0);
+			if (!hit) {
+				if (!pass) (void)hv_store_ent(at, name, newSVuv((UV)j), 0);
+				SvREFCNT_dec(name);
+				continue;
+			}
+			const LmCol *a = &d->col[(size_t)SvUV(HeVAL(hit))];
+			sv_2mortal(name); // a croak may follow
+			if (pass) {
+				bool same = a->ncomp == b->ncomp;
+				for (unsigned c = 0; same && c < b->ncomp; c++) {
+					const LmComp *x = &a->comp[c], *y = &b->comp[c];
+					if ((x->fbase < 0) != (y->fbase < 0)) same = FALSE;
+					else if (x->fbase < 0) same = strEQ(x->expr, y->expr);
+					else same = strEQ(d->factor[x->fbase].name, e->factor[y->fbase].name) && strEQ(x->level, y->level);
+				}
+				if (same) continue;
+			}
+			// only a's side can be the intercept: it is column 0
+			SV *first = a->ncomp ? sv_2mortal(newSVpvf("the term '%" SVf "'", SVfARG(sv_2mortal(LM_NSV(d, d->term[a->term]))))) : sv_2mortal(newSVpvs("the intercept"));
+			SV *second = b->ncomp ? sv_2mortal(newSVpvf("the term '%" SVf "'", SVfARG(sv_2mortal(LM_NSV(e, e->term[b->term]))))) : sv_2mortal(newSVpvs("the intercept"));
+			if (!pass && a->ncomp && a->term == b->term)
+				croak("%s: %" SVf " has two coefficients named '%" SVf "'; rename a column or a factor level",
+				      fname, SVfARG(first), SVfARG(name));
+			croak("%s: %" SVf " and %" SVf "%s both have a coefficient named '%" SVf "'; rename a column or a factor level",
+			      fname, SVfARG(first), SVfARG(second), pass ? " of the instruments" : "", SVfARG(name));
+		}
+	}
 }
 
 /*Fill one row of the design matrix. Returns FALSE when the row is incomplete,
@@ -13191,9 +13583,8 @@ static NV iv_wald(pTHX_ const IvWls *restrict f0, const IvWls *restrict f1, cons
 	{
 		// sandwich on the larger lm: estfun w r x, bread (X'WX)^-1
 		const size_t n = f1->n, p = f1->p;
-		NV *Xs, *wres, *W, *V, *Vs, stat = 0.0;
-		bool *al;
-		size_t i, j, l, q = 0, *idx, nok = 0;
+		NV *Xs, *wres, *W, *V, stat;
+		size_t i, j, q = 0, *idx, nok = 0;
 		Newx(Xs, (n ? n : 1) * (p ? p : 1), NV);
 		Newx(wres, n ? n : 1, NV); Newx(W, n ? n : 1, NV);
 		Newx(V, p ? p * p : 1, NV); Newx(idx, p ? p : 1, size_t);
@@ -13206,12 +13597,8 @@ static NV iv_wald(pTHX_ const IvWls *restrict f0, const IvWls *restrict f1, cons
 		glm_vcov_robust(aTHX_ n, p, Xs, W, wres, f1->XtXinv, f1->aliased, CLv, Gv, ncl,
 		                vtype, nok, f1->rank, V);
 		for (j = 0; j < p; j++) if (extra[j] && !f1->aliased[j]) idx[q++] = j;
-		Newx(Vs, q ? q * q : 1, NV); Newx(al, q ? q : 1, bool);
-		for (j = 0; j < q; j++) for (l = 0; l < q; l++) Vs[j * q + l] = V[idx[j] * p + idx[l]];
-		sweep_matrix_ols(Vs, q, al);
-		for (j = 0; j < q; j++) for (l = 0; l < q; l++)
-			if (!al[j] && !al[l]) stat += f1->beta[idx[j]] * Vs[j * q + l] * f1->beta[idx[l]];
-		Safefree(Xs); Safefree(wres); Safefree(W); Safefree(V); Safefree(Vs); Safefree(al); Safefree(idx);
+		stat = wald_quad(V, p, idx, q, f1->beta);
+		Safefree(Xs); Safefree(wres); Safefree(W); Safefree(V); Safefree(idx);
 		return stat / (NV)*df1;
 	}
 }
@@ -16516,7 +16903,7 @@ static void flt_check_cols(pTHX_ SV *cols, HV *inhv, AV *inav, short int shape) 
 			for (SSize_t j = 0; j < nw; j++)
 				if (!found[j] && hv_exists_ent(row, av_at(aTHX_ want, j), 0)) { found[j] = 1; left--; }
 		}
-		if (HV_IS_TIED(inhv)) while (hv_iternext(inhv)) {} //finish a tied walk rather than restart it: see cfilter
+		if (HV_IS_TIED(inhv)) while (hv_iternext(inhv)) {} //finish a tied walk rather than restart it: see HV_IS_TIED
 		ITER_KEEP_END;
 	}
 	if (any_row && left) {
@@ -16533,10 +16920,11 @@ static int h2h_keycmp(const void *pa, const void *pb) {
 	return sv_cmp(*a, *b);
 }
 /*Call a column predicate and return its truth: $cv->($col, $name), or
-$cv->($col, $ref, $name) when b_av is given (cfilter's `against`). $col holds
-the column's cells as cfilter's na/against policy chose them -- every cell,
-undef included, unless na => 'omit' or against dropped some. Used so a block
-like sub { sd($_[0]) == 0 } can pick columns out.*/
+$cv->($col, $ref, $name) when b_av is given (cfilter's `against`); name_sv is
+NULL for a function that takes no name (see cf_takes_name()). $col holds the
+column's cells as cfilter's na/against policy chose them -- every cell, undef
+included, unless na => 'omit' or against dropped some. Used so a block like
+sub { sd($_[0]) == 0 } can pick columns out.*/
 static bool cf_pred(pTHX_ SV *cv_sv, AV *a_av, AV *b_av, SV *name_sv) {
 	dSP;
 	bool truth = 0;
@@ -16546,7 +16934,7 @@ static bool cf_pred(pTHX_ SV *cv_sv, AV *a_av, AV *b_av, SV *name_sv) {
 	PUSHMARK(SP);
 	XPUSHs(sv_2mortal(newRV_inc((SV*)a_av)));
 	if (b_av) XPUSHs(sv_2mortal(newRV_inc((SV*)b_av)));
-	XPUSHs(sv_2mortal(newSVsv(name_sv)));
+	if (name_sv) XPUSHs(sv_2mortal(newSVsv(name_sv)));
 	PUTBACK;
 	count = call_user_sv(aTHX_ cv_sv, G_SCALAR);
 	SPAGAIN;
@@ -16562,18 +16950,107 @@ static bool cf_pred(pTHX_ SV *cv_sv, AV *a_av, AV *b_av, SV *name_sv) {
 /*cfilter helpers. None of the pointers carries restrict: they are all perl
 containers (HV/AV/SV internals), which the perl API may reach by other routes.*/
 
+/*Whether the predicate cv is handed the column's name after its cells: every
+sub but this module's own exported functions, whose next argument means
+something else. Up to 0.3508 they got it too, so keep => 'sd' died on the name
+as a non-numeric value and keep => 'cor' took it for the method. The sub is
+known by its glob, so \&sd and an imported 'main::sd' count as sd; a sub the
+user put in this package is not on the list.*/
+static bool cf_takes_name(pTHX_ CV *cv) {
+	GV *gv = CvGV(cv);
+	if (!gv || !isGV((SV *)gv) || GvSTASH(gv) != gv_stashpvs("Stats::LikeR", 0)) return TRUE;
+	AV *ours = get_av("Stats::LikeR::EXPORT_OK", 0);
+	const SSize_t n = ours ? av_len(ours) + 1 : 0;
+	for (SSize_t i = 0; i < n; i++) {
+		SV **ep = av_fetch(ours, i, 0);
+		STRLEN l;
+		const char *s;
+		if (!ep) continue;
+		s = SvPV(*ep, l);
+		if (l == (STRLEN)GvNAMELEN(gv) && memEQ(s, GvNAME(gv), l)) return FALSE;
+	}
+	return TRUE;
+}
+/*The rows or columns of a table, in order: a reference to each in `cons`, and a
+hash frame's keys in `keys`. *tied is set when the frame or one of its values
+was tied; each such value is FETCHed once, here.
+
+kind is 0 = array of hashes, 1 = hash of arrays, 2 = hash of hashes (and an
+empty hash), or -1 to take it from the frame; it is returned.
+
+A hash is walked to its end before any FETCH runs, and its values are held.
+Up to 0.3508 the walk and the FETCHes alternated: one that emptied the frame
+freed the entry the walk was on, and its key was then read from freed memory.*/
+static short int cf_frame(pTHX_ SV *frame, short int kind, AV *keys, AV *cons, bool *tied) {
+	if (SvRMAGICAL(frame) && mg_find(frame, PERL_MAGIC_tied)) *tied = TRUE;
+	if (SvTYPE(frame) == SVt_PVAV) {
+		AV *a = (AV *)frame;
+		const SSize_t n = av_len(a) + 1;
+		for (SSize_t r = 0; r < n; r++) {
+			ENTER;
+			SAVETMPS; // a tied array's elements are mortals
+			SV **ep = av_fetch(a, r, 0);
+			SV *v = ep ? *ep : NULL;
+			if (v && SvGMAGICAL(v)) {
+				*tied = TRUE;
+				(void)sv_2mortal(SvREFCNT_inc_simple_NN(v)); // held: its FETCH can empty the frame
+				SvGETMAGIC(v);
+			}
+			if (!v || !SvROK(v) || SvTYPE(SvRV(v)) != SVt_PVHV) croak("cfilter: array elements must be hash refs (array of hashes)");
+			av_push(cons, newRV_inc(SvRV(v)));
+			FREETMPS;
+			LEAVE;
+		}
+		return 0;
+	}
+	HV *h = (HV *)frame;
+	AV *vals = (AV *)sv_2mortal((SV *)newAV());
+	ENTER;
+	SAVETMPS; // hv_iterkeysv() returns a new mortal for every key
+	iter_keep(aTHX_ h);
+	hv_iterinit(h);
+	for (HE *e; (e = hv_iternext(h)) != NULL; ) {
+		SV *v = hv_iterval(h, e); // a mortal when the frame is tied
+		av_push(keys, newSVsv(hv_iterkeysv(e)));
+		av_push(vals, SvREFCNT_inc_simple_NN(v));
+	}
+	FREETMPS;
+	LEAVE;
+	const SSize_t n = av_len(vals) + 1;
+	for (SSize_t i = 0; i < n; i++) {
+		SV *v = AvARRAY(vals)[i];
+		if (SvGMAGICAL(v)) {
+			*tied = TRUE;
+			SvGETMAGIC(v);
+		}
+		const svtype t = SvROK(v) ? SvTYPE(SvRV(v)) : SVt_NULL;
+		if (kind < 0) { // the first value says which kind of frame it is
+			if (t == SVt_PVAV) kind = 1;
+			else if (t == SVt_PVHV) kind = 2;
+			else croak("cfilter: hash values must be array refs (HoA) or hash refs (HoH)");
+		}
+		if (kind == 1 && t != SVt_PVAV) croak("cfilter: every value must be an array ref (hash of arrays)");
+		if (kind == 2 && t != SVt_PVHV) croak("cfilter: every value must be a hash ref (hash of hashes)");
+		av_push(cons, newRV_inc(SvRV(v)));
+	}
+	return kind < 0 ? 2 : kind;
+}
 /*Add the keys of one AoH/HoH row that `universe` has not seen to it and to
-`colnames`, keeping first-seen order. hv_iterkeysv() returns a new mortal for
-every key, so the row gets its own temps scope: without one, a 20000 x 50 AoH
-left a million of them alive until the caller's statement ended (about 100 MB
-of RSS to select a 4.7 MB column).*/
-static void cf_union(pTHX_ HV *row, HV *universe, AV *colnames) {
+`colnames`, keeping first-seen order; returns whether a cell of an untied row
+has get magic. hv_iterkeysv() returns a new mortal for every key, so the row
+gets its own temps scope: without one, a 20000 x 50 AoH left a million of them
+alive until the caller's statement ended (about 100 MB of RSS to select a
+4.7 MB column).*/
+static bool cf_union(pTHX_ HV *row, HV *universe, AV *colnames) {
+	const bool tied = cBOOL(HV_IS_TIED(row)); // a tied hash's HeVAL() is never filled in
+	bool magic = FALSE;
 	ENTER;
 	SAVETMPS;
 	iter_keep(aTHX_ row);
 	hv_iterinit(row);
 	for (HE *ie; (ie = hv_iternext(row)) != NULL; ) {
 		SV *ck = hv_iterkeysv(ie);
+		if (!tied && SvGMAGICAL(HeVAL(ie))) magic = TRUE;
 		if (!hv_exists_ent(universe, ck, 0)) {
 			(void)hv_store_ent(universe, ck, SvREFCNT_inc_simple_NN(&PL_sv_yes), 0);
 			av_push(colnames, newSVsv(ck));
@@ -16581,10 +17058,12 @@ static void cf_union(pTHX_ HV *row, HV *universe, AV *colnames) {
 	}
 	FREETMPS;
 	LEAVE;
+	return magic;
 }
 /*Row r of one column, or NULL where the cell is missing, with its get magic run. `src` is the column's
 AV for a HoA (NULL otherwise); for an AoH/HoH, `rows` holds references to the
-rows and `ck` is the column's key.*/
+rows and `ck` is the column's key. The caller has a temps scope: a cell with
+magic is held in it, since its FETCH can free it.*/
 static SV *cf_cell(pTHX_ AV *src, AV *rows, SV *ck, SSize_t r) {
 	SV *cell = NULL;
 	if (src) {
@@ -16594,7 +17073,10 @@ static SV *cf_cell(pTHX_ AV *src, AV *rows, SV *ck, SSize_t r) {
 		HE *che = hv_fetch_ent((HV*)SvRV(AvARRAY(rows)[r]), ck, 0, 0);
 		if (che) cell = HeVAL(che);
 	}
-	if (cell) SvGETMAGIC(cell); // a tied row or column only fetches here; copy with cf_dup()
+	if (cell && SvGMAGICAL(cell)) { // only where an earlier predicate tied something: see cf_untie()
+		(void)sv_2mortal(SvREFCNT_inc_simple_NN(cell));
+		SvGETMAGIC(cell);
+	}
 	return cell;
 }
 // A copy of a cell whose get magic has already run, so a tied FETCH runs once.
@@ -16616,16 +17098,81 @@ static AV *cf_column(pTHX_ AV *src, AV *rows, SV *ck, SSize_t nrows, bool omit) 
 	}
 	return col;
 }
-/*Copy the cells of `row` whose key is in `keepset` into `nr`. The caller gives
-each row its own scope, with SAVETMPS: hv_iterkeysv() mortalises every key, and
-iter_keep() restores the row's iterator at its LEAVE.*/
+/*Copy every cell of the column `src` onto the end of `dst`, each FETCHed once.
+The caller holds both.*/
+static void cf_copy_col(pTHX_ AV *src, AV *dst) {
+	const SSize_t n = av_len(src) + 1;
+	const bool scope = cBOOL(SvRMAGICAL((SV *)src)); // a tied array's elements are mortals
+	if (n > 0) av_extend(dst, av_len(dst) + n);
+	for (SSize_t i = 0; i < n; i++) {
+		if (scope) { ENTER; SAVETMPS; }
+		SV **ep = av_fetch(src, i, 0);
+		av_push(dst, (ep && *ep) ? sv_copy_once(aTHX_ *ep) : newSV(0));
+		if (scope) { FREETMPS; LEAVE; }
+	}
+}
+/*Copy the cells of `row` whose key is in `keepset`, or every cell when it is
+NULL, into `nr`. The caller holds both and gives each row its own scope, with
+SAVETMPS: hv_iterkeysv() mortalises every key, and iter_keep() restores the
+row's iterator at its LEAVE.
+
+A tied cell is only copied once the walk is over, because its FETCH may empty
+the row or walk it itself.*/
 static void cf_copy_row(pTHX_ HV *row, HV *nr, HV *keepset) {
+	AV *later = NULL; // key, cell, key, cell, ... of the tied cells; NULL = none
 	iter_keep(aTHX_ row);
 	hv_iterinit(row);
 	for (HE *ie; (ie = hv_iternext(row)) != NULL; ) {
 		SV *ck = hv_iterkeysv(ie);
-		if (hv_exists_ent(keepset, ck, 0)) (void)hv_store_ent(nr, ck, newSVsv(hv_iterval(row, ie)), 0);
+		if (keepset && !hv_exists_ent(keepset, ck, 0)) continue;
+		SV *cell = hv_iterval(row, ie);
+		if (SvGMAGICAL(cell)) {
+			if (!later) later = (AV *)sv_2mortal((SV *)newAV());
+			av_push(later, SvREFCNT_inc_simple_NN(ck));
+			av_push(later, SvREFCNT_inc_simple_NN(cell));
+		} else (void)hv_store_ent(nr, ck, cf_dup(aTHX_ cell), 0);
 	}
+	const SSize_t n = later ? av_len(later) + 1 : 0;
+	for (SSize_t i = 0; i < n; i += 2) {
+		SV *c = sv_copy_once(aTHX_ AvARRAY(later)[i + 1]);
+		(void)hv_store_ent(nr, AvARRAY(later)[i], c, 0);
+	}
+}
+// Whether a column is tied or holds a tied cell.
+static bool cf_col_tied(pTHX_ AV *col) {
+	if (SvRMAGICAL((SV *)col) && mg_find((SV *)col, PERL_MAGIC_tied)) return TRUE;
+	for (SSize_t i = 0; i <= AvFILLp(col); i++)
+		if (AvARRAY(col)[i] && SvGMAGICAL(AvARRAY(col)[i])) return TRUE;
+	return FALSE;
+}
+/*Replace the tied container, or the container of tied cells, that cons[i]
+refers to by a plain copy, so that the predicate and the result see one FETCH
+of each cell. Up to 0.3508 each made its own, and a tie that answers
+differently the second time had its columns chosen on values the result did not
+hold. The copy is owned by cons before any FETCH runs, so one that dies leaks
+nothing.
+
+`copies` finds the copy of a row that is in the table twice, by the row's
+address; `held` keeps the original, so no other row can come to have it.*/
+static void cf_untie(pTHX_ AV *cons, SSize_t i, HV *copies, AV *held) {
+	SV *con = SvRV(AvARRAY(cons)[i]);
+	SV **ep = hv_fetch(copies, (const char *)&con, (I32)sizeof con, 0);
+	if (ep) {
+		(void)av_store(cons, i, newRV_inc(SvRV(*ep)));
+		return;
+	}
+	const bool is_av = SvTYPE(con) == SVt_PVAV;
+	SV *copy = is_av ? (SV *)newAV() : (SV *)newHV();
+	SV *ref = newRV_noinc(copy);
+	av_push(held, newRV_inc(con));
+	(void)av_store(cons, i, ref);
+	(void)hv_store(copies, (const char *)&con, (I32)sizeof con, newRV_inc(copy), 0);
+	ENTER;
+	SAVETMPS;
+	if (is_av) cf_copy_col(aTHX_ (AV *)con, (AV *)copy);
+	else       cf_copy_row(aTHX_ (HV *)con, (HV *)copy, NULL);
+	FREETMPS;
+	LEAVE;
 }
 /* Helpers for _parse_csv_file
 save-stack destructor: closes the input handle on ANY exit, including a
@@ -21016,6 +21563,121 @@ static size_t lm_read_rows(pTHX_ SV *data_sv, const char *fname, char *fbuf, HV 
 	return n;
 }
 
+/*Croak when two of the n rows have one name.
+
+fitted_values, residuals and predict()'s result are keyed by row name, so up to
+0.3508 the later of two rows with one name replaced the earlier.  R has no such
+frame to fit: data.frame() stops with "duplicate row.names".  As there, every
+row counts, the ones a fit would drop for a missing value included, so whether
+data are accepted does not depend on the formula.  A caller that names rows
+only in its messages (coxph(), vif()) does not ask.
+
+names are lm_read_rows()'s.  Rows that are named by their number, as all are
+without a row-name column, need no hash.*/
+static void rownames_unique(pTHX_ const char *restrict fname, char **names, size_t n) {
+	size_t i; // read after the loop: the first row not named by its number
+	for (i = 0; i < n; i++) {
+		size_t v = 0;
+		const char *c = names[i];
+		while (*c >= '0' && *c <= '9' && v <= i) v = v * 10 + (size_t)(*c++ - '0');
+		if (*c || v != i + 1) break;
+	}
+	if (i == n) return;
+	HV *seen = (HV *)sv_2mortal((SV *)newHV()); // name => its row, from 1
+	hv_ksplit(seen, n > (size_t)I32_MAX ? I32_MAX : (IV)n);
+	for (i = 0; i < n; i++) {
+		SV **slot = hv_fetch(seen, names[i], ROWNAME_KLEN(names[i]), 1);
+		if (!slot) continue; // cannot happen: seen is an ordinary hash
+		if (SvOK(*slot)) {
+			SV *name = sv_2mortal(newSVpv(names[i], 0));
+			SvUTF8_on(name);
+			croak("%s: rows %" UVuf " and %" UVuf " are both named '%" SVf "', and the result is keyed by row name; "
+			      "make the names unique, or take the row-name column out to have the rows numbered",
+			      fname, SvUV(*slot), (UV)(i + 1), SVfARG(name));
+		}
+		sv_setuv(*slot, (UV)(i + 1));
+	}
+}
+
+/*Croak unless every row of predict()'s newdata has the column name.
+
+A row given as a hash need not have the keys its neighbors have.  Up to 0.3508
+only the first row was asked, so a key missing from a later one gave NaN where
+the same row put first was an error, and a hash of hashes has no first row of
+its own.  A key whose value is undef is there: its cell is a missing value, and
+the prediction is NaN.
+
+A hash of arrays has the column when it has the key, and the key's value must be
+an array: a number beside arrays would be read as no value in every row.
+
+kind goes ahead of the word "column" in the message, and where after the name.
+The row is named when another row has the column.  seen holds the names already
+asked for, as a column in several terms needs one walk over the rows.*/
+static void predict_need_col(pTHX_ HV *data_hoa, HV **row_hashes, char **row_names, size_t n, HV *seen,
+ const char *restrict name, const char *restrict kind, const char *restrict where) {
+	const I32 nl = (I32)strlen(name);
+	if (hv_exists(seen, name, nl)) return;
+	(void)hv_store(seen, name, nl, newSV(0), 0);
+	if (data_hoa) {
+		if (!formula_hv_exists(aTHX_ data_hoa, name))
+			croak("predict: newdata is missing %scolumn '%s'%s", kind, name, where);
+		SV **c = formula_hv_fetch(aTHX_ data_hoa, name);
+		if (c && *c && !SvMAGICAL(*c) && SvOK(*c) && !(SvROK(*c) && SvTYPE(SvRV(*c)) == SVt_PVAV))
+			croak("predict: newdata %scolumn '%s'%s is not an array ref, and another entry is", kind, name, where);
+		return;
+	}
+	size_t lack = 0; // read after the loop: the first row without the column
+	while (lack < n && formula_hv_exists(aTHX_ row_hashes[lack], name)) lack++;
+	if (lack == n) return;
+	bool some = lack > 0; // does any row have it?
+	for (size_t i = lack + 1; i < n && !some; i++) some = formula_hv_exists(aTHX_ row_hashes[i], name);
+	if (!some) croak("predict: newdata is missing %scolumn '%s'%s", kind, name, where);
+	SV *row = sv_2mortal(newSVpv(row_names[lack], 0)), *col = sv_2mortal(newSVpvf("'%s'%s", name, where));
+	SvUTF8_on(row); // rowname_dup() gives UTF-8
+	if (is_utf8_string((const U8*)SvPVX(col), SvCUR(col))) SvUTF8_on(col); // or the row's flag would have its bytes encoded again
+	croak("predict: newdata is missing %scolumn %" SVf " in row '%" SVf "'; a missing value is given as undef",
+	      kind, SVfARG(col), SVfARG(row));
+}
+
+/*predict_need_col() for every column evaluate_term() reads for term, which is
+split up as it splits one: a product at each ':' outside parentheses, a call
+into the names lm_expr_atom() looks up, anything else a column.  Up to 0.3508
+only a term that is a column was looked for, and a missing column of any other
+gave NaN.*/
+static void predict_need_term(pTHX_ HV *data_hoa, HV **row_hashes, char **row_names, size_t n, HV *seen,
+ const char *restrict term, const char *restrict where) {
+	if (!strchr(term, ':') && !strchr(term, '(')) {
+		predict_need_col(aTHX_ data_hoa, row_hashes, row_names, n, seen, term, "", where);
+		return;
+	}
+	char *p = SvPVX(sv_2mortal(newSVpv(term, 0))); // a copy to cut up
+	char *colon = lm_find_top(p, ':');
+	if (colon) {
+		*colon = '\0';
+		if (!*where) where = " (in interaction)";
+		predict_need_term(aTHX_ data_hoa, row_hashes, row_names, n, seen, p, where);
+		predict_need_term(aTHX_ data_hoa, row_hashes, row_names, n, seen, colon + 1, where);
+		return;
+	}
+	where = SvPVX(sv_2mortal(newSVpvf(" (in %s)", term)));
+	while (*p) {
+		size_t len = lm_expr_runlen(p);
+		if (len == 0) { p++; continue; } // an operator or a parenthesis
+		if (p[strcspn(p, "<>=!&|%\"'")]) return; // lm_expr() refuses the call, whatever the data have
+		if (isDIGIT(*p) || *p == '.') { // a number, or a name that begins like one
+			const size_t m = strspn(p, "0123456789.");
+			if (m == len - 1 && (p[m] == 'e' || p[m] == 'E') && (p[len] == '+' || p[len] == '-'))
+				len += 1 + lm_expr_runlen(p + len + 1); // 1e-3
+			if (grok_number(p, len, NULL)) { p += len; continue; }
+		}
+		const char after = p[len];
+		p[len] = '\0';
+		if (after != '(') predict_need_col(aTHX_ data_hoa, row_hashes, row_names, n, seen, p, "", where);
+		if (!after) return;
+		p += len + 1;
+	}
+}
+
 /*Can c be part of a name in a formula: a letter, digit, '_' or '.', or a byte
 of a UTF-8 character.  with_paren also takes a ')', which ends an operand as a
 name does.*/
@@ -21123,11 +21785,12 @@ static char *lm_formula_split(pTHX_ const char *formula, const char *fname, char
 }
 
 /*Does name label a column of the data?  The columns '.' expands to: a HoA's
-keys, or the first row's keys when the rows are hashes.*/
+keys, or the keys of any row when the rows are hashes.*/
 static bool lm_names_column(pTHX_ HV *data_hoa, HV **row_hashes, size_t n, const char *name) {
-	HV *src = data_hoa ? data_hoa
-	        : (row_hashes && n > 0 && row_hashes[0]) ? row_hashes[0] : NULL;
-	return src ? cBOOL(hv_exists(src, name, (I32)strlen(name))) : FALSE;
+	if (data_hoa) return formula_hv_exists(aTHX_ data_hoa, name);
+	for (size_t i = 0; row_hashes && i < n; i++)
+		if (row_hashes[i] && formula_hv_exists(aTHX_ row_hashes[i], name)) return TRUE;
+	return FALSE;
 }
 
 /*Stage two: turn the cleaned right-hand side into the term list the design
@@ -21212,6 +21875,7 @@ typedef struct {
 	size_t  nseen, seencap;
 	unsigned short depth; // groups open now
 	bool    has_intercept; // as lm_formula_split() left it
+	bool    lhs_col; // the response is a column whose name holds an operator, so it mentions no other
 } FmWork;
 
 static void fm_work_free(pTHX_ void *p) {
@@ -21463,7 +22127,7 @@ static FmList fm_primary(pTHX_ FmWork *restrict w) {
 			if (col_sv && *col_sv && SvOK(*col_sv)) {
 				STRLEN cl;
 				const char *col_name = SvPV(*col_sv, cl);
-				if (strcmp(col_name, w->lhs) != 0 && !fm_in_lhs(w->lhs, col_name, cl) && !lm_is_row_name_key(col_name, cl)) {
+				if (strcmp(col_name, w->lhs) != 0 && (w->lhs_col || !fm_in_lhs(w->lhs, col_name, cl)) && !lm_is_row_name_key(col_name, cl)) {
 					fm_term1(aTHX_ w, &r.t[k++], fm_var(aTHX_ w, col_name, cl));
 				}
 			}
@@ -21712,9 +22376,18 @@ static void lm_terms_work_free(pTHX_ void *p) {
 	Safefree(w);
 }
 
-static void lm_formula_terms(pTHX_ char *rhs, const char *lhs,
+/*Stage two of formula handling, as described above FmWork.  *lhs_io is the response's
+text, and is replaced when evaluate_term() needs it written another way.
+
+drop_resp: a term that is the response gets no column, and there is a warning,
+as in R's model.matrix(); up to 0.3508 the response was fitted to itself.  An
+interaction the response is in stays, as there.  FALSE for a design R builds
+without a response: random effects, instruments, hurdle()'s zero part, and
+coxph(), whose left side here is the time in Surv().*/
+static void lm_formula_terms(pTHX_ char *rhs, char **lhs_io, bool drop_resp,
    HV *data_hoa, HV **row_hashes, size_t n, bool has_intercept, const char *fname, char ***terms_out, unsigned *num_terms_out, char ***uniq_out, unsigned *num_uniq_out, char ***off_out, size_t *noff_out) {
 	char **uniq_terms = NULL;
+	char *lhs = *lhs_io;
 	FmWork *fw;
 	FmList all;
 	LmTermsWork *w;
@@ -21723,6 +22396,8 @@ static void lm_formula_terms(pTHX_ char *rhs, const char *lhs,
 	size_t noff = 0; // how many variables are
 	char **offs = NULL; // their expressions, for the caller
 	unsigned nu = 0, ndecl = 0; // entries of uniq_terms made; variable names among them
+	bool resp_term = FALSE; // some term is the response and nothing else
+	size_t resp_var; // the response among the terms' variables, or fw->nvar
 
 	ENTER;
 	Newxz(w, 1, LmTermsWork);
@@ -21730,7 +22405,22 @@ static void lm_formula_terms(pTHX_ char *rhs, const char *lhs,
 	Newxz(fw, 1, FmWork);
 	fw->idx = newHV();
 	SAVEDESTRUCTOR_X(fm_work_free, fw);
-	fw->fname = fname; fw->p = fw->start = rhs; fw->lhs = lhs;
+	/*The response may be arithmetic with no call around it, such as `y/2` or
+	`y-z`, which R evaluates as it stands: on the left of the `~` there is no
+	formula algebra.  evaluate_term() takes a text without a parenthesis for a
+	column's name, so it is given the expression inside I(), unless the data do
+	have a column of that name.  Through 0.3508 such a response was missing in
+	every row, and the fit died with "0 degrees of freedom".  The new text is a
+	mortal: it outlives the caller's use of it.*/
+	const bool lhs_op = *lhs && strpbrk(lhs, "+-*/^") != NULL;
+	const bool lhs_col = lhs_op && lm_names_column(aTHX_ data_hoa, row_hashes, n, lhs); // its name holds an operator: `a-b`
+	const bool lhs_wrap = lhs_op && !lhs_col && !strchr(lhs, '(');
+	if (lhs_wrap) {
+		lhs = SvPVX(sv_2mortal(newSVpvf("I(%s)", lhs)));
+		if (!lm_term_readable(aTHX_ lhs)) croak("%s: cannot evaluate the response '%s'", fname, *lhs_io);
+		*lhs_io = lhs;
+	}
+	fw->fname = fname; fw->p = fw->start = rhs; fw->lhs = lhs; fw->lhs_col = lhs_col;
 	fw->data_hoa = data_hoa; fw->row_hashes = row_hashes; fw->nrows = n;
 	fw->has_intercept = has_intercept;
 	all = *rhs ? fm_sum(aTHX_ fw) : fm_list(aTHX_ fw, 0); // `y ~ 1` leaves nothing
@@ -21793,9 +22483,10 @@ static void lm_formula_terms(pTHX_ char *rhs, const char *lhs,
 	/*A name the data lack is R's "object 'q' not found", said here and not left
 	to become a column of NaN and a "0 degrees of freedom" about nothing.*/
 	{
-	/*vif() has its own, more specific refusal of a response the data lack, and
-	reads no response, so it is not asked here.*/
-		char *miss = (*lhs && !strEQ(fname, "vif")) ? lm_expr_missing(aTHX_ lhs, data_hoa, row_hashes, n) : NULL;
+	/*vif() has its own, more specific refusal of a response the data lack, for a
+	bare name, so it is asked here only about an expression.  A response that is
+	a column is there, whatever operators its name holds.*/
+		char *miss = (*lhs && !lhs_col && (lhs_wrap || !strEQ(fname, "vif"))) ? lm_expr_missing(aTHX_ lhs, data_hoa, row_hashes, n) : NULL;
 		for (size_t v = 0; !miss && v < fw->nvar; v++) {
 			if (isoff[v]) {
 				char *ex = lm_offset_expr(aTHX_ fw->var[v], fname);
@@ -21813,20 +22504,37 @@ static void lm_formula_terms(pTHX_ char *rhs, const char *lhs,
 			croak("%s: object '%s' not found", fname, miss);
 		}
 	}
+	/*lhs_wrap: the I() is this function's own, and `y/2 ~ I(y/2)` names two
+	variables in R.*/
+	for (resp_var = 0; resp_var < fw->nvar; resp_var++)
+		if (drop_resp && !lhs_wrap && used[resp_var] && strEQ(fw->var[resp_var], lhs)) break;
+	for (size_t i = 0; i < all.n; i++)
+		if (all.t[i].n == 1 && all.t[i].v[0] == resp_var) resp_term = TRUE;
+	if (resp_term) wt_warn(aTHX_ "%s: the response '%s' appeared on the right-hand side and was dropped", fname, lhs);
 	if (noff) {
 		size_t k = 0;
 		Newx(offs, noff, char *);
 		for (size_t v = 0; v < fw->nvar; v++)
 			if (isoff[v]) offs[k++] = lm_offset_expr(aTHX_ fw->var[v], fname);
 	}
-	Newx(uniq_terms, w->num_terms + ndecl + 1, char *);
+	Newx(uniq_terms, w->num_terms + ndecl + 2, char *);
 	if (has_intercept) uniq_terms[nu++] = savepv("Intercept");
-	for (size_t v = 0; v < fw->nvar; v++) {
-		if (!used[v]) continue;
+	for (size_t k = 0; k <= fw->nvar; k++) {
+		/*The response is the formula's first variable, so `y ~ x*y` has the
+		interaction y:x in R; k = 0 is its turn.*/
+		const size_t v = k ? k - 1 : resp_var;
+		if (v == fw->nvar || !used[v] || (k && v == resp_var)) continue;
 		const size_t vl = strlen(fw->var[v]);
 		Newx(uniq_terms[nu], vl + 2, char);
 		uniq_terms[nu][0] = LM_VAR_DECL;
 		memcpy(uniq_terms[nu] + 1, fw->var[v], vl + 1);
+		nu++;
+	}
+	if (resp_term) {
+		const size_t ll = strlen(lhs);
+		Newx(uniq_terms[nu], ll + 2, char);
+		uniq_terms[nu][0] = LM_RESPONSE;
+		memcpy(uniq_terms[nu] + 1, lhs, ll + 1);
 		nu++;
 	}
 	for (unsigned i = has_intercept ? 1 : 0; i < w->num_terms; i++) uniq_terms[nu++] = savepv(w->terms[i]);
@@ -21857,14 +22565,17 @@ typedef struct {
 	size_t   nreq;
 } MfRows;
 
-static void mf_rows(pTHX_ const char *restrict fname, SV *data_sv, MfRows *restrict r) {
+// keyed: the result is keyed by row name, so no two rows may share one.
+static void mf_rows(pTHX_ const char *restrict fname, SV *data_sv, bool keyed, MfRows *restrict r) {
 	size_t i;
+	if (data_sv) data_sv = sv_arg(aTHX_ data_sv);
 	if (!data_sv || !SvROK(data_sv)) usage_croak(aTHX_ fname, "data is required and must be a reference");
 	r->n = lm_read_rows(aTHX_ data_sv, fname, NULL, &r->data_hoa, &r->row_hashes, &r->row_names);
 	if (r->row_hashes) SAVEFREEPV(r->row_hashes);
 	if (r->row_names) {
 		SAVEFREEPV(r->row_names);
 		for (i = 0; i < r->n; i++) SAVEFREEPV(r->row_names[i]);
+		if (keyed) rownames_unique(aTHX_ fname, r->row_names, r->n);
 	}
 	r->ordered = (SvTYPE(SvRV(data_sv)) == SVt_PVAV) || r->data_hoa != NULL;
 	r->nreq = 0;
@@ -21885,14 +22596,14 @@ typedef struct {
 /*Build one formula's design.  drop_intercept builds it with an intercept --
 so that factors get the reference coding they would have beside one -- and
 then leaves the Intercept column out, which is what coxph() and absorbed
-factors need.*/
-static void mf_part(pTHX_ const char *restrict fname, const char *restrict formula, const MfRows *restrict r, bool drop_intercept, HV *xlevels_hv, MfPart *restrict m) {
+factors need.  drop_resp is lm_formula_terms()'s.*/
+static void mf_part(pTHX_ const char *restrict fname, const char *restrict formula, const MfRows *restrict r, bool drop_resp, bool drop_intercept, HV *xlevels_hv, MfPart *restrict m) {
 	char *f_cpy, *lhs, *rhs, **terms = NULL, **uniq = NULL;
 	bool hi = 1;
 	unsigned nt = 0, nu = 0, i;
 	f_cpy = lm_formula_split(aTHX_ formula, fname, &lhs, &rhs, &hi);
 	SAVEFREEPV(f_cpy);
-	lm_formula_terms(aTHX_ rhs, lhs, r->data_hoa, r->row_hashes, r->n, hi, fname,
+	lm_formula_terms(aTHX_ rhs, &lhs, drop_resp, r->data_hoa, r->row_hashes, r->n, hi, fname,
 	                 &terms, &nt, &uniq, &nu, &m->off, &m->noff);
 	if (m->off) {
 		SAVEFREEPV(m->off);
@@ -21908,6 +22619,7 @@ static void mf_part(pTHX_ const char *restrict fname, const char *restrict formu
 	SAVEDESTRUCTOR_X(lm_design_free_cb, m->design);
 	m->col0 = (drop_intercept && m->design->ncol > 0 && m->design->col[0].ncomp == 0) ? 1 : 0;
 	m->p = m->design->ncol - m->col0;
+	if (!strEQ(fname, "vif")) lm_coef_names_unique(aTHX_ fname, m->design, m->col0, NULL);
 	m->lhs = lhs;
 	m->has_intercept = hi && !drop_intercept;
 	Newx(m->rowbuf, m->design->ncol ? m->design->ncol : 1, NV);
@@ -22382,13 +23094,14 @@ static bool zt_fit(const ZtModel *restrict m, NV *restrict par, NV *restrict cov
 
 /*A coefficient table -- Estimate, Std. Error, z value, Pr(>|z|) and the Wald
 interval -- plus the coefficient and vcov hashes, for coefficients whose
-covariance is cov (np x np; the first k entries are reported).*/
+covariance is cov (np x np; the first k entries are reported).  e is what
+lm_scale_design() returned for the design: par and cov are in its units.*/
 static void zt_tables(pTHX_ const MfPart *restrict mp, size_t k, size_t np, const NV *restrict par,
-  const NV *restrict cov, const bool *restrict aliased, NV zcrit, HV *coef_hv, HV *summ_hv, HV *vcov_hv) {
+  const NV *restrict cov, const bool *restrict aliased, const int *restrict e, NV zcrit, HV *coef_hv, HV *summ_hv, HV *vcov_hv) {
 	for (size_t j = 0; j < k; j++) {
 		const char *nm = mf_colname(mp, j);
 		HV *row = newHV();
-		LM_NSTORE(mp->design, coef_hv, nm, newSVnv(aliased[j] ? NV_NAN : par[j]));
+		LM_NSTORE(mp->design, coef_hv, nm, newSVnv(aliased[j] ? NV_NAN : lm_unscale(par[j], e, j)));
 		if (aliased[j]) {
 			hv_store(row, "Estimate", 8, newSVpv("NaN", 0), 0);
 			hv_store(row, "Std. Error", 10, newSVpv("NaN", 0), 0);
@@ -22397,16 +23110,16 @@ static void zt_tables(pTHX_ const MfPart *restrict mp, size_t k, size_t np, cons
 		} else {
 			NV se = nv_sqrt(cov[j * np + j]), z = par[j] / se;
 			HV *vr = newHV();
-			hv_store(row, "Estimate", 8, newSVnv(par[j]), 0);
-			hv_store(row, "Std. Error", 10, newSVnv(se), 0);
+			hv_store(row, "Estimate", 8, newSVnv(lm_unscale(par[j], e, j)), 0);
+			hv_store(row, "Std. Error", 10, newSVnv(lm_unscale(se, e, j)), 0);
 			hv_store(row, "z value", 7, newSVnv(z), 0);
 			hv_store(row, "Pr(>|z|)", 8, newSVnv(2.0 * approx_pnorm(-nv_fabs(z))), 0);
-			hv_store(row, "CI_lower", 8, newSVnv(par[j] - zcrit * se), 0);
-			hv_store(row, "CI_upper", 8, newSVnv(par[j] + zcrit * se), 0);
+			hv_store(row, "CI_lower", 8, newSVnv(lm_unscale(par[j] - zcrit * se, e, j)), 0);
+			hv_store(row, "CI_upper", 8, newSVnv(lm_unscale(par[j] + zcrit * se, e, j)), 0);
 			for (size_t l = 0; l < k; l++) {
 				const char *n2 = mf_colname(mp, l);
 				if (aliased[l]) continue;
-				LM_NSTORE(mp->design, vr, n2, newSVnv(cov[j * np + l]));
+				LM_NSTORE(mp->design, vr, n2, newSVnv(lm_unscale2(cov[j * np + l], e, j, l)));
 			}
 			LM_NSTORE(mp->design, vcov_hv, nm, newRV_noinc((SV *)vr));
 		}
@@ -22751,17 +23464,21 @@ static NV lmm_crit(LmmModel *restrict m, const NV *restrict theta) {
 	return crit;
 }
 
-/*The unprofiled deviance at (theta, sigma), lmerTest's devfun_vp(): the
-function whose Hessian the Satterthwaite degrees of freedom are built on.*/
-static NV lmm_dev_vp(LmmModel *restrict m, const NV *restrict theta, NV sigma) {
+/*The unprofiled deviance at (theta, s sigma), lmerTest's devfun_vp(): the
+function whose Hessian the Satterthwaite degrees of freedom are built on.  Its
+constants, log(2 pi sigma^2) per degree of freedom and the weights' sum of logs,
+are left out: they do not reach the Hessian, but with a response of 2**300 their
+size, 7.5e4 on 180 rows, left rounding that moved the degrees of freedom by
+1.5e-4.*/
+static NV lmm_dev_vp(LmmModel *restrict m, const NV *restrict theta, NV s, NV sigma) {
 	const size_t p = m->p;
-	NV *XtVX, *Xa, *beta, r2, ld, dev, s2 = sigma * sigma, nn = (NV)m->n;
+	NV *XtVX, *Xa, *beta, r2, ld, dev, s2 = s * s, nn = (NV)m->n;
 	bool *al;
 	Newx(XtVX, p ? p * p : 1, NV); Newx(Xa, p ? p : 1, NV);
 	Newx(beta, p ? p : 1, NV); Newx(al, p ? p : 1, bool);
 	if (!lmm_eval(m, theta, XtVX, Xa, beta, al, &r2, &ld, NULL)) dev = NV_INF;
 	else {
-		dev = ld + r2 / s2 + nn * nv_log(2.0 * NV_PI * s2) - m->ldW;
+		dev = ld + r2 / sigma / sigma / s2 + nn * nv_log(s2);
 		if (m->reml) {
 			NV *C, ldx = 0.0;
 			size_t q = 0, *idx;
@@ -22770,7 +23487,7 @@ static NV lmm_dev_vp(LmmModel *restrict m, const NV *restrict theta, NV sigma) {
 			for (size_t a = 0; a < q; a++) for (size_t b = 0; b < q; b++) C[a * q + b] = XtVX[idx[a] * p + idx[b]];
 			if (!lmm_chol(C, q)) ldx = NV_INF;
 			else for (size_t a = 0; a < q; a++) ldx += 2.0 * nv_log(C[a * q + a]);
-			dev += ldx - (NV)q * nv_log(2.0 * NV_PI * s2);
+			dev += ldx - (NV)q * nv_log(s2);
 			Safefree(C); Safefree(idx);
 		}
 	}
@@ -22955,12 +23672,19 @@ static bool lmm_newton(LmmModel *restrict m, NV *restrict x, size_t d) {
 	return lmm_newton_fn(m, lmm_crit_fn, NULL, x, d, NULL);
 }
 
-//lmm_dev_vp() over varpar = (theta, sigma), for lmm_fd().
+/*lmm_dev_vp() over varpar = (theta, s), for lmm_fd().
+
+lmerTest differentiates in sigma itself; s is sigma over its estimate, so 1 at
+the fit.  The degrees of freedom do not depend on which, but lmm_fd()'s step is
+an absolute 1e-3 for a coordinate below 1e-3, and in sigma that made them wrong
+for a response in small units: 1.31 for 17 with sleepstudy's times 1e-6.*/
+typedef struct { size_t ntheta; NV sigma; } LmmVpCtx;
 static NV lmm_vp_fn(LmmModel *m, const NV *vp, void *ctx) {
-	return lmm_dev_vp(m, vp, vp[*(size_t *)ctx]);
+	const LmmVpCtx *c = (const LmmVpCtx *)ctx;
+	return lmm_dev_vp(m, vp, vp[c->ntheta], c->sigma);
 }
-/*One entry of vcov(beta) = sigma^2 (X'V^-1X)^-1 as a function of varpar,
-lmerTest's vcov_varpar(); ctx is {ntheta, j, l}.*/
+/*One entry of vcov(beta) / sigma-hat^2 = s^2 (X'V^-1X)^-1 as a function of
+varpar, lmerTest's vcov_varpar(); ctx is {ntheta, j, l}.*/
 typedef struct { size_t ntheta, j, l; } LmmVcCtx;
 static NV lmm_vcov_fn(LmmModel *m, const NV *vp, void *ctx) {
 	const LmmVcCtx *c = (const LmmVcCtx *)ctx;
@@ -22982,7 +23706,11 @@ static NV lmm_vcov_fn(LmmModel *m, const NV *vp, void *ctx) {
 split into its fixed part and its random-effects terms, the rows read, and
 lme4's identifiability checks made.  Every allocation is on the save stack.*/
 #define LMM_MAX_RE 64 //random-effects terms in one formula; the arrays below are sized by it
-#define LMM_SINGULAR_TOL 1e-4 //lme4 2.0-6 getSingTol() (R/utilities.R): a theta below it in size is a "singular fit"
+/*lme4 2.0-6 getSingTol() (R/utilities.R): a theta below it in size is a
+"singular fit".  It is tested here in the units of the fit, so a column
+LM_EXP_RANEF scaled counts by its effect at its largest value; lme4 tests
+theta in the caller's units, where any slope on a column of 1e6 is below it.*/
+#define LMM_SINGULAR_TOL 1e-4
 typedef struct {
 	MfRows   R;
 	MfPart   PF; //the fixed part
@@ -22998,6 +23726,8 @@ typedef struct {
 	NV     **ZR; //per term: n x PR[k].p random design
 	size_t **LV, *NL; //per term: each row's level 0 .. NL[k] - 1, and the level count
 	char   **names; //each kept row's name
+	const int *ex; //lm_scale_design()'s exponents for X: X and beta are in these units; NULL without any
+	const int *ez[LMM_MAX_RE]; //the same for each ZR[k], and so for theta's rows and the random effects
 } LmmFrame;
 
 /*Read formula and data into f.  allow_n is lme4's allow.n, TRUE for a model
@@ -23099,23 +23829,23 @@ static void lmm_frame(pTHX_ const char *restrict fname, const char *restrict for
 		if (d == fixed + (tilde - f) + 1) { *d++ = '1'; *d = '\0'; }
 		fixed_f = fixed;
 	}
-	mf_rows(aTHX_ fname, data_sv, &R);
+	mf_rows(aTHX_ fname, data_sv, TRUE, &R);
 	glm_var_spec(aTHX_ fname, "offset",  offset_sv,  R.ordered, R.n, &off_spec);
 	glm_var_spec(aTHX_ fname, "weights", weights_sv, R.ordered, R.n, &w_spec);
 	R.req[R.nreq++] = &off_spec; R.req[R.nreq++] = &w_spec; //see zerotrunc()
 	{
 		HV *xlev = (HV *)sv_2mortal((SV *)newHV());
-		mf_part(aTHX_ fname, fixed_f, &R, FALSE, xlev, &PF);
+		mf_part(aTHX_ fname, fixed_f, &R, TRUE, FALSE, xlev, &PF);
 		for (size_t k = 0; k < nre; k++) {
 			char *rf;
 			Newx(rf, strlen(PF.lhs) + strlen(re_expr[k]) + 4, char); SAVEFREEPV(rf);
 			sprintf(rf, "%s~%s", PF.lhs, re_expr[k][0] ? re_expr[k] : "1");
-			mf_part(aTHX_ fname, rf, &R, FALSE, xlev, &PR[k]);
+			mf_part(aTHX_ fname, rf, &R, FALSE, FALSE, xlev, &PR[k]);
 			if (PR[k].p == 0) croak("%s: random-effects term %u has no columns", fname, (unsigned)(k + 1));
 		}
 	}
 	p = PF.p;
-	Newx(X, (R.n ? R.n : 1) * (p ? p : 1), NV); SAVEFREEPV(X);
+	Newx(X, lm_cells(aTHX_ fname, R.n, p), NV); SAVEFREEPV(X);
 	Newx(Y, R.n ? R.n : 1, NV); SAVEFREEPV(Y);
 	Newx(OFF, R.n ? R.n : 1, NV); SAVEFREEPV(OFF);
 	if (w_spec.col || w_spec.av) { Newx(WT, R.n ? R.n : 1, NV); SAVEFREEPV(WT); }
@@ -23126,7 +23856,7 @@ static void lmm_frame(pTHX_ const char *restrict fname, const char *restrict for
 	{
 		HV *maps[LMM_MAX_RE];
 		for (size_t k = 0; k < nre; k++) {
-			Newx(ZR[k], (R.n ? R.n : 1) * PR[k].p, NV); SAVEFREEPV(ZR[k]);
+			Newx(ZR[k], lm_cells(aTHX_ fname, R.n, PR[k].p), NV); SAVEFREEPV(ZR[k]);
 			Newx(LV[k], R.n ? R.n : 1, size_t); SAVEFREEPV(LV[k]);
 			maps[k] = (HV *)sv_2mortal((SV *)newHV());
 		}
@@ -23232,6 +23962,22 @@ static void lmm_frame(pTHX_ const char *restrict fname, const char *restrict for
 	f->nre = nre; f->n = n; f->p = p; f->nlev_tot = nlev_tot;
 	f->X = X; f->Y = Y; f->OFF = OFF; f->WT = WT; f->ldW = ldW;
 	f->ZR = ZR; f->LV = LV; f->NL = NL; f->names = names;
+	f->ex = lm_scale_design(aTHX_ X, n, p, LM_EXP_SWEEP);
+	for (size_t k = 0; k < nre; k++) f->ez[k] = lm_scale_design(aTHX_ ZR[k], n, PR[k].p, LM_EXP_RANEF);
+}
+
+/*theta in the caller's units, in place.  With column r of term k's random
+design divided by 2**e[r], b_r is multiplied by it, and so is row r of T_k.*/
+static void lmm_theta_unscale(const LmmFrame *restrict f, const LmmModel *restrict m, NV *restrict theta) {
+	for (size_t k = 0; k < f->nre; k++) {
+		const LmmTerm *t = &m->term[k];
+		size_t idx = t->off;
+		for (size_t col = 0; col < t->q; col++)
+			for (size_t row = col; row < (t->diag ? col + 1 : t->q); row++) {
+				theta[idx] = lm_unscale(theta[idx], f->ez[k], row);
+				idx++;
+			}
+	}
 }
 
 /*The block structure of M for a frame: terms in lme4's order, theta's layout,
@@ -24802,8 +25548,17 @@ static NV bt_pbinom_lt(UV k, UV n, NV p) {
 	return bt_pbinom_le(k - 1, n, p);
 }
 
-/*Inverse regularized incomplete beta (R's qbeta): incbeta is monotone in x,
-so safeguarded bisection converges to full double precision.
+/*Inverse regularized incomplete beta (R's qbeta): the x with I_x(a, b) = alpha,
+where calpha is 1 - alpha as the caller holds it.  incbeta is monotone in x, so
+safeguarded bisection converges to full double precision.
+
+The search matches the smaller of alpha and calpha against the tail that it is.
+Up to 0.3508 it always matched I_x(a, b) to alpha, which for the upper
+Clopper-Pearson bound is 1 - (1 - conf_level)/2.  At a conf_level near 1 that
+number has rounded, and so has an I_x that close to 1: the bound for 0 of 1917
+at 1 - 1.2e-15 was 0.4% off, and the one for 6 of 10 at 1 - 2**-53 was 1.  R's
+qbeta() resolves the tail, but binom.test() hands it the rounded 1 - alpha, so
+its two-sided bounds there are 0.2% off and 1 as well.
 
 The stopping rule has to be relative, not absolute.  A Clopper-Pearson bound
 is routinely far below 1 -- x = 1 success in n = 1e9 trials puts the lower
@@ -24814,27 +25569,31 @@ adjacent doubles (the guard also terminates the walk down to a denormal
 root, which no fixed iteration count would reach).  While lo is still 0 the
 bracket halves geometrically, so a root k orders of magnitude below 1 is
 reached in ~3.3k steps and then refined in ~53 more.*/
-static NV bt_qbeta(NV alpha, NV a, NV b) {
+static NV bt_qbeta(NV alpha, NV calpha, NV a, NV b) {
 	if (alpha <= 0.0) return 0.0;
-	if (alpha >= 1.0) return 1.0;
+	if (calpha <= 0.0) return 1.0;
+	const bool lower = alpha <= calpha; // TRUE = match I_x(a, b) to alpha, FALSE = its complement to calpha
 	NV lo = 0.0, hi = 1.0, mid;
 	for (unsigned short i = 0; i < 1200; i++) {
 		mid = 0.5 * (lo + hi);
 		if (!(mid > lo && mid < hi)) break; //lo and hi are neighbours
-		if (incbeta(a, b, mid) < alpha) lo = mid; else hi = mid;
+		const bool below = lower ? incbeta(a, b, mid) < alpha
+		                         : incbeta_xy(b, a, 1.0 - mid, mid) > calpha;
+		if (below) lo = mid; else hi = mid;
 		if (hi - lo <= NV_EPSILON * hi) break; //one ulp of where the root sits
 	}
 	return 0.5 * (lo + hi);
 }
 
-//Clopper-Pearson endpoints (R's p.L / p.U)
-static NV bt_pL(NV alpha, UV x, UV n) {
+/*Clopper-Pearson endpoints (R's p.L / p.U): alpha is the tail left outside the
+bound and level is 1 - alpha.*/
+static NV bt_pL(NV alpha, NV level, UV x, UV n) {
 	if (x == 0) return 0.0;
-	return bt_qbeta(alpha, (NV)x, (NV)(n - x) + 1.0);
+	return bt_qbeta(alpha, level, (NV)x, (NV)(n - x) + 1.0);
 }
-static NV bt_pU(NV alpha, UV x, UV n) {
+static NV bt_pU(NV alpha, NV level, UV x, UV n) {
 	if (x == n) return 1.0;
-	return bt_qbeta(1.0 - alpha, (NV)x + 1.0, (NV)(n - x));
+	return bt_qbeta(level, alpha, (NV)x + 1.0, (NV)(n - x));
 }
 
 /*Validate one count argument: a nonnegative integer, within 1e-7 as R's
@@ -24852,8 +25611,18 @@ every index up to n; it is now a binary search (see binom_test()), so n may be
 anything an IV holds -- 1e18 included -- and the count is a UV whatever the
 width of long.*/
 static UV bt_check_count(pTHX_ SV *sv, const char *what) { // no restrict: perl-managed
-	if (sv) SvGETMAGIC(sv); //once: a tied element is a placeholder until fetched, and SvNV() would FETCH again
+	if (sv && SvGMAGICAL(sv)) {
+	/*FETCHed once, into a copy without the magic: a tied element is a
+	placeholder until then.  The element is held because its FETCH may empty
+	the array it is in.*/
+		SV *tmp = sv_newmortal();
+		sv_2mortal(SvREFCNT_inc_simple_NN(sv));
+		SvGETMAGIC(sv);
+		sv_setsv_nomg(tmp, sv);
+		sv = tmp;
+	}
 	if (!sv || !SvOK(sv)) usage_croak(aTHX_ "binom_test", "%s is undef", what);
+	sv = sv_num_value(aTHX_ sv);
 	if (!sv_lln_nomg(aTHX_ sv)) usage_croak(aTHX_ "binom_test", "%s is not a number", what);
 	/*An integer SV is read exactly.  Through SvNV() a double perl rounds every
 	integer past 2**53 (binom_test(9007199254740993, 9007199254740993) came
@@ -24864,7 +25633,10 @@ static UV bt_check_count(pTHX_ SV *sv, const char *what) { // no restrict: perl-
 	string past UV_MAX) takes the NV path below.*/
 	bool exact = FALSE;
 	UV u = 0;
-	if (SvIOK(sv)) {
+	/*perl 5.10 leaves the flags of a value that came from a FETCH private, in a
+	copy too.  A private IOK beside an NV or a string can be a truncated one, so
+	it counts only alone.*/
+	if (SvIOK(sv) || (SvIOKp(sv) && !SvNOKp(sv) && !SvPOKp(sv))) {
 		if (SvIsUV(sv)) {
 			u = SvUVX(sv);
 			exact = TRUE;
@@ -25363,6 +26135,8 @@ typedef struct {
 	NV *rbar; //p(p-1)/2: its unit upper triangle, packed by rows
 	NV *thetab; //p: Q'y in the same scaling
 	NV *colss; //p: each column's sum of squares, for the rank test
+	NV *xmax; // p: each column's largest |x|
+	int *exps; // what anova_row() divides the columns by, from lm_col_exps(); NULL: nothing
 	bool *aliased; //p
 	NV y; //this row's response less its offsets
 	NV sserr; //residual sum of squares
@@ -25506,26 +26280,53 @@ The rotations carry Q'y as a running weighted mean, so a response whose mean is
 large next to its spread loses about epsilon * |y| at every row: Wilkinson's
 W.II.F, BIG = 99999990 + X regressed on X, came out with a slope of
 1.00000000186 where lm.fit() gives 1. The residual of that fit is small and
-exact enough to recover the lost digits, and the step costs one O(n p) pass
-against the fit's O(n p^2).*/
+exact enough to recover the lost digits, and the step costs two O(n p) passes
+against the fit's O(n p^2).
+
+The step goes through X'X, whose condition number is the square of X's, so on a
+design close to collinear it is no correction at all: it can be 1e6 times the
+error it should remove.  Through 0.3508 it was always taken, and 12 rows of
+y ~ x*g*k with x near 1e6 gave a residual sum of squares of 1.04e12 where the
+exact one is 2.928.  So the step is kept only when it does not lengthen the
+residual, which is what least squares minimizes.  The allowance is for rounding,
+not for a worse fit: sqrt(NV_EPSILON) of the length, and 4 NV_EPSILON of the
+length of y, which is what computing the two residuals can cost.  A step that
+diverges misses it by orders of magnitude.*/
 static void as274_refine(size_t n, size_t p, const NV *restrict X, const NV *restrict y, const NV *restrict w, const bool *restrict aliased, const NV *restrict inv, NV *restrict beta) {
-	NV *restrict g; //X'W r
+	NV *restrict g, *restrict next; // X'W r; beta after the step
+	NV rss0 = 0.0, rss1 = 0.0, yy = 0.0; // weighted: residuals before and after the step, and y itself
 	Newxz(g, p ? p : 1, NV);
+	Newx(next, p ? p : 1, NV);
 	for (size_t i = 0; i < n; i++) {
 		const NV *restrict xi = X + i * p;
 		const NV wi = w ? w[i] : 1.0;
 		NV r = y[i];
 		if (wi == 0.0) continue;
 		for (size_t j = 0; j < p; j++) if (!aliased[j]) r -= xi[j] * beta[j];
+		rss0 += wi * r * r;
+		yy   += wi * y[i] * y[i];
 		r *= wi;
 		for (size_t j = 0; j < p; j++) g[j] += xi[j] * r;
 	}
 	for (size_t j = 0; j < p; j++) {
 		NV s = 0.0;
+		next[j] = beta[j];
 		if (aliased[j]) continue;
 		for (size_t k = 0; k < p; k++) if (!aliased[k]) s += inv[j * p + k] * g[k];
-		beta[j] += s;
+		next[j] += s;
 	}
+	for (size_t i = 0; i < n; i++) {
+		const NV *restrict xi = X + i * p;
+		const NV wi = w ? w[i] : 1.0;
+		NV r = y[i];
+		if (wi == 0.0) continue;
+		for (size_t j = 0; j < p; j++) if (!aliased[j]) r -= xi[j] * next[j];
+		rss1 += wi * r * r;
+	}
+	// a NaN compares FALSE, which keeps beta
+	if (nv_sqrt(rss1) <= nv_sqrt(rss0) * (1.0 + nv_sqrt(NV_EPSILON)) + 4.0 * NV_EPSILON * nv_sqrt(yy))
+		for (size_t j = 0; j < p; j++) beta[j] = next[j];
+	Safefree(next);
 	Safefree(g);
 }
 
@@ -25540,7 +26341,7 @@ static void anova_model_build(pTHX_ const char *restrict fname, const char *rest
 	size_t p;
 	f_cpy = lm_formula_split(aTHX_ f, fname, &lhs, &rhs, &hi);
 	SAVEFREEPV(f_cpy);
-	lm_formula_terms(aTHX_ rhs, lhs, hoa, rows, n, hi, fname, &terms, &nt, &uniq, &nu, &m->off, &m->noff);
+	lm_formula_terms(aTHX_ rhs, &lhs, TRUE, hoa, rows, n, hi, fname, &terms, &nt, &uniq, &nu, &m->off, &m->noff);
 	if (m->off) {
 		SAVEFREEPV(m->off);
 		for (size_t k = 0; k < m->noff; k++) SAVEFREEPV(m->off[k]);
@@ -25565,10 +26366,43 @@ static void anova_model_build(pTHX_ const char *restrict fname, const char *rest
 		Newxz(m->rbar, ntri, NV);   SAVEFREEPV(m->rbar);
 		Newxz(m->thetab, np, NV);   SAVEFREEPV(m->thetab);
 		Newxz(m->colss, np, NV);    SAVEFREEPV(m->colss);
+		Newxz(m->xmax, np, NV);     SAVEFREEPV(m->xmax);
 		Newxz(m->aliased, np, bool); SAVEFREEPV(m->aliased);
 	}
+	m->exps = NULL;
 	m->sserr = 0.0;
 	m->rank = 0;
+}
+
+// Rotate the row anova_row() read into m's factor.
+static void anova_add(AnModel *restrict m) {
+	for (size_t j = 0; j < m->p; j++) {
+		const NV a = nv_fabs(m->x[j]);
+		if (a > m->xmax[j]) m->xmax[j] = a;
+		m->colss[j] += a * a;
+	}
+	anova_include(m->p, 0, 1.0, m->x, m->y, m->d, m->rbar, m->thetab, &m->sserr);
+}
+
+/*After the pass over the rows: TRUE when one of the nmod models has a column
+whose squares leave the NV's range.  The rows are not kept, so the pass must
+then be made again; every model's factor is emptied for it, and anova_row()
+divides the columns by the exponents found here.*/
+static bool anova_rescale(pTHX_ AnModel *restrict mods, size_t nmod) {
+	bool again = FALSE;
+	for (size_t k = 0; k < nmod; k++) {
+		if (mods[k].exps) return FALSE; // this was the second pass
+		mods[k].exps = lm_col_exps(aTHX_ mods[k].xmax, mods[k].p, LM_EXP_MAX);
+		if (mods[k].exps) again = TRUE;
+	}
+	for (size_t k = 0; again && k < nmod; k++) {
+		AnModel *restrict m = &mods[k];
+		const size_t ntri = m->p > 1 ? m->p * (m->p - 1) / 2 : 0;
+		for (size_t j = 0; j < m->p; j++) { m->d[j] = 0.0; m->thetab[j] = 0.0; m->colss[j] = 0.0; }
+		for (size_t j = 0; j < ntri; j++) m->rbar[j] = 0.0;
+		m->sserr = 0.0;
+	}
+	return again;
 }
 
 /*Parse anova()'s formula argument `fsv` and build its model. `which` is 0 for
@@ -25608,6 +26442,8 @@ static bool anova_row(pTHX_ AnModel *restrict m, HV *hoa, HV **rows, size_t i, N
 	if (!lm_design_row(aTHX_ m->design, hoa, rows, i, m->x)) return 0;
 	for (size_t j = 0; j < m->p; j++)
 		if (!nv_isfinite(m->x[j])) return 0;
+	for (size_t j = 0; m->exps && j < m->p; j++)
+		if (m->exps[j]) m->x[j] = nv_ldexp(m->x[j], -m->exps[j]);
 	for (size_t j = 0; j < m->noff; j++) {
 		const NV v = evaluate_term(aTHX_ hoa, rows, (unsigned)i, m->off[j]);
 		if (!nv_isfinite(v)) return 0;
@@ -25617,11 +26453,27 @@ static bool anova_row(pTHX_ AnModel *restrict m, HV *hoa, HV **rows, size_t i, N
 	return TRUE;
 }
 
+/*Is name one of the entries aov()'s result holds beside its terms?  The rows of
+the terms have been keys of the result itself since the first release, so a
+term with one of these names is found only in the result's `terms`.  Up to
+0.3508 there was no such entry, and that term's row was lost.  Every key aov()
+stores belongs in this list.*/
+static bool aov_own_key(const char *restrict name) {
+	static const char *const own[] = { "Residuals", "coefficients", "family", "fitted_values", "group_stats", "terms", "xlevels" };
+	for (size_t k = 0; k < C_ARRAY_LENGTH(own); k++)
+		if (strEQ(name, own[k])) return TRUE;
+	return FALSE;
+}
+
 /*Fill `result` with m's sequential (Type I) table, one row per term in the
 design's (degree) order plus Residuals; m must already be through anova_sing().
 "Mean Sq" is left out of a 0-df row, and "F value"/"Pr(>F)" wherever there is
-no residual df or the fit is exact -- R's NA.*/
-static void anova_term_table(pTHX_ const AnModel *restrict m, size_t n_used, HV *result) {
+no residual df or the fit is exact -- R's NA.
+
+terms, when not NULL, gets the row of every term and not Residuals; `result`
+then holds the same row again, except for a term named as aov_own_key() lists.
+A caller that passes NULL has made sure that no term is named Residuals.*/
+static void anova_term_table(pTHX_ const AnModel *restrict m, size_t n_used, HV *result, HV *terms) {
 	const LmDesign *restrict ds = m->design;
 	const IV dfres = (IV)n_used - (IV)m->rank;
 	const NV msres = dfres > 0 ? m->sserr / (NV)dfres : NV_NAN;
@@ -25636,7 +26488,9 @@ static void anova_term_table(pTHX_ const AnModel *restrict m, size_t n_used, HV 
 	}
 	for (unsigned t = 0; t < ds->nterm; t++) {
 		HV *in = newHV();
-		LM_NSTORE(ds, result, ds->term[t], newRV_noinc((SV*)in));
+		if (terms) LM_NSTORE(ds, terms, ds->term[t], newRV_inc((SV*)in));
+		if (!terms || !aov_own_key(ds->term[t])) LM_NSTORE(ds, result, ds->term[t], newRV_inc((SV*)in));
+		SvREFCNT_dec_NN((SV*)in); // held by one of the two, or by both
 		(void)hv_store(in, "Df", 2, newSViv(df[t]), 0);
 		(void)hv_store(in, "Sum Sq", 6, newSVnv(ss[t]), 0);
 		if (df[t] > 0) {
@@ -25817,15 +26671,19 @@ static void rank_str_sort(pTHX_ SV *const *restrict svs, rank_pair *restrict v, 
  AoH/HoH/AoA incl. ragged + utf8 keys; SV sharing confirmed by address; and
  zero net live-SV growth over 20k build/free iterations on every path.*/
 
-// shared inner-row builders (all SHARE cell SVs via refcount)
+/*shared inner-row builders (all SHARE cell SVs via refcount)
 
-/* select: new inner HV holding keys[0..nkeys-1]; a present cell is shared, an
+Each fills a row the caller has already stored in the result, which is mortal,
+so that a tied row's FETCH that dies frees everything built so far.  Up to
+0.3508 the result, the row and the key table were all leaked.*/
+
+/* select: fill out with keys[0..nkeys-1]; a present cell is shared, an
  absent one becomes a fresh mutable undef.  hash=0 lets hv normalise utf8.*/
-static HV *row_select(pTHX_ HV *src, SV **keys, SSize_t nkeys) {
-	HV *out = newHV();
+static void row_select(pTHX_ HV *out, HV *src, SV **keys, SSize_t nkeys) {
 	/*A tied row has no cell SV to share: what hv_fetch_ent() hands back is a
 	mortal placeholder that only FETCHes when read, so its cells are copied.*/
 	const bool tied = src && HV_IS_TIED(src);
+	if (tied) (void)sv_2mortal(SvREFCNT_inc_simple_NN((SV *)src)); // its FETCH can free it from the frame
 	if (nkeys > 0) hv_ksplit(out, (IV)nkeys);
 	for (SSize_t j = 0; j < nkeys; j++) {
 		HE *e = src ? hv_fetch_ent(src, keys[j], 0, 0) : NULL;
@@ -25835,7 +26693,6 @@ static HV *row_select(pTHX_ HV *src, SV **keys, SSize_t nkeys) {
 		else               { val = newSV(0); } // absent -> undef
 		(void)hv_store_ent(out, keys[j], val, 0);
 	}
-	return out;
 }
 
 /*Store val in out under the key of he, an entry of another hash, as perl's
@@ -25868,11 +26725,10 @@ static SV *fr_he_keysv(pTHX_ HE *he, U32 *restrict hash) { // no restrict on he:
 	return newSVhek(HeKEY_hek(he));
 }
 
-/* drop: new inner HV = every source key not present in drop_hv; cells shared.
+/* drop: fill out with every source key not present in drop_hv; cells shared.
  The source entry's own key bytes/utf8/hash are reused (no re-hash, utf8-safe).*/
-static HV *row_drop(pTHX_ HV *src, HV *drop_hv) {
-	HV *out = newHV();
-	if (!src) return out;
+static void row_drop(pTHX_ HV *out, HV *src, HV *drop_hv) {
+	if (!src) return;
 	/*a tied row: HeVAL() is never filled in, its cells are copied rather than
 	shared (see row_select), and HeHASH() is no hash, so 0 lets hv_store hash.*/
 	const bool tied = cBOOL(HV_IS_TIED(src));
@@ -25887,14 +26743,12 @@ static HV *row_drop(pTHX_ HV *src, HV *drop_hv) {
 		fr_store_he(aTHX_ out, he, val); // keeps a WASUTF8 key's UTF-8 flag
 	}
 	ITER_KEEP_END;
-	return out;
 }
 
-/* rename: new inner HV; a key found in map_hv is re-labelled with the map's
+/* rename: fill out; a key found in map_hv is re-labelled with the map's
  new-name SV (utf8-normalised), others keep their source key verbatim.*/
-static HV *row_rename(pTHX_ HV *src, HV *map_hv) {
-	HV *out = newHV();
-	if (!src) return out;
+static void row_rename(pTHX_ HV *out, HV *src, HV *map_hv) {
+	if (!src) return;
 	const bool tied = cBOOL(HV_IS_TIED(src)); // as in row_drop
 	ITER_KEEP_BEGIN(src);
 	hv_iterinit(src);
@@ -25908,13 +26762,11 @@ static HV *row_rename(pTHX_ HV *src, HV *map_hv) {
 		else           fr_store_he(aTHX_ out, he, val); // keeps a WASUTF8 key's UTF-8 flag
 	}
 	ITER_KEEP_END;
-	return out;
 }
 
-/* AoA select/keep: new inner AV of the given positions; cells shared, an
+/* AoA select/keep: fill out with the given positions; cells shared, an
  out-of-range position becomes a fresh mutable undef.*/
-static AV *rowA_select(pTHX_ AV *src, IV *idx, SSize_t n) {
-	AV *out = newAV();
+static void rowA_select(pTHX_ AV *out, AV *src, IV *idx, SSize_t n) {
 	if (n > 0) av_extend(out, n - 1);
 	for (SSize_t j = 0; j < n; j++) {
 		SV **ep = src ? av_fetch(src, idx[j], 0) : NULL;
@@ -25923,7 +26775,6 @@ static AV *rowA_select(pTHX_ AV *src, IV *idx, SSize_t n) {
 		else           { val = newSV(0); }
 		av_push(out, val);
 	}
-	return out;
 }
 
 /*merge() helpers -- full relational join (R merge / pandas merge).
@@ -26044,7 +26895,7 @@ mg_prep(pTHX_ SV *frame, const char *side, mg_frame *f) {
 	if (!e0) { ITER_KEEP_END; return; } //empty hash -> empty frame; the return closes the walk's scope too
 	SV *v0 = he_val(aTHX_ hv, e0); //a tied hash's is a mortal, so it outlives the scope below
 	const bool tied = cBOOL(HV_IS_TIED(hv));
-	if (tied) while (hv_iternext(hv)) {} //finish a tied walk rather than restart it: see cfilter
+	if (tied) while (hv_iternext(hv)) {} //finish a tied walk rather than restart it: see HV_IS_TIED
 	ITER_KEEP_END;
 	if (SvROK(v0) && SvTYPE(SvRV(v0)) == SVt_PVHV) { //HoH: values are rows
 		AV *names = (AV *)sv_2mortal((SV *)newAV()); //row names, aligned with f->rows
@@ -26192,7 +27043,7 @@ mg_shape(pTHX_ SV *frame) {
 	HE *e = hv_iternext(hv);
 	if (!e) { ITER_KEEP_END; return 1; } //the early return closes the walk's scope too
 	SV *v = he_val(aTHX_ hv, e); //a tied hash's is a mortal, so it outlives the scope below
-	if (HV_IS_TIED(hv)) while (hv_iternext(hv)) {} //finish a tied walk rather than restart it: see cfilter
+	if (HV_IS_TIED(hv)) while (hv_iternext(hv)) {} //finish a tied walk rather than restart it: see HV_IS_TIED
 	ITER_KEEP_END;
 	if (SvROK(v) && SvTYPE(SvRV(v)) == SVt_PVHV) return 2;
 	return 1;
@@ -27305,6 +28156,18 @@ static NV *prop_read_vec(pTHX_ SV *sv, size_t *len, const char *what) {
 	return out;
 }
 
+/*One cell of a 2x2 table, for both call forms of epi_2x2() and for cmh_test().
+Reads a number as av_num_at() does, and an object as the number it converts to.*/
+static NV epi_cell(pTHX_ SV *sv, SSize_t i, const char *who, const char *what) { // no restrict: perl-managed
+	if (sv) SvGETMAGIC(sv); //once: a tied cell is undef until fetched
+	if (!sv || !SvOK(sv))
+		croak("%s: %s at index %" IVdf " is undef", who, what, (IV)i);
+	sv = sv_num_value(aTHX_ sv);
+	if (!sv_lln_nomg(aTHX_ sv))
+		croak("%s: %s at index %" IVdf " is not a number", who, what, (IV)i);
+	return SvNV_nomg(sv);
+}
+
 /*epidemiology: parse a 2x2 table from an array ref
 Accepts a flat [a,b,c,d] or a nested [[a,b],[c,d]].  Layout convention
 (rows = exposure/treatment, columns = outcome):
@@ -27315,21 +28178,21 @@ Croaks on a malformed shape or a negative count.*/
 static void epi_read_2x2(pTHX_ SV *sv, const char *who, NV *a, NV *b, NV *c, NV *d) {
 	if (!SvROK(sv) || SvTYPE(SvRV(sv)) != SVt_PVAV)
 		usage_croak(aTHX_ who, "expected a 2x2 table as an array ref [a,b,c,d] or [[a,b],[c,d]]");
-	AV *av = (AV *)SvRV(sv);
+	AV *av = (AV *)sv_held(aTHX_ SvRV(sv));
 	SSize_t top = av_len(av);
 	if (top == 3) { //flat [a,b,c,d]
-		*a = av_num_at(aTHX_ av, 0, who, "cell"); *b = av_num_at(aTHX_ av, 1, who, "cell");
-		*c = av_num_at(aTHX_ av, 2, who, "cell"); *d = av_num_at(aTHX_ av, 3, who, "cell");
+		*a = epi_cell(aTHX_ av_at(aTHX_ av, 0), 0, who, "cell"); *b = epi_cell(aTHX_ av_at(aTHX_ av, 1), 1, who, "cell");
+		*c = epi_cell(aTHX_ av_at(aTHX_ av, 2), 2, who, "cell"); *d = epi_cell(aTHX_ av_at(aTHX_ av, 3), 3, who, "cell");
 	} else if (top == 1) { //nested [[a,b],[c,d]]
 		SV **r0 = av_fetch(av, 0, 0), **r1 = av_fetch(av, 1, 0);
 		if (!r0 || !r1 || !SvROK(*r0) || !SvROK(*r1)
 		    || SvTYPE(SvRV(*r0)) != SVt_PVAV || SvTYPE(SvRV(*r1)) != SVt_PVAV)
 			usage_croak(aTHX_ who, "2-row form must be [[a,b],[c,d]]");
-		AV *ar0 = (AV *)SvRV(*r0), *ar1 = (AV *)SvRV(*r1);
+		AV *ar0 = (AV *)sv_held(aTHX_ SvRV(*r0)), *ar1 = (AV *)sv_held(aTHX_ SvRV(*r1));
 		if (av_len(ar0) != 1 || av_len(ar1) != 1)
 			usage_croak(aTHX_ who, "each row of a 2x2 table needs exactly 2 cells");
-		*a = av_num_at(aTHX_ ar0, 0, who, "row 0 cell"); *b = av_num_at(aTHX_ ar0, 1, who, "row 0 cell");
-		*c = av_num_at(aTHX_ ar1, 0, who, "row 1 cell"); *d = av_num_at(aTHX_ ar1, 1, who, "row 1 cell");
+		*a = epi_cell(aTHX_ av_at(aTHX_ ar0, 0), 0, who, "row 0 cell"); *b = epi_cell(aTHX_ av_at(aTHX_ ar0, 1), 1, who, "row 0 cell");
+		*c = epi_cell(aTHX_ av_at(aTHX_ ar1, 0), 0, who, "row 1 cell"); *d = epi_cell(aTHX_ av_at(aTHX_ ar1, 1), 1, who, "row 1 cell");
 	} else {
 		usage_croak(aTHX_ who, "expected 4 cells (a,b,c,d) or 2 rows of 2 cells");
 	}
@@ -31637,6 +32500,22 @@ static HE *view_walk_next(pTHX_ view_walk *restrict w) {
 static void view_walk_end(pTHX_ view_walk *restrict w) {
 	if (!w->raw) ITER_KEEP_END;
 }
+/*Whether reading a frame's rows or columns runs perl code: the container is
+tied, or one of its values is a tied scalar.*/
+static bool frame_has_magic(pTHX_ SV *f) { // no restrict: perl-managed
+	if (HV_IS_TIED(f)) return TRUE;
+	if (SvTYPE(f) == SVt_PVAV) {
+		for (SSize_t i = 0; i <= AvFILLp((AV *)f); i++)
+			if (AvARRAY((AV *)f)[i] && SvGMAGICAL(AvARRAY((AV *)f)[i])) return TRUE;
+		return FALSE;
+	}
+	bool magic = FALSE;
+	view_walk w;
+	view_walk_begin(aTHX_ &w, (HV *)f, TRUE);
+	for (HE *he; !magic && (he = view_walk_next(aTHX_ &w)) != NULL; ) magic = cBOOL(SvGMAGICAL(HeVAL(he)));
+	view_walk_end(aTHX_ &w);
+	return magic;
+}
 /*What kind of frame a hash is, and how many rows it has if it is a HoA.
 
 A hash with an array among its values is a HoA; failing that, one with a hash
@@ -32544,50 +33423,44 @@ SV *_cols_select(df, shape, spec)
 	n = av_len(spec_av) + 1;
 	if (shape == 3) { // AoA
 		IV *idx; Newx(idx, n > 0 ? n : 1, IV);
+		SAVEFREEPV(idx);
 		for (i = 0; i < n; i++) { SV **e = av_fetch(spec_av, i, 0); idx[i] = SvIV(*e); }
 		AV *src = (AV *)SvRV(df); SSize_t R = av_len(src) + 1;
-		AV *out = newAV(); if (R > 0) av_extend(out, R - 1);
+		AV *out = (AV *)sv_2mortal((SV *)newAV()); if (R > 0) av_extend(out, R - 1);
 		for (i = 0; i < R; i++) {
-			SV **rp = av_fetch(src, i, 0); AV *inner;
-			if (rp && *rp && SvROK(*rp) && SvTYPE(SvRV(*rp)) == SVt_PVAV)
-				inner = rowA_select(aTHX_ (AV *)SvRV(*rp), idx, n);
-			else
-				inner = rowA_select(aTHX_ NULL, idx, n);
+			SV **rp = av_fetch(src, i, 0); AV *inner = newAV(), *row = NULL; // row: NULL = not an array
+			if (rp && *rp && SvROK(*rp) && SvTYPE(SvRV(*rp)) == SVt_PVAV) row = (AV *)SvRV(*rp);
 			av_store(out, i, newRV_noinc((SV *)inner));
+			rowA_select(aTHX_ inner, row, idx, n);
 		}
-		Safefree(idx);
-		retval = sv_2mortal(newRV_noinc((SV *)out));
+		retval = sv_2mortal(newRV_inc((SV *)out));
 	} else {
 		SV **keys; Newx(keys, n > 0 ? n : 1, SV *);
+		SAVEFREEPV(keys);
 		for (i = 0; i < n; i++) { SV **e = av_fetch(spec_av, i, 0); keys[i] = *e; }
 		if (shape == 1) { // AoH
 			AV *src = (AV *)SvRV(df); SSize_t R = av_len(src) + 1;
-			AV *out = newAV(); if (R > 0) av_extend(out, R - 1);
+			AV *out = (AV *)sv_2mortal((SV *)newAV()); if (R > 0) av_extend(out, R - 1);
 			for (i = 0; i < R; i++) {
-				SV **rp = av_fetch(src, i, 0); HV *inner;
-				if (rp && *rp && SvROK(*rp) && SvTYPE(SvRV(*rp)) == SVt_PVHV)
-					inner = row_select(aTHX_ (HV *)SvRV(*rp), keys, n);
-				else
-					inner = row_select(aTHX_ NULL, keys, n);
+				SV **rp = av_fetch(src, i, 0); HV *inner = newHV(), *row = NULL; // row: NULL = not a hash
+				if (rp && *rp && SvROK(*rp) && SvTYPE(SvRV(*rp)) == SVt_PVHV) row = (HV *)SvRV(*rp);
 				av_store(out, i, newRV_noinc((SV *)inner));
+				row_select(aTHX_ inner, row, keys, n);
 			}
-			retval = sv_2mortal(newRV_noinc((SV *)out));
+			retval = sv_2mortal(newRV_inc((SV *)out));
 		} else { // HoH
-			HV *src = (HV *)SvRV(df); HV *out = newHV();
+			HV *src = (HV *)SvRV(df); HV *out = (HV *)sv_2mortal((SV *)newHV());
 			ITER_KEEP_BEGIN(src);
 			hv_iterinit(src); HE *he;
 			while ((he = hv_iternext(src))) {
-				SV *rv = he_val(aTHX_ src, he); HV *inner; //HeVAL() is never filled in for a tied frame
-				if (rv && SvROK(rv) && SvTYPE(SvRV(rv)) == SVt_PVHV)
-					inner = row_select(aTHX_ (HV *)SvRV(rv), keys, n);
-				else
-					inner = row_select(aTHX_ NULL, keys, n);
+				SV *rv = he_val(aTHX_ src, he); //HeVAL() is never filled in for a tied frame
+				HV *inner = newHV(), *row = rv && SvROK(rv) && SvTYPE(SvRV(rv)) == SVt_PVHV ? (HV *)SvRV(rv) : NULL;
 				fr_store_he(aTHX_ out, he, newRV_noinc((SV *)inner)); //keeps a WASUTF8 key's UTF-8 flag; a tied entry's key is an SV
+				row_select(aTHX_ inner, row, keys, n);
 			}
 			ITER_KEEP_END;
-			retval = sv_2mortal(newRV_noinc((SV *)out));
+			retval = sv_2mortal(newRV_inc((SV *)out));
 		}
-		Safefree(keys);
 	}
 	RETVAL = SvREFCNT_inc(retval);
 }
@@ -32607,30 +33480,26 @@ _cols_drop(df, shape, dropset)
 	drop_hv = (HV *)SvRV(dropset);
 	if (shape == 1) { // AoH
 		AV *src = (AV *)SvRV(df); SSize_t R = av_len(src) + 1;
-		AV *out = newAV(); if (R > 0) av_extend(out, R - 1);
+		AV *out = (AV *)sv_2mortal((SV *)newAV()); if (R > 0) av_extend(out, R - 1);
 		for (i = 0; i < R; i++) {
-			SV **rp = av_fetch(src, i, 0); HV *inner;
-			if (rp && *rp && SvROK(*rp) && SvTYPE(SvRV(*rp)) == SVt_PVHV)
-				inner = row_drop(aTHX_ (HV *)SvRV(*rp), drop_hv);
-			else
-				inner = row_drop(aTHX_ NULL, drop_hv);
+			SV **rp = av_fetch(src, i, 0); HV *inner = newHV(), *row = NULL; // row: NULL = not a hash
+			if (rp && *rp && SvROK(*rp) && SvTYPE(SvRV(*rp)) == SVt_PVHV) row = (HV *)SvRV(*rp);
 			av_store(out, i, newRV_noinc((SV *)inner));
+			row_drop(aTHX_ inner, row, drop_hv);
 		}
-		retval = sv_2mortal(newRV_noinc((SV *)out));
+		retval = sv_2mortal(newRV_inc((SV *)out));
 	} else { // HoH
-		HV *src = (HV *)SvRV(df); HV *out = newHV();
+		HV *src = (HV *)SvRV(df); HV *out = (HV *)sv_2mortal((SV *)newHV());
 		ITER_KEEP_BEGIN(src);
 		hv_iterinit(src); HE *he;
 		while ((he = hv_iternext(src))) {
-			SV *rv = he_val(aTHX_ src, he); HV *inner; //HeVAL() is never filled in for a tied frame
-			if (rv && SvROK(rv) && SvTYPE(SvRV(rv)) == SVt_PVHV)
-				inner = row_drop(aTHX_ (HV *)SvRV(rv), drop_hv);
-			else
-				inner = row_drop(aTHX_ NULL, drop_hv);
+			SV *rv = he_val(aTHX_ src, he); //HeVAL() is never filled in for a tied frame
+			HV *inner = newHV(), *row = rv && SvROK(rv) && SvTYPE(SvRV(rv)) == SVt_PVHV ? (HV *)SvRV(rv) : NULL;
 			fr_store_he(aTHX_ out, he, newRV_noinc((SV *)inner)); //keeps a WASUTF8 key's UTF-8 flag; a tied entry's key is an SV
+			row_drop(aTHX_ inner, row, drop_hv);
 		}
 		ITER_KEEP_END;
-		retval = sv_2mortal(newRV_noinc((SV *)out));
+		retval = sv_2mortal(newRV_inc((SV *)out));
 	}
 	RETVAL = SvREFCNT_inc(retval);
 }
@@ -32650,30 +33519,26 @@ _cols_rename(df, shape, map)
 	map_hv = (HV *)SvRV(map);
 	if (shape == 1) { // AoH
 		AV *src = (AV *)SvRV(df); SSize_t R = av_len(src) + 1;
-		AV *out = newAV(); if (R > 0) av_extend(out, R - 1);
+		AV *out = (AV *)sv_2mortal((SV *)newAV()); if (R > 0) av_extend(out, R - 1);
 		for (i = 0; i < R; i++) {
-			SV **rp = av_fetch(src, i, 0); HV *inner;
-			if (rp && *rp && SvROK(*rp) && SvTYPE(SvRV(*rp)) == SVt_PVHV)
-				inner = row_rename(aTHX_ (HV *)SvRV(*rp), map_hv);
-			else
-				inner = row_rename(aTHX_ NULL, map_hv);
+			SV **rp = av_fetch(src, i, 0); HV *inner = newHV(), *row = NULL; // row: NULL = not a hash
+			if (rp && *rp && SvROK(*rp) && SvTYPE(SvRV(*rp)) == SVt_PVHV) row = (HV *)SvRV(*rp);
 			av_store(out, i, newRV_noinc((SV *)inner));
+			row_rename(aTHX_ inner, row, map_hv);
 		}
-		retval = sv_2mortal(newRV_noinc((SV *)out));
+		retval = sv_2mortal(newRV_inc((SV *)out));
 	} else { // HoH
-		HV *src = (HV *)SvRV(df); HV *out = newHV();
+		HV *src = (HV *)SvRV(df); HV *out = (HV *)sv_2mortal((SV *)newHV());
 		ITER_KEEP_BEGIN(src);
 		hv_iterinit(src); HE *he;
 		while ((he = hv_iternext(src))) {
-			SV *rv = he_val(aTHX_ src, he); HV *inner; //HeVAL() is never filled in for a tied frame
-			if (rv && SvROK(rv) && SvTYPE(SvRV(rv)) == SVt_PVHV)
-				inner = row_rename(aTHX_ (HV *)SvRV(rv), map_hv);
-			else
-				inner = row_rename(aTHX_ NULL, map_hv);
+			SV *rv = he_val(aTHX_ src, he); //HeVAL() is never filled in for a tied frame
+			HV *inner = newHV(), *row = rv && SvROK(rv) && SvTYPE(SvRV(rv)) == SVt_PVHV ? (HV *)SvRV(rv) : NULL;
 			fr_store_he(aTHX_ out, he, newRV_noinc((SV *)inner)); //keeps a WASUTF8 key's UTF-8 flag; a tied entry's key is an SV
+			row_rename(aTHX_ inner, row, map_hv);
 		}
 		ITER_KEEP_END;
-		retval = sv_2mortal(newRV_noinc((SV *)out));
+		retval = sv_2mortal(newRV_inc((SV *)out));
 	}
 	RETVAL = SvREFCNT_inc(retval);
 }
@@ -32696,7 +33561,7 @@ _aoh_key_union(df)
 {
 	src   = (AV *)SvRV(df);
 	SSize_t R = av_len(src) + 1;
-	out   = newAV();
+	out   = (AV *)sv_2mortal((SV *)newAV()); // mortal, so a FETCH that dies frees it
 	seen  = (HV *)sv_2mortal((SV *)newHV());
 	for (SSize_t i = 0; i < R; i++) {
 		SV *rv = av_row_at(aTHX_ src, i);
@@ -32721,10 +33586,75 @@ _aoh_key_union(df)
 		}
 		view_walk_end(aTHX_ &w);
 	}
-	RETVAL = newRV_noinc((SV *)out);
+	RETVAL = newRV_inc((SV *)out);
 }
   OUTPUT:
 	RETVAL
+
+SV *
+_cell(row, key)
+	SV *row
+	SV *key
+	CODE:
+		/*$row->{$key} or $row->[$key], as a copy. Perl's own read of a tied
+		cell leaks before 5.18 when its FETCH dies; see OLD_PERL in LikeR.pm.*/
+		if (!SvROK(row) || (SvTYPE(SvRV(row)) != SVt_PVHV && SvTYPE(SvRV(row)) != SVt_PVAV))
+			croak("_cell: not a hash or array ref");
+		if (SvTYPE(SvRV(row)) == SVt_PVHV) {
+			HE *he = hv_fetch_ent((HV *)SvRV(row), key, 0, 0);
+			RETVAL = he ? sv_copy_once(aTHX_ HeVAL(he)) : newSV(0);
+		} else {
+			SV **ep = av_fetch((AV *)SvRV(row), (SSize_t)SvIV(key), 0);
+			RETVAL = ep && *ep ? sv_copy_once(aTHX_ *ep) : newSV(0);
+		}
+	OUTPUT:
+		RETVAL
+
+SV *
+_push_cells(dst, src)
+	SV *dst
+	SV *src
+	CODE:
+		/*push @$dst, @$src, and returns $dst. Perl's own push leaks the copy
+		of a tied cell whose FETCH dies before 5.18. dst is a plain array of the
+		caller's; src may be tied.*/
+		if (!SvROK(dst) || SvTYPE(SvRV(dst)) != SVt_PVAV || !SvROK(src) || SvTYPE(SvRV(src)) != SVt_PVAV)
+			croak("_push_cells: both arguments must be array refs");
+		cf_copy_col(aTHX_ (AV *)SvRV(src), (AV *)SvRV(dst));
+		RETVAL = newSVsv(dst);
+	OUTPUT:
+		RETVAL
+
+SV *
+_untied(...)
+	CODE:
+	{
+		/*A frame that is tied, or that holds a tied scalar, as a plain copy of
+		it; anything else, as it is. Each pass over a tied frame -- _df_shape, _present_keys, the XS read --
+		FETCHes every row or column again, so a read-only function copies it
+		once, here, and makes its passes over the copy. The copy holds the same
+		row and column references, and is not blessed. Only for functions that
+		leave the frame unchanged: one that writes to it must write to the frame
+		it was given.
+
+		A blessed tied frame is returned as it is unless a second, true argument
+		is given, because ref() does not see a frame in it.
+
+		In C because perl's own { %$df } leaks before 5.18 when a FETCH dies.*/
+		if (items < 1 || items > 2)
+			croak("Usage: Stats::LikeR::_untied(df [, blessed_too])");
+		SV *df = ST(0); // no restrict: perl-managed
+		const bool blessed_too = items > 1 && SvTRUE(ST(1));
+		SV *f = SvROK(df) ? SvRV(df) : NULL;
+		if (f && (SvTYPE(f) == SVt_PVHV || SvTYPE(f) == SVt_PVAV)
+		    && (blessed_too || !SvOBJECT(f)) && frame_has_magic(aTHX_ f))
+			RETVAL = newRV_inc(untie_plain(aTHX_ f));
+		else
+			RETVAL = newSVsv(df);
+	}
+	OUTPUT:
+		RETVAL
+
 
  # _df_shape($df [, $caller]) -- 'AoA', 'AoH', 'HoA' or 'HoH', the shape the
  # frame functions written in Perl branch on.  An array is an AoA or an AoH by
@@ -35187,7 +36117,7 @@ void anova(...)
 		size_t n, nmod, nkeep, n_used = 0;
 		if (items < 2)
 			usage_croak(aTHX_ "anova", "a data frame and at least one formula are required");
-		data = ST(0);
+		data = sv_arg(aTHX_ ST(0));
 		if (!SvROK(data) || (SvTYPE(SvRV(data)) != SVt_PVHV && SvTYPE(SvRV(data)) != SVt_PVAV))
 			usage_croak(aTHX_ "anova", "first argument must be a hash or array reference");
 		ENTER;
@@ -35214,22 +36144,28 @@ void anova(...)
 				warn("anova: models with response %s removed because response differs from model 1",
 				     SvPV_nolen(gone));
 		}
+	/*A comparison of models has no row per term.  R's table is a data frame,
+	which can have two rows named Residuals; up to 0.3508 the term's was lost.*/
+		if (nkeep == 1)
+			for (unsigned t = 0; t < mods[0].design->nterm; t++)
+				if (strEQ(mods[0].design->term[t], "Residuals"))
+					croak("anova: the term 'Residuals' has the name of the table's residual row; rename the column");
 	/*One pass over the rows. A row is used only if it is complete for every
 	model, and is then rotated into each model's factor; nothing about it is
-	kept.*/
-		for (size_t i = 0; i < n; i++) {
-			const NV y = evaluate_term(aTHX_ hoa, rows, (unsigned)i, mods[0].lhs);
-			bool ok = nv_isfinite(y) ? 1 : 0;
-			for (size_t k = 0; ok && k < nkeep; k++)
-				ok = anova_row(aTHX_ &mods[k], hoa, rows, i, y);
-			if (!ok) continue;
-			n_used++;
-			for (size_t k = 0; k < nkeep; k++) {
-				AnModel *restrict m = &mods[k];
-				for (size_t j = 0; j < m->p; j++) m->colss[j] += m->x[j] * m->x[j];
-				anova_include(m->p, 0, 1.0, m->x, m->y, m->d, m->rbar, m->thetab, &m->sserr);
+	kept.  A design with a column too large or small to square takes a second pass
+	(anova_rescale()).*/
+		do {
+			n_used = 0;
+			for (size_t i = 0; i < n; i++) {
+				const NV y = evaluate_term(aTHX_ hoa, rows, (unsigned)i, mods[0].lhs);
+				bool ok = nv_isfinite(y) ? 1 : 0;
+				for (size_t k = 0; ok && k < nkeep; k++)
+					ok = anova_row(aTHX_ &mods[k], hoa, rows, i, y);
+				if (!ok) continue;
+				n_used++;
+				for (size_t k = 0; k < nkeep; k++) anova_add(&mods[k]);
 			}
-		}
+		} while (anova_rescale(aTHX_ mods, nkeep));
 		if (n_used < 2)
 			croak("anova: fewer than 2 complete observations after dropping NA");
 		for (size_t k = 0; k < nkeep; k++) {
@@ -35242,7 +36178,7 @@ void anova(...)
  //single-model Type-I table, by term in the design's (degree) order
 			HV *result = newHV();
 			ret = newRV_noinc((SV*)result); //made after the last croak, so no leak path
-			anova_term_table(aTHX_ &mods[0], n_used, result);
+			anova_term_table(aTHX_ &mods[0], n_used, result, NULL);
 		} else {
 	/*model comparison, one row per model in the order given. The scale is
 	the residual mean square of the model with the fewest residual df, the
@@ -35655,13 +36591,16 @@ CODE:
 	if (items < 1) usage_croak(aTHX_ "binom_test", "the number of successes is required");
 
 	UV x = 0, n = 0;
-	bool have_n = 0;
 	Stack_off_t pos = 1; // index where named args begin
 
-	SV *x_sv = ST(0);
+	/*Before any SvOK() or SvROK() reads an argument.  Up to 0.3508 n was tested
+	un-FETCHed, so binom_test($1, $2) and a tied n croaked that n was missing,
+	and a tied scalar holding [successes, failures] was "not a number".*/
+	args_get_magic(aTHX_ ax, items);
+	SV *x_sv = ST(0); //after args_get_magic(), which replaces it
 	if (SvROK(x_sv) && SvTYPE(SvRV(x_sv)) == SVt_PVAV) {
  //x = [successes, failures]; n is derived
-		AV *xa = (AV *)SvRV(x_sv);
+		AV *xa = (AV *)sv_held(aTHX_ SvRV(x_sv));
 		if (av_len(xa) != 1)
 			usage_croak(aTHX_ "binom_test", "x as an array ref must hold exactly 2 elements "
 			      "(successes, failures)");
@@ -35674,22 +36613,24 @@ CODE:
 			usage_croak(aTHX_ "binom_test", "successes + failures is too large (the limit is %" UVuf ")", (UV)(IV_MAX - 1));
 		x = s;
 		n = s + f;
-		have_n = 1;
 	} else {
  //x = successes (scalar); n must follow positionally
 		x = bt_check_count(aTHX_ x_sv, "x");
-		if (items >= 2 && SvOK(ST(1)) && looks_like_number(ST(1))) {
-			n = bt_check_count(aTHX_ ST(1), "n");
-			have_n = 1;
-			pos = 2;
-		}
+	/*An odd count of arguments with a name in second place is x and its options:
+	n was left out.  Otherwise the second argument is n, and bt_check_count()
+	says what is wrong with it.*/
+		if (items < 2 || (items % 2 == 1 && SvPOKp(ST(1)) && !looks_like_number(ST(1))))
+			usage_croak(aTHX_ "binom_test", "number of trials n is required when x is a scalar");
+		n = bt_check_count(aTHX_ ST(1), "n");
+		pos = 2;
 	}
-	if (!have_n)
-		usage_croak(aTHX_ "binom_test", "number of trials n is required when x is a scalar");
 
 	NV p          = 0.5;
 	NV conf_level = NV_CONF_95;
-	const char *alternative = "two.sided";
+	/*Kept as a number, not as a pointer into the caller's string, which a later
+	option's overloaded conversion may free.*/
+	short int alt = 0; // 0 = two.sided, 1 = less, 2 = greater
+	static const char *const alt_name[] = { "two.sided", "less", "greater" }; //indexed by alt
 
 	for (Stack_off_t i = pos; i < items; i += 2) {
 		if (i + 1 >= items) usage_croak(aTHX_ "binom_test", "odd number of named arguments");
@@ -35704,10 +36645,11 @@ CODE:
 			if (!(conf_level > 0.0 && conf_level < 1.0))
 				usage_croak(aTHX_ "binom_test", "conf_level must be between 0 and 1");
 		} else if (strEQ(key, "alternative")) {
-			alternative = SvPV_nolen(val);
-			if (strNE(alternative, "two.sided") && strNE(alternative, "less") &&
-			    strNE(alternative, "greater"))
-				usage_croak(aTHX_ "binom_test", "alternative must be 'two.sided', 'less' or 'greater'");
+			const char *a = SvOK(val) ? SvPV_nolen(val) : "";
+			if      (strEQ(a, "two.sided")) alt = 0;
+			else if (strEQ(a, "less"))      alt = 1;
+			else if (strEQ(a, "greater"))   alt = 2;
+			else usage_croak(aTHX_ "binom_test", "alternative must be 'two.sided', 'less' or 'greater'");
 		} else {
 			usage_croak(aTHX_ "binom_test", "unknown argument '%s'", key);
 		}
@@ -35716,9 +36658,9 @@ CODE:
 	if (x > n) usage_croak(aTHX_ "binom_test", "number of successes cannot exceed trials");
  // p-value (switch on alternative, as R does)
 	NV PVAL;
-	if (strEQ(alternative, "less")) {
+	if (alt == 1) {
 		PVAL = bt_pbinom_le(x, n, p); // P(X <= x)
-	} else if (strEQ(alternative, "greater")) {
+	} else if (alt == 2) {
 		PVAL = bt_pbinom_ge(x, n, p); // P(X >= x)
 	} else { //two.sided
 		if (p == 0.0) {
@@ -35769,21 +36711,21 @@ CODE:
 	if (PVAL > 1.0) PVAL = 1.0;
  // confidence interval (Clopper-Pearson)
 	NV ci_lo, ci_hi;
-	if (strEQ(alternative, "less")) {
+	if (alt == 1) {
 		ci_lo = 0.0;
-		ci_hi = bt_pU(1.0 - conf_level, x, n);
-	} else if (strEQ(alternative, "greater")) {
-		ci_lo = bt_pL(1.0 - conf_level, x, n);
+		ci_hi = bt_pU(1.0 - conf_level, conf_level, x, n);
+	} else if (alt == 2) {
+		ci_lo = bt_pL(1.0 - conf_level, conf_level, x, n);
 		ci_hi = 1.0;
 	} else {
-		NV a = (1.0 - conf_level) / 2.0;
-		ci_lo = bt_pL(a, x, n);
-		ci_hi = bt_pU(a, x, n);
+		const NV a = (1.0 - conf_level) / 2.0;
+		ci_lo = bt_pL(a, 1.0 - a, x, n);
+		ci_hi = bt_pU(a, 1.0 - a, x, n);
 	}
  // htest-style result
 	HV *ret = newHV();
 	hv_stores(ret, "method",      newSVpv("Exact binomial test", 0));
-	hv_stores(ret, "alternative", newSVpv(alternative, 0));
+	hv_stores(ret, "alternative", newSVpv(alt_name[alt], 0));
 	hv_stores(ret, "statistic",   newSVuv(x)); // number of successes
 	hv_stores(ret, "parameter",   newSVuv(n)); // number of trials
 	hv_stores(ret, "estimate",    newSVnv((NV)x / (NV)n)); //probability of success
@@ -36226,8 +37168,10 @@ SV *cfilter(...)
    na => 'omit'           - single-column funcs (sd) get defined cells
    against => 'col'       - two-column funcs (cor): the predicate gets
                             ($col, $ref) over rows defined in BOTH.
-Every option is checked before anything is allocated, and every container
-allocated after that is mortal, so a croak -- cfilter's own, or one thrown by
+Whatever is read after the table is copied here: a tied table's FETCH, or the
+predicate, can change the caller's variables.
+Every option is checked before the table is read, and every container allocated
+here is mortal, so a croak -- cfilter's own, or one thrown by
 the predicate -- frees it instead of leaking a copy of the table.*/
 		if (items < 1) usage_croak(aTHX_ "cfilter", "expected a table and keep or remove");
 		SV *data = ST(0);
@@ -36242,7 +37186,7 @@ the predicate -- frees it instead of leaking a copy of the table.*/
 			else if (ol == 6 && memEQ(oname, "remove", 6)) remove_sv = oval;
 			else if (ol == 2 && memEQ(oname, "na", 2)) na_sv = oval;
 			else if (ol == 7 && memEQ(oname, "against", 7)) against_sv = oval;
-			else usage_croak(aTHX_ "cfilter", "unknown option '%s'", oname);
+			else usage_croak(aTHX_ "cfilter", "unknown option '%" SVf "'", SVfARG(ST(oi)));
 		}
 		if (keep_sv && remove_sv) usage_croak(aTHX_ "cfilter", "give either keep or remove, not both");
 		if (!keep_sv && !remove_sv) usage_croak(aTHX_ "cfilter", "need a keep or remove argument");
@@ -36250,21 +37194,35 @@ the predicate -- frees it instead of leaking a copy of the table.*/
 		SV *sel = removing ? remove_sv : keep_sv;
 		/* classify the selector: array ref of names, a qr// name pattern, or a
 		 value predicate.*/
-		bool by_name = FALSE, by_regex = 0;
+		bool by_name = FALSE, by_regex = 0, takes_name = TRUE; // takes_name: the predicate gets the column's name last
 		SV *cv_sv = NULL;
-		if (SvROK(sel) && SvTYPE(SvRV(sel)) == SVt_PVAV) by_name = 1;
-		else if (SvRXOK(sel)) by_regex = 1;
+		AV *names = NULL; // the listed names as strings, undef for an undefined entry
+		REGEXP *rx = NULL;
+		if (SvROK(sel) && SvTYPE(SvRV(sel)) == SVt_PVAV) {
+			AV *list = (AV*)SvRV(sel);
+			names = (AV*)sv_2mortal((SV*)newAV());
+			for (SSize_t i = 0; i <= av_len(list); i++) {
+				SV **ep = av_fetch(list, i, 0);
+				SV *e = ep && *ep ? sv_2mortal(sv_copy_once(aTHX_ *ep)) : &PL_sv_undef;
+				SV *str = newSV(0);
+				av_push(names, str);
+				if (SvOK(e)) sv_copypv(str, e); // an object's "" runs once
+			}
+			by_name = 1;
+		}
+		else if (SvRXOK(sel)) {
+			if (!SvROK(sel)) sel = sv_mortalcopy(sel); // ${qr//}: the caller's variable is the regexp
+			rx = SvRX(sel);
+			by_regex = 1;
+		}
 		else if ((SvROK(sel) && SvTYPE(SvRV(sel)) == SVt_PVCV) || (SvOK(sel) && !SvROK(sel))) {
 			if (SvROK(sel)) cv_sv = SvRV(sel);
 			else {
-				STRLEN nl;
-				const char *name = SvPV(sel, nl);
-				SV *fq = strstr(name, "::") ? newSVpvn(name, nl) : newSVpvf("Stats::LikeR::%s", name);
-				CV *cv = get_cv(SvPV_nolen(fq), 0);
-				SvREFCNT_dec(fq);
-				if (!cv) usage_croak(aTHX_ "cfilter", "unknown function '%s'", name);
-				cv_sv = (SV*)cv;
+				cv_sv = (SV*)cv_by_name(aTHX_ sel);
+				if (!cv_sv) usage_croak(aTHX_ "cfilter", "unknown function '%" SVf "'", SVfARG(sel));
+				(void)sv_2mortal(SvREFCNT_inc_simple_NN(cv_sv)); // held: the sub can redefine its own name
 			}
+			takes_name = cf_takes_name(aTHX_ (CV*)cv_sv);
 		}
 		else usage_croak(aTHX_ "cfilter", "keep/remove must be an array ref of column names, a qr// regex, or a code ref / function name");
 		bool predicate = !by_name && !by_regex;
@@ -36280,99 +37238,71 @@ the predicate -- frees it instead of leaking a copy of the table.*/
 		if (!predicate && (na_sv || against_sv)) usage_croak(aTHX_ "cfilter", "na/against only apply to a predicate selector");
 		if (against_sv && na_sv) usage_croak(aTHX_ "cfilter", "give na or against, not both");
 		if (against_sv && (!SvOK(against_sv) || SvROK(against_sv))) usage_croak(aTHX_ "cfilter", "against must be a column name (string)");
+		if (against_sv) {
+			SV *str = sv_newmortal();
+			sv_copypv(str, against_sv);
+			against_sv = str;
+		}
  // 1. detect the data shape.
 		if (!SvROK(data)) usage_croak(aTHX_ "cfilter", "data must be a reference");
-		data = frame_untied(aTHX_ data, 0); //a tied frame's columns were FETCHed once per pass over it
 		SV *rv = SvRV(data);
-		/* this scope lasts until the result is built: its LEAVE is what puts back
-		 the iterator of a hash the caller passed in (see iter_keep).*/
+		if (SvTYPE(rv) != SVt_PVAV && SvTYPE(rv) != SVt_PVHV) usage_croak(aTHX_ "cfilter", "data must be an array ref or hash ref");
+		/* this scope frees the scratch tables below before the caller's
+		 statement ends.*/
 		ENTER;
-		short int kind; // 0 = array-of-hashes, 1 = hash-of-arrays, 2 = hash-of-hashes, -1 = none of these
-		if (SvTYPE(rv) == SVt_PVAV) kind = 0;
-		else if (SvTYPE(rv) == SVt_PVHV) {
-			HV *h = (HV*)rv;
-			iter_keep(aTHX_ h);
-			hv_iterinit(h);
-			HE *fe = hv_iternext(h);
-			kind = 2; // also for an empty hash
-			if (fe) {
-				SV *fv = hv_iterval(h, fe);
-				SvGETMAGIC(fv); // a tied hash's value is only fetched here
-				if (SvROK(fv) && SvTYPE(SvRV(fv)) == SVt_PVAV) kind = 1;
-				else if (!SvROK(fv) || SvTYPE(SvRV(fv)) != SVt_PVHV) kind = -1; // -1 = neither: croaks below
-				/* finish a tied walk rather than restart it: perl before 5.18 does
-				 not mark the entry a tied iterator holds for freeing, so the next
-				 hv_iterinit() leaked it and its key (t/cfilter.t's tied leak test
-				 failed on 5.10.1, 5.12.5 and 5.16.3). This only calls NEXTKEY.*/
-				if (SvRMAGICAL(h) && mg_find((SV*)h, PERL_MAGIC_tied))
-					while (hv_iternext(h)) {}
-			}
-			if (kind < 0) croak("cfilter: hash values must be array refs (HoA) or hash refs (HoH)");
-		} else usage_croak(aTHX_ "cfilter", "data must be an array ref or hash ref");
-/*2. the column universe, in first-seen order. A predicate also gets a
- snapshot of the table's containers: `srcs` holds a reference to each HoA
- column (aligned with colnames), `rows` one to each AoH/HoH row. Columns are
- built from it one at a time in step 3, so a predicate that rewrites the
- caller's data cannot hand a later column a freed or non-hash row, nor shift
- it against the `against` column. Selecting by name needs neither.*/
+		SAVETMPS;
+		bool tied = FALSE; // the frame or one of its values is tied or, for a predicate, so is a row, column or cell
+		AV *keys = (AV*)sv_2mortal((SV*)newAV()); // a hash frame's keys, aligned with cons
+		AV *cons = (AV*)sv_2mortal((SV*)newAV()); // a reference to each HoA column or AoH/HoH row
+		const short int kind = cf_frame(aTHX_ rv, -1, keys, cons, &tied); // 0 = array-of-hashes, 1 = hash-of-arrays, 2 = hash-of-hashes
+/*2. the column universe, in first-seen order. Columns are built for a
+ predicate from cons, one at a time in step 3, so a predicate that rewrites the
+ caller's data cannot hand a later column a freed or non-hash row, nor shift it
+ against the `against` column. For a predicate, every tied row, column or cell
+ is copied here, before the first call; the other selectors only read a cell to
+ return it.*/
 		HV *universe = (HV*)sv_2mortal((SV*)newHV()); // column name -> yes
-		AV *colnames = (AV*)sv_2mortal((SV*)newAV()); // the same names, in first-seen order
-		AV *srcs = NULL, *rows = NULL; // NULL = no snapshot (selecting by name)
-		SSize_t nrows = 0; // a predicate's column length: the longest HoA column, or the row count
+		AV *colnames = keys; // the same names, in first-seen order; for a HoA they are the frame's keys
+		HV *copies = (HV*)sv_2mortal((SV*)newHV()); // see cf_untie()
+		AV *held = (AV*)sv_2mortal((SV*)newAV());
+		const SSize_t ncons = av_len(cons) + 1;
+		SSize_t nrows = ncons; // a predicate's column length: the longest HoA column, or the row count
 		if (kind == 1) {
-			HV *h = (HV*)rv;
-			if (predicate) srcs = (AV*)sv_2mortal((SV*)newAV());
-			hv_iterinit(h);
-			for (HE *e; (e = hv_iternext(h)) != NULL; ) {
-				SV *val = hv_iterval(h, e);
-				SvGETMAGIC(val);
-				if (!SvROK(val) || SvTYPE(SvRV(val)) != SVt_PVAV) croak("cfilter: every value must be an array ref (hash of arrays)");
-				SV *ck = hv_iterkeysv(e);
-				(void)hv_store_ent(universe, ck, SvREFCNT_inc_simple_NN(&PL_sv_yes), 0);
-				av_push(colnames, newSVsv(ck));
-				if (srcs) {
-					SSize_t len = av_len((AV*)SvRV(val)) + 1;
-					if (len > nrows) nrows = len;
-					av_push(srcs, newRV_inc(SvRV(val)));
+			nrows = 0;
+			for (SSize_t c = 0; c < ncons; c++) {
+				(void)hv_store_ent(universe, AvARRAY(keys)[c], SvREFCNT_inc_simple_NN(&PL_sv_yes), 0);
+				if (!predicate) continue;
+				if (cf_col_tied(aTHX_ (AV*)SvRV(AvARRAY(cons)[c]))) {
+					tied = TRUE;
+					cf_untie(aTHX_ cons, c, copies, held);
 				}
+				const SSize_t len = av_len((AV*)SvRV(AvARRAY(cons)[c])) + 1;
+				if (len > nrows) nrows = len;
 			}
 		} else {
-			if (predicate) rows = (AV*)sv_2mortal((SV*)newAV());
-			if (kind == 0) {
-				AV *a = (AV*)rv;
-				SSize_t n = av_len(a) + 1;
-				for (SSize_t r = 0; r < n; r++) {
-					SV **ep = av_fetch(a, r, 0);
-					if (ep && *ep) SvGETMAGIC(*ep);
-					if (!ep || !*ep || !SvROK(*ep) || SvTYPE(SvRV(*ep)) != SVt_PVHV) croak("cfilter: array elements must be hash refs (array of hashes)");
-					cf_union(aTHX_ (HV*)SvRV(*ep), universe, colnames);
-					if (rows) av_push(rows, newRV_inc(SvRV(*ep)));
+			colnames = (AV*)sv_2mortal((SV*)newAV());
+			for (SSize_t r = 0; r < ncons; r++) {
+				if (predicate && HV_IS_TIED(SvRV(AvARRAY(cons)[r]))) {
+					tied = TRUE;
+					cf_untie(aTHX_ cons, r, copies, held);
 				}
-			} else {
-				HV *h = (HV*)rv;
-				hv_iterinit(h);
-				for (HE *e; (e = hv_iternext(h)) != NULL; ) {
-					SV *val = hv_iterval(h, e);
-					SvGETMAGIC(val);
-					if (!SvROK(val) || SvTYPE(SvRV(val)) != SVt_PVHV) croak("cfilter: every value must be a hash ref (hash of hashes)");
-					cf_union(aTHX_ (HV*)SvRV(val), universe, colnames);
-					if (rows) av_push(rows, newRV_inc(SvRV(val)));
+				if (cf_union(aTHX_ (HV*)SvRV(AvARRAY(cons)[r]), universe, colnames) && predicate) {
+					tied = TRUE;
+					cf_untie(aTHX_ cons, r, copies, held);
 				}
 			}
-			if (rows) nrows = av_len(rows) + 1;
 		}
-		SSize_t nc = av_len(colnames) + 1;
+		const SSize_t nc = av_len(colnames) + 1;
  // 3. decide which columns to keep.
 		HV *keepset = (HV*)sv_2mortal((SV*)newHV());
 		if (by_name) {
-			AV *names = (AV*)SvRV(sel);
 			HV *listed = (HV*)sv_2mortal((SV*)newHV());
 			SSize_t n = av_len(names) + 1;
 			for (SSize_t i = 0; i < n; i++) {
-				SV **ep = av_fetch(names, i, 0);
-				if (!ep || !*ep || !SvOK(*ep)) croak("cfilter: column list contains an undefined entry");
-				if (!hv_exists_ent(universe, *ep, 0)) croak("cfilter: column '%s' not found in data", SvPV_nolen(*ep));
-				(void)hv_store_ent(listed, *ep, SvREFCNT_inc_simple_NN(&PL_sv_yes), 0);
+				SV *want = AvARRAY(names)[i];
+				if (!SvOK(want)) croak("cfilter: column list contains an undefined entry");
+				if (!hv_exists_ent(universe, want, 0)) croak("cfilter: column '%" SVf "' not found in data", SVfARG(want));
+				(void)hv_store_ent(listed, want, SvREFCNT_inc_simple_NN(&PL_sv_yes), 0);
 			}
 			for (SSize_t c = 0; c < nc; c++) {
 				SV *ck = AvARRAY(colnames)[c];
@@ -36382,7 +37312,6 @@ the predicate -- frees it instead of leaking a copy of the table.*/
 		} else if (by_regex) {
 			/* name pattern: keep/drop each column by matching its name against
 			 the compiled qr//. No data is inspected, so na/against don't apply.*/
-			REGEXP *rx = SvRX(sel);
 			for (SSize_t c = 0; c < nc; c++) {
 				SV *ck = AvARRAY(colnames)[c];
 				STRLEN len;
@@ -36398,101 +37327,78 @@ the predicate -- frees it instead of leaking a copy of the table.*/
 	 (plus `against`) rather than a second copy of the whole table.*/
 			AV *ref_av = NULL; // the `against` column, nrows long; NULL = not comparing
 			if (against_sv) {
-				if (!hv_exists_ent(universe, against_sv, 0)) croak("cfilter: against column '%s' not found in data", SvPV_nolen(against_sv));
-				AV *ref_src = NULL; // the HoA column; NULL = row-major, read through `rows`
-				if (kind == 1) {
-					HE *he = hv_fetch_ent((HV*)rv, against_sv, 0, 0); // before any predicate runs, so still the step-2 AV
-					SvGETMAGIC(HeVAL(he));
-					ref_src = (AV*)SvRV(HeVAL(he));
-				}
-				ref_av = cf_column(aTHX_ ref_src, rows, against_sv, nrows, FALSE);
+				if (!hv_exists_ent(universe, against_sv, 0)) croak("cfilter: against column '%" SVf "' not found in data", SVfARG(against_sv));
+				AV *ref_src = NULL; // the HoA column; NULL = row-major, read through `cons`
+				for (SSize_t c = 0; kind == 1 && c < nc; c++)
+					if (sv_eq(AvARRAY(colnames)[c], against_sv)) ref_src = (AV*)SvRV(AvARRAY(cons)[c]);
+				ref_av = cf_column(aTHX_ ref_src, cons, against_sv, nrows, FALSE);
 			}
 			for (SSize_t c = 0; c < nc; c++) {
 				SV *ck = AvARRAY(colnames)[c];
-				AV *src = srcs ? (AV*)SvRV(AvARRAY(srcs)[c]) : NULL; // NULL = row-major
+				AV *src = kind == 1 ? (AV*)SvRV(AvARRAY(cons)[c]) : NULL; // NULL = row-major
 				bool pass;
 				ENTER;
 				SAVETMPS;
 				if (ref_av) {// two columns, pairwise complete: rows defined in BOTH
 					AV *a1 = (AV*)sv_2mortal((SV*)newAV()), *a2 = (AV*)sv_2mortal((SV*)newAV());
 					for (SSize_t r = 0; r < nrows; r++) {
-						SV *cell = cf_cell(aTHX_ src, rows, ck, r), *ref = AvARRAY(ref_av)[r];
+						SV *cell = cf_cell(aTHX_ src, cons, ck, r), *ref = AvARRAY(ref_av)[r];
 						if (cell && SvOK(cell) && SvOK(ref)) {
 							av_push(a1, cf_dup(aTHX_ cell));
 							av_push(a2, cf_dup(aTHX_ ref)); // a copy: the predicate may write to $_[1]
 						}
 					}
-					pass = cf_pred(aTHX_ cv_sv, a1, a2, ck);
+					pass = cf_pred(aTHX_ cv_sv, a1, a2, takes_name ? ck : NULL);
 				} else {
-					pass = cf_pred(aTHX_ cv_sv, cf_column(aTHX_ src, rows, ck, nrows, na_omit), NULL, ck);
+					pass = cf_pred(aTHX_ cv_sv, cf_column(aTHX_ src, cons, ck, nrows, na_omit), NULL, takes_name ? ck : NULL);
 				}
 				FREETMPS;
 				LEAVE;
 				if (removing ? !pass : pass) (void)hv_store_ent(keepset, ck, SvREFCNT_inc_simple_NN(&PL_sv_yes), 0);
 			}
 		}
-/*4. rebuild the data in its original shape with only the kept columns. This
- reads the caller's data afresh, which a predicate may have rewritten since
- step 2, so the shape is checked again rather than trusted: a row replaced by
- a plain scalar used to be dereferenced as a hash and crash. Each new
- container is stored in its parent before anything is copied into it, so a
- croak frees it along with the mortal result.*/
+/*4. rebuild the data in its original shape with only the kept columns. After a
+ predicate, which may have rewritten it, the table is read afresh and its shape
+ checked again rather than trusted: a row replaced by a plain scalar used to be
+ dereferenced as a hash and crash. A table with anything tied in it is not, so
+ that each value is FETCHed once. Each new container is stored in its parent before anything is
+ copied into it, so a croak frees it along with the mortal result.*/
+		if (predicate && !tied) {
+			keys = (AV*)sv_2mortal((SV*)newAV());
+			cons = (AV*)sv_2mortal((SV*)newAV());
+			(void)cf_frame(aTHX_ rv, kind, keys, cons, &tied);
+		}
+		const SSize_t nout = av_len(cons) + 1;
 		SV *out;
 		if (kind == 1) {
-			HV *outh = (HV*)sv_2mortal((SV*)newHV()), *h = (HV*)rv;
-			hv_iterinit(h);
-			for (HE *e; (e = hv_iternext(h)) != NULL; ) {
-				SV *ck = hv_iterkeysv(e);
+			HV *outh = (HV*)sv_2mortal((SV*)newHV());
+			for (SSize_t c = 0; c < nout; c++) {
+				SV *ck = AvARRAY(keys)[c];
 				if (!hv_exists_ent(keepset, ck, 0)) continue;
-				SV *val = hv_iterval(h, e);
-				SvGETMAGIC(val);
-				if (!SvROK(val) || SvTYPE(SvRV(val)) != SVt_PVAV) croak("cfilter: every value must be an array ref (hash of arrays)");
-				AV *src = (AV*)SvRV(val), *dst = newAV();
+				AV *dst = newAV();
 				(void)hv_store_ent(outh, ck, newRV_noinc((SV*)dst), 0);
-				SSize_t n = av_len(src) + 1;
-				if (n > 0) av_extend(dst, n - 1);
-				for (SSize_t i = 0; i < n; i++) {
-					SV **ep = av_fetch(src, i, 0);
-					av_push(dst, (ep && *ep) ? newSVsv(*ep) : newSV(0));
-				}
-			}
-			out = (SV*)outh;
-		} else if (kind == 2) {
-			HV *outh = (HV*)sv_2mortal((SV*)newHV()), *h = (HV*)rv;
-			hv_iterinit(h);
-			for (HE *e; (e = hv_iternext(h)) != NULL; ) {
-				SV *val = hv_iterval(h, e);
-				SvGETMAGIC(val);
-				if (!SvROK(val) || SvTYPE(SvRV(val)) != SVt_PVHV) croak("cfilter: every value must be a hash ref (hash of hashes)");
-				HV *nr = newHV();
-				ENTER;
-				SAVETMPS; // hv_iterkeysv()'s mortals, and the row's iterator: see cf_copy_row()
-				(void)hv_store_ent(outh, hv_iterkeysv(e), newRV_noinc((SV*)nr), 0);
-				cf_copy_row(aTHX_ (HV*)SvRV(val), nr, keepset);
-				FREETMPS;
-				LEAVE;
+				cf_copy_col(aTHX_ (AV*)SvRV(AvARRAY(cons)[c]), dst);
 			}
 			out = (SV*)outh;
 		} else {
-			AV *outa = (AV*)sv_2mortal((SV*)newAV()), *a = (AV*)rv;
-			SSize_t n = av_len(a) + 1;
-			if (n > 0) av_extend(outa, n - 1);
-			for (SSize_t r = 0; r < n; r++) {
-				SV **ep = av_fetch(a, r, 0);
-				if (ep && *ep) SvGETMAGIC(*ep);
-				if (!ep || !*ep || !SvROK(*ep) || SvTYPE(SvRV(*ep)) != SVt_PVHV) croak("cfilter: array elements must be hash refs (array of hashes)");
+			HV *outh = kind == 2 ? (HV*)sv_2mortal((SV*)newHV()) : NULL; // the HoH result; NULL = an AoH
+			AV *outa = kind == 2 ? NULL : (AV*)sv_2mortal((SV*)newAV());
+			if (outa && nout > 0) av_extend(outa, nout - 1);
+			for (SSize_t r = 0; r < nout; r++) {
 				HV *nr = newHV();
-				av_push(outa, newRV_noinc((SV*)nr));
+				if (outh) (void)hv_store_ent(outh, AvARRAY(keys)[r], newRV_noinc((SV*)nr), 0);
+				else av_push(outa, newRV_noinc((SV*)nr));
 				ENTER;
 				SAVETMPS; // hv_iterkeysv()'s mortals, and the row's iterator: see cf_copy_row()
-				cf_copy_row(aTHX_ (HV*)SvRV(*ep), nr, keepset);
+				cf_copy_row(aTHX_ (HV*)SvRV(AvARRAY(cons)[r]), nr, keepset);
 				FREETMPS;
 				LEAVE;
 			}
-			out = (SV*)outa;
+			out = outh ? (SV*)outh : (SV*)outa;
 		}
-		LEAVE;
 		RETVAL = newRV_inc(out); // out is mortal: this reference is what keeps it
+		FREETMPS;
+		LEAVE;
 	}
 	OUTPUT:
 		RETVAL
@@ -36607,7 +37513,7 @@ SV *hoh2hoa(...)
 		LEAVE;
  // 6. optional row-names column: the sorted labels under the requested name.
 		if (rn_sv) {
-			if (hv_exists_ent(out_hv, rn_sv, 0)) croak("hoh2hoa: row_names column '%s' collides with an existing column", SvPV_nolen(rn_sv));
+			if (hv_exists_ent(out_hv, rn_sv, 0)) croak("hoh2hoa: row_names column '%" SVf "' collides with an existing column", SVfARG(rn_sv));
 			AV *rn_av = newAV();
 			for (SSize_t r = 0; r < nrows; r++) av_push(rn_av, newSVsv(AvARRAY(rows_av)[r]));
 			(void)hv_store_ent(out_hv, rn_sv, newRV_noinc((SV*)rn_av), 0);
@@ -36703,7 +37609,7 @@ PPCODE:
 	iterator never fills in: every tied frame died here as neither HoA nor
 	HoH. The tied walk is then finished rather than restarted, because perl
 	before 5.18 leaks the entry a tied iterator holds when hv_iterinit()
-	cuts it short (see cfilter).*/
+	cuts it short (see HV_IS_TIED).*/
 		SV *v0 = hv_iterval(inhv, e0);
 		SvGETMAGIC(v0);
 		if (SvRMAGICAL(inhv) && mg_find((SV*)inhv, PERL_MAGIC_tied))
@@ -37159,12 +38065,8 @@ one.*/
 		    we end up with the CV to call as $cv->($col_a, $col_b).*/
 		if (SvROK(cmd) && SvTYPE(SvRV(cmd)) == SVt_PVCV) cv_sv = SvRV(cmd);
 		else if (SvOK(cmd) && !SvROK(cmd)) {
-			STRLEN nl;
-			const char *name = SvPV(cmd, nl);
-			SV *fq = strstr(name, "::") ? newSVpvn(name, nl) : newSVpvf("Stats::LikeR::%s", name);
-			CV *cv = get_cv(SvPV_nolen(fq), 0);
-			SvREFCNT_dec(fq);
-			if (!cv) usage_croak(aTHX_ "col2col", "unknown function '%s'", name);
+			CV *cv = cv_by_name(aTHX_ cmd);
+			if (!cv) usage_croak(aTHX_ "col2col", "unknown function '%" SVf "'", SVfARG(cmd));
 			cv_sv = (SV*)cv;
 		} else usage_croak(aTHX_ "col2col", "command must be a CODE ref or a function name");
  // 2. detect the data shape and build per-column value/defined tables.
@@ -37184,7 +38086,7 @@ one.*/
 				SvGETMAGIC(first); // a tied hash's value is only fetched here
 				/*finish a tied walk rather than restart it below: perl before 5.18
 				leaks the entry a tied iterator holds when hv_iterinit() cuts one
-				short (see cfilter)*/
+				short (see HV_IS_TIED)*/
 				if (HV_IS_TIED(h))
 					while (hv_iternext(h)) {}
 				ITER_KEEP_END;
@@ -37315,11 +38217,11 @@ one.*/
 				SV **ep = av_fetch(want, i, 0);
 				if (!ep || !*ep || !SvOK(*ep)) usage_croak(aTHX_ "col2col", "column list contains an undefined entry");
 				if (!c2c_mark(aTHX_ col_names, ncols, *ep, is_outer))
-					croak("col2col: column '%s' not found in data", SvPV_nolen(*ep));
+					croak("col2col: column '%" SVf "' not found in data", SVfARG(*ep));
 			}
 		} else if (!SvROK(cols_eff)) {
 			if (!c2c_mark(aTHX_ col_names, ncols, cols_eff, is_outer))
-				croak("col2col: column '%s' not found in data", SvPV_nolen(cols_eff));
+				croak("col2col: column '%" SVf "' not found in data", SVfARG(cols_eff));
 		} else usage_croak(aTHX_ "col2col", "cols must be a column name or an array ref of names");
 /*4. each selected column vs every other column. The two columns reach
  the block as @_ = ($col_a, $col_b); how undef is handled depends on
@@ -37678,7 +38580,7 @@ CODE:
 			if (!SvOK(val)) exact = -1;
 			else exact = SvTRUE(val) ? 1 : 0;
 		}
-		else if (strEQ(key, "alternative")) alternative = SvPV_nolen(val);
+		else if (strEQ(key, "alternative")) alternative = sv_opt_str(aTHX_ val);
 		else usage_croak(aTHX_ "ks_test", "unknown argument '%s'", key);
 	}
 
@@ -37925,7 +38827,7 @@ CODE:
 			if (!SvOK(val)) exact = -1;
 			else exact = SvTRUE(val) ? 1 : 0;
 		}
-		else if (strEQ(key, "alternative")) alt_str = SvPV_nolen(val);
+		else if (strEQ(key, "alternative")) alt_str = sv_opt_str(aTHX_ val);
 		else if (strEQ(key, "conf_int"))
 			want_cint = SvTRUE(val) ? 1 : 0;
 		else if (strEQ(key, "conf_level"))
@@ -38569,7 +39471,7 @@ CODE:
 	unsigned r = 0, c = 0;
 	bool is_2d = 0;
 	if (input_type == SVt_PVAV) {
-		AV *obs_av = (AV *)SvRV(data_ref);
+		AV *obs_av = (AV *)sv_held(aTHX_ SvRV(data_ref));
 		unsigned n0 = (unsigned)(av_top_index(obs_av) + 1);
 		if (n0 == 0) croak("Empty data structure");
 		SV **first_elem = av_fetch(obs_av, 0, 0);
@@ -38584,7 +39486,7 @@ CODE:
 				SV **row_sv = av_fetch(obs_av, i, 0);
 				if (!row_sv || !SvROK(*row_sv) || SvTYPE(SvRV(*row_sv)) != SVt_PVAV)
 					croak("chisq_test: row %u is not an array reference", i + 1);
-				AV *row_av = (AV *)SvRV(*row_sv);
+				AV *row_av = (AV *)sv_held(aTHX_ SvRV(*row_sv));
 				if ((unsigned)(av_top_index(row_av) + 1) != c)
 					croak("chisq_test: all rows must have the same number of columns (row 1 has %u, row %u has %u)",
 						c, i + 1, (unsigned)(av_top_index(row_av) + 1));
@@ -38600,7 +39502,7 @@ CODE:
 				obs[j] = ct_cell(aTHX_ ct_av_get(aTHX_ obs_av, j), "element [%u]", j);
 		}
 	} else {
-		HV *obs_hv = (HV *)SvRV(data_ref);
+		HV *obs_hv = (HV *)sv_held(aTHX_ SvRV(data_ref));
 		row_keys = (AV *)sv_2mortal((SV *)newAV());
 		col_keys = (AV *)sv_2mortal((SV *)newAV());
 /* Keys are laid out in sorted order, as fisher_test does, so the table --
@@ -38625,7 +39527,8 @@ placeholder that is not yet a reference or a number.*/
 		SV *first_val = first_he ? HeVAL(first_he) : NULL;
 		if (first_val) SvGETMAGIC(first_val);
 
-		if (first_val && SvROK(first_val) && SvTYPE(SvRV(first_val)) == SVt_PVHV) {
+		if (first_val && SvROK(first_val) && SvTYPE(SvRV(first_val)) == SVt_PVHV
+		    && !sv_is_num_object(aTHX_ first_val)) { //a Math::BigInt is a hash, and a cell
 			is_2d = 1;
 /* The column set is taken from the first row and every other row must
   carry exactly it.  Filling a missing key with an implicit zero (as this
@@ -38650,8 +39553,8 @@ placeholder that is not yet a reference or a number.*/
 				SV *inner_sv = inner_he ? HeVAL(inner_he) : NULL;
 				if (inner_sv) SvGETMAGIC(inner_sv);
 				if (!inner_sv || !SvROK(inner_sv) || SvTYPE(SvRV(inner_sv)) != SVt_PVHV)
-					croak("chisq_test: row '%s' is not a hash reference", SvPV_nolen(*row_key_sv));
-				HV *inner_hv = (HV *)SvRV(inner_sv);
+					croak("chisq_test: row '%" SVf "' is not a hash reference", SVfARG(*row_key_sv));
+				HV *inner_hv = (HV *)sv_held(aTHX_ SvRV(inner_sv));
 				const size_t inner_n = hv_nkeys(aTHX_ inner_hv);
 				if (inner_n != c)
 					croak("chisq_test: every row must have the same %u column key(s); row '%s' has %" UVuf,
@@ -38705,7 +39608,7 @@ placeholder that is not yet a reference or a number.*/
 		if (p_type == SVt_PVAV) {
 			if (input_type == SVt_PVHV)
 				usage_croak(aTHX_ "chisq_test", "'p' must be a hash reference keyed like 'x' when 'x' is a hash reference");
-			AV *p_av = (AV *)SvRV(p_sv);
+			AV *p_av = (AV *)sv_held(aTHX_ SvRV(p_sv));
 			if ((unsigned)(av_top_index(p_av) + 1) != k)
 				croak("chisq_test: 'x' and 'p' must have the same number of elements");
 			for (unsigned j = 0; j < k; j++)
@@ -38715,13 +39618,13 @@ placeholder that is not yet a reference or a number.*/
 				usage_croak(aTHX_ "chisq_test", "'p' must be an array reference when 'x' is an array reference");
  // for a collapsed 1 x k or k x 1 hash the cells are named by whichever axis is not 1
 			AV *key_av = (is_2d && c == 1) ? row_keys : col_keys;
-			HV *p_hv = (HV *)SvRV(p_sv);
+			HV *p_hv = (HV *)sv_held(aTHX_ SvRV(p_sv));
 			if (hv_nkeys(aTHX_ p_hv) != k)
 				croak("chisq_test: 'x' and 'p' must have the same number of elements");
 			for (unsigned j = 0; j < k; j++) {
 				SV **key_sv = av_fetch(key_av, j, 0);
 				SV *pv = hv_cell(aTHX_ p_hv, *key_sv);
-				if (!pv) croak("chisq_test: 'p' has no entry for '%s'", SvPV_nolen(*key_sv));
+				if (!pv) croak("chisq_test: 'p' has no entry for '%" SVf "'", SVfARG(*key_sv));
 				probs[j] = ct_prob(aTHX_ pv, "p{%" SVf "}", SVfARG(*key_sv));
 			}
 		} else {
@@ -40287,30 +41190,47 @@ SV *predict(...)
 			if (SvTYPE(ref) == SVt_PVHV) {
 				HV *hv = (HV*)ref;
 				HE *e;
-				SV *v0;
-				const bool tied = cBOOL(HV_IS_TIED(hv)); //a tied hash's hv_iterinit() reads 0 whatever it holds
-				ITER_KEEP_BEGIN(hv);
-				if (hv_iterinit(hv) == 0 && !tied)
-					croak("predict: newdata hash is empty");
-				e  = hv_iternext(hv);
-				if (!e) croak("predict: newdata hash is empty");
-				v0 = he_val(aTHX_ hv, e);
-				if (tied) while (hv_iternext(hv)) {} //finish the walk: perl before 5.18 leaks a tied one cut short; v0 is a mortal
-				ITER_KEEP_END;
-				if (SvROK(v0) && SvTYPE(SvRV(v0)) == SVt_PVAV) { //HoA
-					static const char *const rn_keys[] =
-						{ "row_names", "_row", "rownames", ".rownames" };
-					AV *rn_av = NULL;
-					data_hoa = hv;
-					n = (size_t)(av_len((AV*)SvRV(v0)) + 1);
-					Newx(row_names, n ? n : 1, char*); SAVEFREEPV(row_names);
-					for (kk = 0; kk < sizeof rn_keys / sizeof rn_keys[0]; kk++) {
-						SV **rn = hv_fetch(hv, rn_keys[kk], (I32)strlen(rn_keys[kk]), 0);
-						if (rn && *rn) SvGETMAGIC(*rn);
-						if (rn && *rn && SvROK(*rn) && SvTYPE(SvRV(*rn)) == SVt_PVAV) {
-							rn_av = (AV*)SvRV(*rn); break;
-						}
+				AV *rn_av = NULL; // the row-name column, when there is one
+				bool saw_av = FALSE, saw_hv = FALSE, have_n = FALSE; // have_n: n has been taken from a data column
+				size_t nentries = 0;
+				for (unsigned short int k = 0; k < LM_N_ROW_NAME_KEYS; k++) {
+					SV **rn = hv_fetch(hv, lm_row_name_keys[k], (I32)strlen(lm_row_name_keys[k]), 0);
+					if (rn && *rn) SvGETMAGIC(*rn);
+					if (rn && *rn && SvROK(*rn) && SvTYPE(SvRV(*rn)) == SVt_PVAV) {
+						rn_av = (AV*)SvRV(*rn); break;
 					}
+				}
+				/*Every entry decides the shape and the row count, by lm_read_rows()'s
+				rule: an ArrayRef makes a HoA, whose columns must have one length, the
+				row-name column aside; failing that a HashRef makes a HoH.  Up to 0.3508
+				the entry hv_iternext() gave first decided both, so columns of unequal
+				length gave more or fewer predictions from run to run.*/
+				ITER_KEEP_BEGIN(hv);
+				hv_iterinit(hv);
+				while ((e = hv_iternext(hv))) {
+					SV *v = he_val(aTHX_ hv, e);
+					nentries++;
+					if (!v || !SvROK(v)) continue;
+					if (SvTYPE(SvRV(v)) == SVt_PVHV) { saw_hv = TRUE; continue; }
+					if (SvTYPE(SvRV(v)) != SVt_PVAV) continue;
+					saw_av = TRUE;
+					if (rn_av && (AV*)SvRV(v) == rn_av) continue;
+					const size_t len = (size_t)(av_len((AV*)SvRV(v)) + 1);
+					if (!have_n) { n = len; have_n = TRUE; }
+					else if (len != n) {
+						SV *ks = sv_mortalcopy(hv_iterkeysv(e));
+						hv_walk_out(aTHX_ hv);
+						croak("predict: newdata columns have unequal lengths "
+						      "(column '%" SVf "' has %" UVuf ", expected %" UVuf ")",
+						      SVfARG(ks), (UV)len, (UV)n);
+					}
+				}
+				ITER_KEEP_END;
+				if (nentries == 0) croak("predict: newdata hash is empty");
+				if (saw_av) { //HoA
+					data_hoa = hv;
+					if (!have_n) n = (size_t)(av_len(rn_av) + 1); // nothing but row names
+					Newx(row_names, n ? n : 1, char*); SAVEFREEPV(row_names);
 					for (i = 0; i < n; i++) {
 						SV **nm = rn_av ? av_fetch(rn_av, (SSize_t)i, 0) : NULL;
 						if (nm && *nm && SvOK(*nm)) {
@@ -40322,7 +41242,7 @@ SV *predict(...)
 						}
 						SAVEFREEPV(row_names[i]);
 					}
-				} else if (SvROK(v0) && SvTYPE(SvRV(v0)) == SVt_PVHV) { //HoH
+				} else if (saw_hv) { //HoH
 					n = hv_nkeys(aTHX_ hv);
 					Newx(row_names,  n ? n : 1, char*); SAVEFREEPV(row_names);
 					Newx(row_hashes, n ? n : 1, HV*);   SAVEFREEPV(row_hashes);
@@ -40343,7 +41263,7 @@ SV *predict(...)
 							SV *ks = sv_mortalcopy(hv_iterkeysv(e));
 							hv_walk_out(aTHX_ hv);
 							for (size_t r = 0; r < i; r++) Safefree(row_names[r]); //not yet on the save stack
-							croak("predict: newdata HoH value for row '%s' is not a hash-ref", SvPV_nolen(ks));
+							croak("predict: newdata HoH value for row '%" SVf "' is not a hash-ref", SVfARG(ks));
 						}
 						row_names[i]  = rowname_dup(aTHX_ hv_iterkeysv(e));
 						row_hashes[i] = (HV*)rows_hold(aTHX_ held, SvRV(rv));
@@ -40393,6 +41313,7 @@ SV *predict(...)
 			} else {
 				usage_croak(aTHX_ "predict", "newdata must be a HoA/HoH/AoH or a flat hashref");
 			}
+			rownames_unique(aTHX_ "predict", row_names, n);
  // factor bases from xlevels, plus the dummy-name set
 			if (xlevels_hv && (nbase = hv_nkeys(aTHX_ xlevels_hv)) > 0) {
 				Newx(fbase, nbase, const char*); SAVEFREEPV(fbase);
@@ -40500,6 +41421,7 @@ SV *predict(...)
 					icopy[q] = savepv(icopy[q]); SAVEFREEPV(icopy[q]);
 				}
 			}
+			HV *needed = (HV*)sv_2mortal((SV*)newHV()); // the columns looked for: see predict_need_col()
 			{// parse factor-bearing interactions into flat components
 				size_t total_comp = 0, k, pos = 0;
 				for (k = 0; k < nint; k++) {
@@ -40536,13 +41458,7 @@ SV *predict(...)
 							cf_lvl[pos]   = NULL;
 							cf_term[pos]  = comp;
  //validate a simple continuous component up front (parity with main terms)
-							if (strNE(comp, "Intercept") && !strchr(comp, '(')) { //a call such as I(x) or log(x) is evaluated, not looked up
-								bool okc = data_hoa
-									? formula_hv_exists(aTHX_ data_hoa, comp)
-									: (n > 0 ? formula_hv_exists(aTHX_ row_hashes[0], comp) : TRUE);
-								if (!okc)
-									croak("predict: newdata is missing column '%s' (in interaction)", comp);
-							}
+							predict_need_term(aTHX_ data_hoa, row_hashes, row_names, n, needed, comp, " (in interaction)");
 						}
 						pos++;
 						comp = colon ? colon + 1 : NULL;
@@ -40551,19 +41467,16 @@ SV *predict(...)
 				}
 			}
  // validate required columns are present (clean die, not NaN)
-			for (kk = 0; kk < nbase; kk++) {
-				const char *b = fbase[kk];
-				bool ok = data_hoa ? formula_hv_exists(aTHX_ data_hoa, b)
-				        : (n > 0 ? formula_hv_exists(aTHX_ row_hashes[0], b) : TRUE);
-				if (!ok) croak("predict: newdata is missing factor column '%s'", b);
-			}
+			for (kk = 0; kk < nbase; kk++)
+				predict_need_col(aTHX_ data_hoa, row_hashes, row_names, n, needed, fbase[kk], "factor ", "");
 			for (j = 0; j < ncoef; j++) {
 				const char *t = cterm[j];
 				if (strEQ(t, "Intercept")) continue;
-				if (strchr(t, ':') || strchr(t, '(')) continue; //interaction/transform/function
-				bool ok = data_hoa ? formula_hv_exists(aTHX_ data_hoa, t)
-				        : (n > 0 ? formula_hv_exists(aTHX_ row_hashes[0], t) : TRUE);
-				if (!ok) croak("predict: newdata is missing column '%s'", t);
+				predict_need_term(aTHX_ data_hoa, row_hashes, row_names, n, needed, t, "");
+			}
+			for (SSize_t q = 0; off_av && q <= av_len(off_av); q++) {
+				SV **e = av_fetch(off_av, q, 0);
+				if (e && *e) predict_need_term(aTHX_ data_hoa, row_hashes, row_names, n, needed, SvPV_nolen(*e), " (in the offset)");
 			}
  //per-row raw level scratch
 			if (nbase) { Newx(raw_lv, nbase, char*); SAVEFREEPV(raw_lv); }
@@ -40703,8 +41616,8 @@ SV *glm(...)
 	for (Stack_off_t i_arg = 0; i_arg < items; i_arg += 2) {
 		const char *key = SvPV_nolen(ST(i_arg));
 		SV *val = ST(i_arg + 1);
-		if      (strEQ(key, "formula")) formula = SvPV_nolen(val);
-		else if (strEQ(key, "data"))    data_sv = val;
+		if      (strEQ(key, "formula")) formula = sv_opt_str(aTHX_ val);
+		else if (strEQ(key, "data"))    data_sv = sv_arg(aTHX_ val);
 		else if (strEQ(key, "family"))  family_str = SvPV_nolen(val);
 		else if (strEQ(key, "theta"))   { theta = sv_num_opt(aTHX_ val, "glm", "theta"); theta_given = 1; }
 		else if (strEQ(key, "conf_level")) conf_level = sv_num_opt(aTHX_ val, "glm", "conf_level");
@@ -40824,6 +41737,7 @@ SV *glm(...)
 	if (row_names) {
 		SAVEFREEPV(row_names);
 		for (i = 0; i < n; i++) SAVEFREEPV(row_names[i]);
+		rownames_unique(aTHX_ "glm", row_names, n);
 	}
 	/*An array ref lines up with the rows only when they have an order: a HoA
 	or an AoH.  lm_read_rows() hands back row_hashes for both a HoH and an AoH,
@@ -40861,7 +41775,7 @@ SV *glm(...)
 			}
 		}
 	}
-	lm_formula_terms(aTHX_ rhs, lhs, data_hoa, row_hashes, n, has_intercept, "glm",
+	lm_formula_terms(aTHX_ rhs, &lhs, TRUE, data_hoa, row_hashes, n, has_intercept, "glm",
 	                 &terms, &num_terms, &uniq_terms, &num_uniq, &off_terms, &noff);
 	if (off_terms) {
 		SAVEFREEPV(off_terms);
@@ -40885,10 +41799,11 @@ SV *glm(...)
 	SAVEDESTRUCTOR_X(lm_design_free_cb, design);
 	p_full = design->ncol;
 	col0 = (nfe > 0 && p_full > 0 && design->col[0].ncomp == 0) ? 1 : 0;
+	lm_coef_names_unique(aTHX_ "glm", design, col0, NULL);
 	p = p_full - col0;
 	has_off = (noff > 0) || off_spec.col || off_spec.av;
 
-	Newx(X, (n ? n : 1) * (p ? p : 1), NV); SAVEFREEPV(X);
+	Newx(X, lm_cells(aTHX_ "glm", n, p), NV); SAVEFREEPV(X);
 	Newx(Y, n ? n : 1, NV);                 SAVEFREEPV(Y);
 	Newx(rowbuf, p_full ? p_full : 1, NV);  SAVEFREEPV(rowbuf);
 	Newx(vnames, n ? n : 1, char *);        SAVEFREEPV(vnames);
@@ -41073,6 +41988,7 @@ SV *glm(...)
 	if (PW) { n_ok = 0; for (i = 0; i < valid_n; i++) if (PW[i] > 0.0) n_ok++; }
 	intercept_model = has_intercept || nfe > 0;
 
+	const int *col_exp = lm_scale_design(aTHX_ X, valid_n, p, LM_EXP_MAX); // X, beta and V are in these units until they are reported
 	Zero(&g, 1, GlmIrls);
 	g.n = valid_n; g.p = p; g.X = X; g.y = Y; g.off = OFF; g.pw = PW;
 	g.nfe = nfe; g.fe = FE; g.ng = NG;
@@ -41341,7 +42257,9 @@ SV *glm(...)
 			for (j = 0; j < p; j++) {
 				const char *cname = design->col[j + col0].name;
 				HV *row_hv = newHV();
-				LM_NSTORE(design, coef_hv, cname, newSVnv(beta[j]));
+				const int ej = col_exp ? -col_exp[j] : 0; // nv_ldexp(v, 0) is v
+				const NV bj = nv_ldexp(beta[j], ej);
+				LM_NSTORE(design, coef_hv, cname, newSVnv(bj));
 				av_push(terms_av, LM_NSV(design, cname));
 				if (aliased[j]) {
 					hv_store(row_hv, "Estimate",   8, newSVpv("NaN", 0), 0);
@@ -41360,12 +42278,12 @@ SV *glm(...)
 	two-tail probability directly, so it needs no such care.*/
 					NV p_val = use_z ? 2.0 * approx_pnorm(-nv_fabs(val_stat))
 					                 : get_t_pvalue(val_stat, (NV)df_res, "two.sided");
-					NV ci_lo = beta[j] - zcrit * se;
-					NV ci_hi = beta[j] + zcrit * se;
+					NV ci_lo = nv_ldexp(beta[j] - zcrit * se, ej);
+					NV ci_hi = nv_ldexp(beta[j] + zcrit * se, ej);
 					AV *ci_av = newAV();
 					HV *vrow = newHV();
-					hv_store(row_hv, "Estimate",   8, newSVnv(beta[j]), 0);
-					hv_store(row_hv, "Std. Error", 10, newSVnv(se), 0);
+					hv_store(row_hv, "Estimate",   8, newSVnv(bj), 0);
+					hv_store(row_hv, "Std. Error", 10, newSVnv(nv_ldexp(se, ej)), 0);
 					hv_store(row_hv, use_z ? "z value" : "t value", 7, newSVnv(val_stat), 0);
 					hv_store(row_hv, use_z ? "Pr(>|z|)" : "Pr(>|t|)", 8, newSVnv(p_val), 0);
 					hv_store(row_hv, "CI_lower", 8, newSVnv(ci_lo), 0);
@@ -41375,12 +42293,12 @@ SV *glm(...)
 					for (size_t l = 0; l < p; l++) {
 						const char *c2 = design->col[l + col0].name;
 						if (aliased[l]) continue;
-						hv_store(vrow, c2, (I32)strlen(c2), newSVnv(V[j * p + l]), 0);
+						hv_store(vrow, c2, (I32)strlen(c2), newSVnv(nv_ldexp(V[j * p + l], ej - (col_exp ? col_exp[l] : 0))), 0);
 					}
 					LM_NSTORE(design, vcov_hv, cname, newRV_noinc((SV*)vrow));
 					if (exp_hv) {
 						HV *e = newHV();
-						hv_store(e, "estimate",  8, newSVnv(nv_exp(beta[j])), 0);
+						hv_store(e, "estimate",  8, newSVnv(nv_exp(bj)), 0);
 						hv_store(e, "conf_low",  8, newSVnv(nv_exp(ci_lo)), 0);
 						hv_store(e, "conf_high", 9, newSVnv(nv_exp(ci_hi)), 0);
 						LM_NSTORE(design, exp_hv, cname, newRV_noinc((SV*)e));
@@ -41506,13 +42424,13 @@ SV *zerotrunc(...)
 		else { zm.dist = ZT_NBFIXED; zm.theta = theta; }
 	}
 
-	mf_rows(aTHX_ "zerotrunc", data_sv, &R);
+	mf_rows(aTHX_ "zerotrunc", data_sv, TRUE, &R);
 	glm_var_spec(aTHX_ "zerotrunc", "offset",  offset_sv,  R.ordered, R.n, &off_spec);
 	glm_var_spec(aTHX_ "zerotrunc", "weights", weights_sv, R.ordered, R.n, &w_spec);
 	xlev = (HV *)sv_2mortal((SV *)newHV());
 	R.req[R.nreq++] = &off_spec; R.req[R.nreq++] = &w_spec; //rows the fit drops, so levels only they hold are no levels
-	mf_part(aTHX_ "zerotrunc", formula, &R, FALSE, xlev, &P);
-	Newx(X, (R.n ? R.n : 1) * (P.p ? P.p : 1), NV); SAVEFREEPV(X);
+	mf_part(aTHX_ "zerotrunc", formula, &R, TRUE, FALSE, xlev, &P);
+	Newx(X, lm_cells(aTHX_ "zerotrunc", R.n, P.p), NV); SAVEFREEPV(X);
 	Newx(Y, R.n ? R.n : 1, NV);   SAVEFREEPV(Y);
 	Newx(OFF, R.n ? R.n : 1, NV); SAVEFREEPV(OFF);
 	Newx(W, R.n ? R.n : 1, NV);   SAVEFREEPV(W);
@@ -41543,6 +42461,7 @@ SV *zerotrunc(...)
 	if (n == 0) croak("zerotrunc: empty model");
 	np = P.p + (zm.dist == ZT_NEGBIN ? 1 : 0);
 	if (n_ok < np) croak("zerotrunc: more parameters than observations");
+	const int *col_exp = lm_scale_design(aTHX_ X, n, P.p, LM_EXP_SWEEP); // X, par and cov are in these units until zt_tables()
 	zm.n = n; zm.k = P.p; zm.X = X; zm.y = Y; zm.off = OFF; zm.w = W;
 	Newxz(par, np ? np : 1, NV);         SAVEFREEPV(par);
 	Newx(cov, np ? np * np : 1, NV);     SAVEFREEPV(cov);
@@ -41575,7 +42494,7 @@ SV *zerotrunc(...)
 	hv_store(res, "vcov", 4, newRV_noinc((SV *)vcov_hv), 0);
 	hv_store(res, "fitted_values", 13, newRV_noinc((SV *)fit_hv), 0);
 	hv_store(res, "residuals", 9, newRV_noinc((SV *)resid_hv), 0);
-	zt_tables(aTHX_ &P, P.p, np, par, cov, aliased, std_qnorm(1.0 - (1.0 - conf_level) / 2.0),
+	zt_tables(aTHX_ &P, P.p, np, par, cov, aliased, col_exp, std_qnorm(1.0 - (1.0 - conf_level) / 2.0),
 	          coef_hv, summ_hv, vcov_hv);
 	{
 		AV *t = newAV();
@@ -41679,15 +42598,15 @@ SV *hurdle(...)
 			memcpy(fz, fc, ll); fz[ll] = '~'; memcpy(fz + ll + 1, fz_rhs, rl + 1);
 		} else fz = fc;
 	}
-	mf_rows(aTHX_ "hurdle", data_sv, &R);
+	mf_rows(aTHX_ "hurdle", data_sv, TRUE, &R);
 	glm_var_spec(aTHX_ "hurdle", "offset",  offset_sv,  R.ordered, R.n, &off_spec);
 	glm_var_spec(aTHX_ "hurdle", "weights", weights_sv, R.ordered, R.n, &w_spec);
 	xlev = (HV *)sv_2mortal((SV *)newHV());
 	R.req[R.nreq++] = &off_spec; R.req[R.nreq++] = &w_spec; //see zerotrunc()
-	mf_part(aTHX_ "hurdle", fc, &R, FALSE, xlev, &Pc);
-	mf_part(aTHX_ "hurdle", fz, &R, FALSE, xlev, &Pz);
-	Newx(Xc, (R.n ? R.n : 1) * (Pc.p ? Pc.p : 1), NV); SAVEFREEPV(Xc);
-	Newx(Xz, (R.n ? R.n : 1) * (Pz.p ? Pz.p : 1), NV); SAVEFREEPV(Xz);
+	mf_part(aTHX_ "hurdle", fc, &R, TRUE, FALSE, xlev, &Pc);
+	mf_part(aTHX_ "hurdle", fz, &R, FALSE, FALSE, xlev, &Pz);
+	Newx(Xc, lm_cells(aTHX_ "hurdle", R.n, Pc.p), NV); SAVEFREEPV(Xc);
+	Newx(Xz, lm_cells(aTHX_ "hurdle", R.n, Pz.p), NV); SAVEFREEPV(Xz);
 	Newx(Y, R.n ? R.n : 1, NV);    SAVEFREEPV(Y);
 	Newx(zY, R.n ? R.n : 1, NV);   SAVEFREEPV(zY);
 	Newx(OFFc, R.n ? R.n : 1, NV); SAVEFREEPV(OFFc);
@@ -41735,6 +42654,7 @@ SV *hurdle(...)
 		unsigned iterz = 0;
 		size_t pz = Pz.p, npz = pz + (zdist == ZT_NEGBIN ? 1 : 0);
 		HV *coef_z = newHV(), *summ_z = newHV(), *vcov_z = newHV();
+		const int *ez = lm_scale_design(aTHX_ Xz, n, pz, LM_EXP_SWEEP); // Xz, zpar and zcov are in these units until zt_tables()
 		Zero(&g, 1, GlmIrls);
 		g.n = n; g.p = pz; g.X = Xz; g.off = OFFz; g.pw = W;
 		if (zdist == ZT_LOGIT || zdist == ZT_GEOMETRIC) { g.y = zY; g.fam = GLM_BINOMIAL; }
@@ -41758,7 +42678,7 @@ SV *hurdle(...)
 		zz.dist = zdist; zz.theta = 1.0;
 		convz = zt_fit(&zz, zpar, zcov, zal, &iterz);
 		llz = zt_eval(&zz, zpar, NULL, NULL, pnz);
-		zt_tables(aTHX_ &Pz, pz, npz, zpar, zcov, zal, zcrit, coef_z, summ_z, vcov_z);
+		zt_tables(aTHX_ &Pz, pz, npz, zpar, zcov, zal, ez, zcrit, coef_z, summ_z, vcov_z);
 		if (zdist == ZT_NEGBIN) {
 			hv_store(res, "theta_zero", 10, newSVnv(nv_exp(zpar[pz])), 0);
 			hv_store(res, "SE_logtheta_zero", 16, newSVnv(nv_sqrt(zcov[pz * npz + pz])), 0);
@@ -41781,6 +42701,11 @@ SV *hurdle(...)
 				if (pc) memcpy(Xp + m * pc, Xc + i * pc, pc * sizeof(NV));
 				Yp[m] = Y[i]; Op[m] = OFFc[i]; Wp[m] = W[i]; m++;
 			}
+			/*Sized on the positive counts, the only rows the count part is
+			fitted to: a value among the zeros must not shrink theirs.  Xc
+			follows, for the fitted means.*/
+			const int *ec = lm_scale_design(aTHX_ Xp, npos, pc, LM_EXP_SWEEP); // Xp, Xc, par and cov are in these units until zt_tables()
+			lm_apply_exps(Xc, n, pc, ec);
 			zm.n = npos; zm.k = pc; zm.X = Xp; zm.y = Yp; zm.off = Op; zm.w = Wp;
 			Newxz(par, np ? np : 1, NV); SAVEFREEPV(par);
 			Newx(cov, np ? np * np : 1, NV); SAVEFREEPV(cov);
@@ -41803,7 +42728,7 @@ SV *hurdle(...)
 			}
 			convc = zt_fit(&zm, par, cov, cal, &iter);
 			llc = zt_eval(&zm, par, NULL, NULL, fitp);
-			zt_tables(aTHX_ &Pc, pc, np, par, cov, cal, zcrit, coef_c, summ_c, vcov_c);
+			zt_tables(aTHX_ &Pc, pc, np, par, cov, cal, ec, zcrit, coef_c, summ_c, vcov_c);
 			hv_store(coef, "count", 5, newRV_noinc((SV *)coef_c), 0);
 			hv_store(coef, "zero", 4, newRV_noinc((SV *)coef_z), 0);
 			hv_store(summ, "count", 5, newRV_noinc((SV *)summ_c), 0);
@@ -41925,7 +42850,7 @@ SV *svyglm(...)
 	else if (strEQ(family_str, "poisson") || strEQ(family_str, "quasipoisson"))   fam = GLM_POISSON;
 	else usage_croak(aTHX_ "svyglm", "family must be gaussian, binomial, quasibinomial, poisson or quasipoisson");
 
-	mf_rows(aTHX_ "svyglm", data_sv, &R);
+	mf_rows(aTHX_ "svyglm", data_sv, TRUE, &R);
 	glm_var_spec(aTHX_ "svyglm", "weights", w_sv,      R.ordered, R.n, &ws);
 	glm_var_spec(aTHX_ "svyglm", "strata",  strata_sv, R.ordered, R.n, &ss);
 	glm_var_spec(aTHX_ "svyglm", "cluster", psu_sv,    R.ordered, R.n, &cs);
@@ -41934,10 +42859,10 @@ SV *svyglm(...)
 	{
 		HV *xlev = (HV *)sv_2mortal((SV *)newHV());
 		R.req[R.nreq++] = &ws; R.req[R.nreq++] = &os;
-		mf_part(aTHX_ "svyglm", formula, &R, FALSE, xlev, &P);
+		mf_part(aTHX_ "svyglm", formula, &R, TRUE, FALSE, xlev, &P);
 	}
 	p = P.p;
-	Newx(X, (R.n ? R.n : 1) * (p ? p : 1), NV); SAVEFREEPV(X);
+	Newx(X, lm_cells(aTHX_ "svyglm", R.n, p), NV); SAVEFREEPV(X);
 	Newx(Y, R.n ? R.n : 1, NV);   SAVEFREEPV(Y);
 	Newx(OFF, R.n ? R.n : 1, NV); SAVEFREEPV(OFF);
 	Newx(PW, R.n ? R.n : 1, NV);  SAVEFREEPV(PW);
@@ -42041,6 +42966,7 @@ SV *svyglm(...)
 		bool *hfpc;
 		size_t degf_psu = 0, degf_str = 0;
 		IV df_r;
+		const int *col_exp = lm_scale_design(aTHX_ X, n, p, LM_EXP_MAX); // X, g.beta, tot and V are in these units until they are reported
 		Zero(&g, 1, GlmIrls);
 		g.n = n; g.p = p; g.X = X; g.y = Y; g.off = OFF; g.pw = PW; g.fam = fam;
 		Newx(g.mu, n, NV); SAVEFREEPV(g.mu);
@@ -42140,7 +43066,7 @@ SV *svyglm(...)
 				const char *nm = mf_colname(&P, j);
 				HV *row = newHV();
 				av_push(terms, LM_NSV(P.design, nm));
-				LM_NSTORE(P.design, coef, nm, newSVnv(g.beta[j]));
+				LM_NSTORE(P.design, coef, nm, newSVnv(lm_unscale(g.beta[j], col_exp, j)));
 				if (g.aliased[j]) {
 					hv_store(row, "Estimate", 8, newSVpv("NaN", 0), 0);
 					hv_store(row, "Std. Error", 10, newSVpv("NaN", 0), 0);
@@ -42150,17 +43076,17 @@ SV *svyglm(...)
 					NV se = nv_sqrt(V[j * p + j]), t = g.beta[j] / se;
 					HV *vr = newHV();
 					AV *ci = newAV();
-					hv_store(row, "Estimate", 8, newSVnv(g.beta[j]), 0);
-					hv_store(row, "Std. Error", 10, newSVnv(se), 0);
+					hv_store(row, "Estimate", 8, newSVnv(lm_unscale(g.beta[j], col_exp, j)), 0);
+					hv_store(row, "Std. Error", 10, newSVnv(lm_unscale(se, col_exp, j)), 0);
 					hv_store(row, "t value", 7, newSVnv(t), 0);
 					hv_store(row, "Pr(>|t|)", 8, newSVnv(df_r > 0 ? get_t_pvalue(t, (NV)df_r, "two.sided") : NV_NAN), 0);
 					// confint.svyglm: Wald, on the t quantile for degf
-					av_push(ci, newSVnv(g.beta[j] - tq * se));
-					av_push(ci, newSVnv(g.beta[j] + tq * se));
+					av_push(ci, newSVnv(lm_unscale(g.beta[j] - tq * se, col_exp, j)));
+					av_push(ci, newSVnv(lm_unscale(g.beta[j] + tq * se, col_exp, j)));
 					LM_NSTORE(P.design, conf, nm, newRV_noinc((SV *)ci));
 					for (size_t l = 0; l < p; l++) {
 						const char *n2 = mf_colname(&P, l);
-						if (!g.aliased[l]) LM_NSTORE(P.design, vr, n2, newSVnv(V[j * p + l]));
+						if (!g.aliased[l]) LM_NSTORE(P.design, vr, n2, newSVnv(lm_unscale2(V[j * p + l], col_exp, j, l)));
 					}
 					LM_NSTORE(P.design, vcov, nm, newRV_noinc((SV *)vr));
 				}
@@ -42315,7 +43241,7 @@ SV *ivreg(...)
 			}
 		}
 	}
-	mf_rows(aTHX_ "ivreg", data_sv, &R);
+	mf_rows(aTHX_ "ivreg", data_sv, TRUE, &R);
 	glm_var_spec(aTHX_ "ivreg", "weights", w_sv, R.ordered, R.n, &ws);
 	if (cluster_sv && SvOK(cluster_sv)) {
 		if (SvROK(cluster_sv)) { glm_var_spec(aTHX_ "ivreg", "cluster", cluster_sv, R.ordered, R.n, &cs); ncl = 1; }
@@ -42324,13 +43250,14 @@ SV *ivreg(...)
 	{
 		HV *xlev = (HV *)sv_2mortal((SV *)newHV());
 		R.req[R.nreq++] = &ws;
-		mf_part(aTHX_ "ivreg", fx, &R, FALSE, xlev, &PX);
-		mf_part(aTHX_ "ivreg", fz, &R, FALSE, xlev, &PZ);
+		mf_part(aTHX_ "ivreg", fx, &R, TRUE, FALSE, xlev, &PX);
+		mf_part(aTHX_ "ivreg", fz, &R, FALSE, FALSE, xlev, &PZ);
+		lm_coef_names_unique(aTHX_ "ivreg", PX.design, 0, PZ.design);
 	}
 	if (PX.noff || PZ.noff) croak("ivreg: offset() is not supported");
 	px = PX.p; pz = PZ.p;
-	Newx(X, (R.n ? R.n : 1) * (px ? px : 1), NV); SAVEFREEPV(X);
-	Newx(Z, (R.n ? R.n : 1) * (pz ? pz : 1), NV); SAVEFREEPV(Z);
+	Newx(X, lm_cells(aTHX_ "ivreg", R.n, px), NV); SAVEFREEPV(X);
+	Newx(Z, lm_cells(aTHX_ "ivreg", R.n, pz), NV); SAVEFREEPV(Z);
 	Newx(Y, R.n ? R.n : 1, NV); SAVEFREEPV(Y);
 	Newx(W, R.n ? R.n : 1, NV); SAVEFREEPV(W);
 	Newx(names, R.n ? R.n : 1, char *); SAVEFREEPV(names);
@@ -42360,6 +43287,10 @@ SV *ivreg(...)
 			if (Gv[0] < 2) croak("ivreg: cluster needs at least two distinct clusters");
 		}
 	}
+	/*An exogenous column is in both designs, with the same exponent in each, so
+	the diagnostics below compare like with like.*/
+	const int *col_exp = lm_scale_design(aTHX_ X, n, px, LM_EXP_SWEEP); // X, Xhat, second.beta and V are in these units until they are reported
+	(void)lm_scale_design(aTHX_ Z, n, pz, LM_EXP_SWEEP); // no coefficient of Z is reported
 	if (n <= px) croak("ivreg: not enough complete observations");
 	if (pz < px) warn("ivreg: more regressors than instruments");
 	Newx(cx, px ? px : 1, size_t); SAVEFREEPV(cx);
@@ -42449,7 +43380,7 @@ SV *ivreg(...)
 				HV *row = newHV();
 				av_push(terms, LM_NSV(PX.design, nm));
 				if (is_endo[j]) av_push(endo_av, LM_NSV(PX.design, nm));
-				LM_NSTORE(PX.design, coef, nm, newSVnv(second.beta[j]));
+				LM_NSTORE(PX.design, coef, nm, newSVnv(lm_unscale(second.beta[j], col_exp, j)));
 				if (second.aliased[j]) {
 					hv_store(row, "Estimate", 8, newSVpv("NaN", 0), 0);
 					hv_store(row, "Std. Error", 10, newSVpv("NaN", 0), 0);
@@ -42459,16 +43390,16 @@ SV *ivreg(...)
 					NV se = nv_sqrt(V[j * px + j]), t = second.beta[j] / se;
 					HV *vr = newHV();
 					AV *ci = newAV();
-					hv_store(row, "Estimate", 8, newSVnv(second.beta[j]), 0);
-					hv_store(row, "Std. Error", 10, newSVnv(se), 0);
+					hv_store(row, "Estimate", 8, newSVnv(lm_unscale(second.beta[j], col_exp, j)), 0);
+					hv_store(row, "Std. Error", 10, newSVnv(lm_unscale(se, col_exp, j)), 0);
 					hv_store(row, "t value", 7, newSVnv(t), 0);
 					hv_store(row, "Pr(>|t|)", 8, newSVnv(get_t_pvalue(t, (NV)df_res, "two.sided")), 0);
-					av_push(ci, newSVnv(second.beta[j] - tq * se));
-					av_push(ci, newSVnv(second.beta[j] + tq * se));
+					av_push(ci, newSVnv(lm_unscale(second.beta[j] - tq * se, col_exp, j)));
+					av_push(ci, newSVnv(lm_unscale(second.beta[j] + tq * se, col_exp, j)));
 					LM_NSTORE(PX.design, conf, nm, newRV_noinc((SV *)ci));
 					for (size_t l = 0; l < px; l++) {
 						const char *n2 = mf_colname(&PX, l);
-						if (!second.aliased[l]) LM_NSTORE(PX.design, vr, n2, newSVnv(V[j * px + l]));
+						if (!second.aliased[l]) LM_NSTORE(PX.design, vr, n2, newSVnv(lm_unscale2(V[j * px + l], col_exp, j, l)));
 					}
 					LM_NSTORE(PX.design, vcov, nm, newRV_noinc((SV *)vr));
 				}
@@ -42505,8 +43436,7 @@ SV *ivreg(...)
 			vcov: summary.ivreg()'s car::linearHypothesis()*/
 			{
 				size_t q = 0, *idx;
-				NV *Vs, stat = 0.0;
-				bool *al;
+				NV stat;
 				HV *t = newHV();
 				Newx(idx, px ? px : 1, size_t); SAVEFREEPV(idx);
 				for (j = 0; j < px; j++) {
@@ -42514,13 +43444,7 @@ SV *ivreg(...)
 					if (intercept && PX.design->col[j + PX.col0].ncomp == 0) continue;
 					idx[q++] = j;
 				}
-				Newx(Vs, q ? q * q : 1, NV); SAVEFREEPV(Vs);
-				Newx(al, q ? q : 1, bool); SAVEFREEPV(al);
-				for (j = 0; j < q; j++) for (size_t l = 0; l < q; l++) Vs[j * q + l] = V[idx[j] * px + idx[l]];
-				sweep_matrix_ols(Vs, q, al);
-				for (j = 0; j < q; j++) for (size_t l = 0; l < q; l++)
-					if (!al[j] && !al[l]) stat += second.beta[idx[j]] * Vs[j * q + l] * second.beta[idx[l]];
-				stat /= (NV)q;
+				stat = wald_quad(V, px, idx, q, second.beta) / (NV)q;
 				hv_stores(t, "statistic", newSVnv(stat));
 				hv_stores(t, "df1", newSVuv((UV)q));
 				hv_stores(t, "df2", newSViv(df_res));
@@ -42709,6 +43633,8 @@ SV *lmer(...)
 			if (!lmm_eval(&mm, theta, XtVX, Xa, beta, al, &r2, &ld, u)) croak("lmer: the model could not be factored at its optimum");
 			crit = lmm_crit(&mm, theta);
 			for (j = 0; j < p; j++) if (!al[j]) rank++;
+			// REML's log|X'V^-1X| is in the units of X: 2 log 2**e more for each column divided by 2**e
+			if (reml && F.ex) for (j = 0; j < p; j++) if (!al[j]) crit += 2.0 * (NV)F.ex[j] * nv_log(2.0);
 			sigma = nv_sqrt(r2 / (reml ? (NV)(n - rank) : (NV)n));
 			memcpy(V, XtVX, p * p * sizeof(NV));
 			{
@@ -42720,7 +43646,8 @@ SV *lmer(...)
 
 			/*Satterthwaite, lmerTest's contest1D(): df = 2 (c'Vc)^2 / (g'A g),
 			A = 2 H^-1 with H the Hessian of the deviance in varpar =
-			(theta, sigma) and g the gradient of c'Vc there.*/
+			(theta, sigma) and g the gradient of c'Vc there; see lmm_vp_fn()
+			for the units.*/
 			{
 				size_t nv = ntheta + 1;
 				NV *vp, *H, *Ainv, *gj;
@@ -42731,8 +43658,10 @@ SV *lmer(...)
 				Newx(H, nv * nv, NV); SAVEFREEPV(H);
 				Newx(Ainv, nv * nv, NV); SAVEFREEPV(Ainv);
 				Newx(gj, nv, NV); SAVEFREEPV(gj);
-				memcpy(vp, theta, ntheta * sizeof(NV)); vp[ntheta] = sigma;
-				lmm_fd(&mm, lmm_vp_fn, &ntheta, vp, nv, NULL, H);
+				memcpy(vp, theta, ntheta * sizeof(NV)); vp[ntheta] = 1.0;
+				LmmVpCtx vpc;
+				vpc.ntheta = ntheta; vpc.sigma = sigma;
+				lmm_fd(&mm, lmm_vp_fn, &vpc, vp, nv, NULL, H);
 				memcpy(Ainv, H, nv * nv * sizeof(NV));
 				{
 					bool *alh;
@@ -42743,7 +43672,7 @@ SV *lmer(...)
 					const char *nm = mf_colname(&PF, j);
 					HV *row = newHV();
 					av_push(terms_av, LM_NSV(PF.design, nm));
-					LM_NSTORE(PF.design, coef, nm, newSVnv(al[j] ? NV_NAN : beta[j]));
+					LM_NSTORE(PF.design, coef, nm, newSVnv(al[j] ? NV_NAN : lm_unscale(beta[j], F.ex, j)));
 					if (al[j]) {
 						hv_store(row, "Estimate", 8, newSVpv("NaN", 0), 0);
 					} else {
@@ -42754,21 +43683,24 @@ SV *lmer(...)
 						ctx.ntheta = ntheta; ctx.j = j; ctx.l = j;
 						lmm_fd(&mm, lmm_vcov_fn, &ctx, vp, nv, gj, NULL);
 						for (size_t a = 0; a < nv; a++) for (size_t b2 = 0; b2 < nv; b2++) gAg += gj[a] * 2.0 * Ainv[a * nv + b2] * gj[b2];
-						if (ok_h && gAg > 0.0) df = 2.0 * V[j * p + j] * V[j * p + j] / gAg;
-						hv_store(row, "Estimate", 8, newSVnv(beta[j]), 0);
-						hv_store(row, "Std. Error", 10, newSVnv(se), 0);
+						if (ok_h && gAg > 0.0) {
+							const NV v = lmm_vcov_fn(&mm, vp, &ctx);
+							df = 2.0 * v * v / gAg;
+						}
+						hv_store(row, "Estimate", 8, newSVnv(lm_unscale(beta[j], F.ex, j)), 0);
+						hv_store(row, "Std. Error", 10, newSVnv(lm_unscale(se, F.ex, j)), 0);
 						hv_store(row, "df", 2, newSVnv(df), 0);
 						hv_store(row, "t value", 7, newSVnv(t), 0);
 						hv_store(row, "Pr(>|t|)", 8, newSVnv(nv_isnan(df) ? NV_NAN : get_t_pvalue(t, df, "two.sided")), 0);
 						{
 							NV tq = nv_isnan(df) ? NV_NAN : qt_tail(df, (1.0 - conf_level) / 2.0);
-							av_push(ci, newSVnv(beta[j] - tq * se));
-							av_push(ci, newSVnv(beta[j] + tq * se));
+							av_push(ci, newSVnv(lm_unscale(beta[j] - tq * se, F.ex, j)));
+							av_push(ci, newSVnv(lm_unscale(beta[j] + tq * se, F.ex, j)));
 							LM_NSTORE(PF.design, conf, nm, newRV_noinc((SV *)ci));
 						}
 						for (size_t l = 0; l < p; l++) {
 							const char *n2 = mf_colname(&PF, l);
-							if (!al[l]) LM_NSTORE(PF.design, vr, n2, newSVnv(V[j * p + l]));
+							if (!al[l]) LM_NSTORE(PF.design, vr, n2, newSVnv(lm_unscale2(V[j * p + l], F.ex, j, l)));
 						}
 						LM_NSTORE(PF.design, vcov, nm, newRV_noinc((SV *)vr));
 					}
@@ -42780,12 +43712,16 @@ SV *lmer(...)
 				hv_store(res, "conf_int", 8, newRV_noinc((SV *)conf), 0);
 				hv_store(res, "terms", 5, newRV_noinc((SV *)terms_av), 0);
 			}
+			NV *theta_u; //theta in the caller's units; the singular test below reads theta, which a column's units do not move
+			Newx(theta_u, ntheta, NV); SAVEFREEPV(theta_u);
+			memcpy(theta_u, theta, ntheta * sizeof(NV));
+			lmm_theta_unscale(&F, &mm, theta_u);
 			// variance components, lme4's VarCorr(): sigma^2 T_k T_k'
 			{
 				AV *vc = newAV(); //one entry per random-effects term, in formula order
 				AV *th = newAV();
 				NV *T;
-				for (j = 0; j < ntheta; j++) av_push(th, newSVnv(theta[j]));
+				for (j = 0; j < ntheta; j++) av_push(th, newSVnv(theta_u[j]));
 				hv_store(res, "theta", 5, newRV_noinc((SV *)th), 0);
 				for (size_t k = 0; k < nre; k++) {
 					size_t q = terms[k].q;
@@ -42798,7 +43734,7 @@ SV *lmer(...)
 						const char *cn = mf_colname(&PR[k], a);
 						for (size_t c = 0; c < q; c++) v += T[a * q + c] * T[a * q + c];
 						av_push(nm, LM_NSV(PR[k].design, cn));
-						LM_NSTORE(PR[k].design, sd, cn, newSVnv(sigma * nv_sqrt(v)));
+						LM_NSTORE(PR[k].design, sd, cn, newSVnv(lm_unscale(sigma * nv_sqrt(v), F.ez[k], a)));
 					}
 					for (size_t a = 0; a < q; a++) {
 						AV *r = newAV();
@@ -43168,7 +44104,9 @@ SV *glmer(...)
 					LM_NSTORE(F.PF.design, coef, nm, newSVnv(NV_NAN));
 					hv_store(row, "Estimate", 8, newSVpv("NaN", 0), 0);
 				} else {
-					const NV est = beta[jr], se = nv_sqrt(V[jr * pr + jr]), z = est / se;
+					const NV se_s = nv_sqrt(V[jr * pr + jr]), z = beta[jr] / se_s;
+					const NV est = lm_unscale(beta[jr], F.ex, j), se = lm_unscale(se_s, F.ex, j);
+					const NV lo = lm_unscale(beta[jr] - zcrit * se_s, F.ex, j), hi = lm_unscale(beta[jr] + zcrit * se_s, F.ex, j);
 					HV *vr = newHV(), *er = newHV();
 					AV *ci = newAV();
 					LM_NSTORE(F.PF.design, coef, nm, newSVnv(est));
@@ -43176,18 +44114,18 @@ SV *glmer(...)
 					hv_store(row, "Std. Error", 10, newSVnv(se), 0);
 					hv_store(row, "z value", 7, newSVnv(z), 0);
 					hv_store(row, "Pr(>|z|)", 8, newSVnv(2.0 * approx_pnorm(-nv_fabs(z))), 0);
-					hv_store(row, "CI_lower", 8, newSVnv(est - zcrit * se), 0);
-					hv_store(row, "CI_upper", 8, newSVnv(est + zcrit * se), 0);
-					av_push(ci, newSVnv(est - zcrit * se));
-					av_push(ci, newSVnv(est + zcrit * se));
+					hv_store(row, "CI_lower", 8, newSVnv(lo), 0);
+					hv_store(row, "CI_upper", 8, newSVnv(hi), 0);
+					av_push(ci, newSVnv(lo));
+					av_push(ci, newSVnv(hi));
 					LM_NSTORE(F.PF.design, conf, nm, newRV_noinc((SV *)ci));
 					hv_stores(er, "estimate", newSVnv(nv_exp(est)));
-					hv_stores(er, "conf_low", newSVnv(nv_exp(est - zcrit * se)));
-					hv_stores(er, "conf_high", newSVnv(nv_exp(est + zcrit * se)));
+					hv_stores(er, "conf_low", newSVnv(nv_exp(lo)));
+					hv_stores(er, "conf_high", newSVnv(nv_exp(hi)));
 					LM_NSTORE(F.PF.design, ex, nm, newRV_noinc((SV *)er));
 					for (size_t l = 0, lr = 0; l < p; l++) {
 						if (dropped[l]) continue;
-						LM_NSTORE(F.PF.design, vr, mf_colname(&F.PF, l), newSVnv(V[jr * pr + lr]));
+						LM_NSTORE(F.PF.design, vr, mf_colname(&F.PF, l), newSVnv(lm_unscale2(V[jr * pr + lr], F.ex, j, l)));
 						lr++;
 					}
 					LM_NSTORE(F.PF.design, vcov, nm, newRV_noinc((SV *)vr));
@@ -43202,11 +44140,15 @@ SV *glmer(...)
 			hv_store(res, "exp", 3, newRV_noinc((SV *)ex), 0);
 			hv_store(res, "terms", 5, newRV_noinc((SV *)terms_av), 0);
 		}
+		NV *theta_u; //theta in the caller's units, as in lmer()
+		Newx(theta_u, nt ? nt : 1, NV); SAVEFREEPV(theta_u);
+		memcpy(theta_u, theta, nt * sizeof(NV));
+		lmm_theta_unscale(&Fr, &mm, theta_u);
 		// variance components, VarCorr(): T_k T_k', no residual scale
 		{
 			AV *vc = newAV(), *th = newAV();
 			NV *T;
-			for (size_t j = 0; j < nt; j++) av_push(th, newSVnv(theta[j]));
+			for (size_t j = 0; j < nt; j++) av_push(th, newSVnv(theta_u[j]));
 			hv_store(res, "theta", 5, newRV_noinc((SV *)th), 0);
 			for (size_t k = 0; k < Fr.nre; k++) {
 				const size_t q = mm.term[k].q;
@@ -43219,7 +44161,7 @@ SV *glmer(...)
 					const char *cn = mf_colname(&Fr.PR[k], a);
 					for (size_t c = 0; c < q; c++) v += T[a * q + c] * T[a * q + c];
 					av_push(nm, LM_NSV(Fr.PR[k].design, cn));
-					LM_NSTORE(Fr.PR[k].design, sd, cn, newSVnv(nv_sqrt(v)));
+					LM_NSTORE(Fr.PR[k].design, sd, cn, newSVnv(lm_unscale(nv_sqrt(v), F.ez[k], a)));
 				}
 				for (size_t a = 0; a < q; a++) {
 					AV *r = newAV();
@@ -43311,8 +44253,8 @@ CODE:
 		SV *val = ST(i + 1);
 		if      (!positional && strEQ(key, "x")) x_ref = val;
 		else if (!positional && strEQ(key, "y")) y_ref = val;
-		else if (strEQ(key, "alternative")) alternative = SvPV_nolen(val);
-		else if (strEQ(key, "method"))      method = SvPV_nolen(val);
+		else if (strEQ(key, "alternative")) alternative = sv_opt_str(aTHX_ val);
+		else if (strEQ(key, "method"))      method = sv_opt_str(aTHX_ val);
 		else if (strEQ(key, "exact"))       exact_sv = val;
 		else if (strEQ(key, "conf_level")) conf_level = sv_num_opt(aTHX_ val, "cor_test", "conf_level");
 		else if (strEQ(key, "continuity"))  continuity = SvTRUE(val);
@@ -44983,7 +45925,7 @@ SV* t_test(...)
 				var_equal = SvTRUE(val);
 			else if (strEQ(key, "conf_level"))
 				conf_level = t_test_num(aTHX_ val, "conf_level");
-			else if (strEQ(key, "alternative")) alternative = SvPV_nolen(val);
+			else if (strEQ(key, "alternative")) alternative = sv_opt_str(aTHX_ val);
 			else usage_croak(aTHX_ "t_test", "unknown argument '%s'", key);
 		}
 
@@ -45056,13 +45998,15 @@ SV* t_test(...)
 			size_t n = 0;
  //av_at() and the get magic for the reason t_test_collect() gives
 			for (size_t i = 0; i < nx_raw; i++) {
+				/*y's element is taken only once x's has been read: a FETCH on
+				either can empty the other array, and up to 0.3508 both were
+				taken first, so a freed scalar could be read as data.*/
 				SV *xe = av_at(aTHX_ x_av, (SSize_t)i);
+				if (xe) SvGETMAGIC(xe);
+				const NV dx = (xe && SvOK(xe)) ? SvNV_nomg(xe) : NV_NAN;
 				SV *ye = av_at(aTHX_ y_av, (SSize_t)i);
-				if (!xe || !ye) continue;
-				SvGETMAGIC(xe);
-				SvGETMAGIC(ye);
-				if (!SvOK(xe) || !SvOK(ye)) continue;
-				const NV dx = SvNV_nomg(xe), dy = SvNV_nomg(ye);
+				if (ye) SvGETMAGIC(ye);
+				const NV dy = (ye && SvOK(ye)) ? SvNV_nomg(ye) : NV_NAN;
 				if (nv_isnan(dx) || nv_isnan(dy)) continue;
 				buf[n++] = dx - dy;
 			}
@@ -45167,7 +46111,7 @@ PPCODE:
 	for (Stack_off_t i = 2; i < items; i += 2) {
 		const char *key = SvPV_nolen(ST(i)); SV *v = ST(i + 1);
 		if      (strEQ(key, "p"))            p_sv = v;
-		else if (strEQ(key, "alternative"))  alt = SvPV_nolen(v);
+		else if (strEQ(key, "alternative"))  alt = sv_opt_str(aTHX_ v);
 		else if (strEQ(key, "conf_level")) conf_level = sv_num_opt(aTHX_ v, "prop_test", "conf_level");
 		else if (strEQ(key, "correct"))      correct = SvTRUE(v) ? 1 : 0;
 		else usage_croak(aTHX_ "prop_test", "unknown argument '%s'", key);
@@ -45788,7 +46732,7 @@ PPCODE:
 	int correct = 0, opt_start;
 	if (items < 1)
 		usage_croak(aTHX_ "epi_2x2", "no table: give 4 cell counts, or one 2x2 array ref");
-	if (SvROK(ST(0))) {
+	if (SvROK(ST(0)) && (SvTYPE(SvRV(ST(0))) == SVt_PVAV || !SvAMAGIC(ST(0)))) { //an object that is no array is the first cell
 		epi_read_2x2(aTHX_ ST(0), "epi_2x2", &a, &b, &c, &d);
 		opt_start = 1;
 	} else {
@@ -45798,16 +46742,7 @@ PPCODE:
 		read epi_2x2("abc",1,2,3)'s first cell as 0, where [ "abc",1,2,3 ]
 		croaked.*/
 		NV cell[4];
-		for (unsigned short i = 0; i < 4; i++) {
-			SV *sv = ST(i);
-			SvGETMAGIC(sv);
-			if (!SvOK(sv))
-				croak("epi_2x2: cell at index %u is undef", (unsigned)i);
-			sv = sv_fetched(aTHX_ sv);
-			if (!sv_is_numeric_arg(aTHX_ sv))
-				croak("epi_2x2: cell at index %u is not a number", (unsigned)i);
-			cell[i] = SvNV(sv);
-		}
+		for (unsigned short i = 0; i < 4; i++) cell[i] = epi_cell(aTHX_ ST(i), i, "epi_2x2", "cell");
 		a = cell[0]; b = cell[1]; c = cell[2]; d = cell[3];
 		epi_check_cells(aTHX_ "epi_2x2", a, b, c, d);
 		opt_start = 4;
@@ -45886,7 +46821,7 @@ PPCODE:
 {
 	if (items < 1 || !SvROK(ST(0)) || SvTYPE(SvRV(ST(0))) != SVt_PVAV)
 		usage_croak(aTHX_ "cmh_test", "the first argument must be an array ref of 2x2 strata");
-	AV *strata = (AV *)SvRV(ST(0));
+	AV *strata = (AV *)sv_held(aTHX_ SvRV(ST(0)));
 	SSize_t K = av_len(strata) + 1;
 	if (K < 1) croak("cmh_test: need at least one 2x2 stratum");
 	NV conf_level = NV_CONF_95; int correct = 1;
@@ -46780,7 +47715,7 @@ PPCODE:
 			usage_croak(aTHX_ "coxph", "with \\@time and \\@status, start, strata, cluster, weights and offset must be array refs");
 	/*On the save stack instead of freed by hand, because the reads below
 	croak -- av_num_at() rejects a hole, an undef and a non-number.*/
-		Newx(X, n * p, NV);   SAVEFREEPV(X);
+		Newx(X, lm_cells(aTHX_ "coxph", n, p), NV);   SAVEFREEPV(X);
 		Newx(T1, n, NV);      SAVEFREEPV(T1);
 		Newx(EV, n, bool);    SAVEFREEPV(EV);
 		Newx(W, n, NV);       SAVEFREEPV(W);
@@ -46839,6 +47774,9 @@ PPCODE:
 			if (nm && *nm && SvOK(*nm)) cnames[j] = savepv(SvPV_nolen(*nm));
 			else { snprintf(buf, sizeof buf, "x%u", (unsigned)(j + 1)); cnames[j] = savepv(buf); }
 			SAVEFREEPV(cnames[j]);
+			for (size_t k = 0; k < j; k++) // p is a count of covariates given one by one, so small
+				if (strEQ(cnames[k], cnames[j]))
+					croak("coxph: covariates %" UVuf " and %" UVuf " are both named '%s'; the coefficients are keyed by name", (UV)(k + 1), (UV)(j + 1), cnames[j]);
 		}
 	} else {
 		/*Surv(stop, event) or Surv(start, stop, event) ~ rhs, with strata()
@@ -46889,16 +47827,16 @@ PPCODE:
 		out; the Surv() arguments are evaluated separately below.*/
 		Newx(fnew, strlen(args[nargs - 2]) + strlen(tilde + 1) + 4, char); SAVEFREEPV(fnew);
 		sprintf(fnew, "%s~%s", args[nargs - 2], (tilde[1] ? tilde + 1 : "1"));
-		mf_rows(aTHX_ "coxph", data_sv, &R);
+		mf_rows(aTHX_ "coxph", data_sv, FALSE, &R);
 		glm_var_spec(aTHX_ "coxph", "cluster", ncl ? NULL : cluster_sv, R.ordered, R.n, &sc);
 		if (ncl) { sc.col = cluster_terms[0]; sc.av = NULL; }
 		glm_var_spec(aTHX_ "coxph", "weights", weights_sv, R.ordered, R.n, &sw);
 		glm_var_spec(aTHX_ "coxph", "offset",  offset_sv,  R.ordered, R.n, &so);
 		if (start_sv || strata_sv) usage_croak(aTHX_ "coxph", "with a formula, give start in Surv() and strata in strata()");
 		R.req[R.nreq++] = &sw; R.req[R.nreq++] = &so;
-		mf_part(aTHX_ "coxph", fnew, &R, TRUE, xlev, &P);
+		mf_part(aTHX_ "coxph", fnew, &R, FALSE, TRUE, xlev, &P);
 		p = P.p;
-		Newx(X, (R.n ? R.n : 1) * (p ? p : 1), NV); SAVEFREEPV(X);
+		Newx(X, lm_cells(aTHX_ "coxph", R.n, p), NV); SAVEFREEPV(X);
 		Newx(T1, R.n ? R.n : 1, NV);  SAVEFREEPV(T1);
 		Newx(EV, R.n ? R.n : 1, bool); SAVEFREEPV(EV);
 		Newx(W, R.n ? R.n : 1, NV);   SAVEFREEPV(W);
@@ -47026,6 +47964,9 @@ PPCODE:
 		Newx(d.sbeg, nstrata + 1, size_t); SAVEFREEPV(d.sbeg);
 		Newx(d.skip, n, bool); SAVEFREEPV(d.skip);
 		cox_prepare(&d);
+		/*After the centering, since the centered column is what the information
+		is made of: a time in seconds since 1970 is 1.7e9 and may vary by 1.*/
+		const int *col_exp = lm_scale_design(aTHX_ X, n, p, LM_EXP_SWEEP); // X, beta, V and Vr are in these units until they are reported
 		cox_work_alloc(aTHX_ &wk, n, p);
 		Newxz(beta, p, NV);     SAVEFREEPV(beta);
 		Newx(V, p * p, NV);     SAVEFREEPV(V);
@@ -47034,8 +47975,7 @@ PPCODE:
 		for (j = 0; j < p; j++) if (!aliased[j]) rank++;
 		for (i = 0; i < n; i++) if (EV[i]) nevent++;
 		if (robust) {
-			NV *u0, *M0, *eta0, *Mi;
-			bool *al0;
+			NV *u0, *M0, *eta0;
 			Newx(Vr, p * p, NV); SAVEFREEPV(Vr);
 			/*wk.eta holds the linear predictor at the estimate; the aliased
 			columns' NaN coefficients never reached it (cox_newton() only
@@ -47044,16 +47984,10 @@ PPCODE:
  //robust score test at beta = 0, survival's rscore
 			Newx(u0, p, NV); SAVEFREEPV(u0);
 			Newx(M0, p * p, NV); SAVEFREEPV(M0);
-			Newx(Mi, p * p, NV); SAVEFREEPV(Mi);
 			Newxz(eta0, n, NV); SAVEFREEPV(eta0);
-			Newx(al0, p, bool); SAVEFREEPV(al0);
 			cox_robust(aTHX_ &d, &wk, eta0, NULL, aliased, CL, G, M0, u0);
-			memcpy(Mi, M0, p * p * sizeof(NV));
-			sweep_matrix_ols(Mi, p, al0);
 			{
-				NV rs = 0.0;
-				for (j = 0; j < p; j++) for (size_t l = 0; l < p; l++)
-					if (!al0[j] && !al0[l]) rs += u0[j] * Mi[j * p + l] * u0[l];
+				const NV rs = wald_quad(M0, p, NULL, p, u0);
 				HV *t = newHV();
 				hv_stores(t, "statistic", newSVnv(rs));
 				hv_stores(t, "df", newSVuv((UV)rank));
@@ -47067,32 +48001,31 @@ PPCODE:
 			const NV *Vu = robust ? Vr : V;
 			AV *var_av = newAV(), *nvar_av = robust ? newAV() : NULL;
 			HV *vcov_hv = newHV();
-			NV wald = 0.0;
-			NV *Vi;
-			bool *alw;
+			NV wald;
+			size_t *idx, q = 0;
 			for (j = 0; j < p; j++) {
-				NV b = beta[j];
+				const NV b = lm_unscale(beta[j], col_exp, j);
 				NV sek = (!aliased[j] && Vu[j * p + j] > 0.0) ? nv_sqrt(Vu[j * p + j]) : NV_NAN;
-				NV zk = b / sek;
+				NV zk = beta[j] / sek;
 				AV *cik = newAV(), *vr = newAV(), *nvr = NULL;
 				HV *vh = newHV();
 				av_push(coef, newSVnv(b));
 				av_push(hr,   newSVnv(nv_exp(b)));
-				av_push(se,   newSVnv(sek));
+				av_push(se,   newSVnv(lm_unscale(sek, col_exp, j)));
 				av_push(zv,   newSVnv(zk));
 				av_push(pv,   newSVnv(2.0 * approx_pnorm(-nv_fabs(zk))));
-				av_push(cik, newSVnv(nv_exp(b - zc * sek)));
-				av_push(cik, newSVnv(nv_exp(b + zc * sek)));
+				av_push(cik, newSVnv(nv_exp(lm_unscale(beta[j] - zc * sek, col_exp, j))));
+				av_push(cik, newSVnv(nv_exp(lm_unscale(beta[j] + zc * sek, col_exp, j))));
 				av_push(ci, newRV_noinc((SV *)cik));
 				av_push(nm, lm_name_sv(aTHX_ cutf8, cnames[j]));
 				lm_name_store(aTHX_ cutf8, coef_hv, cnames[j], newSVnv(b));
-				if (nse) av_push(nse, newSVnv(!aliased[j] && V[j * p + j] > 0.0 ? nv_sqrt(V[j * p + j]) : NV_NAN));
+				if (nse) av_push(nse, newSVnv(!aliased[j] && V[j * p + j] > 0.0 ? lm_unscale(nv_sqrt(V[j * p + j]), col_exp, j) : NV_NAN));
 				if (robust) nvr = newAV();
 				for (size_t l = 0; l < p; l++) {
-					av_push(vr, newSVnv(Vu[j * p + l]));
-					if (nvr) av_push(nvr, newSVnv(V[j * p + l]));
+					av_push(vr, newSVnv(lm_unscale2(Vu[j * p + l], col_exp, j, l)));
+					if (nvr) av_push(nvr, newSVnv(lm_unscale2(V[j * p + l], col_exp, j, l)));
 					if (!aliased[j] && !aliased[l])
-						lm_name_store(aTHX_ cutf8, vh, cnames[l], newSVnv(Vu[j * p + l]));
+						lm_name_store(aTHX_ cutf8, vh, cnames[l], newSVnv(lm_unscale2(Vu[j * p + l], col_exp, j, l)));
 				}
 				av_push(var_av, newRV_noinc((SV *)vr));
 				if (nvr) av_push(nvar_av, newRV_noinc((SV *)nvr));
@@ -47100,13 +48033,9 @@ PPCODE:
 				else SvREFCNT_dec((SV *)vh);
 			}
  //Wald test on the reported variance, coxph.wtest()
-			Newx(Vi, p * p, NV); SAVEFREEPV(Vi);
-			Newx(alw, p, bool); SAVEFREEPV(alw);
-			for (j = 0; j < p * p; j++) Vi[j] = Vu[j];
-			for (j = 0; j < p; j++) if (aliased[j]) for (size_t l = 0; l < p; l++) { Vi[j * p + l] = 0.0; Vi[l * p + j] = 0.0; }
-			sweep_matrix_ols(Vi, p, alw);
-			for (j = 0; j < p; j++) for (size_t l = 0; l < p; l++)
-				if (!alw[j] && !alw[l]) wald += beta[j] * Vi[j * p + l] * beta[l];
+			Newx(idx, p, size_t); SAVEFREEPV(idx);
+			for (j = 0; j < p; j++) if (!aliased[j]) idx[q++] = j;
+			wald = wald_quad(Vu, p, idx, q, beta);
 			{
 				HV *t = newHV();
 				hv_stores(t, "statistic", newSVnv(wald));
@@ -47337,7 +48266,7 @@ void p_adjust(...)
 				if (!cv || !SvROK(cv) || SvTYPE(SvRV(cv)) != SVt_PVAV) {
 					SV *ks = sv_mortalcopy(hv_iterkeysv(e));
 					hv_walk_out(aTHX_ hv);
-					croak("p_adjust: column '%s' of the HoA is not an ARRAY reference", SvPV_nolen(ks));
+					croak("p_adjust: column '%" SVf "' of the HoA is not an ARRAY reference", SVfARG(ks));
 				}
 				if (!pa_mark(aTHX_ want, kp, kl, HeUTF8(e))) continue;
 				AV *cav = (AV*)SvRV(cv);
@@ -48291,8 +49220,8 @@ SV *lm(...)
 		for (I32 i_arg = 0; i_arg < items; i_arg += 2) {
 			const char *key = SvPV_nolen(ST(i_arg));
 			SV *val = ST(i_arg + 1);
-			if      (strEQ(key, "formula")) formula = SvPV_nolen(val);
-			else if (strEQ(key, "data"))    data_sv = val;
+			if      (strEQ(key, "formula")) formula = sv_opt_str(aTHX_ val);
+			else if (strEQ(key, "data"))    data_sv = sv_arg(aTHX_ val);
 			else usage_croak(aTHX_ "lm", "unknown argument '%s'", key);
 		}
 		if (!formula) usage_croak(aTHX_ "lm", "formula is required");
@@ -48311,8 +49240,9 @@ SV *lm(...)
 		if (row_names) {
 			SAVEFREEPV(row_names);
 			for (size_t i = 0; i < n; i++) SAVEFREEPV(row_names[i]);
+			rownames_unique(aTHX_ "lm", row_names, n);
 		}
-		lm_formula_terms(aTHX_ rhs, lhs, data_hoa, row_hashes, n, has_intercept, "lm",
+		lm_formula_terms(aTHX_ rhs, &lhs, TRUE, data_hoa, row_hashes, n, has_intercept, "lm",
 		                 &terms, &num_terms, &uniq_terms, &num_uniq, &off_terms, &noff);
 		if (off_terms) {
 			SAVEFREEPV(off_terms);
@@ -48326,8 +49256,9 @@ SV *lm(...)
 		                         uniq_terms, num_uniq, has_intercept, xlevels_hv, NULL,
 		                         lm_keep_mask(aTHX_ data_hoa, row_hashes, n, lhs, off_terms, noff, NULL, 0));
 		SAVEDESTRUCTOR_X(lm_design_free_cb, design);
+		lm_coef_names_unique(aTHX_ "lm", design, 0, NULL);
 		p = design->ncol;
-		Newx(X, n * (p ? p : 1), NV);  SAVEFREEPV(X);
+		Newx(X, lm_cells(aTHX_ "lm", n, p), NV);  SAVEFREEPV(X);
 		Newx(Y, n ? n : 1, NV);         SAVEFREEPV(Y);
 		Newx(vrow, n ? n : 1, size_t);  SAVEFREEPV(vrow);
 		if (noff) { Newx(OFF, n ? n : 1, NV); SAVEFREEPV(OFF); } // each fitted row's offset
@@ -48376,6 +49307,7 @@ SV *lm(...)
 
 	On return XtX holds (X'X)^-1 with the aliased rows and columns zero, as the
 	sweep left it, and only its diagonal is read below.*/
+		const int *col_exp = lm_scale_design(aTHX_ X, valid_n, p, LM_EXP_MAX); // X, beta and XtX are in these units until they are reported
 		if (p > 1 && (p - 1) / 2 >= ((size_t)-1 / sizeof(NV)) / p)
 			croak("lm: design too wide (%" UVuf " columns)", (UV)p); //the packed triangle would wrap a 32-bit size_t
 		Newx(aliased, p ? p : 1, bool); SAVEFREEPV(aliased);
@@ -48442,7 +49374,8 @@ SV *lm(...)
 		}
 		for (size_t j = 0; j < p; j++) {
 			const char *cname = design->col[j].name;
-			LM_NSTORE(design, coef_hv, cname, newSVnv(beta[j]));
+			const NV bj = col_exp ? nv_ldexp(beta[j], -col_exp[j]) : beta[j]; // the coefficient of the column as given
+			LM_NSTORE(design, coef_hv, cname, newSVnv(bj));
 			av_push(terms_av, LM_NSV(design, cname));
 			HV *row_hv = newHV();
 			if (aliased[j]) {
@@ -48457,8 +49390,8 @@ SV *lm(...)
 				NV se    = nv_sqrt(rse_sq * XtX[j * p + j]);
 				NV t_val = beta[j] / se;
 				NV p_val = nv_isnan(t_val) ? NV_NAN : get_t_pvalue(t_val, (NV)df_res, "two.sided");
-				hv_store(row_hv, "Estimate",   8,  newSVnv(beta[j]), 0);
-				hv_store(row_hv, "Std. Error", 10, newSVnv(se),      0);
+				hv_store(row_hv, "Estimate",   8,  newSVnv(bj),      0);
+				hv_store(row_hv, "Std. Error", 10, newSVnv(col_exp ? nv_ldexp(se, -col_exp[j]) : se), 0);
 				hv_store(row_hv, "t value",    7,  newSVnv(t_val),   0);
 				hv_store(row_hv, "Pr(>|t|)",   8,  newSVnv(p_val),   0);
 			}
@@ -48806,7 +49739,7 @@ SV* aov(...)
 	// Variadic, so that a wrong argument count reaches usage_croak() and its help screen instead of xsubpp's own "Usage:" croak.
 	if (items < 1 || items > 2)
 		usage_croak(aTHX_ "aov", "expected the data and an optional formula, got %" UVuf " arguments", (UV)items);
-	SV *data_sv = ST(0);
+	SV *data_sv = sv_arg(aTHX_ ST(0));
 	SV *formula_sv = items > 1 ? ST(1) : &PL_sv_undef;
 	/*aov(): R's aov() on one stratum -- the sequential (Type I) table, plus
 	coefficients, fitted_values, xlevels and group_stats.
@@ -48900,11 +49833,12 @@ SV* aov(...)
 		if (SvROK(formula_sv)) usage_croak(aTHX_ "aov", "formula must be a string");
 		formula = SvPV_nolen(formula_sv);
 	}
-	mf_rows(aTHX_ "aov", data_sv, &rows);
+	mf_rows(aTHX_ "aov", data_sv, TRUE, &rows);
 	xlevels_hv = (HV*)sv_2mortal((SV*)newHV()); //factor -> [sorted levels], idx 0 = reference
 	Zero(&m, 1, AnModel);
 	anova_model_build(aTHX_ "aov", formula, rows.data_hoa, rows.row_hashes, rows.n,
 	                  xlevels_hv, as_factor, &m);
+	lm_coef_names_unique(aTHX_ "aov", m.design, 0, NULL);
 	{
 		const LmDesign *ds = m.design; //not restrict: ds->lev is allocated, then written by lm_design_row(), through m.design
 		size_t nlev = 0; //levels over every factor
@@ -48917,24 +49851,31 @@ SV* aov(...)
 		Newxz(gcnt, nlev ? nlev : 1, size_t); SAVEFREEPV(gcnt);
 		if (ds->nfactor) Newxz(m.design->lev, ds->nfactor, size_t); //freed with the design
  //Pass 1: rotate each complete row into the triangle; keep only the level tallies.
-		for (size_t i = 0; i < rows.n; i++) {
-			const NV y = evaluate_term(aTHX_ rows.data_hoa, rows.row_hashes, (unsigned)i, m.lhs);
-			if (!nv_isfinite(y) || !anova_row(aTHX_ &m, rows.data_hoa, rows.row_hashes, i, y)) continue;
-			n_used++;
-			for (unsigned f = 0; f < ds->nfactor; f++) {
-				gsum[lev_at[f] + ds->lev[f]] += y;
-				gcnt[lev_at[f] + ds->lev[f]]++;
+		do { // a second time only for a column too large or small to square
+			n_used = 0;
+			for (size_t l = 0; l < nlev; l++) { gsum[l] = 0.0; gcnt[l] = 0; }
+			for (size_t i = 0; i < rows.n; i++) {
+				const NV y = evaluate_term(aTHX_ rows.data_hoa, rows.row_hashes, (unsigned)i, m.lhs);
+				if (!nv_isfinite(y) || !anova_row(aTHX_ &m, rows.data_hoa, rows.row_hashes, i, y)) continue;
+				n_used++;
+				for (unsigned f = 0; f < ds->nfactor; f++) {
+					gsum[lev_at[f] + ds->lev[f]] += y;
+					gcnt[lev_at[f] + ds->lev[f]]++;
+				}
+				anova_add(&m);
 			}
-			for (size_t j = 0; j < m.p; j++) m.colss[j] += m.x[j] * m.x[j];
-			anova_include(m.p, 0, 1.0, m.x, m.y, m.d, m.rbar, m.thetab, &m.sserr);
-		}
+		} while (anova_rescale(aTHX_ &m, 1));
 		if (n_used < 2)
 			croak("aov: fewer than 2 complete observations after dropping NA");
 		m.rank = anova_sing(m.p, ANOVA_TOL2, m.x, m.d, m.rbar, m.thetab, m.colss, m.aliased, &m.sserr);
 		ret_hash = newHV();
 		RETVAL = newRV_noinc((SV*)ret_hash);
 		sv_2mortal(RETVAL); //until the LEAVE: nothing below croaks, but a croak must not leak it
-		anova_term_table(aTHX_ &m, n_used, ret_hash);
+		{
+			HV *terms_hv = newHV();
+			(void)hv_stores(ret_hash, "terms", newRV_noinc((SV*)terms_hv));
+			anova_term_table(aTHX_ &m, n_used, ret_hash, terms_hv);
+		}
 	/*group_stats: the response's mean and count in each level of each factor,
 	over the rows the model was fitted on. A model with one factor -- the
 	stacked form's Group, or y ~ g -- keys mean and size by level, the shape
@@ -48986,7 +49927,7 @@ SV* aov(...)
 		(void)hv_stores(ret_hash, "fitted_values", newRV_noinc((SV*)fitted_hv));
 		for (size_t j = 0; j < m.p; j++)
 			LM_NSTORE(m.design, coef_hv, m.design->col[j].name,
-			               newSVnv(m.aliased[j] ? NV_NAN : beta[j]));
+			               newSVnv(m.aliased[j] ? NV_NAN : m.exps ? nv_ldexp(beta[j], -m.exps[j]) : beta[j]));
 	/*Pass 2: fitted_values, offsets included as R includes them, keyed by row
 	name. The rows are re-read rather than kept, so the fit holds nothing n by p.*/
 		for (size_t i = 0; i < rows.n; i++) {
@@ -49027,7 +49968,7 @@ CODE:
 			if (!(conf_level > 0 && conf_level < 1))
 				usage_croak(aTHX_ "fisher_test", "conf_level must be between 0 and 1");
 		} else if (strEQ(key, "alternative")) {
-			alternative = SvPV_nolen(val);
+			alternative = sv_opt_str(aTHX_ val);
 			if (strNE(alternative, "two.sided") && strNE(alternative, "less") &&
 				 strNE(alternative, "greater"))
 				 usage_croak(aTHX_ "fisher_test", "alternative must be 'two.sided', 'less' or 'greater'");
@@ -49180,8 +50121,8 @@ CODE:
 		else if (strEQ(key, "sd"))          sv_sd = val;
 		else if (strEQ(key, "sig_level")) sv_sig_level = val;
 		else if (strEQ(key, "power"))       sv_power = val;
-		else if (strEQ(key, "type"))        type = SvPV_nolen(val);
-		else if (strEQ(key, "alternative")) alternative = SvPV_nolen(val);
+		else if (strEQ(key, "type"))        type = sv_opt_str(aTHX_ val);
+		else if (strEQ(key, "alternative")) alternative = sv_opt_str(aTHX_ val);
 		else if (strEQ(key, "strict"))      strict = SvTRUE(val);
 		else if (strEQ(key, "tol"))         tol = sv_num_opt(aTHX_ val, "power_t_test", "tol");
 		else usage_croak(aTHX_ "power_t_test", "unknown argument '%s'", key);
@@ -49462,7 +50403,7 @@ CODE:
 		hv_iterinit(h_hv);
 		while ((he = hv_iternext(h_hv))) {
 			/*Bounded by the buffers the first pass sized, but a tied walk is run
-			out rather than cut short (see cfilter).*/
+			out rather than cut short (see HV_IS_TIED).*/
 			if (group_id == num_keys) continue;
 			// Re-checked: a tied hash FETCHes again, and need not answer the same.
 			SV *val = he_val(aTHX_ h_hv, he);
@@ -49726,7 +50667,7 @@ CODE:
 		else if (strEQ(key, "y"))           y_sv  = val;
 		else if (strEQ(key, "ratio"))       ratio = sv_num_opt(aTHX_ val, "var_test", "ratio");
 		else if (strEQ(key, "conf_level")) conf_level = sv_num_opt(aTHX_ val, "var_test", "conf_level");
-		else if (strEQ(key, "alternative")) alternative = SvPV_nolen(val);
+		else if (strEQ(key, "alternative")) alternative = sv_opt_str(aTHX_ val);
 		else usage_croak(aTHX_ "var_test", "unknown argument '%s'", key);
 	}
  // Validate required inputs / types
@@ -50181,12 +51122,12 @@ PPCODE:
 	for (SSize_t j = 0; j < nkeys; j++) {
 		SV *kn = AvARRAY(lkeys)[j];
 		if (!hv_exists_ent(Lseen, kn, 0))
-			croak("merge: left frame has no join column '%s'", SvPV_nolen(kn));
+			croak("merge: left frame has no join column '%" SVf "'", SVfARG(kn));
 	}
 	for (SSize_t j = 0; j < nkeys; j++) {
 		SV *kn = AvARRAY(rkeys)[j];
 		if (!hv_exists_ent(Rseen, kn, 0))
-			croak("merge: right frame has no join column '%s'", SvPV_nolen(kn));
+			croak("merge: right frame has no join column '%" SVf "'", SVfARG(kn));
 	}
  //key-name sets, to exclude keys from the data-column universe
 	HV *lkset = (HV *)sv_2mortal((SV *)newHV());
@@ -50222,7 +51163,7 @@ PPCODE:
 	for (SSize_t j = 0; j < nkeys; j++) {
 		SV *kn = AvARRAY(lkeys)[j];
 		if (hv_exists_ent(uni, kn, 0))
-			croak("merge: duplicate join column '%s'", SvPV_nolen(kn));
+			croak("merge: duplicate join column '%" SVf "'", SVfARG(kn));
 		(void)hv_store_ent(uni, kn, newSViv(1), 0);
 	}
 	for (SSize_t c = 0; c < nlc; c++) {
@@ -50449,7 +51390,7 @@ CODE:
  // Probe h_ref for inner structure
 	if (target_root_mode == 1) {
 		HV *h_hv = (HV *)SvRV(h_ref);
-		if (HV_IS_TIED(h_hv)) {// no buckets to scan: walk it, to the end (see cfilter)
+		if (HV_IS_TIED(h_hv)) {// no buckets to scan: walk it, to the end (see HV_IS_TIED)
 			ITER_KEEP_BEGIN(h_hv);
 			hv_iterinit(h_hv);
 			for (HE *e; (e = hv_iternext(h_hv)) != NULL; ) {
@@ -50897,7 +51838,7 @@ OUTPUT:
 	body;                                                                  \
 	if (!keep) { pass_filter = 0; break; }                                 \
 	}                                                                       \
-	/*a tied walk cut short is finished, not restarted (see cfilter)*/      \
+	/*a tied walk cut short is finished, not restarted (see HV_IS_TIED)*/      \
 	if (!pass_filter && HV_IS_TIED(_filter_hv))                             \
 	while (hv_iternext(_filter_hv)) {}                                     \
 	ITER_KEEP_END;                                                          \
@@ -51038,7 +51979,7 @@ loop breaks as soon as any sub returns false. Non-hashref args are skipped.*/
 					if (ct == SVt_PVAV) { is_hoa = 1; break; }
 				}
 			}
-			if (ce && HV_IS_TIED(data_hv)) //finish a tied walk cut short (see cfilter)
+			if (ce && HV_IS_TIED(data_hv)) //finish a tied walk cut short (see HV_IS_TIED)
 				while (hv_iternext(data_hv)) {}
 			ITER_KEEP_END;
 		}
@@ -51117,7 +52058,7 @@ loop breaks as soon as any sub returns false. Non-hashref args are skipped.*/
 					if (SvROK(rv2) && SvTYPE(SvRV(rv2)) == SVt_PVHV
 						&& hv_exists_ent((HV *)SvRV(rv2), fc, 0)) { found = 1; break; }
 				}
-				if (found && HV_IS_TIED(data_hv)) //finish a tied walk cut short (see cfilter)
+				if (found && HV_IS_TIED(data_hv)) //finish a tied walk cut short (see HV_IS_TIED)
 					while (hv_iternext(data_hv)) {}
 				ITER_KEEP_END;
 				if (!found) GROUP_BY_NO_COL(fc);
@@ -52046,7 +52987,7 @@ SV *hoa2hoh(...)
 				croak("hoa2hoh: key column '%s' has an undefined value at row %" UVuf,
 					SvPV_nolen(key), (UV)i);
 			if (hv_exists_ent(out, rowname, 0))
-				croak("hoa2hoh: duplicate row name '%s'", SvPV_nolen(rowname));
+				croak("hoa2hoh: duplicate row name '%" SVf "'", SVfARG(rowname));
 			/*stored before it is filled, and each cell fetched before it is
 			copied, as in hoa2aoh: a tied cell whose FETCH died leaked the row*/
 			row = newHV();
@@ -52189,7 +53130,7 @@ PPCODE:
 				is_hoh = 1; //a hash whose values are hashes => HoH
  //else leave is_aoh/is_hoh = 0 => HoA path below
 		}
-		if (he && HV_IS_TIED(src_hv)) //finish a tied walk rather than restart it (see cfilter)
+		if (he && HV_IS_TIED(src_hv)) //finish a tied walk rather than restart it (see HV_IS_TIED)
 			while (hv_iternext(src_hv)) {}
 		ITER_KEEP_END;
 	} else {// empty hash: is_aoh = is_hoh = 0 => HoA path yields []
@@ -52353,7 +53294,7 @@ PPCODE:
 
  //else leave is_aoh/is_hoh FALSE => HoA path below
 		}
-		if (he && HV_IS_TIED(src_hv)) //finish a tied walk rather than restart it (see cfilter)
+		if (he && HV_IS_TIED(src_hv)) //finish a tied walk rather than restart it (see HV_IS_TIED)
 			while (hv_iternext(src_hv)) {}
 		ITER_KEEP_END;
  // empty hash: is_aoh = is_hoh = FALSE => HoA path yields an empty list
@@ -52907,8 +53848,8 @@ CODE:
 	MfRows R;
 	MfPart P;
 	HV *xlev = (HV *)sv_2mortal((SV *)newHV());
-	mf_rows(aTHX_ "vif", data_sv, &R);
-	mf_part(aTHX_ "vif", formula, &R, FALSE, xlev, &P);
+	mf_rows(aTHX_ "vif", data_sv, FALSE, &R);
+	mf_part(aTHX_ "vif", formula, &R, TRUE, FALSE, xlev, &P);
 	if (P.noff) croak("vif: offset() is not supported");
 	const LmDesign *ds = P.design; //not restrict: mf_row() writes its raw[] scratch through P.design
 	const size_t pc = ds->ncol; //every column, the intercept's included

@@ -8,6 +8,7 @@ is display(), 'sub(*) => *';
 is display(is_method => 1), 'method(*) => *';
 is display(subname => 'hello'), 'sub hello(*) => *';
 is display(subname => 'hello', is_method => 1), 'method hello(*) => *';
+is display(subname => ''), 'sub(*) => *';
 is display(subname => 'hello', args => []), 'sub hello() => *';
 is display(subname => 'hello', args => ['Str']), 'sub hello(Str) => *';
 is display(subname => 'hello', args => ['Str', 'Int']), 'sub hello(Str, Int) => *';
@@ -67,6 +68,10 @@ subtest 'returns' => sub {
     is display(
         returns => { scalar => 'Int', list => 'Int', void => 'Str' },
        ), 'sub(*) => (scalar => Int, list => Int, void => Str)';
+
+    is display(
+        returns => { scalar => 'Int', list => 'Str', void => 'Int' },
+       ), 'sub(*) => (scalar => Int, list => Str, void => Int)';
 
     is display(
         returns => { list => 'Int' },

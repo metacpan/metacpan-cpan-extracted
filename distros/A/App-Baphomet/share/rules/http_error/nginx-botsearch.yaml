@@ -1,0 +1,93 @@
+---
+# Matches nginx requests for a fixed vocabulary of exploitable or
+# valuable web things that do not exist... webmail, phpmyadmin,
+# wordpress logins, cgi-bin, and the like. Based on the fail2ban
+# nginx-botsearch filter with the path vocabulary of
+# botsearch-common.conf expanded inline, translated to Baphomet and
+# simplified... only the error log regexp is ported, the access log one
+# is covered elsewhere. The vocabulary is checked against the request
+# and not the missing path in the message, as that path starts with the
+# docroot, and under one like /var/www/mail.example.com/ every missing
+# favicon would count. It has to start the URI, save for the wordpress
+# logins, which may be in any directory of it.
+#
+# mail is the one word of it that starts plenty of honest names, so it has
+# to be a name with no extension, which leaves out mail.png and the broken
+# mailto: links crawlers ask for.
+rev: 3
+msg: "[NGINX] bot probe for missing admin panel"
+severity: medium
+classtype: web-application-attack
+test_parser: nginx_error
+rule_gates:
+  - level:
+      - error
+  - gate:
+      # nginx logs the request as it was sent, so it is url decoded first
+      - field: request
+        op: re
+        decode: [ url ]
+        values:
+          - '^\S+ (?:https?://[^/\s]*)?/+(?:roundcube|horde|(?:v-?)?webmail|(?:typo3/|xampp/|admin/)?(?:pma|(?:php)?[Mm]y[Aa]dmin)|mysqladmin)'
+          - '^\S+ (?:https?://[^/\s]*)?/+(?:(?:ext)?mail[\w-]*|cgi-bin)(?:[/?\s]|$)'
+          - '^\S+ (?:https?://[^/\s]*)?/(?:[^?\s]*/)?wp-(?:login|signup|admin)\.php'
+  - message_regexp:
+      - '^(?:\S+ )?".*" (?:failed|is not found) \(2: No such file or directory\)'
+  - ban_var: [ client ]
+  - mark:
+      name: exploit_attempt
+      ttl: 86400
+tests:
+  positive:
+    - message: '2015/01/21 10:56:10 [error] 2833#0: *16336 open() "/var/www/site/cgi-bin/php4" failed (2: No such file or directory), client: 5.7.9.2, server: localhost, request: "GET /cgi-bin/php4 HTTP/1.1", host: "1.2.3.4"'
+      found: 1
+      data:
+        client: "5.7.9.2"
+        server: "localhost"
+    - message: '2015/01/21 10:57:10 [error] 2833#0: *16336 open() "/var/www/site/cgi-bin/php4" failed (2: No such file or directory), client: 5.7.9.2, server: localhost, request: "POST /cgi-bin/php4 HTTP/1.1", host: "1.2.3.4"'
+      found: 1
+      data:
+        client: "5.7.9.2"
+    - message: '2015/01/21 15:02:27 [error] 2833#0: *16813 "/var/www/site/roundcube/" is not found (2: No such file or directory), client: 5.7.9.2, server: localhost, request: "GET /roundcube/ HTTP/1.1", host: "1.2.3.4"'
+      found: 1
+      data:
+        client: "5.7.9.2"
+    # the wordpress logins in a directory, and one hidden by url encoding
+    - message: '2015/01/21 10:58:10 [error] 2833#0: *16336 open() "/var/www/site/blog/wp-login.php" failed (2: No such file or directory), client: 192.0.2.7, server: mail.example.com, request: "GET /blog/wp-login.php HTTP/1.1", host: "mail.example.com"'
+      found: 1
+      data:
+        client: "192.0.2.7"
+    - message: '2015/01/21 10:58:10 [error] 2833#0: *16336 "/var/www/site/phpmyadmin/" is not found (2: No such file or directory), client: 192.0.2.7, server: mail.example.com, request: "GET /%70hpmyadmin/ HTTP/1.1", host: "mail.example.com"'
+      found: 1
+      data:
+        client: "192.0.2.7"
+    - message: '2015/01/21 10:58:10 [error] 2833#0: *16336 open() "/var/www/site/mail" failed (2: No such file or directory), client: 192.0.2.7, server: mail.example.com, request: "GET //mail HTTP/1.1", host: "mail.example.com"'
+      found: 1
+      data:
+        client: "192.0.2.7"
+  negative:
+    # the docroot is named from the vocabulary, not what was asked for
+    - message: '2015/01/21 10:58:10 [error] 2833#0: *16336 open() "/var/www/mail.example.com/favicon.ico" failed (2: No such file or directory), client: 192.0.2.7, server: mail.example.com, request: "GET /favicon.ico HTTP/1.1", host: "mail.example.com"'
+      found: 0
+      undefed: ["client"]
+    - message: '2015/01/21 10:58:10 [error] 2833#0: *16336 open() "/usr/local/www/roundcube/favicon.ico" failed (2: No such file or directory), client: 192.0.2.7, server: mail.example.com, request: "GET /favicon.ico HTTP/1.1", host: "mail.example.com"'
+      found: 0
+      undefed: ["client"]
+    # honest names starting with mail, and the word in a query
+    - message: '2015/01/21 10:58:10 [error] 2833#0: *16336 open() "/var/www/site/mail.png" failed (2: No such file or directory), client: 192.0.2.7, server: mail.example.com, request: "GET /mail.png HTTP/1.1", host: "mail.example.com"'
+      found: 0
+      undefed: ["client"]
+    - message: '2015/01/21 10:58:10 [error] 2833#0: *16336 open() "/var/www/site/mailto:neti@example.com" failed (2: No such file or directory), client: 192.0.2.7, server: mail.example.com, request: "GET /mailto:neti@example.com HTTP/1.1", host: "mail.example.com"'
+      found: 0
+      undefed: ["client"]
+    - message: '2015/01/21 10:58:10 [error] 2833#0: *16336 open() "/var/www/site/old" failed (2: No such file or directory), client: 192.0.2.7, server: mail.example.com, request: "GET /old?next=/wp-login.php HTTP/1.1", host: "mail.example.com"'
+      found: 0
+      undefed: ["client"]
+    # a missing file outside the vocabulary
+    - message: '2012/04/09 11:53:37 [error] 2865#0: *66648 open() "/var/www/favicon.ico" failed (2: No such file or directory), client: 192.0.43.11, server: www.myhost.com, request: "GET /favicon.ico HTTP/1.1", host: "www.myhost.com"'
+      found: 0
+      undefed: ["client"]
+    # no client at all
+    - message: '2015/01/21 10:56:11 [notice] 2833#0: using the "epoll" event method'
+      found: 0
+      undefed: ["client"]

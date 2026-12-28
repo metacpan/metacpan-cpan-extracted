@@ -80,6 +80,9 @@ my @cases = (
   [fold_after_car => $W->("X;P=\"a^\n \n n\":v")],
   [group_newline  => $W->("item.\nEMAIL:x")],
   [utf8_names     => do { my $s = $W->("X-CAF\x{c9};PAR\x{c9}=1;\x{e9}T\x{e9}:v\r\nitem\x{e9}.TEL:1"); utf8::upgrade($s); $s }],
+  # only ASCII whitespace after a LF leaves open that CR ends the lines
+  [unicode_ws     => do { my $s = "BEGIN:VCARD\n\n\x{a0}X:a\rb\n\n END:VCARD\n"; utf8::upgrade($s); $s }],
+  [unicode_ls     => "BEGIN:VCARD\n\n\x{2028}X:a\rb\n\n END:VCARD\n"],
   [utf8_flagged   => do { my $s = $W->("FN:J\x{f6}e \x{263a}"); utf8::upgrade($s); $s }],
 
   [empty_card     => "BEGIN:VCARD\nEND:VCARD\n"],

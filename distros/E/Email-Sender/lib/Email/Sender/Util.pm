@@ -1,6 +1,6 @@
 use strict;
 use warnings;
-package Email::Sender::Util 2.603;
+package Email::Sender::Util 2.604;
 # ABSTRACT: random stuff that makes Email::Sender go
 
 use Email::Address::XS;
@@ -112,7 +112,7 @@ Email::Sender::Util - random stuff that makes Email::Sender go
 
 =head1 VERSION
 
-version 2.603
+version 2.604
 
 =head1 PERL VERSION
 

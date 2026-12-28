@@ -8,7 +8,7 @@ Pod::Literate - Write literate programming within POD, for general applications 
 
 =head1 VERSION
 
-This specification describes Pod::Literate C<D<VERSION>=0.0.7>.
+This specification describes Pod::Literate C<D<VERSION>=0.0.9>.
 
 =for literate Literate Version
 
@@ -314,14 +314,62 @@ Finally, the index information can be saved for use during weaving.
 =for literate Write the index file
 
 	if(!$self->importing()&&$$self{$cache}{buildidx}&&(my $ifn=$self->source_filename())) {
-	if(open(my $fh,'>',"$ifn.idx")) {
-		print $fh Data::Dumper->new([$$self{$cache}{index}],['*index'])->Indent(0)->Purity(0)->Dump();
-		close($fh);
-	} }
+		if($$self{$cache}{buildTargets}) {
+			open(my $fh,'>',"$ifn.idx") or die "write $ifn.idx:  $!";
+			print $fh Data::Dumper->new([$$self{$cache}{index}],['*index'])->Indent(0)->Purity(0)->Dump();
+			close($fh);
+		}
+		elsif($$self{$cache}{listTargets}) { print "$ifn.idx\n" }
+	}
 
 =for literate .
 
-During a weave operation, if the index is requested via C<literate:command section names> or C<literate:command section usage>, the stored index file must be reloaded to be used.  This is currently a two-part process, which permits C<weave> to remain a lightweight command and avoid full reprocessing of the POD document using the full parser of the C<tangle> operation.  The index is cached so it is only loaded once.
+During a weave operation, if the index is requested via C<literate:command section names> or C<literate:command section usage>, the stored index file must be reloaded to be used.  This is currently a two-part process, which permits C<weave> to remain a lightweight command and avoid full reprocessing of the POD document using the full parser of the C<tangle> operation.
+
+Given an index structure, the list of declarations can be built as a POD itemized list.
+
+=begin literate A method to build index name lists
+
+	sub indexDeclarationList {
+		my (%index)=@_;
+		my @res;
+		foreach my $name (sort {$a cmp $b} keys(%{$index{declaration}//{}})) {
+			my (@decls,%seen);
+			foreach my $decl (@{$index{declaration}{$name}}) {
+				my $reference='(no heading)';
+				if(my $tgt=$$decl{loc}[-1]) {
+					$tgt=~s/ \([^()]*\d+\)$//;
+					my $short=sprintf('%s %s',join('.',@{$$decl{idx}}),join(' ',@{$$decl{loc}})); $short=~s/\//E<sol>/g;
+					$reference=sprintf('L<%s|/"%s">',$short,$tgt);
+				}
+				if(!$seen{$reference}) { push @decls,$reference; $seen{$reference}=1 }
+			}
+			push @res,sprintf('=item "%s":  %s',$name,join('; ',@decls));
+		}
+		if(!@res) { return "\n(No entries)\n\n" }
+		return sprintf("\n=over\n\n%s\n\n=back\n\n",join("\n\n",@res));
+	}
+
+=end literate
+
+The list of callers can likewise be built.
+
+=begin literate A method to build index usage lists
+
+	sub indexUsageList {
+		my (%index)=@_;
+		my @res;
+		foreach my $name (sort {$a cmp $b} keys(%{$index{reference}//{}})) {
+			my @callers=sort {$a cmp $b} keys(%{$index{reference}{$name}});
+			push @res,sprintf('=item "%s":  %s',$name,join('; ',@callers));
+		}
+		if(!@res) { return "\n(No entries)\n\n" }
+		return sprintf("\n=over\n\n%s\n\n=back\n\n",join("\n\n",@res));
+	}
+
+=end literate
+
+Within C<podweave.pl>, the index is cached so it is only loaded once.
 
 =begin literate +Weave index helpers
 
@@ -350,20 +398,8 @@ There are currently two supported output formats for index results.  The first i
 
 	sub indexNames {
 		my ($ifn)=@_;
-		my @res;
 		#< Weave loads the index >#
-		foreach my $name (sort {$a cmp $b} keys(%{$index{declaration}//{}})) {
-			my (@decls,%seen);
-			foreach my $decl (@{$index{declaration}{$name}}) {
-				my $tgt=$$decl{loc}[-1]; $tgt=~s/ \([^()]*\d+\)$//;
-				my $short=sprintf('%s %s',join('.',@{$$decl{idx}}),join(' ',@{$$decl{loc}})); $short=~s/\//E<sol>/g;
-				my $reference=sprintf('L<%s|/"%s">',$short,$tgt);
-				if(!$seen{$reference}) { push @decls,$reference; $seen{$reference}=1 }
-			}
-			push @res,sprintf('=item "%s":  %s',$name,join('; ',@decls));
-		}
-		if(!@res) { return '' }
-		return sprintf("\n=over\n\n%s\n\n=back\n\n",join("\n\n",@res));
+		return Pod::Literate::indexDeclarationList(%index);
 	}
 
 =end literate
@@ -374,14 +410,8 @@ The second supported output is the cross reference of section name callers.
 
 	sub indexUsage {
 		my ($ifn)=@_;
-		my @res;
 		#< Weave loads the index >#
-		foreach my $name (sort {$a cmp $b} keys(%{$index{reference}//{}})) {
-			my @callers=sort {$a cmp $b} keys(%{$index{reference}{$name}});
-			push @res,sprintf('=item "%s":  %s',$name,join('; ',@callers));
-		}
-		if(!@res) { return '' }
-		return sprintf("\n=over\n\n%s\n\n=back\n\n",join("\n\n",@res));
+		return Pod::Literate::indexUsageList(%index);
 	}
 
 =end literate
@@ -396,10 +426,12 @@ The index offset in the child is set to the current line number in the parent, p
 
 Both sections and indexes are merged in the parent after the import is processed.
 
+Note that code in this section also provides C<include> functionality, which lives here due primarily to reduce code duplication.
+
 =for literate Handle import command
 
-	elsif(($mode eq 'command')&&($collected=~/^import=(.+)$/)) {
-		my $filename=$1;
+	elsif(($mode eq 'command')&&($collected=~/^(import|include)=(.+)$/)) {
+		my ($type,$filename)=($1,$2);
 		if(!-r $filename) { print STDERR "Import unreadable for $filename\n" }
 		elsif($$self{$cache}{parents}{$filename}) {
 			my $ourname=$self->source_filename()//'stdin';
@@ -407,8 +439,10 @@ Both sections and indexes are merged in the parent after the import is processed
 		}
 		else {
 			my $child=$self->new(
-				noindex=>!$$self{$cache}{buildidx},
-				parents=>[grep {$_} $self->source_filename(),keys(%{$$self{$cache}{parents}})]);
+				noindex       =>!$$self{$cache}{buildidx},
+				listtargets   =>$$self{$cache}{listTargets},
+				nobuildtargets=>($type eq 'include'),
+				parents       =>[grep {$_} $self->source_filename(),keys(%{$$self{$cache}{parents}})]);
 			$child->parse_from_file($filename);
 			$self->mergeIndex($$child{$cache}{index});
 			#
@@ -471,6 +505,27 @@ The C<buildidx> option can still be set separately, however, so the index can st
 	}
 
 =end literate
+
+=head2 Includes
+
+Included files are handled exactly like imports, but they do not create output files during a tangle operation, and the POD contents are not imported inside weave-generated documentation.
+
+The key mechanism to handle the command during tangling is in L</Imports>, above.
+
+=head2 Build behaviors
+
+During tangle operations, permit adjusting some behaviors based on configuration flags/settings.
+
+=head3 Target information
+
+It can be helpful to identify or operate on all targets encountered during tangling.
+
+=for literate Build behaviors
+
+	listTargets => $opt{listtargets},
+	buildTargets=>!$opt{nobuildtargets}&&!$opt{listtargets},
+
+=for literate .
 
 =head1 TANGLE
 
@@ -619,10 +674,13 @@ An output filename is itself a named section, so creating the output file is a s
 
 	foreach my $ofn (@{$$self{$cache}{ofn}}) {
 	if(my $oft=$self->section($ofn)) {
-		make_path(dirname($ofn));
-		open(my $fh,'>',$ofn) or die "write $ofn:  $!";
-		print $fh $oft;
-		close($fh);
+		if($$self{$cache}{buildTargets}) {
+			make_path(dirname($ofn));
+			open(my $fh,'>',$ofn) or die "write $ofn:  $!";
+			print $fh $oft;
+			close($fh);
+		}
+		elsif($$self{$cache}{listTargets}) { print "$ofn\n" }
 	} }
 
 =for literate .
@@ -817,6 +875,7 @@ It is checked during initialization just in case:
 		#< Enable the index >#
 		#
 		#< Track import parents >#
+		#< Build behaviors >#
 		dep      =>{},    # used during tangling to compute dependencies
 	};
 
@@ -838,6 +897,8 @@ Each instance of the module will have the following functionality as described b
 	#< A method to indent code                     >#
 	#< A method to update the tracked location     >#
 	#< A method to store index information         >#
+	#< A method to build index name lists          >#
+	#< A method to build index usage lists         >#
 	#< A method to merge indexes                   >#
 	#< A method to determine if this is an import  >#
 
@@ -1028,7 +1089,7 @@ As L<Pod::Literate> extends L<Pod::Simple>, it is straightforward to declare acc
 
 =for literate Tangle from file
 
-	my $parser=Pod::Literate->new(noindex=>!$opt{indexing});
+	my $parser=Pod::Literate->new(noindex=>!$opt{indexing},listtargets=>$opt{listtargets});
 	$parser->parse_from_file($fn);
 
 =for literate .
@@ -1047,10 +1108,11 @@ Tangle provides basic functionality for one or more files
 
 	=head1 SYNOPSIS
 
-	  podtangle.pl [--help] [--no-index] <file...>
+	  podtangle.pl [--help] [--no-index] [--targets] <file...>
 
 	  options:
-	    --index:  generate the index file (default true)
+	    --index:    generate the index file (default true)
+	    --targets:  list the files that would be generated
 
 	=cut
 
@@ -1063,11 +1125,13 @@ Tangle uses L<Getopt::Long> to process options and one or more filename inputs.
 	my %opt=(
 		#< Perl script common options >#
 		'indexing'=>1,
+		'listtargets'=>0, # just list the targets
 	);
 	#< Perl scripts load filenames >#
 	GetOptions(
 		#< Perl script common getopt >#
-		'index!'=>\$opt{indexing},
+		'index!' =>\$opt{indexing},
+		'targets'=>\$opt{listtargets},
 	);
 	#< Perl scripts provide help >#
 
@@ -1082,6 +1146,7 @@ A more complex C<weave> command may be provided in the future.  At this time, ho
 =begin literate podweave.pl
 
 	#< Perl script header >#
+	use Pod::Literate;
 	my ($title,%seen);
 	#< Weave index helpers >#
 	#< Weave file reader >#
@@ -1108,6 +1173,7 @@ Each individual file is processed linewise.
 			elsif($ignore&&/^\s*$/) { $ignore=0 }
 			elsif($ignore)          { 1 }
 			#< Weave expands index commands >#
+			#< Weave ignores included files >#
 			#< Weave retrieves imported files >#
 			#< Weave ignores some lines in imports >#
 			#< Weave ignores other target commands >#
@@ -1198,6 +1264,14 @@ Imported files can have nested C<pod> or C<cut> commands that aren't necessary.
 =for literate Weave ignores some lines in imports
 
 	elsif($nested&&/^=(?:pod|cut)/) { $ignore=1 }
+
+=for literate .
+
+File includes are not part of the generated POD and are skipped.
+
+=for literate Weave ignores included files
+
+	elsif(/^=for\h+literate:command\h+include\h*=/) { $ignore=1 }
 
 =for literate .
 

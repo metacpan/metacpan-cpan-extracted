@@ -22,6 +22,8 @@ sub match {
 
 __END__
 
+=pod
+
 =head1 NAME
 
 Mail::ListDetector::Detector::Base - base class for mailing list detectors
@@ -52,5 +54,16 @@ No known bugs.
 
 =head1 AUTHOR
 
-Michael Stevens - michael@etla.org.
+Michael Stevens - mstevens@mstevens.org.
 
+=head1 COPYRIGHT AND LICENSE
+
+This software is copyright (c) 2001-2010 by Michael Stevens and contributors.
+
+This is free software; you can redistribute it and/or modify it under
+the same terms as the Perl 5 programming language system itself.
+
+The full text of the license can be found in the
+F<LICENSE> file included with this distribution.
+
+=cut

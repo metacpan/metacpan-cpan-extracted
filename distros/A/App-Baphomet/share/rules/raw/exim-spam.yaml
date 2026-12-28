@@ -1,0 +1,104 @@
+---
+# Matches exim spam and content rejections in the exim mainlog. Based on
+# the fail2ban exim-spam filter, translated to Baphomet.
+# exim writes its own mainlog format, so this is a raw rule and every
+# regexp leads with the mainlog timestamp shape. The fail2ban honeypot
+# jail parameter is generalized to any recipient here, since Baphomet has
+# no per-jail interpolation.
+#
+# The sender may be ahead of the address, and a quoted one may hold spaces, and
+# so a whole forged ' H=(x) [<addr>]'. It is stepped over by its quotes, and
+# one with a backslash in it is refused, there being no telling which quote
+# ends it. Exim logging to syslog itself is syslog/exim-spam's... keep the two
+# in step.
+rev: 3
+msg: "[EXIM] spam / content reject"
+severity: low
+classtype: misc-activity
+src_ip_var: SRC
+rule_gates:
+  - message_regexp:
+      # exim writes a run of short <name>=<value> fields on either side of the address,
+      # TLS and the like, and only a quoted value may hold a space
+      - '^(?:[\w.-]+ exim\[\d+\]: )?\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}(?:\.\d+)?(?: [+-]\d{4})?(?: [\w.-]+ exim\[\d+\]:)?(?: \[\d+\])? [0-9A-Za-z]{6,}-[0-9A-Za-z]{6,}-[0-9A-Za-z]{2,}(?: (?!H=)[A-Za-z]{1,4}(?:=(?:[^\s"\\]|"[^"\\]*")+)?)* (?:H=(?:[\w.-]+ )?(?:\(\S+\) )?)?\[%%%%SRC%%%%\](?::\d+)?(?: (?!H=)[A-Za-z]{1,4}(?:=(?:[^\s"\\]|"[^"\\]*")+)?)* rejected by local_scan\(\): .{0,256}$'
+      - '^(?:[\w.-]+ exim\[\d+\]: )?\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}(?:\.\d+)?(?: [+-]\d{4})?(?: [\w.-]+ exim\[\d+\]:)?(?: \[\d+\])?(?: (?!H=)[A-Za-z]{1,4}(?:=(?:[^\s"\\]|"[^"\\]*")+)?)* (?:H=(?:[\w.-]+ )?(?:\(\S+\) )?)?\[%%%%SRC%%%%\](?::\d+)?(?: (?!H=)[A-Za-z]{1,4}(?:=(?:[^\s"\\]|"[^"\\]*")+)?)* rejected RCPT [^@]+@\S+: .*dnsbl.*\s*$'
+      - '^(?:[\w.-]+ exim\[\d+\]: )?\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}(?:\.\d+)?(?: [+-]\d{4})?(?: [\w.-]+ exim\[\d+\]:)?(?: \[\d+\])? [0-9A-Za-z]{6,}-[0-9A-Za-z]{6,}-[0-9A-Za-z]{2,}(?: (?!H=)[A-Za-z]{1,4}(?:=(?:[^\s"\\]|"[^"\\]*")+)?)* (?:H=(?:[\w.-]+ )?(?:\(\S+\) )?)?\[%%%%SRC%%%%\](?::\d+)?(?: (?!H=)[A-Za-z]{1,4}(?:=(?:[^\s"\\]|"[^"\\]*")+)?)* rejected after DATA: This message contains a virus \(\S+\)\.\s*$'
+      - '^(?:[\w.-]+ exim\[\d+\]: )?\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}(?:\.\d+)?(?: [+-]\d{4})?(?: [\w.-]+ exim\[\d+\]:)?(?: \[\d+\])? [0-9A-Za-z]{6,}-[0-9A-Za-z]{6,}-[0-9A-Za-z]{2,} SA: Action: flagged as Spam but accepted: score=\d+\.\d+ required=\d+\.\d+ \(scanned in \d+/\d+ secs \| Message-Id: \S+\)\. From \S+ \(host=\S+ \[%%%%SRC%%%%\]\) for \S+$'
+      - '^(?:[\w.-]+ exim\[\d+\]: )?\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}(?:\.\d+)?(?: [+-]\d{4})?(?: [\w.-]+ exim\[\d+\]:)?(?: \[\d+\])? [0-9A-Za-z]{6,}-[0-9A-Za-z]{6,}-[0-9A-Za-z]{2,} SA: Action: silently tossed message: score=\d+\.\d+ required=\d+\.\d+ trigger=\d+\.\d+ \(scanned in \d+/\d+ secs \| Message-Id: \S+\)\. From \S+ \(host=(?:\S+ )?\[%%%%SRC%%%%\]\) for \S+$'
+  - ban_var:
+      - SRC
+tests:
+  positive:
+    - message: "2004-01-18 07:15:35 1Ai79e-0000Dq-8i F=uzwltcmwto24@melissacam.biz H=lsanca1-ar3-4-47-028-040.lsanca1.elnk.dsl.genuity.net [4.47.28.40] P=smtp rejected by local_scan(): Rejected: hits=7.5 required=5.0 trigger=5.0"
+      found: 1
+      data:
+        SRC: "4.47.28.40"
+    - message: "2013-06-15 11:19:33 [2249] H=([2.181.148.95]) [2.181.148.95]:52391 I=[1.2.3.4]:25 F=fantasizesg4@google.com rejected RCPT some@email.com: rejected found in dnsbl zen.spamhaus.org"
+      found: 1
+      data:
+        SRC: "2.181.148.95"
+    - message: "2013-06-09 10:21:28 [14127] 1UlasQ-0003fr-45 F=mcorporation4@aol.com H=(mail38.fssprus.ru) [46.254.240.82]:43671 I=[1.2.3.4]:25 P=esmtp rejected by local_scan(): Rejected"
+      found: 1
+      data:
+        SRC: "46.254.240.82"
+    - message: "2013-06-15 11:20:36 [2516] 1Unmew-0000ea-SE H=egeftech.static.otenet.gr [83.235.177.148]:32706 I=[1.2.3.4]:25 F=auguriesvbd40@google.com rejected after DATA: This message contains a virus (Sanesecurity.Junk.39934.UNOFFICIAL)."
+      found: 1
+      data:
+        SRC: "83.235.177.148"
+    - message: '2013-06-16 02:50:43 H=dbs.marsukov.com [111.67.203.114] F=<trudofspiori@mail.ru> rejected RCPT <info@nanomedtech.ua>: rejected because 111.67.203.114 is in a black list at dnsbl.sorbs.net\nCurrently Sending Spam See: http://www.sorbs.net/lookup.shtml?111.67.203.114'
+      found: 1
+      data:
+        SRC: "111.67.203.114"
+    - message: "2013-12-30 00:24:50 1VxPit-000MMd-U4 SA: Action: flagged as Spam but accepted: score=8.2 required=5.0 (scanned in 6/6 secs | Message-Id: 008701cf04ed_24497d70_6cdc7850_@xxx.xx). From <spammer@xxx.xx> (host=ip-4.net-3-2-1.rev.xxx.xx [178.123.108.196]) for trap@example.com"
+      found: 1
+      data:
+        SRC: "178.123.108.196"
+    - message: "2013-12-29 15:34:12 1VxHRO-000NiI-Ly SA: Action: silently tossed message: score=31.0 required=5.0 trigger=30.0 (scanned in 6/6 secs | Message-Id: etPan.09bd0c40.c3d5f675.fdf7@server.local). From <Flossiedpd@jazztel.es> (host=72.45.76.188.dynamic.jazztel.es [188.76.45.72]) for me@my.com"
+      found: 1
+      data:
+        SRC: "188.76.45.72"
+    - message: "2013-12-29 15:39:11 1VxHWD-000NuW-83 SA: Action: silently tossed message: score=35.8 required=5.0 trigger=30.0 (scanned in 6/6 secs | Message-Id: 1VxHWD-000NuW-83). From <> (host=NULL [178.123.108.196]) for me@my.com"
+      found: 1
+      data:
+        SRC: "178.123.108.196"
+    # over TLS, and by way of syslog
+    - message: '2026-07-12 08:15:50.123 +0000 [2249] H=mail.example.net (mail.example.net) [192.0.2.44]:43671 I=[192.0.2.1]:25 X=TLS1.3:TLS_AES_256_GCM_SHA384:256 CV=no SNI=mx.example.com F=<a@example.net> rejected RCPT <neti@example.com>: found in dnsbl zen.spamhaus.org'
+      found: 1
+      data:
+        SRC: '192.0.2.44'
+    - message: '2026-07-12 08:15:51 mail01 exim[2250]: 1UlasQ-0003fr-45 F=<a@example.net> H=mail.example.net [192.0.2.44]:43671 I=[192.0.2.1]:25 X=TLS1.3:TLS_AES_256_GCM_SHA384:256 CV=no SNI=mx.example.com P=esmtps rejected by local_scan(): Rejected'
+      found: 1
+      data:
+        SRC: '192.0.2.44'
+    - message: 'mail01 exim[2251]: 2026-07-12 08:15:52 1UlasQ-0003fs-45 H=(mail.example.net) [2001:db8::44]:43671 I=[2001:db8::1]:25 X=TLS1.3:TLS_AES_256_GCM_SHA384:256 CV=no F=<a@example.net> rejected after DATA: This message contains a virus (Eicar-Test-Signature).'
+      found: 1
+      data:
+        SRC: '2001:db8::44'
+    # a quoted sender, ahead of the address and behind it
+    - message: '2026-11-22 08:18:30 1UlasQ-0003fr-45 F=<"a b"@example.net> H=mail.example.net [192.0.2.61]:43671 P=esmtps rejected by local_scan(): Rejected'
+      found: 1
+      data:
+        SRC: "192.0.2.61"
+    - message: '2026-11-22 08:18:31 1UlasQ-0003fr-45 H=mail.example.net [192.0.2.62]:43671 F=<"a b"@example.net> P=esmtps rejected by local_scan(): Rejected'
+      found: 1
+      data:
+        SRC: "192.0.2.62"
+  negative:
+    - message: "2013-06-09 10:22:00 [14128] 1UlasR-0003fs-46 F=good@example.com H=(mail.example.com) [192.0.2.44]:43671 I=[1.2.3.4]:25 P=esmtp accepted"
+      found: 0
+      undefed: ["SRC"]
+    # a backslash in the sender
+    - message: '2026-11-22 08:18:33 1UlasQ-0003fr-45 F=<"x\" H=(y) [203.0.113.222] rejected by local_scan(): "@example.net> H=(z) [192.0.2.63]:4 P=esmtp rejected by local_scan(): Rejected'
+      found: 0
+      undefed: ["SRC"]
+  injection:
+    # a sender forging the host and the verdict ahead of exim's
+    - message: '2026-11-22 08:18:34 1UlasQ-0003fr-45 F=<"x H=(y) [203.0.113.222] rejected by local_scan(): "@example.net> H=(z) [192.0.2.64]:4 P=esmtp rejected by local_scan(): Rejected'
+      data:
+        SRC: "192.0.2.64"
+    - message: '2026-11-22 08:18:35 F=<a."x H=(y) [203.0.113.222] rejected RCPT <b@example.com>: dnsbl"@example.net> H=(z) [192.0.2.65]:4 rejected RCPT <b@example.com>: found in dnsbl zen.spamhaus.org'
+      data:
+        SRC: "192.0.2.65"
+    - message: '2026-11-22 08:18:36 1UlasQ-0003fr-45 F=<"x H=(y) [203.0.113.222] rejected after DATA: This message contains a virus (a)."@example.net> H=(z) [192.0.2.66]:4 P=esmtp rejected after DATA: This message contains a virus (Eicar-Test-Signature).'
+      data:
+        SRC: "192.0.2.66"

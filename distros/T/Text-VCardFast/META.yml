@@ -4,6 +4,7 @@ author:
   - 'Bron Gondwana <brong@fastmailteam.com>'
 build_requires:
   ExtUtils::MakeMaker: '0'
+  JSON::XS: '0'
 configure_requires:
   ExtUtils::MakeMaker: '0'
 dynamic_config: 1
@@ -17,7 +18,5 @@ no_index:
   directory:
     - t
     - inc
-requires:
-  JSON::XS: '0'
-version: '0.16'
+version: '0.17'
 x_serialization_backend: 'CPAN::Meta::YAML version 0.020'

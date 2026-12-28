@@ -1,5 +1,36 @@
 Revision history for Perl extension Text::VCardFast.
 
+0.17  2026-12-28
+	- security: hash2vcard croaks on a property, group or parameter name
+	  holding '"' or '\'.  vcard2hash still reads such names, but other
+	  parsers find the parameters and the value of such a line in
+	  different places.
+	- security: hash2vcard writes U+0085, U+2028 and U+2029 as spaces.
+	  A reader that splits lines on them would see injected properties.
+	- security: a parse error writes anything but printable ASCII in the
+	  input it quotes as \x{..}, so the input can't forge a log line or
+	  send a terminal commands
+	- fix: hash2vcard folded inside characters past U+1FFFFF, which then
+	  read back as other characters
+	- fix: vcard2hash could read freed memory if an option was an object
+	  whose overloaded bool changed the input, and leaked memory if it
+	  died
+	- fix: vcard2hash_pp took quadratic time on parameters without a value
+	  in a character string
+	- fix: vcard2hash_pp could read a CR as a line end where vcard2hash_c
+	  dropped it, in input with non-ASCII whitespace after a LF
+	- fix: vcard2hash compares a name in multival or multiparam as a
+	  string, so a non-ASCII one matches however perl stores it, and one
+	  from a tied array or an object is used
+	- fix: vcard2hash gives characters for an object whose string form is
+	  characters
+	- hash2vcard croaks on a reference where a string belongs, instead of
+	  writing its address
+	- hash2vcard doesn't warn of deep recursion on deep components
+	- JSON::XS is only required for the tests
+	- the README gives the worst case for memory: about 270 MB for 1 MB
+	  of input, not 130 MB
+
 0.16  2026-12-27
 	- security: hash2vcard checks a name for BEGIN, END and leading
 	  whitespace as it is written, without its control characters.

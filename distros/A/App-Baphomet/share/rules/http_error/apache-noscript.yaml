@@ -1,0 +1,141 @@
+---
+# Matches Apache requests for scripts that do not exist, php, asp, exe, pl,
+# and cgi-bin things, including the php-fpm "Primary script unknown" shape.
+# Based on the fail2ban apache-noscript filter, translated to Baphomet.
+#
+# cgi-bin needs no trailing slash, so a request for the directory itself
+# counts, and newer mod_cgi words the miss as "stderr from <script>: script
+# not found or unable to stat" (fail2ban a511f9e3). The script path has to end
+# on a word boundary, so cgi-binary and the like are not taken for it.
+#
+# Save for cgi-bin, it is the last name of the path that has to be a script. A
+# directory on the way may read as one as well, and under a site in
+# /var/www/example.pl/ every missing favicon would count. The path is taken to
+# hold no space, so it can not run on into the referer behind it, which often is
+# a honest .php page.
+rev: 5
+msg: "[APACHE] request for missing script"
+severity: medium
+classtype: web-application-attack
+rule_gates:
+  # httpd 2.4 logs a missing file at core:info, where 2.2 has it at error
+  - level:
+      - error
+      - info
+  - message_regexp:
+      - '^(?:[Ff]ile does not exist|[Ss]cript not found or unable to stat): /(?:\S*\bcgi-bin\b|(?:\S*/)?(?:php[45]?(?:[.-]cgi)?|[^\s/]*\.(?:php[45]?|asp|exe|pl)(?:~|\.(?:bak|old|orig|save|txt))?)(?=[\s,]|$))'
+      - '^script ''/(?:\S*\bcgi-bin\b\S*|(?:\S*/)?(?:php[45]?(?:[.-]cgi)?|[^\s/]*\.(?:php[45]?|asp|exe|pl)(?:~|\.(?:bak|old|orig|save|txt))?))'' (?:script )?(?:does not exist|not found or unable to stat)'
+      - '^stderr from /(?:\S*\bcgi-bin\b\S*|(?:\S*/)?(?:php[45]?(?:[.-]cgi)?|[^\s/]*\.(?:php[45]?|asp|exe|pl)(?:~|\.(?:bak|old|orig|save|txt))?):?) (?:script )?(?:does not exist|not found or unable to stat)'
+      - '^[Gg]ot error ''[Pp]rimary script unknown(?:\\n)?'''
+  - ban_var: [ client ]
+  - mark:
+      name: exploit_attempt
+      ttl: 86400
+tests:
+  positive:
+    - message: '[Tue Jul 22 06:48:30 2008] [error] [client 198.51.100.86] File does not exist: /home/southern/public_html/azenv.php'
+      found: 1
+      data:
+        client: "198.51.100.86"
+    - message: '[Tue Jul 22 06:48:30 2008] [error] [client 198.51.100.86] script not found or unable to stat: /home/e-smith/files/ibays/Primary/cgi-bin/php'
+      found: 1
+      data:
+        client: "198.51.100.86"
+    - message: '[Tue Aug 11 08:56:17.580412 2020] [cgi:error] [pid 27550:tid 140110750279424] [client 192.0.2.1:18071] AH02811: script not found or unable to stat: /usr/lib/cgi-bin/kerbynet'
+      found: 1
+      data:
+        client: "192.0.2.1"
+        code: "AH02811"
+    - message: '[Sun Jun 09 07:57:47 2013] [error] [client 192.0.43.10] script ''/usr/lib/cgi-bin/gitweb.cgiwp-login.php'' not found or unable to stat'
+      found: 1
+      data:
+        client: "192.0.43.10"
+    - message: '[Sun Mar 11 08:56:20.913548 2018] [proxy_fcgi:error] [pid 742:tid 140142593419008] [client 192.0.2.106:50900] AH01071: Got error ''Primary script unknown\n'''
+      found: 1
+      data:
+        client: "192.0.2.106"
+    - message: '[Tue Jul 09 14:27:42.650548 2019] [proxy_fcgi:error] [pid 22075:tid 140322524440320] [client 127.0.0.1] AH01071: Got error ''Primary script unknown'''
+      found: 1
+      data:
+        client: "127.0.0.1"
+    # newer mod_cgi's "stderr from", with a script and with only the directory
+    - message: '[Wed Dec 18 23:58:03.148113 2024] [cgi:error] [pid 16720:tid 1878] [client 192.0.2.74:35092] AH02811: stderr from /usr/lib/cgi-bin/luci: script not found or unable to stat'
+      found: 1
+      data:
+        client: "192.0.2.74"
+    - message: '[Wed Jul 30 16:43:26.968908 2025] [cgi:error] [pid 147397:tid 147442] [client 192.0.2.5:33570] AH02811: stderr from /srv/http/cgi-bin: script not found or unable to stat'
+      found: 1
+      data:
+        client: "192.0.2.5"
+    # cgi-bin with no trailing slash
+    - message: '[Wed Jul 30 16:43:27.000000 2025] [cgi:error] [pid 147397:tid 147442] [client 192.0.2.6:33571] AH02811: script not found or unable to stat: /usr/lib/cgi-bin'
+      found: 1
+      data:
+        client: "192.0.2.6"
+    # each of the extensions, a backup of one, and php itself
+    - message: '[Fri Jan 03 09:20:25 2014] [error] [client 192.0.2.7] File does not exist: /var/www/example.pl/setup.pl'
+      found: 1
+      data:
+        client: "192.0.2.7"
+    - message: '[Fri Jan 03 09:20:25 2014] [error] [client 192.0.2.7] File does not exist: /var/www/scripts/root.exe, referer: http://www.example.com/'
+      found: 1
+      data:
+        client: "192.0.2.7"
+    - message: '[Fri Jan 03 09:20:25 2014] [error] [client 192.0.2.7] File does not exist: /var/www/site/login.asp'
+      found: 1
+      data:
+        client: "192.0.2.7"
+    - message: '[Fri Jan 03 09:20:25 2014] [error] [client 192.0.2.7] File does not exist: /var/www/site/config.php.bak'
+      found: 1
+      data:
+        client: "192.0.2.7"
+    - message: '[Fri Jan 03 09:20:25 2014] [error] [client 192.0.2.7] File does not exist: /var/www/site/php'
+      found: 1
+      data:
+        client: "192.0.2.7"
+    - message: '[Fri Jan 03 09:20:25 2014] [error] [client 192.0.2.7] script ''/var/www/timthumb.php'' not found or unable to stat'
+      found: 1
+      data:
+        client: "192.0.2.7"
+    - message: '[Fri Jan 03 09:20:25 2014] [error] [client 192.0.2.7] stderr from /var/www/site/old.pl: script not found or unable to stat'
+      found: 1
+      data:
+        client: "192.0.2.7"
+    # as httpd 2.4 has it, with a LogLevel of core:info
+    - message: '[Wed Jun 26 05:20:26.182799 2024] [core:info] [pid 2928] [client 192.0.2.39:37924] AH00128: File does not exist: /var/www/html/setup.php'
+      found: 1
+      data:
+        client: '192.0.2.39'
+  negative:
+    # a missing file of a site in 2.4
+    - message: '[Wed Jun 26 05:20:26.182799 2024] [core:info] [pid 2928] [client 192.0.2.39:37924] AH00128: File does not exist: /var/www/example.pl/favicon.ico, referer: http://www.example.com/index.php'
+      found: 0
+      undefed: ["client"]
+    # a site in a directory that reads as a script, and a page of one as the referer
+    - message: '[Fri Jan 03 09:20:25 2014] [error] [client 192.0.2.7] File does not exist: /var/www/example.pl/favicon.ico'
+      found: 0
+      undefed: ["client"]
+    - message: '[Fri Jan 03 09:20:25 2014] [error] [client 192.0.2.7] File does not exist: /var/www/php/logo.png'
+      found: 0
+      undefed: ["client"]
+    - message: '[Fri Jan 03 09:20:25 2014] [error] [client 192.0.2.7] File does not exist: /var/www/site/logo-php.png'
+      found: 0
+      undefed: ["client"]
+    - message: '[Fri Jan 03 09:20:25 2014] [error] [client 192.0.2.7] File does not exist: /var/www/site/favicon.ico, referer: http://www.example.com/index.php'
+      found: 0
+      undefed: ["client"]
+    - message: '[Fri Jan 03 09:20:25 2014] [error] [client 192.0.2.7] File does not exist: /var/www/site/favicon.ico, referer: http://www.example.com/cgi-bin/a'
+      found: 0
+      undefed: ["client"]
+    # cgi-bin as only the start of a word is not the directory
+    - message: '[Wed Jul 30 16:43:28.000000 2025] [core:error] [pid 1:tid 2] [client 192.0.2.7:33572] AH00128: File does not exist: /var/www/cgi-binary'
+      found: 0
+      undefed: ["client"]
+    # not a script, just a plain missing file
+    - message: '[Sat Jun 01 02:17:42 2013] [error] [client 192.168.33.1] File does not exist: /var/www/html/index.html'
+      found: 0
+      undefed: ["client"]
+    # no client at all
+    - message: '[Sat Jun 01 02:17:43 2013] [notice] Apache/2.4.57 (FreeBSD) configured -- resuming normal operations'
+      found: 0
+      undefed: ["client"]

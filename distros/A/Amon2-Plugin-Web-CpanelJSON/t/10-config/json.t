@@ -44,6 +44,19 @@ use Encode qw(encode_utf8 decode_utf8);
 }
 
 {
+    package MyApp::Web::AllowNonref;
+    use parent qw(Amon2 Amon2::Web);
+    __PACKAGE__->load_plugins(
+        'Web::CpanelJSON', {
+            json => {
+                allow_nonref => 1,
+            },
+        }
+    );
+    sub encoding { 'utf-8' }
+}
+
+{
     package MyApp::Web::None;
     use parent qw(Amon2 Amon2::Web);
     __PACKAGE__->load_plugins(
@@ -58,6 +71,7 @@ use Encode qw(encode_utf8 decode_utf8);
 my $c_default = MyApp::Web::Default->new(request => Amon2::Web::Request->new({}));
 my $c_canonical = MyApp::Web::Canonical->new(request => Amon2::Web::Request->new({}));
 my $c_utf8 = MyApp::Web::UTF8->new(request => Amon2::Web::Request->new({}));
+my $c_nonref = MyApp::Web::AllowNonref->new(request => Amon2::Web::Request->new({}));
 my $c_none = MyApp::Web::None->new(request => Amon2::Web::Request->new({}));
 
 subtest 'ascii' => sub {
@@ -100,6 +114,21 @@ subtest 'utf8' => sub {
         my $res = $c_utf8->render_json($src);
         is $res->content, encode_utf8('{"message":"あ"}');
         is_deeply decode_json($res->content), $src;
+    };
+};
+
+subtest 'allow_nonref' => sub {
+    subtest 'allow_nonref default is off' => sub {
+        for my $data (undef, 'text') {
+            ok !eval { $c_default->render_json($data); 1 };
+            like $@, qr/allow_nonref/;
+        }
+        ok !eval { $c_canonical->render_json(undef); 1 }, 'also with other options';
+    };
+
+    subtest 'allow_nonref is on' => sub {
+        is $c_nonref->render_json(undef)->content, 'null';
+        is $c_nonref->render_json('text')->content, '"text"';
     };
 };
 

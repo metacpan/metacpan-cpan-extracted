@@ -1,6 +1,6 @@
 use v5.12.0;
 use warnings;
-package Email::MIME::ContentType 1.029;
+package Email::MIME::ContentType 1.030;
 # ABSTRACT: Parse and build a MIME Content-Type or Content-Disposition Header
 
 use Carp;
@@ -318,26 +318,24 @@ sub _unfold_lines {
   $_[0] =~ s/(?:\r\n|[\r\n])(?=[ \t])//g;
 }
 
+# Remove the whitespace and comments at the start of $_[0], and return true
+# if there was any whitespace.
 sub _clean_comments {
-  my $ret = ($_[0] =~ s/^\s+//);
-  while (length $_[0]) {
-    last unless $_[0] =~ s/^\(//;
-    my $level = 1;
-    while (length $_[0]) {
-      my $ch = substr $_[0], 0, 1, '';
-      if ($ch eq '(') {
-        $level++;
-      } elsif ($ch eq ')') {
-        $level--;
-        last if $level == 0;
-      } elsif ($ch eq '\\') {
-        substr $_[0], 0, 1, '';
-      }
-    }
-    carp "Unbalanced comment" if $level != 0 and $STRICT_PARAMS;
-    $ret |= ($_[0] =~ s/^\s+//);
-  }
+  local $_ = $_[0];
+  pos($_) = 0;
+  my $ret = _skip_comments();
+  substr($_[0], 0, pos($_), '') if pos($_);
   return $ret;
+}
+
+# The name that two spellings of the same parameter share: an RFC 2231
+# section number without leading zeros, and no "*" after it.
+sub _canonical_attribute {
+  my ($attribute) = @_;
+  return $attribute unless $attribute =~ m/^(.*)\*([0-9]+)\*?$/;
+  my ($attr, $sec) = ($1, $2);
+  $sec =~ s/\A0+(?=.)//;
+  return "$attr*$sec";
 }
 
 sub _process_rfc2231 {
@@ -345,15 +343,34 @@ sub _process_rfc2231 {
   my %cont;
   my %encoded;
 
+  # An empty extended value, like "filename*=", says nothing, so it doesn't
+  # replace a plain value.
+  delete @$attribs{
+    grep { /\*\z/ and !/\*[0-9]+\*\z/ and !length($attribs->{$_} // '') }
+    keys %$attribs
+  };
+
+  # A name with "**", like "boundary**", isn't RFC 2231.  Taking one "*" off
+  # it would make it collide with the name it looks like, so we leave it
+  # alone.
+  carp "Malformed RFC 2231 'boundary' parameter name; ignoring it"
+    if grep { /\Aboundary\*\*/ } keys %$attribs;
+
   # As with a repeated parameter, readers differ on which of a plain and an
   # RFC 2231 boundary to use, so we warn.  (CVE-2026-120618)
   carp "Both plain and RFC 2231 'boundary' parameters; using the RFC 2231 one"
-    if exists $attribs->{boundary} and grep { /\Aboundary\*/ } keys %$attribs;
+    if exists $attribs->{boundary} and grep { /\Aboundary\*(?!\*)/ } keys %$attribs;
+
+  # ...and likewise for a single extended boundary* and boundary* sections.
+  carp "Both 'boundary*' and RFC 2231 'boundary' sections"
+    if exists $attribs->{'boundary*'} and grep { /\Aboundary\*[0-9]/ } keys %$attribs;
 
   foreach (keys %{$attribs}) {
     next unless $_ =~ m/^(.*)\*([0-9]+)\*?$/;
     my ($attr, $sec) = ($1, $2);
-    $cont{$attr}->{$sec} = $attribs->{$_};
+    next if $attr =~ /\*\z/;
+    $sec =~ s/\A0+(?=.)//;
+    $cont{$attr}->{$sec} = $attribs->{$_} // '';
     $encoded{$attr} = 1 if $_ =~ m/\*$/;
     delete $attribs->{$_};
   }
@@ -361,14 +378,28 @@ sub _process_rfc2231 {
   foreach (keys %cont) {
     my $key = $_;
     $key .= '*' if $encoded{$_};
-    $attribs->{$key} = join '', @{$cont{$_}}{sort { $a <=> $b } keys %{$cont{$_}}};
+    # Compare section numbers as strings, by length first: they have no
+    # leading zeros, and a numeric sort would make very long ones equal.
+    $attribs->{$key} = join '', @{$cont{$_}}{
+      sort { length $a <=> length $b or $a cmp $b } keys %{$cont{$_}}
+    };
   }
 
   foreach (keys %{$attribs}) {
     next unless $_ =~ m/^(.*)\*$/;
     my $key = $1;
-    next unless defined $attribs->{$_} and $attribs->{$_} =~ m/^$re_exvalue$/;
-    my ($charset, $value) = ($1, $2);
+    next if $key =~ /\*\z/;
+    my ($charset, $value) = ('', $attribs->{$_} // '');
+
+    # An extended value must start with charset'language', but when it
+    # doesn't, we take it as it is, after decoding %XX, as Python's email
+    # package does.  Readers may still differ on such a boundary, so we warn.
+    if ($value =~ m/^$re_exvalue$/) {
+      ($charset, $value) = ($1, $2);
+    } elsif ($key eq 'boundary') {
+      carp "Extended 'boundary' parameter has no charset; using it as it is";
+    }
+
     $value =~ s/%([0-9A-Fa-f]{2})/pack('C', hex($1))/eg;
     if (length $charset) {
       my $enc = find_mime_encoding($charset);
@@ -396,6 +427,8 @@ sub _parse_attributes {
   substr($_, 0, 0, '; ') if length $_ and $_ !~ /^;/;
   pos($_) = 0;
   my $attribs = {};
+  my %spelling;
+  my $no_quoted_string_before = 0;
 
   while (pos($_) < length $_) {
     /\G;/gc or $STRICT_PARAMS and do {
@@ -434,14 +467,24 @@ sub _parse_attributes {
     }
 
     _skip_comments();
-    my $value = _extract_attribute_value();
+    my $value = _extract_attribute_value(\$no_quoted_string_before);
 
     # Readers differ on which of two boundary parameters to use: we use the
     # last, and some others use the first, so they split the message into
     # different parts.  Until we decide what to do about that, we warn.
     # (CVE-2026-120618)
-    carp "Duplicate '$attribute' parameter; using the last one"
-      if exists $attribs->{$attribute} and $attribute =~ /\Aboundary(?:\*|\z)/;
+    #
+    # An RFC 2231 section can be spelled more than one way: foo*1, foo*01 and
+    # foo*1* are all section 1 of foo.  Two spellings of one section would
+    # both reach _process_rfc2231, which would pick between them in hash
+    # order, so we keep only the last, as for a repeated parameter.
+    my $name = _canonical_attribute($attribute);
+    if (defined(my $earlier = $spelling{$name})) {
+      carp "Duplicate '$attribute' parameter; using the last one"
+        if $name =~ /\Aboundary(?:\*|\z)/;
+      delete $attribs->{$earlier};
+    }
+    $spelling{$name} = $attribute;
 
     $attribs->{$attribute} = $value;
     _skip_comments();
@@ -450,12 +493,21 @@ sub _parse_attributes {
   return $attribs;
 }
 
+# In non-strict mode, a '"' that doesn't start a valid quoted string is taken
+# as a plain character, and the next '"' is tried.  Each try can scan to the
+# end of the header, so trying at every '"' would take time quadratic in the
+# length of a value like '"\"\"\...'.  But a backslash pairs with the
+# character after it wherever a scan starts, so if no quoted string starts at
+# one '"', none starts at any '"' before the point where that scan stopped.
+# $$no_quoted_string_before holds that point, for the rest of the header.
 sub _extract_attribute_value { # EXPECTS $_ AND MOVES pos($_)
+  my ($no_quoted_string_before) = @_;
   my $value;
   while (pos($_) < length $_) {
+    my $may_quote = pos($_) >= $$no_quoted_string_before;
     if (/\G($re_token)/gc) {
       $value .= $1;
-    } elsif (/\G$re_quoted_string/gc) {
+    } elsif ($may_quote and /\G$re_quoted_string/gc) {
       my $sub = $1;
       $sub =~ s/\\(.)/$1/g;
       $value .= $sub;
@@ -465,10 +517,17 @@ sub _extract_attribute_value { # EXPECTS $_ AND MOVES pos($_)
       return;
     } elsif (/\G($re_token_non_strict)/gc) {
       $value .= $1;
-    } elsif (/\G$re_quoted_string_non_strict/gc) {
+    } elsif ($may_quote and /\G$re_quoted_string_non_strict/gc) {
       my $sub = $1;
       $sub =~ s/\\(.)/$1/g;
       $value .= $sub;
+    } elsif ($may_quote and substr($_, pos, 1) eq '"') {
+      # This scan matches what $re_quoted_string_non_strict allows inside the
+      # quotes, without backtracking, and stops where that regex failed.
+      my $start = pos($_);
+      /\G"(?:[\x01-\x09\x0B\x0C\x0E-\x21\x23-\x5B\x5D-\xFF]|\\[\x00-\xFF])*/gc;
+      $$no_quoted_string_before = pos($_);
+      pos($_) = $start;
     }
 
     my $erased = _skip_comments();
@@ -586,7 +645,7 @@ Email::MIME::ContentType - Parse and build a MIME Content-Type or Content-Dispos
 
 =head1 VERSION
 
-version 1.029
+version 1.030
 
 =head1 SYNOPSIS
 
@@ -741,9 +800,13 @@ Ricardo Signes <cpan@semiotic.systems>
 
 =head1 CONTRIBUTORS
 
-=for stopwords Matthew Green Pali Ricardo Signes Thomas Szukala
+=for stopwords Hank Leininger Matthew Green Pali Ricardo Signes Thomas Szukala
 
 =over 4
+
+=item *
+
+Hank Leininger <hlein@korelogic.com>
 
 =item *
 

@@ -5,7 +5,6 @@ use strict;
 use warnings;
 use POE qw( Wheel::Run );
 use base 'Error::Helper';
-use Algorithm::Backoff::Exponential;
 use Sys::Syslog;
 use File::Slurp qw(append_file read_file);
 
@@ -15,11 +14,11 @@ POE::Wheel::Run::DaemonHelper - Helper for the POE::Wheel::Run for easy controll
 
 =head1 VERSION
 
-Version 0.1.0
+Version 0.2.0
 
 =cut
 
-our $VERSION = '0.1.0';
+our $VERSION = '0.2.0';
 
 =head1 SYNOPSIS
 
@@ -68,15 +67,36 @@ Optional args are as below.
     - default_kill_signal :: The default signal to use for kill.
         Default :: TERM
 
-The following optional args control the backoff. Backoff is handled by
-L<Algorithm::Backoff::Exponential> with consider_actual_delay and delay_on_success
-set to true. The following are passed to it.
+The following optional args control the backoff. The first restart waits for
+initial_delay, and each one after for twice as long as the one before, up to
+max_delay. Once the program has run for longer than reset_after, it is taken to
+have started fine and the next restart waits for initial_delay again. How it
+exited makes no difference.
 
     - max_delay :: Max backoff delay in seconds when a program exits quickly.
         Default :: 90
 
     - initial_delay :: Initial backoff amount.
         Default :: 2
+
+    - reset_after :: How many seconds it has to run for the backoff to start over.
+        Default :: 60
+
+The following optional args are code refs to call as things happen. They are
+called as well as what happens being logged, so to have only them, set
+status_syslog and status_print to 0. See L</CALLBACKS> for what each is passed.
+
+    - start_cb :: Called when the program has been started.
+        Default :: undef
+
+    - stdout_cb :: Called for each line of STDOUT.
+        Default :: undef
+
+    - stderr_cb :: Called for each line of STDERR.
+        Default :: undef
+
+    - exit_cb :: Called when the program has exited.
+        Default :: undef
 
 The following optional args control the how the log_message method behaves.
 
@@ -128,12 +148,14 @@ sub new {
 			ints => {
 				'max_delay'     => 1,
 				'initial_delay' => 1,
+				'reset_after'   => 1,
 			},
+			callbacks => [ 'start_cb', 'stdout_cb', 'stderr_cb', 'exit_cb' ],
 			args => [
 				'syslog_name',       'syslog_facility',    'stdout_prepend', 'stderr_prepend',
 				'max_delay',         'initial_delay',      'status_syslog',  'status_print',
 				'status_print_warn', 'status_syslog_warn', 'restart_ctl',    'pid_file',
-				'default_kill_signal',
+				'default_kill_signal', 'reset_after',
 			],
 		},
 		program             => undef,
@@ -147,7 +169,13 @@ sub new {
 		started             => undef,
 		started_at          => undef,
 		restart_ctl         => 1,
-		backoff             => undef,
+		reset_after         => 60,
+		next_delay          => undef,
+		session_id          => undef,
+		start_cb            => undef,
+		stdout_cb           => undef,
+		stderr_cb           => undef,
+		exit_cb             => undef,
 		pid                 => undef,
 		status_syslog       => 1,
 		status_syslog_warn  => 0,
@@ -197,17 +225,22 @@ sub new {
 		} ## end if ( defined( $opts{$arg} ) )
 	} ## end foreach my $arg ( @{ $self->{args}{args} } )
 
-	eval {
-		$self->{backoff} = Algorithm::Backoff::Exponential->new(
-			initial_delay         => $self->{initial_delay},
-			max_delay             => $self->{max_delay},
-			consider_actual_delay => 1,
-			delay_on_success      => 1,
-		);
-	};
-	if ($@) {
-		die($@);
-	}
+	foreach my $arg ( @{ $self->{args}{callbacks} } ) {
+		if ( defined( $opts{$arg} ) ) {
+			if ( ref( $opts{$arg} ) ne 'CODE' ) {
+				$self->{perror}      = 1;
+				$self->{error}       = 2;
+				$self->{errorString} = 'ref for ' . $arg . ' is "' . ref( $opts{$arg} ) . '", but should be "CODE"';
+				$self->warn;
+				return;
+			}
+
+			$self->{$arg} = $opts{$arg};
+		}
+	} ## end foreach my $arg ( @{ $self->{args}{callbacks} })
+
+	# what the next restart will wait, before max_delay is applied
+	$self->{next_delay} = $self->{initial_delay};
 
 	return $self;
 } ## end sub new
@@ -228,6 +261,8 @@ sub create_session {
 	POE::Session->create(
 		inline_states => {
 			_start           => \&on_start,
+			restart          => \&on_restart,
+			cancel_restart   => \&on_cancel_restart,
 			got_child_stdout => \&on_child_stdout,
 			got_child_stderr => \&on_child_stderr,
 			got_child_close  => \&on_child_close,
@@ -360,14 +395,15 @@ sub kill {
 =head2 pid
 
 Returns the PID of the process or undef if it
-has not been started.
+is not running, be it not started yet or having
+exited.
 
 This just return the child PID. Will not return
 the PID from the PID file if one is set.
 
     my $pid = $dh->pid;
     if ($pid){
-        print 'PID is '.$started_at."\n";
+        print 'PID is '.$pid."\n";
     }
 
 =cut
@@ -463,6 +499,47 @@ sub pid_from_pid_file {
 	return undef;
 } ## end sub pid_from_pid_file
 
+=head2 program
+
+Gets or sets the program, a string or array ref as for L</new>. What it is set to
+is used from the next time it is started, one that is running being left as it is.
+
+If program is undef, the current value is returned.
+
+Will throw error 1, invalidProgram, if it is a ref to anything but a array.
+
+    # carry on from where the last run got to
+    my $dh = POE::Wheel::Run::DaemonHelper->new(
+        program => [ 'journalctl', '--follow' ],
+        exit_cb => sub {
+            my ($dh) = @_;
+            $dh->program( program => [ 'journalctl', '--follow', '--after-cursor', $cursor ] );
+        },
+    );
+
+=cut
+
+sub program {
+	my ( $self, %opts ) = @_;
+
+	$self->errorblank;
+
+	if ( !defined( $opts{program} ) ) {
+		return $self->{program};
+	}
+
+	if ( ref( $opts{program} ) ne '' && ref( $opts{program} ) ne 'ARRAY' ) {
+		$self->{error}       = 1;
+		$self->{errorString} = 'ref for program is ' . ref( $opts{program} ) . ', but should be either "" or ARRAY';
+		$self->warn;
+		return;
+	}
+
+	$self->{program} = $opts{program};
+
+	return $self->{program};
+} ## end sub program
+
 =head2 restart_ctl
 
 Controls if the process will be restarted when it exits or not.
@@ -473,6 +550,10 @@ Controls if the process will be restarted when it exits or not.
 
     # next time it exits, it won't be restarted
     $dh->restart_ctl(restart_ctl=>0);
+
+If it has already exited and is waiting to be restarted, setting this to false
+calls that off. As that leaves nothing for the session to do, it ends, and
+setting it back to true after that will not have it started again.
 
 If restart_ctl is undef, the current value is returned.
 
@@ -495,6 +576,14 @@ sub restart_ctl {
 	}
 
 	$self->{restart_ctl} = $opts{restart_ctl};
+
+	# a delay can only be cleared from with in the session it is of, and this may
+	# be called from any. does nothing if that session is already gone
+	if ( !$self->{restart_ctl} && defined( $self->{session_id} ) ) {
+		$poe_kernel->call( $self->{session_id}, 'cancel_restart' );
+	}
+
+	return $self->{restart_ctl};
 } ## end sub restart_ctl
 
 =head2 started
@@ -536,7 +625,23 @@ sub started_at {
 	return $self->{started_at};
 }
 
+# the _start state of the session, and what on_restart calls to start it again...
+# runs the program and keeps track of it
+#
+# args:
+#   HEAP    :: the heap of the session, self in it being the object
+#   KERNEL  :: the POE kernel
+#   SESSION :: the session
+#
+# returns:
+#   nothing... pid, started, started_at, and session_id of the object are set
+#
+# example:
+#   # POE calls it when create_session creates the session
+#   POE::Session->create( inline_states => { _start => \&on_start }, heap => { self => $self } );
 sub on_start {
+
+	$_[HEAP]{self}{session_id} = $_[SESSION]->ID;
 
 	my $child = POE::Wheel::Run->new(
 		StdioFilter  => POE::Filter::Line->new(),
@@ -562,32 +667,127 @@ sub on_start {
 	$_[HEAP]{self}{started}    = 1;
 	$_[HEAP]{self}{pid}        = $child->PID;
 	$_[HEAP]{self}{started_at} = time;
+
+	if ( defined( $_[HEAP]{self}{start_cb} ) ) {
+		$_[HEAP]{self}{start_cb}->( $_[HEAP]{self}, $child->PID );
+	}
+
+	return;
 } ## end sub on_start
 
+# the restart state... the backoff has elapsed, so run the program again, unless
+# restart_ctl has been set to false since
+#
+# args:
+#   the same as on_start
+#
+# returns:
+#   nothing
+#
+# example:
+#   # set by on_child_signal
+#   $_[KERNEL]->delay( restart => $secs );
+sub on_restart {
+	if ( $_[HEAP]{self}{restart_ctl} ) {
+		on_start(@_);
+	}
+
+	return;
+}
+
+# the cancel_restart state... drops a restart that is waiting for the backoff to
+# elapse, if there is one
+#
+# args:
+#   KERNEL :: the POE kernel
+#
+# returns:
+#   nothing
+#
+# example:
+#   # called by restart_ctl
+#   $poe_kernel->call( $self->{session_id}, 'cancel_restart' );
+sub on_cancel_restart {
+	$_[KERNEL]->delay('restart');
+
+	return;
+}
+
+# the got_child_stdout state... logs a line of STDOUT and hands it to stdout_cb
+#
+# args:
+#   HEAP :: the heap of the session, self in it being the object
+#   ARG0 :: the line, with out its newline
+#   ARG1 :: the ID of the POE::Wheel::Run it came from
+#
+# returns:
+#   nothing
+#
+# example:
+#   # POE::Wheel::Run calls it as its StdoutEvent
+#   StdoutEvent => "got_child_stdout",
 sub on_child_stdout {
 	my ( $stdout_line, $wheel_id ) = @_[ ARG0, ARG1 ];
 	my $child = $_[HEAP]{children_by_wid}{$wheel_id};
 
 	my $prepend = $_[HEAP]{self}->{stdout_prepend};
 	if ( $_[HEAP]{self}->{pid_prepend} ) {
-		$prepend = $_[HEAP]{self}->{pid} . ' ' . $prepend;
+		$prepend = $child->PID . ' ' . $prepend;
 	}
 
 	$_[HEAP]{self}->log_message( status => $prepend . $stdout_line );
+
+	if ( defined( $_[HEAP]{self}{stdout_cb} ) ) {
+		$_[HEAP]{self}{stdout_cb}->( $_[HEAP]{self}, $stdout_line );
+	}
+
+	return;
 } ## end sub on_child_stdout
 
+# the got_child_stderr state... logs a line of STDERR as a error and hands it to
+# stderr_cb
+#
+# args:
+#   the same as on_child_stdout
+#
+# returns:
+#   nothing
+#
+# example:
+#   # POE::Wheel::Run calls it as its StderrEvent
+#   StderrEvent => "got_child_stderr",
 sub on_child_stderr {
 	my ( $stderr_line, $wheel_id ) = @_[ ARG0, ARG1 ];
 	my $child = $_[HEAP]{children_by_wid}{$wheel_id};
 
 	my $prepend = $_[HEAP]{self}->{stderr_prepend};
 	if ( $_[HEAP]{self}->{pid_prepend} ) {
-		$prepend = $_[HEAP]{self}->{pid} . ' ' . $prepend;
+		$prepend = $child->PID . ' ' . $prepend;
 	}
 
 	$_[HEAP]{self}->log_message( error => 1, status => $prepend . $stderr_line );
+
+	if ( defined( $_[HEAP]{self}{stderr_cb} ) ) {
+		$_[HEAP]{self}{stderr_cb}->( $_[HEAP]{self}, $stderr_line );
+	}
+
+	return;
 } ## end sub on_child_stderr
 
+# the got_child_close state... the program has closed all of its output, so there
+# is nothing more to come from the wheel and it is let go of. it may well still be
+# running
+#
+# args:
+#   HEAP :: the heap of the session, self in it being the object
+#   ARG0 :: the ID of the POE::Wheel::Run
+#
+# returns:
+#   nothing
+#
+# example:
+#   # POE::Wheel::Run calls it as its CloseEvent
+#   CloseEvent => "got_child_close",
 sub on_child_close {
 	my $wheel_id = $_[ARG0];
 	my $child    = delete $_[HEAP]{children_by_wid}{$wheel_id};
@@ -598,43 +798,108 @@ sub on_child_close {
 	}
 	$_[HEAP]{self}->log_message( status => $child->PID . ' closed all pipes.' );
 	delete $_[HEAP]{children_by_pid}{ $child->PID };
+
+	return;
 } ## end sub on_child_close
 
+# the got_child_signal state... the program has exited. it is forgotten, a
+# restart is set for once the backoff has elapsed if restart_ctl is true, and
+# exit_cb is called
+#
+# args:
+#   HEAP   :: the heap of the session, self in it being the object
+#   KERNEL :: the POE kernel
+#   ARG1   :: the PID that exited
+#   ARG2   :: what it exited with, as $? has it
+#
+# returns:
+#   nothing
+#
+# example:
+#   # set for each run by on_start
+#   $_[KERNEL]->sig_child( $child->PID, "got_child_signal" );
 sub on_child_signal {
+	my ( $pid, $exit ) = @_[ ARG1, ARG2 ];
+	my $self = $_[HEAP]{self};
+
 	my $error = 0;
-	if ( $_[ARG2] ne '0' ) {
-		$error = 1,;
+	if ( $exit ne '0' ) {
+		$error = 1;
 	}
 
-	my $child = delete $_[HEAP]{children_by_pid}{ $_[ARG1] };
-
-	$_[HEAP]{self}->log_message( error => $error, status => $_[ARG1] . ' exited with ' . $_[ARG2] );
-
+	my $child = delete $_[HEAP]{children_by_pid}{$pid};
 	if ( defined($child) ) {
 		delete $_[HEAP]{children_by_wid}{ $child->ID };
 	}
 
+	# the system is free to give the PID to something else now
+	$self->{pid} = undef;
+
+	$self->log_message( error => $error, status => $pid . ' exited with ' . $exit );
+
 	my $secs;
-	if ( !$error ) {
-		$secs = $_[HEAP]{self}{backoff}->success;
+	if ( $self->{restart_ctl} ) {
+		if ( ( time - $self->{started_at} ) > $self->{reset_after} ) {
+			$self->{next_delay} = $self->{initial_delay};
+		}
+		$secs = $self->{next_delay} < $self->{max_delay} ? $self->{next_delay} : $self->{max_delay};
+		# with a initial_delay of 0 only the first restart is with out a wait, as
+		# otherwise one that can not run is started over and over with none
+		$self->{next_delay} = $secs ? $secs * 2 : 1;
+
+		$self->log_message( status => 'restarting in ' . $secs . ' seconds' );
+
+		$_[KERNEL]->delay( restart => $secs );
 	} else {
-		$secs = $_[HEAP]{self}{backoff}->failure;
+		$self->log_message( status => 'restart_ctl false... not restarting' );
 	}
 
-	if ( $_[HEAP]{self}->{restart_ctl} ) {
-		$_[HEAP]{self}->log_message( status => 'restarting in ' . $secs . ' seconds' );
-
-		$_[KERNEL]->delay( _start => 3 );
-	} else {
-		$_[HEAP]{self}->log_message( status => 'restart_ctl false... not restarting' );
+	# after the restart is set, so that it can be called off from it
+	if ( defined( $self->{exit_cb} ) ) {
+		$self->{exit_cb}->( $self, $pid, $exit, $secs );
 	}
+
+	return;
 } ## end sub on_child_signal
+
+=head1 CALLBACKS
+
+Each is passed the object first, followed by the below.
+
+    - start_cb :: The PID.
+
+    - stdout_cb / stderr_cb :: The line, with out its newline.
+
+    - exit_cb :: The PID, what it exited with, and in how many seconds it will be
+          restarted. What it exited with is as $? has it. The last is undef if it
+          will not be restarted, and setting restart_ctl to false from here calls
+          the restart off.
+
+They are called from with in the session made by create_session. To do something
+in a session of your own, such as set a alarm, call a state of it.
+
+    my $session_id = $_[SESSION]->ID;
+    my $dh = POE::Wheel::Run::DaemonHelper->new(
+        program       => [ 'journalctl', '--follow' ],
+        status_syslog => 0,
+        stdout_cb     => sub {
+            my ( $dh, $line ) = @_;
+            $poe_kernel->call( $session_id, 'got_line', $line );
+        },
+        exit_cb => sub {
+            my ( $dh, $pid, $exit, $secs ) = @_;
+            if ( defined($secs) ) {
+                print $pid . ' exited, restarting in ' . $secs . " seconds\n";
+            }
+        },
+    );
+    $dh->create_session;
 
 =head1 ERROR CODES / FLAGS
 
 =head2 1, invalidProgram
 
-No program is specified.
+No program is specified or it is a ref to something other than a array.
 
 =head2 2, optsBadRef
 

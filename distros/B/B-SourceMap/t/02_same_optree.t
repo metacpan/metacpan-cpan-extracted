@@ -12,7 +12,9 @@ sub shape ($op) {
     return () if !$$op;
     my @shape = join ',', $op->name, $op->flags, $op->private, $op->targ;
     if ($op->flags & B::OPf_KIDS) {
-        for (my $kid = $op->first; $$kid; $kid = $kid->sibling) { push @shape, '(', shape($kid), ')' }
+        for (my $kid = $op->first; $$kid; $kid = $kid->sibling) {
+            push @shape, '(', shape($kid), ')'
+        }
     }
     return @shape;
 }
@@ -25,7 +27,7 @@ sub shapes ($package) {
 # First without: the hooks stay, asleep, after the first recording
 my $plain = write_module("package Plain;\n$code");
 require $plain;
-my $recorded = write_module("package Recorded;\n$code");
+my $recorded  = write_module("package Recorded;\n$code");
 my $operators = B::SourceMap->record($recorded, sub { require $recorded });
 
 is scalar(keys shapes('Plain')->%*), 5;

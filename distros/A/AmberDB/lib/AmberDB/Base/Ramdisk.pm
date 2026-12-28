@@ -10,7 +10,7 @@ use File::Spec ();
 use Fcntl qw(:flock);
 use AmberDB::Base::OS;
 
-our $VERSION = '5.26.7';
+our $VERSION = '5.26.8';
 my $CREATED  = '2026-08-11';
 
 our %RAMDISK_TIERS = (
@@ -51,9 +51,8 @@ our %RAMDISK_TIERS = (
 );
 
 our %RM_DIR = (
-	windows => "R:",
-	linux   => "/dev/shm",
-	macos   => "/Volumes",
+	linux => "/dev/shm",
+	macos => "/Volumes",
 );
 
 sub normalize_ramdisk_tier {
@@ -65,11 +64,11 @@ sub normalize_ramdisk_tier {
 }
 
 # ============================================================================
-# AmberDB Native .db and .inx RAM-Disk (Linux tmpfs / macOS APFS / Windows ImDisk) Engine
+# AmberDB Native .db and .inx RAM-Disk (Linux tmpfs / macOS APFS) Engine
 # Purely dedicated to physical RAM-Disk file-based acceleration
 # ============================================================================
 
-# Resolves root directory for ramdisk storage (typically mounted as tmpfs / APFS / ImDisk)
+# Resolves root directory for ramdisk storage (typically mounted as tmpfs / APFS)
 sub ramdisk_dir {
     my ($self) = @_;
     return "" unless $self->ramdisk_is_mounted();
@@ -87,12 +86,6 @@ sub ramdisk_lock_dir {
     my ($self) = @_;
     return "" unless $self->ramdisk_is_mounted();
     return $self->{_path}->{lock_dir} || $self->path('lock_dir') || "";
-}
-
-sub ramdisk_schema_dir {
-    my ($self) = @_;
-    return "" unless $self->ramdisk_is_mounted();
-    return $self->{_path}->{schema_rdir} // $self->path('schema_rdir') // "";
 }
 
 sub ramdisk_session_dir {
@@ -341,14 +334,14 @@ sub ramdisk_setup {
     my $dbase_dir = $self->path('dbase_dir') || ".";
     my $os        = AmberDB::Base::OS::os_platform();
     my $bin_dir   = "$dbase_dir/../bin";
-    my $helper_pl = "$bin_dir/amberdb_cli.pl";
+    my $helper_pl = "$bin_dir/amberdb.pl";
     my $disk_size = $self->config('ramdisk_size') // '512M';
     my $sys       = {
         os           => $os,
         script_pl    => $helper_pl,
-        script_bat   => "$bin_dir/setup_windows.bat",
+        script_bat   => undef,
         instructions => $os eq 'windows'
-          ? "Run as Administrator: bin\\setup_windows.bat start $disk_size"
+          ? "RAM-disk acceleration is supported on Linux (/dev/shm) and macOS (/Volumes); Windows falls back to local disk"
           : "Linux (/dev/shm) and macOS (/Volumes) use in-memory RAM storage automatically",
     };
 
@@ -395,12 +388,7 @@ sub ramdisk_setup {
         my $_path_is_ram = sub {
             my ($p) = @_;
             return 0 unless defined $p && length $p;
-            if ( $os eq 'windows' ) {
-                my $chk = $p;
-                $chk .= '/' if $chk =~ /^[a-zA-Z]:$/;
-                return ( $p =~ /^[rR]:/i || $p =~ m{^/[rR]/}i ) && -d $chk;
-            }
-            elsif ( $os eq 'linux' ) {
+            if ( $os eq 'linux' ) {
                 return ( $p =~ m{^/dev/shm(?:/|$)} ) && -d $p;
             }
             elsif ( $os eq 'macos' ) {
@@ -436,8 +424,7 @@ sub ramdisk_setup {
 
         if ($is_mounted) {
             $ramdisk_dir =~ s{[\\/]+$}{};
-            $mount_desc  = ( $os eq 'windows' ) ? "ImDisk RAM-Disk on R: (Windows)"
-                         : ( $os eq 'macos' )   ? "APFS RAM-Disk on $rm_base (macOS)"
+            $mount_desc  = ( $os eq 'macos' ) ? "APFS RAM-Disk on $rm_base (macOS)"
                          : "tmpfs mountpoint on $rm_base (Linux)";
         }
         else {
@@ -448,33 +435,29 @@ sub ramdisk_setup {
     }
 
     # Populate paths and subdirectories
-    my ( $tbl_dir, $schema_dir, $config_dir, $lock_dir, $session_dir, $tbl_rdir, $schema_rdir, $config_rdir, $shmem_dir );
+    my ( $tbl_dir, $schema_dir, $config_dir, $lock_dir, $session_dir, $tbl_rdir, $shared_dir );
 
     if ($is_mounted) {
         $tbl_dir    = $self->path('table_dir')  || "$dbase_dir/table";
         $schema_dir = $self->path('schema_dir') || "$dbase_dir/schema";
         $config_dir = $self->path('config_dir') || "$dbase_dir/config";
 
-        $tbl_rdir    = $opts{table_rdir}  || "$ramdisk_dir/table";
-        $schema_rdir = $opts{schema_rdir} || "$ramdisk_dir/schema";
-        $config_rdir = $opts{config_rdir} || "$ramdisk_dir/config";
+        $tbl_rdir    = $opts{table_rdir} || "$ramdisk_dir/table";
         $lock_dir    = "$ramdisk_dir/lock";
         $session_dir = "$ramdisk_dir/session";
-        $shmem_dir   = "$ramdisk_dir/shmem";
+        $shared_dir  = "$ramdisk_dir/shared";
 
         $self->path(
             ramdisk_dir => $ramdisk_dir,
             table_rdir  => $tbl_rdir,
-            schema_rdir => $schema_rdir,
-            config_rdir => $config_rdir,
             lock_dir    => $lock_dir,
             session_dir => $session_dir,
-            shmem_dir   => $shmem_dir,
+            shared_dir  => $shared_dir,
         );
 
         my $old_umask = umask(0000);
         my $make_ok = eval {
-            for my $dir ( $ramdisk_dir, $tbl_rdir, $schema_rdir, $config_rdir, $lock_dir, $session_dir, $shmem_dir, "$ramdisk_dir/journal" ) {
+            for my $dir ( $ramdisk_dir, $tbl_rdir, $lock_dir, $session_dir, $shared_dir, "$ramdisk_dir/journal" ) {
                 $self->make_path($dir);
                 chmod 0777, $dir if -d $dir;
             }
@@ -496,24 +479,18 @@ sub ramdisk_setup {
         $lock_dir    = $self->path('lock_dir')    || "$dbase_dir/lock";
         $session_dir = $self->path('session_dir') || "$dbase_dir/session";
 
-        $tbl_rdir    = '';
-        $schema_rdir = '';
-        $config_rdir = '';
-        $shmem_dir   = '';
+        $tbl_rdir   = '';
+        $shared_dir = '';
 
         $self->path(
             ramdisk_dir => '',
             table_rdir  => '',
-            schema_rdir => '',
-            config_rdir => '',
             lock_dir    => $lock_dir,
             session_dir => $session_dir,
         );
-        delete $self->{_path}->{shmem_dir};
+        delete $self->{_path}->{shared_dir};
         delete $self->{_path}->{ramdisk_dir};
         delete $self->{_path}->{table_rdir};
-        delete $self->{_path}->{schema_rdir};
-        delete $self->{_path}->{config_rdir};
     }
 
     # Record mount status in cache and config
@@ -530,8 +507,6 @@ sub ramdisk_setup {
         $self->config(
             ramdisk_dir     => $ramdisk_dir,
             table_rdir      => $tbl_rdir,
-            schema_rdir     => $schema_rdir,
-            config_rdir     => $config_rdir,
             ramdisk_mounted => 1,
         );
     }
@@ -539,8 +514,6 @@ sub ramdisk_setup {
         $self->config(
             ramdisk_dir     => '',
             table_rdir      => '',
-            schema_rdir     => '',
-            config_rdir     => '',
             ramdisk_mounted => 0,
         );
     }
@@ -564,9 +537,7 @@ sub ramdisk_setup {
         schema_dir   => $schema_dir,
         config_dir   => $config_dir,
         table_rdir   => $tbl_rdir,
-        schema_rdir  => $schema_rdir,
-        config_rdir  => $config_rdir,
-        shmem_dir    => $is_mounted ? ( $self->path('shmem_dir') // '' ) : '',
+        shared_dir   => $is_mounted ? ( $self->path('shared_dir') // '' ) : '',
         ramdisk_size => $disk_size,
         is_mounted   => $is_mounted,
         mount_desc   => $mount_desc,
@@ -743,7 +714,7 @@ sub ramdisk_read {
     defined $key && $key ne '' or return;
 
     my $table_info = $self->table_info($tableid);
-    my $use_ramdisk = $table_info ? ( $table_info->{use_ramdisk} // $table_info->{use_cache} // 0 ) : 0;
+    my $use_ramdisk = $table_info ? ( $table_info->{use_ramdisk} // 0 ) : 0;
     return unless $use_ramdisk;
 
     $self->ramdisk_ensure($tableid);
@@ -776,7 +747,7 @@ sub ramdisk_write {
     return unless @records;
 
     my $table_info = $self->table_info($tableid);
-    my $use_ramdisk = $table_info ? ( $table_info->{use_ramdisk} // $table_info->{use_cache} // 0 ) : 0;
+    my $use_ramdisk = $table_info ? ( $table_info->{use_ramdisk} // 0 ) : 0;
     return unless $use_ramdisk;
 
     my $ramdisk_file = $self->ramdisk_file_for( $tableid, $key ) or return;
@@ -796,7 +767,7 @@ sub ramdisk_delete {
     return unless $self->ramdisk_is_mounted();
 
     my $table_info = $self->table_info($tableid);
-    my $use_ramdisk = $table_info ? ( $table_info->{use_ramdisk} // $table_info->{use_cache} // 0 ) : 0;
+    my $use_ramdisk = $table_info ? ( $table_info->{use_ramdisk} // 0 ) : 0;
     return unless $use_ramdisk;
 
     if ( defined $key && $key ne '' ) {
@@ -834,7 +805,7 @@ sub ramdisk_preload {
     return unless $self->ramdisk_is_mounted();
 
     my $table_info  = $self->table_info($tableid);
-    my $use_ramdisk = $table_info ? ( $table_info->{use_ramdisk} // $table_info->{use_cache} // 0 ) : 0;
+    my $use_ramdisk = $table_info ? ( $table_info->{use_ramdisk} // 0 ) : 0;
     return unless $use_ramdisk;
     return if $use_ramdisk == 3;
 
@@ -1231,87 +1202,6 @@ sub ramdisk_sync_all {
     return $self->ramdisk_sync();
 }
 
-# ============================================================================
-# Shared Memory (shmem) Operations - Pure RAM-Disk Key-Value Store
-# Strictly active only when RAM-disk is mounted (zero fallback to disk)
-# ============================================================================
-
-sub set_shmem {
-    my ( $self, $key, $val, $ttl ) = @_;
-    return unless defined $key && length $key;
-    return unless $self->ramdisk_is_mounted();
-
-    my $shm_dir = $self->path('shmem_dir');
-    return unless defined $shm_dir && -d $shm_dir;
-
-    $key =~ s{[^a-zA-Z0-9_.-]}{_}g;
-    my $file = "$shm_dir/$key.shm";
-
-    my $payload = {
-        expire => ( defined $ttl && $ttl > 0 ) ? ( time + $ttl ) : 0,
-        data   => $val,
-    };
-
-    my $raw = $self->db_encode($payload);
-    return unless defined $raw;
-
-    my $old_umask = umask(0000);
-    if ( open my $fh, '>:raw', $file ) {
-        flock( $fh, 2 );    # LOCK_EX
-        print $fh $raw;
-        close $fh;
-        chmod 0666, $file;
-    }
-    umask($old_umask);
-    return 1;
-}
-
-sub get_shmem {
-    my ( $self, $key ) = @_;
-    return unless defined $key && length $key;
-    return unless $self->ramdisk_is_mounted();
-
-    my $shm_dir = $self->path('shmem_dir');
-    return unless defined $shm_dir && -d $shm_dir;
-
-    $key =~ s{[^a-zA-Z0-9_.-]}{_}g;
-    my $file = "$shm_dir/$key.shm";
-    return unless -e $file;
-
-    my $raw;
-    if ( open my $fh, '<:raw', $file ) {
-        flock( $fh, 1 );    # LOCK_SH
-        local $/;
-        $raw = <$fh>;
-        close $fh;
-    }
-    return unless defined $raw && length $raw;
-
-    my $payload = $self->db_decode($raw);
-    return unless ref($payload) eq 'HASH';
-
-    if ( $payload->{expire} && $payload->{expire} < time ) {
-        unlink $file;
-        return;
-    }
-
-    return $payload->{data};
-}
-
-sub del_shmem {
-    my ( $self, $key ) = @_;
-    return 0 unless defined $key && length $key;
-    return 0 unless $self->ramdisk_is_mounted();
-
-    my $shm_dir = $self->path('shmem_dir');
-    return 0 unless defined $shm_dir && -d $shm_dir;
-
-    $key =~ s{[^a-zA-Z0-9_.-]}{_}g;
-    my $file = "$shm_dir/$key.shm";
-    return unlink $file if -e $file;
-    return 0;
-}
-
 # Automatically invalidates/truncates child volatile RAM-disk tables
 # when their parent_table receives writes or deletes.
 # ------------------------------------------------
@@ -1359,6 +1249,8 @@ sub invalidate_child_ramdisk_tables {
 
 __END__
 
+=encoding utf-8
+
 =head1 NAME
 
 AmberDB::Base::Ramdisk - Transparent Physical RAM-Disk Acceleration Engine for AmberDB
@@ -1391,7 +1283,7 @@ AmberDB::Base::Ramdisk - Transparent Physical RAM-Disk Acceleration Engine for A
 
 =head1 DESCRIPTION
 
-C<AmberDB::Base::Ramdisk> provides transparent physical RAM-disk acceleration for AmberDB tables and indexes. It orchestrates filesystem-level memory mirroring (Linux C<tmpfs>, macOS C<APFS RAM-Disk> via C<hdiutil>, or Windows C<ImDisk>) without requiring manual cache management.
+C<AmberDB::Base::Ramdisk> provides transparent physical RAM-disk acceleration for AmberDB tables and indexes. It orchestrates filesystem-level memory mirroring (Linux C<tmpfs>, macOS C<APFS RAM-Disk> via C<hdiutil>) without requiring manual cache management.
 
 All RAM-disk operations run automatically in the background and are controlled via the C<use_ramdisk> option using integer levels or canonical names:
 

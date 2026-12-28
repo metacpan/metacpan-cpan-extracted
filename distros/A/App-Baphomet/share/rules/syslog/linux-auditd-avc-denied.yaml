@@ -1,0 +1,48 @@
+---
+# A detection-only rule... auditd SELinux AVC "denied" records forwarded to
+# syslog. A denial is the policy stopping a process from doing something it
+# was not allowed to, which is either an attack caught or a policy to fix,
+# never a network offender to firewall. It counts by the denied process
+# (comm) via detection_var and banishes nobody... each denial a sighting, a
+# process denied repeatedly a sighted. A USER_AVC is the same from a program that
+# asks SELinux on its own, such as systemd or dbus, and names no comm, its exe= being
+# that program and not the one denied, so it counts by the context denied. Only "denied" is matched, not
+# "granted". The auditd munger decodes the action, the perms, and the
+# source/target SELinux contexts. See docs/rules and docs/eve.
+rev: 2
+msg: "[AUDITD] SELinux AVC denial"
+severity: medium
+classtype: policy-violation
+rule_gates:
+  - daemons:
+      - //^audisp(?:-syslog|d)?$//
+      - audit
+  - mungers:
+      - auditd
+  - message_regexp:
+      - '^type=AVC msg=audit\([\d.]+:\d+\): avc: +denied +\{[^}]*\} +for +.*\bcomm="(?<COMM>[^"]+)"'
+      - '^type=USER_AVC msg=audit\([\d.]+:\d+\): .*\bmsg=''avc: +denied +\{[^}]*\} +for +[^'']*\bscontext=(?<SCONTEXT>[^\s'']+)'
+  - detection_var:
+      - COMM
+      - SCONTEXT
+tests:
+  positive:
+    - message: "Nov 14 12:00:00 mail01 audisp-syslog[3000]: type=AVC msg=audit(1700000300.1:700): avc:  denied  { read write } for  pid=3000 comm=\"nginx\" name=\"shadow\" scontext=system_u:system_r:httpd_t:s0 tcontext=system_u:object_r:shadow_t:s0 tclass=file"
+      found: 1
+      data:
+        COMM: "nginx"
+        audit_avc_action: "denied"
+        audit_avc_perms: "read write"
+    # systemd refusing somebody a service
+    - message: 'Nov 14 12:00:02 mail01 audisp-syslog[3002]: type=USER_AVC msg=audit(1700000302.1:702): pid=1 uid=0 auid=4294967295 ses=4294967295 subj=system_u:system_r:init_t:s0 msg=''avc:  denied  { start } for auid=1000 uid=0 gid=0 path="/usr/lib/systemd/system/sshd.service" cmdline="systemctl start sshd" scontext=staff_u:staff_r:staff_t:s0 tcontext=system_u:object_r:sshd_unit_file_t:s0 tclass=service permissive=0  exe="/usr/lib/systemd/systemd" sauid=0 hostname=? addr=? terminal=?'''
+      found: 1
+      data:
+        SCONTEXT: 'staff_u:staff_r:staff_t:s0'
+  negative:
+    - message: 'Nov 14 12:00:02 mail01 audisp-syslog[3002]: type=USER_AVC msg=audit(1700000302.1:702): pid=1 uid=0 auid=4294967295 ses=4294967295 subj=system_u:system_r:init_t:s0 msg=''avc:  granted  { start } for auid=1000 uid=0 gid=0 path="/usr/lib/systemd/system/sshd.service" cmdline="systemctl start sshd" scontext=staff_u:staff_r:staff_t:s0 tcontext=system_u:object_r:sshd_unit_file_t:s0 tclass=service permissive=0  exe="/usr/lib/systemd/systemd" sauid=0 hostname=? addr=? terminal=?'''
+      found: 0
+      undefed: ["SCONTEXT"]
+    # a granted decision is not a denial
+    - message: "Nov 14 12:00:01 mail01 audisp-syslog[3001]: type=AVC msg=audit(1700000301.1:701): avc:  granted  { read } for  pid=3001 comm=\"httpd\" name=\"index.html\" scontext=system_u:system_r:httpd_t:s0 tcontext=system_u:object_r:httpd_sys_content_t:s0 tclass=file"
+      found: 0
+      undefed: ["COMM"]

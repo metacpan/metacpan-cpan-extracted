@@ -1,4 +1,4 @@
-package Email::Sender::Simple 2.603;
+package Email::Sender::Simple 2.604;
 # ABSTRACT: the simple interface for sending mail with Sender
 
 use Moo;
@@ -177,7 +177,7 @@ Email::Sender::Simple - the simple interface for sending mail with Sender
 
 =head1 VERSION
 
-version 2.603
+version 2.604
 
 =head1 PERL VERSION
 

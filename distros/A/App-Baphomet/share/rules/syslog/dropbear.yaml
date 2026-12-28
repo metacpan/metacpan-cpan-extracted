@@ -1,0 +1,90 @@
+---
+# Matches dropbear auth failures. Based on the fail2ban dropbear filter,
+# translated to Baphomet.
+#
+# The dropbear munger names the account and the source port for the two
+# canonical shapes... "Bad password attempt for 'x' from ip:port" and the
+# nonexistent-user line. It does not read the lowercased older phrasing, a
+# ::ffff: mapped peer, or the "Exit before auth (user 'x', N fails)" wording,
+# so those arrive with the address alone, which is what the regexps take
+# anyway... the promotion is a bonus where it lands, never the matcher.
+rev: 5
+msg: "[DROPBEAR] authentication failure"
+severity: high
+classtype: brute-force
+src_ip_var: SRC
+src_port_var: dropbear_src_port
+user_var: dropbear_user
+rule_gates:
+  - daemons:
+      - dropbear
+  - mungers:
+      - dropbear
+  - message_regexp:
+      - '^(?:\[\d+\] \w{3} +\d+ [\d:]+ )?[Ll]ogin attempt for nonexistent user (?:''.*'' )?from (?:::ffff:)?%%%%SRC%%%%:\d+$'
+      # a port may be left off, and is tried for first as 2001:db8::1:5543 reads as one
+      # whole address too
+      - '^(?:\[\d+\] \w{3} +\d+ [\d:]+ )?[Bb]ad (?:PAM )?password attempt for .+ from (?:::ffff:)?(?:%%%%SRC%%%%:\d+|%%%%SRC%%%%)$'
+      - '^(?:\[\d+\] \w{3} +\d+ [\d:]+ )?[Ee]xit before auth \(user ''.+'', \d+ fails\): Max auth tries reached - user ''.+'' from (?:::ffff:)?%%%%SRC%%%%:\d+\s*$'
+      # newer releases have the address ahead of what the client had a say in
+      - '^(?:\[\d+\] \w{3} +\d+ [\d:]+ )?[Ee]xit before auth from <?(?:::ffff:)?%%%%SRC%%%%:\d+>?: (?:\(user ''.*'', \d+ fails\): )?Max auth tries reached - user ''.*''\s*$'
+  - ban_var:
+      - SRC
+  - mark:
+      name: brute_force
+      ttl: 21600
+tests:
+  positive:
+    # the port is no part of a IPv6 address, short as that is, and may be missing
+    - message: 'Jul 27 01:04:12 mail01 dropbear[1335]: Bad password attempt for ''root'' from 2001:db8::1:5543'
+      found: 1
+      data:
+        SRC: "2001:db8::1"
+    - message: 'Jul 27 01:04:12 mail01 dropbear[1335]: Bad password attempt for ''root'' from 2001:db8::1'
+      found: 1
+      data:
+        SRC: "2001:db8::1"
+    - message: "Mar 24 15:25:51 buffalo1 dropbear[4092]: bad password attempt for 'root' from 198.51.100.87:5543"
+      found: 1
+      data:
+        SRC: "198.51.100.87"
+    - message: "Feb 11 15:23:17 dropbear[1252]: login attempt for nonexistent user from ::ffff:198.51.100.215:60495"
+      found: 1
+      data:
+        SRC: "198.51.100.215"
+    - message: "Jul 27 01:04:12 fail2ban-test dropbear[1335]: Bad password attempt for 'root' from 1.2.3.4:60588"
+      found: 1
+      data:
+        SRC: "1.2.3.4"
+    - message: "Jul 27 01:04:22 fail2ban-test dropbear[1335]: Exit before auth (user 'root', 10 fails): Max auth tries reached - user 'root' from 1.2.3.4:60588"
+      found: 1
+      data:
+        SRC: "1.2.3.4"
+    - message: "Jul 27 01:18:59 fail2ban-test dropbear[1477]: Login attempt for nonexistent user from 1.2.3.4:60794"
+      found: 1
+      data:
+        SRC: "1.2.3.4"
+    # the newer shape, and dropbear's own pid and time left on by some journals
+    - message: 'Jul 10 23:57:29 mail01 dropbear[825]: [825] Jul 10 23:57:29 Exit before auth from <203.0.113.3:52289>: (user ''root'', 10 fails): Max auth tries reached - user ''root'''
+      found: 1
+      data:
+        SRC: '203.0.113.3'
+    - message: 'Jul 10 23:57:29 mail01 dropbear[825]: Exit before auth from <2001:db8::3:5228>: Max auth tries reached - user ''is invalid'''
+      found: 1
+      data:
+        SRC: '2001:db8::3'
+    - message: 'Jul 10 23:57:29 mail01 dropbear[825]: [825] Jul 10 23:53:52 Bad password attempt for ''root'' from 203.0.113.3:52289'
+      found: 1
+      data:
+        SRC: '203.0.113.3'
+  negative:
+    # a session that ended with no try at all, or not too many
+    - message: 'Jul 10 23:57:29 mail01 dropbear[825]: Exit before auth from <203.0.113.3:52289>: Exited normally'
+      found: 0
+      undefed: ["SRC"]
+    - message: "Jul 27 01:20:00 fail2ban-test dropbear[1477]: Password auth succeeded for 'neti' from 192.0.2.9:60794"
+      found: 0
+      undefed: ["SRC"]
+    - message: "Jul 27 01:20:01 fail2ban-test sshd[1477]: Bad password attempt for 'root' from 1.2.3.4:60588"
+      found: 0
+      undefed: ["SRC"]

@@ -1,5 +1,5 @@
 package Mail::DMARC::PurePerl;
-our $VERSION = '2.20261225';
+our $VERSION = '2.20261227';
 use strict;
 use warnings;
 use feature 'signatures';
@@ -68,7 +68,8 @@ sub validate( $self, $policy = undef ) {
     my $aligned = $self->is_aligned();    # 11.2.5. identifier alignment checks
 
     if ( $self->config->{report_store}{auto_save} ) {
-        try { $self->save_aggregate(); } catch ($e) { };
+        try { $self->save_aggregate(); }
+        catch ($e) { carp "auto_save failed: $e" };
     }
 
     return $self->result if $aligned;
@@ -827,7 +828,7 @@ Mail::DMARC::PurePerl - Pure Perl implementation of DMARC
 
 =head1 VERSION
 
-version 2.20261225
+version 2.20261227
 
 =head1 METHODS
 

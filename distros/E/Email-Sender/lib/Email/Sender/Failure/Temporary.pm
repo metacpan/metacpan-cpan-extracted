@@ -1,4 +1,4 @@
-package Email::Sender::Failure::Temporary 2.603;
+package Email::Sender::Failure::Temporary 2.604;
 # ABSTRACT: a temporary delivery failure
 
 use Moo;
@@ -19,7 +19,7 @@ Email::Sender::Failure::Temporary - a temporary delivery failure
 
 =head1 VERSION
 
-version 2.603
+version 2.604
 
 =head1 PERL VERSION
 

@@ -1,0 +1,126 @@
+---
+# Matches Apache auth failures in the error log, both the 2.2 and 2.4
+# shapes. Based on the fail2ban apache-auth filter in its normal mode,
+# translated to Baphomet.
+#
+# That mode leaves out mod_evasive, which words a client over its request
+# rate as one denied by the configuration. 2.2 does not log the module, so
+# there the two can not be told apart, and both count.
+rev: 4
+msg: "[APACHE] web auth failure"
+severity: high
+classtype: brute-force
+rule_gates:
+  - level:
+      - error
+  # a line with no module gets by a negated entry
+  - gate:
+      - field: module
+        op: startswith
+        value: evasive
+        negate: true
+  - message_regexp:
+      - '^client (?:denied by server configuration|used wrong authentication scheme)\b'
+      - '^user (?!`)(?:\S*|.*?) (?:auth(?:oriz|entic)ation failure|not found|denied by provider)\b'
+      - '^Authorization of user (?:\S*|.*?) to access .*? failed\b'
+      - '^(?:[A-Z]\w+: )?user (?:\S*|.*?): password mismatch\b'
+      - '^(?:[A-Z]\w+: )?user `(?:[^'']*|.*?)'' in realm `.+'' (?:auth(?:oriz|entic)ation failure|not found|denied by provider)\b'
+      - '^(?:[A-Z]\w+: )?invalid nonce .* received - length is not\b'
+      - '^(?:[A-Z]\w+: )?realm mismatch - got `(?:[^'']*|.*?)'' but expected\b'
+      - '^(?:[A-Z]\w+: )?unknown algorithm `(?:[^'']*|.*?)'' received\b'
+      - '^invalid qop `(?:[^'']*|.*?)'' received\b'
+      - '^(?:[A-Z]\w+: )?invalid nonce .*? received - user attempted time travel\b'
+      - '^(?:No h|H)ostname \S+ provided via SNI(?:, but no hostname provided| and hostname \S+ provided| for a name based virtual host)\b'
+  - ban_var: [ client ]
+  - mark:
+      name: brute_force
+      ttl: 21600
+tests:
+  positive:
+    - message: "[Thu Jul 11 01:21:43 2013] [error] [client 194.228.20.113] user dsfasdf not found: /"
+      found: 1
+      marks_expected:
+        - { name: brute_force, key: "194.228.20.113" }
+      data:
+        client: "194.228.20.113"
+    - message: "[Thu Jul 11 01:21:41 2013] [error] [client 194.228.20.113] user  not found: /"
+      found: 1
+      data:
+        client: "194.228.20.113"
+    - message: "[Thu Jul 11 01:21:44 2013] [error] [client 2606:2800:220:1:248:1893:25c8:1946] user test-ipv6 not found: /"
+      found: 1
+      data:
+        client: "2606:2800:220:1:248:1893:25c8:1946"
+    - message: "[Wed Jul 17 23:20:45 2013] [error] [client 127.0.0.1] client denied by server configuration: /var/www/html/noentry/cant_get_me.html"
+      found: 1
+      data:
+        client: "127.0.0.1"
+    - message: "[Sat Jul 20 21:34:49.453232 2013] [access_compat:error] [pid 17512:tid 140123104306944] [client 127.0.0.1:51380] AH01797: client denied by server configuration: /var/www/html/noentry/cant_get_me.html"
+      found: 1
+      data:
+        client: "127.0.0.1"
+        client_port: "51380"
+        module: "access_compat"
+        code: "AH01797"
+    - message: "[Sun Sep 14 21:44:43.008606 2014] [authz_core:error] [pid 10691] [client 192.3.9.178:44271] AH01630: client denied by server configuration: /var/www/html/noentry/cant_get_me.html"
+      found: 1
+      data:
+        client: "192.3.9.178"
+    - message: "[Sat Jul 20 21:37:32.266605 2013] [auth_basic:error] [pid 17512:tid 140123079128832] [client 127.0.0.1:51386] AH01618: user  not found: /basic/file/cant_get_me.html"
+      found: 1
+      data:
+        client: "127.0.0.1"
+    - message: "[Wed Jul 17 22:18:52 2013] [error] [client 127.0.0.1] user username: authentication failure for \"/basic/file\": Password Mismatch"
+      found: 1
+      data:
+        client: "127.0.0.1"
+    - message: "[Sat Jul 20 21:39:11.978080 2013] [auth_basic:error] [pid 17512:tid 140123053950720] [client 127.0.0.1:51390] AH01617: user username: authentication failure for \"/basic/file\": Password Mismatch"
+      found: 1
+      data:
+        client: "127.0.0.1"
+    # One per pattern the tests did not reach, all mined from fail2ban's own
+    # apache-auth corpus... the authz_owner refusal, the digest mismatches and
+    # malformed-nonce cases, and the SNI complaint.
+    - message: "[Wed Jul 17 22:54:32 2013] [error] [client 127.0.0.1] Authorization of user username to access /basic/authz_owner/cant_get_me.html failed, reason: file owner dan does not match."
+      data:
+        client: "127.0.0.1"
+    - message: "[Wed Jul 17 23:50:37 2013] [error] [client 127.0.0.1] Digest: user username: password mismatch: /digest/cant_get_me.html"
+      data:
+        client: "127.0.0.1"
+    - message: "[Thu Jul 18 00:08:39 2013] [error] [client 127.0.0.1] Digest: user `username' in realm `digest private area' not found: /digest_wrongrelm/cant_get_me.html"
+      data:
+        client: "127.0.0.1"
+    - message: "[Sun Jul 28 21:12:44 2013] [error] [client 127.0.0.1] Digest: invalid nonce JDiBAA=db9372522295196b7ac31db99e10cd1106c received - length is not 52"
+      data:
+        client: "127.0.0.1"
+    - message: "[Sun Jul 28 21:30:02 2013] [error] [client 127.0.0.1] Digest: realm mismatch - got `so far away' but expected `digest private area'"
+      data:
+        client: "127.0.0.1"
+    - message: "[Sun Jul 28 21:41:20 2013] [error] [client 127.0.0.1] Digest: unknown algorithm `super funky chicken' received: /digest/"
+      data:
+        client: "127.0.0.1"
+    # the 2.4 shape, module and pid and a client port along with it
+    - message: "[Sun Jul 28 21:05:31.178340 2013] [auth_digest:error] [pid 24224:tid 139895539455744] [client 127.0.0.1:56906] AH01793: invalid qop `auth' received: /digest/qop_none/"
+      data:
+        client: "127.0.0.1"
+        client_port: "56906"
+        module: "auth_digest"
+    - message: "[Mon Jul 29 02:15:26 2013] [error] [client 127.0.0.1] Digest: invalid nonce LWEDr5TiBAA=ceddd011628c30e3646f7acda4f1a0ab6b7c5ae6 received - user attempted time travel"
+      data:
+        client: "127.0.0.1"
+    - message: "[Wed Mar 28 01:31:42.355210 2018] [ssl:error] [pid 6586] [client 91.49.82.139:58028] AH02031: Hostname www.testdom.com provided via SNI, but no hostname provided in HTTP request"
+      data:
+        client: "91.49.82.139"
+  negative:
+    # mod_evasive over a request rate, no matter of auth
+    - message: '[Thu Oct 17 18:43:40.160521 2019] [evasive20:error] [pid 22589] [client 192.0.2.1:56175] client denied by server configuration: /path/index.php, referer: https://hostname/path/'
+      found: 0
+      undefed: ["client"]
+    # a client bracket injected into a file path must not trick the matching
+    - message: "[Sat Jun 01 02:17:42 2013] [error] [client 192.168.33.1] File does not exist: /srv/http/site/[client 192.168.0.1] user root not found"
+      found: 0
+      undefed: ["client"]
+    # no client at all
+    - message: "[Sat Jun 01 02:17:43 2013] [notice] Apache/2.4.57 (FreeBSD) configured -- resuming normal operations"
+      found: 0
+      undefed: ["client"]
