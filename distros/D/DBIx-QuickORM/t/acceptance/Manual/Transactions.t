@@ -125,7 +125,7 @@ do_for_pg {
         );
 
         $orm->txn(
-            isolation => 'server',    # a plain BEGIN
+            isolation => 'server',                                                      # a plain BEGIN
             sub { $orm->handle('users')->count },
         );
 
@@ -134,6 +134,15 @@ do_for_pg {
         is($total,   1,                                                                                          "the block's value comes back");
         my $level = sub { scalar $_[0]->connection->dbh->selectrow_array('SHOW transaction_isolation') };
         is($strict->txn(sub { $level->($strict) }), 'serializable', "the ORM's default level applies");
+
+        # The session's level
+        my $plain = DBIx::QuickORM->new(
+            connect   => sub { DBI->connect($dsn, $user, $pass, {RaiseError => 1}) },
+            isolation => 'server',                                                      # the ORM leaves the session's level alone
+        );
+
+        is($level->($strict), 'serializable',   "outside a transaction the session is at the ORM's level");
+        is($level->($plain),  'read committed', "'server' leaves the level the session started at");
     }
 
     # RETRY

@@ -7,7 +7,7 @@
 #
 #   The GNU Lesser General Public License, Version 2.1, February 1999
 #
-package Config::Model::Node 2.170;
+package Config::Model::Node 2.171;
 
 use Mouse;
 with "Config::Model::Role::NodeLoader";
@@ -1085,8 +1085,6 @@ sub apply_fixes ($self, $filter='' ) {
     my $fix_hash = sub {
         my ( $scanner, $data_r, $node, $element, @keys ) = @_;
 
-        return unless @keys;
-
         # leaves must be fixed before the hash, hence the
         # calls to scan_hash before apply_fixes
         map { $scanner->scan_hash( $data_r, $node, $element, $_ ) } @keys;
@@ -1097,9 +1095,9 @@ sub apply_fixes ($self, $filter='' ) {
     my $fix_list = sub {
         my ( $scanner, $data_r, $node, $element, @keys ) = @_;
 
-        return unless @keys;
-
-        map { $scanner->scan_list( $data_r, $node, $element, $_ ) } @keys;
+        # must apply fix in reverse to avoid issues when an item is
+        # removed (with splice) from the list
+        map { $scanner->scan_list( $data_r, $node, $element, $_ ) } reverse @keys;
         $node->fetch_element($element)->apply_fixes if $do_apply->($element);
     };
 
@@ -1165,7 +1163,7 @@ Config::Model::Node - Class for configuration tree node
 
 =head1 VERSION
 
-version 2.170
+version 2.171
 
 =head1 SYNOPSIS
 

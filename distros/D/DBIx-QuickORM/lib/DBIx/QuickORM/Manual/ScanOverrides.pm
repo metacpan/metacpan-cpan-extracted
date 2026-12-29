@@ -2,7 +2,7 @@ package DBIx::QuickORM::Manual::ScanOverrides;
 use strict;
 use warnings;
 
-our $VERSION = '0.000039';
+our $VERSION = '0.000041';
 
 1;
 
@@ -209,11 +209,11 @@ Array fields (C<integer[]> and the like) are never autotyped. Give them a type w
 
 =item 4.
 
-A type claims fields through C<base_types()> or C<matches()> (L<DBIx::QuickORM::Manual::Types>).
+C<db_type_map()> on a type returns C<claims> and C<patterns>, which decide the fields that the type takes (L<DBIx::QuickORM::Manual::Types>).
 
 =item 5.
 
-C<Boolean> also claims C<tinyint(1)> fields on MySQL and MariaDB. To keep those fields as numbers, list C<Boolean::Strict> in place of C<Boolean> (L<DBIx::QuickORM::Type::Boolean::Strict>).
+C<Boolean> also claims C<tinyint(1)> fields on MySQL and MariaDB, and C<bit> fields on SQL Server. To keep those fields as numbers, list C<Boolean::Strict> in place of C<Boolean> (L<DBIx::QuickORM::Type::Boolean::Strict>).
 
 =back
 

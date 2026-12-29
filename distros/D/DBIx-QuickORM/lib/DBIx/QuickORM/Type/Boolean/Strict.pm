@@ -2,7 +2,7 @@ package DBIx::QuickORM::Type::Boolean::Strict;
 use strict;
 use warnings;
 
-our $VERSION = '0.000039';
+our $VERSION = '0.000041';
 
 use parent 'DBIx::QuickORM::Type::Boolean';
 
@@ -20,7 +20,7 @@ A Boolean type that C<autotype> applies only to fields declared C<boolean> or
 C<bool>. It reads a boolean as C<JSON::PP::true> or C<JSON::PP::false>, and
 writes 1 or 0. It is a subclass of L<DBIx::QuickORM::Type::Boolean>, which
 documents its other methods. MySQL and MariaDB
-C<tinyint(1)> fields are left as plain numbers.
+C<tinyint(1)> fields, and SQL Server C<bit> fields, are left as plain numbers.
 
 =head1 SYNOPSIS
 
@@ -48,29 +48,19 @@ C<autotype> replaces the default list, so name the other types you want too.
 
 =over 4
 
-=item $bool = $type->matches($field_name, \%field, $dialect)
+=item \%map = $type->db_type_map
 
-Returns false, so C<autotype> applies this type only to fields whose database
-type is in C<base_types()> (C<boolean> and C<bool>).
+Returns the map of L<DBIx::QuickORM::Type::Boolean>, with C<claims> for
+C<boolean> and C<bool> only. Under C<autotype>, this type leaves C<tinyint(1)>
+and C<bit> fields alone.
 
-B<Arguments:>
-
-=over 4
-
-=item 1.
-
-$field_name, \%field, $dialect - Optional: Not used.
-
-=back
-
-    my $mysql = DBIx::QuickORM::Dialect->for_name('mysql');
-    my $flag  = DBIx::QuickORM::Type::Boolean::Strict->matches('active', {db_type => 'tinyint(1)'}, $mysql);    # 0
+    my $claims = DBIx::QuickORM::Type::Boolean::Strict->db_type_map->{claims};    # ['boolean', 'bool']
 
 =back
 
 =cut
 
-sub matches { 0 }
+sub db_type_map { return {%{$_[0]->SUPER::db_type_map}, claims => ['boolean', 'bool']} }
 
 1;
 

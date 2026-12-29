@@ -97,7 +97,7 @@ package My::Type::Email {
     use Role::Tiny::With qw/with/;
     with 'DBIx::QuickORM::Role::Type';
 
-    sub matches                         { my ($class, $name) = @_; $name eq 'email' }
+    sub db_type_map                     { {patterns => [qr/^email\z/]} }
     sub inflate                         { $_[1] }
     sub deflate                         { lc $_[1] }
     sub canonical_key_value             { lc $_[1] }
@@ -191,22 +191,25 @@ package My::Role::Audit {
     use DBIx::QuickORM::DSL ':orm';
 
     orm {
-        read_back qw/returning batch load/;    # every table
+        read_back 'full';    # every table
 
-        table posts => sub { read_back 'load' };    # posts only
+        table posts => sub { read_back 'txn' };    # posts only
     };
 
-    # multi_statements
-    package My::Ex::Multi;
+    # column_types
+    package My::Ex::ColumnTypes;
     use DBIx::QuickORM::DSL ':orm';
 
-    orm { multi_statements 'auto' };    # read each written row back in the same request, where the server allows it
+    orm {
+        column_types indexed_text => {any_mysql => 'varchar(191)'},    # MySQL and MariaDB only
+            decimal               => 'numeric(20,6)';                  # every database
+    };
 
     # tables
     package My::Ex::Tables;
     use DBIx::QuickORM::DSL ':orm';
 
-    orm { tables 'My::ORM' };           # the table classes of another ORM class
+    orm { tables 'My::ORM' };    # the table classes of another ORM class
 
     package My::Ex::TableList;
     use DBIx::QuickORM::DSL ':orm';
@@ -315,6 +318,30 @@ package My::Role::Audit {
         with_role;                      # DBIx::QuickORM::Role::Row
         with_role 'My::Role::Audit';    # a Role::Tiny role of your own
     };
+
+    1;
+
+    # accessors
+    package My::Row::Posts;
+    use DBIx::QuickORM::DSL ':row';
+
+    row { parent; accessors };
+
+    sub qorm_single_table { 'posts' }
+
+    1;
+
+    # field_accessors, fk_accessors
+    package My::Row::Post;
+    use DBIx::QuickORM::DSL ':row';
+
+    row {
+        parent;
+        field_accessors 'title', {user_id => 'author_key'};
+        fk_accessors             {user_id => 'author'};
+    };
+
+    sub qorm_single_table { 'posts' }
 
     1;
 
@@ -738,6 +765,26 @@ do_for_pg {
         is(loaded($orm->handle('users')->first), [sort qw/id uuid name email created/], "and the inline table's omit");
     }
 
+    # accessors
+    {
+        my %credentials = (dsn => $dsn, user => $user, pass => $pass);
+        my $setup       = DBIx::QuickORM->new(dbh => $db->connect);
+        $setup->insert(posts => {user_id => $setup->insert(users => {name => 'Al'})->field('id'), title => 'Acc'});
+
+        my $orm = DBIx::QuickORM->new(
+            credentials => \%credentials,
+            row_classes => {posts => 'My::Row::Posts'},
+        );
+
+        my $title = $orm->handle('posts')->one->title;    # field('title')
+
+        ok(defined($title), "accessors gives the row class a method per field");
+
+        my $listed = DBIx::QuickORM->new(dbh => $db->connect, row_classes => {posts => 'My::Row::Post'})->handle('posts')->one;
+        is([map { My::Row::Post->can($_) ? 1 : 0 } qw/title author_key user author user_id/], [1, 1, 0, 1, 0], "field_accessors and fk_accessors");
+        ok(defined($listed->author), "a listed foreign key accessor");
+    }
+
     my $dbh = $db->connect;
 
     my $named = My::Ex::NoKw->new(dbh => $dbh)->insert(users => {name => 'Kim'});
@@ -758,8 +805,8 @@ do_for_pg {
     is(loaded(My::Ex::AutoOmit->new(dbh => $dbh)->handle('users')->first), [sort qw/id uuid name email/],                  "auto_omit leaves out created and prefs");
     ok(My::Ex::Retain->new(dbh => $dbh)->retain_cache, "retain_cache");
     my $writes = My::Ex::Writes->new(dbh => $dbh);
-    is([$writes->read_back, $writes->db_map->table_ref('posts')->{read_back}], [[qw/returning batch load/], ['load']], "read_back");
-    is(My::Ex::Multi->new(dbh => $dbh)->multi_statements,                      'auto',                                 "multi_statements");
+    is([$writes->read_back, $writes->db_map->table_ref('posts')->{read_back}], ['full', 'txn'],                                                             "read_back");
+    is(My::Ex::ColumnTypes->new(dbh => $dbh)->column_types,                    {indexed_text => {any_mysql => 'varchar(191)'}, decimal => 'numeric(20,6)'}, "column_types");
 
     isa_ok(My::Ex::Tables->new(dbh => $dbh)->handle('posts')->first,    ['My::ORM::Posts'], "tables: a namespace");
     isa_ok(My::Ex::TableList->new(dbh => $dbh)->handle('posts')->first, ['My::ORM::Posts'], "tables: a list");

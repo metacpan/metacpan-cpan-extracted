@@ -77,6 +77,9 @@ C<start()> finds a free port, spawns the child, records its PID and
 port, and waits until it takes connections. A proxy that already runs
 returns its port and starts nothing.
 
+A port is free when no program holds it, on the loopback address or on
+the wildcard address.
+
 =head2 stop
 
 C<stop()> stops the child and forgets its port. The stop is a
@@ -101,6 +104,11 @@ default timeout is 30 seconds.
 
 C<serve($port)> runs the server loop. The spawned child calls this,
 and it returns when a C<SIGTERM> arrives.
+
+The listener binds the loopback address only, C<127.0.0.1>. The proxy
+forwards each request to each URL. On a wider address, each host of the
+network can use it, and can reach the loopback services of this host
+through it.
 
 The signal handler writes one byte to a self-pipe that the select loop
 watches. Thus the loop notices the signal between requests and not

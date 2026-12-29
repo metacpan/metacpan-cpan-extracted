@@ -2,7 +2,7 @@ package DBIx::QuickORM::Value;
 use strict;
 use warnings;
 
-our $VERSION = '0.000039';
+our $VERSION = '0.000041';
 
 use Carp qw/croak/;
 
@@ -263,11 +263,11 @@ B<NOTES:>
 
 =item 1.
 
-The ORM quotes nothing in the SQL. Pass values as binds, never interpolated into the text. On MySQL, Percona, MariaDB and PostgreSQL, text interpolated into the SQL can add statements of its own. Bound values cannot. See L<DBIx::QuickORM::Manual::Dialects/SQL WITH SEVERAL STATEMENTS>.
+The ORM quotes nothing in the SQL. Pass values as binds, never interpolated into the text. Text interpolated into the SQL can add more statements on PostgreSQL and SQL Server, and on MySQL, Percona and MariaDB if your connection turns multi-statements on. Bound values cannot. See L<DBIx::QuickORM::Manual::Dialects/SQL WITH SEVERAL STATEMENTS>.
 
 =item 2.
 
-The row object gets the value computed by the database, usually along with the write. When it does not, the ORM sends one more query the first time you read the field. L<DBIx::QuickORM::Manual::ReadBack/ENTRIES> says which C<read_back> entries skip the read-back.
+The row object usually gets the value computed by the database when the row is read back after the write. Under the C<read_back> mode C<'off'> the row is not read back, so the ORM sends one more query the first time you read the field (L<DBIx::QuickORM::Manual::ReadBack>).
 
 =item 3.
 
@@ -275,11 +275,11 @@ Croaks if used in compare-and-swap values or primary key lookups.
 
 =item 4.
 
-If you use C<sql()> to set a primary key in an update, and the database does not support C<UPDATE ... RETURNING>, the row loses its key (see C<update_row()> in L<DBIx::QuickORM::Connection>).
+If you use C<sql()> to set a primary key in an update, and the database does not support C<UPDATE ... RETURNING>, the update croaks before it writes. Under the C<read_back> mode C<'off'> it is written, and the row loses its key.
 
 =item 5.
 
-If you set a single-field key with C<sql()> in an insert, and the database does not support C<RETURNING>, the ORM reads the key from the insert id. Only an C<AUTO_INCREMENT> column sets the insert id. See L<DBIx::QuickORM::Manual::ReadBack/READING THE KEY>.
+If you set a primary key field with C<sql()> in an insert that returns its row, only a database with C<RETURNING> can read the key. See L<DBIx::QuickORM::Manual::ReadBack/WRITES THAT NEED RETURNING>.
 
 =back
 

@@ -2,7 +2,7 @@ package DBIx::QuickORM::Manual::Values;
 use strict;
 use warnings;
 
-our $VERSION = '0.000039';
+our $VERSION = '0.000041';
 
 =pod
 
@@ -123,15 +123,11 @@ The ORM rejects C<sql()> in primary key lookups and compare-and-swap comparisons
 
 =item 4.
 
-Without C<RETURNING> (MySQL, and MariaDB updates), the row is read back after the write by default, so the computed value is already in the row. If the row is not read back, for example with C<< read_back => ['as_given'] >>, the ORM fetches a field set by C<sql()> when you first read it (L<DBIx::QuickORM::Manual::ReadBack>).
+Without C<RETURNING> (MySQL, and MariaDB updates), the row is read back after the write by default, so the computed value is already in the row. If the row is not read back, as with C<< read_back => 'off' >>, the ORM fetches a field set by C<sql()> when you first read it (L<DBIx::QuickORM::Manual::ReadBack>).
 
 =item 5.
 
-If an update sets the primary key with C<sql()> on a database without C<RETURNING>, the new key cannot be read back. The row loses its key. After that, fetch, update, and delete will croak for that row (C<update_row()> in L<DBIx::QuickORM>).
-
-=item 6.
-
-On MySQL, if an insert sets the primary key with C<sql()>, the key is read back only when the column is C<AUTO_INCREMENT>. If the column is not C<AUTO_INCREMENT>, the insert croaks before it writes. L<DBIx::QuickORM::Manual::ReadBack/"READING THE KEY"> lists what happens in each case.
+If an insert or update sets the primary key with C<sql()>, only a database with C<RETURNING> can read the key back. On any other database the ORM croaks before it writes, unless C<read_back> is C<'off'>. For what each mode does, see L<DBIx::QuickORM::Manual::ReadBack/WRITES THAT NEED RETURNING>.
 
 =back
 

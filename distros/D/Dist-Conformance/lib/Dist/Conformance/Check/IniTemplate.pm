@@ -1,4 +1,4 @@
-package Dist::Conformance::Check::IniTemplate 0.011;
+package Dist::Conformance::Check::IniTemplate 0.012;
 
 # ABSTRACT: An INI file is its template, with the overrides of the repository
 
@@ -62,7 +62,7 @@ sub line_header ( $, $line ) {
 # The key and the value that the line C<$line> sets, as the reader of the file
 # reads them.  A subclass for another reader overrides it.
 # @param   line  Str  one line of the file
-# @returns the key and the value, as a list, or an empty list for a line that sets none
+# @returns a list of two strings, the key and the value, or an empty list for a line that sets none
 # @example my ( $key, $value ) = $check->line_parameter("allow_dirty = Changes\n");
 sub line_parameter ( $, $line ) {
     my $text = readable($line) // return;
@@ -99,7 +99,7 @@ sub new_header ( $, $name ) { return "[$name]\n" }
 # out.
 # @param   name  Str  the name of the section
 # @param   body  ArrayRef[Str]  the lines after its header, each with its newline
-# @returns the lines, as a list
+# @returns a list of strings, the lines
 # @example my @lines = $check->off_lines( 'Leftovers', [] );
 sub off_lines ( $, $, $ ) { return }
 
@@ -259,7 +259,7 @@ sub split_tail ( $self, $lines ) {
 # @param   own     HashRef  from the name of each section that only the overrides have to its lines
 # @param   after   HashRef  from the name of a section to the names of those that go after it
 # @param   anchor  Str      the name of the section, or the empty string for the top of the file
-# @returns the lines, as a list
+# @returns a list of strings, the lines
 # @example my @lines = placed_after( \%own, \%after, 'Git::Commit' );
 sub placed_after ( $own, $after, $anchor ) {
     my ( @lines, %seen );
@@ -299,7 +299,7 @@ sub differences ( $, $have, $want ) {
 # be, as phrases for a person.
 # @param   text  Str  the text of the file
 # @param   want  Str  the text that it must be
-# @returns the phrases, as a list
+# @returns a list of strings, the phrases
 # @throws  when either text does not parse, naming the file or the template
 # @example my @differences = $check->compare( $text, $check->expected($snapshot) );
 sub compare ( $self, $text, $want ) {
@@ -368,7 +368,7 @@ Dist::Conformance::Check::IniTemplate - An INI file is its template, with the ov
 
 =head1 VERSION
 
-version 0.011
+version 0.012
 
 =head1 DESCRIPTION
 
@@ -445,7 +445,7 @@ or of the last key before it.  The other lines stay as they were.
 
 =back
 
-Returns the new lines, as a list.
+Returns a list of strings, the new lines.
 
     my @lines = $check->rewrite_lines( [ "; a comment\n", "max = 3\n" ], { max => 5 } );
 
@@ -503,7 +503,7 @@ as phrases for a person.
 
 =back
 
-Returns the phrases, as a list, which is empty when the reader of the file
+Returns a list of strings, the phrases, which is empty when the reader of the file
 reads both the same.
 
     my @differences = $check->differences( $check->parse( $text, $file ), $check->parse( $expected, $template ) );
@@ -544,13 +544,17 @@ How the text C<$text> of the file differs from the text C<$want> that it must be
 
 =over 4
 
-=item text - Str - the text of the file
+=item text
 
-=item want - Str - the text that it must be
+Str - the text of the file
+
+=item want
+
+Str - the text that it must be
 
 =back
 
-Returns the phrases, as a list.
+Returns a list of strings, the phrases.
 
 Dies when either text does not parse, naming the file or the template.
 
@@ -562,7 +566,9 @@ The header of the section that the line C<$line> starts, without its brackets, a
 
 =over 4
 
-=item line - Str - one line of the file
+=item line
+
+Str - one line of the file
 
 =back
 
@@ -576,11 +582,13 @@ The key and the value that the line C<$line> sets, as the reader of the file rea
 
 =over 4
 
-=item line - Str - one line of the file
+=item line
+
+Str - one line of the file
 
 =back
 
-Returns the key and the value, as a list, or an empty list for a line that sets none.
+Returns a list of two strings, the key and the value, or an empty list for a line that sets none.
 
     my ( $key, $value ) = $check->line_parameter("allow_dirty = Changes\n");
 
@@ -590,7 +598,9 @@ The header line of a section that only C<overrides> has.
 
 =over 4
 
-=item name - Str - the name of the section
+=item name
+
+Str - the name of the section
 
 =back
 
@@ -604,13 +614,17 @@ The lines that a section that C<overrides> turns off becomes, given the lines C<
 
 =over 4
 
-=item name - Str - the name of the section
+=item name
 
-=item body - ArrayRef[Str] - the lines after its header, each with its newline
+Str - the name of the section
+
+=item body
+
+ArrayRef[Str] - the lines after its header, each with its newline
 
 =back
 
-Returns the lines, as a list.
+Returns a list of strings, the lines.
 
     my @lines = $check->off_lines( 'Leftovers', [] );
 
@@ -620,7 +634,9 @@ The header line of a section that C<overrides> gives keys, where the template ha
 
 =over 4
 
-=item line - Str - the line of the template
+=item line
+
+Str - the line of the template
 
 =back
 
@@ -634,15 +650,21 @@ The lines of the sections that C<%after> puts after the section C<$anchor>, each
 
 =over 4
 
-=item own - HashRef - from the name of each section that only the overrides have to its lines
+=item own
 
-=item after - HashRef - from the name of a section to the names of those that go after it
+HashRef - from the name of each section that only the overrides have to its lines
 
-=item anchor - Str - the name of the section, or the empty string for the top of the file
+=item after
+
+HashRef - from the name of a section to the names of those that go after it
+
+=item anchor
+
+Str - the name of the section, or the empty string for the top of the file
 
 =back
 
-Returns the lines, as a list.
+Returns a list of strings, the lines.
 
     my @lines = placed_after( \%own, \%after, 'Git::Commit' );
 
@@ -652,7 +674,9 @@ The text of the line C<$line> as Config::INI::Reader reads it: without its newli
 
 =over 4
 
-=item line - Str - one line of the file
+=item line
+
+Str - one line of the file
 
 =back
 
@@ -666,7 +690,9 @@ The entries of C<overrides>, by the name of each section, as L<expected|/"expect
 
 =over 4
 
-=item standard - HashRef - the template, as L<parse|/"parse($text, $where)"> returns it
+=item standard
+
+HashRef - the template, as L<parse|/"parse($text, $where)"> returns it
 
 =back
 
@@ -680,7 +706,9 @@ Whether the header C<$header> turns its section off, and the name by which C<ove
 
 =over 4
 
-=item header - Str - the header, without its brackets
+=item header
+
+Str - the header, without its brackets
 
 =back
 
@@ -694,7 +722,9 @@ The lines of a section's body up to its last key, and the blank lines and commen
 
 =over 4
 
-=item lines - ArrayRef[Str] - the lines of the body
+=item lines
+
+ArrayRef[Str] - the lines of the body
 
 =back
 
@@ -714,7 +744,7 @@ The values that the key of an override gives, one for each line of the file.
 
 =back
 
-Returns the values, as a list, which is empty for C<undef>.
+Returns a list of strings, the values, which is empty for C<undef>.
 
     my @values = values_of( [ 'Changes', 'dist.ini' ] );
 

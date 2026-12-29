@@ -85,7 +85,7 @@
    "provides" : {
       "Perl::Critic::Policy::ProhibitMisplacedMethods" : {
          "file" : "lib/Perl/Critic/Policy/ProhibitMisplacedMethods.pm",
-         "version" : "0.003"
+         "version" : "0.004"
       }
    },
    "release_status" : "stable",
@@ -100,7 +100,7 @@
          "web" : "https://github.com/Troglodyne-Internet-Widgets/perl-critic-policy-prohibitmisplacedmethods"
       }
    },
-   "version" : "0.003",
+   "version" : "0.004",
    "x_contributors" : [
       "troglodyne-bot <troglodyne-bot@users.noreply.github.com>",
       "troglodyne-robot <trogbot@troglodyne.net>"

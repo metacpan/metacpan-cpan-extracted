@@ -2,7 +2,7 @@ package DBIx::QuickORM::Manual::TempTables;
 use strict;
 use warnings;
 
-our $VERSION = '0.000039';
+our $VERSION = '0.000041';
 
 =pod
 
@@ -189,9 +189,9 @@ A column's type is the first of:
 
 =item * C<db_type 'varchar(20)'>, as written.
 
-=item * C<< db_type {postgresql => ..., any_mysql => ..., any => ...} >>, keyed by dialect name (L<DBIx::QuickORM::Manual::SchemaBuilding/"Per-database values">). The entry for the exact dialect is used first, then C<any_mysql>, then C<any>.
+=item * C<< db_type {postgresql => ..., any_mysql => ..., any => ...} >>, keyed by dialect key (L<DBIx::QuickORM::Manual::Dialects/DIALECT KEYS>).
 
-=item * The column type chosen by the C<type> class. UUID is C<uuid>, or C<binary(16)> on MySQL and on MariaDB before 10.7. JSON is C<jsonb> on PostgreSQL, C<json> elsewhere. DateTime is C<timestamptz> on PostgreSQL and DuckDB, C<datetime(6)> on MySQL and MariaDB, C<datetime> on SQLite.
+=item * The column type for the C<type> class (L<DBIx::QuickORM::Manual::Dialects/"COLUMN TYPES">). UUID is C<uuid>, or C<binary(16)> on MySQL and on MariaDB before 10.7. JSON is C<jsonb> on PostgreSQL, C<json> elsewhere. DateTime is C<timestamptz> on PostgreSQL and DuckDB, C<datetime(6)> on MySQL and MariaDB, C<datetime> on SQLite.
 
 =back
 
@@ -287,7 +287,7 @@ B<NOTES:>
 
 =item 1.
 
-MySQL and MariaDB have no temporary views, so C<temp_view()> croaks there.
+MySQL and MariaDB have no temporary views, so C<temp_view()> croaks there. On Oracle, SQL Server, Firebird, and Exasol, both C<temp_table()> and C<temp_view()> croak (L<DBIx::QuickORM::Manual::Dialects/TEMPORARY TABLES AND VIEWS>).
 
 =item 2.
 

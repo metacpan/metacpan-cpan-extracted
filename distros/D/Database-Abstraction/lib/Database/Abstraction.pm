@@ -113,11 +113,11 @@ Database::Abstraction - Read-only Database Abstraction Layer (ORM)
 
 =head1 VERSION
 
-Version 0.59
+Version 0.60
 
 =cut
 
-our $VERSION = '0.59';
+our $VERSION = '0.60';
 
 =head1 DESCRIPTION
 
@@ -339,7 +339,9 @@ so the fields are called C<field1>, C<field2>, ... unless the C<column_names>
 constructor argument names them.  Joins and operator-hash criteria are not
 supported (as for DBM::Deep).  Schema mode is not supported yet; see
 L</KNOWN LIMITATIONS> for the risks of depending on AmberDB.
-Requires L<AmberDB> and L<DB_File> (loaded lazily).
+Requires L<AmberDB> 5.26.6 or later (earlier releases write simple-mode
+tables as F<table/E<lt>nameE<gt>.db> and reject non-numeric ids) and L<DB_File>
+(both loaded lazily).
 
 =item 4. C<PSV>
 
@@ -352,7 +354,24 @@ Tab-separated file, ending C<.tsv>.
 =item 6. C<CSV>
 
 Comma (or custom) separated file, ending C<.csv> or C<.db>; can be
-gzipped (C<.csv.gz> or C<.db.gz>).
+gzipped (C<.csv.gz> or C<.db.gz>) or zipped (C<.csv.zip> or C<.db.zip>;
+the first member of the archive is read, whatever it is called).
+B<Zip archives> are read with the core module L<IO::Uncompress::Unzip>, so
+there is no extra dependency.  A zip is looked for as C<< <name>.csv.zip >>,
+C<< <name>.db.zip >> (delimited text), C<< <name>.xlsx.zip >> (the first member
+ending C<.xlsx>, read by the C<XLSX> backend) or C<< <name>.zip >>.  The last
+form, and any archive named with C<< filename => 'anything.zip' >> (which need
+not match the class name), is searched for its first member ending C<.xlsx>,
+C<.xls>, C<.csv>, C<.psv>, C<.tsv>, C<.xml>, C<.json>, C<.sql>, C<.sqlite>,
+C<.sqlite3>, C<.dbm>, C<.deep> or C<.db>.  The member is extracted to a private
+temporary directory, removed when the object is destroyed, and opened as if it
+had been there all along, so every file backend works from a zip.
+Only the first usable member is read.  An un-zipped file for the same name
+(C<< <name>.csv >>, C<< <name>.xlsx >> and so on) takes priority over an
+implicitly found zip.  Extraction stops, and the call croaks, once a member
+exceeds C<max_zip_size> bytes (default 1 GiB).  A file that is not a zip
+archive croaks; it is never read as plain text.  With C<host>, the zip is
+fetched over SSH like any other file.
 B<Note:> the default separator is C<!> not C<,> for historical
 reasons - pass C<< sep_char => ',' >> for standard CSVs.
 Requires L<Text::xSV::Slurp> for the slurp fast-path (loaded lazily).
@@ -678,7 +697,9 @@ is validated against C<$SAFE_QUALIFIED> at construction time.
 =item * C<filename>
 
 Override the full filename (relative to C<directory>).  Takes precedence
-over C<dbname>.
+over C<dbname>.  A name ending C<.zip> names a zip archive, which is
+extracted and read (see L</FILE FORMATS>); the stem then need not match the
+class name.
 
 =item * C<host>
 
@@ -765,6 +786,12 @@ the file holds a backslash before a quote anywhere, otherwise the quote.
 
 Files smaller than this (in bytes) are loaded entirely into memory for fast
 lookups.  Default is 16 KB.  Set to C<0> to force SQL mode for all sizes.
+
+=item * C<max_zip_size>
+
+The most bytes that will be extracted from a member of a zip archive.
+Default is 1 GiB (C<1073741824>); a member that expands beyond it croaks, which
+limits the damage from a decompression bomb.  Must be a non-negative integer.
 
 =item * C<no_fixate>
 
@@ -894,7 +921,7 @@ arguments.
     directory      => Str     # data directory, 'host:path' or 'user@host:path'
     host           => Str     # optional: fetch the files over SSH
     dsn | url | database => Str   # alternatives to directory
-    filename, id, table, sep_char, max_slurp_size, no_entry, no_fixate,
+    filename, id, table, sep_char, max_slurp_size, max_zip_size, no_entry, no_fixate,
     auto_load, infer_types => Bool | Str | Int   # optional
     base_criteria  => HashRef # optional: filter ANDed into every query
     column_names   => ArrayRef[Str]   # optional
@@ -1439,7 +1466,7 @@ sub _open :Protected
 			my $tmpdir_obj = File::Temp->newdir(CLEANUP => 1);
 			$self->{'_remote_tmpdir'} = $tmpdir_obj;	# auto-cleans on DESTROY
 			my $tmpdir = $tmpdir_obj->dirname();
-			my @probe_exts = qw(sql sqlite sqlite3 dbm deep db csv.gz db.gz psv tsv xls xlsx csv xml json);
+			my @probe_exts = qw(sql sqlite sqlite3 dbm deep db csv.gz db.gz csv.zip db.zip psv tsv xls xlsx xlsx.zip zip csv xml json);
 
 			if(my $filename = $self->{'filename'} || $defaults{'filename'}) {
 				# Explicit filename given — one SSH fetch, no extension probing needed.
@@ -1510,6 +1537,44 @@ sub _open :Protected
 		Carp::croak(ref($self), ': no directory specified') unless $raw_dir;
 		$dir = Cwd::abs_path($raw_dir);
 	}
+	# A zip archive: an explicit filename ending .zip, or (when no filename is
+	# given, and no un-zipped file exists) <dbname>.csv.zip, .db.zip, .xlsx.zip
+	# or .zip.  The member is extracted into a private temp directory, named
+	# <dbname>.<ext>, and the normal probe below then runs on that directory.
+	my $zip_extracted;
+	{
+		my ($zip_src, $force);
+		my $fn = $self->{'filename'} || $defaults{'filename'};
+		if(defined($fn)) {
+			if($fn =~ /\.zip\z/i) {
+				Carp::croak(ref($self), ": unsafe filename '$fn'")
+					unless $fn =~ /\A[a-zA-Z0-9_.-]+\z/ && $fn !~ /\.\./;
+				my $c = File::Spec->catfile($dir, $fn);
+				$zip_src = $c if -r $c;
+			}
+		} elsif(!grep { -r File::Spec->catfile($dir, "$dbname.$_") } qw(sql sqlite sqlite3 dbm deep db csv.gz db.gz psv tsv xls xlsx csv xml json)) {
+			# Un-zipped files win; the .csv.zip and .db.zip members are always CSV
+			for my $c (['csv.zip', 'csv'], ['db.zip', 'csv'], ['xlsx.zip', 'xlsx'], ['zip', undef]) {
+				my $candidate = File::Spec->catfile($dir, "$dbname.$c->[0]");
+				if(-r $candidate) {
+					($zip_src, $force) = ($candidate, $c->[1]);
+					last;
+				}
+			}
+		}
+		if($zip_src) {
+			my $max = $self->{'max_zip_size'} // $defaults{'max_zip_size'} // 1_073_741_824;	# 1 GiB
+			Carp::croak(ref($self), ": max_zip_size must be a non-negative integer, not '$max'")
+				unless $max =~ /\A\d+\z/;
+			my $tmpdir = File::Temp->newdir(CLEANUP => 1);
+			$zip_extracted = $self->_unzip_member($zip_src, $tmpdir->dirname(), $dbname, $force, $max);
+			Carp::croak(ref($self), ": no usable data file in $zip_src") unless $zip_extracted;
+			$self->{'_zip_tmpdir'} = $tmpdir;	# removed on DESTROY
+			$dir = $tmpdir->dirname();
+			$self->_debug("extracted $zip_extracted member of $zip_src to $dir");
+		}
+	}
+
 	# Probe for SQLite files (.sql, .sqlite, .sqlite3)
 	my $slurp_file;
 	for my $ext (qw(sql sqlite sqlite3)) {
@@ -1683,7 +1748,7 @@ sub _open :Protected
 				}
 			}
 		}
-		if(my $filename = $self->{'filename'} || $defaults{'filename'}) {
+		if(!$zip_extracted && (my $filename = $self->{'filename'} || $defaults{'filename'})) {
 			Carp::croak(ref($self), ": unsafe filename '$filename'")
 				unless $filename =~ /\A[a-zA-Z0-9_.-]+\z/ && $filename !~ /\.\./;
 			$self->_debug("Looking for $filename in $dir");
@@ -4644,6 +4709,7 @@ sub DESTROY
 		unlink($temp_path) if defined($temp_path) && -f $temp_path;
 	}
 	delete $self->{'_remote_tmpdir'};
+	delete $self->{'_zip_tmpdir'};
 
 	# Disconnect Redis
 	if(my $redis = delete $self->{'_redis'}) {
@@ -5453,6 +5519,58 @@ sub _is_local_host {
 	return($bare_short eq $me_short);
 }
 
+# Extract the first usable member of a zip archive into $outdir as
+# "$stem.<ext>" and return <ext>, or undef when there is no usable member.
+# $force names the extension to give (and then any member is usable for
+# 'csv'; only *.xlsx members for 'xlsx'); with no $force a member is usable
+# when its own extension is one of the formats this module reads.  The member
+# name is only inspected for its extension - it is never used as a path.
+# At most $max bytes are written; more croaks.
+sub _unzip_member :Private {
+	my ($self, $zip_file, $outdir, $stem, $force, $max) = @_;
+
+	require IO::Uncompress::Unzip;
+
+	my %wanted = map { $_ => 1 } qw(xlsx xls csv psv tsv xml json sql sqlite sqlite3 dbm deep db);
+	my $z = IO::Uncompress::Unzip->new($zip_file, Transparent => 0, MultiStream => 0)
+		or do {
+			no warnings 'once';
+			Carp::croak(ref($self), ": cannot read $zip_file: $IO::Uncompress::Unzip::UnzipError");
+		};
+	my ($status, $found) = (1);
+	while($status > 0) {
+		my $name = $z->getHeaderInfo()->{'Name'} // '';
+		my ($ext) = $name =~ /\.([A-Za-z0-9]+)\z/;
+		my $use;
+		if(!defined($force)) {
+			$use = lc($ext) if defined($ext) && $wanted{lc $ext};
+		} elsif($force eq 'xlsx') {
+			$use = 'xlsx' if defined($ext) && lc($ext) eq 'xlsx';
+		} elsif($name ne '' && $name !~ m{/\z}) {
+			$use = $force;
+		}
+		if(defined($use)) {
+			open(my $fh, '>:raw', File::Spec->catfile($outdir, "$stem.$use"));
+			my ($buf, $total) = ('', 0);
+			while((my $n = $z->read($buf)) > 0) {
+				$total += $n;
+				Carp::croak(ref($self), ": $zip_file expands to more than $max bytes") if $total > $max;
+				print $fh $buf;
+			}
+			close($fh);
+			$found = $use;
+			last;
+		}
+		# Older IO::Uncompress::Unzip (core Perl <= 5.30) does not skip the rest
+		# of an unread member on nextStream(), so its bytes would be read as the
+		# start of the next one.  Drain it first.
+		{ my $discard; 1 while $z->read($discard) > 0; }
+		$status = $z->nextStream();
+	}
+	$z->close();
+	return $found;
+}
+
 # Determine whether a file is an AmberDB simple-mode table: a Berkeley DB Hash
 # file whose record values begin with the AmberDB record magic "\0ABR".  A plain
 # BerkeleyDB or CSV .db file returns 0.  Does not set $self->{'berkeley'}.
@@ -5574,6 +5692,25 @@ The C<directory> argument exists on disk but is not a directory.
 =item C<< I<Class>: cannot connect: I<$DBI::errstr> >>
 
 DBI failed to connect to the given C<dsn>.  Check credentials and host.
+
+=item C<< I<Class>: cannot read I<file.zip>: I<reason> >>
+
+The file is not a readable zip archive (for example it is corrupt or
+truncated).  A non-zip file is never read as plain text.
+
+=item C<< I<Class>: no usable data file in I<file.zip> >>
+
+The archive has no member this module can read (see L</FILE FORMATS> for the
+extensions), or, for C<.xlsx.zip>, no member ending C<.xlsx>.
+
+=item C<< I<Class>: I<file.zip> expands to more than I<N> bytes >>
+
+A member is larger than C<max_zip_size>.  Raise the limit if the file is
+trusted.
+
+=item C<< I<Class>: max_zip_size must be a non-negative integer, not 'I<x>' >>
+
+C<max_zip_size> was given something other than digits.
 
 =item C<< Can't find a file called 'I<name>' for the table I<T> in I<dir> >>
 

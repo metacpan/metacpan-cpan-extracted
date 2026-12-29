@@ -16,7 +16,7 @@ package My::Type::Trimmed {
     use Role::Tiny::With qw/with/;
     with 'DBIx::QuickORM::Role::Type';
 
-    sub matches                         { $_[1] eq 'title' }
+    sub type_info                       { {patterns => [qr/^title\z/]} }
     sub inflate                         { $_[1] }
     sub deflate                         { $_[1] =~ s/^\s+|\s+\z//gr }
     sub is_inflated                     { 1 }
@@ -198,7 +198,7 @@ do_for_pg {
         my $ann = $ny->insert(
             users => {
                 name    => 'Ann',
-                created => DateTime->new(    # no zone: 9:00 in New York
+                created => DateTime->new(         # no zone: 9:00 in New York
                     year  => 2024,
                     month => 7,
                     day   => 1,
@@ -367,12 +367,14 @@ do_for_pg {
             fks         => {comments => {users => [{user_id => 'id'}]}},
         );
 
-        my $comment = $orm->insert(comments => {
-            post_id => $post_id,
-            user_id => $ann_id,
-            body    => 'Nice',
-        });
-        my $author  = $comment->follow_fk('users')->only;
+        my $comment = $orm->insert(
+            comments => {
+                post_id => $post_id,
+                user_id => $ann_id,
+                body    => 'Nice',
+            }
+        );
+        my $author = $comment->follow_fk('users')->only;
 
         my @with_authors = $orm->handle('comments')->join('users')->all;
 

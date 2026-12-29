@@ -16,7 +16,7 @@
 # OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
 
 package Fugu::Proxy;
-our $VERSION = '0.5.6';
+our $VERSION = '0.5.7';
 
 use v5.34;
 use warnings;
@@ -46,12 +46,17 @@ use Time::HiRes qw(time);
 # Thus the module keeps the Fugu core-Perl load contract, and an
 # installation without them still loads it.
 
+# The proxy forwards each request to each URL. On a wider address,
+# each host of the network can use it, and can reach the loopback
+# services of this host through it. Thus the listener binds the
+# loopback address only.
 use constant {
+	BIND_ADDRESS     => '127.0.0.1',
 	PORT_RANGE_START => 8080,
 	PORT_RANGE_END   => 8180,
 	READY_TIMEOUT    => 30,
-	STREAM_CHUNK     => 262144,     # 256KB
-	SEND_BUFFER      => 1048576,    # 1MB
+	STREAM_CHUNK     => 262144,        # 256KB
+	SEND_BUFFER      => 1048576,       # 1MB
 };
 
 # Fugu::Proxy->new(%args):
@@ -167,7 +172,10 @@ sub stop ($self)
 }
 
 # $self->wait_ready($timeout):
-#	Wait until the proxy takes a connection.
+#	Wait until the proxy takes a connection. A timed connect of
+#	IO::Socket::INET can return a socket for a refused connection,
+#	because it reads the EISCONN of its second connect(2) as a
+#	success. Only a socket with a peer is a connection.
 sub wait_ready ( $self, $timeout = READY_TIMEOUT )
 {
 	my $port = $self->port;
@@ -182,8 +190,9 @@ sub wait_ready ( $self, $timeout = READY_TIMEOUT )
 				Proto    => 'tcp',
 				Timeout  => 1,
 			) or return 0;
+			my $peer = $sock->connected;
 			close $sock;
-			return 1;
+			return defined $peer ? 1 : 0;
 		} );
 
 	return $ready ? 1 : 0;
@@ -203,14 +212,11 @@ sub serve ( $self, $port )
 	# A client can disconnect in the middle of a transfer
 	local $SIG{PIPE} = 'IGNORE';
 
-	my $daemon = HTTP::Daemon->new(
-		LocalAddr => '0.0.0.0',
-		LocalPort => $port,
-		ReuseAddr => 1,
-		Listen    => 20,
-	) or die "Cannot listen on port $port: $!";
+	my $daemon = $self->_listen($port)
+	    or die 'Cannot listen on ' . BIND_ADDRESS . ":$port: $!";
 
-	$self->{log}->info( 'Proxy listening on 0.0.0.0:%d', $port );
+	$self->{log}->info( 'Proxy listening on %s:%d',
+		$daemon->sockhost, $daemon->sockport );
 
 	# The self-pipe makes the signal safe: the handler writes one
 	# byte, and the select loop notices it between requests instead
@@ -251,6 +257,19 @@ sub serve ( $self, $port )
 	return 1;
 }
 
+# $self->_listen($port):
+#	Return a listener on the loopback address, or undef. The
+#	caller loads HTTP::Daemon first.
+sub _listen ( $, $port )
+{
+	return HTTP::Daemon->new(
+		LocalAddr => BIND_ADDRESS,
+		LocalPort => $port,
+		ReuseAddr => 1,
+		Listen    => 20,
+	);
+}
+
 # $self->warm:
 #	Fill the metadata cache from what is already on disk. A cold
 #	proxy would otherwise stat every file on its first hit.
@@ -265,16 +284,19 @@ sub warm ($self)
 }
 
 # $self->_find_free_port:
-#	Return the first port in the range that nothing holds.
+#	Return the first port in the range that nothing holds. The
+#	probe binds the address of the listener, and it sets no
+#	SO_REUSEADDR. With that option, a port that another program
+#	holds on the wildcard address binds on the loopback address.
 sub _find_free_port ($self)
 {
 	my ( $first, $last ) = @{ $self->{ports} };
 
 	for my $port ( $first .. $last ) {
 		my $sock = IO::Socket::INET->new(
+			LocalAddr => BIND_ADDRESS,
 			LocalPort => $port,
 			Proto     => 'tcp',
-			ReuseAddr => 1,
 			Listen    => 1,
 		) or next;
 		close $sock;
@@ -475,7 +497,7 @@ sub _stream_file ( $self, $socket, $path, $size )
 }
 
 package Fugu::Proxy::Cache;
-our $VERSION = '0.5.6';
+our $VERSION = '0.5.7';
 
 use File::Basename qw(dirname);
 use Fugu::File;
@@ -708,7 +730,7 @@ sub walk ( $self, $dir, $callback )
 }
 
 package Fugu::Proxy::Meta;
-our $VERSION = '0.5.6';
+our $VERSION = '0.5.7';
 
 # Fugu::Proxy::Meta - the metadata of the cached files, in memory.
 #

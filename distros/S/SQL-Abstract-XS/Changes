@@ -1,0 +1,14 @@
+Revision history for SQL::Abstract::XS
+
+1.01  2026-12-28
+        - Fixed compilation with C++ compilers and with iso646.h.
+        - Arguments are now handled by XS typemaps. A tied argument that frees another argument while it is fetched
+          is no longer guarded against.
+        - Fixed data that uses the same array or hash in many places and generates no SQL running for a very long
+          time. More than 16 million expressions in one statement are an error now.
+        - Fixed quadratic time for many conditions that need no column name, if the name has the UTF-8 flag.
+        - Fixed hash keys with broken UTF-8 changing their order from one process to the next.
+        - Fixed long names in many conditions that need no column name taking time that no limit counted.
+
+1.00  2026-12-28
+        - First release.

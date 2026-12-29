@@ -1,0 +1,46 @@
+Changes
+docs/Design.md
+lib/SQL/Abstract/XS.pm
+lib/SQL/Abstract/XS/Tutorial.pod
+LICENSE
+Makefile.PL
+MANIFEST			This list of files
+MANIFEST.SKIP
+ppport.h
+README.md
+sqlaxs.c
+sqlaxs.h
+t/00-load.t
+t/01-select.t
+t/02-where.t
+t/03-order.t
+t/04-insert.t
+t/05-update-delete.t
+t/06-pg.t
+t/07-methods.t
+t/08-options.t
+t/09-quoting.t
+t/10-errors.t
+t/20-hardening.t
+t/21-taint.t
+t/22-threads.t
+t/23-utf8.t
+t/30-pod-examples.t
+XS.xs
+xt/bench-pg.pl
+xt/bench.pl
+xt/corpus.pl
+xt/differential.t
+xt/fuzz.t
+xt/guard.sh
+xt/leak.t
+xt/lib/SQLAXSFuzz.pm
+xt/lib/SQLAXSShim.pm
+xt/parens.t
+xt/pin.pl
+xt/pod-coverage.t
+xt/pod.t
+xt/random.t
+xt/upstream.t
+META.yml                                 Module YAML meta-data (added by MakeMaker)
+META.json                                Module JSON meta-data (added by MakeMaker)

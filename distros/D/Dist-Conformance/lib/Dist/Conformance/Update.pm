@@ -1,4 +1,4 @@
-package Dist::Conformance::Update 0.011;
+package Dist::Conformance::Update 0.012;
 
 # ABSTRACT: What an update changed, or would change, in a checkout, and what it left to a person
 
@@ -83,7 +83,7 @@ Dist::Conformance::Update - What an update changed, or would change, in a checko
 
 =head1 VERSION
 
-version 0.011
+version 0.012
 
 =head1 SYNOPSIS
 
@@ -166,9 +166,13 @@ Installs C<$bytes> as the git hook C<$name> of the checkout, and records an C<in
 
 =over 4
 
-=item name - Str - the name of the hook, such as C<pre-commit>
+=item name
 
-=item bytes - Str - the content of the hook
+Str - the name of the hook, such as C<pre-commit>
+
+=item bytes
+
+Str - the content of the hook
 
 =back
 
@@ -184,11 +188,17 @@ Writes C<$bytes> to C<$path> in the snapshot, with C<$mode>, and records a C<cre
 
 =over 4
 
-=item path - Str - the path, relative to the top of the checkout
+=item path
 
-=item bytes - Str - the content
+Str - the path, relative to the top of the checkout
 
-=item mode - Int - optional: the permissions, default 0644
+=item bytes
+
+Str - the content
+
+=item mode
+
+Int - optional: the permissions, default 0644
 
 =back
 

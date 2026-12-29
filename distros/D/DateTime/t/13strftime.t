@@ -3,6 +3,7 @@ use strict;
 use warnings;
 use utf8;
 
+use Test::Fatal;
 use Test::More 0.96;
 
 use DateTime;
@@ -10,14 +11,7 @@ use DateTime::Locale;
 
 undef $ENV{PERL_DATETIME_DEFAULT_TZ};
 
-for my $o (
-    Test::Builder->new->output,
-    Test::Builder->new->failure_output,
-    Test::Builder->new->todo_output
-) {
-
-    binmode $o, ':encoding(UTF-8)' or die $!;
-}
+use_utf8_for_test_output();
 
 test_strftime_for_locale( 'en-US', en_tests() );
 test_strftime_for_locale( 'de',    de_tests() );
@@ -286,6 +280,41 @@ subtest(
     }
 );
 
+{
+    my $dt = DateTime->new(
+        year       => 2020,
+        nanosecond => 123_456_789,
+        time_zone  => 'UTC',
+    );
+
+    # We only store nine digits, so every digit after that is a zero. This used to go wrong after
+    # about 20 digits, because the digits came from floating point math.
+    for my $precision ( 10, 19, 20, 25, 50, 100 ) {
+        is(
+            $dt->strftime("%${precision}N"),
+            '123456789' . ( '0' x ( $precision - 9 ) ),
+            "%${precision}N is the nanoseconds followed by zeros"
+        );
+    }
+
+    is(
+        $dt->format_cldr( 'S' x 30 ),
+        '123456789' . ( '0' x 21 ),
+        'CLDR pattern with 30 S characters is the nanoseconds followed by zeros'
+    );
+
+    # A short pattern must not be able to ask for an enormous string.
+    for my $precision ( 101, 50_000_000, '9' x 50 ) {
+        my $expect = "The precision $precision for %N in a strftime pattern"
+            . ' is more than the maximum of 100';
+        like(
+            exception { $dt->strftime("%${precision}N") },
+            qr/\A\Q$expect\E/,
+            "%${precision}N dies with the precision in the message"
+        );
+    }
+}
+
 done_testing();
 
 sub test_strftime_for_locale {
@@ -307,6 +336,10 @@ sub test_strftime_for_locale {
     subtest(
         $locale,
         sub {
+            # Old versions of Test::Builder reopen the output handles each time a subtest starts,
+            # and that drops the encoding we set on them.
+            use_utf8_for_test_output();
+
             for my $fmt ( sort { lc $a cmp lc $b } keys %{$tests} ) {
                 is(
                     $dt->strftime($fmt),
@@ -316,6 +349,21 @@ sub test_strftime_for_locale {
             }
         }
     );
+}
+
+sub use_utf8_for_test_output {
+    for my $o (
+        Test::Builder->new->output,
+        Test::Builder->new->failure_output,
+        Test::Builder->new->todo_output
+    ) {
+
+        # Newer versions of Test::Builder keep the layer. Adding it a second time would encode
+        # the output twice.
+        next if grep {/\Aencoding/} PerlIO::get_layers($o);
+
+        binmode $o, ':encoding(UTF-8)' or die $!;
+    }
 }
 
 sub en_tests {

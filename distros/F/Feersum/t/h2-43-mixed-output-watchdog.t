@@ -13,6 +13,8 @@ use constant TMULT => $ENV{PERL_TEST_TIME_OUT_FACTOR} || ($ENV{AUTOMATED_TESTING
 my $probe = Feersum->new_instance;
 plan skip_all => 'TLS/H2 unavailable' unless $probe->has_tls && $probe->has_h2
     && eval { require IO::Socket::SSL; 1 } && tls_client_ok();
+use constant RD => 0.5 * TMULT;
+require_tls_handshake_under(RD / 4, 'the read_timeout this test sets');
 my $size = 256 * 1024;
 
 sub headers {
@@ -66,7 +68,7 @@ for my $api ('native', 'psgi') {
             $f->use_socket($listen);
             $f->max_connections(1);
             $f->linger_timeout(0);
-            $f->read_timeout(0.5 * TMULT);
+            $f->read_timeout(RD);
             is $f->write_timeout, 0, 'the default read watchdog must provide the bound';
             $f->set_tls(cert_file => 't/certs/alpha.crt', key_file => 't/certs/alpha.key', h2 => 1);
             pipe(my $ready_r, my $ready_w) or die "pipe: $!";

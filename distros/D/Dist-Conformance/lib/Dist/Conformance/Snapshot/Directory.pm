@@ -1,4 +1,4 @@
-package Dist::Conformance::Snapshot::Directory 0.011;
+package Dist::Conformance::Snapshot::Directory 0.012;
 
 # ABSTRACT: A snapshot of a checkout on this machine, which an update can change
 
@@ -168,7 +168,7 @@ Dist::Conformance::Snapshot::Directory - A snapshot of a checkout on this machin
 
 =head1 VERSION
 
-version 0.011
+version 0.012
 
 =head1 SYNOPSIS
 
@@ -289,7 +289,9 @@ The L<Mojo::File> of C<$path> under the root.
 
 =over 4
 
-=item path - Str - the path, relative to the root
+=item path
+
+Str - the path, relative to the root
 
 =back
 
@@ -315,9 +317,13 @@ Writes the hook C<$name> into L</hooks_dir>, executable.
 
 =over 4
 
-=item name - Str - the name of the hook, such as C<pre-commit>
+=item name
 
-=item bytes - Str - the content of the hook
+Str - the name of the hook, such as C<pre-commit>
+
+=item bytes
+
+Str - the content of the hook
 
 =back
 
@@ -333,7 +339,9 @@ The bytes of the hook C<$name> that git runs now.
 
 =over 4
 
-=item name - Str - the name of the hook, such as C<pre-commit>
+=item name
+
+Str - the name of the hook, such as C<pre-commit>
 
 =back
 
@@ -349,11 +357,17 @@ Writes C<$bytes> to C<$path> through a temporary file and a rename, so that no r
 
 =over 4
 
-=item path - Str - the path, relative to the root
+=item path
 
-=item bytes - Str - the content
+Str - the path, relative to the root
 
-=item mode - Int - optional: the permissions, default 0644
+=item bytes
+
+Str - the content
+
+=item mode
+
+Int - optional: the permissions, default 0644
 
 =back
 

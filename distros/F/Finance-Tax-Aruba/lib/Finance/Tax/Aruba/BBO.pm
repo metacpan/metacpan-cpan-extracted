@@ -1,5 +1,5 @@
 package Finance::Tax::Aruba::BBO;
-our $VERSION = '0.016';
+our $VERSION = '0.017';
 use warnings;
 use strict;
 
@@ -46,7 +46,7 @@ Finance::Tax::Aruba::BBO - BBO (turnover tax) calculations for Aruba
 
 =head1 VERSION
 
-version 0.016
+version 0.017
 
 =head1 SYNOPSIS
 

@@ -1,5 +1,5 @@
 ---
-abstract: 'the walk of Data::Dig in XS, an optional speed-up'
+abstract: 'make Data::Dig several times faster, with XS'
 author:
   - 'Miller Hall <tmhall@cpan.org>'
 build_requires:
@@ -27,5 +27,5 @@ requires:
 resources:
   bugtracker: https://github.com/tmhall/perl-Data-Dig-XS/issues
   repository: https://github.com/tmhall/perl-Data-Dig-XS.git
-version: '0.012'
+version: '0.013'
 x_serialization_backend: 'CPAN::Meta::YAML version 0.018'

@@ -2,7 +2,7 @@ package DBIx::QuickORM::Type::JSON;
 use strict;
 use warnings;
 
-our $VERSION = '0.000039';
+our $VERSION = '0.000041';
 
 use Cpanel::JSON::XS();
 
@@ -90,13 +90,6 @@ my $JSON_BYTES = Cpanel::JSON::XS->new->utf8(1)->allow_nonref(1);
 
 =over 4
 
-=item @types = $type->base_types
-
-Returns C<json> and C<jsonb>. Fields of these database types get this type
-through C<autotype>.
-
-    my @types = DBIx::QuickORM::Type::JSON->base_types;    # ('json', 'jsonb')
-
 =item $bool = $type->is_inflated($value)
 
 Returns true for a reference. For a plain value it returns undef, and the
@@ -136,21 +129,13 @@ For a large document read often, C<< $row->raw_field >> skips the decoding.
 
 =back
 
-=item $db_type = $type->db_type_for($dialect)
+=item \%map = $type->db_type_map
 
-Returns the column type for schema building and temporary tables.
+Returns the map that decides which fields get this type under C<autotype>, and
+which column type is written for a column of this type. See
+L<DBIx::QuickORM::Role::Type> for its entries.
 
-B<Arguments:>
-
-=over 4
-
-=item 1.
-
-$dialect - Required: Instance of L<DBIx::QuickORM::Dialect>.
-
-=back
-
-    my $db_type = DBIx::QuickORM::Type::JSON->db_type_for($orm->connection->dialect);    # 'jsonb'
+    my $names = DBIx::QuickORM::Type::JSON->db_type_map->{common_names};    # ['json']
 
 B<NOTES:>
 
@@ -158,55 +143,11 @@ B<NOTES:>
 
 =item 1.
 
-The column type is C<jsonb> on PostgreSQL 9.4 and later, and C<json> elsewhere.
-
-=back
-
-=back
-
-=cut
-
-sub base_types           { qw/json jsonb/ }
-sub db_type_for          { $_[1]->name eq 'PostgreSQL' && ($_[1]->server_version // 0) >= 90400 ? 'jsonb' : 'json' }
-sub is_inflated          { ref($_[1])                                                           ? 1       : undef }
-sub inflate_on_each_read { 1 }
-
-=pod
-
-=over 4
-
-=item $bool = $type->matches($field_name, \%field, $dialect)
-
-Returns true for a text field named C<json>, C<..._json>, C<json_...>, or
-C<..._json_...>.
-
-B<Arguments:>
-
-=over 4
-
-=item 1.
-
-$field_name - Required: The field's name.
+Under C<autotype>, this type takes every C<json> and C<jsonb> field, and each text field named C<json>, C<..._json>, C<json_...>, or C<..._json_...>.
 
 =item 2.
 
-\%field - Required: The field's record. Only C<affinity> is used.
-
-=item 3.
-
-$dialect - Optional: Not used.
-
-=back
-
-    my $named = DBIx::QuickORM::Type::JSON->matches('settings_json', {affinity => 'string'});    # 1
-
-B<NOTES:>
-
-=over 4
-
-=item 1.
-
-Matching by name catches MariaDB C<JSON> fields, which report themselves as C<longtext>.
+MariaDB reports a C<JSON> column as C<longtext>, so this type takes it only by its name.
 
 =back
 
@@ -214,10 +155,16 @@ Matching by name catches MariaDB C<JSON> fields, which report themselves as C<lo
 
 =cut
 
-sub matches {
-    my $class = shift;
-    my ($name, $field) = @_;
-    return ($field->{affinity} // '') eq 'string' && $name =~ m/(?:^|_)json(?:_|$)/i ? 1 : 0;
+sub is_inflated          { ref($_[1]) ? 1 : undef }
+sub inflate_on_each_read { 1 }
+
+sub db_type_map {
+    return {
+        common_names => ['json'],
+        claims       => [qw/json jsonb/],
+        db_types     => ['text'],
+        patterns     => [qr/(?:^|_)json(?:_|\z)/i],
+    };
 }
 
 =pod

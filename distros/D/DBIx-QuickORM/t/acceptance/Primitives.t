@@ -57,29 +57,22 @@ do_for_all_dbs {
     my $conn    = $orm->connection;
     my $dialect = $conn->dialect;
     my $ret_ins = $dialect->supports_returning_insert;
-    my $ret_upd = $dialect->supports_returning_update;
-    my $whole   = $ret_ins || $dialect->supports_write_read_batch;        # the batch reads the row back on MySQL
     my %all     = (id => T(), name => T(), note => E(), qty => T());
 
     subtest insert => sub {
         my $w = $orm->insert(widgets => {name => 'a'});
-        if ($whole) {
-            is($w, {id => T(), name => 'a', note => undef, qty => 7}, "RETURNING or the batch gives the whole row, defaults included");
-        }
-        else {
-            is($w, {id => T(), name => 'a'}, "Without RETURNING the row data holds the values given and the primary key, from last_insert_id");
-        }
+        is($w, {id => T(), name => 'a', note => undef, qty => 7}, "The row data is the whole row, defaults included");
         ok($orm->is_canon(widgets => $w), "The inserted row is canon");
 
         my $given = $orm->insert(widgets => {id => 100, name => 'given'});
-        is($given->{id},        100,                                             "A given primary key is used");
-        is([sort keys %$given], $whole ? [qw/id name note qty/] : [qw/id name/], "with the whole row only through RETURNING or the batch");
+        is($given->{id},        100,                    "A given primary key is used");
+        is([sort keys %$given], [qw/id name note qty/], "with the whole row");
 
         my $pair = $orm->insert(pairs => {a => 1, b => 'x', val => 'v'});
         is($pair, {a => 1, b => 'x', val => 'v'}, "A compound primary key");
         ok($orm->is_canon(pairs => $pair), "is canon");
 
-        is($orm->insert(nopk => {msg => 'hi'}), {msg => 'hi'}, "A table without a primary key returns what RETURNING gives, or else the values written");
+        is($orm->insert(nopk => {msg => 'hi'}, read_back => 'off'), {msg => 'hi'}, "A table without a primary key returns the values written under 'off'");
 
         my $err = dies { $orm->insert(widgets => {name => 'a'}) };
         is($err->kind, 'unique_violation', "Database errors are classified");
@@ -91,7 +84,7 @@ do_for_all_dbs {
         like(dies { $orm->insert(nope => {a => 1}) },                 qr/^The table 'nope' is not in the database map/,        "An unknown table croaks");
 
         if (!$ret_ins) {
-            like(dies { my $r = $orm->insert(pairs => {a => 2, val => 'v'}) }, qr/^insert\(\) into 'pairs' needs every primary key field/, "A compound key the database cannot return croaks");
+            like(dies { my $r = $orm->insert(pairs => {a => 2, val => 'v'}) }, qr/^insert\(\) into 'pairs' can return its row only through RETURNING: the row does not give 'b'/, "A compound key the database cannot return croaks");
             is($dbh->selectrow_array('SELECT COUNT(*) FROM pairs WHERE a = 2'), 0, "before anything is sent");
         }
     };
@@ -118,10 +111,9 @@ do_for_all_dbs {
     };
 
     subtest update_row => sub {
-        my $w    = $orm->insert(widgets => {name => 'upd'});
-        my $new  = $orm->update_row('widgets', $w, {note => 'n1'});
-        my $back = $ret_upd || $dialect->supports_write_read_batch;
-        is($new, $back ? {%all, id => $w->{id}, name => 'upd', note => 'n1', qty => 7} : {id => $w->{id}, note => 'n1'}, "The new row data: whole through RETURNING or the batch, else the primary key and the changes");
+        my $w   = $orm->insert(widgets => {name => 'upd'});
+        my $new = $orm->update_row('widgets', $w, {note => 'n1'});
+        is($new, {%all, id => $w->{id}, name => 'upd', note => 'n1', qty => 7}, "The new row data is the whole row");
         ok($orm->is_canon(widgets  => $new), "The new row data is canon");
         ok(!$orm->is_canon(widgets => $w),   "The old is not");
 
@@ -465,9 +457,9 @@ do_for_all_dbs {
             my $data = $row->row_data;
             my $want = qr/^A row object passed to update_row\(\) must take new data with set_row_data\(\)\. Pass \$row->row_data instead/;
 
-            like(dies { my $x = $orm->update_row(plain => $row, {val => 'gone'}, enforce_canon => 0) }, $want,                                       "$name: update_row croaks in scalar context");
-            like(dies { $orm->update_row(plain => $row, {val => 'gone'}, enforce_canon => 0) },         $want,                                       "$name: and in void context");
-            like(dies { $orm->refresh_row(plain => $row) },                                             qr/^A row object passed to refresh_row\(\)/, "$name: so does refresh_row");
+            like(dies { my $x = $orm->update_row(plain => $row, {val => 'gone'}, enforce_canon => 0) }, $want, "$name: update_row croaks in scalar context");
+            like(dies { $orm->update_row(plain => $row, {val => 'gone'}, enforce_canon => 0) },         $want, "$name: and in void context");
+            is(ref($orm->refresh_row(plain => $row)),                        'HASH', "$name: refresh_row only reads the row's key values, so it returns new row data");
             is($dbh->selectrow_array('SELECT val FROM plain WHERE id = 68'), 'keep', "$name: before anything is written");
             ref_is($row->row_data, $data, "$name: the row is left alone");
         }
@@ -476,37 +468,34 @@ do_for_all_dbs {
         is($dbh->selectrow_array('SELECT val FROM plain WHERE id = 68'), 'new', "and is written");
     };
 
-    subtest as_given => sub {
+    subtest off => sub {
         my $sent;
         my $watch = on_execute { $sent = $_[0] };
         my $orm   = DBIx::QuickORM->new(dbh => $dbh, types => {plain => {val => '+DBIx::QuickORM::Test::Type::Box'}});
 
         my %fields = (id => 70, val => ['a', 'b']);
-        my $row    = $orm->insert(plain => \%fields, read_back => ['as_given']);
-        isa_ok($row, ['DBIx::QuickORM::Row'], "as_given returns a row");
+        my $row    = $orm->insert(plain => \%fields, read_back => 'off');
+        isa_ok($row, ['DBIx::QuickORM::Row'], "'off' returns a row");
         ref_is_not($row->row_data, \%fields, "over a copy of the fields");
         is($row->row_data, {id => 70, val => 'a,b'},      "deflated to database form, with the given key");
         is(\%fields,       {id => 70, val => ['a', 'b']}, "leaving the caller's hash alone");
         ok($row->is_canon, "The row is canon, since its key is known");
         ref_is($orm->refresh_row(plain => {id => 70}, db => 0)->row_data, $row->row_data, "and held as current");
 
-        my $w = $orm->insert(widgets => {name => 'ag', note => sql('?', 'n')}, read_back => ['as_given'], data => 1);
+        my $w = $orm->insert(widgets => {name => 'ag', note => sql('?', 'n')}, read_back => 'off', data => 1);
         if ($ret_ins) { like($sent, qr/RETURNING\s+\W?id\W?\s*$/i, "With RETURNING the insert reads back only the generated key") }
         else          { unlike($sent, qr/RETURNING/i, "The insert reads nothing back") }
         is($w, {id => T(), name => 'ag'}, "data => 1 returns the values given, with the generated key");
         ok(!exists $w->{note}, "A field given as sql() is left out, not undef");
         is($dbh->selectrow_array('SELECT note FROM widgets WHERE id = ?', undef, $w->{id}), 'n', "The sql() value is inserted");
 
-        my $wr = $orm->insert(widgets => {name => 'ag2'}, read_back => ['as_given']);
+        my $wr = $orm->insert(widgets => {name => 'ag2'}, read_back => 'off');
         is($wr->field('qty'), 7, "A missing field is fetched by primary key");
         ok($wr->is_canon, "and the row stays canon");
 
-        my $off = $orm->insert(widgets => {name => 'ag3'}, read_back => ['key_only'], data => 1);
-        is($off, {id => T()}, "'key_only' holds only the key");
-
         ok($row->update({val => ['c']}), "A row of the values given updates like any canon row");
 
-        my $n = $orm->insert(nopk => {msg => 'ag'}, read_back => ['as_given']);
+        my $n = $orm->insert(nopk => {msg => 'ag'}, read_back => 'off');
         is($n->row_data, {msg => 'ag'}, "A table without a primary key returns the copy");
         like(dies { $n->update({msg => 'x'}, enforce_canon => 0) },                   qr/^Cannot update a row without a primary key/,  "which cannot be updated, even with enforce_canon => 0");
         like(dies { $orm->update_row(nopk => $n, {msg => 'x'}, enforce_canon => 0) }, qr/^The table 'nopk' has no primary key/,        "nor through update_row");
@@ -514,7 +503,7 @@ do_for_all_dbs {
         like(dies { $n->refresh },                                                    qr/^Cannot refresh a row without a primary key/, "or refreshed");
 
         my %raw  = (id => 73, val => 'r,s');
-        my $copy = $orm->insert(plain => \%raw, read_back => ['as_given'], raw => 1, data => 1);
+        my $copy = $orm->insert(plain => \%raw, read_back => 'off', raw => 1, data => 1);
         ref_is_not($copy, \%raw, "With raw => 1 the caller's hash is still not the row data");
         is($copy, {id => 73, val => 'r,s'}, "but a copy of it, as sent");
 

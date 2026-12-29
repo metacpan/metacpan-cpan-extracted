@@ -1,5 +1,5 @@
 {
-   "abstract" : "the walk of Data::Dig in XS, an optional speed-up",
+   "abstract" : "make Data::Dig several times faster, with XS",
    "author" : [
       "Miller Hall <tmhall@cpan.org>"
    ],
@@ -56,6 +56,6 @@
          "web" : "https://github.com/tmhall/perl-Data-Dig-XS"
       }
    },
-   "version" : "0.012",
+   "version" : "0.013",
    "x_serialization_backend" : "JSON::PP version 4.06"
 }

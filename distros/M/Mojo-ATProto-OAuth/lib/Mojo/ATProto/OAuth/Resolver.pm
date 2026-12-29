@@ -10,13 +10,9 @@ use Mojo::Log qw//;
 # metadata fetch+validation. 
 use constant DEBUG => $ENV{MOJO_OAUTH_DEBUG} || 0;
 
-our $VERSION = '1.03'; # VERSION
-
 has 'ua'     => sub($self) {
     my $ua = Mojo::UserAgent->new(request_timeout => 10);
-    no strict;
-    $ua->transactor->name('Mojo::ATProto::OAuth/' . $VERSION || 'dev');
-    use strict;
+    $ua->transactor->name('Mojo::ATProto::OAuth/' . (Mojo::ATProto::OAuth->VERSION || 'dev'));
     return $ua;
 };
 has 'log'    => sub { Mojo::Log->new };

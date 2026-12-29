@@ -7,7 +7,7 @@
 #
 #   The GNU Lesser General Public License, Version 2.1, February 1999
 #
-package Config::Model::ListId 2.170;
+package Config::Model::ListId 2.171;
 
 use 5.20.0;
 use Mouse;
@@ -39,6 +39,7 @@ has data => (
         _sort_data   => 'sort_in_place',
         _all_data    => 'elements',
         _splice_data => 'splice',
+        _data_size => 'count',
     } );
 
 # compatibility with HashId
@@ -354,7 +355,7 @@ sub insert_at ($self, $idx, @args) {
     my $i = $idx;
     map { $self->fetch_with_id( $i++ )->store($_); } @args;
 
-    $self->_reindex;
+    $self->_reindex($idx);
     return;
 }
 
@@ -420,12 +421,13 @@ sub sort {
     return;
 }
 
-sub _reindex {
-    my $self = shift;
-
-    my $i           = 0;
+sub _reindex ($self, $from = 0) {
     my $has_changed = 0;
-    foreach my $o ( $self->_all_data ) {
+
+    my $size = $self->_data_size;
+    my $i = $from;
+    while ( $i < $size ) {
+        my $o = $self->_fetch_with_id($i);
         next unless defined $o;
         $has_changed = 1 if $o->index_value != $i;
         $o->index_value( $i++ );
@@ -454,8 +456,6 @@ sub swap {
     return;
 }
 
-#die "check index number after wap";
-
 sub remove {
     my $self = shift;
     my $idx  = shift;
@@ -472,6 +472,7 @@ sub remove {
     }
     $self->notify_change(note => $note);
     splice @{ $self->{data} }, $idx, 1;
+    $self->_reindex($idx);
     return;
 }
 
@@ -557,7 +558,7 @@ Config::Model::ListId - Handle list element for configuration model
 
 =head1 VERSION
 
-version 2.170
+version 2.171
 
 =head1 SYNOPSIS
 

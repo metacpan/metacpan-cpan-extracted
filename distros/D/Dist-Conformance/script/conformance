@@ -1,5 +1,5 @@
 #!perl
-package Dist::Conformance::Program 0.011;
+package Dist::Conformance::Program 0.012;
 
 use 5.040;
 use warnings FATAL => 'all';
@@ -157,7 +157,7 @@ conformance - Check a repository against its flavor of the standards, and bring 
 
 =head1 VERSION
 
-version 0.011
+version 0.012
 
 =head1 SYNOPSIS
 

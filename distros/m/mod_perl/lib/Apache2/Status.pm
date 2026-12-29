@@ -21,6 +21,7 @@ use warnings FATAL => 'all';
 
 use mod_perl2;
 
+use Apache2::Log ();
 use Apache2::RequestIO ();
 use Apache2::RequestRec ();
 use Apache2::RequestUtil ();
@@ -28,7 +29,7 @@ use Apache2::ServerUtil ();
 
 use File::Spec ();
 
-use Apache2::Const -compile => qw(OK);
+use Apache2::Const -compile => qw(OK HTTP_BAD_REQUEST);
 
 $Apache2::Status::VERSION = '4.01'; # mod_perl 2.0
 
@@ -372,12 +373,19 @@ sub status_isa_tree {
         : install_hint("Devel::Symdump");
 }
 
+# Permitted typeglob slot names accepted by status_data_dump and noh_peek.
+my %valid_glob_types = map { $_ => 1 }
+    qw(CODE SCALAR ARRAY HASH IO FORMAT);
+
 sub status_data_dump {
     my ($r) = @_;
 
     return install_hint('Data::Dumper') unless has($r, "dumper");
 
-    my ($name, $type) = (split "/", $r->uri)[-2,-1];
+    my ($name, $type) = (split "/", uri_path($r))[-2,-1];
+    return ["<p>Invalid symbol name</p>\n"] unless valid_symbol($name);
+    return ["<p>Invalid glob type</p>\n"]
+        unless defined $type && $valid_glob_types{$type};
 
     no strict 'refs';
     my @retval = "<p>\nData Dump of $name $type\n</p>\n<pre>\n";
@@ -401,7 +409,7 @@ sub status_cv_dump {
     return [] unless has($r, "b");
 
     no strict 'refs';
-    my ($name, $type) = (split "/", $r->uri)[-2,-1];
+    my ($name, $type) = (split "/", uri_path($r))[-2,-1];
     # could be another child, which doesn't have this symbol table?
     return unless *$name{CODE};
 
@@ -449,7 +457,11 @@ sub noh_b_lexinfo {
     return unless has($r, "lexinfo");
 
     no strict 'refs';
-    my ($name) = (split "/", $r->uri)[-1];
+    my ($name) = (split "/", uri_path($r))[-1];
+    unless (valid_symbol($name)) {
+        $r->print("Invalid symbol name\n");
+        return;
+    }
     $r->print("Lexical Info for $name\n\n");
     my $lexi = B::LexInfo->new;
     my $info = $lexi->cvlexinfo($name);
@@ -457,6 +469,18 @@ sub noh_b_lexinfo {
 }
 
 my %b_terse_exp = ('slow' => 'syntax', 'exec' => 'execution', basic => 'syntax');
+
+# Return the path portion of $r->uri with the query string removed.
+sub uri_path {
+    my $r = shift;
+    (split /\?/, $r->uri, 2)[0];
+}
+
+# Valid Perl identifier or fully-qualified name (Foo, Foo::Bar, Foo::Bar::baz).
+sub valid_symbol {
+    my $name = shift;
+    return defined $name && $name =~ /\A[A-Za-z_]\w*(?:::\w+)*\z/;
+}
 
 sub b_terse_link {
     my ($r, $name) = @_;
@@ -480,7 +504,15 @@ sub noh_b_terse {
     return unless has($r, "terse");
 
     no strict 'refs';
-    my ($arg, $name) = (split "/", $r->uri)[-2,-1];
+    my ($arg, $name) = (split "/", uri_path($r))[-2,-1];
+    unless (exists $b_terse_exp{$arg}) {
+        $r->print("Invalid terse argument\n");
+        return;
+    }
+    unless (valid_symbol($name)) {
+        $r->print("Invalid symbol name\n");
+        return;
+    }
     $r->print("Syntax Tree Dump ($b_terse_exp{$arg}) for $name\n\n");
 
     # XXX: blead perl dumps things to STDERR, though the same version
@@ -515,7 +547,15 @@ sub noh_b_terse_size {
     return unless has($r, "tersesize");
 
     $r->print('<pre>');
-    my ($arg, $name) = (split "/", $r->uri)[-2,-1];
+    my ($arg, $name) = (split "/", uri_path($r))[-2,-1];
+    unless (exists $b_terse_exp{$arg}) {
+        $r->print("Invalid terse argument\n");
+        return;
+    }
+    unless (valid_symbol($name)) {
+        $r->print("Invalid symbol name\n");
+        return;
+    }
     my $uri = $r->location;
     my $link = qq{<a href="$uri/$name/CODE?cv_dump">$name</a>};
     $r->print("Syntax Tree Size ($b_terse_exp{$arg} order) for $link\n\n");
@@ -540,7 +580,11 @@ sub noh_b_package_size {
     $r->print('<pre>');
 
     no strict 'refs';
-    my ($package) = (split "/", $r->uri)[-1];
+    my ($package) = (split "/", uri_path($r))[-1];
+    unless (valid_symbol($package)) {
+        $r->print("Invalid package name\n");
+        return;
+    }
     my $script = $r->location;
     $r->print("Memory Usage for package $package\n\n");
     my ($subs, $opcount, $opsize) = B::TerseSize::package_size($package);
@@ -592,7 +636,11 @@ sub noh_b_deparse {
     $r->content_type("text/plain");
     return unless has($r, "deparse");
 
-    my $name = (split "/", $r->uri)[-1];
+    my $name = (split "/", uri_path($r))[-1];
+    unless (valid_symbol($name)) {
+        $r->print("Invalid symbol name\n");
+        return;
+    }
     $r->print("Deparse of $name\n\n");
     my $deparse = B::Deparse->new(split /\s+/,
                                   $r->dir_config('StatusDeparseOptions')||"");
@@ -615,7 +663,11 @@ sub noh_b_fathom {
     $r->content_type("text/plain");
     return unless has($r, "fathom");
 
-    my $name = (split "/", $r->uri)[-1];
+    my $name = (split "/", uri_path($r))[-1];
+    unless (valid_symbol($name)) {
+        $r->print("Invalid symbol name\n");
+        return;
+    }
     $r->print("Fathom Score of $name\n\n");
     my $fathom = B::Fathom->new(split /\s+/,
                                 $r->dir_config('StatusFathomOptions')||"");
@@ -638,8 +690,16 @@ sub noh_peek {
     return unless has($r, "peek");
 
     no strict 'refs';
-    my ($name, $type) = (split "/", $r->uri)[-2,-1];
+    my ($name, $type) = (split "/", uri_path($r))[-2,-1];
     $type =~ s/^FUNCTION$/CODE/;
+    unless (valid_symbol($name)) {
+        $r->print("Invalid symbol name\n");
+        return;
+    }
+    unless ($valid_glob_types{$type}) {
+        $r->print("Invalid glob type\n");
+        return;
+    }
     $r->print("Peek Dump of $name $type\n\n");
     Apache::Peek::Dump(*{$name}{$type});
 }
@@ -660,6 +720,14 @@ sub noh_xref {
     return unless has($r, "xref");
 
     (my $thing = $r->path_info) =~ s:^/::;
+
+    unless (defined $thing && $thing =~ /\A[A-Za-z_]\w*(?:::\w+)*\z/) {
+        $r->log->warn("Apache2::Status: rejected invalid noh_xref argument: '$thing'");
+        $r->status(Apache2::Const::HTTP_BAD_REQUEST);
+        $r->print("Invalid symbol name\n");
+        return Apache2::Const::OK;
+    }
+
     $r->print("Xref of $thing\n");
     B::Xref::compile($thing)->();
 }
@@ -693,6 +761,14 @@ sub noh_b_graph {
     mkdir $dir, 0755 unless -d $dir;
 
     (my $thing = $r->path_info) =~ s:^/::;
+    # Reject anything that is not a plain Perl package/symbol name.
+    # This prevents shell metacharacter injection and path traversal via ../
+    unless (defined $thing && $thing =~ /\A[A-Za-z_]\w*(?:::\w+)*\z/) {
+        $r->content_type("text/plain");
+        $r->status(Apache2::Const::HTTP_BAD_REQUEST);
+        $r->print("Invalid symbol name\n");
+        return Apache2::Const::HTTP_BAD_REQUEST;
+    }
     $thing =~ s{::}{-}g; # :: is not allowed in the filename on some OS
     my $type = "dot";
     my $file = "$dir/$thing.$$.gif";
@@ -730,29 +806,24 @@ sub noh_b_graph {
 sub B::Graph::TIEHANDLE {
     my ($class, $r, $file) = @_;
 
-    if ($file =~ /^([^<>|;]+)$/) {
-        $file = $1;
-    }
-    else {
-        die "TAINTED data in THING=> ($file)";
-    }
+    # Path validation is performed in noh_b_graph before $file is constructed.
+    # The weak character-blacklist filter that was here is removed; it did not
+    # block $(...), backticks, & or newlines, and the list-form pipe open below
+    # makes it unnecessary in any case.
 
     $ENV{PATH} = join ":", qw{/usr/bin /usr/local/bin};
     my $dot = $r->dir_config("Dot") || "dot";
 
     require IO::File;
-    my $pipe = IO::File->new("|$dot -Tgif -o $file");
-    $pipe && $pipe->autoflush(1);
+    # Use list-form pipe open to avoid passing the command through /bin/sh.
+    # This prevents shell metacharacter expansion regardless of $file contents.
+    open(my $pipe, '|-', $dot, '-Tgif', '-o', $file) or return;
+    $pipe->autoflush(1);
 
-    if ($pipe) {
-        return bless {
-            graph => $pipe,
-            r     => $r,
-        }, $class;
-    }
-    else {
-        return;
-    }
+    return bless {
+        graph => $pipe,
+        r     => $r,
+    }, $class;
 }
 
 sub B::Graph::PRINT {

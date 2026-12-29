@@ -2,7 +2,7 @@ package DBIx::QuickORM::SchemaBuilder::View;
 use strict;
 use warnings;
 
-our $VERSION = '0.000039';
+our $VERSION = '0.000041';
 
 use Carp qw/croak/;
 
@@ -111,7 +111,7 @@ B<NOTES:>
 
 =item 1.
 
-The queries are keyed C<postgresql>, C<mysql>, C<mariadb>, C<sqlite>, C<duckdb>, C<any_mysql>, or C<any>. The entry for the exact dialect is used first, then C<any_mysql>, then C<any>.
+The queries are keyed by dialect key (L<DBIx::QuickORM::Manual::Dialects/DIALECT KEYS>).
 
 =item 2.
 
@@ -134,8 +134,8 @@ C<depends> and C<columns> apply only to the dialects given in the same call. Cro
 sub add_sql {
     my $self = shift;
     my $name = $self->{+NAME};
-    require DBIx::QuickORM::Dialect;
-    my ($sql, $opts) = DBIx::QuickORM::Dialect->dialect_pairs("view_sql for '$name'", [@_], options => ['depends', 'columns'], code => 1);
+    require DBIx::QuickORM::Registry::Dialect;
+    my ($sql, $opts) = DBIx::QuickORM::Registry::Dialect->dialect_pairs("view_sql for '$name'", [@_], options => ['depends', 'columns'], code => 1);
     croak "The view '$name' takes 'depends' as an arrayref of names"             if exists($opts->{depends}) && ref($opts->{depends}) ne 'ARRAY';
     croak "The view '$name' takes 'columns' as a hashref of name => column type" if exists($opts->{columns}) && (ref($opts->{columns}) ne 'HASH' || grep { !defined($_) || ref($_) } values %{$opts->{columns}});
     for my $key (sort keys %$sql) {

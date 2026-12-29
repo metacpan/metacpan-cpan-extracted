@@ -104,26 +104,32 @@ HTML
 
     # WebSocket
     elsif ($path eq '/ws') {
-        my $io = $env->{'psgix.io'} or return [500, [], ['No psgix.io']];
         my $hs = Protocol::WebSocket::Handshake::Server->new_from_psgi($env);
         $hs->parse('');
         unless ($hs->is_done) {
             return [400, [], ['Bad handshake']];
         }
+        my $io = $env->{'psgix.io'} or return [500, [], ['No psgix.io']];
         syswrite $io, $hs->to_string;
 
         my $frame = Protocol::WebSocket::Frame->new;
         my $w; $w = AE::io $io, 0, sub {
             my $buf;
-            my $n = sysread $io, $buf, 8192;
-            unless ($n) { undef $w; close $io; return }
-            $frame->append($buf);
-            while (defined(my $msg = $frame->next)) {
-                my $reply = Protocol::WebSocket::Frame->new(buffer => "echo: $msg")->to_bytes;
-                syswrite $io, $reply;
-            }
+            my $open = sysread($io, $buf, 8192) && eval {
+                $frame->append($buf);
+                while (defined(my $msg = $frame->next)) {
+                    my ($type, $reply) = $frame->is_close ? ('close', '')
+                                       : $frame->is_ping  ? ('pong', $msg)
+                                       :                    ('text', "echo: $msg");
+                    syswrite $io, Protocol::WebSocket::Frame->new(
+                        type => $type, buffer => $reply)->to_bytes;
+                    return 0 if $type eq 'close';
+                }
+                1;
+            };
+            unless ($open) { undef $w; close $io }
         };
-        return;
+        return sub { };    # the socket is ours: never call the responder
     }
 
     # Info endpoint - shows connection info including PROXY protocol data
@@ -150,4 +156,3 @@ Plack::Handler::Feersum->new(
     quiet  => 1,
     proxy_protocol => 1,  # Enable PROXY protocol v1/v2
 )->run($app);
-END { unlink $SOCKET_PATH if -e $SOCKET_PATH }

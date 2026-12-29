@@ -7,7 +7,7 @@
 #
 #   The GNU Lesser General Public License, Version 2.1, February 1999
 #
-package Config::Model::StringUtils 2.170;
+package Config::Model::StringUtils 2.171;
 
 use strict;
 use warnings;
@@ -81,7 +81,7 @@ Config::Model::StringUtils - Provide string utilities
 
 =head1 VERSION
 
-version 2.170
+version 2.171
 
 =head1 SYNOPSIS
 

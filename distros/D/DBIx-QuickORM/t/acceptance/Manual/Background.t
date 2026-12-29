@@ -96,8 +96,17 @@ do_for_pg {
             1;
         };
 
+        # unless the handle has no_cache()
+        my @users;
+        $orm->txn(sub {
+            $orm->insert(users => {name => 'Yan'});
+
+            @users = $orm->handle('users')->no_cache->aside->all;    # without Yan, who is not committed yet
+        });
+
         is(scalar(@later), 3, "an aside query started before a transaction is read after it");
         ok(!$ok, "starting one inside a transaction croaks");
+        is([sort map { $_->field('name') } @users], [qw/Ann Zoe/], "an aside query on a no_cache() handle runs inside a transaction, without its uncommitted insert");
     }
 
     # ERRORS
@@ -132,13 +141,13 @@ do_for_pg {
 
         my $orm = DBIx::QuickORM->new(
             connect    => sub { DBI->connect($dsn, $user, $pass, {RaiseError => 1}) },
-            ping_after => 300,    # ping a connection idle 5 minutes before its next query
+            ping_after => 300,                                                           # ping a connection idle 5 minutes before its next query
         );
 
-        my $count = $orm->handle('users')->count;    # on a new connection if the ping failed
+        my $count = $orm->handle('users')->count;                                        # on a new connection if the ping failed
 
-        $orm->reconnect;     # replaces the connection now
-        $orm->disconnect;    # closes it, and the next query connects again
+        $orm->reconnect;                                                                 # replaces the connection now
+        $orm->disconnect;                                                                # closes it, and the next query connects again
 
         ok($count, "the query ran");
         is($orm->handle('users')->count, $count, "and runs again after reconnect() and disconnect()");

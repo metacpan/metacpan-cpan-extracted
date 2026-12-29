@@ -10,7 +10,6 @@ use lib 't/lib';
 use DBIx::QuickORM;
 use DBIx::QuickORM::Dialect;
 use DBIx::QuickORM::Test::Examples;
-use DBIx::QuickORM::Test qw/do_for_all_dbs db_sets/;
 
 # The examples that define a dialect subclass, at file scope so their subs are defined once.
 
@@ -27,17 +26,55 @@ use DBIx::QuickORM::Test qw/do_for_all_dbs db_sets/;
 is(My::Dialect->quote_identifier('users'), '`users`', "the subclass quotes with its own character");
 is(My::Dialect->bind_limit,                65535,     "and has its own bind limit");
 
+# begin_root
+{
+
+    package My::Dialect::Start;
+    use parent -norequire, 'DBIx::QuickORM::Dialect';
+
+    sub begin_root {
+        my $self = shift;
+        my ($conn, $level) = @_;
+        $conn->do($level ? "START TRANSACTION ISOLATION LEVEL $level" : 'START TRANSACTION');
+        return;
+    }
+}
+
+{
+    my @sent;
+    my $conn = mock {} => (add => [do => sub { push @sent => $_[1] }]);
+    My::Dialect::Start->begin_root($conn, 'SERIALIZABLE');
+    My::Dialect::Start->begin_root($conn);
+    is(\@sent, ['START TRANSACTION ISOLATION LEVEL SERIALIZABLE', 'START TRANSACTION'], "the override sends its own statement through do()");
+}
+
 # datetime_format
 {
 
     package My::Dialect;
     use parent 'DBIx::QuickORM::Dialect';
 
-    # TIMESTAMP stores an instant, DATETIME does not
-    sub datetime_format { ('DateTime::Format::MySQL', 'DateTime::Format::MySQL', {timestamp => 1}) }
+    sub datetime_format { ('DateTime::Format::MySQL', 'DateTime::Format::MySQL') }
 }
 
-is([My::Dialect->datetime_format], ['DateTime::Format::MySQL', 'DateTime::Format::MySQL', {timestamp => 1}], "a dialect names its own datetime classes");
+is([My::Dialect->datetime_format], ['DateTime::Format::MySQL', 'DateTime::Format::MySQL'], "a dialect names its own datetime classes");
+
+# db_type_map
+{
+
+    package My::Dialect::Compact;
+    use parent 'DBIx::QuickORM::Dialect::PostgreSQL';
+
+    sub db_type_map {
+        my $self = shift;
+        my $map  = $self->SUPER::db_type_map;
+        $map->{common_map}->{json} = 'json';    # PostgreSQL's own map has 'jsonb'
+        return $map;
+    }
+
+}
+
+is([map { My::Dialect::Compact->new->type_info->{common_map}->{$_} } qw/json uuid/], ['json', 'uuid'], "a changed column type, and an inherited one");
 
 # scan_cache_key
 {
@@ -137,45 +174,91 @@ is([My::Dialect->datetime_format], ['DateTime::Format::MySQL', 'DateTime::Format
     is(\@pg_binds, ['"orders"', 'id', '"orders"', 'id'], "with the table and field as binds");
 }
 
+# begin_sql, no_isolation_error, read_server_version
+{
+    my $dialect = DBIx::QuickORM::Dialect->for_name('postgresql');
+
+    my @sql = $dialect->begin_sql('SERIALIZABLE');    # BEGIN ISOLATION LEVEL SERIALIZABLE
+
+    is(\@sql, ['BEGIN ISOLATION LEVEL SERIALIZABLE'], "begin_sql");
+
+    my $text = DBIx::QuickORM::Dialect->for_name('exasol')->no_isolation_error('SERIALIZABLE');
+
+    like($text, qr/Every Exasol transaction is serializable/, "no_isolation_error");
+
+    my $dbh    = mock {pg_server_version => 170004};
+    my $number = $dialect->read_server_version($dbh);    # 170004 on PostgreSQL 17.4
+
+    is($number, 170004, "read_server_version");
+}
+
+# The hooks of create_table_sql() and scan()
+{
+    my $dialect = DBIx::QuickORM::Dialect->for_name('postgresql');
+
+    {
+        my @sql = $dialect->index_sql(posts => [{columns => ['views']}]);
+        # CREATE INDEX "posts_idx_1" ON "posts" ("views")
+
+        is(\@sql, ['CREATE INDEX "posts_idx_1" ON "posts" ("views")'], "index_sql");
+    }
+
+    my $parts = $dialect->column_parts(
+        'posts',
+        {
+            name     => 'views',
+            db_type  => 'integer',
+            not_null => 1,
+            default  => 0,
+        },
+        {},
+    );
+    # {name => '"views"', type => 'integer', value => ["DEFAULT '0'"], null => 'NOT NULL', rest => []}
+
+    is($parts, {name => '"views"', type => 'integer', value => ["DEFAULT '0'"], null => 'NOT NULL', rest => []}, "column_parts");
+
+    my $zero = $dialect->default_sql({default => 0});           # '0', with the quotes
+    my $now  = $dialect->default_sql({default => \'NOW()'});    # NOW()
+
+    is([$zero, $now], ["'0'", 'NOW()'], "default_sql");
+
+    {
+        my @sql = $dialect->sequence_sql('posts', {columns => []}, 0);    # ()
+
+        is(\@sql, [], "sequence_sql");
+    }
+    {
+        my @columns = $dialect->inline_pk({pk => ['id'], columns => []});    # ()
+
+        is(\@columns, [], "inline_pk");
+    }
+    {
+        my @columns = $dialect->fills_after_insert({columns => []});         # ()
+
+        is(\@columns, [], "fills_after_insert");
+    }
+
+    my ($type, $size) = $dialect->base_type('character varying(255)');       # ('character varying', 255)
+
+    is([$type, $size], ['character varying', 255], "base_type");
+
+    my $dbh  = mock {} => (add => [selectall_arrayref => sub { [['users', 'users_email_key', 'email']] }]);
+    my $rows = $dialect->unique_rows($dbh, undef);                                                            # [table, key, field] for each field of a key
+
+    is($rows, [['users', 'users_email_key', 'email']], "unique_rows");
+}
+
 # version_number
 {
     my $mariadb = DBIx::QuickORM::Dialect->for_name('mariadb');
 
-    my $full  = $mariadb->version_number('10.6.2');    # 10006002
-    my $short = $mariadb->version_number('8');         # 8000000
-    my $none  = $mariadb->version_number('beta');      # undef
+    my $full  = $mariadb->version_number('10.6.2');                                                           # 10006002
+    my $short = $mariadb->version_number('8');                                                                # 8000000
+    my $none  = $mariadb->version_number('beta');                                                             # undef
 
     is($full,  10006002, "major, minor, and patch");
     is($short, 8000000,  "missing parts are 0");
     is($none,  undef,    "no number");
-}
-
-# dialect_keys
-{
-    my @keys = DBIx::QuickORM::Dialect->dialect_keys;
-    # ('postgresql', 'mysql', 'mariadb', 'sqlite', 'duckdb', 'any_mysql', 'any')
-
-    is(\@keys, ['postgresql', 'mysql', 'mariadb', 'sqlite', 'duckdb', 'any_mysql', 'any'], "the dialect keys");
-}
-
-# dialect_pairs
-{
-    my ($sql, $options) = DBIx::QuickORM::Dialect->dialect_pairs(
-        'schema_sql',
-        [
-            postgresql => 'CREATE EXTENSION citext',
-            any        => undef,
-            depends    => ['users'],
-        ],
-        options => ['depends'],
-    );
-
-    my $pg      = $sql->{postgresql};     # 'CREATE EXTENSION citext'
-    my $depends = $options->{depends};    # ['users']
-
-    is($sql,     {postgresql => 'CREATE EXTENSION citext', any => undef}, "the dialect pairs");
-    is($pg,      'CREATE EXTENSION citext',                               "an entry");
-    is($depends, ['users'],                                               "an option, apart");
 }
 
 # identity_sql
@@ -280,7 +363,7 @@ subtest postgresql => sub {
 
             my $levels = $dialect->supports_isolation;                                 # 1 on PostgreSQL
 
-            my $returning = $dialect->supports_returning_insert;                       # 1
+            my $returning = $dialect->supports_returning_insert;                       # 1 on PostgreSQL
 
             my $alias = $dialect->having_uses_alias;                                   # 0
 
@@ -288,62 +371,179 @@ subtest postgresql => sub {
 
             my $bytes = $dialect->byte_limit;                                          # undef on PostgreSQL
 
+            my $rows = $dialect->insert_rows_limit;                                    # undef on PostgreSQL
+
+            my $reruns = $dialect->reruns_failed_statements;                           # 1 on PostgreSQL
+
             my $views = $dialect->supports_temp_views;                                 # 1
 
             my $undone = $dialect->temp_ddl_transactional;                             # 1
 
             is($char,      '"',   "quote_char");
             is($nests,     1,     "supports_savepoints");
+
+            my $can = $dialect->supports_limit;    # 1
+            is($can, 1, "supports_limit");
             is($levels,    1,     "supports_isolation");
             is($returning, 1,     "supports_returning_insert");
             is($alias,     0,     "having_uses_alias");
             is($max,       65535, "bind_limit");
             is($bytes,     undef, "byte_limit");
+            is($rows,      undef, "insert_rows_limit");
+            is($reruns,    1,     "reruns_failed_statements");
             is($views,     1,     "supports_temp_views");
             is($undone,    1,     "temp_ddl_transactional");
         }
 
+        # supports_upsert
+        {
+            my $map    = $orm->connection->db_map;
+            my $native = $dialect->supports_upsert($map->table_ref('users'), $map, [['name', 'excluded."name"']]);    # 1 on PostgreSQL 9.5 and later
+
+            is($native, $dbh->{pg_server_version} >= 90500 ? 1 : 0, "ON CONFLICT from 9.5");
+        }
+
+        # upsert_sql
+        {
+            my $users = $orm->connection->db_map->table_ref('users');
+            my $sql   = $dialect->upsert_sql($users, ['email'], [['name', $dialect->upsert_value_sql('name')]]);
+            # ON CONFLICT ("email") DO UPDATE SET "name" = excluded."name"
+
+            my $none = $dialect->upsert_sql($users, ['email'], []);                                                   # ON CONFLICT ("email") DO NOTHING
+
+            is($sql,  'ON CONFLICT ("email") DO UPDATE SET "name" = excluded."name"', "DO UPDATE");
+            is($none, 'ON CONFLICT ("email") DO NOTHING',                             "DO NOTHING");
+        }
+
+        # upsert_value_sql
+        {
+            my $name = $dialect->upsert_value_sql('name');                                                            # excluded."name"
+
+            is($name, 'excluded."name"', "the proposed value");
+        }
+
+        # upsert_any_key
+        {
+            my $any = $dialect->upsert_any_key;                                                                       # 0
+
+            is($any, 0, "the clause fires only on the by key");
+        }
+
+        # update_returning_refused
+        {
+            my $map     = $orm->connection->db_map;
+            my $refused = $dialect->update_returning_refused($map->table_ref('users'), $map);                         # 0
+
+            is($refused, 0, "UPDATE ... RETURNING is allowed");
+        }
+
         # datetime_format
         {
-            my ($parser, $formatter) = $dialect->datetime_format;    # DateTime::Format::Pg twice
+            my ($parser, $formatter) = $dialect->datetime_format;                                                     # DateTime::Format::Pg twice
 
             require DateTime::Format::Pg;
             my $when = $parser->parse_timestamp('2026-11-30 12:34:56');
-            my $sent = $formatter->format_timestamp($when);               # '2026-11-30 12:34:56'
+            my $sent = $formatter->format_timestamp($when);                                                           # '2026-11-30 12:34:56'
 
-            is([$dialect->datetime_format], ['DateTime::Format::Pg', 'DateTime::Format::Pg'], "the classes, and no instants");
+            is([$dialect->datetime_format], ['DateTime::Format::Pg', 'DateTime::Format::Pg'], "the classes");
             is($sent,                       '2026-11-30 12:34:56',                            "a value parsed and formatted");
+        }
+
+        # type_facts
+        {
+            my $facts = $dialect->type_facts('varchar');
+            my $sort  = $facts->{category};                                                                           # 'string'
+
+            is($sort, 'string', "a fact about a column type");
         }
 
         # db_type_keys
         {
-            my @keys = $dialect->db_type_keys;                            # ('postgresql', 'any')
+            my @keys = $dialect->db_type_keys;                                                                        # ('postgresql', 'any')
 
             my $mariadb = DBIx::QuickORM::Dialect->for_name('mariadb');
-            my @mariadb = $mariadb->db_type_keys;                         # ('mariadb', 'any_mysql', 'any')
+            my @mariadb = $mariadb->db_type_keys;                                                                     # ('mariadb', 'any_mysql', 'any')
 
             is(\@keys, ['postgresql', 'any'], "PostgreSQL's keys");
             is(\@mariadb, ['mariadb', 'any_mysql', 'any'], "MariaDB's keys");
         }
 
-        # begin_sql
+        # uuid_case
         {
-            my @plain = $dialect->begin_sql;                              # ('BEGIN')
-            my @level = $dialect->begin_sql('SERIALIZABLE');              # ('BEGIN ISOLATION LEVEL SERIALIZABLE')
+            my $case = $dialect->uuid_case;                                                                           # 'lower'
 
-            # MySQL sets the level in a statement of its own
-            my $mysql = DBIx::QuickORM::Dialect->for_name('mysql');
-            my @steps = $mysql->begin_sql('SERIALIZABLE');                # ('SET TRANSACTION ISOLATION LEVEL SERIALIZABLE', 'BEGIN')
+            is($case, 'lower', "lower case by default");
+        }
 
-            is(\@plain, ['BEGIN'],                                                 "no level");
-            is(\@level, ['BEGIN ISOLATION LEVEL SERIALIZABLE'],                    "PostgreSQL's level");
-            is(\@steps, ['SET TRANSACTION ISOLATION LEVEL SERIALIZABLE', 'BEGIN'], "MySQL's two statements");
+        # lock_select_sql
+        {
+            my $sql = $dialect->lock_select_sql(posts => 'SELECT "id" FROM "posts" WHERE "views" > ?');
+            # 'SELECT "id" FROM "posts" WHERE "views" > ? FOR UPDATE' on PostgreSQL, MySQL, and Oracle
+
+            is($sql, 'SELECT "id" FROM "posts" WHERE "views" > ? FOR UPDATE', "PostgreSQL adds FOR UPDATE");
+        }
+
+        # isolation_levels
+        {
+            my @levels = $dialect->isolation_levels;    # the four standard levels on PostgreSQL
+
+            is(\@levels, ['READ UNCOMMITTED', 'READ COMMITTED', 'REPEATABLE READ', 'SERIALIZABLE'], "PostgreSQL's levels");
+        }
+
+        # check_isolation
+        {
+            my $sqlite  = DBIx::QuickORM::Dialect->for_name('sqlite');
+            my $dialect = $sqlite;
+
+            like(
+                dies {
+                    $dialect->check_isolation('SERIALIZABLE');    # croaks on SQLite
+                },
+                qr/^The SQLite dialect cannot set a transaction isolation level/,
+                "SQLite has no levels"
+            );
+        }
+
+        # session_isolation_level
+        {
+            my $start = $dialect->session_isolation_level;    # undef on PostgreSQL, 'READ COMMITTED' on Oracle
+
+            is($start,                                                               undef,            "PostgreSQL's start level is configurable");
+            is(DBIx::QuickORM::Dialect->for_name('oracle')->session_isolation_level, 'READ COMMITTED', "Oracle starts at read committed");
+        }
+
+        # session_isolation_sql
+        {
+            my @set = $dialect->session_isolation_sql('SERIALIZABLE');
+            # ('SET SESSION CHARACTERISTICS AS TRANSACTION ISOLATION LEVEL SERIALIZABLE')
+
+            is(\@set, ['SET SESSION CHARACTERISTICS AS TRANSACTION ISOLATION LEVEL SERIALIZABLE'], "the session's level");
+        }
+
+        # savepoint_sql, release_savepoint_sql, rollback_to_savepoint_sql
+        {
+            my $open = $dialect->savepoint_sql('qorm_txn_2');                # 'SAVEPOINT qorm_txn_2'
+            my @done = $dialect->release_savepoint_sql('qorm_txn_2');        # ('RELEASE SAVEPOINT qorm_txn_2')
+            my $undo = $dialect->rollback_to_savepoint_sql('qorm_txn_2');    # 'ROLLBACK TO SAVEPOINT qorm_txn_2'
+
+            is($open,  'SAVEPOINT qorm_txn_2',             "savepoint_sql");
+            is(\@done, ['RELEASE SAVEPOINT qorm_txn_2'],   "release_savepoint_sql");
+            is($undo,  'ROLLBACK TO SAVEPOINT qorm_txn_2', "rollback_to_savepoint_sql");
+        }
+
+        # limit_sql
+        {
+            my $page = $dialect->limit_sql(10,    20, 1);                    # 'LIMIT 10 OFFSET 20'
+            my $skip = $dialect->limit_sql(undef, 5,  0);                    # 'LIMIT 9223372036854775807 OFFSET 5'
+
+            is($page, 'LIMIT 10 OFFSET 20',                 "a limit and an offset");
+            is($skip, 'LIMIT 9223372036854775807 OFFSET 5', "an offset alone takes the largest limit");
         }
 
         # quote_identifier
         {
-            my $users = $dialect->quote_identifier('users');              # "users"
-            my $odd   = $dialect->quote_identifier('say "hi"');           # "say ""hi"""
+            my $users = $dialect->quote_identifier('users');                 # "users"
+            my $odd   = $dialect->quote_identifier('say "hi"');              # "say ""hi"""
 
             is($users, '"users"',      "quoted");
             is($odd,   '"say ""hi"""', "a quote inside is doubled");
@@ -353,14 +553,14 @@ subtest postgresql => sub {
         {
             $dialect->init_session($dbh, 'UTC');
 
-            my ($zone) = $dbh->selectrow_array('SHOW TIME ZONE');         # 'UTC'
+            my ($zone) = $dbh->selectrow_array('SHOW TIME ZONE');            # 'UTC'
 
             is($zone, 'UTC', "the session's time zone");
         }
 
         # namespace
         {
-            my $ns = $dialect->namespace($dbh);                           # 'public'
+            my $ns = $dialect->namespace($dbh);                              # 'public'
 
             is($ns, 'public', "the namespace");
         }
@@ -389,21 +589,41 @@ subtest postgresql => sub {
 
         $dbh->do(q{INSERT INTO users (name) VALUES ('Alice')});
 
+        # write_count
+        {
+            my $users = $orm->db_map->table_ref('users');
+            my $sth   = $dbh->prepare(q{UPDATE users SET name = 'Ann' WHERE name = 'Alice'});
+            $sth->execute;
+            my $count = $dialect->write_count($sth, $users);            # 1
+
+            is($count, 1, "the row count of the write");
+            $dbh->do(q{UPDATE users SET name = 'Alice' WHERE name = 'Ann'});
+        }
+
+        # counted_write_sql
+        {
+            my $users = $orm->db_map->table_ref('users');
+            my $sql   = $dialect->counted_write_sql($users, 'DELETE FROM "users" WHERE "id" = ?');
+            # 'DELETE FROM "users" WHERE "id" = ?'
+
+            is($sql, 'DELETE FROM "users" WHERE "id" = ?', "the write as it is");
+        }
+
         # supports_async, async_prepare_attrs, async_ready, async_result, cancel_async
         {
-            my $async = $dialect->supports_async;                       # 1 on PostgreSQL
+            my $async = $dialect->supports_async;    # 1 on PostgreSQL
 
             my $sth = $dbh->prepare('SELECT count(*) FROM users', $dialect->async_prepare_attrs);
-            $sth->execute;                                              # returns at once
+            $sth->execute;                           # returns at once
 
-            my $done = $dialect->async_ready($dbh, $sth);               # true once the result is in
+            my $done = $dialect->async_ready($dbh, $sth);    # true once the result is in
 
-            $dialect->async_result($dbh, $sth);                         # waits for it
+            $dialect->async_result($dbh, $sth);              # waits for it
             my ($count) = $sth->fetchrow_array;
 
             my $slow = $dbh->prepare('SELECT pg_sleep(10)', $dialect->async_prepare_attrs);
             $slow->execute;
-            $dialect->cancel_async($dbh, $slow);                        # cancels it
+            $dialect->cancel_async($dbh, $slow);             # cancels it
 
             is($async,                                 1, "PostgreSQL runs queries async");
             is($count,                                 1, "the async query's result");
@@ -602,35 +822,15 @@ subtest postgresql => sub {
             is($action, 'SET NULL', "the action, upper case");
         }
 
-        # column_type
-        {
-            my $body = $dialect->column_type({
-                name    => 'body',
-                db_type => {
-                    postgresql => 'jsonb',
-                    any        => 'text',
-                },
-            });    # 'jsonb'
-
-            require DBIx::QuickORM::Type::UUID;
-            my $token = $dialect->column_type({
-                name => 'token',
-                type => 'DBIx::QuickORM::Type::UUID',
-            });    # 'uuid'
-
-            is($body,  'jsonb', "the db_type for this database");
-            is($token, 'uuid',  "the type's db_type_for");
-        }
-
         # pick_value
         {
-            my $plain = $dialect->pick_value('text');    # 'text'
+            my $plain = $dialect->pick_value('text');            # 'text'
 
             my $json = $dialect->pick_value({
                 postgresql => 'jsonb',
                 any_mysql  => 'json',
                 any        => 'text',
-            });                                          # 'jsonb' on PostgreSQL, 'json' on MySQL and MariaDB, 'text' elsewhere
+            });                                                  # 'jsonb' on PostgreSQL, 'json' on MySQL and MariaDB, 'text' elsewhere
 
             is($plain,                                                                                                                'text',  "a plain value as given");
             is($json,                                                                                                                 'jsonb', "the entry for PostgreSQL");
@@ -846,35 +1046,5 @@ subtest postgresql => sub {
         }
     };
 };
-
-# supports_write_read_batch, enable_multi_statements, maybe_enable_multi_statements, batch_prepare_attrs: on one MySQL-family server
-{
-    my ($name) = map { $_->{name} } grep { $_->{family} eq 'MySQL' || $_->{family} eq 'MariaDB' } db_sets();
-    local $ENV{QORM_TEST_SETS} = $name // '';
-
-    $name and do_for_all_dbs {
-        my ($db)    = @_;
-        my $dbh     = $db->connect;
-        my $dialect = DBIx::QuickORM::Dialect->for_dbh($dbh);
-
-        my $batch = $dialect->supports_write_read_batch;    # 1 on MySQL
-
-        my $lock = $dialect->supports_select_for_update;    # 1 on PostgreSQL and MySQL
-
-        $dialect->enable_multi_statements($dbh);
-
-        my $multi = $dialect->maybe_enable_multi_statements($dbh);    # 1 on MySQL
-
-        my $sth = $dbh->prepare('SELECT 1; SELECT 2', $dialect->batch_prepare_attrs);
-
-        $sth->execute;
-        my @got;
-        do { push @got => $sth->fetchrow_array } while $sth->more_results;
-        is($batch, 1,      "the batch is supported");
-        is($lock,  1,      "and so is SELECT ... FOR UPDATE");
-        is(\@got,  [1, 2], "and a multi-statement batch runs");
-        is($multi, 1,      "maybe_enable_multi_statements() turned them on");
-    };
-}
 
 done_testing;

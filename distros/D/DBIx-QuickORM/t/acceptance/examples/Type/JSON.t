@@ -8,6 +8,7 @@ use Test2::V0;
 use lib 't/lib';
 
 use DBIx::QuickORM;
+use DBIx::QuickORM::Dialect;
 use DBIx::QuickORM::Type::JSON;
 use DBIx::QuickORM::Test::Examples;
 
@@ -50,18 +51,12 @@ do_for_pg {
     ok($bo, "a plain string is sent as is");
     isa_ok($plain, ['DBIx::QuickORM'], "an ORM that keeps the field as text");
 
-    # db_type_for
+    # db_type_map
     {
-        my $db_type = DBIx::QuickORM::Type::JSON->db_type_for($orm->connection->dialect);    # 'jsonb'
-        is($db_type, 'jsonb', "jsonb on PostgreSQL");
+        my $names = DBIx::QuickORM::Type::JSON->db_type_map->{common_names};    # ['json']
+        is($names, ['json'], "db_type_map");
     }
 };
-
-# base_types
-{
-    my @types = DBIx::QuickORM::Type::JSON->base_types;    # ('json', 'jsonb')
-    is(\@types, ['json', 'jsonb'], "base_types");
-}
 
 # is_inflated
 {
@@ -77,36 +72,30 @@ do_for_pg {
     is($each, 1, "inflates on each read");
 }
 
-# matches
-{
-    my $named = DBIx::QuickORM::Type::JSON->matches('settings_json', {affinity => 'string'});    # 1
-    is($named, 1, "a text field named like json");
-}
-
 # inflate
 {
-    my $data = DBIx::QuickORM::Type::JSON->inflate('{"a":[1,2]}');                               # {a => [1, 2]}
+    my $data = DBIx::QuickORM::Type::JSON->inflate('{"a":[1,2]}');    # {a => [1, 2]}
     is($data, {a => [1, 2]}, "decodes");
 }
 
 # TO_JSON
 {
-    my $data = DBIx::QuickORM::Type::JSON->TO_JSON('{"a":[1,2]}');                               # {a => [1, 2]}
+    my $data = DBIx::QuickORM::Type::JSON->TO_JSON('{"a":[1,2]}');    # {a => [1, 2]}
     is($data, {a => [1, 2]}, "TO_JSON() decodes");
 }
 
 # deflate
 {
-    my $text = DBIx::QuickORM::Type::JSON->deflate({b => 2, a => 1});                            # '{"a":1,"b":2}'
-    my $same = DBIx::QuickORM::Type::JSON->deflate('{"b":2}');                                   # '{"b":2}'
+    my $text = DBIx::QuickORM::Type::JSON->deflate({b => 2, a => 1});    # '{"a":1,"b":2}'
+    my $same = DBIx::QuickORM::Type::JSON->deflate('{"b":2}');           # '{"b":2}'
     is($text, '{"a":1,"b":2}', "canonical text");
     is($same, '{"b":2}',       "a plain value as given");
 }
 
 # validate_raw
 {
-    my $yes = DBIx::QuickORM::Type::JSON->validate_raw('{"a":1}');                               # 1
-    my $no  = DBIx::QuickORM::Type::JSON->validate_raw('{a:1}');                                 # 0
+    my $yes = DBIx::QuickORM::Type::JSON->validate_raw('{"a":1}');       # 1
+    my $no  = DBIx::QuickORM::Type::JSON->validate_raw('{a:1}');         # 0
     is([$yes, $no], [1, 0], "validate_raw");
 }
 

@@ -9,5 +9,5 @@ WriteMakefile(
     },
     ($] >= 5.005 ?
       (ABSTRACT_FROM  => 'lib/Date/Holidays/PF.pm',
-       AUTHOR         => 'Fabien POTENCIER <fabpot@cpan.org>') : ()),
+       AUTHOR         => 'Dominix <dominix@cpan.org>') : ()),
 );

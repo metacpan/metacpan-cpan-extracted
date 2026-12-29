@@ -7,49 +7,11 @@ plan skip_all => 'set TEST_ONLINE to a postgresql:// DSN for a scratch database 
 
 use lib 't/lib';
 use Mojo::ATProto::OAuth::SessionStore::Pg qw//;
+use Mojo::IOLoop qw//;
+use Mojo::Pg qw//;
 use Mojo::Promise;
-use SessionStoreContract qw/update_and_lock_subtests/;
-
-# Full, realistic hashrefs (as Mojo::ATProto::OAuth itself builds them) -
-# unlike the in-memory store, SessionStore::Pg enforces NOT NULL on the
-# fields the contract documents as always-present.
-sub auth_request_fixture {
-    return {
-        state                            => 'state-1',
-        account_did                      => 'did:plc:aaaaaaaaaaaaaaaaaaaaaaaa',
-        handle                           => 'alice.example',
-        host_url                         => 'https://pds.example.com',
-        auth_server_url                  => 'https://auth.example.com',
-        auth_server_token_endpoint       => 'https://auth.example.com/token',
-        auth_server_revocation_endpoint  => 'https://auth.example.com/revoke',
-        scopes                           => ['atproto', 'transition:generic'],
-        request_uri                      => 'urn:ietf:params:oauth:request_uri:abc',
-        pkce_verifier                    => 'verifier-abc',
-        dpop_authserver_nonce            => 'nonce-1',
-        dpop_private_key_pem             => 'PEM-DATA-1',
-        upgrade_session_id               => undef,
-        client_state                     => {csrf => 'xyz'},
-        extra                            => undef,
-    };
-}
-
-sub session_fixture {
-    return {
-        account_did                      => 'did:plc:aaaaaaaaaaaaaaaaaaaaaaaa',
-        session_id                       => 'state-1',
-        handle                           => 'alice.example',
-        host_url                         => 'https://pds.example.com',
-        auth_server_url                  => 'https://auth.example.com',
-        auth_server_token_endpoint       => 'https://auth.example.com/token',
-        auth_server_revocation_endpoint  => 'https://auth.example.com/revoke',
-        scopes                           => ['atproto', 'transition:generic'],
-        access_token                     => 'tok-1',
-        refresh_token                    => 'ref-1',
-        dpop_authserver_nonce            => 'nonce-2',
-        dpop_host_nonce                  => 'nonce-3',
-        dpop_private_key_pem             => 'PEM-DATA-1',
-    };
-}
+use Time::HiRes qw/time/;
+use SessionStoreContract qw/store_contract_subtests invalid_scopes_subtests session_fixture/;
 
 # Fresh store per subtest, migrated down to empty and back up so each
 # subtest starts from a clean pair of tables against the same database.
@@ -59,82 +21,8 @@ sub fresh_store {
     return $store;
 }
 
-subtest 'auth request round-trip' => sub {
-    my $store = fresh_store();
-    my $info  = auth_request_fixture();
-
-    $store->save_auth_request($info);
-    is($store->get_auth_request('state-1'), $info, 'round-trips unchanged, including client_state and a NULL extra');
-
-    $store->delete_auth_request('state-1');
-    like(dies { $store->get_auth_request('state-1') }, qr/no auth request found/, 'deleted row is gone');
-};
-
-subtest 'get_auth_request dies with a matching message on a miss' => sub {
-    my $store = fresh_store();
-    like(dies { $store->get_auth_request('nonexistent') }, qr/no auth request found/, 'miss dies with the expected message');
-    ok(lives { $store->delete_auth_request('nonexistent') }, 'deleting a nonexistent state is a silent no-op');
-};
-
-subtest 'session round-trip, keyed on the (account_did, session_id) pair' => sub {
-    my $store   = fresh_store();
-    my $session = session_fixture();
-
-    $store->save_session($session);
-    is($store->get_session('did:plc:aaaaaaaaaaaaaaaaaaaaaaaa', 'state-1'), $session, 'round-trips unchanged');
-
-    like(dies { $store->get_session('did:plc:aaaaaaaaaaaaaaaaaaaaaaaa', 'sess-2') }, qr/no session found/, 'a different session_id under the same did misses');
-    like(dies { $store->get_session('did:plc:bbbbbbbbbbbbbbbbbbbbbbbb', 'state-1') }, qr/no session found/, 'a different account_did under the same session_id misses');
-
-    $store->delete_session('did:plc:aaaaaaaaaaaaaaaaaaaaaaaa', 'state-1');
-    like(dies { $store->get_session('did:plc:aaaaaaaaaaaaaaaaaaaaaaaa', 'state-1') }, qr/no session found/, 'deleted row is gone');
-};
-
-subtest 'save_session upserts by (account_did, session_id) rather than duplicating' => sub {
-    my $store = fresh_store();
-    $store->save_session(session_fixture());
-
-    my $upgraded = session_fixture();
-    $upgraded->{access_token} = 'tok-2';
-    $upgraded->{scopes}       = ['atproto', 'transition:generic', 'transition:chat.bsky'];
-    $store->save_session($upgraded);
-
-    my $fetched = $store->get_session('did:plc:aaaaaaaaaaaaaaaaaaaaaaaa', 'state-1');
-    is($fetched->{access_token}, 'tok-2', 'second save overwrote the first, in place');
-    is($fetched->{scopes}, ['atproto', 'transition:generic', 'transition:chat.bsky'], 'scopes updated too, not just the row identity');
-};
-
-subtest 'the _p methods mirror the sync ones' => sub {
-    my $store = fresh_store();
-    my $info  = auth_request_fixture();
-
-    $store->save_auth_request_p($info)->wait;
-    my $fetched;
-    $store->get_auth_request_p('state-1')->then(sub ($i) { $fetched = $i })->wait;
-    is($fetched, $info, 'save_auth_request_p / get_auth_request_p round-trip');
-
-    my $err;
-    $store->get_auth_request_p('nonexistent')->catch(sub ($e) { $err = $e })->wait;
-    like($err, qr/no auth request found/, 'get_auth_request_p rejects (not dies) on a miss, same message');
-
-    $store->delete_auth_request_p('state-1')->wait;
-    my $err2;
-    $store->get_auth_request_p('state-1')->catch(sub ($e) { $err2 = $e })->wait;
-    like($err2, qr/no auth request found/, 'delete_auth_request_p removed the row');
-
-    my $session = session_fixture();
-    $store->save_session_p($session)->wait;
-    my $fetched_session;
-    $store->get_session_p('did:plc:aaaaaaaaaaaaaaaaaaaaaaaa', 'state-1')->then(sub ($s) { $fetched_session = $s })->wait;
-    is($fetched_session, $session, 'save_session_p / get_session_p round-trip');
-
-    $store->delete_session_p('did:plc:aaaaaaaaaaaaaaaaaaaaaaaa', 'state-1')->wait;
-    my $err3;
-    $store->get_session_p('did:plc:aaaaaaaaaaaaaaaaaaaaaaaa', 'state-1')->catch(sub ($e) { $err3 = $e })->wait;
-    like($err3, qr/no session found/, 'delete_session_p removed the row');
-};
-
-update_and_lock_subtests(\&fresh_store, sub (%overrides) { return {%{session_fixture()}, %overrides} });
+store_contract_subtests(\&fresh_store);
+invalid_scopes_subtests(\&fresh_store);
 
 subtest 'lock_session_p serializes callers on separate store instances (separate connection pools)' => sub {
     my $store_a = fresh_store();
@@ -158,6 +46,107 @@ subtest 'lock_session_p serializes callers on separate store instances (separate
     )->wait;
 
     is(\@events, ['enter a saw ref-1', 'exit a', 'enter b saw ref-a', 'exit b'], 'the second pool waited on the advisory lock');
+};
+
+# Whether anyone holds the advisory lock on a session, asked through
+# $observer, a Mojo::Pg object with connections of its own.
+sub lock_state($observer, @key) {
+    my $free = $observer->db->query('SELECT pg_try_advisory_xact_lock(hashtext(?), hashtext(?))', @key)->array->[0];
+    return $free ? 'free' : 'held';
+}
+
+for my $max_connections (1, 5) {
+    my $with = ' (max_connections ' . $max_connections . ')';
+
+    subtest 'other locks and writes leave a held lock alone' . $with => sub {
+        my $store    = fresh_store();
+        my $observer = Mojo::Pg->new($ENV{TEST_ONLINE});
+        $store->pg->max_connections($max_connections);
+        $store->save_session(session_fixture(session_id => $_)) for qw/one two three/;
+        my $did = session_fixture()->{account_did};
+        my @key = ($did, 'one');
+        my (@errors, @seen, @states);
+
+        # What other parts of the application may do while session one is
+        # locked. The short wait lets the lock query's connection object go
+        # out of scope, if nothing but the query kept it.
+        my $interfere = sub ($other) {
+            my $token = 'fake-refresh-' . $other;
+            return Mojo::Promise->timer(0.05)->then(sub {
+                return $store->update_session_p(@key, {refresh_token => $token});
+            })->then(sub {
+                my $stored = $observer->db->select('sessions', ['refresh_token'], {account_did => $did, session_id => 'one'})->hash->{refresh_token};
+                push(@seen, $stored eq $token ? 'visible' : 'not visible');
+                return $store->lock_session_p($did, $other, sub ($current) { return });
+            })->catch(sub ($ex) {
+                push(@errors, $ex);
+                return;
+            })->then(sub {
+                push(@states, lock_state($observer, @key));
+                return;
+            });
+        };
+
+        my $get_session_p = $store->can('get_session_p');
+        no warnings 'redefine';
+        local *Mojo::ATProto::OAuth::SessionStore::Pg::get_session_p = sub ($self, @args) {
+            return $self->$get_session_p(@args) unless $args[1] eq 'one';
+            return $interfere->('two')->then(sub { return $self->$get_session_p(@args) });
+        };
+
+        # Not waited for in the same statement: Perl frees the temporary
+        # values of a call only at the end of the statement, and those can
+        # keep the lock's connection alive.
+        my $err;
+        my $promise = $store->lock_session_p(@key, sub ($current) { return $interfere->('three') });
+        $promise->catch(sub ($ex) { $err = $ex })->wait;
+        is($err, undef, 'the first lock succeeded');
+        is(\@errors, [], 'so did everything else');
+        is(\@seen, ['visible', 'visible'], 'each write was committed at once, not together with the lock');
+        is(\@states, ['held', 'held'], 'the lock was held during the session read and until the end of the code');
+        is(lock_state($observer, @key), 'free', 'and is released once settled');
+    };
+
+    subtest 'the lock is released when its promise chain is dropped' . $with => sub {
+        my $store    = fresh_store();
+        my $observer = Mojo::Pg->new($ENV{TEST_ONLINE});
+        $store->pg->max_connections($max_connections);
+        $store->save_session(session_fixture());
+        my @key     = @{session_fixture()}{qw/account_did session_id/};
+        my $pending = Mojo::Promise->new;
+        my $started = Mojo::Promise->new;
+        $store->lock_session_p(@key, sub ($current) { $started->resolve; return $pending });
+        $started->wait;
+        Mojo::Promise->timer(0.05)->wait;
+        is(lock_state($observer, @key), 'held', 'held while the code runs');
+        undef($pending);
+        is(lock_state($observer, @key), 'free', 'released once dropped');
+    };
+}
+
+subtest 'resetting the event loop cancels a lock query that is still waiting' => sub {
+    my $store    = fresh_store();
+    my $observer = Mojo::Pg->new($ENV{TEST_ONLINE});
+    my @key      = @{session_fixture()}{qw/account_did session_id/};
+    $store->save_session(session_fixture());
+
+    # Ends the wait if the query isn't cancelled, so that this can't hang.
+    $store->pg->on(connection => sub ($pg, $dbh) { $dbh->do(q|SET lock_timeout = '10s'|) });
+    $store->pg->reset;
+
+    my $db = $observer->db;
+    my $tx = $db->begin;
+    $db->query('SELECT pg_advisory_xact_lock(hashtext(?), hashtext(?))', @key);
+    $store->lock_session_p(@key, sub ($current) { return });
+    Mojo::Promise->timer(0.05)->wait;
+
+    my $start = time();
+    Mojo::IOLoop->reset;
+    ok(time() - $start < 5, 'without waiting for the lock');
+    $tx->commit;
+    is(lock_state($observer, @key), 'free', 'and leaves no lock behind');
+    is($store->get_session(@key), session_fixture(), 'the store still works');
+    is($store->lock_session(@key, sub ($current) { return 'ran' }), 'ran', 'and can take the lock');
 };
 
 done_testing;

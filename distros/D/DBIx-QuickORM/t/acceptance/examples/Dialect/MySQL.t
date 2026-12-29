@@ -7,6 +7,7 @@ use Test2::V0;
 
 use lib 't/lib';
 
+use DBIx::QuickORM;
 use DBIx::QuickORM::Dialect;
 use DBIx::QuickORM::Test qw/do_for_all_dbs db_sets/;
 
@@ -39,15 +40,6 @@ use DBIx::QuickORM::Test qw/do_for_all_dbs db_sets/;
         is($returning,                                                                                             0,         "none for INSERT");
     }
 
-    # supports_write_read_batch, batch_prepare_attrs
-    {
-        my $batch = $mysql->supports_write_read_batch;        # 1
-        my $attrs = $mysql->batch_prepare_attrs;              # {mariadb_server_prepare => 0}
-
-        is($batch, 1,                             "a batch reads written rows back");
-        is($attrs, {mariadb_server_prepare => 0}, "prepared without server-side prepare");
-    }
-
     # supports_isolation, supports_async
     {
         my $levels = $mysql->supports_isolation;              # 1
@@ -56,23 +48,24 @@ use DBIx::QuickORM::Test qw/do_for_all_dbs db_sets/;
         is([$levels, $async], [1, 1], "both true");
     }
 
-    # begin_sql
+    # session_isolation_sql
     {
-        my @sql = $mysql->begin_sql('SERIALIZABLE');          # ('SET TRANSACTION ISOLATION LEVEL SERIALIZABLE', 'BEGIN')
+        my @set = $mysql->session_isolation_sql('READ COMMITTED');
+        # ('SET SESSION TRANSACTION ISOLATION LEVEL READ COMMITTED')
 
-        is(\@sql, ['SET TRANSACTION ISOLATION LEVEL SERIALIZABLE', 'BEGIN'], "the level, then BEGIN");
+        is(\@set, ['SET SESSION TRANSACTION ISOLATION LEVEL READ COMMITTED'], "the session's level");
     }
 
     # having_uses_alias
     {
-        my $alias = $mysql->having_uses_alias;                # 1
+        my $alias = $mysql->having_uses_alias;    # 1
 
         is($alias, 1, "HAVING takes the alias");
     }
 
     # bind_limit
     {
-        my $max = $mysql->bind_limit;                         # 65535
+        my $max = $mysql->bind_limit;             # 65535
 
         is($max, 65535, "the bind limit");
     }
@@ -81,8 +74,8 @@ use DBIx::QuickORM::Test qw/do_for_all_dbs db_sets/;
     {
         my $dialect = DBIx::QuickORM::Dialect::MySQL->new(DBIx::QuickORM::Dialect::MySQL->_facts('8.4.0', 64 * 1024 * 1024));
 
-        my $bytes = $dialect->byte_limit;                     # 33554432 with a 64 MB packet
-        my $none  = $mysql->byte_limit;                       # undef
+        my $bytes = $dialect->byte_limit;         # 33554432 with a 64 MB packet
+        my $none  = $mysql->byte_limit;           # undef
 
         is($bytes, 33554432, "half the packet");
         is($none,  undef,    "none without a connection");
@@ -90,30 +83,36 @@ use DBIx::QuickORM::Test qw/do_for_all_dbs db_sets/;
 
     # datetime_format
     {
-        my ($parser, $formatter, $instants) = $mysql->datetime_format;    # $instants is {timestamp => 1}
+        my ($parser, $formatter) = $mysql->datetime_format;    # DateTime::Format::MySQL twice
 
         is([$parser, $formatter], ['DateTime::Format::MySQL', 'DateTime::Format::MySQL'], "the classes");
-        is($instants,             {timestamp => 1},                                       "TIMESTAMP stores an instant");
+    }
+
+    # db_type_map
+    {
+        my $time = $mysql->type_facts('timestamp')->{time};    # 'timestamptz'
+
+        is($time, 'timestamptz', "an instant");
     }
 
     # async_prepare_attrs
     {
-        my $attrs = $mysql->async_prepare_attrs;                          # {mariadb_async => 1}
+        my $attrs = $mysql->async_prepare_attrs;               # {mariadb_async => 1}
 
         is($attrs, {mariadb_async => 1}, "the async attributes");
     }
 
     # supports_temp_views, temp_ddl_transactional
     {
-        my $views  = $mysql->supports_temp_views;                         # 0
-        my $undone = $mysql->temp_ddl_transactional;                      # 0
+        my $views  = $mysql->supports_temp_views;              # 0
+        my $undone = $mysql->temp_ddl_transactional;           # 0
 
         is([$views, $undone], [0, 0], "both false");
     }
 
     # identity_sql
     {
-        my $sql = $mysql->identity_sql('posts', {name => 'id'}, 0);       # AUTO_INCREMENT
+        my $sql = $mysql->identity_sql('posts', {name => 'id'}, 0);    # AUTO_INCREMENT
 
         is($sql, 'AUTO_INCREMENT', "auto-increment");
     }
@@ -238,9 +237,39 @@ local $ENV{QORM_TEST_SETS} = join ',' => sort keys %family;
         is($class, $want, "the class for the server");
     }
 
+    # supports_upsert, upsert_sql, upsert_value_sql
+    {
+        $dbh->do("CREATE TABLE users (id INTEGER NOT NULL PRIMARY KEY, email VARCHAR(100) UNIQUE, name VARCHAR(100))");
+        $dbh->do("CREATE TABLE posts (id INTEGER NOT NULL PRIMARY KEY, user_id INTEGER REFERENCES users (id), title VARCHAR(100))");
+        my $orm = DBIx::QuickORM->new(dbh => $dbh);
+
+        my $map    = $orm->connection->db_map;
+        my $native = $mysql->supports_upsert($map->table_ref('users'), $map, []);    # 1
+
+        is($native, 1, "ON DUPLICATE KEY UPDATE");
+
+        my $users = $orm->connection->db_map->table_ref('users');
+        my $sql   = $mysql->upsert_sql($users, ['email'], [['name', $mysql->upsert_value_sql('name')]]);
+        # AS _qorm_new ON DUPLICATE KEY UPDATE `name` = _qorm_new.`name`
+
+        my $none = $mysql->upsert_sql($users, ['email'], []);                        # AS _qorm_new ON DUPLICATE KEY UPDATE `id` = `users`.`id`
+
+        is($sql,  'AS _qorm_new ON DUPLICATE KEY UPDATE `name` = _qorm_new.`name`', "the clause");
+        is($none, 'AS _qorm_new ON DUPLICATE KEY UPDATE `id` = `users`.`id`',       "the clause with no updates");
+
+        $dbh->do("DROP TABLE $_") for qw/posts users/;                               # later examples scan the database
+    }
+
+    # upsert_any_key
+    {
+        my $any = $mysql->upsert_any_key;                                            # 1
+
+        is($any, 1, "the clause fires on any unique key");
+    }
+
     # namespace
     {
-        my $ns = $dialect->namespace($dbh);    # the database the DSN selects
+        my $ns = $dialect->namespace($dbh);                                          # the database the DSN selects
 
         is($ns, ($dbh->selectrow_array('SELECT DATABASE()'))[0], "the selected database");
     }
@@ -261,13 +290,6 @@ local $ENV{QORM_TEST_SETS} = join ',' => sort keys %family;
 
         is($zone, '+00:00', "UTC as an offset");
         like($mode, qr/\bNO_AUTO_VALUE_ON_ZERO\b/, "0 is an ordinary key value");
-    }
-
-    # enable_multi_statements
-    {
-        $dialect->enable_multi_statements($dbh);
-
-        ok($dbh->{mariadb_multi_statements}, "multi-statements are on");
     }
 
     # release_inherited
@@ -300,6 +322,7 @@ local $ENV{QORM_TEST_SETS} = join ',' => sort keys %family;
 
         like($scratch, {temp => 1, pk => ['id'], fields => {title => {type => 'text'}}}, "the temporary table's record");
     }
+
 };
 
 done_testing;

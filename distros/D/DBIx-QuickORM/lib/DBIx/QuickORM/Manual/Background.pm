@@ -2,7 +2,7 @@ package DBIx::QuickORM::Manual::Background;
 use strict;
 use warnings;
 
-our $VERSION = '0.000039';
+our $VERSION = '0.000041';
 
 =pod
 
@@ -82,7 +82,7 @@ C<aside()> currently works on PostgreSQL, MySQL, and MariaDB. Other dialects may
 
 =item 2.
 
-An C<aside()> query cannot start, or be read, inside a transaction (L</TRANSACTIONS>).
+Inside a transaction, an C<aside()> query can start and be read only if the handle keeps its rows out of the row cache, which C<no_cache()>, C<bare()>, and C<replica()> do (L</TRANSACTIONS>).
 
 =back
 
@@ -107,7 +107,7 @@ C<forked()> needs a second connection to the database, so it does not work on Du
 
 =item 2.
 
-A C<forked()> query cannot start, or be read, inside a transaction (L</TRANSACTIONS>).
+Inside a transaction, a C<forked()> query can start and be read only if the handle keeps its rows out of the row cache, which C<no_cache()>, C<bare()>, and C<replica()> do (L</TRANSACTIONS>).
 
 =item 3.
 
@@ -158,6 +158,14 @@ If you start a second query on an C<async()> handle while its first query is pen
         1;
     };
 
+    # unless the handle has no_cache()
+    my @users;
+    $orm->txn(sub {
+        $orm->insert(users => {name => 'Yan'});
+
+        @users = $orm->handle('users')->no_cache->aside->all;    # without Yan, who is not committed yet
+    });
+
 B<NOTES:>
 
 =over 4
@@ -167,6 +175,10 @@ B<NOTES:>
 An aside or forked query started before the transaction may return rows as they were before the transaction changed them.
 
 =item 2.
+
+With C<no_cache()>, an aside or forked query can start and be read inside a transaction. Its rows are not added to the row cache, and they do not include the transaction's uncommitted writes.
+
+=item 3.
 
 Calling C<rollback()> croaks while an async query is pending. If the transaction rolls back any other way, such as when its block dies or its transaction object goes out of scope, the ORM gives up the query, and reading it later croaks.
 

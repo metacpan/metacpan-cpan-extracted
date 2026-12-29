@@ -1,8 +1,9 @@
 mod_perl 2.0 STATUS:                                       -*-text-*-
-   Last modified at [$Date: 2023-10-21 11:48:21 +0100 (Sat, 21 Oct 2023) $]
+   Last modified at [$Date: 2026-11-22 21:46:52 +0000 (Sun, 22 Nov 2026) $]
 
 Release:
 --------
+   2.000.14   : Released Nov 22, 2026
    2.000.13   : Released Oct 21, 2023
    2.000.12   : Released Jan 30, 2022
    2.000.11   : Released Oct 05, 2019

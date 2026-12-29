@@ -21,6 +21,12 @@ use DBIx::QuickORM;
 
 my $BY_BASE = '+DBIx::QuickORM::Test::Type::ByBase';
 my $BY_NAME = '+DBIx::QuickORM::Test::Type::ByName';
+{
+
+    package My::NoRole;
+    BEGIN { $INC{'My/NoRole.pm'} = 1 }
+    sub db_type_map { {claims => ['integer']} }
+}
 my $NEITHER = '+DBIx::QuickORM::Test::Type::Neither';
 
 sub dbh {
@@ -77,12 +83,13 @@ subtest autotype => sub {
     is(types_of(map_of(autotype => [])),                                        {},                                                                  "An empty autotype turns it off");
     is(types_of(map_of(autotype => undef)),                                     {},                                                                  "So does undef");
 
-    croaks_like([autotype        => ['Nope']],      qr{^'autotype' names the type 'Nope', which could not be loaded: Can't locate DBIx/QuickORM/Type/Nope\.pm},                "A bare name gets the type namespace, and must load");
-    croaks_like([append_autotype => [$NEITHER]],    qr/^'append_autotype' names the type 'DBIx::QuickORM::Test::Type::Neither', which has neither 'base_types' nor 'matches'/, "A type must be able to claim fields");
-    croaks_like([autotype        => ['+Bad Name']], qr/^'\+Bad Name' is not a valid type name/,                                                                                "A type name must be a class name");
-    croaks_like([autotype        => 'UUID'],        qr/^'autotype' must be undef or an arrayref of type names/,                                                                "Bad 'autotype' croaks");
-    croaks_like([autotype        => [undef]],       qr/^'autotype' must be undef or an arrayref of type names/,                                                                "even inside the list");
-    croaks_like([append_autotype => undef],         qr/^'append_autotype' must be an arrayref of type names/,                                                                  "Bad 'append_autotype' croaks");
+    croaks_like([autotype        => ['Nope']],        qr{^'autotype' names the type 'Nope', which could not be loaded: Can't locate DBIx/QuickORM/Type/Nope\.pm},                             "A bare name gets the type namespace, and must load");
+    croaks_like([append_autotype => [$NEITHER]],      qr/^'append_autotype' names the type 'DBIx::QuickORM::Test::Type::Neither', whose db_type_map\(\) has neither 'claims' nor 'patterns'/, "A type must be able to claim fields");
+    croaks_like([append_autotype => ['+My::NoRole']], qr/^'append_autotype' names the type 'My::NoRole', which does not use the role DBIx::QuickORM::Role::Type/,                             "and use the role");
+    croaks_like([autotype        => ['+Bad Name']],   qr/^'\+Bad Name' is not a valid type name/,                                                                                             "A type name must be a class name");
+    croaks_like([autotype        => 'UUID'],          qr/^'autotype' must be undef or an arrayref of type names/,                                                                             "Bad 'autotype' croaks");
+    croaks_like([autotype        => [undef]],         qr/^'autotype' must be undef or an arrayref of type names/,                                                                             "even inside the list");
+    croaks_like([append_autotype => undef],           qr/^'append_autotype' must be an arrayref of type names/,                                                                               "Bad 'append_autotype' croaks");
 };
 
 subtest types => sub {

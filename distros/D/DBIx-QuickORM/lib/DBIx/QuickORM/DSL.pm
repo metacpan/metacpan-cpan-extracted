@@ -2,7 +2,7 @@ package DBIx::QuickORM::DSL;
 use strict;
 use warnings;
 
-our $VERSION = '0.000039';
+our $VERSION = '0.000041';
 
 use Carp qw/croak/;
 use Importer();
@@ -105,10 +105,10 @@ my @TABLE   = qw/omit default_fields type fk pk row_class elective read_back/;
 my @SCHEMA  = (qw/schema schema_sql view_sql/, @COLUMNS);
 # The keywords that belong to each block itself.
 my %KEYWORDS = (
-    orm    => [qw/row_class autotype append_autotype auto_omit retain_cache read_back multi_statements tables override schema setting extension schema_header schema_footer table view/],
+    orm    => [qw/row_class autotype append_autotype auto_omit retain_cache read_back multi_statements column_types tables override schema setting extension schema_header schema_footer table view/],
     table  => [@TABLE],
     view   => [@TABLE],
-    row    => [qw/with_role parent/],
+    row    => [qw/with_role parent accessors field_accessors fk_accessors/],
     schema => [qw/view_sql/, @COLUMNS],
 );
 # %TAGS maps each tag to the keywords it imports. The orm tag also imports the table and schema keywords, which are
@@ -236,7 +236,7 @@ by tag or by name:
 
 =item * C<:view> - C<view>, the table keywords, and the schema keywords.
 
-=item * C<:row> - C<row>, C<with_role>, and C<parent>.
+=item * C<:row> - C<row>, C<with_role>, C<parent>, C<accessors>, C<field_accessors>, and C<fk_accessors>.
 
 =item * C<:temp> - The column and constraint keywords, C<enum>, C<fill>, and C<row_class>, for C<temp_table()> callbacks.
 
@@ -413,33 +413,42 @@ C<retain_cache> needs a lookup table that caches rows, such as the default C<Ide
 
 =item 4.
 
-The keyword sets the C<retain_cache> argument to C<new()>. See L<DBIx::QuickORM::Manual::Caching/HOW LONG ROWS ARE HELD>.
+The keyword sets the C<retain_cache> argument to C<new()>. See L<DBIx::QuickORM::Manual::Caching/HOW LONG ROWS STAY IN CACHE>.
 
 =back
 
-=item read_back @entries
+=item read_back $mode
 
-Controls how a row gets updated data after a write. See
-L<DBIx::QuickORM::Manual::ReadBack>. In an C<orm> block, it sets the
-C<-default> entry of the C<read_back> argument to C<new()>. In a table or view
-sub, it sets the list for that table. Croaks if the list is empty or holds an
-unknown entry. Also croaks if an entry follows C<'load_txn'>, C<'load'>,
-C<'as_given'>, or C<'key_only'>, which must come last.
+Sets how a row gets updated data after a write: C<'compat'>, C<'full'>,
+C<'strict'>, C<'txn'> or C<'off'>. See L<DBIx::QuickORM::Manual::ReadBack>. In
+an C<orm> block it sets the mode of every table that does not set its own. In
+a table or view sub it sets the mode of that table. Croaks on an unknown mode.
 
     orm {
-        read_back qw/returning batch load/;    # every table
+        read_back 'full';    # every table
 
-        table posts => sub { read_back 'load' };    # posts only
+        table posts => sub { read_back 'txn' };    # posts only
     };
 
-=item multi_statements $setting
+=item multi_statements 0
 
-Controls whether several SQL statements are sent in one request on MySQL,
-Percona and MariaDB. The keyword sets the C<multi_statements> argument to
-C<new()>, and takes C<1>, C<0> or C<'auto'>. It is allowed only in an C<orm>
-block. See C<multi_statements> under L<DBIx::QuickORM/CONSTRUCTION>.
+Does nothing. It is accepted so that ORM classes written for 0.000039 keep
+working. Croaks on a true value, since the ORM no longer reads rows back in a
+multi-statement batch. It is allowed only in an C<orm> block.
 
-    orm { multi_statements 'auto' };    # read each written row back in the same request, where the server allows it
+=item column_types $name => $db_type, ...
+
+=item column_types $name => {$dialect_key => $db_type, ...}, ...
+
+Changes the column types that the ORM writes, by common name. The keyword
+sets the C<column_types> argument to C<new()>, and is allowed only in an
+C<orm> block. See C<column_types> under L<DBIx::QuickORM/CONSTRUCTION>.
+
+    orm {
+        column_types
+            indexed_text => {any_mysql => 'varchar(191)'},    # MySQL and MariaDB only
+            decimal      => 'numeric(20,6)';                  # every database
+    };
 
 =item tables $namespace
 
@@ -483,13 +492,25 @@ sub auto_omit       { _building('auto_omit')->{spec}->{auto_omit}             = 
 sub retain_cache    { _building('retain_cache')->{spec}->{retain_cache}       = $_[0] }
 
 sub read_back {
-    my $list = [@_];
+    croak "'read_back' takes one mode" unless @_ == 1;
     require DBIx::QuickORM::Connection;
-    if (my $bad = DBIx::QuickORM::Connection->_bad_read_back($list)) { croak $bad }
-    _building('read_back')->{spec}->{read_back} = $list;
+    my ($mode, $bad) = DBIx::QuickORM::Connection->_read_back_mode($_[0]);
+    croak $bad if $bad;
+    _building('read_back')->{spec}->{read_back} = $mode;
 }
-sub multi_statements { _building('multi_statements')->{spec}->{multi_statements} = $_[0] }
-sub tables           { _building('tables')->{spec}->{tables}                     = $_[0] }
+
+# ORM classes written for v0.000039 may turn this off, which needs no action.
+sub multi_statements {
+    _building('multi_statements');
+    croak "'multi_statements' cannot be turned on: QuickORM no longer reads rows back in a multi-statement batch. Remove it, or pass 0" if $_[0];
+}
+
+sub tables { _building('tables')->{spec}->{tables} = $_[0] }
+
+sub column_types {
+    croak "'column_types' takes common name => column type pairs" if @_ % 2;
+    _building('column_types')->{spec}->{column_types} = {@_};
+}
 
 =pod
 
@@ -521,7 +542,7 @@ You can call it more than once. If two calls give the same argument, the later v
 
 =item 3.
 
-Croaks if given a connection argument (C<dbh>, C<connect>, or C<credentials>).
+Croaks if given a connection argument (C<dbh>, C<connect>, C<credentials>, or C<pool>), C<connect_to>, or C<replica_assignment>.
 
 =back
 
@@ -532,8 +553,8 @@ Croaks if given a connection argument (C<dbh>, C<connect>, or C<credentials>).
 sub override {
     my %args = @_;
 
-    my @conn = sort grep { exists $args{$_} } qw/dbh connect credentials/;
-    croak "override() cannot take the connection argument(s): " . join(', ' => @conn) if @conn;
+    my @conn = sort grep { exists $args{$_} } qw/dbh connect credentials pool connect_to replica_assignment/;
+    croak "override() cannot take the connection or replica argument(s): " . join(', ' => @conn) if @conn;
 
     my $spec = _building('override')->{spec};
     $spec->{override} = {%{$spec->{override} // {}}, %args};
@@ -658,7 +679,8 @@ sub default_fields { push @{_building('default_fields')->{spec}->{default_fields
 
 In a table or view sub, sets the field's type (C<JSON>, or C<+My::Type> for
 a full class name). Pass undef to give the field no type. In a column, it sets
-the type class, and C<db_type_for()> on that class returns the column type.
+the type class. Without C<db_type>, the class then decides the column type
+(L<DBIx::QuickORM::Manual::Dialects/"COLUMN TYPES">).
 
     table users => sub {
         type created => undef;    # a string, not a DateTime
@@ -804,7 +826,8 @@ sub view { _define(view => [caller], @_) }
 =item row { ... }
 
 Makes the package a row class. In a table class, it makes the package that
-table's row class.
+table's row class, and defines C<qorm_single_table()> in it to return the
+table's name (L<DBIx::QuickORM::Role::Row>).
 
     package My::ORM::Row;
     use DBIx::QuickORM::DSL ':row';
@@ -908,6 +931,159 @@ sub parent {
 
 =pod
 
+=over 4
+
+=item accessors
+
+=item accessors $bool
+
+Gives the row class a method for each field and foreign key of its table,
+by defining C<qorm_accessors()> in the package. With no argument it turns
+them on. The class must be for one table (C<qorm_single_table()> in
+L<DBIx::QuickORM::Role::Row>).
+
+    package My::Row::Posts;
+    use DBIx::QuickORM::DSL ':row';
+
+    row { parent; accessors };
+
+    sub qorm_single_table { 'posts' }
+
+    1;
+
+Rows of a table with that class then have the methods:
+
+    my $orm = DBIx::QuickORM->new(
+        credentials => \%credentials,
+        row_classes => {posts => 'My::Row::Posts'},
+    );
+
+    my $title = $orm->handle('posts')->one->title;    # field('title')
+
+B<NOTES:>
+
+=over 4
+
+=item 1.
+
+C<accessors 0> turns them off in a subclass of a class that turned them on.
+
+=item 2.
+
+A name the class can already call is skipped, so an accessor never replaces a
+method. See L<DBIx::QuickORM::Manual::RowClasses/"GENERATED CLASSES AND ACCESSORS"> for what an accessor does.
+
+=back
+
+=back
+
+=cut
+
+sub accessors {
+    croak "'accessors' takes no argument or one boolean" if @_ > 1;
+    my $on      = @_ ? ($_[0] ? 1 : 0) : 1;
+    my $package = _building('accessors')->{package};
+
+    no strict 'refs';
+    no warnings 'redefine';
+    *{"$package\::qorm_accessors"} = sub { $on };
+    return;
+}
+
+=pod
+
+=over 4
+
+=item field_accessors $field, {$field => $name}, ...
+
+=item fk_accessors $field, {$field => $name}, {$name => [$table, link => \%link]}, ...
+
+Give the row class an accessor for each field or foreign key you list.
+C<field_accessors> lists fields, and C<fk_accessors> lists foreign keys. A
+field or key you do not list gets no accessor, unless L</accessors> also turns
+on accessors for every field and single-field foreign key. These keywords
+define C<qorm_field_accessors()> and C<qorm_fk_accessors()> in the package,
+which return the entries as a list. Without the DSL, define those class methods
+yourself. The class must be for one table (C<qorm_single_table()> in
+L<DBIx::QuickORM::Role::Row>).
+
+    package My::Row::Post;
+    use DBIx::QuickORM::DSL ':row';
+
+    row {
+        parent;
+        field_accessors 'title', {user_id => 'author_key'};
+        fk_accessors             {user_id => 'author'};
+    };
+
+    sub qorm_single_table { 'posts' }
+
+    1;
+
+Each entry is one of these:
+
+=over 4
+
+=item * C<$field> - The accessor for that field, or for that field's foreign key, under its default name (L<DBIx::QuickORM::Manual::RowClasses/"GENERATED CLASSES AND ACCESSORS"> lists the names).
+
+=item * C<< {$field => $name} >> - The same accessor under C<$name>. A renamed field gets no accessor under its own name.
+
+=item * C<< {$name => [$table, link => \%link]} >> - An accessor named C<$name> for a foreign key between this table and C<$table>. C<%link> maps this table's fields to C<$table>'s fields, such as C<< {user_id => 'id'} >>, and the key may point either way. Use it for compound keys and for keys that point at this table. C<fk_accessors> only.
+
+=back
+
+B<NOTES:>
+
+=over 4
+
+=item 1.
+
+Calling a keyword again in the same block adds to its list.
+
+=item 2.
+
+Building the ORM croaks on a bad entry, and every entry is checked before
+any accessor is installed, so after a croak no class has new accessors. An
+entry is bad if it names any of these:
+
+=over 4
+
+=item * A field the table does not have.
+
+=item * A field that is not a single-field foreign key.
+
+=item * A link that matches no foreign key.
+
+=item * A table that is not in the map and is not elective.
+
+=item * An accessor name that is not a Perl identifier, or is C<DESTROY>, C<AUTOLOAD>, or C<CLONE>.
+
+=item * An accessor name that another entry gives to a different foreign key.
+
+=back
+
+=item 3.
+
+If an entry names an C<elective> table that the database lacks, its accessor
+is installed anyway. Calling it croaks, saying the table is not present.
+
+=item 4.
+
+When L</accessors> is also on, it adds an accessor for every field and
+single-field foreign key. A name you list replaces the one it would add with
+that name, and a foreign key you list gets only the listed accessor.
+
+=back
+
+=back
+
+=cut
+
+sub field_accessors { _accessor_list(field_accessors => 'qorm_field_accessors', @_) }
+sub fk_accessors    { _accessor_list(fk_accessors    => 'qorm_fk_accessors',    @_) }
+
+=pod
+
 =head2 SCHEMA KEYWORDS
 
 These keywords describe the schema to build for a new database. The ORM
@@ -959,7 +1135,7 @@ B<Arguments:>
 
 =over 4
 
-=item * dialect => $sql - Required: The SQL for a dialect, keyed C<postgresql>, C<mysql>, C<mariadb>, C<sqlite>, C<duckdb>, C<any_mysql> (MySQL and MariaDB), or C<any>.
+=item * dialect => $sql - Required: The SQL for a dialect, keyed by dialect key (L<DBIx::QuickORM::Manual::Dialects/DIALECT KEYS>).
 
 =item * depends => \@tables - Optional: The tables referenced by the SQL. They are created first.
 
@@ -981,17 +1157,13 @@ B<NOTES:>
 
 =item 1.
 
-The entry for the exact dialect is used first, then C<any_mysql>, then C<any>.
+If a dialect's entry is undef, the schema is built without the table there, and the table must be C<elective>.
 
 =item 2.
 
-If a dialect's entry is undef, the schema is built without the table there, and the table must be C<elective>.
-
-=item 3.
-
 If a dialect has no entry, building the schema for it croaks.
 
-=item 4.
+=item 3.
 
 You can call it more than once, with different dialects. Croaks if two calls give the same dialect.
 
@@ -1030,8 +1202,8 @@ sub schema_sql {
     croak "'schema_sql' can only be used inside a 'table' sub" unless $BUILDING && $BUILDING->{block} eq 'table';
     my $name = $BUILDING->{spec}->{name};
 
-    require DBIx::QuickORM::Dialect;
-    my ($sql, $opts) = DBIx::QuickORM::Dialect->dialect_pairs("'schema_sql'", \@args, options => ['depends']);
+    require DBIx::QuickORM::Registry::Dialect;
+    my ($sql, $opts) = DBIx::QuickORM::Registry::Dialect->dialect_pairs("'schema_sql'", \@args, options => ['depends']);
     croak "'schema_sql' takes 'depends' as an arrayref of table names" if exists($opts->{depends}) && ref($opts->{depends}) ne 'ARRAY';
 
     my $schema = $BUILDING->{schema} //= {raw => []};
@@ -1071,7 +1243,7 @@ B<Arguments:>
 
 =over 4
 
-=item * dialect => $sql - Required: For C<schema_header> and C<schema_footer>, the SQL keyed by dialect name (C<postgresql>, C<mysql>, C<mariadb>, C<sqlite>, C<duckdb>, C<any_mysql> (MySQL and MariaDB), or C<any>). The entry for the exact dialect is used first, then C<any_mysql>, then C<any>. If a dialect has no entry, or its entry is undef, nothing is added for that dialect.
+=item * dialect => $sql - Required: For C<schema_header> and C<schema_footer>, the SQL keyed by dialect key (L<DBIx::QuickORM::Manual::Dialects/DIALECT KEYS>). If a dialect has no entry, or its entry is undef, nothing is added for that dialect.
 
 =back
 
@@ -1110,7 +1282,7 @@ sub schema_footer { _orm_schema_building('schema_footer')->schema_footer(@_); re
 =item view_sql dialect => $query, ..., depends => \@names, columns => \%types
 
 In a view's C<schema> block, sets the view's query for each dialect,
-keyed by dialect name (C<postgresql>, C<mysql>, C<mariadb>, C<sqlite>, C<duckdb>, C<any_mysql> (MySQL and MariaDB), or C<any>). The entry for the exact dialect is used first, then C<any_mysql>, then C<any>.
+keyed by dialect key (L<DBIx::QuickORM::Manual::Dialects/DIALECT KEYS>).
 
 B<Arguments:>
 
@@ -1231,7 +1403,7 @@ sub column {
 =item db_type \%by_dialect
 
 Sets the column type as the database spells it, or one type per dialect,
-keyed by dialect name (C<postgresql>, C<mysql>, C<mariadb>, C<sqlite>, C<duckdb>, C<any_mysql> (MySQL and MariaDB), or C<any>). The entry for the exact dialect is used first, then C<any_mysql>, then C<any>.
+keyed by dialect key (L<DBIx::QuickORM::Manual::Dialects/DIALECT KEYS>).
 
     column title => sub { db_type {any_mysql => 'varchar(200)', any => 'text'} };
 
@@ -1575,7 +1747,7 @@ sub add_index {
 =item table_options dialect => $sql, ...
 
 Adds SQL to put after the closing parenthesis of the table's C<CREATE TABLE>,
-keyed by dialect name (C<postgresql>, C<mysql>, C<mariadb>, C<sqlite>, C<duckdb>, C<any_mysql> (MySQL and MariaDB), or C<any>). The entry for the exact dialect is used first, then C<any_mysql>, then C<any>. See C<table_options()> in
+keyed by dialect key (L<DBIx::QuickORM::Manual::Dialects/DIALECT KEYS>). See C<table_options()> in
 L<DBIx::QuickORM::SchemaBuilder::Table>.
 
 B<Arguments:>
@@ -2093,6 +2265,22 @@ sub _place_pending {
     croak "The enum '$def->{name}' at $def->{at} belongs to no ORM class, because no package in $def->{package}'s name is one. Give the namespace, as in enum 'My::ORM', $def->{name} => [...]";
 }
 
+# The first call in a block defines the method, and every call adds to the list it returns.
+sub _accessor_list {
+    my ($keyword, $method, @entries) = @_;
+    my $building = _building($keyword);
+
+    my $list = $building->{spec}->{$keyword} //= do {
+        my @list;
+        no strict 'refs';
+        no warnings 'redefine';
+        *{"$building->{package}\::$method"} = sub { @list };
+        \@list;
+    };
+    push @$list => @entries;
+    return;
+}
+
 # A string error keeps its own location, and the keyword's call site is appended to it, so an error inside nested
 # keywords shows a short trace.
 sub _in_call {
@@ -2209,6 +2397,12 @@ sub _claim_table {
     my $named = $spec->{row_class};
     croak "$package is the row class of the table '$spec->{name}', but its 'row_class' names " . ($named // 'undef') if exists($spec->{row_class}) && !(defined($named) && $named eq $package);
     $spec->{row_class} = $package;
+
+    # Replaces the role's version, which with_role may have composed into the package.
+    my $table = $spec->{name};
+    no strict 'refs';
+    no warnings 'redefine';
+    *{"$package\::qorm_single_table"} = sub { $table };
 }
 
 sub _code {

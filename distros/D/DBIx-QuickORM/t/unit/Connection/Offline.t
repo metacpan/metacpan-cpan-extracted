@@ -27,6 +27,16 @@ subtest stand_in => sub {
     ok(!$conn->dbh->can('prepare'), "and can nothing");
 };
 
+subtest uuid_case => sub {
+    require DBIx::QuickORM::Type::UUID;
+    my $uuid  = '0190a6e8-1d2c-7c3b-9f00-123456789abc';
+    my $upper = $class->new(dialect => DBIx::QuickORM::Dialect->for_name('sqlserver'), db_map => $map);
+    my $lower = $class->new(dialect => $dialect,                                       db_map => $map);
+    is($upper->_uuid_upper,                                                        1,         "An offline SQL Server connection writes UUIDs in upper case");
+    is($lower->_uuid_upper,                                                        0,         "an offline PostgreSQL one in lower case");
+    is(DBIx::QuickORM::Type::UUID->deflate($uuid, {affinity => 'string'}, $upper), uc($uuid), "so a UUID deflates in upper case offline on SQL Server");
+};
+
 subtest gone_note => sub {
     my $conn = $class->new(dialect => $dialect, db_map => $map, raw_tables => {raw => 'sql', plain => 'none'});
     like($conn->_gone_note('raw'),   qr/the schema gives it as SQL/,    "A table given as SQL says to define it with a schema block");

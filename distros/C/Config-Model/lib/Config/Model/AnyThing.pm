@@ -7,7 +7,7 @@
 #
 #   The GNU Lesser General Public License, Version 2.1, February 1999
 #
-package Config::Model::AnyThing 2.170;
+package Config::Model::AnyThing 2.171;
 
 use Mouse;
 
@@ -271,6 +271,22 @@ sub set_convert ($self, $arg_ref) {
     return;
 }
 
+sub remove_from_container ($self) {
+    # check container
+    my $ct =  $self->container_type;
+    if ($ct ne 'list' and $ct ne 'hash') {
+        Config::Model::Exception::User->throw(
+            object => $self,
+            error => "Cannot remove object from container of type $ct"
+        )
+    }
+    # first clear the value so apply_fix is happy
+    $self->clear;
+    # then remove from container
+    $self->container->remove($self->index_value);
+    return;
+}
+
 __PACKAGE__->meta->make_immutable;
 
 1;
@@ -289,7 +305,7 @@ Config::Model::AnyThing - Base class for configuration tree item
 
 =head1 VERSION
 
-version 2.170
+version 2.171
 
 =head1 SYNOPSIS
 
@@ -457,6 +473,11 @@ L<Config::Model::DumpAsData> for details.
 
 Returns a string describing any issue with L<Config::Model::Warper> object.
 Returns '' if invoked on a tree object without warp specification.
+
+=head2 remove_from_container
+
+Remove this object from the containing hash or list. Triggers an error
+if this object is not contained in a hash or list.
 
 =head1 AUTHOR
 

@@ -2,12 +2,13 @@ package DBIx::QuickORM::Role::Row;
 use strict;
 use warnings;
 
-our $VERSION = '0.000039';
+our $VERSION = '0.000041';
 
 use Carp qw/croak/;
 use Hash::Util::FieldHash qw/fieldhash/;
 
 use DBIx::QuickORM::RowState();
+use DBIx::QuickORM::Util();
 
 use Role::Tiny;
 
@@ -439,14 +440,14 @@ B<Arguments:>
 
 =item * auto_cas => $bool - Optional: Write only if every changed field in the database still matches its value in this row.
 
-=item * read_back => \@entries - Optional: Controls how the row gets updated data after the write, for this call only. See L<DBIx::QuickORM::Manual::ReadBack>.
+=item * read_back => $mode - Optional: Controls how the row gets updated data after the write, for this call only. See L<DBIx::QuickORM::Manual::ReadBack>.
 
 =back
 
     $user->update({name => 'Ann Smith'});
 
-The value of a field written with C<sql()> is not known, so C<'as_given'>
-leaves the field out of the row. Call C<load()> after the write to fetch the
+The value of a field written with C<sql()> is not known, so C<'off'> leaves the
+field out of the row. Call C<load()> after the write to fetch the
 missing fields. C<load()> uses one query, which also reads the other fields
 again:
 
@@ -455,7 +456,7 @@ again:
             name    => 'Ann Lee',
             created => sql('NOW()'),
         },
-        read_back => ['as_given'],
+        read_back => 'off',
     )->load;
 
 With C<cas> or C<auto_cas>, the row is written only if the compared fields in
@@ -512,7 +513,7 @@ sub update {
 
 =item $row = $row->cas_update(\%changes, cas => \@fields)
 
-=item $row = $row->cas_update(\%changes, read_back => \@entries)
+=item $row = $row->cas_update(\%changes, read_back => $mode)
 
 Writes the changes only if the compared fields in the database still match
 the values in this row. The compared fields are the changed fields, or the
@@ -533,7 +534,7 @@ B<Arguments:>
 
 =item * cas => \@fields - Optional: The fields to compare, in place of the changed ones.
 
-=item * read_back => \@entries - Optional: Controls how the row gets updated data after the write, for this call only. See L<DBIx::QuickORM::Manual::ReadBack>. Nothing is read on a conflict.
+=item * read_back => $mode - Optional: Controls how the row gets updated data after the write, for this call only. See L<DBIx::QuickORM::Manual::ReadBack>. Nothing is read on a conflict.
 
 =back
 
@@ -560,7 +561,7 @@ C<cas_update()> compares with C<=>, which does not suit floats or JSON.
 
 =item 2.
 
-After a successful write, the row has the values that were written, so another C<cas_update()> can compare them. The exception is a write under the C<'key_only'> entry of C<read_back>, which leaves only the primary key in the row data. Call C<refresh()> before another C<cas_update()>.
+After a successful write, the row has the values that were written, so another C<cas_update()> can compare them.
 
 =item 3.
 
@@ -717,8 +718,8 @@ only when it is listed.
     $user->load;             # every missing field that is not omitted
     $user->load('prefs');    # a field that the row lacks, omitted or not
 
-To read the row as part of a write, pass C<< read_back => ['load'] >> to
-C<update()> or C<cas_update()>, or set C<read_back> for the ORM.
+C<update()> and C<cas_update()> already read the row back, unless C<read_back> is
+C<'off'>.
 
 B<NOTES:>
 
@@ -941,7 +942,7 @@ sub was_deleted {
 
 =item $row = $row->insert
 
-=item $row = $row->insert(read_back => \@entries)
+=item $row = $row->insert(read_back => $mode)
 
 Inserts a row that is not in the database yet, and updates this row object
 with the new values. Returns
@@ -951,7 +952,7 @@ B<Arguments:>
 
 =over 4
 
-=item * read_back => \@entries - Optional: Controls how the row gets updated data after the write, for this call only. See L<DBIx::QuickORM::Manual::ReadBack>.
+=item * read_back => $mode - Optional: Controls how the row gets updated data after the write, for this call only. See L<DBIx::QuickORM::Manual::ReadBack>.
 
 =back
 
@@ -996,12 +997,174 @@ sub insert {
     my %params = @_;
     croak "insert() takes only the 'read_back' option" if grep { $_ ne 'read_back' } keys %params;
 
-    my $table = $self->_require_table('insert');
-    $self->_refuse_rolled_back('insert');
-    croak "Cannot insert a row that is already in the database (table '$table')" if $self->is_in_db;
+    my $table = $self->_require_unstored('insert');
     my $debug = $self->orm->debug;
     local $debug->{caller} = [(caller(0))[0 .. 3]] if $debug && !$debug->{caller};
     $self->set_row_data($self->orm->_primitive([[caller], 'insert'], insert => $table, $self->row_data, %params, data => 1, canonical => 1, raw => 1));
+    return $self;
+}
+
+=pod
+
+=over 4
+
+=item $row = $row->upsert
+
+=item $row = $row->upsert(by => \@fields, update => $update, read_back => $mode, retry => $count)
+
+Inserts this row, or updates the stored row that has the same C<by> values.
+The row must not be in the database yet, such as one from C<vivify()>. This
+row object then holds the stored data. Returns the row.
+
+B<Arguments:>
+
+=over 4
+
+=item * by => \@fields - Optional: The fields of the primary key or of one unique key, in any order. The default is the primary key.
+
+=item * update => \@fields | \%values | [] - Optional: The fields to change when a row with the C<by> values already exists. An arrayref names fields to set to this row's values. A hashref sets fields to its own values, given in Perl form. C<[]> leaves a stored row unchanged. The default is every field this row has except the C<by> fields and the primary key.
+
+=item * read_back => $mode - Optional: Controls how the row gets updated data after the write, for this call only. See L<DBIx::QuickORM::Manual::ReadBack>.
+
+=item * retry => $count - Optional: Sends the C<INSERT> again, up to C<$count> more times, when a conflict changes nothing and the row is then not found when read back. Another session may have deleted it, or a trigger may have skipped the insert. On MySQL, Percona and MariaDB, the statement always locks the stored row, so C<retry> never applies there. The default is 0. For more details see L<DBIx::QuickORM/upsert>.
+
+=back
+
+    my $ann = $orm->vivify(users => {email => 'ann@example.com', name => 'Ann'});
+    $ann->upsert(by => ['email']);
+
+    my $id = $ann->field('id');    # the stored row's id
+
+B<NOTES:>
+
+=over 4
+
+=item 1.
+
+Croaks in these cases:
+
+=over 4
+
+=item * The row has no table.
+
+=item * The row is already in the database. Use C<update()>.
+
+=item * You pass an option other than C<by>, C<update>, C<read_back> and C<retry>.
+
+=item * The C<retry> option is not a whole number of 0 or more.
+
+=item * The C<update> option sets a primary key field with C<sql()>, since the row must be read back.
+
+=item * The row data came from a transaction that rolled back. If the row was inserted in that transaction, build a new row instead. Otherwise call C<refresh()>. If it finds the row, use C<update()>. If it finds no row, build a new row.
+
+=back
+
+=back
+
+=back
+
+=cut
+
+my %UPSERT_ARGS = map { $_ => 1 } qw/by update read_back retry/;
+
+sub upsert {
+    my $self = shift;
+    croak "Odd number of options to upsert()" if @_ % 2;
+    my %params = @_;
+    croak "upsert() takes only the 'by', 'update', 'read_back' and 'retry' options" if grep { !$UPSERT_ARGS{$_} } keys %params;
+
+    my $table = $self->_require_unstored('upsert');
+    my $orm   = $self->orm;
+    my $conn  = $orm->connection;
+    my $t     = $conn->_table($table);
+    my %set;
+    if (ref($params{update}) eq 'HASH') {
+        # the row data is in database form, so the call passes raw => 1, which covers a hashref update too
+        $params{update} = $conn->_deflate($table, $t, $params{update});
+        %set = %{$params{update}};
+    }
+    elsif (ref($params{update}) eq 'ARRAY') {
+        my $data = $self->row_data;
+        %set = map { defined($_) && !ref($_) ? ($_ => $data->{$_}) : () } @{$params{update}};
+    }
+    my ($pk) = grep { DBIx::QuickORM::Util::is_sql($set{$_}) } @{$t->{pk} // []};
+    croak "upsert() on a row cannot set the primary key field '$pk' with sql(), since the row must be read back" if defined $pk;
+
+    my $debug = $orm->debug;
+    local $debug->{caller} = [(caller(0))[0 .. 3]] if $debug && !$debug->{caller};
+    $self->set_row_data($orm->_primitive([[caller], 'upsert'], upsert => $table, $self->row_data, %params, data => 1, canonical => 1, raw => 1));
+    return $self;
+}
+
+=pod
+
+=over 4
+
+=item $row = $row->find_or_insert
+
+=item $row = $row->find_or_insert(by => \@fields, read_back => $mode)
+
+Inserts this row if no stored row has its C<by> values. Otherwise it finds
+the stored row. Either way, this row object then holds the stored data.
+Returns the row.
+
+B<Arguments:>
+
+=over 4
+
+=item * by => \@fields - Optional: The fields to find by. The default is the primary key.
+
+=item * read_back => $mode - Optional: Controls how an inserted row gets updated data after the write, for this call only. See L<DBIx::QuickORM::Manual::ReadBack>.
+
+=back
+
+    my $bo = $orm->vivify(users => {email => 'bo@example.com', name => 'Bo'});
+    $bo->find_or_insert(by => ['email']);
+
+B<NOTES:>
+
+=over 4
+
+=item 1.
+
+When it finds a stored row, the values you set on this row are replaced by the stored ones.
+
+=item 2.
+
+Croaks in these cases:
+
+=over 4
+
+=item * The row has no table.
+
+=item * The row is already in the database. Use C<update()>.
+
+=item * You pass an option other than C<by> and C<read_back>.
+
+=item * The row data came from a transaction that rolled back. If the row was inserted in that transaction, build a new row instead. Otherwise call C<refresh()>. If it finds the row, use C<update()>. If it finds no row, build a new row.
+
+=back
+
+=back
+
+=back
+
+=cut
+
+my %FIND_OR_INSERT_ARGS = map { $_ => 1 } qw/by read_back/;
+
+sub find_or_insert {
+    my $self = shift;
+    croak "Odd number of options to find_or_insert()" if @_ % 2;
+    my %params = @_;
+    croak "find_or_insert() takes only the 'by' and 'read_back' options" if grep { !$FIND_OR_INSERT_ARGS{$_} } keys %params;
+
+    my $table = $self->_require_unstored('find_or_insert');
+    my $orm   = $self->orm;
+    my $debug = $orm->debug;
+    my $frame = $debug ? [(caller(0))[0 .. 3]] : [caller];
+    local $debug->{caller} = $frame if $debug && !$debug->{caller};
+    $self->set_row_data($orm->_find_or_insert($frame, $table, $self->row_data, %params, data => 1, canonical => 1, raw => 1));
     return $self;
 }
 
@@ -1340,6 +1503,37 @@ Each ORM calls C<fast_bless()> once per row class.
 
 sub fast_bless { 0 }
 
+=pod
+
+=over 4
+
+=item $table = $class->qorm_single_table
+
+Returns the name of the one table the class is for, or undef if any table may
+use it. The role returns undef. Only a class that returns a table name can get
+accessors (L<DBIx::QuickORM::Manual::RowClasses/"GENERATED CLASSES AND ACCESSORS">).
+
+    package My::Row::Posts;
+    use parent 'DBIx::QuickORM::Row';
+
+    sub qorm_single_table { 'posts' }
+
+B<NOTES:>
+
+=over 4
+
+=item 1.
+
+A table class that runs a C<row> block (L<DBIx::QuickORM::DSL>) and a class from C<generate_row_classes> define it for you.
+
+=back
+
+=back
+
+=cut
+
+sub qorm_single_table { undef }
+
 sub _field_records {
     my $self  = shift;
     my $table = $self->table;
@@ -1381,6 +1575,17 @@ sub _refuse_rolled_back {
     my $data     = $self->row_data;
     DBIx::QuickORM::RowState->rolled_back($data) or return;
     croak "Cannot $action the row: " . $self->orm->connection->_blocked_reason($data);
+}
+
+# Checks that a row about to be written as new has a table, is not in the database, and holds no data from a
+# rolled-back transaction. Returns the table.
+sub _require_unstored {
+    my $self     = shift;
+    my ($action) = @_;
+    my $table    = $self->_require_table($action);
+    $self->_refuse_rolled_back($action);
+    croak "Cannot $action a row that is already in the database (table '$table'). Use update() to change it" if $self->is_in_db;
+    return $table;
 }
 
 sub _require_table {

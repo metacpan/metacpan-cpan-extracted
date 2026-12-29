@@ -1078,7 +1078,8 @@ subtest 'render_bar_chart_snippet: structure, options, and error handling' => su
 	my $rotated = $chart->render_bar_chart_snippet(\@many)->{html};
 	like($rotated, qr/rotate\(-45\)/, 'rotate: x-labels rotated for >8 bars');
 	my $not_rotated = $chart->render_bar_chart_snippet(\@data)->{html};
-	unlike($not_rotated, qr/rotate\(-45\)/, 'no rotate: labels not rotated for <=8 bars');
+	unlike($not_rotated, qr/if \(true\) g\.selectAll/, 'no rotate: labels not always rotated for <=8 bars');
+	like($not_rotated, qr/if \(rotateX\) g\.selectAll/, 'rotate only when measured not to fit, for <=8 bars');
 
 	# extra hashref appears in tooltip code
 	my @with_extra = (['Alpha', 30, { note => 'first' }]);

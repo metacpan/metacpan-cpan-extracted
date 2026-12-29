@@ -265,6 +265,61 @@ subtest 'only a name that a package can have is a parent' => sub {
     }
 };
 
+subtest 'a sub that a role asks for, or gives, is where the role wants it' => sub {
+
+    # Two subclasses of Base that each define release, after the lines that name their roles.
+    my $siblings = sub {
+        my ( $with_one, $with_two, %roles ) = @_;
+        my %files = ( class_file( 'Base', undef, 'sub new { 1 }' ), %roles );
+        $files{'lib/Base/One.pm'} = "package Base::One;\nuse parent -norequire, 'Base';\n${with_one}sub release { 1 }\n1;\n";
+        $files{'lib/Base/Two.pm'} = "package Base::Two;\nuse parent -norequire, 'Base';\n${with_two}sub release { 2 }\n1;\n";
+        return dist(%files);
+    };
+    my %requires = ( 'lib/Releaser.pm' => "package Releaser;\nuse Role::Tiny;\nrequires qw{release};\n1;\n" );
+    my $with     = "use Role::Tiny::With;\nwith 'Releaser';\n";
+
+    my @kept = (
+        [ 'both assume a role that requires it',                                $with,                        $with,                        %requires ],
+        [ 'both assume a role that requires it, named in a string',             $with,                        $with,                        'lib/Releaser.pm' => "package Releaser;\nuse Role::Tiny;\nrequires 'other', 'release';\n1;\n" ],
+        [ 'both assume a role that gives a default, which they override',       $with,                        $with,                        'lib/Releaser.pm' => "package Releaser;\nuse Role::Tiny;\nsub release { 0 }\n1;\n" ],
+        [ 'both assume a role through another role',                            "with 'Outer';\n",            "with 'Outer';\n",            %requires, 'lib/Outer.pm' => "package Outer;\nuse Role::Tiny;\nwith 'Releaser';\n1;\n" ],
+        [ 'both name the role among others in a qw{}',                          "with qw{Other Releaser};\n", "with qw{Other Releaser};\n", %requires, 'lib/Other.pm' => "package Other;\nuse Role::Tiny;\nsub other { 1 }\n1;\n" ],
+        [ 'both assume a role from another distribution, which can require it', "with 'Some::Cpan::Role';\n", "with 'Some::Cpan::Role';\n" ],
+        [ 'the other implements the role, and so is no second copy',            $with,                        q{}, %requires ],
+        [ 'the class above assumes the role',                                   q{},                          q{}, %requires, class_file( 'Base', undef, "use Role::Tiny::With;\nwith 'Releaser';\nsub new { 1 }" ) ],
+    );
+    foreach my $case (@kept) {
+        my ( $what, $with_one, $with_two, %roles ) = @$case;
+        is_deeply( found( $siblings->( $with_one, $with_two, %roles ), 'lib/Base/One.pm' ), [], "not when $what" );
+    }
+
+    my @reported = (
+        [ 'the role that both assume requires another sub',         $with,                           $with,                           'lib/Releaser.pm' => "package Releaser;\nuse Role::Tiny;\nrequires qw{other};\n1;\n" ],
+        [ 'the role that both assume only calls it',                $with,                           $with,                           'lib/Releaser.pm' => "package Releaser;\nuse Role::Tiny;\nsub run { \$_[0]->release }\n1;\n" ],
+        [ 'a sub inside the class calls with, which names no role', "sub one { with 'Releaser' }\n", "sub two { with 'Releaser' }\n", %requires ],
+        [ 'two roles assume each other, and neither requires it',   "with 'Ping';\n",                "with 'Ping';\n",                'lib/Ping.pm' => "package Ping;\nuse Role::Tiny;\nwith 'Pong';\n1;\n", 'lib/Pong.pm' => "package Pong;\nuse Role::Tiny;\nwith 'Ping';\n1;\n" ],
+    );
+    foreach my $case (@reported) {
+        my ( $what, $with_one, $with_two, %roles ) = @$case;
+        is_deeply( found( $siblings->( $with_one, $with_two, %roles ), 'lib/Base/One.pm' ), [ beside(qw{Base::One::release Base::Two Base}) ], "but when $what" );
+    }
+};
+
+subtest 'only a name that a package can have is a role' => sub {
+    my %want = ( '1Foo' => [], 'Foo::Bar' => ['Foo::Bar'], '_Foo' => ['_Foo'], 'Foo::1Bar' => ['Foo::1Bar'] );
+    foreach my $name ( sort keys %want ) {
+        my $doc = PPI::Document->new( \"with '$name';\n" );
+        my ($statement) = grep { $_->isa('PPI::Statement') } $doc->schildren();
+        is_deeply( [ Perl::Critic::Policy::ProhibitMisplacedMethods::roles_named($statement) ], $want{$name}, "with: $name" );
+    }
+    my %other = ( 'a call to another sub' => "without 'Foo';\n", 'use' => "use with 'Foo';\n", 'a method call' => "\$self->with('Foo');\n" );
+    foreach my $what ( sort keys %other ) {
+        my $doc = PPI::Document->new( \$other{$what} );
+        my ($statement) = grep { $_->isa('PPI::Statement') } $doc->schildren();
+        is_deeply( [ Perl::Critic::Policy::ProhibitMisplacedMethods::roles_named($statement) ], [], "and not $what" );
+    }
+};
+
 subtest 'only a file in bin/ or lib/ is checked' => sub {
     my $root = dist( class_file( 'Base', undef, 'sub new { 1 }' ), 't/lib/Base/One.pm' => "package Base::One;\nuse parent -norequire, 'Base';\nsub release { 1 }\n1;\n" );
     is_deeply( found( $root, 't/lib/Base/One.pm' ),                                            [], 'a test is not' );

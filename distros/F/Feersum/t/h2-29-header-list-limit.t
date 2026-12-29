@@ -1,6 +1,7 @@
 #!perl
-# SETTINGS_MAX_HEADER_LIST_SIZE must bound the decoded aggregate, including
-# pseudo-headers and trailers, rather than only individual HPACK strings.
+# FEER_H2_MAX_HEADER_LIST_SIZE must bound the decoded aggregate with a 431,
+# including pseudo-headers and trailers, rather than only individual HPACK
+# strings, on every nghttp2 version.
 use strict;
 use warnings;
 use Test::More;

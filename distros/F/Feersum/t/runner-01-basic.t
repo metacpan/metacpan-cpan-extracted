@@ -1,129 +1,78 @@
 #!perl
+# Feersum::Runner and the feersum script serve the eg apps.  UNIX sockets keep
+# the test off TCP ports another process could take between pick and bind.
 use warnings;
 use strict;
 use Test::More;
-use utf8;
 use lib 't'; use Utils;
 use File::Spec::Functions 'rel2abs';
+use File::Temp qw(tempdir);
+use IO::Socket::UNIX;
+use POSIX ();
+use Time::HiRes qw(time);
 
-BEGIN { 
-    plan skip_all => "Need Test::TCP 1.06 to run this test"
-        unless eval 'require Test::TCP; $Test::TCP::VERSION >= 1.06';
-}
+use constant TMULT => $ENV{PERL_TEST_TIME_OUT_FACTOR} || ($ENV{AUTOMATED_TESTING} ? 3 : 1);
 
-use Test::TCP;
+my ($feersum_script) = grep { -f } map { "$_/feersum" } qw(blib/script blib/bin);
+plan skip_all => "can't locate feersum starter script" unless $feersum_script;
 
-my $feersum_script;
-for my $dir (qw(blib/script blib/bin)) {
-    if (-f "$dir/feersum") {
-        $feersum_script = "$dir/feersum";
-        last;
+my $dir = tempdir(DIR => '/tmp', CLEANUP => 1);   # short: sun_path is ~104 bytes
+my $n = 0;
+
+sub get_via {
+    my ($start) = @_;
+    my $path = "$dir/s" . ++$n;
+    my $pid = fork // die "fork: $!";
+    if (!$pid) {
+        $SIG{QUIT} = 'DEFAULT';
+        open STDERR, '>', "$path.log" or die $!;
+        eval { $start->($path) };
+        warn $@ if $@;
+        POSIX::_exit(1);
     }
+    my $sock;
+    my $deadline = time + 10 * TMULT;
+    until ($sock || time > $deadline) {
+        $sock = -S $path && IO::Socket::UNIX->new(Peer => $path);
+        select undef, undef, undef, 0.05 unless $sock;
+    }
+    my $resp = '';
+    if ($sock) {
+        print {$sock} "GET / HTTP/1.0\r\nHost: localhost\r\n\r\n";
+        $resp = eval {
+            local $SIG{ALRM} = sub { die "read timeout\n" };
+            alarm 10 * TMULT;
+            local $/;
+            my $r = <$sock> // '';
+            alarm 0;
+            $r;
+        } // "$@";
+    }
+    reap_server($pid);
+    diag slurp("$path.log") unless $resp =~ m{^HTTP/1\.[01] 200 };
+    return $resp;
 }
 
-plan skip_all => "can't locate feersum starter script"
-    unless $feersum_script;
+sub slurp { open my $fh, '<', shift or return ''; local $/; <$fh> }
 
-# Note: Test::TCP fork behavior can vary - use done_testing
-# Save parent PID to avoid calling done_testing in forked children
-my $parent_pid = $$;
+my $app_path = rel2abs('eg/app.feersum');
+ok -r $app_path, 'found eg/app.feersum';
 
-ok -f 'eg/app.feersum' && -r _, "found eg/app.feersum";
-ok -f 'eg/chat.feersum' && -r _, "found eg/chat.feersum";
+require_ok 'Feersum::Runner';
+like get_via(sub {
+    my $app = do $app_path or die "eg/app.feersum: $@";
+    Feersum::Runner->new(listen => [shift], app => $app, quiet => 1)->run;
+}), qr{^HTTP/1\.[01] 200 .*\r\n\r\nHello customer number 0x[0-9a-f]+$}s, 'manual runner';
 
-note(my $app_path = rel2abs('eg/app.feersum'));
-
-test_tcp(
-    client => sub {
-        my $port = shift;
-        my $cv = AE::cv;
-        $cv->begin;
-        my $cli = simple_client GET => '/',
-            port => $port,
-            name => 'manual runner',
-            sub {
-                my ($body,$headers) = @_;
-                is $headers->{Status}, 200, "http success";
-                like $body, qr/^Hello customer number 0x[0-9a-f]+$/;
-                $cv->end;
-            };
-        $cv->recv;
-    },
-    server => sub {
-        use_ok 'Feersum::Runner';
-        my $port = shift;
-
-        my $runner;
-        eval {
-            my $app = do $app_path;
-            ok $app, "did the app";
-            $runner = Feersum::Runner->new(
-                listen => ["localhost:$port"],
-                app => $app
-            );
-            ok $runner, "got a runner";
-        };
-        warn $@ if $@;
-        eval {
-            ok $runner->{app}, "still got the app";
-            $runner->run();
-        };
-        warn $@ if $@;
-   },
-);
-
-test_tcp(
-    client => sub {
-        my $port = shift;
-        my $cv = AE::cv;
-        $cv->begin;
-        my $cli = simple_client GET => '/',
-            port => $port,
-            name => 'script runner',
-            sub {
-                my ($body,$headers) = @_;
-                is $headers->{Status}, 200, "script http success";
-                like $body, qr/^Hello customer number 0x[0-9a-f]+$/;
-                $cv->end;
-            };
-        $cv->recv;
-    },
-    server => sub {
-        my $port = shift;
-        exec "$^X -Mblib $feersum_script --listen localhost:$port ".
-            "--native eg/app.feersum";
-   },
-);
+like get_via(sub {
+    exec $^X, '-Mblib', $feersum_script, '--listen', shift, '--native', 'eg/app.feersum';
+}), qr{^HTTP/1\.[01] 200 .*\r\n\r\nHello customer number 0x[0-9a-f]+$}s, 'script runner';
 
 SKIP: {
-    skip "can't locate JSON::XS", 2
-        unless eval "require JSON::XS";
-
-    test_tcp(
-        client => sub {
-            my $port = shift;
-            my $cv = AE::cv;
-            $cv->begin;
-            my $cli = simple_client GET => '/',
-                port => $port,
-                name => 'chat runner',
-                sub {
-                    my ($body,$headers) = @_;
-                    is $headers->{Status}, 200, "chat http success";
-                    like $body, qr{<title>Chat!</title>};
-                    $cv->end;
-                };
-            $cv->recv;
-        },
-        server => sub {
-            my $port = shift;
-            exec "$^X -Mblib $feersum_script --listen localhost:$port ".
-                "--native eg/chat.feersum";
-       },
-    );
+    skip "can't locate JSON::XS", 1 unless eval { require JSON::XS };
+    like get_via(sub {
+        exec $^X, '-Mblib', $feersum_script, '--listen', shift, '--native', 'eg/chat.feersum';
+    }), qr{^HTTP/1\.[01] 200 .*<title>Chat!</title>}s, 'chat runner';
 }
 
-# Clear $? from forked children, then emit final plan
-# Match the sibling runner tests: only a forked CHILD may zero $?.  Zeroing it
-# in the parent masked mid-file failures, and done_testing then reported PASS.
-END { $? = 0 if $$ != $parent_pid; done_testing() if $$ == $parent_pid }
+done_testing;

@@ -119,6 +119,11 @@ do_for_pg {
     is($author->field('name'), 'Alice', "the scanned foreign key links the post to its author");
     like($year, qr/^\d{4}$/, "the timestamp column inflates to a DateTime");
 
+    # Later examples insert rows that only RETURNING can read back, which warns in the default mode
+    $orm   = DBIx::QuickORM->new(connect => sub { $db->connect }, read_back => 'full');
+    $alice = $orm->find(users => $alice->field('id'));
+    $post  = $orm->find(posts => $post->field('id'));
+
     {
         my $entry = $orm->insert(
             audit_log => {

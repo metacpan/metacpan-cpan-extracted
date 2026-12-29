@@ -3,7 +3,6 @@ use warnings;
 use strict;
 
 use EV;
-use Scalar::Util qw/weaken/;
 
 sub encode_entities {
     my $s = shift;
@@ -19,13 +18,14 @@ sub encode_entities {
 sub uri_unescape {
     my $s = shift;
     return '' unless defined $s;
+    $s =~ tr/+/ /;
     $s =~ s/%([0-9A-Fa-f]{2})/chr(hex($1))/ge;
     $s;
 }
 
 my $clients = 0;
-my @handles;
-my @timers;
+my %handles;
+my %timers;
 
 my @html_hdrs = (
     'Content-Type' => 'text/html; charset=UTF-8',
@@ -49,6 +49,7 @@ EOHTML
 
 sub show_form {
     my ($r, $client, $nick) = @_;
+    $_ = encode_entities($_) for $client, $nick;
     $r->send_response(200, \@html_hdrs, <<EOHTML);
 <html>
 <head><title>Chat!</title></head>
@@ -67,11 +68,8 @@ EOHTML
 sub start_stream {
     my ($r, $client) = @_;
     my $w = $r->start_streaming(200, \@html_hdrs);
-    $handles[$client] = $w;
-    weaken $w;
-    $timers[$client] = EV::timer 1,1,sub {
-        $w->write('<!-- keep-alive -->') if $w;
-    };
+    $handles{$client} = $w;
+    $timers{$client} = EV::timer 1,1,sub { send_to($client, '<!-- keep-alive -->') };
     $w->write(<<EOH);
 <html>
 <head></head>
@@ -80,25 +78,27 @@ sub start_stream {
 EOH
 }
 
+sub send_to {
+    my ($client, $data) = @_;
+    return if eval { $handles{$client}->write($data); 1 };
+    delete $handles{$client};
+    delete $timers{$client};
+}
+
 sub broadcast {
     my $kv = shift;
     my $client = $kv->{client};
 
     $kv->{nick} ||= "anon$client";
-    $kv->{nick} = encode_entities(uri_unescape($kv->{nick}));
+    $kv->{nick} = encode_entities($kv->{nick});
 
     $kv->{say} ||= '*wants to say something*';
-    $kv->{say} = encode_entities(uri_unescape($kv->{say}));
+    $kv->{say} = encode_entities($kv->{say});
 
     my $msg = \"<p><b>$kv->{nick}</b>: $kv->{say}</p>";
     warn $$msg."\n";
 
-    for my $i (1 .. $clients) {
-        my $w = $handles[$i];
-        next unless $w;
-        eval { $w->write($msg) };
-        if ($@) { warn $@; $handles[$i] = undef }
-    }
+    send_to($_, $msg) for keys %handles;
 }
 
 my $app = sub {
@@ -109,7 +109,11 @@ my $app = sub {
         my $input = delete $env->{'psgi.input'};
         my $body = '';
         $input->read($body, $env->{CONTENT_LENGTH});
-        my %kv = map { split('=',$_,2) } split('&',$body);
+        my %kv = (client => '', nick => '');
+        for (split('&',$body)) {
+            my ($k, $v) = split('=',$_,2);
+            $kv{$k} = uri_unescape($v);
+        }
         my $t; $t = EV::timer 0.00001, 0, sub{
             broadcast(\%kv);
             undef $t;

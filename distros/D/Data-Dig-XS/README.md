@@ -4,9 +4,9 @@ Makes `dig` and `dig_m`, the functions of
 [Data::Dig](https://metacpan.org/pod/Data::Dig), several times faster, with
 their common steps in XS.
 
-Install it, and load Data::Dig as before: Data::Dig loads this module, and
-there is nothing in it to call. See the POD in `lib/Data/Dig/XS.pm` for the few
-ways it differs from the pure-Perl version in Data::Dig.
+Data::Dig loads it automatically if it is available. See the POD in
+`lib/Data/Dig/XS.pm` for the few ways it differs from the pure-Perl version in
+Data::Dig.
 
 # INSTALLATION
 

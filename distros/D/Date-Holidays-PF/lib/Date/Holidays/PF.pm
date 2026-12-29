@@ -8,7 +8,7 @@ use Exporter;
 our @ISA = qw(Exporter);
 our @EXPORT = qw(is_pf_holiday get_easter get_ascension get_pentecost get_vendredisaint get_lundipaques);
 
-our $VERSION = '0.03';
+our $VERSION = '0.04';
 use utf8;
 
 sub get_easter {
@@ -54,11 +54,11 @@ sub is_pf_holiday {
 	elsif ($day == 5 and $month == 3) { return "Arrivé de l'évangile"; }
 	elsif ($day == 1 and $month == 5) { return "Fête du travail"; }
 	elsif ($day == 8 and $month == 5) { return "Armistice 39-45"; }
-	elsif ($day == 29 and $month == 6) { return "Fête de l'autonomie"; }
 	elsif ($day == 14 and $month == 7) { return "Fête nationale"; }
 	elsif ($day == 15 and $month == 8) { return "Assomption"; }
 	elsif ($day == 1 and $month == 11) { return "Toussaint"; }
 	elsif ($day == 11 and $month == 11) { return "Armistice 14-18"; }
+	elsif ($day == 20 and $month == 11) { return "Matari'i ou Fête de l'abondance"; }
 	elsif ($day == 25 and $month == 12) { return "Noël"; }
 	else {
 		my ($easter_month, $easter_day) = get_easter($year);
@@ -121,8 +121,6 @@ There is 14 holidays in French Polynesia.
 
 =item * Lundi de Pentecôte
 
-=item * 29 juin : fête de l'autonomie
-
 =item * 14 juillet : Fête nationale
 
 =item * 15 août : Assomption
@@ -130,6 +128,8 @@ There is 14 holidays in French Polynesia.
 =item * 1er novembre : Toussaint
 
 =item * 11 novembre : Armistice 14-18
+
+=item * 20 novembre : fête de l'abondance
 
 =item * 25 décembre : Noël
 
@@ -176,7 +176,7 @@ Please check to see if your bug has already been reported.
 
 =head1 COPYRIGHT
 
-Copyright 2017
+Copyright 2017-2026
 
 Dominix dominix@cpan.org based on Date::Holidays::FR by Fabien Potencier, fabpot@cpan.org
 

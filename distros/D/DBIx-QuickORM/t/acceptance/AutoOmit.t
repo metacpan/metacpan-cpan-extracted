@@ -156,9 +156,6 @@ do_for_all_dbs {
     };
 
     subtest writes => sub {
-        my $dialect = $orm->connection->dialect;
-        my $ins     = $dialect->supports_returning_insert;
-        my $upd     = $dialect->supports_returning_update || $dialect->supports_write_read_batch;
 
         my $new = $orm->insert(docs => {id => 2, title => 'two', body => {n => 2}});
         ok(exists $new->row_data->{body}, "An insert returns the field it wrote, read back through RETURNING or taken as given");
@@ -171,8 +168,8 @@ do_for_all_dbs {
         # Changed behind the ORM's back, so only a value read back from the database passes.
         $dbh->do(q{UPDATE docs SET body = '{"n":4}' WHERE id = 2});
         $new->update({title => 'deux'});
-        is(exists $new->row_data->{body}, $upd ? 1 : !!0, "An update keeps the field the row held, where the database has RETURNING or the batch");
-        is($new->field('body'),           {n => 4},       "as the database holds it");
+        is(exists $new->row_data->{body}, 1,        "An update keeps the field the row held");
+        is($new->field('body'),           {n => 4}, "as the database holds it");
 
         $dbh->do(q{UPDATE docs SET body = '{"n":5}' WHERE id = 2});
         $new->refresh;
@@ -186,8 +183,8 @@ do_for_all_dbs {
         ok(!exists $plain->row_data->{body}, "An update that does not write it, of a row that never read it, leaves it out");
 
         my $many = $orm->insert_many(docs => [{id => 4, title => 'four', body => {n => 4}}, {id => 5, title => 'five', body => {n => 5}}]);
-        is([map { exists $_->row_data->{body} ? 1 : 0 } @$many],                                 $ins ? [1, 1] : [0, 0], "insert_many returns the fields its rows wrote");
-        is([map { $_->field('body')->{n} } sort { $a->field('id') <=> $b->field('id') } @$many], [4, 5],                 "with their values");
+        is([map { exists $_->row_data->{body} ? 1 : 0 } @$many],                                 [1, 1], "insert_many returns the fields its rows wrote");
+        is([map { $_->field('body')->{n} } sort { $a->field('id') <=> $b->field('id') } @$many], [4, 5], "with their values");
 
         $orm->handle('docs')->where({id => {'>' => 1}})->delete;
     };
@@ -202,20 +199,18 @@ do_for_all_dbs {
     };
 
     subtest load => sub {
-        # Without RETURNING, an update under ['returning', 'key_only'] leaves the row only its key.
-        my $orm     = DBIx::QuickORM->new(dbh => $dbh, types => \%types, auto_omit => {types => ['JSON']}, read_back => [qw/returning key_only/], multi_statements => 0);
-        my $upd     = $orm->connection->dialect->supports_returning_update;
+        my $orm     = DBIx::QuickORM->new(dbh => $dbh, types => \%types, auto_omit => {types => ['JSON']}, read_back => 'off');
         my $selects = 0;
         my $guard   = DBIx::QuickORM::Test::on_execute(sub { $selects++ if $_[0] =~ m/^\s*SELECT/i });
         my $count   = sub { $selects = 0; $_[0]->(); $selects };
 
-        my $doc = $orm->insert(docs => {id => 6, title => 'six'});
-        $dbh->do(q{UPDATE docs SET body = '{"n":6}' WHERE id = 6});
-        $doc->update({title => 'seis'});
-        is(exists $doc->row_data->{title}, $upd ? 1 : !!0, "Under 'key_only', an update leaves the field it changed out of the row data only on a database without RETURNING");
+        # Under 'off' the row holds only what was written, so it has no title.
+        $dbh->do(q{INSERT INTO docs (id, title, body) VALUES (6, 'seis', '{"n":6}')});
+        my $doc = $orm->handle('docs')->fields(['id'])->where({id => 6})->only;
+        ok(!exists $doc->row_data->{title}, "A row read by its key alone lacks the title");
 
-        is($count->(sub { $doc->load }), $upd ? 0 : 1, "load() fetches it in one query, and makes none when the row holds it");
-        is($doc->row_data->{title},      'seis',       "with the value written");
+        is($count->(sub { $doc->load }), 1,      "load() fetches it in one query");
+        is($doc->row_data->{title},      'seis', "with the value stored");
         ok(!exists $doc->row_data->{body}, "load() leaves out an omitted field");
 
         $doc->load('body');
@@ -239,19 +234,19 @@ do_for_all_dbs {
         $dbh->do("UPDATE docs SET title = 'seis' WHERE id = 6");
         $doc->refresh;
 
-        is($count->(sub { $doc->update({title => 'six'}, read_back => ['load']) }), 1,     "update() with read_back => ['load'] reads the row with one more query");
-        is($doc->row_data->{title},                                                 'six', "and leaves the row holding the field it changed");
+        is($count->(sub { $doc->update({title => 'six'}, read_back => 'txn') }), 1,     "update() with read_back => 'txn' reads the row with one more query");
+        is($doc->row_data->{title},                                              'six', "and leaves the row holding the field it changed");
 
         like(dies { $doc->load('nope') },                    qr/^The table 'docs' has no field 'nope'/,          "load() croaks on a field the table lacks");
         like(dies { $orm->vivify(docs => {id => 7})->load }, qr/^Cannot load a row that is not in the database/, "and on a row that is not in the database");
 
-        $doc->cas_update({title => 'sieben'}, read_back => ['load']);
+        $doc->cas_update({title => 'sieben'}, read_back => 'txn');
         is($doc->row_data->{title}, 'sieben', "cas_update() takes read_back too");
 
         $dbh->do("UPDATE docs SET title = 'other' WHERE id = 6");
         my $data = {%{$doc->row_data}};
-        is($doc->cas_update({title => 'acht'}, read_back => ['load']), undef, "cas_update() returns undef on a conflict");
-        is($doc->row_data,                                             $data, "and loads nothing");
+        is($doc->cas_update({title => 'acht'}, read_back => 'txn'), undef, "cas_update() returns undef on a conflict");
+        is($doc->row_data,                                          $data, "and loads nothing");
 
         undef $guard;
         $dbh->do('DELETE FROM docs WHERE id = 6');

@@ -4,7 +4,7 @@ package JSON::Schema::Modern::Vocabulary::MetaData;
 # vim: set ts=8 sts=2 sw=2 tw=100 et :
 # ABSTRACT: Implementation of the JSON Schema Meta-Data vocabulary
 
-our $VERSION = '0.657';
+our $VERSION = '0.658';
 
 use 5.020;
 use Moo;
@@ -17,8 +17,6 @@ no if "$]" >= 5.031009, feature => 'indirect';
 no if "$]" >= 5.033001, feature => 'multidimensional';
 no if "$]" >= 5.033006, feature => 'bareword_filehandles';
 no if "$]" >= 5.041009, feature => 'smartmatch';
-use if "$]" < 5.041010, 'List::Util' => 'all';
-use if "$]" >= 5.041010, experimental => 'keyword_all';
 no feature 'switch';
 use JSON::Schema::Modern::Utilities qw(assert_keyword_type annotate_self assert_core_type);
 use namespace::clean;
@@ -32,7 +30,16 @@ sub vocabulary ($class) {
 
 sub evaluation_order ($class) { 5 }
 
-sub keywords ($class, $spec_version) {
+sub keywords ($class, $state = {}) {
+  my $spec_version = $state->{specification_version} // '';
+
+  return (
+    qw(title description default),
+    'deprecated',
+    qw(readOnly writeOnly),
+    'examples',
+  ) if not $spec_version;
+
   return (
     qw(title description default),
     $spec_version !~ /^draft[467]\z/ ? 'deprecated' : (),
@@ -77,9 +84,8 @@ sub _traverse_keyword_deprecated ($class, $schema, $state) {
 sub _traverse_keyword_examples ($class, $schema, $state) {
   return if not assert_keyword_type($state, $schema, 'array');
 
-  return all { assert_core_type({ %$state, _keyword_path_suffix => $_ }, $schema->{$state->{keyword}}[$_]) }
+  return !grep !assert_core_type({ %$state, _keyword_path_suffix => $_ }, $schema->{$state->{keyword}}[$_]),
     0..$schema->{$state->{keyword}}->$#*;
-
 }
 
 *_eval_keyword_examples = \&_eval_keyword_title;
@@ -98,7 +104,7 @@ JSON::Schema::Modern::Vocabulary::MetaData - Implementation of the JSON Schema M
 
 =head1 VERSION
 
-version 0.657
+version 0.658
 
 I use a linearly-increasing version numbering scheme. No meaning should be
 presumed or inferred from the version being less than 1.0.

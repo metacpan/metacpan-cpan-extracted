@@ -22,6 +22,44 @@ BEGIN { plan skip_all => "No PL_infix_plugin" unless XS::Parse::Infix::HAVE_PL_I
    is( $y, "Y", 'into assigned Y into $y backwards' );
 }
 
+{
+   my $ok = (x => "X", y => "Y") into ( x => $x, y => $y );
+   ok( $ok, 'into accepted 4-element list' );
+   is( $x, "X", 'into assigned X into $x' );
+   is( $y, "Y", 'into assigned Y into $y' );
+}
+
+# parser is OK with known keywords as fat-comma barewords
+{
+   my $ok = (undef => "yes") into ( undef => $yes );
+   ok( $ok, 'into accepted a kvpair called undef' );
+   is( $yes, "yes", 'into assigned yes into $yes' );
+}
+
+# quoted strings
+{
+   my $ok = ('quoted-string' => "value") into ( 'quoted-string' => $x );
+   ok( $ok,         'into accepted 2-element list' );
+   is( $x, "value", 'into assigned value into $x' );
+}
+{
+   my $ok = ("quoted-string" => "value") into ( "quoted-string" => $x );
+   ok( $ok,         'into accepted 2-element list' );
+   is( $x, "value", 'into assigned value into $x' );
+}
+
+# strings quoted with q() or qq()
+{
+   my $ok = ( key => "value") into ( q(key) => $value );
+   ok( $ok,             'into accepted 2-element list' );
+   is( $value, "value", 'into assigned value into $x' );
+}
+{
+   my $ok = ( key => "value") into ( qq[key] => $value );
+   ok( $ok,             'into accepted 2-element list' );
+   is( $value, "value", 'into assigned value into $x' );
+}
+
 # missing keys return false
 {
    my $ok = (x => "X") into ( :$x, :$y );

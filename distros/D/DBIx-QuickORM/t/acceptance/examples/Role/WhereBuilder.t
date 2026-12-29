@@ -53,13 +53,13 @@ do_for_pg {
     sub can_build_where {
         my ($class, $where) = @_;
         return 0 unless ref($where) eq 'HASH' && keys(%$where) == 1 && ref($where->{ids}) eq 'ARRAY';
-        return !grep { !defined($_) || ref($_) || !m/^\d+\z/ } @{$where->{ids}};    # true only if every id is a plain integer
+        return !grep { !defined($_) || ref($_) || !m/^[0-9]+\z/ } @{$where->{ids}};    # true only if every id is a plain integer
     }
 
     sub build_where {
         my ($class, $where, $source, $dialect) = @_;
         my @ids = @{$where->{ids}};
-        return ('1 = 0', []) unless @ids;                                           # with no ids, match no rows, never every row
+        return ('1 = 0', []) unless @ids;                                              # with no ids, match no rows, never every row
 
         my $id = $dialect->quote_identifier('id');
         my $in = join ', ' => map { '?' } @ids;

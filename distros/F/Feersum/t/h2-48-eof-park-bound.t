@@ -90,7 +90,7 @@ sub h2_get_request {
 
 sub h2_connect {
     my $cli = IO::Socket::SSL->new(
-        PeerAddr => "127.0.0.1:$port", Timeout => 5,
+        PeerAddr => "127.0.0.1:$port", Timeout => 5 * TMULT,
         SSL_verify_mode => 0, SSL_alpn_protocols => ['h2'],
     ) or return;
     return unless ($cli->alpn_selected() || '') eq 'h2';
@@ -226,6 +226,11 @@ if ($pid == 0) {
     sleep 4 + 4 * TMULT;   # outlast the scaled quiet window below
     POSIX::_exit(0);
 }
+$quiet_cv = AE::cv;
+my $up_t = AE::timer(0.05, 0.05, sub { $quiet_cv->send if $invites });
+my $up_k = AE::timer(9 * TMULT, 0, sub { $quiet_cv->send });
+$quiet_cv->recv;
+($up_t, $up_k) = ();
 $quiet_cv = AE::cv;
 $quiet_t = AE::timer(3 * TMULT, 0, sub { $quiet_cv->send });
 $quiet_cv->recv;

@@ -1,5 +1,10 @@
 Revision history for OpenAPI-Modern
 
+0.158     2026-12-28 20:43:42Z
+          - the "documents" constructor argument now accepts raw hashrefs
+            containing OpenAPI and JSON Schema documents
+          - fix tests to accomodate security fixes in Mojolicious 9.56
+
 0.157     2026-12-20 20:37:21Z
           - now reporting paths that contain improperly percent-encoded
             characters, which will never match against a normalized URI
@@ -10,8 +15,8 @@ Revision history for OpenAPI-Modern
           - improved syntax checking of the "discriminator", "examples",
             "externalDocs" and "xml" keywords
           - improved document upgrading:
-            - fixed issues when upgrading a document (via the programmatic
-              path, not "openapi-validate")
+            - fixed data mutation issues when upgrading a document (via the
+              programmatic path, not "openapi-validate")
             - in "openapi-validate", errors in the upgraded document are
               printed (this would be a bug that should be reported)
             - from 3.0, 3.1 -> 3.2:

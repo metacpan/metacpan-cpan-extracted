@@ -26,11 +26,10 @@ do_for_pg {
     is($orm->db_map->field(users => 'uuid')->{orm_type}, 'DBIx::QuickORM::Type::UUID', "the other types still apply");
 };
 
-# matches
+# db_type_map
 {
-    my $mysql = DBIx::QuickORM::Dialect->for_name('mysql');
-    my $flag  = DBIx::QuickORM::Type::Boolean::Strict->matches('active', {db_type => 'tinyint(1)'}, $mysql);    # 0
-    is($flag, 0, "tinyint(1) is not claimed");
+    my $claims = DBIx::QuickORM::Type::Boolean::Strict->db_type_map->{claims};    # ['boolean', 'bool']
+    is($claims, ['boolean', 'bool'], "db_type_map");
 }
 
 done_testing;

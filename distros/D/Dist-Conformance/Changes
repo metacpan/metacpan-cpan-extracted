@@ -1,5 +1,9 @@
 Revision history for Dist-Conformance
 
+0.012 2026-12-28 TEODESIAN
+    - Add the check FileLines: a file such as .gitignore has each line that the flavor names, and the update adds each line that it lacks
+    - Add the check FileTemplate: a file is its template with the variables filled in, and the update writes it when it is missing
+
 0.011 2026-11-26 TEODESIAN
     - A position of ~ puts a section of the overrides before every section, and conformance adopt keeps a section of its own that comes first there
 

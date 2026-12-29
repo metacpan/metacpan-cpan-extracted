@@ -8,7 +8,7 @@ use warnings;
 use warnings::register;
 use namespace::autoclean 0.19;
 
-our $VERSION = '1.68';
+our $VERSION = '1.69';
 
 use Carp;
 use DateTime::Duration;
@@ -495,6 +495,10 @@ sub _calc_local_components {
 
         my %args;
 
+        # We keep this for error messages, because the code below changes the epoch when it has
+        # a fractional part.
+        my $original_epoch = $p{epoch};
+
         # This does two things. First, if given a negative non-integer epoch,
         # it will round the epoch _down_ to the next second and then adjust
         # the nanoseconds to be positive. In other words, -0.5 corresponds to
@@ -523,10 +527,26 @@ sub _calc_local_components {
             $args{nanosecond} = floor( $nano * 1E6 + 0.5 ) * 1E3;
         }
 
-        # Note, for very large negative values this may give a
-        # blatantly wrong answer.
-        @args{qw( second minute hour day month year )}
-            = ( gmtime( $p{epoch} ) )[ 0 .. 5 ];
+        # When the epoch is too large or too small for gmtime to handle, it returns an empty
+        # list. If we carried on with that, we would quietly make an object for a date that has
+        # nothing to do with the epoch we were given. Perl warns about this as well, but we do
+        # not need that warning when we are about to die.
+        my @gmtime = do {
+            ## no critic (TestingAndDebugging::ProhibitNoWarnings)
+            no warnings 'overflow';
+            gmtime( $p{epoch} );
+        };
+
+        # Near its lower limit gmtime can also return a year that has wrapped around to a large
+        # positive number. The year it returns counts from 1900, so 70 is 1970, the year of epoch
+        # 0. A negative epoch must give a year before that and any other epoch must not.
+        Carp::croak(
+            "The epoch value $original_epoch is out of the range that gmtime can handle"
+            )
+            unless @gmtime
+            && ( $p{epoch} < 0 ? $gmtime[5] < 70 : $gmtime[5] >= 70 );
+
+        @args{qw( second minute hour day month year )} = @gmtime[ 0 .. 5 ];
         $args{year} += 1900;
         $args{month}++;
 
@@ -1210,7 +1230,7 @@ sub jd { $_[0]->mjd + 2_400_000.5 }
                       : $2
                       ? ( $strftime_patterns{$2} ? $strftime_patterns{$2}->($self) : "\%$2" )
                       : $3
-                      ? $strftime_patterns{N}->($self, $3)
+                      ? $self->_format_nanosecs_for_strftime($3)
                       : ''  # this won't happen
                     )
                    /sgex;
@@ -1221,6 +1241,24 @@ sub jd { $_[0]->mjd + 2_400_000.5 }
         }
 
         return @r;
+    }
+}
+
+{
+    my $max_precision = 100;
+
+    # A short pattern like "%500000000N" would otherwise make us build a string of 500 million
+    # characters. We only store nine digits, so every digit after that is a zero, and nobody
+    # needs very many of those.
+    sub _format_nanosecs_for_strftime {
+        my $self      = shift;
+        my $precision = shift;
+
+        Carp::croak(
+            "The precision $precision for %N in a strftime pattern is more than the maximum of $max_precision"
+        ) if $precision > $max_precision;
+
+        return $self->_format_nanosecs($precision);
     }
 }
 
@@ -1441,6 +1479,16 @@ sub jd { $_[0]->mjd + 2_400_000.5 }
 sub _format_nanosecs {
     my $self      = shift;
     my $precision = @_ ? shift : 9;
+
+    # We only store nine digits, so every digit after the ninth is a zero. We add those as a
+    # string. The math below uses floating point numbers, which gives wrong digits once the
+    # result is too big for an integer. We still use that math for infinite objects, where it
+    # gives us the padded "Inf" that we have always returned.
+    if ( $precision > 9 && $self->is_finite ) {
+        return
+            sprintf( '%09u', $self->{rd_nanosecs} )
+            . ( '0' x ( $precision - 9 ) );
+    }
 
     my $exponent     = 9 - $precision;
     my $formatted_ns = floor(
@@ -1913,7 +1961,9 @@ sub _add_duration {
     }
 
     if ( $deltas{minutes} ) {
-        $self->{utc_rd_secs} += $deltas{minutes} * 60;
+        my $secs = $self->{utc_rd_secs}
+            + _minutes_as_integer_seconds( $deltas{minutes} );
+        $self->{utc_rd_secs} = _seconds_as_integer( $secs, 0, 'total' );
 
         # This intentionally ignores leap seconds
         $self->_normalize_tai_seconds(
@@ -1923,7 +1973,19 @@ sub _add_duration {
     }
 
     if ( $deltas{seconds} || $deltas{nanoseconds} ) {
-        $self->{utc_rd_secs} += $deltas{seconds};
+
+        # The duration's seconds may be a large floating point number. Adding that to our seconds
+        # would round the result, so we turn it into an integer before we add.
+        my $secs = $self->{utc_rd_secs}
+            + _seconds_as_integer( $deltas{seconds}, 0 );
+
+        # Normalizing the nanoseconds can move the seconds by one in either direction. That code
+        # uses integer math, which wraps around without telling us, so we have to leave room for
+        # this before we call it.
+        $self->{utc_rd_secs} = _seconds_as_integer(
+            $secs, $deltas{nanoseconds} ? 1 : 0,
+            'total'
+        );
 
         if ( $deltas{nanoseconds} ) {
             $self->{rd_nanosecs} += $deltas{nanoseconds};
@@ -1950,6 +2012,96 @@ sub _add_duration {
     %$self = %$new;
 
     return $self;
+}
+
+{
+    my $max = ~0 >> 1;
+    my $min = -$max - 1;
+
+    # This is one more than $max. Perl stores it as an unsigned integer, so it is still exact.
+    my $limit = $max + 1;
+
+    # We use integer division so that this is exact. Floating point division is not exact for
+    # numbers this big.
+    my $max_minutes = do {
+        use integer;
+        $max / 60;
+    };
+
+    # If the minutes are too big, then multiplying them by 60 gives a number that does not fit
+    # in an integer. Perl may then round that number to one that does fit, so we cannot check the
+    # result of the multiplication. We have to check the minutes first.
+    sub _minutes_as_integer_seconds {
+        my $minutes = shift;
+
+        _croak_for_too_many_seconds("$minutes minutes")
+            unless $minutes <= $max_minutes && $minutes >= -$max_minutes;
+
+        my $int = do {
+            use integer;
+            $minutes + 0;
+        };
+
+        # We do not support fractional minutes, but we keep doing the same math as before for
+        # them so that we do not change what existing code gets.
+        return $minutes * 60 unless $int == $minutes;
+
+        # The minutes may be a large floating point number. Multiplying integers avoids the
+        # rounding we would get from multiplying that.
+        use integer;
+        return $int * 60;
+    }
+
+    # The code that normalizes seconds works with integers. If we give it a number that is too
+    # big, then Perl converts it to some other integer and we quietly end up with the wrong
+    # datetime. It is better to die, since there is no right answer we can give.
+    #
+    # The margin is how far the seconds might still move after this check.
+    #
+    # The last argument is true when the seconds are the datetime's new total and not the
+    # duration's own seconds. We say which one it is in the error, since the total is not a
+    # number that the caller gave us.
+    #
+    # This returns the seconds as an integer when they are a whole number, so that later math
+    # with them is exact.
+    sub _seconds_as_integer {
+        my $seconds  = shift;
+        my $margin   = shift;
+        my $is_total = shift;
+
+        # The seconds may be a floating point number here. When Perl compares a floating point
+        # number to an integer, it can turn the integer into a floating point number first, and
+        # that rounds integers this big. These two comparisons are written so that the rounding
+        # cannot change the answer. Comparing with "$seconds <= $max" would not be safe.
+        _croak_for_too_many_seconds(
+            $is_total ? "a total of $seconds seconds" : "$seconds seconds" )
+            unless $seconds < $limit && $seconds >= $min;
+
+        # Now we know the seconds fit in an integer, so we can turn them into one. Then the checks
+        # against the margin compare two integers, which is always exact.
+        my $int = do {
+            use integer;
+            $seconds + 0;
+        };
+
+        # A margin is only used for the total, and only when there are nanoseconds. The total
+        # fits here, so the error has to say that the nanoseconds are what may push it too far.
+        _croak_for_too_many_seconds(
+            "a total of $int seconds plus nanoseconds")
+            unless $int <= $max - $margin && $int >= $min + $margin;
+
+        # We do not support fractional seconds, but we return them as they are so that we do not
+        # change what existing code gets.
+        return $int == $seconds ? $int : $seconds;
+    }
+}
+
+sub _croak_for_too_many_seconds {
+    my $amount = shift;
+
+    Carp::croak(
+        "Cannot add or subtract this duration because the number of seconds is too large for this Perl to handle as an integer: $amount"
+    );
 }
 
 sub _compare_overload {
@@ -2386,7 +2538,7 @@ DateTime - A date and time object for Perl
 
 =head1 VERSION
 
-version 1.68
+version 1.69
 
 =head1 SYNOPSIS
 
@@ -2583,9 +2735,19 @@ Internally, dates are represented the number of days before or after
 0001-01-01. This is stored as an integer, meaning that the upper and lower
 bounds are based on your Perl's integer size (C<$Config{ivsize}>).
 
-The limit on 32-bit systems is around 2^29 days, which gets you to year
-(+/-)1,469,903. On a 64-bit system you get 2^62 days, to year
-(+/-)12,626,367,463,883,278 (12.626 quadrillion).
+The largest year is your Perl's largest integer divided by 400, and the
+smallest year is the negative of that. With 32-bit integers this is year
+(+/-)5,368,709. With 64-bit integers it is year (+/-)23,058,430,092,136,939
+(23.058 quadrillion).
+
+If you try to create an object with a year outside of this range, or if date
+math produces one, then the method throws an exception. When date math fails
+this way the object is left unchanged.
+
+The number of seconds within a day is also handled as an integer during date
+math. If you try to add or subtract a duration with so many seconds or minutes
+that the number of seconds does not fit in an integer, then the method throws
+an exception and the object is left unchanged.
 
 =head1 METHODS
 
@@ -2760,6 +2922,11 @@ the epoch value.
 
 If the epoch value is a non-integral value, it will be rounded to nearest
 microsecond.
+
+If the epoch value is too large or too small for Perl's C<gmtime> to handle,
+this method throws an exception. The exact limits depend on your platform and
+your version of Perl. Before Perl 5.12, C<gmtime> could quietly return the
+wrong date for a value outside its range, and this method cannot detect that.
 
 By default, the returned object will be in the UTC time zone.
 
@@ -4478,6 +4645,10 @@ The fractional seconds digits. Default is 9 digits (nanoseconds).
     %9N   nanoseconds  (9 digits)
 
 This value will always be rounded down to the nearest integer.
+
+You can ask for more than 9 digits, up to 100. Since a C<DateTime> object only
+stores nanoseconds, every digit after the ninth is a zero. A pattern that asks
+for more than 100 digits throws an exception.
 
 =item * %p
 

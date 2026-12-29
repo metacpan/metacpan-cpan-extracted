@@ -1,6 +1,8 @@
 package 
     Mojo::ATProto::OAuth::SessionStore;
 use Mojo::Base -base, -signatures;
+use feature 'try';
+use Mojo::Promise qw//;
 
 use constant UPDATABLE_SESSION_FIELDS => {map { $_ => 1 } qw/access_token refresh_token dpop_authserver_nonce dpop_host_nonce/};
 
@@ -80,6 +82,18 @@ sub _validated_session_update($self, $fields) {
         die 'update_session: field \'' . $field . '\' cannot be updated' . "\n" unless UPDATABLE_SESSION_FIELDS->{$field};
     }
     return {%$fields};
+}
+
+# Runs $code right away (not on a later event loop tick) and returns the
+# promise it returns. If $code dies instead, returns a promise rejected
+# with that same exception, so a _p method's caller sees every error in
+# ->catch.
+sub _reject_on_die($self, $code) {
+    try {
+        return $code->();
+    } catch($ex) {
+        return Mojo::Promise->reject($ex);
+    }
 }
 
 1;

@@ -12,14 +12,10 @@ DBIx::QuickORM::Test::Type::ByName - A type class for tests.
 
 =head1 DESCRIPTION
 
-Claims string fields whose names end in C<_ref>.
+Takes string fields whose names end in C<_ref>.
 
 =cut
 
-sub matches {
-    my $class = shift;
-    my ($name, $field, $dialect) = @_;
-    return $name =~ m/_ref$/ && $field->{affinity} eq 'string' && $dialect->isa('DBIx::QuickORM::Dialect');
-}
+sub type_info { {db_types => ['varchar'], patterns => [qr/_ref$/]} }
 
 1;

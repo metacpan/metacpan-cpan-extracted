@@ -1,4 +1,4 @@
-package Dist::Conformance::Check::DistFiles 0.011;
+package Dist::Conformance::Check::DistFiles 0.012;
 
 # ABSTRACT: A distribution has the files that its build needs
 
@@ -45,7 +45,7 @@ Dist::Conformance::Check::DistFiles - A distribution has the files that its buil
 
 =head1 VERSION
 
-version 0.011
+version 0.012
 
 =head1 DESCRIPTION
 

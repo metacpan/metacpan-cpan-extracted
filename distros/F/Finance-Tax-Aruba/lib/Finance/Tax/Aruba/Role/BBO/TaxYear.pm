@@ -1,5 +1,5 @@
 package Finance::Tax::Aruba::Role::BBO::TaxYear;
-our $VERSION = '0.016';
+our $VERSION = '0.017';
 use Moose::Role;
 
 # ABSTRACT: A role that implements BBO (turnover tax) logic
@@ -156,7 +156,7 @@ Finance::Tax::Aruba::Role::BBO::TaxYear - A role that implements BBO (turnover t
 
 =head1 VERSION
 
-version 0.016
+version 0.017
 
 =head1 DESCRIPTION
 

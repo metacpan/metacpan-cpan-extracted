@@ -2,7 +2,7 @@ package DBIx::QuickORM::Manual::ReadBack;
 use strict;
 use warnings;
 
-our $VERSION = '0.000039';
+our $VERSION = '0.000041';
 
 1;
 
@@ -19,214 +19,289 @@ DBIx::QuickORM::Manual::ReadBack - How a row gets updated data after a write
 =head1 DESCRIPTION
 
 After C<insert()> or C<update_row()> writes a row, the ORM updates your copy of
-the row. The C<read_back> setting is an ordered list of
-ways to do that. This page covers the entries, how the ORM chooses between
-them, how the key is read, and where the databases differ.
+the row with what the database stored. The C<read_back> mode decides how. This
+page covers the modes, where to set them, the writes that not every database
+can read back, and how the key is read.
 
 See L<DBIx::QuickORM::Manual::DocSchema> for the schema this project's
 documentation uses.
 
-=head1 ENTRIES
+=head1 READING THE ROW BACK
 
-Each entry is a way for the row object to get its data back after a
-write. The ORM uses the first entry in the list that works for the
-write. Entries that read the row back by its key work only when the row
-has a key, so a table with no primary key can use only C<'returning'>
-and C<'as_given'>.
+There are two ways to read back a row:
 
 =over 4
 
-=item * C<'returning'> - Works where the database supports C<RETURNING>
-for the operation, with or without a key. The write statement itself
-returns the stored row, so it takes one round trip.
+=item * C<RETURNING> - The write itself returns the stored row. This takes one
+round trip.
 
-=item * C<'batch'> - Works on MySQL, Percona and MariaDB when
-C<multi_statements> is C<1> or C<'auto'> and the server allows
-multi-statements. C<multi_statements> is C<0> by default.
-The write and a C<SELECT> of the row are sent in one request, inside
-one transaction, so it takes one round trip
-(L</THE MULTI-STATEMENT BATCH>).
-
-=item * C<'load_txn'> - Works on every database. The write and a
-C<SELECT> of the row run in one transaction, so you get exactly the row
-that was stored. It takes two round trips, or four outside a transaction
-(C<BEGIN> and C<COMMIT> are sent separately).
-
-=item * C<'load'> - Works on every database. The write, then a C<SELECT>
-of the row, with no transaction of its own: two round trips. Outside a
-transaction, another session may change the row in between.
-
-=item * C<'as_given'> - Works on every database, with or without a key.
-Nothing is read back. The row holds the values you asked to write. Only
-a generated key is read back.
-
-=item * C<'key_only'> - Works on every database. Nothing is read back.
-The row holds only its key, and other fields are fetched when you read
-them.
+=item * A C<SELECT> - After the write, a C<SELECT> reads the row by its key.
+Both run in one transaction, so no other session can change the row in
+between. If you already have a transaction open, this takes two round trips.
+If not, the ORM also sends C<BEGIN> and C<COMMIT>, which makes four.
 
 =back
 
-The default list is C<[qw/returning batch load_txn/]>. Each of these reads
-back the row stored by the write, except for some values set by triggers
-(L</STORED VALUES AND TRIGGERS>). If no entry in the list applies,
-C<'as_given'> is used. With the default list, C<'as_given'> is used only when
-both of these hold:
+The ORM uses C<RETURNING> wherever the database supports it for the write,
+because it is faster. Each dialect uses it for these writes:
 
 =over 4
 
-=item * The database has no C<RETURNING> for the write, such as an update on MariaDB.
+=item * PostgreSQL, SQLite and Firebird - Every write.
 
-=item * The table has no primary key, or a key that QuickORM cannot know.
+=item * DuckDB - Every write, except an update or upsert of a table that is
+referenced by a foreign key in another table.
+
+=item * SQL Server - Every write, except on a table with an enabled trigger.
+
+=item * MariaDB - Inserts only.
+
+=item * MySQL, Percona, Oracle and Exasol - Never.
 
 =back
 
-The C<'load'> entry is not in the default list, because it can read a change made
-by another writer, or find that the row no longer exists.
+=head1 MODES
 
-=head1 SETTING THE LIST
+Under C<'compat'>, C<'full'> and C<'strict'>, the ORM reads the row back with
+C<RETURNING> where the database supports it, and with a C<SELECT> elsewhere.
+These modes differ only for a write that
+L<needs C<RETURNING>|/WRITES THAT NEED RETURNING>.
+
+=over 4
+
+=item * C<'compat'> - The default. If a write needs C<RETURNING>, the ORM
+warns every time it runs. If the database does not support C<RETURNING> for
+that write, the ORM croaks.
+
+=item * C<'full'> - If a write needs C<RETURNING>, it runs without a warning.
+If the database does not support C<RETURNING> for that write, the ORM croaks.
+Use this mode when your application only ever runs on databases with
+C<RETURNING>.
+
+=item * C<'strict'> - If a write needs C<RETURNING>, the ORM croaks on every
+database. Use this mode to keep an application portable.
+
+=item * C<'txn'> - The ORM always reads the row back with a C<SELECT>, even
+where the database has C<RETURNING>. If a write needs C<RETURNING>, the ORM
+croaks on every database. See L</WHEN TO USE TXN>.
+
+=item * C<'off'>, or any false value - Reads nothing back except a key the
+database generated. The row holds the values you gave, and other fields are
+fetched when you read them.
+
+=back
+
+C<'off'> is close to what L<DBIx::Class> always does. After an insert,
+DBIx::Class reads back the generated key and any column marked
+C<retrieve_on_insert>. After an update, it reads nothing back. The difference
+is in the other fields. QuickORM fetches them when you read them, and
+DBIx::Class returns undef until you fetch the row again.
+
+=head1 SETTING THE MODE
 
 =for highlighter language=perl
 
     my $orm = DBIx::QuickORM->new(
         credentials => \%credentials,
         read_back   => {
-            '-default' => [qw/returning batch load_txn/],
-            posts      => ['load_txn'],    # an AFTER trigger changes posts as they are written
+            '-default' => 'full',
+            posts      => 'txn',    # an AFTER trigger changes posts as they are written
         },
     );
 
-    my $ann = $orm->insert(users => {name => 'Ann'});                              # the default list
-    my $bo  = $orm->insert(users => {name => 'Bo'}, read_back => ['as_given']);    # {id => $new_id, name => 'Bo'}, with only the key read back
-    my $di  = $orm->insert(users => {name => 'Di'}, read_back => ['load']);        # the row as stored, read with a second query
-    my $ed  = $orm->insert(users => {name => 'Ed'}, read_back => ['load_txn']);    # the same, with the write and the read in one transaction
-    my $fy  = $orm->insert(users => {name => 'Fy'}, read_back => ['key_only']);    # {id => $new_id}
+    my $ann = $orm->insert(users => {name => 'Ann'});                         # the default mode
+    my $bo  = $orm->insert(users => {name => 'Bo'}, read_back => 'off');      # {id => $new_id, name => 'Bo'}
+    my $di  = $orm->insert(users => {name => 'Di'}, read_back => 'txn');      # the row as stored, read with a SELECT
+    my $two = $orm->insert_many(users => [{name => 'Ed'}, {name => 'Fy'}]);
 
-    $ann->update({name => 'Ann B'}, read_back => ['load']);
-    $orm->update_row(users => $bo, {name => 'Bo B'}, read_back => ['as_given']);
+    $ann->update({name => 'Ann B'}, read_back => 'txn');
 
-Give a single list to use for every table, or a hashref, C<< {'-default' =>
-\@entries, $table => \@entries} >>. A plain list sets C<-default>. A table
-that you do not name uses C<-default>. If C<-default> is not set, the table
-uses the default list. Each write that returns a row also takes C<read_back> as an
-option. When given, it is used instead of the table's list and C<-default>. The
-C<read_back> keyword of L<DBIx::QuickORM::DSL> sets the same lists in an ORM
-class.
+    my $users = $orm->handle('users')->read_back('off');                      # every write from this handle
+    my $gus   = $users->insert({name => 'Gus'});
 
-=head1 ENTRY ORDER
+Pass one mode for every table, or a hashref with a mode per table. A plain mode
+sets C<-default>, and a table you do not name uses C<-default>. In an ORM class,
+the C<read_back> keyword of L<DBIx::QuickORM::DSL> sets the mode of the ORM or
+of a table.
 
-After a write, the ORM uses the first entry in the list that applies, and
-skips entries that do not. If no entry applies, it uses C<'as_given'>.
-C<'load_txn'>, C<'load'>, C<'as_given'>, and C<'key_only'> are final entries.
-A final entry must be the last entry in the list. A list does not need a final
-entry.
-
-If you pass a list to the write itself, the list is treated as a firm request.
-The call croaks before anything is written if C<'load_txn'>, C<'load'> or
-C<'key_only'> is reached and cannot apply. A configured list
-(C<-default>, a plain list, or a table's list) is more forgiving. If the ORM reaches
-C<'load_txn'>, C<'load'> or C<'key_only'> in such a list and that entry cannot
-apply, it uses C<'as_given'> instead. There is one exception.
-C<new()> croaks if the list of a table with no primary key has C<'load_txn'>,
-C<'load'> or C<'key_only'>.
-
-=head1 LOAD AND LOAD_TXN
-
-Both entries send the write, then a C<SELECT> of the row by its key. They
-differ in autocommit.
+The ORM uses the first of these that is set:
 
 =over 4
 
-=item * C<'load'> - The write commits on its own, then the C<SELECT> reads whatever the row holds by then.
+=item 1.
 
-=item * C<'load_txn'> - The ORM sends C<BEGIN>, the write, the C<SELECT>, then C<COMMIT>. The C<SELECT> uses C<FOR UPDATE> where the database has it (PostgreSQL and the MySQL family).
+The C<read_back> option of the write.
+
+=item 2.
+
+The handle's mode.
+
+=item 3.
+
+The table's mode.
+
+=item 4.
+
+The ORM's mode, which is C<'compat'> unless you set it.
 
 =back
 
-Inside a transaction, neither entry opens its own transaction. Both send the
-write and the C<SELECT>, and C<'load_txn'> adds C<FOR UPDATE> where the database
-has it.
+=head1 WRITES THAT NEED RETURNING
 
-The C<SELECT> finds the row by the key you gave, the new key of an update, or
-a generated key. A generated key is read with C<RETURNING> where the dialect
-supports it. Otherwise it comes from the insert id of an C<AUTO_INCREMENT>
-key.
+A C<SELECT> finds the row by its key. When the ORM cannot know the key, only
+C<RETURNING> can return the row. These writes need it:
 
-Under C<'load'> in autocommit, another session may delete the row, or change
-its key, before the C<SELECT> reads it. The row is then returned without a
-croak or a warning, and C<< $row->was_deleted >> returns true. Its data holds
-the key and the plain values that you gave. Fields set by the database, such
-as defaults and values written with C<sql()>, are missing. Under C<'batch'>
-and C<'load_txn'>, a trigger that changes the key gives the same result. If
-the row may still exist, fetch it again by fields that identify it.
+=over 4
+
+=item * An insert into a table with no primary key.
+
+=item * An insert or update that sets a primary key field with C<sql()>.
+
+=item * An insert that leaves out part of a compound primary key.
+
+=item * An C<insert_many()> that returns its rows and leaves the primary key
+for the database to generate.
+
+=back
+
+What happens depends on the mode and the database:
+
+=over 4
+
+=item * C<'compat'> - If the database supports C<RETURNING> for the write, the
+write runs and the ORM warns. If not, the ORM croaks.
+
+=item * C<'full'> - If the database supports C<RETURNING> for the write, the
+write runs. If not, the ORM croaks.
+
+=item * C<'strict'> and C<'txn'> - The ORM croaks on every database.
+
+=item * C<'off'> - The write runs on every database.
+
+=back
+
+The ORM croaks before it writes anything. The warning and the error tell you
+the method, the table, the reason, and the line of your code that made the
+call. The ORM warns on every call, so you can find each place that would croak
+on a database without C<RETURNING>.
+
+C<insert()>, C<insert_many()> and C<find_or_insert()> in void context return
+no row, so they never need C<RETURNING>. For C<insert_many()>, pass
+C<< count => 1 >> to get the number of rows instead.
+
+If a write must work differently on each kind of database, ask the ORM first:
+
+    if ($orm->supports_returning(insert => 'users')) {
+        my $new = $orm->insert_many(users => \@people, read_back => 'full');
+        push @ids => map { $_->field('id') } @$new;
+    }
+    else {
+        push @ids => map { $orm->insert(users => $_)->field('id') } @people;
+    }
+
+=head1 WHEN TO USE TXN
+
+C<RETURNING> gives the row as the write left it. If an C<AFTER> trigger then
+changes the row, the ORM's copy holds the values from before the trigger.
+C<'txn'> reads the row after the trigger ran, so set it on such a table:
+
+    my $trig = DBIx::QuickORM->new(credentials => \%credentials, read_back => {posts => 'txn'});
+
+C<'txn'> costs extra round trips, so set it for the tables that need it rather
+than for the whole ORM. L</STORED VALUES AND TRIGGERS> lists what
+C<RETURNING> misses on each database.
 
 =head1 READING THE KEY
 
-The key is read back whenever the ORM does not already know it and the call
-returns a row. This is a separate step from the C<read_back> entries, and the
-list cannot turn it off. Where the dialect supports C<RETURNING>, the key
-columns are returned by the write, even under C<'as_given'> or C<'key_only'>.
+The key is read back whenever the call returns a row and the ORM does not
+already know the key. This happens in every mode, C<'off'> included. The key
+comes from C<RETURNING> where the database supports it, and otherwise from the
+insert id. An C<insert_many()> has no insert id for each row, so only
+C<RETURNING> can give it the keys.
 
-If the key cannot be read back, the row loses its key. This happens on MySQL
-and MariaDB when an update sets the key with C<sql()>. The update is still
-written. After that, reading a primary key field, fetch, update, and delete
-will croak for that row. C<< $row->pk >> returns undef for each key field.
-With debug enabled the error message will report the problematic call.
-
-On MySQL the ORM can only learn a key generated by the database from the
-insert id, and only an C<AUTO_INCREMENT> column sets the insert id. With the
-default list, what C<insert()> returns depends on how the key is supplied:
+The insert id is known only when an C<AUTO_INCREMENT> column (MySQL and
+Percona) or an identity column (Oracle, Exasol and SQL Server) generated the
+key. If you leave out the key and a trigger or another kind of default fills
+it, the ORM cannot read the key:
 
 =over 4
 
-=item * You give the key - The row is read back by that key.
+=item * Outside a transaction, the insert croaks and nothing is written.
 
-=item * You leave the key out, and the column is C<AUTO_INCREMENT> - The row is read back by the insert id.
-
-=item * You leave the key out, and the column is not C<AUTO_INCREMENT> - The row is written, and the returned row has no primary key. Under C<'load_txn'>, which the default list uses when multi-statements are off, an insert outside a transaction croaks instead, and nothing is written.
-
-=item * You set the key with C<sql()>, and the column is C<AUTO_INCREMENT> - The row is read back by the insert id. This insert sends no batch, so the default list uses C<'load_txn'>. If the expression stores 0, there is no insert id. Outside a transaction the insert then croaks and nothing is written. Inside a transaction the row is written, and the returned row has no primary key.
-
-=item * You set the key with C<sql()>, and the column is not C<AUTO_INCREMENT> - The insert croaks before it writes.
+=item * Inside a transaction, or under C<'off'>, the row is written, and the
+returned row has no primary key.
 
 =back
 
-The ORM knows a column is C<AUTO_INCREMENT> from the database scan, or from
-C<identity> in a declared schema. If it does not know, an insert that sets the
-key with C<sql()> is written, and the returned row has no primary key.
+Under C<'off'>, the returned row can also have no primary key in two more cases:
 
-To use a row that has no primary key, fetch it again by fields that identify
-it.
+=over 4
+
+=item * The write is listed in L</WRITES THAT NEED RETURNING>, and the database
+does not support C<RETURNING> for it.
+
+=item * You insert on Exasol outside a transaction, and the database generates
+the key.
+
+=back
+
+If a row has lost its key, you cannot use it to fetch, update or delete, and
+you cannot read its primary key fields. Each of these will croak.
+C<< $row->pk >> returns undef for each key field. With debug enabled, the error message
+reports the write that lost it. To use such a row, fetch it again by fields
+that identify it.
 
 =head1 VOID INSERTS
 
-Nothing is read back, not even the key, when no row is returned. That is the
-case for C<insert()> in void context, and for C<insert_many()> in void context
-or with C<count>. C<insert()> in void context croaks before the write if you
-pass it C<read_back>. C<insert_many()> takes no C<read_back> argument. A
-configured list is ignored. C<insert()> on a row object always
-reads the row back.
+These calls read nothing back, not even the key, and ignore the mode:
 
-Such an insert is written even when it sets a key with C<sql()> that the
-database cannot return, since it reads no key.
+=over 4
+
+=item * C<insert()>, C<insert_many()>, C<upsert_many()> and
+C<find_or_insert()> in void context.
+
+=item * C<insert_many()> and C<upsert_many()> with C<count>.
+
+=back
+
+C<update_row()> and C<upsert()> read the row back in void context too. An
+C<upsert()> whose C<update> sets a primary key field with C<sql()> does not
+(L<DBIx::QuickORM::Manual::Upsert>).
+
+C<insert()> and C<find_or_insert()> on a row object are different. The object
+keeps the new data, so the mode applies in void context too.
 
 =head1 FIND_OR_INSERT()
 
-C<read_back> is only used when C<find_or_insert()> inserts the row. A row that
-already exists is returned as it was found. If the C<read_back> you pass
-cannot apply, the call croaks before it looks for the row. That way the same
-call always works or always fails, whatever is in the database.
+C<find_or_insert()> uses the mode only when it inserts the row. A row that
+already exists is returned as it was found. The ORM checks the mode before it
+looks for the row. If the insert would croak or warn under the mode,
+C<find_or_insert()> croaks or warns even when the row already exists. So
+whether you get the error or the warning never depends on what is in the
+database.
+
+=head1 UPSERT()
+
+C<upsert()> and C<upsert_many()> find the row by its C<by> values. They never
+need C<RETURNING>, so they never warn.
+
+The returned row is read back in every mode, C<'off'> included, because it may
+hold more than the values you gave. If the ORM can use C<RETURNING> for both
+C<INSERT> and C<UPDATE>, it does. Otherwise, and always under C<'txn'>, it
+uses a C<SELECT>. The ORM does not use C<UPDATE ... RETURNING> on MariaDB, so
+there it is always a C<SELECT> (L<DBIx::QuickORM::Manual::Upsert>).
 
 =head1 STORED VALUES AND TRIGGERS
 
-Under C<'as_given'> the values given are trusted. If the database stores
-something other than the value written, the row holds the wrong value until it
-is read again. Causes include triggers, MySQL coercion and truncation outside
-strict mode, DECIMAL rounding, CHAR padding, TIMESTAMP time zone conversion,
-and JSON reformatted by the database. For such a table, use an entry that
-reads the row, such as C<'load_txn'>, or call C<refresh()> on the row.
+Under C<'off'> the row holds the values you gave. If the database stores
+something else, the row holds the wrong value until it is read again. Causes
+include triggers, MySQL coercion and truncation outside strict mode, DECIMAL
+rounding, CHAR padding, TIMESTAMP time zone conversion, and JSON reformatted by
+the database. For such a table, use another mode, or call C<refresh()> on the
+row.
 
-C<RETURNING> can miss a value set by a trigger. To get such values, use
-C<'load_txn'>, or call C<refresh()> on the row.
+C<RETURNING> can miss a value set by a trigger. To get such values, use C<'txn'>,
+or call C<refresh()> on the row.
 
 =over 4
 
@@ -234,13 +309,17 @@ C<'load_txn'>, or call C<refresh()> on the row.
 
 =item * SQLite - C<RETURNING> does not include changes an C<AFTER> trigger makes to the row. SQLite triggers cannot set C<NEW>.
 
+=item * Firebird - C<RETURNING> includes values a C<BEFORE> trigger sets on C<NEW>, but not changes an C<AFTER> trigger makes to the row.
+
+=item * SQL Server - A table with an enabled trigger is always read back with a C<SELECT>, so this does not happen.
+
 =item * MySQL, Percona and MariaDB - A trigger cannot update its own table, so this does not happen.
 
-=back
+=item * DuckDB - It has no triggers.
 
-C<'load_txn'> reads the row in the same transaction as the write, so no other
-session can change it first. C<'load'> also reads the values set by the
-trigger, but another session may change the row before the read.
+=item * Oracle and Exasol - The ORM always uses a C<SELECT>, so this does not happen.
+
+=back
 
 =head1 INSERTS THAT REPORT NO ROW
 
@@ -249,8 +328,7 @@ this. It may skip the row (SQLite's C<RAISE(IGNORE)>, a PostgreSQL C<BEFORE>
 trigger that returns C<NULL>), or write it somewhere the insert's row count
 does not include (a view's C<INSTEAD OF> trigger, or a trigger that routes the row into a child
 table, for example in trigger-based partitioning on PostgreSQL). This can happen on any
-database, with or without C<RETURNING>, and under any C<read_back> entry. The
-insert does not croak.
+database and in any mode. The insert does not croak.
 
 After such an insert the ORM looks for the row once, by its key. You get back
 one of these:
@@ -264,6 +342,10 @@ one of these:
 =item * The key is not known - You get a row that holds the values you gave and has no primary key, because the ORM cannot tell whether it was written. Writes, C<refresh()>, and reading a missing field will croak for that row. With debug enabled the error message will report the insert.
 
 =back
+
+SQLite can store a row with a C<NULL> primary key, unless the key is an
+C<INTEGER PRIMARY KEY>. If you leave such a key out of an insert, or give it as
+undef, the row you get back is also C<key_lost>, as in the last case above.
 
 The key is known when you gave it, or when the ORM generated it. On
 PostgreSQL it is also known when the column's own default drew it from a
@@ -282,9 +364,13 @@ On PostgreSQL the ORM can find the key only for a plain C<SERIAL> or C<IDENTITY>
 
 =item 2.
 
-Under C<'load_txn'> in autocommit, when the ORM looks for the row by the sequence's value, that read runs after the insert's transaction has committed, and without C<FOR UPDATE>. Another session may change or delete the row before the read.
+Outside a transaction, when the ORM looks for the row by the sequence's value, that read runs after the insert has committed, and without C<FOR UPDATE>. Another session may change or delete the row before the read.
 
 =item 3.
+
+When C<insert_many()> uses C<RETURNING>, rows that a trigger skipped are missing from the list it returns. Under C<'off'>, it looks for skipped rows only when it knows the key of every row.
+
+=item 4.
 
 After a rollback, what you can do with the returned row depends on where its key came from. If you gave the key and the row was found, the ORM cannot tell whether the row existed before your insert, so the row cannot be written until you call C<refresh()>.
 
@@ -300,95 +386,49 @@ After a rollback, what you can do with the returned row depends on where its key
 
 =back
 
-=head1 THE MULTI-STATEMENT BATCH
-
-When the dialect does not support C<RETURNING>, the batch is used to read back
-the row in the same request as the write, saving round trips. MySQL, Percona
-and MariaDB use it. The request holds the write and a C<SELECT ... FOR UPDATE>
-for the row. The C<multi_statements> setting under
-L<DBIx::QuickORM/CONSTRUCTION> turns the batch on and off, and it is off by
-default.
-
-In autocommit the batch is C<BEGIN>, the write, the C<SELECT ... FOR UPDATE>,
-and C<COMMIT>, so no other session can change the row before it is read.
-Inside a transaction it is the write and the C<SELECT>.
-
-=head1 DIALECTS
-
-=over 4
-
-=item * PostgreSQL, SQLite and DuckDB - C<RETURNING> for inserts and updates.
-
-=item * MariaDB - C<RETURNING> for inserts. For updates, the ORM uses the batch when C<multi_statements> is on, and C<'load_txn'> when it is off, which is the default.
-
-=item * MySQL and Percona - The batch for inserts and updates when C<multi_statements> is on, and C<'load_txn'> when it is off, which is the default.
-
-=back
-
-L<DBIx::QuickORM::Manual::Dialects/RETURNING> has the details of each.
-
-B<NOTES:>
+=head1 NOTES
 
 =over 4
 
 =item 1.
 
-A row read back by C<'returning'>, C<'batch'>, C<'load_txn'> or C<'load'> holds the default fields and the fields that were written. After an update it also holds the fields already in the row.
+A row that was read back holds the default fields and the fields that were written. After an update it also holds the fields already in the row.
 
 =item 2.
 
-With C<'as_given'> or C<'key_only'>, fields missing from the row are loaded when your code reads them. These include database defaults, generated columns, and values written with C<sql()>. On SQLite, an identity column that QuickORM numbers with a trigger is always read from the database, never taken from the value you gave (L<DBIx::QuickORM::Manual::Dialects/Identity columns>).
+Under C<'off'>, fields missing from the row are loaded when your code reads them. These include database defaults, generated columns, and values written with C<sql()>. On SQLite, an identity column that QuickORM numbers with a trigger is always read from the database, never taken from the value you gave (L<DBIx::QuickORM::Manual::Dialects/Identity columns>).
 
 =item 3.
 
-Under C<'as_given'>, reading a missing field can also correct the other fields (L<DBIx::QuickORM::Manual::Caching/FIELDS LEFT OUT OF A SELECT>).
+Under C<'off'>, reading a missing field can also correct the other fields (L<DBIx::QuickORM::Manual::Caching/FIELDS LEFT OUT OF A SELECT>).
 
 =item 4.
 
-C<'load_txn'> and C<'load'> cannot apply to a table with no primary key. They also cannot apply when a write sets the key with C<sql()> and the database cannot return it.
+The C<SELECT> locks the row where the database can: with C<FOR UPDATE> on PostgreSQL, the MySQL family and Oracle, and with C<WITH (UPDLOCK, ROWLOCK)> on SQL Server.
 
 =item 5.
 
-C<'batch'> does not apply to a table with no primary key, or to an insert or update that sets the key with C<sql()>.
+Outside a transaction, the write is committed as soon as the database has run it, if the ORM uses C<RETURNING> or the mode is C<'off'>. If an error is raised after that, the write stays committed, and you still get the error.
 
 =item 6.
 
-An insert into a table with no primary key returns the values written, unless C<RETURNING> reads the row.
+Outside a transaction, the ORM opens a transaction for the write when it reads the row back with a C<SELECT>. An error before the C<COMMIT> rolls the write back. For example, a signal handler or DBI callback may C<die> while the row is read. The row is not added to the row cache until the C<COMMIT> succeeds.
 
 =item 7.
 
-Under C<'returning'>, C<'load'>, C<'as_given'> and C<'key_only'>, a write outside a transaction is committed as soon as the database has run it. If an error is raised after that, the write stays committed, and you still get the error.
+Inside a transaction, the write and the read are part of that transaction in every mode, so a rollback undoes both. To be able to roll a write back, make it inside C<txn()>.
 
 =item 8.
 
-Outside a transaction, C<'batch'> and C<'load_txn'> run the write and the read in a transaction of their own. Under C<'load_txn'>, if an error is raised before the C<COMMIT>, such as a C<die> from a signal handler or DBI callback while the row is read, the write is rolled back. Nothing is cached until the C<COMMIT> succeeds. Under C<'batch'>, the server can finish the whole batch, including its C<COMMIT>, before Perl has read the results. If Perl then dies while reading them, such as in a signal handler or DBI callback, the write stays committed, but the ORM never gets the row, and you get the error (L<DBIx::QuickORM::Manual::Dialects/The batch>).
-
-A successful write never croaks because the read-back failed. Instead,
-the row object you get back may need fixing before you can use it: it
-may report C<was_deleted()> as true, or have no primary key. See
-L</LOAD AND LOAD_TXN> and L</READING THE KEY> for what to do in each case.
-
-The one exception is an insert under C<'load_txn'> outside a transaction that reports its row written but returns no key, which happens on MySQL. It croaks, and the insert is rolled back.
+If a trigger changes the key of the row, the C<SELECT> finds no row. The write does not croak. You get a row for which C<was_deleted()> returns true, even though the row was written.
 
 =item 9.
 
-Inside a transaction, the write and the read are part of that transaction under every entry, so a rollback undoes both. To be able to roll a write back, make it inside C<txn()>.
+An C<insert_many()> read back with a C<SELECT> runs its statements and the C<SELECT> in one transaction.
 
 =item 10.
 
-Inside a transaction on MySQL or MariaDB, if C<cas_update()> finds that the row has changed, the batch's C<SELECT ... FOR UPDATE> still locks that row until the transaction ends. To avoid the lock, pass C<< read_back => ['load'] >>. The ORM then sends no batch. If the row has changed, no lock is taken. If the update succeeds, the row is read with a second query.
-
-=item 11.
-
-After a write under C<'key_only'>, C<cas_update()> on the row croaks until the compared fields are read again.
-
-=item 12.
-
-C<new()> and every write croak if C<read_back> is not an arrayref of these entries, is empty, or has an entry after a final entry. C<new()> also croaks if it sets a list for a table that is not in the database and is not C<elective>.
-
-=item 13.
-
-After an insert that reports no row, the ORM does not find the row if a trigger changed its key. You then get a row for which C<was_deleted()> returns true, even though the row was written.
+The ORM croaks if C<read_back> is an unknown name, an arrayref, or a number other than 0. C<new()> also croaks if you set a mode for a table that is not in the database, unless you listed that table in C<elective>.
 
 =back
 

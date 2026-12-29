@@ -24,7 +24,7 @@ if ($native) {
     my $verbose = 0;
     my $reuseport = 0;
     my ($read_priority, $write_priority, $accept_priority);
-    my ($keepalive, $read_timeout, $header_timeout, $write_timeout, $max_connection_reqs, $max_accept_per_loop, $max_connections);
+    my ($keepalive, $read_timeout, $header_timeout, $write_timeout, $body_timeout, $response_idle_timeout, $max_connection_reqs, $max_accept_per_loop, $max_connections);
     my ($max_read_buf, $max_body_len, $max_uri_len, $wbuf_low_water);
     my ($reverse_proxy, $proxy_protocol, $tls_cert_file, $tls_key_file, $h2);
     my ($backlog, $max_requests_per_worker, $max_h2_concurrent_streams, $max_h2_conn_body);
@@ -52,6 +52,8 @@ if ($native) {
         "read-timeout=f" => \$read_timeout,
         "header-timeout=f" => \$header_timeout,
         "write-timeout=f" => \$write_timeout,
+        "body-timeout=f" => \$body_timeout,
+        "response-idle-timeout=f" => \$response_idle_timeout,
         "max-connection-reqs=i" => \$max_connection_reqs,
         "max-accept-per-loop=i" => \$max_accept_per_loop,
         "max-connections=i" => \$max_connections,
@@ -98,6 +100,12 @@ if ($native) {
     }
     if (defined $write_timeout && $write_timeout < 0) {
         die "Error: --write-timeout must be non-negative\n";
+    }
+    if (defined $body_timeout && $body_timeout < 0) {
+        die "Error: --body-timeout must be non-negative\n";
+    }
+    if (defined $response_idle_timeout && $response_idle_timeout < 0) {
+        die "Error: --response-idle-timeout must be non-negative\n";
     }
     if (defined $max_connection_reqs && $max_connection_reqs < 0) {
         die "Error: --max-connection-reqs must be non-negative\n";
@@ -170,6 +178,8 @@ if ($native) {
         (defined $wbuf_low_water ? (wbuf_low_water => $wbuf_low_water) : ()),
         (defined $header_timeout ? (header_timeout => $header_timeout) : ()),
         (defined $write_timeout ? (write_timeout => $write_timeout) : ()),
+        (defined $body_timeout ? (body_timeout => $body_timeout) : ()),
+        (defined $response_idle_timeout ? (response_idle_timeout => $response_idle_timeout) : ()),
         (defined $backlog ? (backlog => $backlog) : ()),
         (defined $max_requests_per_worker ? (max_requests_per_worker => $max_requests_per_worker) : ()),
         (defined $max_h2_concurrent_streams ? (max_h2_concurrent_streams => $max_h2_concurrent_streams) : ()),
@@ -379,6 +389,16 @@ C<0> disables it.
 
 Timeout in seconds for writing a response to a slow client (can be
 fractional).  C<0> (the default) disables the write timeout.
+
+=item C<--body-timeout=N>
+
+Seconds allowed to receive a complete request body (can be fractional).
+C<0> (the default) disables it.
+
+=item C<--response-idle-timeout=N>
+
+Seconds a streaming response may go without an application write before it is
+closed (can be fractional).  C<0> (the default) disables it.
 
 =item C<--reverse-proxy> / C<--no-reverse-proxy>
 

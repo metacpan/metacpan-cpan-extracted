@@ -83,7 +83,8 @@ subtest markers => sub {
     like(dies { $orm->insert(things => {id => 3, plain => inflated(['x'])}) }, qr/has no type to deflate a reference with/, "an inflated reference without a type croaks");
 
     $orm->insert(things => {id => 4, plain => binary("\x00\xff")});
-    is(stored($orm, 'SELECT typeof(plain) FROM things WHERE id = 4'), 'blob', "binary() is bound as binary on any field");
+    is(stored($orm, 'SELECT typeof(plain) FROM things WHERE id = 4'),               'blob',                  "binary() is bound as binary on any field");
+    is($orm->insert(things => {id => 5, plain => binary('b')}, read_back => 'off'), {id => 5, plain => 'b'}, "row data under 'off' holds the plain value given with binary()");
 
     $orm->update_row('things', {id => 1}, {plain => sql('plain || ?', '!')}, enforce_canon => 0);
     is(stored($orm, 'SELECT plain FROM things WHERE id = 1'), 'ABC!', "sql() in changes is inlined");
@@ -103,15 +104,12 @@ subtest markers => sub {
 
     subtest without_returning => sub {
         my $mock = mock 'DBIx::QuickORM::Dialect::SQLite' => (override => [supports_returning_insert => sub { 0 }, supports_returning_update => sub { 0 }]);
-        # The insert id is trusted for a key set with sql() only when the map says the field is AUTO_INCREMENT.
-        my $id_field = $conn->db_map->table_ref('things')->{fields}->{id};
-        local $id_field->{auto_increment} = 1;
-        is($conn->insert(things => {id => sql('?', 7), plain => 'x'}, read_back => ['key_only']), {id => 7}, "A primary key from sql() is not taken as given");
-        my $lost = $conn->update_row('things', {id => 7}, {id => sql('8')}, enforce_canon => 0);
-        is($lost,                                                                                                      {},         "and set without RETURNING, it leaves the new row data with no key");
-        is(DBIx::QuickORM::RowState->state($lost),                                                                     'key_lost', "marked key_lost");
-        is(stored($orm, 'SELECT id FROM things WHERE id = 8'),                                                         8,          "after the write");
-        is($orm->update_row('boxed', {k => 'p,q'}, {k => binary('z')}, enforce_canon => 0, read_back => ['as_given']), {k => 'z'}, "a binary() key is unwrapped in the new row data");
+        is($conn->insert(things => {id => sql('?', 7), plain => 'x'}, read_back => 'off'), {plain => 'x'}, "A primary key from sql() is not taken as given");
+        my $lost = $conn->update_row('things', {id => 7}, {id => sql('8')}, enforce_canon => 0, read_back => 'off');
+        is($lost,                                                                                               {},         "and set without RETURNING, it leaves the new row data with no key");
+        is(DBIx::QuickORM::RowState->state($lost),                                                              'key_lost', "marked key_lost");
+        is(stored($orm, 'SELECT id FROM things WHERE id = 8'),                                                  8,          "after the write");
+        is($orm->update_row('boxed', {k => 'p,q'}, {k => binary('z')}, enforce_canon => 0, read_back => 'off'), {k => 'z'}, "a binary() key is unwrapped in the new row data");
     };
 };
 

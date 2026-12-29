@@ -461,7 +461,7 @@ subtest dbh_form_connector => sub {
 };
 
 subtest connection_forms => sub {
-    like(dies { DBIx::QuickORM->new() }, qr/^new\(\) needs exactly one of 'dbh', 'connect', or 'credentials' at /, "A connection form is required");
+    like(dies { DBIx::QuickORM->new() }, qr/^new\(\) needs 'pool', or exactly one of 'dbh', 'connect', or 'credentials' at /, "A connection form is required");
     like(
         dies {
             DBIx::QuickORM->new(dbh => dbh(), connect => sub { dbh() })
@@ -589,7 +589,7 @@ subtest driver_rejection => sub {
     my $dbh = DBI->connect('dbi:NullP:', '', '', {RaiseError => 1});
     like(
         dies { DBIx::QuickORM->new(dbh => $dbh) },
-        qr/^Unsupported database driver 'DBD::NullP'\. Supported drivers are: DBD::DuckDB, DBD::MariaDB, DBD::Pg, DBD::SQLite/,
+        qr/^Unsupported database driver 'DBD::NullP'\. Supported drivers are: DBD::/,
         "A driver missing from the table croaks, naming the supported ones",
     );
 };

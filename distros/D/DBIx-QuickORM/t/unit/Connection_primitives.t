@@ -7,6 +7,7 @@ use DBIx::QuickORM::Test::SQLite;
 use DBI;
 use DBIx::QuickORM;
 use DBIx::QuickORM::Connection;
+use DBIx::QuickORM::Dialect::SQLite;
 use DBIx::QuickORM::Map;
 use DBIx::QuickORM::Source::Table;
 
@@ -68,6 +69,39 @@ subtest statement_cache => sub {
     is($conn->{statements},    \%shapes, "nor is their SQL kept");
 };
 
+subtest failed_statement_leaves_cache => sub {
+    {
+
+        package ConnPrimT::NoRerun;
+        our @ISA = ('DBIx::QuickORM::Dialect::SQLite');
+        sub reruns_failed_statements { 0 }
+    }
+    my $orm    = orm(dialect => 'ConnPrimT::NoRerun');
+    my $conn   = $orm->connection;
+    my $insert = 'INSERT INTO "things" ("id", "name") VALUES (?, ?)';
+    my $held   = sub {
+        scalar grep { (split m/!\001/)[0] eq $insert } keys %{$conn->dbh->{CachedKids} // {}};
+    };
+
+    $orm->insert(things => {id => 1, name => 'a'});
+    is($held->(), 1, "The insert is cached");
+
+    like(dies { $orm->insert(things => {id => 1, name => 'b'}) }, qr/UNIQUE/, "A failing insert dies with the driver's error");
+    is($held->(), 0, "and leaves the cache when the driver cannot run it again");
+
+    $orm->insert(things => {id => 2, name => 'c'});
+    is($held->(), 1, "The next insert prepares it again");
+
+    eval { die "earlier\n" };
+    $orm->insert(things => {id => 3, name => 'd'});
+    is($@, "earlier\n", "A statement that runs leaves an earlier \$\@ alone");
+
+    my $keeps = orm();
+    $keeps->insert(things => {id => 1, name => 'a'});
+    ok(dies { $keeps->insert(things => {id => 1, name => 'b'}) }, "A failing insert on a driver that can run it again");
+    is(scalar(grep { (split m/!\001/)[0] eq $insert } keys %{$keeps->connection->dbh->{CachedKids}}), 1, "keeps its statement cached");
+};
+
 subtest handle_statement_cache => sub {
     my $orm    = orm();
     my $conn   = $orm->connection;
@@ -87,7 +121,7 @@ subtest handle_statement_cache => sub {
         [
             'SELECT "id", "name", "other" FROM "things" WHERE ( "id" = ? )',
             'SELECT "id", "name", "other" FROM "things" WHERE ( "id" = ? ) LIMIT 1',
-            'SELECT COUNT(*) AS count FROM "things" WHERE ( "name" IS NULL )',
+            'SELECT COUNT(*) AS "count" FROM "things" WHERE ( "name" IS NULL )',
         ],
         "Each shape is prepared once and reused for new values",
     );

@@ -1,5 +1,9 @@
 Revision history for Data-Dig
 
+0.031  2026-12-29
+    [Changed]
+    - The POD is clearer, and warns about untrusted steps (#129, #131, #144)
+
 0.030  2026-12-28
     [Added]
     - dig and dig_m are several times faster when Data::Dig::XS, a separate

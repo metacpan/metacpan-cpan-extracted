@@ -24,6 +24,7 @@
             "DBD::DuckDB" : "0",
             "DBD::MariaDB" : "1.23",
             "DBD::Pg" : "0",
+            "DBD::mysql" : "4.056",
             "Test::Pod" : "1.41"
          }
       },
@@ -51,7 +52,8 @@
          "suggests" : {
             "DBD::DuckDB" : "0",
             "DBD::MariaDB" : "1.23",
-            "DBD::Pg" : "0"
+            "DBD::Pg" : "0",
+            "DBD::mysql" : "4.056"
          }
       },
       "test" : {
@@ -72,7 +74,7 @@
          "url" : "https://github.com/exodist/DBIx-QuickORM/"
       }
    },
-   "version" : "0.000039",
+   "version" : "0.000041",
    "x_generated_by_perl" : "v5.44.0",
    "x_serialization_backend" : "Cpanel::JSON::XS version 4.83",
    "x_spdx_expression" : "Artistic-1.0-Perl OR GPL-1.0-or-later"

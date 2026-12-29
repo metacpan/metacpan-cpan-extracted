@@ -17,9 +17,9 @@ subtest for_name => sub {
     is(DBIx::QuickORM::Dialect->for_name('postgresql', '9.6.3')->server_version,  90603,      "including before 10");
     is(DBIx::QuickORM::Dialect->for_name('mariadb',    '10')->server_version,     10_000_000, "Missing parts are 0");
 
-    like(dies { DBIx::QuickORM::Dialect->for_name('oracle') },                                                                                                               qr/Unknown dialect 'oracle'\. Use one of: duckdb, mariadb, mysql, postgresql, sqlite/, "An unknown name croaks");
-    like(dies { DBIx::QuickORM::Dialect->for_name('mysql', 'new') },                                                                                                         qr/Cannot read the version 'new'/,                                                "as does an unreadable version");
-    like(dies { DBIx::QuickORM::Dialect::PostgreSQL->new(server_version => DBIx::QuickORM::Dialect->for_name('postgresql', '9.6')->server_version)->identity_sql('t', {}) }, qr/Identity columns need PostgreSQL 10/,                                          "Versions gate features offline too");
+    like(dies { DBIx::QuickORM::Dialect->for_name('no_such_db') },                                                                                                           qr/Unknown dialect 'no_such_db'\. Use one of: (?=[^\n]*\bpostgresql\b)(?=[^\n]*\bsqlite\b)/, "An unknown name croaks");
+    like(dies { DBIx::QuickORM::Dialect->for_name('mysql', 'new') },                                                                                                         qr/Cannot read the version 'new'/,                                                           "as does an unreadable version");
+    like(dies { DBIx::QuickORM::Dialect::PostgreSQL->new(server_version => DBIx::QuickORM::Dialect->for_name('postgresql', '9.6')->server_version)->identity_sql('t', {}) }, qr/Identity columns need PostgreSQL 10/,                                                     "Versions gate features offline too");
 };
 
 subtest quote_literal => sub {
@@ -40,24 +40,6 @@ subtest dialect_values => sub {
 
     is([$D{sqlite}->pick_entry({sqlite => undef, any => 'a'})], [1, undef], "pick_entry() finds an undef entry");
     is([$D{sqlite}->pick_entry({mysql  => 'm'})],               [],         "and nothing when none fits");
-
-    is([DBIx::QuickORM::Dialect->dialect_keys], [qw/postgresql mysql mariadb sqlite duckdb any_mysql any/], "The dialect keys");
-    is(
-        [DBIx::QuickORM::Dialect->dialect_pairs('t', [postgresql => 'a', after => 1, any => undef], options => ['after'])],
-        [{postgresql => 'a', any => undef}, {after => 1}],
-        "dialect_pairs() splits pairs from options"
-    );
-    like(dies { DBIx::QuickORM::Dialect->dialect_pairs('t', ['x']) }, qr/t takes dialect => \$sql pairs/, "pairs only");
-    like(dies { DBIx::QuickORM::Dialect->dialect_pairs('t', [oracle => 'x']) },             qr/t got 'oracle', which is not a dialect \(postgresql, mysql, mariadb, sqlite, duckdb, any_mysql, any\) at /, "a known dialect key only");
-    like(dies { DBIx::QuickORM::Dialect->dialect_pairs('t', [any    => 'a', any => 'b']) }, qr/t gives 'any' twice/,                                                                                       "each key once");
-    like(
-        dies {
-            DBIx::QuickORM::Dialect->dialect_pairs('t', [any => sub { }])
-        },
-        qr/the 'any' entry must be SQL/,
-        "code only when allowed"
-    );
-    ok(DBIx::QuickORM::Dialect->dialect_pairs('t', [any => sub { }], code => 1), "and allowed when asked");
 };
 
 subtest default_precision => sub {
@@ -230,6 +212,7 @@ subtest views => sub {
 subtest orm_level => sub {
     is($D{postgresql}->setting_sql(search_path => 'app'),   q{SET search_path = 'app'},       "A setting, quoted");
     is($D{mysql}->setting_sql(max_heap_table_size => 1024), 'SET max_heap_table_size = 1024', "a number as is");
+    is($D{postgresql}->setting_sql(x => "\x{663}"),         qq{SET x = '\x{663}'},            "a non-ASCII digit, quoted");
     is($D{sqlite}->setting_sql(foreign_keys => 1),          'PRAGMA foreign_keys = 1',        "SQLite's settings are pragmas");
 
     is([$D{postgresql}->extension_sql('pgcrypto')], ['CREATE EXTENSION IF NOT EXISTS "pgcrypto"'], "PostgreSQL adds an extension unless it is there");
@@ -248,11 +231,6 @@ subtest orm_level => sub {
     is([$D{$_}->enum_column('m', 'mood', ['a', 'b'], temp => 1)], [q{ENUM('a', 'b')}, undef],                "$_: an inline ENUM, temporary or not")                                                          for qw/mysql mariadb/;
     is([DBIx::QuickORM::Dialect->enum_column('m', 'mood', ['a'], temp => 1)], ['text',   q{"m" IN ('a')}], "The base dialect does the same");
     is([$D{duckdb}->enum_column('m', 'mood', ['a'])],                         ['"mood"', undef],           "DuckDB has the named type otherwise");
-};
-
-subtest column_type => sub {
-    is($D{sqlite}->column_type({name => 'n', db_type => {postgresql => 'text', any => 'blob'}}), 'blob', "A column's db_type, picked for the dialect");
-    like(dies { $D{sqlite}->column_type({name => 'n', db_type => {postgresql => 'text'}}) }, qr/The column 'n' has no type for SQLite\. Give it a 'db_type'/, "croaks when none fits and no type gives one");
 };
 
 subtest rowid_alias => sub {

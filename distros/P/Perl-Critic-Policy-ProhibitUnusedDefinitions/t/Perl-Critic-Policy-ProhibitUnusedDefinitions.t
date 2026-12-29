@@ -588,6 +588,34 @@ subtest 'uses are resolved again only when they can mean something new' => sub {
     is_deeply( $found, [], 'so an unchanged call that now means it counts' );
 };
 
+subtest 'an editor that holds a document keeps the resolved uses on disk' => sub {
+    my $cache   = tempdir( CLEANUP => 1 );
+    my $profile = profile( cache_dir => $cache );
+    my $root    = dist(
+        'lib/Foo.pm' => "package Foo;\nsub run { helper(); return 1 }\nsub helper { 1 }\n1;\n",
+        'lib/Baz.pm' => "package Baz;\nsub go { Foo::run(); return 1 }\n1;\n",
+        'bin/tool'   => "#!/usr/bin/env perl\nFoo::run();\nBaz::go();\n",
+    );
+    my $buffer = "package Foo;\nsub run { helper(); return 1 }\nsub helper { 1 }\nsub typed { 1 }\n1;\n";
+
+    # Each run is a new process of an editor, which hands over its buffer first.
+    my $editor_run = sub {
+        Perl::Critic::Distribution->use_document( "$root/lib/Foo.pm", $buffer );
+        my @run = new_run( $root, 'lib/Foo.pm', $profile );
+        Perl::Critic::Distribution->use_document( "$root/lib/Foo.pm", undef );
+        return @run;
+    };
+
+    my ( $found, undef, $all ) = $editor_run->();
+    is_deeply( $found, [], 'the first run finds every sub of the file used' );
+    my ($written) = glob("$cache/*.json.gz");
+    my $before = Perl::Critic::Distribution->stamp( $written // '/bogus' );
+    ( $found, undef, my $resolved ) = $editor_run->();
+    is_deeply( $found, [], 'and so does the next' );
+    ok( $resolved > 0 && $resolved < $all, "which resolves the uses of the buffer and of no file that the first run kept ($resolved of $all)" );
+    is( Perl::Critic::Distribution->stamp($written), $before, 'and does not write the cache, since only the entry of the buffer changed' );
+};
+
 subtest 'a cache that cannot be used is rebuilt, not trusted' => sub {
     my $cache   = tempdir( CLEANUP => 1 );
     my $profile = profile( cache_dir => $cache );

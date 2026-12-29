@@ -5,7 +5,7 @@ use warnings;
 
 use Test::More;
 
-plan tests => 18 + ($ENV{AUTHOR_TESTING} ? 1 : 0);
+plan tests => 20 + ($ENV{AUTHOR_TESTING} ? 1 : 0);
 
 my @module_files = (
     'Finance/Tax/Aruba.pm',
@@ -23,7 +23,9 @@ my @module_files = (
     'Finance/Tax/Aruba/Income/2025.pm',
     'Finance/Tax/Aruba/Income/2026.pm',
     'Finance/Tax/Aruba/Role/BBO/TaxYear.pm',
-    'Finance/Tax/Aruba/Role/Income/TaxYear.pm'
+    'Finance/Tax/Aruba/Role/Income/TaxYear.pm',
+    'Finance/Tax/Aruba/StayTax.pm',
+    'Finance/Tax/Aruba/TouristLevy.pm'
 );
 
 my @scripts = (

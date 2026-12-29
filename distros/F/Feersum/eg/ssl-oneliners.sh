@@ -17,11 +17,11 @@ stunnel3 -d 443 -r 127.0.0.1:5000 -p server.pem
 stunnel3 -d 443 -r /tmp/feersum.sock -p server.pem
 
 ### Caddy
-caddy reverse-proxy --from :443 --to localhost:5000
-caddy reverse-proxy --from :443 --to unix//tmp/feersum.sock
+caddy reverse-proxy --from localhost --internal-certs --to localhost:5000
+caddy reverse-proxy --from localhost --internal-certs --to unix//tmp/feersum.sock
 
 ### haproxy (minimal)
-haproxy -f- <<'EOF'
+haproxy -f /dev/stdin <<'EOF'
 defaults
     mode tcp
     timeout connect 5s
@@ -35,7 +35,9 @@ backend feersum
 EOF
 
 ### haproxy (unix socket)
-haproxy -f- <<'EOF'
+haproxy -f /dev/stdin <<'EOF'
+global
+    chroot /    # 3.5 as root would otherwise jail itself away from the socket
 defaults
     mode tcp
     timeout connect 5s
@@ -49,7 +51,8 @@ backend feersum
 EOF
 
 ### nginx stream
-nginx -c /dev/stdin <<'EOF'
+# Debian, Ubuntu: put "load_module modules/ngx_stream_module.so;" on the first line
+cat > feersum-tls.conf <<'EOF'
 events { worker_connections 1024; }
 stream {
     server {
@@ -60,9 +63,10 @@ stream {
     }
 }
 EOF
+nginx -c "$PWD/feersum-tls.conf"
 
 ### nginx stream (unix socket)
-nginx -c /dev/stdin <<'EOF'
+cat > feersum-tls.conf <<'EOF'
 events { worker_connections 1024; }
 stream {
     upstream backend { server unix:/tmp/feersum.sock; }
@@ -74,3 +78,4 @@ stream {
     }
 }
 EOF
+nginx -c "$PWD/feersum-tls.conf"

@@ -2,7 +2,7 @@ package DBIx::QuickORM::Manual::Transactions;
 use strict;
 use warnings;
 
-our $VERSION = '0.000039';
+our $VERSION = '0.000041';
 
 =pod
 
@@ -137,6 +137,8 @@ In a failed transaction, you can only roll back. Any other statement croaks. If 
 
 To recover, run the statement that may fail in a nested transaction. If it fails there, only the savepoint is marked failed, and rolling the savepoint back lets the outer transaction go on.
 
+If rolling the savepoint back fails, the outer transaction is marked failed too. This happens on SQL Server after a deadlock or a snapshot update conflict, and on MySQL and MariaDB after a deadlock. These errors end the whole transaction, savepoint included.
+
 =item 4.
 
 C<find_or_insert()> runs its insert in a nested transaction for you.
@@ -167,18 +169,26 @@ On DuckDB (no savepoints) a failed transaction can only roll back.
     );
 
 The levels are C<read uncommitted>, C<read committed>, C<repeatable read>,
-and C<serializable>. Upper and lower case are both accepted. C<server> uses
-the database's own default.
+C<serializable>, and C<snapshot>, which only SQL Server has. Upper and lower
+case are both accepted. C<server> uses the session's level.
 
 =over 4
 
-=item * PostgreSQL - The ORM sends C<BEGIN ISOLATION LEVEL READ COMMITTED>. The server default is C<read committed>. C<read uncommitted> runs as C<read committed>.
+=item * PostgreSQL - The ORM sends C<BEGIN ISOLATION LEVEL READ COMMITTED>. The server default is C<read committed>, unless C<default_transaction_isolation> changes it, so the ORM sets the session's level on connecting. C<read uncommitted> runs as C<read committed>.
 
-=item * MySQL, MariaDB - The ORM sends C<SET TRANSACTION ISOLATION LEVEL READ COMMITTED>, then C<BEGIN>, in one call when multi-statements are on. The server default is C<repeatable read>.
+=item * MySQL, MariaDB - The ORM sends C<SET TRANSACTION ISOLATION LEVEL READ COMMITTED>, then C<BEGIN>. The server default is C<repeatable read>, so the ORM sets the session's level on connecting.
 
 =item * SQLite - The ORM sends C<BEGIN>. SQLite has no levels and is always serializable.
 
 =item * DuckDB - The ORM sends C<BEGIN>. DuckDB has no levels and uses snapshot isolation.
+
+=item * SQL Server - The level lasts for the session, which starts at C<read committed>. Before the driver opens the transaction, the ORM sends C<SET TRANSACTION ISOLATION LEVEL> only when the level differs from the session's. After a transaction at another level, it returns the session to the baseline. C<snapshot> needs C<ALLOW_SNAPSHOT_ISOLATION ON> for the database.
+
+=item * Oracle - The driver opens the transaction, then the ORM sends C<SET TRANSACTION ISOLATION LEVEL READ COMMITTED>. Oracle has two levels, C<read committed> and C<serializable>. The server default is C<read committed>.
+
+=item * Firebird - The driver opens the transaction. Firebird has no statement that sets the level, so the ORM sets it through the driver. A new session starts at C<snapshot>, so the ORM sets C<read committed> when it connects. It changes the level only before a transaction at another level, and returns the session to the baseline when the transaction ends. Firebird calls C<repeatable read> C<snapshot>, and C<serializable> C<snapshot table stability>. At C<serializable>, other transactions cannot write the tables that this transaction reads. Firebird has no C<read uncommitted>. Setting the level discards the handle's other transaction parameters, such as a lock timeout. To manage them yourself, use C<'server'> and give no level to C<txn()> (L<DBIx::QuickORM::Dialect::Firebird>).
+
+=item * Exasol - The driver opens the transaction and the ORM sends nothing. Exasol has no levels, and every transaction is serializable.
 
 =back
 
@@ -188,7 +198,7 @@ B<NOTES:>
 
 =item 1.
 
-The C<isolation> argument to C<txn()> sets the level. If it is not given, the ORM's C<isolation> option is used (given to C<new()>, or set with C<override> in the DSL). The default is C<read committed>, or C<server> on SQLite and DuckDB, which have no levels.
+The C<isolation> argument to C<txn()> sets the level. If it is not given, the ORM's C<isolation> option is used (given to C<new()>, or set with C<override> in the DSL). The default is C<read committed>, or C<server> on SQLite, DuckDB, and Exasol, where the ORM cannot set a level.
 
 =item 2.
 
@@ -204,17 +214,42 @@ A retried block begins at the same level each time.
 
 =item 5.
 
-The ORM croaks if given a level that is not in the list above.
+Each dialect knows its own levels (C<isolation_levels()> in L<DBIx::QuickORM::Dialect>). If you name a level the database does not have, the ORM croaks before anything is sent, and the message names the level and the database. For example, C<snapshot> croaks on any database but SQL Server. The ORM's C<isolation> option is checked on connecting.
 
 =item 6.
 
-On SQLite and DuckDB, the ORM croaks if given any named level, C<read committed> included. Leave it out, or give C<server>.
+On SQLite, DuckDB, and Exasol, the ORM croaks if given any named level, C<read committed> included. Leave it out, or give C<server>.
 
 =item 7.
 
-If a MySQL or MariaDB server uses C<binlog_format=STATEMENT>, InnoDB refuses writes at C<read committed> or below. Use C<ROW> or C<MIXED>, or C<< isolation => 'repeatable read' >>.
+If a MySQL or MariaDB server uses C<binlog_format=STATEMENT>, InnoDB refuses writes at C<read committed> or below, outside transactions too. Use C<ROW> or C<MIXED>, or C<< isolation => 'repeatable read' >>.
+
+=item 8.
+
+On SQL Server, if you set a level through the database handle, such as C<< $dbh->do('SET TRANSACTION ISOLATION LEVEL SERIALIZABLE') >>, the ORM does not see it. A later transaction that asks for the level the ORM last set runs at your level instead, until a transaction at another level sets the level again. The likeliest case is a level set in the C<connect> callback, which transactions at the default level then inherit.
 
 =back
+
+=head2 The session's level
+
+Statements outside a transaction run at the session's level, and the ORM sets
+that too. The baseline is the ORM's C<isolation> option, or C<read committed>
+when it is not given. On connecting, the ORM sets the session to the baseline
+when the session may start at another level, along with the session's other
+settings. By default only the MySQL family and PostgreSQL need this, because
+their servers choose the level a session starts at (C<transaction_isolation>
+and C<default_transaction_isolation>). InnoDB starts sessions at
+C<repeatable read>. At that level, a locking write outside a transaction also
+locks the ranges between index records (next-key locks). At C<read committed>
+it does not.
+
+    my $plain = DBIx::QuickORM->new(
+        connect   => sub { DBI->connect($dsn, $user, $pass, {RaiseError => 1}) },
+        isolation => 'server',    # the ORM leaves the session's level alone
+    );
+
+The ORM-wide C<< isolation => 'server' >> leaves the session at the level it
+starts at, and sets nothing on connecting.
 
 =head1 RETRY
 
@@ -324,25 +359,21 @@ If C<refresh()> on a row object from a rolled-back transaction croaks because th
 
 =item 8.
 
-If a row was updated under C<< read_back => ['key_only'] >> in a transaction that rolls back, the row keeps only its key, and reading a field fetches the current value from the database.
+A savepoint rollback restores the cache to its state before the savepoint. Row data that was read from the database or written inside the savepoint cannot be written until you call C<refresh()>. A row that came from the cache inside the savepoint is the copy of the enclosing transaction, and it stays writable. If a row was read again from the database inside the savepoint, its earlier cached copy is lost.
 
 =item 9.
 
-A savepoint rollback restores the cache to its state before the savepoint. Row data that was read from the database or written inside the savepoint cannot be written until you call C<refresh()>. A row that came from the cache inside the savepoint is the copy of the enclosing transaction, and it stays writable. If a row was read again from the database inside the savepoint, its earlier cached copy is lost.
+A rollback undoes the transaction's deletes (C<was_deleted()> is false again) and inserts (C<is_in_db()> is false again). A savepoint rollback undoes only the deletes and inserts made inside the savepoint.
 
 =item 10.
 
-A rollback undoes the transaction's deletes (C<was_deleted()> is false again) and inserts (C<is_in_db()> is false again). A savepoint rollback undoes only the deletes and inserts made inside the savepoint.
+When the commit or rollback statement itself fails, the outcome is unknown and the error says so. The ORM treats your row objects as if the transaction rolled back. Call C<refresh()> on them before trusting them.
 
 =item 11.
 
-When the commit or rollback statement itself fails, the outcome is unknown and the error says so. The ORM treats your row objects as if the transaction rolled back. Call C<refresh()> on them before trusting them.
-
-=item 12.
-
 If a row was inserted in the transaction and then re-read with changed data (not by C<update()> or C<refresh()>), C<is_in_db()> may still return true after the rollback. Writes to that row will still croak. Call C<refresh()> on it to find out whether it is in the database.
 
-=item 13.
+=item 12.
 
 With C<< lookup => 'Unchecked' >>, rows read or updated in a transaction that rolls back can still be written. The ORM does not stop you from writing stale values. Writes will still croak for rows inserted by that transaction.
 

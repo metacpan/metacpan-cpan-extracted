@@ -1,5 +1,27 @@
 Revision history for Database::Join
 
+0.012.1	Mon Dec 28 08:15:06 PM EST 2026
+	[ Tests ]
+	- t/zip.t: Database::Abstraction 0.60's zip archive support used through
+	  joins (name.csv.zip, name.db.zip, name.zip and filename => 'x.zip';
+	  every join type and backend; key pushdown; the SQLite cache; filters,
+	  collision_prefix and add_database; a file that is not a zip, and
+	  max_zip_size).  Skipped without 0.60 or IO::Compress::Zip.
+	- t/da059.t: the AmberDB subtest is skipped, with a diagnostic, when
+	  Database::Abstraction does not recognise the table as AmberDB.  It looks
+	  only at the first record Berkeley DB returns, and the order differs
+	  between builds, so a table was read as BerkeleyDB on aarch64.
+	  Fixes https://www.cpantesters.org/cpan/report/ddb04cea-fcb3-11f1-978d-f2396e8775ea
+	- t/transition.t: ASCII only; loads Database::Abstraction (no more
+	  "can not locate package" warnings); adds the ABSENT/STALE
+	  add_database, clock-driven FRESH to STALE, DESTROY-disconnects and
+	  illegal-trigger transitions.  The POD says a changed source row count
+	  makes the cache STALE, but _cache_fresh compares only the number of
+	  sources and updated() timestamps; that test is marked TODO.
+
+	[ Dependencies ]
+	- Database::Abstraction 0.60 is recommended (was 0.59) for zip archives.
+
 0.012.0	Sat Dec 19 11:23:02 AM EST 2026
 	[ Documentation ]
 	- Documented AmberDB tables and the host:path directory shorthand

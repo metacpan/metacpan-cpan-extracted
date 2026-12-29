@@ -1,9 +1,9 @@
 Changes
 Makefile.PL
 MANIFEST			This list of files
+Opt_QP.pm
 qp.pd
 solve.QP.f
-t/00-load.t
 t/solve-orig.t
 t/solve-qp.t
 META.yml                                 Module YAML meta-data (added by MakeMaker)

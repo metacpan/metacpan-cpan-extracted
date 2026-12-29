@@ -1,5 +1,16 @@
 Revision history for Perl extension Feersum
 
+1.513 Tue Dec 29 09:35:23 2026 +0300
+        - new body_timeout() and response_idle_timeout(), off by default
+        - fix: overloaded objects as body elements
+        - fix: graceful shutdown could truncate an HTTP/2 response
+        - fix: Runner exited 1 when stopped right after a reload
+        - fix: 431 for oversized HTTP/2 headers with nghttp2 1.72+
+        - fix: broken examples and proxy configs in eg/
+        - fix: a symlink as pid_file is refused
+        - fix: a copied request object croaks instead of crashing
+        - doc: plackup needs -L Delayed for --user to cover app loading
+
 1.511 Sat Dec 5 00:14:45 2026 +0300
         - faster HTTP/2, TLS and native paths; less memory on big or idle TLS
         - timer-made writes are sent when the timer returns; no handle DESTROY

@@ -14,6 +14,13 @@ use DBIx::QuickORM::Test qw/do_for_all_dbs db_sets/;
 {
     my $mariadb = DBIx::QuickORM::Dialect->for_name('mariadb');
 
+    # upsert_value_sql
+    {
+        my $name = $mariadb->upsert_value_sql('name');    # VALUES(`name`)
+
+        is($name, 'VALUES(`name`)', "no row alias");
+    }
+
     # supports_returning_insert, supports_returning_delete
     {
         my $insert = $mariadb->supports_returning_insert;    # 1

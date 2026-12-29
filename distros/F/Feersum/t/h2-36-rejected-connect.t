@@ -42,7 +42,7 @@ if (!$pid) {
     });
     my $report = EV::timer(0, 0.02, sub {
         open my $out, '>', "$dir/stats.tmp" or die $!;
-        print {$out} $f->active_conns, "\n";
+        print {$out} $f->active_conns, " ", $f->total_requests, "\n";
         close $out;
         rename "$dir/stats.tmp", "$dir/stats" or die $!;
     });
@@ -52,12 +52,14 @@ if (!$pid) {
 }
 my $cleanup = guard { reap_server($pid) };
 close $listen;
+my $requests = 0;
 
 for my $case (map { [$_, 0], [$_, 1] } ('array', 'writer', 'io')) {
     my ($body, $input_closed) = @$case;
     subtest "$body rejection with input " . ($input_closed ? 'closed' : 'open') => sub {
         my $s = h2_connect($port) or die 'H2 connect failed';
         my $flags = FLAG_END_HEADERS | ($input_closed ? FLAG_END_STREAM : 0);
+        $requests++;
         $s->syswrite(h2_frame(H2_HEADERS, $flags, 1,
             hpack_encode_headers([':method', 'CONNECT'], [':protocol', 'websocket'],
                                  [':scheme', 'https'], [':authority', 'x'], [':path', "/$body"])));
@@ -80,17 +82,20 @@ for my $case (map { [$_, 0], [$_, 1] } ('array', 'writer', 'io')) {
         # A browser normally leaves CONNECT input open until it sees rejection.
         $s->syswrite(h2_frame(H2_DATA, FLAG_END_STREAM, 1, '')) unless $input_closed;
 
-        my $active;
+        # Only a sample that counts this request was taken after the stream opened.
+        my $active = 'stale';
         $deadline = time + 5 * TMULT;
         while (time < $deadline) {
             if (open my $in, '<', "$dir/stats") {
-                chomp($active = <$in> // 'missing');
+                my ($conns, $served) = split ' ', <$in> // '';
                 close $in;
+                $active = $conns if ($served // 0) >= $requests;
                 last if $active eq '1';
             }
             select undef, undef, undef, 0.02;
         }
         is $active, 1, 'only the reusable transport remains after rejection';
+        $requests++;
         $s->syswrite(h2_frame(H2_HEADERS, FLAG_END_HEADERS | FLAG_END_STREAM, 3,
             hpack_encode_headers([':method', 'GET'], [':scheme', 'https'],
                                  [':authority', 'x'], [':path', '/probe'])));

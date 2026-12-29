@@ -2,7 +2,7 @@ package DBIx::QuickORM::Map;
 use strict;
 use warnings;
 
-our $VERSION = '0.000039';
+our $VERSION = '0.000041';
 
 use Carp qw/croak confess/;
 use Scalar::Util qw/blessed/;
@@ -55,11 +55,11 @@ A table record holds its C<name>, C<fields> (name to field record), C<pk> (an ar
 
 =item 4.
 
-A table record may also hold C<default_fields>, C<row_class> (undef when rows are hashrefs), C<pk_types> (the C<orm_type> of each key field, set only when a key field has a type), and C<read_back> (set only when the ORM was given a list for the table).
+A table record may also hold C<default_fields>, C<row_class> (undef when rows are hashrefs), C<pk_types> (the C<orm_type> of each key field, set only when a key field has a type), and C<read_back> (set only when the ORM was given a mode for the table).
 
 =item 5.
 
-A view's record has C<view> set to 1, and a PostgreSQL materialized view's record also has C<materialized>. A temporary table's or view's record has C<temp> set to 1, and lives only in the connection's own map.
+A view's record has C<view> set to 1, and a PostgreSQL materialized view's record also has C<materialized>. A temporary table's or view's record has C<temp> set to 1, and lives only in the connection's own map. On SQL Server, a scanned table's or view's record has C<triggers> set to 1 when it has an enabled trigger. A C<db_map> given in place of a scan must set it for such a table, and for an updatable view over one, which the scan does not flag.
 
 =item 6.
 
@@ -67,7 +67,7 @@ A field record holds C<db_type> (as the database reports it), C<type> (its lower
 
 =item 7.
 
-A field record may also hold C<orm_type> and its hints C<format> and C<generate> (see L<DBIx::QuickORM::Role::Type>), C<passthrough> (C<inflate()> on its type changes nothing), C<db_fills> (the database fills it when an insert leaves it out), C<db_fills_after_insert> (it is filled after the insert, too late for C<RETURNING>), C<db_refuses_value> (the database rejects a value for it), and C<auto_increment> (1 or 0, MySQL family only, from a scan or from an identity field in a declared schema).
+A field record may also hold C<time> (for a date or a time, the C<time> fact in L<DBIx::QuickORM::Dialect/db_type_map>), C<orm_type> and its hints C<format> and C<generate> (see L<DBIx::QuickORM::Role::Type>), C<passthrough> (C<inflate()> on its type changes nothing), C<db_fills> (the database fills it when an insert leaves it out), C<db_fills_after_insert> (it is filled after the insert, too late for C<RETURNING>), C<db_refuses_value> (the database rejects a value for it), and C<auto_increment> (1 or 0, MySQL family only, from a scan or from an identity field in a declared schema).
 
 =item 8.
 

@@ -1,5 +1,8 @@
 (Recent) Revision history for Perl extension Data-Dumper-Interp
 
+8.005 - Rework Maxdepth and Refaddr handling to work correctly, including in the
+        interior or blessed containers (when Objects is disabled).  Formerly
+        Refaddrs would only appear at the top level in certain cases.
 8.004 - fix addrvis tests
 8.003 - doc tweaks; updated common test library.
         Optional "hd" arg to addrvis ("d", "h", or "hd" for decimal, hex or both)

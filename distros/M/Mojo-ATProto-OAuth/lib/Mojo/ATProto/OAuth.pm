@@ -12,19 +12,18 @@ use Mojo::ATProto::OAuth::Identity        qw//;
 use Mojo::ATProto::OAuth::Resolver        qw//;
 use Mojo::ATProto::OAuth::ResourceClient  qw//;
 
+use Digest::SHA  qw/sha256_hex/;
 use Scalar::Util qw/blessed/;
 
-use feature 'try';
+use feature qw/try current_sub/;
 
 use constant DEBUG => $ENV{MOJO_OAUTH_DEBUG} || 0;
 
-our $VERSION = '1.03'; # VERSION
+our $VERSION = '1.04'; # VERSION
 
 has 'ua'                 => sub { 
     my $ua = Mojo::UserAgent->new(request_timeout => 10);
-    no strict;
-    $ua->transactor->name('Mojo::ATProto::OAuth/' . $VERSION || 'dev');
-    use strict;
+    $ua->transactor->name('Mojo::ATProto::OAuth/' . (Mojo::ATProto::OAuth->VERSION || 'dev'));
     return $ua;
 };
 has 'client_id'          => sub { die "client_id is required\n" };
@@ -183,6 +182,36 @@ sub _parse_auth_error_reason ($self, $res) {
     }
 }
 
+# Stands in for a `state` or session_id in debug logs. An auth request's
+# state normally becomes the session_id of the saved session, so neither
+# may be logged as is; the same value always gives the same hash, which
+# keeps lines about one session matchable.
+sub _log_id($self, $id) {
+    return 'none' unless defined($id);
+    utf8::encode($id);
+    return substr(sha256_hex($id), 0, 12);
+}
+
+# Text of an error from a store, with every occurrence of the given ids
+# replaced. A store can be anyone's code, so the error may quote the
+# ids, or be undef or an object that doesn't stringify cleanly.
+sub _redacted_error($self, $error, @ids) {
+    no warnings qw/uninitialized/;    # an overloaded stringification may return undef
+    my $text;
+    try {
+        $text = defined($error) ? "$error" : undef;
+    } catch($ex) {
+        $text = undef;
+    }
+    return 'unknown error' unless length($text // '');
+
+    # Longest first, in case one id contains another. Empty ids are
+    # dropped because an empty alternative matches everywhere.
+    my $ids = join('|', map { quotemeta($_) } sort { length($b) <=> length($a) } grep { length($_ // '') } @ids);
+    $text =~ s/$ids/[redacted]/g if length($ids);
+    return $text;
+}
+
 # Shared DPoP-nonce-retry POST helper (RFC 9449: the first attempt with
 # no known nonce is expected to be rejected with a fresh one to retry
 # with) - used by both send_auth_request (PAR) and
@@ -223,14 +252,21 @@ sub _post_dpop_retry($self, %args) {
     return ($res, $nonce);
 }
 
+# Async counterpart of _post_dpop_retry. The attempt sub finds itself
+# through __SUB__ rather than by capturing the variable that holds it: a
+# closure that captures itself is never freed, and this one holds the
+# request body (authorization code or refresh token) and the DPoP
+# private key. $again is a strong reference on purpose - the pending
+# promise's callback is the only thing keeping the sub alive until the
+# reply arrives.
 sub _post_dpop_retry_p($self, %args) {
     my $url   = $args{url};
     my $body  = $args{body};
     my $key   = $args{key};
     my $label = $args{label} // 'request';
 
-    my $attempt;
-    $attempt = sub($nonce, $attempts_left) {
+    my $attempt = sub($nonce, $attempts_left) {
+        my $again = __SUB__;
         $self->log->debug("$label: POST $url (nonce=" . (length($nonce) ? 'yes' : 'no') . ", attempts_left=$attempts_left)") if DEBUG;
         my $dpop_jwt = Mojo::ATProto::OAuth::DPoP->proof(key => $key, method => 'POST', url => $url, nonce => $nonce);
         return $self->ua->post_p($url => {'DPoP' => $dpop_jwt} => form => $body)->then(sub ($tx) {
@@ -243,7 +279,7 @@ sub _post_dpop_retry_p($self, %args) {
                 my $reason = $self->_parse_auth_error_reason($res);
                 if ($reason eq 'use_dpop_nonce') {
                     $self->log->debug("$label: retrying with fresh DPoP-Nonce") if DEBUG;
-                    return $attempt->($nonce, $attempts_left - 1);
+                    return $again->($nonce, $attempts_left - 1);
                 }
                 die "$label failed (HTTP 400): $reason\n";
             }
@@ -286,7 +322,7 @@ sub send_auth_request($self, $auth_meta, %opts) {
     my $par_resp = $res->json;
     die "PAR response missing request_uri\n" unless length($par_resp->{request_uri} // '');
 
-    $self->log->debug("send_auth_request: PAR succeeded, state=$state") if DEBUG;
+    $self->log->debug("send_auth_request: PAR succeeded, state=" . $self->_log_id($state)) if DEBUG;
 
     return {
         state                            => $state,
@@ -321,7 +357,7 @@ sub send_auth_request_p($self, $auth_meta, %opts) {
         my $par_resp = $res->json;
         die "PAR response missing request_uri\n" unless length($par_resp->{request_uri} // '');
 
-        $self->log->debug("send_auth_request_p: PAR succeeded, state=$state") if DEBUG;
+        $self->log->debug("send_auth_request_p: PAR succeeded, state=" . $self->_log_id($state)) if DEBUG;
 
         return {
             state                           => $state,
@@ -344,7 +380,7 @@ sub send_auth_request_p($self, $auth_meta, %opts) {
 # equivalent hashref (sub, scope, access_token, refresh_token) plus the
 # final dpop_authserver_nonce, for the caller to persist.
 sub send_initial_token_request($self, $auth_code, $info) {
-    $self->log->debug("send_initial_token_request: exchanging code for tokens (state=$info->{state})") if DEBUG;
+    $self->log->debug("send_initial_token_request: exchanging code for tokens (state=" . $self->_log_id($info->{state}) . ")") if DEBUG;
 
     my $body = {
         client_id     => $self->client_id,
@@ -371,7 +407,7 @@ sub send_initial_token_request($self, $auth_code, $info) {
 }
 
 sub send_initial_token_request_p($self, $auth_code, $info) {
-    $self->log->debug("send_initial_token_request_p: exchanging code for tokens (state=$info->{state})") if DEBUG;
+    $self->log->debug("send_initial_token_request_p: exchanging code for tokens (state=" . $self->_log_id($info->{state}) . ")") if DEBUG;
 
     my $body = {
         client_id     => $self->client_id,
@@ -434,7 +470,7 @@ sub _build_session_data($self, $info, $token_resp, $account_did, $handle, $host_
 sub _apply_scope_upgrade_merge($self, $info, $session_data) {
     return $session_data unless length($info->{upgrade_session_id} // '');
 
-    $self->log->debug("_apply_scope_upgrade_merge: landing on existing session_id=$info->{upgrade_session_id}") if DEBUG;
+    $self->log->debug("_apply_scope_upgrade_merge: landing on existing session_id=" . $self->_log_id($info->{upgrade_session_id})) if DEBUG;
     my $existing;
     try {
         $existing = $self->store->get_session($session_data->{account_did}, $info->{upgrade_session_id});
@@ -449,7 +485,7 @@ sub _apply_scope_upgrade_merge($self, $info, $session_data) {
 sub _apply_scope_upgrade_merge_p($self, $info, $session_data) {
     return Mojo::Promise->resolve($session_data) unless length($info->{upgrade_session_id} // '');
 
-    $self->log->debug("_apply_scope_upgrade_merge_p: landing on existing session_id=$info->{upgrade_session_id}") if DEBUG;
+    $self->log->debug("_apply_scope_upgrade_merge_p: landing on existing session_id=" . $self->_log_id($info->{upgrade_session_id})) if DEBUG;
     return $self->store->get_session_p($session_data->{account_did}, $info->{upgrade_session_id})->then(sub ($existing) {
         $session_data->{scopes}     = $self->_union_scopes($existing->{scopes}, $session_data->{scopes});
         $session_data->{session_id} = $info->{upgrade_session_id};
@@ -537,7 +573,7 @@ sub start_auth_flow($self, %opts) {
     $info->{extra}        = $opts{extra}        if defined($opts{extra});
 
     $self->store->save_auth_request($info);
-    $self->log->debug("start_auth_flow: auth request persisted, state=$info->{state}") if DEBUG;
+    $self->log->debug("start_auth_flow: auth request persisted, state=" . $self->_log_id($info->{state})) if DEBUG;
     return $self->_authorization_redirect_url($auth_meta, $info);
 }
 
@@ -556,7 +592,7 @@ sub start_auth_flow_p($self, %opts) {
                 $info->{client_state} = $opts{client_state} if defined($opts{client_state});
                 $info->{extra}        = $opts{extra}        if defined($opts{extra});
                 return $self->store->save_auth_request_p($info)->then(sub {
-                    $self->log->debug("start_auth_flow_p: auth request persisted, state=$info->{state}") if DEBUG;
+                    $self->log->debug("start_auth_flow_p: auth request persisted, state=" . $self->_log_id($info->{state})) if DEBUG;
                     return $self->_authorization_redirect_url($auth_meta, $info);
                 });
             });
@@ -629,7 +665,7 @@ sub process_callback($self, $params) {
     die "process_callback: 'store' must be configured\n" unless defined($self->store);
 
     my $state = $params->{state} // die "missing state query param\n";
-    $self->log->debug("process_callback: state=$state iss=" . ($params->{iss} // '?')) if DEBUG;
+    $self->log->debug("process_callback: state=" . $self->_log_id($state) . " iss=" . ($params->{iss} // '?')) if DEBUG;
     my $info  = $self->store->get_auth_request($state);
 
     my ($authserver_url, $auth_code) = $self->_validate_callback_params($info, $params);
@@ -669,7 +705,7 @@ sub process_callback($self, $params) {
     my $session_data = $self->_build_session_data($info, $token_resp, $account_did, $handle, $host_url);
     $session_data = $self->_apply_scope_upgrade_merge($info, $session_data);
     $self->store->save_session($session_data);
-    $self->log->debug("process_callback: session saved, account_did=$account_did session_id=$session_data->{session_id}") if DEBUG;
+    $self->log->debug("process_callback: session saved, account_did=$account_did session_id=" . $self->_log_id($session_data->{session_id})) if DEBUG;
 
     # Non-fatal on failure to clean up, matching indigo's own
     # ProcessCallback (log-and-continue) - the session itself is already
@@ -678,7 +714,7 @@ sub process_callback($self, $params) {
     try {
         $self->store->delete_auth_request($state);
     } catch($ex) {
-        $self->log->warn("failed to delete auth request info for state=$state: $ex");
+        $self->log->warn('failed to delete auth request info: ' . $self->_redacted_error($ex, $state, $session_data->{session_id}));
     }
     return $session_data;
 }
@@ -687,7 +723,7 @@ sub process_callback_p($self, $params) {
     die "process_callback_p: 'store' must be configured\n" unless defined($self->store);
 
     my $state = $params->{state} // return Mojo::Promise->reject("missing state query param\n");
-    $self->log->debug("process_callback_p: state=$state iss=" . ($params->{iss} // '?')) if DEBUG;
+    $self->log->debug("process_callback_p: state=" . $self->_log_id($state) . " iss=" . ($params->{iss} // '?')) if DEBUG;
 
     return $self->store->get_auth_request_p($state)->then(sub ($info) {
         my ($authserver_url, $auth_code) = $self->_validate_callback_params($info, $params);
@@ -731,9 +767,9 @@ sub _finish_callback_p($self, $state, $info, $token_resp, $account_did, $handle,
         $session_data = $merged;
         return $self->store->save_session_p($session_data);
     })->then(sub {
-        $self->log->debug("_finish_callback_p: session saved, account_did=$account_did session_id=$session_data->{session_id}") if DEBUG;
-        return $self->store->delete_auth_request_p($state)->catch(sub ($err) {
-            $self->log->warn("failed to delete auth request info for state=$state: $err");
+        $self->log->debug("_finish_callback_p: session saved, account_did=$account_did session_id=" . $self->_log_id($session_data->{session_id})) if DEBUG;
+        return $self->store->delete_auth_request_p($state)->catch(sub ($err = undef, @) {
+            $self->log->warn('failed to delete auth request info: ' . $self->_redacted_error($err, $state, $session_data->{session_id}));
         });
     })->then(sub { return $session_data });
 }
@@ -751,7 +787,7 @@ sub start_scope_upgrade($self, $session, $additional_scopes) {
     die "start_scope_upgrade: 'store' must be configured\n" unless defined($self->store);
 
     my $scopes = $self->_union_scopes($session->{scopes}, $additional_scopes);
-    $self->log->debug("start_scope_upgrade: session_id=$session->{session_id} requesting scopes=[" . join(',', @$scopes) . ']') if DEBUG;
+    $self->log->debug("start_scope_upgrade: session_id=" . $self->_log_id($session->{session_id}) . " requesting scopes=[" . join(',', @$scopes) . ']') if DEBUG;
     my $auth_meta = $self->resolver->resolve_auth_server_metadata($session->{auth_server_url});
     my $info      = $self->send_auth_request($auth_meta, scopes => $scopes, login_hint => $session->{account_did});
     $info->{account_did}        = $session->{account_did};
@@ -766,7 +802,7 @@ sub start_scope_upgrade_p($self, $session, $additional_scopes) {
     die "start_scope_upgrade_p: 'store' must be configured\n" unless defined($self->store);
 
     my $scopes = $self->_union_scopes($session->{scopes}, $additional_scopes);
-    $self->log->debug("start_scope_upgrade_p: session_id=$session->{session_id} requesting scopes=[" . join(',', @$scopes) . ']') if DEBUG;
+    $self->log->debug("start_scope_upgrade_p: session_id=" . $self->_log_id($session->{session_id}) . " requesting scopes=[" . join(',', @$scopes) . ']') if DEBUG;
 
     return $self->resolver->resolve_auth_server_metadata_p($session->{auth_server_url})->then(sub ($auth_meta) {
         return $self->send_auth_request_p($auth_meta, scopes => $scopes, login_hint => $session->{account_did})->then(sub ($info) {
@@ -796,7 +832,7 @@ sub start_scope_upgrade_p($self, $session, $additional_scopes) {
 # if its refresh_token has changed in the meantime.
 sub refresh_tokens($self, $session) {
     die "refresh_tokens: 'store' must be configured\n" unless defined($self->store);
-    $self->log->debug("refresh_tokens: account_did=$session->{account_did} session_id=$session->{session_id}") if DEBUG;
+    $self->log->debug("refresh_tokens: account_did=$session->{account_did} session_id=" . $self->_log_id($session->{session_id})) if DEBUG;
 
     my ($account_did, $session_id, $seen_refresh_token) = @{$session}{qw/account_did session_id refresh_token/};
     my $refreshed;
@@ -818,7 +854,7 @@ sub refresh_tokens($self, $session) {
 
 sub refresh_tokens_p($self, $session) {
     die "refresh_tokens_p: 'store' must be configured\n" unless defined($self->store);
-    $self->log->debug("refresh_tokens_p: account_did=$session->{account_did} session_id=$session->{session_id}") if DEBUG;
+    $self->log->debug("refresh_tokens_p: account_did=$session->{account_did} session_id=" . $self->_log_id($session->{session_id})) if DEBUG;
 
     my ($account_did, $session_id, $seen_refresh_token) = @{$session}{qw/account_did session_id refresh_token/};
     return $self->_with_locked_session_p($account_did, $session_id, sub($current) {
@@ -841,7 +877,7 @@ sub refresh_tokens_p($self, $session) {
 # someone else has already refreshed this session.
 sub _refreshed_elsewhere($self, $seen_refresh_token, $current) {
     return 0 if ($current->{refresh_token} // '') eq ($seen_refresh_token // '');
-    $self->log->debug("refresh_tokens: already refreshed elsewhere, session_id=$current->{session_id}") if DEBUG;
+    $self->log->debug("refresh_tokens: already refreshed elsewhere, session_id=" . $self->_log_id($current->{session_id})) if DEBUG;
     return 1;
 }
 
@@ -856,7 +892,7 @@ sub _send_refresh_request($self, $session) {
     );
     my $fields = $self->_refreshed_fields($res, $dpop_nonce);
     $self->_update_stored_session($session->{account_did}, $session->{session_id}, $fields);
-    $self->log->debug("refresh_tokens: succeeded and persisted, session_id=$session->{session_id}") if DEBUG;
+    $self->log->debug("refresh_tokens: succeeded and persisted, session_id=" . $self->_log_id($session->{session_id})) if DEBUG;
     return {%$session, %$fields};
 }
 
@@ -868,7 +904,7 @@ sub _send_refresh_request_p($self, $session) {
     )->then(sub ($res, $dpop_nonce) {
         my $fields = $self->_refreshed_fields($res, $dpop_nonce);
         return $self->_update_stored_session_p($session->{account_did}, $session->{session_id}, $fields)->then(sub {
-            $self->log->debug("refresh_tokens_p: succeeded and persisted, session_id=$session->{session_id}") if DEBUG;
+            $self->log->debug("refresh_tokens_p: succeeded and persisted, session_id=" . $self->_log_id($session->{session_id})) if DEBUG;
             return {%$session, %$fields};
         });
     });
@@ -1332,7 +1368,7 @@ Synchronous methods C<die> with a newline-terminated message on failure (per Per
 
 Two independent environment variables control logging: C<MOJO_LOG_LEVEL> sets the actual L<Mojo::Log> level (the same variable Mojolicious itself honors for an application's own C<< ->log >>); C<MOJO_OAUTH_DEBUG> (any true value) additionally enables this module's own debug-level log calls. This means that you need to set C<MOJO_LOG_LEVEL> to 'debug' *and* set C<MOJO_OAUTH_DEBUG> to a true value in order to see debug logs emitted from this module. 
 
-Debug logs never include secret material (tokens, private keys, client assertions, PKCE verifiers) - only identifiers (DID, handle, state, session_id) and results.
+Debug logs never include secret material (tokens, private keys, client assertions, PKCE verifiers) - only identifiers (DID, handle) and results. The C<state> of an auth request and the C<session_id> of a session appear only as a short one-way hash, so that lines about the same session can still be matched.
 
 =head1 SEE ALSO
 

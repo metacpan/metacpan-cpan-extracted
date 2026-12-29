@@ -14,7 +14,7 @@ use DBIx::QuickORM::Test::Examples;
 do_for_pg {
     my ($db) = @_;
     $db->connect->do($SCHEMA);
-    my $orm = DBIx::QuickORM->new(connect => sub { $db->connect });
+    my $orm = DBIx::QuickORM->new(connect => sub { $db->connect }, read_back => 'full');
     my $dbh = $orm->connection->dbh;
 
     # INSERTING MANY ROWS
@@ -96,8 +96,8 @@ do_for_pg {
     }
 };
 
-# ROWS RETURNED ON MYSQL, on the MySQL family, with DocSchema's users table as generated for MySQL, except CURRENT_TIMESTAMP(6):
-# MySQL 8.0 and later refuse a datetime(6) default without the precision.
+# GETTING ROWS BACK ON A DATABASE WITHOUT RETURNING, on the MySQL family, with DocSchema's users table as generated for MySQL,
+# except CURRENT_TIMESTAMP(6): MySQL 8.0 and later refuse a datetime(6) default without the precision.
 my %family = map { $_->{name} => $_->{family} } grep { $_->{family} eq 'MySQL' || $_->{family} eq 'MariaDB' } db_sets();
 local $ENV{QORM_TEST_SETS} = join ',' => sort keys %family;
 
@@ -117,7 +117,7 @@ local $ENV{QORM_TEST_SETS} = join ',' => sort keys %family;
         PRIMARY KEY (`id`)
     )
     SQL
-    my $orm = DBIx::QuickORM->new(connect => sub { $db->connect });
+    my $orm = DBIx::QuickORM->new(connect => sub { $db->connect }, read_back => 'full');
 
     # every row carries its whole primary key
     my $rows = $orm->insert_many(
@@ -127,7 +127,7 @@ local $ENV{QORM_TEST_SETS} = join ',' => sort keys %family;
         ],
     );
 
-    my $name = $rows->[0]->field('name');    # fetched now, because the row held only its key
+    my $name = $rows->[0]->field('name');    # already fetched, so no query is sent
 
     is($name,                            'A',    "$set->{name}: the field reads back");
     is([map { $_->field('id') } @$rows], [1, 2], "$set->{name}: insert_many gives both rows with their keys");

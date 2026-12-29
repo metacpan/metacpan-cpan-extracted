@@ -28,7 +28,7 @@ my %WriteMakefileArgs = (
     "List::Util" => "1.33",
     "PPI" => 0,
     "Perl::Critic" => "1.140",
-    "Perl::Critic::Distribution" => "0.010",
+    "Perl::Critic::Distribution" => "0.011",
     "Perl::Critic::Policy" => 0,
     "Perl::Critic::Utils" => 0,
     "Readonly" => 0,
@@ -55,7 +55,7 @@ my %WriteMakefileArgs = (
     "Test::More" => 0,
     "Test::NoWarnings" => 0
   },
-  "VERSION" => "0.008",
+  "VERSION" => "0.009",
   "test" => {
     "TESTS" => "t/*.t"
   }
@@ -79,7 +79,7 @@ my %FallbackPrereqs = (
   "List::Util" => "1.33",
   "PPI" => 0,
   "Perl::Critic" => "1.140",
-  "Perl::Critic::Distribution" => "0.010",
+  "Perl::Critic::Distribution" => "0.011",
   "Perl::Critic::Policy" => 0,
   "Perl::Critic::Utils" => 0,
   "Readonly" => 0,

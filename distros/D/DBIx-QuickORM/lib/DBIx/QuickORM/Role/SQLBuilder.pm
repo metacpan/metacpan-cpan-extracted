@@ -2,7 +2,7 @@ package DBIx::QuickORM::Role::SQLBuilder;
 use strict;
 use warnings;
 
-our $VERSION = '0.000039';
+our $VERSION = '0.000041';
 
 use Role::Tiny;
 
@@ -19,7 +19,9 @@ DBIx::QuickORM::Role::SQLBuilder - The role composed by SQL builders.
 An SQL builder turns a handle's request into the SQL of a C<SELECT>,
 C<COUNT>, C<UPDATE>, or C<DELETE>. L<DBIx::QuickORM::SQLBuilder::SQLAbstract>
 is the default SQL builder. To replace it, pass another class or object that
-composes this role as C<sql_builder> to C<new()> on the ORM.
+composes this role as C<sql_builder> to C<new()> on the ORM. To write only
+C<HAVING> and C<ORDER BY>, subclass L<DBIx::QuickORM::SQLBuilder> instead of
+composing this role.
 
 =head1 SYNOPSIS
 

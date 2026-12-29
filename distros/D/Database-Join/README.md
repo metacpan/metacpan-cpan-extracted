@@ -4,7 +4,7 @@ Database::Join - Read-only combined view across two or more Database::Abstractio
 
 ## Version
 
-Version 0.012.0
+Version 0.012.1
 
 ## Synopsis
 
@@ -202,7 +202,10 @@ The way a component database finds its data is the business of
 `Database::Abstraction` 0.59 a table may be an AmberDB file, and its
 `directory` argument may be written as `hostname:path` or
 `user@hostname:path` (not on Windows).  Such tables join exactly like any
-other.  Build each one first, then give them to `new()`.
+other.  From `Database::Abstraction` 0.60 a table may also be read from a
+zip archive (`name.csv.zip`, `name.db.zip`, `name.zip`, or
+`filename => 'x.zip'`), which joins like an unzipped file (`t/zip.t`).
+Build each one first, then give them to `new()`.
 
 The module exposes the same read-only API as `Database::Abstraction`:
 `selectall_arrayref`, `selectall_array`, `fetchrow_hashref`, `count`,

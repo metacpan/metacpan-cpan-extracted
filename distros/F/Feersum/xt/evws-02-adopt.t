@@ -50,13 +50,11 @@ sub ws_read_frame {
 sub ws_send_frame {
     my ($s, $msg) = @_;
     my $len = length($msg);
-    if ($len < 126) {
-        $s->print(pack("CC", 0x81, $len) . $msg);
-    } elsif ($len < 65536) {
-        $s->print(pack("CCn", 0x81, 126, $len) . $msg);
-    } else {
-        $s->print(pack("CCQ>", 0x81, 127, $len) . $msg);
-    }
+    my $hdr = $len < 126   ? pack("CC", 0x81, 0x80 | $len)
+            : $len < 65536 ? pack("CCn", 0x81, 0x80 | 126, $len)
+            :                pack("CCQ>", 0x81, 0x80 | 127, $len);
+    my $mask = pack("N", int rand 2**32);
+    $s->print($hdr . $mask . ($msg ^ substr($mask x (1 + $len / 4), 0, $len)));
 }
 
 sub setup_adopt_handler {

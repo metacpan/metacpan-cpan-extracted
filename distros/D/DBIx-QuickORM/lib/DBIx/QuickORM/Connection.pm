@@ -2,9 +2,9 @@ package DBIx::QuickORM::Connection;
 use strict;
 use warnings;
 
-our $VERSION = '0.000039';
+our $VERSION = '0.000041';
 
-use Carp qw/croak confess/;
+use Carp qw/carp croak confess/;
 use Scalar::Util qw/blessed refaddr weaken/;
 use List::Util qw/first/;
 
@@ -14,7 +14,7 @@ use DBIx::QuickORM::LookupTable::Identity();
 use DBIx::QuickORM::RowState();
 use DBIx::QuickORM::Map();
 use DBIx::QuickORM::Txn();
-use DBIx::QuickORM::Util qw/croak_at is_marker is_sql load_class/;
+use DBIx::QuickORM::Util qw/croak_at is_marker is_sql load_class rethrow_at/;
 
 use Object::HashBase qw{
     <dbh
@@ -26,6 +26,7 @@ use Object::HashBase qw{
     <debug
     <isolation
     <dialect
+    +given_dialect
     <namespace
     <pid
     +lookup
@@ -36,15 +37,14 @@ use Object::HashBase qw{
     +find_keys
     +defaults
     +rescan
+    +scan_from
+    +scan_key
     +temps
     +gone_temps
     +row_states
     <lookup_class
-    <multi_statements
-    +batch
-    +multi
-    +multi_asked
     <read_back
+    +uuid_upper
 };
 
 # Holds each scan as a map, keyed by scan_cache_key() on the dialect. A cached map is only ever cloned (see
@@ -225,43 +225,17 @@ row data stop being canonical, marked it deleted, or cleared a table.
 
 =head2 isolation => $level
 
-Optional. The isolation level used to open a root transaction: C<read
-uncommitted>, C<read committed>, C<repeatable read>, C<serializable>, or
-C<server>. The default is C<read committed> when the dialect supports
-isolation levels, and the server's own default otherwise.
+Optional. The isolation level used to open a root transaction, and the
+session's level for statements outside one: one of the dialect's
+C<isolation_levels()> in any case, such as C<read committed>, or C<server>.
+The default is C<read committed> when the dialect supports isolation levels,
+and the server's own default otherwise. C<server> leaves the session's level
+alone. Croaks on connecting for a level the dialect does not have.
 
-=head2 multi_statements => 1 | 0 | 'auto'
+=head2 read_back => $mode
 
-Optional. Controls multi-statement requests on MySQL, Percona and MariaDB.
-Other databases ignore it.
-
-=over 4
-
-=item * C<1> - Turn multi-statements on. Croak if that fails.
-
-=item * C<0> - The default. Do not turn them on. C<maybe_enable_multi_statements()> can still turn them on for your own SQL.
-
-=item * C<'auto'> - Turn them on if the server allows it. If not, work without them and do not warn.
-
-=back
-
-When this setting turns multi-statements on, the connection uses them in two places:
-
-=over 4
-
-=item * To read back a row in the same request as the write, when the dialect does not support C<RETURNING>.
-
-=item * To send C<SET TRANSACTION> and C<BEGIN> together when a root transaction starts.
-
-=back
-
-See C<multi_statements> under L<DBIx::QuickORM/CONSTRUCTION> for more.
-
-=head2 read_back => \@entries
-
-Optional, C<[qw/returning batch load_txn/]> by default. Controls how a row
-gets updated data after a write, for tables that do not set their own list.
-See L<DBIx::QuickORM::Manual::ReadBack>.
+Optional. Controls how a row gets updated data after a write, for tables that
+do not set their own mode. The default is C<'compat'>. See L<DBIx::QuickORM::Manual::ReadBack>.
 
 =head1 ATTRIBUTES AND METHODS
 
@@ -270,6 +244,16 @@ See L<DBIx::QuickORM::Manual::ReadBack>.
 =item $dbh = $conn->dbh
 
 Returns the DBI database handle wrapped by the connection.
+
+B<NOTES:>
+
+=over 4
+
+=item 1.
+
+The ORM does not track changes made through the handle directly, such as changed rows, session settings, or a transaction opened with C<BEGIN>. You may use it, but if the ORM then misbehaves, that is your responsibility.
+
+=back
 
 =item $map = $conn->db_map
 
@@ -315,17 +299,13 @@ Inside a transaction, C<update_row()> and C<delete_row()> always check, unless y
 
 =back
 
-=item $setting = $conn->multi_statements
+=item $mode = $conn->read_back
 
-Returns the C<multi_statements> setting, C<1>, C<0>, or C<'auto'>.
-
-=item \@entries = $conn->read_back
-
-Returns the C<read_back> list used for tables that do not set it. The default is C<[qw/returning batch load_txn/]>. C<read_back> controls how a row gets updated data after a write. See L<DBIx::QuickORM::Manual::ReadBack>.
+Returns the C<read_back> mode used for tables that do not set one, C<'compat'> by default. See L<DBIx::QuickORM::Manual::ReadBack>.
 
 =item $level = $conn->isolation
 
-Returns the isolation level used to open a root transaction, as a lowercase string, or undef if it was not set.
+Returns the isolation level used to open a root transaction and set for the session, as a lowercase string, or undef if it was not set.
 
 B<NOTES:>
 
@@ -343,7 +323,8 @@ Returns the L<DBIx::QuickORM::Debug> object given to C<new()>, or undef if it wa
 
 =item $dialect = $conn->dialect
 
-Returns the L<DBIx::QuickORM::Dialect> object used by the connection.
+Returns the L<DBIx::QuickORM::Dialect> object used by the connection. Each
+connection builds its own.
 
 =item $ns = $conn->namespace
 
@@ -351,7 +332,7 @@ Returns the name of the current schema or database of the handle as a string.
 
 =item $pid = $conn->pid
 
-Returns the ID of the process that opened the connection. It returns 0 after the connection is closed by C<disconnect()> or C<reconnect()> on the ORM, or by a failed ping.
+Returns the ID of the process that opened the connection. It returns 0 after the connection is closed by C<disconnect()> or C<reconnect()> on the ORM, or by a failed ping. On a dialect that composes L<DBIx::QuickORM::Role::Dialect::DriverTransactions>, a failed rollback closes it too. The shipped ones are Oracle, SQL Server, Firebird, Exasol, and Generic.
 
 =item \@txns = $conn->txns
 
@@ -365,21 +346,20 @@ sub init {
     my $self = shift;
 
     my $dbh = $self->{+DBH};
-    croak "The connection did not produce a DBI database handle" unless blessed($dbh) && $dbh->isa('DBI::db');
-    croak "The database handle must have RaiseError on"          unless $dbh->{RaiseError};
-    croak "The database handle must have AutoCommit on and no transaction open. The ORM manages transactions"
-        unless $dbh->{AutoCommit};
+    if (my $why = $self->_dbh_problem($dbh)) { croak $why }
 
     $self->_init_settings;
 
     $dbh->{PrintError}          = 0;
     $dbh->{AutoInactiveDestroy} = 1;
 
-    my $dialect = $self->{+DIALECT} = DBIx::QuickORM::Dialect->for_dbh($dbh, $self->{+DIALECT});
+    # The dialect is built afresh from the caller's own arguments, so a new connection never inherits another's state.
+    my $given   = $self->{+GIVEN_DIALECT} = $self->{+DIALECT};
+    my $dialect = $self->{+DIALECT}       = DBIx::QuickORM::Dialect->for_dbh($dbh, $given);
     if (my $why = $dialect->unsupported) { croak $why }
+    $self->{+UUID_UPPER} = $dialect->uuid_case eq 'upper' ? 1 : 0;
     $dbh->{HandleError} = $self->_error_handler($dialect, $self->{+TXNS} = []);
-    $dialect->init_session($dbh, $self->{+TIME_ZONE});
-    $self->_init_batch($dialect, $dbh);
+    $self->_init_session($dialect, $dbh);
 
     my $map = $self->{+DB_MAP};
     my ($ns, $key) = $map ? ($dialect->namespace($dbh)) : $dialect->_namespace_and_scan_key($dbh);
@@ -387,7 +367,8 @@ sub init {
     $self->{+NAMESPACE} = $ns;
 
     my $rescan = delete $self->{+RESCAN};
-    $self->{+DB_MAP} = $map ? $map->shallow_copy : $self->_scanned_map($dialect, $dbh, $key, $rescan);
+    my $from   = delete $self->{+SCAN_FROM};
+    $self->{+DB_MAP} = $map ? $map->shallow_copy : $self->_scanned_map($dialect, $dbh, $key, $rescan, $from);
     $self->{+PID}    = $$;
 }
 
@@ -429,55 +410,7 @@ sub set_datetime_parsers {
     $self->{+DATETIME_PARSERS} = $self->_check_datetime_parsers($parsers);
 }
 
-=pod
-
-=over 4
-
-=item $bool = $conn->maybe_enable_multi_statements
-
-Turns multi-statements on for the handle, so your own SQL can hold more than one statement. Returns 1 if they are now on, 0 if not. It never croaks.
-
-    my $multi = $conn->maybe_enable_multi_statements;    # 1 on MySQL, 0 on PostgreSQL
-
-B<NOTES:>
-
-=over 4
-
-=item 1.
-
-C<maybe_enable_multi_statements()> returns 1 at once if multi-statements are already on. A C<multi_statements> setting of C<1> or C<'auto'> turns them on for MySQL, Percona and MariaDB. On other databases the method always returns 0, but PostgreSQL still runs every statement of SQL that has no binds (L<DBIx::QuickORM::Manual::Dialects/SQL WITH SEVERAL STATEMENTS>).
-
-=item 2.
-
-Calling it does not turn on the C<'batch'> entry of C<read_back>. Under C<< multi_statements => 0 >>, rows are still read back without a batch.
-
-=item 3.
-
-The method returns 0 on a closed connection, in a forked child, or while an async query is pending. If it fails to turn multi-statements on inside a transaction, the transaction is not marked failed.
-
-=item 4.
-
-Multi-statements are turned on for one database handle. Once you have called C<maybe_enable_multi_statements()> on the ORM or its connection, the ORM calls it again on each new connection it opens.
-
-=back
-
-=back
-
-=cut
-
-sub maybe_enable_multi_statements {
-    my $self = shift;
-    $self->{+MULTI_ASKED} = 1;
-    return 0 if $self->{+PID} != $$;
-    return 1 if $self->{+MULTI};
-    return 0 if $self->{+BUSY};
-
-    my $dbh = $self->{+DBH};
-    local $dbh->{HandleError};    # a failed attempt must not fail the caller's transaction
-    return $self->{+MULTI} = $self->{+DIALECT}->maybe_enable_multi_statements($dbh);
-}
-
-sub _multi_asked { $_[0]->{+MULTI_ASKED} }
+sub _given_dialect { $_[0]->{+GIVEN_DIALECT} }
 
 =pod
 
@@ -574,7 +507,7 @@ sub canon_status {
 
 =item $data = $conn->insert($table, \%fields)
 
-=item $data = $conn->insert($table, \%fields, raw => $bool, read_back => \@entries, void => $bool)
+=item $data = $conn->insert($table, \%fields, raw => $bool, read_back => $mode, void => $bool)
 
 Inserts one row and returns its row data, which is now the lookup table's entry.
 
@@ -596,9 +529,9 @@ $table - Required: The table name.
 
 =item * raw => $bool - Optional: When true, the values are in database form already and are not deflated, except values wrapped in C<inflated()> and objects with C<qorm_deflate()>.
 
-=item * read_back => \@entries - Optional: Controls how the row gets updated data after the write, for this call only. See L<DBIx::QuickORM::Manual::ReadBack>.
+=item * read_back => $mode - Optional: Controls how the row gets updated data after the write, for this call only. See L<DBIx::QuickORM::Manual::ReadBack>.
 
-=item * void => $bool - Optional: When true, C<insert()> returns nothing, and the row is not read back or cached. Croaks before the write if C<read_back> is also given.
+=item * void => $bool - Optional: When true, C<insert()> returns nothing, and the row is not read back or cached, whatever C<read_back> says.
 
 =back
 
@@ -612,7 +545,7 @@ $table - Required: The table name.
         raw => 1,
     );
 
-    my $cy = $conn->insert(users => {name => 'Cy'}, read_back => ['as_given']);    # {id => $new_id, name => 'Cy'}
+    my $cy = $conn->insert(users => {name => 'Cy'}, read_back => 'off');    # {id => $new_id, name => 'Cy'}
 
     $conn->insert(users => {name => 'Di'}, void => 1);
 
@@ -628,6 +561,10 @@ For a table without a primary key, it returns the row without storing it.
 
 C<insert()> on the ORM passes the C<void> option when it is called in void context.
 
+=item 3.
+
+It returns undef when no field can be read back, as when a SQLite trigger numbers the only field of a keyless table.
+
 =back
 
 =back
@@ -636,22 +573,11 @@ C<insert()> on the ORM passes the C<void> option when it is called in void conte
 
 my %INSERT_ARGS = map { $_ => 1 } qw/raw void read_back/;
 
-# The read_back entries that read the written row by its key with SQL of their own. With `multi` the read goes in one
-# multi-statement batch with the write, otherwise in a second statement. With `lock` the read uses SELECT ... FOR
-# UPDATE where the dialect has it, and in autocommit the write and the read run in a transaction of their own.
-my %KEY_READ = (
-    batch    => {multi => 1, lock => 1},
-    load_txn => {multi => 0, lock => 1},
-    load     => {multi => 0, lock => 0},
-);
-
 sub insert {
     my $self = shift;
     my ($table, $fields, %params) = @_;
 
-    # A private param: the entry the ORM already resolved from the call's own list, so it is not walked again.
-    # A direct caller may pass it, but it skips the checks, so it is not documented.
-    my $entry = delete $params{_read_back_entry};
+    my $how = delete $params{_read_back_how};    # decided by the ORM already, for a write that goes through it
     $self->_check_params(insert => \%INSERT_ARGS, \%params);
     my $t = $self->_table($table);
     if (my $dead = DBIx::QuickORM::RowState->insert_refused($fields)) { croak "Cannot insert a row: " . $self->_blocked_reason($dead) }
@@ -661,97 +587,59 @@ sub insert {
     $values = {%{$self->deflate($table, $values, raw => $params{raw})}, %{$self->deflate($table, $generated)}};
     my @names = sort keys %$values;
 
-    my $void      = $params{void};
-    my $pk        = $t->{pk} && @{$t->{pk}} ? $t->{pk} : undef;
-    my $returning = $self->{+DIALECT}->supports_returning_insert;
-    my $given_pk  = $pk && !grep { !defined($values->{$_}) || is_sql($values->{$_}) } @$pk;
-    confess "insert() into '$table' needs every primary key field, since the database cannot return a compound key it generates" if $pk && !$given_pk && @$pk > 1 && !$returning && !$void;
+    $how //= $self->_read_back_how(insert => $t, \%params, [$fields]);
+    my $pk       = $t->{pk} && @{$t->{pk}} ? $t->{pk} : undef;
+    my $given_pk = $pk      && !grep { !defined($values->{$_}) || is_sql($values->{$_}) } @$pk;
 
-    # When the call gives no list, and the table's or the connection's list starts with 'returning', the entry is
-    # 'returning' if the database has INSERT RETURNING. This skips the call to _read_back().
-    $entry //= 'returning' if !defined($params{read_back}) && $returning && ($t->{read_back} // $self->{+READ_BACK})->[0] eq 'returning';
-    unless (defined $entry) {
-        ($entry, my $refused) = $self->_read_back(insert => $t, \%params, $values);
-        croak $refused if $refused;
+    my ($plan, $binds, $cached) = $self->_insert_plan($t, $table, $values, \@names, $how, $given_pk);
+    if ($how eq 'void') {
+        $self->execute($t->{fields}, $plan->{write}, $binds, undef, $cached);
+        return;
     }
-    $entry = 'void' if $void;
-    my $how = $KEY_READ{$entry};
+    # The read-back needs a key to find the row after the write: the key given, or else the key generated by the write.
+    # Under 'returning' the row comes back with the write, so the given key is needed only when no row comes back.
+    my $key = $given_pk && $how ne 'returning' ? {map { $_ => $values->{$_} } @$pk} : undef;
+    my ($count, $data, $got) = $self->_run_write($plan, $binds, $key, $cached);
 
-    # A field the database fills after the insert (SQLite's trigger numbering) never takes the value given for it.
-    my @given = $entry eq 'as_given' ? grep { !is_sql($values->{$_}) && !$t->{fields}->{$_}->{db_fills_after_insert} } @names : ();
-
-    my ($stmt, $binds, $cached) = $self->_insert_statement($t, $table, $values, \@names, $entry, $given_pk, $returning);
-    my ($sql, $back) = @$stmt;
     # the ORM generated some or all of the key, so the key is new
     my $mine = $pk && grep { exists $generated->{$_} } @$pk;
-    my $data;
-    if ($how) {
-        # The read is by the given key, or else by the key generated by the write.
-        ($data, my $key, my $count) = $self->_insert_key_read($t, $table, $how, $stmt, $binds, $given_pk ? {map { $_ => $values->{$_} } @$pk} : undef, $cached);
-        return $self->_insert_unsure($t, $table, $values, \@names, $key, $data, $mine)                                              unless $count;
-        return ($key ? $self->_insert_gone($t, $table, $values, \@names, $key) : $self->_insert_lost_key($table, $values, \@names)) unless $data;
+    unless ($count) {
+        $got //= {map { $_ => $values->{$_} } @$pk} if $given_pk;
+        return $self->_insert_unsure($t, $table, $values, \@names, $got, $data, $mine);
     }
-    else {
-        my $sth = $self->_run($t->{fields}, $sql, $binds, undef, $cached);
-        return if $void;
-        $data = @$back ? $self->_fetch($t->{fields}, $sth)->[0] : undef;
-
-        # RETURNING gives a row, with any generated key, for every row written. Without it, the row count shows whether
-        # a row was written, when the driver reports one.
-        return $self->_insert_unsure($t, $table, $values, \@names, $given_pk ? {map { $_ => $values->{$_} } @$pk} : undef, undef, $mine)
-            if @$back ? !$data || ($pk && !$given_pk && grep { !defined $data->{$_} } @$pk) : !$sth->rows;
+    if (!$data && $plan->{read}) {
+        return $got ? $self->_insert_gone($t, $table, $values, \@names, $got) : $self->_insert_lost_key($table, $values, \@names);
     }
-
-    if ($pk && !$data && $given_pk) {
-        $data = $self->_plain({map { $_ => $values->{$_} } @$pk});
+    elsif (!$data && $pk) {
+        # No row came back, so the write had no RETURNING. The key is the one given, or else the insert id. When the
+        # database can give neither, as for a key set with sql(), the row loses its key.
+        return $self->_insert_lost_key($table, $values, \@names) unless $got;
+        $data = $given_pk ? $self->_plain($got) : $got;
     }
-    elsif ($pk && !$data) {
-        # Only a database without RETURNING gets here (MySQL). DBD::MariaDB gives 0 when the insert generated no
-        # key, and AUTO_INCREMENT never generates 0, so 0 is "none".
-        # A key set with sql() is trusted from the insert id only when the map says the field is AUTO_INCREMENT. Any
-        # other id may be another field's, so the row loses its key. So does a row written with no key generated, since
-        # the write cannot be taken back.
-        my $id = $self->{+DIALECT}->last_insert_id($self->{+DBH}, $table, $pk->[0]);
-        return $self->_insert_lost_key($table, $values, \@names) if !$id || (is_sql($values->{$pk->[0]}) && !$t->{fields}->{$pk->[0]}->{auto_increment});
-        $data = {$pk->[0] => $id};
+    if ($plan->{given} && @{$plan->{given}}) {
+        # Under 'as_given', the plan lists the given fields that go into the row data. Without a marker among the
+        # values the plan is cached and the values are plain already.
+        my %row = map { $_ => $values->{$_} } @{$plan->{given}};
+        %row              = %{$self->_plain(\%row)} unless $cached;
+        @row{keys %$data} = values %$data if $data;                   # a returned key replaces the given value
+        $data             = \%row;
     }
-    $data = {%{$self->_plain({map { $_ => $values->{$_} } @given})}, %{$data // {}}} if @given;    # the key wins
 
     my $out = $pk ? $self->lookup->store($table, $data) : $data;
     $self->row_states->mark_inserted($out);
     return $out;
 }
 
-# Runs an insert under an entry of %KEY_READ. Returns the row that was read (undef when the row is gone), the key
-# used for the read, and the row count reported by the insert. The batch that reads by LAST_INSERT_ID() checks the key
-# generated by the insert, since LAST_INSERT_ID() keeps an earlier insert's key when this insert generated no key.
-# With no key generated, it returns no row and no key. The ORM cannot take the write back by then, so the batch path
-# does not croak when the row is gone or no key was generated.
-sub _insert_key_read {
-    my $self = shift;
-    my ($t, $table, $how, $stmt, $binds, $key, $cached) = @_;
-
-    my $field = $t->{pk}->[0];
-    my ($count, $row);
-    if ($how->{multi}) {
-        ($count, $row, my $id) = $self->_run_batch($t->{fields}, $stmt->[0], [@$binds, $self->_key_binds($key)], $cached, $key ? undef : [$table, $field]);
-        return ($row,  $key,  $count) unless $count;
-        return (undef, undef, $count) if !$key && !($id && $row && "$row->{$field}" eq "$id");
-    }
-    else {
-        ($count, $row, $key) = $self->_run_roundtrip($t, $table, $stmt, $binds, $key, $cached, $how->{lock});
-    }
-    return ($row, $key, $count);
-}
-
-# The key written is not known. Either it was set with sql() and no insert id can be trusted for it (no insert id
-# came back, or the map does not say the field is AUTO_INCREMENT), or no key could be read after the insert. The row
-# keeps the plain values given, stays out of the lookup table, and is marked key_lost, so any later attempt to use it
-# will croak. The row is also recorded as inserted, so a rollback marks it rolled_back.
+# The key written is not known, since the database could not return it. The row keeps the plain values given, except a
+# NULL that the identity trigger replaced with a number (SQLite). It stays out of the lookup table, and is marked
+# key_lost, so any later attempt to use it will croak. The row is also recorded as inserted, so a rollback marks it
+# rolled_back.
 sub _insert_lost_key {
     my $self = shift;
     my ($table, $values, $names) = @_;
-    my $new    = $self->_plain({map { $_ => $values->{$_} } grep { !is_sql($values->{$_}) } @$names});
+    my $fields = $self->_table($table)->{fields};
+    my @known  = grep { !is_sql($values->{$_}) && (defined $values->{$_} || !$fields->{$_}->{db_fills_after_insert}) } @$names;
+    my $new    = $self->_plain({map { $_ => $values->{$_} } @known});
     my $debug  = $self->{+DEBUG};
     my $states = $self->row_states;
     $states->mark_inserted($new);
@@ -759,52 +647,146 @@ sub _insert_lost_key {
     return $new;
 }
 
-# Builds the INSERT, the list of fields read back, and for an entry of %KEY_READ the read by key, once per shape.
-# With a marker among the values there is no shape, so the statement is built on every call. Returns the statement
-# record, the binds, and whether the statement is cached. The record is [$sql, \@back]. For an entry read in a second
-# statement it is [$write, \@back, $read, \@returned], which adds the read and the key fields returned by the write.
-sub _insert_statement {
+# Returns the plan of the insert, its binds, and whether the plan is cached. The plan is built once per shape. With a
+# marker among the values there is no shape, so it is built on every call.
+sub _insert_plan {
     my $self = shift;
-    my ($t, $table, $values, $names, $entry, $given_pk, $returning) = @_;
+    my ($t, $table, $values, $names, $how, $given_pk) = @_;
 
-    my $pk   = $t->{pk};
-    my $how  = $KEY_READ{$entry};
-    my $open = $how && $how->{multi} && !@{$self->{+TXNS}};
     my ($places, $binds, $marked) = $self->_value_sql($values, @$names);
 
-    my $flags = $entry . ($given_pk ? 'k' : '') . ($returning ? 'r' : '') . ($open ? 'a' : '');
-    my $shape = $marked ? undef : join("\0" => 'insert', $table, @$names, "\x01$flags");
+    my $shape = $marked ? undef : join("\0" => 'insert', $table, @$names, "\x01$how", $given_pk ? 'k' : '');
 
-    # The cache is checked before _statement(), so no closure is built when the statement is already cached.
+    # The cache is checked first, so no spec is built when the plan is already cached.
     my $cached = defined($shape) ? $self->{+STATEMENTS}->{$shape} : undef;
-    my $stmt   = $cached // $self->_statement(
-        $shape,
-        sub {
-            my $dialect = $self->{+DIALECT};
-            my $sql     = 'INSERT INTO ' . $dialect->quote_identifier($table) . ' (' . join(', ' => map { $dialect->quote_identifier($_) } @$names) . ') VALUES (' . join(', ' => @$places) . ')';
+    my $plan   = $cached // $self->_write_plan($shape, $how, $self->_insert_spec($t, $table, $values, $names, $places, $how, $given_pk));
+    return ($plan, $binds, defined $shape);
+}
 
-            # An entry of %KEY_READ reads the row by its key. The batch finds a generated key with LAST_INSERT_ID(),
-            # and a second statement binds the key that came from RETURNING or from the insert id.
-            if ($how) {
-                my $back = $self->_insert_read_back_fields($table, @$names);
-                my $read = $self->_key_read_sql($table, $back, $how, $how->{multi} && !$given_pk ? $dialect->quote_identifier($pk->[0]) . ' = LAST_INSERT_ID()' : undef);
-                return [$self->_batch_sql($sql, $read, $open), $back] if $how->{multi};
-                my $ret = !$given_pk && $returning ? $pk : [];
-                return [(@$ret ? $sql . $self->_returning_sql($ret) : $sql), $back, $read, $ret];
-            }
+# Returns the spec of an insert, for _write_plan(). When the insert gives no key, the spec names the key fields to read
+# from RETURNING, and the field whose insert id is the key. Under 'as_given' the row data keeps the values given, except
+# values set with sql() and a field that a SQLite trigger numbers after the insert.
+sub _insert_spec {
+    my $self = shift;
+    my ($t, $table, $values, $names, $places, $how, $given_pk) = @_;
+    my $dialect = $self->{+DIALECT};
+    my $pk      = !$given_pk && $t->{pk} && @{$t->{pk}} ? $t->{pk} : [];
+    my $fields  = $t->{fields};
+    my $given   = [grep { !is_sql($values->{$_}) && !$fields->{$_}->{db_fills_after_insert} } @$names];
+    return {
+        op       => 'insert',
+        t        => $t,
+        table    => $table,
+        head     => 'INSERT INTO ' . $dialect->quote_identifier($table) . ' (' . join(', ' => map { $dialect->quote_identifier($_) } @$names) . ')',
+        tail     => ' VALUES (' . join(', ' => @$places) . ')',
+        back     => $how eq 'returning' || $how eq 'load_txn' ? $self->_insert_read_back_fields($table, @$names) : undef,
+        ret_key  => $pk,
+        id_field => @$pk == 1 && !is_sql($values->{$pk->[0]}) ? $pk->[0] : undef,
+        given    => $given,
+    };
+}
 
-            # Under the 'returning' entry, RETURNING reads the whole row. Under any other entry it reads only a key
-            # generated by the insert.
-            my $back =
-                  $entry eq 'returning'                               ? $self->_insert_read_back_fields($table, @$names)
-                : $entry ne 'void' && $pk && !$given_pk && $returning ? $pk
-                :                                                       [];
-            return [$sql, $back] unless @$back;
-            return [$sql . $self->_returning_sql($back), $back];
-        }
-    );
+# Builds the plan of a write from its spec, and caches it under $shape when there is one. The spec holds the write as
+# head and tail, since some databases put RETURNING between them. In the plan, ret lists the generated key fields the
+# returned row must hold. A view's INSTEAD OF trigger can return NULL for one (SQLite), and the write then counts as
+# reporting no row. id_of is the table and field whose insert id is the key. given lists the fields whose given values
+# go into the row data under 'as_given'.
+sub _write_plan {
+    my $self = shift;
+    my ($shape, $how, $spec) = @_;
 
-    return ($stmt, $binds, defined $shape);
+    my ($op, $t, $table, $head, $tail, $back) = @{$spec}{qw/op t table head tail back/};
+    my $dialect = $self->{+DIALECT};
+    my $upsert  = $op eq 'upsert';
+    my $ret_key = $spec->{ret_key} // [];
+    my $plan    = {op => $op, t => $t};
+
+    if ($how eq 'void') {
+        $plan->{write} = "$head$tail";
+    }
+    else {
+        # 'returning' has no field to read back on a keyless table whose only field a trigger fills after the insert
+        my $want = $how eq 'returning' ? $back : @$ret_key && $self->_supports_returning($op => $t) ? $ret_key : [];
+        my $id   = @$want ? undef : $spec->{id_field};
+
+        $plan->{fetch} = @$want          ? 1        : 0;
+        $plan->{ret}   = $op eq 'insert' ? $ret_key : [];
+        $plan->{id_of} = [$table, $id]                                                           if defined $id;
+        $plan->{given} = $spec->{given}                                                          if $how eq 'as_given';
+        $plan->{txn}   = 1                                                                       if $how eq 'load_txn';
+        $plan->{read}  = $self->_key_select_sql($table, $back, {lock => 1}, $spec->{read_where}) if $upsert || $plan->{txn};
+        # The dialect may add SQL to a write with no RETURNING, so that write_count() and last_insert_id() can read the
+        # count and the key. An upsert reads its row back whatever the count, so its write is sent as it is.
+        $plan->{write} =
+              @$want  ? $dialect->returning_write_sql(($upsert ? 'insert' : $op), $head, $tail, $want)
+            : $upsert ? "$head$tail"
+            :           $dialect->counted_write_sql($t, "$head$tail", $id);
+    }
+
+    $self->{+STATEMENTS}->{$shape} = $plan if defined $shape;
+    return $plan;
+}
+
+# Runs the plan of a write. Returns the count of rows written, the row that came back, if any, and the key it was read
+# by or written under. Under 'load_txn' in autocommit, the write and the read run in a transaction opened by
+# begin_root() and not tracked as a Txn, so nothing is stored before the COMMIT. An error rolls it back.
+sub _run_write {
+    my $self = shift;
+    my ($plan) = @_;
+    return $self->_write_and_read(@_) unless $plan->{txn} && !@{$self->{+TXNS}};
+
+    my $dialect = $self->{+DIALECT};
+    $dialect->begin_root($self);
+    my @out;
+    return @out if eval { @out = $self->_write_and_read(@_, 1); $dialect->commit_root($self); 1 };
+    my $err = $@;
+    $self->_abort_write;
+    die $err;
+}
+
+sub _write_and_read {
+    my $self = shift;
+    my ($plan, $binds, $key, $cached, $own_txn) = @_;
+
+    my ($op, $t, $read) = @{$plan}{qw/op t read/};
+    my $dialect = $self->{+DIALECT};
+    my $fields  = $t->{fields};
+    my $sth     = $self->execute($fields, $plan->{write}, $binds, undef, $cached);
+
+    my ($row, $count);
+    if ($plan->{fetch}) {
+        $row   = $self->_fetch_rows($fields, $sth)->[0];
+        $row   = undef if $row && grep { !defined $row->{$_} } @{$plan->{ret}};
+        $count = $row ? 1 : 0;
+    }
+    else { $count = $dialect->write_count($sth, $t) }
+
+    unless ($count) {
+        # When nothing was written, only an insert's handle is finished. The dialect's write_count() may leave a result
+        # of counted_write_sql() unread, which the next run of the cached handle would read. DBD::DuckDB 0.16 destroys
+        # the prepared statement in finish(), so an update's cached handle could not run again
+        # (giterlizzi/perl-DBD-DuckDB#62).
+        $sth->finish if $op eq 'insert';
+        return ($count, undef, $key) unless $op eq 'upsert';
+    }
+    return ($count, $row, $key) if $row && !$plan->{txn};
+
+    # The key is the one given, or the one the write returned, or the insert id. DBD::MariaDB gives 0 when the insert
+    # generated no key. AUTO_INCREMENT never generates 0, so 0 means no key.
+    $key = $row if $row;
+    if (my $id_of = $plan->{id_of}) {
+        my $id = $dialect->last_insert_id($self->{+DBH}, @$id_of, $sth, $t);
+        $key = {$id_of->[1] => $id} if $id;
+    }
+    return ($count, undef, $key) unless $read;
+
+    # In a transaction of its own, an insert that left no key is taken back. Inside the caller's transaction, the
+    # caller decides.
+    unless ($key) {
+        confess "insert() into '$t->{name}' did not give a value for the primary key '$plan->{id_of}->[1]', and the database generated none" if $own_txn;
+        return ($count);
+    }
+    return ($count, $self->_fetch_rows($fields, $self->execute($fields, $read, [$self->_key_binds($key)], undef, 1))->[0], $key);
 }
 
 # The insert reported no row, or no generated key: a trigger skipped it (SQLite's RAISE(IGNORE), a PostgreSQL BEFORE
@@ -817,18 +799,16 @@ sub _insert_unsure {
     my ($t, $table, $values, $names, $key, $row, $drawn) = @_;    # $drawn: the ORM generated the key given
 
     my $pk = $t->{pk};
-    # with no key, the batch read by LAST_INSERT_ID(), which may be an earlier insert's
-    $row = undef unless $key;
     if (!$key && $pk && @$pk == 1 && !exists $values->{$pk->[0]}) {
         my ($sql, @values) = $self->{+DIALECT}->insert_id_after_no_row_sql($table, $pk->[0]);
-        my ($id) = $sql ? $self->_run(undef, $sql, [map { [undef, $_] } @values])->fetchrow_array : ();
+        my ($id) = $sql ? $self->execute(undef, $sql, [map { [undef, $_] } @values])->fetchrow_array : ();
         $key = $drawn = {$pk->[0] => $id} if defined $id;
     }
     return $self->_insert_lost_key($table, $values, $names) unless $key;
 
     my $fields = $t->{fields};
     my $back   = $self->_insert_read_back_fields($table, @$names);
-    $row //= $self->_fetch($fields, $self->_run($fields, $self->_key_read_sql($table, $back, {lock => 0}), [$self->_key_binds($key)], undef, 1))->[0];
+    $row //= $self->_fetch_rows($fields, $self->execute($fields, $self->_key_select_sql($table, $back, {lock => 0}), [$self->_key_binds($key)], undef, 1))->[0];
     return $self->_insert_gone($t, $table, $values, $names, $key) unless $row;
 
     # A key given by the caller may belong to a row that was there before, so the row goes through ingest() and is not
@@ -858,11 +838,693 @@ sub _insert_gone {
 
 =over 4
 
+=item $data = $conn->upsert($table, \%fields)
+
+=item $data = $conn->upsert($table, \%fields, %opts)
+
+Writes a row by a unique key. If no row has the C<by> values, it inserts the
+row. Otherwise it updates the stored row. Returns the row data of the stored
+row, which is now the entry in the lookup table, unless the read-back found
+no row (see NOTES).
+
+B<Arguments:>
+
+=over 4
+
+=item 1.
+
+$table - Required: The table name.
+
+=item 2.
+
+\%fields - Required: The values to insert, including every C<by> field.
+
+=back
+
+=over 4
+
+=item * by => \@fields - Optional: The fields of the primary key or of one unique key, in any order. The default is the primary key.
+
+=item * update => \@fields | \%values | [] - Optional: The fields to change when a row with the C<by> values already exists. An arrayref of field names changes those fields to their values in C<\%fields>. A hashref sets fields to its values, which may be C<sql()>. C<[]> changes nothing. The default is every field in C<\%fields> except the C<by> fields and the primary key.
+
+=item * raw => $bool - Optional: When true, the values are in database form already and are not deflated, except values wrapped in C<inflated()> and objects with C<qorm_deflate()>. This covers the values of a hashref C<update> too.
+
+=item * read_back => $mode - Optional: Controls how the row gets updated data after the write, for this call only. See L<DBIx::QuickORM::Manual::ReadBack>.
+
+=item * void => $bool - Optional: Return nothing. The row is still read back, unless the C<update> option sets a primary key field with C<sql()>.
+
+=item * retry => $count - Optional: Sends the C<INSERT> again, up to C<$count> more times, when a conflict changes nothing and the row is then not found when read back. Another session may have deleted it, or a trigger may have skipped the insert. On MySQL, Percona and MariaDB, the statement always locks the stored row, so C<retry> never applies there. The default is 0. For more details see L<DBIx::QuickORM/upsert>.
+
+=back
+
+    my $ann = $conn->upsert(users => {email => 'ann@example.com', name => 'Ann'}, by => ['email']);
+
+    # the same email, so this updates the name of the row above
+    my $new = $conn->upsert(users => {email => 'ann@example.com', name => 'Ann B'}, by => ['email']);
+
+B<NOTES:>
+
+=over 4
+
+=item 1.
+
+Croaks before writing in these cases:
+
+=over 4
+
+=item * No fields are given.
+
+=item * The C<by> fields are not the primary key or a unique key.
+
+=item * A C<by> value is missing, undef, or C<sql()>.
+
+=item * The C<update> option includes a C<by> field, or is an empty hashref.
+
+=item * An arrayref C<update> names a field missing from C<\%fields>.
+
+=item * The C<update> option sets a primary key field with C<sql()>, without C<< void => 1 >>.
+
+=item * The C<retry> option is not a whole number of 0 or more.
+
+=back
+
+=item 2.
+
+C<upsert()> reads the stored row back, using the C<by> values to find it, except as item 5 says.
+
+=item 3.
+
+Nothing reports whether the row was inserted or updated.
+
+=item 4.
+
+For a table without a primary key, the returned row data is not added to the lookup table.
+
+=item 5.
+
+With C<< void => 1 >>, the C<update> option may set a primary key field with C<sql()>. The row is then not read back, and the lookup table forgets the table's rows.
+
+=item 6.
+
+If the row was written but the read-back finds no row by the C<by> values, the row data comes back marked deleted and is kept out of the lookup table. It holds the values given. After the composed update of a table with no primary key, it holds the stored row with the changes.
+
+=back
+
+=back
+
+=cut
+
+my %UPSERT_ARGS = map { $_ => 1 } qw/by update raw read_back void retry/;
+
+sub upsert {
+    my $self = shift;
+    my ($table, $fields, %params) = @_;
+
+    my $how = delete $params{_read_back_how};    # decided by the ORM already, for a write that goes through it
+    $self->_check_params(upsert => \%UPSERT_ARGS, \%params);
+    my $retry = $params{retry} // 0;
+    confess "'retry' must be a count of retries" unless $retry =~ m/^[0-9]+\z/;
+    my $t = $self->_table($table);
+    if (my $dead = DBIx::QuickORM::RowState->insert_refused($fields)) { croak "Cannot upsert a row: " . $self->_blocked_reason($dead) }
+    my $given = $self->_row_data($fields);
+    confess "upsert() into '$table' needs at least one field" unless %$given;
+
+    my $u = $self->_upsert_plan('upsert', $table, $t, $given, \%params);
+    $u->{how}   = $how // $self->_read_back_how(upsert => $t, \%params);
+    $u->{retry} = $retry;
+
+    my ($row, $stored) = $self->_upsert_native_ok($u) ? $self->_upsert_native($u) : $self->_upsert_composed($u);
+    if ($u->{blind}) {
+        $self->lookup->forget($table);    # the row is not read back, so no entry can be trusted
+        return;
+    }
+    $row = $self->_upsert_store($u, $row, $stored);
+    return if $params{void};
+    return $row;
+}
+
+# Checks the options of an upsert and the values of its row, and returns the plan shared by the native and composed paths: the table, the
+# deflated values and their names, the sorted 'by' fields and their values, the update set, and the fields read back.
+sub _upsert_plan {
+    my $self = shift;
+    my ($name, $table, $t, $given, $params) = @_;
+
+    my $by      = $self->_upsert_by($name, $table, $t, $params->{by});
+    my @missing = grep { !exists $given->{$_} } @$by;
+    confess "$name() into '$table' writes by (" . join(', ' => @missing) . "), which the fields do not give" if @missing;
+
+    my $generated = $self->_generate_keys($t, $given);
+    my $values    = {%{$self->_deflate($table, $t, $given, $params->{raw})}, %{$self->_deflate($table, $t, $generated)}};
+    my @bad       = grep { !defined($values->{$_}) || is_sql($values->{$_}) } @$by;
+    confess "$name() into '$table' needs a defined value that is not sql() for each 'by' field: (" . join(', ' => @bad) . ")" if @bad;
+
+    my $updates = $self->_upsert_updates($name, $table, $t, $params->{update}, $given, $by, $params->{raw});
+    my %pk      = map { $_ => 1 } @{$t->{pk} // []};
+    my $blind;
+    for my $update (grep { $pk{$_->[0]} } @$updates) {
+        my $value = $update->[1] ? $values->{$update->[0]} : $update->[2];
+        next unless is_sql($value);
+        $blind = 1;
+        next if $params->{void} || $params->{count};
+        my $where = $name eq 'upsert_many' ? 'with count, with void => 1, or in void context' : 'in void context or with void => 1';
+        confess "$name() into '$table' can set the primary key field '$update->[0]' with sql() on a conflict only $where, since the row is not read back then";
+    }
+
+    # The fields read back keep the 'by' fields, even one that a SQLite trigger numbers after the insert. The upsert
+    # gives each a value, which the trigger leaves alone, and it finds the row by them, so they always hold the given
+    # values. upsert_many() matches the returned rows by them. The list is then never empty, so the upsert never sends
+    # a bare RETURNING or SELECT.
+    my @names = sort keys %$values;
+    my %by    = map { $_ => 1 } @$by;
+    my %u     = (
+        t         => $t,
+        table     => $table,
+        values    => $values,
+        names     => \@names,
+        generated => $generated,
+        by        => $by,
+        key       => {map { $_ => $values->{$_} } @$by},
+        updates   => $updates,
+        pk_update => (grep { $pk{$_->[0]} } @$updates) ? 1 : 0,
+        blind     => $blind,
+        back      => [grep { $by{$_} || !$t->{fields}->{$_}->{db_fills_after_insert} } @{$self->_read_back_fields($table, @names, map { $_->[0] } @$updates)}],
+    );
+    @u{qw/set set_binds marked/} = $self->_upsert_set_sql($updates);
+    return \%u;
+}
+
+# Returns the 'by' fields, sorted. They must be the primary key or one unique key of the table, in any order.
+sub _upsert_by {
+    my $self = shift;
+    my ($name, $table, $t, $by) = @_;
+
+    my $pk = $t->{pk} && @{$t->{pk}} ? $t->{pk} : undef;
+    $by //= $pk // confess "$name() into '$table' needs 'by': the table has no primary key";
+    confess "'by' must be a non-empty arrayref of field names" unless ref($by) eq 'ARRAY' && @$by && !grep { !defined($_) || ref($_) } @$by;
+
+    my $want = join "\0" => sort @$by;
+    my @keys = (($pk ? ($pk) : ()), @{$t->{unique} // []});
+    return [sort @$by] if grep { join("\0" => sort @$_) eq $want } @keys;
+
+    my $known = @keys ? join(', ' => map { '(' . join(', ' => @$_) . ')' } @keys) : 'none';
+    confess "$name() into '$table' needs 'by' to be the primary key or a unique key, and (" . join(', ' => @$by) . ") is neither. The table's keys: $known";
+}
+
+# Returns the update set as [$field, 1] for a field set to the value proposed by the insert, or [$field, 0, $value]
+# for a field set to a value of its own, sorted by field.
+sub _upsert_updates {
+    my $self = shift;
+    my ($name, $table, $t, $update, $given, $by, $raw) = @_;
+
+    my %by = map { $_ => 1 } @$by;
+    unless (defined $update) {
+        my %skip = (%by, map { $_ => 1 } @{$t->{pk} // []});
+        return [map { [$_, 1] } sort grep { !$skip{$_} } keys %$given];
+    }
+
+    my @names;
+    if (ref($update) eq 'ARRAY') {
+        confess "'update' must be an arrayref of field names or a hashref of field names to values" if grep { !defined($_) || ref($_) } @$update;
+        my %seen;
+        @names = sort grep { !$seen{$_}++ } @$update;
+        my @missing = grep { !exists $given->{$_} } @names;
+        confess "$name() into '$table' updates (" . join(', ' => @missing) . "), which the fields do not give" if @missing;
+    }
+    elsif (ref($update) eq 'HASH') {
+        confess "'update' must not be an empty hashref. Pass [] for an upsert that changes nothing on a conflict" unless %$update;
+        @names = sort keys %$update;
+    }
+    else {
+        confess "'update' must be an arrayref of field names or a hashref of field names to values";
+    }
+
+    my @by = grep { $by{$_} } @names;
+    confess "$name() into '$table' reads the row back by its 'by' values, so 'update' cannot change the 'by' field(s): " . join(', ' => @by) if @by;
+    return [map { [$_, 1] } @names]                                                                                                          if ref($update) eq 'ARRAY';
+
+    my $values = $self->_deflate($table, $t, $update, $raw);
+    return [map { [$_, 0, $values->{$_}] } @names];
+}
+
+# Returns the update set as [$field, $sql] pairs for upsert_sql(), their binds, and true when a value is a marker.
+sub _upsert_set_sql {
+    my $self = shift;
+    my ($updates) = @_;
+
+    my $dialect = $self->{+DIALECT};
+    my (@pairs, @binds, $marked);
+    for my $update (@$updates) {
+        my ($field, $proposed, $value) = @$update;
+        if ($proposed) {
+            push @pairs => [$field, $dialect->upsert_value_sql($field)];
+            next;
+        }
+        my ($places, $binds, $mark) = $self->_value_sql({$field => $value}, $field);
+        push @pairs => [$field, $places->[0]];
+        push @binds => @$binds;
+        $marked ||= $mark;
+    }
+
+    return (\@pairs, \@binds, $marked);
+}
+
+# True when the dialect can write this row in one statement.
+sub _upsert_native_ok {
+    my $self = shift;
+    my ($u)  = @_;
+    my %row  = map { $_ => $u->{$_} } qw/by values generated/;
+    return $self->{+DIALECT}->supports_upsert($u->{t}, $self->_map, $u->{set}, \%row);
+}
+
+# Returns the SELECT that reads the row by its 'by' values, with the dialect's lock (lock_select_sql()). On the MySQL
+# family at REPEATABLE READ, a plain SELECT reads the transaction's snapshot, which can lack a row that another session
+# inserted and the upsert left unchanged. With lock => 0 there is no lock.
+sub _upsert_read_sql {
+    my $self = shift;
+    my ($u, %opts) = @_;
+    my ($where) = $self->_where_sql($u->{key});
+    return $self->_key_select_sql($u->{table}, $u->{back}, {lock => $opts{lock} // 1}, $where);
+}
+
+sub _upsert_read {
+    my $self = shift;
+    my ($u, $sql) = @_;
+    my $fields = $u->{t}->{fields};
+    return $self->_fetch_rows($fields, $self->execute($fields, $sql, [$self->_key_binds($u->{key})], undef, 1))->[0];
+}
+
+# Sends one INSERT with the dialect's conflict clause, then reads the row back by its 'by' values. Under 'returning'
+# the row comes back with the write, or from a SELECT when the statement skipped the row. Under 'load_txn' the row is
+# read after the write, even when the write reports no row, as MySQL does for an unchanged row.
+# When the update sets the primary key with sql(), the INSERT is sent alone and nothing is read back.
+sub _upsert_native {
+    my $self = shift;
+    my ($u) = @_;
+
+    my ($t, $table, $how, $names) = @{$u}{qw/t table how names/};
+    my ($places, $binds, $marked) = $self->_value_sql($u->{values}, @$names);
+    my $dialect = $self->{+DIALECT};
+    my $head    = 'INSERT INTO ' . $dialect->quote_identifier($table) . ' (' . join(', ' => map { $dialect->quote_identifier($_) } @$names) . ')';
+    my $tail    = ' VALUES (' . join(', ' => @$places) . ') ' . $dialect->upsert_sql($t, $u->{by}, $u->{set});
+
+    if ($u->{blind}) {
+        $self->execute($t->{fields}, "$head$tail", [@$binds, @{$u->{set_binds}}]);
+        return;
+    }
+
+    my $shape  = $marked || $u->{marked} ? undef                          : join("\0" => 'upsert', $table, @$names, "\x01", @{$u->{by}}, "\x01", (map { $_->[0] . ($_->[1] ? '=' : '?') } @{$u->{updates}}), "\x01$how");
+    my $cached = defined($shape)         ? $self->{+STATEMENTS}->{$shape} : undef;
+    my $plan   = $cached // $self->_write_plan(
+        $shape, $how,
+        {
+            op         => 'upsert',
+            t          => $t,
+            table      => $table,
+            head       => $head,
+            tail       => $tail,
+            back       => $u->{back},
+            read_where => ($self->_where_sql($u->{key}))[0],
+        }
+    );
+
+    my @binds = (@$binds, @{$u->{set_binds}});
+    # If the statement wrote nothing (0 rows affected, or an empty RETURNING) and the read then finds no row:
+    #   - With an empty update set (DO NOTHING), either a stored row was skipped and then deleted, or a trigger
+    #     skipped the insert. Send it again, up to the retry count more times, then croak.
+    #   - With an update set, DO UPDATE has no WHERE, so only a trigger can have skipped the insert. Croak.
+    # None of this applies to the MySQL family, which reports 0 rows affected for an unchanged row.
+    my $any_key = $dialect->upsert_any_key;
+    my $nothing = !@{$u->{updates}} && !$any_key;
+    my $tries   = $u->{retry};
+    while (1) {
+        my ($count, $row) = $self->_run_write($plan, \@binds, $u->{key}, defined $shape);
+        return $row if $row;
+        last unless defined($count) && $count == 0 && !$any_key;
+        next if $nothing && $tries-- > 0;
+        my $by = join(', ' => @{$u->{by}});
+        confess "upsert() into '$table' found no row by ($by) after its statement. Either the stored row was deleted before the read-back, or a trigger skipped the insert" if $nothing;
+        confess "upsert() into '$table' found no row by ($by) after its statement. A trigger may have skipped the insert";
+    }
+
+    return $self->_upsert_gone($u);
+}
+
+# Reads the row by its 'by' values with the dialect's lock (lock_select_sql()), then updates it, or inserts the row when
+# it is not there. If the insert fails, the row is read again, since another session may have inserted it first. The
+# work runs in a transaction, or in a savepoint when one is open. The insert gets a savepoint of its own. DuckDB and
+# Exasol have no savepoints, so there the work runs directly in an open transaction. Returns the row, and true when it
+# is stored. When the update sets the primary key with sql(), nothing is read back after the write.
+sub _upsert_composed {
+    my $self = shift;
+    my ($u) = @_;
+
+    my $savepoints = $self->{+DIALECT}->supports_savepoints;
+    my $read       = $self->_upsert_read_sql($u);
+    my $work       = sub {
+        my $found = $self->_upsert_read($u, $read);
+        return $self->_upsert_change($u, $found, $read) if $found;
+
+        my $insert = sub { $self->insert($u->{table}, $u->{values}, raw => 1, void => 1); return };
+        my $ok     = eval { $savepoints ? $self->txn($insert) : $insert->(); 1 };
+        my $err    = $@;
+        unless ($ok) {
+            $found = eval { $self->_upsert_read($u, $read) } or die($self->_retriable($@) ? $@ : $err);
+            return $self->_upsert_change($u, $found, $read);
+        }
+
+        return if $u->{blind};
+        my $row = $self->_upsert_read($u, $read) or return $self->_upsert_gone($u);
+        return $row;
+    };
+
+    return $work->() if @{$self->{+TXNS}} && !$savepoints;
+    return $self->txn($work);
+}
+
+# Applies the update set to the row found by the composed path. A table with a primary key goes through update_row(),
+# which stores the row. A table without a primary key gets an UPDATE by the 'by' values, then a read. An update that
+# sets the primary key with sql() gets the same UPDATE, but no read.
+sub _upsert_change {
+    my $self = shift;
+    my ($u, $found, $read) = @_;
+
+    my $updates = $u->{updates};
+    return $found unless @$updates;
+
+    my ($t, $table) = @{$u}{qw/t table/};
+    my %changes = map { $_->[0] => ($_->[1] ? $u->{values}->{$_->[0]} : $_->[2]) } @$updates;
+    if ($t->{pk} && @{$t->{pk}} && !$u->{blind}) {
+        $self->lookup->forget($table) if $u->{pk_update};
+        my $new = $self->update_row($table, $found, \%changes, raw => 1, enforce_canon => 0, _read_back_how => $u->{how});
+        return ($new, 1) if $new;
+        confess "upsert() into '$table' found the row by (" . join(', ' => @{$u->{by}}) . "), but updating it matched no row";
+    }
+
+    my $dialect = $self->{+DIALECT};
+    my @set     = map { $_->[0] } @$updates;
+    my ($places, $set_binds)  = $self->_value_sql(\%changes, @set);
+    my ($where, $where_binds) = $self->_where_sql($u->{key});
+    my $sql = 'UPDATE ' . $dialect->quote_identifier($table) . ' SET ' . join(', ' => map { $dialect->quote_identifier($set[$_]) . " = $places->[$_]" } 0 .. $#set) . " WHERE $where";
+    $self->execute($t->{fields}, $sql, [@$set_binds, @$where_binds]);
+    return if $u->{blind};
+    my $row = $self->_upsert_read($u, $read) or return $self->_upsert_gone($u, {%$found, %changes});
+    return $row;
+}
+
+# Stores the row read back by the upsert, unless update_row() stored it. A table without a primary key gets the row as
+# read. The ORM may not know whether the row was inserted, so it never marks the row inserted.
+sub _upsert_store {
+    my $self = shift;
+    my ($u, $row, $stored) = @_;
+    return $row if $stored;
+    my $t = $u->{t};
+    return $row unless $t->{pk} && @{$t->{pk}};
+    my $lookup = $self->lookup;
+    $lookup->forget($u->{table}) if $u->{pk_update};    # the entry under the old key would stay canon
+    return $lookup->store($u->{table}, $row);
+}
+
+# Called when the upsert wrote, but reading the row back by its 'by' values found no row. A trigger may have changed
+# them, or another session deleted the row or changed them in between. The row data holds the plain values given (or
+# \%values), is marked deleted, and is not stored. It keeps the 'by' fields, even one the database fills after an
+# insert, since the upsert gave each a value. When the 'by' fields are the primary key, that key leaves the lookup
+# table. Returns the row data and true, so _upsert_store() leaves it alone.
+sub _upsert_gone {
+    my $self = shift;
+    my ($u, $values) = @_;
+
+    my ($t, $table) = @{$u}{qw/t table/};
+    my $fields = $t->{fields};
+    my %by     = map                            { $_ => 1 } @{$u->{by}};
+    my @names  = $values ? keys %$values : grep { $by{$_} || !$fields->{$_}->{db_fills_after_insert} } keys %{$u->{values}};
+    $values //= $u->{values};
+    my $gone = $self->_plain({map { $_ => $values->{$_} } grep { !is_sql($values->{$_}) } @names});
+
+    my $pk = $t->{pk} && @{$t->{pk}} ? $t->{pk} : undef;
+    $self->lookup->forget($table) if $u->{pk_update};    # the entry under the old key would stay canon
+    if ($pk && join("\0" => sort @$pk) eq join("\0" => @{$u->{by}})) {
+        $self->_gone($table, {map { $_ => $gone->{$_} } @$pk}, $gone);
+    }
+    else {
+        $self->row_states->mark_deleted($gone);
+    }
+    return ($gone, 1);
+}
+
+=pod
+
+=over 4
+
+=item \@data = $conn->upsert_many($table, \@rows)
+
+=item \@data = $conn->upsert_many($table, \@rows, %opts)
+
+=item $count = $conn->upsert_many($table, \@rows, count => 1)
+
+Writes many rows by a unique key. For each row, it inserts the row if no
+stored row has the same C<by> values. Otherwise it updates the stored row.
+Returns the row data of the stored rows, in input order. A row the read-back
+does not find comes back marked deleted (see NOTES).
+
+B<Arguments:>
+
+=over 4
+
+=item 1.
+
+$table - Required: The table name.
+
+=item 2.
+
+\@rows - Required: The rows to write, as hashrefs or rows. Every row gives the same fields, including every C<by> field.
+
+=back
+
+=over 4
+
+=item * by => \@fields - Optional: The fields of the primary key or of one unique key, in any order. The default is the primary key.
+
+=item * update => \@fields | \%values | [] - Optional: The fields to change when a row with the C<by> values already exists. An arrayref names fields to set to each row's own values. A hashref sets fields to its values, the same for every row. C<[]> leaves stored rows unchanged. The default is every given field except the C<by> fields and the primary key.
+
+=item * raw => $bool - Optional: When true, the values are in database form already and are not deflated, except values wrapped in C<inflated()> and objects with C<qorm_deflate()>. This covers the values of a hashref C<update> too.
+
+=item * count => $bool - Optional: Return the number of rows given instead of the rows.
+
+=item * void => $bool - Optional: Return nothing.
+
+=item * savepoint => $bool - Optional: Inside an open transaction, write the rows in a savepoint. The default is 1.
+
+=item * read_back => $mode - Optional: Controls how the rows get updated data after the write, for this call only. See L<DBIx::QuickORM::Manual::ReadBack>.
+
+=back
+
+    my $users = $conn->upsert_many(
+        users => [
+            {email => 'ann@example.com', name => 'Ann'},
+            {email => 'bo@example.com',  name => 'Bo'},
+        ],
+        by => ['email'],
+    );
+
+B<NOTES:>
+
+=over 4
+
+=item 1.
+
+Croaks before writing in these cases:
+
+=over 4
+
+=item * The rows give different fields.
+
+=item * Two rows have the same C<by> values.
+
+=item * The C<by> fields are not the primary key or a unique key.
+
+=item * A C<by> value is missing, undef, or C<sql()>.
+
+=item * The C<update> option includes a C<by> field, or is an empty hashref.
+
+=item * An arrayref C<update> names a field missing from the rows.
+
+=item * The C<update> option sets a primary key field with C<sql()>, without C<count> or C<< void => 1 >>.
+
+=back
+
+=item 2.
+
+With C<count> or C<void>, the lookup table forgets the table's rows, since any of them may have been updated.
+
+=item 3.
+
+When the call returns rows, or sends more than one statement, it runs in one transaction.
+
+=item 4.
+
+C<< savepoint => 0 >> is safe only if you roll back the whole transaction when the write fails. Without the savepoint a failure can leave some rows written, and PostgreSQL aborts the transaction.
+
+=item 5.
+
+If the read-back finds no row by a row's C<by> values, that row data comes back marked deleted and is kept out of the lookup table. It holds the values given.
+
+=back
+
+=back
+
+=cut
+
+my %UPSERT_MANY_ARGS = map { $_ => 1 } qw/by update raw count void savepoint read_back/;
+
+sub upsert_many {
+    my $self = shift;
+    my ($table, $rows, %params) = @_;
+
+    my $how = delete $params{_read_back_how};
+    $self->_check_params(upsert_many => \%UPSERT_MANY_ARGS, \%params);
+    my $t = $self->_table($table);
+    confess "upsert_many() needs an arrayref of rows" unless ref($rows) eq 'ARRAY';
+    my $returning = !$params{void} && !$params{count};
+    unless (@$rows) {
+        $self->_upsert_by('upsert_many', $table, $t, $params{by});
+        return $returning ? [] : 0;
+    }
+    if (my $dead = DBIx::QuickORM::RowState->insert_refused(@$rows)) { croak "Cannot upsert_many a row: " . $self->_blocked_reason($dead) }
+
+    my @given = map { $self->_row_data($_) } @$rows;
+    my @names = sort keys %{$given[0]};
+    for my $i (1 .. $#given) {
+        my $v = $given[$i];
+        confess "upsert_many() into '$table' needs the same fields in every row, but the row at index $i differs from the row at index 0" unless keys(%$v) == @names && !grep { !exists $v->{$_} } @names;
+    }
+
+    my @plans = map { $self->_upsert_plan('upsert_many', $table, $t, $_, \%params) } @given;
+    my %seen;
+    for my $i (0 .. $#plans) {
+        my $key = $plans[$i]->{key_string} = $self->_upsert_key($t, $plans[$i]->{by}, $plans[$i]->{values});
+        confess "upsert_many() into '$table' has the rows at index $seen{$key} and $i with the same 'by' values" if exists $seen{$key};
+        $seen{$key} = $i;
+    }
+
+    # Every row gives the same fields, so one path serves them all. If any row fails the MySQL any-key check, every row
+    # is written one at a time with upsert().
+    my $native = !grep { !$self->_upsert_native_ok($_) } @plans;
+    $how //= $self->_read_back_how(upsert_many => $t, \%params);
+    my ($send, $statements) = $native ? $self->_upsert_many_native($t, \@plans, $returning, $how) : $self->_upsert_many_composed($table, \@given, \%params, $returning, $how);
+
+    my $dialect = $self->{+DIALECT};
+    my $own_txn = @{$self->{+TXNS}} ? ($params{savepoint} // 1) && $dialect->supports_savepoints : $statements > 1;
+    my $out     = $own_txn          ? $self->txn($send)                                          : $send->();
+
+    return $out if $returning;
+    $self->lookup->forget($table);
+    return if $params{void};
+    return scalar @$rows;
+}
+
+# The 'by' values of a row as one string, with canonical_key_value() for a field whose type has it, so two forms of
+# one value give the same string.
+sub _upsert_key {
+    my $self = shift;
+    my ($t, $by, $row) = @_;
+
+    my $fields = $t->{fields};
+    return join '' => map {
+        my $type  = $fields->{$_}->{orm_type};
+        my $value = $type && $type->can('canonical_key_value') ? $type->canonical_key_value($row->{$_}, $fields->{$_}, $self) : $row->{$_};
+        length($value) . ":$value";
+    } @$by;
+}
+
+# Returns the code that sends the native statements and reads the rows back, and the number of statements it may send,
+# counting the reads. Each statement holds as many rows as bind_limit() and byte_limit() allow, counting the conflict clause and its binds.
+sub _upsert_many_native {
+    my $self = shift;
+    my ($t, $plans, $returning, $how) = @_;
+
+    my $first   = $plans->[0];
+    my $table   = $first->{table};
+    my @cols    = @{$first->{names}};
+    my $dialect = $self->{+DIALECT};
+    my $sql_ret = $returning && $how eq 'returning';
+    my $head    = 'INSERT INTO ' . $dialect->quote_identifier($table) . ' (' . join(', ' => map { $dialect->quote_identifier($_) } @cols) . ')';
+    my $clause  = ' ' . $dialect->upsert_sql($t, $first->{by}, $first->{set});
+    my $render  = sub { $sql_ret ? $dialect->returning_write_sql(insert => $head, " VALUES $_[0]$clause", $first->{back}) : "$head VALUES $_[0]$clause" };
+    my $extra   = $first->{set_binds};
+
+    my $budget = $dialect->byte_limit;
+    $budget -= length($render->('')) + $self->_row_bytes('', $extra) if defined $budget;
+    my @batches = $self->_batches([map { $_->{values} } @$plans], \@cols, $budget, $dialect->bind_limit - @$extra);
+
+    # Any row missing from RETURNING is read after the write, so a call that returns rows counts one read, which puts
+    # even one batch in a transaction with its reads.
+    my $reads  = $returning ? 1 : 0;
+    my $fields = $t->{fields};
+    my $send   = sub {
+        my @got;
+        for my $batch (@batches) {
+            my ($places, $binds) = @$batch;
+            my $sth = $self->execute($fields, $render->(join(', ' => @$places)), [@$binds, @$extra]);
+            push @got => @{$self->_fetch_rows($fields, $sth)} if $sql_ret;
+        }
+        return $returning ? $self->_upsert_many_read($t, $plans, \@got) : undef;
+    };
+
+    return ($send, @batches + $reads);
+}
+
+# Matches the rows read back to the input by their 'by' values, reads the rows missing from $got by those values with the
+# dialect's lock (lock_select_sql()), and stores the rows. Returns them in input order.
+sub _upsert_many_read {
+    my $self = shift;
+    my ($t, $plans, $got, %opts) = @_;
+
+    my $first = $plans->[0];
+    my ($table, $by, $back) = @{$first}{qw/table by back/};
+    my %found   = map  { ($self->_upsert_key($t, $by, $_) => $_) } @$got;
+    my @missing = grep { !$found{$_->{key_string}} } @$plans;
+
+    my $fields = $t->{fields};
+    for my $query ($self->_key_queries($by, [map { $_->{values} } @missing])) {
+        my ($where, $binds) = @$query;
+        my $sth = $self->execute($fields, $self->_key_select_sql($table, $back, {lock => $opts{lock} // 1}, $where), $binds);
+        $found{$self->_upsert_key($t, $by, $_)} = $_ for @{$self->_fetch_rows($fields, $sth)};
+    }
+
+    # If the database matched a row under another form of its 'by' values, such as through a case-blind collation, the
+    # Perl match misses it. The row is then read by its own 'by' values, so the database's comparison decides.
+    my %gone;
+    my @rows = map {
+        $found{$_->{key_string}} // $self->_upsert_read($_, $self->_upsert_read_sql($_, %opts))
+            // do { my ($row) = $self->_upsert_gone($_); $gone{$row} = 1; $row }
+    } @$plans;
+    return \@rows unless $t->{pk} && @{$t->{pk}};
+
+    my $lookup = $self->lookup;
+    $lookup->forget($table) if $first->{pk_update};    # the entries under the old keys would stay canon
+    return [map { $gone{$_} ? $_ : $lookup->store($table, $_) } @rows];
+}
+
+# Returns the code that writes the rows one at a time with upsert(), and a count of two statements per row (a read
+# and a write), so the rows always run in one transaction.
+sub _upsert_many_composed {
+    my $self = shift;
+    my ($table, $given, $params, $returning, $how) = @_;
+
+    my %one = (_read_back_how => $how, map { exists($params->{$_}) ? ($_ => $params->{$_}) : () } qw/by update raw/);
+    $one{void} = 1 unless $returning;
+    return (sub { [map { $self->upsert($table, $_, %one) } @$given] }, 2 * @$given);
+}
+
+=pod
+
+=over 4
+
 =item \@data = $conn->insert_many($table, \@rows)
 
 =item $count = $conn->insert_many($table, \@rows, count => 1)
 
-=item $conn->insert_many($table, \@rows, raw => $bool, count => $bool, void => $bool, savepoint => $bool)
+=item $conn->insert_many($table, \@rows, raw => $bool, count => $bool, void => $bool, savepoint => $bool, read_back => $mode)
 
 Inserts the rows in as few multi-row C<INSERT> statements as the dialect's
 bind limit and byte limit allow. Returns the new rows' row data.
@@ -891,6 +1553,8 @@ $table - Required: The table name.
 
 =item * savepoint => $bool - Optional: Inside a transaction, pass 0 to send the statements without a savepoint. Default 1.
 
+=item * read_back => $mode - Optional: Controls how the rows get updated data after the write, for this call only. See L<DBIx::QuickORM::Manual::ReadBack>.
+
 =back
 
     my $rows  = $conn->insert_many(users => [{name => 'Ed'}, {name => 'Flo'}]);
@@ -911,18 +1575,27 @@ If C<\@rows> is empty, it sends nothing and returns C<[]>, or 0 with C<count>.
 
 See L<DBIx::QuickORM/"CRUD operations"> for how the rows are split into statements and which transaction wraps them.
 
+=item 3.
+
+It returns undef for each row when no field can be read back, as when a SQLite trigger numbers the only field of a keyless table.
+
+=item 4.
+
+If the database generates the keys, only C<RETURNING> can read the rows back. The C<read_back> mode decides whether the call then warns or croaks (L<DBIx::QuickORM::Manual::ReadBack>).
+
 =back
 
 =back
 
 =cut
 
-my %INSERT_MANY_ARGS = map { $_ => 1 } qw/raw count void savepoint/;
+my %INSERT_MANY_ARGS = map { $_ => 1 } qw/raw count void savepoint read_back/;
 
 sub insert_many {
     my $self = shift;
     my ($table, $rows, %params) = @_;
 
+    my $how = delete $params{_read_back_how};
     $self->_check_params(insert_many => \%INSERT_MANY_ARGS, \%params);
     my $t = $self->_table($table);
     confess "insert_many() needs an arrayref of rows" unless ref($rows) eq 'ARRAY';
@@ -944,83 +1617,159 @@ sub insert_many {
 
     # The keys to generate and the column list are decided once, since every row has the first row's fields. A
     # format hint's result is used as it comes, so formatted columns are deflated row by row.
-    my @gen  = $self->_key_generators($t, $values[0]);
+    $how //= $self->_read_back_how(insert_many => $t, \%params, \@values);
+    my @gen  = $self->_key_generators($t, $values[0], $how eq 'load_txn' || $how eq 'as_given');
     my @cols = sort(@names, @gen);
     my $per  = int($dialect->bind_limit / @cols) || 1;
+    my $max  = $dialect->insert_rows_limit;
+    $per = $max if defined($max) && $per > $max;
 
-    my $pk      = $t->{pk}   && @{$t->{pk}} ? $t->{pk} : undef;
-    my $sql_ret = $returning && $dialect->supports_returning_insert;
-    my $into    = 'INSERT INTO ' . $dialect->quote_identifier($table) . ' (' . join(', ' => map { $dialect->quote_identifier($_) } @cols) . ') VALUES ';
-    my $ret     = $sql_ret ? $self->_returning_sql($self->_insert_read_back_fields($table, @cols)) : '';
-    my $place   = '(' . join(', ' => ('?') x @cols) . ')';
+    my $pk    = $t->{pk} && @{$t->{pk}} ? $t->{pk} : undef;
+    my %is_pk = map { $_ => 1 } $pk ? @$pk : ();
+    # Under 'as_given', RETURNING still gives the keys that the database generates. It returns the fields given too, since
+    # the order of its rows does not say which row each key belongs to.
+    my $lacks   = $how eq 'as_given' && $pk && $self->_needs_returning(insert_many => $t, \@values);
+    my $sql_ret = $how eq 'returning' || ($lacks && $self->_supports_returning(insert => $t));
+    my $back    = sub {
+        return undef unless $sql_ret;
+        return $self->_insert_read_back_fields($table, @cols) if $how eq 'returning';
+        my %seen;
+        return [grep { !$seen{$_}++ && ($is_pk{$_} || !$fields->{$_}->{db_fills_after_insert}) } @$pk, @cols];
+    };
+    # With no field to read back, such as on a keyless table whose only field a trigger fills after the insert, the
+    # statement has no RETURNING, and undef is returned for each row.
+    my $nothing = $sql_ret && !@{$back->()};
+    $sql_ret = 0 if $nothing;
+    my $render = $self->_insert_many_sql($table, $t, $back->(), @cols);
+    my $place  = '(' . join(', ' => ('?') x @cols) . ')';
 
     # When the database limits the size of a statement (MySQL's packet), $budget is the room left for values after
     # the SQL.
     my $budget = $dialect->byte_limit;
-    $budget -= length($into) + length($ret) if defined $budget;
+    $budget -= length($render->('')) if defined $budget;
 
     my ($chunks, $hashes, $marked);
     if (grep { $fields->{$_}->{format} } @cols) {
         $hashes = $self->_insert_many_hashes($table, $t, \@values, \@names, \@gen, $params{raw});
         if (join("\0" => sort keys %{$hashes->[0]}) ne join("\0" => @cols)) {    # a format hint that returned nothing
             @cols   = sort keys %{$hashes->[0]};
-            $into   = 'INSERT INTO ' . $dialect->quote_identifier($table) . ' (' . join(', ' => map { $dialect->quote_identifier($_) } @cols) . ') VALUES ';
-            $ret    = $self->_returning_sql($self->_insert_read_back_fields($table, @cols)) if $sql_ret;
-            $budget = $dialect->byte_limit - length($into) - length($ret)                   if defined $budget;
+            $render = $self->_insert_many_sql($table, $t, $back->(), @cols);
+            $budget = $dialect->byte_limit - length($render->('')) if defined $budget;
         }
     }
     else { ($chunks, $marked) = $self->_insert_many_chunks($table, $t, \@values, \@names, \@gen, \@cols, $per, $params{raw}, $budget) }
 
     # When a value is a marker, or a column has bind attributes (a binary field), every row is batched by its actual
     # binds through _batches(). Each statement then goes through _run_plain() when it holds only plain values.
-    my $binary = grep { defined $dialect->bind_attrs($fields->{$_}) } @cols;
-    $hashes //= $self->_insert_many_rows($chunks, \@cols) if $marked || $binary;
-    my @keys;
-    if ($returning && !$sql_ret) {
-        confess "insert_many() into '$table' cannot return rows, since the table has no primary key and the database cannot return them. Pass count => 1 to get the number of rows inserted" unless $pk;
-        @keys = map {
-            my $row = $_;
-            +{map { ($_ => $row->{$_}) } @$pk}
-        } @{$hashes // $self->_insert_many_rows($chunks, \@cols)};
-        confess "insert_many() into '$table' cannot return rows unless every row carries its whole primary key, since the database cannot return the keys it generates. Pass count => 1 to get the number of rows inserted"
-            if grep {
-            my $key = $_;
-            grep { !defined($_) || is_sql($_) } values %$key
-            } @keys;
-    }
-
+    my $binary  = grep { defined $dialect->bind_attrs($fields->{$_}) } @cols;
+    my $by_hand = $returning && !$sql_ret && !$nothing;                         # the rows come from the values, or from a SELECT
+    $hashes //= $self->_insert_many_rows($chunks, \@cols) if $marked || $binary || $by_hand;
     my @batches = $hashes
         ? map {
         my ($places, $binds, $marked) = @$_;
-        # A marker may leave a placeholder that _run() binds as NULL, or need a bind attribute, so only statements with
+        # A marker may leave a placeholder that execute() binds as NULL, or need a bind attribute, so only statements with
         # no marker and no binary column go through _run_plain().
         my $plain = !$binary && !$marked;
-        [$plain, $into . join(', ' => @$places) . $ret, $plain ? [map { $_->[1] } @$binds] : $binds]
+        [$plain, $render->(join(', ' => @$places)), $plain ? [map { $_->[1] } @$binds] : $binds]
         } $self->_batches($hashes, \@cols, $budget)
-        : map { [1, $into . join(', ' => ($place) x (@$_ / @cols)) . $ret, $_] } @$chunks;
+        : map { [1, $render->(join(', ' => ($place) x (@$_ / @cols))), $_] } @$chunks;
 
+    my $skipped;
     my $send = sub {
         my ($count, @got) = (0);
         for my $batch (@batches) {
             my ($plain, $sql, $binds) = @$batch;
-            my $sth = $plain ? $self->_run_plain($sql, $binds) : $self->_run($fields, $sql, $binds);
-            if ($sql_ret) { push @got => @{$self->_fetch($fields, $sth)} }
-            else          { $count += $sth->rows }
+            my $sth = $plain ? $self->_run_plain($sql, $binds) : $self->execute($fields, $sql, $binds);
+            if ($sql_ret) { push @got => @{$self->_fetch_rows($fields, $sth)} }
+            else          { $count += $dialect->write_count($sth, $t) }
         }
-        return $sql_ret ? \@got : $count;
+        $skipped = !$sql_ret && $count < @$rows;
+        return $sql_ret ? \@got : $how eq 'load_txn' ? $self->_insert_many_read($table, $t, $hashes, \@cols) : $count;
     };
 
-    my $own_txn = @{$self->{+TXNS}} ? ($params{savepoint} // 1) && $dialect->supports_savepoints : @batches > 1;
+    my $own_txn = @{$self->{+TXNS}} ? ($params{savepoint} // 1) && $dialect->supports_savepoints : @batches > 1 || $how eq 'load_txn';
     my $out     = $own_txn          ? $self->txn($send)                                          : $send->();
     return $out unless $returning;
+    return [(undef) x @$rows] if $nothing;
 
-    # Without RETURNING, each returned row holds only its primary key, taken from the values written.
-    my @got = $sql_ret ? @$out : map { $self->_plain($_) } @keys;
+    # Under 'as_given', a skipped row may not be in the database, or may differ from the values given. When every key is
+    # known, the rows are read to find out. The insert may be committed already, and a lock would need more privileges.
+    my $read = $how eq 'load_txn';
+    if ($skipped && $pk && !$read) {
+        my @unknown = grep {
+            my $field = $_;
+            grep { !defined($_->{$field}) || is_sql($_->{$field}) } @$hashes
+        } @$pk;
+        unless (@unknown) {
+            $out  = $self->_insert_many_read($table, $t, $hashes, \@cols, lock => 0);
+            $read = 1;
+        }
+    }
+
+    my (@got, %lost);
+    if (ref $out) {
+        @got = @$out;
+        # A view's INSTEAD OF trigger can leave the key NULL in RETURNING. A SQLite table can store a NULL key, unless the
+        # key is its INTEGER PRIMARY KEY, and so can a nullable column that the 'pks' argument makes the key. The row
+        # keeps a NULL that the caller gave for a key field, unless _insert_lost_key() finds that the identity trigger
+        # replaced it.
+        my %given = map { $_ => 1 } @cols;
+        for my $row ($pk ? @got : ()) {
+            my @null = grep { !defined $row->{$_} } @$pk or next;
+            my %no   = map { $_ => 1 } grep { !$given{$_} } @null;
+            $row = $self->_insert_lost_key($table, $row, [grep { !$no{$_} } keys %$row]);
+            $lost{$row} = 1;
+        }
+    }
+    else {    # 'as_given': a row whose key is not known is marked key_lost
+        my @keep = grep { $is_pk{$_} || !$fields->{$_}->{db_fills_after_insert} } @cols;
+        @got = map {
+            my $row  = $_;
+            my $lost = $pk && grep { !defined($row->{$_}) || is_sql($row->{$_}) } @$pk;
+            my $data = $lost ? $self->_insert_lost_key($table, $row, \@cols) : $self->_plain({map { $_ => $row->{$_} } grep { !is_sql($row->{$_}) } @keep});
+            $lost{$data} = 1 if $lost;
+            $data;
+        } @$hashes;
+    }
 
     my $lookup = $self->lookup;
-    @got = map { $lookup->store($table, $_) } @got if $pk;
-    $self->row_states->mark_inserted(@got);
+    @got = map { $lost{$_} ? $_ : $lookup->store($table, $_) } @got if $pk && !$read;    # the read stored them
+
+    # When a trigger skips a row and the caller gave the keys, the ORM cannot tell which rows this insert wrote. Marking
+    # an older row inserted would make refresh() report it gone after a rollback, so these rows are not marked. Rows in
+    # the 'deleted' state are still marked, so that a rollback makes them rolled_back and not live.
+    my $unsure = $skipped && $pk && !grep {
+        my $field = $_;
+        grep { $_ eq $field } @gen
+    } @$pk;
+    $self->row_states->mark_inserted($unsure ? grep { (DBIx::QuickORM::RowState->state($_) // '') eq 'deleted' } @got : @got);
     return \@got;
+}
+
+# Reads the rows of an insert_many() back by their keys. The option lock => 0 reads them without a lock.
+sub _insert_many_read {
+    my $self = shift;
+    my ($table, $t, $rows, $cols, %opts) = @_;
+    my $by    = [sort @{$t->{pk}}];
+    my %by    = map { $_ => 1 } @$by;
+    my $back  = [grep { $by{$_} || !$t->{fields}->{$_}->{db_fills_after_insert} } @{$self->_read_back_fields($table, @$cols)}];
+    my @plans = map {
+        my $row = $_;
+        +{t => $t, table => $table, values => $row, by => $by, key => {map { $_ => $row->{$_} } @$by}, back => $back, key_string => $self->_upsert_key($t, $by, $row)};
+    } @$rows;
+    return $self->_upsert_many_read($t, \@plans, [], %opts);
+}
+
+# Returns the code that writes a multi-row insert around the SQL of its rows. With $back, the statement returns those
+# fields read back after an insert.
+sub _insert_many_sql {
+    my $self = shift;
+    my ($table, $t, $back, @cols) = @_;
+    my $dialect = $self->{+DIALECT};
+    my $head    = 'INSERT INTO ' . $dialect->quote_identifier($table) . ' (' . join(', ' => map { $dialect->quote_identifier($_) } @cols) . ')';
+    return sub { $dialect->counted_write_sql($t, "$head VALUES $_[0]") }
+        unless $back;
+    return sub { $dialect->returning_write_sql(insert => $head, " VALUES $_[0]", $back) };
 }
 
 sub _insert_many_chunks {
@@ -1164,7 +1913,7 @@ $table - Required: The table name.
 
 =item * raw => $bool - Optional: When true, the values are in database form already and are not deflated, except values wrapped in C<inflated()> and objects with C<qorm_deflate()>.
 
-=item * read_back => \@entries - Optional: Controls how the row gets updated data after the write, for this call only. See L<DBIx::QuickORM::Manual::ReadBack>.
+=item * read_back => $mode - Optional: Controls how the row gets updated data after the write, for this call only. See L<DBIx::QuickORM::Manual::ReadBack>.
 
 =back
 
@@ -1190,7 +1939,7 @@ Each C<cas> field must be in C<\%data>.
 
 =item 2.
 
-If you set a primary key field with C<sql()> on a database where C<UPDATE> does not support C<RETURNING>, the new key cannot be read back. The update is still written, and C<update_row()> returns new row data without the key fields. Both that row data and C<\%data> are marked C<key_lost> (L<DBIx::QuickORM::RowState>). After that, update, delete, and fetch will croak for either of them. With debug enabled the error message will report the problematic call.
+If you set a primary key field with C<sql()> on a database where C<UPDATE> does not support C<RETURNING>, the new key cannot be read back. The call then croaks before it writes, unless C<read_back> is C<'off'>. Under C<'off'> the update is written, and C<update_row()> returns new row data without the key fields. Both that row data and C<\%data> are marked C<key_lost> (L<DBIx::QuickORM::RowState>). After that, update, delete, and fetch will croak for either of them. With debug enabled the error message will report the problematic call.
 
 =item 3.
 
@@ -1212,7 +1961,7 @@ sub update_row {
     my $self = shift;
     my ($table, $data, $changes, %params) = @_;
 
-    my $entry = delete $params{_read_back_entry};    # resolved by the ORM already, so the list is not walked again
+    my $how = delete $params{_read_back_how};    # decided by the ORM already, for a write that goes through it
     $self->_check_params(update_row => \%UPDATE_ARGS, \%params);
     my $t = $self->_table($table);
     $data = $self->_row_data($data);
@@ -1229,90 +1978,62 @@ sub update_row {
     my $dialect = $self->{+DIALECT};
     my @sql_pk  = grep { is_sql($changes->{$_}) } keys %$pk;
 
-    # When the call gives no list, and the table's or the connection's list starts with 'returning', the entry is
-    # 'returning' if the database has UPDATE RETURNING. This skips the call to _read_back().
-    $entry //= 'returning' if !defined($params{read_back}) && ($t->{read_back} // $self->{+READ_BACK})->[0] eq 'returning' && $dialect->supports_returning_update;
-    unless (defined $entry) {
-        ($entry, my $refused) = $self->_read_back(update_row => $t, \%params, $changes);
-        croak $refused if $refused;
-    }
+    $how //= $self->_read_back_how(update_row => $t, \%params, [$changes]);
 
     # The fields already in the row are read back too, so the row keeps fields outside the default list (such as its
     # JSON). When the row holds and writes only default fields, the list read back is the default list.
-    my $how = $KEY_READ{$entry};
     my $all;
-    if ($entry eq 'returning' || $how) {
+    if ($how ne 'as_given') {
         my $default = $self->_default_field_set($table);
         $all = defined(first { !$default->{$_} } @set, keys %$data) ? $self->_read_back_fields($table, @set, sort grep { $t->{fields}->{$_} } keys %$data) : $self->_default_fields($table);
     }
-    my $open = $how && $how->{multi} && !@{$self->{+TXNS}};
 
-    # The statement is built once per shape, and the fields read back are part of the shape. With a marker in the
-    # changes or the WHERE there is no shape, so the statement is built on every call.
+    # The plan is built once per shape, and the fields read back are part of the shape. With a marker in the changes or
+    # the WHERE there is no shape, so the plan is built on every call.
     my ($where_sql, $where_binds, $where_marked) = $self->_where_sql($where);
     my ($places,    $set_binds,   $marked)       = $self->_value_sql($changes, @set);
-    my $shape = $marked || $where_marked ? undef : join("\0" => 'update', $table, @set, $where_sql, "\x01$entry" . ($open ? 'a' : ''), @{$all // []});
+    my $shape = $marked || $where_marked ? undef : join("\0" => 'update', $table, @set, $where_sql, "\x01$how", @{$all // []});
 
-    # The cache is checked before _statement(), so no closure is built when the statement is already cached. An entry
-    # of %KEY_READ reads the row by its new key, which comes from RETURNING when the update sets it with sql().
-    # Otherwise, without 'returning', RETURNING reads only a new key set with sql().
+    # The cache is checked first, so no spec is built when the plan is already cached. A new key set with sql() can only
+    # come back through RETURNING.
     my $cached = defined($shape) ? $self->{+STATEMENTS}->{$shape} : undef;
-    my $stmt   = $cached // $self->_statement(
-        $shape,
-        sub {
-            my $sql = 'UPDATE ' . $dialect->quote_identifier($table) . ' SET ' . join(', ' => map { $dialect->quote_identifier($set[$_]) . " = $places->[$_]" } 0 .. $#set) . " WHERE $where_sql";
-            if ($how) {
-                my $read = $self->_key_read_sql($table, $all, $how);
-                return [$self->_batch_sql($sql, $read, $open), $all] if $how->{multi};
-                my $ret = @sql_pk ? $t->{pk} : [];
-                return [(@$ret ? $sql . $self->_returning_sql($ret) : $sql), $all, $read, $ret];
-            }
-            my $back = $entry eq 'returning' ? $all : @sql_pk && $dialect->supports_returning_update ? $t->{pk} : [];
-            return [$sql, $back] unless @$back;
-            return [$sql . $self->_returning_sql($back), $back];
+    my $plan   = $cached // $self->_write_plan(
+        $shape, $how,
+        {
+            op      => 'update',
+            t       => $t,
+            table   => $table,
+            head    => 'UPDATE ' . $dialect->quote_identifier($table) . ' SET ' . join(', ' => map { $dialect->quote_identifier($set[$_]) . " = $places->[$_]" } 0 .. $#set),
+            tail    => " WHERE $where_sql",
+            back    => $all,
+            ret_key => @sql_pk ? $t->{pk} : [],
+            given   => [grep { !is_sql($changes->{$_}) } @set],
         }
     );
-    my ($sql, $back) = @$stmt;
 
-    my $new;
-    if ($how) {
-        my $key = @sql_pk ? undef : {map { $_ => exists($changes->{$_}) ? $changes->{$_} : $pk->{$_} } keys %$pk};
-        my ($count, $row, $read_by) = $self->_update_key_read($t, $table, $how, $stmt, [@$set_binds, @$where_binds], $key, defined $shape);
-        return undef unless $count > 0;    # the batch's SELECT can find the row on a cas miss, so the count decides
-        $new = $row // return $self->_update_gone($table, $pk, $data, $changes, $read_by);
+    # The row is read by its new key. A write under 'returning' reads its row itself, so it needs no key.
+    my $key   = @sql_pk || $how eq 'returning' ? undef : {map { $_ => exists($changes->{$_}) ? $changes->{$_} : $pk->{$_} } keys %$pk};
+    my @binds = (@$set_binds, @$where_binds);
+    my ($count, $new, $read_by) = $self->_run_write($plan, \@binds, $key, defined $shape);
+    return undef unless $count > 0;
+
+    # No row read by key means the row was gone by then: a trigger changed its key. Otherwise no row came back because
+    # the write had no RETURNING.
+    unless ($new) {
+        return $self->_update_gone($table, $pk, $data, $changes, $read_by) if $plan->{read};
+        return $self->_lose_key($table, $data, $pk, $changes)              if @sql_pk && !$read_by;
+        $new = $self->_plain($read_by);
     }
-    elsif (@$back) {
-        my $sth = $self->_run($t->{fields}, $sql, [@$set_binds, @$where_binds], undef, defined $shape);
-        $new = $self->_fetch($t->{fields}, $sth)->[0] or return undef;
-    }
-    else {
-        my $sth = $self->_run($t->{fields}, $sql, [@$set_binds, @$where_binds], undef, defined $shape);
-        return undef unless $sth->rows > 0;
-        return $self->_lose_key($table, $data, $pk, $changes) if @sql_pk;
-        $new = $self->_plain({map { $_ => exists($changes->{$_}) ? $changes->{$_} : $pk->{$_} } keys %$pk});
-    }
-    # the key wins
-    $new = {%{$self->_plain({map { $_ => $changes->{$_} } grep { !is_sql($changes->{$_}) } @set})}, %$new} if $entry eq 'as_given';
+    # Under 'as_given' the row data takes the plain changes listed in the plan, and the key wins.
+    $new = {%{$self->_plain({map { $_ => $changes->{$_} } @{$plan->{given}}})}, %$new} if $plan->{given};
 
     my $out = $self->lookup->update_entry($table, $self->_plain($pk), $data, $new);
     $self->row_states->carry_inserted($data, $out);
     return $out;
 }
 
-# Runs an update under an entry of %KEY_READ, and returns the write's row count, the row read, and the key read by.
-# When the count is positive and no row is read, the row was gone by then: another session deleted it or changed its
-# key under 'load', or a trigger changed its key.
-sub _update_key_read {
-    my $self = shift;
-    my ($t, $table, $how, $stmt, $binds, $key, $cached) = @_;
-
-    return ($self->_run_batch($t->{fields}, $stmt->[0], [@$binds, $self->_key_binds($key)], $cached))[0, 1], $key if $how->{multi};
-    return $self->_run_roundtrip($t, $table, $stmt, $binds, $key, $cached, $how->{lock});
-}
-
-# The updated row was gone when it was read back (another session deleted it or changed its key in between, or a
-# trigger changed the key). The new row data holds the plain changes and the key read by. It and the old row data are
-# marked deleted, and the old key leaves the lookup table.
+# The updated row was gone when it was read back (a trigger changed the key). The new row data holds the plain changes
+# and the key read by. It and the old row data are marked deleted, and the old key leaves the lookup table.
 sub _update_gone {
     my $self = shift;
     my ($table, $pk, $data, $changes, $read_by) = @_;
@@ -1388,12 +2109,13 @@ sub delete_row {
     $self->_enforce_canon($table, $data, $params{enforce_canon});
 
     my ($where_sql, $where_binds, $marked) = $self->_where_sql($pk);
-    my $sql = $self->_statement($marked ? undef : join("\0" => 'delete', $table, $where_sql), sub { 'DELETE FROM ' . $self->{+DIALECT}->quote_identifier($table) . " WHERE $where_sql" });
-    my $sth = $self->_run($t->{fields}, $sql, $where_binds, undef, !$marked);
+    my $sql   = $self->_statement($marked ? undef : join("\0" => 'delete', $table, $where_sql), sub { $self->{+DIALECT}->counted_write_sql($t, 'DELETE FROM ' . $self->{+DIALECT}->quote_identifier($table) . " WHERE $where_sql") });
+    my $sth   = $self->execute($t->{fields}, $sql, $where_binds, undef, !$marked);
+    my $count = $self->{+DIALECT}->write_count($sth, $t);
 
     $self->row_states->mark_deleted($data);
     $self->lookup->gone($table, $self->_plain($pk));
-    return $sth->rows;
+    return $count;
 }
 
 =pod
@@ -1516,7 +2238,7 @@ sub refresh_row {
         $sql = $self->_select_sql($table, \@select, $where_sql, $marked);
     }
 
-    my $row = $self->_fetch($t->{fields}, $self->_run($t->{fields}, $sql, $binds, undef, !$marked))->[0];
+    my $row = $self->_fetch_rows($t->{fields}, $self->execute($t->{fields}, $sql, $binds, undef, !$marked))->[0];
     if ($row) {
         my $canon = $lookup->ingest($table, $row);
         $self->row_states->carry_inserted($given, $canon) if $given;
@@ -1525,6 +2247,136 @@ sub refresh_row {
 
     $self->_gone($table, $self->_plain($pk), $given ? $given : ());
     return undef;
+}
+
+my %FIND_MANY_ARGS = map { $_ => 1 } qw/cache db fields raw/;
+
+# Returns an arrayref with the canon row data for each key in @$keys, in order, or undef where no row has the key. Each
+# distinct key is read once, rows in the lookup table are not queried, and the rest are read in chunks.
+sub _find_many {
+    my $self = shift;
+    my ($table, $keys, %params) = @_;
+
+    $self->_check_params(find_many => \%FIND_MANY_ARGS, \%params);
+    confess "find_many() takes an arrayref of keys" unless ref($keys) eq 'ARRAY';
+    my $t     = $self->_table($table);
+    my $pk    = $t->{pk};
+    my $cache = $params{cache} // 1;
+    my $db    = $params{db}    // 1;
+    confess "find_many() needs 'cache' or 'db' to be true" unless $cache || $db;
+
+    my $fields = $params{fields};
+    confess "'fields' must be an arrayref of field names" if defined($fields) && ref($fields) ne 'ARRAY';
+    $self->_check_fields($table, $t, @$fields)            if $fields;
+    my %seen;
+    my @select = $fields ? grep { !$seen{$_}++ } sort(@$fields, @{$pk // []}) : @{$self->_default_fields($table)};
+
+    # With one untyped key field, a plain value is its own key text and needs no deflating.
+    my $fast   = $self->_find_key($table);
+    my $field  = $fast ? $fast->{field}            : undef;
+    my $text   = $fast ? sub { "$_[0]->{$field}" } : sub { $self->_upsert_key($t, $pk, $_[0]) };
+    my $lookup = $self->lookup;
+
+    my (@slots, %found, %want, %given, @order);
+    for my $key (@$keys) {
+        my ($values, $plain, $data);
+        if ($fast && defined($key) && !ref($key)) {
+            $values = $plain = {$field => $key};
+        }
+        else {
+            $data = blessed($key) && $key->can('row_data') ? $key->row_data : ref($key) eq 'HASH' ? $key : undef;
+            $self->_refuse_blocked(fetch => $table, $data, 1) if $data && DBIx::QuickORM::RowState->blocked($data);
+            $values = $self->_pk_values($table, $key, $params{raw}, $t);
+            $plain  = $self->_plain($values);
+        }
+
+        my $k = $text->($plain);
+        push @slots => $k;
+        push @{$given{$k}} => $data if $data;
+        next if $found{$k} || $want{$k};
+
+        if ($cache) {    # a lookup table that does not cache finds nothing
+            my $canon = $fast && !ref($key) ? $lookup->lookup_value($table, $field, $key) : $lookup->lookup($table, $plain);
+            if ($canon && (!$db || !grep { !exists $canon->{$_} } @select)) {
+                $found{$k} = $canon;
+                next;
+            }
+        }
+
+        next unless $db;
+        $want{$k} = $values;
+        push @order => $k;
+    }
+
+    if (@order) {
+        my $orphans = 0;
+        for my $canon (@{$lookup->ingest_many($table, $self->_find_many_read($t, \@select, [@want{@order}]))}) {
+            my $k = $text->($canon);
+            if ($want{$k}) { $found{$k} = $canon }
+            else           { $orphans++ }
+        }
+
+        # If the database matched a row under another form of its key, such as through a case-blind collation, the
+        # Perl match misses it. Each key still unmatched is then read by itself, so the database's comparison decides.
+        for my $k (grep { !$found{$_} } @order) {
+            my ($canon) = $orphans ? @{$lookup->ingest_many($table, $self->_find_many_read($t, \@select, [$want{$k}]))} : ();
+            if ($canon) {
+                $found{$k} = $canon;
+                next;
+            }
+            $self->_gone($table, $self->_plain($want{$k}), @{$given{$k} // []});
+        }
+
+        for my $k (grep { $found{$_} } keys %given) {
+            $self->row_states->carry_inserted($_, $found{$k}) for @{$given{$k}};
+        }
+    }
+
+    return [map { $found{$_} } @slots];
+}
+
+# Reads the rows for the deflated keys in @$wanted, in as few queries as _key_queries() allows.
+sub _find_many_read {
+    my $self = shift;
+    my ($t, $select, $wanted) = @_;
+
+    my $dialect = $self->{+DIALECT};
+    my $fields  = $t->{fields};
+    my $head    = 'SELECT ' . join(', ' => map { $dialect->quote_identifier($_) } @$select) . ' FROM ' . $dialect->quote_identifier($t->{name}) . ' WHERE ';
+    return [map { @{$self->_fetch_rows($fields, $self->execute($fields, $head . $_->[0], $_->[1]))} } $self->_key_queries($t->{pk}, $wanted)];
+}
+
+# Returns [$where, \@binds] pairs that together match the values of the @$names fields in every row of @$rows, split so
+# each statement stays under bind_limit() and byte_limit(). A single field uses an IN list. Several fields use groups of
+# ANDs joined by OR, since SQL Server and Firebird have no row-value IN. A statement holds at most 500 groups, since
+# SQLite refuses an expression nested deeper than 1000.
+sub _key_queries {
+    my $self = shift;
+    my ($names, $rows) = @_;
+
+    my $dialect = $self->{+DIALECT};
+    my $budget  = $dialect->byte_limit;
+    my @quoted  = map { $dialect->quote_identifier($_) } @$names;
+    my $group   = '(' . join(' AND ' => map { "$_ = ?" } @quoted) . ')';
+    my $per     = int($dialect->bind_limit / @$names) || 1;
+    $per = 500 if @$names > 1 && $per > 500;
+
+    my ($bytes, @sets) = (0);    # each set holds the [$field, $value] pairs of one row in each entry
+    for my $row (@$rows) {
+        my @pairs = map { [$_ => $row->{$_}] } @$names;
+        my $size  = defined($budget) ? $self->_row_bytes($group, \@pairs) : 0;
+        if (!@sets || @{$sets[-1]} == $per || (defined($budget) && $bytes + $size > $budget)) {
+            push @sets => [];
+            $bytes = 0;
+        }
+        push @{$sets[-1]} => \@pairs;
+        $bytes += $size;
+    }
+
+    return map {
+        my $set = $_;
+        [@$names == 1 ? "$quoted[0] IN (" . join(', ' => ('?') x @$set) . ')' : join(' OR ' => ($group) x @$set), [map { @$_ } @$set]];
+    } @sets;
 }
 
 # The row is no longer in the table.
@@ -1634,7 +2486,7 @@ When an exception or an unfinished L<DBIx::QuickORM::Txn> forces a rollback, the
 
 =item 5.
 
-On MySQL, Percona, MariaDB and PostgreSQL, text interpolated into C<$sql> can add statements of its own. Bound values cannot. See L<DBIx::QuickORM::Manual::Dialects/SQL WITH SEVERAL STATEMENTS>.
+Text interpolated into C<$sql> can add more statements on PostgreSQL and SQL Server, and on MySQL, Percona and MariaDB if your connection turns multi-statements on. Bound values cannot. See L<DBIx::QuickORM::Manual::Dialects/SQL WITH SEVERAL STATEMENTS>.
 
 =back
 
@@ -1655,21 +2507,19 @@ sub select {
     my $fields = $source->field_records;
     $binds = $self->_resolve_binds($source, $binds);
     unless ($params{async}) {
-        my $sth  = $self->_run($fields, $sql, $binds);
-        my $rows = eval { $self->_fetch($fields, $sth) } // $self->_fetch_failed($sth, $sql, $@);
-        $self->_more_results($sth, $sql);
+        my $sth  = $self->execute($fields, $sql, $binds);
+        my $rows = eval { $self->_fetch_rows($fields, $sth) } // $self->_fetch_failed($sth, $sql, $@);
         return $rows;
     }
 
     my ($dbh, $dialect) = @{$self}{+DBH, +DIALECT};
     confess "The " . $dialect->name . " dialect has no async queries" unless $dialect->supports_async;
-    my $sth = $self->_run($fields, $sql, $binds, $dialect->async_prepare_attrs);
+    my $sth = $self->execute($fields, $sql, $binds, $dialect->async_prepare_attrs);
     weaken($PENDING{refaddr($self)} = $self);
 
     # The statement is freed as soon as the query is over, before another can start beside it. Results left unread
     # after the first one keep the handle from running another statement, so they are read after a failed or canceled
     # query.
-    my $multi   = $self->{+MULTI} && index($sql, ';') >= 0;
     my $done    = sub { undef $sth; delete $self->{+BUSY}; delete $PENDING{refaddr($self)} };
     my $pending = {
         ready   => sub { $sth ? $dialect->async_ready($dbh, $sth) : 1 },
@@ -1678,12 +2528,10 @@ sub select {
             my $rows;
             my $ok = eval {
                 $dialect->async_result($dbh, $sth);
-                $rows = eval { $self->_fetch($fields, $sth) } // $self->_fetch_failed($sth, $sql, $@);
-                $self->_more_results($sth, $sql);
+                $rows = eval { $self->_fetch_rows($fields, $sth) } // $self->_fetch_failed($sth, $sql, $@);
                 1;
             };
             my $err = $@;
-            eval { 1 while $sth->more_results } if $multi && !$ok;
             $done->();
             die $err unless $ok;
             return $rows;
@@ -1692,7 +2540,6 @@ sub select {
             return unless $sth;
             my $ok  = eval { $dialect->cancel_async($dbh, $sth); 1 };
             my $err = $@;
-            eval { 1 while $sth->more_results } if $multi;
             # finish() is called because the statement may be cached, and disconnect() warns about an active statement.
             eval { $sth->finish };
             $done->();
@@ -1708,7 +2555,7 @@ sub _select_reused {
     my $self = shift;
     my ($source, $sql, $binds) = @_;
     my $fields = $source->field_records;
-    return $self->_fetch($fields, $self->_run($fields, $sql, $self->_resolve_binds($source, $binds), undef, 1));
+    return $self->_fetch_rows($fields, $self->execute($fields, $sql, $self->_resolve_binds($source, $binds), undef, 1));
 }
 
 =pod
@@ -1744,7 +2591,7 @@ $sql - Required: The statement.
 
 =item * mark_deleted => $bool - Optional: C<$sql> is a C<DELETE>. Tells row data and row objects you already fetched that their row was deleted, so C<< $row->was_deleted >> returns true.
 
-=item * keys => [$select_sql, \@select_binds] - Optional: A C<SELECT> of the key fields with the same C<WHERE>. Required with C<mark_deleted> where C<DELETE> has no C<RETURNING> (MySQL). The rows are then deleted by the keys it selects, and C<$sql> is not sent.
+=item * keys => [$select_sql, \@select_binds] - Optional: A C<SELECT> of the key fields with the same C<WHERE>. Required with C<mark_deleted> where C<DELETE> has no C<RETURNING>. The rows are then deleted by the keys it selects, and C<$sql> is not sent.
 
 =back
 
@@ -1756,7 +2603,7 @@ $sql - Required: The statement.
         'DELETE FROM posts WHERE user_id = ?',
         [[user_id => $id]],
         mark_deleted => 1,
-        keys         => ['SELECT id FROM posts WHERE user_id = ?', [[user_id => $id]]],    # MySQL only
+        keys         => ['SELECT id FROM posts WHERE user_id = ?', [[user_id => $id]]],    # where DELETE has no RETURNING
     );
 
 B<NOTES:>
@@ -1769,11 +2616,11 @@ C<bulk_write()> cannot tell which rows changed, so it clears the table's rows fr
 
 =item 2.
 
-When the rows are deleted by C<keys>, the C<SELECT> runs C<FOR UPDATE>, then C<DELETE> statements remove the rows with the selected keys. Each C<DELETE> takes as many keys as the bind limit allows. They run in their own transaction unless a transaction is already open.
+When the rows are deleted by C<keys>, the C<SELECT> locks the rows through C<lock_select_sql()> on the dialect, then C<DELETE> statements remove the rows with the selected keys. Each C<DELETE> takes as many keys as the bind limit allows. They run in their own transaction unless a transaction is already open.
 
 =item 3.
 
-On MySQL, Percona, MariaDB and PostgreSQL, text interpolated into C<$sql> can add statements of its own. Bound values cannot. See L<DBIx::QuickORM::Manual::Dialects/SQL WITH SEVERAL STATEMENTS>.
+Text interpolated into C<$sql> can add more statements on PostgreSQL and SQL Server, and on MySQL, Percona and MariaDB if your connection turns multi-statements on. Bound values cannot. See L<DBIx::QuickORM::Manual::Dialects/SQL WITH SEVERAL STATEMENTS>.
 
 =back
 
@@ -1797,33 +2644,30 @@ sub bulk_write {
     $binds = $self->_resolve_binds($source, $binds);
     my $lookup = $self->lookup;
 
+    my $dialect = $self->{+DIALECT};
+    my $t       = $self->_table($table);
     unless ($params{mark_deleted}) {
-        my $sth = $self->_run($fields, $sql, $binds);
+        my $sth = $self->execute($fields, $dialect->counted_write_sql($t, $sql), $binds);
         $lookup->forget($table);
-        my $count = $sth->rows;
-        $self->_more_results($sth, $sql);
+        my $count = $dialect->write_count($sth, $t);
         return $count;
     }
 
-    my $dialect = $self->{+DIALECT};
-    if ($dialect->supports_returning_delete) {
-        my $returning = join ', ' => map { $dialect->quote_identifier($_) } @{$self->_table($table)->{pk}};
-        my $delete    = "$sql RETURNING $returning";
-        my $sth       = $self->_run($fields, $delete, $binds);
-        my $keys      = $self->_fetch($fields, $sth);
+    if ($dialect->supports_returning_delete($t)) {
+        my $delete = $self->_returning_delete($table, $t, $sql);
+        my $sth    = $self->execute($fields, $delete, $binds);
+        my $keys   = $self->_fetch_rows($fields, $sth);
         $lookup->gone($table, $_) for @$keys;
         $lookup->forget($table);
-        $self->_more_results($sth, $delete);
         return scalar @$keys;
     }
 
     my $select = $params{keys};
     confess "bulk_write() needs 'keys' to mark deleted rows: the " . $dialect->name . " dialect has no RETURNING on DELETE" unless ref($select) eq 'ARRAY';
     my $run = sub {
-        my $lock = "$select->[0] FOR UPDATE";
-        my $sth  = $self->_run($fields, $lock, $self->_resolve_binds($source, $select->[1]));
-        my $keys = $self->_fetch($fields, $sth);
-        $self->_more_results($sth, $lock);
+        my $lock  = $dialect->lock_select_sql($table, $select->[0]);
+        my $sth   = $self->execute($fields, $lock, $self->_resolve_binds($source, $select->[1]));
+        my $keys  = $self->_fetch_rows($fields, $sth);
         my $count = $self->_delete_keys($table, $fields, $keys);
         $lookup->gone($table, $_) for @$keys;
         $lookup->forget($table);
@@ -1832,33 +2676,108 @@ sub bulk_write {
     return @{$self->{+TXNS}} ? $run->() : $self->txn($run);
 }
 
-# Deletes the rows with the keys given, in statements that each stay under the bind limit, and returns how many rows
-# were deleted. Deleting by the keys selected, not by the original WHERE, deletes exactly the rows that get marked,
-# even at READ COMMITTED where a row committed between the SELECT and the DELETE could match the WHERE too.
+# Adds the clause that returns the deleted keys to a DELETE written by the SQL builder. The DELETE is split after
+# 'DELETE FROM <table>', where SQL Server puts OUTPUT. When it does not start that way, the head is empty, and a
+# dialect that needs the split confesses.
+sub _returning_delete {
+    my $self = shift;
+    my ($table, $t, $sql) = @_;
+    my $dialect = $self->{+DIALECT};
+    my $head    = 'DELETE FROM ' . $dialect->quote_identifier($table);
+    return $dialect->returning_write_sql(delete => $head, substr($sql, length $head), $t->{pk}) if index($sql, $head) == 0;
+    return $dialect->returning_write_sql(delete => '',    $sql,                       $t->{pk});
+}
+
+# Deletes the rows with the keys given and returns how many were deleted. Deleting by the keys selected, not by the
+# original WHERE, deletes exactly the rows that get marked, even at READ COMMITTED where a row committed between the
+# SELECT and the DELETE could match the WHERE too.
 sub _delete_keys {
     my $self = shift;
     my ($table, $fields, $keys) = @_;
 
     my $dialect = $self->{+DIALECT};
-    my @pk      = @{$self->_table($table)->{pk}};
-    my $columns = join(', ' => map { $dialect->quote_identifier($_) } @pk);
-    my $place   = @pk > 1 ? '(' . join(', ' => ('?') x @pk) . ')' : '?';
-    my $per     = int($dialect->bind_limit / @pk) || 1;
-
-    my ($count, @left) = (0, @$keys);
-    while (my @chunk = splice(@left, 0, $per)) {
-        my $sql = 'DELETE FROM ' . $dialect->quote_identifier($table) . ' WHERE ' . (@pk > 1 ? "($columns)" : $columns) . ' IN (' . join(', ' => ($place) x @chunk) . ')';
-        $count += $self->_run(
-            $fields, $sql, [
-                map {
-                    my $key = $_;
-                    map { [$_ => $key->{$_}] } @pk
-                } @chunk
-            ]
-        )->rows;
+    my $t       = $self->_table($table);
+    my $count   = 0;
+    for my $query ($self->_key_queries($t->{pk}, $keys)) {
+        my ($where, $binds) = @$query;
+        my $sth = $self->execute($fields, $dialect->counted_write_sql($t, 'DELETE FROM ' . $dialect->quote_identifier($table) . ' WHERE ' . $where), $binds);
+        $count += $dialect->write_count($sth, $t);
     }
 
     return $count;
+}
+
+=pod
+
+=over 4
+
+=item $rows = $conn->do($sql)
+
+=item $rows = $conn->do($sql, \@binds)
+
+=item $rows = $conn->do($sql, \@binds, %options)
+
+Sends SQL that returns no rows, and returns the number of rows affected. It
+returns C<'0E0'> if no row was affected, and -1 if the database does not
+report a count. C<do()> in L<DBIx::QuickORM> has the details.
+
+B<Arguments:>
+
+=over 4
+
+=item 1.
+
+$sql - Required: The SQL to send.
+
+=item 2.
+
+\@binds - Optional: The values to bind, sent as given. Pass undef or C<[]> for none.
+
+=back
+
+B<Options:>
+
+=over 4
+
+=item * caller => \@frame - A frame from C<caller()>. If the error is not an exception object, C<(from do() at FILE line N)> is appended to it, naming that frame's file and line, unless the error already ends with C<at FILE line N.> for that frame.
+
+=item * attrs => \%attrs - Attributes for C<prepare()>, such as C<< {odbc_execdirect => 1} >>.
+
+=back
+
+    my $rows = $conn->do('UPDATE posts SET views = 0 WHERE user_id = ?', [$id]);
+
+B<NOTES:>
+
+=over 4
+
+=item 1.
+
+C<do()> croaks if given an unknown option, an option list of odd length, or binds that are not an arrayref.
+
+=back
+
+=back
+
+=cut
+
+sub do {
+    my $self = shift;
+    croak "do() takes its binds as an arrayref and its options as name => value pairs" if @_ > 2 && @_ % 2;
+    my ($sql, $binds, %opts) = @_;
+    croak 'do() takes its binds as an arrayref' if defined($binds) && ref($binds) ne 'ARRAY';
+    my ($caller, $attrs) = delete @opts{qw/caller attrs/};
+    croak "do() got unknown option(s): " . join(', ' => sort keys %opts) if %opts;
+
+    if ($caller) {
+        my $rows;
+        eval { $rows = $self->do($sql, $binds, attrs => $attrs); 1 } or rethrow_at($caller, 'do()', $@);
+        return $rows;
+    }
+
+    my $sth  = $self->execute({}, $sql, [map { [undef, $_] } @{$binds // []}], $attrs);
+    my $rows = $sth->rows;
+    return $rows == 0 ? '0E0' : $rows;
 }
 
 =pod
@@ -1889,7 +2808,7 @@ B<Arguments:>
 
 =item * retry => $n - Optional: Run the block up to C<$n> more times after a retriable L<DBIx::QuickORM::Exception::DB>. Only applies to a root transaction.
 
-=item * isolation => $level - Optional: C<read uncommitted>, C<read committed>, C<repeatable read>, C<serializable>, or C<server>. C<server> leaves the level to the server. The default is the C<isolation> given to C<new()>. If that was not given, it is C<read committed>, or C<server> when the dialect does not support isolation levels. Only applies to a root transaction.
+=item * isolation => $level - Optional: one of the dialect's C<isolation_levels()> in any case, such as C<read committed>, or C<server>. C<server> leaves the level at the session's level. The default is the C<isolation> given to C<new()>. If that was not given, it is C<read committed>, or C<server> when the dialect does not support isolation levels. Only applies to a root transaction.
 
 =item * caller => \@frame - Optional: Where the transaction was opened, for warnings and errors. Default: the caller.
 
@@ -1919,7 +2838,7 @@ B<NOTES:>
 
 =item 1.
 
-Croaks if nested on a dialect without savepoints (DuckDB).
+Croaks if nested on a dialect without savepoints (DuckDB, Exasol).
 
 =item 2.
 
@@ -1931,7 +2850,7 @@ If the block commits or rolls back the transaction itself, C<txn()> leaves it al
 
 =item 4.
 
-Croaks if given an isolation level on a database without settable levels (SQLite, DuckDB).
+Croaks if given an isolation level on a database without settable levels (SQLite, DuckDB, Exasol).
 
 =back
 
@@ -1939,9 +2858,7 @@ Croaks if given an isolation level on a database without settable levels (SQLite
 
 =cut
 
-my %TXN_ARGS  = map { $_ => 1 } qw/retry isolation caller/;
-my @ISOLATION = ('read committed', 'read uncommitted', 'repeatable read', 'serializable', 'server');
-my %ISOLATION = map { $_ => 1 } @ISOLATION;
+my %TXN_ARGS = map { $_ => 1 } qw/retry isolation caller/;
 
 sub txn {
     my $self = shift;
@@ -1952,7 +2869,7 @@ sub txn {
     $self->_check_params(txn => \%TXN_ARGS, \%params);
     my $caller = $params{caller} // [caller];
     my $retry  = $params{retry}  // 0;
-    confess "'retry' must be a count of retries" unless $retry =~ m/^\d+\z/;
+    confess "'retry' must be a count of retries" unless $retry =~ m/^[0-9]+\z/;
     confess "'retry' needs a block: txn(retry => \$n, sub { ... })"                     if $retry && !$code;
     confess "'retry' is only for a root transaction, and a transaction is already open" if $retry && @{$self->{+TXNS}};
 
@@ -1960,6 +2877,7 @@ sub txn {
     if (defined $level) {
         $level = $self->_isolation($level);
         confess "'isolation' is only for a root transaction, and a transaction is already open" if @{$self->{+TXNS}};
+        $self->{+DIALECT}->check_isolation(uc($level), $caller) unless $level eq 'server';
     }
     return $self->_begin($caller, $level) unless $code;
 
@@ -2021,14 +2939,18 @@ sub commit_txn {
         }
         confess "The transaction opened at " . $txn->opened_at . " was rolled back instead of committed, since a statement in it failed.\nThe failure: $failed\n";
     }
-    my $sql = $txn->depth == 1 ? 'COMMIT' : 'RELEASE SAVEPOINT ' . $txn->name;
-    unless (eval { $self->_do($sql); 1 }) {
+    my $ok = eval {
+        if   ($txn->depth == 1) { $self->{+DIALECT}->commit_root($self) }
+        else                    { $self->_do($_) for $self->{+DIALECT}->release_savepoint_sql($txn->name) }
+        1;
+    };
+    unless ($ok) {
         my $err = $@;
 
         # A server that refused the COMMIT may have ended the transaction, and PostgreSQL then warns at the ROLLBACK.
         die $err if eval { local $self->{+DBH}->{PrintWarn} = 0; $self->_unwind($txn); 1 };
         my $rollback_err = $@;
-        $self->_abandon($txn);
+        $self->_abandon($txn, $rollback_err);
         chomp($err, $rollback_err);
         die "The outcome of the transaction opened at " . $txn->opened_at . " is unknown: committing it failed, and so did rolling it back.\nCommit error: $err\nRollback error: $rollback_err\n";
     }
@@ -2046,10 +2968,10 @@ sub rollback_txn {
     return 1 if $txn->{closed};    # closing the connection rolled it back
     $self->_check_open($txn, 'roll back');
     $self->_check_idle;
-    local $@;                      # a successful rollback leaves the caller's $@ alone
+    local $@;                       # a successful rollback leaves the caller's $@ alone
     return 1 if eval { $self->_unwind($txn); 1 };
     my $err = $@;
-    $self->_abandon($txn);         # a failed rollback cannot be retried, so the ORM drops its transaction levels
+    $self->_abandon($txn, $err);    # a failed rollback cannot be retried, so the ORM drops its transaction levels
     die $err;
 }
 
@@ -2436,18 +3358,288 @@ sub release_inherited {
     return;
 }
 
-# The read_back entries, and the default read_back list. A final entry (2) ends the search whether or not it applies,
-# so no entry may follow it.
-my %READ_BACK_ENTRY = (returning => 1, batch => 1, load_txn => 2, load => 2, as_given => 2, key_only => 2);
-sub _default_read_back { [qw/returning batch load_txn/] }
+=pod
 
-# The one check of a read_back value, for the ORM, the DSL and rows too. Returns the error, or undef for a good
-# value, so each caller croaks at its own level.
-sub _bad_read_back {
-    my (undef, $value) = @_;
-    my $known = ref($value) eq 'ARRAY' && @$value && !grep { !defined($_) || ref($_) || !$READ_BACK_ENTRY{$_} } @$value;
-    return undef if $known && !grep { $READ_BACK_ENTRY{$value->[$_]} == 2 } 0 .. $#$value - 1;
-    return "'read_back' must be a non-empty arrayref of 'returning', 'batch', 'load_txn', 'load', 'as_given' and 'key_only'. Nothing may follow 'load_txn', 'load', 'as_given' or 'key_only'";
+=head2 FOR DIALECTS
+
+A dialect's step hooks, such as C<begin_root()> in
+L<DBIx::QuickORM::Dialect>, send their SQL through these methods. Your own
+code should use C<select()>, C<bulk_write()> and C<do()>.
+
+=over 4
+
+=item $conn->guard_statement($sql)
+
+Croaks if the connection cannot send C<$sql> now. Returns nothing. Call it
+before sending SQL through C<dbh()> directly, such as a driver C<commit()>.
+C<execute()> and C<do()> call it themselves.
+
+B<Arguments:>
+
+=over 4
+
+=item 1.
+
+$sql - Required: The SQL about to be sent, or a word that stands for it, such as C<'COMMIT'>.
+
+=back
+
+    $conn->guard_statement('COMMIT');
+    $conn->dbh->commit;
+
+B<NOTES:>
+
+=over 4
+
+=item 1.
+
+C<guard_statement()> croaks while an async query is pending on the connection.
+
+=item 2.
+
+C<guard_statement()> croaks after a statement in the open transaction failed, unless C<$sql> starts with C<ROLLBACK> or C<RELEASE SAVEPOINT>.
+
+=back
+
+=back
+
+=cut
+
+sub guard_statement {
+    my $self = shift;
+    my ($sql) = @_;
+
+    $self->_check_idle;
+    my $txn = $self->{+TXNS}->[-1] or return;
+
+    # RELEASE SAVEPOINT reaches a failed level only after ROLLBACK TO it: commit_txn() rolls a failed level back first.
+    confess "A statement in the transaction opened at " . $txn->opened_at . " failed, so the transaction can only be rolled back. To recover from a failure and go on, run the work that may fail in a nested transaction.\nThe failure: " . $txn->failed . "\n"
+        if defined($txn->failed) && $sql !~ m/^(?:ROLLBACK|RELEASE SAVEPOINT)\b/;
+}
+
+=pod
+
+=over 4
+
+=item $conn->lose_session
+
+Ends the session: closes the handle, ignoring errors, and marks the
+connection closed, so the ORM opens a new connection on its next use. Returns
+nothing. Call it when a driver rollback fails, which may leave the
+transaction open on the server with C<AutoCommit> off.
+
+    unless (eval { $conn->dbh->rollback; 1 }) {
+        my $err = $@;
+        $conn->lose_session;
+        die $err;
+    }
+
+=back
+
+=cut
+
+sub lose_session {
+    my $self = shift;
+    $self->{+PID} = 0;
+    eval { $self->{+DBH}->disconnect; 1 };
+    return;
+}
+
+=pod
+
+=over 4
+
+=item $sth = $conn->execute(\%fields, $sql, \@binds)
+
+=item $sth = $conn->execute(\%fields, $sql, \@binds, \%attrs, $cached)
+
+Runs a statement and returns the executed statement handle, ready to fetch.
+Each value is bound with C<bind_attrs()> on the dialect for its field. C<$sql>
+and the text values are encoded with C<text_to_db()>. C<execute()> calls
+C<guard_statement()> first. C<do()> runs a statement too, but returns the row
+count and sends its binds as given.
+
+B<Arguments:>
+
+=over 4
+
+=item 1.
+
+\%fields - Required: The field records by name, such as C<< $t->{fields} >> of a table's record. Pass C<{}> when no bind names a field.
+
+=item 2.
+
+$sql - Required: The SQL.
+
+=item 3.
+
+\@binds - Required: C<[$field, $value]> pairs. The field may be undef. A C<binary()> marker may wrap a value.
+
+=item 4.
+
+\%attrs - Optional: Attributes for C<prepare()>.
+
+=item 5.
+
+$cached - Optional: True to reuse a statement handle through C<prepare_cached()>.
+
+=back
+
+    my $sth = $conn->execute($t->{fields}, 'SELECT id, name FROM users WHERE id = ?', [[id => $id]]);
+
+=back
+
+=cut
+
+sub execute {
+    my $self = shift;
+    my ($fields, $sql, $binds, $attrs, $cached) = @_;
+
+    $self->guard_statement($sql);
+    my $dialect = $self->{+DIALECT};
+
+    my (@values, @attrs, @text, %attrs_of);
+    for my $bind (@$binds) {
+        my ($name, $value) = @$bind;
+        my $field = defined($name) ? $fields->{$name} : undef;
+        # once per field record
+        my $attrs = $field ? ($attrs_of{$field} //= [$dialect->bind_attrs($field)])->[0] : undef;
+        if (ref($value) && is_marker($value)) {
+            confess "A " . $value->kind . "() marker cannot be bound here" unless $value->kind eq 'binary';
+            ($field, $value) = ({affinity => 'binary'}, $value->value);
+            $attrs = $dialect->bind_attrs($field);
+        }
+        $attrs = $attrs->($value) if ref($attrs) eq 'CODE';
+        push @text   => scalar(@values) unless $field && $field->{affinity} eq 'binary';
+        push @values => $value;
+        push @attrs  => $attrs;
+    }
+    $dialect->text_to_db($sql, @values[@text]);
+
+    # 3: a cached statement still active is left alone and a new one prepared.
+    my $sth = $cached ? $self->{+DBH}->prepare_cached($sql, $attrs, 3) : $self->{+DBH}->prepare($sql, $attrs);
+    $sth->bind_param($_ + 1, $values[$_], $attrs[$_]) for 0 .. $#values;
+    if ($cached && !$dialect->reruns_failed_statements) {
+        my $err;
+        {
+            local $@;    # a caller may still be reading $@ from an earlier failure
+            return $sth if eval { $sth->execute; 1 };
+            $err = $@;
+        }
+
+        # Exasol's ODBC driver (26) refuses to run a prepared statement again after it failed. Left in the cache, the
+        # statement would fail every later call, so it leaves the cache and the next call prepares it again.
+        my $kids = $self->{+DBH}->{CachedKids} // {};
+        delete $kids->{$_} for grep { $kids->{$_} == $sth } keys %$kids;
+        die $err;
+    }
+
+    $sth->execute;
+    return $sth;
+}
+
+# Fetches every row left on $sth, and returns them as hashrefs keyed by column name. The column names and the text
+# columns are decoded with text_from_db() on the dialect. $fields holds the field records by name.
+sub _fetch_rows {
+    my $self = shift;
+    my ($fields, $sth) = @_;
+
+    my $dialect = $self->{+DIALECT};
+
+    my @names = @{$sth->{NAME}};
+    $dialect->text_from_db(@names);
+
+    my @text = $dialect->text_columns($sth, $fields);
+
+    # One fetchall_arrayref() (a single XS call) beats a fetchrow_arrayref() method call per row. Each fetched array is
+    # replaced by its row's hash in place. A handle of another class, or with callbacks, is fetched a row at a time
+    # through its own methods.
+    my $rows;
+    if (ref($sth) eq 'DBI::st' && !$sth->{Callbacks}) {
+        $rows = $sth->fetchall_arrayref // [];
+    }
+    else {
+        $rows = [];
+        while (my $row = $sth->fetchrow_arrayref) { push @$rows => [@$row] }
+    }
+    if (@text) {
+        for my $row (@$rows) {
+            $dialect->text_from_db(@{$row}[@text]);
+            my %row;
+            @row{@names} = @$row;
+            $row = \%row;
+        }
+    }
+    else {
+        for my $row (@$rows) {
+            my %row;
+            @row{@names} = @$row;
+            $row = \%row;
+        }
+    }
+
+    return $rows;
+}
+
+# Returns a SELECT of @$fields that reads one row by its primary key, with a placeholder for each key field in sorted
+# order, or by $where_sql instead. With {lock => 1} it takes the dialect's lock (lock_select_sql()).
+sub _key_select_sql {
+    my $self = shift;
+    my ($table, $fields, $how, $where_sql) = @_;
+    my $dialect = $self->{+DIALECT};
+    $where_sql //= ($self->_where_sql({map { $_ => '' } @{$self->_table($table)->{pk}}}))[0];
+    my $sql = 'SELECT ' . join(', ' => map { $dialect->quote_identifier($_) } @$fields) . ' FROM ' . $dialect->quote_identifier($table) . " WHERE $where_sql";
+    return $how->{lock} ? $dialect->lock_select_sql($table, $sql) : $sql;
+}
+
+# Returns the [$field, $value] pairs of the key in the order of the placeholders from _key_select_sql().
+sub _key_binds {
+    my $self = shift;
+    my ($key) = @_;
+    return () unless $key;
+    return map { [$_ => $key->{$_}] } sort keys %$key;
+}
+
+# Cleans up after a write whose transaction _run_write() opened and which failed, so the connection stays usable. Call
+# it before rethrowing the error.
+sub _abort_write {
+    my $self = shift;
+    my $dbh  = $self->{+DBH};
+
+    # A server that refused the COMMIT may have ended the transaction already, and PostgreSQL then warns that no
+    # transaction is in progress. PrintWarn stays off for every ROLLBACK sent here, since a write that failed
+    # before the COMMIT leaves the transaction open and any warning from its ROLLBACK tells the user nothing new.
+    # Errors still raise.
+    local $dbh->{PrintWarn} = 0;
+    unless (eval { $self->{+DIALECT}->rollback_root($self); 1 }) {
+        my $err = $@;
+        warn "Rolling back after a failed write failed: $err" if $self->_ping;
+    }
+    return;
+}
+
+my %READ_BACK_MODE = map { $_ => 1 } qw/off compat strict txn full/;
+
+# Checks a read_back value, for the ORM and the DSL too. Returns the mode, or undef and the error, so each caller croaks
+# at its own level. Any false value is 'off'.
+sub _read_back_mode {
+    my $class = shift;
+    my ($value) = @_;
+    return 'off' unless $value;
+    return $value if !ref($value) && $READ_BACK_MODE{$value};
+    my $got = ref($value) ? 'a reference' : "'$value'";
+    return (undef, "'read_back' takes a mode by name, 'off', 'compat', 'strict', 'txn' or 'full', or a false value for 'off'. It got $got" . (!ref($value) && $value =~ m/^[0-9]+\z/ ? ', and it is not a boolean' : ''));
+}
+
+# Returns why a handle cannot be used for a Connection, or undef when it can. The ORM also checks a pool node's handle
+# with this before it builds the Connection, so the error is not mistaken for a failed connect.
+sub _dbh_problem {
+    my $class = shift;
+    my ($dbh) = @_;
+    return "The connection did not produce a DBI database handle"                                              unless blessed($dbh) && $dbh->isa('DBI::db');
+    return "The database handle must have RaiseError on"                                                       unless $dbh->{RaiseError};
+    return "The database handle must have AutoCommit on and no transaction open. The ORM manages transactions" unless $dbh->{AutoCommit};
+    return undef;
 }
 
 sub _init_settings {
@@ -2460,41 +3652,55 @@ sub _init_settings {
     croak "'retain_cache' needs a lookup table that caches, and $self->{+LOOKUP_CLASS} does not" if $self->{+RETAIN_CACHE} && !$self->{+LOOKUP_CLASS}->caches;
     $self->{+ENFORCE_CANON} //= 1;
     $self->{+ISOLATION} = $self->_isolation($self->{+ISOLATION}) if defined $self->{+ISOLATION};
-    $self->{+MULTI_STATEMENTS} //= 0;
-    croak "'multi_statements' must be 1, 0, or 'auto'" unless !ref($self->{+MULTI_STATEMENTS}) && $self->{+MULTI_STATEMENTS} =~ m/^(?:1|0|auto)\z/;
-    $self->{+READ_BACK} //= $self->_default_read_back;
-    if (my $bad = $self->_bad_read_back($self->{+READ_BACK})) { croak $bad }
+
+    ($self->{+READ_BACK}, my $bad) = exists($self->{+READ_BACK}) ? $self->_read_back_mode($self->{+READ_BACK}) : 'compat';
+    croak $bad if $bad;
     return;
 }
 
-# Turns multi-statements on, for a dialect that reads written rows back with a batch, unless multi_statements is 0.
-# Under 'auto', if turning them on fails, the 'batch' entry of read_back does not apply.
-sub _init_batch {
+# Sets up the session, and its isolation baseline: the level statements outside a transaction run at, and the level
+# the session returns to after a transaction at another level. The baseline is the ORM-wide isolation level, or READ
+# COMMITTED. init_session() on the dialect sets it only when a new session starts at another level, or at a level the
+# dialect does not know. Under 'server' the session keeps the level it starts at.
+sub _init_session {
     my $self = shift;
     my ($dialect, $dbh) = @_;
 
-    my $want = $self->{+MULTI_STATEMENTS};
-    return unless $want && $dialect->supports_write_read_batch;
-    return $self->{+BATCH} = $self->{+MULTI} = 1 if eval { $dialect->enable_multi_statements($dbh); 1 };
+    my $level = $self->{+ISOLATION} // ($dialect->supports_isolation ? 'read committed' : 'server');
+    my $base  = $level eq 'server' ? undef : uc $level;
+    $dialect->check_isolation($base);
+    my $start = $dialect->session_isolation_level;
+    $dialect->init_session($dbh, $self->{+TIME_ZONE}, defined($base) && $base ne ($start // '') ? $base : undef);
 
-    my $err = $@;
-    croak "Multi-statements could not be enabled on this connection. DBD::MariaDB 1.23 or later is needed, and some hosts and proxies (such as Vitess and PlanetScale) refuse them. Pass multi_statements => 0 to DBIx::QuickORM->new() to write without them, skipping the 'batch' entry of read_back.\nThe error: $err"
-        if $want eq '1';
+    # Seeded here, not in init_session(), so a subclass that overrides init_session() keeps the tracking.
+    $dialect->init_session_level($base // $start);
     return;
 }
 
 sub _forget_scans { %SCAN_CACHE = (); return }
 
+# Returns the map from the scan cache, or scans and caches it. When $from is given, it is looked up before this
+# connection's own key, so a clone can reuse its original's scan. _scan_key() then returns the cache key of the map.
 sub _scanned_map {
     my $self = shift;
-    my ($dialect, $dbh, $key, $rescan) = @_;
+    my ($dialect, $dbh, $key, $rescan, $from) = @_;
 
-    return $SCAN_CACHE{$key}->clone if defined($key) && !$rescan && $SCAN_CACHE{$key};
+    unless ($rescan) {
+        for my $try (grep { defined } $from, $key) {
+            next unless $SCAN_CACHE{$try};
+            $self->{+SCAN_KEY} = $try;
+            return $SCAN_CACHE{$try}->clone;
+        }
+    }
 
     my $map = DBIx::QuickORM::Map->new(tables => $dialect->scan($dbh));
-    $SCAN_CACHE{$key} = $map->clone if defined $key;
+    $SCAN_CACHE{$self->{+SCAN_KEY} = $key} = $map->clone if defined $key;
     return $map;
 }
+
+# Returns the scan cache key for this connection's map. Returns undef when the connection was given a map, or when the
+# dialect has no scan key for the database. The ORM keeps the key, so a clone can look up the same scan.
+sub _scan_key { $_[0]->{+SCAN_KEY} }
 
 sub _error_handler {
     my $self = shift;
@@ -2504,6 +3710,7 @@ sub _error_handler {
         my ($msg, $h) = @_;
         my ($native, $state, $errstr) = ($h->err, $h->state, $h->errstr);
         $state = undef unless defined($state) && length($state);
+        $dialect->_decode_error($msg, $errstr);
 
         my $txn = $txns->[-1];
         $txn->{failed} //= $errstr // $msg if $txn;
@@ -2531,7 +3738,7 @@ sub _generate_keys {
 
 sub _key_generators {
     my $self = shift;
-    my ($t, $values) = @_;
+    my ($t, $values, $all) = @_;    # $all: the database's own default will not fill the key
 
     my @names;
     for my $name (@{$t->{pk} // []}) {
@@ -2541,7 +3748,7 @@ sub _key_generators {
         next unless $type && $type->can('generate_key_value');
 
         my $mode = $field->{generate} // 'prefer_db';
-        next if $mode eq 'none' || ($mode eq 'prefer_db' && $field->{db_fills} && $self->{+DIALECT}->supports_returning_insert);
+        next if $mode eq 'none' || (!$all && $mode eq 'prefer_db' && $field->{db_fills} && $self->{+DIALECT}->supports_returning_insert($t));
         push @names => $name;
     }
 
@@ -2628,9 +3835,10 @@ sub _value_sql {
 
 sub _batches {
     my $self = shift;
-    my ($values, $names, $budget) = @_;
+    my ($values, $names, $budget, $limit) = @_;
 
-    my $limit   = $self->{+DIALECT}->bind_limit;
+    $limit //= $self->{+DIALECT}->bind_limit;
+    my $rows    = $self->{+DIALECT}->insert_rows_limit;
     my $plain   = '(' . join(', ' => ('?') x @$names) . ')';
     my @batches = ([[], [], 0, 0]);
     for my $row (@$values) {
@@ -2638,7 +3846,7 @@ sub _batches {
         my $place = $marked          ? '(' . join(', ' => @$places) . ')' : $plain;
         my $size  = defined($budget) ? $self->_row_bytes($place, $binds)  : 0;
         my $last  = $batches[-1];
-        my $full  = @{$last->[1]} + @$binds > $limit || (defined($budget) && $last->[3] + $size > $budget);
+        my $full  = @{$last->[1]} + @$binds > $limit || (defined($budget) && $last->[3] + $size > $budget) || (defined($rows) && @{$last->[0]} >= $rows);
         push @batches             => [[], [], 0, 0] if @{$last->[0]} && $full;
         push @{$batches[-1]->[0]} => $place;
         push @{$batches[-1]->[1]} => @$binds;
@@ -2692,7 +3900,7 @@ sub _check_params {
 }
 
 # The ORM checks the options it passes on to these methods first, so the error reports its caller's line.
-my %PARAMS = (insert => \%INSERT_ARGS, insert_many => \%INSERT_MANY_ARGS, update_row => \%UPDATE_ARGS, delete_row => \%DELETE_ARGS, refresh_row => \%REFRESH_ARGS);
+my %PARAMS = (insert => \%INSERT_ARGS, insert_many => \%INSERT_MANY_ARGS, update_row => \%UPDATE_ARGS, delete_row => \%DELETE_ARGS, refresh_row => \%REFRESH_ARGS, find_many => \%FIND_MANY_ARGS, upsert => \%UPSERT_ARGS, upsert_many => \%UPSERT_MANY_ARGS);
 
 sub _unknown_params {
     my $self = shift;
@@ -2802,196 +4010,112 @@ sub _defaults {
     return $self->{+DEFAULTS}->{$table} = [$list, {map { $_ => 1 } @$list}];
 }
 
-sub _returning_sql {
-    my $self     = shift;
-    my ($fields) = @_;
-    my $dialect  = $self->{+DIALECT};
-    return ' RETURNING ' . join(', ' => map { $dialect->quote_identifier($_) } @$fields);
-}
+my %RETURNING_OP = (
+    insert      => 'insert',
+    update      => 'update',
+    upsert      => 'upsert',
+    delete      => 'delete',
+    insert_many => 'insert',
+    update_row  => 'update',
+    upsert_many => 'upsert',
+);
 
-# Returns the SELECT that reads a written row by its primary key, for an entry of %KEY_READ. The WHERE uses
-# placeholders for the key, or the condition given (LAST_INSERT_ID() in the batch). An entry with `lock` adds FOR
-# UPDATE where the dialect has it.
-sub _key_read_sql {
+# True when the database can return the rows of the write. An upsert needs it for both an insert and an update. $t is
+# the table's record.
+sub _supports_returning {
     my $self = shift;
-    my ($table, $fields, $how, $where_sql) = @_;
+    my ($op, $t) = @_;
     my $dialect = $self->{+DIALECT};
-    $where_sql //= ($self->_where_sql({map { $_ => '' } @{$self->_table($table)->{pk}}}))[0];
-    my $sql = 'SELECT ' . join(', ' => map { $dialect->quote_identifier($_) } @$fields) . ' FROM ' . $dialect->quote_identifier($table) . " WHERE $where_sql";
-    return $how->{lock} && $dialect->supports_select_for_update ? "$sql FOR UPDATE" : $sql;
+    $op = $RETURNING_OP{$op};
+    return $dialect->supports_returning_delete($t) ? 1 : 0 if $op eq 'delete';
+    return 0                                               if $op ne 'update' && !$dialect->supports_returning_insert($t);
+    return 1                                               if $op eq 'insert';
+    return $dialect->supports_returning_update($t) && !$dialect->update_returning_refused($t, $self->_map) ? 1 : 0;
 }
 
-# The binds of a read by key, in the order of the placeholders from _key_read_sql(). With no key, it returns no binds,
-# since the batch reads by LAST_INSERT_ID().
-sub _key_binds {
-    my $self = shift;
-    my ($key) = @_;
-    return () unless $key;
-    return map { [$_ => $key->{$_}] } sort keys %$key;
-}
-
-# The write and the read of its row as one multi-statement batch. In autocommit the batch opens and commits a
-# transaction of its own, so the read is locked to the write. It sends no SET TRANSACTION: the server's level is
-# enough for a locking read by key of a row the write already locked.
-sub _batch_sql {
-    my $self = shift;
-    my ($write, $read, $open) = @_;
-    return $open ? "BEGIN; $write; $read; COMMIT" : "$write; $read";
-}
-
-# Runs the write and the read of a statement record from _insert_statement() or update_row() as two statements, for
-# 'load' and 'load_txn'. The read binds $key, or the key returned by the write, or the insert id. It runs only when the
-# write reports a row and a key is known. With $lock, in autocommit both run in a transaction of their own, opened with
-# plain SQL and not tracked as a Txn, so the ORM stores nothing before the COMMIT. If either statement fails, that
-# transaction is rolled back. Returns the write's row count, the row read, and the key read by.
-sub _run_roundtrip {
-    my $self = shift;
-    my ($t, $table, $stmt, $binds, $key, $cached, $lock) = @_;
-
-    my ($write, undef, $read, $ret) = @$stmt;
-    my $fields  = $t->{fields};
-    my $dialect = $self->{+DIALECT};
-    my $open    = $lock && !@{$self->{+TXNS}};
-    $self->_do($_) for $open ? $dialect->begin_sql : ();
-
-    my ($count, $row);
-    my $ok = eval {
-        my $sth = $self->_run($fields, $write, $binds, undef, $cached);
-        if (@$ret) {    # a row count is not reliable before the fetch on every driver
-            my $got = $self->_fetch($fields, $sth)->[0];
-            $count = $got && !(grep { !defined $got->{$_} } @$ret) ? 1 : 0;    # a view's RETURNING can give a NULL key
-            $key   = {map { $_ => $got->{$_} } @$ret} if $count;
-        }
-        else {
-            $count = $sth->rows;
-        }
-        if ($count > 0) {
-            # Only an insert reaches the insert id. For an update, the read binds the new key, which is already known or
-            # comes from RETURNING. If an insert generated no key, this returns no row and no key, because the ORM
-            # cannot take the insert back. Under 'load' in autocommit the insert is already committed, and inside a
-            # caller's transaction the caller decides. The one exception is 'load_txn' in autocommit, which croaks
-            # inside its own transaction and so rolls the insert back.
-            my $field = $t->{pk}->[0];
-            my $id    = $key ? undef : $dialect->last_insert_id($self->{+DBH}, $table, $field);
-            $key //= {$field => $id}                                                                                            if $id;
-            confess "insert() into '$table' did not give a value for the primary key '$field', and the database generated none" if !$key && $open;
-            $row = $self->_fetch($fields, $self->_run($fields, $read, [$self->_key_binds($key)], undef, 1))->[0]                if $key;
-        }
-        $self->_do('COMMIT') if $open;
-        1;
-    };
-    return ($count, $row, $key) if $ok;
-
-    my $err = $@;
-    $self->_end_batch(undef, $open);
-    die $err;
-}
-
-# Runs a batch from _batch_sql() for the 'batch' entry. Results are walked by position, since NUM_OF_FIELDS on a
-# reused handle can still describe the previous run. Returns the write's row count, the row read, and with $id_of =
-# [$table, $field] the key generated by the write. The guard runs first, since its failure sends nothing and needs no
-# cleanup. After an error in the batch, the unread results are discarded, so a cached handle keeps no unread COMMIT.
-# In the autocommit form a ROLLBACK then closes the batch's own transaction, unknown to DBI and the connection.
-sub _run_batch {
-    my $self = shift;
-    my ($fields, $sql, $binds, $cached, $id_of) = @_;
-
-    $self->_run_guard($sql);
-    my $open = !@{$self->{+TXNS}};
-    my ($sth, $count, $row, $id);
-    my $ok = eval {
-        $sth = $self->_run($fields, $sql, $binds, $self->{+DIALECT}->batch_prepare_attrs, $cached);
-        $sth->more_results if $open;    # past the BEGIN
-        $count = $sth->rows;
-        $id    = $self->{+DIALECT}->last_insert_id($self->{+DBH}, @$id_of) if $id_of;
-        $sth->more_results;
-        $row = $self->_fetch($fields, $sth)->[0];
-        $sth->more_results if $open;    # the COMMIT
-        1;
-    };
-    return ($count, $row, $id) if $ok;
-
-    my $err = $@;
-    $self->_end_batch($sth, $open);
-    die $err;
-}
-
-# Cleans up when _run_batch(), _run_roundtrip() or _do_batch() fails after sending its SQL. If cleanup fails, it warns
-# only while the connection still works, since a lost connection ends the transaction anyway.
-sub _end_batch {
-    my $self = shift;
-    my ($sth, $open) = @_;
-
-    my $dbh = $self->{+DBH};
-    if ($sth) {
-        unless (eval { 1 while $sth->more_results; $sth->finish; 1 }) {
-            my $err = $@;
-            warn "Reading the rest of a failed write's results failed: $err" if $dbh->ping;
-        }
-    }
-    return unless $open;
-
-    # A server that refused the COMMIT may have ended the transaction already, and PostgreSQL then warns that no
-    # transaction is in progress. PrintWarn stays off for every ROLLBACK sent here, since a write that failed
-    # before the COMMIT leaves the transaction open and any warning from its ROLLBACK tells the user nothing new.
-    # Errors still raise.
-    local $dbh->{PrintWarn} = 0;
-    unless (eval { $self->_do('ROLLBACK'); 1 }) {
-        my $err = $@;
-        warn "Rolling back after a failed write failed: $err" if $dbh->ping;
-    }
-    return;
-}
-
-# Picks the read_back entry for a write ($values for an insert, $changes for an update): the first that applies in one
-# list, the call's, else the table's, else the connection's. Any list skips a 'returning' or 'batch' entry that cannot
-# apply. A configured list falls back to 'as_given' at a final entry that cannot apply. For a call's list that is bad,
-# given to a void insert, or reaching a 'load_txn', 'load' or 'key_only' that cannot apply, it returns undef and the
-# error, so the entry point croaks before the write.
+# Decides how a write gets its rows back. Returns one of:
+#   returning, load_txn (a SELECT by key in the write's transaction), as_given (not read back), void (no rows returned)
+# If only RETURNING can read the write back, it may instead return (undef, $error), or ($how, undef, $warning).
+# $rows are the rows given, or the changes of an update.
 sub _read_back {
     my $self = shift;
-    my ($method, $t, $params, $values) = @_;    # $t is the table's record, or its name
+    my ($name, $method, $table, $params, $rows) = @_;
 
-    my $list = $params->{read_back};
-    my $call = defined $list;
-    # both checked when set
-    if    (!$call)                                 { $t = $self->_table($t) unless ref $t; $list = $t->{read_back} // $self->{+READ_BACK} }
-    elsif (my $bad = $self->_bad_read_back($list)) { return (undef, $bad) }
-    elsif ($params->{void})                        { return (undef, "An insert in void context, or with void => 1, returns no row, so it cannot take 'read_back'. Nothing was written") }
+    my $t    = ref($table) ? $table : $self->_table($table);
+    my $mode = $t->{read_back} // $self->{+READ_BACK};
+    if (exists $params->{read_back}) {
+        ($mode, my $bad) = $self->_read_back_mode($params->{read_back});
+        return (undef, $bad) if $bad;
+    }
+    my $op = $RETURNING_OP{$method};
 
-    # The batch reads the row back by its key, so it cannot apply to a table with no primary key. It cannot follow a
-    # key set with sql() either: LAST_INSERT_ID() ignores it on an insert, and an update's new key is not known.
-    my $dialect   = $self->{+DIALECT};
-    my $returning = $method eq 'insert' ? $dialect->supports_returning_insert : $dialect->supports_returning_update;
-    return 'returning' if $returning && $list->[0] eq 'returning';    # the default list, on most databases
-    $t = $self->_table($t) unless ref $t;
-    my $pk     = $t->{pk} && @{$t->{pk}} ? $t->{pk} : undef;
-    my $sql_pk = $pk      && grep { is_sql($values->{$_}) } @$pk;
-
-    # Nothing to read the row by after the write: an update's new key set with sql() comes only from RETURNING, and so
-    # does an insert's, unless the map says the field is AUTO_INCREMENT, whose insert id is trusted.
-    my $no_key = !$pk || ($sql_pk && !$returning && ($method ne 'insert' || !$t->{fields}->{$pk->[0]}->{auto_increment}));
-
-    # Without RETURNING, the only source for a key set with sql() on an insert is the insert id, and only an
-    # AUTO_INCREMENT field has an insert id. When the map says the field is not AUTO_INCREMENT, the insert is refused
-    # whatever the list, unless it is void.
-    if ($method eq 'insert' && $sql_pk && !$returning && !$params->{void}) {
-        my $fields = $t->{fields};
-        my ($field) = grep { is_sql($values->{$_}) && defined($fields->{$_}->{auto_increment}) && !$fields->{$_}->{auto_increment} } @$pk;
-        return (undef, "insert() into '$t->{name}' sets the primary key field '$field' with sql(), and the database cannot return the key written: it has no RETURNING for INSERT, and the field is not AUTO_INCREMENT. Nothing was written") if defined $field;
+    # Return 'returning' directly when all of these hold, as they do for most writes:
+    #   - insert() or update_row() writes one row and returns it, and the mode is not 'off' or 'txn'
+    #   - the key is one field, and its value is not sql() or another reference
+    #   - the database has RETURNING for this write
+    # The rest of this method would return the same, so this only saves time: about 5% of a write on SQLite.
+    if (($method eq 'insert' || $method eq 'update_row') && $mode ne 'off' && $mode ne 'txn' && !$params->{void}) {
+        my ($pk, $row) = ($t->{pk}, $rows->[0]);
+        return 'returning' if $pk && @$pk == 1 && @$rows == 1 && ref($row) eq 'HASH' && !ref($row->{$pk->[0]}) && $self->_supports_returning($op => $t);
     }
 
-    for my $entry (@$list) {
-        if    ($entry eq 'returning') { return $entry if $returning }
-        elsif ($entry eq 'batch')     { return $entry if $self->{+BATCH} && $pk && !$sql_pk }
-        elsif ($KEY_READ{$entry} ? $no_key : $entry eq 'key_only' && !$pk) {
-            return 'as_given' unless $call;    # a configured list falls back quietly, a call's own list is refused
-            return (undef, "The read_back entry '$entry' cannot apply to this write to '$t->{name}': the table has no primary key. Nothing was written") unless $pk;
-            return (undef, "The read_back entry '$entry' cannot apply to this " . ($method eq 'insert' ? 'insert into' : 'update of') . " '$t->{name}': it sets the primary key with sql(), and the database cannot return the " . ($method eq 'insert' ? 'key written' : 'new key') . ". Nothing was written");
-        }
-        else { return $entry }
+    # An upsert always reads its row, since the row stored may hold more than the values given.
+    if ($op ne 'upsert') {
+        return 'void'     if $params->{void} || $params->{count};
+        return 'as_given' if $mode eq 'off';
     }
-    return 'as_given';
+
+    my $returning = $mode ne 'txn' && $self->_supports_returning($op => $t);
+    my $why       = $self->_needs_returning($method, $t, $rows) or return $returning ? 'returning' : 'load_txn';
+    my $what      = "$name() " . ($op eq 'insert' ? 'into' : 'of') . " '$t->{name}'";
+
+    if ($returning && $mode ne 'strict') {
+        return 'returning' if $mode eq 'full';
+        return ('returning', undef, "$what works here only because this database has RETURNING: $why.\nread_back is 'compat', so this would croak on a database without it. Pass read_back => 'full' to allow it without this warning");
+    }
+
+    my $instead = "read_back => 'off' to get back the values as given" . ($method eq 'insert_many' ? ", or count => 1 to get the number of rows" : '');
+    my $cause   = $mode eq 'strict' || $mode eq 'txn' ? "read_back is '$mode', which refuses that on every database" : "This database does not have it, and read_back is '$mode'";
+    return (undef, "$what can return " . ($method eq 'insert_many' ? 'its rows' : 'its row') . " only through RETURNING: $why.\n$cause. Nothing was written. Pass $instead");
+}
+
+# Returns why only RETURNING can read the write's rows back, or undef when a SELECT by key can. The answer is the same
+# on every database, so the code that warns on one is the code that croaks on another.
+sub _needs_returning {
+    my $self = shift;
+    my ($method, $t, $rows) = @_;
+    return undef if $RETURNING_OP{$method} eq 'upsert';
+
+    # The write itself refuses bad or empty rows, and an update of a table with no primary key.
+    my $pk   = $t->{pk};
+    my @rows = map { blessed($_) && $_->can('row_data') ? $_->row_data : $_ } ref($rows) eq 'ARRAY' ? @$rows : ();
+    return undef if !@rows || grep { ref($_) ne 'HASH' || !%$_ } @rows;
+    return $method eq 'update_row' ? undef : 'the table has no primary key' unless $pk && @$pk;
+
+    my $many = $method eq 'insert_many';
+
+    for my $field (@$pk) {
+        return "the primary key field '$field' is set with sql()" if grep { is_sql($_->{$field}) } @rows;
+    }
+    return undef if $method eq 'update_row' || (@$pk == 1 && !$many);
+
+    my %made = map { $_ => 1 } $self->_key_generators($t, $rows[0], 1);
+    for my $field (grep { !$made{$_} } @$pk) {
+        next unless grep { !defined $_->{$field} } @rows;
+        return $many ? "a row does not give the primary key field '$field'" : "the row does not give '$field', a field of the compound primary key";
+    }
+    return undef;
+}
+
+# Calls _read_back() when user code calls the Connection directly, and croaks or warns at that code's line. The ORM
+# calls _read_back() itself, so it can report its own caller's line.
+sub _read_back_how {
+    my $self = shift;
+    my ($method, @args) = @_;
+    my ($how, $refused, $warning) = $self->_read_back($method, $method, @args);
+    croak $refused if $refused;
+    carp $warning  if $warning;
+    return $how;
 }
 
 # An update set a key field with sql(), and the new key cannot be read back. The row leaves the lookup table, and its
@@ -3054,12 +4178,15 @@ sub _read_back_fields {
 
 # A field filled by the database after the insert would come back with its value from before the fill (SQLite's
 # RETURNING runs before its triggers), so it is left out of the fields read back after an insert, and the row fetches
-# it when the field is first read.
+# it when the field is first read. A primary key field is not left out: a key that was given is not filled, and one that
+# was not given comes back as NULL.
 sub _insert_read_back_fields {
     my $self    = shift;
     my ($table) = @_;
-    my $fields  = $self->_table($table)->{fields};
-    return [grep { !$fields->{$_}->{db_fills_after_insert} } @{$self->_read_back_fields(@_)}];
+    my $t       = $self->_table($table);
+    my $fields  = $t->{fields};
+    my %is_pk   = map { $_ => 1 } @{$t->{pk} // []};
+    return [grep { $is_pk{$_} || !$fields->{$_}->{db_fills_after_insert} } @{$self->_read_back_fields(@_)}];
 }
 
 sub _where_sql {
@@ -3098,43 +4225,11 @@ sub _statement {
     return $self->{+STATEMENTS}->{$shape} //= $build->();
 }
 
-sub _run {
-    my $self = shift;
-    my ($fields, $sql, $binds, $attrs, $cached) = @_;
-
-    $self->_run_guard($sql);
-    my $dialect = $self->{+DIALECT};
-
-    my (@values, @attrs, @text, %attrs_of);
-    for my $bind (@$binds) {
-        my ($name, $value) = @$bind;
-        my $field = defined($name) ? $fields->{$name} : undef;
-        # once per field record
-        my $attrs = $field ? ($attrs_of{$field} //= [$dialect->bind_attrs($field)])->[0] : undef;
-        if (ref($value) && is_marker($value)) {
-            confess "A " . $value->kind . "() marker cannot be bound here" unless $value->kind eq 'binary';
-            ($field, $value) = ({affinity => 'binary'}, $value->value);
-            $attrs = $dialect->bind_attrs($field);
-        }
-        push @text   => scalar(@values) unless $field && $field->{affinity} eq 'binary';
-        push @values => $value;
-        push @attrs  => $attrs;
-    }
-    $dialect->text_to_db($sql, @values[@text]);
-
-    # 3: a cached statement still active is left alone and a new one prepared.
-    my $sth = $cached ? $self->{+DBH}->prepare_cached($sql, $attrs, 3) : $self->{+DBH}->prepare($sql, $attrs);
-    $sth->bind_param($_ + 1, $values[$_], $attrs[$_]) for 0 .. $#values;
-    $sth->execute;
-
-    return $sth;
-}
-
 sub _run_plain {
     my $self = shift;
     my ($sql, $values) = @_;
 
-    $self->_run_guard($sql);
+    $self->guard_statement($sql);
     $self->{+DIALECT}->text_to_db($sql, @$values);
     my $sth = $self->{+DBH}->prepare($sql);
     $sth->execute(@$values);
@@ -3142,17 +4237,11 @@ sub _run_plain {
     return $sth;
 }
 
-sub _run_guard {
-    my $self = shift;
-    my ($sql) = @_;
+# True when the dialect writes UUIDs in upper case, cached at open for the UUID type (see uuid_case() on the dialect).
+sub _uuid_upper { $_[0]->{+UUID_UPPER} }
 
-    $self->_check_idle;
-    my $txn = $self->{+TXNS}->[-1] or return;
-
-    # RELEASE SAVEPOINT reaches a failed level only after ROLLBACK TO it: commit_txn() rolls a failed level back first.
-    confess "A statement in the transaction opened at " . $txn->opened_at . " failed, so the transaction can only be rolled back. To recover from a failure and go on, run the work that may fail in a nested transaction.\nThe failure: " . $txn->failed . "\n"
-        if defined($txn->failed) && $sql !~ m/^(?:ROLLBACK|RELEASE SAVEPOINT)\b/;
-}
+# DBD::mysql's ping() opens a new session on a handle that was disconnected, and returns true.
+sub _ping { my $dbh = $_[0]->{+DBH}; $dbh->{Active} && $dbh->ping }
 
 sub _in_use { @{$_[0]->{+TXNS}} || $_[0]->{+BUSY} ? 1 : 0 }
 
@@ -3175,7 +4264,7 @@ sub _close {
     if (my $busy = $self->{+BUSY}) {
         unless (eval { $busy->{cancel}->(); 1 }) {
             my $err = $@;
-            warn "Cancelling the async query pending on the connection failed: $err" if $dbh->ping;
+            warn "Cancelling the async query pending on the connection failed: $err" if $self->_ping;
         }
     }
     delete $self->{+TEMPS};    # the session drops them, so no DROP is sent
@@ -3184,9 +4273,9 @@ sub _close {
             $txn->{failed} //= $why;
             $txn->{closed} = $why;
         }
-        unless (eval { $self->_do('ROLLBACK'); 1 }) {
+        unless (eval { $self->{+DIALECT}->rollback_root($self); 1 }) {
             my $err = $@;
-            warn "Rolling back the transaction opened at " . $root->opened_at . " failed: $err" if $dbh->ping;
+            warn "Rolling back the transaction opened at " . $root->opened_at . " failed: $err" if $self->_ping;
         }
         $self->_abandon($root);
     }
@@ -3200,21 +4289,7 @@ sub _check_idle {
     confess "An async query is still pending on this connection. Collect its iterator first, with ready(), next(), or all()" if $self->{+BUSY};
 }
 
-sub _do { $_[0]->_run({}, $_[1], []) }
-
-# After the first result of caller-written SQL is read, reads the rest where multi-statements are on, so an error in a
-# later statement is thrown instead of lost. Rows from a later statement cannot be returned. If a later statement is a
-# query, even one that returns no rows, this croaks once every result is read and the handle can run the next statement.
-sub _more_results {
-    my $self = shift;
-    my ($sth, $sql) = @_;
-    return unless $self->{+MULTI} && index($sql, ';') >= 0;
-
-    my $rows;
-    while ($sth->more_results) { $rows ||= $sth->{NUM_OF_FIELDS} }
-    confess "Only the first statement of SQL that holds several may be a query, but a later one is. Every statement ran" if $rows;
-    return;
-}
+sub _do { $_[0]->execute({}, $_[1], []) }
 
 # Called when reading the first result of caller-written SQL fails. Later results are read first. If the statement
 # returns no result set, as an UPDATE does, this croaks with a message that says so. The driver's error is appended,
@@ -3223,75 +4298,17 @@ sub _fetch_failed {
     my $self = shift;
     my ($sth, $sql, $err) = @_;
     my $rows = eval { $sth->{NUM_OF_FIELDS} };
-    eval { 1 while $sth->more_results } if $self->{+MULTI} && index($sql, ';') >= 0;    # so the handle can run again
     die $err if $rows;
     chomp(my $why = "$err");
     confess "The SQL returns no result set to read. With several statements, only the first statement's result is read (the last one's on PostgreSQL), and that statement must be a query. Run SQL that writes with bulk_write() on the connection.\nThe database error: $why";
 }
 
-# Runs several statements in one call, and reads every result so the next call is in sync.
-sub _do_batch {
-    my $self = shift;
-    my ($sql) = @_;
-    my $sth;
-    my $ok = eval {
-        $sth = $self->_run({}, $sql, [], $self->{+DIALECT}->batch_prepare_attrs);
-        1 while $sth->more_results;
-        1;
-    };
-    return if $ok;
-
-    my $err = $@;
-    $self->_end_batch($sth, 0);
-    die $err;
-}
-
-sub _fetch {
-    my $self = shift;
-    my ($fields, $sth) = @_;
-
-    my $dialect = $self->{+DIALECT};
-
-    my @names = @{$sth->{NAME}};
-    $dialect->text_from_db(@names);
-
-    my @text = $dialect->text_columns($sth, $fields);
-
-    # One fetchall_arrayref() (a single XS call) beats a fetchrow_arrayref() method call per row. Each fetched array is
-    # replaced by its row's hash in place. A handle of another class, or with callbacks, is fetched a row at a time
-    # through its own methods.
-    my $rows;
-    if (ref($sth) eq 'DBI::st' && !$sth->{Callbacks}) {
-        $rows = $sth->fetchall_arrayref // [];
-    }
-    else {
-        $rows = [];
-        while (my $row = $sth->fetchrow_arrayref) { push @$rows => [@$row] }
-    }
-    if (@text) {
-        for my $row (@$rows) {
-            $dialect->text_from_db(@{$row}[@text]);
-            my %row;
-            @row{@names} = @$row;
-            $row = \%row;
-        }
-    }
-    else {
-        for my $row (@$rows) {
-            my %row;
-            @row{@names} = @$row;
-            $row = \%row;
-        }
-    }
-
-    return $rows;
-}
-
+# The dialect checks the level itself, with check_isolation(). 'server' leaves the level at the session's level.
 sub _isolation {
     my $self = shift;
     my ($level) = @_;
-    return lc $level if defined($level) && !ref($level) && $ISOLATION{lc $level};
-    confess "'isolation' must be one of: " . join(', ' => map { "'$_'" } @ISOLATION);
+    return lc $level if defined($level) && !ref($level) && length $level;
+    confess "'isolation' must be a level name, such as 'read committed', or 'server'";
 }
 
 sub _begin {
@@ -3303,18 +4320,13 @@ sub _begin {
     my $name    = 'qorm_txn_' . ++$self->{+TXN_COUNT};
     if (@$txns) {
         confess "The " . $dialect->name . " dialect has no savepoints, so transactions cannot be nested" unless $dialect->supports_savepoints;
-        $self->_do("SAVEPOINT $name");
+        $self->_do($dialect->savepoint_sql($name));
         $self->lookup->push_level;
         $self->row_states->push_level;
     }
     else {
         $level //= $self->{+ISOLATION} // ($dialect->supports_isolation ? 'read committed' : 'server');
-        my @sql = $dialect->begin_sql($level eq 'server' ? undef : uc $level);
-
-        # When the multi_statements setting turned multi-statements on (only the MySQL family does),
-        # the steps go in one call.
-        if (@sql > 1 && $self->{+BATCH}) { $self->_do_batch(join '; ' => @sql) }
-        else                             { $self->_do($_) for @sql }
+        $dialect->begin_root($self, $level eq 'server' ? undef : uc $level);
         $self->lookup->begin_root;
         $self->row_states->push_level;
     }
@@ -3345,8 +4357,9 @@ sub _run_block {
 
     my $err = $@;
     if ($self->_is_open($txn) && !eval { $self->_unwind($txn); 1 }) {
-        warn "Rolling back the transaction opened at " . $txn->opened_at . " after its block threw an exception failed: $@";
-        $self->_abandon($txn);
+        my $rb_err = $@;
+        warn "Rolling back the transaction opened at " . $txn->opened_at . " after its block threw an exception failed: $rb_err" if $txn->depth == 1;
+        $self->_abandon($txn, $rb_err);
     }
     return (0, $err);
 }
@@ -3391,11 +4404,11 @@ sub _unwind {
     }
 
     if ($txn->depth == 1) {
-        $self->_do('ROLLBACK');
+        $self->{+DIALECT}->rollback_root($self);
     }
     else {
-        $self->_do('ROLLBACK TO SAVEPOINT ' . $txn->name);
-        $self->_do('RELEASE SAVEPOINT ' . $txn->name);
+        my $dialect = $self->{+DIALECT};
+        $self->_do($_) for $dialect->rollback_to_savepoint_sql($txn->name), $dialect->release_savepoint_sql($txn->name);
     }
 
     $self->_drop_levels($txn);
@@ -3408,7 +4421,7 @@ sub _unwind_or_abandon {
     local $@;
     return undef if eval { $self->_unwind($txn); 1 };
     my $err = $@;
-    $self->_abandon($txn);
+    $self->_abandon($txn, $err);
     return $err;
 }
 
@@ -3427,10 +4440,17 @@ sub _drop_levels {
     }
 }
 
+# $err is the error from the failed rollback. When a savepoint's rollback fails, the enclosing levels are marked
+# failed, because the database may have ended the whole transaction, as SQL Server, MySQL and MariaDB do on a deadlock,
+# and opened a new one at the next statement.
 sub _abandon {
     my $self = shift;
-    my ($txn) = @_;
+    my ($txn, $err) = @_;
     $self->_drop_levels($txn, 1);
+    if (defined $err) {
+        chomp(my $why = "$err");
+        $_->{failed} //= "Rolling back the transaction opened at " . $txn->opened_at . " failed: $why" for @{$self->{+TXNS}};
+    }
     $self->lookup->clear_txn_levels;
     $self->row_states->clear_levels;
 }
@@ -3475,8 +4495,7 @@ sub _create_statement {
     my $self = shift;
     my ($statement) = @_;
     my ($source, $sql, $binds) = ref($statement) ? @$statement : (undef, $statement, []);
-    my $sth = $source ? $self->_run($source->field_records, $sql, $self->_resolve_binds($source, $binds)) : $self->_do($sql);
-    $self->_more_results($sth, $sql);
+    my $sth = $source ? $self->execute($source->field_records, $sql, $self->_resolve_binds($source, $binds)) : $self->_do($sql);
     return;
 }
 

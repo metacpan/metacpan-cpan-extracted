@@ -5,7 +5,7 @@ use warnings;
 
 use Test::More;
 
-plan tests => 26 + ($ENV{AUTHOR_TESTING} ? 1 : 0);
+plan tests => 28 + ($ENV{AUTHOR_TESTING} ? 1 : 0);
 
 my @module_files = (
     'Dist/Conformance.pm',
@@ -17,6 +17,8 @@ my @module_files = (
     'Dist/Conformance/Check/DataSchema.pm',
     'Dist/Conformance/Check/DistFiles.pm',
     'Dist/Conformance/Check/DistIni.pm',
+    'Dist/Conformance/Check/FileLines.pm',
+    'Dist/Conformance/Check/FileTemplate.pm',
     'Dist/Conformance/Check/GitHooks.pm',
     'Dist/Conformance/Check/IniTemplate.pm',
     'Dist/Conformance/Check/RefusedIniKeys.pm',

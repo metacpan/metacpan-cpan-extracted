@@ -1,5 +1,3 @@
-#!/usr/bin/env perl
-
 use strict;
 use warnings;
 use PDL::LiteF;
@@ -7,6 +5,7 @@ use PDL::MatrixOps;
 use PDL::Opt::QP;
 use Test::More;
 use Test::Exception;
+use Test::PDL;
 
 my $mu   = pdl(q[ 0.0427 0.0015 0.0285 ])->transpose;    # [ n x 1 ]
 my $mu_0 = 0.0427;
@@ -28,9 +27,7 @@ my $avec = pdl( $mu_0, 1 );
     # diag "avec = ", $avec;
 
     my $sol = qp( $dmat, $dvec, A_eq => $amat, a_eq => $avec );
-    my $expected_sol = pdl [ 0.82745456, -0.090746123, 0.26329157 ];
-    ok( all( approx $sol->{x}, $expected_sol, 1e-8 ), "Got expected solution" )
-      or diag "Got $sol->{x}\nExpected: $expected_sol";
+    is_pdl $sol->{x}, pdl([ 0.82745456, -0.090746123, 0.26329157 ]), {atol=>1e-8};
 }
 
 {
@@ -52,9 +49,7 @@ my $avec = pdl( $mu_0, 1 );
         A_neq => $bmat,
         a_neq => $bvec
     );
-    my $expected_sol = pdl [ 1, 0, 0 ];
-    ok( all( approx $sol->{x}, $expected_sol, 1e-8 ), "Got expected solution" )
-      or diag "Got $sol->{x}\nExpected: $expected_sol";
+    is_pdl $sol->{x}, pdl([ 1, 0, 0 ]), {atol=>1e-8};
 }
 
 {
@@ -83,9 +78,48 @@ my $avec = pdl( $mu_0, 1 );
         A_neq => $bmat,
         a_neq => $bvec
     );
-    my $expected_sol = pdl [ 1, 0, 0 ], [ 1, 0, 0 ];
-    ok( all( approx $sol->{x}, $expected_sol, 1e-8 ), "Got expected solution" )
-      or diag "Got $sol->{x}\nExpected: $expected_sol";
+    is_pdl $sol->{x}, pdl('1 0 0; 1 0 0'), {atol=>1e-8};
+}
+
+{
+  my $D_bad = pdl('-1 0; 0 1');
+  eval { qp($D_bad, zeroes(2), A_eq=>identity(2), a_eq=>zeroes(2), A_neq=>identity(2), a_neq=>zeroes(2)) };
+  like($@, qr/not positive definite/, 'croaks when Dmat is not positive definite');
+
+  my $D_ok  = identity(2);
+  my $A_eq  = pdl('1;1');
+  my $a_eq  = pdl('[5]');
+  my $A_neq = pdl('-1;-1'); # -x1 - x2 >= -2  => x1 + x2 <= 2 (conflicts with x1 + x2 = 5)
+  my $a_neq = pdl('[-2]');
+  eval { qp($D_ok, zeroes(2), A_eq => $A_eq, a_eq => $a_eq, A_neq => $A_neq, a_neq => $a_neq) };
+  like($@, qr/inconsistent/, 'croaks when constraints are inconsistent');
+}
+
+{
+  # both [6, 2]
+  my $X_pos = pdl('2.2 3.1; 3.0 2.8; 3.5 3.8; 2.8 3.9; 4.0 3.2; 2.5 2.4')->t;
+  my $X_neg = pdl('0.8 1.2; 1.2 0.7; 1.8 1.4; 0.5 1.8; 1.5 2.0; 1.0 1.5')->t;
+
+  my $X = $X_pos->append($X_neg);        # [12, 2]
+  my $y = ones(6,1)->append(-ones(6,1)); # [12, 1]
+
+  my $Dmat  = pdl('1 0 0; 0 1 0; 0 0 1e-6');
+  my $dvec  = zeroes(3);
+  my $A_neq = ($X * $y)->glue(1, $y);    # [12, 3]
+  my $a_neq = ones(12);
+
+  my $res = qp($Dmat, $dvec,
+    A_neq => $A_neq,
+    a_neq => $a_neq,
+  );
+
+  # Exact SVM solution: w1 = 5/3, w2 = 5/6, b = -31/6, crval = 1.736124
+  my $expected_x = pdl(5/3, 5/6, -31/6);
+  is_pdl($res->{x}, $expected_x,
+    { atol => 1e-4, test_name => 'qp SVM weights and bias match exact solution [5/3, 5/6, -31/6]' });
+  is_pdl($res->{crval}, pdl(1.736124),
+    { atol => 1e-4, test_name => 'qp SVM objective crval matches' });
+  is($res->{nact}->sclr, 3, 'three support vectors active at margin');
 }
 
 done_testing;

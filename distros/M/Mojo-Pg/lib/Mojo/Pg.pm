@@ -8,9 +8,9 @@ use Mojo::Pg::Migrations;
 use Mojo::Pg::PubSub;
 use Mojo::URL;
 use Scalar::Util qw(blessed);
-use SQL::Abstract::Pg;
+use SQL::Abstract::XS;
 
-has abstract => sub { SQL::Abstract::Pg->new(array_datatypes => 1, name_sep => '.', quote_char => '"') };
+has abstract => sub { SQL::Abstract::XS->new(array_datatypes => 1, name_sep => '.', quote_char => '"') };
 has [qw(auto_migrate parent search_path)];
 has database_class  => 'Mojo::Pg::Database';
 has dsn             => 'dbi:Pg:';
@@ -22,7 +22,7 @@ has options         => sub {
 has [qw(password username)] => '';
 has pubsub                  => sub { Mojo::Pg::PubSub->new(pg => shift) };
 
-our $VERSION = '5.01';
+our $VERSION = '5.02';
 
 sub db { $_[0]->database_class->new(dbh => $_[0]->_prepare, pg => $_[0]) }
 
@@ -35,7 +35,7 @@ sub from_string {
 
   # Protocol
   my $url = Mojo::URL->new($str);
-  croak qq{Invalid PostgreSQL connection string "$str"} unless $url->protocol =~ /^postgres(?:ql)?$/;
+  croak 'Invalid PostgreSQL connection string' unless $url->protocol =~ /^postgres(?:ql)?$/;
 
   # Connection information
   my $db  = $url->path->parts->[0];
@@ -233,6 +233,30 @@ multiple queries concurrently, you have to use multiple connections.
 All cached database handles will be reset automatically if a new process has been forked, this allows multiple
 processes to share the same L<Mojo::Pg> object safely.
 
+=head1 ASYNC/AWAIT
+
+And if you have L<Future::AsyncAwait> installed, you can use the C<async> and C<await> keywords with all methods that
+return promises.
+
+  use Mojolicious::Lite -signatures, -async_await;
+  use Mojo::Pg;
+
+  helper pg => sub { state $pg = Mojo::Pg->new('postgresql://postgres@/test') };
+
+  get '/' => async sub ($c) {
+    my $results = await $c->pg->db->query_p('SELECT NOW() AS now');
+    $c->render(json => $results->hash);
+  };
+
+  # Forward notifications to the browser (requires Mojolicious 9.57+)
+  websocket '/news' => async sub ($c) {
+    my $ws  = $c->accept;
+    my $sub = $c->pg->pubsub->subscribe(news => $ws);
+    while (defined(my $msg = await $sub->receive_p)) { await $ws->send_p($msg) }
+  };
+
+  app->start;
+
 =head1 GROWING
 
 And as your application grows, you can move queries into model classes.
@@ -295,9 +319,9 @@ L<Mojo::Pg> implements the following attributes.
 =head2 abstract
 
   my $abstract = $pg->abstract;
-  $pg          = $pg->abstract(SQL::Abstract::Pg->new);
+  $pg          = $pg->abstract(SQL::Abstract::XS->new);
 
-L<SQL::Abstract::Pg> object used to generate CRUD queries for L<Mojo::Pg::Database>, defaults to enabling
+L<SQL::Abstract::XS> object used to generate CRUD queries for L<Mojo::Pg::Database>, defaults to enabling
 C<array_datatypes> and setting C<name_sep> to C<.> and C<quote_char> to C<">.
 
   # Generate WHERE clause and bind values
@@ -491,6 +515,8 @@ This is the class hierarchy of the L<Mojo::Pg> distribution.
 =item * L<Mojo::Pg::PubSub>
 
 =item * L<Mojo::Pg::Results>
+
+=item * L<Mojo::Pg::Subscription>
 
 =item * L<Mojo::Pg::Transaction>
 

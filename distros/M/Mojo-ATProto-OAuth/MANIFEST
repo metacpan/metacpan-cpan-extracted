@@ -18,10 +18,12 @@ lib/Mojo/ATProto/OAuth/SessionStore/Pg.pm
 lib/Mojo/ATProto/OAuth/SessionStore/SQLite.pm
 t/client_metadata.t
 t/dpop.t
+t/dpop_retry_memory.t
 t/flow.t
 t/identity.t
 t/identity_async.t
 t/lib/SessionStoreContract.pm
+t/log_redaction.t
 t/par.t
 t/refresh_and_scope_upgrade.t
 t/refresh_concurrency.t
@@ -30,5 +32,7 @@ t/resource_client.t
 t/scopes.t
 t/session_store_memory.t
 t/session_store_pg.t
+t/session_store_pg_lock_connection.t
+t/session_store_pg_unreachable.t
 t/session_store_sqlite.t
 t/store_resolution.t

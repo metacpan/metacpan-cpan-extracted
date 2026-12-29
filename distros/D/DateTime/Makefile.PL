@@ -57,9 +57,10 @@ my %WriteMakefileArgs = (
     "Test::More" => "0.96",
     "Test::Warnings" => "0.005",
     "Test::Without::Module" => 0,
+    "Time::HiRes" => 0,
     "utf8" => 0
   },
-  "VERSION" => "1.68",
+  "VERSION" => "1.69",
   "test" => {
     "TESTS" => "t/*.t"
   }
@@ -93,6 +94,7 @@ my %FallbackPrereqs = (
   "Test::More" => "0.96",
   "Test::Warnings" => "0.005",
   "Test::Without::Module" => 0,
+  "Time::HiRes" => 0,
   "Try::Tiny" => 0,
   "XSLoader" => 0,
   "integer" => 0,

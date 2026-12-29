@@ -23,6 +23,7 @@ BEGIN {
                 *SO_REUSEPORT = sub () { undef } };
 }
 use POSIX ();
+use Fcntl qw/O_WRONLY O_CREAT O_TRUNC/;
 use Scalar::Util qw/weaken blessed reftype/;
 use List::Util qw/any/;
 use Carp qw/carp croak/;
@@ -54,6 +55,7 @@ use constant WAIT_ANY_PID          => -1;   # waitpid(): any child
 # Retirement exit status; keeps a fast retirement out of the respawn backoff.
 use constant EXIT_RETIRED          => 42;
 use constant FINAL_REAP_ATTEMPTS   => 100;
+use constant O_NOFOLLOW            => eval { Fcntl::O_NOFOLLOW() } || 0;
 
 # warn() is the daemon logging itself; the unchecked close() calls are cleanup.
 ## no critic (ErrorHandling::RequireCarping, InputOutput::RequireCheckedClose)
@@ -244,6 +246,8 @@ my @SIMPLE_SETTINGS = (
     [read_timeout         => 'read_timeout'],
     [header_timeout       => 'header_timeout'],
     [write_timeout        => 'write_timeout'],
+    [body_timeout         => 'body_timeout'],
+    [response_idle_timeout => 'response_idle_timeout'],
     [max_connection_reqs  => 'max_connection_reqs'],
     [read_priority        => 'read_priority'],
     [write_priority       => 'write_priority'],
@@ -799,8 +803,8 @@ sub _run_hot_restart_master { ## no critic (ProhibitExcessComplexity)
         EV::break unless $current_pid || $pending_pid || %retiring;
 
         # Backstop for a generation wedged in app code, whose own deadline never
-        # runs; set later than that deadline so the graceful path goes first.
-        $master_death = EV::timer $drain_deadline, 0, sub {
+        # runs; set later than that and any retirement deadline, so those go first.
+        $master_death = EV::timer $drain_deadline + DEATH_TIMER_INCR, 0, sub {
             $quiet or warn "Feersum [$$]: master shutdown timed out, forcing\n";
             for my $p (grep { $_ } $current_pid, $pending_pid, keys %retiring) {
                 kill 'KILL', $p;
@@ -1377,12 +1381,21 @@ sub _daemon_ready {
     return;
 }
 
+# Written as root before the drop: following a symlink could clobber any file.
+sub _open_pid_file {
+    my ($file, $flags) = @_;
+    sysopen my $fh, $file, O_WRONLY | O_CREAT | O_NOFOLLOW | $flags
+        or croak "Cannot write pid_file '$file': "
+            . (-l $file ? 'it is a symlink' : $!);
+    return $fh;
+}
+
 # Records whether the probe created the file; cleanup must not remove a live one.
 sub _probe_pid_file_writable {
     my $self = shift;
     my $file = $self->{pid_file} or return;
     $self->{_pid_file_probed} = !-e $file;
-    open my $probe, '>>', $file or croak "Cannot write pid_file '$file': $!";
+    my $probe = _open_pid_file($file, 0);
     close $probe or croak "Cannot write pid_file '$file': $!";
     return;
 }
@@ -1416,7 +1429,7 @@ sub _daemonize_and_write_pid {
                 POSIX::_exit(1);
             }
             if (my $file = $self->{pid_file}) {
-                open my $fh, '>', $file or croak "Cannot write pid_file '$file': $!";
+                my $fh = _open_pid_file($file, O_TRUNC);
                 print {$fh} "$pid\n";
                 # a failed close truncates the pid file
                 close $fh or croak "Cannot write pid_file '$file': $!";
@@ -1431,7 +1444,7 @@ sub _daemonize_and_write_pid {
         open STDERR, '>', '/dev/null' or croak "redirect stderr: $!"
             unless $ENV{FEERSUM_DEBUG};
     } elsif (my $file = $self->{pid_file}) {
-        open my $fh, '>', $file or croak "Cannot write pid_file '$file': $!";
+        my $fh = _open_pid_file($file, O_TRUNC);
         print {$fh} "$$\n";
         close $fh or croak "Cannot write pid_file '$file': $!";
     }
@@ -1690,6 +1703,15 @@ Seconds allowed to receive complete request headers (default: 10; 0 disables).
 Seconds allowed for a stalled response write before the connection is closed
 (default: 0, disabled).
 
+=item body_timeout
+
+Seconds allowed to receive a complete request body (default: 0, disabled).
+
+=item response_idle_timeout
+
+Seconds a streaming response may go without an application write before it is
+closed (default: 0, disabled).
+
 =item max_connection_reqs
 
 Set max requests per connection in case of keepalive - 0(default) for unlimited.
@@ -1836,7 +1858,8 @@ PRNGs, or close inherited file descriptors:
 
 =item pid_file
 
-Write the server PID to this file.  Removed on clean shutdown.
+Write the server PID to this file.  Removed on clean shutdown.  A symlink is
+refused, because the file is written before privileges are dropped.
 
 =item daemonize
 
@@ -1852,6 +1875,10 @@ Drop privileges after the listen sockets are bound and before the app loads,
 so a root start can bind privileged ports.  Supplementary groups are always
 cleared; with C<group> omitted the user's primary group is used.  The drop is
 verified and croaks if it did not take effect.
+
+Plack (C<plackup>, or C<feersum> without C<--native>) compiles the app before
+it starts the server, so the app's top-level code still runs as root.  Use
+C<-L Delayed> to compile it on the first request, after the drop.
 
 The TLS certificate and key must be readable by C<user>: a worker respawn
 re-reads them after the drop, so a root-only key works at startup and then

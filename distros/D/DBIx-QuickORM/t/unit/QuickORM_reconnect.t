@@ -66,6 +66,7 @@ do_for_all_dbs {
         is($orm->ping_after,                     undef, "ping_after is off by default");
         is($new->(ping_after => 30)->ping_after, 30,    "and holds what was given");
         like(dies { $new->(ping_after => $_) }, qr/^'ping_after' must be a whole number of seconds/, "ping_after => '$_' croaks") for -1, 'soon', 1.5;
+        like(dies { $new->(ping_after => "\x{663}") }, qr/^'ping_after' must be a whole number of seconds/, "ping_after with a non-ASCII digit croaks");
     };
 
     subtest memory_sqlite => sub {
@@ -76,6 +77,39 @@ do_for_all_dbs {
         $orm = DBIx::QuickORM->new(connect => sub { DBI->connect('dbi:SQLite::memory:', '', '', {RaiseError => 1}) }, ping_after => 0);
         $orm->connection->dbh->disconnect;
         like(dies { $orm->connection }, qr/^This ORM's database cannot be opened by a second connection .* so 'ping_after' cannot connect again/, "new() takes ping_after there, but a failed ping croaks");
+
+        for my $dsn ('dbi:SQLite::memory:', 'dbi:SQLite:uri=file:/m?vfs=memdb') {
+            for my $method (qw/reconnect disconnect/) {
+                $orm = DBIx::QuickORM->new(connect => sub { DBI->connect($dsn, '', '', {RaiseError => 1}) });
+                $orm->connection->dbh->disconnect;
+                like(dies { $orm->$method }, qr/^This ORM's database cannot be opened by a second connection .* so $method\(\) cannot connect again/, "$method() croaks on '$dsn' after the raw handle was closed");
+            }
+        }
+    };
+
+    subtest closed_sqlite_file => sub {
+        skip_all "SQLite only" unless $family eq 'SQLite';
+        for my $method (qw/reconnect disconnect/) {
+            my $orm = $new->();
+            $orm->connection->dbh->disconnect;
+            ok(lives { $orm->$method }, "$method() works after the raw handle of a database file was closed") or note $@;
+            is(count($orm), 0, "and the next query connects again");
+        }
+
+        my $orm = $new->(ping_after => 0);
+        $orm->connection->dbh->disconnect;
+        is(count($orm), 0, "under ping_after the next query connects again");
+
+        $orm = $new->();
+        $orm->connection->dbh->disconnect;
+        is(in_child(sub { count($orm) == 0 ? 0 : 1 }), 0, "a forked child connects again after the parent closed the raw handle");
+
+        $orm = $new->();
+        $orm->connection->dbh->disconnect;
+        my $clone;
+        ok(lives { $clone = $orm->clone }, "clone() works after the raw handle was closed") or note $@;
+        $clone->connect;
+        is(count($clone), 0, "and the clone connects");
     };
 
     my $orm  = $new->();
@@ -299,6 +333,11 @@ do_for_all_dbs {
         is(count($orm), 1, "the ping finds the dead session, and the query runs on a new connection");
         ok($orm->connection != $conn, "which replaced the old one");
 
+        $conn = $orm->connection;
+        kill_session($db, $family, $orm);
+        is($orm->do('UPDATE things SET name = name WHERE id = 0'), '0E0', "do() pings too, and runs on a new connection");
+        ok($orm->connection != $conn, "which replaced the old one");
+
         $orm  = $new->(ping_after => 600);
         $conn = $orm->connection;
         kill_session($db, $family, $orm);
@@ -339,9 +378,10 @@ do_for_all_dbs {
     subtest driver_auto_reconnect => sub {
         skip_all "MySQL family only" unless $family =~ m/^(?:MariaDB|MySQL)$/;
 
-        my $orm  = $new->(ping_after => 0, connect => sub { $db->connect(undef, AutoCommit => 1, RaiseError => 1, mariadb_auto_reconnect => 1) });
+        my $attr = ($set->{dbd} // '') eq 'DBD::mysql' ? 'mysql_auto_reconnect' : 'mariadb_auto_reconnect';
+        my $orm  = $new->(ping_after => 0, connect => sub { $db->connect(undef, AutoCommit => 1, RaiseError => 1, $attr => 1) });
         my $conn = $orm->connection;
-        ok(!$conn->dbh->{mariadb_auto_reconnect}, "the ORM turns the driver's auto-reconnect off");
+        ok(!$conn->dbh->{$attr}, "the ORM turns the driver's auto-reconnect off");
 
         kill_session($db, $family, $orm);
         ok(

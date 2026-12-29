@@ -12,8 +12,8 @@ package My::Type {
 }
 
 ok(My::Type->DOES('DBIx::QuickORM::Role::Type'), "A class with inflate and deflate consumes the role");
-is(My::Type->is_inflated('x'), undef, "is_inflated cannot tell by default");
-is(My::Type->deflate_in_queries, 0, "Query values are sent as given by default");
+is(My::Type->is_inflated('x'),   undef, "is_inflated cannot tell by default");
+is(My::Type->deflate_in_queries, 0,     "Query values are sent as given by default");
 
 subtest deflate_in_queries => sub {
     require DBIx::QuickORM::Type::UUID;
@@ -66,28 +66,6 @@ like(
     "inflate and deflate are required",
 );
 
-is(My::Type->db_type_for('dialect'), undef, "db_type_for is undef by default");
-
-subtest db_type_for => sub {
-    package My::Type::Short {
-        use Role::Tiny::With qw/with/;
-        sub inflate { $_[1] }
-        sub deflate { $_[1] }
-        sub db_type_for { $_[1]->name =~ m/^(?:MySQL|MariaDB)\z/ ? 'varchar(255)' : 'text' }
-        with 'DBIx::QuickORM::Role::Type';
-    }
-
-    require DBIx::QuickORM::Dialect;
-    my %D = map { ($_ => DBIx::QuickORM::Dialect->for_name($_)) } qw/postgresql mariadb/;
-
-    is($D{postgresql}->column_type({name => 'code', type => 'My::Type::Short'}), 'text',         "A column with only a type gets the type's db_type_for for the dialect");
-    is($D{mariadb}->column_type({name => 'code', type => 'My::Type::Short'}),    'varchar(255)', "which may differ per dialect");
-    is($D{mariadb}->column_type({name => 'code', type => 'My::Type::Short', db_type => 'char(8)'}), 'char(8)', "A db_type of the column's own wins");
-    like(
-        dies { $D{postgresql}->column_type({name => 'code', type => 'My::Type'}) },
-        qr/^The column 'code' has no type for PostgreSQL \(My::Type names none\)\. Give it a 'db_type'/,
-        "A type whose db_type_for gives none croaks, naming the type",
-    );
-};
+is(My::Type->db_type_map, {}, "A type has an empty map by default");
 
 done_testing;

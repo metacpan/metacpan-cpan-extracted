@@ -2,7 +2,7 @@ package DBIx::QuickORM::SchemaBuilder::ORM;
 use strict;
 use warnings;
 
-our $VERSION = '0.000039';
+our $VERSION = '0.000041';
 
 use Carp qw/croak/;
 
@@ -179,7 +179,7 @@ B<Arguments:>
 
 =over 4
 
-=item * dialect => $sql - Required: The SQL for a dialect, keyed C<postgresql>, C<mysql>, C<mariadb>, C<sqlite>, C<duckdb>, C<any_mysql> (MySQL and MariaDB), or C<any>.
+=item * dialect => $sql - Required: The SQL for a dialect, keyed by dialect key (L<DBIx::QuickORM::Manual::Dialects/DIALECT KEYS>).
 
 =back
 
@@ -195,10 +195,6 @@ B<NOTES:>
 
 =item 1.
 
-The entry for the exact dialect is used first, then C<any_mysql>, then C<any>.
-
-=item 2.
-
 If a dialect has no entry, or its entry is undef, nothing is added for that dialect.
 
 =back
@@ -213,8 +209,8 @@ sub schema_footer { my $self = shift; push @{$self->{+FOOTER}} => $self->_sql_pa
 sub _sql_pairs {
     my $self = shift;
     my ($what, @args) = @_;
-    require DBIx::QuickORM::Dialect;
-    my ($sql) = DBIx::QuickORM::Dialect->dialect_pairs($what, \@args);
+    require DBIx::QuickORM::Registry::Dialect;
+    my ($sql) = DBIx::QuickORM::Registry::Dialect->dialect_pairs($what, \@args);
     return $sql;
 }
 

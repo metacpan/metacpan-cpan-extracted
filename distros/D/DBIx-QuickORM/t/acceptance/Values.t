@@ -87,7 +87,7 @@ do_for_all_dbs {
     subtest sql_new_key => sub {
         skip_all "Covered on PostgreSQL" unless $set->{family} eq 'PostgreSQL';
 
-        my $rows = DBIx::QuickORM->new(dbh => $dbh);
+        my $rows = DBIx::QuickORM->new(dbh => $dbh, read_back => 'full');
         my $row  = $rows->insert(nums => {id => 40, name => 'moving', n => 1});
         ref_is($row->update({id => sql('id + 100')}), $row, "sql() may set a new primary key");
         is($row->field('id'),                                             140,      "the row holds the key the database computed, read back through RETURNING");

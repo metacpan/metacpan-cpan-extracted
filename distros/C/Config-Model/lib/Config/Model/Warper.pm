@@ -7,7 +7,7 @@
 #
 #   The GNU Lesser General Public License, Version 2.1, February 1999
 #
-package Config::Model::Warper 2.170;
+package Config::Model::Warper 2.171;
 
 use Mouse;
 
@@ -618,7 +618,7 @@ Config::Model::Warper - Warp tree properties
 
 =head1 VERSION
 
-version 2.170
+version 2.171
 
 =head1 SYNOPSIS
 

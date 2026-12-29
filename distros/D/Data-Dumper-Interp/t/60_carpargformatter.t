@@ -13,7 +13,9 @@ sub inner(@) {
   # not return the same message as cluck/confess.  To avoid this test breaking
   # if that Carp bug is ever fixed, the actual cluck() output is captured.
   $cluck_lno = __LINE__ + 1;
-  return my_capture_merged { Carp::cluck("cluck arg"); };
+  my $s = my_capture_merged { Carp::cluck("cluck arg"); };
+  return $s;
+  #return my_capture_merged { Carp::cluck("cluck arg"); };
 }
 
 my $innercall_lno;
@@ -49,7 +51,7 @@ check_no_CRFA_is_installed("initial");
     Data::Dumper::Interp::RefArgFormatter($_[0], Maxdepth => 1) };
   my $s = outer(1,2,3);
   like( $s,
-        qr/cluck arg at .*line $cluck_lno.*\n(?:.|\R)*inner\("foo", 1, 2, 3, .*\\"YYY",.*\{data => ARRAY.*\}.*called at.*${innercall_lno}/,
+        qr/cluck arg at .*line $cluck_lno.*\n(?:.|\R)*inner\("foo", 1, 2, 3, .*\\"YYY",.*\{data => 'ARRAY[^']*'\}.*called at.*${innercall_lno}/,
         "Carp::RefArgFormatter using curried Maxdepth => 1" );
 }
 

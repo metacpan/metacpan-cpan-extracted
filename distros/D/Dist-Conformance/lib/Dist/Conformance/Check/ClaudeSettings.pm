@@ -1,4 +1,4 @@
-package Dist::Conformance::Check::ClaudeSettings 0.011;
+package Dist::Conformance::Check::ClaudeSettings 0.012;
 
 # ABSTRACT: .claude/settings.json enables the plugins of the harness
 
@@ -38,7 +38,7 @@ sub settings ( $self, $snapshot ) {
 
 # The plugins of C<plugins> that the settings do not enable, in their order.
 # @param   settings  HashRef  the parsed settings, as L<settings|/"settings(snapshot)"> returns them
-# @returns the names of the plugins, as a list
+# @returns a list of strings, the names of the plugins
 # @example my @disabled = $check->disabled( $check->settings($snapshot) // {} );
 sub disabled ( $self, $settings ) {
     my $enabled  = ref $settings->{enabledPlugins} eq 'HASH' ? $settings->{enabledPlugins} : {};
@@ -83,7 +83,7 @@ Dist::Conformance::Check::ClaudeSettings - .claude/settings.json enables the plu
 
 =head1 VERSION
 
-version 0.011
+version 0.012
 
 =head1 DESCRIPTION
 
@@ -106,11 +106,13 @@ The plugins of C<plugins> that the settings do not enable, in their order.
 
 =over 4
 
-=item settings - HashRef - the parsed settings, as L<settings|/"settings(snapshot)"> returns them
+=item settings
+
+HashRef - the parsed settings, as L<settings|/"settings(snapshot)"> returns them
 
 =back
 
-Returns the names of the plugins, as a list.
+Returns a list of strings, the names of the plugins.
 
     my @disabled = $check->disabled( $check->settings($snapshot) // {} );
 
@@ -120,7 +122,9 @@ The parsed settings of C<file> in the snapshot.
 
 =over 4
 
-=item snapshot - InstanceOf["Dist::Conformance::Snapshot"] - the repository
+=item snapshot
+
+InstanceOf["Dist::Conformance::Snapshot"] - the repository
 
 =back
 

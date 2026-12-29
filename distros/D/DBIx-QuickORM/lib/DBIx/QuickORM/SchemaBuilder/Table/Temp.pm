@@ -2,7 +2,7 @@ package DBIx::QuickORM::SchemaBuilder::Table::Temp;
 use strict;
 use warnings;
 
-our $VERSION = '0.000039';
+our $VERSION = '0.000041';
 
 use Carp qw/croak/;
 

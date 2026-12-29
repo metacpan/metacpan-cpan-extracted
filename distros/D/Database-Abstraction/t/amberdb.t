@@ -9,7 +9,9 @@ use warnings;
 use File::Spec;
 use File::Temp qw(tempdir);
 use Test::Most;
-use Test::Needs qw(AmberDB DB_File);
+# 5.26.6 is the first AmberDB whose use_simple mode writes a flat <name>.db and
+# accepts non-numeric ids; 5.26.5 writes table/<name>.db and fails insert_id().
+use Test::Needs { AmberDB => 'v5.26.6' }, 'DB_File';
 
 BEGIN {
 	package Database::amberpeople;

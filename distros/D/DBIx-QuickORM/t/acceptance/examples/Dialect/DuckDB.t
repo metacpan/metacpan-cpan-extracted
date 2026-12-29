@@ -7,6 +7,7 @@ use Test2::V0;
 
 use lib 't/lib';
 
+use DBIx::QuickORM;
 use DBIx::QuickORM::Dialect;
 use DBIx::QuickORM::Test qw/do_for_all_dbs db_sets/;
 
@@ -80,9 +81,28 @@ local $ENV{QORM_TEST_SETS} = join ',' => @names;
 
     isa_ok($dialect, ['DBIx::QuickORM::Dialect::DuckDB'], "the dialect for DBD::DuckDB");
 
+    # supports_upsert
+    {
+        $dbh->do("CREATE TABLE users (id INTEGER NOT NULL PRIMARY KEY, email VARCHAR(100) UNIQUE, name VARCHAR(100))");
+        $dbh->do("CREATE TABLE posts (id INTEGER NOT NULL PRIMARY KEY, user_id INTEGER REFERENCES users (id), title VARCHAR(100))");
+        my $orm = DBIx::QuickORM->new(dbh => $dbh);
+
+        my $map   = $orm->connection->db_map;
+        my $posts = $duckdb->supports_upsert($map->table_ref('posts'), $map, [['title', 'excluded."title"']]);    # 1
+        my $users = $duckdb->supports_upsert($map->table_ref('users'), $map, [['name',  'excluded."name"']]);     # 0, posts references users
+        my $kept  = $duckdb->supports_upsert($map->table_ref('users'), $map, []);                                 # 1
+
+        is([$posts, $users, $kept], [1, 0, 1], "DO UPDATE only on a table nothing references");
+
+        # update_returning_refused
+        my $refused = $duckdb->update_returning_refused($map->table_ref('users'), $map);                          # 1, posts references users
+
+        is($refused, 1, "UPDATE ... RETURNING is refused on a referenced table");
+    }
+
     # supports_second_connection
     {
-        my $shared = $dialect->supports_second_connection($dbh);    # 0
+        my $shared = $dialect->supports_second_connection($dbh);                                                  # 0
 
         is($shared, 0, "no second connection");
     }
@@ -174,5 +194,18 @@ local $ENV{QORM_TEST_SETS} = join ',' => @names;
         is($rows, [['tags', 'tags_label', q{['"label"']}]], "the unique index");
     }
 };
+
+# bind_attrs
+{
+    my $duckdb = DBIx::QuickORM::Dialect->for_name('duckdb');
+    my $attrs  = $duckdb->bind_attrs({type => 'varchar', affinity => 'string'});    # {TYPE => SQL_VARCHAR}
+
+    my $pick  = $duckdb->bind_attrs({type => 'bigint', affinity => 'numeric'});
+    my $large = $pick->('9007199254740993');                                        # {TYPE => SQL_VARCHAR}
+    my $other = $pick->('2.4');                                                     # undef
+    is([$large, $other], [{TYPE => DBI::SQL_VARCHAR()}, undef], "A whole number goes as text, a fraction does not");
+
+    is($attrs, {TYPE => DBI::SQL_VARCHAR()}, "text binds as text");
+}
 
 done_testing;

@@ -34,10 +34,12 @@ do_for_pg {
     use Role::Tiny::With qw/with/;
     with 'DBIx::QuickORM::Role::Type';
 
-    # claims every text field named email
-    sub matches {
-        my ($class, $name, $field, $dialect) = @_;
-        return $name eq 'email' && $field->{affinity} eq 'string';
+    # takes every text field named email
+    sub db_type_map {
+        return {
+            db_types => ['text'],
+            patterns => [qr/^email\z/],
+        };
     }
 
     sub inflate { my ($class, $raw,   $field, $conn) = @_; My::Email->new($raw) }
@@ -50,7 +52,7 @@ do_for_pg {
     package main;
 
     my $orm = DBIx::QuickORM->new(
-        credentials     => {
+        credentials => {
             dsn  => $dsn,
             user => $user,
             pass => $pass,
@@ -68,7 +70,7 @@ do_for_pg {
     my $none  = $orm->handle('users')->where({email => 'Ann@Example.com'})->count;              # 0: sent as given, Email does not deflate query values
     my $found = $orm->handle('users')->where({email => inflated('Ann@Example.com')})->count;    # 1: deflated first
 
-    is($orm->db_map->field(users => 'email')->{orm_type}, 'My::Type::Email',            "matches claims the email column");
+    is($orm->db_map->field(users => 'email')->{orm_type}, 'My::Type::Email',            "a pattern takes the email column");
     is($orm->db_map->field(users => 'prefs')->{orm_type}, 'DBIx::QuickORM::Type::JSON', "append_autotype keeps the built-in types");
     isa_ok($email, ['My::Email'], "the field inflates to the object");
     ref_is($ann->field('email'), $email, "immutable for the cache: every read is the one object");
@@ -84,7 +86,7 @@ do_for_pg {
     use Role::Tiny::With qw/with/;
     with 'DBIx::QuickORM::Role::Type';
 
-    sub base_types { qw/json jsonb/ }    # claims every json and jsonb field
+    sub db_type_map { return {claims => ['json', 'jsonb']} }    # takes every json and jsonb field
 
     sub inflate { my ($class, $raw,   $field, $conn) = @_; JSON::PP::decode_json($raw) }
     sub deflate { my ($class, $value, $field, $conn) = @_; ref($value) ? JSON::PP::encode_json($value) : $value }
@@ -100,7 +102,7 @@ do_for_pg {
             user => $user,
             pass => $pass,
         },
-        types       => {users => {prefs => '+My::Type::Prefs'}},        # this one field
+        types => {users => {prefs => '+My::Type::Prefs'}},    # this one field
     );
 
     my $bob   = $prefs_orm->insert(users => {name => 'Bob', prefs => {theme => 'dark'}});
@@ -123,7 +125,7 @@ do_for_pg {
     use Role::Tiny::With qw/with/;
     with 'DBIx::QuickORM::Role::Type';
 
-    sub matches { my ($class, $name, $field, $dialect) = @_; $name eq 'tag' }
+    sub db_type_map { return {patterns => [qr/^tag\z/]} }
 
     sub inflate             { my ($class, $raw,   $field, $conn) = @_; $raw }
     sub deflate             { my ($class, $value, $field, $conn) = @_; lc $value }
@@ -135,7 +137,7 @@ do_for_pg {
     package main;
 
     my $tagged = DBIx::QuickORM->new(
-        credentials     => {
+        credentials => {
             dsn  => $dsn,
             user => $user,
             pass => $pass,
@@ -144,7 +146,7 @@ do_for_pg {
     );
 
     my $tag  = $tagged->insert(post_tags => {post_id => $post_id, tag => 'Perl'});    # stored as 'perl'
-    my $held = $tagged->find(post_tags => {post_id => $post_id, tag => 'PERL'});      # the held row, with no query
+    my $held = $tagged->find(post_tags => {post_id => $post_id, tag => 'PERL'});      # the cached row, with no query
     my $same = $held->row_data == $tag->row_data;                                     # true: one key
 
     my $queries = 0;
@@ -152,9 +154,9 @@ do_for_pg {
     $tagged->find(post_tags => {post_id => $post_id, tag => 'pErL'});
     undef $watch;
 
-    is($tagged->db_map->field(post_tags => 'tag')->{orm_type}, 'My::Type::Tag', "matches claims the key field");
+    is($tagged->db_map->field(post_tags => 'tag')->{orm_type}, 'My::Type::Tag', "a pattern takes the key field");
     is($tag->raw_field('tag'),                                 'perl',          "stored in lower case");
-    is($queries,                                               0,               "find used the held row");
+    is($queries,                                               0,               "find used the cached row");
     ok($same, "the same row data");
 
     my $ok = eval {
@@ -164,7 +166,7 @@ do_for_pg {
                 user => $user,
                 pass => $pass,
             },
-            types       => {post_tags => {tag => '+My::Type::Email'}},          # croaks: Email has no canonical_key_value()
+            types => {post_tags => {tag => '+My::Type::Email'}},    # croaks: Email has no canonical_key_value()
         );
         1;
     };
@@ -175,7 +177,7 @@ do_for_pg {
 
     # REGISTERING TYPES
     my $shop = DBIx::QuickORM->new(
-        credentials     => {
+        credentials => {
             dsn  => $dsn,
             user => $user,
             pass => $pass,
@@ -191,7 +193,7 @@ do_for_pg {
             user => $user,
             pass => $pass,
         },
-        autotype    => ['+My::Type::Prefs', 'UUID'],                                          # in place of the built-in list: DateTime fields are plain now
+        autotype => ['+My::Type::Prefs', 'UUID'],                                             # in place of the built-in list: DateTime fields are plain now
     );
 
     is($shop->db_map->field(users => 'prefs')->{orm_type}, 'My::Type::Prefs', "types wins over the JSON claim");
@@ -199,7 +201,7 @@ do_for_pg {
     my $cy = $shop->insert(users => {name => 'Cy', email => 'Cy @Example.com'});
     is($cy->raw_field('email'), 'cy@example.com', "type_options' format ran on the deflated text");
 
-    is($only->db_map->field(users => 'prefs')->{orm_type},   'My::Type::Prefs',            "base_types claims the jsonb column");
+    is($only->db_map->field(users => 'prefs')->{orm_type},   'My::Type::Prefs',            "a claim takes the jsonb column");
     is($only->db_map->field(users => 'uuid')->{orm_type},    'DBIx::QuickORM::Type::UUID', "a bare name is a built-in type");
     is($only->db_map->field(users => 'created')->{orm_type}, undef,                        "the types left out are not asked");
 };

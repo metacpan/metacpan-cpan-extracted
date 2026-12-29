@@ -10,6 +10,7 @@ use lib 't/lib';
 use DateTime;
 use DBIx::QuickORM;
 use DBIx::QuickORM::Type::DateTime;
+use DBIx::QuickORM::Dialect;
 use DBIx::QuickORM::Test::Examples;
 
 do_for_pg {
@@ -50,10 +51,10 @@ do_for_pg {
         is([map { $_->field('name') } @before], ['Ann'], "a DateTime is deflated in a where");
     }
 
-    # db_type_for
+    # db_type_map
     {
-        my $db_type = DBIx::QuickORM::Type::DateTime->db_type_for($orm->connection->dialect);    # 'timestamptz'
-        is($db_type, 'timestamptz', "timestamptz on PostgreSQL");
+        my $names = DBIx::QuickORM::Type::DateTime->db_type_map->{common_names};    # ['datetime']
+        is($names, ['datetime'], "db_type_map");
     }
 
     # inflate
@@ -122,15 +123,6 @@ do_for_pg {
         is([$yes, $no], [1, 0], "validate_raw");
     }
 };
-
-# base_types
-{
-    my @types = DBIx::QuickORM::Type::DateTime->base_types;
-    # ('date', 'datetime', 'timestamp', 'timestamptz',
-    #  'timestamp without time zone', 'timestamp with time zone')
-
-    is(\@types, ['date', 'datetime', 'timestamp', 'timestamptz', 'timestamp without time zone', 'timestamp with time zone'], "base_types");
-}
 
 # is_inflated
 {

@@ -1,9 +1,12 @@
 package
     Mojo::ATProto::OAuth::SessionStore::Pg;
 use Mojo::Base 'Mojo::ATProto::OAuth::SessionStore', -signatures;
-use feature 'try';
-use Mojo::Loader qw/load_class/;
+use Mojo::Loader  qw/load_class/;
 use Mojo::JSON    qw/encode_json decode_json/;
+use Mojo::Promise qw//;
+use Scalar::Util  qw/weaken/;
+
+use constant LOCK_QUERY => 'SELECT pg_advisory_xact_lock(hashtext(?), hashtext(?))';
 
 # Mojo::Pg is an optional prerequisite of this distribution (see
 # dist.ini's RuntimeRecommends) - only consumers who actually load this
@@ -16,6 +19,66 @@ BEGIN {
         my $reason = ref($e) ? "$e" : 'module not found in @INC';
         die "Mojo::ATProto::OAuth::SessionStore::Pg requires the optional 'Mojo::Pg' module, which is not installed ($reason).\n"
           . "Install it separately, e.g.: cpanm Mojo::Pg\n";
+    }
+}
+
+# A connection and the transaction on it that holds an advisory lock.
+# Mojo::Pg puts a connection's handle back in its pool as soon as the
+# connection object is destroyed, even with a transaction still open, and
+# Mojo::Pg::Transaction only has a weak reference to that object. Keeping
+# both here makes sure that the transaction always ends first.
+package
+    Mojo::ATProto::OAuth::SessionStore::Pg::Lock {
+    use Mojo::Base -base, -signatures;
+    use feature 'try';
+
+    has [qw/db tx pid/] => undef;
+
+    # Ends the transaction, then lets go of the connection. Nothing is
+    # written in the transaction, so a commit is right after a failure
+    # too. If the commit fails, the state of the transaction is unknown,
+    # and disconnecting keeps the handle out of the pool.
+    sub release($self) {
+        my ($db, $tx) = delete(@{$self}{qw/db tx/});
+        return unless $tx;
+        return $self->_detach($db, $tx) if $self->pid != $$;
+        try {
+            $tx->commit;
+        } catch($ex) {
+            try { $db->disconnect } catch($ignored) { }
+            die $ex;
+        }
+        return;
+    }
+
+    # For a forked child, which shares the connection with its parent. Lets
+    # go of both without sending anything to the server or putting the
+    # handle in the child's pool, because the parent still uses them.
+    # Mojo::Pg::Transaction rolls back when it is destroyed, unless its
+    # rollback flag is gone.
+    sub _detach($self, $db, $tx) {
+        delete($tx->{rollback});
+        $db->pg(undef) if $db;
+        return;
+    }
+
+    # Releases a lock whose query may still be under way. It is cancelled
+    # first, because ending the transaction would otherwise block until
+    # the lock is granted. Without a query to cancel, pg_cancel only
+    # raises an error. A forked child must not cancel its parent's query.
+    sub abandon($self) {
+        try { $self->db->dbh->pg_cancel if $self->pid == $$ } catch($ignored) { }
+        try { $self->release } catch($ignored) { }
+        return;
+    }
+
+    # Only has something left to release if the code died, its promise
+    # chain was dropped, or the process exits, possibly while the lock
+    # query is still waiting.
+    sub DESTROY($self) {
+        local $@;
+        $self->abandon if $self->tx;
+        return;
     }
 }
 
@@ -36,10 +99,12 @@ sub get_auth_request($self, $state) {
 }
 
 sub get_auth_request_p($self, $state) {
-    return $self->pg->db->select_p('auth_requests', undef, {state => $state})->then(sub($results) {
-        my $row = $results->expand->hash;
-        die "no auth request found for state\n" unless defined $row;
-        return $self->_auth_request_from_row($row);
+    return $self->_reject_on_die(sub {
+        return $self->pg->db->select_p('auth_requests', undef, {state => $state})->then(sub($results) {
+            my $row = $results->expand->hash;
+            die "no auth request found for state\n" unless defined $row;
+            return $self->_auth_request_from_row($row);
+        });
     });
 }
 
@@ -49,7 +114,9 @@ sub save_auth_request($self, $info) {
 }
 
 sub save_auth_request_p($self, $info) {
-    return $self->pg->db->insert_p('auth_requests', $self->_row_from_auth_request($info))->then(sub { return });
+    return $self->_reject_on_die(sub {
+        return $self->pg->db->insert_p('auth_requests', $self->_row_from_auth_request($info))->then(sub { return });
+    });
 }
 
 sub delete_auth_request($self, $state) {
@@ -58,7 +125,9 @@ sub delete_auth_request($self, $state) {
 }
 
 sub delete_auth_request_p($self, $state) {
-    return $self->pg->db->delete_p('auth_requests', {state => $state})->then(sub { return });
+    return $self->_reject_on_die(sub {
+        return $self->pg->db->delete_p('auth_requests', {state => $state})->then(sub { return });
+    });
 }
 
 sub get_session($self, $account_did, $session_id) {
@@ -68,10 +137,12 @@ sub get_session($self, $account_did, $session_id) {
 }
 
 sub get_session_p($self, $account_did, $session_id) {
-    return $self->pg->db->select_p('sessions', undef, {account_did => $account_did, session_id => $session_id})->then(sub($results) {
-        my $row = $results->hash;
-        die "no session found for did/session_id\n" unless defined $row;
-        return $self->_session_from_row($row);
+    return $self->_reject_on_die(sub {
+        return $self->pg->db->select_p('sessions', undef, {account_did => $account_did, session_id => $session_id})->then(sub($results) {
+            my $row = $results->hash;
+            die "no session found for did/session_id\n" unless defined $row;
+            return $self->_session_from_row($row);
+        });
     });
 }
 
@@ -86,8 +157,10 @@ sub save_session($self, $session_data) {
 }
 
 sub save_session_p($self, $session_data) {
-    my ($row, $update) = $self->_session_upsert_args($session_data);
-    return $self->pg->db->insert_p('sessions', $row, {on_conflict => [['account_did', 'session_id'] => $update]})->then(sub { return });
+    return $self->_reject_on_die(sub {
+        my ($row, $update) = $self->_session_upsert_args($session_data);
+        return $self->pg->db->insert_p('sessions', $row, {on_conflict => [['account_did', 'session_id'] => $update]})->then(sub { return });
+    });
 }
 
 sub delete_session($self, $account_did, $session_id) {
@@ -96,7 +169,9 @@ sub delete_session($self, $account_did, $session_id) {
 }
 
 sub delete_session_p($self, $account_did, $session_id) {
-    return $self->pg->db->delete_p('sessions', {account_did => $account_did, session_id => $session_id})->then(sub { return });
+    return $self->_reject_on_die(sub {
+        return $self->pg->db->delete_p('sessions', {account_did => $account_did, session_id => $session_id})->then(sub { return });
+    });
 }
 
 # Updates only the given fields of an existing session - a caller that
@@ -110,10 +185,12 @@ sub update_session($self, $account_did, $session_id, $fields) {
 }
 
 sub update_session_p($self, $account_did, $session_id, $fields) {
-    my $set = $self->_validated_session_update($fields);
-    return $self->pg->db->update_p('sessions', $set, {account_did => $account_did, session_id => $session_id})->then(sub($results) {
-        die "no session found for did/session_id\n" unless $results->rows;
-        return;
+    return $self->_reject_on_die(sub {
+        my $set = $self->_validated_session_update($fields);
+        return $self->pg->db->update_p('sessions', $set, {account_did => $account_did, session_id => $session_id})->then(sub($results) {
+            die "no session found for did/session_id\n" unless $results->rows;
+            return;
+        });
     });
 }
 
@@ -123,26 +200,49 @@ sub update_session_p($self, $account_did, $session_id, $fields) {
 # UPDATE on the row itself, because $code writes through this store's
 # ordinary methods on a *different* pooled connection, which a row lock
 # held here would block - deadlocking the caller against itself. The
-# lock is released when the transaction ends (commit here, or rollback
-# when $tx goes out of scope on an exception, or the connection dying).
+# lock is released when the transaction ends (see the Lock class at the
+# top of this file), or when the connection dies.
 # hashtext() collisions between two different sessions only cause
 # unnecessary waiting, never a missed lock.
 sub lock_session($self, $account_did, $session_id, $code) {
-    my $db = $self->pg->db;
-    my $tx = $db->begin;
-    $db->query('SELECT pg_advisory_xact_lock(hashtext(?), hashtext(?))', $account_did, $session_id);
+    my $db   = $self->pg->db;
+    my $lock = Mojo::ATProto::OAuth::SessionStore::Pg::Lock->new(db => $db, tx => $db->begin, pid => $$);
+    $db->query(LOCK_QUERY, $account_did, $session_id);
     my $result = $code->($self->get_session($account_did, $session_id));
-    $tx->commit;
+    $lock->release;
     return $result;
 }
 
+# $lock is declared outside the code references so that it keeps the
+# lock's connection, and not only its transaction, until the chain has
+# settled or is dropped. Without that the connection would go back to the
+# pool while it holds the lock, and the next query or lock_session_p in
+# this process could end up inside the lock's transaction, or end it.
+#
+# While the lock query is under way its connection holds the callback,
+# and through it this whole chain, so $lock's reference to the connection
+# has to be weak until then: the event loop keeps it alive.
 sub lock_session_p($self, $account_did, $session_id, $code) {
-    my $db = $self->pg->db;
-    my $tx = $db->begin;
-    return $db->query_p('SELECT pg_advisory_xact_lock(hashtext(?), hashtext(?))', $account_did, $session_id)
+    my $lock;
+    return $self->_reject_on_die(sub {
+        my $locked = Mojo::Promise->new;
+        my $db     = $self->pg->db;
+        $lock = Mojo::ATProto::OAuth::SessionStore::Pg::Lock->new(db => $db, tx => $db->begin, pid => $$);
+        $db->query(LOCK_QUERY, $account_did, $session_id, sub ($db, $err, $results) {
+            # Already destroyed if the process is exiting.
+            return unless $lock;
+            $lock->db($db);
+            # Mojo::Pg only leaves out the results when the connection is
+            # being destroyed before the server answered.
+            $lock->abandon unless $results;
+            return $err ? $locked->reject($err) : $locked->resolve;
+        });
+        weaken($lock->{db});
+        return $locked;
+    })
         ->then(sub { return $self->get_session_p($account_did, $session_id) })
         ->then($code)
-        ->finally(sub { $tx->commit });
+        ->finally(sub { $lock->release if $lock; return });
 }
 
 sub _session_upsert_args($self, $session_data) {

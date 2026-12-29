@@ -95,7 +95,7 @@ subtest 'a login that cannot be read is refused, without repeating it' => sub {
         'bob:pa\ss', 'bob\x', 'CORP\bob:pa-ss', 'bob:123\ss', 'CORP\bob:pa/ss', 'bob\x/y', 'bob:12\3/4') {
         my $client = eval { InternetData->new(base_url => "http://$login\@127.0.0.1:1") };
         ok(!$client, "$login: refused");
-        like($@, qr{\AInternetData->new: base_url holds a login that cannot be read; percent-encode its \@ / \\ \? and # at },
+        like($@, qr{\AInternetData->new: base_url holds a login that cannot be read; percent-encode its \@ / \\ \? and #, and any \@ in a path as %40 at },
             "$login: saying what to do");
         unlike($@, qr/bob|ss\b/, "$login: and not the login");
     }
@@ -105,6 +105,40 @@ subtest 'a login that cannot be read is refused, without repeating it' => sub {
         'http://127.0.0.1:1/@scope') {
         ok(eval { InternetData->new(base_url => $base) }, "'$base' is taken");
     }
+};
+
+# Before a `/` the digits of a password read as a port, and the login's name as the host,
+# which was then sent the API key.
+subtest 'a password with a raw / ? or # is refused, and an encoded one taken' => sub {
+    my $cases = InternetDataTest::corpus()->{baseUrlLogin};
+    my @refused = (
+        @{ $cases->{refused} }, 'https://alice:123/456@[::1]', 'https://alice:123/v1/@localhost:8080',
+        'https://alice:123/a@b', 'https://alice:123/v1/pkg@two', 'https://alice:123/@gateway/v1',
+        'https://alice:123/456/@gateway',
+    );
+    for my $base (@refused) {
+        my $client = eval { InternetData->new(base_url => $base, api_key => 'k') };
+        ok(!$client, "'$base' is refused");
+        (my $message = $@) =~ s/ at \S+ line \d+\.\n\z//;
+        like($message, qr{\AInternetData->new: base_url holds a login that cannot be read;}, 'saying why');
+        unlike($message, qr/alice|123|456|internetdata\.io|localhost|gateway/, 'and no part of the URL');
+    }
+    for my $base (@{ $cases->{accepted} }, 'https://proxy.example.test/v1/@edge', 'https://proxy.example.test/v1/@a/b',
+        'http://[::1]:1/@scope') {
+        ok(eval { InternetData->new(base_url => $base) }, "'$base' is taken");
+    }
+};
+
+# The system keeps only the low 16 bits of a larger port, so a request to one, API key
+# and all, went to another port.
+subtest 'a port past 65535 is refused' => sub {
+    for my $base ('http://127.0.0.1:65536', 'https://api.example.com:65979', 'http://[::1]:99999999', 'http://:65536',
+        'http://user:pass@127.0.0.1:65536') {
+        my $client = eval { InternetData->new(base_url => $base, api_key => 'k') };
+        ok(!$client, "'$base' is refused");
+        like($@, qr{\AInternetData->new: base_url's port must be 65535 or below at }, 'saying why');
+    }
+    ok(eval { InternetData->new(base_url => 'http://127.0.0.1:65535') }, '65535 itself is taken');
 };
 
 done_testing();

@@ -3,7 +3,7 @@
 #
 #  (C) Paul Evans, 2026 -- leonerd@leonerd.org.uk
 
-package Syntax::Operator::Into 0.03;
+package Syntax::Operator::Into 0.04;
 
 use v5.20;
 use warnings;
@@ -206,11 +206,20 @@ this position are ignored.
 
 =item *
 
-A colon-prefixed lexical scalar variable. This forms part of a key/value pairs
-list, which will consume an even-sized list of keys and values. The values
-given on the left-hand side do not have to be in the same order; they are
-matched by name rather than positionally. This will expect to find a key named
-the same as the variable, minus its leading C<$> sigil.
+A key/value pair consisting of a key name and a recursive inner binding,
+separated with a C<< => >> fat comma operator. The key may be a quoted string
+literal, or an autoquoted bareword. Note that the parser used here is more
+picky than Perl's normal expression parser, and does not accept a regular
+comma separator after quoted strings; you must use the fat comma.
+
+This forms part of a key/value pairs list, which will consume an even-sized
+list of keys and values. Whatever value is found on the left-hand side of the
+C<into> operator associated with the given key is recursively passed into the
+inner binding associated with the key on the right. The values given on the
+left-hand side do not have to be in the same order as those in the binding
+list; they are matched by name rather than positionally.
+
+   @values into (name => BINDING);
 
 A set of key/value pairs may optionally be followed by a single slurpy element
 such as C<...> or a lexical array or hash. This will accumulate any other
@@ -218,7 +227,19 @@ unrecognised items. If a slurpy is not present, then this binding will reject
 any list that contains key names other than those associated with its specific
 items.
 
-Typically this would take name/value pairs from a hash.
+=item *
+
+A colon-prefixed lexical scalar variable. This is a shorthand for a name/value
+pair notation as given above, where the key has the same name as the lexical
+variable minus its leading C<$> sigil.
+
+   %options into (:$count);
+
+Is equivalent to
+
+   %options into (count => $count);
+
+Typically this would be used to take name/value pairs from a hash.
 
    %args into (:$alpha, :$beta);
 
@@ -232,6 +253,20 @@ to bind to the contained binding list.
    $point into [$x, $y];
 
    $point3d into [$x, $y, $z];
+
+=item *
+
+A recursive binding list wrapped in anonymous hash-reference constructor
+brackets (C<{ ... }>). This will accept a hash-reference scalar, additionally
+recursively checking that its contents are acceptable as values to bind to the
+contained binding list.
+
+   $thing into {x => $x, y => $y};
+
+In order to be reliably useful, the inner binding list ought to consist of
+just a list of key/value pairs, optionally followed by a final slurpy hash,
+array, or C<...> hole element. As it is unlikely to be useful otherwise, a
+warning is printed if this is not the case.
 
 =back
 
@@ -278,17 +313,6 @@ All of the following are things not yet possible, but may be added in a future
 version.
 
 =over 4
-
-=item *
-
-Destructuring from anonymous hashes. Much thought needs to be had on what keys
-even mean here.
-
-   $hashref into { x => $x, y => $y, ... };
-
-Maybe also:
-
-   $hashref into {:$alpha, :$beta};
 
 =item *
 

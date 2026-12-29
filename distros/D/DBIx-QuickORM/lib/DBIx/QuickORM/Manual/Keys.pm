@@ -2,7 +2,7 @@ package DBIx::QuickORM::Manual::Keys;
 use strict;
 use warnings;
 
-our $VERSION = '0.000039';
+our $VERSION = '0.000041';
 
 1;
 
@@ -98,7 +98,7 @@ B<NOTES:>
 
 =item 1.
 
-Without a key, you can insert and query rows of the table or view, but not find, update, or delete them one at a time.
+Without a key, you can insert and query rows of the table or view, but not find, update, or delete them one at a time. An insert that returns its row needs C<RETURNING> (L<DBIx::QuickORM::Manual::ReadBack/WRITES THAT NEED RETURNING>).
 
 =item 2.
 

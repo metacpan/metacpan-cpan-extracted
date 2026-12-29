@@ -1,7 +1,6 @@
 package 
     Mojo::ATProto::OAuth::SessionStore::Memory;
 use Mojo::Base 'Mojo::ATProto::OAuth::SessionStore', -signatures;
-use feature 'try';
 use Mojo::Promise qw//;
 use Scalar::Util  qw/refaddr/;
 
@@ -24,11 +23,9 @@ sub get_auth_request($self, $state) {
 }
 
 sub get_auth_request_p($self, $state) {
-    try {
+    return $self->_reject_on_die(sub {
         return Mojo::Promise->resolve($self->get_auth_request($state));
-    } catch($ex) {
-        return Mojo::Promise->reject($ex);
-    }
+    });
 }
 
 # Persists an auth-request hashref, keyed by its own `state`. 
@@ -40,8 +37,10 @@ sub save_auth_request($self, $info) {
 }
 
 sub save_auth_request_p($self, $info) {
-    $self->save_auth_request($info);
-    return Mojo::Promise->resolve;
+    return $self->_reject_on_die(sub {
+        $self->save_auth_request($info);
+        return Mojo::Promise->resolve;
+    });
 }
 
 sub delete_auth_request($self, $state) {
@@ -50,8 +49,10 @@ sub delete_auth_request($self, $state) {
 }
 
 sub delete_auth_request_p($self, $state) {
-    $self->delete_auth_request($state);
-    return Mojo::Promise->resolve;
+    return $self->_reject_on_die(sub {
+        $self->delete_auth_request($state);
+        return Mojo::Promise->resolve;
+    });
 }
 
 # Fetches a persisted session hashref by the *pair* of (account_did,
@@ -65,12 +66,10 @@ sub get_session($self, $account_did, $session_id) {
 }
 
 sub get_session_p($self, $account_did, $session_id) {
-    try {
+    return $self->_reject_on_die(sub {
         my $session = $self->get_session($account_did, $session_id);
         return Mojo::Promise->resolve($session);
-    } catch($ex) {
-        return Mojo::Promise->reject($ex);
-    }
+    });
 }
 
 # Persists a session hashref, upserting by (account_did, session_id) -
@@ -84,8 +83,10 @@ sub save_session($self, $session_data) {
 }
 
 sub save_session_p($self, $session_data) {
-    $self->save_session($session_data);
-    return Mojo::Promise->resolve;
+    return $self->_reject_on_die(sub {
+        $self->save_session($session_data);
+        return Mojo::Promise->resolve;
+    });
 }
 
 sub delete_session($self, $account_did, $session_id) {
@@ -94,8 +95,10 @@ sub delete_session($self, $account_did, $session_id) {
 }
 
 sub delete_session_p($self, $account_did, $session_id) {
-    $self->delete_session($account_did, $session_id);
-    return Mojo::Promise->resolve;
+    return $self->_reject_on_die(sub {
+        $self->delete_session($account_did, $session_id);
+        return Mojo::Promise->resolve;
+    });
 }
 
 # Updates only the given fields of an existing session, leaving every
@@ -111,12 +114,10 @@ sub update_session($self, $account_did, $session_id, $fields) {
 }
 
 sub update_session_p($self, $account_did, $session_id, $fields) {
-    try {
+    return $self->_reject_on_die(sub {
         $self->update_session($account_did, $session_id, $fields);
         return Mojo::Promise->resolve;
-    } catch($ex) {
-        return Mojo::Promise->reject($ex);
-    }
+    });
 }
 
 # A synchronous call can't interleave with anything else in this one

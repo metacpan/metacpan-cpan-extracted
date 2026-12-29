@@ -2,9 +2,14 @@ package DBIx::QuickORM::Dialect::MariaDB;
 use strict;
 use warnings;
 
-our $VERSION = '0.000039';
+our $VERSION = '0.000041';
 
 use parent 'DBIx::QuickORM::Dialect::MySQL';
+use DBIx::QuickORM::Registry::Dialect;
+use Role::Tiny::With qw/with/;
+# Returning supplies supports_returning_insert(), supports_returning_delete() and returning_write_sql(). This class
+# defines its own supports_returning_update().
+with 'DBIx::QuickORM::Role::Dialect::Returning';
 
 =pod
 
@@ -16,7 +21,7 @@ DBIx::QuickORM::Dialect::MariaDB - MariaDB dialect.
 
 =head1 DESCRIPTION
 
-The dialect for MariaDB, through L<DBD::MariaDB>. The ORM uses it
+The dialect for MariaDB, through L<DBD::MariaDB> or L<DBD::mysql>. The ORM uses it
 to write SQL, bind values, and read the catalog on MariaDB.
 
 =head1 SYNOPSIS
@@ -68,9 +73,16 @@ B<NOTES:>
 
 =item 1.
 
-MariaDB's C<UPDATE ... RETURNING> returns nothing for a row that matched but did not change (MDEV-41113). If you update a row with the values it already has, that looks the same as matching no row. So QuickORM does not use it. After an update, the row is read back in the same request as the write (see L<DBIx::QuickORM::Dialect::MySQL>).
+MariaDB's C<UPDATE ... RETURNING> returns nothing for a row that matched but did not change (MDEV-41113). If you update a row with the values it already has, that looks the same as matching no row. So QuickORM does not use it. After an update, the row is read back with a second query.
 
 =back
+
+=item $sql = $dialect->upsert_value_sql($field)
+
+Returns C<VALUES(`field`)>, because MariaDB has no row alias. C<upsert_sql()>
+adds no row alias either.
+
+    my $name = $mariadb->upsert_value_sql('name');    # VALUES(`name`)
 
 =item $why = $dialect->unsupported
 
@@ -124,15 +136,16 @@ At C<repeatable read>, MariaDB 11.6.2 and later raise error 1020 if you write a 
 
 =cut
 
-sub supports_returning_insert { 1 }
-sub unsupported               { $_[0]->_too_old(10_005_000, 'MariaDB 10.5', 'RETURNING') }
-sub supports_returning_delete { 1 }
-sub db_type_keys              { ('mariadb', 'any_mysql', 'any') }
+sub unsupported   { $_[0]->_too_old(10_005_000, 'MariaDB 10.5', 'RETURNING') }
+sub db_type_keys  { ('mariadb', 'any_mysql', 'any') }
+sub _upsert_alias { undef }
 
 # supports_returning_update stays false because of https://jira.mariadb.org/browse/MDEV-41113. With that bug,
 # UPDATE ... RETURNING leaves matched but unchanged rows out of the result and reports 0 affected rows, so a no-op
-# update cannot be told from no match. Updates read their row back through the write and read batch instead. Once
-# a release has the fix, enable it for those server versions with a server_version check.
+# update cannot be told from no match. Updates read their row back with a SELECT instead. Once
+# a release has the fix, enable it for those server versions with a server_version check. It is defined here because
+# the role would otherwise replace the false value inherited from MySQL with true.
+sub supports_returning_update { 0 }
 
 my %NATIVE_KIND = %{DBIx::QuickORM::Dialect::MySQL->native_error_kinds};
 delete $NATIVE_KIND{3819};
@@ -157,7 +170,32 @@ also holds the session's active roles.
 
 =cut
 
+sub _isolation_variable { $_[0]->server_version >= 11_001_001 ? 'transaction_isolation' : 'tx_isolation' }
+
 sub _scan_key_columns { $_[0]->server_version >= 10_000_005 ? ('CURRENT_ROLE()') : () }
+
+# MariaDB stores a JSON column as LONGTEXT with a check, and reports it as longtext.
+sub db_type_map {
+    my $self    = shift;
+    my $version = $self->server_version // 0;
+    my $map     = $self->SUPER::db_type_map;
+    my $types   = $map->{db_types};
+
+    $types->{inet6} = {category => 'network', affinity => 'string'} if $version >= 10_005_000;
+    $types->{inet4} = {category => 'network', affinity => 'string'} if $version >= 10_010_000;
+    if ($version >= 10_007_000) {
+        $types->{uuid} = {category => 'uuid', affinity => 'string'};
+        $map->{common_map}->{uuid} = 'uuid';
+    }
+
+    $types->{xmltype} = {category => 'xml', affinity => 'string', no_key => 1} if $version >= 12_003_000;
+    delete @{$types}{qw/vector geomcollection/};    # MariaDB has no geomcollection, and its vector differs from MySQL's
+    $types->{point}  = {category => 'geometry', affinity => 'string'};
+    $types->{vector} = {category => 'vector',   affinity => 'string', args => ['size'], needs => 1, max_size => 16_383} if $version >= 11_007_000;
+    return $map;
+}
+
+DBIx::QuickORM::Registry::Dialect->register();
 
 1;
 

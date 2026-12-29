@@ -2,7 +2,7 @@ package DBIx::QuickORM::Role::LookupTable;
 use strict;
 use warnings;
 
-our $VERSION = '0.000039';
+our $VERSION = '0.000041';
 
 use Role::Tiny;
 
@@ -256,7 +256,7 @@ my %CANON_REASON = (
     replaced      => ['the row was fetched or written again elsewhere in the code, leaving this copy stale.',                                                                       'Last replaced by'],
     cache_cleared => ['its cached copy was cleared.',                                                                                                                               'Last cleared by'],
     deleted       => ['the row was deleted.',                                                                                                                                       'Deleted by'],
-    key_lost      => ['its primary key is unknown: a write set it with sql() that the database could not return, or an insert reported no row and may or may not have written it.', 'Written by'],
+    key_lost      => ['its primary key is unknown: a write set it with sql() that the database could not return, an insert stored it as NULL, or an insert reported no row and may or may not have written it.', 'Written by'],
     not_in_db     => ['the row is not in the database.'],
     rolled_back   => ['it was read or written in a transaction that rolled back.'],
     txn           => ['it was read before the open transaction began, and rows from before a transaction are not canonical in it.'],

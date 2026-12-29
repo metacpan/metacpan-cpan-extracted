@@ -19,11 +19,11 @@ HTML::D3 - A simple Perl module for generating charts using D3.js.
 
 =head1 VERSION
 
-Version 0.35
+Version 0.36
 
 =cut
 
-our $VERSION = '0.35';
+our $VERSION = '0.36';
 
 # A Content-Security-Policy nonce: base64 or base64url, so it cannot end the
 # attribute it is written into.
@@ -2153,14 +2153,20 @@ sub render_bar_chart_snippet {
 		: "var colorOf = function() { return \"$color_esc\"; };";
 	my $color_func_js = 'function(d) { return colorOf(d.label); }';
 
-	# Rotate x-axis tick labels (vertical orientation with many bars only)
-	my $rotate_block = $rotate_labels ? <<"ROT" : '';
-    g.selectAll(".bc-x-axis text")
+	# Rotate x-axis tick labels (vertical orientation only): always with more
+	# than 8 bars, and otherwise when a name is wider than its bar (the chart
+	# measures them in the browser, as the stacked chart does).
+	my $rotate_cond = $rotate_labels ? 'true' : 'rotateX';
+	my $rotate_block = $orientation eq 'vertical' ? <<"ROT" : '';
+    if ($rotate_cond) g.selectAll(".bc-x-axis text")
         .attr("transform", "rotate(-45)")
         .attr("text-anchor", "end")
         .attr("dx", "-0.6em")
         .attr("dy", "0.15em");
 ROT
+	my $x_fit_js = $orientation eq 'vertical'
+		? _x_label_fit_js($svg_id, 'data.map(function(d){return d.label;})', 0.2, (length($x_label) ? 1 : 0), $height)
+		: '';
 
 	# Optional inline value labels rendered on each bar
 	my $show_values_block = '';
@@ -2239,7 +2245,7 @@ ANIM
 	my $chart_js;
 	if ($orientation eq 'vertical') {
 		$chart_js = <<"JS";
-    var g = svg.append("g")
+$x_fit_js    var g = svg.append("g")
         .attr("transform", "translate(" + margin.left + "," + margin.top + ")");
 
     var xScale = d3.scaleBand()

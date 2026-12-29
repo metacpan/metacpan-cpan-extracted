@@ -2,6 +2,10 @@ Revision history for Audio::Scan
 
 Note: Bug numbers refer to bugs at https://bugs-archive.lyrion.org/index.html
 
+1.15	2026-12-27
+	- ape: fix out-of-bounds read in tag parser CVE-2026-114632.
+	- ogg: fix bitrate typo.
+
 1.14	2026-10-21
 	- mp4: fix atom validation to avoid ignoring entire file.
 	- cpan: We are now the CPAN Audio::Scan repository. The original

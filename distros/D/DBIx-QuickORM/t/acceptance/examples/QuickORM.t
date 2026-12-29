@@ -16,7 +16,7 @@ package My::Type::Trimmed {
     use Role::Tiny::With qw/with/;
     with 'DBIx::QuickORM::Role::Type';
 
-    sub matches                         { $_[1] eq 'title' }
+    sub type_info                       { {patterns => [qr/^title\z/]} }
     sub inflate                         { $_[1] }
     sub deflate                         { $_[1] =~ s/^\s+|\s+\z//gr }
     sub is_inflated                     { 1 }
@@ -83,6 +83,9 @@ do_for_pg {
     );
     isa_ok($orm, ['DBIx::QuickORM'], "credentials");
 
+    # Later examples insert rows that only RETURNING can read back, which warns in the default mode
+    $orm = DBIx::QuickORM->new(connect => sub { $db->connect }, read_back => 'full');
+
     # CONNECT SUB
     {
         my $orm = DBIx::QuickORM->new(
@@ -129,6 +132,30 @@ do_for_pg {
     $alice->refresh;    # read it again from the database
 
     is($alice->field('name'), 'Alice Smith', "update");
+
+    # ROW ACCESSORS
+    {
+        my $app = DBIx::QuickORM->new(
+            credentials => {
+                dsn  => $dsn,
+                user => $user,
+                pass => $pass,
+            },
+            generate_row_classes => {namespace => 'My::Rows', accessors => 1},
+        );
+
+        my $ali  = $app->find(users => $id);
+        my $name = $ali->name;                 # $ali->field('name')
+        $ali->name(set => 'Ali');              # $ali->update({name => 'Ali'})
+
+        my @posts = $ali->posts_via_user->all; # the posts whose user_id is this user
+
+        is($name,                      'Alice Smith', "An accessor reads the field");
+        is($ali->name,                 'Ali',         "An accessor writes the field with set");
+        is([map { $_->title } @posts], ['Hello'],     "A foreign key accessor finds the posts");
+
+        $ali->name(set => 'Alice Smith');      # later examples expect this name
+    }
 
     # COMPARE AND SWAP
     {
@@ -448,10 +475,9 @@ do_for_pg {
             lookup           => 'Identity',                                                                              # the default, needed by retain_cache
             retain_cache     => 1,
             enforce_canon    => 1,
-            read_back        => {posts => ['load_txn']},                                                                 # posts are read back inside each write's transaction
+            read_back        => {posts => 'txn'},                                                                        # posts are always read back with a SELECT
             debug            => 1,
             isolation        => 'repeatable read',
-            multi_statements => 'auto',                                                                                  # read rows back in one batch on MySQL, when the server allows it
             ping_after       => 300,                                                                                     # ping a connection idle 5 minutes
             sql_builder      => 'DBIx::QuickORM::SQLBuilder::SQLAbstract',
             where_builders   => ['DBIx::QuickORM::WhereBuilder::Simple', 'DBIx::QuickORM::WhereBuilder::SQLAbstract'],
@@ -483,22 +509,73 @@ do_for_pg {
         my $orm = DBIx::QuickORM->new(
             credentials => \%credentials,
             read_back   => {
-                '-default' => [qw/returning batch as_given/],
-                posts      => ['load_txn'],                     # an AFTER trigger changes posts as they are written
+                '-default' => 'full',
+                posts      => 'txn',    # an AFTER trigger changes posts as they are written
             },
         );
 
-        is([$orm->read_back, $orm->db_map->table_ref('posts')->{read_back}], [[qw/returning batch as_given/], ['load_txn']], "read_back");
+        is([$orm->read_back, $orm->db_map->table_ref('posts')->{read_back}], ['full', 'txn'], "read_back");
     }
 
-    # new: multi_statements
+    # new: column_types
     {
         my $orm = DBIx::QuickORM->new(
-            credentials      => \%credentials,
-            multi_statements => 'auto',          # read each written row back in the same request, where the server allows it
+            credentials  => \%credentials,
+            column_types => {
+                decimal      => 'numeric(20,6)',
+                indexed_text => {any_mysql => 'varchar(191)'},
+                uuid         => undef,
+            },
         );
 
-        is($orm->multi_statements, 'auto', "multi_statements");
+        require DBIx::QuickORM::Type::UUID;
+        is($orm->_type_mapper->db_type_for({name => 'c', type => 'DBIx::QuickORM::Type::UUID'}), 'varchar(36)',   "undef skips the name");
+        is($orm->column_types->{decimal},                                                        'numeric(20,6)', "column_types() returns the argument");
+    }
+
+    # new: generate_row_classes
+    {
+        my $orm = DBIx::QuickORM->new(
+            credentials          => \%credentials,
+            generate_row_classes => {namespace => 'My::App::Rows', accessors => 1},
+        );
+
+        my $post  = $orm->handle('posts')->one;    # a My::App::Rows::Posts, which isa DBIx::QuickORM::Row
+        my $title = $post->title;                  # $post->field('title')
+
+        is(ref($post), 'My::App::Rows::Posts', "generate_row_classes");
+        isa_ok($post, ['DBIx::QuickORM::Row'], "a subclass of the default row class");
+        is($title, $post->field('title'), "an accessor");
+    }
+
+    # generate_row_classes: a namespace per schema
+    {
+        no warnings 'once';
+        local @My::App::ISA = ('DBIx::QuickORM');
+        my %old = %credentials;
+        my %new = %credentials;
+
+        my $old = My::App->new(credentials => \%old, generate_row_classes => {namespace => 'My::Old::Row', accessors => 1});
+        my $new = My::App->new(credentials => \%new, generate_row_classes => {namespace => 'My::New::Row', accessors => 1});
+
+        is([map { ref($_->handle('users')->first) } $old, $new], ['My::Old::Row::Users', 'My::New::Row::Users'], "each schema has its own classes");
+    }
+
+    # supports_returning
+    {
+        $db->connect->do('CREATE TABLE logs (msg TEXT)');
+        my $orm = DBIx::QuickORM->new(credentials => \%credentials, rescan => 1);
+        my %log = (msg => 'hello');
+
+        if ($orm->supports_returning(insert => 'logs')) {
+            $orm->insert(logs => \%log, read_back => 'full');
+        }
+        else {
+            $orm->insert(logs => \%log, read_back => 'off');    # logs has no primary key to read the row by
+        }
+
+        is($orm->handle('logs')->count, 1, "supports_returning");
+        $db->connect->do('DROP TABLE logs');
     }
 
     # new: row_class_name
@@ -513,6 +590,47 @@ do_for_pg {
         );
 
         isa_ok($orm->find(users => $id), ['My::App::Row::User'], "row_class_name");
+    }
+
+    # new: pool, connected_to, node_roles
+    {
+        my ($east_dsn, $west_dsn, $standby_dsn, $reports_dsn) = ($dsn) x 4;
+        no warnings 'once';
+        local *connect_batch = sub { $db->connect };
+
+        my $orm = DBIx::QuickORM->new(
+            pool => [
+                {user => $user, pass => $pass},    # shared by every node, optional
+                east    => {dsn     => $east_dsn,       primary  => 1},
+                west    => {dsn     => $west_dsn,       primary  => 2},
+                standby => {dsn     => $standby_dsn,    fallback => 1, replica => 1},
+                reports => {dsn     => $reports_dsn,    replica  => 1},
+                batch   => {connect => \&connect_batch, replica  => 1},
+            ],
+            ping_after => 30,
+        );
+
+        my $node = $orm->connected_to;    # 'east', or 'west' after a failover
+
+        my $roles = $orm->node_roles('standby');    # {fallback => 1, replica => 1}
+
+        is($node,                                          'east',                        "connected_to()");
+        is($roles,                                         {fallback => 1, replica => 1}, "node_roles()");
+        is($orm->handle('users')->replica('batch')->count, $orm->handle('users')->count,  "a connect sub replica");
+    }
+
+    # ensure_connected
+    {
+        my $orm = DBIx::QuickORM->new(pool => [{%credentials}, main => {primary => 1}, up => {replica => 1}, down => {dsn => "$dsn;port=1", replica => 1}]);
+
+        my $w = warnings {
+            for my $down ($orm->ensure_connected) {
+                warn "The replica $down->{replica} is down: $down->{error}";
+            }
+        };
+
+        is(scalar(@$w), 1, "ensure_connected() returns the replicas that are down");
+        like($w->[0], qr/^The replica down is down: /, "by name");
     }
 
     # disconnect, reconnect
@@ -533,11 +651,34 @@ do_for_pg {
         ok($orm->connection != $before, "reconnect");
     }
 
-    # maybe_enable_multi_statements
+    # connect_to, reconnect($name), connect, clone
     {
-        my $multi = $orm->maybe_enable_multi_statements;    # 1 on MySQL, 0 on PostgreSQL
+        my @nodes = ({%credentials}, main => {primary => 1}, reports => {replica => 1});
 
-        is($multi, 0, "maybe_enable_multi_statements() returns 0 on PostgreSQL");
+        my $orm  = DBIx::QuickORM->new(pool => \@nodes, connect_to => 'reports');    # pinned to reports
+        my $idle = DBIx::QuickORM->new(pool => \@nodes, connect_to => undef);        # connects nothing yet
+
+        is($orm->connected_to,  'reports', "connect_to => \$name");
+        is($idle->connected_to, undef,     "connect_to => undef");
+
+        $orm->reconnect;                                                             # after the database restarted
+        $orm->reconnect('reports');                                                  # move the main connection to the node named reports
+
+        is($orm->connected_to, 'reports', "reconnect(\$name)");
+
+        {
+            my $orm = DBIx::QuickORM->new(pool => \@nodes, connect_to => undef);
+            $orm->connect('reports');
+
+            is($orm->connected_to, 'reports', "connect(\$name)");
+
+            my $reports = $orm->clone;
+            $reports->connect('reports');    # never connects the primary
+
+            my $same = $orm->clone(connect_to => 'reports');    # the same in one step
+
+            is([map { $_->connected_to } $reports, $same], ['reports', 'reports'], "clone()");
+        }
     }
 
     # is_canon
@@ -608,6 +749,64 @@ do_for_pg {
         is($count,         2, "the count");
     }
 
+    # upsert
+    {
+        my $ann = $orm->upsert(users => {email => 'ann@example.com', name => 'Ann'}, by => ['email']);
+
+        # the same email, so the stored row gets the new name
+        $ann = $orm->upsert(users => {email => 'ann@example.com', name => 'Ann B'}, by => ['email']);
+
+        is($ann->field('name'), 'Ann B', "the stored row was updated");
+
+        my $post = $orm->insert(posts => {user_id => $ann->field('id'), title => 'Hello'});
+        my $id   = $post->field('id');
+
+        my %post = (id => $id, user_id => $ann->field('id'), title => 'Hi');
+
+        $orm->upsert(posts => \%post, update => ['title']);
+        $orm->upsert(posts => \%post, update => {views => sql('posts.views + 1')});
+        $orm->upsert(posts => \%post, update => []);
+
+        my $stored = $orm->find(posts => $id);
+        is([$stored->field('title'), $stored->field('views')], ['Hi', 1], "the title changed once, the views went up once");
+
+        my $row = $orm->upsert(
+            users  => {email => 'ann@example.com', name => 'Ann'},
+            by     => ['email'],
+            update => [],
+            retry  => 2,
+        );
+        is($row->field('name'), 'Ann B', "with update => [] and retry, the stored row is returned unchanged");
+
+        $orm->delete_row(posts => $stored);
+        my $ann_id = $ann->field('id');
+        {
+            # its own ORM, so forgetting the table's rows does not touch rows held by later examples
+            my $orm = DBIx::QuickORM->new(credentials => {dsn => $dsn, user => $user, pass => $pass});
+
+            $orm->upsert(users => {email => 'ann@example.com', name => 'Ann'}, by => ['email'], update => {id => sql('users.id + 1000')});
+
+            my $moved = $orm->find(users => $ann_id + 1000);
+            ok($moved, "in void context, the conflict moved the row to a new key");
+            $orm->delete_row(users => $moved);
+        }
+    }
+
+    # upsert_many
+    {
+        my $rows = $orm->upsert_many(
+            users => [
+                {email => 'ann@example.com', name => 'Ann C'},
+                {email => 'cy@example.com',  name => 'Cy'},
+            ],
+            by => ['email'],
+        );
+
+        is([map { $_->field('name') } @$rows], ['Ann C', 'Cy'], "the rows, in input order");
+
+        $orm->delete_row(users => $_) for @$rows;
+    }
+
     # update_row
     {
         $orm->update_row(users => $ann, {name => 'Anne'});
@@ -618,7 +817,8 @@ do_for_pg {
         is($ann->field('name'), 'Anne', "update_row");
         ok($done, "the compare matched");
 
-        my $moved = $orm->update_row(users => $ann, {id => sql('id + 1000')});    # on MySQL, $moved has no id
+        # on MySQL, $moved has no id
+        my $moved = $orm->update_row(users => $ann, {id => sql('id + 1000')}, read_back => 'off');
 
         ok($moved->field('id') > 1000, "a key set with sql(), read back with RETURNING");
     }
@@ -702,6 +902,17 @@ do_for_pg {
 
         ok(scalar(@drafts), "drafts");
         ok(scalar(@named),  "SQL rows");
+    }
+
+    # do, rolled back so later examples see the views they expect
+    {
+        my $txn = $orm->txn;
+
+        $orm->do("SET statement_timeout = '30s'");
+        my $rows = $orm->do('UPDATE posts SET views = 0 WHERE user_id = ?', [$id]);
+
+        ok($rows >= 1, "do");
+        $txn->rollback;
     }
 
     # txn

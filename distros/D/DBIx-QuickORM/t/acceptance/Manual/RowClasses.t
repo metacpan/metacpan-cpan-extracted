@@ -154,6 +154,68 @@ PERL
     $people->handle('posts')->where({user_id => $pat->field('id')})->delete;
     $people->delete_row(users => $pat);
 
+    # GENERATED CLASSES AND ACCESSORS
+    {
+        my $gen = DBIx::QuickORM->new(
+            credentials => {
+                dsn  => $dsn,
+                user => $user,
+                pass => $pass,
+            },
+            generate_row_classes => {namespace => 'My::Gen', accessors => 1},
+        );
+
+        my $amy   = $gen->insert(users => {name    => 'Amy'});                     # a My::Gen::Users
+        my $post  = $gen->insert(posts => {user_id => $amy->id, title => 'Hi'});
+        my $title = $post->title;                                                  # 'Hi'
+        my $raw   = $post->title(raw => 1);                                        # raw_field('title')
+        my $ok    = $post->title(set => 'Hello');                                  # update(), 1 when written
+        my $hit   = $post->title(cas => 'Howdy');                                  # cas_update(), 0 if the title changed
+        my $by    = $post->user;                                                   # the users row for Amy
+        my @posts = $amy->posts_via_user->all;                                     # her posts, through a handle
+
+        is(ref($amy),      'My::Gen::Users', "generate_row_classes");
+        is($title,         'Hi',             "a field accessor");
+        is($raw,           'Hi',             "raw");
+        is($ok,            1,                "set");
+        is($hit,           1,                "cas");
+        is($by->name,      'Amy',            "a foreign key accessor");
+        is(scalar(@posts), 1,                "a reverse accessor");
+
+        package My::Post;
+        use DBIx::QuickORM::DSL ':row';
+
+        row {
+            parent;
+            accessors;
+            field_accessors {title  => 'headline'};
+            fk_accessors    {author => ['users', link => {user_id => 'id'}]};
+        };
+
+        sub qorm_single_table { 'posts' }
+
+        package main;
+
+        my $mine = DBIx::QuickORM->new(
+            credentials => {
+                dsn  => $dsn,
+                user => $user,
+                pass => $pass,
+            },
+            row_classes => {posts => 'My::Post'},
+        );
+
+        my $hi       = $mine->insert(posts => {user_id => $amy->id, title => 'Hi'});
+        my $headline = $hi->headline;                                                  # 'Hi'. A renamed field has no title()
+        my $author   = $hi->author;                                                    # the users row. A listed link has no user()
+
+        is($headline, 'Hi', "field_accessors renames");
+        ok(!My::Post->can('title') && !My::Post->can('user'), "renamed and listed names replace the generated ones");
+        is($author->field('name'), 'Amy', "fk_accessors");
+        $gen->handle('posts')->where({user_id => $amy->id})->delete;
+        $gen->delete_row(users => $amy);
+    }
+
     # HASHREFS
     my @data = $app->handle('users')->data_only->all;       # copies of the row data
     my $name = $data[0]->{name};

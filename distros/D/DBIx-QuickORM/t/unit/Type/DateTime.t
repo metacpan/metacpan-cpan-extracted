@@ -2,6 +2,7 @@
 use Test2::V0;
 
 use lib 't/lib';
+use DBIx::QuickORM::Test::TypeMapper;
 use DBIx::QuickORM::Test::SQLite;
 
 use DBI;
@@ -9,6 +10,7 @@ use DateTime;
 use DateTime::Format::Strptime;
 use DBIx::QuickORM;
 use DBIx::QuickORM::Type::DateTime;
+use DBIx::QuickORM::Dialect;
 
 my $T = 'DBIx::QuickORM::Type::DateTime';
 
@@ -26,10 +28,44 @@ subtest claims => sub {
     my $map = conn()->db_map;
     is($map->field(events  => $_)->{orm_type}, $T, "'$_' is autotyped") for qw/day at at_tz/;
     ok(!$map->field(events => $_)->{orm_type}, "'$_' is not")           for qw/t n/;
-    is($T->_kind($_->[0]), $_->[1], "kind of $_->[0]->{type}")
-        for [\%DATE, 'date'], [\%TS, 'timestamp'], [{type => 'datetime'}, 'timestamp'], [\%TZ, 'timestamptz'], [{type => 'timestamp with time zone'}, 'timestamptz'], [{type => 'timestamp without time zone'}, 'timestamp'];
-    is($T->_kind(\%TS, {timestamp => 1}),                                                                     'timestamptz', "A base type the dialect lists as an instant is a timestamp with time zone");
-    is(warnings { is($T->_kind({}, {timestamp => 1}), 'timestamp', "A record with no type is a timestamp") }, [],            "and gives no warnings");
+
+    my $D = DBIx::QuickORM::Dialect->for_name('sqlite');
+    ok(takes($T, $D, 'at', {type => $_}), "'$_' is claimed") for 'date', 'datetime', 'timestamp', 'timestamptz', 'timestamp with time zone', 'timestamp without time zone';
+    is(warnings { ok(!takes($T, $D, 'at', {}), "A record with no type is not") }, [], "and gives no warnings");
+};
+
+package My::Dialect::Stamps {
+    use parent 'DBIx::QuickORM::Dialect::SQLite';
+    my %TYPES = (
+        smalldatetime                    => {alias_of => 'datetime'},
+        'timestamp with time zone'       => {category => 'time', affinity => 'string', time => 'timestamptz'},
+        'timestamp with local time zone' => {category => 'time', affinity => 'string', time => 'timestamptz_local'},
+        zoned                            => {alias_of => 'timestamp with time zone'},
+        wallzone                         => {alias_of => 'timestamp with local time zone'},
+    );
+
+    sub db_type_map {
+        my $map = $_[0]->SUPER::db_type_map;
+        return {%$map, db_types => {%{$map->{db_types}}, %TYPES}};
+    }
+}
+
+subtest dialect_types => sub {
+    my $dbh = DBI->connect('dbi:SQLite::memory:', '', '', {RaiseError => 1});
+    $dbh->do("CREATE TABLE stamps (id INTEGER PRIMARY KEY, small SMALLDATETIME, z ZONED, w WALLZONE, other STAMPY)");
+
+    my $orm = DBIx::QuickORM->new(dbh => $dbh, row_class => undef, time_zone => 'Asia/Kolkata', dialect => 'My::Dialect::Stamps');
+    my $map = $orm->db_map;
+    is($map->field(stamps  => $_)->{orm_type}, $T, "The dialect's '$_' type is claimed by DateTime") for qw/small z w/;
+    ok(!$map->field(stamps => 'other')->{orm_type}, "A type the dialect does not list is not");
+
+    my $conn = $orm->connection;
+    is($T->inflate('2024-02-03 04:05:06',       $map->field(stamps => 'small'), $conn)->('kind'),         'timestamp', "The dialect's timestamp type");
+    is($T->inflate('2024-02-03 04:05:06+02:00', $map->field(stamps => 'z'),     $conn)->datetime->offset, 7200,        "The dialect's timestamptz type keeps an offset");
+    is($T->deflate(DateTime->new(year => 2024, month => 2, day => 3, time_zone => 'UTC'), $map->field(stamps => 'w'), $conn), '2024-02-03 05:30:00', "The dialect's local time zone type is written in the session zone, with no offset");
+
+    my $plain = DBIx::QuickORM->new(dbh => $dbh, row_class => undef);
+    ok(!$plain->db_map->field(stamps => $_)->{orm_type}, "Without the dialect, '$_' is not claimed") for qw/small z w/;
 };
 
 subtest formats => sub {
@@ -48,6 +84,7 @@ subtest formats => sub {
 
     my $utc = DateTime->new(year => 2024, month => 2, day => 3, hour => 22, time_zone => 'UTC');
     is($T->_format('DateTime::Format::MySQL', 'timestamptz', $utc, '+05:30'), '2024-02-04 03:30:00', "A formatter that writes no offset gets a timestamp with time zone in the session zone");
+    is($T->_format(undef, 'timestamptz', $utc, '+05:30', 1), '2024-02-04 03:30:00', "A local time zone instant is written in the session zone, with no offset");
 };
 
 subtest convert => sub {
@@ -184,6 +221,7 @@ print "read: ", ($INC{'DateTime.pm'} ? 1 : 0), "\n";
 $@ = 'kept';
 print "year: ", $at->datetime_ref->year, "\n";
 print "used: ", ($INC{'DateTime.pm'} ? 1 : 0), "\n";
+print "mysql: ", ($INC{'DateTime/Format/MySQL.pm'} ? 1 : 0), "\n";
 print "error: $@\n";
 EOT
     open(my $fh, '-|', $^X, (map { "-I$_" } grep { !ref } @INC), '-e', $child) or die "Could not run perl: $!";
@@ -192,9 +230,19 @@ EOT
 
     is(
         \%got,
-        {type => $T, built => 0, read => 0, year => 2024, used => 1, error => 'kept'},
-        "A build with the DateTime type, and reading a field of it, do not load DateTime. Using the value does, leaving \$\@ alone",
+        {type => $T, built => 0, read => 0, year => 2024, used => 1, mysql => 0, error => 'kept'},
+        "A build with the DateTime type, and reading a field of it, do not load DateTime. Using the value does, leaving \$\@ alone, and loads only the dialect's parser",
     );
+};
+
+subtest inline_classes => sub {
+    # Classes with no .pm of their own, as a script or a test file defines them.
+    my $fmt = mock 'My::Inline::Formatter' => (add => [format_datetime => sub { 'formatted' }]);
+    my $par = mock 'My::Inline::Parser'    => (add => [parse_datetime  => sub { DateTime->new(year => 2001) }]);
+
+    is($T->_format('My::Inline::Formatter', 'timestamp', DateTime->now, undef, 0), 'formatted', "A formatter class defined inline is used without loading a file");
+    is($T->_parse('My::Inline::Parser', [], 'timestamp', 'anything', undef)->year, 2001,        "and so is a parser class");
+    like(dies { $T->_format('My::Not::Defined', 'timestamp', DateTime->now, undef, 0) }, qr/The datetime class 'My::Not::Defined' could not be loaded/, "A class that is not defined is still loaded, and croaks when missing");
 };
 
 subtest hand_built_lazy => sub {
@@ -233,6 +281,32 @@ subtest TO_JSON => sub {
     my $orm = conn();
     $orm->connection->dbh->do(q{INSERT INTO events (id, day, at, at_tz) VALUES (1, '2024-02-03', '2024-02-03T04:05:06Z', '2024-02-03 04:05:06+05:30')});
     is($orm->handle('events')->row_class('DBIx::QuickORM::Row')->fields([qw/id day at at_tz/])->only->TO_JSON, {id => 1, day => '2024-02-03', at => '2024-02-03T04:05:06Z', at_tz => '2024-02-02T22:35:06Z'}, "TO_JSON() on a row returns each value with a zone in UTC");
+};
+
+subtest local_time_zone => sub {
+    my $dialect = DBIx::QuickORM::Dialect->for_name('oracle');
+    my $conn    = mock {} => (add => [dialect => sub { $dialect }, time_zone => sub { 'Asia/Tokyo' }, datetime_parsers => sub { [] }]);
+    my %LTZ     = (affinity => 'string', type => 'timestamp with local time zone');
+
+    # DateTime::Format::Pg reads offset-less text as UTC, not floating, outside 1901 to 2038.
+    for my $year (2026, 2050, 1850) {
+        my $utc = DateTime->new(year => $year, month => 3, day => 4, hour => 5, minute => 6, second => 7, time_zone => 'Asia/Tokyo')->set_time_zone('UTC');
+        my $dt  = $T->inflate("$year-03-04 05:06:07", \%LTZ, $conn)->datetime;
+        is([$dt->hour, $dt->time_zone->name, $dt->epoch],                 [5, 'Asia/Tokyo', $utc->epoch], "$year: the wall clock is read in the session zone");
+        is($T->canonical_key_value("$year-03-04 05:06:07", \%LTZ, $conn), $utc->iso8601 . '.000000000Z',  "$year: the key is its UTC instant");
+        is($T->TO_JSON(\%LTZ, $conn, "$year-03-04 05:06:07"),             $utc->iso8601 . 'Z',            "$year: TO_JSON() gives its UTC instant");
+    }
+
+    is($T->inflate('2050-03-04 05:06:07', \%LTZ, $conn)->('kind'), 'timestamptz', "The lazy value is a timestamp with time zone");
+
+    my $bc = DateTime->new(year => -1849, month => 3, day => 4, hour => 5, minute => 6, second => 7, time_zone => 'Asia/Tokyo')->set_time_zone('UTC');
+    is($T->inflate('1850-03-04 05:06:07 BC', \%LTZ, $conn)->datetime->epoch, $bc->epoch, "A BC wall clock is read in the session zone");
+
+    # Text given with an offset keeps it.
+    is($T->inflate('2026-03-04 05:06:07+02', \%LTZ, $conn)->datetime->epoch,      DateTime->new(year => 2026, month => 3, day => 4, hour => 3, minute => 6, second => 7, time_zone => 'UTC')->epoch, "A given offset is kept by inflate()");
+    is($T->canonical_key_value('2026-03-04 05:06:07.123+05:30:00', \%LTZ, $conn), '2026-03-03T23:36:07.123000000Z',                                                                                  "An offset with seconds is kept too");
+    is($T->canonical_key_value('2026-03-04 05:06:07+02', \%LTZ, $conn),           '2026-03-04T03:06:07.000000000Z',                                                                                  "A given offset is kept for the key");
+    is($T->TO_JSON(\%LTZ, $conn, '2026-03-04 05:06:07+02'),                       '2026-03-04T03:06:07Z',                                                                                            "A given offset is kept by TO_JSON()");
 };
 
 subtest TO_JSON_without_context => sub {
@@ -278,11 +352,12 @@ subtest TO_JSON_infinite => sub {
     is($T->TO_JSON(DateTime::Infinite::Past->new),   '-infinity', "An infinite past DateTime alone is '-infinity'");
 };
 
-subtest db_type_for => sub {
+subtest column_types => sub {
     my %d = map {
         $_ => do { require "DBIx/QuickORM/Dialect/$_.pm"; "DBIx::QuickORM::Dialect::$_"->new(server_version => $_ eq 'MariaDB' ? 10_007_000 : $_ eq 'PostgreSQL' ? 170000 : 1) }
     } qw/PostgreSQL MySQL MariaDB SQLite DuckDB/;
-    is({map { $_ => $T->db_type_for($d{$_}) } keys %d}, {PostgreSQL => 'timestamptz', MySQL => 'datetime(6)', MariaDB => 'datetime(6)', SQLite => 'datetime', DuckDB => 'timestamptz'}, "The column type for each backend");
+    my $column = sub { column_for($T, @_) };
+    is({map { $_ => $column->($d{$_}) } keys %d}, {PostgreSQL => 'timestamptz', MySQL => 'datetime(6)', MariaDB => 'datetime(6)', SQLite => 'datetime', DuckDB => 'timestamptz'}, "The column type for each backend");
 };
 
 # Test origin: AI

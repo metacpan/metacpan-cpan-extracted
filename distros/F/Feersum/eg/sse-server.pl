@@ -82,10 +82,12 @@ my $html_page = <<'HTML';
                 document.getElementById('status').textContent = 'Connected';
             };
 
+            // The browser reconnects by itself unless the stream is CLOSED
             eventSource.onerror = function() {
+                const closed = eventSource.readyState === EventSource.CLOSED;
                 document.getElementById('status').className = 'disconnected';
-                document.getElementById('status').textContent = 'Disconnected';
-                eventSource = null;
+                document.getElementById('status').textContent = closed ? 'Disconnected' : 'Reconnecting...';
+                if (closed) eventSource = null;
             };
 
             // Handle 'message' event (default)

@@ -1,5 +1,11 @@
 Revision history for Syntax-Operator-Into
 
+0.04    2026-12-28
+        [CHANGES]
+         * Accept general fat-comma key/value bindings, as an extension of the
+           named lexical syntax
+         * Accept bindings into anonymous hash notation from HASH references
+
 0.03    2026-12-26
         [CHANGES]
          * Accept `:$param`-style named bindings, as per signatures

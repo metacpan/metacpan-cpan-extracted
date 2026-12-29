@@ -2,7 +2,7 @@ package DBIx::QuickORM::Manual::SchemaBuilding;
 use strict;
 use warnings;
 
-our $VERSION = '0.000039';
+our $VERSION = '0.000041';
 
 =pod
 
@@ -193,7 +193,7 @@ Schema building calls them columns, and the ORM calls them fields. A column defi
 
 =item * C<db_type $type> - The type as the database spells it.
 
-=item * C<type $type> - The field's type class in the ORM. Without C<db_type>, the column type comes from this class.
+=item * C<type $type> - The field's type class in the ORM. An entry for the field in C<types> replaces it. Without C<db_type>, the class decides the column type (L<DBIx::QuickORM::Manual::Dialects/"COLUMN TYPES">).
 
 =item * C<not_null>, C<primary_key>, C<identity>, C<unique>, C<indexed> - Flags. C<identity> and C<indexed> also take a value per database (L</Per-database values>, L</Indexes>).
 
@@ -431,8 +431,7 @@ You cannot use C<table_options> on a table given as SQL. Put the options in its 
         identity => {duckdb => 0, any => 1},    # the hash form, choosing per database
     };
 
-Keys are C<postgresql>, C<mysql>, C<mariadb>, C<sqlite>, C<duckdb>,
-C<any_mysql> (MySQL and MariaDB), and C<any>. The entry for the exact dialect is used first, then C<any_mysql>, then C<any>.
+The keys are dialect keys (L<DBIx::QuickORM::Manual::Dialects/DIALECT KEYS>).
 
 Collation names per database:
 
@@ -625,7 +624,7 @@ Put key and other scan overrides in the C<view> sub, so they apply over an exist
 
 =over 4
 
-=item * C<setting> - Runs C<SET>, or C<PRAGMA> on SQLite, on the connection that builds the schema. With C<< build_schema => 1 >> that is the ORM's connection, so the setting stays in effect.
+=item * C<setting> - Runs the database's form of C<SET> (L<DBIx::QuickORM::Manual::Dialects/Settings and extensions>) on the connection that builds the schema. With C<< build_schema => 1 >> that is the ORM's connection, so the setting stays in effect.
 
 =item * C<extension> - Runs C<CREATE EXTENSION IF NOT EXISTS> on PostgreSQL, or C<INSTALL> and C<LOAD> on DuckDB. The build croaks on other databases.
 

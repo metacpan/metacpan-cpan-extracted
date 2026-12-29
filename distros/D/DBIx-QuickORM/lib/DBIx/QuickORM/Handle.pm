@@ -2,18 +2,19 @@ package DBIx::QuickORM::Handle;
 use strict;
 use warnings;
 
-our $VERSION = '0.000039';
+our $VERSION = '0.000041';
 
 use Atomic::Pipe();
-use Carp qw/croak/;
+use Carp qw/carp croak/;
 use POSIX();
-use Scalar::Util qw/blessed/;
+use Scalar::Util qw/blessed refaddr/;
 use Storable qw/freeze thaw/;
 
 use DBIx::QuickORM::AggregateRow();
 use DBIx::QuickORM::Iterator();
 use DBIx::QuickORM::Source::Join();
-use DBIx::QuickORM::Value qw/sql binary/;
+use DBIx::QuickORM::Value qw/sql binary raw/;
+use DBIx::QuickORM::RowState();
 use DBIx::QuickORM::WhereBuilder::Simple();
 use DBIx::QuickORM::Util qw/rethrow_at is_sql/;
 
@@ -41,6 +42,9 @@ use Object::HashBase qw{
     +only_iter
     +arrays_as
     +pk_values
+    +ignore_cache
+    +replica
+    +read_back
 };
 
 =pod
@@ -215,7 +219,7 @@ B<NOTES:>
 
 =item 1.
 
-A string is used as written. Never put untrusted input in it: pass values as binds with C<sql('... ?', $value)>. On MySQL, Percona, MariaDB and PostgreSQL, text interpolated into the SQL can add statements of its own. Bound values cannot. See L<DBIx::QuickORM::Manual::Dialects/SQL WITH SEVERAL STATEMENTS>.
+A string is used as written. Never put untrusted input in it: pass values as binds with C<sql('... ?', $value)>. Text interpolated into the SQL can add more statements on PostgreSQL and SQL Server, and on MySQL, Percona and MariaDB if your connection turns multi-statements on. Bound values cannot. See L<DBIx::QuickORM::Manual::Dialects/SQL WITH SEVERAL STATEMENTS>.
 
 =item 2.
 
@@ -716,6 +720,57 @@ sub data_only {
 
 =over 4
 
+=item $h2 = $h->read_back($mode)
+
+=item $mode = $h->read_back
+
+With an argument, returns a handle whose writes use this C<read_back> mode, in
+place of the mode of the table or the ORM. Without an argument, returns the
+handle's mode, or undef if the handle does not set a mode.
+
+B<Arguments:>
+
+=over 4
+
+=item 1.
+
+$mode - Required: C<'off'>, C<'compat'>, C<'strict'>, C<'txn'> or C<'full'>. A false value is C<'off'>. See L<DBIx::QuickORM::Manual::ReadBack>.
+
+=back
+
+    my $posts = $orm->handle('posts')->read_back('txn');
+    my $post  = $posts->insert({user_id => $id, title => 'Draft'});    # read back with a SELECT
+
+B<NOTES:>
+
+=over 4
+
+=item 1.
+
+If you pass C<read_back> to a write, that mode is used instead of the handle's.
+
+=item 2.
+
+The mode applies only to writes that you call on the handle. If you later write through a returned row, such as with C<< $post->update >>, the mode of the table or the ORM is used.
+
+=back
+
+=back
+
+=cut
+
+sub read_back {
+    my $self = shift;
+    return $self->_modify(read_back => READ_BACK(), @_) unless @_ == 1;
+    my ($mode, $bad) = DBIx::QuickORM::Connection->_read_back_mode($_[0]);
+    croak $bad if $bad;
+    return $self->_modify(read_back => READ_BACK(), $mode);
+}
+
+=pod
+
+=over 4
+
 =item $h2 = $h->no_cache
 
 Returns a handle whose reads skip the row cache. Rows come back as fetched. Row objects you already fetched, and the row cache,
@@ -735,7 +790,7 @@ Rows from a C<no_cache()> handle are not canonical, so the write methods croak o
 
 =item 2.
 
-C<find()> and C<refresh_row()> still use the row cache on a C<no_cache()> handle. Pass them C<< cache => 0 >> to read from the database.
+C<find()> and C<refresh_row()> still use the row cache on a C<no_cache()> handle. Pass them C<< cache => 0 >>, or call C<ignore_cache()>, to read from the database.
 
 =back
 
@@ -793,7 +848,7 @@ Other reads on the same handle return the same hashrefs.
 
 =item 2.
 
-C<find()> and C<refresh_row()> still use the row cache on a C<bare()> handle. Pass them C<< cache => 0 >> to read from the database.
+C<find()> and C<refresh_row()> still use the row cache on a C<bare()> handle. Pass them C<< cache => 0 >>, or call C<ignore_cache()>, to read from the database.
 
 =item 3.
 
@@ -809,6 +864,153 @@ sub bare {
     my $self = shift;
     croak "bare() takes no arguments" if @_;
     return $self->_modify(bare => ROW_CLASS(), undef)->_modify(bare => NO_CACHE(), 1);
+}
+
+=pod
+
+=over 4
+
+=item $h2 = $h->ignore_cache
+
+Returns a handle whose lookups by primary key skip the row cache and read the
+database. Use it when another process may have changed a row since your
+process read it.
+
+    my $users = $orm->handle('users')->ignore_cache;
+    my $user  = $users->find($id);    # always queries the database
+
+It covers C<find()>, C<find_many()>, and C<refresh_row()>, and C<one()> and
+C<only()> on a handle from C<follow_fk()>. Rows read this way are still added to the row cache.
+
+B<NOTES:>
+
+=over 4
+
+=item 1.
+
+A C<cache> argument passed to C<find()>, C<find_many()>, or C<refresh_row()> takes precedence over C<ignore_cache()>. So does C<< db => 0 >> passed to C<find()> or C<find_many()>, since it can only mean reading the row cache. C<find()> and C<find_many()> croak when one call passes both C<< cache => 0 >> and C<< db => 0 >>.
+
+=item 2.
+
+C<find_or_insert()> always reads the database, so C<ignore_cache()> does not change it.
+
+=item 3.
+
+C<no_cache()> controls whether reads are added to the row cache. C<ignore_cache()> controls whether lookups by primary key check it first. C<bare()> does not set C<ignore_cache()>.
+
+=back
+
+=item $h2 = $h->read_cache
+
+Undoes C<ignore_cache()>, so lookups by primary key check the row cache again.
+
+    my $cached = $users->read_cache->find($id);    # no query if the row is in the row cache
+
+=back
+
+=cut
+
+sub ignore_cache {
+    my $self = shift;
+    croak "ignore_cache() takes no arguments" if @_;
+    return $self->_modify(ignore_cache => IGNORE_CACHE(), 1);
+}
+
+sub read_cache {
+    my $self = shift;
+    croak "read_cache() takes no arguments" if @_;
+    return $self->_modify(read_cache => IGNORE_CACHE(), undef);
+}
+
+=pod
+
+=over 4
+
+=item $h2 = $h->replica
+
+=item $h2 = $h->replica($name)
+
+=item $h2 = $h->replica($strategy, @names)
+
+Returns a handle whose reads run on a read replica. See C<pool> in
+L<DBIx::QuickORM> for setting replicas up.
+
+    my $users = $orm->handle('users');
+
+    my @all  = $users->replica->all;                         # replica_assignment chooses the replica
+    my $n    = $users->replica('reports')->count;            # this replica, or croak
+    my @some = $users->replica(rr => 'reports', 'audit')->all;    # round robin over these replicas
+
+The C<first> strategy uses the first replica in the list that is up. C<any>
+uses a random replica that is up, and C<rr> takes the next replica in turn on
+each query. With no list, a
+strategy covers every replica node in C<pool> order. A replica is chosen for
+each query.
+
+A replica may lag behind the primary. Rows read from one are not canonical, and they
+are not added to the row cache. The only protection against lag is to call
+C<refresh()> on a row, or to use C<cas_update()>, before you write it.
+
+B<NOTES:>
+
+=over 4
+
+=item 1.
+
+If a replica fails to connect, the strategy warns once and skips that replica for 30 seconds. When every replica in the strategy's list is down, or the ORM has no replica nodes, the query runs on the main connection, and its rows are still not canonical. If you name a single replica and it is down, the query croaks instead of running on the main connection. A replica that connects but fails the ORM's session setup croaks, whether named alone or in a strategy.
+
+=item 2.
+
+If you call C<cache()> after C<replica()>, the rows are added to the row cache and become canonical. Use it only when you know the replica is current. A C<cache()> call made before C<replica()> is dropped. A C<no_cache()> call made before C<replica()> has no effect on the replica handle, and applies again after C<no_replica()>.
+
+=item 3.
+
+Methods that write, C<refresh_row()>, C<find_or_insert()>, C<temp_table()>, and C<temp_view()> croak on a replica handle. C<replica()> croaks if the handle reads a temporary table or view, and C<join()> croaks if it would add one to a replica handle.
+
+=item 4.
+
+C<find()> takes only the C<cache> and C<db> options. A row in the row cache comes back as a copy, which is not canonical. If the row is not in the row cache, or the cached row lacks one of the table's default fields, C<find()> reads it from the replica.
+
+=item 5.
+
+Inside a transaction, a replica read normally does not see the transaction's uncommitted writes. There are two exceptions. When C<find()> returns a copy of a row from the row cache, the copy may hold an uncommitted change. When the ORM has no replica nodes, or every replica is down, the read runs on the main connection inside the transaction, so it sees those writes. An C<aside()> or C<forked()> query opens its own connection, so it still does not see them.
+
+A replica read croaks in a transaction only if you called C<cache()> after C<replica()>. On a replica handle, C<aside()> and C<forked()> open their own connection to the replica.
+
+=item 6.
+
+Croaks if a name is not a replica node in C<pool>.
+
+=back
+
+=item $h2 = $h->no_replica
+
+Undoes C<replica()>, so reads run on the main connection and use the row cache again, unless C<no_cache()> was called on the handle.
+
+    my $user = $users->replica->no_replica->find($id);    # canonical
+
+=back
+
+=cut
+
+sub replica {
+    my $self  = shift;
+    my $frame = [caller];
+    my $choice;
+    eval { $choice = $self->{+ORM}->_replica_choice(@_); 1 } or rethrow_at($frame, 'replica()', $@);
+    if (my $temp = $self->_temp_source) {
+        croak "replica() cannot read the temporary table or view '$temp', which exists only on the main connection";
+    }
+    my $clone = $self->_modify(replica => REPLICA(), $choice);
+    delete $clone->{+NO_CACHE} if defined($clone->{+NO_CACHE}) && !$clone->{+NO_CACHE};
+    croak "replica() returns a new handle and leaves this one unchanged, so calling it in void context does nothing" unless defined wantarray;
+    return $clone;
+}
+
+sub no_replica {
+    my $self = shift;
+    croak "no_replica() takes no arguments" if @_;
+    return $self->_modify(no_replica => REPLICA(), undef);
 }
 
 =pod
@@ -1124,6 +1326,10 @@ On a C<follow_fk()> handle, C<one()> and C<only()> can return a row from the row
 
 On a handle with the C<multi> state, C<only()> croaks even when the query returns one row or none.
 
+=item 7.
+
+If the dialect cannot limit rows, C<one()> and C<only()> send the query without a limit, and the database may send every matching row. This happens with L<DBIx::QuickORM::Dialect::Generic> until you set its C<limit> option. C<offset()> croaks there.
+
 =back
 
 =back
@@ -1274,7 +1480,7 @@ C<count()> ignores the order, limit, and offset, and fetches no rows.
 
 =item 2.
 
-The count runs at once on the ORM's connection, whatever the handle's mode.
+The count runs at once, whatever the handle's mode. It runs on the main connection, or on a replica connection for a handle from C<replica()>.
 
 =item 3.
 
@@ -1293,9 +1499,9 @@ sub count {
     croak "count() cannot count groups (the handle has a " . CORE::join(', ' => @set) . "). Use fields({n => [count => '*']}) instead" if @set;
 
     my ($orm, $source) = @{$self}{+ORM, +SOURCE};
-    my $conn  = $orm->connection;
-    my @query = ($source, $orm->sql_builder->count($source, $conn->dialect, $self->_where_request));
-    my $row   = ($self->_same_sql_where ? $conn->_select_reused(@query) : $conn->select(@query))->[0];
+    my ($conn) = $self->{+REPLICA} ? $self->_pick_replica : ($orm->connection);
+    my @query  = ($source, $orm->sql_builder->count($source, $conn->dialect, $self->_where_request));
+    my $row    = ($self->_same_sql_where ? $conn->_select_reused(@query) : $conn->select(@query))->[0];
     return (values %$row)[0];
 }
 
@@ -1418,7 +1624,7 @@ C<mark_deleted> needs a primary key. The database returns every deleted key, so 
 
 =item 5.
 
-On MySQL and Percona, C<mark_deleted> first selects the keys with C<SELECT ... FOR UPDATE>, then deletes the rows with those keys. Both run in one transaction, which the ORM opens unless one is already open. Every row it deletes is reported to row objects you already fetched, at any isolation level.
+Where C<DELETE> has no C<RETURNING> (the MySQL family, Oracle, Exasol, and SQL Server tables with triggers), C<mark_deleted> first selects the keys, with C<FOR UPDATE> where the database has it (C<WITH (UPDLOCK, ROWLOCK)> on SQL Server), then deletes the rows with those keys. Both run in one transaction, which the ORM opens unless one is already open. Every row it deletes is reported to row objects you already fetched, at any isolation level.
 
 =back
 
@@ -1442,10 +1648,11 @@ sub delete {
     my ($sql, $binds) = $builder->delete($source, $dialect, @where);
     return $conn->bulk_write($source, $sql, $binds) unless $params{mark_deleted};
 
-    my $pk = $conn->_table($table)->{pk};
+    my $t  = $conn->_table($table);
+    my $pk = $t->{pk};
     croak "delete(mark_deleted => 1) needs a primary key, and the table '$table' has none" unless $pk && @$pk;
-    my @keys = $dialect->supports_returning_delete ? () : (keys => [$builder->select($source, $dialect, fields => $pk, @where)]);
-    return $conn->bulk_write($source, $sql, $binds, mark_deleted => 1, @keys);
+    my $keys = $dialect->supports_returning_delete($t) ? undef : [$builder->select($source, $dialect, fields => $pk, @where)];
+    return $conn->bulk_write($source, $sql, $binds, mark_deleted => 1, keys => $keys);
 }
 
 =pod
@@ -1474,6 +1681,16 @@ B<Arguments:>
 =back
 
     my $post = $orm->handle('posts')->insert({user_id => $id, title => 'Draft'});
+
+B<NOTES:>
+
+=over 4
+
+=item 1.
+
+It returns undef when no field can be read back, as when a SQLite trigger numbers the only field of a keyless table.
+
+=back
 
 =back
 
@@ -1516,6 +1733,16 @@ B<Arguments:>
         {user_id => $id, title => 'Post 2'},
     ]);    # an arrayref of the new rows
 
+B<NOTES:>
+
+=over 4
+
+=item 1.
+
+It returns undef for each row when no field can be read back, as when a SQLite trigger numbers the only field of a keyless table.
+
+=back
+
 For more details see L<DBIx::QuickORM::Manual::BulkInsert>.
 
 =back
@@ -1527,6 +1754,94 @@ sub insert_many {
     my $debug = $self->{+ORM}->debug;
     local $debug->{caller} = [(caller(0))[0 .. 3]] if $debug && !$debug->{caller};
     $self->_primitive(insert_many => @_);
+}
+
+=pod
+
+=over 4
+
+=item $row = $h->upsert(\%fields)
+
+=item $row = $h->upsert(\%fields, %opts)
+
+Writes a row of the handle's table by a unique key. If no row has the C<by>
+values, it inserts the row. Otherwise it updates the stored row. Returns the
+stored row as an object of the handle's row class. Croaks on a handle with a
+condition or other query state.
+
+B<Arguments:>
+
+=over 4
+
+=item 1.
+
+\%fields - Required: The values to insert, including every C<by> field.
+
+=item 2.
+
+%opts - Optional: Any option of C<upsert()> on the ORM, such as C<by> and C<update>.
+
+=back
+
+    my $users = $orm->handle('users');
+    my $ann   = $users->upsert({email => 'ann@example.com', name => 'Ann'}, by => ['email']);
+
+=back
+
+=cut
+
+sub upsert {
+    my $self  = shift;
+    my $debug = $self->{+ORM}->debug;
+    local $debug->{caller} = [(caller(0))[0 .. 3]] if $debug && !$debug->{caller};
+    $self->_primitive(upsert => @_);
+}
+
+=pod
+
+=over 4
+
+=item $rows = $h->upsert_many(\@rows)
+
+=item $rows = $h->upsert_many(\@rows, %opts)
+
+Writes many rows of the handle's table by a unique key. For each row, it
+inserts the row if no stored row has the same C<by> values. Otherwise it
+updates the stored row. Returns an arrayref of the stored rows, in input
+order, as objects of the handle's row class.
+Croaks on a handle with a condition or other query state.
+
+B<Arguments:>
+
+=over 4
+
+=item 1.
+
+\@rows - Required: The rows to write. Every row gives the same fields, including every C<by> field.
+
+=item 2.
+
+%opts - Optional: Any option of C<upsert_many()> on the ORM, such as C<by>, C<update> and C<count>.
+
+=back
+
+    my $users = $orm->handle('users')->upsert_many(
+        [
+            {email => 'ann@example.com', name => 'Ann D'},
+            {email => 'di@example.com',  name => 'Di'},
+        ],
+        by => ['email'],
+    );
+
+=back
+
+=cut
+
+sub upsert_many {
+    my $self  = shift;
+    my $debug = $self->{+ORM}->debug;
+    local $debug->{caller} = [(caller(0))[0 .. 3]] if $debug && !$debug->{caller};
+    $self->_primitive(upsert_many => @_);
 }
 
 =pod
@@ -1550,7 +1865,7 @@ $pk - Required: A single value, an arrayref of every key value, or a hashref of 
 
 =item 2.
 
-%opts - Optional: Any option of C<find()> on the ORM.
+%opts - Optional: Any option of C<find()> on the ORM. A handle from C<replica()> takes only C<cache> and C<db>.
 
 =back
 
@@ -1582,6 +1897,10 @@ With a typed key, you can give the key in any form, such as a UUID in upper case
 
 On a text key the database compares exact text, so pass the form it stores.
 
+=item 5.
+
+A row object or row data of another table or ORM only supplies the key values. C<find()> never changes it, even when no row has that key. With the C<Scoped> or C<Unchecked> C<lookup> class, row data of another table or ORM may be treated as this table's. Only row objects are always left unchanged.
+
 =back
 
 For more details see L<DBIx::QuickORM::Manual::Keys>.
@@ -1595,7 +1914,116 @@ sub find {
     my $debug = $self->{+ORM}->debug;
     local $debug->{caller} = [(caller(0))[0 .. 3]] if $debug && !$debug->{caller};
     my ($pk, @args) = @_;
-    return $self->{+ORM}->find($self->_row_table('find'), $pk, $self->_row_class_arg, @args);
+    if (@args >= 4) { my $why = $self->{+ORM}->_find_reads_nothing(@args); croak $why if $why }
+    my $table = $self->_whole_table('find');
+    return $self->_replica_find($table, $pk, @args) if $self->{+REPLICA};
+    # db => 0 can only mean read the cache, so on find() it overrides ignore_cache().
+    my @ignore = $self->{+IGNORE_CACHE} && !(@args % 2) && do { my %o = @args; defined($o{db}) && !$o{db} }
+        ? () : $self->_ignore_cache_arg(@args);
+    return $self->{+ORM}->find($table, $pk, $self->_row_class_arg, @args, @ignore);
+}
+
+=pod
+
+=over 4
+
+=item \@rows = $h->find_many(\@keys)
+
+=item \@rows = $h->find_many(\@keys, %opts)
+
+Returns the rows of the handle's table with these primary keys, in as few
+queries as possible. The arrayref has one slot per key, in the order given,
+holding the row or undef if no row has that key. Use it to read the rows
+for keys taken from other rows, such as the rows of another ORM.
+
+B<Arguments:>
+
+=over 4
+
+=item 1.
+
+\@keys - Required: The keys. Each key may be a single value, an arrayref of every key value, a hashref of key fields, row data, or a row object.
+
+=back
+
+=over 4
+
+=item * cache => $bool - Optional: Pass 0 to read every row from the database, even when it is in the row cache. The default is 1, or 0 on a handle from C<ignore_cache()> unless C<< db => 0 >> is passed.
+
+=item * db => $bool - Optional: Pass 0 to return only rows in the row cache, with no query. The default is 1.
+
+=item * fields => \@fields - Optional: The fields to read. The primary key is always read as well. The default is the handle's C<fields()>, or the table's default fields, even when a key is a row object that holds other fields.
+
+=item * raw => $bool - Optional: When true, the keys are in database form already and are not deflated.
+
+=back
+
+=for highlighter language=perl
+
+    my @posts = $orm->handle('posts')->all;
+    my @ids   = map { $_->field('user_id') } @posts;
+    my $users = $orm->handle('users')->find_many(\@ids);
+
+    # $users->[$i] is the author of $posts[$i], or undef
+    my $name = $users->[0]->field('name');
+
+B<NOTES:>
+
+=over 4
+
+=item 1.
+
+Rows already in the row cache come back without a query. The other keys are read in chunks, as many keys per query as the database allows.
+
+=item 2.
+
+If a key appears more than once, its row is read once, and each of its slots holds the same row object.
+
+=item 3.
+
+On a database whose comparison ignores case or trailing spaces, such as MySQL and MariaDB by default, the key C<'abc'> can find a row stored as C<'ABC'>. When that happens, C<find_many()> sends one more query for each key that did not exactly match a stored key. If you pass two forms of one key, such as C<'abc'> and C<'ABC'>, the form that does not match the stored key may get undef.
+
+=item 4.
+
+The handle's row class, C<data_only()>, and C<fields()> apply. C<no_cache()> does not change C<find_many()>. Croaks if the handle has a C<where()>, C<order_by()>, C<limit()>, C<offset()>, C<group_by()>, C<having()>, computed fields, a background mode, or C<replica()>.
+
+=item 5.
+
+A row object or row data of another table or ORM only supplies the key values, and C<find_many()> never changes it. With the C<Scoped> or C<Unchecked> C<lookup> class, row data of another table or ORM may be treated as this table's. Only row objects are always left unchanged. A row of this ORM and the handle's table is marked as deleted when no row has its key, so C<was_deleted()> on its row object returns true.
+
+=back
+
+=back
+
+=cut
+
+sub find_many {
+    my $self  = shift;
+    my $orm   = $self->{+ORM};
+    my $debug = $orm->debug;
+    local $debug->{caller} = [(caller(0))[0 .. 3]] if $debug && !$debug->{caller};
+    my ($keys, @args) = @_;
+
+    croak "find_many() takes an arrayref of keys" unless ref($keys) eq 'ARRAY';
+    croak "Odd number of options to find_many()" if @args % 2;
+    my %opts = @args;
+    my $conn = $orm->connection;
+    if (my @bad = $conn->_unknown_params(find_many => \%opts)) { croak "Unknown argument(s) to find_many(): " . CORE::join(', ' => @bad) }
+    croak "find_many() needs 'cache' or 'db' to be true" unless ($opts{cache} // 1) || ($opts{db} // 1);
+
+    my $table = $self->_whole_table('find_many');
+    croak "find_many() cannot run on a replica handle. Call no_replica() on the handle first"                                         if $self->{+REPLICA};
+    croak "find_many() returns its rows at once, so it cannot run on a handle with $self->{+MODE}(). Call sync() on the handle first" if $self->{+MODE};
+    my $fields = $self->{+FIELDS};
+    croak "find_many() reads table rows, so the handle cannot have computed fields" if ref($fields) eq 'HASH';
+    $opts{fields} //= $fields                                                       if $fields;
+    # db => 0 can only mean read the cache, so it overrides ignore_cache().
+    $opts{cache} //= 0 if $self->{+IGNORE_CACHE} && ($opts{db} // 1);
+
+    my $canon = $conn->_find_many($table, [map { ref($_) ? $orm->_key_source($table, $_) : $_ } @$keys], %opts);
+    my $build = $orm->_row_builder($table, $self->_row_class_arg) or return $canon;
+    my %built;
+    return [map { defined($_) ? ($built{refaddr($_)} //= $build->($_)) : undef } @$canon];
 }
 
 =pod
@@ -1625,6 +2053,16 @@ $row_or_data - Required: A row, its row data, or a primary key.
     my $users = $orm->handle('users');
     my $user  = $users->refresh_row($users->find($id), cache => 0);    # read from the database
 
+B<NOTES:>
+
+=over 4
+
+=item 1.
+
+A row object or row data of another table or ORM only supplies the key values. C<refresh_row()> never changes it, and returns a new row. With the C<Scoped> or C<Unchecked> C<lookup> class, row data of another table or ORM may be treated as this table's. Only row objects are always left unchanged.
+
+=back
+
 =back
 
 =cut
@@ -1633,7 +2071,7 @@ sub refresh_row {
     my $self  = shift;
     my $debug = $self->{+ORM}->debug;
     local $debug->{caller} = [(caller(0))[0 .. 3]] if $debug && !$debug->{caller};
-    $self->_primitive(refresh_row => @_);
+    $self->_primitive(refresh_row => @_, $self->_ignore_cache_arg(@_[1 .. $#_]));
 }
 
 =pod
@@ -1768,7 +2206,7 @@ B<Arguments:>
 sub find_or_insert {
     my $self = shift;
     my ($fields, @args) = @_;
-    return $self->{+ORM}->_find_or_insert($self->{+ORM}->debug ? [(caller(0))[0 .. 3]] : [caller], $self->_row_table('find_or_insert'), $fields, $self->_row_class_arg, @args);
+    return $self->{+ORM}->_find_or_insert($self->{+ORM}->debug ? [(caller(0))[0 .. 3]] : [caller], $self->_row_table('find_or_insert'), $fields, $self->_row_class_arg, $self->_read_back_arg, @args);
 }
 
 =pod
@@ -1900,7 +2338,7 @@ C<forked()> needs a database that a second connection can reach (not DuckDB or a
 
 =item 4.
 
-C<aside()> and C<forked()> handles see only committed data. They croak if you start or read them while a transaction is open.
+C<aside()> and C<forked()> handles see only committed data. Inside a transaction they can start and be read only if the handle keeps its rows out of the row cache, which C<no_cache()>, C<bare()>, and C<replica()> do. Otherwise they croak.
 
 =item 5.
 
@@ -1957,6 +2395,10 @@ B<NOTES:>
 
 The check covers the database, the ORM, and temporary tables, not transactions.
 
+=item 2.
+
+If these methods have to open a connection for the mode, such as the main connection or the single replica you named in C<replica()>, and it fails, they croak with the connect error.
+
 =back
 
 =back
@@ -1987,7 +2429,11 @@ B<NOTES:>
 
 =item 1.
 
-An open transaction does not cause a fallback. C<aside> and C<forked> handles still croak when started or read inside one.
+An open transaction does not cause a fallback. Unless the handle has C<no_cache()>, C<aside()> and C<forked()> handles still croak when started or read inside one.
+
+=item 2.
+
+If these methods have to open a connection for the mode and it fails, they croak with the connect error instead of returning the handle unchanged.
 
 =back
 
@@ -2061,7 +2507,8 @@ sub _capped_iter {
     # database when it is not.
     # _fk_handle() keeps the values only when they are in database form, so a key with more than one field or a type
     # is passed raw.
-    if (my $key = $self->{+PK_VALUES}) {
+    my $key = $self->{+IGNORE_CACHE} ? undef : $self->{+PK_VALUES};
+    if ($key) {
         my $orm   = $self->{+ORM};
         my $table = $self->{+SOURCE}->table;
         my $conn  = $orm->connection;
@@ -2081,10 +2528,10 @@ sub _send {
     my $self = shift;
     my ($frame, $limit) = @_;
 
-    my ($orm, $source, $mode) = @{$self}{+ORM, +SOURCE, +MODE};
-    my $conn    = $orm->connection;
+    my ($orm, $source, $mode, $replica) = @{$self}{+ORM, +SOURCE, +MODE, +REPLICA};
+    my ($conn, $chosen) = $replica ? $self->_replica_connection : ($orm->connection);
     my %request = $self->_select_request;
-    $request{+LIMIT} = $limit if defined $limit;
+    $request{+LIMIT} = $limit if defined($limit) && $conn->dialect->supports_limit;
     my @query   = ($source, $orm->sql_builder->select($source, $conn->dialect, %request));
     my $results = $self->_results;
 
@@ -2096,15 +2543,20 @@ sub _send {
         return {rows => $rows, build => $build};
     }
 
-    my $async = $mode eq 'async';
-    croak "$mode() cannot start a query while a transaction is open. Start it before the transaction, or after it ends" if !$async && @{$conn->txns};
+    # An aside or forked query reads on another connection, so its rows lack the transaction's uncommitted writes. Inside
+    # a transaction it may run only when the handle skips the row cache, so those rows never reach the cache. A replica
+    # query follows this rule in every mode, and _replica_connection() has already checked whether it may start.
+    my $guard = ($mode ne 'async' || $replica) && !($self->{+NO_CACHE} // $replica);
+    croak "$mode() cannot start a query while a transaction is open. Call no_cache() on the handle first, or start the query before the transaction or after it ends"
+        if $guard && !$replica && @{$conn->txns};
 
+    my @like = $chosen ? (connector => $chosen->{connector}, slot => $chosen, node => $chosen) : ();
     my $pending =
-          $async           ? $conn->select(@query, async => 1)
-        : $mode eq 'aside' ? $self->_aside($conn, @query)
-        :                    $self->_forked($conn, @query);
+          $mode eq 'async' ? $conn->select(@query, async => 1)
+        : $mode eq 'aside' ? $self->_aside($conn, \@like, @query)
+        :                    $self->_forked($conn, \@like, @query);
     my $collect = $pending->{collect};
-    my $blocked = $async ? undef : sub { @{$orm->connection->txns} ? "This $mode() query cannot be read while a transaction is open. Read it after the transaction ends" : undef };
+    my $blocked = $guard ? sub { @{$orm->connection->txns} ? "This $mode() query cannot be read while a transaction is open. Read it after the transaction ends, or start it from a handle with no_cache()" : undef } : undef;
     # The iterator passes its reader's frame, so the rows from the result are attributed to that call.
     my $take = sub {
         my $debug = $orm->debug;    # $orm, not the handle, so the handle's pending query makes no cycle
@@ -2121,8 +2573,13 @@ sub _primitive {
     my @changes = $method eq 'update_row' ? (shift @args) : ();
     my $orm     = $self->{+ORM};
     my $frame   = $orm->debug ? [(caller(1))[0 .. 3]] : [(caller(1))[0 .. 2]];
-    return $orm->_primitive([$frame, $method], $method, $self->_row_table($method), $arg, @changes, $self->_row_class_arg, @args);
+    my $table   = $self->_row_table($method);
+    $arg = $orm->_key_source($table, $arg) if $method eq 'refresh_row';
+    return $orm->_primitive([$frame, $method], $method, $table, $arg, @changes, $self->_row_class_arg, ($method eq 'refresh_row' ? () : $self->_read_back_arg), @args);
 }
+
+# The handle's read_back mode as an option of a write. An option given to the call comes after it, and wins.
+sub _read_back_arg { exists($_[0]->{+READ_BACK}) ? (read_back => $_[0]->{+READ_BACK}) : () }
 
 sub _modify {
     my $self = shift;
@@ -2137,7 +2594,7 @@ sub _modify {
     my %clone = (%$self, $key => $value);
     delete @clone{+ITERATOR, +ONE_ITER, +ONLY_ITER, +TEMP_TABLE, +TEMP_VIEW};
     delete $clone{+CANONICAL} if $key eq ROW_CLASS();
-    delete $clone{+PK_VALUES} if $key ne ROW_CLASS() && $key ne CANONICAL();
+    delete $clone{+PK_VALUES} if $key ne ROW_CLASS() && $key ne CANONICAL() && $key ne IGNORE_CACHE() && $key ne READ_BACK();
     delete $clone{+STATE}     if $key eq WHERE()  || $key eq SOURCE();
     delete $clone{+COLUMNS}   if $key eq FIELDS() || $key eq SOURCE() || $key eq GROUP_BY();
 
@@ -2177,8 +2634,11 @@ sub _join {
         $source = DBIx::QuickORM::Source::Join->new(db_map => $map, components => [{as => $source->table, table => $source->table}]);
     }
 
+    croak "A replica handle cannot join the temporary table or view '$table', which exists only on the main connection. Call no_replica() first"
+        if $self->{+REPLICA} && ($map->table_ref($table) // {})->{temp};
+
     my $link = $orm->_link_for($frame, $map, $source->component_table($opts{from}), $table, {link => delete $opts{link}, via => delete $opts{via}});
-    return $self->_modify($method, SOURCE(), $source->extend($type, $table, %opts, link => $link));
+    return $self->_modify($method, SOURCE(), $source->extend($type, $table, %opts, link => $link, _db_map => $map));
 }
 
 sub _run_mode {
@@ -2194,12 +2654,18 @@ sub _cannot_run {
     my $self = shift;
     my ($mode) = @_;
 
-    my $conn    = $self->{+ORM}->connection;
+    # Check the connection the query will run on. On a replica handle that is the first replica that is up, or the
+    # main connection when every replica is down. The 'first' strategy replaces the handle's, so the check takes no
+    # round-robin turn from the query.
+    my $choice = $self->{+REPLICA};
+    $choice = {%$choice, strategy => 'first'} if $choice && $choice->{list};
+    my ($conn)  = $choice ? $self->_pick_replica($choice) : ($self->{+ORM}->connection);
     my $dialect = $conn->dialect;
     my $name    = $dialect->name;
     return "The $name dialect has no async queries, so $mode() cannot run"                     if $mode ne 'forked' && !$dialect->supports_async;
     return "No second connection can reach this $name database, so $mode() cannot run"         if $mode ne 'async'  && !$dialect->supports_second_connection($conn->dbh);
     return "This ORM was given a 'dbh', so it cannot open the second connection $mode() needs" if $mode ne 'async'  && !$self->{+ORM}->_can_connect;
+
     if ($mode ne 'async' && (my $temp = $self->_temp_source)) {
         return "The temporary table or view '$temp' exists only on this connection, so the second connection $mode() needs cannot read it";
     }
@@ -2213,7 +2679,8 @@ sub _temp {
     croak "temp_$_[0]() on a handle takes only name => value options" unless @_ % 2;
     my ($kind, %opts) = @_;
     my $method = "temp_$kind";
-    my @bad    = sort grep { !$TEMP_ARGS{$_} } keys %opts;
+    $self->_croak_on_replica($method);
+    my @bad = sort grep { !$TEMP_ARGS{$_} } keys %opts;
     croak "$method() got unknown option(s): " . CORE::join(', ' => @bad) if @bad;
 
     my $slot = $kind eq 'table' ? TEMP_TABLE() : TEMP_VIEW();
@@ -2244,7 +2711,10 @@ sub _temp_row_class { exists($_[0]->{+ROW_CLASS}) ? (row_class => $_[0]->{+ROW_C
 sub _temp_source {
     my $self   = shift;
     my $source = $self->{+SOURCE};
-    my $map    = $self->{+ORM}->db_map;
+    return $source->table if $source->isa('DBIx::QuickORM::Source::Table::Temp');    # even after its connection closed
+
+    # A join keeps the map it was built with, which still lists its temporary tables after their connection closed.
+    my $map    = $source->isa('DBIx::QuickORM::Source::Join') ? $source->db_map : $self->{+ORM}->db_map;
     my @tables = $source->isa('DBIx::QuickORM::Source::Join') ? $source->tables : ($source->table);
     for my $table (grep { defined } @tables) {
         my $t = $map->table_ref($table);
@@ -2255,10 +2725,10 @@ sub _temp_source {
 
 sub _aside {
     my $self = shift;
-    my ($conn, @query) = @_;
+    my ($conn, $like, @query) = @_;
 
     my $orm     = $self->{+ORM};
-    my $aside   = $orm->_connect_like($conn);
+    my $aside   = $orm->_connect_like($conn, @$like);
     my $pending = $aside->select(@query, async => 1);
     my $close   = sub { $aside->dbh->disconnect };
     return {
@@ -2280,7 +2750,7 @@ sub _aside {
 
 sub _forked {
     my $self = shift;
-    my ($conn, @query) = @_;
+    my ($conn, $like, @query) = @_;
 
     my $orm = $self->{+ORM};
 
@@ -2289,7 +2759,7 @@ sub _forked {
     unless ($pid) {
         my $out = eval {
             $reader->close;
-            my $child = $orm->_connect_like($conn);
+            my $child = $orm->_connect_like($conn, @$like);
             my $rows  = $child->select(@query);
             $child->dbh->disconnect;
             +{rows => $rows};
@@ -2325,7 +2795,7 @@ sub _results {
     my $self = shift;
     my ($orm, $source) = @{$self}{+ORM, +SOURCE};
     my @build  = $self->_row_class_arg;
-    my $cached = !$self->{+NO_CACHE};
+    my $cached = !($self->{+NO_CACHE} // $self->{+REPLICA});
     return sub { $source->results($orm, $_[0], $cached, @build) }
         unless $self->_computed;
 
@@ -2474,7 +2944,7 @@ sub _column {
     %column = (%column, $self->_field_facts($name, $spec->{like})) if defined $spec->{like};
 
     if (defined $spec->{db_type}) {
-        delete $column{size};    # field_facts() below sets size again when the dialect derives one from the db_type
+        delete @column{qw/size time/};    # field_facts() below sets them again when the db_type has them
         %column = (%column, %{$self->{+ORM}->connection->dialect->field_facts($spec->{db_type})});
     }
 
@@ -2536,6 +3006,14 @@ sub _column_fk {
 
 sub _is_name { defined($_[1]) && !ref($_[1]) && length($_[1]) ? 1 : 0 }
 
+# find() and refresh_row() on an ignore_cache() handle read the database, unless the call passes its own cache argument.
+sub _ignore_cache_arg {
+    my $self = shift;
+    return () unless $self->{+IGNORE_CACHE};
+    return () if !(@_ % 2) && defined {@_}->{cache};    # an undef cache means the handle's default
+    return (cache => 0);
+}
+
 sub _row_class_arg {
     my $self = shift;
     return () unless exists $self->{+ROW_CLASS};
@@ -2557,21 +3035,96 @@ sub _table {
 }
 
 sub _bulk_table {
-    my $self     = shift;
+    my $self = shift;
     my ($action) = @_;
-    my $table    = $self->_table($action);
-    my @set      = grep { defined $self->{$_} } ORDER_BY(), LIMIT(), OFFSET(), GROUP_BY(), HAVING();
+    $self->_croak_on_replica($action);
+    my $table = $self->_table($action);
+    my @set   = grep { defined $self->{$_} } ORDER_BY(), LIMIT(), OFFSET(), GROUP_BY(), HAVING();
     croak "$action() cannot honor the handle's " . CORE::join(', ' => @set) if @set;
     return $table;
 }
 
 sub _row_table {
+    my $self = shift;
+    my ($action) = @_;
+    $self->_croak_on_replica($action);
+    return $self->_whole_table($action);
+}
+
+sub _whole_table {
     my $self     = shift;
     my ($action) = @_;
     my $table    = $self->_table($action);
     my @set      = grep { defined $self->{$_} } WHERE(), ORDER_BY(), LIMIT(), OFFSET(), GROUP_BY(), HAVING();
     croak "$action() works on the whole table, but the handle has a " . CORE::join(', ' => @set) if @set;
     return $table;
+}
+
+sub _croak_on_replica {
+    my $self = shift;
+    my ($action) = @_;
+    return unless $self->{+REPLICA};
+    croak "$action() cannot run on a replica handle, which only reads. Call no_replica() on the handle first";
+}
+
+# Picks the replica connection for a query. A replica handle adds its rows to the row cache only after cache(), and
+# then it cannot read while the main connection has a transaction open.
+sub _replica_connection {
+    my $self = shift;
+    my $orm  = $self->{+ORM};
+    croak "This replica handle adds its rows to the row cache, because cache() was called after replica(), so it cannot read while a transaction is open. Call no_cache() on it, or read after the transaction ends"
+        if defined($self->{+NO_CACHE}) && !$self->{+NO_CACHE} && @{$orm->connection->txns};
+    return $self->_pick_replica;
+}
+
+# Returns the Connection and the replica's record from $orm->_replica_connection(). It uses the replica choice passed
+# in, or the handle's choice by default. Its error and warnings are raised here, so Carp names the line in the caller's
+# code.
+sub _pick_replica {
+    my $self = shift;
+    my ($choice) = @_;
+    my ($conn, $replica, $error, @warnings) = $self->{+ORM}->_replica_connection($choice // $self->{+REPLICA});
+    carp $_ for @warnings;
+    if (defined $error) {
+        # An error object, or text that already ends in a newline, is rethrown as it is. Other text gets the caller's line.
+        die $error if ref($error) || $error =~ m/\n\z/;
+        croak $error;
+    }
+    return ($conn, $replica);
+}
+
+my %REPLICA_FIND_ARGS = map { $_ => 1 } qw/cache db/;
+
+# find() on a replica handle. A row from the row cache comes back as a copy, so the row is never canonical, wherever it
+# came from. The key values are deflated here, so the query takes them through raw().
+sub _replica_find {
+    my $self = shift;
+    my ($table, $pk, @args) = @_;
+    croak "Odd number of options to find()" if @args % 2;
+    my %opts = @args;
+    my @bad  = sort grep { !$REPLICA_FIND_ARGS{$_} } keys %opts;
+    croak "find() on a replica handle takes only 'cache' and 'db', got: " . CORE::join(', ' => @bad) if @bad;
+
+    my $db    = $opts{db}    // 1;
+    my $cache = $opts{cache} // ($self->{+IGNORE_CACHE} && $db ? 0 : 1);
+
+    # The main connection checks the key and holds the row cache. Only the query reads the replica.
+    my $orm   = $self->{+ORM};
+    my $conn  = $orm->connection;
+    my $given = blessed($pk) && $pk->can('row_data') ? $pk->row_data : ref($pk) eq 'HASH' ? $pk : undef;
+    $conn->_refuse_blocked(fetch => $table, $given, 1) if $given && DBIx::QuickORM::RowState->blocked($given);
+    my $key = $conn->_pk_values($table, $pk);
+
+    if ($cache) {
+        # A cached row missing a default field is a miss when the database may be read.
+        my $canon = $conn->lookup->lookup($table, $conn->_plain($key));
+        return $self->_row({%$canon}) if $canon && (!$db || !grep { !exists $canon->{$_} } @{$conn->_default_fields($table)});
+    }
+    return undef unless $db;
+
+    my %class = exists($self->{+ROW_CLASS}) ? (row_class => $self->{+ROW_CLASS}) : ();
+    my $h     = ref($self)->new(orm => $orm, source => $self->{+SOURCE}, replica => $self->{+REPLICA}, no_cache => 1, where => {map { ($_ => raw($key->{$_})) } keys %$key}, %class);
+    return $h->one;
 }
 
 no Importer;    # imported functions are not methods

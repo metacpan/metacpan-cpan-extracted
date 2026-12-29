@@ -32,7 +32,7 @@
       },
       "runtime" : {
          "recommends" : {
-            "AmberDB" : "0",
+            "AmberDB" : "v5.26.6",
             "DBD::Excel" : "0",
             "DBD::MariaDB" : "0",
             "DBM::Deep" : "0",
@@ -108,7 +108,7 @@
             "Test::Memory::Cycle" : "0",
             "Test::Mockingbird" : "0.14",
             "Test::Most" : "0",
-            "Test::Needs" : "0",
+            "Test::Needs" : "0.00201",
             "Test::NoWarnings" : "0",
             "Test::Permissions" : "0",
             "Test::Returns" : "0.05",
@@ -134,6 +134,6 @@
          "x_repository" : "https://github.com/nigelhorne/Database-Abstraction"
       }
    },
-   "version" : "0.59",
+   "version" : "0.60",
    "x_serialization_backend" : "JSON::PP version 4.19"
 }

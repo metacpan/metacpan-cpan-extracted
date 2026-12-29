@@ -92,7 +92,7 @@ subtest lookup => sub {
 
 subtest fetch => sub {
     my $map    = DBIx::QuickORM::Map->new(tables => {files => {fields => {id => {}, data => {affinity => 'binary'}}, pk => ['id']}});
-    my $rows   = sub { my ($conn, $sql) = @_; my $sth = $conn->dbh->prepare($sql); $sth->execute; $conn->_fetch($map->table_ref('files')->{fields}, $sth) };
+    my $rows   = sub { my ($conn, $sql) = @_; my $sth = $conn->dbh->prepare($sql); $sth->execute; $conn->_fetch_rows($map->table_ref('files')->{fields}, $sth) };
     my $bytes  = "\xc3\xa9\xff";
     my $seeded = sub {
         my $conn = DBIx::QuickORM::Connection->new(dbh => dbh(@_), time_zone => 'UTC', db_map => $map);
@@ -232,6 +232,98 @@ subtest txn_caller => sub {
     my $wrap = sub { $conn->txn($_[0], caller => ['Some::Pkg', 'Wrapper.pm', 42]) };
     is($wrap->(sub { $_[0]->opened_at }), 'Wrapper.pm line 42',            "caller => [frame] names another place");
     is($wrap->(sub { $_[0]->caller }),    ['Some::Pkg', 'Wrapper.pm', 42], "kept as the transaction's caller");
+};
+
+{
+    # Stands in for a database that caps the rows in one INSERT, such as Firebird, which allows one.
+    package ConnT::TwoRowDialect;
+    use parent -norequire, 'DBIx::QuickORM::Dialect::SQLite';
+    sub insert_rows_limit { 2 }
+}
+
+subtest insert_rows_limit => sub {
+    require DBIx::QuickORM::Dialect::SQLite;
+    my $dbh = dbh();
+    $dbh->do('CREATE TABLE t (id INTEGER PRIMARY KEY, v TEXT)');
+    my $orm = DBIx::QuickORM->new(dbh => $dbh, row_class => undef, dialect => 'ConnT::TwoRowDialect');
+    my @inserts;
+    $dbh->{Callbacks} = {prepare => sub { push @inserts => $_[1] if $_[1] =~ m/^INSERT/; return }};
+
+    is($orm->insert_many(t => [map { {id => $_, v => "r$_"} } 1 .. 5], count => 1), 5, "Every row goes in");
+    is(scalar(@inserts),                                                            3, "in statements of at most two rows");
+
+    @inserts = ();
+    is($orm->insert_many(t => [map { {id => $_, v => DBIx::QuickORM::Value::sql("'s$_'")} } 6 .. 8], count => 1), 3, "Every row with an sql() value goes in");
+    is(scalar(@inserts),                                                                                          2, "in statements of at most two rows too");
+};
+
+{
+    # Stands in for a database with no RETURNING on DELETE, so bulk_write() deletes by the keys it selects.
+    package ConnT::NoReturningDelete;
+    use parent -norequire, 'DBIx::QuickORM::Dialect::SQLite';
+    sub supports_returning_delete { 0 }
+}
+
+subtest delete_compound_keys => sub {
+    require DBIx::QuickORM::Dialect::SQLite;
+    my $dbh = dbh();
+    $dbh->do('CREATE TABLE pairs (a INTEGER NOT NULL, b INTEGER NOT NULL, v INTEGER, PRIMARY KEY (a, b))');
+    $dbh->do('CREATE TABLE singles (id INTEGER PRIMARY KEY, g INTEGER)');
+    $dbh->do('INSERT INTO pairs (a, b, v) VALUES ' . join(', ' => map { "($_, $_, " . ($_ % 2) . ')' } 1 .. 1200));
+    $dbh->do('INSERT INTO pairs (a, b, v) VALUES (1, 2, 5)');
+    $dbh->do('INSERT INTO singles (id, g) VALUES ' . join(', ' => map { "($_, 1)" } 1 .. 3));
+
+    my $orm  = DBIx::QuickORM->new(dbh => $dbh, row_class => undef, dialect => 'ConnT::NoReturningDelete');
+    my $conn = $orm->connection;
+    my $held = $conn->insert(pairs => {a => 2000, b => 1, v => 1});
+
+    my @deletes;
+    $dbh->{Callbacks} = {prepare => sub { push @deletes => $_[1] if $_[1] =~ m/^DELETE/; return }};
+
+    my $deleted = $conn->bulk_write(
+        $orm->handle('pairs')->source,
+        'DELETE FROM pairs WHERE v = ?',
+        [[v => 1]],
+        mark_deleted => 1,
+        keys         => ['SELECT a, b FROM pairs WHERE v = ?', [[v => 1]]],
+    );
+
+    is($deleted,                                                        601,                  "every matching row is deleted");
+    is($dbh->selectrow_array('SELECT COUNT(*) FROM pairs WHERE v = 1'), 0,                    "none is left");
+    is($dbh->selectrow_array('SELECT COUNT(*) FROM pairs'),             601,                  "and the others stay, including (1, 2) beside the deleted (1, 1)");
+    is($conn->canon_status(pairs => $held),                             {cause => 'deleted'}, "a held row is marked deleted");
+    is(scalar(@deletes),                                                2,                    "in statements of at most 500 keys");
+    like($deletes[0], qr/^DELETE FROM "pairs" WHERE \("a" = \? AND "b" = \?\) OR \("a" = \? AND "b" = \?\)/, "a compound key ORs together groups of ANDs");
+    unlike($_, qr/\)\s*IN\s*\(/, "with no row-value IN") for @deletes;
+
+    @deletes = ();
+    is(
+        $conn->bulk_write(
+            $orm->handle('singles')->source,
+            'DELETE FROM singles WHERE g = ?',
+            [[g => 1]],
+            mark_deleted => 1,
+            keys         => ['SELECT id FROM singles WHERE g = ?', [[g => 1]]],
+        ),
+        3,
+        "a single-field key deletes its rows",
+    );
+    is(\@deletes, ['DELETE FROM "singles" WHERE "id" IN (?, ?, ?)'], "with an IN list");
+};
+
+subtest key_read_lock => sub {
+    my $D    = DBIx::QuickORM::Dialect->for_name('sqlserver');
+    my $conn = bless {dialect => $D}, 'DBIx::QuickORM::Connection';
+    is(
+        $conn->_key_select_sql(posts => ['id', 'title'], {lock => 1}, '"id" = ?'),
+        'SELECT "id", "title" FROM "posts" WITH (UPDLOCK, ROWLOCK) WHERE "id" = ?',
+        "A locking read by key takes the hint after the table name",
+    );
+    is(
+        $conn->_key_select_sql(posts => ['id'], {lock => 0}, '"id" = ?'),
+        'SELECT "id" FROM "posts" WHERE "id" = ?',
+        "A read without the lock does not",
+    );
 };
 
 done_testing;

@@ -1,6 +1,9 @@
 # Test origin: AI
 use Test2::V0;
 
+use lib 't/lib';
+use DBIx::QuickORM::Test::TypeMapper;
+
 use JSON::PP();
 use Cpanel::JSON::XS();
 use DBIx::QuickORM::Dialect;
@@ -10,17 +13,23 @@ my $T     = 'DBIx::QuickORM::Type::Boolean';
 my %FIELD = (table => 'flags', name => 'on');
 
 subtest claims => sub {
-    is([$T->base_types], ['boolean', 'bool'], "Base types");
+    my %dialect;
+    for my $name (qw/MySQL MariaDB PostgreSQL SQLite DuckDB SQLServer/) {
+        $dialect{$name} = DBIx::QuickORM::Dialect->for_name(lc $name);
+    }
+    my $claims = sub { my ($db_type, $name) = @_; takes($T, $dialect{$name}, on => $db_type // {}) };
+    ok($claims->('tinyint(1)',          $_),      "$_: tinyint(1) is a boolean") for qw/MySQL MariaDB/;
+    ok($claims->('TINYINT(1) unsigned', 'MySQL'), "in any case, unsigned too");
+    ok(!$claims->($_,           'MySQL'),         "'$_' is not")                     for 'tinyint', 'tinyint(4)', 'tinyint(10)', 'smallint(1)';
+    ok(!$claims->('tinyint(1)', $_),              "$_: tinyint(1) is not claimed")   for qw/PostgreSQL SQLite DuckDB/;
+    ok($claims->($_,            'PostgreSQL'),    "'$_' is claimed on any database") for qw/boolean bool/;
+    ok(!$claims->(undef,        'MySQL'),         "Nor a field with no db_type");
+    ok($claims->('bit',         'SQLServer'),     "SQLServer: bit is a boolean");
+    ok(!$claims->('bit',        $_),              "$_: bit is not claimed") for qw/PostgreSQL MySQL MariaDB/;
+    ok(!$claims->('tinyint(1)', 'SQLServer'),     "SQLServer: tinyint(1) is not claimed");
 
-    my %dialect = map { $_ => DBIx::QuickORM::Dialect->for_name(lc $_) } qw/MySQL MariaDB PostgreSQL SQLite DuckDB/;
-    ok($T->matches(on  => {db_type => 'tinyint(1)'},          $dialect{$_}),    "$_: tinyint(1) is a boolean") for qw/MySQL MariaDB/;
-    ok($T->matches(on  => {db_type => 'TINYINT(1) unsigned'}, $dialect{MySQL}), "in any case, unsigned too");
-    ok(!$T->matches(on => {db_type => $_},                    $dialect{MySQL}), "'$_' is not") for 'tinyint', 'tinyint(4)', 'tinyint(10)', 'smallint(1)';
-    ok(!$T->matches(on => {db_type => 'tinyint(1)'},          $dialect{$_}),    "$_: tinyint(1) is not claimed") for qw/PostgreSQL SQLite DuckDB/;
-    ok(!$T->matches(on => {db_type => 'tinyint(1)'}), "Nor without a dialect");
-
-    is($T->db_type_for($dialect{$_}), 'tinyint(1)', "$_ declares tinyint(1)") for qw/MySQL MariaDB/;
-    is($T->db_type_for($dialect{$_}), 'boolean',    "$_ declares boolean")    for qw/PostgreSQL SQLite DuckDB/;
+    is(column_for($T, $dialect{$_}), 'tinyint(1)', "$_ declares tinyint(1)") for qw/MySQL MariaDB/;
+    is(column_for($T, $dialect{$_}), 'boolean',    "$_ declares boolean")    for qw/PostgreSQL SQLite DuckDB/;
 
     is($T->deflate_in_queries,              1, "Query values are deflated");
     is($T->inflated_is_immutable_for_cache, 1, "Inflated values are shared");

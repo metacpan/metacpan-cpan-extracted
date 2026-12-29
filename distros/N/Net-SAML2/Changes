@@ -1,10 +1,37 @@
 Revision history for Perl extension Net::SAML2.
 
+0.91 -- Mon Dec 28 11:37:41 AST 2026
+
+    [Significant Changes]
+    - Fix CVE-2026-160917: Net-SAML2 0.86 to 0.90 authentication bypass
+    via a signed message nested in an encrypted Assertion
+    (Reported by @musicurgy and @dylantirandaz)
+
+    BREAKING CHANGE: As of Release 0.86, one of cacert, cert_text or
+    insecure_trust_embedded_cert must be provided when instantiating:
+
+    - Net::SAML2::SP                     (forwards cacert to sp_post_binding)
+    - Net::SAML2::Binding::POST
+    - Net::SAML2::Object::Response
+    - Net::SAML2::Protocol::Assertion
+
+    insecure_trust_embedded_cert trusts the certificate embedded in the
+    message itself, which provides no protection against a forged Assertion.
+    It exists for test and development use only.
+
+    [Detailed Change Log]
+    - d6d4e4c Improve the map to get the acceptable Assertions
+    - cd4e135 Test a clear forged Assertion with an encrypted Signature
+    - ef0b45a Read only from the Assertion in its schema position
+    - 0b5be77 Fix authentication bypass via signed message in encrypted Assertion
+    - 4aea690 Update the Finder information
+
 0.90 -- Tue Dec 15 20:36:01 AST 2026
 
     [Significant Changes]
     - Fix CVE-2026-151127: Forged Assertion inside ds:Signature is
-    returned as the trusted assertion (Reported by Lin Ao of CALab)
+    returned as the trusted assertion (Reported by Lin Ao, Zhiqiang Yang,
+    Yue Li, Lei Wang of Shanghai JiaoTong University).
     - Various TUTORIAL.md updates (@markov2)
 
     BREAKING CHANGE: As of Release 0.86, one of cacert, cert_text or
@@ -29,8 +56,8 @@ Revision history for Perl extension Net::SAML2.
         - response_to changed to in_response_to
 
     [Detailed Change Log]
-    - df52b2f CVE-2026-151127: Guard against SAML elements in Signatures
-    - be7110a Increment repo version
+    - e28e9e5 CVE-2026-151127: Guard against SAML elements in Signatures
+    - 0468e95 Increment repo version
     - 071b510 TUTORIAL.md: Improve the md:EntityDescriptor formating
     - d9b26c3 TUTORIAL.md: make the variable name clearer for
     - 4652dd5 TUTORIAL.md: fix grammar and some typos

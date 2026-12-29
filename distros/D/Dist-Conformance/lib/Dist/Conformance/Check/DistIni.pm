@@ -1,4 +1,4 @@
-package Dist::Conformance::Check::DistIni 0.011;
+package Dist::Conformance::Check::DistIni 0.012;
 
 # ABSTRACT: dist.ini is its template, with the overrides of the repository, authordeps included
 
@@ -55,7 +55,7 @@ Dist::Conformance::Check::DistIni - dist.ini is its template, with the overrides
 
 =head1 VERSION
 
-version 0.011
+version 0.012
 
 =head1 DESCRIPTION
 

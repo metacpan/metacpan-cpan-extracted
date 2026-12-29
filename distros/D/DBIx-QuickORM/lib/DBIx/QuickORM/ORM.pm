@@ -2,7 +2,7 @@ package DBIx::QuickORM::ORM;
 use strict;
 use warnings;
 
-our $VERSION = '0.000039';
+our $VERSION = '0.000041';
 
 use Carp qw/croak/;
 
@@ -97,7 +97,7 @@ Arguments apply in this order, each overriding the ones before it: the C<orm> bl
 
 =item 2.
 
-C<types> merges per field, and C<fks> merges per target table.
+C<types> merges per field, C<fks> merges per target table, and C<column_types> merges per common name.
 
 =item 3.
 
@@ -105,7 +105,7 @@ For C<omit>, C<default_fields>, C<pks>, and C<row_classes>, a later value for a 
 
 =item 4.
 
-C<read_back> merges per key, where the keys are C<-default> and each table name. A plain list counts as C<< {'-default' => \@entries} >>, so it leaves the tables' own lists in place.
+C<read_back> merges per key, where the keys are C<-default> and each table name. A plain mode counts as C<< {'-default' => $mode} >>, so it leaves the tables' own modes in place.
 
 =item 5.
 
@@ -144,12 +144,16 @@ my %TABLE_ARG = (
 );
 
 my %PER_TABLE = map { $_ => 1 } values %TABLE_ARG;
-my %DEFAULTS  = (read_back => 1);             # a plain list is the -default
+my %DEFAULTS  = (read_back => 1);             # a plain mode is the -default
 my %PER_ENTRY = (types     => 1, fks => 1);
+
+# The arguments merged by table, plus column_types, merged by common name.
+my %MERGED = (%PER_TABLE, column_types => 1);
 
 sub new {
     my $class = shift;
     my %args  = @_ == 1 && ref($_[0]) eq 'HASH' ? %{$_[0]} : @_;
+    my $frame = delete($args{caller}) // [caller];
 
     my $spec = DBIx::QuickORM::DSL->orm_spec($class) or croak "$class has no orm block. DBIx::QuickORM::ORM specs are not inherited";
 
@@ -157,7 +161,7 @@ sub new {
     my $tables   = delete $orm{tables};
     my $override = {%{delete($orm{override}) // {}}};    # a copy: the spec's own hash stays as declared
 
-    my ($from_tables, $claimed, $elective, $kind) = $class->_table_args($tables);
+    my ($from_tables, $claimed, $elective, $kind, $ids) = $class->_table_args($tables);
 
     # Elective tables are collected from every source. An offline map has no entry for some tables, and those are
     # elective too: tables given as SQL, tables with no schema, and views built from handles that are not built yet.
@@ -169,28 +173,41 @@ sub new {
     # deploy is the name v0.000037 shipped, kept as an alias
     my $build = delete $args{deploy};
     $build = 1 if delete $args{build_schema};
+    my @classes = @$ids;
+    # Returns the types that the table classes' columns declare, as {table => {column => type}}. This is a code
+    # reference because reading them runs the schema blocks, which must wait until the ORM sets up its map.
+    $args{_declared_types} = sub {
+        my %types;
+        for my $schema (map { DBIx::QuickORM::DSL->table_schema($_) // () } @classes) {
+            $types{$schema->{name}}->{$_->{name}} = $_->{type} for grep { defined($_->{type}) && !exists($_->{sql}) } @{$schema->{spec} ? $schema->{spec}->{columns} : []};
+        }
+        return \%types;
+    };
     if ($build) {
-        my @classes = $class->_table_ids($tables);
+        # The dialect is built from the settings the connection gets, so both use the same one.
         $args{_build_schema} = sub {
-            my ($dbh) = @_;
-            my $dialect = DBIx::QuickORM::Dialect->for_dbh($dbh, $args{dialect});
-            $class->_run_statements($dbh, $class->_build_statements($dialect, \@classes));
+            my ($dbh, $orm, $settings) = @_;
+            my $dialect = DBIx::QuickORM::Dialect->for_dbh($dbh, $settings->{dialect});
+            $class->_run_statements($dbh, $dialect, $class->_build_statements($dialect, \@classes, undef, column_types => $orm->column_types));
         };
     }
-    my $self = $class->SUPER::new($class->_merge(\%orm, $override, $from_tables, \%args), caller => [caller]);
-
-    for my $table (sort keys %$claimed) {
-        my $record = $self->db_map->table_ref($table);
-        unless ($record) {
-            next if $elective{$table};
-            croak "$claimed->{$table} names the table '$table', which is not in the database map";
+    # Checks that each table claimed by the classes is in the map, declared with the right kind (table or view). The ORM
+    # calls this sub once it has a map: in new(), or at the first connect() when new() got connect_to => undef.
+    $args{_check_map} = sub {
+        my ($map) = @_;
+        for my $table (sort keys %$claimed) {
+            my $record = $map->table_ref($table);
+            unless ($record) {
+                next if $elective{$table};
+                croak "$claimed->{$table} names the table '$table', which is not in the database map";
+            }
+            my $is = $record->{view} ? 'view' : 'table';
+            next if $is eq $kind->{$table};
+            croak "$claimed->{$table} declares '$table' with '$kind->{$table}', but it is a $is. Declare it with '$is'";
         }
-        my $is = $record->{view} ? 'view' : 'table';
-        next if $is eq $kind->{$table};
-        croak "$claimed->{$table} declares '$table' with '$kind->{$table}', but it is a $is. Declare it with '$is'";
-    }
+    };
 
-    return $self;
+    return $class->SUPER::new($class->_merge(\%orm, $override, $from_tables, \%args), caller => $frame);
 }
 
 =pod
@@ -209,7 +226,7 @@ B<Arguments:>
 
 =over 4
 
-=item * dialect => $name - Required: C<postgresql>, C<mysql>, C<mariadb>, C<sqlite>, C<duckdb>, or your own dialect as a class name or object.
+=item * dialect => $name - Required: A dialect name, such as C<postgresql> (one of the one-database keys in L<DBIx::QuickORM::Manual::Dialects/DIALECT KEYS>), or your own dialect as a class name or object.
 
 =item * version => $version - Optional: The server version to write for. Defaults to the newest.
 
@@ -269,8 +286,9 @@ sub _offline {
     croak "$what needs the 'dialect'" unless defined $args{dialect};
 
     my $spec    = DBIx::QuickORM::DSL->orm_spec($class) or croak "$class has no orm block";
+    my %given   = $class->_spec_args;
     my $dialect = DBIx::QuickORM::Dialect->for_name($args{dialect}, $args{version});
-    my $build   = $class->_schema_process($dialect, [$class->_table_ids($spec->{tables})]);
+    my $build   = $class->_schema_process($dialect, [$class->_table_ids($spec->{tables})], undef, column_types => $given{column_types});
     my $tables  = $build->map_tables;
 
     # Find the tables and views missing from the map: those given as SQL, and tables with a table class but no schema.
@@ -302,7 +320,7 @@ B<Arguments:>
 
 =over 4
 
-=item * dialect => $name - Required: C<postgresql>, C<mysql>, C<mariadb>, C<sqlite>, C<duckdb>, or your own dialect as a class name or object.
+=item * dialect => $name - Required: A dialect name, such as C<postgresql> (one of the one-database keys in L<DBIx::QuickORM::Manual::Dialects/DIALECT KEYS>), or your own dialect as a class name or object.
 
 =item * version => $version - Optional: The server version to write for. Defaults to the newest.
 
@@ -341,8 +359,9 @@ sub _build_sql {
     croak "build_sql() needs the 'dialect' to write for" unless defined $args{dialect};
 
     my $spec    = DBIx::QuickORM::DSL->orm_spec($class) or croak "$class has no orm block";
+    my %given   = $class->_spec_args;
     my $dialect = DBIx::QuickORM::Dialect->for_name($args{dialect}, $args{version});
-    my $build   = $class->_schema_process($dialect, [$class->_table_ids($spec->{tables})], $args{tables}, pretty => $args{pretty});
+    my $build   = $class->_schema_process($dialect, [$class->_table_ids($spec->{tables})], $args{tables}, pretty => $args{pretty}, column_types => $given{column_types});
     my @groups  = $build->groups;
     return map { @$_ } @groups if $list;
     return join '' => map { "$_;\n" } map { @$_ } @groups unless $args{pretty};
@@ -376,7 +395,7 @@ B<Arguments:>
 
 =over 4
 
-=item * dialect => $name - Required: C<postgresql>, C<mysql>, C<mariadb>, C<sqlite>, C<duckdb>, or your own dialect as a class name or object.
+=item * dialect => $name - Required: A dialect name, such as C<postgresql> (one of the one-database keys in L<DBIx::QuickORM::Manual::Dialects/DIALECT KEYS>), or your own dialect as a class name or object.
 
 =item * version => $version - Optional: The server version to write for. Defaults to the newest.
 
@@ -422,8 +441,9 @@ sub _enum_sql {
     croak "enum_sql() needs the 'dialect' to write for" unless defined $args{dialect};
 
     my $spec    = DBIx::QuickORM::DSL->orm_spec($class) or croak "$class has no orm block";
+    my %given   = $class->_spec_args;
     my $dialect = DBIx::QuickORM::Dialect->for_name($args{dialect}, $args{version});
-    my @sql     = $class->_schema_process($dialect, [$class->_table_ids($spec->{tables})])->enum_statements;
+    my @sql     = $class->_schema_process($dialect, [$class->_table_ids($spec->{tables})], undef, column_types => $given{column_types})->enum_statements;
     return @sql if $list;
     return join '' => map { "$_;\n" } @sql;
 }
@@ -495,7 +515,10 @@ sub _build_schema {
     my $spec        = DBIx::QuickORM::DSL->orm_spec($class) or croak "$class has no orm block";
     my ($connector) = $class->_connector_for({%args});
     my $dbh         = $connector->();
-    $class->_run_statements($dbh, $class->_build_statements(DBIx::QuickORM::Dialect->for_dbh($dbh, $dialect), [$class->_table_ids($spec->{tables})]));
+    my %given       = $class->_spec_args;
+    $dialect = DBIx::QuickORM::Dialect->for_dbh($dbh, $dialect);
+    $dialect->_init_text($dbh);
+    $class->_run_statements($dbh, $dialect, $class->_build_statements($dialect, [$class->_table_ids($spec->{tables})], undef, column_types => $given{column_types}));
     return;
 }
 
@@ -504,7 +527,8 @@ sub _table_args {
     my ($tables) = @_;
 
     my (%args, %claimed, @elective, %kind);
-    for my $table_class ($class->_table_ids($tables)) {
+    my @ids = $class->_table_ids($tables);
+    for my $table_class (@ids) {
         my $spec = DBIx::QuickORM::DSL->table_spec($table_class);
         my $name = $spec->{name};
 
@@ -518,7 +542,7 @@ sub _table_args {
         }
     }
 
-    return (\%args, \%claimed, \@elective, \%kind);
+    return (\%args, \%claimed, \@elective, \%kind, \@ids);
 }
 
 sub _table_ids {
@@ -582,13 +606,25 @@ sub _schema_process {
         my %want = map { $_ => 1 } @$only;
         @tables = grep { $want{$_->{name}} } @tables;
     }
+    DBIx::QuickORM::Dialect->_check_column_types($opts{column_types}) if defined $opts{column_types};
+
     require DBIx::QuickORM::Process::BuildSchema;
-    return DBIx::QuickORM::Process::BuildSchema->new(dialect => $dialect, tables => \@tables, types => $class, namespace => $class, orm => $orm, pretty => $opts{pretty});
+    return DBIx::QuickORM::Process::BuildSchema->new(dialect => $dialect, tables => \@tables, types => $class, namespace => $class, orm => $orm, pretty => $opts{pretty}, column_types => $opts{column_types});
+}
+
+# The arguments given by the orm block and the table classes, for the class methods that build without an ORM.
+sub _spec_args {
+    my $class         = shift;
+    my %orm           = %{DBIx::QuickORM::DSL->orm_spec($class)};
+    my $tables        = delete $orm{tables};
+    my $override      = delete($orm{override}) // {};
+    my ($from_tables) = $class->_table_args($tables);
+    return $class->_merge(\%orm, $override, $from_tables);
 }
 
 sub _run_statements {
     my $class = shift;
-    my ($dbh, @sql) = @_;
+    my ($dbh, $dialect, @sql) = @_;
     # The error is rethrown below, naming the statement: DBI printing it too only doubles it.
     local $dbh->{PrintError} = 0;
     local $dbh->{RaiseError} = 1;
@@ -596,11 +632,15 @@ sub _run_statements {
     my $ok = eval {
         for my $sql (@sql) {
             $failed = $sql;
-            $dbh->do($sql);
+            my $send = $sql;
+            utf8::upgrade($send);    # some drivers send a string's internal bytes, and this handle may not be set up
+            $dialect->text_to_db($send);
+            $dbh->do($send);
         }
         1;
     };
     my $err = $@;
+    $dialect->_decode_error($err, my $errstr = $dbh->errstr) unless $ok || ref $err;
     # Scans are forgotten even after a failed build, which may have created some tables.
     require DBIx::QuickORM::Connection;
     DBIx::QuickORM::Connection->_forget_scans;
@@ -628,7 +668,7 @@ sub _merge {
         for my $key (keys %$args) {
             my ($have, $new) = ($merged{$key}, $args->{$key});
             $new = {'-default' => $new} if $DEFAULTS{$key} && ref($new) ne 'HASH';
-            unless ($PER_TABLE{$key} && ref($have) eq 'HASH' && ref($new) eq 'HASH') { $merged{$key} = $new; next }
+            unless ($MERGED{$key} && ref($have) eq 'HASH' && ref($new) eq 'HASH') { $merged{$key} = $new; next }
 
             my %both = (%$have, %$new);
             if ($PER_ENTRY{$key}) {

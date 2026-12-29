@@ -2,7 +2,7 @@ package DBIx::QuickORM::Role::WhereBuilder;
 use strict;
 use warnings;
 
-our $VERSION = '0.000039';
+our $VERSION = '0.000041';
 
 use Role::Tiny;
 
@@ -47,7 +47,7 @@ A builder for C<< {ids => \@ids} >>:
     sub can_build_where {
         my ($class, $where) = @_;
         return 0 unless ref($where) eq 'HASH' && keys(%$where) == 1 && ref($where->{ids}) eq 'ARRAY';
-        return !grep { !defined($_) || ref($_) || !m/^\d+\z/ } @{$where->{ids}};    # true only if every id is a plain integer
+        return !grep { !defined($_) || ref($_) || !m/^[0-9]+\z/ } @{$where->{ids}};    # true only if every id is a plain integer
     }
 
     sub build_where {

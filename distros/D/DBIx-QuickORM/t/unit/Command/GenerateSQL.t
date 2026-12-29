@@ -39,6 +39,8 @@ sub run_cmd {
     my @args = @_;
     my ($out, $err, $exit) = ('', '');
     {
+        # Finding the width of the terminal can warn on Windows, and the warning would come first in $err.
+        local $ENV{TABLE_TERM_SIZE} = 80;
         local *STDOUT;
         local *STDERR;
         open(STDOUT, '>', \$out) or die;
@@ -92,9 +94,9 @@ subtest usage => sub {
 };
 
 subtest errors => sub {
-    my ($exit, $out, $err) = run_cmd('--dialect', 'oracle', 'GenSQL');
+    my ($exit, $out, $err) = run_cmd('--dialect', 'no_such_db', 'GenSQL');
     is($exit, 1, "An unknown dialect is an error");
-    like($err, qr/Unknown dialect 'oracle'/, "printed to standard error");
+    like($err, qr/Unknown dialect 'no_such_db'/, "printed to standard error");
     is($out, '', "with nothing on standard output");
 
     ($exit, $out, $err) = run_cmd('--dialect', 'sqlite', 'No::Such::ORMClass');

@@ -285,7 +285,7 @@ int _ape_parse_field(ApeTag* tag) {
    * <value:value_size bytes>
    */
   uint32_t data_size = tag->size - APE_MINIMUM_TAG_SIZE;
-  uint32_t size, flags, key_length = 0, val_length = 0;
+  uint32_t size, tmp_size, flags, key_length = 0, val_length = 0;
   unsigned char *tmp_ptr;
   SV *key = NULL;
   SV *value = NULL;
@@ -296,21 +296,29 @@ int _ape_parse_field(ApeTag* tag) {
   size  = buffer_get_int_le(&tag->tag_data);
   flags = buffer_get_int_le(&tag->tag_data);
 
+  tmp_size = buffer_len(&tag->tag_data);
   tmp_ptr = buffer_ptr(&tag->tag_data);
-  while (tmp_ptr[0] != '\0') {
+  while ((key_length < tmp_size) && (tmp_ptr[key_length] != '\0'))
     key_length += 1;
-    tmp_ptr    += 1;
-  }
+
+  // Code assumes key_length + 1 is still in the buffer
+  if (key_length >= tmp_size)
+    return _ape_error(tag, "Tag key must be NUL terminated", -3);
 
   key = newSVpvn( buffer_ptr(&tag->tag_data), key_length );
   buffer_consume(&tag->tag_data, key_length + 1);
 
+  // The declared value size must fit in the data that is left; every
+  // read below is bounded by size, so this check keeps them in the buffer
+  if (size > buffer_len(&tag->tag_data)) {
+    SvREFCNT_dec(key);
+    return _ape_error(tag, "Item value size larger than remaining tag data", -3);
+  }
+
   // Bug 9942, APE tags can contain multiple items with a null separator
   tmp_ptr = buffer_ptr(&tag->tag_data);
-  while (tmp_ptr[0] != '\0' && val_length <= size) {
+  while (val_length < size && tmp_ptr[val_length] != '\0')
     val_length += 1;
-    tmp_ptr    += 1;
-  }
 
   tag->offset += 8 + key_length + 1;
 
@@ -322,6 +330,12 @@ int _ape_parse_field(ApeTag* tag) {
     // Special handling if the tag is cover art, strip the filename from the front of
     // the cover art data
     if ( sv_len(key) == 17 && !memcmp( upcase(SvPVX(key)), "COVER ART (FRONT)", 17 ) ) {
+      // Code assumes val_length + 1 is still in the buffer
+      if (val_length >= size) {
+        SvREFCNT_dec(key);
+        return _ape_error(tag, "COVER ART (FRONT) value must be NUL terminated (1)", -3);
+      }
+
       if ( _env_true("AUDIO_SCAN_NO_ARTWORK") ) {
         // Don't read artwork, just return the size
         value = newSVuv(size - (val_length + 1) );
@@ -341,7 +355,7 @@ int _ape_parse_field(ApeTag* tag) {
       buffer_consume(&tag->tag_data, size);
     }
 
-    tag->offset += val_length + 1;
+    tag->offset += val_length < size ? val_length + 1 : size;
   }
   else if (val_length >= size - 1) {
     // Single item
@@ -370,9 +384,8 @@ int _ape_parse_field(ApeTag* tag) {
     while ( done < size ) {
       val_length = 0;
       tmp_ptr = buffer_ptr(&tag->tag_data);
-      while (tmp_ptr[0] != '\0' && done < size) {
+      while (done < size && tmp_ptr[val_length] != '\0') {
         val_length++;
-        tmp_ptr++;
         done++;
       }
 

@@ -1,5 +1,5 @@
 package Finance::Tax::Aruba::BBO::2020;
-our $VERSION = '0.016';
+our $VERSION = '0.017';
 use Moose;
 use namespace::autoclean;
 
@@ -40,7 +40,7 @@ Finance::Tax::Aruba::BBO::2020 - BBO calculator for the year 2020
 
 =head1 VERSION
 
-version 0.016
+version 0.017
 
 =head1 DESCRIPTION
 

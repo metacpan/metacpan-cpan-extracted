@@ -13,13 +13,14 @@ use open ':std', ':encoding(UTF-8)'; # force stdin, stdout, stderr into utf8
 
 use builtin::compat 'load_module';
 use Mojo::File 'path';
+use List::Util 1.45 'uniqstr';
 use lib 't/lib';
 use Helper;
 
 my $DUMP = shift;
 
 # regenerate this by running the test file with argument '1'
-use constant KEYWORDS => {
+my $keywords = {
   # draft4 -> http://json-schema.org/draft-04/schema#
   'draft4' => {
     Core => [qw(
@@ -327,6 +328,12 @@ use constant KEYWORDS => {
   },
 };
 
+foreach my $version (sort { length($a) <=> length($b) || $a cmp $b } keys %$keywords) {
+  foreach my $vocabulary (keys $keywords->{$version}->%*) {
+    ($keywords->{all}//={})->{$vocabulary} = [ uniqstr((($keywords->{all}//{})->{$vocabulary}//[])->@*, $keywords->{$version}{$vocabulary}->@*)];
+  }
+}
+
 subtest 'valid keywords' => sub {
   if ($DUMP) {
     my $js = JSON::Schema::Modern->new;
@@ -342,7 +349,7 @@ subtest 'valid keywords' => sub {
         foreach my $class (sort $metaschema_info->[1]->@*) {
           my ($short_class) = $class =~ /::([^:]+)\z/;
           print STDERR "    $short_class => [qw(\n";
-          print STDERR "      $_\n" foreach $class->keywords($spec_version);
+          print STDERR "      $_\n" foreach $class->keywords({ specification_version => $spec_version });
           print STDERR "    )],\n";
         }
         print STDERR "  },\n";
@@ -367,7 +374,7 @@ subtest 'valid keywords' => sub {
       $spec_version => {
         map do {
           my $class = $_;
-          my @keywords = eval { $class->keywords($spec_version) };
+          my @keywords = eval { $class->keywords({ specification_version => $spec_version }) };
           @keywords ? (($class =~ /::([^:]+)\z/) => \@keywords) : ();
         }, @classes
       };
@@ -375,12 +382,12 @@ subtest 'valid keywords' => sub {
     JSON::Schema::Modern->SPECIFICATION_VERSIONS_SUPPORTED->@*
   };
 
-  foreach my $spec_version (sort { length($a) <=> length($b) || $a cmp $b } keys KEYWORDS->%*) {
-    foreach my $short_class (sort keys KEYWORDS->{$spec_version}->%*) {
+  foreach my $spec_version (sort { length($a) <=> length($b) || $a cmp $b } keys $keywords->%*) {
+    foreach my $short_class (sort keys $keywords->{$spec_version}->%*) {
       my $class = 'JSON::Schema::Modern::Vocabulary::'.$short_class;
       is_equal(
-        [ $class->keywords($spec_version) ],
-        KEYWORDS->{$spec_version}{$short_class},
+        [ sort $class->keywords($spec_version eq 'all' ? () : { specification_version => $spec_version }) ],
+        [ sort $keywords->{$spec_version}{$short_class}->@* ],
         "$spec_version, $short_class: calculated keyword list matches hardcoded table",
       );
     }

@@ -2,10 +2,11 @@ package DBIx::QuickORM::Process::BuildSchema;
 use strict;
 use warnings;
 
-our $VERSION = '0.000039';
+our $VERSION = '0.000041';
 
 use Carp qw/croak/;
 use Scalar::Util qw/blessed/;
+use DBIx::QuickORM::Process::TypeMapper;
 
 use Object::HashBase qw{
     <dialect
@@ -19,6 +20,8 @@ use Object::HashBase qw{
     +resolved
     +handle_views
     +items
+    <column_types
+    +type_mapper
 };
 
 =pod
@@ -85,6 +88,10 @@ Returns true if each column and constraint is written on a line of its own.
 
 Returns the name of the class whose C<require_type()> loads field types. The default is L<DBIx::QuickORM>.
 
+=item \%types = $build->column_types
+
+Returns the C<column_types> hashref given to C<new()>, or undef. It holds the changes made by one ORM (L<DBIx::QuickORM/CONSTRUCTION>).
+
 =back
 
 =cut
@@ -94,8 +101,9 @@ sub init {
     croak "'dialect' is required"                  unless $self->{+DIALECT};
     croak "'tables' must be an arrayref of tables" unless ref($self->{+TABLES}) eq 'ARRAY';
     $self->{+TYPES} //= do { require DBIx::QuickORM; 'DBIx::QuickORM' };
-    $self->{+ENUMS}   = {};
-    $self->{+ONE_OFF} = {};
+    $self->{+TYPE_MAPPER} = DBIx::QuickORM::Process::TypeMapper->new(dialect => $self->{+DIALECT}, column_types => $self->{+COLUMN_TYPES});
+    $self->{+ENUMS}       = {};
+    $self->{+ONE_OFF}     = {};
 }
 
 =pod
@@ -386,7 +394,7 @@ sub _table_record {
     my ($name, $spec) = @_;
     my $dialect = $self->{+DIALECT};
     my $rowid   = $dialect->rowid_alias($spec) // '';
-    my %after   = map { $_ => 1 } $dialect->_fills_after_insert($spec);
+    my %after   = map { $_ => 1 } $dialect->fills_after_insert($spec);
 
     my %fields;
     for my $f (@{$spec->{columns}}) {
@@ -425,9 +433,9 @@ sub _handle_view {
     my ($name, $view, $tables) = @_;
 
     require DBIx::QuickORM::Map;
-    my $map   = DBIx::QuickORM::Map->new(tables => $tables)->clone;
+    my $map   = DBIx::QuickORM::Map->new(tables => $tables);
     my $class = $self->{+TYPES};
-    my $orm   = $class->new(_offline => {dialect => $self->{+DIALECT}, db_map => $map}, $class->isa('DBIx::QuickORM::ORM') ? () : (row_class => undef));
+    my $orm   = $class->new(_offline => {dialect => $self->{+DIALECT}, db_map => $map}, _internal => 1, $class->isa('DBIx::QuickORM::ORM') ? () : (row_class => undef));
 
     my $h = $view->{sql}->($orm);
     croak "The view '$name' gives a code reference, which must return a handle of the ORM it is given" unless blessed($h) && $h->isa('DBIx::QuickORM::Handle');
@@ -509,7 +517,7 @@ sub _resolve_spec {
         }
         unless (exists $column->{sql}) {
             $column->{type} = $types->require_type($column->{type}, "column '$column->{name}'") if defined $column->{type};
-            $dialect->_resolve_column($column, "The column '$column->{name}' of the table '$table'");
+            $dialect->_resolve_column($column, "The column '$column->{name}' of the table '$table'", $self->{+TYPE_MAPPER});
         }
         push @columns => $column;
     }

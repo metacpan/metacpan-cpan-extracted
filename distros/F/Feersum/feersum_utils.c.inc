@@ -535,3 +535,14 @@ feer_sock_outq(int fd)
     return n < 0 ? -1 : n;
 }
 #endif
+
+#ifdef TCP_DEFER_ACCEPT
+/* ENOPROTOOPT: the kernel lacks it (GNU/Hurd), same as not compiled in */
+static void
+feer_set_defer_accept(int fd, int on)
+{
+    if (setsockopt(fd, IPPROTO_TCP, TCP_DEFER_ACCEPT, &on, sizeof(on)) < 0
+        && errno != ENOPROTOOPT)
+        trouble("setsockopt TCP_DEFER_ACCEPT fd=%d: %s\n", fd, strerror(errno));
+}
+#endif

@@ -77,7 +77,8 @@ struct feer_h2_stream {
     /* write() calls from poll_cb, zero-length ones included: the pump must tell
      * "wrote nothing" from "wrote an empty string" */
     unsigned int           writes_seen;
-    unsigned int           body_overflow:1; /* body exceeded max_body_len; never dispatch */
+    unsigned int           body_rejected:1; /* too large or too slow: never dispatch */
+    struct ev_timer        body_timer;      /* body_timeout, until END_STREAM */
     int                    limit_status;    /* nonzero: answer with this status instead of dispatching */
     unsigned int           limit_response_sent:1;
     unsigned int           limit_rst_sent:1;

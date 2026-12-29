@@ -13,7 +13,7 @@ use DBIx::QuickORM::Test::Examples;
 do_for_pg {
     my ($db) = @_;
     $db->connect->do($SCHEMA);
-    my $orm = DBIx::QuickORM->new(connect => sub { $db->connect });
+    my $orm = DBIx::QuickORM->new(connect => sub { $db->connect }, read_back => 'full');
 
     my $ann     = $orm->insert(users => {name => 'Ann'});
     my $ann_id  = $ann->field('id');
@@ -96,7 +96,7 @@ do_for_pg {
 do_for_pg {
     my ($db) = @_;
     $db->connect->do($EXTENDED_SCHEMA);
-    my $orm = DBIx::QuickORM->new(connect => sub { $db->connect });
+    my $orm = DBIx::QuickORM->new(connect => sub { $db->connect }, read_back => 'full');
 
     my $ann     = $orm->insert(users => {name => 'Ann'});
     my $ann_id  = $ann->field('id');

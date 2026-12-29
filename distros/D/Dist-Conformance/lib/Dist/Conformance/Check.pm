@@ -1,4 +1,4 @@
-package Dist::Conformance::Check 0.011;
+package Dist::Conformance::Check 0.012;
 
 # ABSTRACT: The interface of a check, and what the checks share
 
@@ -70,8 +70,8 @@ sub from_config ( $class, %arguments ) {
 
 # Checks the L<Dist::Conformance::Snapshot> that it is given.  A subclass must
 # implement it.
-# @returns C<($status, $detail)>, as a list: the status is C<pass>, C<fail> or
-# C<info>, and the detail is one line for a person
+# @returns a list of two strings, C<($status, $detail)>: the status is C<pass>,
+# C<fail> or C<info>, and the detail is one line for a person
 # @throws  when the subclass does not implement it
 # @example my ( $status, $detail ) = $check->check($snapshot);
 sub check ( $self, $ ) { die( ref($self) . " does not implement check\n" ) }
@@ -82,8 +82,8 @@ sub check ( $self, $ ) { die( ref($self) . " does not implement check\n" ) }
 # The default is for a check that cannot change anything: when L</check> fails,
 # it records the detail and that there is no automatic fix.
 # @param   update  InstanceOf["Dist::Conformance::Update"]  what records and writes the changes
-# @returns what the subclass chooses, which no caller reads: L<Dist::Conformance/"update(dry_run)">
-# ignores it.  The default returns nothing.
+# @returns nothing.  No caller reads what an override returns:
+# L<Dist::Conformance/"update(dry_run)"> ignores it.
 # @example $check->update($update);
 sub update ( $self, $update ) {
     my ( $status, $detail ) = $self->check( $update->snapshot );
@@ -105,7 +105,7 @@ sub adopt ( $, $ ) { return }
 # The template at C<$path> in the source with the variables filled in, and then
 # the sorted names of the placeholders that no variable fills.
 # @param   path  Str  the path of the template in the source
-# @returns the text, and then the names of the placeholders that are left, as a list
+# @returns a list of strings: the text, and then the names of the placeholders that are left
 # @throws  when the source has no such file, with the message of
 # L<Dist::Conformance::Source/"file(relative)">
 # @example my ( $text, @unfilled ) = $check->template('templates/CLAUDE.md');
@@ -154,7 +154,7 @@ Dist::Conformance::Check - The interface of a check, and what the checks share
 
 =head1 VERSION
 
-version 0.011
+version 0.012
 
 =head1 SYNOPSIS
 
@@ -231,7 +231,7 @@ The paths of C<@paths> that the snapshot does not have, in their order.
 
 =back
 
-Returns the missing paths, as a list.
+Returns a list of strings, the missing paths.
 
     my @missing = $check->missing( $snapshot, 'dist.ini', 'Changes' );
 
@@ -247,7 +247,7 @@ Returns HashRef, the keys, or nothing.
 
 Checks the L<Dist::Conformance::Snapshot> that it is given.  A subclass must implement it.
 
-Returns C<($status, $detail)>, as a list: the status is C<pass>, C<fail> or C<info>, and the detail is one line for a person.
+Returns a list of two strings, C<($status, $detail)>: the status is C<pass>, C<fail> or C<info>, and the detail is one line for a person.
 
 Dies when the subclass does not implement it.
 
@@ -267,11 +267,17 @@ A new check, whose C<config> is validated against L</schema> first.  The other a
 
 =over 4
 
-=item where - Str - optional: names the configuration in an error, such as C<the check ClaudeMd of the flavor troglodyne>; default C<the check NAME>
+=item where
 
-=item name - Str - the name of the check in the flavor
+Str - optional: names the configuration in an error, such as C<the check ClaudeMd of the flavor troglodyne>; default C<the check NAME>
 
-=item config - HashRef - optional: the configuration, default empty
+=item name
+
+Str - the name of the check in the flavor
+
+=item config
+
+HashRef - optional: the configuration, default empty
 
 =back
 
@@ -299,11 +305,13 @@ The template at C<$path> in the source with the variables filled in, and then th
 
 =over 4
 
-=item path - Str - the path of the template in the source
+=item path
+
+Str - the path of the template in the source
 
 =back
 
-Returns the text, and then the names of the placeholders that are left, as a list.
+Returns a list of strings: the text, and then the names of the placeholders that are left.
 
 Dies when the source has no such file, with the message of L<Dist::Conformance::Source/"file(relative)">.
 
@@ -317,11 +325,13 @@ The default is for a check that cannot change anything: when L</check> fails, it
 
 =over 4
 
-=item update - InstanceOf["Dist::Conformance::Update"] - what records and writes the changes
+=item update
+
+InstanceOf["Dist::Conformance::Update"] - what records and writes the changes
 
 =back
 
-Returns what the subclass chooses, which no caller reads: L<Dist::Conformance/"update(dry_run)"> ignores it.  The default returns nothing.
+Returns nothing.  No caller reads what an override returns: L<Dist::Conformance/"update(dry_run)"> ignores it.
 
     $check->update($update);
 
@@ -331,13 +341,21 @@ Writes the template C<$template> to C<$path>, with C<$mode>, through C<$update>.
 
 =over 4
 
-=item update - InstanceOf["Dist::Conformance::Update"] - what writes the file
+=item update
 
-=item path - Str - the path to write in the checkout
+InstanceOf["Dist::Conformance::Update"] - what writes the file
 
-=item template - Str - the path of the template in the source
+=item path
 
-=item mode - Int - optional: the permissions, default 0644
+Str - the path to write in the checkout
+
+=item template
+
+Str - the path of the template in the source
+
+=item mode
+
+Int - optional: the permissions, default 0644
 
 =back
 
@@ -422,6 +440,16 @@ The hooks are tracked, match their templates, and are installed.
 =item L<Dist::Conformance::Check::DistFiles>
 
 A distribution has the files that its build needs.
+
+=item L<Dist::Conformance::Check::FileLines>
+
+A text file that the repository owns, such as F<.gitignore>, has each line that
+the flavor names, and the update adds each line that it lacks.
+
+=item L<Dist::Conformance::Check::FileTemplate>
+
+A file that the standard owns whole, such as a F<CLAUDE.md> that imports
+F<AGENTS.md>, is its template, and the update writes it when it is missing.
 
 =item L<Dist::Conformance::Check::DataSchema>
 

@@ -1,5 +1,9 @@
 Revision history for JSON-Schema-Modern
 
+0.658     2026-12-28 18:36:22Z
+          - new configuration value "max_path_length" which sets a limit on
+            the length of any schema or data path (in json pointer format)
+
 0.657     2026-12-14 01:48:30Z
           - suppress a (buggy?) vivification warning on older perls
 

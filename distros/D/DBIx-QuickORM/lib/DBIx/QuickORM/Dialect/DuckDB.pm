@@ -2,11 +2,15 @@ package DBIx::QuickORM::Dialect::DuckDB;
 use strict;
 use warnings;
 
-our $VERSION = '0.000039';
+our $VERSION = '0.000041';
 
 use Carp qw/croak/;
 
 use parent 'DBIx::QuickORM::Dialect';
+use DBIx::QuickORM::Registry::Dialect;
+use Role::Tiny::With qw/with/;
+# Returning supplies the supports_returning_*() answers and returning_write_sql().
+with 'DBIx::QuickORM::Role::Dialect::Returning';
 
 =pod
 
@@ -20,6 +24,35 @@ DBIx::QuickORM::Dialect::DuckDB - DuckDB dialect.
 
 The dialect for DuckDB, through L<DBD::DuckDB>. The ORM uses it
 to write SQL, bind values, and read the catalog on DuckDB.
+
+=head1 WARNING: EXTRA EXPERIMENTAL
+
+B<Consider this dialect more experimental than the others.> L<DBD::DuckDB> 0.16
+has flaws that QuickORM cannot fully work around. Some of them change your data
+without an error.
+
+=over 4
+
+=item * B<Long decimals are read wrong.> A C<DECIMAL> with more than about 15 digits comes back with its last digits changed. An C<update()> or C<delete()> on a row with such a key may then match no row, without an error. If the changed key belongs to another row, that row is updated or deleted instead.
+
+=item * B<Fractions of a second may be read wrong.> The driver drops the leading zeros of the fraction, so 500 microseconds are read as C<.500>, which is half a second. A time before 1970 that has a fraction is read wrong too, usually one second late. If the primary key holds such a time, C<update()> and C<delete()> change nothing in the database, and give no error. If the changed time is another row's key, that row is updated or deleted instead.
+
+=item * B<cas_update() may never succeed.> If a field it compares holds a long decimal, or a time that is read wrong, C<cas_update()> writes nothing and returns undef, even when nobody else changed the row. A loop that retries until it succeeds never ends.
+
+=item * B<Values in your own SQL may change.> The driver guesses a bind's type from its text, even for a text column. C<'02134'> is stored as C<'2134.0'>, and C<'False'> as C<'true'>. Long decimals and whole numbers above 9007199254740992 lose digits. To insert such a value exactly, prepare the statement on the database handle, and pass C<< {TYPE => DBI::SQL_VARCHAR()} >> as the third argument of C<bind_param()>. The ORM's own inserts and updates are not affected.
+
+=item * B<Conditions in your own SQL may match the wrong rows.> This can happen with or without C<SQL_VARCHAR>, so use C<where()> on a handle.
+
+=item * B<Some where() conditions may match the wrong rows too.> This can happen when one condition holds a number of more than 15 digits together with a fraction, or together with a number that is too large for the column. In a subquery (a handle given as a value), conditions on numbers, or on text that looks like a number, may match the wrong rows or croak.
+
+=back
+
+Do not use a C<DECIMAL>, or a time with a fraction, as a key. For decimals that must
+stay exact, use C<VARCHAR>. For C<cas_update()>, use the C<cas> argument to compare a whole
+number, such as a version counter, instead of a time or a long decimal.
+
+Decimals that are read wrong, and numbers that change when they are bound, are reported at
+L<https://github.com/giterlizzi/perl-DBD-DuckDB/issues/61>.
 
 =head1 SYNOPSIS
 
@@ -96,13 +129,69 @@ DuckDB sets no limit, but bulk inserts measured about 30% slower at 65535 binds 
 
 =back
 
+=item $bool = $dialect->supports_upsert(\%table, $map, \@updates)
+
+Returns false for a view, and when C<\@updates> is not empty and another
+table's foreign key references the table. Otherwise it returns true.
+
+    my $map   = $orm->connection->db_map;
+    my $posts = $duckdb->supports_upsert($map->table_ref('posts'), $map, [['title', 'excluded."title"']]);    # 1
+    my $users = $duckdb->supports_upsert($map->table_ref('users'), $map, [['name', 'excluded."name"']]);      # 0, posts references users
+    my $kept  = $duckdb->supports_upsert($map->table_ref('users'), $map, []);                                 # 1
+
+B<NOTES:>
+
+=over 4
+
+=item 1.
+
+DuckDB 2.0 raises a foreign key error for C<ON CONFLICT DO UPDATE> on a row that another table references, even when no key field changes. C<ON CONFLICT DO NOTHING> works. Where this returns false, C<upsert()> reads the row first, then updates or inserts it.
+
+=item 2.
+
+DuckDB also refuses C<UPDATE ... RETURNING> on such a row. So C<update_row()> and C<upsert()> on such a table read the row back with a second query in the same transaction.
+
+=back
+
+=item $bool = $dialect->update_returning_refused(\%table, $map)
+
+Returns true when another table's foreign key references the table, and
+false otherwise.
+
+    my $refused = $duckdb->update_returning_refused($map->table_ref('users'), $map);    # 1, posts references users
+
 =back
 
 =cut
 
+sub db_type_keys               { ('duckdb', 'any') }
 sub supports_savepoints        { 0 }
 sub supports_second_connection { 0 }
 sub bind_limit                 { 7000 }
+sub datetime_format            { ('DateTime::Format::Pg', 'DateTime::Format::Pg') }
+sub namespace                  { ($_[1]->selectrow_array('SELECT current_schema()'))[0] }
+
+sub supports_upsert {
+    my $self = shift;
+    my ($t, $map, $updates) = @_;
+    return 0 if $t->{view};
+    return 1 unless @$updates;
+    return $self->_referenced($t, $map) ? 0 : 1;
+}
+
+# DuckDB 2.0 runs an UPDATE as a DELETE then an INSERT, and checks foreign keys before it can see the INSERT, so it
+# raises a foreign key error on a referenced row. DuckDB documents this as "over-eager constraint checking"
+# (https://duckdb.org/docs/current/sql/indexes). So UPDATE ... RETURNING is refused on a referenced table. Drop this
+# and the check in supports_upsert() once DuckDB fixes that check.
+sub update_returning_refused { $_[0]->_referenced($_[1], $_[2]) }
+
+# True when another table's foreign key in the map references the table.
+sub _referenced {
+    my $self = shift;
+    my ($t, $map) = @_;
+    my $name = $t->{name};
+    return (grep { ($_->fk // {})->{$name} } values %{$map->tables}) ? 1 : 0;
+}
 
 =pod
 
@@ -237,7 +326,7 @@ sub scan_cache_key {
 sub _namespace_and_scan_key {
     my $self = shift;
     my ($dbh) = @_;
-    return $self->SUPER::_namespace_and_scan_key($dbh) if $self->can('namespace') != \&DBIx::QuickORM::Dialect::namespace || $self->can('scan_cache_key') != \&scan_cache_key;
+    return $self->SUPER::_namespace_and_scan_key($dbh) if $self->can('namespace') != \&namespace || $self->can('scan_cache_key') != \&scan_cache_key;
 
     my ($ns, $path) = $dbh->selectrow_array("SELECT current_schema(), $PATH_SQL");
     return (undef, undef) unless defined $ns;
@@ -271,6 +360,96 @@ sub init_session {
     my $self = shift;
     my ($dbh, $time_zone) = @_;
     return $dbh->do('SET TimeZone = ' . $dbh->quote($time_zone));
+}
+
+=pod
+
+=over 4
+
+=item $attrs = $dialect->bind_attrs(\%field)
+
+Makes DBD::DuckDB store text and numbers as given. The driver sends a value that
+looks like a number as a floating point number, so C<'02134'> in a C<VARCHAR>
+column would be stored as C<'2134.0'>, and C<9007199254740993> in a C<BIGINT>
+column as C<9007199254740992>.
+
+=over 4
+
+=item * For text, enum, JSON, and bit string fields, returns C<< {TYPE => SQL_VARCHAR} >>.
+
+=item * For integer fields of 64 bits or more, returns a sub that takes a value. It returns C<< {TYPE => SQL_VARCHAR} >> for a whole number, and undef for anything else.
+
+=item * For decimal fields, returns a sub that takes a value. It returns C<< {TYPE => SQL_VARCHAR} >> for a number that the column can hold exactly, or that has more than 15 digits. For any other 0 or 1 it returns C<< {TYPE => SQL_DOUBLE} >>. For anything else it returns undef.
+
+=item * For smaller integer fields and floating point fields, returns a sub that takes a value. It returns C<< {TYPE => SQL_DOUBLE} >> for 0 and 1, which the driver would send as booleans, and undef for anything else.
+
+=back
+
+    my $attrs = $duckdb->bind_attrs({type => 'varchar', affinity => 'string'});    # {TYPE => SQL_VARCHAR}
+
+    my $pick  = $duckdb->bind_attrs({type => 'bigint', affinity => 'numeric'});
+    my $large = $pick->('9007199254740993');    # {TYPE => SQL_VARCHAR}
+    my $other = $pick->('2.4');                 # undef
+
+B<NOTES:>
+
+=over 4
+
+=item 1.
+
+If a number is sent as text and is too large for the column, DuckDB croaks.
+
+=item 2.
+
+DuckDB converts text to the column's type before it compares values. A decimal with more than 15 digits is therefore rounded to the column's scale, both when it is stored and in a C<where()>.
+
+=back
+
+=back
+
+=cut
+
+# DBD::DuckDB 0.16 guesses a value's type from its text (giterlizzi/perl-DBD-DuckDB#61).
+my $AS_TEXT   = {TYPE => DBI::SQL_VARCHAR()};
+my $AS_DOUBLE = {TYPE => DBI::SQL_DOUBLE()};
+my %TEXT      = map { $_ => 1 } qw/string enum json bit/;
+
+sub bind_attrs {
+    my $self     = shift;
+    my ($field)  = @_;
+    my $facts    = $field && $self->type_facts($field->{type} // '');
+    my $category = $facts ? $facts->{category} // '' : '';
+
+    return $AS_TEXT                                       if $TEXT{$category};
+    return \&_integer_attrs                               if $category eq 'integer' && ($facts->{bits} // 64) >= 64;
+    return \&_number_attrs                                if $category eq 'integer' || $category eq 'float';
+    return $self->_decimal_attrs($field->{db_type} // '') if $category eq 'decimal';
+    return $self->SUPER::bind_attrs(@_);
+}
+
+# The driver sends 0 and 1 as booleans, which DuckDB refuses to compare with a floating point number.
+sub _number_attrs { defined($_[0]) && $_[0] =~ m/^[01]\z/ ? $AS_DOUBLE : undef }
+
+# Every whole number goes as text, small ones too: in a list that mixes text and floating point numbers, DuckDB compares
+# all of them as floating point. A fraction does not, since DuckDB would round '2.4' to 2 before it compares it with an
+# integer column, and n < 2.4 would miss 2. A column of fewer bits needs none of this.
+sub _integer_attrs { defined($_[0]) && $_[0] =~ m/^[-+]?\d+\z/ ? $AS_TEXT : undef }
+
+# A decimal goes as text when the column can hold it exactly, or when it has too many digits for a floating point
+# number. DuckDB would round any other value to the column's scale before comparing it, if it went as text.
+sub _decimal_attrs {
+    my $self = shift;
+    my ($db_type) = @_;
+    my ($precision, $scale) = $db_type =~ m/\(\s*(\d+)\s*(?:,\s*(\d+)\s*)?\)/ ? ($1, $2 // 0) : (18, 3);    # DuckDB's default
+
+    return sub {
+        my ($int, $fraction) = ($_[0] // '') =~ m/^[-+]?(?=\.?\d)0*(\d*)(?:\.(\d*))?\z/ or return undef;
+        $fraction //= '';
+        my $fits = length($int) <= $precision - $scale && length($fraction) <= $scale;
+        $fraction =~ s/^0+// unless length $int;                                                            # 0.0333 has 3 digits
+        return $AS_TEXT if $fits || length($int) + length($fraction) > 15;
+        return $_[0] =~ m/^[01]\z/ ? $AS_DOUBLE : undef;    # as in _number_attrs()
+    };
 }
 
 =pod
@@ -322,8 +501,7 @@ DBD::DuckDB sends a string's internal bytes as they are. For a Latin-1 string th
 
 sub text_to_db {
     my $self = shift;
-    for (@_) { utf8::upgrade($_) if defined($_) && !ref($_) && m/[^\x00-\x7F]/ }
-    return;
+    return $self->_upgrade_text(@_);
 }
 
 =pod
@@ -534,11 +712,11 @@ $scope
 # A bracketed list of bare names, or names in '"..."' holding no quote or comma.
 my $INDEX_FIELDS = qr/^\[((?:\w+|'"[^"',]+"')(?:, (?:\w+|'"[^"',]+"'))*)\]\z/;
 
-sub _unique_rows {
+sub unique_rows {
     my $self = shift;
     my ($dbh, $temp) = @_;
 
-    my @rows = @{$self->SUPER::_unique_rows($dbh, $temp)};
+    my @rows = @{$self->SUPER::unique_rows($dbh, $temp)};
     for my $index (@{$self->_rows($dbh, $self->unique_index_sql($dbh, $temp))}) {
         my ($table, $name, $expressions) = @$index;
         my @fields = $expressions =~ $INDEX_FIELDS ? map { s/^'"(.*)"'\z/$1/r } split /, / => $1 : (undef);
@@ -548,7 +726,7 @@ sub _unique_rows {
     return \@rows;
 }
 
-sub _sequence_sql {
+sub sequence_sql {
     my $self = shift;
     my ($table, $spec, $temp) = @_;
     my $create = $temp ? 'CREATE TEMPORARY SEQUENCE' : 'CREATE SEQUENCE';
@@ -567,6 +745,98 @@ sub _scope {
     return "         WHERE database_name = current_database()\n           AND schema_name   = current_schema()\n" unless defined $temp;
     return "         WHERE database_name = 'temp'\n           AND " . ($column // 'table_name') . " = " . $dbh->quote($temp) . "\n";
 }
+
+# Not listed: NULL, TYPE and TUPLE, which no table column can have. DuckDB accepts the size of a VARCHAR and ignores it.
+# DECIMAL is exact in the database, but DBD::DuckDB 0.16 reads it through a double (giterlizzi/perl-DBD-DuckDB#61).
+# This sub is long because it is one table, with a line for each column type.
+sub db_type_map {
+    my %types = (
+        tinyint   => {category => 'integer', affinity => 'numeric', bits => 8},
+        smallint  => {category => 'integer', affinity => 'numeric', bits => 16},
+        integer   => {category => 'integer', affinity => 'numeric', bits => 32},
+        bigint    => {category => 'integer', affinity => 'numeric', bits => 64},
+        hugeint   => {category => 'integer', affinity => 'numeric', bits => 128},
+        utinyint  => {category => 'integer', affinity => 'numeric', bits => 8,   unsigned => 1},
+        usmallint => {category => 'integer', affinity => 'numeric', bits => 16,  unsigned => 1},
+        uinteger  => {category => 'integer', affinity => 'numeric', bits => 32,  unsigned => 1},
+        ubigint   => {category => 'integer', affinity => 'numeric', bits => 64,  unsigned => 1},
+        uhugeint  => {category => 'integer', affinity => 'numeric', bits => 128, unsigned => 1},
+        bignum    => {category => 'integer', affinity => 'string'},
+        decimal   => {category => 'decimal', affinity => 'numeric', inexact => 1, args => [qw/precision scale/], max_size => 38},
+        float     => {category => 'float',   affinity => 'numeric', bits    => 32},
+        double    => {category => 'float',   affinity => 'numeric', bits    => 64},
+
+        (map { $_ => {alias_of => 'tinyint'} } qw/int1/),
+        (map { $_ => {alias_of => 'smallint'} } qw/int2 int16 short/),
+        (map { $_ => {alias_of => 'integer'} } qw/int int4 int32 signed integral/),
+        (map { $_ => {alias_of => 'bigint'} } qw/int8 int64 long oid/),
+        int128  => {alias_of => 'hugeint'},
+        uint8   => {alias_of => 'utinyint'},
+        uint16  => {alias_of => 'usmallint'},
+        uint32  => {alias_of => 'uinteger'},
+        uint64  => {alias_of => 'ubigint'},
+        uint128 => {alias_of => 'uhugeint'},
+        varint  => {alias_of => 'bignum'},
+        numeric => {alias_of => 'decimal'},
+        dec     => {alias_of => 'decimal'},
+        real    => {alias_of => 'float'},
+        float4  => {alias_of => 'float'},
+        float8  => {alias_of => 'double'},
+
+        varchar => {category => 'string', affinity => 'string', args => ['size']},
+        (map { $_ => {alias_of => 'varchar'} } qw/text char nvarchar string bpchar/),
+        blob => {category => 'binary', affinity => 'binary'},
+        (map { $_ => {alias_of => 'blob'} } qw/binary varbinary bytea/),
+
+        boolean   => {category => 'boolean', affinity => 'boolean'},
+        bool      => {alias_of => 'boolean'},
+        logical   => {alias_of => 'boolean'},
+        bit       => {category => 'bit', affinity => 'string'},
+        bitstring => {alias_of => 'bit'},
+        uuid      => {category => 'uuid', affinity => 'string'},
+        guid      => {alias_of => 'uuid'},
+        json      => {category => 'json', affinity => 'string'},
+
+        date           => {category => 'time',     affinity => 'string', time   => 'date'},
+        time           => {category => 'time',     affinity => 'string', time   => 'time'},
+        timetz         => {category => 'time',     affinity => 'string', time   => 'time'},
+        time_ns        => {category => 'time',     affinity => 'string', time   => 'time'},
+        timestamp      => {category => 'time',     affinity => 'string', time   => 'timestamp'},
+        timestamp_s    => {category => 'time',     affinity => 'string', time   => 'timestamp'},
+        timestamp_ms   => {category => 'time',     affinity => 'string', time   => 'timestamp'},
+        timestamp_ns   => {category => 'time',     affinity => 'string', time   => 'timestamp'},
+        timestamptz    => {category => 'time',     affinity => 'string', time   => 'timestamptz'},
+        timestamptz_ns => {category => 'time',     affinity => 'string', time   => 'timestamptz'},
+        interval       => {category => 'interval', affinity => 'string', no_key => 1},
+
+        datetime                   => {alias_of => 'timestamp'},
+        timestamp_us               => {alias_of => 'timestamp'},
+        'time with time zone'      => {alias_of => 'timetz'},
+        'timestamp with time zone' => {alias_of => 'timestamptz'},
+
+        enum     => {category => 'enum', affinity => 'string', args => ['values'], needs => 1},
+        struct   => {category => 'container', affinity => 'string', args => ['fields'], needs => 1, no_key => 1},
+        row      => {alias_of => 'struct'},
+        map      => {category => 'container', affinity => 'string', args   => [qw/subtype subtype/], needs => 2, no_key => 1},
+        union    => {category => 'container', affinity => 'string', args   => ['fields'],            needs => 1, no_key => 1},
+        variant  => {category => 'other',     affinity => 'string', no_key => 1},
+        geometry => {category => 'geometry',  affinity => 'string'},
+    );
+
+    my %common = (
+        uuid         => 'uuid',
+        json         => 'json',
+        datetime     => 'timestamptz',
+        boolean      => 'boolean',
+        text         => 'text',
+        indexed_text => 'text',
+        decimal      => 'decimal(38,10)',
+        binary       => 'blob',
+    );
+    return {db_types => \%types, common_map => \%common};
+}
+
+DBIx::QuickORM::Registry::Dialect->register(drivers => ['DuckDB']);
 
 1;
 

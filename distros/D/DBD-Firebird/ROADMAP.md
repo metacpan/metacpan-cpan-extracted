@@ -143,8 +143,9 @@ headers. A pure-Perl backend would let it install anywhere Perl runs:
 - [x] Streaming BLOBs (`fb_blob_stream`, `fb_blob_create`): 1.84
 - [x] Scrollable cursors (`fb_scrollable`, `fb_scroll`): 1.85
 - [x] `execute_array` in batches: 1.86
-- [ ] The rest of the features: events, the services API
-- [ ] zlib compression of the connection (`WireCompression`)
+- [x] Events (`fb_init_event`, `fb_wait_event`, callbacks by `SIGIO`): 1.87
+- [x] The services API (`DBD::FirebirdPP->service`): 1.87
+- [x] zlib compression of the connection (`WireCompression` in `fb_config`): 1.87
 - [x] `Makefile.PL`: when no compiler or client library is found, offer to
       install only the pure-Perl backend instead of failing: 1.81,
       `perl Makefile.PL --pp`
@@ -188,16 +189,22 @@ Build the driver on [fb-cpp](https://github.com/asfernandes/fb-cpp), a
 modern C++ wrapper over the Firebird OO API, instead of the legacy ISC API
 (Firebird 3.0+ only):
 
-- [ ] Prototype attach, transactions, statements and BLOBs through fb-cpp
-      in C++ XS and compare speed and code size with the ISC code
-- [ ] Get the OO API features of section 7 (scrollable cursors, IBatch) and
+- [x] Prototype attach, transactions, statements and BLOBs through fb-cpp
+      in C++ XS and compare speed and code size with the ISC code: in
+      `cpp/` (not installed); the results are in `cpp/README.md`
+- [x] Get the OO API features of section 7 (scrollable cursors, IBatch) and
       the newer types (INT128, DECFLOAT, time zones) with less hand-written
-      conversion code
-- [ ] Ship it as an optional backend, e.g. `DBD::FirebirdCpp` /
+      conversion code: in the prototype, `cpp/README.md`
+- [x] Ship it as an optional backend, e.g. `DBD::FirebirdCpp` /
       `dbi:FirebirdCpp:`, sharing the Perl side (attributes, catalog
-      methods, `fb_*` methods) with the XS driver
-- [ ] `Makefile.PL`: build it only when a C++ compiler and fb-cpp are found
-- [ ] Run the existing test suite against the fb-cpp backend in CI
+      methods, `fb_*` methods) with the XS driver: `DBD::FirebirdCpp`, on
+      `DBD::Firebird::Driver`, with fb-cpp in `cpp/fb-cpp`; not yet: events,
+      services, arrays, streaming BLOBs; `DBD_FIREBIRD_TEST_CPP=1 make test`
+- [x] `Makefile.PL`: build it only when a C++ compiler and fb-cpp are found:
+      when a C++20 compiler compiles fb-cpp with the headers of Firebird 4.0
+      or later (Linux, the BSDs, macOS); `--no-cpp` leaves it out
+- [x] Run the existing test suite against the fb-cpp backend in CI:
+      `DBD_FIREBIRD_TEST_CPP=1 make test`, with Firebird 4.0 and later
 
 ## 11. Rust backend (optional)
 
@@ -205,15 +212,22 @@ Build a backend on [rsfbclient](https://github.com/fernandobatels/rsfbclient),
 the Rust Firebird client, which can talk to the server either through
 `fbclient` or through its own pure-Rust wire protocol:
 
-- [ ] Prototype attach, transactions, statements and BLOBs as a Rust library
+- [x] Prototype attach, transactions, statements and BLOBs as a Rust library
       with a C ABI, called from Perl through XS or
       [FFI::Platypus](https://metacpan.org/pod/FFI::Platypus)
-      (`FFI::Platypus::Lang::Rust`)
-- [ ] In pure-Rust mode the backend needs no Firebird client library at
-      all; consider prebuilt binaries so users need no Rust toolchain
-- [ ] Ship it as an optional backend, e.g. `DBD::FirebirdRust` /
-      `dbi:FirebirdRust:`, sharing the Perl side with the XS driver
-- [ ] Run the existing test suite against the Rust backend in CI
+      (`FFI::Platypus::Lang::Rust`): in `rust/` (not installed), on the
+      pure-Rust client and FFI::Platypus; the results are in `rust/README.md`
+- [x] In pure-Rust mode the backend needs no Firebird client library at
+      all; prebuilt libraries for Linux and macOS come with each release, so
+      that users need no Rust toolchain (`perl Makefile.PL --rust-lib=FILE`)
+- [x] Ship it as an optional backend, `DBD::FirebirdRust` /
+      `dbi:FirebirdRust:`, sharing the Perl side with DBD::FirebirdCpp: built
+      when cargo can fetch the crates, with rsfbclient's wire client in
+      `rust/vendor` (and its changes, which could go upstream)
+- [x] The rest of the other drivers' features in it: scrollable cursors,
+      `fb_cancel`, the batches of `execute_array`, events, the services API,
+      streaming BLOBs, arrays, the schemas of the columns
+- [x] Run the existing test suite against the Rust backend in CI
 
 ## 12. Project and documentation
 

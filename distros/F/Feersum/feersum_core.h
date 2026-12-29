@@ -591,6 +591,8 @@ struct feer_server {
     double       write_timeout;
     double       linger_timeout;
     double       eof_park_timeout;
+    double       body_timeout;
+    double       response_idle_timeout;
     unsigned int max_connection_reqs;
     bool         is_keepalive;
     int          read_priority;
@@ -679,6 +681,7 @@ static void feersum_h2_close_write(pTHX_ struct feer_conn *c);
 static void feersum_h2_write_chunk(pTHX_ struct feer_conn *c, SV *body);
 static void h2_check_stream_poll_cbs(pTHX_ struct feer_conn *c);
 static inline int h2_stream_send_pending(const struct feer_h2_stream *stream);
+static inline int h2_stream_output_ready(const struct feer_h2_stream *stream);
 static void h2_refresh_stream_write_timers(struct feer_conn *c);
 static inline void h2_submit_rst(nghttp2_session *session, int32_t stream_id, uint32_t error_code);
 static size_t feersum_h2_write_whole_body(pTHX_ struct feer_conn *c, SV *body_sv);

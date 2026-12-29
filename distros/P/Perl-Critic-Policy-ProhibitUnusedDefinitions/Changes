@@ -1,5 +1,8 @@
 Revision history for Perl-Critic-Policy-ProhibitUnusedDefinitions
 
+0.009 2026-12-28 TEODESIAN
+    - An editor that holds a document no longer resolves every use of the distribution again in each new process.  Requires Perl::Critic::Distribution 0.011
+
 0.008 2026-12-28 TEODESIAN
     - Require Perl::Critic::Distribution 0.004, which places blib/lib and blib/script in the distribution, so a build judges its copies as it judges lib/ and bin/
     - Do not walk again a document that an editor gave to use_document, and resolve again only the files that a new definition can change

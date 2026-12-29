@@ -5,6 +5,7 @@ use lib 't/lib';
 use DBIx::QuickORM::Test::SQLite;
 
 use DBI;
+use File::Temp ();
 use DBIx::QuickORM::Test::ORM;
 use DBIx::QuickORM::Test::ListORM;
 
@@ -107,16 +108,16 @@ subtest deep_merge => sub {
 };
 
 subtest read_back => sub {
-    load('package DSLT::WriteORM; use DBIx::QuickORM::DSL qw/:orm/; orm { read_back "key_only"; override(read_back => {orgs => ["load"]}); table users => sub { read_back "as_given" } };');
+    load('package DSLT::WriteORM; use DBIx::QuickORM::DSL qw/:orm/; orm { read_back "off"; override(read_back => {orgs => "txn"}); table users => sub { read_back "full" } };');
 
     my $lists = sub {
         my $map = $_[0]->db_map;
         [$_[0]->read_back, map { $map->table_ref($_)->{read_back} } qw/orgs users/];
     };
 
-    is($lists->(DSLT::WriteORM->new(dbh => dbh())), [['key_only'], ['load'], ['as_given']], "read_back merges per key: the orm block's -default, override(), then the table");
-    is($lists->(DSLT::WriteORM->new(dbh => dbh(), read_back => ['batch'])),           [['batch'],    ['load'], ['as_given']], "A plain list given to new() replaces only -default");
-    is($lists->(DSLT::WriteORM->new(dbh => dbh(), read_back => {users => ['load']})), [['key_only'], ['load'], ['load']],     "and new()'s table entries replace the class's");
+    is($lists->(DSLT::WriteORM->new(dbh => dbh())), ['off', 'txn', 'full'], "read_back merges per key: the orm block's -default, override(), then the table");
+    is($lists->(DSLT::WriteORM->new(dbh => dbh(), read_back => 'strict')),         ['strict', 'txn', 'full'], "A plain mode given to new() replaces only -default");
+    is($lists->(DSLT::WriteORM->new(dbh => dbh(), read_back => {users => 'txn'})), ['off',    'txn', 'txn'],  "and new()'s table entries replace the class's");
 };
 
 subtest view_pk => sub {
@@ -169,6 +170,74 @@ subtest override_row_namespace => sub {
     my $named = DSLT::RowNameORM->new(dbh => dbh());
     is($named->db_map->table_ref('orgs')->{row_class}, 'DBIx::QuickORM::Test::RowNS::Users', "override() takes row_class_name");
     ok(!exists $named->db_map->table_ref('users')->{row_class}, "undef from it keeps the default");
+};
+
+subtest override_generate_row_classes => sub {
+    load('package DSLT::GenORM; use DBIx::QuickORM::DSL qw/:orm/; orm { override(generate_row_classes => "DSLT::GenRows") };');
+    my $orm = DSLT::GenORM->new(dbh => dbh());
+    is($orm->db_map->table_ref('orgs')->{row_class}, 'DSLT::GenRows::Orgs', "override() takes generate_row_classes");
+
+    my $ns = DSLT::GenORM->new(dbh => dbh(), row_namespace => 'DBIx::QuickORM::Test::RowNS');
+    is($ns->generate_row_classes->{namespace},       'DSLT::GenRows',                      "row_namespace given to new() keeps override(generate_row_classes)");
+    is($ns->db_map->table_ref('users')->{row_class}, 'DBIx::QuickORM::Test::RowNS::Users', "and a table takes the row_namespace class first");
+    is($ns->db_map->table_ref('orgs')->{row_class},  'DSLT::GenRows::Orgs',                "then a generated one");
+
+    my $gen = DSLT::RowNSORM->new(dbh => dbh(), generate_row_classes => 'DSLT::GenRows');
+    is($gen->row_namespace,                           'DBIx::QuickORM::Test::RowNS',        "generate_row_classes given to new() keeps override(row_namespace)");
+    is($gen->db_map->table_ref('users')->{row_class}, 'DBIx::QuickORM::Test::RowNS::Users', "and both apply");
+};
+
+subtest generate_offline => sub {
+    load(<<'    EOT');
+        package DSLT::GenViewORM;
+        use DBIx::QuickORM::DSL qw/:orm/;
+        orm {
+            override(generate_row_classes => 'DSLT::GenViewRows');
+            table t => schema {
+                column id => sub { db_type 'integer'; primary_key };
+                column n  => sub { db_type 'integer' };
+            };
+            view hv => schema {
+                view_sql any => sub { $_[0]->handle('t')->fields(['id', 'n']) }, depends => ['t'];
+            };
+        };
+    EOT
+
+    ok(DSLT::GenViewORM->build_sql(dialect => 'sqlite'), "build_sql() compiles the view through an internal ORM");
+    ok(!DSLT::GenViewRows::T->can('new'),                "The internal ORM generates no classes");
+
+    my $orm = DSLT::GenViewORM->offline(dialect => 'sqlite');
+    is($orm->db_map->table_ref('hv')->{row_class}, 'DSLT::GenViewRows::Hv', "An offline ORM generates classes");
+};
+
+subtest internal_orm_accessors => sub {
+    load(<<'    EOT');
+        package DSLT::AccViewRow;
+        use parent 'DBIx::QuickORM::Row';
+        sub qorm_single_table { 't' }
+        sub qorm_accessors    { 1 }
+
+        package DSLT::AccViewORM;
+        use DBIx::QuickORM::DSL qw/:orm/;
+        orm {
+            table t => sub {
+                row_class 'DSLT::AccViewRow';
+                schema {
+                    column id => sub { db_type 'integer'; primary_key };
+                    column n  => sub { db_type 'integer' };
+                };
+            };
+            view hv => schema {
+                view_sql any => sub { $_[0]->handle('t')->fields(['id', 'n']) }, depends => ['t'];
+            };
+        };
+    EOT
+
+    ok(DSLT::AccViewORM->build_sql(dialect => 'sqlite'), "build_sql() compiles the view through an internal ORM");
+    ok(!defined(&DSLT::AccViewRow::n),                   "The internal ORM installs no accessors");
+
+    DSLT::AccViewORM->offline(dialect => 'sqlite');
+    ok(defined(&DSLT::AccViewRow::n), "An offline ORM installs them");
 };
 
 subtest override_time_zone => sub {
@@ -506,6 +575,63 @@ subtest elective => sub {
     like(dies { SBE::SkipViewORM->build_sql(dialect => 'sqlite') }, qr/SBE::SkipView gives any => undef, which builds without its table there, so it must say 'elective'/, "and so does a view's undef query");
 };
 
+subtest connect_later => sub {
+    my $file = File::Temp->new(SUFFIX => '.sqlite', EXLOCK => 0);
+    my $dsn  = "dbi:SQLite:dbname=$file";
+    my $db   = DBI->connect($dsn, '', '', {RaiseError => 1});
+    $db->do($_) for map { s/^CREATE TABLE/CREATE TABLE IF NOT EXISTS/r } @{dbh()->selectcol_arrayref("SELECT sql FROM sqlite_master WHERE type = 'table'")};
+
+    my $orm = DBIx::QuickORM::Test::ORM->new(credentials => {dsn => $dsn}, connect_to => undef);
+    is($orm->connected_to, undef, "An ORM class waits with connect_to => undef");
+    $orm->connect;
+    is($orm->db_map->table_ref('users')->{row_class}, $USERS, "and connect() sets up the class's map");
+
+    my $clone = $orm->clone;
+    isa_ok($clone, ['DBIx::QuickORM::Test::ORM'], "clone() keeps the class");
+    $clone->connect;
+    is($clone->db_map->table_ref('users')->{row_class},      $USERS,                      "a clone has the class's map");
+    is($clone->db_map->table_ref('users')->{default_fields}, [qw/id name org_ref prefs/], "with its spec merged once");
+
+    my $lists = sub {
+        my $map = $_[0]->connect->db_map;
+        [$_[0]->read_back, map { $map->table_ref($_)->{read_back} } qw/orgs users/];
+    };
+    my $rb = DBIx::QuickORM::Test::ORM->new(credentials => {dsn => $dsn}, read_back => {users => 'txn'});
+    is([@{$lists->($rb->clone->clone)}[1, 2]], [undef, 'txn'], "A clone of a clone keeps the original's read_back");
+
+    my $typed  = DBIx::QuickORM::Test::ORM->new(credentials => {dsn => $dsn}, types => {orgs => {name => 'JSON'}});
+    my $typed2 = $typed->clone->connect;
+    is(
+        [map { $typed2->db_map->field(@$_)->{orm_type} } [orgs => 'name'], [users => 'prefs']],
+        [('DBIx::QuickORM::Type::JSON') x 2],
+        "A clone's types are the original's and the class's",
+    );
+
+    like(dies { $orm->clone($_ => 1) }, qr/^clone\(\) takes only 'connect_to' and 'rescan', not '$_'/, "clone() refuses $_") for qw/build_schema read_back credentials types/;
+
+    load('package DSLT::BuildRun; use DBIx::QuickORM::DSL qw/:table/; table run => schema { column id => {db_type => "integer", primary_key => 1} };');
+    load('package DSLT::BuildORM; use DBIx::QuickORM::DSL qw/:orm/; orm { tables ["DSLT::BuildRun"] };');
+    my $empty = File::Temp->new(SUFFIX => '.sqlite', EXLOCK => 0);
+    my $build = DSLT::BuildORM->new(credentials => {dsn => "dbi:SQLite:dbname=$empty"}, build_schema => 1, connect_to => undef);
+    like(dies { $build->clone->connect }, qr/^DSLT::BuildRun names the table 'run', which is not in the database map/, "a clone never builds the schema");
+    $build->connect;
+    my $built = $build->clone;
+    $built->connect;
+    is($built->handle('run')->count, 0, "a clone made after the original built it finds the table");
+
+    for my $dialect (qw/sqlite duckdb/) {
+        my $offline = DSLT::BuildORM->offline(dialect => $dialect);
+        isa_ok($offline->clone->connection, ['DBIx::QuickORM::Connection::Offline'], "An offline $dialect ORM clones offline");
+    }
+
+    load('package DSLT::OffRun; use DBIx::QuickORM::DSL qw/:table/; table run => schema { column id => {db_type => "integer", primary_key => 1}; column note => {db_type => "varchar(20)"} };');
+    load('package DSLT::OffORM; use DBIx::QuickORM::DSL qw/:orm/; orm { tables ["DSLT::OffRun"] };');
+    my $off   = DSLT::OffORM->offline(dialect => 'postgresql');
+    my $state = sub { my $map = $_[0]->db_map; my $t = $map->table_ref('run'); [$t->{row_class}, $t->{read_back}, $t->{default_fields}, $map->field(run => 'note')->{orm_type}] };
+    my $was   = $state->($off);
+    is($state->($off->clone), $was, "An offline clone has the original's settings");
+};
+
 subtest croaks => sub {
     load('package DSLT::OrgsA; use DBIx::QuickORM::DSL qw/:table/; table "orgs";');
     load('package DSLT::OrgsB; use DBIx::QuickORM::DSL qw/:table/; table "orgs";');
@@ -527,6 +653,8 @@ subtest croaks => sub {
     $quiet->{RaiseError} = 0;
     my ($file, $line) = (__FILE__, __LINE__ + 1);
     like(dies { DBIx::QuickORM::Test::ORM->new(dbh => $quiet) }, qr/^The database handle must have RaiseError on at .*\n    \(from DBIx::QuickORM::Test::ORM->new\(\) at \Q$file\E line $line\)\n\z/, "An ORM class's new() adds its caller's line too");
+
+    like(dies { DSLT::Missing->new(dbh => dbh(), connect_to => undef)->connect }, qr/^DSLT::Nope names the table 'nope', which is not in the database map/, "The table check waits for connect()");
 
     load('package DSLT::Sub; our @ISA = ("DBIx::QuickORM::Test::ORM");');
     like(dies { DSLT::Sub->new(dbh => dbh()) }, qr/^DSLT::Sub has no orm block\. DBIx::QuickORM::ORM specs are not inherited/, "A subclass without its own orm block croaks");

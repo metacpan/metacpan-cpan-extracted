@@ -16,7 +16,7 @@ do_for_pg {
     my ($db) = @_;
     my ($dsn, $user, $pass) = ($db->connect_string, $db->username, $db->password);
     $db->connect->do($SCHEMA);
-    my $orm   = DBIx::QuickORM->new(connect => sub { $db->connect });
+    my $orm   = DBIx::QuickORM->new(connect => sub { $db->connect }, read_back => 'full');
     my $named = sub { $orm->handle('users')->where({name => $_[0]})->count };
 
     # SYNOPSIS
@@ -89,14 +89,14 @@ do_for_pg {
             raw => 1,
         );
 
-        my $cy = $conn->insert(users => {name => 'Cy'}, read_back => ['as_given']);    # {id => $new_id, name => 'Cy'}
+        my $cy = $conn->insert(users => {name => 'Cy'}, read_back => 'off');    # {id => $new_id, name => 'Cy'}
 
         $conn->insert(users => {name => 'Di'}, void => 1);
 
         is([sort keys %$ann], [qw/created email id name prefs uuid/], "every field of the row");
         ok($ann->{id}, "with the generated id");
         like($bo->{prefs}, qr/"theme": ?"dark"/, "raw values sent as given");
-        is($cy,            {id => T(), name => 'Cy'}, "as_given: the values and the key");
+        is($cy,            {id => T(), name => 'Cy'}, "off: the values and the key");
         is($named->('Di'), 1,                         "void inserts");
     }
 
@@ -110,6 +110,33 @@ do_for_pg {
 
         is([map { $_->{name} } @$rows], ['Ed', 'Flo'], "the rows' row data");
         is($count,                      2,             "count");
+    }
+
+    # upsert
+    {
+        my $ann = $conn->upsert(users => {email => 'ann@example.com', name => 'Ann'}, by => ['email']);
+
+        # the same email, so this updates the name of the row above
+        my $new = $conn->upsert(users => {email => 'ann@example.com', name => 'Ann B'}, by => ['email']);
+
+        is([$new->{id}, $new->{name}], [$ann->{id}, 'Ann B'], "the same row, with the new name");
+
+        $conn->delete_row(users => $new);
+    }
+
+    # upsert_many
+    {
+        my $users = $conn->upsert_many(
+            users => [
+                {email => 'ann@example.com', name => 'Ann'},
+                {email => 'bo@example.com',  name => 'Bo'},
+            ],
+            by => ['email'],
+        );
+
+        is([map { $_->{name} } @$users], ['Ann', 'Bo'], "the rows, in input order");
+
+        $conn->delete_row(users => $_) for @$users;
     }
 
     # update_row
@@ -193,11 +220,21 @@ do_for_pg {
             'DELETE FROM posts WHERE user_id = ?',
             [[user_id => $id]],
             mark_deleted => 1,
-            keys         => ['SELECT id FROM posts WHERE user_id = ?', [[user_id => $id]]],    # MySQL only
+            keys         => ['SELECT id FROM posts WHERE user_id = ?', [[user_id => $id]]],    # where DELETE has no RETURNING
         );
 
         is($bumped,  1, "the rows updated");
         is($deleted, 1, "the rows deleted");
+    }
+
+    # do
+    {
+        my $id = $conn->insert(users => {name => 'Do'})->{id};
+        $conn->insert(posts => {user_id => $id, title => 'Hello'});
+
+        my $rows = $conn->do('UPDATE posts SET views = 0 WHERE user_id = ?', [$id]);
+
+        is($rows, 1, "the rows updated");
     }
 
     # txn
@@ -305,13 +342,6 @@ do_for_pg {
         is($mixed,   {name  => 'Ann', prefs => '{"theme":"dark"}'}, "the marked value deflated under raw");
     }
 
-    # maybe_enable_multi_statements
-    {
-        my $multi = $conn->maybe_enable_multi_statements;    # 1 on MySQL, 0 on PostgreSQL
-
-        is($multi, 0, "maybe_enable_multi_statements() returns 0 on PostgreSQL");
-    }
-
     # release_inherited
     {
         my $pid = fork // die "Could not fork: $!";
@@ -323,6 +353,33 @@ do_for_pg {
 
         is($?, 0, "the child exited");
         ok($conn->dbh->ping, "the parent's session still works");
+    }
+
+    # guard_statement
+    {
+        $conn->dbh->begin_work;
+        $conn->guard_statement('COMMIT');
+        $conn->dbh->commit;
+
+        ok($conn->dbh->{AutoCommit}, "the driver commit ended the transaction");
+    }
+
+    # lose_session
+    {
+        my $broken = mock {} => (add => [rollback => sub { die "rollback failed\n" }]);
+        my $lost   = 0;
+        my $conn   = mock {} => (add => [dbh => sub { $broken }, lose_session => sub { $lost++ }]);
+
+        my $err = dies {
+            unless (eval { $conn->dbh->rollback; 1 }) {
+                my $err = $@;
+                $conn->lose_session;
+                die $err;
+            }
+        };
+
+        is($err,  "rollback failed\n", "the rollback's error is rethrown");
+        is($lost, 1,                   "after the session is lost");
     }
 };
 
@@ -338,7 +395,7 @@ local $ENV{QORM_TEST_SETS} = join ',' => sort keys %family;
     $setup->do('CREATE TABLE users (id INTEGER AUTO_INCREMENT PRIMARY KEY, name VARCHAR(40) NOT NULL)');
     $setup->do('CREATE TABLE posts (id INTEGER AUTO_INCREMENT PRIMARY KEY, user_id INTEGER NOT NULL, title VARCHAR(40) NOT NULL, views INTEGER NOT NULL DEFAULT 0)');
 
-    my $orm  = DBIx::QuickORM->new(connect => sub { $db->connect });
+    my $orm  = DBIx::QuickORM->new(connect => sub { $db->connect }, read_back => 'full');
     my $conn = $orm->connection;
     is(!!$conn->dialect->supports_returning_delete, $set->{family} eq 'MariaDB', "$set->{name}: RETURNING on DELETE only on MariaDB, so keys is needed on MySQL only");
 
@@ -352,11 +409,21 @@ local $ENV{QORM_TEST_SETS} = join ',' => sort keys %family;
         'DELETE FROM posts WHERE user_id = ?',
         [[user_id => $id]],
         mark_deleted => 1,
-        keys         => ['SELECT id FROM posts WHERE user_id = ?', [[user_id => $id]]],    # MySQL only
+        keys         => ['SELECT id FROM posts WHERE user_id = ?', [[user_id => $id]]],    # where DELETE has no RETURNING
     );
 
     is($deleted,                            1,                    "$set->{name}: the rows deleted");
     is($conn->canon_status(posts => $post), {cause => 'deleted'}, "$set->{name}: a held row is marked deleted");
+
+    # execute
+    {
+        my $t  = $orm->connection->db_map->table_ref('users');
+        my $id = $conn->insert(users => {name => 'Run'})->{id};
+
+        my $sth = $conn->execute($t->{fields}, 'SELECT id, name FROM users WHERE id = ?', [[id => $id]]);
+
+        is($sth->fetchrow_arrayref, [$id, 'Run'], "execute() returns the executed handle");
+    }
 };
 
 done_testing;

@@ -1,5 +1,5 @@
 This archive contains the distribution Perl-Critic-Policy-ProhibitMisplacedMethods,
-version 0.003:
+version 0.004:
 
   A method goes in the class whose subclasses all need it, no higher and no lower.
 

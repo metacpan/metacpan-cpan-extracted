@@ -2,7 +2,7 @@ package DBIx::QuickORM::Manual::DBIC;
 use strict;
 use warnings;
 
-our $VERSION = '0.000039';
+our $VERSION = '0.000041';
 
 1;
 
@@ -84,6 +84,8 @@ L<DBIx::QuickORM::Manual::Values>.
 =item * new_result, insert, in_storage: C<vivify()>, C<insert()>, C<is_in_db()>
 
 =item * find_or_create: C<find_or_insert()>
+
+=item * update_or_create: C<upsert()> (L<DBIx::QuickORM::Manual::Upsert>)
 
 =item * HashRefInflator: C<data_only()>, C<bare()>
 
@@ -834,7 +836,7 @@ DBIx::QuickORM never cascades. If you use neither form, deleting a referenced ro
 
 =item 2.
 
-These have no equivalent: C<many_to_many()> (join through the link table instead), C<update_or_create()>, components, and C<resultset_attributes()>.
+These have no equivalent: C<many_to_many()> (join through the link table instead), components, and C<resultset_attributes()>.
 
 =item 3.
 
@@ -845,41 +847,31 @@ C<DBI_TRACE> stands in for C<DBIC_TRACE>.
 =head1 PERFORMANCE COMPARISONS
 
 These are the measured differences between QuickORM and DBIx::Class. Each
-rate is one over the median time. The operations come from the
-run in L<DBIx::QuickORM::Manual::Optimizations/"LOOKUP TABLES">, which has the
-full tables and DBIx::Class's form of each write. Startup comes from the run
-in L<DBIx::QuickORM::Manual::Optimizations/"THE NUMBERS">.
+rate is one over the median time. Startup comes from the run in
+L<DBIx::QuickORM::Manual::Optimizations/"THE NUMBERS">.
 
 =head2 Operations
 
-QuickORM ran with its default lookup table, C<Identity>, the slowest of the
-three. Against DBIx::Class:
+L<DBIx::QuickORM::Manual::Comparisons> has the operation tables, for both ORMs
+and four others, on localhost and over a network. In short, these are the
+localhost figures for QuickORM against DBIx::Class. QuickORM ran with its
+default lookup table, C<Identity>, the slowest of the three.
 
 =over 4
 
-=item * One-row writes with no read-back are 1.1x to 2.4x faster. Inserts with C<RETURNING> are 1.5x to 2.6x faster on PostgreSQL, the one database where DBIx::Class uses it.
+=item * One-row writes with no read-back are 1.1x to 2.2x faster.
 
-=item * Writes that read the row back with a C<SELECT> (C<load> and C<load_txn>) are 2.0x to 4.9x faster. DBIx::Class's re-read costs a full C<find()>.
+=item * Writes that read the row back with a C<SELECT> are 2.2x to 4.9x faster. DBIx::Class's re-read costs a full C<find()>.
 
-=item * A C<find()> by key is 5.4x to 7.8x faster, a join 5.6x to 6.2x, and iterating with C<next()> 2.0x to 2.2x.
+=item * A C<find()> by key is 4.2x to 7.1x faster, a join 3.9x to 4.5x, and iterating with C<next()> 1.9x to 2.0x.
 
-=back
+=item * Reading a DateTime, reading JSON, and fetching rows without reading their JSON are about even.
 
-These are every row where DBIx::Class is level or ahead, all within the run's noise of about 10%:
-
-=over 4
-
-=item * Reading a DateTime is 0.98x to 0.99x, and 1.05x on SQLite. Both ORMs spend nearly all the time building the DateTime.
-
-=item * On MySQL, reading JSON is 0.97x, fetching users without reading their JSON 0.97x, and fetching documents without reading their JSON 1.00x.
+=item * Rebuilding the ORM in a running process is 1.1x to 1.6x faster in DBIx::Class. The comparison is not like for like. QuickORM reuses its earlier scan of the database, while DBIx::Class clones its compiled classes.
 
 =back
 
-On PostgreSQL, QuickORM is 0.92x when rebuilding the ORM in a running process,
-within the noise. The comparison is not like for like. QuickORM reuses the
-process's scan, while DBIx::Class clones compiled classes.
-
-An earlier run on another machine compared plain hashrefs (see L<DBIx::QuickORM::Manual::Optimizations/"THE NUMBERS">). DBIx::Class's HashRefInflator was 1.09x to 1.30x faster than C<data_only()>, whose rows are copies. Two other QuickORM modes were faster than HashRefInflator: C<< data_only(canonical => 1) >> by 1.08x to 1.24x, and C<bare()> by 1.43x to 1.60x.
+The run in L<DBIx::QuickORM::Manual::Optimizations/"THE NUMBERS"> compared plain hashrefs. DBIx::Class's HashRefInflator was 1.18x to 1.29x faster than C<data_only()>, whose rows are copies. C<< data_only(canonical => 1) >> was about even with HashRefInflator, and C<bare()> was 1.35x to 1.47x faster.
 
 =head2 Startup
 

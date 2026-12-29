@@ -10,8 +10,9 @@ use File::Basename;
 use File::Which ();
 
 use Config;
+use File::Spec;
 
-our @EXPORT_OK = qw( WriteMakefile1 setup_for_ms_gcc setup_for_ms_cl
+our @EXPORT_OK = qw( WriteMakefile1 setup_for_ms_gcc setup_for_ms_cl cpp_missing rust_missing use_rust_lib
     setup_for_cygwin
     locate_firebird check_and_set_devlibs alternative_locations
     search_fb_home_dirs search_fb_inc_dirs search_fb_lib_dirs
@@ -199,6 +200,100 @@ sub missing_compiler {
     return "the C compiler '$cc' was not found";
 }
 
+=head2 cpp_missing
+
+Returns why DBD::FirebirdCpp cannot be built here, or nothing when it can:
+then C<$FB::CPP_CXX> is the C++ compiler. It needs Linux, a BSD or macOS (for
+now), the headers of Firebird 4.0 or later, and a compiler of C++20 that
+compiles fb-cpp: one of its sources is compiled to see.
+
+=cut
+
+sub cpp_missing {
+    my ($os) = @_;
+    return "not on $os yet" unless $os =~ /^(?:linux|freebsd|gnukfreebsd|netbsd|openbsd|darwin)\z/;
+    return 'no fb-cpp in cpp/fb-cpp' unless -f 'cpp/fb-cpp/src/fb-cpp/Statement.cpp';
+    my $inc = $FB::INC or return 'the Firebird headers were not found';
+    my $idl = File::Spec->catfile( $inc, 'firebird', 'IdlFbInterfaces.h' );
+    return "it needs the headers of Firebird 4.0 or later (in $inc)"
+        unless -f $idl && do { local ( @ARGV, $/ ) = $idl; <> =~ /class IInt128\b/ };
+
+    # the C++ compiler of the C compiler: gcc -> g++, clang -> clang++, cc -> c++
+    my $cxx = $ENV{CXX};
+    unless ($cxx) {
+        my ($cc) = $Config{cc} =~ /^\s*(\S+)/;
+        my %cxx = ( gcc => 'g++', clang => 'clang++', cc => 'c++' );
+        ( $cxx = $cc ) =~ s{(?:^|(?<=[-/]))(gcc|clang|cc)(-[\d.]+)?\z}{ $cxx{$1} . ( $2 // '' ) }e;
+    }
+    my $out  = `$cxx -std=c++20 -fsyntax-only -DFB_CPP_USE_BOOST_DLL=0 -DFB_CPP_USE_BOOST_MULTIPRECISION=0 -DFB_CPP_USE_BOOST_DECIMAL=0 -Icpp/fb-cpp/src/fb-cpp -Icpp/fb-cpp/src "-I$inc" cpp/fb-cpp/src/fb-cpp/Statement.cpp 2>&1`;
+    return "$cxx does not compile fb-cpp (C++20)" . ( $out =~ /^(.*error.*)$/m ? ": $1" : '' ) if $?;
+    $FB::CPP_CXX = $cxx;
+    return;
+}
+
+=head2 rust_missing
+
+Returns why DBD::FirebirdRust cannot be built here, or nothing when it can:
+then C<$FB::CARGO> is cargo. It needs Linux, a BSD or macOS (for now),
+FFI::Platypus 2.00 or later, and cargo, which must fetch the crates of
+F<rust/Cargo.lock> (or have them already).
+
+=cut
+
+sub rust_missing {
+    my ($os) = @_;
+    return "not on $os yet" unless $os =~ /^(?:linux|freebsd|gnukfreebsd|netbsd|openbsd|darwin)\z/;
+    return 'no rust/Cargo.toml' unless -f 'rust/Cargo.toml';
+    return 'it needs FFI::Platypus 2.00 or later'
+        unless eval { require FFI::Platypus; FFI::Platypus->VERSION('2.00'); 1 };
+    my $cargo = $ENV{CARGO} || 'cargo';
+    my $version = `$cargo --version 2>&1`;
+    return 'cargo was not found (install Rust, https://rustup.rs, or use a prebuilt library:'
+      . ' --rust-lib, see README.md)' if $? || $version !~ /^cargo /;
+    for my $offline ( '', ' --offline' ) {
+        `$cargo fetch --locked$offline --manifest-path rust/Cargo.toml 2>&1`;
+        next if $?;
+        $FB::CARGO = $cargo;
+        return;
+    }
+    return "cargo cannot fetch the crates of rust/Cargo.lock";
+}
+
+=head2 use_rust_lib
+
+  my $why = use_rust_lib( $^O, $file );
+
+Takes F<$file>, a library of DBD::FirebirdRust that was built before (those of
+the releases on GitHub), for C<$FB::RUST_LIB>: F<rust/Makefile.PL> installs it
+and needs no cargo. Returns why it cannot, when it does not load here or was
+built for another release than this one.
+
+=cut
+
+sub use_rust_lib {
+    my ( $os, $file ) = @_;
+    return "DBD::FirebirdRust is not on $os yet"
+        unless $os =~ /^(?:linux|freebsd|gnukfreebsd|netbsd|openbsd|darwin)\z/;
+    return 'no such file' unless -f $file;
+    return 'it needs FFI::Platypus 2.00 or later'
+        unless eval { require FFI::Platypus; FFI::Platypus->VERSION('2.00'); require FFI::Platypus::DL; 1 };
+    $file = File::Spec->rel2abs($file);
+    my $dl = FFI::Platypus::DL::dlopen( $file, FFI::Platypus::DL::RTLD_PLATYPUS_DEFAULT() )
+        or return 'it does not load here: ' . ( FFI::Platypus::DL::dlerror() || 'unknown error' );
+    my $release = FFI::Platypus::DL::dlsym( $dl, 'fbr_release' )
+        or return 'not a library of DBD::FirebirdRust, or one of an older release';
+    $release = FFI::Platypus->new( api => 2 )->function( $release => [] => 'string' )->call;
+    my $version = MM->parse_version('Firebird.pm');
+    if ( $release eq '' ) {
+        print "$file does not say which release it was built for: it must be this one ($version).\n";
+    }
+    elsif ( $release ne $version ) {
+        return "it was built for DBD::Firebird $release, and this is $version";
+    }
+    $FB::RUST_LIB = $file;
+    return;
+}
+
 =head2 missing_for_pp
 
 Returns why DBD::FirebirdPP cannot run on this perl, or nothing when it can.
@@ -256,7 +351,8 @@ sub offer_perl_driver {
   write_perl_makefile('ffi');    # or 'pp'
 
 The Makefile of an installation of DBD::FirebirdFFI or DBD::FirebirdPP only:
-Perl modules, nothing to compile.
+Perl modules, nothing to compile. DBD::FirebirdRust comes along with the
+library of C<--rust-lib>.
 
 =cut
 
@@ -272,13 +368,14 @@ sub write_perl_makefile {
     print $pp
       ? "Installing only DBD::FirebirdPP, the driver in Perl only\n"
       : "Installing only DBD::FirebirdFFI, the driver through FFI::Platypus\n";
+    print "and DBD::FirebirdRust, with $FB::RUST_LIB\n" if $FB::RUST_LIB;
 
     # DBD::FirebirdPP needs nothing else, so it comes along with DBD::FirebirdFFI
     my @modules = map { "lib/DBD/$_.pm" } 'FirebirdPP',
       ( map { "FirebirdPP/$_" } qw(Auth Crypt Messages Wire) ),
-      ( map { "Firebird/$_" } qw(Common Driver GetInfo TypeInfo TableInfo
+      ( map { "Firebird/$_" } qw(Common Driver GetInfo Service TypeInfo TableInfo
       TableInfo/Basic TableInfo/Firebird21 TableInfo/Firebird60) ),
-      $pp ? () : qw(FirebirdFFI Firebird/Service);
+      $pp ? () : 'FirebirdFFI';
 
     # not the tests of the embedded driver and of loading DBD::Firebird
     my $others = $pp ? qr{/(?:embed-|ffi-|00-base|001-client)} : qr{/(?:embed-|00-base|001-client)};
@@ -300,7 +397,7 @@ sub write_perl_makefile {
         C         => [],
         H         => [],
         OBJECT    => '',
-        DIR       => [],
+        DIR       => [ $FB::RUST_LIB ? 'rust' : () ],
         test      => { TESTS => "@tests" },
         realclean => { FILES => "$test_conf $test_mark" },
         PREREQ_PM => {
@@ -790,6 +887,25 @@ Without the client library as well, install only DBD::FirebirdPP
 (dbi:FirebirdPP:), a prototype of a driver in Perl only:
 
 % perl Makefile.PL --pp
+
+DBD::FirebirdCpp (dbi:FirebirdCpp:), on the C++ library fb-cpp, is built
+too when a C++20 compiler and the headers of Firebird 4.0 or later are
+found (on Linux, the BSDs and macOS); to leave it out:
+
+% perl Makefile.PL --no-cpp
+
+DBD::FirebirdRust (dbi:FirebirdRust:), on rsfbclient, the Firebird client
+written in Rust, is built too when cargo can fetch the crates it needs and
+FFI::Platypus 2.00 or later is installed (on Linux, the BSDs and macOS); to
+leave it out:
+
+% perl Makefile.PL --no-rust
+
+Without cargo, with a library that was built before for this release (from
+https://github.com/mariuz/perl-dbd-firebird/releases, unpacked); --pp or --ffi
+with it needs no C compiler either:
+
+% perl Makefile.PL --rust-lib=/path/to/libfbrust.so
 
 The tests requires the path to the test database, the user name and
 the password.  All options have defaults: DBI_USER = 'SYSDBA',

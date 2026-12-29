@@ -25,6 +25,10 @@ use constant {
     op_reject            => 4,
     op_disconnect        => 6,
     op_response          => 9,
+    op_que_events        => 48,
+    op_cancel_events     => 49,
+    op_event             => 52,
+    op_connect_request   => 53,
     op_attach            => 19,
     op_create            => 20,
     op_detach            => 21,
@@ -58,6 +62,10 @@ use constant {
     op_execute2          => 76,
     op_sql_response      => 78,
     op_drop_database     => 81,
+    op_service_attach    => 82,
+    op_service_detach    => 83,
+    op_service_info      => 84,
+    op_service_start     => 85,
     op_rollback_retaining => 86,
     op_cancel            => 91,
     op_cont_auth         => 92,
@@ -80,6 +88,7 @@ my @VERSIONS = ( 13 .. 18 );
 
 use constant {
     ptype_lazy_send => 5,
+    pflag_compress  => 0x100,
     INVALID_OBJECT  => 0xffff,    # the statement that was just allocated
     DSQL_close      => 1,
     DSQL_drop       => 2,
@@ -108,18 +117,23 @@ our %TYPES;    # see below: the values of a row
 # host, port, database, user, password, dpb (clumplets: [ item, value ]),
 # timeout (of the TCP connect, in seconds), wire_crypt (Disabled, Enabled or
 # Required), wire_crypt_plugins and auth_plugins (the preferred first), create
-# (true to create the database)
+# (true to create the database), compress (true to ask for zlib compression);
+# or service (true: database is the name of the service, and dpb the items of
+# its SPB)
 sub connect {
     my ( $class, %arg ) = @_;
     my $self = bless {
-        host => $arg{host}, in => '', pos => 0, out => '', pending => 0, protocol => 0,
+        host => $arg{host}, timeout => $arg{timeout}, in => '', pos => 0, out => '', pending => 0,
+        protocol => 0,
     }, $class;
     $self->{socket} = _socket( @arg{qw(host port timeout)} );
 
     my $ok = eval {
         my $dpb = $self->_login( \%arg );
-        $self->_send( pack( 'N2', $arg{create} ? op_create : op_attach, 0 ) . _str( $arg{database} )
-                . _str( _dpb( @{ $arg{dpb} || [] }, @$dpb ) ) );
+        my @items = ( @{ $arg{dpb} || [] }, @$dpb );
+        $self->_send(
+            pack( 'N2', $arg{service} ? op_service_attach : $arg{create} ? op_create : op_attach, 0 )
+                . _str( $arg{database} ) . _str( $arg{service} ? _spb(@items) : _dpb(@items) ) );
         $self->{db} = $self->_authenticate( $self->_op )->{object};
         delete $self->{login};
         1;
@@ -190,8 +204,10 @@ sub _login {
     }
     $self->_send( pack( 'N4', op_connect, op_attach, 3, 1 ) . _str( $arg->{database} )
             . pack( 'N', scalar @VERSIONS ) . _str($id)
-            . join '', map { pack 'N5', 0xffff8000 | $_, 1, 0, ptype_lazy_send, 2 * ( $_ - 9 ) }
-            @VERSIONS );
+            . join '', map {
+                pack 'N5', 0xffff8000 | $_, 1, 0,
+                    ptype_lazy_send | ( $arg->{compress} ? pflag_compress : 0 ), 2 * ( $_ - 9 )
+            } @VERSIONS );
 
     my $op = $self->_op;
     $self->_raise( $self->_response ) if $op == op_response;
@@ -202,11 +218,14 @@ sub _login {
     $self->{protocol} &= 0x7fff;
     $self->{lazy} = ( $type & 0xff ) == ptype_lazy_send;
 
+    $self->_compress if $op == op_accept && $type & pflag_compress;
+
     my @dpb;
     if ( $op != op_accept ) {
         my ( $data, $name ) = ( $self->_string, $self->_string );
         my ($authenticated) = $self->_ints(1);
         $self->{login}{keys} = $self->_string;
+        $self->_compress if $type & pflag_compress;
 
         if ( $op == op_cond_accept ) {
 
@@ -218,9 +237,11 @@ sub _login {
         }
         elsif ( !$authenticated ) {
 
-            # without encryption it goes with op_attach
-            push @dpb, [ 84, $self->_proof( $data, $name ) ], [ 86, $self->{login}{plugin} ],
-                [ 85, $list ];
+            # without encryption it goes with op_attach: isc_dpb_specific_auth_data,
+            # _auth_plugin_name, _auth_plugin_list, or those of the SPB
+            my @tags = $arg->{service} ? ( 111, 116, 117 ) : ( 84, 86, 85 );
+            push @dpb, [ $tags[0], $self->_proof( $data, $name ) ],
+                [ $tags[1], $self->{login}{plugin} ], [ $tags[2], $list ];
         }
     }
     _fail('the server does not offer wire encryption, which WireCrypt=Required asks for')
@@ -307,7 +328,38 @@ sub _encrypt {
     return;
 }
 
-sub protocol { return $_[0]{protocol} }
+# From the packet after the accept on, each direction is a zlib stream: what
+# is sent is compressed and then encrypted, what comes is decrypted and then
+# inflated.
+sub _compress {
+    my ($self) = @_;
+    require Compress::Raw::Zlib;
+    my ( $deflate, $status ) = Compress::Raw::Zlib::Deflate->new( -AppendOutput => 1 );
+    _fail("zlib: $status") unless $deflate;
+    ( my $inflate, $status ) = Compress::Raw::Zlib::Inflate->new(
+        -AppendOutput => 1, -ConsumeInput => 1, -LimitOutput => 0 );
+    _fail("zlib: $status") unless $inflate;
+    @{$self}{qw(deflate inflate compressed)} = ( $deflate, $inflate, 1 );
+
+    # what came after the accept (nothing, as the server waits for the client)
+    my $rest = substr $self->{in}, $self->{pos};
+    $self->{in}  = '';
+    $self->{pos} = 0;
+    $self->{in}  = $self->_inflate($rest) if length $rest;
+    return;
+}
+
+sub _inflate {
+    my ( $self, $data ) = @_;
+    my $out = '';
+    my $status = $self->{inflate}->inflate( $data, $out );
+    $self->_lost( isc_net_read_err, "zlib: $status" )
+        unless $status == Compress::Raw::Zlib::Z_OK() || $status == Compress::Raw::Zlib::Z_BUF_ERROR();
+    return $out;
+}
+
+sub protocol   { return $_[0]{protocol} }
+sub compressed { return $_[0]{compressed} }
 sub cipher   { return $_[0]{cipher} }
 
 sub detach {
@@ -327,9 +379,44 @@ sub detach {
 
 sub close {
     my ($self) = @_;
+    my $events = delete $self->{events};
+    $events->close if $events;
     my $socket = delete $self->{socket} or return;
     CORE::close($socket);
     return;
+}
+
+# ---- services ----
+
+sub service_detach {
+    my ($self) = @_;
+    my $ok = eval {
+        $self->_send( pack 'N2', op_service_detach, $self->{db} );
+        $self->response;
+        $self->_send( pack 'N', op_disconnect );
+        $self->_flush;
+        1;
+    };
+    my $error = $@;
+    $self->close;
+    die $error unless $ok;
+    return 1;
+}
+
+# start an action: $spb is the action and its items
+sub service_start {
+    my ( $self, $spb ) = @_;
+    $self->_send( pack( 'N3', op_service_start, $self->{db}, 0 ) . _str($spb) );
+    $self->response;
+    return 1;
+}
+
+# the reply to the items asked for ($items), with the items sent ($send)
+sub service_info {
+    my ( $self, $send, $items, $size ) = @_;
+    $self->_send( pack( 'N3', op_service_info, $self->{db}, 0 ) . _str($send) . _str($items)
+            . pack( 'N', $size ) );
+    return $self->response->{data};
 }
 
 # the database is gone, and the connection with it
@@ -355,6 +442,7 @@ sub cancel {
 sub _flush_cancel {
     my ($self) = @_;
     return unless delete $self->{cancel};
+    local $self->{flushing} = 1;    # no other cancel in the middle of this one
     $self->_write( pack 'N2', op_cancel, 3 );    # fb_cancel_raise
     return;
 }
@@ -568,6 +656,52 @@ sub batch_execute {
     return ( \@changed, \%errors );
 }
 
+# ---- events: the server sends them on a connection of their own, which is
+# made when they are first needed (and is not encrypted)
+sub events {
+    my ($self) = @_;
+    return $self->{events} if $self->{events};
+    $self->_send( pack 'N4', op_connect_request, 1, $self->{db}, 0 );    # (1: asynchronous)
+    my $r = $self->response;
+
+    # the address of the server's end, as a struct sockaddr: of it the port
+    # only, as the client library takes it (the host may be behind NAT)
+    _fail('the server gave no address for the connection of events') if length $r->{data} < 4;
+    my $port = unpack 'n', substr $r->{data}, 2, 2;
+    return $self->{events}
+        = DBD::FirebirdPP::Wire::Events->new( _socket( $self->{host}, $port, $self->{timeout} ) );
+}
+
+# have the server send an event when one of the events in $block is posted
+# more often than it says; $id is what the event will carry
+sub que_events {
+    my ( $self, $block, $id ) = @_;
+    $self->_send( pack( 'N2', op_que_events, $self->{db} ) . _str($block) . pack 'N3', 0, 0, $id );
+    $self->response;
+    return 1;
+}
+
+sub cancel_events {
+    my ( $self, $id ) = @_;
+    $self->_send( pack 'N3', op_cancel_events, $self->{db}, $id );
+    $self->response;
+    return 1;
+}
+
+sub is_open { return $_[0]{socket} ? 1 : 0 }
+
+# Run $code now, or, in the middle of a request (in a signal handler), when
+# it is over. False if it waits.
+sub when_idle {
+    my ( $self, $code ) = @_;
+    if ( $self->{busy} ) {
+        push @{ $self->{later} }, $code;
+        return 0;
+    }
+    $code->();
+    return 1;
+}
+
 sub set_cursor {
     my ( $self, $stmt, $name ) = @_;
     $self->_send( pack( 'N2', op_set_cursor, $stmt ) . _str("$name\0") . pack 'N', 0 );
@@ -703,7 +837,8 @@ sub put_slice {
 # request would take the rest for its own answer, so the connection is closed.
 for my $name ( qw(ping start_transaction end_transaction prepare_transaction transaction_info
     prepare statement_info database_info execute execute_immediate batch_create
-    batch_execute fetch set_cursor read_blob write_blob
+    batch_execute fetch set_cursor read_blob write_blob events que_events cancel_events free
+    detach drop_database service_detach service_start service_info
     create_blob open_blob blob_info get_segments put_segment end_blob get_slice put_slice) )
 {
     no strict 'refs';
@@ -714,11 +849,15 @@ for my $name ( qw(ping start_transaction end_transaction prepare_transaction tra
         my ( @result, $error );
         {
             local $@;
-            local $self->{busy} = 1;    # for cancel
+            local $self->{busy} = 1;    # for cancel, and for when_idle
             eval { @result = $list ? &$code : scalar &$code; 1 } and last;
             $error = $@;
         }
         delete $self->{cancel};    # too late for it
+        if ( !$self->{busy} && $self->{later} ) {
+            my @later = @{ delete $self->{later} };
+            $_->() for @later;
+        }
         if ( defined $error ) {
             $self->close unless ref $error && eval { $error->isa('DBD::FirebirdPP::Error') };
             die $error;
@@ -814,6 +953,11 @@ sub _dpb {
     return chr( $long ? 2 : 1 ) . join '', map { pack $long ? 'C V/a*' : 'C C/a*', @$_ } @items;
 }
 
+# the SPB of a service attach: version 3, whose values have 4-byte lengths
+sub _spb {
+    return chr(3) . join '', map { pack 'C V/a*', @$_ } grep { defined $_->[1] } @_;
+}
+
 sub _send { $_[0]{out} .= $_[1]; return }
 
 sub _flush {
@@ -830,6 +974,14 @@ sub _flush {
 
 sub _write {
     my ( $self, $data ) = @_;
+    if ( my $deflate = $self->{deflate} ) {
+        my $out = '';
+        my $status = $deflate->deflate( $data, $out );
+        $status = $deflate->flush( $out, Compress::Raw::Zlib::Z_SYNC_FLUSH() )
+            if $status == Compress::Raw::Zlib::Z_OK();
+        $self->_lost( isc_net_write_err, "zlib: $status" ) unless $status == Compress::Raw::Zlib::Z_OK();
+        $data = $out;
+    }
     $data = $self->{enc}->crypt($data) if $self->{enc};
 
     # an error, not a signal, if the server closed the connection
@@ -859,7 +1011,8 @@ sub _need {
             $self->_lost( isc_net_read_err, "$!" );
         }
         $self->_lost(isc_net_read_err) unless $got;
-        $self->{in} .= $self->{dec} ? $self->{dec}->crypt($data) : $data;
+        $data = $self->{dec}->crypt($data) if $self->{dec};
+        $self->{in} .= $self->{inflate} ? $self->_inflate($data) : $data;
     }
     return;
 }
@@ -965,6 +1118,82 @@ sub _unexpected {
 sub _fail { my ($text) = @_; die DBD::FirebirdPP::Error->new( arg_interpreted, $text ) }
 
 # ----------------------------------------------------------------------
+
+package DBD::FirebirdPP::Wire::Events;
+
+# the connection that the server sends events on: it only reads, and keeps
+# what it has read until a whole event is there, so that a signal handler can
+# take the events that have come without waiting
+
+use strict;
+use warnings;
+
+sub new {
+    my ( $class, $socket ) = @_;
+    $socket->blocking(0);
+    return bless { socket => $socket, in => '' }, $class;
+}
+
+sub socket { return $_[0]{socket} }
+sub alive  { return $_[0]{socket} ? 1 : 0 }
+
+sub close {
+    my ($self) = @_;
+    my $socket = delete $self->{socket} or return;
+    CORE::close($socket);
+    return;
+}
+
+# read what has come, waiting at most $timeout seconds (undef: until
+# something comes); false if the connection is gone
+sub read {
+    my ( $self, $timeout ) = @_;
+    my $socket = $self->{socket} or return 0;
+    my $in = '';
+    vec( $in, fileno $socket, 1 ) = 1;
+    my $n = select( my $ready = $in, undef, undef, $timeout );
+    return 1 if $n == 0 || ( $n < 0 && $!{EINTR} );
+    while (1) {
+        my $got = sysread $socket, my $data, 65536;
+        if ( !defined $got ) {
+            return 1 if $!{EAGAIN} || $!{EWOULDBLOCK};
+            next if $!{EINTR};
+            $self->close;
+            return 0;
+        }
+        if ( !$got ) {
+            $self->close;
+            return 0;
+        }
+        $self->{in} .= $data;
+    }
+}
+
+# the next whole event of what was read: [ id, block ], or nothing
+sub take {
+    my ($self) = @_;
+    while ( length $self->{in} >= 4 ) {
+        my $op = unpack 'N', $self->{in};
+        if ( $op == DBD::FirebirdPP::Wire::op_dummy() ) {
+            substr $self->{in}, 0, 4, '';
+            next;
+        }
+        if ( $op != DBD::FirebirdPP::Wire::op_event() ) {    # the server has gone
+            $self->{in} = '';
+            $self->close;
+            return;
+        }
+        return if length $self->{in} < 12;
+        my $n    = unpack 'x8 N', $self->{in};
+        my $size = 12 + ( ( $n + 3 ) & ~3 ) + 12;
+        return if length $self->{in} < $size;
+        my $block = substr $self->{in}, 12, $n;
+        my $id = unpack 'N', substr $self->{in}, $size - 4, 4;
+        substr $self->{in}, 0, $size, '';
+        return [ $id, $block ];
+    }
+    return;
+}
 
 package DBD::FirebirdPP::Error;
 

@@ -1,5 +1,5 @@
-generated with:              Test::JSON::Schema::Acceptance 1.044
-on perl:                     v5.45.5
+generated with:              Test::JSON::Schema::Acceptance 1.045
+on perl:                     v5.45.6
 specification version:       draft2020-12
 using custom test directory: t/invalid-schemas
 optional tests included:     no

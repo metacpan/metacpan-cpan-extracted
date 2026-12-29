@@ -2,11 +2,15 @@ package DBIx::QuickORM::Dialect::PostgreSQL;
 use strict;
 use warnings;
 
-our $VERSION = '0.000039';
+our $VERSION = '0.000041';
 
 use Carp qw/croak/;
 
 use parent 'DBIx::QuickORM::Dialect';
+use DBIx::QuickORM::Registry::Dialect;
+use Role::Tiny::With qw/with/;
+# Returning supplies the supports_returning_*() answers and returning_write_sql().
+with 'DBIx::QuickORM::Role::Dialect::Returning';
 
 =pod
 
@@ -55,6 +59,14 @@ L<DBIx::QuickORM::Dialect> for the rest, and for the arguments.
 
 =over 4
 
+=item $bool = $dialect->supports_upsert(\%table, $map, \@updates)
+
+Returns true on PostgreSQL 9.5 and later, the first version with
+C<INSERT ... ON CONFLICT>. Returns false for a view.
+
+    my $map    = $orm->connection->db_map;
+    my $native = $dialect->supports_upsert($map->table_ref('users'), $map, []);    # 1 on 9.5 and later
+
 =item $n = $dialect->bind_limit
 
 Returns 65535, the most parameters the wire protocol can number in one
@@ -62,22 +74,26 @@ statement.
 
     my $max = $dialect->bind_limit;    # 65535
 
-=item $bool = $dialect->supports_select_for_update
-
 =item $bool = $dialect->supports_isolation
 
 =item $bool = $dialect->supports_async
 
-All three return true.
+Both return true.
 
     my $levels = $dialect->supports_isolation;    # 1
     my $async  = $dialect->supports_async;        # 1
 
-=item @sql = $dialect->begin_sql($level)
+=item $sql = $dialect->lock_select_sql($table, $select_sql)
 
-Returns C<BEGIN ISOLATION LEVEL $level>, or C<BEGIN> without a level.
+Returns C<$select_sql> followed by C<FOR UPDATE>.
 
-    my @sql = $dialect->begin_sql('REPEATABLE READ');    # ('BEGIN ISOLATION LEVEL REPEATABLE READ')
+=item $level = $dialect->session_isolation_level
+
+Returns undef. A new session starts at C<READ COMMITTED> unless the server,
+database, or role sets C<default_transaction_isolation>, so the ORM always
+sets the session's level.
+
+    my $start = $dialect->session_isolation_level;    # undef
 
 =item $attrs = $dialect->async_prepare_attrs
 
@@ -146,15 +162,19 @@ again, the query returns the value drawn by the trigger.
 
 =cut
 
-sub supports_isolation         { 1 }
-sub supports_select_for_update { 1 }
-sub begin_sql                  { $_[1] ? ("BEGIN ISOLATION LEVEL $_[1]") : ('BEGIN') }
-sub bind_limit                 { 65535 }
-sub supports_async             { 1 }
-sub async_prepare_attrs        { {pg_async => DBD::Pg::PG_ASYNC()} }
-sub async_ready                { $_[1]->pg_ready }
-sub async_result               { $_[1]->pg_result }
-sub cancel_async               { $_[1]->pg_cancel }
+sub db_type_keys            { ('postgresql', 'any') }
+sub supports_isolation      { 1 }
+sub supports_upsert         { !$_[1]->{view} && ($_[0]->server_version // 0) >= 90500 ? 1 : 0 }
+sub session_isolation_level { undef }
+sub lock_select_sql         { "$_[2] FOR UPDATE" }
+sub bind_limit              { 65535 }
+sub datetime_format         { ('DateTime::Format::Pg', 'DateTime::Format::Pg') }
+sub namespace               { ($_[1]->selectrow_array('SELECT current_schema()'))[0] }
+sub supports_async          { 1 }
+sub async_prepare_attrs     { {pg_async => DBD::Pg::PG_ASYNC()} }
+sub async_ready             { $_[1]->pg_ready }
+sub async_result            { $_[1]->pg_result }
+sub cancel_async            { $_[1]->pg_cancel }
 
 # Defaults apply before BEFORE triggers, so when the column's default (or identity) draws its sequence, currval() is
 # this insert's value even if a trigger skipped or redirected the row, unless a trigger drew that sequence again.
@@ -307,7 +327,7 @@ sub scan_cache_key {
 sub _namespace_and_scan_key {
     my $self = shift;
     my ($dbh) = @_;
-    return $self->SUPER::_namespace_and_scan_key($dbh) if $self->can('namespace') != \&DBIx::QuickORM::Dialect::namespace || $self->can('scan_cache_key') != \&scan_cache_key;
+    return $self->SUPER::_namespace_and_scan_key($dbh) if $self->can('namespace') != \&namespace || $self->can('scan_cache_key') != \&scan_cache_key;
 
     my ($ns, @session) = $dbh->selectrow_array("SELECT current_schema(), $SCAN_KEY_COLUMNS");
     return (undef, undef) unless defined $ns;
@@ -385,9 +405,12 @@ sub release_inherited {
 
 =item $dialect->init_session($dbh, $time_zone)
 
+=item $dialect->init_session($dbh, $time_zone, $level)
+
 Turns on C<pg_enable_utf8>, then sets C<client_encoding> to C<UTF8>,
 C<TimeZone> to C<$time_zone>, and C<DateStyle> to C<ISO, YMD> in one
-statement.
+statement. Given a level, it sends C<session_isolation_sql($level)> in the
+same request.
 
     $dialect->init_session($dbh, 'America/New_York');
 
@@ -409,12 +432,14 @@ C<ISO, YMD> is the form read by L<DateTime::Format::Pg>.
 
 sub init_session {
     my $self = shift;
-    my ($dbh, $time_zone) = @_;
+    my ($dbh, $time_zone, $level) = @_;
 
     $dbh->{pg_enable_utf8} = 1;
 
-    # One statement for all three: SET takes one setting.
-    return $dbh->do("SELECT set_config('client_encoding', 'UTF8', false), set_config('TimeZone', " . $dbh->quote($time_zone) . ", false), set_config('DateStyle', 'ISO, YMD', false)");
+    # One statement for all three: SET takes one setting. do() sends a statement with no binds as one request, so the
+    # level's statement goes in the same request.
+    my $sql = "SELECT set_config('client_encoding', 'UTF8', false), set_config('TimeZone', " . $dbh->quote($time_zone) . ", false), set_config('DateStyle', 'ISO, YMD', false)";
+    return $dbh->do(join '; ' => $sql, ($level ? $self->session_isolation_sql($level) : ()));
 }
 
 =pod
@@ -558,7 +583,7 @@ $scope
     EOT
 }
 
-sub _server_version { $_[1]->{pg_server_version} }
+sub read_server_version { $_[1]->{pg_server_version} }
 
 sub _scope {
     my $self = shift;
@@ -566,6 +591,100 @@ sub _scope {
     return "          JOIN pg_namespace n ON n.oid = c.relnamespace AND n.nspname = current_schema()\n" unless defined $temp;
     return "          JOIN pg_namespace n ON n.oid = c.relnamespace AND n.oid = pg_my_temp_schema() AND c.relname = " . $dbh->quote($temp) . "\n";
 }
+
+# Not listed: serial and its relatives, which are shorthand for an integer with a default, and the types that only the
+# server's own catalog uses.
+# This sub is long because it is one table, with a line for each column type.
+sub db_type_map {
+    my $self    = shift;
+    my $version = $self->server_version // 0;
+
+    my %types = (
+        smallint           => {category => 'integer', affinity => 'numeric', bits => 16},
+        integer            => {category => 'integer', affinity => 'numeric', bits => 32},
+        bigint             => {category => 'integer', affinity => 'numeric', bits => 64},
+        decimal            => {category => 'decimal', affinity => 'numeric', args => [qw/precision scale/], max_size => 1000},
+        real               => {category => 'float',   affinity => 'numeric', bits => 32},
+        'double precision' => {category => 'float',   affinity => 'numeric', bits => 64},
+        money              => {category => 'decimal', affinity => 'string'},
+        oid                => {category => 'integer', affinity => 'string', bits => 32, unsigned => 1},
+
+        int2    => {alias_of => 'smallint'},
+        int     => {alias_of => 'integer'},
+        int4    => {alias_of => 'integer'},
+        int8    => {alias_of => 'bigint'},
+        numeric => {alias_of => 'decimal'},
+        dec     => {alias_of => 'decimal'},
+        float4  => {alias_of => 'real'},
+        float8  => {alias_of => 'double precision'},
+        float   => {alias_of => 'double precision'},
+
+        varchar => {category => 'string', affinity => 'string', args => ['size'], max_size => 10_485_760},
+        char    => {category => 'string', affinity => 'string', args => ['size'], needs    => 1, max_size => 10_485_760},
+        text    => {category => 'string', affinity => 'string'},
+        name    => {category => 'string', affinity => 'string'},
+
+        'character varying'          => {alias_of => 'varchar'},
+        'char varying'               => {alias_of => 'varchar'},
+        'national character varying' => {alias_of => 'varchar'},
+        'character'                  => {alias_of => 'char'},
+        'national character'         => {alias_of => 'char'},
+        nchar                        => {alias_of => 'char'},
+        bpchar                       => {alias_of => 'char'},
+
+        boolean       => {category => 'boolean', affinity => 'boolean'},
+        bool          => {alias_of => 'boolean'},
+        bit           => {category => 'bit', affinity => 'string', args => ['size'], needs    => 1, max_size => 83_886_080},
+        varbit        => {category => 'bit', affinity => 'string', args => ['size'], max_size => 83_886_080},
+        'bit varying' => {alias_of => 'varbit'},
+        bytea         => {category => 'binary', affinity => 'binary'},
+        uuid          => {category => 'uuid',   affinity => 'string'},
+        json          => {category => 'json',   affinity => 'string', no_key => 1},
+        xml           => {category => 'xml',    affinity => 'string', no_key => 1},
+
+        date        => {category => 'time',     affinity => 'string', time => 'date'},
+        time        => {category => 'time',     affinity => 'string', time => 'time',        args     => ['fraction'], max_size => 6},
+        timetz      => {category => 'time',     affinity => 'string', time => 'time',        args     => ['fraction'], max_size => 6},
+        timestamp   => {category => 'time',     affinity => 'string', time => 'timestamp',   args     => ['fraction'], max_size => 6},
+        timestamptz => {category => 'time',     affinity => 'string', time => 'timestamptz', args     => ['fraction'], max_size => 6},
+        interval    => {category => 'interval', affinity => 'string', args => ['fraction'],  max_size => 6},
+
+        'time without time zone'      => {alias_of => 'time'},
+        'time with time zone'         => {alias_of => 'timetz'},
+        'timestamp without time zone' => {alias_of => 'timestamp'},
+        'timestamp with time zone'    => {alias_of => 'timestamptz'},
+
+        (map { $_ => {category => 'network',  affinity => 'string'} } qw/inet cidr macaddr/),
+        (map { $_ => {category => 'geometry', affinity => 'string', no_key => 1} } qw/point line lseg box path polygon circle/),
+        (map { $_ => {category => 'range',    affinity => 'string'} } qw/int4range int8range numrange tsrange tstzrange daterange/),
+        (map { $_ => {category => 'search',   affinity => 'string'} } qw/tsvector tsquery/),
+    );
+
+    $types{oid8}     = {category => 'integer', affinity => 'string', bits => 64, unsigned => 1} if $version >= 190000;
+    $types{macaddr8} = {category => 'network', affinity => 'string'}                            if $version >= 100000;
+    $types{jsonpath} = {category => 'other', affinity => 'string', no_key => 1}                 if $version >= 120000;
+    if ($version >= 90400) {
+        $types{jsonb}  = {category => 'json',  affinity => 'string'};
+        $types{pg_lsn} = {category => 'other', affinity => 'string'};
+    }
+    if ($version >= 140000) {
+        $types{$_} = {category => 'range', affinity => 'string'} for qw/int4multirange int8multirange nummultirange tsmultirange tstzmultirange datemultirange/;
+    }
+
+    my %common = (
+        uuid         => 'uuid',
+        json         => $version >= 90400 ? 'jsonb' : 'json',
+        datetime     => 'timestamptz',
+        boolean      => 'boolean',
+        text         => 'text',
+        indexed_text => 'text',
+        decimal      => 'numeric',
+        binary       => 'bytea',
+    );
+    return {db_types => \%types, common_map => \%common};
+}
+
+DBIx::QuickORM::Registry::Dialect->register(drivers => ['Pg']);
 
 1;
 

@@ -215,6 +215,8 @@ h2_wt_cleanup:
     SvREFCNT_dec(c->self);
 }
 
+static void h2_stream_body_timeout(EV_P_ ev_timer *w, int revents);
+
 static struct feer_h2_stream *
 feer_h2_stream_new(struct feer_conn *parent, int32_t stream_id)
 {
@@ -224,6 +226,8 @@ feer_h2_stream_new(struct feer_conn *parent, int32_t stream_id)
     stream->stream_id = stream_id;
     stream->tunnel_sv0 = -1;
     stream->tunnel_sv1 = -1;
+    ev_init(&stream->body_timer, h2_stream_body_timeout);
+    stream->body_timer.data = (void *)stream;
 
     /* busy: feer_server_recycle_idle_conn must not reap a parent with live streams */
     stream->next = parent->h2_streams;
@@ -233,11 +237,31 @@ feer_h2_stream_new(struct feer_conn *parent, int32_t stream_id)
     return stream;
 }
 
+/* The timer holds no ref: every stream is freed, stopping it, before its parent */
+static void
+h2_stream_body_timeout(EV_P_ ev_timer *w, int revents)
+{
+    struct feer_h2_stream *stream = (struct feer_h2_stream *)w->data;
+    struct feer_conn *c = stream->parent;
+    dTHX;
+    PERL_UNUSED_ARG(revents);
+    /* limit_status: an error response is already under way */
+    if (!c->h2_session || stream->body_rejected || stream->limit_status)
+        return;
+    trace("H2 body timeout stream=%d fd=%d\n", stream->stream_id, c->fd);
+    stream->body_rejected = 1;
+    SvREFCNT_inc_void_NN(c->self);
+    h2_submit_rst(c->h2_session, stream->stream_id, NGHTTP2_CANCEL);
+    h2_session_send_and_poll(aTHX_ c);
+    SvREFCNT_dec(c->self);
+}
+
 static void
 feer_h2_stream_free(pTHX_ struct feer_h2_stream *stream)
 {
     if (!stream) return;
 
+    ev_timer_stop(feersum_ev_loop, &stream->body_timer);
     free_feer_req(stream->req);
     SvREFCNT_dec(stream->body_buf);
     SvREFCNT_dec((SV*)stream->trailers);
@@ -269,6 +293,7 @@ feer_h2_stream_free(pTHX_ struct feer_h2_stream *stream)
         /* body close() and guards run app code: never inside nghttp2 callbacks */
         feersum_queue_response_cleanup(pc);
         stop_write_timer(pc);
+        stop_header_timer(pc);
         SvREFCNT_dec(pc->self); /* guard */
         SvREFCNT_dec(pc->self); /* creation-time ref */
     }
@@ -338,6 +363,8 @@ feer_h2_create_pseudo_conn(pTHX_ struct feer_h2_stream *stream)
 
     ev_init(&pc->write_ev_timer, h2_stream_write_timeout);
     pc->write_ev_timer.data = (void *)pc;
+    ev_init(&pc->header_ev_timer, conn_header_timeout);
+    pc->header_ev_timer.data = (void *)pc;
 
     SV *rv = newRV_inc(pc->self);
     sv_bless(rv, feer_conn_stash);
@@ -465,7 +492,7 @@ h2_on_header_cb(nghttp2_session *session, const nghttp2_frame *frame,
         && valuelen == 4 && memcmp(value, "HEAD", 4) == 0)
         stream->request_is_head = 1;
     if (unlikely(stream->limit_status)) return 0;
-    /* nghttp2 does not enforce the advertised header-list size; check before allocating SVs */
+    /* the only bound on the decoded list; check before allocating SVs */
     size_t room = FEER_H2_MAX_HEADER_LIST_SIZE - stream->header_list_size;
     if (namelen > room || valuelen > room - namelen
         || 32 > room - namelen - valuelen) {
@@ -709,8 +736,13 @@ h2_on_frame_recv_cb(nghttp2_session *session,
             break;
         }
 
-        if (!(frame->hd.flags & NGHTTP2_FLAG_END_STREAM))
+        if (!(frame->hd.flags & NGHTTP2_FLAG_END_STREAM)) {
+            if (hdr_stream && c->server->body_timeout > 0.0) {
+                ev_timer_set(&hdr_stream->body_timer, c->server->body_timeout, 0.0);
+                ev_timer_start(feersum_ev_loop, &hdr_stream->body_timer);
+            }
             break;
+        }
 
         goto end_stream_dispatch;
     }
@@ -723,6 +755,7 @@ h2_on_frame_recv_cb(nghttp2_session *session,
         struct feer_h2_stream *stream = nghttp2_session_get_stream_user_data(
             session, frame->hd.stream_id);
         if (!stream) break;
+        ev_timer_stop(feersum_ev_loop, &stream->body_timer);
         /* END_STREAM on DATA or trailing HEADERS is the client's half-close. */
         if (stream->is_tunnel) {
             stream->tunnel_pending_shutdown = 1;
@@ -731,7 +764,7 @@ h2_on_frame_recv_cb(nghttp2_session *session,
         }
         if (!stream->req) break;
 
-        if (unlikely(stream->body_overflow)) break;
+        if (unlikely(stream->body_rejected)) break;
 
         if (unlikely(stream->limit_status)) break;
 
@@ -828,6 +861,9 @@ h2_on_data_chunk_recv_cb(nghttp2_session *session, uint8_t flags,
         return 0;
     }
 
+    if (unlikely(stream->body_rejected))
+        return 0;
+
     if (!stream->body_buf) {
         stream->body_buf = newSV_buf(len + 256);
     }
@@ -835,8 +871,8 @@ h2_on_data_chunk_recv_cb(nghttp2_session *session, uint8_t flags,
     /* An error return here does not reject the request (nghttp2 honours only
      * PAUSE and fatal codes): flag it, RST once, skip dispatch */
     if (SvCUR(stream->body_buf) + len > (STRLEN)c->cached_max_body_len) {
-        if (!stream->body_overflow) {
-            stream->body_overflow = 1;
+        if (!stream->body_rejected) {
+            stream->body_rejected = 1;
             trouble("H2 body too large stream=%d (%" UVuf " + %" UVuf " > %" UVuf ")\n",
                     stream_id, (UV)SvCUR(stream->body_buf), (UV)len,
                     (UV)c->cached_max_body_len);
@@ -851,8 +887,8 @@ h2_on_data_chunk_recv_cb(nghttp2_session *session, uint8_t flags,
         for (struct feer_h2_stream *t = c->h2_streams; t; t = t->next)
             if (t->body_buf) total += SvCUR(t->body_buf);
         if (total > c->server->max_h2_conn_body) {
-            if (!stream->body_overflow) {
-                stream->body_overflow = 1;
+            if (!stream->body_rejected) {
+                stream->body_rejected = 1;
                 trouble("H2 connection body over cap stream=%d (%" UVuf " > %" UVuf ")\n",
                         stream_id, (UV)total, (UV)c->server->max_h2_conn_body);
                 h2_submit_rst(session, stream_id, NGHTTP2_ENHANCE_YOUR_CALM);
@@ -980,10 +1016,11 @@ feer_h2_init_session(struct feer_conn *c)
         return;
     }
 
+    /* no MAX_HEADER_LIST_SIZE: nghttp2 >= 1.72 would enforce it with a
+     * reset, preempting the 431 that on_header_cb gives */
     nghttp2_settings_entry settings[] = {
         { NGHTTP2_SETTINGS_HEADER_TABLE_SIZE, 4096 },
         { NGHTTP2_SETTINGS_MAX_CONCURRENT_STREAMS, c->server->max_h2_concurrent_streams },
-        { NGHTTP2_SETTINGS_MAX_HEADER_LIST_SIZE, FEER_H2_MAX_HEADER_LIST_SIZE },
         { NGHTTP2_SETTINGS_ENABLE_PUSH, 0 },
         { NGHTTP2_SETTINGS_ENABLE_CONNECT_PROTOCOL, 1 },
     };

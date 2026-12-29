@@ -4,7 +4,7 @@ package JSON::Schema::Modern::Vocabulary::Applicator;
 # vim: set ts=8 sts=2 sw=2 tw=100 et :
 # ABSTRACT: Implementation of the JSON Schema Applicator vocabulary
 
-our $VERSION = '0.657';
+our $VERSION = '0.658';
 
 use 5.020;
 use Moo;
@@ -43,7 +43,22 @@ sub evaluation_order ($class) { 3 }
 # - in-place applicators and properties, patternProperties, additionalProperties must be evaluated
 #   before unevaluatedProperties (in the Unevaluated vocabulary)
 # - contains must be evaluated before maxContains, minContains (implemented here, rather than in the Validation vocabulary)
-sub keywords ($class, $spec_version) {
+sub keywords ($class, $state = {}) {
+  my $spec_version = $state->{specification_version} // '';
+  return (
+    qw(allOf anyOf oneOf not),
+    qw(if then else),
+    'dependencies',
+    'dependentSchemas',
+    'prefixItems',
+    'items',
+    'additionalItems',
+    'contains',
+    qw(properties patternProperties additionalProperties),
+    'propertyNames',
+    qw(unevaluatedItems unevaluatedProperties),
+  ) if not $spec_version;
+
   return (
     qw(allOf anyOf oneOf not),
     $spec_version !~ /^draft[46]\z/ ? qw(if then else) : (),
@@ -562,7 +577,7 @@ JSON::Schema::Modern::Vocabulary::Applicator - Implementation of the JSON Schema
 
 =head1 VERSION
 
-version 0.657
+version 0.658
 
 I use a linearly-increasing version numbering scheme. No meaning should be
 presumed or inferred from the version being less than 1.0.

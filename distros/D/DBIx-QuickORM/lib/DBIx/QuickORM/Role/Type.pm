@@ -2,12 +2,13 @@ package DBIx::QuickORM::Role::Type;
 use strict;
 use warnings;
 
-our $VERSION = '0.000039';
+our $VERSION = '0.000041';
 
 use Carp qw/croak/;
 use Storable();
 
 use Role::Tiny;
+use Role::Tiny::With qw/with/;
 
 =pod
 
@@ -34,8 +35,8 @@ documentation uses.
     use Role::Tiny::With qw/with/;
     with 'DBIx::QuickORM::Role::Type';
 
-    # claims fields named email
-    sub matches { my ($class, $name, $field, $dialect) = @_; $name eq 'email' }
+    # takes fields named email
+    sub db_type_map { {patterns => [qr/^email\z/]} }
 
     sub inflate { my ($class, $raw,   $field, $conn) = @_; $raw }
     sub deflate { my ($class, $value, $field, $conn) = @_; lc $value }
@@ -72,11 +73,11 @@ C<inflate()> and C<deflate()> are never called with NULL.
 
 =item 2.
 
-For C<autotype> to choose a type, the type needs C<base_types()> or C<matches()>. If a type is named only in C<types>, it needs neither method.
+For C<autotype> to choose a type, C<db_type_map()> must return C<claims> or C<patterns>. If a type is named only in C<types>, it needs neither.
 
 =item 3.
 
-A type class that does not consume this role must provide C<inflated_is_immutable_for_cache()>, C<db_type_for()>, and C<TO_JSON()>. It must also provide C<clone_inflated()> unless C<inflated_is_immutable_for_cache()> or C<inflate_on_each_read()> returns true.
+A type class that does not consume this role must provide C<inflated_is_immutable_for_cache()> and C<TO_JSON()>. It must also provide C<clone_inflated()> unless C<inflated_is_immutable_for_cache()> or C<inflate_on_each_read()> returns true. Such a class can be given to a field, but C<autotype> and columns with no C<db_type> need the role.
 
 =back
 
@@ -85,40 +86,6 @@ For more details see L<DBIx::QuickORM::Manual::Types>.
 =head1 ATTRIBUTES AND METHODS
 
 =over 4
-
-=item @types = $type->base_types
-
-Optional, and the role does not provide it. Returns the database types that
-this type claims. Under C<autotype>, every field with one of those database
-types uses this type.
-
-    # claims every inet field
-    sub base_types { 'inet' }
-
-=item $bool = $type->matches($field_name, \%field, $dialect)
-
-Optional, and the role does not provide it. Returns true when the field should
-use this type under C<autotype>.
-
-B<Arguments:>
-
-=over 4
-
-=item 1.
-
-$field_name - Required: The field's name.
-
-=item 2.
-
-\%field - Required: The field's record.
-
-=item 3.
-
-$dialect - Required: Instance of L<DBIx::QuickORM::Dialect>.
-
-=back
-
-    sub matches { my ($class, $name, $field, $dialect) = @_; $name eq 'email' }
 
 =item $key = $type->canonical_key_value($value, \%field, $conn)
 
@@ -396,33 +363,77 @@ sub deflate_in_queries { 0 }
 
 =over 4
 
-=item $db_type = $type->db_type_for($dialect)
+=item \%map = $type->db_type_map
 
-Returns the column type to declare for a field of this type. It is used for
-temporary tables and schema building, and only when the field has no
-C<db_type>. The default returns undef.
+Decides which fields get this type under C<autotype>, and which column type
+schema building and temporary tables write for a column that has this type and
+no C<db_type>. Returns a hashref with the entries below. The default is an
+empty hashref.
 
-B<Arguments:>
+    package My::Type::IP;
+
+    sub db_type_map {
+        return {
+            common_names => ['ip_address'],
+            dialects     => {postgresql => 'inet'},
+            db_types     => ['varchar.45'],
+            claims       => [{postgresql => 'inet'}],
+            patterns     => [qr/_ip\z/],
+        };
+    }
+
+On PostgreSQL this type is stored as C<inet>, and takes every C<inet> field. On
+other databases it is stored as C<varchar(45)>, and takes text fields named
+C<..._ip> of that size or of no fixed size.
+
+Every entry is optional:
+
+=over 4
+
+=item * common_names - An arrayref of names to look for in the dialect's C<common_map>, best first. See L<DBIx::QuickORM::Manual::Dialects/"COLUMN TYPES">.
+
+=item * dialects - A hashref of dialect keys to the column type to use there (L<DBIx::QuickORM::Manual::Dialects/DIALECT KEYS>). It is used before C<common_names>.
+
+=item * db_types - An arrayref of column types that are likely to work, best first. They are used when neither C<dialects> nor C<common_names> has a column type for the database. A number after a dot is a size, as in C<varchar.36>.
+
+=item * claims - An arrayref of the column types whose fields this type takes, whatever the field's name. C<tinyint.1> means C<tinyint(1)>. To claim a column type on some databases only, use a hashref of dialect keys as an item. Each value is a column type, or an arrayref of column types.
+
+=item * patterns - An arrayref of regular expressions for field names. A field that matches one is taken if its column holds the same sort of data as one of C<db_types>. If such an entry is a common name, the dialect's column type for it also counts, such as C<text> for C<decimal> on SQLite. With no C<db_types>, the name is enough.
+
+=back
+
+B<NOTES:>
 
 =over 4
 
 =item 1.
 
-$dialect - Required: Instance of L<DBIx::QuickORM::Dialect>, which provides C<name()> and C<server_version()>.
+L<DBIx::QuickORM::Process::TypeMapper> has the exact order in which the entries are used.
+
+=item 2.
+
+If a database uses a column type for other data too, do not put it in C<claims>. MySQL stores a UUID as C<binary(16)>, but a C<binary(16)> field may hold anything.
+
+=item 3.
+
+If no loaded dialect has a dialect key, that key is ignored. A type can therefore support a dialect that is not installed.
+
+=item 4.
+
+The ORM reads the map through C<type_info()>, which includes the entries that other modules added (L<DBIx::QuickORM::Role::TypeInfo>).
 
 =back
-
-    # text, but a column MySQL and MariaDB can index whole
-    sub db_type_for {
-        my ($class, $dialect) = @_;
-        return $dialect->name =~ m/^(?:MySQL|MariaDB)\z/ ? 'varchar(255)' : 'text';
-    }
 
 =back
 
 =cut
 
-sub db_type_for { undef }
+sub db_type_map { return {} }
+
+sub _type_info_shape   { {common_names => 'ARRAY', claims => 'ARRAY', db_types => 'ARRAY', patterns => 'ARRAY', dialects => 'HASH'} }
+sub _type_info_classes { $_[0] }
+
+with 'DBIx::QuickORM::Role::TypeInfo';
 
 =pod
 
@@ -562,7 +573,7 @@ $raw - Required unless the invocant is the value: The value to convert, always t
 
 =back
 
-    package My::Type::Money;    # cents in the database, a Math::BigFloat in Perl
+    package My::Type::Cents;    # whole cents in the database, a Math::BigFloat in Perl
     use Math::BigFloat;
     use Role::Tiny::With qw/with/;
     with 'DBIx::QuickORM::Role::Type';
@@ -728,7 +739,7 @@ B<NOTES:>
 
 =item 1.
 
-The field record may hold C<table>, C<name>, C<affinity>, C<db_type>, C<type>, C<size>, C<orm_type>, the hints C<format> and C<generate>, and the scan facts C<db_fills>, C<db_fills_after_insert>, C<db_refuses_value>, and C<auto_increment>.
+The field record may hold C<table>, C<name>, C<affinity>, C<db_type>, C<type>, C<size>, C<time>, C<orm_type>, the hints C<format> and C<generate>, and the scan facts C<db_fills>, C<db_fills_after_insert>, C<db_refuses_value>, and C<auto_increment>.
 
 =item 2.
 

@@ -37,7 +37,6 @@ sub generated_tables {
 do_for_all_dbs {
     my ($db, $set) = @_;
     my $family = $set->{family};
-    my $mysql  = $family =~ m/^(?:MySQL|MariaDB)$/;
 
     my $dbh = $db->connect;
     my $pg  = $family eq 'PostgreSQL' ? $dbh->{pg_server_version} : undef;
@@ -58,12 +57,12 @@ do_for_all_dbs {
             ok($id, "$t: insert returns the generated key");
 
             if ($ret) {
-                my @many = @{$orm->insert_many($t => [{name => 'b'}, {name => 'c'}])};
+                my @many = @{$orm->insert_many($t => [{name => 'b'}, {name => 'c'}], read_back => 'full')};
                 is([map { $_->field('name') } @many], ['b', 'c'], "$t: insert_many returns the new rows");
                 ok((!grep { !$_->field('id') } @many), "$t: each with its generated key");
             }
             else {
-                like(dies { my $rows = $orm->insert_many($t => [{name => 'b'}]) }, qr/cannot return rows unless every row carries its whole primary key/, "$t: insert_many cannot return generated keys without RETURNING");
+                like(dies { my $rows = $orm->insert_many($t => [{name => 'b'}]) }, qr/can return its rows only through RETURNING: a row does not give the primary key field 'id'/, "$t: insert_many cannot return generated keys without RETURNING");
             }
 
             $orm->clear_cache;
@@ -72,8 +71,8 @@ do_for_all_dbs {
             ok($found->update({name => 'w'}), "$t: update");
             is($found->refresh->field('name'), 'w', "$t: refresh");
 
-            my $given = $orm->insert($t => {name => 'g'}, read_back => ['as_given']);
-            ok($given->field('id'), "$t: as_given gets the generated key");
+            my $given = $orm->insert($t => {name => 'g'}, read_back => 'off');
+            ok($given->field('id'), "$t: 'off' gets the generated key");
             is($given->field('name'), 'g', "$t: with the fields as sent");
 
             is($found->delete,        1,     "$t: delete");
@@ -106,7 +105,7 @@ do_for_all_dbs {
             is($row->field('b'), 8, "$t: the computed value is read back after insert");
 
             ok($row->update({a => 5}), "$t: update");
-            is($row->row_data->{b},       10, "$t: the batch reads the computed value back after an update") if $mysql;
+            is($row->row_data->{b},       10, "$t: the computed value is read back after an update");
             is($row->field('b'),          10, "$t: the computed value is refreshed");
             is($row->refresh->field('b'), 10, "$t: and refresh reads it");
 

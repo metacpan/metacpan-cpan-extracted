@@ -40,6 +40,20 @@ for my $method (sort keys %cases) {
 	ok(defined($fit) && defined($scale) && $fit < $scale, "$method measures before it lays out the axis");
 }
 
+subtest 'a bar chart turns long names that do not fit under its bars' => sub {
+	my $html = HTML::D3->new(title => 'T')->render_bar_chart_snippet(
+		[ map { [ "Angels From the Realms of Glory $_", $_ ] } 1 .. 5 ], { x_label => 'video' })->{html};
+	like($html, qr/var rotateX = false;/, 'it decides whether to turn the names');
+	like($html, qr/getComputedTextLength\(\)/, 'it measures them');
+	like($html, qr/margin\.bottom \+= grow;\s+innerH\s+-= grow;/, 'it makes room below the plot');
+	like($html, qr/if \(rotateX\) g\.selectAll\("\.bc-x-axis text"\)\s+\.attr\("transform", "rotate\(-45\)"\)/,
+		'it turns them when they do not fit');
+	like($html, qr/var rotateX = false;.*?var xScale = d3\.scaleBand\(\)/s, 'it measures before it lays out the axis');
+	my $h = HTML::D3->new(title => 'T')->render_bar_chart_snippet(
+		[ map { [ "Item $_", $_ ] } 1 .. 4 ], { orientation => 'horizontal' })->{html};
+	unlike($h, qr/var rotateX/, 'a horizontal bar chart has nothing to turn');
+};
+
 subtest 'a heatmap turns its column names along the top' => sub {
 	my $html = HTML::D3->new(title => 'T')->render_heatmap_snippet(
 		[ map { [ $_, 'owner', 1 ] } @days ], { y_label => 'owner' })->{html};

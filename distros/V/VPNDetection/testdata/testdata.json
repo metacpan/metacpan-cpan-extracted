@@ -10703,7 +10703,65 @@
         "blocked": true,
         "requests": 1
       }
+    },
+    "forwardedPort": {
+      "why": "Some proxies write a visitor's address with its port, 45.83.91.1:51234 or [2001:4860:4860::8888]:443, as Azure's gateways do. That text is no address, so its lookup failed as a bad_request that nothing logs, and a request a condition should have refused went through. The middleware reads whatever its selector answered, the framework's own accessor and a caller's own selector included, without the port and the brackets. A bare IPv6 address has colons of its own and is read whole, whatever its last group looks like. Send each address in a header a selector reads, with an answer whose is_vpn is true: the request is refused, one lookup goes out, it asks for asked, and the address the middleware hands the app is asked too. Then private arrives on a middleware of its own: no lookup is sent, and the warning about an address that is not public comes out, naming private.names. The client's own lookup still refuses an address with a port, since only a proxy writes one.",
+      "condition": {
+        "is_vpn": true
+      },
+      "cases": [
+        {
+          "name": "ipv4-with-port",
+          "address": "45.83.91.1:51234",
+          "asked": "45.83.91.1"
+        },
+        {
+          "name": "ipv6-with-port",
+          "address": "[2001:4860:4860::8888]:443",
+          "asked": "2001:4860:4860::8888"
+        },
+        {
+          "name": "ipv6-in-brackets",
+          "address": "[2001:4860:4860::8888]",
+          "asked": "2001:4860:4860::8888"
+        },
+        {
+          "name": "ipv4-mapped-with-port",
+          "address": "[::ffff:45.83.91.1]:443",
+          "asked": "45.83.91.1"
+        },
+        {
+          "name": "bare-ipv6-is-read-whole",
+          "address": "2001:4860:4860::8888:443",
+          "asked": "2001:4860:4860::8888:443"
+        }
+      ],
+      "expect": {
+        "blocked": true,
+        "requests": 1
+      },
+      "private": {
+        "address": "10.0.0.5:443",
+        "names": "10.0.0.5",
+        "requests": 0,
+        "warnings": 1
+      }
     }
+  },
+  "baseUrlLogin": {
+    "why": "A password in a base URL that holds a raw /, ? or # ends the host early: https://alice:123/456@api.vpndetection.io names the host alice and port 123, and the API key would go there. Every URL in refused is refused where the client refuses a base URL it cannot use, as a bad_request, and nothing is sent to any host. The message holds no part of the URL. A password goes in percent-encoded, as does a literal @ in a path, so every URL in accepted builds a client. A client may refuse more than this.",
+    "refused": [
+      "https://alice:123/456@api.vpndetection.io",
+      "https://alice:123/@api.vpndetection.io",
+      "https://alice:12/3/@api.vpndetection.io",
+      "https://alice:123/456@api.vpndetection.io/v1",
+      "https://alice:123?456@api.vpndetection.io",
+      "https://alice:123#456@api.vpndetection.io"
+    ],
+    "accepted": [
+      "https://proxy.example.test/v1",
+      "https://proxy.example.test/v1/%40edge"
+    ]
   },
   "oauth": {
     "why": "The public OAuth accessor. Arguments use the canonical parameter names; form fields and response members are WIRE names, mapped by each SDK exactly as it maps any other response. mslm:apikey_id and mslm:apikey surface as apikey_id and apikey.",
@@ -12836,6 +12894,7 @@
       "compatible; detectify",
       "compatible; inoreader.com",
       "conductor monitoring",
+      "cortexwp-ai-connector",
       "crawl",
       "cronjob.de",
       "customerslo prober",
@@ -12904,6 +12963,7 @@
       "meta-externalfetcher",
       "meta-webindexer",
       "metorik",
+      "miniorange-mcp-gateway/",
       "mistralai-user",
       "mollie http client/",
       "monitoring360",
@@ -12974,6 +13034,7 @@
       "stape",
       "statuscake",
       "stripe/1.0",
+      "super monitoring",
       "trustedsite/",
       "ttd-content",
       "twilioproxy/",
@@ -13017,8 +13078,16 @@
       "Mozilla/5.0 (compatible; Google-InspectionTool/1.0)",
       "Mozilla/5.0 (X11; Linux x86_64; Storebot-Google/1.0) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/79.0.3945.88 Safari/537.36",
       "TwinAgent/1.0",
+      "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/155.0.0.0 Safari/537.36 Twin/1.0 (+https://docs.twin.so/web-agent)",
       "Mozilla/5.0 (compatible; AioryBot/1.0; +https://aiory.app/bot)",
       "Mozilla/5.0 (compatible; AioryBot-User/1.0; +https://aiory.app/bot)",
+      "Mozilla/5.0 (compatible; ConareBot/1.0; +https://docs.conare.ai/web)",
+      "Mozilla/5.0 AppleWebKit/537.36 (KHTML, like Gecko; compatible; UserlinkBot/1.0; +https://userlink.ai/bot) Chrome/130.0.6723.31 Safari/537.36",
+      "ApplicaaKnowledgeBot/1.0 (+https://ava.applicaa.ai/bot)",
+      "miniOrange-MCP-Gateway/2.0.3",
+      "CortexWP-AI-Connector",
+      "Kerubi Crawler/1.0",
+      "Super Monitoring",
       "UptimeBot/1.0 (+https://www.getuptime.co)",
       "FeedOtter/2.1",
       "Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)",

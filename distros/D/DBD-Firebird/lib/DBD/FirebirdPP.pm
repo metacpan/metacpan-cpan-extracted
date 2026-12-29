@@ -48,6 +48,7 @@ sub CLONE { undef $drh }
 # there is no client library: what its version would be is the version of
 # Firebird whose protocol this driver speaks
 sub fb_api_ver           { return 50 }
+sub event_callbacks      { return DBD::FirebirdPP::Event::_has_callbacks() }
 sub client_major_version { return 5 }
 sub client_minor_version { return 0 }
 sub client_version       { return '5.0' }
@@ -75,6 +76,58 @@ sub gfix {
         ( defined $params->{forced_writes}
             ? [ 24, pack 'V', $params->{forced_writes} ? 1 : 0 ] : () ) );
     return;
+}
+
+# the services API: DBD::Firebird::Service, with these functions
+sub service {
+    my ( $class, $params ) = @_;
+    require DBD::Firebird::Service;
+    return DBD::Firebird::Service->new( $class, $params );
+}
+
+# the connection to the service manager. The SPB comes from
+# DBD::Firebird::Service, as for a client library: the password goes to the
+# login instead. The handle is the connection; errors are thrown.
+sub _service_attach {
+    my ( $name, $spb ) = @_;
+    my ( $host, $port, $service ) = DBD::FirebirdPP::dr::_parse_database($name);
+    my ( %value, @items );
+    my $pos = 2;    # isc_spb_version, isc_spb_current_version
+    while ( $pos + 2 <= length $spb ) {
+        my ( $tag, $value ) = unpack "x$pos C C/a*", $spb;
+        $pos += 2 + length $value;
+        $value{$tag} = $value;
+        push @items, [ $tag, $value ] unless $tag == 29;    # isc_spb_password
+    }
+    return _service_call(
+        sub {
+            DBD::FirebirdPP::Wire->connect(
+                host => $host, port => $port, database => $service, service => 1,
+                user => $value{28}, password => $value{29}, dpb => \@items,
+            );
+        } );
+}
+
+sub _service_detach { my ($wire) = @_; return _service_call( sub { $wire->service_detach } ) }
+sub _service_start  { my ( $wire, $spb ) = @_; return _service_call( sub { $wire->service_start($spb) } ) }
+
+sub _service_query {
+    my ( $wire, $send, $items, $size ) = @_;
+    return _service_call( sub { $wire->service_info( $send, $items, $size ) } );
+}
+
+# the error as the message of a croak, as the other drivers give it
+sub _service_call {
+    my ($code) = @_;
+    my $result;
+    my $ok = eval { local $SIG{__DIE__}; $result = $code->(); 1 };
+    return $result if $ok;
+    my $error = $@;
+
+    # anything else, such as the die of a signal handler, is passed on as it is
+    die $error unless ref $error && eval { $error->isa('DBD::FirebirdPP::Error') };
+    ( my $text = "$error" ) =~ s/\s+\z//;
+    Carp::croak($text);
 }
 
 # connect with these DPB items, which do the work, and disconnect
@@ -196,6 +249,7 @@ sub connect {
             timeout            => $p->{timeout},
             dpb                => \@dpb,
             wire_crypt         => $config{wirecrypt},
+            compress           => ( $config{wirecompression} // q{} ) =~ /^(?:true|yes|y|1|on)\z/i ? 1 : 0,
             wire_crypt_plugins => $list->('wirecryptplugin'),
             auth_plugins       => $list->('authclient'),
         );
@@ -443,6 +497,47 @@ sub fb_drop_database {
     return 1;
 }
 
+# events: wait for them, or have a callback called
+sub fb_init_event {
+    my ( $dbh, @names ) = @_;
+    return $dbh->set_err( 2, 'The database handle is not connected', 'HY000' )
+        unless $dbh->{fbpp_wire};
+    return DBD::FirebirdPP::Event->_new( $dbh, @names );
+}
+
+# an event handle of this connection
+sub _event {
+    my ( $dbh, $event ) = @_;
+    Carp::croak('Not a DBD::FirebirdPP::Event object')
+        unless Scalar::Util::blessed($event) && $event->isa('DBD::FirebirdPP::Event');
+    return $event if $dbh->{fbpp_wire} && $event->{dbh} && $event->_mine
+        && Scalar::Util::refaddr( $event->{dbh} ) == Scalar::Util::refaddr($dbh);
+    return $dbh->set_err( 2, 'The event handle belongs to another or a closed connection', 'HY000' );
+}
+
+sub fb_wait_event {
+    my ( $dbh, $event ) = @_;
+    _event( $dbh, $event ) or return;
+    return $event->_wait($dbh);
+}
+
+sub fb_register_callback {
+    my ( $dbh, $event, $code ) = @_;
+    _event( $dbh, $event ) or return;
+    return $event->_register( $dbh, $code );
+}
+
+sub fb_cancel_callback {
+    my ( $dbh, $event ) = @_;
+    _event( $dbh, $event ) or return;
+    return $event->_cancel;
+}
+
+*ib_init_event        = \&fb_init_event;
+*ib_wait_event        = \&fb_wait_event;
+*ib_register_callback = \&fb_register_callback;
+*ib_cancel_callback   = \&fb_cancel_callback;
+
 sub ping {
     my ($dbh) = @_;
     return 0 unless $dbh->FETCH('Active') && $dbh->{fbpp_wire};
@@ -525,6 +620,304 @@ sub DESTROY {
     my ($dbh) = @_;
     return if $dbh->FETCH('InactiveDestroy');    # a forked child's copy
     $dbh->disconnect if $dbh->{fbpp_wire};
+}
+
+# ----------------------------------------------------------------------
+
+# An event handle. The server sends events on a connection of its own (see
+# DBD::FirebirdPP::Wire::Events), once for each registration: each has an id
+# of its own. A callback runs from the signal SIGIO, which that connection
+# sends when an event comes: in Perl's own thread, between two operations.
+# DBD::FirebirdRust has a subclass, with a connection of its own.
+
+package DBD::FirebirdPP::Event;
+
+use strict;
+use warnings;
+
+use Fcntl ();
+use Scalar::Util ();
+
+use constant MAX_EVENTS => 15;
+
+my %LISTENING;    # the event connections with callbacks, by address (weak)
+my $PREVIOUS;     # the program's own handler of SIGIO
+my $INSTALLED;    # ours
+
+# A new thread and a forked child have a copy of an event handle, which is
+# not theirs to use
+sub CLONE { %LISTENING = (); $INSTALLED = undef }
+
+sub _tid  { return $INC{'threads.pm'} ? threads->tid : 0 }
+sub _mine { return $_[0]{pid} == $$ && $_[0]{tid} == _tid() }
+
+# the flag that has a socket send SIGIO
+sub _o_async {
+    for my $name (qw(O_ASYNC FASYNC)) {
+        my $flag = eval { no strict 'refs'; &{"Fcntl::$name"}() };
+        return $flag if $flag;
+    }
+    return;
+}
+
+# Whether callbacks are possible: a signal from a socket. With threads, Linux
+# can send it to the first thread, where Perl handles signals.
+sub _has_callbacks {
+    return 0 if $^O eq 'MSWin32' || $^O eq 'cygwin' || !_o_async();
+    return $^O eq 'linux' || !$Config::Config{useithreads} ? 1 : 0;
+}
+
+# the driver: its name, the connection of a database handle, and a call of it
+# whose error goes to the handle
+sub _driver { return 'DBD::FirebirdPP' }
+sub _wire   { my ( $class, $dbh ) = @_; return $dbh->{fbpp_wire} }
+sub _try    { my ( $class, $dbh, $code ) = @_; return DBD::FirebirdPP::_try( $dbh, $code ) }
+
+sub _new {
+    my ( $class, $dbh, @names ) = @_;
+    Carp::croak('Names of the events in interest are not specified') unless @names;
+    Carp::croak('Max number of events exceeded.') if @names > MAX_EVENTS;
+
+    # the event block: version 1, then each name with its count
+    my $block = chr 1;
+    for (@names) {
+        my $name = defined $_ ? "$_" : '';
+        utf8::encode($name) if utf8::is_utf8($name);
+        $name =~ s/ +\z//;
+        Carp::croak('The name of an event is too long') if length $name > 255;
+        $block .= pack( 'C/a* V', $name, 0 );
+    }
+    my $wire = $class->_wire($dbh);
+    my $events = $class->_try( $dbh, sub { $wire->events } ) or return;
+    my $self = bless {
+        dbh    => $dbh,
+        pid    => $$,
+        tid    => _tid(),
+        names  => [ map { defined $_ ? "$_" : '' } @names ],
+        block  => $block,
+        events => $events,
+    }, $class;
+    Scalar::Util::weaken( $self->{dbh} );
+
+    # the server answers the first wait at once, with the counts so far
+    $self->_wait($dbh) or return;
+    return $self;
+}
+
+# a registration: its id, which the event will carry
+sub _que {
+    my ( $self, $wire, $key ) = @_;
+    my $id = ++$wire->{event_id};
+    $self->{$key} = $id;
+    $self->{events}{ids}{$id} = $self;
+    Scalar::Util::weaken( $self->{events}{ids}{$id} );
+    return $id;
+}
+
+# wait for the events; returns { name => times posted since the last time }
+sub _wait {
+    my ( $self, $dbh ) = @_;
+    my $wire   = $self->_wire($dbh);
+    my $events = $self->{events};
+    Carp::croak(q{Can't wait for the events of a handle in its callback}) if $self->{running};
+    delete $self->{posted};
+    my $id = $self->_que( $wire, 'wait' );
+    $self->_try( $dbh, sub { $wire->que_events( $self->{block}, $id ) } ) or return;
+    my $done = sub { $self->{posted} };
+    until ( $self->{posted} ) {
+        next if _pump( $events, undef, $done );
+        delete $self->{wait};
+        return $dbh->set_err( 2, 'The connection for events is gone', 'HY000' );
+    }
+    return delete $self->{posted};
+}
+
+# take the events that have come (waiting at most $timeout seconds, undef:
+# until one comes, unless $done says it is there) and hand them to their
+# handles; false if the connection is gone. Once at a time: a signal that
+# comes meanwhile is for the running one.
+sub _pump {
+    my ( $events, $timeout, $done ) = @_;
+    if ( $events->{pumping} ) { $events->{missed} = 1; return 1 }
+    do {
+        local $events->{pumping} = 1;
+        $events->{missed} = 0;
+
+        # (a signal may have brought it just before: from here on a signal
+        # only says that there is more)
+        unless ( $done && $done->() ) {
+            $events->read($timeout);
+            while ( my $event = $events->take ) {
+                my ( $id, $block ) = @$event;
+                my $self = delete $events->{ids}{$id} or next;    # (cancelled)
+                $self->_arrived( $id, $block );
+            }
+        }
+        ( $timeout, $done ) = (0);
+
+        # (missed is looked at when pumping is over: a signal that comes
+        # between the two would be lost otherwise)
+    } while ( $events->{missed} && $events->alive );
+    return $events->alive;
+}
+
+sub _arrived {
+    my ( $self, $id, $block ) = @_;
+    my %posted;
+    my @old = _counts( $self->{block} );
+    my @now = _counts($block);
+    for my $i ( 0 .. $#now ) {
+        my $n = ( $now[$i] - ( $old[$i] // 0 ) ) & 0xffffffff;
+        $posted{ $self->{names}[$i] } = $n if $n;
+    }
+    $self->{block} = $block;
+    if ( ( $self->{wait} // 0 ) == $id ) {
+        delete $self->{wait};
+        $self->{posted} = \%posted;
+        return;
+    }
+    return unless ( $self->{id} // 0 ) == $id && $self->{callback} && $self->_mine;
+    delete $self->{id};
+    if (%posted) {
+        my $callback = $self->{callback};
+        my $go_on;
+        {
+            local $self->{running} = 1;
+            local ( $@, $!, $SIG{__DIE__} );
+            eval { $go_on = $callback->( \%posted ); 1 }
+                or warn $self->_driver . ": the event callback died: $@";
+        }
+        # it stays until it is cancelled, but it is not called again
+        return unless $go_on;
+    }
+    $self->_queue if $self->{callback};    # (not if the callback cancelled it)
+    return;
+}
+
+sub _counts {
+    my ($block) = @_;
+    my @fields = unpack 'x (C/a* V)*', $block;
+    return @fields[ grep { $_ % 2 } 0 .. $#fields ];
+}
+
+# ---- callbacks
+
+# (it may come while the driver waits for an answer: what the driver looks at
+# when the wait is interrupted, such as $!, is left as it was)
+sub _on_signal {
+    local ( $!, $@, $?, $^E );
+    _pump( $_, 0 ) for grep { defined } values %LISTENING;
+
+    # the program may have other sockets that send it
+    $PREVIOUS->(@_) if ref $PREVIOUS eq 'CODE';
+    return;
+}
+
+sub _install {
+    my $now = $SIG{IO};
+    return if $INSTALLED && ref $now && $now == $INSTALLED;
+    $PREVIOUS  = $now;
+    $INSTALLED = \&_on_signal;
+    $SIG{IO}   = $INSTALLED;    # (and stays: without one SIGIO ends the program)
+    return;
+}
+
+# have the event connection send SIGIO to this process: on Linux to its first
+# thread, as the threads of a client library (of another driver) must not get
+# it
+sub _async {
+    my ($events) = @_;
+    return 1 if $events->{async};
+    my $socket = $events->socket or return 0;
+    if ( $^O eq 'linux' ) {    # F_SETOWN_EX: { F_OWNER_TID, $$ }
+        fcntl( $socket, 15, pack 'i i', 0, $$ ) or return 0;
+    }
+    else {                                           # (+ 0: fcntl takes $$ for a string)
+        fcntl( $socket, Fcntl::F_SETOWN(), $$ + 0 ) or return 0;
+    }
+    my $flags = fcntl( $socket, Fcntl::F_GETFL(), 0 ) or return 0;
+    fcntl( $socket, Fcntl::F_SETFL(), $flags | _o_async() ) or return 0;
+    return $events->{async} = 1;
+}
+
+sub _register {
+    my ( $self, $dbh, $code ) = @_;
+    return $dbh->set_err( 2, 'fb_register_callback: ' . $self->_driver . ' has no event callbacks '
+            . "with this Perl on $^O; use fb_wait_event", 'HY000' )
+        unless _has_callbacks();
+    return $dbh->set_err( 2, 'fb_register_callback: ' . $self->_driver . ' has event callbacks in '
+            . 'the first thread only; use fb_wait_event', 'HY000' )
+        if _tid();
+    Carp::croak(q{Can't be called from inside a callback}) if $self->{running};
+    $self->_stop if $self->{callback};
+    my $events = $self->{events};
+    _install();
+    _async($events)
+        or return $dbh->set_err( 2, "fb_register_callback: no signal from the connection: $!",
+        'HY000' );
+    $LISTENING{ Scalar::Util::refaddr($events) } = $events;
+    Scalar::Util::weaken( $LISTENING{ Scalar::Util::refaddr($events) } );
+    $self->{callback} = $code;
+    $self->_queue or return;
+    _pump( $events, 0 );    # an event that came before
+    return 1;
+}
+
+# register the callback's events with the server: in the middle of a request
+# of the connection, when it is over
+sub _queue {
+    my ($self) = @_;
+    my $wire = $self->{dbh} && $self->_wire( $self->{dbh} ) or return 0;
+    my $id    = $self->_que( $wire, 'id' );
+    my $block = $self->{block};
+    Scalar::Util::weaken( my $weak = $self );
+    $wire->when_idle( sub {
+        return unless $weak && ( $weak->{id} // 0 ) == $id;
+        local ( $@, $SIG{__DIE__} );
+        eval { $wire->que_events( $block, $id ); 1 } or $weak->_lost($@);
+    } );
+    return 1;
+}
+
+# no more callbacks: the server forgets the registration
+sub _stop {
+    my ($self) = @_;
+    delete $self->{callback};
+    my $id = delete $self->{id} or return;
+    delete $self->{events}{ids}{$id};
+    my $wire = $self->{dbh} && $self->_wire( $self->{dbh} ) or return;
+    return if !$wire->is_open || ${^GLOBAL_PHASE} eq 'DESTRUCT';
+    $wire->when_idle( sub {
+        local ( $@, $SIG{__DIE__} );
+        eval { $wire->cancel_events($id) };
+    } );
+    return;
+}
+
+sub _lost {
+    my ( $self, $error ) = @_;
+    delete $self->{callback};
+    delete $self->{events}{ids}{ delete $self->{id} } if $self->{id};
+    warn $self->_driver . ": no more event callbacks: $error\n";
+    return;
+}
+
+sub _cancel {
+    my ($self) = @_;
+    Carp::croak(q{Can't be called from inside a callback}) if $self->{running};
+    Carp::croak('No callback found for this event handle. Have you called fb_register_callback?')
+        unless $self->{callback};
+    $self->_stop;
+    return 1;
+}
+
+sub DESTROY {
+    my ($self) = @_;
+    return unless $self->_mine;
+    local ( $@, $!, $SIG{__DIE__} );
+    delete $self->{events}{ids}{ delete $self->{wait} } if $self->{wait};
+    $self->_stop;
+    return;
 }
 
 # ----------------------------------------------------------------------
@@ -1543,9 +1936,16 @@ a user who has only a password for it gets the error of a wrong password.
 
 The connection is encrypted if the server offers it, which is its default, with
 the plugin C<ChaCha64>, C<ChaCha> (Firebird 4.0 and later) or C<Arc4>. The
-attribute C<fb_config> takes the entries C<WireCrypt>, C<WireCryptPlugin> and
-C<AuthClient> of F<firebird.conf>: with C<fb_config =E<gt> 'WireCrypt=Required'>
-the connection fails if it would not be encrypted.
+attribute C<fb_config> takes the entries C<WireCrypt>, C<WireCryptPlugin>,
+C<WireCompression> and C<AuthClient> of F<firebird.conf>: with
+C<fb_config =E<gt> 'WireCrypt=Required'> the connection fails if it would not be
+encrypted.
+
+With C<fb_config =E<gt> 'WireCompression=true'> the connection is compressed
+with zlib (by L<Compress::Raw::Zlib>, which comes with Perl), if the server
+agrees; it is then compressed before it is encrypted. That pays off over a slow
+network, for large rows and BLOBs; on a fast one it costs time. The connection
+of the events is not compressed.
 
 The ciphers in Perl take about half a second for a megabyte. With
 L<CryptX|https://metacpan.org/dist/CryptX> installed they are much faster; it is
@@ -1569,6 +1969,11 @@ class C<DBD::FirebirdPP::Blob>);
 L<scrollable cursors|DBD::Firebird/SCROLLABLE CURSORS> (C<fb_scrollable>,
 C<fb_scroll>), with Firebird 5.0 or later; C<execute_array> in
 L<batches|DBD::Firebird/BATCH EXECUTION>, with Firebird 4.0 or later;
+L<events|DBD::Firebird/EVENT ALERT SUPPORT> (see L</Events>);
+the L<services API|DBD::Firebird::Service> (C<< DBD::FirebirdPP->service >>:
+backup and restore, also streamed, users, statistics, validation, repair, limbo
+transactions, shutdown and trace sessions), whose connection is encrypted and
+logs in as that of a database;
 statement timeouts (C<fb_timeout>, with Firebird 4.0 or later); the catalog
 methods and C<fb_dbi_metadata>; the date formats; the errors with the messages,
 codes and SQLSTATEs of the client library; and the methods
@@ -1579,13 +1984,61 @@ codes and SQLSTATEs of the client library; and the methods
 C<< $sth->cancel >> and C<fb_cancel> work from a signal handler, also from one
 of Perl's usual, deferred kind, and the connection goes on after them.
 
+=head2 Events
+
+C<fb_init_event>, C<fb_wait_event>, C<fb_register_callback> and
+C<fb_cancel_callback> work as in L<DBD::Firebird/EVENT ALERT SUPPORT>. The
+server sends events on a second connection, which it opens when a program
+first asks for events: the server's C<RemoteAuxPort> (by default a random
+one) must be reachable, as for the client library. That connection is not
+encrypted; it carries only the names of the events and their counts.
+
+A callback runs from the signal C<SIGIO>, which that connection sends when an
+event comes: in the thread of the program, between two Perl operations, as a
+signal handler does.
+
+=over
+
+=item *
+
+The callback may run in the middle of a method of a database handle, also of
+that of the events: do not use the same connection in it. Its events are
+registered again when that method is over.
+
+=item *
+
+An event ends a C<sleep>, C<select> or C<sysread> early, so that the callback
+can run. The driver keeps its own handler in C<$SIG{IO}>; one that the program
+had before is called too, for each signal.
+
+=item *
+
+A callback that dies is a warning, and it is not called again. One that
+returns false is not called again either, until it is registered again or
+cancelled.
+
+=item *
+
+C<fb_cancel_callback> and the end of an event handle cancel the registration
+in the server too.
+
+=item *
+
+There are callbacks on the systems that have the signal (not on Windows), in
+the first thread of a program only, and not at all with a Perl with threads
+outside Linux: C<< DBD::FirebirdPP->event_callbacks >> says whether there
+are. Otherwise C<fb_register_callback> fails; C<fb_wait_event> always works.
+
+=back
+
 The class methods C<create_database> and C<gfix> are those of
 L<DBD::Firebird>. C<client_version> and the like give the version of Firebird
 whose protocol the driver speaks, as there is no client library.
 
 =head2 Not supported yet
 
-Events, the services API, compression, and databases that need a key from the client.
+Databases that need a key from the client, and the compression of the
+connection to the services manager.
 
 =head1 SEE ALSO
 

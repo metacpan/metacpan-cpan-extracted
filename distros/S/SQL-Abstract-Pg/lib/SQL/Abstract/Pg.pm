@@ -6,7 +6,7 @@ use utf8;
 
 use parent 'SQL::Abstract';
 
-our $VERSION = '1.01';
+our $VERSION = '1.02';
 
 BEGIN { *puke = \&SQL::Abstract::puke }
 
@@ -26,6 +26,14 @@ sub new {
   };
 
   return $self;
+}
+
+sub _bind_hashref_value {
+  my ($self, $col, $value) = @_;
+
+  # SQL::Abstract 2.000004+ binds hash values in insert/update as is, but -json still needs to be an op
+  return $self->expand_expr($value) if keys %$value == 1 && exists $value->{-json};
+  return $self->SUPER::_bind_hashref_value($col, $value);
 }
 
 sub _expand_insert_clause_from {

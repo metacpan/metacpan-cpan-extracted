@@ -4,6 +4,7 @@
 # related or neighboring rights.  Attribution is requested but is not required.
 
 ##FIXME: Refaddr(1) has no effect inside Blessed structures
+##  ---> bug is in in visit_object
 #
 
 ##use strict; use warnings FATAL => 'all'; use utf8;
@@ -27,8 +28,8 @@ package
 package Data::Dumper::Interp;
 
 { no strict 'refs'; ${__PACKAGE__."::VER"."SION"} = 997.999; }
-our $VERSION = '8.004'; # VERSION from Dist::Zilla::Plugin::OurPkgVersion
-our $DATE = '2026-12-14'; # DATE from Dist::Zilla::Plugin::OurDate
+our $VERSION = '8.007'; # VERSION from Dist::Zilla::Plugin::OurPkgVersion
+our $DATE = '2026-12-28'; # DATE from Dist::Zilla::Plugin::OurDate
 
 # Arrgh!  Moose forcibly enables experimental feature warnings!
 # So import Moose first and then adjust warnings...
@@ -125,7 +126,9 @@ sub _RestorePunct() {
 our $AUTOLOAD_debug;
 
 sub AUTOLOAD {  # invoked on call to undefined *method*
+  our $AL_level; local $AL_level = ($AL_level//0) + 1;
   our $AUTOLOAD;
+  Carp::confess("AUTOLOAD recursion ",($AUTOLOAD//"undef")) if $AL_level > 1;
   _SaveAndResetPunct();
   our $Debug;
   { local $Debug = $AUTOLOAD_debug;
@@ -135,13 +138,43 @@ sub AUTOLOAD {  # invoked on call to undefined *method*
   no strict 'refs';
   goto &$AUTOLOAD;
 }
-#sub DESTROY {}  #unnecessary: No D::D::Interp objects are ever instantiated
+sub DESTROY {}
 
 ############################################################################
 # Internal debug-message utilities
-
 sub oops(@) { @_=("\n".(caller)." oops:\n",@_,"\n"); goto &Carp::confess }
-sub btwN($@) { my $N=shift; local $_=join("",map{u} @_); s/\n\z//s; printf "%4d: %s\n",(caller($N))[2],$_; }
+sub btwN($@) {
+  my ($N, @msg_parts) = @_;
+  my ($firstN, $lastN) = ref($N) ? (0,$$N-1) : ($N,$N);
+  my @frames;
+  for my $ix ($firstN .. $lastN) {
+    my @c = caller($ix) or last;
+    last unless defined $c[0];
+    push @frames, \@c;
+  }
+  pop @frames while $frames[-1]->[0] ne __PACKAGE__;
+  my %apseen;
+  my $prev_pkg = __PACKAGE__;
+  my $pfx = "";
+  for my $c (reverse @frames) {
+    my ($pkg, $f, $lno) = @$c;
+    $pfx .= "»" if $pfx;
+    if ($pkg eq $prev_pkg) {
+      next if $f =~ /\(eval/;
+      $pfx .= $lno;
+    } else {
+      my $abrpkg = ($pkg =~ s/.*:://sr);
+      $pfx .= ($apseen{$abrpkg}++ ? substr($abrpkg,0,1) : $abrpkg)."*$lno";
+    }
+    $prev_pkg = $pkg;
+  }
+  $pfx .= " : ";
+  my $msg = join("", map{u} @msg_parts);
+  $msg =~ s/\n\z//s;
+  $msg =~ s/\R\K/(" " x length($pfx))/egs;
+  print $pfx, $msg, "\n";
+}
+sub btwbt(@) { unshift @_,\999; goto &btwN; }
 sub btw(@) { unshift @_,0; goto &btwN }
 
 sub _chop_ateval($) {  # remove "at (eval N) line..." from an exception message
@@ -169,10 +202,12 @@ sub _dbvis(_) {chomp(my $s=_dbvisnew(shift)->Useqq(1)->Dump); $s }
 sub _dbvis1(_){chomp(my $s=_dbvisnew(shift)->Useqq(1)->Maxdepth(1)->Dump); $s }
 sub _dbvis2(_){chomp(my $s=_dbvisnew(shift)->Useqq(1)->Maxdepth(2)->Dump); $s }
 sub _dbvisq(_){chomp(my $s=_dbvisnew(shift)->Useqq(0)->Dump); $s }
-sub _dbavis(@){ "(" . join(", ", map{_dbvis} @_) . ")" }
+sub _dbavis(@) { "(" . join(", ", map{_dbvis} @_) . ")" }
 sub _dbavis2(@){ "(" . join(", ", map{_dbvis2} @_) . ")" }
-sub _dbrvis(_) { (ref($_[0]) ? addrvis(refaddr $_[0]) : "")._dbvis($_[0])  }
-sub _dbrvis2(_){ (ref($_[0]) ? addrvis(refaddr $_[0]) : "")._dbvis2($_[0]) }
+sub _dbrvis(_) { (ref($_[0]) ? _refaddrdechex($_[0]) : "")._dbvis($_[0])  }
+sub _dbrvis1(_){ (ref($_[0]) ? _refaddrdechex($_[0]) : "")._dbvis1($_[0]) }
+sub _dbrvis2(_){ (ref($_[0]) ? _refaddrdechex($_[0]) : "")._dbvis2($_[0]) }
+sub _dbravis1(@){ "(" . join(", ", map{_dbrvis1} @_) . ")" }
 sub _dbravis2(@){ "(" . join(", ", map{_dbrvis2} @_) . ")" }
 sub _dbshow(_) {
   my $v = shift;
@@ -201,14 +236,14 @@ sub _dbstrposn($$) {
 
 
 #################### Configuration Globals #################
+# Used by sub import() so must be declared before sub import()
 
-# Used by sub import() so must be declared first
 our ($Debug, $MaxStringwidth, $Truncsuffix, $Trunctailwidth, $Objects,
      $Refaddr, $Foldwidth, $Foldwidth1,
      $Useqq, $Quotekeys, $Sortkeys,
      $Maxdepth, $Maxrecurse, $Deparse, $Deepcopy);
 
-sub _reset_defaults() {
+sub _provide_defaults() {
   $Debug          = 0            unless defined $Debug;
   $MaxStringwidth = 0            unless defined $MaxStringwidth;
   $Truncsuffix    = "..."        unless defined $Truncsuffix;
@@ -219,7 +254,7 @@ sub _reset_defaults() {
   $Foldwidth1     = undef        unless defined $Foldwidth1; # override for 1st
 
   # The following override Data::Dumper defaults
-  # Initial D::D values are captured once when we are first loaded.
+  # Some initial D::D values are captured once when we are first loaded.
 
   #$Useqq          = "<unicode:controlpic>" unless defined $Useqq;
   $Useqq          = "unicode"    unless defined $Useqq;
@@ -230,10 +265,10 @@ sub _reset_defaults() {
   $Deparse        = 0            unless defined $Deparse;
   $Deepcopy       = 0            unless defined $Deepcopy;
 }
-_reset_defaults(); # at startup
+_provide_defaults(); # at startup
 
 # This user-callable function (or method) restores default defaults
-# Mainly useful after calling visnew->set_defaults()
+# Mainly useful to un-do the effect of visnew->set_defaults()
 sub reset_defaults() {
   undef $Debug;
   undef $MaxStringwidth;
@@ -251,7 +286,7 @@ sub reset_defaults() {
   undef $Maxrecurse;
   undef $Deparse;
   undef $Deepcopy;
-  _reset_defaults();
+  _provide_defaults();
 }
 
 #################### Methods #################
@@ -280,24 +315,24 @@ has dd => (
 );
 
 # Config values which have no counterpart in Data::Dumper
-has Debug          => (is=>'rw', default => sub{ $Debug                 });
-has MaxStringwidth => (is=>'rw', default => sub{ $MaxStringwidth        });
-has Truncsuffix    => (is=>'rw', default => sub{ $Truncsuffix           });
-has Trunctailwidth => (is=>'rw', default => sub{ $Trunctailwidth        });
-has Objects        => (is=>'rw', default => sub{ $Objects               });
-has Refaddr        => (is=>'rw', default => sub{ $Refaddr               });
+has Debug          => (is=>'rw', default => sub{ $Debug                });
+has MaxStringwidth => (is=>'rw', default => sub{ $MaxStringwidth       });
+has Truncsuffix    => (is=>'rw', default => sub{ $Truncsuffix          });
+has Trunctailwidth => (is=>'rw', default => sub{ $Trunctailwidth       });
+has Objects        => (is=>'rw', default => sub{ $Objects              });
+has Refaddr        => (is=>'rw', default => sub{ $Refaddr              });
 has Foldwidth      => (is=>'rw', default => sub{
                          $Foldwidth // do{
                            _set_default_Foldwidth();
                            $Foldwidth
                          }
                        });
-has Foldwidth1     => (is=>'rw', default => sub{ $Foldwidth1            });
+has Foldwidth1     => (is=>'rw', default => sub{ $Foldwidth1           });
 has _Listform      => (is=>'rw');
-has _VisitState    => (is=>'rw', default => sub{ {my_visit_depth => 0} });
 
 sub _SetDefaults {
     my $self = shift;
+    # These are stored directly in our DDI object
     $Debug = $self->Debug();
     $MaxStringwidth = $self->MaxStringwidth();
     $Truncsuffix = $self->Truncsuffix();
@@ -307,7 +342,7 @@ sub _SetDefaults {
     $Foldwidth = $self->Foldwidth();
     $Foldwidth1 = $self->Foldwidth1();
     $Quotekeys = $self->Quotekeys();
-    # These from from the Data::Dumper object, via wrappers
+    # These come from from the Data::Dumper object, via wrappers
     $Useqq = $self->Useqq();
     $Quotekeys = $self->Quotekeys();
     $Maxdepth = $self->Maxdepth();
@@ -318,10 +353,9 @@ sub _SetDefaults {
     return $self
 }
 
-# Make "setters" return the outer object $self
+# Make "setters" return the outer object $self to allow chaining
 around       [qw/Values Useqq Quotekeys Trailingcomma Pad Varname Quotekeys
                  Maxdepth Maxrecurse Useperl Sortkeys Deparse Deepcopy
-
                  Debug MaxStringwidth Truncsuffix Trunctailwidth Objects Refaddr
                  Foldwidth Foldwidth1 _Listform
                 /] => sub{
@@ -332,14 +366,14 @@ around       [qw/Values Useqq Quotekeys Trailingcomma Pad Varname Quotekeys
     $self->$orig(@_);
     return $self;
   }
-  $self->$orig
+  return $self->$orig
 };
 
-############### Utility Functions #################
+############### Utility Functions For Users #################
 
 #---------------------------------------------------------------------------
-# Display an address as <decimal:hex> showing only the last few digits.
-# The number of digits shown increases when collisions occur.
+# addrvis() -- Display an address as <decimal:hex> showing only the last
+# few digits.  The number of digits shown increases when collisions occur.
 # The arg can be a numeric address or a ref from which the addr is taken.
 # If a ref the result is REFTYPEorOBJTYPE<dec:hex> otherwise just <dec:hex>
 use constant _ADDRVIS_LZ_DEC => 0;
@@ -436,10 +470,6 @@ sub addrvis_forget() {
   $addrvis_ndigits = 3;
 }
 
-=for Pod::Coverage addrvis_digits addrvis_forget
-
-=cut
-
 sub u(_) { $_[0] // "undef" }
 sub quotekey(_); # forward.  Implemented after regex declarations.
 
@@ -535,7 +565,7 @@ sub __getself_s { &__getself->Values([$_[0]]) }
 sub __getself_a { &__getself->Values([[@_]])   }
 sub __getself_h {
   my $obj = &__getself;
-  ($#_ % 2)==1 or confess "Uneven arg count for key => val pairs";
+  (@_ % 2)==0 or confess "Uneven arg count for key => val pairs";
   $obj->Values([{@_}])
 }
 
@@ -572,7 +602,7 @@ sub _generate_sub($;$) {
   s/alvis/avisl/;  # backwards compat.
   s/hlvis/hvisl/;  # backwards compat.
 
-  # Discontinued because NOW visl means something else.
+  # Discontinued because now visl means something else.
   #s/^[^diha]*\K(?:lvis|visl)/avisl/; # 'visl' same as 'avisl' for bw compat.
 
   s/([ahid]?vis|set_defaults)// or error "can not infer the basic function";
@@ -584,21 +614,16 @@ sub _generate_sub($;$) {
   if (($Debug//0) > 1) {
     warn "## (D=$Debug) methname=$methname base=$basename \$_=$_\n";
   }
-##  if ($basename =~ /^[id]/) {
-##    error "'$1' is inapplicable to $basename" if /([ahl])/;
-##  }
-##  error "'$1' mis-placed: Only allowed as '${1}vis'" if /([ahi])/;
-
 
   # All these subs can be called as either or methods or functions.
-  # If the first argument is an object it is used, otherwise a new object
-  # is created; then option-setting methods are called as implied by
+  # If the first argument is an object it is used, otherwise a new temporary
+  # object is created; then option-setting methods are called as implied by
   # the specific sub name.
   #
   # Finally the _Do() method is invoked for primatives like 'vis'.
   #
   # For ivis/dvis, control jumps to _Interpolate() which uses the object
-  # repeatedly when calling primatives to interpolate values into the string.
+  # repeatedly to interpolate variable references in the string.
 
   my $listform = '';
   my $signature = $basename =~ /^[ah]/ ? '@' : '_'; # avis(@) ivis(_) vis(_)
@@ -608,6 +633,8 @@ sub _generate_sub($;$) {
     $code .= " { &__getself_s->_Listform('${listform}')";
   }
   elsif ($basename eq "avis") {
+    # N.B. avis/hvis get special _Listform values 'a'/'h' unless the
+    # user specified an 'l' modifier explicitly, in which case ???BUG???
     my $listform = delete($mod{l}) ? 'l' : 'a';
     $code .= " { &__getself_a->_Listform('${listform}')";
   }
@@ -672,7 +699,7 @@ sub _generate_sub($;$) {
 sub visnew()  { __PACKAGE__->new() }  # shorthand
 
 # $Carp::RefArgFormatter may be set to this to format traceback args
-# The optional options are for use when currying, e.g.
+# The optional options can be set using currying, e.g.
 #   $Carp::RefArgFormatter = sub($) { Data::Dumper::Interp::CarpArgFormatter($_[0], Maxdepth=9, ...) }
 sub RefArgFormatter {
   local $Carp::RefArgFormatter = undef;  # prevent recursion
@@ -684,7 +711,11 @@ sub RefArgFormatter {
   #$opts{Objects} //= {objects => 1, overloads => "tagged"};
   my $obj = Data::Dumper::Interp::visnew;
   for my $optname (keys %opts) {
-    $obj->$optname($opts{$optname});
+    if ($obj->can($optname)) {
+      $obj->$optname($opts{$optname});
+    } else {
+      warn "WARNING: Invalid option '${\u($optname)}' passed to RefArgFormatter\n";
+    }
   }
   return $obj->vis($item)
 }
@@ -749,12 +780,13 @@ sub _set_default_Foldwidth() {
 }
 
 use constant _UNIQUE => substr(refaddr \&oops,-5);
-use constant {
+use constant {  # prepended to stringish values before passing to Data::Dumper
   _MAGIC_NOQUOTES_PFX   => "|NQMagic${\_UNIQUE}|",
   _MAGIC_KEEPQUOTES_PFX => "|KQMagic${\_UNIQUE}|",
   _MAGIC_REFPFX         => "|RPMagic${\_UNIQUE}|",
   _MAGIC_ELIDE_NEXT     => "|ENMagic${\_UNIQUE}|",
 };
+my $magic_re = qr/\|..Magic${\_UNIQUE}\|/;
 
 #---------------------------------------------------------------------------
 
@@ -770,11 +802,13 @@ sub _Do {
 
   local $Carp::RefArgFormatter = undef;  # prevent recursion
 
-  my ($maxstringwidth, $truncsuffix, $trunctailwidth, $objects, $opt_refaddr, $listform, $debug)
-    = @$self{qw/MaxStringwidth Truncsuffix Trunctailwidth Objects Refaddr _Listform Debug/};
-  my $sortkeys = $self->Sortkeys;
+  my ($maxstringwidth, $truncsuffix, $trunctailwidth, $objects, $opt_refaddr,
+      $listform, $debug) = @$self{
+         qw/MaxStringwidth Truncsuffix Trunctailwidth Objects Refaddr
+            _Listform Debug/};
+  my $users_Maxdepth = $self->Maxdepth;
 
-  $maxstringwidth = 0 if ($maxstringwidth //= 0) >= INT_MAX;
+  $maxstringwidth //= 0; $maxstringwidth = 0 if $maxstringwidth >= INT_MAX;
   $truncsuffix //= "...";
   $trunctailwidth = min($trunctailwidth//0, $maxstringwidth);
   my $ovopt = "tagged";
@@ -807,40 +841,48 @@ sub _Do {
   _croak_or_confess "*vis($original) called in void context.\nDid you forget to 'say ...'?"
     if ! defined wantarray;
 
-  # Allow one extra level if we wrapped the user's args in __getself_[ah]
-  my $my_maxdepth = $self->Maxdepth || INT_MAX;
-  ++$my_maxdepth if $listform && $my_maxdepth < INT_MAX;
+  my $maxdepth = $users_Maxdepth //= 0;
+  $maxdepth = INT_MAX if $maxdepth == 0;
+  # Allow one extra level if we are eliding outer parens (or for aref/href)
+  ++$maxdepth if $listform && $maxdepth < INT_MAX;
 
-  @{ $self->{_VisitState} }{ qw/maxstringwidth truncsuffix trunctailwidth
-       objects opt_refaddr listform debug ovopt my_maxdepth my_visit_depth
-       in_overload_replacement/ }
+  @{ $self->{_VisitState} }{
+   qw/maxstringwidth  truncsuffix  trunctailwidth  objects  opt_refaddr
+      listform  debug  maxdepth  maxdepth_adjusted  my_visit_depth
+      ovopt  in_overload_replacement/ }
     =
-  ($maxstringwidth, $truncsuffix, $trunctailwidth, $objects, $opt_refaddr, $listform, $debug, $ovopt, $my_maxdepth, 0, 0);
+  (  $maxstringwidth,$truncsuffix,$trunctailwidth,$objects,$opt_refaddr,
+     $listform,$debug,$maxdepth, 0,                 0,
+     $ovopt, 0);
 
   my $modified = $self->visit($original); # see Data::Visitor
 
-  ($maxstringwidth, $truncsuffix, $trunctailwidth, $objects, $opt_refaddr, $listform, $debug, $ovopt, $my_maxdepth)
-  =
-  @{ $self->{_VisitState} }{ qw/maxstringwidth truncsuffix trunctailwidth
-       objects opt_refaddr listform debug ovopt my_maxdepth/ };
+  (  $maxstringwidth,$truncsuffix,$trunctailwidth,$objects,$opt_refaddr,
+     $listform,$debug,$maxdepth   ) = @{ $self->{_VisitState} }{
+   qw/maxstringwidth  truncsuffix  trunctailwidth  objects  opt_refaddr
+      listform  debug  maxdepth/ };
 
-  btw "## DD input : ",_dbvis($modified)," my_maxdepth=$my_maxdepth" if $debug;
   $dd->Values([$modified]);
 
   # Always call Data::Dumper with Indent(0) and Pad("") to get a single
   # maximally-compact string, and then manually fold the result to Foldwidth,
   # inserting the user's Pad before each line *except* the first.
-  #
-  # Also disable Maxdepth because we handle that ourself (see visit_ref).
-  my $users_Maxdepth = $self->Maxdepth; # implemented by D::D
-  $self->Maxdepth(0);
   my $users_pad = $self->Pad();
   $self->Pad("");
+
+  # Maxdepth is possibly increased over the user-specified value to account
+  # for [wrapper arrays] inserted for various substitutions.
+  # NB the Maxdepth method is implemented in Data::Dumper
+  $self->Maxdepth($maxdepth);
+
+  btw "## DD input : ",_dbvis($modified),
+      ($maxdepth > 0 ? (" md=",$maxdepth) : ()),
+      " uMd=",u($users_Maxdepth),
+    if $debug;
 
   my ($dd_result, $our_result);
   my ($sAt, $sQ) = ($@, $?);
   { my $dd_warning = "";
-
     { local $SIG{__WARN__} = sub{ $dd_warning .= $_[0] };
       eval{ $dd_result = $dd->Dump };
     }
@@ -876,27 +918,37 @@ sub _Do {
 
 sub _prefix_refaddr {
   my ($self, $item, $original) = @_;
-  # If enabled by Refaddr(true):
-  #
-  # Prefix (the formatted representation of) a ref with it's abbreviated
-  # address.  This is done by wrapping the ref in a temporary [array] with the
-  # prefix, and unwrapping the Data::Dumper result in _postprocess_DD_result().
-  my ($my_visit_depth, $opt_refaddr, $listform, $in_overload_replacement,
-      $debug) = @{ $self->{_VisitState} }
-  { qw/my_visit_depth   opt_refaddr   listform   in_overload_replacement
-       debug/ };
+  my($opt_refaddr,$listform,$debug,$maxdepth,$maxdepth_adjusted,
+     $my_visit_depth,$in_overload_replacement) = @{ $self->{_VisitState} }{
+   qw/opt_refaddr  listform  debug  maxdepth  maxdepth_adjusted
+      my_visit_depth  in_overload_replacement/ };
+
+  # If enabled by Refaddr(true), prefix (the formatted representation of) a
+  # ref with it's abbreviated address.  This is done by wrapping the ref as
+  #  [REFPFX.prefix, theref, ELIDE_NEXT] and unwrapping in _postprocess_DD_result().
   return $item
     unless $opt_refaddr
            && ! $in_overload_replacement
            && ($listform ? ($my_visit_depth > 0) # Not on our argument container
                          : 1);                   # Else always if not a (list)
+
+  # The [...] wrappers will make Data::Dumper's Maxdepth() option appear not
+  # work (i.e. to be smaller than intended).  As a crude work-around, we just
+  # double the Maxdepth value.
+  if (!$maxdepth_adjusted && ($maxdepth < INT_MAX/2)) {
+    $maxdepth *= 2;
+    oops u($maxdepth) if $maxdepth <= 0 or $maxdepth > INT_MAX;
+    @{ $self->{_VisitState} }{ qw/maxdepth maxdepth_adjusted/ } = ($maxdepth,1);
+  }
+
   my $pfx = _refaddrdechex($original//$item);
   # However don't do this if $item already has an addrvis() substituted,
   # which happens if an object does not stringify or provide another overload
   # replacement -- see _object_subst().
-  my $ix = index($item,$pfx);
-say "_prefix_refaddr: ior=$in_overload_replacement pfx=$pfx ix=$ix original=",_dbvis1($original)," item=$item" if $debug;
-  return $item if $ix >= 0;
+  if (! ref($item) && (my $ix = index($item,$pfx)) >= 0) {
+    btw "_prefix_refaddr: ior=$in_overload_replacement pfx=$pfx ix=$ix original=",_dbvis1($original)," item=$item" if $debug;
+    return $item;
+  }
   $item = [ _MAGIC_REFPFX.$pfx, $item, _MAGIC_ELIDE_NEXT ];
   btwN 1, '@@@addrvis-prefixed object:',_dbvis2($item) if $debug;
   $item
@@ -904,12 +956,12 @@ say "_prefix_refaddr: ior=$in_overload_replacement pfx=$pfx ix=$ix original=",_d
 
 sub _object_subst {
   my ($self, $item) = @_;
-  my ($ovopt, $debug, $objects) = @{ $self->{_VisitState} }
-  { qw/ovopt   debug   objects/ };
+  my($ovopt,$debug,$objects) = @{ $self->{_VisitState} } {
+   qw/ovopt  debug  objects/ };
   my $overload_depth;
   CHECKObject: {
     if (my $class = blessed($item)) {
-btw '@@@repl item is obj ',$item if $debug;
+btwbt '@@@repl item is obj ',$item if $debug;
       my $enabled;
       OSPEC:
       foreach my $ospec (@$objects) {
@@ -928,8 +980,11 @@ btw '@@@repl item is obj ',$item if $debug;
           $enabled=1, last OSPEC if ($ospec eq "1" || $item->isa($ospec));
         }
       }
-      last CHECKObject
-        unless $enabled;
+      if (! $enabled) {
+btw '@@@repl Objects not enabled, calling visit_ref' if $debug;
+        $item = $self->visit_ref($item);  ###APPARENTLY WRONG!!
+        last CHECKObject;
+      }
       if ($ovopt ne "ignore" && overload::Overloaded($item)) {
 btw '@@@repl obj is overloaded' if $debug;
         # N.B. Overloaded(...) also returns true if it's a NAME of an
@@ -942,10 +997,10 @@ btw '@@@repl obj is overloaded' if $debug;
           my $prefix = _show_as_number($item) ? _MAGIC_NOQUOTES_PFX : "";
 btw '@@@repl prefix="',$prefix,'"' if $debug;
           $item = $item.""; # stringify;
-          if ($item !~ /^${class}=REF/) {
-            $item = "${prefix}${cn}$item";
-          } else {
+          if ($item =~ /^${class}=REF/) {
             # The "stringification" looks like Perl's default; don't prefix it
+          } else {
+            $item = "${prefix}${cn}$item";
           }
 btw '@@@repl stringified:',$item if $debug;
           redo CHECKObject;
@@ -1000,55 +1055,50 @@ sub visit_value {
   my ($self, $item) = @_;
   # N.B. Not called for hash keys (short-circuited in visit_hash_key)
 
-  my ($my_visit_depth, $my_maxdepth, $opt_refaddr, $listform,
-      $in_overload_replacement, $maxstringwidth, $truncsuffix,
-      $trunctailwidth, $debug) = @{ $self->{_VisitState} }
-  { qw/my_visit_depth   my_maxdepth   opt_refaddr   listform
-       in_overload_replacement   maxstringwidth   truncsuffix
-       trunctailwidth   debug/ };
+  my($maxstringwidth,$truncsuffix,$trunctailwidth,$debug) = @{ $self->{_VisitState} }{
+   qw/maxstringwidth  truncsuffix  trunctailwidth  debug/ };
 
-  say "!V value ",_dbravis2(@_)," depth:$my_visit_depth" if $debug;
-  btw "!         vd=$my_visit_depth my_maxdepth=$my_maxdepth" if $debug;
-
+  btwbt "!V value ",_dbrvis2($item) if $debug;
 
   return $item
     if !defined($item);
 
-  return $self->_object_subst($item)
-    if defined(blessed $item);
+  if (defined(blessed $item)) {
+    $item = $self->_object_subst($item); # substitute overload results or addrvis
+    btwbt "!  after _object_subst: ", _dbrvis2($item) if $debug;
+  }
 
   return $item
-    if reftype($item);  # some other (i.e. not blessed) reference
+    if reftype($item);  # un-substitutable object or not-blessed reference
 
-  # Prepend a "magic prefix" (later removed) to items which Data::Dumper is
-  # likely to represent wrongly or anyway not how we want:
-  #
-  #  1. Scalars set to strings like "6" will come out as a number 6 rather
-  #     than "6" with Useqq(1) or Useperl(1) (string-ness is preserved
-  #     with other options).  IMO this is a Data::Dumper bug which the
-  #     maintainers won't fix it because the difference isn't functionally
-  #     relevant to correctly-written Perl code.  However we want to help
-  #     humans debug their software by showing the representation they
-  #     most likely used to create the datum.
-  #
-  #  2. Floating point values come out as "strings" to avoid some
-  #     cross-platform issue.  For our purposes we want all numbers
-  #     to appear unquoted.
-  #
   if (looks_like_number($item) && $item !~ /^0\d/ && !_is_bool($item)) {
+    # Prepend a "magic prefix" (later removed from D::D result strings) to
+    # items which Data::Dumper is likely to represent wrongly or anyway
+    # not how we want:
+    #
+    #  1. Scalars set to strings like "6" will come out as a number 6 rather
+    #     than "6" with Useqq(1) or Useperl(1) (string-ness is preserved with
+    #     other options).  IMO this is a Data::Dumper bug which the maintainers
+    #     won't fix because the difference should not affect execution of correct
+    #     Perl code.  However our priority is to serve humans by showing the
+    #     representation they most likely used to create the datum.
+    #
+    #  2. Floating point values come out as "strings" to avoid cross-platform
+    #     issues.  We want all numbers to appear unquoted.
+    #
     my $prefix = _show_as_number($item) ? _MAGIC_NOQUOTES_PFX
                                         : _MAGIC_KEEPQUOTES_PFX ;
     $item = $prefix.$item;
 btw '@@@repl prefixed item:',$item if $debug;
   }
-
-  # Truncacte overly-long strings
-  elsif ($maxstringwidth && !_show_as_number($item)
+  elsif ($maxstringwidth && $item !~ $magic_re && !_show_as_number($item)
          && length($item) > $maxstringwidth + length($truncsuffix)) {
+    # Truncacte overly-long original strings ("original" means without our magic)
     my $tail_offset = length($item) - $trunctailwidth;
-btw '@@@repl truncating ',substr($item,0,10),"...","[ msw=$maxstringwidth l=",length($item)," ttw=$trunctailwidth to=$tail_offset]" if $debug;
+btwbt '@@@repl truncating ',substr($item,0,20),"...","[ msw=$maxstringwidth l=",length($item)," ttw=$trunctailwidth to=$tail_offset]" if $debug;
     #$item = "".substr($item,0,$maxstringwidth).$truncsuffix;
-    $item = "".substr($item,0,$maxstringwidth-$trunctailwidth).$truncsuffix.substr($item,$tail_offset,$trunctailwidth);
+    my $nitem = "".substr($item,0,$maxstringwidth-$trunctailwidth).$truncsuffix.substr($item,$tail_offset,$trunctailwidth);
+    $item = $nitem;
   }
   $item
 }#visit_value
@@ -1057,43 +1107,30 @@ sub visit_hash_key {
   my ($self, $item) = @_;
   my ($debug) = @{ $self->{_VisitState} } { qw/debug/ };
 
-  say "!V visit_hash_key ",_dbvis($item) if $debug;
+  btw "!V visit_hash_key ",_dbvis($item) if $debug;
   return $item; # don't truncate or otherwise munge
 }
 
 sub visit_object {
   my ($self, $item) = @_;
-  my ($my_visit_depth, $debug) = @{ $self->{_VisitState} }
-  { qw/my_visit_depth   debug/ };
+  my ($debug) = @{ $self->{_VisitState} } { qw/debug/ };
 
-  say "!V object a=",_refaddrdechex($item)," depth:$my_visit_depth"," item=",_dbvis1($item) if $debug;
+  btw "!V object  item=",_dbrvis1($item) if $debug;
   my $original = $item;
 
   local $self->{_VisitState}->{my_visit_depth}
       = $self->{_VisitState}->{my_visit_depth} + 1;
 
-  # FIXME: with Objects(0) we should visit object internals so $my_maxdepth
-  #  can be applied correctly.  Currently we just leave object refs as-is
-  #  for D::D to expand, and Maxdepth will be handled incorrectly if this
-  #  is underneath a magic_refaddr wrapper or avis/hvis top wrapper.
-
-  # First register the ref (to detect duplicates); this calls visit_seen()
-  # which usually substitutes something.
+  # First register the ref (to detect dups);
+  # this calls visit_value() which usually substitutes something.
   { # Suppress Refaddr treatment of the results of any overloads
+    #  FIXME bug here: Prevents Refaddr of non-overloaded object internals!
     local $self->{_VisitState}->{in_overload_replacement}
       = $self->{_VisitState}->{in_overload_replacement} + 1;
 
     my $nitem = $self->SUPER::visit_object($item);
-    # Can not compare object refs with != in case that op is not defined!
-    # (and refaddr() returns undef if $nitem is e.g. a "magic string")
-    if (u(refaddr($nitem)) ne u(refaddr($item))) {
-      say "!     (obj) new: $item --> ",_dbrvis2($nitem) if $debug;
-      $item = $nitem;
-      # Re-visit the replacement item, which might contain inner structure.
-      $nitem = $self->SUPER::visit($item);
-      say "!     (obj) recursion on repl: $item --> $nitem" if $debug;
-      $item = $nitem;
-    }
+    btw "!     (obj) new: $item --> ",_dbrvis2($nitem) if $debug;
+    $item = $nitem;
   }
   $item = $self->_prefix_refaddr($item, $original);
   $item
@@ -1101,27 +1138,11 @@ sub visit_object {
 
 sub visit_ref {
   my ($self, $item) = @_;
+  my ($debug) = @{ $self->{_VisitState} } { qw/debug/ };
 
-  my ($my_visit_depth, $my_maxdepth, $debug) = @{ $self->{_VisitState} }
-  { qw/my_visit_depth   my_maxdepth   debug/ };
+  btw "!V ref  ",(ref($item) eq 'ARRAY' ? _dbravis2(@$item) : _dbravis1($item)) if $debug;
 
-  if (ref($item) eq 'ARRAY') {
-    say "!V ref  ",addrvis($item)," depth:$my_visit_depth max:$my_maxdepth item=",_dbavis2(@$item) if $debug;
-  } else {
-    say "!V ref  ",addrvis($item)," depth:$my_visit_depth max:$my_maxdepth item=",_dbvis1($item) if $debug;
-  }
   my $original = $item;
-
-  # The Refaddr option introduces [...] wrappers in the tree and so
-  # Data::Dumper's Maxdepth() option will not work as we intend.
-  # Therefore we implement Maxdepth ourself
-  if ($my_visit_depth >= $my_maxdepth) {
-    oops "[vd=$my_visit_depth maxd=$my_maxdepth debug=",_dbvis($debug),"]\n\n   item=",_dbshow($item),"\n\n   self=",_dbvis($self), "\n\n"
-      unless $my_visit_depth == $my_maxdepth;
-    $item = _MAGIC_NOQUOTES_PFX.addrvis($item);
-    say "!       maxdepth reached, returning ",_dbvis2($item) if $debug;
-    return $item
-  }
 
   # Show name of sub for CODE refs (using Sub::Identify)
   if (ref($item) eq 'CODE' && ! $self->Deparse()) {
@@ -1132,20 +1153,17 @@ sub visit_ref {
       $subname .= "\@".basename($file).":$line";
     }
     $item = _MAGIC_NOQUOTES_PFX.'\&'.$subname;
-    say "!       CODEref without Deparse, returning ",_dbvis2($item) if $debug;
+    btw "!       CODEref without Deparse, returning ",_dbvis2($item) if $debug;
     #return $item;
   }
 
-  # First descend into the structure, probably returning a clone
-  local $self->{_VisitState}->{my_visit_depth}
-      = $self->{_VisitState}->{my_visit_depth} + 1;
-
   if (ref($item)) { # not replaced above...
-    #my $nitem = $self->SUPER::visit_ref($item);
-btw "# descending... vd=$my_visit_depth my_maxdepth=$my_maxdepth" if $debug;
+    local $self->{_VisitState}->{my_visit_depth}
+        = $self->{_VisitState}->{my_visit_depth} + 1;
+btw "# descending thru ref... vd=$self->{_VisitState}->{my_visit_depth}" if $debug;
     my $nitem = $self->SUPER::visit_ref($item);
-btw "# ...back up... vd=$my_visit_depth my_maxdepth=$my_maxdepth" if $debug;
-    say "!       (ref) new: ",_dbrvis2($item),
+btw "# ...back up from ref." if $debug;
+    btw "!       (ref) new: ",_dbrvis2($item),
       "\n               --> ",_dbrvis2($nitem) if $debug;
     $item = $nitem;
   }
@@ -1155,13 +1173,14 @@ btw "# ...back up... vd=$my_visit_depth my_maxdepth=$my_maxdepth" if $debug;
 
   $item
 }#visit_ref
+
 sub visit_hash_entries {
   my ($self, $hash) = @_;
-  my ($my_visit_depth, $my_maxdepth, $sortkeys, $debug) = @{ $self->{_VisitState} }
-  { qw/my_visit_depth   my_maxdepth   sortkeys   debug/ };
+  my ($sortkeys, $debug) = @{ $self->{_VisitState} }
+  { qw/sortkeys   debug/ };
 
-  say "!V hash_entries ",addrvis($hash) if $debug;
-  btw "!                vd=$my_visit_depth my_maxdepth=$my_maxdepth" if $debug;
+  btw "!V hash_entries ",addrvis($hash) if $debug;
+
   # Visit in sorted order
   return map { $self->visit_hash_entry( $_, $hash->{$_}, $hash ) }
              (ref($sortkeys) ? @{ $sortkeys->($hash) } : (sort keys %$hash));
@@ -1172,7 +1191,7 @@ sub visit_glob {
   my ($my_visit_depth, $debug) = @{ $self->{_VisitState} }
   { qw/my_visit_depth   debug/ };
 
-  say "!V glob ref()=",ref($item)," depth:$my_visit_depth"," item=",_dbravis2($item) if $debug;
+  btw "!V glob ref()=",ref($item)," depth:$my_visit_depth"," item=",_dbravis2($item) if $debug;
   # By default Data::Visitor will create a new anon glob in the output tree.
   # Instead, put the original into the output so the user can recognize
   # it e.g. "*main::STDOUT" instead of an anonymous from Symbol::gensym
@@ -1184,7 +1203,7 @@ sub visit_seen {
   my ($my_visit_depth, $opt_refaddr, $debug) = @{ $self->{_VisitState} }
   { qw/my_visit_depth   opt_refaddr   debug/ };
 
-  say "!V seen orig=",_dbrvis2($data)," depth:$my_visit_depth","  1stres=",_dbrvis2($first_result)
+  btw "!V seen orig=",_dbrvis2($data)," depth:$my_visit_depth","  1stres=",_dbrvis2($first_result)
     if $debug;
 
   # $data is a ref which has been visited before, i.e. there is a circularity.
@@ -1337,12 +1356,14 @@ sub _show_as_number(_) {
   # number & "" -> 0 (with warning)
   # number * 0 -> 0 unless number is nan or inf
 
-  # Attempt uniary & with "string" and see what happens
-  my $uand_str_result = eval {
+  ### FIXME: Rewrite this to test objects using if overload::Method($class,'&') ...
+
+  # Attempt & with "string" and see what happens
+  my $and_str_result = eval {
     use warnings "FATAL" => "all"; # Convert warnings into exceptions
     no if $bitwise_supported, "feature", "bitwise";
     no warnings "once";
-    # Use FF... so we can see what $value was in debug messages below
+    # Use FF... so we can see what $value was in debug messages
     my $dummy = ($value & "\x{FF}\x{FF}\x{FF}\x{FF}\x{FF}\x{FF}\x{FF}\x{FF}");
   };
   btw '##_san $value \$@=$@' if $Debug;
@@ -1367,14 +1388,14 @@ sub _show_as_number(_) {
     # Unknown problem, treat as a string
     return 0;
   }
-  elsif (ref($uand_str_result) ne "" && $uand_str_result =~ /NaN|Inf/) {
+  elsif (ref($and_str_result) ne "" && $and_str_result =~ /NaN|Inf/) {
     # unary & returned an object representing Nan or Inf
     # (e.g. Math::BigFloat) so $value must be numberish.
     return 1;
   }
   warn "# ".__PACKAGE__." : (value & \"...\") succeeded\n",
        "    value=", _dbshow($value), "\n",
-       "    uand_str_result=", _dbvis($uand_str_result),"\n"
+       "    and_str_result=", _dbvis($and_str_result),"\n"
     if $Debug;
   # Sigh.  With Perl 5.32 (at least) $value & "..." stringifies $value
   # or so it seems.
@@ -1440,12 +1461,6 @@ my $anyvname_re =
 my $anyvname_or_refexpr_re = qr/ ${anyvname_re} | ${curlies_re} /x;
 
 sub __unmagic_atom() {  # edits $_
-##  # FIXME this probably could omit the ([^'"]*?) bc there is never anything
-##  # between the open quote and the _MAGIC_NOQUOTES_PFX
-##  s/(['"])([^'"]*?)
-##    (?:\Q${\_MAGIC_NOQUOTES_PFX}\E)
-##    (.*?)(\1)/$2$3/xgs;
-
   s/(['"])
     (?:\Q${\_MAGIC_NOQUOTES_PFX}\E) (.*?)
     (\1)/do{ local $_ = $2;
@@ -1462,7 +1477,7 @@ sub __unesc_unicode() {  # edits $_
     # That means "Graph" category EXCEPT:
     #   BOM (which is ZERO WIDTH NO-BREAK SPACE so is considered "Graphical")
     #   and any other "Format" category Unicode characters; we want see those
-    #   in hex.
+    #   in hex.     Note:  \x{7B} = '{'   \x{7D] = '}'
     s{
        \G (?: [^\\]++ | \\[^x] )*+ \K (?<w> \\x\x{7B} (?<hex>[a-fA-F0-9]+) \x{7D} )
      }{
@@ -1954,7 +1969,7 @@ sub _postprocess_DD_result {
   #
   # Whieh Data::Dumper formatted as
   #
-  #    ["_MAGIC_REFPFXprefix", <representation of $ref> "_MAGIC_ELIDE_NEXT"]
+  #    ["_MAGIC_REFPFXprefix", <representation of $ref>, "_MAGIC_ELIDE_NEXT"]
   #
   # and we want to end up with
   #
@@ -2316,7 +2331,7 @@ sub DB_Vis_Interpolate {
   my $result = "";
   foreach my $p (@$pieces) {
     my ($methname, $arg) = @$p;
-#say "III methname=$methname arg='$arg'";
+#btw "III methname=$methname arg='$arg'";
     if ($methname eq 'p') {
       $result .= $arg;
     }
@@ -2669,7 +2684,7 @@ call them as methods and import only the C<visnew> function:
   say visnew->avis2lrq(@ARGV);
   etc.
 
-(C<visnew> creates a new object.  Non-existent methods are auto-generated
+(C<visnew> creates a new object.  Method variations are auto-generated
 via the AUTOLOAD mechanism).
 
 Use the C<:debug> import tag to see function/method generation.
@@ -2680,25 +2695,30 @@ Use the C<:debug> import tag to see function/method generation.
 
 If the arg is a REF, the result is similar to C<ref> but shows the address
 in both decimal and hexadecimal, abbreviated to only the last few digits.
+For example I<< "HASHE<lt>457:1c9E<gt>" >> or I<< "Class::NameE<lt>457:1c9E<gt>" >>.
 The number of digits starts at 3 and increases over time if necessary
 to keep new results unambiguous.
 
 If a ref refers to a shared variable (see L<threads::shared>)
 then the shared-data-ID is included as well.
 
-If the arg is a plain number, then it's abbreviated value is displayed
+If the arg is a plain number, then just it's abbreviated value is displayed,
 for example I<< "E<lt>457:1c9E<gt>" >>.
 
 If the arg is undefined then I<"undef"> is returned.
 
 Otherwise croaks.
 
-C<addrvis_digits(NUMBER)> forces a minimum width
-and C<addrvis_forget()> discards past values and resets to 3 digits.
-
 =head2 addrvisl I<REF_or_NUMBER>
 
 Like C<addrvis> but omits the <angle brackets>.
+
+=head2 addrvis_digits(NUMBER)
+
+=head2 addrvis_forget()
+
+C<addrvis_digits(NUMBER)> forces a minimum width
+and C<addrvis_forget()> discards past values and resets to 3 digits.
 
 =head1 OBJECT-ORIENTED API
 
@@ -2711,7 +2731,7 @@ variables listed below.  No arguments are permitted.
 
 B<All the functions described above> and any variations
 may be called as I<methods> on an object
-(when not called as a method the functions create a new object internally).
+(when not called as a method the functions create a temporary object internally).
 
 For example:
 
@@ -2728,7 +2748,7 @@ returns the same string as
 
 =head1 Configuration Methods & Variables
 
-These work the same way as variables/methods in Data::Dumper.
+These work like the analogous variables & methods in L<Data::Dumper>.
 
 When a config method is called with an argument the value is changed
 and the object returned to allow chaining; with no argument the current
@@ -2768,12 +2788,12 @@ A "1" (the default) enables for all objects,
 otherwise only for the specified class name(s) or derived classes.
 
 When enabled, object internals are never shown.
-The class and abbreviated address are shown as with C<addrvis>
-e.g. "Foo::Bar<392:0f0>", unless the object overloads
-the stringification ('""') operator,
-or array-, hash-, scalar-, or glob- deref operators;
-in that case the first overloaded operator found will be evaluated,
+If the object overloads
+the stringification ('""') operator
+or array-, hash-, scalar-, or glob- deref operators,
+then the first overload found will be evaluated,
 the object replaced by the result, and the check repeated.
+If there is no such overload then class and abbreviated address are shown as with C<addrvis>
 
 By default, "(classname)" is prefixed to overload results
 to make clear what happened.
@@ -2791,19 +2811,20 @@ B<overloads =E<gt> "transparent"> : The overload result
 will appear unadorned, i.e. it will appear as if it were the original value.
 
 B<overloads =E<gt> "ignore"> : Overloaded operators are not evaluated at all;
-the original object's abbreviated refaddr is shown
+the original object's abbreviated refaddr is always shown
 (if you want to see object internals, disable I<Objects> entirely.)
 
 =back
 
 =head2 Refaddr(I<BOOL>)
 
-If true, the memory address in a ref is shown as with C<addrvis>.
+If true, the memory address in each ref is shown as with C<addrvis>.
 
 =head2 Sortkeys(I<SUBREF>)
 
-The default sorts numeric substrings in keys by numerical
-value, e.g. "A.20" sorts before "A.100".  See C<Data::Dumper> documentation.
+See C<Data::Dumper> documentation.
+The default sorts numeric substrings in keys by numerical value,
+e.g. "A.20" sorts before "A.100".
 
 =head2 Useqq(I<argument>)
 
@@ -2817,11 +2838,11 @@ depending on your version of Data::Dumper.)
 =back
 
 1 means generate "double quoted" strings as-is from Data::Dumper.
-Non-ASCII charcters may appear as hex or octal escapes.
+Non-ASCII characters may appear as hex or octal escapes.
 
 Otherwise generate "double quoted" strings enhanced according to option
 keywords given as a :-separated list, e.g. Useqq("unicode:controlpics").
-The avilable options are:
+The available options are:
 
 =over 4
 
@@ -2833,14 +2854,12 @@ characters are shown as themselves rather than hex escapes, and
 
 =item "controlpics"
 
-Show ASCII control characters using single "control picture" characters:
+Show ASCII control codes using single "control picture" characters:
 '␤' is shown for newline instead of '\n', and
-␀ ␇ ␈ ␛ ␌ ␍ ␉ for \0 \a \b \e \f \r \t.
+␀ ␇ ␈ ␛ ␌ ␍ ␉ instead of \0 \a \b \e \f \r \t.
 
-Every character is the same size in a fixed-width font, but
-the tiny "control picures" can be hard to read;
-to see traditional \n etc.  while still seeing wide characters as themselves,
-set C<Useqq> to just "unicode";
+The advantage is that every character is the same size (in a fixed-width font),
+but the tiny "control pictures" can be hard to read.
 
 =item "octets"
 
@@ -2855,18 +2874,18 @@ Make space characters visible (as '␣').
 Repeated characters in strings are shown as "⸨I<char>xI<repcount>⸩".
 For example
 
-  vec(my $s, 31, 1) = 1;
+  vec(my $s, 63, 1) = 1;
   my $str = unpack "b*", $s;
   say $str;
-    -->00000000000000000000000000000001
+    -->0000000000000000000000000000000000000000000000000000000000000001
   say vis($str);
-    -->"⸨0×31⸩1"
+    -->"⸨0×63⸩1"
   say visl($str);  # 'l' omits quotemarks
-    -->⸨0×31⸩1
+    -->⸨0×63⸩1
 
 =item "underscores"
 
-Show numbers with '_' seprating groups of 3 digits.
+Show numbers with '_' separating groups of 3 digits.
 
 =item "style=OPENQUOTE,CLOSEQUOTE"
 
@@ -2926,7 +2945,7 @@ Returns the argument ($_ by default) if defined, else "undef".
 =head2 quotekey I<SCALAR>
 
 Returns the argument ($_ by default) if it is a valid bareword,
-otherwise a '"quoted string"'.
+otherwise a 'quoted string'.
 
 =head2 qsh
 
@@ -3011,9 +3030,9 @@ each thread even though the same shared object is being referenced).
 Relatedly, the C<$VAR> references in default Data::Dumper output are
 generally incorrect when shared variables are involved because Data::Dumper
 uses only C<refaddr> values to identify refs to the same item.
-Enabling I<Refaddr(true)> will show linkage correctly, albiet in a different way.
+Enabling I<Refaddr(true)> will show linkage correctly, albeit in a different way.
 
-=item The special "_" stat filehandle may not be preserved
+=item The special "_" stat filehandle may not be preserved.
 
 Data::Dumper::Interp queries the operating
 system for the window size to initialize C<$Foldwidth>, if it
@@ -3051,7 +3070,7 @@ encode the output for your terminal.
 You'll also want C<< use utf8; >> if your Perl source file is
 encoded in utf8 and includes non-ASCII characters.
 
-Undecoded binary octets (e.g. data read from a 'binmode' file)
+Un-decoded binary octets (e.g. data read from a 'binmode' file)
 will still be escaped as individual bytes.
 
 =item *
@@ -3071,11 +3090,11 @@ where it was defined is shown.
 
 The internals of objects are not shown by default.
 
-If stringifcation is overloaded it is used to obtain the object's
+If stringification is overloaded it is used to obtain the object's
 representation.  For example, C<bignum> and C<bigrat> numbers are shown as easily
 readable values rather than S<"bless( {...}, 'Math::...')">.
 
-Stingified objects are prefixed with "(classname)" to make clear what
+Stringified objects are prefixed with "(classname)" to make clear what
 happened.
 
 The "virtual" value of objects which overload a dereference operator
@@ -3120,8 +3139,8 @@ Public Domain or CC0.
 =for nobody which sets a different fold width for the first line only.
 =for nobody The Debug method is for author's debugging, and not documented.
 =for nobody
-=for nobody oops and btw btwN are internal debugging functions
+=for nobody oops and btw btwN btwbt are internal debugging functions
 
-=for Pod::Coverage Foldwidth1 oops btw btwN Debug
+=for Pod::Coverage Foldwidth1 oops btw btwN btwbt Debug
 
 =cut

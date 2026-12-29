@@ -1,4 +1,4 @@
-package Dist::Conformance::Check::GitHooks 0.011;
+package Dist::Conformance::Check::GitHooks 0.012;
 
 # ABSTRACT: The git hooks are tracked, match their templates, and are installed
 
@@ -67,7 +67,7 @@ Dist::Conformance::Check::GitHooks - The git hooks are tracked, match their temp
 
 =head1 VERSION
 
-version 0.011
+version 0.012
 
 =head1 DESCRIPTION
 
@@ -99,7 +99,9 @@ The path of the hook C<$name> in the repository: below C<directory>.
 
 =over 4
 
-=item name - Str - the name of the hook, such as C<pre-commit>
+=item name
+
+Str - the name of the hook, such as C<pre-commit>
 
 =back
 

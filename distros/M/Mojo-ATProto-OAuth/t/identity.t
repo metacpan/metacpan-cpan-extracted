@@ -104,4 +104,16 @@ subtest 'declared handle: only the first at:// URI counts, non-at:// entries are
     is($resolver->_declared_handle($identity), 'alice.example.com', 'first at:// URI wins, non-at:// entries skipped');
 };
 
+subtest 'user agent name carries the main module version, or dev without it' => sub {
+    my $name = sub { Mojo::ATProto::OAuth::Identity->new->ua->transactor->name };
+
+    my $unloaded;
+    is(warnings { $unloaded = $name->() }, [], 'no warnings without the main module');
+    is($unloaded, 'Mojo::ATProto::OAuth/dev', 'falls back to dev');
+
+    no warnings 'once';
+    local $Mojo::ATProto::OAuth::VERSION = '9.99';
+    is($name->(), 'Mojo::ATProto::OAuth/9.99', 'uses the main module version');
+};
+
 done_testing;

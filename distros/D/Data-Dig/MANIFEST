@@ -23,6 +23,7 @@ t/lib/Local/Fixture/Autoloaded.pm
 t/lib/Local/Fixture/BlessedArray.pm
 t/lib/Local/Fixture/DiggableRecord.pm
 t/lib/Local/Fixture/OverloadsArrayDeref.pm
+t/lib/Local/Fixture/OwnDig.pm
 t/lib/Local/Fixture/Record.pm
 t/lib/Local/StandInXS.pm
 t/lib/Local/Test/Dig.pm

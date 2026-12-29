@@ -1,6 +1,8 @@
 # Test origin: AI
 use Test2::V0;
 
+use lib 't/lib';
+use DBIx::QuickORM::Test::StubConn;
 use DBIx::QuickORM::Dialect::PostgreSQL;
 
 my $D = 'DBIx::QuickORM::Dialect::PostgreSQL';
@@ -18,18 +20,26 @@ sub fake_dbh {
 }
 
 isa_ok($D, ['DBIx::QuickORM::Dialect'], "Inherits the defaults");
-is($D->bind_limit,                                                                                                         65535,        "Wire protocol bind limit");
-is([map { $D->$_ } qw/supports_savepoints supports_returning_insert supports_returning_update supports_returning_delete/], [1, 1, 1, 1], "Savepoints and RETURNING everywhere");
-is($D->quote_identifier('a"b'),                                                                                            '"a""b"',     "Double-quoted identifiers");
+is($D->bind_limit,                                                                                                         65535,                             "Wire protocol bind limit");
+is([map { $D->$_ } qw/supports_savepoints supports_returning_insert supports_returning_update supports_returning_delete/], [1, 1, 1, 1],                      "Savepoints and RETURNING everywhere");
+is($D->lock_select_sql(t => 'SELECT "id" FROM "t"'),                                                                       'SELECT "id" FROM "t" FOR UPDATE', "A locking read adds FOR UPDATE");
+is($D->quote_identifier('a"b'),                                                                                            '"a""b"',                          "Double-quoted identifiers");
 
-is([$D->begin_sql],                 ['BEGIN'],                              "BEGIN without a level");
-is([$D->begin_sql('SERIALIZABLE')], ['BEGIN ISOLATION LEVEL SERIALIZABLE'], "BEGIN at a level");
-is($D->supports_isolation,          1,                                      "Levels can be set");
+my $conn = DBIx::QuickORM::Test::StubConn->new;
+$D->begin_root($conn);
+$D->begin_root($conn, 'SERIALIZABLE');
+is($conn->log,                                  ['BEGIN (AutoCommit 1)', 'BEGIN ISOLATION LEVEL SERIALIZABLE (AutoCommit 1)'], "BEGIN, with the level when given one");
+is($D->supports_isolation,                      1,                                                                             "Levels can be set");
+is($D->session_isolation_level,                 undef,                                                                         "A server, database, or role may start sessions at any level");
+is([$D->session_isolation_sql('SERIALIZABLE')], ['SET SESSION CHARACTERISTICS AS TRANSACTION ISOLATION LEVEL SERIALIZABLE'],   "The session's level");
 
 my ($dbh, $sql) = fake_dbh();
 $D->init_session($dbh, 'UTC');
-is($sql,                   ["SELECT set_config('client_encoding', 'UTF8', false), set_config('TimeZone', 'UTC', false), set_config('DateStyle', 'ISO, YMD', false)"], "UTF-8 client encoding, the time zone by name, and ISO dates, in one statement");
-is($dbh->{pg_enable_utf8}, 1,                                                                                                                                         "pg_enable_utf8 turned on");
+is($sql, ["SELECT set_config('client_encoding', 'UTF8', false), set_config('TimeZone', 'UTC', false), set_config('DateStyle', 'ISO, YMD', false)"], "UTF-8 client encoding, the time zone by name, and ISO dates, in one statement");
+($dbh, $sql) = fake_dbh();
+$D->init_session($dbh, 'UTC', 'SERIALIZABLE');
+like($sql, [qr/^SELECT set_config\(.*; SET SESSION CHARACTERISTICS AS TRANSACTION ISOLATION LEVEL SERIALIZABLE\z/], "A level goes in the same request");
+is($dbh->{pg_enable_utf8}, 1, "pg_enable_utf8 turned on");
 
 subtest namespace_and_scan_key => sub {
     my $key_sql = q{SELECT pg_my_temp_schema(), inet_server_addr(), current_user, current_setting('search_path'), current_setting('quote_all_identifiers')};
@@ -63,7 +73,7 @@ subtest namespace_and_scan_key => sub {
     is(\@sql,                                                           ['SELECT current_schema()'], "after namespace()");
 };
 
-is($D->_server_version({pg_server_version => 110004}), 110004, "The server version is pg_server_version");
+is($D->read_server_version({pg_server_version => 110004}), 110004, "The server version is pg_server_version");
 like($D->new(server_version => 110000)->unique_sql, qr/i\.indnkeyatts - 1/, "Unique keys leave out INCLUDE columns on PostgreSQL 11 and later");
 like($D->new(server_version => 100000)->unique_sql, qr/i\.indnatts - 1/,    "and use every index column before");
 unlike($D->new(server_version => 90600)->fields_sql, qr/attidentity|attgenerated/, "Fields scan without identity or generated columns before PostgreSQL 10");
@@ -83,6 +93,14 @@ subtest binary_bind_attrs => sub {
     # DBD::Pg is only suggested. Some platforms (GNU/Hurd, Haiku) have none.
     skip_all "DBD::Pg is not installed" unless eval { require DBD::Pg; 1 };
     is($D->binary_bind_attrs, {pg_type => DBD::Pg::PG_BYTEA()}, "Binary binds are bytea");
+};
+
+subtest upsert => sub {
+    my $pg = 'DBIx::QuickORM::Dialect';
+    my $t  = {name => 'users', pk => ['id']};
+    is($pg->for_name('postgresql', '9.5')->supports_upsert($t, undef, []), 1, "PostgreSQL 9.5 has ON CONFLICT");
+    is($pg->for_name('postgresql', '9.4')->supports_upsert($t, undef, []), 0, "9.4 does not");
+    is($pg->for_name('postgresql', '17')->supports_upsert({%$t, view => 1}, undef, []), 0, "A view takes the composed path");
 };
 
 done_testing;

@@ -108,6 +108,26 @@ subtest 'constructor arguments' => sub {
     },
     'openapi_document is sufficient',
   );
+
+
+  lives_result(
+    sub {
+      my $evaluator = JSON::Schema::Modern->new;
+      my $doc = JSON::Schema::Modern::Document::OpenAPI->new(
+        canonical_uri => '/api',
+        schema => $minimal_schema,
+        evaluator => $evaluator,
+      );
+
+      $evaluator->add_document($doc);
+
+      $openapi = OpenAPI::Modern->new(
+        openapi_document => $doc,
+        evaluator => $evaluator,
+      );
+    },
+    'no errors when a document is added to an evaluator twice',
+  );
 };
 
 subtest 'construction with explicit document list' => sub {
@@ -119,20 +139,17 @@ subtest 'construction with explicit document list' => sub {
 
   die_result(
     sub { OpenAPI::Modern->new(documents => [ $_ ]) },
-    qr/^the first document must be a JSON::Schema::Modern::Document::OpenAPI object/,
-    'first document must be a blessed OpenAPI document',
-  ) foreach undef, 'string', false, true, {}, [], JSON::Schema::Modern::Document->new(schema => {});
+    qr/^the first document must be an OpenAPI document/,
+    'the first document must be an OpenAPI document: '.$::dumper->encode($_),
+  ) foreach false, true, {}, JSON::Schema::Modern::Document->new(schema => {});
+
+  my $doc = JSON::Schema::Modern::Document::OpenAPI->new(schema => decode_yaml(OPENAPI_PREAMBLE."\npaths: {}\n"));
 
   die_result(
-    sub {
-      OpenAPI::Modern->new(documents => [
-        JSON::Schema::Modern::Document::OpenAPI->new(schema => decode_yaml(OPENAPI_PREAMBLE."\npaths: {}\n")),
-        $_,
-      ])
-    },
-    qr/all "documents" must be JSON::Schema::Modern::Document::OpenAPI or JSON::Schema::Modern::Document objects/,
-    'all "documents" values must be valid documents',
-  ) foreach undef, 'string', false, true, {}, [];
+    sub { OpenAPI::Modern->new(documents => [ $doc, $_ ]) },
+    qr/all "documents" must be JSON::Schema::Modern::Document::OpenAPI or JSON::Schema::Modern::Document objects or a hashref representing a valid document/,
+    'all "documents" values must be valid documents: '.$::dumper->encode($_),
+  ) foreach undef, 'string', [], bless({}, 'Foo');
 
 
   my $evaluator = JSON::Schema::Modern->new;
@@ -214,6 +231,34 @@ YAML
     [ map $_->_deferred_references, $documents->@* ],
     [ ([])x4 ],
     'deferred references are resolved automatically when all documents are added at once',
+  );
+
+
+  $openapi = OpenAPI::Modern->new(documents => [ $schema1, $schema2, $schema3, $schema4 ]);
+
+  cmp_result(
+    $openapi->openapi_documents,
+    [ (isa('JSON::Schema::Modern::Document::OpenAPI'))x3 ],
+    'constructor can be passed bare schemas and we inflate them into appropriate document types',
+  );
+
+  is_equal(
+    [ map $_->_deferred_references, $openapi->openapi_documents->@* ],
+    [ ([])x3 ],
+    'deferred references are resolved automatically when all documents are added at once',
+  );
+
+
+  $openapi = OpenAPI::Modern->new(documents => [
+      decode_yaml(OPENAPI_PREAMBLE."\ncomponents: {}\n"),
+      true, false, {}, { '$id' => 'http://example.com/my_schema' },
+    ]);
+  ok(exists $openapi->evaluator->{_resource_index}{'http://example.com/my_schema'}, 'JSON Schema is added to the evaluator');
+
+  cmp_result(
+    $openapi->openapi_documents,
+    [ isa('JSON::Schema::Modern::Document::OpenAPI') ],
+    'constructor can be passed bare schemas and we inflate them into appropriate document types',
   );
 };
 

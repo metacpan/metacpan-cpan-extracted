@@ -19,12 +19,14 @@ lib/Mojo/Pg/Database.pm
 lib/Mojo/Pg/Migrations.pm
 lib/Mojo/Pg/PubSub.pm
 lib/Mojo/Pg/Results.pm
+lib/Mojo/Pg/Subscription.pm
 lib/Mojo/Pg/Transaction.pm
 LICENSE
 Makefile.PL
 MANIFEST			This list of files
 MANIFEST.SKIP
 README.md
+t/async_await.t
 t/connection.t
 t/crud.t
 t/database.t

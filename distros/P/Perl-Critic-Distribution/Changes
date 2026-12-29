@@ -1,5 +1,9 @@
 Revision history for Perl-Critic-Distribution
 
+0.011 2026-12-28 TEODESIAN
+    - A collector that registers with stash_checks_stamps has its stash written to the cache while an editor holds a document
+    - Add has_document, which says whether use_document holds a document for a file
+
 0.010 2026-12-28 TEODESIAN
     - Add collected_from, which gives a policy what a collector found in the document that use_document holds, so that the policy does not walk that document again
 

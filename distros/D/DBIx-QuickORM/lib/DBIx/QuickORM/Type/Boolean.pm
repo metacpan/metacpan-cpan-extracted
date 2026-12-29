@@ -2,7 +2,7 @@ package DBIx::QuickORM::Type::Boolean;
 use strict;
 use warnings;
 
-our $VERSION = '0.000039';
+our $VERSION = '0.000041';
 
 use Carp qw/croak/;
 use JSON::PP();
@@ -23,7 +23,7 @@ DBIx::QuickORM::Type::Boolean - Booleans read as JSON::PP::true and JSON::PP::fa
 
 A field type that reads a boolean as C<JSON::PP::true> or C<JSON::PP::false>,
 and writes 1 or 0. Boolean fields get it by default, and so do C<tinyint(1)>
-fields on MySQL and MariaDB.
+fields on MySQL and MariaDB, and C<bit> fields on SQL Server.
 
 =head1 SYNOPSIS
 
@@ -61,7 +61,7 @@ Values given to C<where()> are converted too, so C<'true'>, C<\1>, and C<JSON::P
 
 =item 3.
 
-To keep MySQL and MariaDB C<tinyint(1)> fields as numbers, list C<Boolean::Strict> (L<DBIx::QuickORM::Type::Boolean::Strict>) in C<autotype> in place of C<Boolean>.
+To keep MySQL and MariaDB C<tinyint(1)> fields, and SQL Server C<bit> fields, as numbers, list C<Boolean::Strict> (L<DBIx::QuickORM::Type::Boolean::Strict>) in C<autotype> in place of C<Boolean>.
 
 =back
 
@@ -75,13 +75,6 @@ my %FALSE = map { $_ => 1 } ('0', 'f', 'false', '');
 =head1 ATTRIBUTES AND METHODS
 
 =over 4
-
-=item @types = $type->base_types
-
-Returns C<boolean> and C<bool>. Fields of these database types get this type
-through C<autotype>.
-
-    my @types = DBIx::QuickORM::Type::Boolean->base_types;    # ('boolean', 'bool')
 
 =item $bool = $type->inflated_is_immutable_for_cache
 
@@ -100,7 +93,6 @@ is sent as 1 or 0.
 
 =cut
 
-sub base_types                      { ('boolean', 'bool') }
 sub inflated_is_immutable_for_cache { 1 }
 sub deflate_in_queries              { 1 }
 
@@ -108,38 +100,23 @@ sub deflate_in_queries              { 1 }
 
 =over 4
 
-=item $bool = $type->matches($field_name, \%field, $dialect)
+=item \%map = $type->db_type_map
 
-Returns true for a C<tinyint(1)> field on MySQL or MariaDB. Those databases
-store a C<BOOLEAN> column as C<tinyint(1)>.
+Returns the map that decides which fields get this type under C<autotype>, and
+which column type is written for a column of this type. See
+L<DBIx::QuickORM::Role::Type> for its entries.
 
-B<Arguments:>
-
-=over 4
-
-=item 1.
-
-$field_name - Required: The field's name. It is not used.
-
-=item 2.
-
-\%field - Required: The field's record. Only C<db_type> is used.
-
-=item 3.
-
-$dialect - Required: Instance of L<DBIx::QuickORM::Dialect>.
-
-=back
-
-    my $mysql = DBIx::QuickORM::Dialect->for_name('mysql');
-    my $flag  = DBIx::QuickORM::Type::Boolean->matches('active', {db_type => 'tinyint(1)'}, $mysql);    # 1
-    my $small = DBIx::QuickORM::Type::Boolean->matches('rank',   {db_type => 'tinyint(4)'}, $mysql);    # 0
+    my $names = DBIx::QuickORM::Type::Boolean->db_type_map->{common_names};    # ['boolean', 'bool']
 
 B<NOTES:>
 
 =over 4
 
 =item 1.
+
+Under C<autotype>, this type takes every C<boolean> and C<bool> field. It also takes every C<tinyint(1)> field on MySQL and MariaDB, which store a C<BOOLEAN> column that way, and every C<bit> field on SQL Server, which has no C<boolean> type.
+
+=item 2.
 
 To leave one field a number, give it no type with C<< types => {$table => {$field => undef}} >>.
 
@@ -149,48 +126,12 @@ To leave one field a number, give it no type with C<< types => {$table => {$fiel
 
 =cut
 
-sub matches {
-    my $class = shift;
-    my ($name, $field, $dialect) = @_;
-    return 0 unless ($field->{db_type} // '') =~ m/^tinyint\(1\)(?:\s|\z)/i;
-    return $dialect && $dialect->name =~ m/^(?:MySQL|MariaDB)\z/ ? 1 : 0;
+sub db_type_map {
+    return {
+        common_names => [qw/boolean bool/],
+        claims       => ['boolean', 'bool', {any_mysql => 'tinyint.1', sqlserver => 'bit'}],
+    };
 }
-
-=pod
-
-=over 4
-
-=item $db_type = $type->db_type_for($dialect)
-
-Returns the column type for schema building and temporary tables.
-
-B<Arguments:>
-
-=over 4
-
-=item 1.
-
-$dialect - Required: Instance of L<DBIx::QuickORM::Dialect>.
-
-=back
-
-    my $db_type = DBIx::QuickORM::Type::Boolean->db_type_for($orm->connection->dialect);    # 'boolean'
-
-B<NOTES:>
-
-=over 4
-
-=item 1.
-
-The column type is C<tinyint(1)> on MySQL and MariaDB, and C<boolean> elsewhere.
-
-=back
-
-=back
-
-=cut
-
-sub db_type_for { $_[1]->name =~ m/^(?:MySQL|MariaDB)\z/ ? 'tinyint(1)' : 'boolean' }
 
 =pod
 

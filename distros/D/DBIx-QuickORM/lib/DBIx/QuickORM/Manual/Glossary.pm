@@ -2,7 +2,7 @@ package DBIx::QuickORM::Manual::Glossary;
 use strict;
 use warnings;
 
-our $VERSION = '0.000039';
+our $VERSION = '0.000041';
 
 =pod
 
@@ -31,11 +31,10 @@ C<bare()> on a handle returns rows as plain hashrefs of the values read from
 the database, and does not add them to the L</row cache>. See C<bare()> in
 L<DBIx::QuickORM::Handle>.
 
-=head2 batch
+=head2 cached row
 
-On MySQL, Percona and MariaDB, the ORM can read a row back in the same request
-as the write. That request is the batch, and it needs L</multi-statements>.
-See L<DBIx::QuickORM::Manual::Dialects/"The batch">.
+A row in the L</row cache>. C<find()> sends no query for a cached row that has
+every field asked for. See L<DBIx::QuickORM::Manual::Caching/HOW LONG ROWS STAY IN CACHE>.
 
 =head2 canonical copy
 
@@ -45,6 +44,12 @@ database has changed since, and stale once another copy replaces it.
 C<is_canon()> on a row tells you whether it is canonical, and
 L</enforce_canon> decides whether you can write it when it is not. See
 L<DBIx::QuickORM::Manual::Caching>.
+
+=head2 common name
+
+A name for what a column is used for, such as C<json>, C<uuid> or
+C<indexed_text>. A type lists the common names it looks for, and a dialect has a
+column type for each that it knows. See L<DBIx::QuickORM::Manual::Dialects/"COLUMN TYPES">.
 
 =head2 computed field
 
@@ -107,11 +112,6 @@ query, or a join. Each modifier, such as C<where()>, returns a new handle.
 Reading methods run the query, and writing methods insert rows or update or
 delete the rows it matches. See L<DBIx::QuickORM::Handle>.
 
-=head2 held row
-
-A row is held while it is in the L</row cache>. C<find()> sends no query for a
-held row whose cached copy has every field asked for. See L<DBIx::QuickORM::Manual::Caching/HOW LONG ROWS ARE HELD>.
-
 =head2 key_lost
 
 A row whose primary key is unknown. This happens when the ORM cannot learn the
@@ -162,13 +162,6 @@ Functions that wrap one value to change how the ORM sends it to the database:
 C<sql()>, C<raw()>, C<inflated()>, and C<binary()>, from
 L<DBIx::QuickORM::Value>. See L<DBIx::QuickORM::Manual::Values>.
 
-=head2 multi-statements
-
-A connection setting that lets the ORM send several SQL statements in one
-request. Only MySQL, Percona and MariaDB use it, and the ORM's
-C<multi_statements> option controls it. See
-L<DBIx::QuickORM::Manual::Dialects/"SQL WITH SEVERAL STATEMENTS">.
-
 =head2 omitted fields
 
 Fields left out of the default C<SELECT> of a table, through the C<omit>,
@@ -190,9 +183,7 @@ C<new()>. See L<DBIx::QuickORM::Manual::OrmClasses>.
 =head2 read_back
 
 The setting that controls how a row object gets updated data after a write.
-It is an ordered list of entries: C<'returning'>, C<'batch'>, C<'load_txn'>,
-C<'load'>, C<'as_given'>, and C<'key_only'>. The ORM uses the first entry that
-applies. See L<DBIx::QuickORM::Manual::ReadBack>.
+Its modes are C<'compat'>, C<'full'>, C<'strict'>, C<'txn'> and C<'off'>. See L<DBIx::QuickORM::Manual::ReadBack>.
 
 =head2 row cache
 

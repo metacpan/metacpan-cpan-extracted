@@ -211,6 +211,10 @@ t/h2-48-eof-park-bound.t
 t/h2-49-batched-tls-records.t
 t/h2-50-nested-loop-flush.t
 t/h2-51-dropped-writer-stack.t
+t/h2-52-retire-last-response-delivered.t
+t/h2-53-close-after-error-goaway.t
+t/h2-54-h2spec.t
+t/h2-55-body-response-idle-timeout.t
 t/limits-01-slow-client.t
 t/limits-02-slowloris-protection.t
 t/limits-03-security-edge-cases.t
@@ -256,6 +260,7 @@ t/native-11-relisten-after-keepalive-request.t
 t/native-12-deferred-write-linger.t
 t/native-13-chunk-size-lines.t
 t/native-14-handle-drop-buffer-reuse.t
+t/native-15-copied-request.t
 t/plack-01-basic.t
 t/plack-02-suite.t
 t/plack-03-runner.t
@@ -306,6 +311,7 @@ t/psgi-35-mid-response-psgix-io.t
 t/psgi-36-delayed-double-respond.t
 t/psgi-37-tied-rs-getline.t
 t/psgi-38-poll-cb-handle-teardown.t
+t/psgi-39-overloaded-body-element.t
 t/runner-01-basic.t
 t/runner-02-pre-fork.t
 t/runner-03-validation.t
@@ -328,11 +334,13 @@ t/runner-21-hot-restart-retire-no-backoff.t
 t/runner-22-sigusr-ignored.t
 t/runner-23-unix-socket-live-check.t
 t/runner-24-retired-generation-deadline.t
+t/runner-25-pid-file-symlink.t
 t/time-01-read-timeout.t
 t/time-02-connect-idle-timeout.t
 t/time-03-write-timeout.t
 t/time-04-wbuf-low-water.t
 t/time-06-read-timeout-drain.t
+t/time-07-body-response-idle-timeout.t
 t/tls-01-basic.t
 t/tls-02-chunked-body.t
 t/tls-03-connect.t

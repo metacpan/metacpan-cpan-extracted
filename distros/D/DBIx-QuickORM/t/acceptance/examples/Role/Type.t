@@ -19,8 +19,8 @@ do_for_pg {
     use Role::Tiny::With qw/with/;
     with 'DBIx::QuickORM::Role::Type';
 
-    # claims fields named email
-    sub matches { my ($class, $name, $field, $dialect) = @_; $name eq 'email' }
+    # takes fields named email
+    sub db_type_map { {patterns => [qr/^email\z/]} }
 
     sub inflate { my ($class, $raw,   $field, $conn) = @_; $raw }
     sub deflate { my ($class, $value, $field, $conn) = @_; lc $value }
@@ -141,7 +141,7 @@ do_for_pg {
     # TO_JSON
     {
 
-        package My::Type::Money;               # cents in the database, a Math::BigFloat in Perl
+        package My::Type::Cents;               # whole cents in the database, a Math::BigFloat in Perl
         use Math::BigFloat;
         use Role::Tiny::With qw/with/;
         with 'DBIx::QuickORM::Role::Type';
@@ -159,7 +159,7 @@ do_for_pg {
         my $temp = $orm->temp_table(sub {
             my $t = shift;
             $t->add_column('id',    {db_type => 'integer', primary_key => 1});
-            $t->add_column('price', {db_type => 'bigint',  type        => '+My::Type::Money'});
+            $t->add_column('price', {db_type => 'bigint',  type        => '+My::Type::Cents'});
         });
         my $row = $temp->handle->insert({id => 1, price => Math::BigFloat->new('12.34')});
         is($row->raw_field('price'), 1234,    "Money is stored in cents");
@@ -167,43 +167,38 @@ do_for_pg {
         is($row->TO_JSON->{price},   '12.34', "and TO_JSON() returns the dollars as a string");
     }
 
-    # db_type_for
+    # db_type_map
     {
 
-        package My::Type::Short;
-        use Role::Tiny::With qw/with/;
-        with 'DBIx::QuickORM::Role::Type';
-        sub inflate { $_[1] }
-        sub deflate { $_[1] }
+        package My::Type::IP;
 
-        # text, but a column MySQL and MariaDB can index whole
-        sub db_type_for {
-            my ($class, $dialect) = @_;
-            return $dialect->name =~ m/^(?:MySQL|MariaDB)\z/ ? 'varchar(255)' : 'text';
+        sub db_type_map {
+            return {
+                common_names => ['ip_address'],
+                dialects     => {postgresql => 'inet'},
+                db_types     => ['varchar.45'],
+                claims       => [{postgresql => 'inet'}],
+                patterns     => [qr/_ip\z/],
+            };
         }
 
-        package main;
-
-        require DBIx::QuickORM::Dialect;
-        is(My::Type::Short->db_type_for(DBIx::QuickORM::Dialect->for_name('mariadb')),    'varchar(255)', "MariaDB gets a varchar");
-        is(My::Type::Short->db_type_for(DBIx::QuickORM::Dialect->for_name('postgresql')), 'text',         "PostgreSQL gets text");
-    }
-
-    # base_types
-    {
-
-        package My::Type::Inet;
         use Role::Tiny::With qw/with/;
         with 'DBIx::QuickORM::Role::Type';
         sub inflate { $_[1] }
         sub deflate { $_[1] }
 
-        # claims every inet field
-        sub base_types { 'inet' }
-
         package main;
 
-        is([My::Type::Inet->base_types], ['inet'], "base_types names the column types");
+        require DBIx::QuickORM::Process::TypeMapper;
+        my (%got, %takes);
+        for my $name (qw/sqlite postgresql/) {
+            my $dialect = DBIx::QuickORM::Dialect->for_name($name);
+            my $mapper  = DBIx::QuickORM::Process::TypeMapper->new(dialect => $dialect, types => ['My::Type::IP']);
+            $got{$name}   = $mapper->db_type_for({name => 'c', type => 'My::Type::IP'});
+            $takes{$name} = [map { $mapper->orm_type_for(@$_[0], $dialect->field_facts($_->[1])) ? 1 : 0 } [addr => 'inet'], [src_ip => 'varchar(45)'], [src_ip => 'integer']];
+        }
+        is(\%got, {sqlite => 'varchar(45)', postgresql => 'inet'}, "PostgreSQL gets inet, SQLite a varchar");
+        is(\%takes, {sqlite => [0, 1, 0], postgresql => [1, 1, 0]}, "fields taken by column type and by name");
     }
 
     # inflate and deflate

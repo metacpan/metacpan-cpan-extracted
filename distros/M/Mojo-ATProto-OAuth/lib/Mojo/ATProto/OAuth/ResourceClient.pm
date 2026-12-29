@@ -12,8 +12,6 @@ use feature 'try';
 
 use constant DEBUG => $ENV{MOJO_OAUTH_DEBUG} || 0;
 
-our $VERSION = '1.03'; # VERSION
-
 has 'oauth' => sub { die "oauth is required\n" };    # Mojo::ATProto::OAuth instance - only ->store, ->refresh_tokens(_p) and ->_update_stored_session(_p) are used
 has 'ua'    => sub($self) { $self->oauth->ua };
 has 'log'   => sub($self) { $self->oauth->log };

@@ -2336,8 +2336,12 @@ paths:
               not: true
 YAML
 
-  {
+  SKIP: {
   my $todo = todo 'Dancer2 parses chunked content at construction time' if $::TYPE eq 'dancer2';
+
+  skip 'Mojolicious now strips invalid Transfer-Encoding'
+    if $::TYPE eq 'mojo' and require Mojolicious and Mojolicious->VERSION >= 9.56;
+
   $request = request('POST', 'http://example.com/foo',
     [ 'Content-Type' => 'text/plain', 'Content-Length' => 4, 'Transfer-Encoding' => 'chunked' ],
     "4\r\nabcd\r\n0\r\n\r\n");
@@ -3830,6 +3834,10 @@ YAML
 SKIP: {
   # "Bad Content-Length: maybe client disconnect? (1 bytes remaining)"
   skip 'plack dies on this input', 3 if elem($::TYPE, [qw(plack catalyst dancer2)]);
+
+  skip "Mojolicious now strips Content-Length for GET and HEAD messages", 4
+    if $::TYPE eq 'mojo' and require Mojolicious and Mojolicious->VERSION >= 9.56;
+
   is_equal(
     $openapi->validate_request(request($_, 'http://example.com/foo', [ 'Content-Length' => 1 ]))->TO_JSON,
     {

@@ -128,7 +128,7 @@ do_for_all_dbs {
     my $people = $tables->{people}->{fields};
     my @ai     = $family =~ m/^(?:MySQL|MariaDB)$/ ? (auto_increment => 0) : ();    # the MySQL family scan says whether each field is AUTO_INCREMENT
     is($people->{amount},             {table => 'people', name => 'amount', affinity => 'numeric', size => 10, type => match(qr/^(?:numeric|decimal)$/), db_type => match(qr/^(?:numeric|decimal)\(10,\s?2\)$/i), @ai},                  "numeric(10,2)");
-    is($people->{born},               {table => 'people', name => 'born', affinity => 'string', type => 'date', db_type => match(qr/^date$/i), orm_type => 'DBIx::QuickORM::Type::DateTime', @ai},                                       "date, typed DateTime by default");
+    is($people->{born},               {table => 'people', name => 'born', affinity => 'string', type => 'date', time => 'date', db_type => match(qr/^date$/i), orm_type => 'DBIx::QuickORM::Type::DateTime', @ai},                       "date, typed DateTime by default");
     is($people->{id},                 {table => 'people', name => 'id', affinity => 'numeric', type => match(qr/^int(?:eger)?$/), db_type => match(qr/^int(?:eger)?(?:\(\d+\))?$/i), ($family eq 'SQLite' ? (db_fills => 1) : ()), @ai}, "integer");
     is($people->{active}->{affinity}, $family =~ m/^(?:MySQL|MariaDB)$/ ? 'numeric' : 'boolean',                                                                                                                                         "boolean (MySQL makes it tinyint)");
 

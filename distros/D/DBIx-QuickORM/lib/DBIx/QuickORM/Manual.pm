@@ -2,7 +2,7 @@ package DBIx::QuickORM::Manual;
 use strict;
 use warnings;
 
-our $VERSION = '0.000039';
+our $VERSION = '0.000041';
 
 =pod
 
@@ -66,6 +66,14 @@ are not declared in the database.
 
 C<async()>, C<aside()>, and C<forked()> queries.
 
+=item * L<DBIx::QuickORM::Manual::Replicas>
+
+Reading from read replicas with C<replica()>, and what lag means for rows.
+
+=item * L<DBIx::QuickORM::Manual::Failover>
+
+Moving the main connection to another server when the primary is down, with a dual-master example.
+
 =item * L<DBIx::QuickORM::Manual::TempTables>
 
 Temporary tables and views.
@@ -80,6 +88,11 @@ Temporary tables and views.
 
 C<insert_many()>, which inserts many rows in few statements.
 
+=item * L<DBIx::QuickORM::Manual::Upsert>
+
+C<upsert()>, C<upsert_many()>, and C<find_or_insert()>, which write rows by a
+unique key.
+
 =item * L<DBIx::QuickORM::Manual::Transactions>
 
 Transactions, savepoints, and C<retry>.
@@ -90,8 +103,8 @@ Database errors, their kinds, and retrying.
 
 =item * L<DBIx::QuickORM::Manual::ReadBack>
 
-How a row gets updated data after a write. Covers the C<read_back> entries,
-their order, and what each database supports.
+How a row gets updated data after a write. Covers the C<read_back>
+modes and what each database supports.
 
 =item * L<DBIx::QuickORM::Manual::Caching>
 
@@ -121,6 +134,10 @@ Primary key forms, typed keys, and generated keys.
 =item * L<DBIx::QuickORM::Manual::Types>
 
 Writing a type of your own.
+
+=item * L<DBIx::QuickORM::Manual::MoneyTypes>
+
+Writing a type for money. DBIx::QuickORM does not include a money type.
 
 =back
 
@@ -154,11 +171,19 @@ Writing the tables in code, and getting their SQL.
 
 =item * L<DBIx::QuickORM::Manual::Dialects>
 
-What differs between PostgreSQL, MySQL, MariaDB, SQLite, and DuckDB.
+What differs between the supported databases.
+
+=item * L<DBIx::QuickORM::Manual::CustomDialect>
+
+Changing a dialect, or writing one for another database.
 
 =item * L<DBIx::QuickORM::Manual::Optimizations>
 
 What is fast, what is slow, and the faster forms.
+
+=item * L<DBIx::QuickORM::Manual::Comparisons>
+
+QuickORM against other Perl ORMs, its lookup tables against each other, and the databases against each other.
 
 =back
 

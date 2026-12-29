@@ -91,9 +91,9 @@ lib/Config/Model/system.d/popcon
 t/README.md
 t/accept.t
 t/annotation.t
+t/apply-fix-on-hash.t
+t/apply-fix-on-list.t
 t/apply_fix.t
-t/array_id.t
-t/array_with_data_migration.t
 t/augment_class.t
 t/author-critic.t
 t/auto_load_model.t
@@ -129,6 +129,8 @@ t/lib/load-data.ini
 t/lib/load-data.json
 t/lib/load-data.yaml
 t/lib/test_ini_backend_model.pl
+t/list_id.t
+t/list_with_data_migration.t
 t/load-model.t
 t/load.t
 t/load_model_snippets.t

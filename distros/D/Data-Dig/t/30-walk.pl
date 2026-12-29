@@ -5,7 +5,7 @@ use warnings;
 # exceptions. 30-walk-dig.t and 30-walk-dig_m.t each run this script with
 # their function's name, so both meet every case here
 
-use Test::More tests => 11;
+use Test::More tests => 12;
 
 use Carp qw(confess);
 use FindBin ();
@@ -15,6 +15,7 @@ use Data::Dig qw(dig dig_m);
 use lib "$FindBin::Bin/lib";
 use Local::Fixture::Autoloaded;
 use Local::Fixture::DiggableRecord;
+use Local::Fixture::OwnDig;
 use Local::Fixture::Record;
 use Local::Test::Dig qw(dig_generic_is dig_generic_dies);
 use Local::TestData;
@@ -467,6 +468,38 @@ subtest "$function_name(...) when a method runs last, next or redo, in the calle
             is_deeply( \@log, $expected_log, $test_name );
         }
     }
+};
+
+subtest "$function_name(...) through an object with its own dig method" => sub {
+    plan tests => 1;
+
+    my $test_data = Local::TestData->new;
+
+    my $address_def = $test_data->define_object(
+        name  => 'address',
+        class => 'Local::Fixture::Record',
+        new   => { city => 'Oakland' },
+    );
+    my $customer_def = $test_data->define_object(
+        name  => 'customer',
+        class => 'Local::Fixture::OwnDig',
+        new   => { address => $address_def },
+    );
+    my $order_def = $test_data->define_object(
+        name  => 'order',
+        class => 'Local::Fixture::Record',
+        new   => { customer => $customer_def },
+    );
+
+    # Ruby's dig would hand the customer the rest of the steps (#40)
+    dig_generic_is(
+        test_data         => $test_data,
+        function_name     => $function_name,
+        why               => q{the object's own dig is not called},
+        start_def         => $order_def,
+        steps             => [qw(customer address city)],
+        expected_returned => ['Oakland'],
+    );
 };
 
 subtest "\$object->$function_name(...)" => sub {

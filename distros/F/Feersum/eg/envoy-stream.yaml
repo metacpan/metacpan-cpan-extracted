@@ -55,7 +55,9 @@ static_resources:
                       filename: /etc/ssl/certs/server.crt
                     private_key:
                       filename: /etc/ssl/private/server.key
-                alpn_protocols: ["h2", "http/1.1"]
+                # No h2: the decrypted stream goes to a plaintext Feersum, which
+                # speaks HTTP/2 only over its own TLS
+                alpn_protocols: ["http/1.1"]
           filters:
             - name: envoy.filters.network.tcp_proxy
               typed_config:
@@ -67,7 +69,7 @@ static_resources:
                 idle_timeout: 60s
 
     #-------------------------------------------------------------------------
-    # Plain TCP passthrough (for testing)
+    # Plain TCP with PROXY Protocol (for testing)
     #-------------------------------------------------------------------------
     - name: tcp_front
       address:
@@ -80,7 +82,7 @@ static_resources:
               typed_config:
                 "@type": type.googleapis.com/envoy.extensions.filters.network.tcp_proxy.v3.TcpProxy
                 stat_prefix: tcp_to_feersum
-                cluster: feersum_tcp
+                cluster: feersum_proxy_protocol
                 idle_timeout: 60s
 
   #===========================================================================
@@ -134,24 +136,6 @@ static_resources:
           unhealthy_threshold: 3
           healthy_threshold: 2
           tcp_health_check: {}
-
-    #-------------------------------------------------------------------------
-    # Plain TCP backend (no PROXY Protocol)
-    #-------------------------------------------------------------------------
-    - name: feersum_tcp
-      type: STATIC
-      connect_timeout: 5s
-      lb_policy: ROUND_ROBIN
-
-      load_assignment:
-        cluster_name: feersum_tcp
-        endpoints:
-          - lb_endpoints:
-              - endpoint:
-                  address:
-                    socket_address:
-                      address: 127.0.0.1
-                      port_value: 5000
 
     #-------------------------------------------------------------------------
     # Unix socket backend with PROXY Protocol v2

@@ -1,3 +1,8 @@
+0.291 2026-12-29
+- give `lib` arg to check_lib so actually runs check (#2) - thanks @eserte for report
+- add docs for qp{,_orig}, update SYNOPSIS to new hash-based interface
+- add demo
+
 0.29 2023-01-09
 - fix Makefile.PL by including PDL::LinearAlgebra find_libs func
 

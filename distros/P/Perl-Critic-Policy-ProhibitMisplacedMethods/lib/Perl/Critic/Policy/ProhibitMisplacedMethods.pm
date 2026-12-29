@@ -1,4 +1,4 @@
-package Perl::Critic::Policy::ProhibitMisplacedMethods 0.003;
+package Perl::Critic::Policy::ProhibitMisplacedMethods 0.004;
 
 # ABSTRACT: A method goes in the class whose subclasses all need it, no higher and no lower.
 
@@ -53,24 +53,35 @@ Readonly::Hash my %LEXICAL => ( my => 1, state => 1 );
 
 Readonly::Scalar my $INTERPOLATED_CALL_RX => qr/ -> \s* (?: \w+ :: )* (\w+) /xs;
 Readonly::Scalar my $NAME_RX              => qr/ \A \w+ \z /xs;
+Readonly::Scalar my $PACKAGE_RX           => qr/ \A [[:alpha:]_] \w* (?: :: \w+ )* \z /xs;
 
 # One index per distribution root, for the life of the process, as
 # ProhibitUnusedDefinitions keeps.  our, so that a test can empty it.
 our %INDEX_FOR;
 
-# Change it when what _parse returns changes shape.
-Readonly::Scalar my $DATA_FORMAT => 2;
+# Change it when what collect returns changes shape.
+Readonly::Scalar my $DATA_FORMAT => 3;
 
 # The record of a package in what walk found, made on first mention.
 my $package = sub {
     my ( $found, $pkg ) = @_;
-    return $found->{packages}{$pkg} //= { parents => [], subs => {} };
+    return $found->{packages}{$pkg} //= { parents => [], roles => [], requires => [], subs => {} };
 };
 
-# Whether a class above the first of $chain defines $name.
+# Whether $stmt is a call of the function $word, as with and requires are.
+my $call_of = sub {
+    my ( $stmt, $word ) = @_;
+    return if $stmt->isa('PPI::Statement::Include');
+    my $first = $stmt->schild(0);
+    return $first && $first->isa('PPI::Token::Word') && $first->content() eq $word;
+};
+
+# Whether the first of $chain gets $name from elsewhere: a class above it, or
+# a role that it or a class above it assumes.
 my $inherits = sub {
     my ( $index, $chain, $name ) = @_;
-    return grep { $index->{defines}{$_}{$name} } @{$chain}[ 1 .. $#$chain ];
+    return ( List::Util::any { $index->{defines}{$_}{$name} } @{$chain}[ 1 .. $#$chain ] )
+      || ( List::Util::any { named_by_role( $index, $_, $name ) } @$chain );
 };
 
 
@@ -184,15 +195,18 @@ sub index_of {
     my ($dist) = @_;
 
     my $by_file = $dist->collected(__PACKAGE__);
-    my ( %parents, %defines, %users );
+    my ( %declared, %parents, %roles, %requires, %defines, %users );
     foreach my $file ( sort keys %$by_file ) {
         next if !$CODE_AREA{ $dist->area_of($file) // q{} };
 
         my $found = $by_file->{$file};
         foreach my $pkg ( keys %{ $found->{packages} } ) {
-            my $declared = $found->{packages}{$pkg};
-            push @{ $parents{$pkg} }, @{ $declared->{parents} };
-            $defines{$pkg}{$_} = 1 for @{ $declared->{subs} };
+            my $record = $found->{packages}{$pkg};
+            $declared{$pkg} = 1;
+            push @{ $parents{$pkg} }, @{ $record->{parents} };
+            push @{ $roles{$pkg} },   @{ $record->{roles} };
+            $requires{$pkg}{$_} = 1 for @{ $record->{requires} };
+            $defines{$pkg}{$_}  = 1 for @{ $record->{subs} };
         }
         foreach my $use ( @{ $found->{uses} } ) {
             my ( $pkg, $in_sub, $name ) = @$use;
@@ -204,7 +218,21 @@ sub index_of {
         my %seen;
         $parents{$pkg} = [ grep { !$seen{$_}++ } @{ $parents{$pkg} } ];
     }
-    return { parents => \%parents, defines => \%defines, users => \%users };
+    return { declared => \%declared, parents => \%parents, roles => \%roles, requires => \%requires, defines => \%defines, users => \%users };
+}
+
+
+sub named_by_role {
+    my ( $index, $pkg, $name ) = @_;
+
+    my @roles = @{ $index->{roles}{$pkg} // [] };
+    my %seen;
+    while ( defined( my $role = shift @roles ) ) {
+        next     if $seen{$role}++;
+        return 1 if !$index->{declared}{$role} || $index->{requires}{$role}{$name} || $index->{defines}{$role}{$name};
+        push @roles, @{ $index->{roles}{$role} // [] };
+    }
+    return 0;
 }
 
 
@@ -285,7 +313,12 @@ sub collect {
     my %packages;
     foreach my $pkg ( keys %{ $found->{packages} } ) {
         my $declared = $found->{packages}{$pkg};
-        $packages{$pkg} = { parents => $declared->{parents}, subs => [ sort keys %{ $declared->{subs} } ] };
+        $packages{$pkg} = {
+            parents  => $declared->{parents},
+            roles    => $declared->{roles},
+            requires => $declared->{requires},
+            subs     => [ sort keys %{ $declared->{subs} } ],
+        };
     }
     my @defs;
     foreach my $def ( @{ $found->{defs} } ) {
@@ -319,8 +352,14 @@ sub walk {
                 return;
             }
 
-            # A class names its parents outside its subs.
-            push @{ $package->( \%found, $pkg )->{parents} }, parents_named($child) if $child->isa('PPI::Statement') && !defined $in_sub;
+            # A class names its parents and its roles, and a role what it
+            # requires, outside its subs.
+            if ( $child->isa('PPI::Statement') && !defined $in_sub ) {
+                my $record = $package->( \%found, $pkg );
+                push @{ $record->{parents} },  parents_named($child);
+                push @{ $record->{roles} },    roles_named($child);
+                push @{ $record->{requires} }, requirements_named($child);
+            }
 
             $found{uses}{ join "\0", $pkg, $in_sub // q{}, $_ } = 1 for $child->isa('PPI::Node') ? () : names_used($child);
             return;
@@ -347,14 +386,35 @@ sub parents_named {
     }
     return if !$names;
 
-    my @candidates;
+    return grep { m/$PACKAGE_RX/xs } quoted_words($stmt);
+}
+
+
+sub roles_named {
+    my ($stmt) = @_;
+    return if !$call_of->( $stmt, 'with' );
+    return grep { m/$PACKAGE_RX/xs } quoted_words($stmt);
+}
+
+
+sub requirements_named {
+    my ($stmt) = @_;
+    return if !$call_of->( $stmt, 'requires' );
+    return grep { m/$NAME_RX/xs } quoted_words($stmt);
+}
+
+
+sub quoted_words {
+    my ($stmt) = @_;
+
+    my @words;
     foreach my $words ( @{ $stmt->find('PPI::Token::QuoteLike::Words') || [] } ) {
-        push @candidates, $words->literal();
+        push @words, $words->literal();
     }
     foreach my $quote ( @{ $stmt->find('PPI::Token::Quote') || [] } ) {
-        push @candidates, $quote->string();
+        push @words, $quote->string();
     }
-    return grep { m/\A[[:alpha:]_]\w*(?:::\w+)*\z/xs } @candidates;
+    return @words;
 }
 
 
@@ -401,7 +461,7 @@ Perl::Critic::Policy::ProhibitMisplacedMethods - A method goes in the class whos
 
 =head1 VERSION
 
-version 0.003
+version 0.004
 
 =head1 Perl::Critic::Policy::ProhibitMisplacedMethods
 
@@ -506,6 +566,29 @@ A class names its parents in one of these ways:
     push @ISA, 'My::Base';
     extends 'My::Base';                      # Moose, Moo and Mouse
 
+=head2 ROLES
+
+A class names the roles that it assumes with C<with>, as Moose, Moo, Mouse and
+L<Role::Tiny::With> spell it, and a role names the subs that its class must
+define with C<requires>:
+
+    package My::Role;
+    use Role::Tiny;
+    requires qw{release_command};
+
+    package My::Base::Two;
+    use parent -norequire, 'My::Base';
+    use Role::Tiny::With;
+    with 'My::Role';
+    sub release_command { ... }
+
+A sub that a role requires, or defines as a default, belongs in each class that
+assumes the role.  So a definition of it in such a class is not reported as
+another copy of a definition in a class beside it.  The same is true when the
+class assumes the role through another role, or through a class above it.  It
+is also true for a role outside the distribution, because this policy cannot
+read what that role requires.
+
 =head2 CAVEATS
 
 A class with more than one parent, or below one, is never reported, because
@@ -519,6 +602,9 @@ A subclass in another distribution can use a sub of this one, and so can a
 template.  Neither is read.  So a sub that a plugin outside the distribution
 uses, and that one subclass in it uses, is reported.  That is what
 C<allow_subs> and C<## no critic> are for.
+
+A role that calls a sub of a class is a use from outside the subclasses of that
+class, also when only one subclass assumes the role.
 
 A method name built at runtime, as in C<< $obj->$name >>, is not read.  The
 string that holds the name usually is, as a string.
@@ -640,11 +726,22 @@ and they are documented for whoever changes the policy.
 
 What C<collect> found in each file of F<bin/> and F<lib/> of a
 L<Perl::Critic::Distribution>, put together:
-C<< { parents => { $package => [ @parents ] }, defines => { $package => { $sub => 1 } }, users => { $sub => { $package => { $in_sub => 1 } } } } >>.
+C<< { declared => { $package => 1 }, parents => { $package => [ @parents ] }, roles => { $package => [ @roles ] }, requires => { $role => { $sub => 1 } }, defines => { $package => { $sub => 1 } }, users => { $sub => { $package => { $in_sub => 1 } } } } >>.
 C<$in_sub> is the qualified name of the sub that the use is in, or the empty
 string.
 
 Returns HashRef, the index.
+
+=head3 named_by_role
+
+    my $named = named_by_role( $index, $package, $sub );
+
+Whether a role that C<$package> assumes, directly or through other roles,
+requires the sub or defines it.  True also when one of those roles is outside
+the distribution, because what it requires is not known.  A loop of roles that
+assume each other is followed once.
+
+Returns Bool.
 
 =head3 ancestry
 
@@ -684,7 +781,7 @@ Returns a list of Str: the class above, then the other classes.
     my $found = collect($ppi);
 
 What one L<PPI::Document> declares and uses, as plain data that JSON can hold:
-C<< { packages => { $package => { parents => [ ... ], subs => [ ... ] } }, uses => [ [ $package, $in_sub, $name ], ... ], defs => [ [ $package, $name, $line, $column ], ... ] } >>.
+C<< { packages => { $package => { parents => [ ... ], roles => [ ... ], requires => [ ... ], subs => [ ... ] } }, uses => [ [ $package, $in_sub, $name ], ... ], defs => [ [ $package, $name, $line, $column ], ... ] } >>.
 C<defs> has each sub statement, where it starts, so that L</subs_in> needs
 no walk of a document that the refresh read.
 L<Perl::Critic::Distribution> calls it for each file.
@@ -711,6 +808,31 @@ one that does: C<use parent>, C<use base>, an assignment or a C<push> to
 C<@ISA>, or C<extends>.
 
 Returns a list of Str, which is empty for any other statement.
+
+=head3 roles_named
+
+    my @roles = roles_named($statement);
+
+The roles that a statement names with C<with>, if it is a call of C<with>.
+
+Returns a list of Str, which is empty for any other statement.
+
+=head3 requirements_named
+
+    my @subs = requirements_named($statement);
+
+The subs that a statement names with C<requires>, if it is a call of
+C<requires>, as a role makes it.
+
+Returns a list of Str, which is empty for any other statement.
+
+=head3 quoted_words
+
+    my @words = quoted_words($statement);
+
+Each string and each C<qw{}> word in a statement.
+
+Returns a list of Str.
 
 =head3 names_used
 

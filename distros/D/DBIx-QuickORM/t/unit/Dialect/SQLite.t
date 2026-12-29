@@ -13,7 +13,7 @@ is([map { $D->$_ } qw/supports_savepoints supports_returning_insert supports_ret
 is($D->bind_limit,                                                                                                         32766,                           "SQLite's limit since 3.32.0");
 is([$D->datetime_format],                                                                                                  ['DateTime::Format::Pg', undef], "DateTime::Format::Pg parses dates; no formatter, so the type formats them");
 
-like(dies { $D->begin_sql('SERIALIZABLE') }, qr/^The SQLite dialect cannot set a transaction isolation level/, "No isolation level");
+like(dies { $D->check_isolation('SERIALIZABLE') }, qr/^The SQLite dialect cannot set a transaction isolation level/, "No isolation level");
 is($D->supports_isolation, 0, "and supports_isolation says so");
 
 my @sql;
@@ -97,12 +97,26 @@ my %affinity = (
     'JSON'             => 'string',
     'WHATEVER'         => 'numeric',
 );
-is($D->affinity($_),    $affinity{$_},                                     "affinity of '$_'") for sort keys %affinity;
-is($D->field_facts(''), {db_type => '', type => '', affinity => 'binary'}, "A field with no declared type");
+is($D->new->affinity($_),    $affinity{$_},                                     "affinity of '$_'") for sort keys %affinity;
+is($D->new->field_facts(''), {db_type => '', type => '', affinity => 'binary'}, "A field with no declared type");
 
-my $file = mock {} => (add => [sqlite_db_filename => sub { '/tmp/x.db' }]);
-my $mem  = mock {} => (add => [sqlite_db_filename => sub { '' }]);
+my $file = mock {Active => 1} => (add => [sqlite_db_filename => sub { '/tmp/x.db' }]);
+my $mem  = mock {Active => 1} => (add => [sqlite_db_filename => sub { '' }]);
 is($D->supports_second_connection($file), 1, "A database file can be opened by a second connection");
 is($D->supports_second_connection($mem),  0, "an in-memory database cannot");
+
+my $closed_file = mock {Active => 0, private_quickorm_db_file => '/tmp/x.db'};
+my $closed_mem  = mock {Active => 0, private_quickorm_db_file => ''};
+my $closed_raw  = mock {Active => 0};
+is($D->supports_second_connection($closed_file), 1, "A closed handle uses the file name recorded by init_session()");
+is($D->supports_second_connection($closed_mem),  0, "a recorded empty name is in-memory");
+is($D->supports_second_connection($closed_raw),  0, "and a closed handle with no record counts as in-memory");
+
+subtest upsert => sub {
+    my $t = {name => 'users', pk => ['id']};
+    is(DBIx::QuickORM::Dialect->for_name('sqlite', '3.35')->supports_upsert($t,               undef, []), 1, "SQLite 3.35 has ON CONFLICT DO UPDATE");
+    is(DBIx::QuickORM::Dialect->for_name('sqlite', '3.23')->supports_upsert($t,               undef, []), 0, "3.23 does not");
+    is(DBIx::QuickORM::Dialect->for_name('sqlite', '3.35')->supports_upsert({%$t, view => 1}, undef, []), 0, "A view takes the composed path");
+};
 
 done_testing;

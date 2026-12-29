@@ -2,7 +2,7 @@ package DBIx::QuickORM::AggregateRow;
 use strict;
 use warnings;
 
-our $VERSION = '0.000039';
+our $VERSION = '0.000041';
 
 use Carp qw/croak/;
 
@@ -78,7 +78,21 @@ Returns the source the row was fetched from, an object that does L<DBIx::QuickOR
 
 =item \%columns = $row->columns
 
-Returns a hashref of metadata for the row's fields.
+Returns a hashref of field names to the metadata for each field. Each field's metadata is a hashref with these keys:
+
+=over 4
+
+=item * C<name>: the field's name.
+
+=item * C<expr>: the expression the handle selects for the field. It is a field name, an C<sql()> marker, or C<[FUNC, field]>.
+
+=item * C<table>: the name of the handle's table.
+
+=item * C<fk>: the field's foreign keys. This is a hashref of table names to arrayrefs of C<< {$field => $other_field} >> links.
+
+=item * C<db_type>, C<type>, C<size>, C<affinity>, C<time>, C<orm_type>, C<format>, C<generate>, C<passthrough>, C<db_fills>, C<db_fills_after_insert>, C<db_refuses_value>, and C<auto_increment>: the field's database type, ORM type, and hints, described in the NOTES of C<dump()> in L<DBIx::QuickORM::Map>.
+
+=back
 
 B<NOTES:>
 
@@ -86,7 +100,11 @@ B<NOTES:>
 
 =item 1.
 
-Each field's metadata is a hashref with the keys C<orm_type>, C<db_type>, C<type>, C<size>, C<affinity>, and C<fk>. Each key is present only when known.
+The C<name> and C<expr> keys are always present. Every other key is present only when known.
+
+=item 2.
+
+The C<table> key is absent when the handle reads from a join or from an SQL query instead of a single table.
 
 =back
 
@@ -337,7 +355,7 @@ sub follow_fk {
     if (defined(my $via = $params{via})) {
         croak "'via' must be one {field => target_field}" unless ref($via) eq 'HASH' && keys(%$via) == 1;
         my ($column, $field) = %$via;
-        croak "'via' names '$column', which is not a field of the aggregate row"           unless $columns->{$column};
+        croak "'via' names '$column', which is not a field of the aggregate row"            unless $columns->{$column};
         croak "The table '$other' is not in the database map"                               unless $self->{+ORM}->db_map->table_ref($other);
         croak "'via' names '" . ($field // 'undef') . "', which is not a field of '$other'" unless defined($field) && $self->{+ORM}->db_map->field($other, $field);
         return $self->{+ORM}->_fk_handle($other, {$field => $self->{+ROW_DATA}->{$column}}, 1);

@@ -55,6 +55,8 @@ WriteMakefile(
 		#   DB_File      (core since 5.004; used by BerkeleyDB backend)
 		#   Sys::Hostname (core since 5.006; used by _is_local_host)
 		#   IO::Compress::Gzip (core since 5.9.4; used in t/ fixture creation)
+		#   IO::Uncompress::Unzip (core since 5.9.4; zip archives)
+		#   POSIX        (core; remote parallel probe)
 	}, TEST_REQUIRES => {
 		'CHI' => 0,
 		'DBD::XMLSimple' => 0.07,
@@ -85,7 +87,7 @@ WriteMakefile(
 		'Test::DescribeMe' => 0,
 		'Test::Memory::Cycle' => 0,
 		'Test::Most' => 0,
-		'Test::Needs' => 0,
+		'Test::Needs' => 0.002010,	# { Module => version } form
 		'Test::Mockingbird' => 0.14,
 		'Test::NoWarnings' => 0,
 		'Test::Permissions' => 0,
@@ -114,7 +116,7 @@ WriteMakefile(
 					# Optional runtime backends — lazy-loaded; install for full functionality
 					'DBD::Excel' => 0,		# .xls (old binary Excel) backend
 					'DBD::MariaDB' => 0,		# MariaDB/MySQL backend (preferred over DBD::mysql for MariaDB)
-					'AmberDB' => 0,			# AmberDB simple-mode .db backend
+					'AmberDB' => 'v5.26.6',		# AmberDB simple-mode .db backend (flat <name>.db)
 					'DBM::Deep' => 0,		# .dbm/.deep/magic-byte .db backend
 					'File::Slurp::Remote' => 0,	# remote host backend (SSH/SCP)
 					'Gzip::Faster' => 0,		# gzip CSV backend

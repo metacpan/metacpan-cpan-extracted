@@ -22,6 +22,7 @@ my $js = JSON::Schema::Modern->new(
   stringy_numbers => 1,
   strict => 0,
   max_depth => 42,
+  max_path_length => 999,
   specification_version => 'draft2019-09',
 );
 
@@ -79,6 +80,7 @@ my @serialized_attributes = sort qw(
   output_format
   short_circuit
   max_depth
+  max_path_length
   validate_formats
   validate_content_schemas
   collect_annotations

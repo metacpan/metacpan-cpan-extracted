@@ -72,19 +72,19 @@ do_for_all_dbs {
     my $dialect = $conn->dialect;
     my $gate    = $GATE{$set->{family}};
 
-    # Aside and forked queries cannot start, or be read, while a transaction is open.
+    # Aside and forked queries cannot start, or be read, while a transaction is open, unless the handle has no_cache().
     my $txn_rules = sub {
         my ($mode) = @_;
-        my $START  = qr/^$mode\(\) cannot start a query while a transaction is open\. Start it before the transaction, or after it ends/;
-        my $READ   = qr/^This $mode\(\) query cannot be read while a transaction is open\. Read it after the transaction ends/;
+        my $START  = qr/^$mode\(\) cannot start a query while a transaction is open\. Call no_cache\(\) on the handle first/;
+        my $READ   = qr/^This $mode\(\) query cannot be read while a transaction is open\. Read it after the transaction ends, or start it from a handle with no_cache\(\)/;
 
         my $txn = $orm->txn;
         like(dies { $h->$mode->iter }, $START, "Starting a query inside a transaction croaks");
         like(dies { $h->$mode->all },  $START, "through the handle's reads too");
         $txn->rollback;
 
-        my $it   = $h->where({id => 1})->$mode->iter;
-        my $both = $h->where({id => 2})->$mode;
+        my $it      = $h->where({id => 1})->$mode->iter;
+        my $both    = $h->where({id => 2})->$mode;
         my $started = $both->iter;    # starts its query
         $txn = $orm->txn;
         $orm->handle('items')->where({id => 3})->update({name => 'uncommitted'});
@@ -101,6 +101,16 @@ do_for_all_dbs {
 
         $orm->txn(sub { 1 });
         ok($orm->is_canon(items => ($h->where({id => 2})->$mode->iter->all)[0]), "A query started after a transaction is ingested");
+
+        my $early = $h->no_cache->$mode->iter;
+        $txn = $orm->txn;
+        $orm->handle('items')->where({id => 3})->update({name => 'uncommitted'});
+        my @rows = $h->no_cache->$mode->all;
+        is(names(@rows), [qw/a b c/], "With no_cache() a query starts and is read inside a transaction, without the transaction's uncommitted write");
+        ok(!$orm->is_canon(items => $rows[0]), "and its rows are not ingested");
+        is(names($early->all), [qw/a b c/], "A no_cache() query started before the transaction is read inside it");
+        like(dies { $h->no_cache->cache->$mode->iter }, $START, "After cache() the query cannot start inside the transaction");
+        $txn->rollback;
     };
 
     subtest async_unsupported => sub {
@@ -357,7 +367,7 @@ do_for_all_dbs {
             $it = $h->async->iter;
         };
         is($warnings,   [match qr/went out of scope without commit\(\) or rollback\(\), so it was rolled back/], "a transaction dropped with an async query pending is rolled back");
-        is($conn->txns, [],                                                                                   "and closed");
+        is($conn->txns, [],                                                                                      "and closed");
         like(dies { $it->all },  $CANCELLED, "its pending query was cancelled");
         like(dies { $it->next }, $CANCELLED, "and every later read says so");
         is($h->count, 3, "the connection is free and the insert is gone");

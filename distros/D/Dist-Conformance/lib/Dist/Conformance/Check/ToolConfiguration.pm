@@ -1,4 +1,4 @@
-package Dist::Conformance::Check::ToolConfiguration 0.011;
+package Dist::Conformance::Check::ToolConfiguration 0.012;
 
 # ABSTRACT: The configuration files of the tools exist
 
@@ -49,7 +49,7 @@ Dist::Conformance::Check::ToolConfiguration - The configuration files of the too
 
 =head1 VERSION
 
-version 0.011
+version 0.012
 
 =head1 DESCRIPTION
 

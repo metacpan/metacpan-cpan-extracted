@@ -2,6 +2,16 @@
 
 What each release changed for you, newest first. Each line is a commit's summary, linked to its full description and diff. Releases before 1.6.1 are described by their release commits.
 
+## 2.6.1 - 2026-12-29
+
+### Fixes
+
+- Refuse a base URL whose password holds a raw / ([`f134b86`](https://github.com/internetdata/sdk-perl/commit/f134b86952a4b6ca8ccdc80f1ebe8809aaa30201))
+- Refuse an @ in a base URL's path after a host with no dot ([`fa291a8`](https://github.com/internetdata/sdk-perl/commit/fa291a8e0a16a0b2d58fc50fc9551bbb1078579b))
+- Refuse a base URL with a port past 65535 ([`df6da5c`](https://github.com/internetdata/sdk-perl/commit/df6da5c4ee52cc0910288638cd7a6d3402c5dd4f))
+- Answer a batch holding a lone surrogate, and leave no lookup waiting ([`0cc57b2`](https://github.com/internetdata/sdk-perl/commit/0cc57b2897aed780ae762c5c6a3233948a9b230f))
+- Keep a key passed as an option name out of the error ([`af6b651`](https://github.com/internetdata/sdk-perl/commit/af6b651aa98ba233cc5d7472afc89884fc495c61))
+
 ## 2.6.0 - 2026-12-28
 
 ### Features

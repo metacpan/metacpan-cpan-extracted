@@ -31,9 +31,10 @@ subtest select => sub {
     is([$b->select($t, $D, limit => 10, offset => 5)], ['SELECT * FROM "users" LIMIT 10 OFFSET 5',                  []], "limit and offset");
     is([$b->select($t, $D, offset => 5)],              ['SELECT * FROM "users" LIMIT 9223372036854775807 OFFSET 5', []], "an offset alone gets the largest limit");
 
-    like(dies { $b->select($t, $D, limit    => -1) },  qr/^'limit' must be a non-negative integer, got '-1'/,  "A negative limit croaks");
-    like(dies { $b->select($t, $D, offset   => 'x') }, qr/^'offset' must be a non-negative integer, got 'x'/,  "and a non-number offset");
-    like(dies { $b->select($t, $D, distinct => 1) },   qr/^Unknown request key\(s\) for select\(\): distinct/, "Unknown request keys croak");
+    like(dies { $b->select($t, $D, limit    => -1) },        qr/^'limit' must be a non-negative integer, got '-1'/,  "A negative limit croaks");
+    like(dies { $b->select($t, $D, offset   => 'x') },       qr/^'offset' must be a non-negative integer, got 'x'/,  "and a non-number offset");
+    like(dies { $b->select($t, $D, limit    => "\x{663}") }, qr/^'limit' must be a non-negative integer/,            "and a non-ASCII digit");
+    like(dies { $b->select($t, $D, distinct => 1) },         qr/^Unknown request key\(s\) for select\(\): distinct/, "Unknown request keys croak");
 
     is([$b->select($q, $D)], ['SELECT id FROM users WHERE id > ?', [[undef, 5]]], "A query source with nothing added runs as written");
     is(
@@ -77,13 +78,13 @@ subtest where_builders => sub {
     my @chain = map { "DBIx::QuickORM::WhereBuilder::$_" } qw/RawSQL Simple SQLAbstract/;
     require "DBIx/QuickORM/WhereBuilder/$_.pm" for qw/RawSQL Simple/;
 
-    is([$b->select($t, $D, where => 'id > 1', where_builders => \@chain)],                 ['SELECT * FROM "users" WHERE ( id > 1 )',                     []],                         "A string is raw SQL");
-    is([$b->select($t, $D, where => {name => 'x'}, where_builders => \@chain)],            ['SELECT * FROM "users" WHERE ( "name" = ? )',                 [[name => 'x']]],            "A plain hash goes to Simple");
-    is([$b->select($t, $D, where => {id => {'>' => 1}}, where_builders => \@chain)],       ['SELECT * FROM "users" WHERE ( "id" > ? )',                   [[id => 1]]],                "Anything else to SQLAbstract");
-    is([$b->select($t, $D, where => {}, where_builders => \@chain)],                       ['SELECT * FROM "users"',                                      []],                         "An empty where is no WHERE");
-    is([$b->count($t, $D, where => {name => 'x'}, where_builders => \@chain)],             ['SELECT COUNT(*) AS count FROM "users" WHERE ( "name" = ? )', [[name => 'x']]],            "count takes the chain");
-    is([$b->delete($t, $D, where => 'id = 2', where_builders => \@chain)],                 ['DELETE FROM "users" WHERE ( id = 2 )',                       []],                         "delete too");
-    is([$b->update($t, $D, {name => 'y'}, where => {id => 2}, where_builders => \@chain)], ['UPDATE "users" SET "name" = ? WHERE ( "id" = ? )',           [[name => 'y'], [id => 2]]], "and update");
+    is([$b->select($t, $D, where => 'id > 1', where_builders => \@chain)],                 ['SELECT * FROM "users" WHERE ( id > 1 )',                       []],                         "A string is raw SQL");
+    is([$b->select($t, $D, where => {name => 'x'}, where_builders => \@chain)],            ['SELECT * FROM "users" WHERE ( "name" = ? )',                   [[name => 'x']]],            "A plain hash goes to Simple");
+    is([$b->select($t, $D, where => {id => {'>' => 1}}, where_builders => \@chain)],       ['SELECT * FROM "users" WHERE ( "id" > ? )',                     [[id => 1]]],                "Anything else to SQLAbstract");
+    is([$b->select($t, $D, where => {}, where_builders => \@chain)],                       ['SELECT * FROM "users"',                                        []],                         "An empty where is no WHERE");
+    is([$b->count($t, $D, where => {name => 'x'}, where_builders => \@chain)],             ['SELECT COUNT(*) AS "count" FROM "users" WHERE ( "name" = ? )', [[name => 'x']]],            "count takes the chain");
+    is([$b->delete($t, $D, where => 'id = 2', where_builders => \@chain)],                 ['DELETE FROM "users" WHERE ( id = 2 )',                         []],                         "delete too");
+    is([$b->update($t, $D, {name => 'y'}, where => {id => 2}, where_builders => \@chain)], ['UPDATE "users" SET "name" = ? WHERE ( "id" = ? )',             [[name => 'y'], [id => 2]]], "and update");
     is(
         [$b->select($t, $D, fields => ['name'], where => 'id > 1', where_builders => [$chain[0]], group_by => ['name'], having => {name => 'x'})],
         ['SELECT "name" FROM "users" WHERE ( id > 1 ) GROUP BY "name" HAVING ( "name" = ? )', [[name => 'x']]],
@@ -115,11 +116,22 @@ subtest repeated_shapes => sub {
     is([$fresh->select($t, $D, fields => \@list, limit => 2, offset => 4)],      ['SELECT "id", "we""ird" FROM "users" LIMIT 2 OFFSET 4', []], "with the offset");
     is([$fresh->select($t, $D, fields => \@list, order_by => 'id')],             ['SELECT "id", "we""ird" FROM "users" ORDER BY "id"',    []], "An order is still added");
     is([$fresh->select($t, $D, fields => \@list, having => {}, order_by => [])], ['SELECT "id", "we""ird" FROM "users"',                  []], "With an empty having or order, no clause is added");
+    {
+
+        package SQLAT::OrderDialect;
+        our @ISA = ('DBIx::QuickORM::Dialect::SQLite');
+        our $ORDERED;
+        sub limit_sql { $ORDERED = $_[3]; 'LIMIT 1' }
+    }
+    $fresh->select($t, 'SQLAT::OrderDialect', order_by => [], limit => 1);
+    is($SQLAT::OrderDialect::ORDERED, 0, "An empty order tells limit_sql() the query is not ordered");
+    $fresh->select($t, 'SQLAT::OrderDialect', order_by => 'id', limit => 1);
+    is($SQLAT::OrderDialect::ORDERED, 1, "and an order tells it the query is");
 };
 
 subtest count => sub {
-    is([$b->count($t, $D)], ['SELECT COUNT(*) AS count FROM "users"', []], "count");
-    is([$b->count($t, $D, where => {id => 1})], ['SELECT COUNT(*) AS count FROM "users" WHERE ( "id" = ? )', [[id => 1]]], "with a where");
+    is([$b->count($t, $D)], ['SELECT COUNT(*) AS "count" FROM "users"', []], "count");
+    is([$b->count($t, $D, where => {id => 1})], ['SELECT COUNT(*) AS "count" FROM "users" WHERE ( "id" = ? )', [[id => 1]]], "with a where");
     like(dies { $b->count($t, $D, limit => 1) }, qr/^Unknown request key\(s\) for count\(\): limit/, "count takes only a where");
 };
 
@@ -229,13 +241,13 @@ subtest helpers => sub {
 
 # Test origin: AI
 subtest arrays_as => sub {
-    is([$b->select($t, $D, where => {id => [1, 2]})],                                   ['SELECT * FROM "users" WHERE ( "id" IN ( ?, ? ) )',                         [[id => 1], [id => 2]]],                "An arrayref of values is IN by default");
-    is([$b->select($t, $D, where => {id => [1, 2]}, arrays_as => 'in')],                ['SELECT * FROM "users" WHERE ( "id" IN ( ?, ? ) )',                         [[id => 1], [id => 2]]],                "and with arrays_as 'in'");
-    is([$b->select($t, $D, where => {id => [1, 2]}, arrays_as => 'or')],                ['SELECT * FROM "users" WHERE ( ( "id" = ? OR "id" = ? ) )',                 [[id => 1], [id => 2]]],                "an OR chain with 'or'");
-    is([$b->count($t, $D, where => {id => [1, 2]}, arrays_as => 'or')],                 ['SELECT COUNT(*) AS count FROM "users" WHERE ( ( "id" = ? OR "id" = ? ) )', [[id => 1], [id => 2]]],                "count takes it");
-    is([$b->update($t, $D, {name => 'x'}, where => {id => [1, 2]}, arrays_as => 'or')], ['UPDATE "users" SET "name" = ? WHERE ( ( "id" = ? OR "id" = ? ) )',         [[name => 'x'], [id => 1], [id => 2]]], "update takes it");
-    is([$b->delete($t, $D, where => {id => [1, 2]}, arrays_as => 'or')],                ['DELETE FROM "users" WHERE ( ( "id" = ? OR "id" = ? ) )',                   [[id => 1], [id => 2]]],                "delete takes it");
-    is([$b->select($t, $D, where => {id => [1]})],                                      ['SELECT * FROM "users" WHERE ( "id" = ? )',                                 [[id => 1]]],                           "One value is an equality");
+    is([$b->select($t, $D, where => {id => [1, 2]})],                                   ['SELECT * FROM "users" WHERE ( "id" IN ( ?, ? ) )',                           [[id => 1], [id => 2]]],                "An arrayref of values is IN by default");
+    is([$b->select($t, $D, where => {id => [1, 2]}, arrays_as => 'in')],                ['SELECT * FROM "users" WHERE ( "id" IN ( ?, ? ) )',                           [[id => 1], [id => 2]]],                "and with arrays_as 'in'");
+    is([$b->select($t, $D, where => {id => [1, 2]}, arrays_as => 'or')],                ['SELECT * FROM "users" WHERE ( ( "id" = ? OR "id" = ? ) )',                   [[id => 1], [id => 2]]],                "an OR chain with 'or'");
+    is([$b->count($t, $D, where => {id => [1, 2]}, arrays_as => 'or')],                 ['SELECT COUNT(*) AS "count" FROM "users" WHERE ( ( "id" = ? OR "id" = ? ) )', [[id => 1], [id => 2]]],                "count takes it");
+    is([$b->update($t, $D, {name => 'x'}, where => {id => [1, 2]}, arrays_as => 'or')], ['UPDATE "users" SET "name" = ? WHERE ( ( "id" = ? OR "id" = ? ) )',           [[name => 'x'], [id => 1], [id => 2]]], "update takes it");
+    is([$b->delete($t, $D, where => {id => [1, 2]}, arrays_as => 'or')],                ['DELETE FROM "users" WHERE ( ( "id" = ? OR "id" = ? ) )',                     [[id => 1], [id => 2]]],                "delete takes it");
+    is([$b->select($t, $D, where => {id => [1]})],                                      ['SELECT * FROM "users" WHERE ( "id" = ? )',                                   [[id => 1]]],                           "One value is an equality");
     is(
         [$b->select($t, $D, where => {id => [{'>' => 5}, 1]})],
         ['SELECT * FROM "users" WHERE ( ( "id" > ? OR "id" = ? ) )', [[id => 5], [id => 1]]],

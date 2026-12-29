@@ -23,9 +23,7 @@ do_for_all_dbs {
     my $stored = sub { $dbh->selectrow_array("SELECT $_[0] FROM people WHERE id = ?", undef, $_[1]) };
 
     subtest read => sub {
-        # RETURNING reads the row. Without it, 'key_only' leaves the row only its key, so each read below fetches.
-        my $keyed = DBIx::QuickORM->new(dbh => $dbh, omit => {people => ['bio']}, types => {people => {prefs => 'JSON'}}, read_back => [qw/returning key_only/]);
-        my $row   = $keyed->insert(people => {id => 1, name => 'bob', prefs => {color => 'red'}});
+        my $row = $orm->insert(people => {id => 1, name => 'bob', prefs => {color => 'red'}});
         $dbh->do("UPDATE people SET bio = 'likes cats' WHERE id = 1");
         isa_ok($row, ['DBIx::QuickORM::Row'], "Rows are DBIx::QuickORM::Row by default");
         is($row->table, 'people',  "with their table");
@@ -57,8 +55,8 @@ do_for_all_dbs {
         $held->field('bio');
         $dbh->do("UPDATE people SET bio = 'from db' WHERE id = 90");
         $held->update({name => 'dee'});
-        is(exists $held->row_data->{bio}, ($orm->connection->dialect->supports_returning_update || $orm->connection->dialect->supports_write_read_batch) ? 1 : !!0, "An update reads back an omitted field the row held, where the database has RETURNING or the batch");
-        is($held->field('bio'),           'from db',                                                                                                                "as the database holds it");
+        ok(exists $held->row_data->{bio}, "An update reads back an omitted field the row held");
+        is($held->field('bio'), 'from db', "as the database holds it");
         $dbh->do("UPDATE people SET bio = 'later' WHERE id = 90");
         $held->refresh;
         ok(exists $held->row_data->{bio}, "A refresh reads back the omitted fields the row holds");

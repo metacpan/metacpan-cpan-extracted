@@ -1,0 +1,596 @@
+=encoding utf8
+
+=head1 NAME
+
+SQL::Abstract::XS::Tutorial - Every way to generate SQL, with examples
+
+=head1 OVERVIEW
+
+This is a tour of everything L<SQL::Abstract::XS> can generate. Every example shows the statement and the bind values
+it returns in the comment above it, exactly as they are generated, and all of them are run by the tests of this
+module. Unless an example says otherwise, it uses a generator without options.
+
+  use SQL::Abstract::XS;
+
+  my $sql = SQL::Abstract::XS->new;
+
+=head1 STATEMENTS AND VALUES
+
+Every method returns a statement with placeholders, followed by the values for them. Values never become part of the
+statement, which is what makes it safe to use them no matter where they come from.
+
+  # "SELECT * FROM users WHERE ( age = ? AND name = ? )", 42, 'sri'
+  my ($stmt, @bind) = $sql->select('users', '*', {name => 'sri', age => 42});
+
+That is what database drivers expect, so the result can be passed on as it is.
+
+  my $rows = $dbh->selectall_arrayref($stmt, undef, @bind);
+
+With L<Mojo::Pg> you do not get to see any of this, it generates and runs the statement in one step.
+
+  my $pg = Mojo::Pg->new('postgresql://postgres@/test');
+  $pg->abstract(SQL::Abstract::XS->new(array_datatypes => 1, name_sep => '.', quote_char => '"'));
+  my $users = $pg->db->select('users', '*', {name => 'sri', age => 42})->hashes;
+
+In scalar context you get just the statement.
+
+  # "SELECT count(*) FROM users"
+  my $statement = $sql->select('users', 'count(*)');
+
+=head1 SELECT
+
+The first argument of L<SQL::Abstract::XS/"select"> is the table, the second the fields, the third the conditions,
+and the fourth what to order by or a hash with more options. Only the table is required.
+
+  # "SELECT * FROM users"
+  $sql->select('users');
+
+=head2 Fields
+
+Fields are an array of column names.
+
+  # "SELECT id, name FROM users"
+  $sql->select('users', ['id', 'name']);
+
+A name with an alias is an array with two values.
+
+  # "SELECT id, name AS user_name FROM users"
+  $sql->select('users', ['id', [name => 'user_name']]);
+
+Anything that is not a name is literal SQL, a reference to a string. It ends up in the statement as it is.
+
+  # "SELECT count(*), max(age) AS oldest FROM users"
+  $sql->select('users', [\'count(*)', \'max(age) AS oldest']);
+
+Literal SQL can have placeholders and values of its own, as a reference to an array.
+
+  # "SELECT id, age > ? AS adult FROM users", 18
+  $sql->select('users', ['id', \['age > ? AS adult', 18]]);
+
+And the fields can also be one string that is used as it is, which is how C<*> works.
+
+  # "SELECT id, upper(name) FROM users"
+  $sql->select('users', 'id, upper(name)');
+
+=head2 Tables
+
+The table is a name or literal SQL.
+
+  # "SELECT u.name FROM users AS u"
+  $sql->select(\'users AS u', ['u.name']);
+
+More than one table goes into an array.
+
+  # "SELECT users.name, roles.name FROM users, roles WHERE users.role_id = roles.id"
+  $sql->select(['users', 'roles'], ['users.name', 'roles.name'], {'users.role_id' => {-ident => 'roles.id'}});
+
+=head2 Joins
+
+A table can be followed by tables to join with. A join is an array with the name of the table, a column of that table
+and the column of the first table it has to be equal to.
+
+  # "SELECT users.name, posts.title FROM users JOIN posts ON (posts.user_id = users.id)"
+  $sql->select(['users', ['posts', user_id => 'id']], ['users.name', 'posts.title']);
+
+The type of the join goes first, with a dash.
+
+  # "SELECT * FROM users LEFT JOIN posts ON (posts.user_id = users.id)"
+  $sql->select(['users', [-left => 'posts', user_id => 'id']]);
+
+  # "SELECT * FROM users RIGHT OUTER JOIN posts ON (posts.user_id = users.id)"
+  $sql->select(['users', ['-right outer' => 'posts', user_id => 'id']]);
+
+There can be more pairs of columns, and more joins.
+
+  # "SELECT * FROM users JOIN posts ON (posts.user_id = users.id AND posts.site = users.site) LEFT JOIN roles ON
+  #   (roles.id = users.role_id)"
+  $sql->select(['users', ['posts', user_id => 'id', site => 'site'], [-left => 'roles', id => 'role_id']]);
+
+To join with a table other than the first, use columns that come with their table. They are only recognized with
+L<SQL::Abstract::XS/"name_sep">.
+
+  my $names = SQL::Abstract::XS->new(name_sep => '.');
+
+  # "SELECT * FROM users JOIN posts ON (posts.user_id = users.id) LEFT JOIN comments ON (comments.post_id = posts.id)"
+  $names->select(['users', ['posts', user_id => 'id'], [-left => 'comments', 'comments.post_id' => 'posts.id']]);
+
+=head1 WHERE
+
+Conditions are the same for all statements. They are a hash of column names and values, combined with C<AND>, and
+always in the order of the sorted names.
+
+  # "SELECT * FROM users WHERE ( active = ? AND name = ? )", 1, 'sri'
+  $sql->select('users', '*', {name => 'sri', active => 1});
+
+=head2 Values
+
+A value that is C<undef> is C<NULL>.
+
+  # "SELECT * FROM users WHERE deleted IS NULL"
+  $sql->select('users', '*', {deleted => undef});
+
+An array of values is a list of alternatives.
+
+  # "SELECT * FROM users WHERE ( role = ? OR role = ? )", 'admin', 'editor'
+  $sql->select('users', '*', {role => ['admin', 'editor']});
+
+Objects are values like all others, and returned as they are. What the driver makes of them is up to the driver.
+
+=head2 Operators
+
+For anything but equality the value is a hash with an operator and a value.
+
+  # "SELECT * FROM users WHERE age > ?", 18
+  $sql->select('users', '*', {age => {'>' => 18}});
+
+More than one operator for a column means all of them.
+
+  # "SELECT * FROM users WHERE ( age < ? AND age >= ? )", 65, 18
+  $sql->select('users', '*', {age => {'>=' => 18, '<' => 65}});
+
+Any operator of your database will do, there is no list of them. Words can be written with a dash, without one, in
+upper case, and with underscores for spaces.
+
+  # "SELECT * FROM users WHERE ( email NOT LIKE ? AND name LIKE ? )", '%@example.com', 'sri%'
+  $sql->select('users', '*', {name => {-like => 'sri%'}, email => {'not like' => '%@example.com'}});
+
+  # 'SELECT * FROM posts WHERE ( id IS DISTINCT FROM ? AND tags @> ? AND title ~* ? )', 5, '{mojo}', '^perl'
+  $sql->select('posts', '*', {title => {'~*' => '^perl'}, tags => {'@>' => '{mojo}'}, id => {-is_distinct_from => 5}});
+
+An operator with an array of values is tried with each of them, and C<-and> at the start of the array requires all of
+them.
+
+  # "SELECT * FROM users WHERE ( name LIKE ? OR name LIKE ? )", 'sri%', 'jan%'
+  $sql->select('users', '*', {name => {-like => ['sri%', 'jan%']}});
+
+  # "SELECT * FROM users WHERE ( name NOT LIKE ? AND name NOT LIKE ? )", 'sri%', 'jan%'
+  $sql->select('users', '*', {name => {-not_like => [-and => 'sri%', 'jan%']}});
+
+=head2 NULL
+
+Comparing with C<undef> does what you mean for the operators that have an obvious meaning.
+
+  # "SELECT * FROM users WHERE ( banned IS NULL AND deleted IS NOT NULL )"
+  $sql->select('users', '*', {deleted => {'!=' => undef}, banned => {'=' => undef}});
+
+  # "SELECT * FROM users WHERE ( banned IS NOT NULL AND deleted IS NULL )"
+  $sql->select('users', '*', {deleted => {-is => undef}, banned => {-is_not => undef}});
+
+=head2 IN
+
+C<-in> and C<-not_in> take an array of values.
+
+  # "SELECT * FROM users WHERE ( id NOT IN ( ?, ?, ? ) AND role IN ( ?, ? ) )", 1, 2, 3, 'admin', 'editor'
+  $sql->select('users', '*', {role => {-in => ['admin', 'editor']}, id => {-not_in => [1, 2, 3]}});
+
+An empty list is not a syntax error but a condition that is never true, or always true for C<-not_in>.
+
+  # "SELECT * FROM users WHERE 0=1"
+  $sql->select('users', '*', {role => {-in => []}});
+
+Literal SQL makes a subquery, with or without values.
+
+  # "SELECT * FROM users WHERE id IN ( SELECT user_id FROM admins )"
+  $sql->select('users', '*', {id => {-in => \'SELECT user_id FROM admins'}});
+
+  # "SELECT * FROM users WHERE id IN ( SELECT user_id FROM posts WHERE score > ? )", 100
+  $sql->select('users', '*', {id => {-in => \['SELECT user_id FROM posts WHERE score > ?', 100]}});
+
+A statement generated before can be the subquery too.
+
+  my ($posts, @posts) = $sql->select('posts', ['user_id'], {published => 1});
+
+  # "SELECT * FROM users WHERE id IN ( SELECT user_id FROM posts WHERE published = ? )", 1
+  $sql->select('users', '*', {id => {-in => \[$posts, @posts]}});
+
+=head2 BETWEEN
+
+C<-between> and C<-not_between> take an array with two values.
+
+  # "SELECT * FROM users WHERE ( ( age BETWEEN ? AND ? ) AND ( score NOT BETWEEN ? AND ? ) )", 18, 65, 0, 10
+  $sql->select('users', '*', {age => {-between => [18, 65]}, score => {-not_between => [0, 10]}});
+
+  # "SELECT * FROM users WHERE ( created BETWEEN now() - interval '1 day' AND now() )"
+  $sql->select('users', '*', {created => {-between => [\'now() - interval \'1 day\'', \'now()']}});
+
+=head2 Other columns
+
+A value is always a value. To compare with another column use C<-ident>.
+
+  # "SELECT * FROM users WHERE ( name = nickname AND updated > created )"
+  $sql->select('users', '*', {updated => {'>' => {-ident => 'created'}}, name => {-ident => 'nickname'}});
+
+And C<-value> is for a value that would be taken for something else, like an array for a column with an array type.
+
+  # "SELECT * FROM users WHERE roles = ?", ['admin', 'editor']
+  $sql->select('users', '*', {roles => {-value => ['admin', 'editor']}});
+
+=head2 Functions
+
+An operator in place of a value is a function that is called with the value.
+
+  # "SELECT * FROM users WHERE name = LOWER(?)", 'SRI'
+  $sql->select('users', '*', {name => {'=' => {-lower => 'SRI'}}});
+
+With an array it gets more than one argument. Arguments are values, to pass anything else use C<-ident> and literal
+SQL.
+
+  # "SELECT * FROM users WHERE name = COALESCE(nickname, ?)", 'nobody'
+  $sql->select('users', '*', {name => {'=' => {-coalesce => [{-ident => 'nickname'}, 'nobody']}}});
+
+In place of a column name the function is the whole condition.
+
+  # "SELECT * FROM users WHERE IS_ADMIN(id)"
+  $sql->select('users', '*', {-is_admin => {-ident => 'id'}});
+
+Functions whose name would be taken for something else, or ends with a digit, are called with C<-func>.
+
+  # "SELECT * FROM users WHERE password = MD5(?)", 'secret'
+  $sql->select('users', '*', {password => {'=' => {-func => ['md5', 'secret']}}});
+
+=head2 Literal SQL
+
+Literal SQL in place of a value follows the column name.
+
+  # "SELECT * FROM users WHERE ( age BETWEEN ? AND ? AND created > now() - interval '1 day' )", 18, 65
+  $sql->select('users', '*', {created => \'> now() - interval \'1 day\'', age => \['BETWEEN ? AND ?', 18, 65]});
+
+After an operator it is what the column is compared with.
+
+  # "SELECT * FROM users WHERE ( age < ? + ? AND created > now() )", 18, 3
+  $sql->select('users', '*', {created => {'>' => \'now()'}, age => {'<' => \['? + ?', 18, 3]}});
+
+And in place of the conditions it is all of them.
+
+  # "SELECT * FROM users WHERE age > ? AND NOT banned", 18
+  $sql->select('users', '*', \['age > ? AND NOT banned', 18]);
+
+=head2 Boolean columns
+
+C<-bool> and C<-not_bool> take a column that is a condition by itself.
+
+  # "SELECT * FROM users WHERE ( active AND (NOT banned) )"
+  $sql->select('users', '*', {-bool => 'active', -not_bool => 'banned'});
+
+=head2 AND and OR
+
+An array of conditions is combined with C<OR>.
+
+  # "SELECT * FROM users WHERE ( name = ? OR email = ? )", 'sri', 'sri@example.com'
+  $sql->select('users', '*', [{name => 'sri'}, {email => 'sri@example.com'}]);
+
+Names and values work too, which allows for the same column more than once.
+
+  # "SELECT * FROM users WHERE ( name = ? OR name LIKE ? )", 'sri', 'jan%'
+  $sql->select('users', '*', [name => 'sri', name => {-like => 'jan%'}]);
+
+C<-and> and C<-or> say how to combine what follows them, a hash or an array. They can be nested as deep as you will
+ever need.
+
+  # "SELECT * FROM users WHERE ( ( role = ? OR age > ? ) AND active = ? )", 'admin', 18, 1
+  $sql->select('users', '*', {active => 1, -or => [role => 'admin', age => {'>' => 18}]});
+
+  # "SELECT * FROM users WHERE ( age > ? OR role = ? )", 18, 'admin'
+  $sql->select('users', '*', {-or => {role => 'admin', age => {'>' => 18}}});
+
+  # "SELECT * FROM users WHERE ( ( role = ? AND active = ? ) OR ( role = ? AND age > ? ) )", 'admin', 1, 'editor', 18
+  $sql->select('users', '*', [-and => [role => 'admin', active => 1], -and => [role => 'editor', age => {'>' => 18}]]);
+
+For a single column C<-and> and C<-or> go into the list of values.
+
+  # "SELECT * FROM users WHERE ( age > ? AND age != ? )", 18, 42
+  $sql->select('users', '*', {age => [-and => {'>' => 18}, {'!=' => 42}]});
+
+C<-not> negates conditions.
+
+  # "SELECT * FROM users WHERE (NOT ( active = ? AND role = ? ))", 1, 'admin'
+  $sql->select('users', '*', {-not => {role => 'admin', active => 1}});
+
+Parts that turn out to be empty disappear, so conditions can be built without special cases.
+
+  # "SELECT * FROM users WHERE ( name = ? )", 'sri'
+  $sql->select('users', '*', {-and => [], -or => {}, name => 'sri'});
+
+  # "SELECT * FROM users"
+  $sql->select('users', '*', {});
+
+=head1 ORDER BY
+
+What to order by is a column name, or an array of them.
+
+  # "SELECT * FROM users  ORDER BY name"
+  $sql->select('users', '*', undef, 'name');
+
+  # "SELECT * FROM users WHERE active = ?  ORDER BY role, name", 1
+  $sql->select('users', '*', {active => 1}, ['role', 'name']);
+
+The direction is a hash with C<-asc> or C<-desc>.
+
+  # "SELECT * FROM users  ORDER BY created DESC"
+  $sql->select('users', '*', undef, {-desc => 'created'});
+
+  # "SELECT * FROM users  ORDER BY score DESC, age DESC, name ASC, id"
+  $sql->select('users', '*', undef, [{-desc => ['score', 'age']}, {-asc => 'name'}, 'id']);
+
+For everything else there is literal SQL.
+
+  # "SELECT * FROM users  ORDER BY created DESC NULLS LAST"
+  $sql->select('users', '*', undef, \'created DESC NULLS LAST');
+
+  # "SELECT * FROM users  ORDER BY name = ? DESC, name", 'sri'
+  $sql->select('users', '*', undef, [\['name = ? DESC', 'sri'], 'name']);
+
+=head1 MORE OPTIONS
+
+When the fourth argument of L<SQL::Abstract::XS/"select"> is a hash with anything but C<-asc> and C<-desc> in it, it
+is a hash of options. C<order_by> is one of them, and takes everything from the previous section.
+
+  # "SELECT * FROM users WHERE active = ?  ORDER BY created DESC", 1
+  $sql->select('users', '*', {active => 1}, {order_by => {-desc => 'created'}});
+
+=head2 LIMIT and OFFSET
+
+C<limit> and C<offset> are values like all others.
+
+  # "SELECT * FROM users  ORDER BY id LIMIT ? OFFSET ?", 10, 20
+  $sql->select('users', '*', undef, {order_by => 'id', limit => 10, offset => 20});
+
+=head2 GROUP BY and HAVING
+
+C<group_by> takes an array of column names, or literal SQL.
+
+  # "SELECT role, count(*) FROM users  GROUP BY role"
+  $sql->select('users', ['role', \'count(*)'], undef, {group_by => ['role']});
+
+  # "SELECT extract(year FROM created), count(*) FROM users  GROUP BY 1"
+  $sql->select('users', [\'extract(year FROM created)', \'count(*)'], undef, {group_by => \'1'});
+
+C<having> takes conditions, the same as L</"WHERE">.
+
+  # "SELECT role FROM users  GROUP BY role HAVING count(*) > ?", 5
+  $sql->select('users', ['role'], undef, {group_by => ['role'], having => {'count(*)' => {'>' => 5}}});
+
+Names are quoted if you use L<SQL::Abstract::XS/"quote_char">, so an expression like the one above needs to be
+literal SQL then.
+
+  my $quoted = SQL::Abstract::XS->new(quote_char => '"');
+
+  # 'SELECT "role" FROM "users"  GROUP BY "role" HAVING count(*) > ?', 5
+  $quoted->select('users', ['role'], undef, {group_by => ['role'], having => \['count(*) > ?', 5]});
+
+=head2 FOR
+
+C<for> locks the rows that were selected. It takes C<update>, or literal SQL for all other kinds of locks.
+
+  # "SELECT * FROM jobs WHERE state = ?  LIMIT ? FOR UPDATE", 'inactive', 1
+  $sql->select('jobs', '*', {state => 'inactive'}, {limit => 1, for => 'update'});
+
+  # "SELECT * FROM jobs WHERE state = ?  LIMIT ? FOR UPDATE SKIP LOCKED", 'inactive', 1
+  $sql->select('jobs', '*', {state => 'inactive'}, {limit => 1, for => \'UPDATE SKIP LOCKED'});
+
+=head1 INSERT
+
+L<SQL::Abstract::XS/"insert"> takes a hash of column names and values. Columns are in the order of the sorted names.
+
+  # "INSERT INTO users (email, name) VALUES (?, ?)", 'sri@example.com', 'sri'
+  $sql->insert('users', {name => 'sri', email => 'sri@example.com'});
+
+C<undef> is C<NULL> and literal SQL is literal SQL.
+
+  # "INSERT INTO users (created, deleted, name, score) VALUES (now(), ?, ?, ? * 2)", undef, 'sri', 21
+  $sql->insert('users', {name => 'sri', deleted => undef, created => \'now()', score => \['? * 2', 21]});
+
+Everything else is a value, whatever it looks like. Arrays and hashes are passed on to the database driver as they
+are, and the operators of conditions mean nothing here. That makes it safe to insert data that came from somewhere
+else. To call a function you need literal SQL.
+
+  # "INSERT INTO users (name, roles) VALUES (lower(?), ?)", 'SRI', ['admin', 'editor']
+  $sql->insert('users', {name => \['lower(?)', 'SRI'], roles => ['admin', 'editor']});
+
+  # "INSERT INTO users (name) VALUES (?)", {-lower => 'SRI'}
+  $sql->insert('users', {name => {-lower => 'SRI'}});
+
+An array has values for all columns, in the order they have in the table.
+
+  # "INSERT INTO users VALUES (?, ?, now())", 'sri', 'sri@example.com'
+  $sql->insert('users', ['sri', 'sri@example.com', \'now()']);
+
+And literal SQL in place of the values is the rest of the statement.
+
+  # "INSERT INTO archive SELECT * FROM users WHERE active = ?", 0
+  $sql->insert('archive', \['SELECT * FROM users WHERE active = ?', 0]);
+
+=head2 Many rows
+
+An array of hashes inserts many rows with one statement. Rows do not need to have the same columns, what is missing
+gets the default value of the column.
+
+  # "INSERT INTO users (age, name, role) VALUES (DEFAULT, ?, ?), (DEFAULT, ?, DEFAULT), (?, ?, DEFAULT)", 'sri',
+  #   'admin', 'jan', 42, 'tom'
+  $sql->insert('users', [{name => 'sri', role => 'admin'}, {name => 'jan'}, {name => 'tom', age => 42}]);
+
+=head2 RETURNING
+
+C<returning> takes a column name, an array of them, or literal SQL.
+
+  # "INSERT INTO users (name) VALUES (?)  RETURNING id", 'sri'
+  $sql->insert('users', {name => 'sri'}, {returning => 'id'});
+
+  # "INSERT INTO users (name) VALUES (?)  RETURNING id, created", 'sri'
+  $sql->insert('users', {name => 'sri'}, {returning => ['id', 'created']});
+
+  # "INSERT INTO users (name) VALUES (?)  RETURNING id, lower(name) AS name", 'sri'
+  $sql->insert('users', {name => 'sri'}, {returning => \'id, lower(name) AS name'});
+
+=head2 ON CONFLICT
+
+C<on_conflict> says what to do with rows that already exist. C<undef> ignores them.
+
+  # "INSERT INTO users (email, name) VALUES (?, ?)  ON CONFLICT DO NOTHING", 'sri@example.com', 'sri'
+  $sql->insert('users', {name => 'sri', email => 'sri@example.com'}, {on_conflict => undef});
+
+An array with a column name, or an array of them, and a hash of new values updates them.
+
+  # "INSERT INTO users (email, name) VALUES (?, ?)  ON CONFLICT (email) DO UPDATE SET name = ?", 'sri@example.com',
+  #   'sri', 'sri'
+  $sql->insert('users', {name => 'sri', email => 'sri@example.com'}, {on_conflict => [email => {name => 'sri'}]});
+
+  # "INSERT INTO users (name, score, site) VALUES (?, ?, ?)  ON CONFLICT (name, site) DO UPDATE SET score =
+  #   users.score + EXCLUDED.score, updated = now()", 'sri', 5, 1
+  $sql->insert('users', {name => 'sri', site => 1, score => 5},
+    {on_conflict => [['name', 'site'] => {score => \'users.score + EXCLUDED.score', updated => \'now()'}]});
+
+And literal SQL does everything else.
+
+  # "INSERT INTO users (name) VALUES (?)  ON CONFLICT (name) WHERE active DO NOTHING", 'sri'
+  $sql->insert('users', {name => 'sri'}, {on_conflict => \'(name) WHERE active DO NOTHING'});
+
+  # "INSERT INTO users (name) VALUES (?)  ON CONFLICT (name) DO UPDATE SET score = ? RETURNING id", 'sri', 5
+  $sql->insert('users', {name => 'sri'}, {on_conflict => \['(name) DO UPDATE SET score = ?', 5], returning => 'id'});
+
+=head1 UPDATE
+
+L<SQL::Abstract::XS/"update"> takes a hash with the new values, and conditions.
+
+  # "UPDATE users SET active = ?, name = ? WHERE id = ?", 1, 'sri', 23
+  $sql->update('users', {name => 'sri', active => 1}, {id => 23});
+
+Values are what they are for L</"INSERT">.
+
+  # "UPDATE users SET deleted = ?, logins = logins + 1, name = lower(?), seen = now() WHERE id = ?", undef, 'SRI', 23
+  $sql->update('users', {logins => \'logins + 1', seen => \'now()', deleted => undef, name => \['lower(?)', 'SRI']},
+    {id => 23});
+
+C<returning> is the only option.
+
+  # "UPDATE users SET active = ? WHERE seen < now() - interval '1 year' RETURNING id", 0
+  $sql->update('users', {active => 0}, {seen => {'<' => \'now() - interval \'1 year\''}}, {returning => ['id']});
+
+Without conditions all rows are updated.
+
+  # "UPDATE users SET active = ?", 1
+  $sql->update('users', {active => 1});
+
+=head1 DELETE
+
+L<SQL::Abstract::XS/"delete"> takes conditions, and C<returning> as its only option.
+
+  # "DELETE FROM users WHERE id = ?", 23
+  $sql->delete('users', {id => 23});
+
+  # "DELETE FROM users WHERE ( active = ? AND role NOT IN ( ? ) ) RETURNING *", 0, 'admin'
+  $sql->delete('users', {active => 0, role => {-not_in => ['admin']}}, {returning => '*'});
+
+Without conditions all rows are deleted.
+
+  # "DELETE FROM users"
+  $sql->delete('users');
+
+=head1 ARRAYS AND JSON
+
+An array is a value in L</"INSERT"> and L</"UPDATE">, for columns with an array type.
+
+  # "INSERT INTO users (name, roles) VALUES (?, ?)", 'sri', ['admin', 'editor']
+  $sql->insert('users', {name => 'sri', roles => ['admin', 'editor']});
+
+  # "UPDATE users SET roles = ? WHERE id = ?", ['admin'], 23
+  $sql->update('users', {roles => ['admin']}, {id => 23});
+
+In conditions an array is always a list of alternatives, and C<-value> makes it a value.
+
+  # 'SELECT * FROM users WHERE roles @> ?', ['admin']
+  $sql->select('users', '*', {roles => {'@>' => {-value => ['admin']}}});
+
+C<-json> wraps a value in a hash that L<Mojo::Pg> encodes as JSON before it is sent. Other drivers do not know what to
+do with it. A hash with nothing but C<-json> is the one hash that L</"INSERT"> and L</"UPDATE"> do not pass on as it
+is.
+
+  # "INSERT INTO users (name, settings) VALUES (?, ?)", 'sri', {json => {theme => 'dark'}}
+  $sql->insert('users', {name => 'sri', settings => {-json => {theme => 'dark'}}});
+
+  # 'SELECT * FROM users WHERE settings @> ?', {json => {theme => 'dark'}}
+  $sql->select('users', '*', {settings => {'@>' => {-json => {theme => 'dark'}}}});
+
+=head1 NAMES
+
+Names are not quoted by default. With L<SQL::Abstract::XS/"quote_char"> and L<SQL::Abstract::XS/"name_sep"> they are,
+part by part, which allows for names that are reserved words or have characters that would need quoting.
+
+  my $quoted = SQL::Abstract::XS->new(quote_char => '"', name_sep => '.');
+
+  # 'SELECT "id", "users"."order", "first name" AS "name" FROM "public"."users" WHERE "users"."group" = ?', 'admin'
+  $quoted->select('public.users', ['id', 'users.order', ['first name' => 'name']], {'users.group' => 'admin'});
+
+Quote characters in names are escaped, and C<*> is never quoted.
+
+  # 'SELECT "users".* FROM "odd""name"'
+  $quoted->select('odd"name', ['users.*']);
+
+Literal SQL and fields passed as a string are not touched, there you quote what needs to be quoted yourself.
+
+  # 'SELECT id, "order" FROM "users" WHERE "group" = "role"  ORDER BY "order" DESC'
+  $quoted->select('users', 'id, "order"', {group => \'= "role"'}, \'"order" DESC');
+
+=head1 WHERE CLAUSES FOR YOUR OWN STATEMENTS
+
+L<SQL::Abstract::XS/"where"> generates just the conditions and what can follow them, for statements that are too
+much for a generator.
+
+  my ($where, @bind) = $sql->where({active => 1, age => {'>' => 18}}, {order_by => 'name', limit => 10});
+
+  # "SELECT u.*, rank() OVER (ORDER BY score) FROM users u WHERE ( ( active = ? AND age > ? ) ) ORDER BY name LIMIT
+  #   ?", 1, 18, 10
+  ("SELECT u.*, rank() OVER (ORDER BY score) FROM users u$where", @bind);
+
+L<SQL::Abstract::XS/"values"> returns the values L</"INSERT"> and L</"UPDATE"> would return for a hash, in the same
+order, to run a statement that was generated before with other values.
+
+  # 'jan@example.com', 'jan'
+  $sql->values({name => 'jan', email => 'jan@example.com'});
+
+=head1 WHEN SOMETHING IS WRONG
+
+A statement that cannot be generated is an exception that says what is wrong with it.
+
+  # Operator "-like2" must not end with a digit at example.pl line 23.
+  eval { $sql->select('users', '*', {name => {-like2 => 'sri%'}}) };
+
+  # Column "name" has an empty hash for a condition at example.pl line 23.
+  eval { $sql->select('users', '*', {name => {}}) };
+
+  # Unknown option "limt" at example.pl line 23.
+  eval { $sql->select('users', '*', undef, {limt => 10}) };
+
+Operators are not checked against a list, so a typo in one of them only shows when the database sees it.
+
+  # "SELECT * FROM users WHERE name LIEK ?", 'sri%'
+  $sql->select('users', '*', {name => {-liek => 'sri%'}});
+
+See L<SQL::Abstract::XS/"DIFFERENCES"> for what else is an error here that L<SQL::Abstract> would accept, and
+L<SQL::Abstract::XS/"SECURITY"> for what to keep in mind with data that comes from users.
+
+=head1 SEE ALSO
+
+L<SQL::Abstract::XS>, L<SQL::Abstract>, L<SQL::Abstract::Pg>, L<Mojo::Pg>.
+
+=cut

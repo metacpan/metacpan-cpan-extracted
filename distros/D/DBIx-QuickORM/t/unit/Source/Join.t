@@ -31,7 +31,7 @@ subtest source => sub {
 
     is(
         [$all->from_sql('DBIx::QuickORM::Dialect')],
-        ['"people" AS "p" LEFT JOIN "people" AS "boss" ON "p"."boss_id" = "boss"."id" LEFT JOIN "pets" AS "pets" ON "p"."id" = "pets"."owner_id"', []],
+        ['"people" "p" LEFT JOIN "people" "boss" ON "p"."boss_id" = "boss"."id" LEFT JOIN "pets" "pets" ON "p"."id" = "pets"."owner_id"', []],
         "from_sql joins each component on its link, under its name",
     );
 

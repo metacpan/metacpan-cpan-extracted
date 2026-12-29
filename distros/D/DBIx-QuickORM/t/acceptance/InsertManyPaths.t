@@ -9,7 +9,7 @@ use DBIx::QuickORM::Test;
 use DBIx::QuickORM::Value qw/sql binary/;
 
 # insert_many sends batches of plain values through _run_plain and anything holding a marker, or a column with bind
-# attributes, through _batches and _run. These tests check which path a call takes, and that both store and return
+# attributes, through _batches and execute(). These tests check which path a call takes, and that both store and return
 # exactly what row-at-a-time insert() does.
 
 my %AUTO_PK = (
@@ -87,12 +87,12 @@ sub build_schema {
 require DBIx::QuickORM::Type::JSON;
 require DBIx::QuickORM::Type::UUID;
 
-# Counts the statements each path sends (the whole subtest, so it also sees begin/commit through _run where it applies).
+# Counts the statements each path sends (the whole subtest, so it also sees begin/commit through execute() where it applies).
 sub counting {
     my ($code) = @_;
     my %n      = (plain => 0, run => 0);
     my $plain  = mock 'DBIx::QuickORM::Connection' => (around => [_run_plain => sub { my $orig = shift; $n{plain}++;                      $orig->(@_) }]);
-    my $run    = mock 'DBIx::QuickORM::Connection' => (around => [_run       => sub { my $orig = shift; $n{run}++ if $_[2] =~ m/^INSERT/; $orig->(@_) }]);
+    my $run    = mock 'DBIx::QuickORM::Connection' => (around => [execute    => sub { my $orig = shift; $n{run}++ if $_[2] =~ m/^INSERT/; $orig->(@_) }]);
     $code->();
     return \%n;
 }
@@ -113,6 +113,9 @@ do_for_all_dbs {
     my $made_dt = DateTime->new(year => 2026, month => 3, day => 4, hour => 5, minute => 6, second => 7);
     my $wipe    = sub { $dbh->do("DELETE FROM $_") for qw/many one uu plain3 cpk fmt nopk/; $orm->clear_cache };
 
+    # The counts for this many plain statements. On DuckDB they go through execute(), as text has bind attributes there.
+    my $plain = sub { my ($count) = @_; $family eq 'DuckDB' ? {plain => 0, run => $count} : {plain => $count, run => 0} };
+
     subtest plain_path => sub {
         $wipe->();
         my @rows = (
@@ -129,12 +132,13 @@ do_for_all_dbs {
                 ]
             );
         });
-        is($n, {plain => 1, run => 0}, "Plain values, typed ones included, go out through _run_plain in one statement");
+        is($n, $plain->(1), "Plain values, typed ones included, go out through _run_plain in one statement");
         $orm->insert(one => {%$_}) for @rows;
         is($stored->('many'), $stored->('one'), "and store what insert() stores, row by row");
     };
 
     subtest one_execute => sub {
+        return pass("DuckDB's text fields have bind attributes") if $family eq 'DuckDB';
         $wipe->();
         my (@events, @executed);
         local $dbh->{Callbacks} = {
@@ -151,7 +155,7 @@ do_for_all_dbs {
     subtest raw_array => sub {
         return pass("Only PostgreSQL binds an array") unless $family eq 'PostgreSQL';
         my $n = counting(sub { $orm->insert_many(arr => [{id => 1, tags => ['a', 'b']}, {id => 2, tags => ['c']}], raw => 1) });
-        is($n,                                                               {plain => 1, run => 0},        "A raw array is an ordinary bind, so its rows stay on the plain path");
+        is($n,                                                               $plain->(1),                   "A raw array is an ordinary bind, so its rows stay on the plain path");
         is($dbh->selectall_arrayref("SELECT id, tags FROM arr ORDER BY id"), [[1, ['a', 'b']], [2, ['c']]], "and the arrays arrive");
     };
 
@@ -219,8 +223,8 @@ do_for_all_dbs {
         my $n     = counting(sub {
             is($orm->insert_many(plain3 => [map { {a => $_, b => "v$_", c => $_} } 1 .. $total], count => 1), $total, "count over several batches");
         });
-        is($n,                                                   {plain => 3, run => 0}, "Plain rows are packed $per to a batch, as many as the bind limit allows");
-        is($dbh->selectrow_array("SELECT COUNT(*) FROM plain3"), $total,                 "and every row went in");
+        is($n,                                                   $plain->(3), "Plain rows are packed $per to a batch, as many as the bind limit allows");
+        is($dbh->selectrow_array("SELECT COUNT(*) FROM plain3"), $total,      "and every row went in");
         my $got = $orm->insert_many(plain3 => [map { {a => $total + $_, b => "w$_", c => 0} } 1 .. $per + 1]);
         is(scalar(@$got), $per + 1, "Rows come back across batches too");
 
@@ -228,9 +232,9 @@ do_for_all_dbs {
         my @rows = map { {a => $_, b => "v$_", c => $_} } 1 .. $per + 2;
         $rows[-1]->{c} = sql('40 + 2');
         $n = counting(sub { $orm->insert_many(plain3 => \@rows, count => 1) });
-        is($n,                                                                      {plain => 1, run => 1}, "Rows are batched by their actual binds, and only the statement holding the marker takes the per-value path");
-        is([$dbh->selectrow_array("SELECT c FROM plain3 WHERE a = " . ($per + 2))], [42],                   "with the marker inlined");
-        is($dbh->selectrow_array("SELECT COUNT(*) FROM plain3"),                    $per + 2,               "and every row went in");
+        is($n,                                                                      $family eq 'DuckDB' ? {plain => 0, run => 2} : {plain => 1, run => 1}, "Rows are batched by their actual binds, and only the statement holding the marker takes the per-value path");
+        is([$dbh->selectrow_array("SELECT c FROM plain3 WHERE a = " . ($per + 2))], [42],                                                                  "with the marker inlined");
+        is($dbh->selectrow_array("SELECT COUNT(*) FROM plain3"),                    $per + 2,                                                              "and every row went in");
 
         # A marker without binds leaves room for one more plain row, so the packing must count binds, not rows.
         $wipe->();
@@ -243,7 +247,7 @@ do_for_all_dbs {
     subtest raw => sub {
         $wipe->();
         my $n = counting(sub { $orm->insert_many(many => [{name => 'r1', doc => '{"raw":true}'}, {name => 'r2', doc => '[1]'}], raw => 1) });
-        is($n,                                                             {plain => 1, run => 0},      "raw values are plain");
+        is($n,                                                             $plain->(1),                 "raw values are plain");
         is($dbh->selectall_arrayref("SELECT doc FROM many ORDER BY name"), [['{"raw":true}'], ['[1]']], "and are sent as given");
     };
 
@@ -290,10 +294,11 @@ do_for_all_dbs {
         }
         $dbh->do("DELETE FROM uu");
 
-        # SQLite reads a placeholder left unbound as NULL, and _run's binding always relied on that there.
+        # SQLite reads an unbound placeholder as NULL, and execute() relies on that. This checks that insert_many() also
+        # writes NULL for an sql() placeholder with no bind value.
         if ($family eq 'SQLite') {
             $orm->insert_many(plain3 => [{a => 1, b => 'x', c => sql('coalesce(?, 42)')}]);
-            is([$dbh->selectrow_array("SELECT c FROM plain3 WHERE a = 1")], [42], "A sql() placeholder with no bind is bound as NULL, as _run always did");
+            is([$dbh->selectrow_array("SELECT c FROM plain3 WHERE a = 1")], [42], "A sql() placeholder with no bind is bound as NULL, as execute() always did");
             $dbh->do("DELETE FROM plain3");
             $orm->insert_many(plain3 => [{a => 2, b => 'y', c => sql('?')}]);
             is([$dbh->selectrow_array("SELECT c FROM plain3 WHERE a = 2")], [undef], "so is a bare sql('?'), which looks like a plain placeholder");
@@ -306,7 +311,7 @@ do_for_all_dbs {
         $dbh->do("DELETE FROM fmt");
 
         unless ($ret) {
-            like(dies { my $got = $orm->insert_many(nopk => [{msg => [1]}]) }, qr/no type to deflate a reference/, "Without RETURNING, a value that cannot deflate croaks before the missing key does");
+            like(dies { my $got = $orm->insert_many(nopk => [{msg => [1]}], read_back => 'off') }, qr/no type to deflate a reference/, "Without RETURNING, a value that cannot deflate croaks under 'off'");
         }
     };
 

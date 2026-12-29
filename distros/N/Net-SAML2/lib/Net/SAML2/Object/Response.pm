@@ -1,7 +1,7 @@
 package Net::SAML2::Object::Response;
 use Moose;
 
-our $VERSION = '0.90'; # VERSION
+our $VERSION = '0.91'; # VERSION
 
 use overload '""' => 'to_string';
 
@@ -160,7 +160,11 @@ sub new_from_xml {
 
     my $substatus = $xpath->findvalue('samlp:StatusCode/@Value', $status_node);
 
-    my $nodes = $xpath->findnodes('//saml:EncryptedAssertion|//saml:Assertion', $response);
+    # The assertions of an ArtifactResponse are those of the Response
+    # that it wraps
+    my $base  = $is_artifact ? './samlp:Response' : '.';
+    my $nodes = $xpath->findnodes(
+        "$base/saml:EncryptedAssertion | $base/saml:Assertion", $response);
 
     return $self->new(
         dom    => $xml,
@@ -225,7 +229,7 @@ Net::SAML2::Object::Response - A response object
 
 =head1 VERSION
 
-version 0.90
+version 0.91
 
 =head1 SYNOPSIS
 

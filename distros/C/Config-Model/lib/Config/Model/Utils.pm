@@ -7,7 +7,7 @@
 #
 #   The GNU Lesser General Public License, Version 2.1, February 1999
 #
-package Config::Model::Utils 2.170;
+package Config::Model::Utils 2.171;
 
 # ABSTRACT: Provide some utilities
 
@@ -40,7 +40,7 @@ Config::Model::Utils - Provide some utilities
 
 =head1 VERSION
 
-version 2.170
+version 2.171
 
 =head1 SYNOPSIS
 

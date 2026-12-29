@@ -49,7 +49,7 @@ do_for_all_dbs {
     my %ddl    = %{$DDL{$family}};
 
     my $dbh = $db->connect;
-    $ddl{uuid} = 'CHAR(36)' if $family eq 'MariaDB' && $dbh->{mariadb_serverversion} < 100700;    # UUID arrived in 10.7
+    $ddl{uuid} = 'CHAR(36)' if $family eq 'MariaDB' && ($dbh->{mariadb_serverversion} // $dbh->{mysql_serverversion}) < 100700;    # UUID arrived in 10.7
 
     $dbh->do(<<"    EOT");
         CREATE TABLE qd (

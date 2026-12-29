@@ -9,6 +9,7 @@ use lib 't/lib';
 
 use DBIx::QuickORM;
 use DBIx::QuickORM::Type::UUID;
+use DBIx::QuickORM::Dialect;
 use DBIx::QuickORM::Test::Examples;
 
 do_for_pg {
@@ -35,23 +36,9 @@ do_for_pg {
         is($ann->field('name'), 'Ann', "a UUID string finds the row");
     }
 
-    # text_form: a subclass that stores upper case, or a format hint
+    # text_form: a format hint
     {
         my %credentials = (dsn => $db->connect_string, user => $db->username, pass => $db->password);
-
-        my $upper = do {
-
-            package My::Type::UpperUUID;
-            use parent 'DBIx::QuickORM::Type::UUID';
-            sub text_form { uc $_[1] }
-
-            package main;
-
-            my $orm = DBIx::QuickORM->new(
-                credentials => \%credentials,
-                types       => {users => {uuid => '+My::Type::UpperUUID'}},
-            );
-        };
 
         my $hinted = do {
             my $orm = DBIx::QuickORM->new(
@@ -67,23 +54,15 @@ do_for_pg {
             );
         };
 
-        is($upper->db_map->field(users => 'uuid')->{orm_type},             'My::Type::UpperUUID', "the subclass types the field");
-        is($upper->connection->deflate(users => {uuid => $uuid})->{uuid},  uc $uuid,              "and writes upper case");
-        is($hinted->connection->deflate(users => {uuid => $uuid})->{uuid}, uc $uuid,              "and so does the format hint");
+        is($hinted->connection->deflate(users => {uuid => $uuid})->{uuid}, uc $uuid, "the format hint writes upper case");
     }
 
-    # db_type_for
+    # db_type_map
     {
-        my $db_type = DBIx::QuickORM::Type::UUID->db_type_for($orm->connection->dialect);    # 'uuid'
-        is($db_type, 'uuid', "uuid on PostgreSQL");
+        my $names = DBIx::QuickORM::Type::UUID->db_type_map->{common_names};    # ['uuid', 'guid']
+        is($names, ['uuid', 'guid'], "db_type_map");
     }
 };
-
-# base_types
-{
-    my @types = DBIx::QuickORM::Type::UUID->base_types;    # ('uuid')
-    is(\@types, ['uuid'], "base_types");
-}
 
 # inflated_is_immutable_for_cache
 {
@@ -96,21 +75,6 @@ do_for_pg {
     my $yes = DBIx::QuickORM::Type::UUID->is_inflated('0190a6e8-1d2c-7c3b-9f00-123456789abc');    # 1
     my $no  = DBIx::QuickORM::Type::UUID->is_inflated('not a uuid');                              # 0
     is([$yes, $no], [1, 0], "is_inflated");
-}
-
-# matches
-{
-    my $owner = DBIx::QuickORM::Type::UUID->matches(
-        'owner_uuid',
-        {
-            affinity => 'binary',
-            size     => 16,
-        },
-    );                                                                                            # 1
-
-    my $count = DBIx::QuickORM::Type::UUID->matches('uuid_count', {affinity => 'numeric'});       # 0
-
-    is([$owner, $count], [1, 0], "matches");
 }
 
 # inflate
@@ -159,7 +123,7 @@ do_for_pg {
 
 # generate_key_value
 {
-    my $new = DBIx::QuickORM::Type::UUID->generate_key_value;
+    my $new = DBIx::QuickORM::Type::UUID->generate_key_value;                                     # lower case
     like($new, qr/^[0-9a-f]{8}-[0-9a-f]{4}-7/, "a version 7 UUID");
 }
 

@@ -1,4 +1,4 @@
-package Dist::Conformance::Check::RefusedIniKeys 0.011;
+package Dist::Conformance::Check::RefusedIniKeys 0.012;
 
 # ABSTRACT: An INI file, such as dist.ini, sets no key that the flavor refuses, and the update removes each one
 
@@ -34,7 +34,7 @@ sub config_schema ($) {
 
 # The lines of the INI file C<$text> that set a refused key, in their order.
 # @param   text  Str  the text of the INI file
-# @returns the lines, as a list of hash references with the C<line>, counted from
+# @returns a list of HashRefs, the lines, each with the C<line>, counted from
 # 0, the C<section>, the C<key> and the C<reason>
 # @throws  when the text does not parse, with the message of
 # L<Dist::Conformance::Schema/"parse_ini($text, $where)">
@@ -98,7 +98,7 @@ Dist::Conformance::Check::RefusedIniKeys - An INI file, such as dist.ini, sets n
 
 =head1 VERSION
 
-version 0.011
+version 0.012
 
 =head1 DESCRIPTION
 
@@ -135,11 +135,13 @@ The lines of the INI file C<$text> that set a refused key, in their order.
 
 =over 4
 
-=item text - Str - the text of the INI file
+=item text
+
+Str - the text of the INI file
 
 =back
 
-Returns the lines, as a list of hash references with the C<line>, counted from 0, the C<section>, the C<key> and the C<reason>.
+Returns a list of HashRefs, the lines, each with the C<line>, counted from 0, the C<section>, the C<key> and the C<reason>.
 
 Dies when the text does not parse, with the message of L<Dist::Conformance::Schema/"parse_ini($text, $where)">.
 

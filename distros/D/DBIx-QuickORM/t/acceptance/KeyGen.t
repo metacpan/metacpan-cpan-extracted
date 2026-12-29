@@ -38,8 +38,8 @@ do_for_all_dbs {
         like($row->{key_uuid}, $V7, "A left-out UUID key gets a version 7 UUID");
         is($keys->('text_keys'), [$row->{key_uuid}], "which is what the database holds");
 
-        my $given = $orm->insert(text_keys => {name => 'b'}, read_back => ['as_given'], data => 1);
-        like($given->{key_uuid}, $V7, "as_given includes the generated value");
+        my $given = $orm->insert(text_keys => {name => 'b'}, read_back => 'off', data => 1);
+        like($given->{key_uuid}, $V7, "'off' includes the generated value");
 
         $orm->insert_many(text_keys => [{name => 'c'}, {name => 'd'}]);
         my @all = @{$keys->('text_keys')};

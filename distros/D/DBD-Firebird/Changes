@@ -1,4 +1,45 @@
 Revision history for Perl extension DBD::Firebird.
+1.87 [2026-12-28]
+ * New driver DBD::FirebirdRust (dbi:FirebirdRust:), on rsfbclient, the
+   Firebird client written in Rust, in its own implementation of the wire
+   protocol: it needs no client library. Its library is built with cargo when
+   cargo can fetch the crates of rust/Cargo.lock and FFI::Platypus 2.00 is
+   installed (on Linux, the BSDs and macOS), and left out otherwise or with
+   "perl Makefile.PL --no-rust"; rsfbclient's wire client comes with the
+   distribution (rust/vendor, MIT license, with the changes listed in
+   rust/vendor/README.md). It shares the Perl side of DBD::FirebirdCpp, and
+   has scrollable cursors, execute_array in batches, fb_cancel, events, the
+   services API, streaming BLOBs and ARRAY columns too.
+   DBD_FIREBIRD_TEST_RUST=1 runs the tests through it. rust/README.md
+   compares it with the other drivers
+ * DBD::FirebirdRust can be installed without a Rust toolchain: the releases
+   on GitHub have its library for Linux (x86-64, ARM64) and macOS, and
+   "perl Makefile.PL --rust-lib=/path/to/libfbrust.so" installs it, also with
+   --pp or --ffi. A library of another release is refused
+ * New driver DBD::FirebirdCpp (dbi:FirebirdCpp:), on fb-cpp, the C++ wrapper
+   of the OO API of Firebird, which comes with the distribution (cpp/fb-cpp,
+   MIT license). It is built when a compiler of C++20 and the headers of
+   Firebird 4.0 or later are found (on Linux, the BSDs and macOS), and left
+   out otherwise or with "perl Makefile.PL --no-cpp". It shares the Perl
+   side of the other drivers: the DSN, the attributes, the catalog, info and
+   fb_* methods, the date formats; it has the types of Firebird 4.0,
+   scrollable cursors and execute_array in batches. Not yet: events, the
+   services API, arrays, streaming BLOBs. DBD_FIREBIRD_TEST_CPP=1 runs the
+   tests through it. cpp/README.md compares it with the XS driver
+ * DBD::FirebirdPP compresses the connection with zlib when fb_config has
+   WireCompression=true
+ * DBD::FirebirdPP has the services API (DBD::FirebirdPP->service): backup,
+   restore, users, statistics, repair, limbo transactions, trace sessions
+ * DBD::FirebirdPP has events: fb_init_event, fb_wait_event, and callbacks
+   (fb_register_callback), which run in Perl's own thread by the signal SIGIO
+ * Fix memory corruption after a prepare that failed (seen with the client
+   library of Firebird 3): the statement it had allocated is now dropped
+ * A prepare that fails while describing its parameters no longer goes on
+   with freed memory
+ * NUMERIC and DECIMAL columns and array elements stored as SMALLINT or
+   INTEGER are exact in a perl with long doubles (-Duselongdouble): 1000000.01
+   was 1000000.01000000001 (issue #118)
+
 1.86 [2026-12-22]
  * DBD::FirebirdPP sends the rows of execute_array in batches, to a server of
    Firebird 4.0 or later

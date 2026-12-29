@@ -35,7 +35,7 @@ sub get_object {
   my $response = get_object('t/data/eherkenning-assertion.xml');
   ok($response->has_assertions, "We have an assertion");
   ok($response->success, "It was successful");
-  is($response->assertions->size, 3, "Got the correct amount or assertions");
+  is($response->assertions->size, 1, "Got the correct amount or assertions");
 
   my $assertion = $response->to_assertion( insecure_trust_embedded_cert  => 1 );
   isa_ok($assertion, "Net::SAML2::Protocol::Assertion");

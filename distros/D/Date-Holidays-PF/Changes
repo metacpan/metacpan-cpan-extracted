@@ -9,3 +9,6 @@ Revision history for Perl extension Date::Holidays::PF.
  
 0.03  Mon Aug 08 12:01:00 2017
 	- bad version numbering in file Date::Holidays::PF. my bad.
+
+0.04  Thu Dec 24 16:37:00 2026
+	- modify some legal holidays due to governement amendments.

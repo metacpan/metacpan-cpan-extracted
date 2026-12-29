@@ -1,4 +1,4 @@
-package Dist::Conformance::Source 0.011;
+package Dist::Conformance::Source 0.012;
 
 # ABSTRACT: Where the standards come from: the flavor files and the templates
 
@@ -69,7 +69,7 @@ Dist::Conformance::Source - Where the standards come from: the flavor files and 
 
 =head1 VERSION
 
-version 0.011
+version 0.012
 
 =head1 SYNOPSIS
 
@@ -139,7 +139,9 @@ Whether L<file|/"file(relative)"> would find C<$relative>.
 
 =over 4
 
-=item relative - Str - the path of the file, relative to L</base>
+=item relative
+
+Str - the path of the file, relative to L</base>
 
 =back
 
@@ -155,7 +157,9 @@ The bytes of the file at C<$relative> below L</base>.
 
 =over 4
 
-=item relative - Str - the path of the file, relative to L</base>
+=item relative
+
+Str - the path of the file, relative to L</base>
 
 =back
 

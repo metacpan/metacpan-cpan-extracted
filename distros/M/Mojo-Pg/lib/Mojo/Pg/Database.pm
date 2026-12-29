@@ -51,8 +51,10 @@ sub is_listening { !!keys %{shift->{listen} || {}} }
 sub listen {
   my ($self, $name) = @_;
 
+  croak 'Channel name "*" is reserved' if $name eq '*';
   my $dbh = $self->dbh;
-  $dbh->do('LISTEN ' . $dbh->quote_identifier($name)) unless $self->{listen}{$name}++;
+  $dbh->do('LISTEN ' . $dbh->quote_identifier($name)) unless $self->{listen}{$name};
+  $self->{listen}{$name} = 1;
   $self->_watch;
   $self->_notifications;
 
@@ -71,6 +73,12 @@ sub notify {
   return $self;
 }
 
+sub notify_p {
+  my ($self, $name, $payload) = @_;
+  croak 'Channel name and payload cannot be hash references' if grep { ref eq 'HASH' } $name, $payload;
+  return $self->query_p('SELECT pg_notify(?, ?)', $name, $payload)->then(sub {return});
+}
+
 sub pid { shift->dbh->{pg_pid} }
 
 sub ping { shift->dbh->ping }
@@ -79,6 +87,7 @@ sub query {
   my ($self, $query, @args) = @_;
   my $cb = ref $args[-1] eq 'CODE' ? pop @args : undef;
 
+  # DEPRECATED!
   ($query, @args) = $query->to_list if (blessed($query) && $query->isa('Mojo::SQL::Statement'));
 
   croak 'Non-blocking query already in progress' if $self->{waiting};
@@ -86,7 +95,11 @@ sub query {
   my %attrs;
   $attrs{pg_placeholder_dollaronly} = 1        if delete $self->{dollar_only};
   $attrs{pg_async}                  = PG_ASYNC if $cb;
-  my $sth = $self->dbh->prepare_cached($query, \%attrs, 3);
+
+  # Statements with data types are not cached, because DBD::Pg would use the types for later values too
+  my $dbh   = $self->dbh;
+  my $typed = grep { ref eq 'HASH' && exists $_->{type} && exists $_->{value} } @args;
+  my $sth   = $typed ? $dbh->prepare($query, \%attrs) : $dbh->prepare_cached($query, \%attrs, 3);
   local $sth->{HandleError} = sub { $_[0] = shortmess $_[0]; 0 };
 
   for (my $i = 0; $#args >= $i; $i++) {
@@ -130,7 +143,7 @@ sub unlisten {
   my ($self, $name) = @_;
 
   my $dbh = $self->dbh;
-  $dbh->do('UNLISTEN ' . $dbh->quote_identifier($name));
+  $dbh->do('UNLISTEN ' . ($name eq '*' ? '*' : $dbh->quote_identifier($name)));
   $name eq '*' ? delete $self->{listen} : delete $self->{listen}{$name};
   $self->_notifications;
   $self->_unwatch unless $self->{waiting} || $self->is_listening;
@@ -140,22 +153,26 @@ sub unlisten {
 
 sub _finish_when_safe {
   my $self = shift;
-  if ($self->{finish}) { push @{$self->{finish}}, @_ }
-  else                 { $_->finish for @_ }
+
+  # The statement handle might have been reused for the active query
+  if (my $waiting = $self->{waiting}) {
+    push @{$self->{finish}}, grep { $_ != $waiting->{sth} } @_;
+  }
+  else { $_->finish for @_ }
 }
 
 sub _notifications {
   my $self = shift;
 
+  # No more notifications is normal, only an exception means that the connection has been lost
   my $dbh = $self->dbh;
   my $n;
-  return undef unless $n = eval { $dbh->pg_notifies };
-  while ($n) {
+  while (eval { local $dbh->{RaiseError} = 1; $n = $dbh->pg_notifies; 1 }) {
+    return 1 unless $n;
     $self->emit(notification => @$n);
-    $n = eval { $dbh->pg_notifies };
   }
 
-  return 1;
+  return undef;
 }
 
 sub _unwatch {
@@ -184,11 +201,14 @@ sub _watch {
       return if !$self->{waiting} || !do { local $dbh->{RaiseError} = 0; $dbh->pg_ready };
       my ($sth, $cb) = @{delete $self->{waiting}}{qw(sth cb)};
 
-      my $rv  = do { local $dbh->{RaiseError} = 0; $dbh->pg_result };
+      # Has to be called on the statement handle, the database handle version leaks memory in some versions of DBD::Pg
+      my $rv  = do { local $sth->{RaiseError} = 0; $sth->pg_result };
       my $err = defined $rv ? undef : $dbh->errstr;
 
+      # Has to happen before the callback, which might start another query (destroying handles would discard its result)
+      $self->_finish_when_safe(@{delete $self->{finish}});
+
       $self->$cb($err, $self->results_class->new(db => $self, sth => $sth, rv => $rv));
-      $self->_finish_when_safe(@{delete $self->{finish}}) if $self->{finish};
       $self->_unwatch unless $self->{waiting} || $self->is_listening;
     }
   )->watch($self->{handle}, 1, 0);
@@ -286,7 +306,7 @@ L<Mojo::Pg::Transaction/"commit"> has been called before it is destroyed.
 
   my $results = $db->delete($table, \%where, \%options);
 
-Generate a C<DELETE> statement with L<Mojo::Pg/"abstract"> (usually an L<SQL::Abstract::Pg> object) and execute it with
+Generate a C<DELETE> statement with L<Mojo::Pg/"abstract"> (usually an L<SQL::Abstract::XS> object) and execute it with
 L</"query">. You can also append a callback to perform operations non-blocking.
 
   $db->delete(some_table => sub ($db, $err, $results) {
@@ -294,7 +314,10 @@ L</"query">. You can also append a callback to perform operations non-blocking.
   });
   Mojo::IOLoop->start unless Mojo::IOLoop->is_running;
 
-Use all the same argument variations you would pass to the C<delete> method of L<SQL::Abstract>.
+Use all the same argument variations you would pass to the C<delete> method of L<SQL::Abstract>. Note that
+array and hash references are never plain values, in a where clause they are operators, and as values they are handled
+like arguments of L</"query">. So anything from untrusted sources, like decoded JSON, needs to be checked for references
+first.
 
   # "DELETE FROM some_table"
   $db->delete('some_table');
@@ -341,7 +364,7 @@ Activate C<pg_placeholder_dollaronly> for next L</"query"> call and allow C<?> t
 
   my $results = $db->insert($table, \@values || \%fieldvals || \@fieldvals, \%options);
 
-Generate an C<INSERT> statement with L<Mojo::Pg/"abstract"> (usually an L<SQL::Abstract::Pg> object) and execute it
+Generate an C<INSERT> statement with L<Mojo::Pg/"abstract"> (usually an L<SQL::Abstract::XS> object) and execute it
 with L</"query">. You can also append a callback to perform operations non-blocking.
 
   $db->insert(some_table => {foo => 'bar'} => sub ($db, $err, $results) {
@@ -349,7 +372,9 @@ with L</"query">. You can also append a callback to perform operations non-block
   });
   Mojo::IOLoop->start unless Mojo::IOLoop->is_running;
 
-Use all the same argument variations you would pass to the C<insert> method of L<SQL::Abstract>.
+Use all the same argument variations you would pass to the C<insert> method of L<SQL::Abstract>. Note that
+hash references are never plain values, they are handled like arguments of L</"query">. So anything from untrusted
+sources, like decoded JSON, needs to be checked for references first.
 
   # "INSERT INTO some_table (foo, baz) VALUES ('bar', 'yada')"
   $db->insert('some_table', {foo => 'bar', baz => 'yada'});
@@ -363,7 +388,7 @@ Use all the same argument variations you would pass to the C<insert> method of L
   # "INSERT INTO some_table (foo) VALUES ('bar') RETURNING id, foo"
   $db->insert('some_table', {foo => 'bar'}, {returning => ['id', 'foo']});
 
-As well as some PostgreSQL specific extensions added by L<SQL::Abstract::Pg>.
+As well as some PostgreSQL specific extensions added by L<SQL::Abstract::XS>.
 
   # "INSERT INTO some_table (foo) VALUES ('{"test":23}')"
   $db->insert('some_table', {foo => {-json => {test => 23}}});
@@ -407,7 +432,8 @@ Check if L</"dbh"> is listening for notifications.
 
   $db = $db->listen('foo');
 
-Subscribe to a channel and receive L</"notification"> events when the L<Mojo::IOLoop> event loop is running.
+Subscribe to a channel and receive L</"notification"> events when the L<Mojo::IOLoop> event loop is running. Note
+that the channel name C<*> is reserved for L</"unlisten">.
 
 =head2 notify
 
@@ -415,6 +441,16 @@ Subscribe to a channel and receive L</"notification"> events when the L<Mojo::IO
   $db = $db->notify(foo => 'bar');
 
 Notify a channel.
+
+=head2 notify_p
+
+  my $promise = $db->notify_p('foo');
+  my $promise = $db->notify_p(foo => 'bar');
+
+Same as L</"notify">, but performs all operations non-blocking and returns a L<Mojo::Promise> object. Note that this
+method is B<EXPERIMENTAL> and might change without warning!
+
+  $db->notify_p(foo => 'bar')->catch(sub ($err) { warn "Notification error: $err" })->wait;
 
 =head2 pid
 
@@ -445,12 +481,6 @@ can also append a callback to perform operations non-blocking.
   });
   Mojo::IOLoop->start unless Mojo::IOLoop->is_running;
 
-For composable SQL statements with protection from SQL injection attacks, you can also pass a L<Mojo::SQL::Statement>
-object and all bind values will be used automatically.
-
-  use Mojo::SQL qw(sql);
-  $db->query(sql('SELECT ?::INT AS foo', 23));
-
 Hash reference arguments containing a value named C<-json> or C<json> will be encoded to JSON text with
 L<Mojo::JSON/"to_json">. To accomplish the reverse, you can use the method L<Mojo::Pg::Results/"expand">, which
 automatically decodes all fields of the types C<json> and C<jsonb> with L<Mojo::JSON/"from_json"> to Perl values.
@@ -459,11 +489,14 @@ automatically decodes all fields of the types C<json> and C<jsonb> with L<Mojo::
   $db->query('SELECT ?::JSONB AS foo', {-json => {bar => 'I ♥ Mojolicious!'}}) ->expand->hash->{foo}{bar};
 
 Hash reference arguments containing values named C<type> and C<value> can be used to bind specific L<DBD::Pg> data
-types to placeholders.
+types to placeholders. Statement handles are not reused for these queries.
 
   # Insert binary data
   use DBD::Pg ':pg_types';
   $db->query('INSERT INTO bar VALUES (?)', {type => PG_BYTEA, value => $bytes});
+
+Note that this applies to all hash reference arguments, so values from untrusted sources, like decoded JSON, need to be
+checked for references first.
 
 =head2 query_p
 
@@ -482,7 +515,7 @@ accepting a callback.
 
   my $results = $db->select($source, $fields, $where, \%options);
 
-Generate a C<SELECT> statement with L<Mojo::Pg/"abstract"> (usually an L<SQL::Abstract::Pg> object) and execute it with
+Generate a C<SELECT> statement with L<Mojo::Pg/"abstract"> (usually an L<SQL::Abstract::XS> object) and execute it with
 L</"query">. You can also append a callback to perform operations non-blocking.
 
   $db->select(some_table => ['foo'] => {bar => 'yada'} => sub ($db, $err, $results) {
@@ -490,7 +523,10 @@ L</"query">. You can also append a callback to perform operations non-blocking.
   });
   Mojo::IOLoop->start unless Mojo::IOLoop->is_running;
 
-Use all the same argument variations you would pass to the C<select> method of L<SQL::Abstract>.
+Use all the same argument variations you would pass to the C<select> method of L<SQL::Abstract>. Note that
+array and hash references are never plain values, in a where clause they are operators, and as values they are handled
+like arguments of L</"query">. So anything from untrusted sources, like decoded JSON, needs to be checked for references
+first.
 
   # "SELECT * FROM some_table"
   $db->select('some_table');
@@ -504,7 +540,7 @@ Use all the same argument variations you would pass to the C<select> method of L
   # "SELECT * FROM some_table WHERE foo LIKE '%test%'"
   $db->select('some_table', undef, {foo => {-like => '%test%'}});
 
-As well as some PostgreSQL specific extensions added by L<SQL::Abstract::Pg>.
+As well as some PostgreSQL specific extensions added by L<SQL::Abstract::XS>.
 
   # "SELECT * FROM foo JOIN bar ON (bar.foo_id = foo.id)"
   $db->select(['foo', ['bar', foo_id => 'id']]);
@@ -578,7 +614,7 @@ Unsubscribe from a channel, C<*> can be used to unsubscribe from all channels.
 
   my $results = $db->update($table, \%fieldvals, \%where, \%options);
 
-Generate an C<UPDATE> statement with L<Mojo::Pg/"abstract"> (usually an L<SQL::Abstract::Pg> object) and execute it
+Generate an C<UPDATE> statement with L<Mojo::Pg/"abstract"> (usually an L<SQL::Abstract::XS> object) and execute it
 with L</"query">. You can also append a callback to perform operations non-blocking.
 
   $db->update(some_table => {foo => 'baz'} => {foo => 'bar'} => sub ($db, $err, $results) {
@@ -586,7 +622,10 @@ with L</"query">. You can also append a callback to perform operations non-block
   });
   Mojo::IOLoop->start unless Mojo::IOLoop->is_running;
 
-Use all the same argument variations you would pass to the C<update> method of L<SQL::Abstract>.
+Use all the same argument variations you would pass to the C<update> method of L<SQL::Abstract>. Note that
+array and hash references are never plain values, in a where clause they are operators, and as values they are handled
+like arguments of L</"query">. So anything from untrusted sources, like decoded JSON, needs to be checked for references
+first.
 
   # "UPDATE some_table SET foo = 'bar' WHERE id = 23"
   $db->update('some_table', {foo => 'bar'}, {id => 23});

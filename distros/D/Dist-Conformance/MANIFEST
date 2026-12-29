@@ -16,6 +16,8 @@ lib/Dist/Conformance/Check/CriticProfile.pm
 lib/Dist/Conformance/Check/DataSchema.pm
 lib/Dist/Conformance/Check/DistFiles.pm
 lib/Dist/Conformance/Check/DistIni.pm
+lib/Dist/Conformance/Check/FileLines.pm
+lib/Dist/Conformance/Check/FileTemplate.pm
 lib/Dist/Conformance/Check/GitHooks.pm
 lib/Dist/Conformance/Check/IniTemplate.pm
 lib/Dist/Conformance/Check/RefusedIniKeys.pm
@@ -41,6 +43,8 @@ t/Dist-Conformance-Check-CriticProfile.t
 t/Dist-Conformance-Check-DataSchema.t
 t/Dist-Conformance-Check-DistFiles.t
 t/Dist-Conformance-Check-DistIni.t
+t/Dist-Conformance-Check-FileLines.t
+t/Dist-Conformance-Check-FileTemplate.t
 t/Dist-Conformance-Check-GitHooks.t
 t/Dist-Conformance-Check-IniTemplate.t
 t/Dist-Conformance-Check-RefusedIniKeys.t

@@ -1747,6 +1747,14 @@ YAML
     'provided path_template verified against request uri with empty path',
   );
 
+  @request = (method => 'GET', uri => 'http://example.com/');
+  ok($openapi->find_path_item($options = { @request }), 'lookup succeeded');
+  cmp_result(
+    $options,
+    $expected,
+    'path_template inferred from request uri; / path maps to /',
+  );
+
   @request = (method => 'GET', uri => 'http://example2.com/foo');
   ok($openapi->find_path_item($options = { @request }), 'lookup succeeded');
   cmp_result(

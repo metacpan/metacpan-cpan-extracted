@@ -23,7 +23,7 @@ use InternetData::Error;
 use InternetData::Oauth;
 use InternetData::Result;
 
-our $VERSION = '2.6.0';
+our $VERSION = '2.6.1';
 our @EXPORT_OK = ('is_bogon');
 
 use constant DEFAULT_BASE_URL => 'https://api.internetdata.io';
@@ -262,8 +262,8 @@ our $ENTITLEMENT = [fields => [
 
 sub new {
     my ($class, %args) = @_;
-    my @unknown = sort grep { !$OPTIONS{$_} } keys %args;
-    Carp::croak("InternetData->new: unknown option(s): @unknown") if @unknown;
+    my @unknown = grep { !$OPTIONS{$_} } keys %args;
+    Carp::croak('InternetData->new: unknown option(s): ' . _names(@unknown)) if @unknown;
 
     my $concurrency = defined $args{concurrency} ? $args{concurrency} : 8;
     my $retries = defined $args{retries} ? $args{retries} : 2;
@@ -307,8 +307,13 @@ sub new {
         unless _is_web_url($base_url) || (_is_path($base_url) && $ua->server->app);
     # A call of such a URL fails or goes to another host, and the sign-in link
     # would carry the password.
-    Carp::croak('InternetData->new: base_url holds a login that cannot be read; percent-encode its @ / \ ? and #')
-        if _is_misread_login($base_url);
+    Carp::croak('InternetData->new: base_url holds a login that cannot be read; '
+        . 'percent-encode its @ / \ ? and #, and any @ in a path as %40') if _is_misread_login($base_url);
+    # The system keeps only the low 16 bits of a larger port, so the request, API
+    # key and all, would go to another one.
+    my $port = Mojo::URL->new($base_url)->port;
+    Carp::croak("InternetData->new: base_url's port must be 65535 or below")
+        if defined $port && !($port =~ /\A[0-9]+\z/ && $port <= 65535);
 
     my $self = bless {
         # Kept out of a dump's sight (see InternetData::Hidden). The flights are the
@@ -682,6 +687,14 @@ sub _batch_chunks {
     return @chunks;
 }
 
+# A string as a request's body writes it: what has no UTF-8 form, a lone surrogate
+# say, is U+FFFD, as in a single lookup. Cpanel::JSON::XS, which Mojo::JSON uses
+# when it is installed, dies on one instead.
+sub _written {
+    my ($text) = @_;
+    return Mojo::Util::decode('UTF-8', Mojo::Util::encode('UTF-8', $text));
+}
+
 # The bytes a string takes in a request's body, by the encoder that writes it. One
 # longer than any body is not encoded, and one the encoder dies on is counted at
 # its longest: sizing a batch must not fail it.
@@ -739,10 +752,17 @@ sub _dispatch {
 sub _lookup_chunk_p {
     my ($self, $chunk, $agents, $retries, $timeout) = @_;
     my $url = $self->_url('/batch');
+    # Each address as the body writes it, which is what its answer comes under.
+    my %as = map { ($_ => _written($_)) } @$chunk;
     # Sent only when an address of this chunk carries an agent, never as {}.
-    my %sent = map { ($_ => $agents->{$_}) } grep { defined $agents->{$_} } @$chunk;
-    my $body = { ips => $chunk, %sent ? (user_agents => \%sent) : () };
-    return $self->_retry_p($retries, sub { $self->_json_p($url, $body, $timeout, undef, $BATCH) })->then(
+    my %sent = map { ($as{$_} => _written($agents->{$_})) } grep { defined $agents->{$_} } @$chunk;
+    my $body = { ips => [@as{@$chunk}], %sent ? (user_agents => \%sent) : () };
+    # Anything that dies before the request is under way is the chunk's error, as a
+    # failed request is, or every later lookup of its addresses would wait forever.
+    my $answered = eval {
+        $self->_retry_p($retries, sub { $self->_json_p($url, $body, $timeout, undef, $BATCH) });
+    } // Mojo::Promise->reject($@);
+    return $answered->then(
         sub {
             my $body = shift;
             my $results = $body->{results};
@@ -751,16 +771,16 @@ sub _lookup_chunk_p {
             # An entry is judged alone: one that is not an answer is that
             # address's error, and the rest of the chunk keeps its answers.
             for my $ip (@$chunk) {
-                if (defined $results->{$ip} && !defined _nonconforming($LOOKUP, $results->{$ip}, [])) {
-                    my $result = InternetData::Result->from_wire($results->{$ip});
+                my ($found, $refused) = ($results->{ $as{$ip} }, $errors->{ $as{$ip} });
+                if (defined $found && !defined _nonconforming($LOOKUP, $found, [])) {
+                    my $result = InternetData::Result->from_wire($found);
+                    # Not kept for an address written as other text, which two asked can share.
                     $self->{cache}->set(_key($ip, $agents->{$ip}), $result)
-                        if $self->{cache} && InternetData::Bogon::is_ip($ip);
+                        if $self->{cache} && InternetData::Bogon::is_ip($ip) && $as{$ip} eq $ip;
                     $answers{$ip} = $result;
                 }
-                elsif (defined $errors->{$ip} && !defined _nonconforming($BATCH_ERROR, $errors->{$ip}, [])) {
-                    $answers{$ip} = InternetData::Error->from_entry(
-                        $errors->{$ip}{status}, $errors->{$ip}{error},
-                    );
+                elsif (defined $refused && !defined _nonconforming($BATCH_ERROR, $refused, [])) {
+                    $answers{$ip} = InternetData::Error->from_entry($refused->{status}, $refused->{error});
                 }
                 else {
                     $answers{$ip} = InternetData::Error->new(
@@ -1186,8 +1206,8 @@ sub _assert_blocking_ok {
 sub _check_options {
     my ($self, $method, $options, @allowed) = @_;
     my %allowed = map { $_ => 1 } @allowed;
-    my @unknown = sort grep { !$allowed{$_} } keys %$options;
-    Carp::croak("InternetData::$method: unknown option(s): @unknown") if @unknown;
+    my @unknown = grep { !$allowed{$_} } keys %$options;
+    Carp::croak("InternetData::$method: unknown option(s): " . _names(@unknown)) if @unknown;
     # A negative or non-numeric bound would fire at once and fail the very call
     # it was meant to protect.
     my $timeout = $options->{timeout};
@@ -1197,6 +1217,12 @@ sub _check_options {
         if defined $options->{retries} && !_is_count($options->{retries}, 0);
     Carp::croak("InternetData::$method: concurrency must be a whole number, 1 or more")
         if defined $options->{concurrency} && !_is_count($options->{concurrency}, 1);
+}
+
+# Unknown options as a refusal names them. Only what reads as a name is repeated: a
+# value passed without one, an API key among them, lands where a name goes.
+sub _names {
+    return join ' ', map { /\A[A-Za-z_]{1,32}\z/ ? $_ : '(not an option name)' } sort @_;
 }
 
 # A whole number from $least, or Inf for no limit. NaN compares false with
@@ -1225,19 +1251,25 @@ sub _is_web_url {
 
 # Whether a login holds a `@`, `/`, `\`, `?` or `#` written as itself, which ends
 # the host early. What is left to name the host then holds a `@` or the `:` of the
-# password, a bracketed IPv6 address having its colons; or the `@` is left in a
-# query or a fragment, which every path the client appends would fall into. A
-# backslash can leave a host that reads as one, the login's own first part, so a
-# `@` anywhere after one there is looked for by itself, in a socket URL too. A
-# password of digits before a `/` reads as a port, and cannot be told from a path
-# holding a `@`, which works.
+# password, a bracketed IPv6 address having its colons; or the `@` is left in the
+# path, a query or a fragment. A backslash can leave a host that reads as one, the
+# login's own first part, so a `@` anywhere after one there is looked for by itself,
+# in a socket URL too. A password of digits before a `/` reads as a port and the
+# login's name as the host, so a `@` in the path is taken only after a host holding
+# a `.` or `:`, which such a name seldom does, and only where it opens a segment
+# holding neither, as in `https://proxy.example.com/v1/@edge`.
 sub _is_misread_login {
     my ($base) = @_;
     return 0 unless index($base, '@') >= 0;
     return 1 if $base =~ m{\A[a-z+]+://[^/?#]*\\.*\@}is;
-    return 0 unless $base =~ m{\Ahttps?://}i;
+    return 0 unless $base =~ m{\Ahttps?://[^/?#]*([^?#]*)}i;
+    my $path = $1;
     return 1 if $base =~ /[?#].*\@/s;
-    return (Mojo::URL->new($base)->host // '') =~ /\A[^\[]*[\@:]/ ? 1 : 0;
+    my $host = Mojo::URL->new($base)->host // '';
+    return 1 if $host =~ /\A[^\[]*[\@:]/;
+    return 0 unless index($path, '@') >= 0;
+    return 1 if $host !~ /[.:]/;
+    return (grep { /\@/ && !/\A\@[^\@.:]*\z/ } split m{/}, $path) ? 1 : 0;
 }
 
 # Whether a base URL is a path, the empty one that `/` trims to included, which
@@ -1342,9 +1374,10 @@ an application serves it: C<ua>'s own, or a L<Mojolicious::Lite> one.
 A user and password in it are sent as Basic authentication where no API key is,
 and are left out of L<InternetData::Oauth/authorization_url($client_id, $redirect_uri, $code_challenge, %options)>
 and of a dump of the client. Percent-encode a C<@>, C</>, C<\>, C<?> or C<#> in
-them. Written as itself it ends the host early, and C<new> croaks on what is left,
-except where the digits before a C</> read as a port, or a login with no colon as
-the host: such a URL cannot be told from one whose path holds a C<@>.
+them. Written as itself it ends the host early, and C<new> croaks on what is left.
+A C<@> in the path is taken only after a host holding a C<.> or C<:>, where it
+opens a segment holding neither, as in C<https://proxy.example.com/v1/@edge>:
+write any other as C<%40>. A port past 65535 croaks too.
 
 =item cache_size
 

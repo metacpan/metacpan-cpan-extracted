@@ -83,7 +83,7 @@ my %WriteMakefileArgs = (
     "threads" => 0,
     "threads::shared" => 0
   },
-  "VERSION" => "8.004",
+  "VERSION" => "8.007",
   "test" => {
     "TESTS" => "t/*.t"
   }

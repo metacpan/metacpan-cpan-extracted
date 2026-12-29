@@ -1,4 +1,4 @@
-package Dist::Conformance::Check::ClaudeMd 0.011;
+package Dist::Conformance::Check::ClaudeMd 0.012;
 
 # ABSTRACT: CLAUDE.md exists and names the skills that it must
 
@@ -49,7 +49,7 @@ Dist::Conformance::Check::ClaudeMd - CLAUDE.md exists and names the skills that 
 
 =head1 VERSION
 
-version 0.011
+version 0.012
 
 =head1 DESCRIPTION
 

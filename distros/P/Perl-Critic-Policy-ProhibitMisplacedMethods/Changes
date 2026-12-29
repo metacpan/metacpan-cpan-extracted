@@ -4,6 +4,9 @@ Revision history for Perl-Critic-Policy-ProhibitMisplacedMethods
     - A string that starts with a digit, such as 1Foo, in use parent, use base,
       extends or @ISA is no longer taken as a parent class.
 
+0.004 2026-12-28 TEODESIAN
+    - Do not report a sub that a role requires or defines, in each class that assumes the role
+
 0.003 2026-12-28 TEODESIAN
     - Use Perl::Critic::Distribution helper to not redo sub lookups
 

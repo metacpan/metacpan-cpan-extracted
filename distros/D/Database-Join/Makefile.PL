@@ -63,7 +63,7 @@ WriteMakefile(
 			},
 			runtime => {
 				recommends => {
-					'Database::Abstraction' => '0.59',	# AmberDB, host:path
+					'Database::Abstraction' => '0.60',	# AmberDB, host:path, zip archives
 					'JSON::MaybeXS'       => 0,	# JSON-backed tables
 					'threads'             => 0,
 					'DBD::Excel'          => '0.06',

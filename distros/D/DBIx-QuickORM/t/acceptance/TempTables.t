@@ -148,14 +148,14 @@ do_for_all_dbs {
 
         my $cols = $orm->temp_table(
             {
-                user_id => {db_type => 'integer', not_null => 1, references => ['users', 'id']},
-                label   => {db_type => 'varchar(10)', default => 'x'},
+                user_id => {db_type => 'integer',     not_null => 1, references => ['users', 'id']},
+                label   => {db_type => 'varchar(10)', default  => 'x'},
             },
             pk => ['user_id'],
         );
         my @cols = map { $_->{name} } values %{$orm->db_map->table_ref($cols->name)->{fields}};
-        is([sort @cols],                     ['label', 'user_id'], "A hashref of columns builds the table");
-        is($orm->db_map->pk($cols->name),    ['user_id'],          "with the key 'pk' gives");
+        is([sort @cols],                  ['label', 'user_id'], "A hashref of columns builds the table");
+        is($orm->db_map->pk($cols->name), ['user_id'],          "with the key 'pk' gives");
         $cols->handle->insert({user_id => 1});
         is($cols->handle->no_cache->where({user_id => 1})->only->{label}, 'x', "and it takes rows, its defaults filled");
         $cols->drop;
@@ -223,10 +223,12 @@ do_for_all_dbs {
     subtest temp_collations => sub {
         my $t = $orm->temp_table(sub {
             $_[0]->add_column('id', {db_type => 'integer', primary_key => 1});
-            $_[0]->add_column('name', {
-                db_type => {postgresql => 'text', any_mysql => 'varchar(20) CHARACTER SET utf8mb4', sqlite => 'text', duckdb => 'varchar'},
-                collate => {postgresql => 'C', any_mysql => 'utf8mb4_bin', sqlite => 'BINARY', duckdb => 'nocase'},
-            });
+            $_[0]->add_column(
+                'name', {
+                    db_type => {postgresql => 'text', any_mysql => 'varchar(20) CHARACTER SET utf8mb4', sqlite => 'text',   duckdb => 'varchar'},
+                    collate => {postgresql => 'C',    any_mysql => 'utf8mb4_bin',                       sqlite => 'BINARY', duckdb => 'nocase'},
+                }
+            );
         });
         ok($t->handle->insert({id => 1, name => 'a'}), "A collation per dialect is picked for the database");
         $t->drop;
@@ -234,7 +236,7 @@ do_for_all_dbs {
             dies {
                 $orm->temp_table(sub { $_[0]->add_column('x', {db_type => 'integer', collate => {oracle_only => 'x'}}) })
             },
-            qr/'collate' names unknown database/,
+            qr/'collate' got '\w+', which is not a dialect key/,
             "An unknown database in it croaks"
         );
         like(
@@ -543,7 +545,7 @@ do_for_all_dbs {
     };
 
     subtest options => sub {
-        like(dies { $orm->temp_table('positional') },                            qr/takes its definition first or last/,       "A lone string is no definition");
+        like(dies { $orm->temp_table('positional') },                            qr/takes its definition first or last/,     "A lone string is no definition");
         like(dies { $orm->temp_table(name => undef) },                           qr/'name' must be a non-empty string/,      "and must be a string");
         like(dies { $orm->temp_table(\"CREATE TEMPORARY TABLE x (a INTEGER)") }, qr/needs the 'name' the statement creates/, "CREATE SQL needs its name");
         like(

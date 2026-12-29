@@ -2,11 +2,12 @@ package DBIx::QuickORM::SchemaBuilder::Table;
 use strict;
 use warnings;
 
-our $VERSION = '0.000039';
+our $VERSION = '0.000041';
 
 use Carp qw/croak/;
 use Scalar::Util qw/blessed/;
 use DBIx::QuickORM::Util qw/is_sql/;
+use DBIx::QuickORM::Registry::Dialect;
 
 use Object::HashBase qw{
     <orm
@@ -87,8 +88,6 @@ my %COLUMN_OPTS = map { $_ => 1 } qw/db_type type not_null primary_key identity 
 my %FK_OPTS     = map { $_ => 1 } qw/table columns name on_delete on_update/;
 my %INDEX_OPTS  = map { $_ => 1 } qw/name unique using dialect/;
 my %ENTRY_OPTS  = map { $_ => 1 } qw/name unique using/;
-# DBIx::QuickORM::Dialect's dialect_keys
-my %DB_TYPE = map { $_ => 1 } qw/postgresql mysql mariadb sqlite duckdb any_mysql any/;
 
 sub init {
     my $self = shift;
@@ -126,7 +125,7 @@ $name - Required: The column's name.
 
 =item * db_type => $type - Optional: The type as the database spells it, or C<\%by_dialect>.
 
-=item * type => $type - Optional: A type class. C<db_type_for()> on the class returns the column type.
+=item * type => $type - Optional: A type class. Without C<db_type>, the class decides the column type (L<DBIx::QuickORM::Manual::Dialects/"COLUMN TYPES">).
 
 =item * not_null => 1 - Optional: Makes the column C<NOT NULL>.
 
@@ -177,7 +176,7 @@ The SQL is everything that follows the column's name in C<CREATE TABLE>. When th
 
 =item 3.
 
-A C<\%by_dialect> is keyed C<postgresql>, C<mysql>, C<mariadb>, C<sqlite>, C<duckdb>, C<any_mysql>, or C<any>. The entry for the exact dialect is used first, then C<any_mysql>, then C<any>.
+A C<\%by_dialect> is keyed by dialect key (L<DBIx::QuickORM::Manual::Dialects/DIALECT KEYS>).
 
 =item 4.
 
@@ -216,8 +215,7 @@ sub add_column {
         next unless ref($value);
         my $plain = $opt eq 'identity' ? 'a true or false value' : 'a string';
         croak "column '$name': '$opt' must be $plain, or a hashref of database => value" unless ref($value) eq 'HASH';
-        my @keys = sort grep { !$DB_TYPE{$_} } keys %$value;
-        croak "column '$name': '$opt' names unknown database(s): " . join(', ' => @keys) . ". The known ones are: " . join(', ' => sort keys %DB_TYPE) if @keys;
+        if (my $why = DBIx::QuickORM::Registry::Dialect->_unknown_key("column '$name': '$opt'", keys %$value)) { croak $why }
     }
     $opts{enum} = $self->_check_enum($name, $opts{enum})                                       if exists $opts{enum};
     croak "column '$name': 'enum' gives the column's type, so it takes no 'db_type' or 'type'" if exists($opts{enum}) && (exists($opts{db_type}) || exists($opts{type}));
@@ -527,7 +525,7 @@ B<Arguments:>
 
 =over 4
 
-=item * dialect => $sql - Required: The SQL for a dialect, keyed C<postgresql>, C<mysql>, C<mariadb>, C<sqlite>, C<duckdb>, C<any_mysql> (MySQL and MariaDB), or C<any>.
+=item * dialect => $sql - Required: The SQL for a dialect, keyed by dialect key (L<DBIx::QuickORM::Manual::Dialects/DIALECT KEYS>).
 
 =back
 
@@ -542,17 +540,13 @@ B<NOTES:>
 
 =item 1.
 
-The entry for the exact dialect is used first, then C<any_mysql>, then C<any>.
+If a dialect has no entry, or its entry is undef, nothing is added for that dialect.
 
 =item 2.
 
-If a dialect has no entry, or its entry is undef, nothing is added for that dialect.
-
-=item 3.
-
 Several calls add up, in the order given. The entry for each dialect is chosen separately from each call's arguments.
 
-=item 4.
+=item 3.
 
 The SQL is not checked. The database reports any mistake in it.
 
@@ -565,8 +559,8 @@ The SQL is not checked. The database reports any mistake in it.
 sub table_options {
     my $self = shift;
     $self->_check_open('table_options');
-    require DBIx::QuickORM::Dialect;
-    my ($sql) = DBIx::QuickORM::Dialect->dialect_pairs('table_options()', [@_]);
+    require DBIx::QuickORM::Registry::Dialect;
+    my ($sql) = DBIx::QuickORM::Registry::Dialect->dialect_pairs('table_options()', [@_]);
     push @{$self->{+TABLE_OPTIONS} //= []} => $sql;
     return $self;
 }
@@ -740,8 +734,7 @@ sub _check_index_dialects {
     my $self = shift;
     my ($what, $by) = @_;
     croak "$what must be 1, or a hashref of dialect => index options, undef, or a reference to the index's SQL" unless ref($by) eq 'HASH';
-    my @keys = sort grep { !$DB_TYPE{$_} } keys %$by;
-    croak "$what names unknown dialect(s): " . join(', ' => @keys) . ". The known ones are: " . join(', ' => sort keys %DB_TYPE) if @keys;
+    if (my $why = DBIx::QuickORM::Registry::Dialect->_unknown_key($what, keys %$by)) { croak $why }
     for my $key (sort keys %$by) {
         my $entry = $by->{$key};
         next if !defined($entry) || ref($entry) eq 'SCALAR';

@@ -12,6 +12,8 @@ use Test::More;
 use FindBin    qw($RealBin);
 use lib "$RealBin/../../lib";
 use File::Temp qw(tempdir);
+use IO::Socket::INET;
+use POSIX ();
 
 # The cache maps a URL to a path with URI
 BEGIN {
@@ -25,6 +27,7 @@ use Fugu::File;
 use Fugu::Log;
 use Fugu::Pidfile;
 use Fugu::StateFile;
+use Fugu::Timeout;
 
 use_ok('Fugu::Proxy');
 
@@ -242,6 +245,119 @@ subtest 'the supervisor reads its port from the store' => sub {
 	# complain
 	ok( $proxy->stop, 'stop is a success with no child' );
 	is( $proxy->port, undef, 'and the port is forgotten' );
+};
+
+# A refused connection must not read as a proxy that takes connections.
+# On macOS 27 the timed connect of IO::Socket::INET returns a socket
+# for a port that nothing listens on.
+subtest 'the readiness probe tells a closed port from an open one' => sub {
+	my $dir   = tempdir( CLEANUP => 1 );
+	my $store = Fugu::StateFile->new( path => "$dir/state.json" )->load;
+	my $proxy = Fugu::Proxy->new(
+		cache   => cache(),
+		pidfile => Fugu::Pidfile->new( path => "$dir/proxy.pid" ),
+		store   => $store,
+	);
+
+	my $listener = IO::Socket::INET->new(
+		LocalAddr => '127.0.0.1',
+		LocalPort => 0,
+		Listen    => 5,
+		Proto     => 'tcp',
+	) or die "Cannot listen on the loopback interface: $!";
+	$store->set( proxy_port => $listener->sockport );
+
+	is( $proxy->wait_ready(0), 1, 'an open port is ready' );
+
+	close $listener;
+	is( $proxy->wait_ready(0), 0, 'a closed port is not ready' );
+};
+
+# The proxy forwards each request, so its listener must stay on the
+# loopback address, per LIB-PROXY-1. A socket names the address that
+# it binds, so the proof needs no second host.
+subtest 'the listener binds the loopback address only' => sub {
+	plan skip_all => 'HTTP::Daemon not available'
+	    unless eval { require HTTP::Daemon; 1 };
+
+	my $listener = Fugu::Proxy->_listen(0);
+	ok( defined $listener, 'the listener exists' ) or return;
+	is( $listener->sockhost, '127.0.0.1', 'on the loopback address' );
+	close $listener;
+};
+
+# The serve loop reads the address of its log line from the socket,
+# so the line proves the address that the child binds.
+subtest 'the serve loop listens on the loopback address' => sub {
+	plan skip_all => 'HTTP::Daemon or LWP::UserAgent not available'
+	    unless eval { require HTTP::Daemon; require LWP::UserAgent; 1 };
+
+	my $dir = tempdir( CLEANUP => 1 );
+	my $log = "$dir/proxy.log";
+
+	my $pid = fork // die "fork: $!";
+	if ( !$pid ) {
+		open STDERR, '>', $log or POSIX::_exit(2);
+		my $proxy = Fugu::Proxy->new(
+			cache   => cache(),
+			pidfile => Fugu::Pidfile->new( path => "$dir/proxy.pid" ),
+			store => Fugu::StateFile->new( path => "$dir/state.json" )
+			    ->load,
+			log => Fugu::Log->new( mode => 'stderr', level => 'info' ),
+		);
+
+		# The kernel picks the port, and the log line names it
+		POSIX::_exit( eval { $proxy->serve(0) } ? 0 : 1 );
+	}
+
+	my $line = Fugu::Timeout::wait_until(
+		10, 0.05,
+		sub {
+			my $text = Fugu::File->read($log) // '';
+			return $text =~ /(Proxy listening on \S+)/ ? $1 : undef;
+		} );
+
+	kill 'TERM', $pid;
+	waitpid $pid, 0;
+
+	like(
+		$line // '',
+		qr/\AProxy listening on 127\.0\.0\.1:[0-9]+\z/,
+		'the log line names the loopback address'
+	);
+	is( $?, 0, 'and the loop stops on SIGTERM' );
+};
+
+# The probe must agree with the listener. A port that another program
+# holds, on the loopback address or on the wildcard address, is not a
+# free port.
+subtest 'a port that another program holds is not free' => sub {
+	my $dir = tempdir( CLEANUP => 1 );
+
+	for my $address ( '127.0.0.1', '0.0.0.0' ) {
+		my $holder = IO::Socket::INET->new(
+			LocalAddr => $address,
+			LocalPort => 0,
+			Listen    => 1,
+			Proto     => 'tcp',
+			ReuseAddr => 1,
+		) or die "Cannot listen on $address: $!";
+		my $port = $holder->sockport;
+
+		my $proxy = Fugu::Proxy->new(
+			cache   => cache(),
+			pidfile => Fugu::Pidfile->new( path => "$dir/proxy.pid" ),
+			store => Fugu::StateFile->new( path => "$dir/state.json" )
+			    ->load,
+			ports => [ $port, $port ],
+		);
+
+		is( $proxy->_find_free_port, undef,
+			"a port held on $address is not free" );
+
+		close $holder;
+		is( $proxy->_find_free_port, $port, 'and it is free after' );
+	}
 };
 
 subtest 'the supervisor needs its three parts' => sub {

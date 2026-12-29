@@ -1,5 +1,5 @@
-generated with:              Test::JSON::Schema::Acceptance 1.044
-on perl:                     v5.45.5
+generated with:              Test::JSON::Schema::Acceptance 1.045
+on perl:                     v5.45.6
 with commit:                 e2a68a15cd490750fd6b95e604e4054d7d978d1f (Test-JSON-Schema-Acceptance-1.041-134-ge2a68a15)
 from repository:             /Volumes/chambord/Users/ether/git/JSON-Schema-Test-Suite.git
 specification version:       draft2020-12

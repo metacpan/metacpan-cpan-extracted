@@ -33,7 +33,7 @@ no_index:
 provides:
   Perl::Critic::Policy::ProhibitUnusedDefinitions:
     file: lib/Perl/Critic/Policy/ProhibitUnusedDefinitions.pm
-    version: '0.008'
+    version: '0.009'
 requires:
   Cpanel::JSON::XS: '0'
   Digest::SHA: '0'
@@ -46,7 +46,7 @@ requires:
   List::Util: '1.33'
   PPI: '0'
   Perl::Critic: '1.140'
-  Perl::Critic::Distribution: '0.010'
+  Perl::Critic::Distribution: '0.011'
   Perl::Critic::Policy: '0'
   Perl::Critic::Utils: '0'
   Readonly: '0'
@@ -62,7 +62,7 @@ resources:
   bugtracker: https://github.com/Troglodyne-Internet-Widgets/perl-critic-policy-prohibitunuseddefinitions/issues
   homepage: https://github.com/Troglodyne-Internet-Widgets/perl-critic-policy-prohibitunuseddefinitions
   repository: https://github.com/Troglodyne-Internet-Widgets/perl-critic-policy-prohibitunuseddefinitions.git
-version: '0.008'
+version: '0.009'
 x_contributors:
   - 'troglodyne-bot <morpheus@troglodyne.net>'
   - 'troglodyne-bot <troglodyne-bot@users.noreply.github.com>'

@@ -12,11 +12,11 @@ DBIx::QuickORM::Test::Type::ByBase - A type class for tests.
 
 =head1 DESCRIPTION
 
-Claims integer and varchar fields by base type. Keys by the value as given.
+Takes integer and varchar fields by column type. Keys by the value as given.
 
 =cut
 
-sub base_types          { qw/integer int varchar/ }
+sub type_info           { {claims => [qw/integer int varchar/]} }
 sub canonical_key_value { $_[1] }
 
 1;

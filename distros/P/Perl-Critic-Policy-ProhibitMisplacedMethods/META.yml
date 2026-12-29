@@ -33,7 +33,7 @@ no_index:
 provides:
   Perl::Critic::Policy::ProhibitMisplacedMethods:
     file: lib/Perl/Critic/Policy/ProhibitMisplacedMethods.pm
-    version: '0.003'
+    version: '0.004'
 requires:
   List::Util: '1.33'
   Perl::Critic: '1.140'
@@ -52,7 +52,7 @@ resources:
   bugtracker: https://github.com/Troglodyne-Internet-Widgets/perl-critic-policy-prohibitmisplacedmethods/issues
   homepage: https://github.com/Troglodyne-Internet-Widgets/perl-critic-policy-prohibitmisplacedmethods
   repository: https://github.com/Troglodyne-Internet-Widgets/perl-critic-policy-prohibitmisplacedmethods.git
-version: '0.003'
+version: '0.004'
 x_contributors:
   - 'troglodyne-bot <troglodyne-bot@users.noreply.github.com>'
   - 'troglodyne-robot <trogbot@troglodyne.net>'

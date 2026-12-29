@@ -1,4 +1,4 @@
-package Perl::Critic::Policy::ProhibitUnusedDefinitions 0.008;
+package Perl::Critic::Policy::ProhibitUnusedDefinitions 0.009;
 
 # ABSTRACT: A sub nobody calls, or a global nobody reads, is code nobody needs.
 
@@ -107,6 +107,10 @@ sub initialize_if_enabled {
         name    => __PACKAGE__,
         version => join( q{/}, $DATA_FORMAT, Perl::Critic::Distribution->stamp(__FILE__) // q{} ),
         collect => sub { return _parse(@_) },
+
+        # Each file's resolved uses carry its stamp, so _build_index resolves
+        # again the uses of a file whose stamp is a document's.
+        stash_checks_stamps => 1,
     );
 
     return $self->SUPER::initialize_if_enabled($config);
@@ -252,8 +256,11 @@ sub _build_index {
                     $keys{$key} = 1;
                 }
             }
-            $was     = { stamp => $stamp, keys => [ sort keys %keys ], packages => { map { $_ => $digest{$_} // q{} } keys %asked } };
-            $changed = 1;
+            $was = { stamp => $stamp, keys => [ sort keys %keys ], packages => { map { $_ => $digest{$_} // q{} } keys %asked } };
+
+            # No later process matches the stamp of a document, so writing
+            # the cache for its entry alone buys nothing.
+            $changed ||= !Perl::Critic::Distribution->has_document($file);
         }
         $resolved{$file} = $was;
         my $area = $AREA_OF{ $dist->area_of($file) };
@@ -587,7 +594,7 @@ Perl::Critic::Policy::ProhibitUnusedDefinitions - A sub nobody calls, or a globa
 
 =head1 VERSION
 
-version 0.008
+version 0.009
 
 =head1 Perl::Critic::Policy::ProhibitUnusedDefinitions
 
@@ -751,6 +758,11 @@ L<Perl::Critic::Distribution/use_document>.  Then the collector of this policy
 walks that document, and C<violates> uses what the collector found, by the line
 and column of each statement.  If the document of a check is another one,
 C<violates> walks that document itself.
+
+The resolved uses reach the disk also while an editor holds a document.  Each
+file's resolved uses carry the stamp of that file, and the stamp of a document
+matches no file on disk.  So the next process resolves again the uses of the
+file that the editor held, and of no other unchanged file.
 
 =head2 CAVEATS
 

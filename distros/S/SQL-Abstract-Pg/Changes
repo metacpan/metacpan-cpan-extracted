@@ -1,4 +1,7 @@
 
+1.02  2026-12-28
+  - Fixed compatibility with SQL::Abstract 2.000004, which broke the -json op in insert and update values.
+
 1.01  2026-10-25
   - Added support for bulk inserts. (array of hashes)
 

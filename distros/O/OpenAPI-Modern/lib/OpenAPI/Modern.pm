@@ -1,10 +1,10 @@
 use strictures 2;
-package OpenAPI::Modern; # git description: v0.156-8-g9fd3ef08
+package OpenAPI::Modern; # git description: v0.157-9-g9b62bddf
 # vim: set ts=8 sts=2 sw=2 tw=100 et :
 # ABSTRACT: Validate HTTP requests and responses against an OpenAPI v3.0, v3.1 or v3.2 document
 # KEYWORDS: validation evaluation JSON Schema OpenAPI v3.0 v3.1 v3.2 Swagger HTTP request response
 
-our $VERSION = '0.157';
+our $VERSION = '0.158';
 
 use 5.020;
 use utf8;
@@ -28,7 +28,7 @@ use builtin::compat qw(indexed blessed);
 use Feature::Compat::Try;
 use Encode 2.89 ();
 use JSON::Schema::Modern;
-use JSON::Schema::Modern::Utilities qw(jsonp unjsonp canonical_uri E abort is_equal true false get_type is_type jsonp_set jsonp_get jsonp_elements decode_media_type match_media_type);
+use JSON::Schema::Modern::Utilities qw(jsonp unjsonp canonical_uri E abort is_equal is_bool true false get_type is_type jsonp_set jsonp_get jsonp_elements decode_media_type match_media_type);
 use OpenAPI::Modern::Utilities qw(add_vocab_and_default_schemas add_formats convert_request convert_response uri_decode intersect_types coerce_primitive uri_encode uri_encode_strict normalize is_header_name is_cookie_name is_cookie_value elem deserialize_multipart);
 use JSON::Schema::Modern::Document::OpenAPI;
 use MooX::TypeTiny 0.002002;
@@ -103,14 +103,6 @@ around BUILDARGS => sub ($orig, $class, @args) {
   croak '"documents" must be a non-empty array'
     if exists $args->{documents} and (ref $args->{documents} ne 'ARRAY' or not $args->{documents}->@*);
 
-  croak 'the first document must be a JSON::Schema::Modern::Document::OpenAPI object'
-    if exists $args->{documents} and (not blessed $args->{documents}[0] or not $args->{documents}[0]->isa('JSON::Schema::Modern::Document::OpenAPI'));
-
-  croak 'all "documents" must be JSON::Schema::Modern::Document::OpenAPI or JSON::Schema::Modern::Document objects'
-    if exists $args->{documents} and any {
-        not blessed $_ or not $_->isa('JSON::Schema::Modern::Document')
-      } $args->{documents}->@*;
-
   my $extra_args = { %$args };
   delete $extra_args->@{qw(documents openapi_schema openapi_uri evaluator debug)};
 
@@ -128,9 +120,32 @@ around BUILDARGS => sub ($orig, $class, @args) {
     ) ];
   }
   else {
-    # add the OpenAPI vacabulary, formats and metaschemas to the evaluator if not already there
-    add_vocab_and_default_schemas($args->{evaluator}, $args->{documents}[0]->oas_version);
-    add_formats($args->{evaluator}, $args->{documents}[0]->oas_version);
+    my @documents;
+
+    foreach my $doc ($args->{documents}->@*) {
+      next if is_bool($doc);  # a valid schema, but pointless to add as there is no identifier
+
+      if (ref $doc eq 'HASH') {
+        my $class = 'JSON::Schema::Modern::Document';
+        $class .= '::OpenAPI' if ($doc->{openapi}//'') =~ /^3\.[0-9]+\.[0-9]+(-.+)?\z/;
+        $doc = $class->new(evaluator => $args->{evaluator}, schema => $doc);
+      }
+      elsif (not blessed $doc or not $doc->isa('JSON::Schema::Modern::Document')) {
+        croak 'all "documents" must be JSON::Schema::Modern::Document::OpenAPI or JSON::Schema::Modern::Document objects or a hashref representing a valid document'
+      }
+      elsif ($doc->isa('JSON::Schema::Modern::Document::OpenAPI')) {
+        # add the OpenAPI vacabulary, formats and metaschemas to the evaluator if not already there
+        add_vocab_and_default_schemas($args->{evaluator}, $doc->oas_version);
+        add_formats($args->{evaluator}, $doc->oas_version);
+      }
+
+      push @documents, $doc;
+    }
+
+    croak 'the first document must be an OpenAPI document'
+      if not @documents or not $documents[0]->isa('JSON::Schema::Modern::Document::OpenAPI');
+
+    $args->{documents} = \@documents;
   }
 
   # if there were errors, this will die with a JSON::Schema::Modern::Result object
@@ -733,7 +748,7 @@ sub recursive_get ($self, $uri_reference, $entity_type = undef) {
 
 # given a request's method and uri, and a path_template, check that these match (taking into
 # consideration additional information in the current path-item), and extract capture values.
-# returns false on error, possibly adding errors to $state.
+# returns false on error or no match, possibly adding errors to $state.
 sub _match_uri ($self, $method, $uri, $path_template, $state) {
   $uri = $uri->clone->fragment(undef)->query('');
   my $normalized = normalize($uri->path, join('', 0..9, 'A'..'Z', 'a'..'z', ':@!$&\'()*+,;=._~-'));
@@ -743,7 +758,7 @@ sub _match_uri ($self, $method, $uri, $path_template, $state) {
   # unescaped “generic syntax” characters described by RFC3986 Section 3: forward slashes (/),
   # question marks (?), or hashes (#)."
   # If the path template equals '/' then we should ALWAYS match, and propagate to server url matching
-  my $path_pattern = $path_template eq '/' ? ''
+  my $path_pattern = $path_template eq '/' && substr($uri->path, -1, 1) ne '/' ? ''
     : join '', map +(substr($_, 0, 1) eq '{' ? '([^/?#]*)' : quotemeta($_)),
       split /(\{[^{}]+\})/, $path_template;
 
@@ -754,7 +769,7 @@ sub _match_uri ($self, $method, $uri, $path_template, $state) {
   return if $uri !~ m/$path_pattern\z/;
 
   # identify the unmatched part of the request URI, to be later matched against server urls
-  my $uri_prefix = $path_template eq '/' ? $uri : substr($uri, 0, -length($&));
+  my $uri_prefix = length $& ? substr($uri, 0, -length($&)) : $uri;
 
   # extract all capture values from path template variables: ($1 .. $n)
   # perldoc perlvar, @-: $n coincides with "substr $_, $-[n], $+[n] - $-[n]" if "$-[n]" is defined
@@ -2525,7 +2540,7 @@ OpenAPI::Modern - Validate HTTP requests and responses against an OpenAPI v3.0, 
 
 =head1 VERSION
 
-version 0.157
+version 0.158
 
 I use a linearly-increasing version numbering scheme. No meaning should be
 presumed or inferred from the version being less than 1.0.
@@ -2673,8 +2688,10 @@ constructor: see L<JSON::Schema::Modern/CONSTRUCTOR ARGUMENTS>.
 =head2 documents
 
 An arrayref of one or more documents (may be L<JSON::Schema::Modern::Document::OpenAPI> or
-L<JSON::Schema::Modern::Document> objects). The first document must always be an
-L<JSON::Schema::Modern::Document::OpenAPI> object and is used as the source of all APIs; the
+L<JSON::Schema::Modern::Document> objects, or raw hashrefs representing these documents).
+The first document must always be an
+L<JSON::Schema::Modern::Document::OpenAPI> object (or a hashref of an OpenAPI document)
+and is used as the source of all APIs; the
 remaining documents are only used as C<$ref> targets (e.g. to definitions under C</components/...>
 for OpenAPI documents, or under C</$defs/...> for JSON Schema documents).
 

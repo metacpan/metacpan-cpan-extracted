@@ -32,6 +32,8 @@ my $use_tls = $tls_cert && $tls_key;
 # Track connected WebSocket clients
 my %clients;
 my $client_id = 0;
+use constant MAX_QUEUE => 1 << 20;    # unsent bytes before a client is dropped
+binmode STDOUT, ':utf8';
 
 # HTML page with WebSocket client
 my $html_page = <<'HTML';
@@ -275,74 +277,66 @@ sub handle_websocket {
     print "WebSocket client $id connected ($proto)\n";
 
     my $frame = Protocol::WebSocket::Frame->new;
+    my $client = $clients{$id} = { id => $id, io => $io, out => '' };
 
-    my $client = {
-        id    => $id,
-        io    => $io,
-        frame => $frame,
-    };
-    $clients{$id} = $client;
-
-    my $watcher;
-    $watcher = EV::io $io, EV::READ, sub {
-        my $buf;
-        my $bytes = sysread($io, $buf, 8192);
-
-        if (!defined $bytes || $bytes == 0) {
-            print "WebSocket client $id disconnected\n";
-            delete $clients{$id};
-            $watcher->stop;
-            undef $watcher;
-            close($io);
-            return;
-        }
+    $client->{reader} = EV::io $io, EV::READ, sub {
+        my $n = sysread($io, my $buf, 8192);
+        return if !defined $n && $!{EAGAIN};
+        return drop($client) unless $n;
 
         $frame->append($buf);
-
-        while (defined(my $msg = $frame->next)) {
-            if ($frame->is_close) {
-                my $close_frame = Protocol::WebSocket::Frame->new(
-                    type => 'close'
-                )->to_bytes;
-                syswrite($io, $close_frame);
-                print "WebSocket client $id sent close\n";
-                delete $clients{$id};
-                $watcher->stop;
-                undef $watcher;
-                close($io);
-                return;
+        # next() dies on a message over 64 KB: see max_payload_size
+        eval {
+            while (defined(my $msg = $frame->next)) {
+                if ($frame->is_close) {
+                    send_frame($client, type => 'close');
+                    return drop($client);
+                }
+                elsif ($frame->is_ping) {
+                    send_frame($client, type => 'pong', buffer => $msg);
+                }
+                elsif ($frame->is_text) {
+                    handle_message($client, $msg);
+                }
             }
-            elsif ($frame->is_ping) {
-                my $pong = Protocol::WebSocket::Frame->new(
-                    type   => 'pong',
-                    buffer => $msg,
-                )->to_bytes;
-                syswrite($io, $pong);
-            }
-            elsif ($frame->is_text) {
-                handle_message($client, $msg);
-            }
-        }
+            1;
+        } or drop($client);
     };
+    $client->{writer} = EV::io_ns $io, EV::WRITE, sub { flush_out($client) };
 
     send_ws_message($client, "Welcome! You are client #$id. " .
         "Commands: /ping, /broadcast <msg>");
 }
 
+sub drop {
+    my $client = shift;
+    my $io = delete $client->{io} or return;
+    print "WebSocket client $client->{id} disconnected\n";
+    delete $clients{$client->{id}};
+    delete @$client{qw(reader writer)};
+    close($io);
+}
+
+sub flush_out {
+    my $client = shift;
+    my $n = syswrite($client->{io}, $client->{out});
+    return drop($client) if !defined $n && !$!{EAGAIN};
+    substr($client->{out}, 0, $n // 0) = '';
+    return drop($client) if length $client->{out} > MAX_QUEUE;
+    length $client->{out} ? $client->{writer}->start : $client->{writer}->stop;
+}
+
+sub send_frame {
+    my ($client, @frame) = @_;
+    return unless $client->{io};
+    $client->{out} .=
+        Protocol::WebSocket::Frame->new(max_payload_size => 0, @frame)->to_bytes;
+    flush_out($client);
+}
+
 sub send_ws_message {
     my ($client, $msg) = @_;
-    return unless $client && $client->{io};
-
-    my $frame_bytes = Protocol::WebSocket::Frame->new(
-        type   => 'text',
-        buffer => $msg,
-    )->to_bytes;
-
-    eval { syswrite($client->{io}, $frame_bytes) };
-    if ($@) {
-        print "Error sending to client $client->{id}: $@\n";
-        delete $clients{$client->{id}};
-    }
+    send_frame($client, type => 'text', buffer => $msg);
 }
 
 sub handle_message {
@@ -372,11 +366,7 @@ sub handle_message {
 # Periodic ping to keep connections alive
 my $ping_timer = EV::timer 30, 30, sub {
     for my $client (values %clients) {
-        my $ping = Protocol::WebSocket::Frame->new(
-            type   => 'ping',
-            buffer => 'keepalive',
-        )->to_bytes;
-        eval { syswrite($client->{io}, $ping) };
+        send_frame($client, type => 'ping', buffer => 'keepalive');
     }
 };
 

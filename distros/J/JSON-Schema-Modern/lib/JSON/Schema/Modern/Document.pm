@@ -4,7 +4,7 @@ package JSON::Schema::Modern::Document;
 # vim: set ts=8 sts=2 sw=2 tw=100 et :
 # ABSTRACT: One JSON Schema document
 
-our $VERSION = '0.657';
+our $VERSION = '0.658';
 
 use 5.020;
 use Moo;
@@ -295,6 +295,13 @@ sub verify_references ($self, $evaluator, $state = undef, $references = undef) {
 }
 
 # a subclass's method will override this one
+# does everything necessary for this document to be used as the schema for validation:
+# - validate against the metaschema
+# - extract identifiers
+# - determine the dialect (vocabularies)
+# - verify references
+# - perform extra document validation not handled by the metaschema
+# - perform any extra document prep work and precaching
 sub traverse ($self, $evaluator, $config_override = {}) {
   die 'wrong class - use JSON::Schema::Modern::Document::OpenAPI instead'
     if ref $self->schema eq 'HASH' and exists $self->schema->{openapi};
@@ -376,7 +383,7 @@ JSON::Schema::Modern::Document - One JSON Schema document
 
 =head1 VERSION
 
-version 0.657
+version 0.658
 
 I use a linearly-increasing version numbering scheme. No meaning should be
 presumed or inferred from the version being less than 1.0.

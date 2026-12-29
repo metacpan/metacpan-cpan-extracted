@@ -241,6 +241,7 @@ write (feer_conn_handle *hdl, ...)
     CODE:
 {
     c->poll_writes_seen++;
+    touch_response_idle(c);
 
     // a magic lvalue (substr, $1) has no value until fetched; resolve once,
     // since a tied scalar would differ per SvPV
@@ -252,11 +253,7 @@ write (feer_conn_handle *hdl, ...)
     if (unlikely(c->no_resp_body)) {
         SV *b = (items == 2) ? ST(1) : &PL_sv_undef;
         if (!b || !SvOK(b)) XSRETURN_IV(0);
-        if (SvROK(b)) {
-            SV *refd = SvRV(b);
-            if (SvOK(refd) && SvPOK(refd)) b = refd;
-            else croak("body must be a scalar, scalar ref or undef");
-        }
+        b = feer_write_arg(aTHX_ b);
         const char *bp = SvPV(b, RETVAL);
         // report the downgraded length the GET twin would have written
         if (unlikely(SvUTF8(b)))
@@ -276,15 +273,7 @@ write (feer_conn_handle *hdl, ...)
         XSRETURN_IV(0);
 
     trace("write fd=%d c=%p, body=%p\n", c->fd, c, body);
-    if (SvROK(body)) {
-        SV *refd = SvRV(body);
-        if (SvOK(refd) && SvPOK(refd)) {
-            body = refd;
-        }
-        else {
-            croak("body must be a scalar, scalar ref or undef");
-        }
-    }
+    body = feer_write_arg(aTHX_ body);
     // downgrade once so every path queues the same bytes and RETVAL matches the wire
     if (unlikely(SvUTF8(body))) {
         STRLEN blen;
@@ -311,6 +300,7 @@ write_array (feer_conn_handle *hdl, AV *abody)
     PPCODE:
 {
     c->poll_writes_seen++;
+    touch_response_idle(c);
 
     // before the state check, as in write()
     if (unlikely(c->no_resp_body))
@@ -357,6 +347,7 @@ sendfile (feer_conn_handle *hdl, SV *fh, ...)
 {
 #ifdef __linux__
     c->poll_writes_seen++;
+    touch_response_idle(c);
 
     if (h2_is_stream(c))
         croak("sendfile not supported for HTTP/2 streams (use write instead)");
@@ -712,6 +703,7 @@ start_streaming (struct feer_conn *c, SV *message, AV *headers)
         headers = feersum_flatten_headers(aTHX_ headers);
         if (unlikely(!headers)) croak_sv(ERRSV);
         feersum_start_response(aTHX_ c, message, headers, 1, 0);
+        touch_response_idle(c);
         RETVAL = new_feer_conn_handle(aTHX_ c, 1); // RETVAL gets mortalized
     OUTPUT:
         RETVAL
@@ -821,6 +813,7 @@ _continue_streaming_psgi (struct feer_conn *c, SV *psgi_response)
             XSRETURN_UNDEF;
         }
         feersum_start_response(aTHX_ c, message, hdr_av, 1, 1);
+        touch_response_idle(c);
         RETVAL = new_feer_conn_handle(aTHX_ c, 1); // RETVAL gets mortalized
     }
     else {

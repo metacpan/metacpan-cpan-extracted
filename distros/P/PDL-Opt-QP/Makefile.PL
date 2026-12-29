@@ -43,6 +43,7 @@ our $libs0 = (
   $libs0 = join ' ', (map qq{-L"$_"}, @libpath), (map "-l$_", @lib);
   my $f77_uscore = (ExtUtils::F77->trail_ ? '_' : '');
   check_lib_or_exit(
+    lib => 'm',
     ldflags => $libs0,
     header => [($^O =~ /MSWin/ ? 'float.h' : ()), qw(stdio.h math.h)],
     function => <<EOF,
@@ -62,18 +63,20 @@ EOF
   );
 }
 $hash{LIBS}[0] .= " $libs0";
+$hash{PM}{'Opt_QP.pm'} = '$(INST_LIB)/PDL/Demos/Opt_QP.pm';
 
+my $repo = 'PDLPorters/PDL-Opt-QP';
 WriteMakefile(
   %hash,
   %ldloadlibs,
   LICENSE           => 'perl',
   'CONFIGURE_REQUIRES' =>  {
-    "PDL" => '2.063',
+    "PDL" => '2.094', # Test::PDL
     "ExtUtils::F77" => 0,
     "Devel::CheckLib" => 0,
   },
   'PREREQ_PM' => {
-    'PDL' => '2.063',
+    'PDL' => '2.094',
   },
   TEST_REQUIRES => {
       'Test::More'      => '0.88',
@@ -83,11 +86,11 @@ WriteMakefile(
     "meta-spec" => { version => 2 },
     resources => {
       repository  => {
-        url => 'git://github.com/mvgrimes/pdl-opt-qp.git',
+        url => "git://github.com/$repo.git",
         type => 'git',
-        web => 'https://github.com/mvgrimes/pdl-opt-qp',
+        web => "https://github.com/$repo",
       },
-      bugtracker => {web=>'https://github.com/mvgrimes/pdl-opt-qp/issues'},
+      bugtracker => {web=>"https://github.com/$repo/issues"},
     },
     x_IRC => 'irc://irc.perl.org/#pdl',
   },

@@ -19,7 +19,7 @@ requires 'Sub::Protected';
 requires 'autodie';
 requires 'version';
 recommends 'DBD::Excel', '0.06';
-recommends 'Database::Abstraction', '0.59';
+recommends 'Database::Abstraction', '0.60';
 recommends 'Excel::Writer::XLSX', '1.09';
 recommends 'JSON::MaybeXS';
 recommends 'threads';

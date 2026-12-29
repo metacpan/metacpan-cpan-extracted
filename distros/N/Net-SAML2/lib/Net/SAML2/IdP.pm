@@ -2,7 +2,7 @@ package Net::SAML2::IdP;
 use Moose;
 with 'Net::SAML2::Role::XMLCertificate';
 
-our $VERSION = '0.90'; # VERSION
+our $VERSION = '0.91'; # VERSION
 
 # ABSTRACT: SAML Identity Provider object
 
@@ -247,7 +247,7 @@ Net::SAML2::IdP - SAML Identity Provider object
 
 =head1 VERSION
 
-version 0.90
+version 0.91
 
 =head1 SYNOPSIS
 

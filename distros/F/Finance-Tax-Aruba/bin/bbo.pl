@@ -92,7 +92,7 @@ bbo.pl - A BBO (Aruba turnover tax) calculator
 
 =head1 VERSION
 
-version 0.016
+version 0.017
 
 =head1 SYNOPSIS
 

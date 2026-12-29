@@ -1,5 +1,5 @@
 package Finance::Tax::Aruba::BBO::2025;
-our $VERSION = '0.016';
+our $VERSION = '0.017';
 use Moose;
 use namespace::autoclean;
 
@@ -37,7 +37,7 @@ Finance::Tax::Aruba::BBO::2025 - BBO calculator for the year 2025
 
 =head1 VERSION
 
-version 0.016
+version 0.017
 
 =head1 DESCRIPTION
 

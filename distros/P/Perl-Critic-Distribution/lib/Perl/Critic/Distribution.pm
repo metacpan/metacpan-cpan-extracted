@@ -1,4 +1,4 @@
-package Perl::Critic::Distribution 0.010;
+package Perl::Critic::Distribution 0.011;
 
 # ABSTRACT: Parse a distribution once, for every policy that needs all of it.
 
@@ -11,6 +11,7 @@ no autovivification;
 
 use re '/aa';
 
+use English qw{ -no_match_vars };
 use Readonly;
 
 use Config                 ();
@@ -56,6 +57,8 @@ our @INSTALL_DIRS = grep { ( $_ // q{} ) ne q{} } @Config::Config{qw{ privlibexp
 our $RUNNER = \&run_serially;
 
 # Counts the documents given to use_document, so that each has a stamp of its own.
+# The stamp also names the process, since a stash with such stamps in it can
+# reach the cache, and the next process counts from zero.
 my $documents_given = 0;
 
 Readonly::Array my @AREAS => qw{ bin lib t xt };
@@ -285,7 +288,7 @@ sub register {
     die "A collector needs a name\n"                            if ( $name // q{} ) eq q{};
     die "The collector $name needs collect, a code reference\n" if ref $opts{collect} ne 'CODE';
 
-    $COLLECTORS{$name} = { version => $opts{version} // q{}, collect => $opts{collect} };
+    $COLLECTORS{$name} = { version => $opts{version} // q{}, collect => $opts{collect}, stash_checks_stamps => !!$opts{stash_checks_stamps} };
     return $name;
 }
 
@@ -368,7 +371,7 @@ sub use_document {
 
     my $path = Cwd::abs_path($file) // return;
     if ( defined $content ) {
-        $DOCUMENT{$path} = { stamp => 'document:' . ++$documents_given, ( $is_ppi ? 'ppi' : 'source' ) => $content };
+        $DOCUMENT{$path} = { stamp => join( q{:}, 'document', $PROCESS_ID, $BASETIME, ++$documents_given ), ( $is_ppi ? 'ppi' : 'source' ) => $content };
     }
     else {
         delete $DOCUMENT{$path};
@@ -386,6 +389,14 @@ sub document_of {
     return if !defined $path;
     my $document = $DOCUMENT{$path} or return;
     return $document->{ppi};
+}
+
+
+sub has_document {
+    my ( $class, $file ) = @_;
+
+    my $path = defined $file ? Cwd::abs_path($file) : undef;
+    return !!( defined $path && $DOCUMENT{$path} );
 }
 
 
@@ -494,8 +505,9 @@ sub keep {
     my $kept = { version => $COLLECTORS{$name}{version}, data => $data };
     $self->{stash}{$name} = $kept;
 
-    # A stash can be worked out from a document, so it stays in this process.
-    return 0 if List::Util::any { $_->{from_document} } values %{ $self->{files} };
+    # A stash can be worked out from a document, so it stays in this process,
+    # unless its stamps say which parts came from one.
+    return 0 if !$COLLECTORS{$name}{stash_checks_stamps} && List::Util::any { $_->{from_document} } values %{ $self->{files} };
 
     $self->{saved_stash}{$name} = $kept;
     return $self->$write_cache();
@@ -578,7 +590,7 @@ Perl::Critic::Distribution - Parse a distribution once, for every policy that ne
 
 =head1 VERSION
 
-version 0.010
+version 0.011
 
 =head1 SYNOPSIS
 
@@ -679,7 +691,9 @@ describe it.  The cache keeps what it had for the file, and the other files of
 the distribution come from the cache as before.  So a check of a buffer
 writes the cache only when another file changed on disk.  For the same reason,
 C<keep> does not write the cache while a document is in use for a file of the
-distribution.
+distribution.  A collector that registers with C<stash_checks_stamps> is the
+exception: its stash says which file stamps it came from, so the next process
+can tell which part to work out again.
 
 =head2 CAVEATS
 
@@ -706,6 +720,14 @@ policy does.  C<collect> is called as C<< collect->( $ppi, $file, $area ) >>,
 with the L<PPI::Document>, the absolute path of the file, and C<bin>, C<lib>,
 C<t> or C<xt>.  It returns what that policy needs from the file, as data that
 JSON can hold.
+
+C<stash_checks_stamps>, when true, says that the stash of the collector
+records the stamp of each file that it was worked out from, as C<stamp_of>
+gives it, and that the policy works out again what was worked out from a
+stamp that has changed.  Then C<keep> writes that stash to the cache even
+while a document from L</use_document> stands in for a file.  The stamp of a
+document matches no file on disk, so the next process works that part out
+again from the file.  Without it, such a stash stays in the process.
 
 Registering a name again replaces it.  Dies on a missing name or a
 C<collect> that is not a code reference.
@@ -821,6 +843,17 @@ after a collector in this process parsed it.
 
 Returns InstanceOf["PPI::Document"], or undef when C<use_document> holds no
 document for C<$file>, or holds only its source.
+
+=head3 has_document
+
+    my $held = Perl::Critic::Distribution->has_document($file);
+
+Whether C<use_document> holds a document for C<$file>, as a PPI::Document or
+as source.  The stamp of such a file is the stamp of its document, which no
+later process matches.  So a policy whose stash records stamps need not write
+the cache for a change to the entry of such a file alone.
+
+Returns Bool.
 
 =head3 root
 
@@ -949,11 +982,13 @@ another version of the collector.
 
 Keeps C<$data> as the stash of C<$name>, and writes the cache.  While a
 document from L</use_document> stands in for a file of the distribution, the
-stash is kept in this process only, and the cache is not written.  Dies on a
-name that is not registered.
+stash is kept in this process only, and the cache is not written, unless the
+collector registered with C<stash_checks_stamps>.  The cache never holds what
+the collectors found in a document.  Dies on a name that is not registered.
 
 Returns Bool, true if the cache was written, which is never when there is no
-cache directory, nor while a document stands in for a file.
+cache directory, nor while a document stands in for a file and the collector
+does not check stamps.
 
 =head2 FOR POLICIES
 

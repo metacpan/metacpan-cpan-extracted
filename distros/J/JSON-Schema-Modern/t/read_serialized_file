@@ -27,6 +27,7 @@ my @serialized_attributes = sort qw(
   output_format
   short_circuit
   max_depth
+  max_path_length
   validate_formats
   validate_content_schemas
   collect_annotations

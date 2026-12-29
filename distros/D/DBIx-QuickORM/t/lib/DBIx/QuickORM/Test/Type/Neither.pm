@@ -12,8 +12,14 @@ DBIx::QuickORM::Test::Type::Neither - A type class for tests.
 
 =head1 DESCRIPTION
 
-Has neither C<base_types> nor C<matches>.
+Has no C<claims> and no C<patterns>.
 
 =cut
+
+use Role::Tiny::With qw/with/;
+with 'DBIx::QuickORM::Role::Type';
+
+sub inflate { $_[1] }
+sub deflate { $_[1] }
 
 1;

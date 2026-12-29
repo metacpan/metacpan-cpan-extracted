@@ -27,7 +27,7 @@ requires 'strict';
 requires 'warnings';
 recommends 'DBD::Excel';   # .xls (old binary Excel) backend
 recommends 'DBD::MariaDB';   # MariaDB/MySQL backend (preferred over DBD::mysql for MariaDB)
-recommends 'AmberDB';   # AmberDB simple-mode .db backend
+recommends 'AmberDB', 'v5.26.6';   # AmberDB simple-mode .db backend
 recommends 'DB_File';   # BerkeleyDB backend
 recommends 'DBM::Deep';   # .dbm/.deep/magic-byte .db backend
 recommends 'File::Slurp::Remote';   # remote host backend (SSH/SCP)
@@ -75,7 +75,7 @@ on 'test' => sub {
 	requires 'Test::Memory::Cycle';
 	requires 'Test::Mockingbird', '0.14';
 	requires 'Test::Most';
-	requires 'Test::Needs';
+	requires 'Test::Needs', '0.002010';   # { Module => version } form
 	requires 'Test::NoWarnings';
 	requires 'Test::Permissions';
 	requires 'Test::Returns', '0.05';

@@ -4,7 +4,7 @@ package JSON::Schema::Modern::Utilities;
 # vim: set ts=8 sts=2 sw=2 tw=100 et :
 # ABSTRACT: Internal utilities for JSON::Schema::Modern
 
-our $VERSION = '0.657';
+our $VERSION = '0.658';
 
 use 5.020;
 use strictures 2;
@@ -60,7 +60,9 @@ our @EXPORT_OK = qw(
   assert_keyword_type
   assert_pattern
   assert_uri_reference
+  assert_schema_uri_reference
   assert_uri
+  assert_schema_uri
   assert_core_type
   assert_format
   annotate_self
@@ -938,10 +940,17 @@ sub assert_pattern ($state, $pattern) {
   return 1;
 }
 
+# deprecated; may be eventually removed
+my $warn_assert_uri_reference;
+sub assert_uri_reference {
+  carp 'assert_uri_reference is deprecated; use assert_schema_uri_reference instead' if not $warn_assert_uri_reference++;
+  goto \&assert_schema_uri_reference;
+}
+
 # this is only suitable for checking URIs within schemas themselves
 # note that we cannot use $state->{specification_version} to more tightly constrain the plain-name
 # fragment syntax, as we could be checking a $ref to a schema using a different version
-sub assert_uri_reference ($state, $schema) {
+sub assert_schema_uri_reference ($state, $schema) {
   croak 'assert_uri_reference called in void context' if not defined wantarray;
 
   my $string = $schema->{$state->{keyword}};
@@ -958,9 +967,16 @@ sub assert_uri_reference ($state, $schema) {
   return 1;
 }
 
+# deprecated; may be eventually removed
+my $warn_assert_uri;
+sub assert_uri {
+  carp 'assert_uri is deprecated; use assert_schema_uri instead' if not $warn_assert_uri++;
+  goto \&assert_schema_uri;
+}
+
 # this is only suitable for checking URIs within schemas themselves,
 # which have fragments consisting of plain names (anchors) or json pointers
-sub assert_uri ($state, $schema, $override = undef) {
+sub assert_schema_uri ($state, $schema, $override = undef) {
   croak 'assert_uri called in void context' if not defined wantarray;
 
   my $string = $override // $schema->{$state->{keyword}};
@@ -1056,7 +1072,7 @@ JSON::Schema::Modern::Utilities - Internal utilities for JSON::Schema::Modern
 
 =head1 VERSION
 
-version 0.657
+version 0.658
 
 I use a linearly-increasing version numbering scheme. No meaning should be
 presumed or inferred from the version being less than 1.0.
@@ -1070,7 +1086,8 @@ presumed or inferred from the version being less than 1.0.
 This class contains internal utilities to be used by L<JSON::Schema::Modern>, and other useful helpers.
 
 =for Pod::Coverage is_bignum local_annotations
-canonical_uri E A abort assert_keyword_exists assert_keyword_type assert_pattern assert_uri_reference assert_uri
+canonical_uri E A abort assert_keyword_exists assert_keyword_type assert_pattern
+assert_uri_reference assert_schema_uri_reference assert_uri assert_schema_uri
 assert_core_type assert_format
 annotate_self sprintf_num HAVE_BUILTIN true false
 register_schema get_schema_filename

@@ -12,16 +12,12 @@ use feature 'try';
 
 use constant DEBUG => $ENV{MOJO_OAUTH_DEBUG} || 0;
 
-our $VERSION = '1.03'; # VERSION
-
 has 'plc_url'               => sub { return 'https://plc.directory' };
 has 'dns'                   => sub { Net::DNS::Resolver->new };
 has 'log'                   => sub { Mojo::Log->new };
 has 'ua'                    => sub($self) {
     my $ua = Mojo::UserAgent->new(request_timeout => 10);
-    no strict;
-    $ua->transactor->name('Mojo::ATProto::OAuth/' . $VERSION || 'dev');
-    use strict;
+    $ua->transactor->name('Mojo::ATProto::OAuth/' . (Mojo::ATProto::OAuth->VERSION || 'dev'));
     return $ua;
 };
 

@@ -20,6 +20,7 @@ my %WriteMakefileArgs = (
     "Cpanel::JSON::XS" => 0,
     "Cwd" => 0,
     "Digest::SHA" => 0,
+    "English" => 0,
     "Exporter" => 0,
     "File::Basename" => 0,
     "File::Find" => 0,
@@ -52,7 +53,7 @@ my %WriteMakefileArgs = (
     "Test::Fatal" => 0,
     "Test::More" => 0
   },
-  "VERSION" => "0.010",
+  "VERSION" => "0.011",
   "test" => {
     "TESTS" => "t/*.t"
   }
@@ -63,6 +64,7 @@ my %FallbackPrereqs = (
   "Cpanel::JSON::XS" => 0,
   "Cwd" => 0,
   "Digest::SHA" => 0,
+  "English" => 0,
   "Exporter" => 0,
   "File::Basename" => 0,
   "File::Find" => 0,

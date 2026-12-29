@@ -75,23 +75,23 @@ do_for_all_dbs {
 
     subtest rows => sub {
         if ($ret) {
-            my $rows = $orm->insert_many(widgets => [{name => 'ret2', qty => 7}, {name => 'ret1', qty => 1}]);
+            my $rows = $orm->insert_many(widgets => [{name => 'ret2', qty => 7}, {name => 'ret1', qty => 1}], read_back => 'full');
             is($rows, [{id => T(), name => 'ret2', qty => 7, extra_json => undef}, {id => T(), name => 'ret1', qty => 1, extra_json => undef}], "Outside void context it returns an arrayref of whole rows through RETURNING, in order");
             ok($orm->is_canon(widgets => $_), "held as current") for @$rows;
 
-            is($orm->insert_many(nopk  => [{msg => 'a'}, {msg => 'b'}]),       [{msg => 'a'}, {msg => 'b'}],       "A table without a primary key returns its rows");
-            is($orm->insert_many(pairs => [{a   => 9, b => 'x', val => 'v'}]), [{a   => 9, b => 'x', val => 'v'}], "A compound key");
+            is($orm->insert_many(nopk  => [{msg => 'a'}, {msg => 'b'}], read_back => 'full'), [{msg => 'a'}, {msg => 'b'}],       "A table without a primary key returns its rows");
+            is($orm->insert_many(pairs => [{a   => 9, b => 'x', val => 'v'}]),                [{a   => 9, b => 'x', val => 'v'}], "A compound key");
         }
         else {
-            like(dies { my $r = $orm->insert_many(widgets => [{name => 'ret1'}]) },                                 qr/^insert_many\(\) into 'widgets' cannot return rows unless every row carries its whole primary key.*count => 1/, "Without RETURNING, generated keys cannot come back");
-            like(dies { my $r = $orm->insert_many(nopk    => [{msg  => 'a'}]) },                                    qr/^insert_many\(\) into 'nopk' cannot return rows, since the table has no primary key.*count => 1/,                     "and a table without a primary key croaks");
-            like(dies { my $r = $orm->insert_many(pairs   => [{a    => 1, b => 'x'}, {a => 2, b => sql("'y'")}]) }, qr/cannot return rows unless every row carries its whole primary key/,                                             "a key from sql() is not carried");
+            like(dies { my $r = $orm->insert_many(widgets => [{name => 'ret1'}]) },                                 qr/^insert_many\(\) into 'widgets' can return its rows only through RETURNING: a row does not give the primary key field 'id'.*count => 1/s, "Without RETURNING, rows with generated keys cannot be returned");
+            like(dies { my $r = $orm->insert_many(nopk    => [{msg  => 'a'}]) },                                    qr/^insert_many\(\) into 'nopk' can return its rows only through RETURNING: the table has no primary key.*count => 1/s,                      "nor rows of a table without a primary key");
+            like(dies { my $r = $orm->insert_many(pairs   => [{a    => 1, b => 'x'}, {a => 2, b => sql("'y'")}]) }, qr/the primary key field 'b' is set with sql\(\)/,                                                                                           "nor rows with a key set by sql()");
             is([$count->('nopk'), $count->('pairs')], [0, 0], "before anything is sent");
 
             my $rows = $orm->insert_many(widgets => [{id => 1001, name => 'ret2'}, {id => 1000, name => 'ret1'}]);
-            is($rows, [{id => 1001}, {id => 1000}], "With every primary key given, rows hold only the key, in the given order");
+            is($rows, [{id => 1001, name => 'ret2', qty => 7, extra_json => undef}, {id => 1000, name => 'ret1', qty => 7, extra_json => undef}], "With every primary key given, a SELECT reads the rows back, in the given order");
             ok($orm->is_canon(widgets => $_), "held as current") for @$rows;
-            is($orm->insert_many(pairs => [{a => 9, b => 'x', val => 'v'}]), [{a => 9, b => 'x'}], "A compound key");
+            is($orm->insert_many(pairs => [{a => 9, b => 'x', val => 'v'}]), [{a => 9, b => 'x', val => 'v'}], "A compound key");
         }
 
         is([$orm->insert_many(pairs => [{a => 20, b => 's'}, {a => 21, b => 's'}])], [[T(), T()]], "In list context too, one arrayref");
@@ -181,21 +181,16 @@ do_for_all_dbs {
         my $rows = $objs->insert_many(widgets => [{id => 2001, name => 'obj1'}, {id => 2002, name => 'obj2'}]);
 
         isa_ok($rows->[0], ['DBIx::QuickORM::Row'], "With a row class insert_many returns row objects");
-        is([map { $_->field('id') } @$rows], [2001, 2002], "with their keys");
-        if ($ret) {
-            is([map { $_->row_data } @$rows], [map { {id => $_->[0], name => $_->[1], qty => 7, extra_json => undef} } [2001, 'obj1'], [2002, 'obj2']], "holding the whole rows RETURNING gave");
-        }
-        else {
-            is([map { $_->row_data } @$rows], [{id => 2001}, {id => 2002}], "holding only their keys without RETURNING");
-        }
+        is([map { $_->field('id') } @$rows],   [2001, 2002], "with their keys");
+        is([map { $_->row_data } @$rows],      [map { {id => $_->[0], name => $_->[1], qty => 7, extra_json => undef} } [2001, 'obj1'], [2002, 'obj2']], "holding the whole rows");
         is([map { $_->field('name') } @$rows], ['obj1', 'obj2'], "and their other fields read back, fetched where not held");
         $dbh->do("DELETE FROM widgets WHERE id IN (2001, 2002)");
     };
 
     subtest handle => sub {
         my $h = $orm->handle('pairs');
-        is($h->insert_many([{a => 5, b => 'h'}, {a => 6, b => 'h'}], count => 1), 2,                                                              "A table handle delegates insert_many");
-        is($h->insert_many([{a => 7, b => 'h'}]),                                 [$ret ? {a => 7, b => 'h', val => undef} : {a => 7, b => 'h'}], "returning the rows");
+        is($h->insert_many([{a => 5, b => 'h'}, {a => 6, b => 'h'}], count => 1), 2,                                  "A table handle delegates insert_many");
+        is($h->insert_many([{a => 7, b => 'h'}]),                                 [{a => 7, b => 'h', val => undef}], "returning the rows");
         like(dies { $h->where({a => 1})->insert_many([{a => 8, b => 'h'}]) }, qr/^insert_many\(\) works on the whole table, but the handle has a where/, "and croaks with a where");
         like(dies { $orm->handle(\'SELECT 1')->insert_many([{a => 8}]) },     qr/^insert_many\(\) needs a handle on a table, not a query/,               "or on a query");
     };

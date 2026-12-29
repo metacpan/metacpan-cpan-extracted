@@ -91,8 +91,8 @@ subtest raw => sub {
 };
 
 subtest error_order => sub {
-    my $err = dies { my $r = $orm->find_or_insert(users => {name => 'Nobody'}, by => ['email'], read_back => ['bogus']) };
-    like($err, qr/^find_or_insert\(\) finds by \(email\), which the fields do not give/, "A missing by field is reported before a bad read_back list");
+    my $err = dies { my $r = $orm->find_or_insert(users => {name => 'Nobody'}, by => ['email'], read_back => 'bogus') };
+    like($err, qr/^find_or_insert\(\) finds by \(email\), which the fields do not give/, "A missing by field is reported before a bad read_back mode");
 };
 
 done_testing;

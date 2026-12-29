@@ -2,7 +2,7 @@ package DBIx::QuickORM::Manual::Types;
 use strict;
 use warnings;
 
-our $VERSION = '0.000039';
+our $VERSION = '0.000041';
 
 =pod
 
@@ -46,10 +46,12 @@ This type inflates an email address to a read-only object:
     use Role::Tiny::With qw/with/;
     with 'DBIx::QuickORM::Role::Type';
 
-    # claims every text field named email
-    sub matches {
-        my ($class, $name, $field, $dialect) = @_;
-        return $name eq 'email' && $field->{affinity} eq 'string';
+    # takes every text field named email
+    sub db_type_map {
+        return {
+            db_types => ['text'],
+            patterns => [qr/^email\z/],
+        };
     }
 
     sub inflate { my ($class, $raw,   $field, $conn) = @_; My::Email->new($raw) }
@@ -111,7 +113,7 @@ This type inflates flat preferences to a hashref that your code can change:
     use Role::Tiny::With qw/with/;
     with 'DBIx::QuickORM::Role::Type';
 
-    sub base_types { qw/json jsonb/ }    # claims every json and jsonb field
+    sub db_type_map { return {claims => ['json', 'jsonb']} }    # takes every json and jsonb field
 
     sub inflate { my ($class, $raw,   $field, $conn) = @_; JSON::PP::decode_json($raw) }
     sub deflate { my ($class, $value, $field, $conn) = @_; ref($value) ? JSON::PP::encode_json($value) : $value }
@@ -162,7 +164,7 @@ This example uses the L<Extended|DBIx::QuickORM::Manual::DocSchema::Extended> do
     use Role::Tiny::With qw/with/;
     with 'DBIx::QuickORM::Role::Type';
 
-    sub matches { my ($class, $name, $field, $dialect) = @_; $name eq 'tag' }
+    sub db_type_map { return {patterns => [qr/^tag\z/]} }
 
     sub inflate             { my ($class, $raw,   $field, $conn) = @_; $raw }
     sub deflate             { my ($class, $value, $field, $conn) = @_; lc $value }
@@ -183,7 +185,7 @@ This example uses the L<Extended|DBIx::QuickORM::Manual::DocSchema::Extended> do
     );
 
     my $tag  = $tagged->insert(post_tags => {post_id => $post_id, tag => 'Perl'});    # stored as 'perl'
-    my $held = $tagged->find(post_tags => {post_id => $post_id, tag => 'PERL'});      # the held row, with no query
+    my $held = $tagged->find(post_tags => {post_id => $post_id, tag => 'PERL'});      # the cached row, with no query
     my $same = $held->row_data == $tag->row_data;                                     # true: one key
 
 A type without C<canonical_key_value()> cannot be used on a primary key field:
@@ -254,7 +256,7 @@ A bare name (C<UUID>) is a class under C<DBIx::QuickORM::Type::>. C<+> marks a f
 
 =item 3.
 
-A type listed in C<autotype> or C<append_autotype> needs C<base_types()> or C<matches()>. A type used only in C<types> needs neither.
+For a type listed in C<autotype> or C<append_autotype>, C<db_type_map()> must return C<claims> or C<patterns>. A type used only in C<types> needs neither.
 
 =item 4.
 
@@ -284,7 +286,7 @@ In a DSL ORM use C<type>, C<autotype>, and C<append_autotype> (L<DBIx::QuickORM:
 
 =item * C<inflate()>, C<deflate()> - Required.
 
-=item * C<base_types()>, C<matches()> - Decide which fields the type claims under C<autotype>. C<base_types()> lists base database types. C<matches()> tests the field's name, record, and dialect.
+=item * C<db_type_map()> - Returns a hashref that connects the type to column types. The default is an empty hashref. C<claims> and C<patterns> decide which fields the type takes under C<autotype>. C<common_names>, C<dialects>, and C<db_types> decide the column type of a column with no C<db_type> (L<DBIx::QuickORM::Manual::Dialects/"COLUMN TYPES">).
 
 =item * C<is_inflated()> - Returns true if a plain value must be deflated. The default is undef, so plain values are sent as given.
 

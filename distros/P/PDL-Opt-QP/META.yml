@@ -9,9 +9,9 @@ build_requires:
 configure_requires:
   Devel::CheckLib: '0'
   ExtUtils::F77: '0'
-  PDL: '2.063'
+  PDL: '2.094'
 dynamic_config: 1
-generated_by: 'ExtUtils::MakeMaker version 7.44, CPAN::Meta::Converter version 2.150010'
+generated_by: 'ExtUtils::MakeMaker version 7.72, CPAN::Meta::Converter version 2.150010'
 license: perl
 meta-spec:
   url: http://module-build.sourceforge.net/META-spec-v1.4.html
@@ -22,10 +22,10 @@ no_index:
     - t
     - inc
 requires:
-  PDL: '2.063'
+  PDL: '2.094'
 resources:
-  bugtracker: https://github.com/mvgrimes/pdl-opt-qp/issues
-  repository: git://github.com/mvgrimes/pdl-opt-qp.git
-version: '0.29'
+  bugtracker: https://github.com/PDLPorters/PDL-Opt-QP/issues
+  repository: git://github.com/PDLPorters/PDL-Opt-QP.git
+version: '0.291'
 x_IRC: irc://irc.perl.org/#pdl
 x_serialization_backend: 'CPAN::Meta::YAML version 0.018'

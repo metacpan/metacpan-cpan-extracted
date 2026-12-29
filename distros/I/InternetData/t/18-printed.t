@@ -78,6 +78,33 @@ subtest 'while a request is under way' => sub {
     ok(defined $during && index($during, $PASSWORD) < 0, 'and no password');
 };
 
+# A value passed without its name lands where an option's name goes, and a refusal of
+# unknown options repeated it.
+subtest 'a refusal of options repeats no value given as a name' => sub {
+    my $key = 'mk_0123abcd_' . 'Zt9-' x 8;
+    my $token = 'rt_4f' . 'Qz7_' x 10;
+    my $client = InternetData->new(base_url => $origin->url, api_key => $key, retries => 0);
+    my @calls = (
+        ['new with the key alone', sub { InternetData->new($key) }],
+        ['new with a URL and the key', sub { InternetData->new($with_login, $key) }],
+        ['new with a token too many', sub { InternetData->new(api_key => $key, $token) }],
+        ['revoke with an argument too many', sub { $client->oauth->revoke('c', 'x', $token) }],
+        ['a lookup with the key beside the address', sub { $client->lookup('9.9.9.9', $key) }],
+    );
+    for my $call (@calls) {
+        my ($name, $run) = @$call;
+        my @said;
+        local $SIG{__WARN__} = sub { push @said, @_ };
+        ok(!eval { $run->(); 1 }, "$name: refused");
+        like($@, qr/unknown option\(s\): \(not an option name\)/, "$name: as an unknown option");
+        my $text = join '', @said, $@;
+        my @shown = grep { index($text, $_) >= 0 } $key, $token, $PASSWORD, 'someone';
+        is_deeply(\@shown, [], "$name: and nothing secret is said");
+    }
+    eval { InternetData->new(concurency => 2, baseUrl => 'x') };
+    like($@, qr/unknown option\(s\): baseUrl concurency at /, 'a misspelled name is still said');
+};
+
 subtest 'a copy of a client still works' => sub {
     my $client = InternetData->new(base_url => $with_login, api_key => $KEY, retries => 0);
     my $copy = eval { Storable::dclone($client) };

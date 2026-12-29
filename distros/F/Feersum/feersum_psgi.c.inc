@@ -1795,6 +1795,11 @@ call_poll_callback (struct feer_conn *c, bool is_write)
     /* the callback can drop the installing handle's last ref; hold the conn */
     SvREFCNT_inc_void_NN(c->self);
 
+    /* the app has the floor from here, however long the client took to drain;
+     * a retry of a declined call is not a new offer */
+    if (is_write && !c->poll_retry_backoff)
+        touch_response_idle(c);
+
     c->in_callback++;
 
     trace("%s poll callback c=%p cbrv=%p\n",

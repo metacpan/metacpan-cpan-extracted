@@ -42,10 +42,12 @@ sub get_auth_request($self, $state) {
 }
 
 sub get_auth_request_p($self, $state) {
-    return $self->sqlite->db->select_p('auth_requests', undef, {state => $state})->then(sub($results) {
-        my $row = $results->hash;
-        die "no auth request found for state\n" unless defined $row;
-        return $self->_auth_request_from_row($row);
+    return $self->_reject_on_die(sub {
+        return $self->sqlite->db->select_p('auth_requests', undef, {state => $state})->then(sub($results) {
+            my $row = $results->hash;
+            die "no auth request found for state\n" unless defined $row;
+            return $self->_auth_request_from_row($row);
+        });
     });
 }
 
@@ -55,7 +57,9 @@ sub save_auth_request($self, $info) {
 }
 
 sub save_auth_request_p($self, $info) {
-    return $self->sqlite->db->insert_p('auth_requests', $self->_row_from_auth_request($info))->then(sub { return });
+    return $self->_reject_on_die(sub {
+        return $self->sqlite->db->insert_p('auth_requests', $self->_row_from_auth_request($info))->then(sub { return });
+    });
 }
 
 sub delete_auth_request($self, $state) {
@@ -64,7 +68,9 @@ sub delete_auth_request($self, $state) {
 }
 
 sub delete_auth_request_p($self, $state) {
-    return $self->sqlite->db->delete_p('auth_requests', {state => $state})->then(sub { return });
+    return $self->_reject_on_die(sub {
+        return $self->sqlite->db->delete_p('auth_requests', {state => $state})->then(sub { return });
+    });
 }
 
 sub get_session($self, $account_did, $session_id) {
@@ -74,10 +80,12 @@ sub get_session($self, $account_did, $session_id) {
 }
 
 sub get_session_p($self, $account_did, $session_id) {
-    return $self->sqlite->db->select_p('sessions', undef, {account_did => $account_did, session_id => $session_id})->then(sub($results) {
-        my $row = $results->hash;
-        die "no session found for did/session_id\n" unless defined $row;
-        return $self->_session_from_row($row);
+    return $self->_reject_on_die(sub {
+        return $self->sqlite->db->select_p('sessions', undef, {account_did => $account_did, session_id => $session_id})->then(sub($results) {
+            my $row = $results->hash;
+            die "no session found for did/session_id\n" unless defined $row;
+            return $self->_session_from_row($row);
+        });
     });
 }
 
@@ -92,8 +100,10 @@ sub save_session($self, $session_data) {
 }
 
 sub save_session_p($self, $session_data) {
-    my ($row, $update) = $self->_session_upsert_args($session_data);
-    return $self->sqlite->db->insert_p('sessions', $row, {on_conflict => [['account_did', 'session_id'] => $update]})->then(sub { return });
+    return $self->_reject_on_die(sub {
+        my ($row, $update) = $self->_session_upsert_args($session_data);
+        return $self->sqlite->db->insert_p('sessions', $row, {on_conflict => [['account_did', 'session_id'] => $update]})->then(sub { return });
+    });
 }
 
 sub delete_session($self, $account_did, $session_id) {
@@ -102,7 +112,9 @@ sub delete_session($self, $account_did, $session_id) {
 }
 
 sub delete_session_p($self, $account_did, $session_id) {
-    return $self->sqlite->db->delete_p('sessions', {account_did => $account_did, session_id => $session_id})->then(sub { return });
+    return $self->_reject_on_die(sub {
+        return $self->sqlite->db->delete_p('sessions', {account_did => $account_did, session_id => $session_id})->then(sub { return });
+    });
 }
 
 # Updates only the given fields of an existing session - a caller that
@@ -116,10 +128,12 @@ sub update_session($self, $account_did, $session_id, $fields) {
 }
 
 sub update_session_p($self, $account_did, $session_id, $fields) {
-    my $set = $self->_validated_session_update($fields);
-    return $self->sqlite->db->update_p('sessions', $set, {account_did => $account_did, session_id => $session_id})->then(sub($results) {
-        die "no session found for did/session_id\n" unless $results->sth->rows > 0;
-        return;
+    return $self->_reject_on_die(sub {
+        my $set = $self->_validated_session_update($fields);
+        return $self->sqlite->db->update_p('sessions', $set, {account_did => $account_did, session_id => $session_id})->then(sub($results) {
+            die "no session found for did/session_id\n" unless $results->sth->rows > 0;
+            return;
+        });
     });
 }
 
@@ -167,10 +181,19 @@ sub lock_session_p($self, $account_did, $session_id, $code) {
         return Mojo::Promise->timer($self->lock_poll_interval)->then(__SUB__);
     };
 
-    return $acquire->()
-        ->then(sub { return $self->get_session_p($account_did, $session_id) })
-        ->then($code)
-        ->finally(sub { $self->_unlock($account_did, $session_id, $owner) });
+    # A failed attempt may still have written the lease, so release it. If
+    # that fails too, the caller needs the first error, not this one.
+    return $self->_reject_on_die($acquire)->then(
+        sub {
+            return $self->get_session_p($account_did, $session_id)
+                ->then($code)
+                ->finally(sub { $self->_unlock($account_did, $session_id, $owner) });
+        },
+        sub(@reason) {
+            try { $self->_unlock($account_did, $session_id, $owner) } catch($ex) { }
+            return Mojo::Promise->reject(@reason);
+        },
+    );
 }
 
 # Takes the lease if it's free or expired; a lease still held by someone

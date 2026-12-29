@@ -2,13 +2,17 @@ package DBIx::QuickORM::Dialect::SQLite;
 use strict;
 use warnings;
 
-our $VERSION = '0.000039';
+our $VERSION = '0.000041';
 
 use DBD::SQLite::Constants qw/DBD_SQLITE_STRING_MODE_UNICODE_STRICT/;
 
 use Carp qw/croak/;
 
 use parent 'DBIx::QuickORM::Dialect';
+use DBIx::QuickORM::Registry::Dialect;
+use Role::Tiny::With qw/with/;
+# Returning supplies the supports_returning_*() answers and returning_write_sql().
+with 'DBIx::QuickORM::Role::Dialect::Returning';
 
 =pod
 
@@ -107,14 +111,24 @@ Returns 32766, SQLite's default limit since 3.32.0.
 
     my $max = $sqlite->bind_limit;    # 32766
 
+=item $bool = $dialect->supports_upsert(\%table, $map, \@updates)
+
+Returns true on SQLite 3.24 and later, the first version with
+C<INSERT ... ON CONFLICT DO UPDATE>. Returns false for a view.
+
+    my $map    = $orm->connection->db_map;
+    my $native = $sqlite->supports_upsert($map->table_ref('users'), $map, []);    # 1
+
 =back
 
 =cut
 
+sub db_type_keys    { ('sqlite', 'any') }
 sub namespace       { 'main' }
 sub unsupported     { $_[0]->_too_old(3_035_000, 'SQLite 3.35', 'RETURNING') }
 sub datetime_format { ('DateTime::Format::Pg', undef) }
 sub bind_limit      { 32766 }
+sub supports_upsert { !$_[1]->{view} && ($_[0]->server_version // 0) >= 3_024_000 ? 1 : 0 }
 
 =pod
 
@@ -306,7 +320,7 @@ sub identity_sql { undef }
 sub create_table_sql {
     my $self = shift;
     my ($name, $spec, %opts) = @_;
-    my @numbered = $self->_fills_after_insert($spec);
+    my @numbered = $self->fills_after_insert($spec);
     return $self->SUPER::create_table_sql(@_) unless @numbered;
 
     my $temp = $opts{temp} ? 'TEMPORARY ' : '';
@@ -320,7 +334,7 @@ sub create_table_sql {
 sub drop_sql {
     my $self = shift;
     my ($name, $kind, $spec) = @_;
-    my @numbered = $kind eq 'table' ? $self->_fills_after_insert($spec) : ();
+    my @numbered = $kind eq 'table' ? $self->fills_after_insert($spec) : ();
     return ($self->SUPER::drop_sql(@_), map { "DROP TABLE " . $self->quote_identifier($self->identity_helper_table($name, $_)) } @numbered);
 }
 
@@ -354,8 +368,9 @@ sub add_foreign_key_sql { croak "SQLite cannot add a foreign key to an existing 
 =item $dialect->init_session($dbh, $time_zone)
 
 Sets C<sqlite_string_mode> to C<DBD_SQLITE_STRING_MODE_UNICODE_STRICT>, turns
-on C<sqlite_extended_result_codes>, and turns on foreign keys. The time zone
-is not used.
+on C<sqlite_extended_result_codes>, and turns on foreign keys. It also stores
+the database file name in the handle attribute C<private_quickorm_db_file>,
+including on a handle the user passes in. The time zone is not used.
 
     $dialect->init_session($dbh, 'UTC');
 
@@ -389,6 +404,8 @@ sub init_session {
     $dbh->{sqlite_string_mode}           = DBD_SQLITE_STRING_MODE_UNICODE_STRICT;
     $dbh->{sqlite_extended_result_codes} = 1;
     $dbh->do('PRAGMA foreign_keys = ON');
+    # Kept for supports_second_connection(), since sqlite_db_filename() returns undef once the handle is closed.
+    $dbh->{private_quickorm_db_file} = $dbh->sqlite_db_filename;
     return;
 }
 
@@ -447,11 +464,15 @@ B<NOTES:>
 
 =item 1.
 
-Another connection to C<:memory:>, an empty file name, or C<mode=memory> would open a new, empty database.
+Another connection to C<:memory:>, an empty file name, C<mode=memory>, or C<vfs=memdb> would open a new, empty database.
 
 =item 2.
 
 A shared in-memory database counts as in-memory too.
+
+=item 3.
+
+If the handle is closed, the answer comes from the file name that C<init_session()> stored. A closed handle that C<init_session()> never set up counts as in-memory.
 
 =back
 
@@ -462,7 +483,7 @@ A shared in-memory database counts as in-memory too.
 sub supports_second_connection {
     my $self  = shift;
     my ($dbh) = @_;
-    my $file  = $dbh->sqlite_db_filename;
+    my $file  = $dbh->{Active} ? $dbh->sqlite_db_filename : $dbh->{private_quickorm_db_file};
     return defined($file) && length($file) ? 1 : 0;
 }
 
@@ -654,20 +675,20 @@ sub affinity {
     return $self->_known_affinity($db_type) // 'numeric';
 }
 
-sub _server_version {
+sub read_server_version {
     my $class     = shift;
     my ($dbh)     = @_;
     my ($version) = $dbh->selectrow_array('SELECT sqlite_version()');
-    return $class->_version_number($version);
+    return $class->version_number($version);
 }
 
 # Returns the identity columns numbered by a trigger: all but the rowid alias and columns given as raw SQL.
-sub _fills_after_insert {
+sub fills_after_insert {
     my $self = shift;
     my ($spec) = @_;
     return () unless $spec;
 
-    my %inline = map { $_ => 1 } $self->_inline_pk($spec);
+    my %inline = map { $_ => 1 } $self->inline_pk($spec);
     my %pk     = map { $_ => 1 } @{$spec->{pk} // []};
     my @names;
     for my $column (grep { $_->{identity} && !exists($_->{sql}) && !$inline{$_->{name}} } @{$spec->{columns} // []}) {
@@ -694,7 +715,7 @@ sub _counter_trigger_sql {
     return join ' ' => $head, $when, 'BEGIN', @body, 'END';
 }
 
-sub _inline_pk {
+sub inline_pk {
     my $self   = shift;
     my ($spec) = @_;
     my $pk     = $spec->{pk};
@@ -724,6 +745,62 @@ sub _scope {
     EOT
     return ("          FROM $schema.sqlite_master m\n", $where, $schema);
 }
+
+# SQLite accepts any name as a column type. These are its own storage classes and the names in its documentation. A
+# NUMERIC or DECIMAL column stores a number with a fraction as a floating point number, so it is not exact.
+sub db_type_map {
+    my %types = (
+        integer => {category => 'integer', affinity => 'numeric', bits    => 64},
+        real    => {category => 'float',   affinity => 'numeric', bits    => 64},
+        numeric => {category => 'decimal', affinity => 'numeric', inexact => 1},
+        decimal => {category => 'decimal', affinity => 'numeric', inexact => 1, args => [qw/precision scale/]},
+        text    => {category => 'string',  affinity => 'string'},
+        blob    => {category => 'binary',  affinity => 'binary'},
+        any     => {category => 'other',   affinity => 'numeric'},
+
+        int                => {alias_of => 'integer'},
+        tinyint            => {alias_of => 'integer'},
+        smallint           => {alias_of => 'integer'},
+        mediumint          => {alias_of => 'integer'},
+        bigint             => {alias_of => 'integer'},
+        'big int'          => {alias_of => 'integer'},
+        'unsigned big int' => {alias_of => 'integer'},
+        int2               => {alias_of => 'integer'},
+        int8               => {alias_of => 'integer'},
+        double             => {alias_of => 'real'},
+        'double precision' => {alias_of => 'real'},
+        float              => {alias_of => 'real'},
+
+        varchar             => {category => 'string', affinity => 'string', args => ['size']},
+        'character'         => {category => 'string', affinity => 'string', args => ['size']},
+        'varying character' => {category => 'string', affinity => 'string', args => ['size']},
+        nchar               => {category => 'string', affinity => 'string', args => ['size']},
+        'native character'  => {category => 'string', affinity => 'string', args => ['size']},
+        nvarchar            => {category => 'string', affinity => 'string', args => ['size']},
+        char                => {category => 'string', affinity => 'string', args => ['size']},
+        clob                => {category => 'string', affinity => 'string'},
+
+        boolean  => {category => 'boolean', affinity => 'boolean'},
+        json     => {category => 'json',    affinity => 'string'},
+        uuid     => {category => 'uuid',    affinity => 'string'},
+        date     => {category => 'time',    affinity => 'string', time => 'date'},
+        datetime => {category => 'time',    affinity => 'string', time => 'timestamp'},
+    );
+
+    my %common = (
+        uuid         => 'uuid',
+        json         => 'json',
+        datetime     => 'datetime',
+        boolean      => 'boolean',
+        text         => 'text',
+        indexed_text => 'text',
+        decimal      => 'text',       # a column with numeric affinity may store a decimal as a floating point number
+        binary       => 'blob',
+    );
+    return {db_types => \%types, common_map => \%common};
+}
+
+DBIx::QuickORM::Registry::Dialect->register(drivers => ['SQLite']);
 
 1;
 

@@ -1,3 +1,98 @@
+0.000041  2026-12-28 18:37:16-08:00 America/Los_Angeles
+    - scan() on a connected dialect no longer loses the date or time kind of a column type that the dialect does not list.
+    - Add DBIx::QuickORM::Dialect::Generic, a basic dialect for databases that have no dialect of their own. It is used only when you pass it in the dialect argument.
+    - The errors for an unsupported driver now suggest the Generic dialect.
+    - A dialect can now return false from supports_limit(), and then one(), only(), and find_or_insert() send their query without a limit.
+    - last_insert_id() on a dialect now receives a fifth argument, a hashref that describes the table and its fields.
+    - MySQL, Percona and MariaDB can now be reached through DBD::mysql as well as DBD::MariaDB, which is still the recommended driver.
+    - build_schema() called on a class now works on SQLite and DuckDB when names or defaults hold Latin-1 characters.
+    - Building a schema on Oracle and Firebird now sends Latin-1 characters correctly.
+    - On DuckDB, Oracle and Firebird, an object whose string holds Latin-1 characters can now be bound to your own SQL.
+    - temp_table() and temp_view() on DuckDB now accept a name that holds Latin-1 characters.
+
+0.000040  2026-12-28 13:08:22-08:00 America/Los_Angeles
+    - read_back now takes a mode ('compat' by default, 'full', 'strict', 'txn' or 'off'), described in DBIx::QuickORM::Manual::ReadBack. A list of entries such as ['load_txn'] now croaks.
+    - By default, a write that only RETURNING can read back, such as an insert into a table with no primary key, now warns. It croaks on a database without RETURNING.
+    - On MySQL, inserting a row whose AUTO_INCREMENT key is set with sql() now croaks unless read_back is 'off'.
+    - On MySQL, Percona and MariaDB, an update that sets the primary key with sql() now croaks before writing, unless read_back is 'off'.
+    - insert() in void context now accepts read_back and ignores it, instead of croaking.
+    - insert_many() into a view whose trigger leaves the key NULL now returns rows marked key_lost, instead of croaking after the write.
+    - insert_many() on SQLite now returns a row marked key_lost for each row stored with a NULL primary key, instead of croaking after the write.
+    - insert() and insert_many() on SQLite no longer croak after the write when the key you give is for a field that the ORM's identity trigger numbers.
+    - On SQLite, if the ORM's identity trigger replaces a NULL key, the row from insert() no longer holds the NULL. Reading the key croaks instead.
+    - row_namespace now refuses a name that starts with a digit.
+    - insert_many() now takes read_back and follows the table's mode, so rows changed by a trigger come back as stored under 'txn'.
+    - insert_many() with the keys given now returns whole rows on databases without RETURNING, instead of only the keys.
+    - Add read_back() on handles, which sets the mode for every write made from the handle.
+    - Add supports_returning() on the ORM, which says whether a write to a table can use RETURNING.
+    - Remove the 'batch' read-back. multi_statements 0, in new() or an orm block, is still accepted and does nothing, and turning it on now croaks.
+    - Remove maybe_enable_multi_statements(). To send several statements at once, turn on the driver's own attribute in your connect sub.
+    - Remove enable_multi_statements(), batch_prepare_attrs() and supports_write_read_batch() from the dialects.
+    - Connecting no longer removes settings that name an absent elective table from the ORM, so types() and similar accessors return what was given.
+    - An accessor for a foreign key to an elective table now works on each ORM that has the table, even if an ORM without it connected first.
+    - An ORM class's field now gets the type its column declares in the table class's schema block, even when autotype would not choose it. An entry in types still replaces that type.
+    - An ORM class's first connection now runs its table classes' schema blocks and loads their declared types. An error there, or a primary key type with no canonical_key_value(), fails it.
+    - Add the manual page DBIx::QuickORM::Manual::CustomDialect, on changing a dialect or writing one for another database.
+    - Add index_sql(), column_parts(), default_sql(), sequence_sql(), inline_pk(), fills_after_insert(), base_type(), unique_rows() and no_isolation_error() on the dialects, as hooks to override.
+    - Add read_server_version() on the dialects. A dialect can override it.
+    - version_number() on the dialects now reads a version that starts with v, such as v1.4.2.
+    - A dialect must now define datetime_format() and namespace(). The base class no longer assumes PostgreSQL's.
+    - On DuckDB, update_row() on a table that another table references now reads the row back with a SELECT, instead of failing on UPDATE ... RETURNING.
+    - Add begin_root(), commit_root() and rollback_root() on DBIx::QuickORM::Dialect, which open and end root transactions, and init_session_level() in DBIx::QuickORM::Role::Dialect::DriverTransactions.
+    - Add db_type_map() on dialects, which lists the column types of the database, and the one to use for names such as uuid and json. It replaces the third value of datetime_format().
+    - Add db_type_map() on types, which says which fields a type takes and which column types it uses. It replaces base_types(), matches() and db_type_for(), which are no longer called.
+    - affinity() and field_facts() on the dialects now need a dialect object, not the class.
+    - Add append_type_info() on dialects and types, which adds column types, common names and rules that the class lacks.
+    - Add DBIx::QuickORM::Process::TypeMapper, which picks the type of a field and the column type of a type.
+    - Add the column_types argument and DSL keyword, which change the column types that one ORM writes, by common name, and a column_types() accessor that returns them.
+    - Add the manual page DBIx::QuickORM::Manual::MoneyTypes, on writing your own type for money.
+    - The DateTime type now loads only the parser and formatter its dialect names, not both DateTime::Format::MySQL and DateTime::Format::Pg.
+    - Add execute(), guard_statement() and lose_session() on the Connection, for dialects to use.
+    - Dialect keys, the column types of the shipped types, and RETURNING now follow class inheritance, so a subclass of a shipped dialect keeps its parent's behavior.
+    - A dialect whose transactions go through the driver composes DBIx::QuickORM::Role::Dialect::DriverTransactions.
+    - lock_select_sql() on DBIx::QuickORM::Dialect replaces supports_select_for_update().
+    - A dialect gets RETURNING by composing DBIx::QuickORM::Role::Dialect::Returning, or by defining the same methods itself, as SQL Server does.
+    - Add DBIx::QuickORM::Registry::Dialect, with register() for a dialect of your own to record its name, drivers, ODBC names and dialect keys.
+    - dialect_keys() and dialect_pairs() moved from DBIx::QuickORM::Dialect to DBIx::QuickORM::Registry::Dialect.
+    - insert_many() no longer sends an empty RETURNING when an identity trigger on SQLite numbers the table's only field.
+    - When rolling back a savepoint fails, such as after a deadlock on SQL Server, MySQL or MariaDB, the enclosing transaction is now marked failed instead of committing only the work after the failure.
+    - On DuckDB, text that looks like a number, such as '02134', is now stored as given instead of as '2134.0'.
+    - On DuckDB, whole numbers above 9007199254740992, decimals and bit strings are now stored with every digit.
+    - On DuckDB, comparing a number field with 0 or 1 in where() no longer croaks, except inside a subquery.
+    - The DuckDB dialect's documentation now warns that it is extra experimental, because of flaws in DBD::DuckDB.
+    - On SQL Server, a decimal string that uses the column's full precision no longer croaks with "String data, right truncation".
+    - Add find_many() on table handles, which returns the rows for many primary keys in input order and reads the keys not in the row cache in as few queries as possible.
+    - A row of another table or ORM passed as the key to find() or refresh_row() now only supplies the key values, and is never marked deleted or refreshed.
+    - New generate_row_classes option gives each table a row class of its own under a namespace you name, and row classes for one table can get a method per field and foreign key.
+    - Add DBIx::QuickORM::SQLBuilder, a base class for SQL builders that write their own HAVING and ORDER BY.
+    - Reconnecting and opening a second connection now work on a SQLite file after user code closed the raw handle, where they croaked as if the database were in memory.
+    - Add do() on the ORM and the Connection, which sends SQL that returns no rows and returns the number of rows affected.
+    - setting_sql() now quotes a value with a non-ASCII digit, and txn(retry => $n), ping_after, limit and offset croak on such a digit.
+    - Inserts that read nothing back are faster.
+    - The columns() documentation in DBIx::QuickORM::AggregateRow now lists every metadata key for a field.
+    - The insert() documentation in DBIx::QuickORM now says that raw still deflates values wrapped in inflated() and objects with qorm_deflate().
+    - The find_or_insert() documentation in DBIx::QuickORM now says that find_or_insert() can die with a unique key error at repeatable read when another session inserts the row.
+    - Add the dialect hooks upsert_any_key() and update_returning_refused() for upserts.
+    - Add set_session_level(), which a dialect composing DBIx::QuickORM::Role::Dialect::DriverTransactions defines to set isolation levels, and reset_session_level(), which it may override.
+    - Add the manual page DBIx::QuickORM::Manual::Upsert, on writing rows by a unique key.
+    - Add upsert_many() on the ORM, Connection, and table handles, which writes many rows by a unique key in batched statements.
+    - Add upsert() and find_or_insert() on rows that are not in the database yet, such as vivified rows.
+    - Add upsert() on the ORM, Connection, and table handles: insert a row or update the stored row by a unique key.
+    - New dialect hooks cover transactions, savepoints, row limits, RETURNING, keys, row counts, locking and isolation. On SQLite and DuckDB, isolation other than 'server' now croaks on connecting.
+    - The ORM sets the session's isolation level on connecting, read committed by default. On MySQL and MariaDB, statements outside transactions now run at READ COMMITTED unless given isolation => 'server'.
+    - New dialect for Firebird 5.0 and later (DBD::Firebird).
+    - New dialect for Oracle Database 23ai and later (DBD::Oracle).
+    - New dialect for Exasol (any DBI driver, tested with DBD::ODBC).
+    - New dialect for Microsoft SQL Server (DBD::ODBC).
+    - Aside and forked queries may now start and be read inside a transaction when the handle has no_cache().
+    - Handles gain ignore_cache(), which makes find(), refresh_row(), and follow_fk() lookups by primary key read the database, and read_cache(), which undoes it.
+    - Add connection pools: new() takes pool, with primary, fallback, and replica nodes, replica() reads a replica by name, and the main connection fails over when its server goes down.
+    - Add connect($name), reconnect($name), clone(), and new(connect_to => ...), to pin the main connection to a node, connect later, or copy an ORM without its connections.
+    - New manual pages DBIx::QuickORM::Manual::Replicas and DBIx::QuickORM::Manual::Failover cover reading from replicas and moving to another server when the primary is down.
+    - New DBIx::QuickORM::Manual::Comparisons compares QuickORM with other Perl ORMs, its lookup tables and read_back modes, and the databases, on features and speed.
+    - The lookup table benchmark tables moved from Manual::Optimizations to Manual::Comparisons, and Manual::DBIC links there for its operation figures.
+    - bulk_write() with mark_deleted and keys now deletes rows with a compound primary key from SQL Server tables that have triggers.
+
 0.000039  2026-12-17 08:45:29-08:00 America/Los_Angeles
     - multi_statements is now 0 by default, so on MySQL, Percona and MariaDB the ORM no longer reads a written row back in the same request. Pass multi_statements => 'auto' or 1 to restore that.
     - Fix every transaction failing on MySQL, Percona and MariaDB after the driver silently reconnected. The ORM now always sets mariadb_auto_reconnect to 0, even if you turned it on.

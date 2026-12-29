@@ -22,6 +22,7 @@ requires "perl" => "5.014000";
 suggests "DBD::DuckDB" => "0";
 suggests "DBD::MariaDB" => "1.23";
 suggests "DBD::Pg" => "0";
+suggests "DBD::mysql" => "4.056";
 
 on 'test' => sub {
   requires "DateTime::Format::Strptime" => "0";
@@ -37,5 +38,6 @@ on 'develop' => sub {
   requires "DBD::DuckDB" => "0";
   requires "DBD::MariaDB" => "1.23";
   requires "DBD::Pg" => "0";
+  requires "DBD::mysql" => "4.056";
   requires "Test::Pod" => "1.41";
 };

@@ -1,4 +1,4 @@
-package Dist::Conformance::Flavor 0.011;
+package Dist::Conformance::Flavor 0.012;
 
 # ABSTRACT: A named set of checks and their configuration, read from a standards source
 
@@ -79,7 +79,7 @@ sub linearize ( $source, $name ) {
 }
 
 # The names of the checks, in the order that they run, which is sorted.
-# @returns the names, as a list
+# @returns a list of strings, the names
 # @example say for $flavor->check_names;
 sub check_names ($self) {
     my @names = sort keys %{ $self->checks };
@@ -129,7 +129,7 @@ Dist::Conformance::Flavor - A named set of checks and their configuration, read 
 
 =head1 VERSION
 
-version 0.011
+version 0.012
 
 =head1 SYNOPSIS
 
@@ -194,7 +194,7 @@ in the order of L</THE MERGE RULE>.
 
 =back
 
-Returns the contents, as a list of hash references, the flavor C<$name> last.
+Returns a list of HashRefs, the contents, with the flavor C<$name> last.
 
 Dies on a cycle in C<extends>, and as L<read_file|/"read_file($source, $name, $extended_by)"> does.
 
@@ -248,7 +248,7 @@ L<Dist::Conformance::Schema/$NAME>.
 
 The names of the checks, in the order that they run, which is sorted.
 
-Returns the names, as a list.
+Returns a list of strings, the names.
 
     say for $flavor->check_names;
 
@@ -258,9 +258,13 @@ Reads the flavor C<$name> and everything it extends from C<$source>, and merges 
 
 =over 4
 
-=item source - InstanceOf["Dist::Conformance::Source"] - the standards
+=item source
 
-=item name - Str - the name of the flavor
+InstanceOf["Dist::Conformance::Source"] - the standards
+
+=item name
+
+Str - the name of the flavor
 
 =back
 

@@ -20,7 +20,7 @@ subtest spec => sub {
 subtest croaks => sub {
     like(dies { $class->new() },                                                             qr/A view needs a 'name'/,                      "A name is required");
     like(dies { $class->new(name => 'v')->add_sql() },                                       qr/takes dialect => \$sql pairs, and got none/, "add_sql() needs pairs");
-    like(dies { $class->new(name => 'v')->add_sql(oracle => 'x') },                          qr/got 'oracle', which is not a dialect/,       "known dialects");
+    like(dies { $class->new(name => 'v')->add_sql(no_such_db => 'x') },                      qr/got 'no_such_db', which is not a dialect/,   "known dialects");
     like(dies { $class->new(name => 'v')->add_sql(any => ['x']) },                           qr/the 'any' entry must be SQL/,                "each a string, a reference, code, or undef");
     like(dies { $class->new(name => 'v')->add_sql(depends => ['t']) },                       qr/gives no dialect, only options/,             "at least one dialect");
     like(dies { $class->new(name => 'v')->add_sql(any => 'x', depends => 't') },             qr/takes 'depends' as an arrayref/,             "depends is a list");

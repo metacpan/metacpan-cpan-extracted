@@ -1,4 +1,4 @@
-package Dist::Conformance::Check::Workflows 0.011;
+package Dist::Conformance::Check::Workflows 0.012;
 
 # ABSTRACT: The CI workflows exist
 
@@ -23,7 +23,7 @@ sub config_schema ($) {
 # The required workflows that the snapshot does not have, by their file names,
 # in sorted order.
 # @param   snapshot  InstanceOf["Dist::Conformance::Snapshot"]  the repository
-# @returns the file names, as a list
+# @returns a list of strings, the file names
 # @example my @missing = $check->missing_workflows($snapshot);
 sub missing_workflows ( $self, $snapshot ) {
     my ( $directory, $required ) = @{ $self->config }{qw{directory required}};
@@ -67,7 +67,7 @@ Dist::Conformance::Check::Workflows - The CI workflows exist
 
 =head1 VERSION
 
-version 0.011
+version 0.012
 
 =head1 DESCRIPTION
 
@@ -85,11 +85,13 @@ The required workflows that the snapshot does not have, by their file names, in 
 
 =over 4
 
-=item snapshot - InstanceOf["Dist::Conformance::Snapshot"] - the repository
+=item snapshot
+
+InstanceOf["Dist::Conformance::Snapshot"] - the repository
 
 =back
 
-Returns the file names, as a list.
+Returns a list of strings, the file names.
 
     my @missing = $check->missing_workflows($snapshot);
 

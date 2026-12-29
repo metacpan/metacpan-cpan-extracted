@@ -4,7 +4,7 @@ package JSON::Schema::Modern::Vocabulary;
 # vim: set ts=8 sts=2 sw=2 tw=100 et :
 # ABSTRACT: Base role for JSON Schema vocabulary classes
 
-our $VERSION = '0.657';
+our $VERSION = '0.658';
 
 use 5.020;
 use Moo::Role;
@@ -107,7 +107,7 @@ JSON::Schema::Modern::Vocabulary - Base role for JSON Schema vocabulary classes
 
 =head1 VERSION
 
-version 0.657
+version 0.658
 
 I use a linearly-increasing version numbering scheme. No meaning should be
 presumed or inferred from the version being less than 1.0.
@@ -146,7 +146,9 @@ vocabularies. You probably don't need to define this.
 
 =head2 keywords
 
-Returns the list of keywords defined by the vocabulary. Must be implemented by the composing class.
+Returns the list of keywords defined by the vocabulary. Must be implemented by the composing class
+with the signature: C<sub keywords ($class, $state = {})>. Version-specific keywords can make use of
+C<< $state->{specification_version} >>, and B<MUST> return all keywords when this key is not defined.
 
 =head2 traverse
 

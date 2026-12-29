@@ -52,7 +52,7 @@ do_for_all_dbs {
     my $family = $set->{family};
     skip_all "identity columns need PostgreSQL 10" if $set->{name} =~ m/^postgresql-9\./;
 
-    my $orm = INK::ORM->new(connect => sub { $db->connect }, build_schema => 1, multi_statements => 1);
+    my $orm = INK::ORM->new(connect => sub { $db->connect }, build_schema => 1);
     my $dbh = $orm->connection->dbh;
     my $ord = sub { $dbh->selectall_arrayref('SELECT id, ord FROM runs ORDER BY ord') };
 
@@ -67,23 +67,27 @@ do_for_all_dbs {
     $orm->insert(runs => {id => 'e', ord => 100});
     is($ord->()->[-1], ['e', 100], "$family: a given number wins");
 
+    # A SQLite trigger numbers the row after the insert, so the row data under 'off' has no ord there, even when the insert
+    # gives a value for it.
+    my $given = $orm->insert(runs => {id => 'e2', ord => 101, name => 'x'}, read_back => 'off', data => 1);
+    is([sort keys %$given], [$family eq 'SQLite' ? qw/id name/ : qw/id name ord/], "$family: row data under 'off' holds the given fields, except ord where a trigger numbers it after the insert");
+
     is($first->field('ord'), 1, "$family: the inserted row reads its number");
 
-    # SELECTs sent by the reads below. SQLite's RETURNING runs before the trigger, so it leaves the number out and the
-    # row reads it on first use. MySQL has no RETURNING: insert() reads its row back in the batch, and insert_many()
-    # rows hold the key and the values given, and read the
-    # rest on first use. The others return every field with the insert.
-    my ($after_one, $after_many) = @{{SQLite => [1, 3], MySQL => [0, 2]}->{$family} // [0, 0]};
+    # SELECTs sent by the inserts, and then by the reads below. SQLite's RETURNING runs before the trigger, so it leaves
+    # the number out and the row reads it on first use. MySQL has no RETURNING, so each insert reads its rows back with
+    # one SELECT. The others return every field with the insert.
+    my ($own, $after_one, $after_many) = @{{SQLite => [0, 1, 3], MySQL => [2, 2, 2]}->{$family} // [0, 0, 0]};
 
     my $selects = 0;
     my $guard   = DBIx::QuickORM::Test::on_execute(sub { $selects++ if $_[0] =~ m/^\s*SELECT/i });
     my $one     = $orm->insert(runs => {id => 'f', name => 'y'});
     my $many    = $orm->insert_many(runs => [{id => 'g'}, {id => 'h'}]);
-    is($selects,                      0,             "$family: the inserts send no SELECT of their own");
+    is($selects,                      $own,          "$family: the inserts send $own SELECTs of their own");
     is([sort keys %{$one->row_data}], [qw/id name/], "SQLite: the inserted row holds every field but the number") if $family eq 'SQLite';
 
     my @got = ($one->field('ord'), $one->field('name'));
-    is($selects, $after_one, "$family: insert() rows read their fields in $after_one queries");
+    is($selects, $after_one, "$family: after insert() rows read their fields, $after_one queries were sent");
     push @got => map { $_->field('ord') } @$many;
     is($selects, $after_many, "$family: insert_many() rows read the number in one query each only where RETURNING left it out");
     push @got => $one->field('ord');
@@ -96,6 +100,26 @@ do_for_all_dbs {
     my %db = map { @$_ } @{$ord->()};
     is(\@got, [$db{f}, 'y', $db{g}, $db{h}, $db{f}], "$family: insert() and insert_many() give the real numbers");
     ok($db{f} && $db{g} > $db{f} && $db{h} > $db{g}, "$family: the numbers are set and in order");
+
+    # An upsert by the numbered field whose row is gone at the read-back keeps that field in the gone row, even where a
+    # SQLite trigger numbers it after the insert.
+    {
+        my ($busy, $wrote);
+        my $vanish = DBIx::QuickORM::Test::on_execute(sub {
+            return if $busy;
+            $busy  = 1;
+            $wrote = 1 if $_[0] =~ m/^\s*(?:INSERT|UPDATE)/i;
+            if ($wrote && $_[0] =~ m/^\s*SELECT/i) {
+                $dbh->do('DELETE FROM runs WHERE ord = 500');
+                $wrote = 0;
+            }
+            $busy = 0;
+        });
+        my $gone = $orm->upsert(runs => {id => 'gone', ord => 500, name => 'g'}, by => ['ord'], read_back => 'txn');
+        undef $vanish;
+        ok($gone->was_deleted, "$family: an upsert whose row is gone at the read-back returns it deleted");
+        is($gone->field('ord'), 500, "$family: and the gone row keeps the 'by' field");
+    }
 
     my $scan    = $orm->db_map->field('runs', 'ord');
     my $offline = INK::ORM->db_map_from_schema(dialect => lc $family)->field('runs', 'ord');

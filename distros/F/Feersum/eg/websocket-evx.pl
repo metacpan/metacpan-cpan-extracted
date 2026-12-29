@@ -1,8 +1,8 @@
 #!/usr/bin/env perl
-# WebSocket example using Net::WebSocket::EVx (pure-Perl WS frames + EV I/O).
+# WebSocket example using Net::WebSocket::EVx (wslay frames + EV I/O).
 #
-# Net::WebSocket::EVx handles the WS handshake and frame parsing, while
-# Feersum's io() provides the socket (transparent for plain/TLS/H2).
+# This script does the WS handshake, Net::WebSocket::EVx the frame parsing and
+# buffered sends. Feersum's io() provides the socket, for plain and TLS alike.
 #
 # Usage:
 #   perl eg/websocket-evx.pl [--port 5001] [--tls]
@@ -11,7 +11,7 @@
 #   wscat -c ws://localhost:5001/ws
 #   wscat -c wss://localhost:5001/ws  (with --tls)
 #
-# Requires: Net::WebSocket::EVx, Digest::SHA1
+# Requires: Net::WebSocket::EVx
 use strict;
 use warnings;
 use EV;
@@ -19,16 +19,16 @@ use Feersum;
 use IO::Socket::INET;
 use Socket qw(SOMAXCONN);
 use Getopt::Long;
+use Digest::SHA qw(sha1_base64);
 
 eval { require Net::WebSocket::EVx; 1 }
     or die "Net::WebSocket::EVx required: cpanm Net::WebSocket::EVx\n";
-eval { require Digest::SHA1; Digest::SHA1->import('sha1_base64'); 1 }
-    or die "Digest::SHA1 required: cpanm Digest::SHA1\n";
 
 use constant WS_GUID => '258EAFA5-E914-47DA-95CA-C5AB0DC85B11';
 
 my $port    = 5001;
 my $use_tls = 0;
+binmode STDOUT, ':utf8';
 GetOptions('port=i' => \$port, 'tls!' => \$use_tls);
 
 my $cert = 'eg/ssl-proxy/server.crt';
@@ -58,18 +58,17 @@ my $next_id = 0;
 $feer->request_handler(sub {
     my $r = shift;
     my $upgrade = $r->header('upgrade') // '';
+    my $ws_key  = $r->header('sec-websocket-key');
 
-    unless ($upgrade =~ /websocket/i) {
+    unless ($upgrade =~ /websocket/i && $ws_key) {
         $r->send_response(200, ['Content-Type' => 'text/plain'],
             \"WebSocket server. Connect with: wscat -c $scheme://localhost:$port/ws\n");
         return;
     }
 
     # WS handshake: compute Sec-WebSocket-Accept
-    my $ws_key = $r->header('sec-websocket-key') || '';
     my $accept = sha1_base64($ws_key . WS_GUID) . '=';
 
-    # Get tunnel socket (works for plain, TLS, H2)
     my $io = $r->io();
     return unless $io;
 
@@ -88,7 +87,8 @@ $feer->request_handler(sub {
     $ws = Net::WebSocket::EVx->new({
         fh => $io,
         on_msg_recv => sub {
-            my (undef, undef, $msg, undef) = @_;   # rsv, opcode, payload, status
+            my (undef, $opcode, $msg) = @_;   # rsv, opcode, payload, status
+            return if $opcode > 2;            # pings are answered for us
             print "[$id] $msg\n";
             if ($msg eq '/users') {
                 $ws->queue_msg("Online: " . join(', ', sort keys %clients));

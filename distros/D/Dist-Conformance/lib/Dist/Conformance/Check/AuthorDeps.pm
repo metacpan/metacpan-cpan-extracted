@@ -1,4 +1,4 @@
-package Dist::Conformance::Check::AuthorDeps 0.011;
+package Dist::Conformance::Check::AuthorDeps 0.012;
 
 # ABSTRACT: dist.ini asks for each authordep of its template, at the version of the template or later
 
@@ -36,7 +36,7 @@ sub config_schema ($) {
 # The authordep lines of the INI text C<$text>, as C<dzil authordeps> reads
 # them, in their order.
 # @param   text  Str  the text of an INI file, such as F<dist.ini>
-# @returns the lines, as a list of hash references with the C<line>, counted
+# @returns a list of HashRefs, the lines, each with the C<line>, counted
 # from 0, the C<module>, the C<version>, which is C<0> when the line has no
 # C<=>, the C<from> and C<to> offsets of the version in the line, which are
 # undef when it has none, and the offset C<after> the name of the module
@@ -58,7 +58,7 @@ sub authordeps_of ($text) {
 # then the modules that only the overrides name, sorted.  A module that the
 # repository has under F<lib/> is left out.
 # @param   snapshot  InstanceOf["Dist::Conformance::Snapshot"]  the repository
-# @returns the authordeps, as a list of hash references with the C<module>, the
+# @returns a list of HashRefs, the authordeps, each with the C<module>, the
 # C<version>, and the C<text> of the line to add for it
 # @throws  when the source has no template, with the message of
 # L<Dist::Conformance::Source/"file(relative)">
@@ -146,7 +146,7 @@ sub with_overrides ( $text, $overrides, $snapshot = undef ) {
 # phrases for a person.
 # @param   have  Str  the text that the repository has
 # @param   want  Str  the text that it must have
-# @returns the phrases, as a list, which is empty when both ask for the same
+# @returns a list of strings, the phrases, which is empty when both ask for the same
 # @example my @differences = authordep_differences( $text, $expected );
 sub authordep_differences ( $have, $want ) {
     my %have = map { $_->{module} => $_->{version} } authordeps_of($have);
@@ -276,7 +276,7 @@ Dist::Conformance::Check::AuthorDeps - dist.ini asks for each authordep of its t
 
 =head1 VERSION
 
-version 0.011
+version 0.012
 
 =head1 DESCRIPTION
 
@@ -321,9 +321,13 @@ Whether version C<$have> is at least version C<$want>, or undef when either is n
 
 =over 4
 
-=item have - Str - the version that a line asks for
+=item have
 
-=item want - Str - the version that it must ask for
+Str - the version that a line asks for
+
+=item want
+
+Str - the version that it must ask for
 
 =back
 
@@ -337,13 +341,17 @@ How the authordeps of the text C<$have> differ from those of C<$want>, as phrase
 
 =over 4
 
-=item have - Str - the text that the repository has
+=item have
 
-=item want - Str - the text that it must have
+Str - the text that the repository has
+
+=item want
+
+Str - the text that it must have
 
 =back
 
-Returns the phrases, as a list, which is empty when both ask for the same.
+Returns a list of strings, the phrases, which is empty when both ask for the same.
 
     my @differences = authordep_differences( $text, $expected );
 
@@ -353,9 +361,13 @@ The authordep of C<$module> at C<$version>, and its line.
 
 =over 4
 
-=item module - Str - the name of the module
+=item module
 
-=item version - Str - the version to ask for
+Str - the name of the module
+
+=item version
+
+Str - the version to ask for
 
 =back
 
@@ -369,11 +381,13 @@ The authordep lines of the INI text C<$text>, as C<dzil authordeps> reads them, 
 
 =over 4
 
-=item text - Str - the text of an INI file, such as F<dist.ini>
+=item text
+
+Str - the text of an INI file, such as F<dist.ini>
 
 =back
 
-Returns the lines, as a list of hash references with the C<line>, counted from 0, the C<module>, the C<version>, which is C<0> when the line has no C<=>, the C<from> and C<to> offsets of the version in the line, which are undef when it has none, and the offset C<after> the name of the module.
+Returns a list of HashRefs, the lines, each with the C<line>, counted from 0, the C<module>, the C<version>, which is C<0> when the line has no C<=>, the C<from> and C<to> offsets of the version in the line, which are undef when it has none, and the offset C<after> the name of the module.
 
     my @deps = Dist::Conformance::Check::AuthorDeps::authordeps_of( $snapshot->content('dist.ini') );
 
@@ -383,9 +397,13 @@ How the authordeps of the INI text C<$text> differ from what the repository in C
 
 =over 4
 
-=item text - Str - the text of the file
+=item text
 
-=item snapshot - InstanceOf["Dist::Conformance::Snapshot"] - the repository
+Str - the text of the file
+
+=item snapshot
+
+InstanceOf["Dist::Conformance::Snapshot"] - the repository
 
 =back
 
@@ -401,9 +419,13 @@ Whether the repository in C<$snapshot> has the module C<$module> under F<lib/>, 
 
 =over 4
 
-=item snapshot - InstanceOf["Dist::Conformance::Snapshot"] - the repository, or undef for none
+=item snapshot
 
-=item module - Str - the name of the module
+InstanceOf["Dist::Conformance::Snapshot"] - the repository, or undef for none
+
+=item module
+
+Str - the name of the module
 
 =back
 
@@ -417,11 +439,13 @@ What the repository in C<$snapshot> must ask for: the authordeps of the template
 
 =over 4
 
-=item snapshot - InstanceOf["Dist::Conformance::Snapshot"] - the repository
+=item snapshot
+
+InstanceOf["Dist::Conformance::Snapshot"] - the repository
 
 =back
 
-Returns the authordeps, as a list of hash references with the C<module>, the C<version>, and the C<text> of the line to add for it.
+Returns a list of HashRefs, the authordeps, each with the C<module>, the C<version>, and the C<text> of the line to add for it.
 
 Dies when the source has no template, with the message of L<Dist::Conformance::Source/"file(relative)">.
 
@@ -433,11 +457,17 @@ The text C<$text> with its authordeps as C<$overrides> says, exactly: a module t
 
 =over 4
 
-=item text - Str - the text of the file
+=item text
 
-=item overrides - HashRef - from the name of a module to C<off> or a version
+Str - the text of the file
 
-=item snapshot - InstanceOf["Dist::Conformance::Snapshot"] - optional: the repository
+=item overrides
+
+HashRef - from the name of a module to C<off> or a version
+
+=item snapshot
+
+InstanceOf["Dist::Conformance::Snapshot"] - optional: the repository
 
 =back
 

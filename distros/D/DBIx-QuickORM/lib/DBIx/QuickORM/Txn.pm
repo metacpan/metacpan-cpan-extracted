@@ -2,7 +2,7 @@ package DBIx::QuickORM::Txn;
 use strict;
 use warnings;
 
-our $VERSION = '0.000039';
+our $VERSION = '0.000041';
 
 use Object::HashBase qw{
     <connection
@@ -229,7 +229,7 @@ sub DESTROY {
 
     # Nothing can close it once this object is gone, so it leaves the stack either way.
     my $err = $@;
-    $conn->_abandon($self);
+    $conn->_abandon($self, $err);
     warn "The transaction opened at $where went out of scope without commit() or rollback(), and rolling it back failed: $err";
 }
 

@@ -363,7 +363,17 @@ sub sign_schema_compliant {
 </samlp:Response>
 XML
 
-    my $legit_signed_response = sign_schema_compliant($signer, $legit_resp_unsigned);
+    # Sign the Response only: without id_attr XML::Sig signs the Assertion as
+    # well, and sign_schema_compliant would move that Signature out of it
+    my $response_signer = XML::Sig->new({
+        x509               => 1,
+        key                => $idp_key,
+        cert               => $idp_crt,
+        no_xml_declaration => 1,
+        id_attr            => "//*[\@ID='$legit_resp_id']",
+    });
+    my $legit_signed_response
+        = sign_schema_compliant($response_signer, $legit_resp_unsigned);
 
     my $atk_asn_xml = make_assertion(
         id     => "_atk_asn_" . int(rand(1e9)),

@@ -3,6 +3,7 @@ use Test2::V0;
 use lib 't/lib';
 
 use POSIX();
+use Time::HiRes qw/sleep time/;
 
 use DBIx::QuickORM;
 use DBIx::QuickORM::Exception::DB;
@@ -346,17 +347,39 @@ do_for_all_dbs {
         my $family = $set->{family};
         my $levels = $family ne 'SQLite' && $family ne 'DuckDB';
 
+        # The dialect knows its levels. One it does not have croaks, naming the level and the database.
+        my $unknown = sub { $levels ? qr/^The $family dialect has no '$_[0]' isolation level\. Use 'read uncommitted', 'read committed', 'repeatable read', 'serializable', or 'server'/ : qr/^The $family dialect cannot set a transaction isolation level/ };
+        like(
+            dies {
+                $orm->txn(sub { 1 }, isolation => [])
+            },
+            qr/^'isolation' must be a level name, such as 'read committed', or 'server'/,
+            "A level that is not a name croaks"
+        );
+        my @sent;
+        {
+            local $dbh->{Callbacks} = {prepare => sub { push @sent => $_[1]; return }};
+            like(
+                dies {
+                    $orm->txn(sub { 1 }, isolation => 'chaos')
+                },
+                $unknown->('chaos'),
+                "An unknown level croaks"
+            );
+        }
+        is(\@sent,     [], "before anything is sent");
+        is($depth->(), 0,  "and opens no transaction");
+        like(
+            dies { DBIx::QuickORM->new(dbh => $db->connect, isolation => 'chaos') },
+            $unknown->('chaos'),
+            "So does an unknown ORM default, on connecting"
+        );
         like(
             dies {
                 $orm->txn(sub { 1 }, isolation => 'snapshot')
             },
-            qr/^'isolation' must be one of: 'read committed', 'read uncommitted', 'repeatable read', 'serializable', 'server'/,
-            "An unknown level croaks"
-        );
-        like(
-            dies { DBIx::QuickORM->new(dbh => $db->connect, isolation => 'snapshot') },
-            qr/^'isolation' must be one of: /,
-            "So does an unknown ORM default"
+            $unknown->('snapshot'),
+            "Only SQL Server has the snapshot level"
         );
 
         my $outer = $orm->txn;
@@ -393,61 +416,52 @@ do_for_all_dbs {
             );
             is($depth->(), 0, "and opens no transaction");
 
-            my $fixed = DBIx::QuickORM->new(dbh => $db->connect, isolation => 'Serializable');
-            is($fixed->isolation, 'serializable', "An ORM default is kept in lower case");
             like(
-                dies {
-                    $fixed->txn(sub { 1 })
-                },
+                dies { DBIx::QuickORM->new(dbh => $db->connect, isolation => 'Serializable') },
                 qr/^The $family dialect cannot set a transaction isolation level/,
-                "$family: an ORM default level croaks when a transaction opens"
+                "$family: an ORM default level croaks on connecting"
             );
-            is($begins->($fixed, isolation => 'server'), ['BEGIN'], "unless the call says 'server'");
+            my $fixed = DBIx::QuickORM->new(dbh => $db->connect, isolation => 'Server');
+            is($fixed->isolation, 'server',  "An ORM default is kept in lower case");
+            is($begins->($fixed), ['BEGIN'], "and 'server' sends a plain BEGIN");
             return;
         }
 
-        # With multi-statements on, the MySQL family sends the level and BEGIN in one call.
-        my $multi = $conn->{batch};
-        my @rc    = $family eq 'PostgreSQL' ? ('BEGIN ISOLATION LEVEL READ COMMITTED') : ('SET TRANSACTION ISOLATION LEVEL READ COMMITTED', 'BEGIN');
-        my @ser   = $family eq 'PostgreSQL' ? ('BEGIN ISOLATION LEVEL SERIALIZABLE')   : ('SET TRANSACTION ISOLATION LEVEL SERIALIZABLE',   'BEGIN');
+        my @rc  = $family eq 'PostgreSQL' ? ('BEGIN ISOLATION LEVEL READ COMMITTED') : ('SET TRANSACTION ISOLATION LEVEL READ COMMITTED', 'BEGIN');
+        my @ser = $family eq 'PostgreSQL' ? ('BEGIN ISOLATION LEVEL SERIALIZABLE')   : ('SET TRANSACTION ISOLATION LEVEL SERIALIZABLE',   'BEGIN');
         if ($family ne 'PostgreSQL') {
-            my $single = DBIx::QuickORM->new(dbh => $db->connect, multi_statements => 0);
-            is($begins->($single), [@rc], "Without multi-statements, the level and BEGIN go in two calls");
-            @rc  = (join '; ' => @rc)  if $multi;
-            @ser = (join '; ' => @ser) if $multi;
+            my $single = DBIx::QuickORM->new(dbh => $db->connect);
+            is($begins->($single), [@rc], "The MySQL family sends the level and BEGIN in two calls");
+            my $mock = mock ref($conn->dialect) => (override => [begin_sql => sub { ('SET TRANSACTION ISOLATION LEVEL BOGUS', 'BEGIN') }]);
+            ok(
+                dies {
+                    $orm->txn(sub { 1 })
+                },
+                "A level the server refuses croaks"
+            );
+            is($depth->(), 0, "and opens no transaction");
+            undef $mock;
+            ok(
+                lives {
+                    $orm->txn(sub { $orm->insert(t => {id => 84, name => 'sync'}) })
+                },
+                "and the next transaction runs"
+            );
 
-            if ($multi) {
-                my $mock = mock ref($conn->dialect) => (override => [begin_sql => sub { ('SET TRANSACTION ISOLATION LEVEL BOGUS', 'BEGIN') }]);
-                ok(
-                    dies {
-                        $orm->txn(sub { 1 })
-                    },
-                    "A level the server refuses croaks"
-                );
-                is($depth->(), 0, "and opens no transaction");
-                undef $mock;
-                ok(
-                    lives {
-                        $orm->txn(sub { $orm->insert(t => {id => 84, name => 'sync'}) })
-                    },
-                    "and the next transaction runs"
-                );
-
-                # The SET works, then the second statement fails: the call still croaks and leaves nothing behind.
-                $mock = mock ref($conn->dialect) => (override => [begin_sql => sub { ('SET TRANSACTION ISOLATION LEVEL READ COMMITTED', 'SELECT nosuch()') }]);
-                my ($err, $warned);
-                $warned = warnings {
-                    $err = dies {
-                        $orm->txn(sub { 1 })
-                    }
-                };
-                ok($err, "A failure after the SET croaks");
-                unlike("$err", qr/out of sync/i, "and is the statement's own error");
-                is($warned,    [], "with no warning");
-                is($depth->(), 0,  "and opens no transaction");
-                undef $mock;
-                is(scalar $dbh->selectrow_array('SELECT 42'), 42, "The next statement is in sync");
-            }
+            # The SET works, then the second statement fails: the call still croaks and leaves nothing behind.
+            $mock = mock ref($conn->dialect) => (override => [begin_sql => sub { ('SET TRANSACTION ISOLATION LEVEL READ COMMITTED', 'SELECT nosuch()') }]);
+            my ($err, $warned);
+            $warned = warnings {
+                $err = dies {
+                    $orm->txn(sub { 1 })
+                }
+            };
+            ok($err, "A failure after the SET croaks");
+            unlike("$err", qr/out of sync/i, "and is the statement's own error");
+            is($warned,    [], "with no warning");
+            is($depth->(), 0,  "and opens no transaction");
+            undef $mock;
+            is(scalar $dbh->selectrow_array('SELECT 42'), 42, "The next statement is in sync");
         }
         is($begins->($orm),                              \@rc,  "Every root transaction states read committed by default");
         is($begins->($orm, isolation => 'Serializable'), \@ser, "A level given in any case is stated instead");
@@ -487,10 +501,39 @@ do_for_all_dbs {
                 @_,
             );
         };
-        is($second_read->(isolation => 'REPEATABLE READ'), 'before',                                     "Under repeatable read the second read sees the snapshot");
-        is($second_read->(isolation => 'read committed'),  'after',                                      "Under read committed it sees the other session's commit");
-        is($second_read->(),                               'after',                                      "The next transaction is back at the default, read committed");
-        is($second_read->(isolation => 'server'),          $family eq 'PostgreSQL' ? 'after' : 'before', "'server' runs at the database's default level");
+        is($second_read->(isolation => 'REPEATABLE READ'), 'before', "Under repeatable read the second read sees the snapshot");
+        is($second_read->(isolation => 'read committed'),  'after',  "Under read committed it sees the other session's commit");
+        is($second_read->(),                               'after',  "The next transaction is back at the default, read committed");
+        is($second_read->(isolation => 'server'),          'after',  "'server' runs at the session's level, which the ORM set to read committed");
+
+        # Outside a transaction a statement runs at the session's level, which the ORM sets.
+        my $session_sql = $family eq 'PostgreSQL' ? 'SHOW transaction_isolation' : 'SELECT @@session.' . $orm->connection->dialect->_isolation_variable;
+        my $session     = sub { lc(scalar $_[0]->connection->dbh->selectrow_array($session_sql)) =~ tr/-/ /r };
+        is($session->($orm),    'read committed', "Outside a transaction the session is at read committed by default");
+        is($session->($strict), 'serializable',   "or at the ORM-wide level");
+        my $server = DBIx::QuickORM->new(dbh => $db->connect, isolation => 'server');
+        is($session->($server), $family eq 'PostgreSQL' ? 'read committed' : 'repeatable read', "'server' leaves the level the session started at");
+
+        if ($family eq 'PostgreSQL') {
+            # The database may start sessions at another level, so the ORM always sets it.
+            my ($dbname) = $dbh->selectrow_array('SELECT current_database()');
+            my $quoted = $dbh->quote_identifier($dbname);
+            $dbh->do("ALTER DATABASE $quoted SET default_transaction_isolation = 'serializable'");
+            my $default = DBIx::QuickORM->new(dbh => $db->connect);
+            my $kept    = DBIx::QuickORM->new(dbh => $db->connect, isolation => 'server');
+            is($session->($default), 'read committed', "A database that starts sessions at serializable still gets read committed");
+            is($session->($kept),    'serializable',   "and 'server' leaves the database's level");
+            $dbh->do("ALTER DATABASE $quoted RESET default_transaction_isolation");
+        }
+
+        # The ORM sets the level in the statement that sets up the session, so connecting sends no extra statement.
+        my @done;
+        my $watched = $db->connect;
+        $watched->{Callbacks} = {do => sub { push @done => $_[1]; return }};
+        DBIx::QuickORM->new(dbh => $watched, isolation => 'repeatable read')->connection;
+        delete $watched->{Callbacks};
+        my $setup = $family eq 'PostgreSQL' ? qr/^SELECT set_config.*; SET SESSION CHARACTERISTICS AS TRANSACTION ISOLATION LEVEL REPEATABLE READ$/ : qr/^SET NAMES .*, (?:transaction|tx)_isolation = 'REPEATABLE-READ'$/;
+        is(\@done, [match $setup], "Connecting sets the level in the one request that sets up the session");
     };
 
     subtest retry => sub {
@@ -521,12 +564,10 @@ do_for_all_dbs {
         is($tries, 3, "after the last retry");
 
         {
-            my $do    = \&DBIx::QuickORM::Connection::_do;
+            my $do    = \&DBIx::QuickORM::Connection::do;
             my $begun = 0;
             no warnings 'redefine';
-            my $batch = \&DBIx::QuickORM::Connection::_do_batch;
-            local *DBIx::QuickORM::Connection::_do       = sub { $fail->('deadlock') if $_[1] =~ m/^BEGIN/   && !$begun++; goto &$do };
-            local *DBIx::QuickORM::Connection::_do_batch = sub { $fail->('deadlock') if $_[1] =~ m/\bBEGIN$/ && !$begun++; goto &$batch };
+            local *DBIx::QuickORM::Connection::do = sub { $fail->('deadlock') if $_[1] =~ m/^BEGIN/ && !$begun++; goto &$do };
             $tries = 0;
             is($orm->txn(sub { ++$tries }, retry => 1), 1, "A retriable error opening the transaction is retried too");
             is($begun,                                  2, "with a new BEGIN");
@@ -587,6 +628,13 @@ do_for_all_dbs {
             },
             qr/^'retry' must be a count of retries/,
             "and a count"
+        );
+        like(
+            dies {
+                $orm->txn(sub { 1 }, retry => "\x{663}")
+            },
+            qr/^'retry' must be a count of retries/,
+            "and only ASCII digits"
         );
 
         my $outer = $orm->txn;
@@ -779,6 +827,67 @@ do_for_all_dbs {
         $orm->txn(sub { $block->(++$tries) }, retry => 3, @iso);
         is($tries,         2,        "With retry, the block runs again after the conflict");
         is($name_of->(90), 'mine 2', "and its second run commits");
+    };
+
+    subtest deadlock_in_a_savepoint => sub {
+        # InnoDB rolls back the whole transaction on a deadlock, savepoints included, on MySQL, MariaDB, and Percona.
+        skip_all "MySQL and MariaDB only" unless $set->{family} =~ m/^(?:MySQL|MariaDB)$/;
+
+        my $own = $db->connect;
+        $own->do("CREATE TABLE dl (id INTEGER NOT NULL PRIMARY KEY, name VARCHAR(20))");
+        my $rows = DBIx::QuickORM->new(dbh => $own, row_class => undef, rescan => 1);
+        $rows->insert(dl => {id => $_, name => 'start'}) for 700 .. 720;
+
+        pipe(my $from_child,  my $to_parent) or die "Could not pipe: $!";
+        pipe(my $from_parent, my $to_child)  or die "Could not pipe: $!";
+        my ($caught, $next, @warnings);
+        local $SIG{__WARN__} = sub { push @warnings => @_ };
+        my $err = dies {
+            $rows->txn(sub {
+                $rows->insert(dl => {id => 730, name => 'before'});
+                $rows->handle('dl')->where({id => 701})->update({name => 'mine'});
+
+                # The other session locks more rows, so InnoDB picks this transaction as the victim.
+                my $pid = fork // die "Could not fork: $!";
+                unless ($pid) {
+                    close($from_child);
+                    close($to_child);
+                    my $ok = eval {
+                        my $other = $db->connect;
+                        $other->{AutoCommit} = 0;
+                        $other->do("UPDATE dl SET name = 'other' WHERE id = ?", undef, $_) for 702 .. 720;    # one key each, so no scan locks row 701
+                        print $to_parent "locked\n";
+                        close($to_parent);
+                        <$from_parent>;
+                        my $until = time + 30;
+                        sleep 0.05 until time > $until || $other->selectrow_array("SELECT COUNT(*) FROM information_schema.innodb_trx WHERE trx_state = 'LOCK WAIT'");
+                        $other->do("UPDATE dl SET name = 'other' WHERE id = 701");
+                        $other->commit;
+                        1;
+                    };
+                    print STDERR "The other session failed: $@" unless $ok;
+                    POSIX::_exit($ok ? 0 : 1);
+                }
+                close($to_parent);
+                close($from_parent);
+                <$from_child>;
+                print $to_child "go\n";
+                close($to_child);
+                $caught = dies {
+                    $rows->txn(sub { $rows->handle('dl')->where({id => 702})->update({name => 'mine'}) })
+                };
+                waitpid($pid, 0);
+                $next = dies { $rows->insert(dl => {id => 731, name => 'after'}) };
+            });
+        };
+
+        is($?,                            0,          "The other session commits");
+        is(ref($caught) && $caught->kind, 'deadlock', "The nested transaction dies with the deadlock");
+        is(\@warnings,                    [],         "with no warning");
+        like($next, qr/^A statement in the transaction opened at \Q$FILE\E line \d+ failed, so the transaction can only be rolled back\./, "The outer transaction refuses the next statement");
+        like($err,  qr/was rolled back instead of committed/,                                                                              "and its commit croaks");
+        is($own->selectcol_arrayref('SELECT id FROM dl WHERE id >= 730 ORDER BY id'), [],      "Nothing the transaction wrote was stored");
+        is(scalar($own->selectrow_array('SELECT name FROM dl WHERE id = 701')),       'other', "and the other session's write is kept");
     };
 };
 

@@ -5,7 +5,7 @@ undef.
 
     use Data::Dig qw(dig dig_m);
 
-    # Instead of $order && $order->customer && $order->customer->address ...
+    # undef, rather than an error, if anything along the way is undef
     my $city = dig( $order, qw(customer address city) );
 
 `dig` calls a method on an object, reads a key from an unblessed hash and an

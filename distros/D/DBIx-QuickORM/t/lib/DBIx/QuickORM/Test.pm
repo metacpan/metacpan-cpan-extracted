@@ -11,7 +11,7 @@ use Test2::Tools::Subtest qw/subtest_buffered/;
 
 use Exporter qw/import/;
 our @EXPORT    = qw/do_for_all_dbs/;
-our @EXPORT_OK = qw/db_sets on_execute skip_dbs pg_extension_works/;
+our @EXPORT_OK = qw/closed_port db_sets do_for_tcp_dbs free_port on_execute skip_dbs pg_extension_works/;
 
 =pod
 
@@ -34,7 +34,10 @@ here is skipped.
 Every database comes from L<Test2::Tools::QuickDB>, loaded only in the child
 after the install's F<bin> is put first in C<$PATH>, because QuickDB finds
 its server programs when it loads. Test files must not load L<DBIx::QuickDB>
-themselves. MySQL-family sets connect through L<DBD::MariaDB>.
+themselves. MySQL-family sets connect through L<DBD::MariaDB>. With
+C<AUTHOR_TESTING> or C<AUTOMATED_TESTING>, the newest server of each kind also
+runs through L<DBD::mysql>. Set C<QORM_TEST_DBD_MYSQL> to run every MySQL-family
+set through L<DBD::mysql> instead.
 
 =head1 SYNOPSIS
 
@@ -66,15 +69,75 @@ sets with C<skip_dbs>.
 
 sub do_for_all_dbs(&) {
     my ($code) = @_;
+    return _for_sets($code, 0, db_sets());
+}
+
+=pod
+
+=item do_for_tcp_dbs { my ($db, $set) = @_; ... }
+
+Runs the block once for each PostgreSQL and MySQL-family set, in a child
+process, with each server listening on a free TCP port on 127.0.0.1 as well
+as on its unix socket. C<< $set->{tcp} >> holds C<dsn>, C<user>, and C<pass>
+for a host-and-port connection.
+
+QuickDB starts MySQL and Percona with C<--skip-grant-tables>, which turns
+networking off. For those servers, C<do_for_tcp_dbs()> gives root@localhost
+an empty password, creates the user C<qorm> for 127.0.0.1, and restarts the
+server without that flag.
+
+=cut
+
+sub do_for_tcp_dbs(&) {
+    my ($code) = @_;
+    return _for_sets($code, 1, grep { $_->{family} =~ m/^(?:PostgreSQL|MariaDB|MySQL)\z/ } db_sets());
+}
+
+=pod
+
+=item $port = free_port()
+
+Returns a TCP port on 127.0.0.1 that was free a moment ago. The port is
+closed when the call returns, so a connection to it is refused unless another
+process takes it first.
+
+=cut
+
+sub free_port {
+    require IO::Socket::INET;
+    my $sock = IO::Socket::INET->new(LocalAddr => '127.0.0.1', LocalPort => 0, Listen => 1, ReuseAddr => 1) or die "Could not find a free port: $!";
+    my $port = $sock->sockport;
+    close($sock);
+    return $port;
+}
+
+=pod
+
+=item ($port, $guard) = closed_port()
+
+Returns a TCP port on 127.0.0.1 that refuses connections, and the socket that
+holds it. The socket is bound but never listens, so no other process can take
+the port while C<$guard> lives.
+
+=cut
+
+sub closed_port {
+    require IO::Socket::INET;
+    my $sock = IO::Socket::INET->new(LocalAddr => '127.0.0.1', LocalPort => 0, Proto => 'tcp') or die "Could not bind a port: $!";
+    return ($sock->sockport, $sock);
+}
+
+sub _for_sets {
+    my ($code, $tcp, @sets) = @_;
 
     return skip_dbs("database sets each need a real child process") if $Config{d_pseudofork};
 
     my $max = $ENV{QORM_TEST_CONCURRENCY} || 4;
     my %running;
-    for my $set (db_sets()) {
+    for my $set (@sets) {
         _reap(\%running, $max - 1);
         my $pid = fork // die "Could not fork: $!";
-        _run_set($code, $set) unless $pid;
+        _run_set($code, $set, $tcp) unless $pid;
         $running{$pid} = $set->{name};
     }
     _reap(\%running, 0);
@@ -147,6 +210,12 @@ my %FAMILY = (
 
 my %ENGINE = (postgresql => 'PostgreSQL', mariadb => 'MariaDB', mysql => 'MySQLCom', percona => 'Percona');
 
+# The default driver for each family that has a choice.
+my %DBD = (MariaDB => 'DBD::MariaDB', MySQL => 'DBD::MariaDB');
+
+# 'mysql-26.10' sorts after 'mysql-26.7'. A server found in PATH has no version, and sorts first.
+sub _set_version { $_[0]->{name} =~ m/-(\d+)\.(\d+)\z/ ? $1 * 1000 + $2 : 0 }
+
 sub db_sets {
     my @sets = map { {name => lc($_), driver => $_, family => $FAMILY{$_}, bin => undef} } qw/SQLite DuckDB PostgreSQL MariaDB MySQLCom Percona/;
 
@@ -154,6 +223,18 @@ sub db_sets {
         my ($name, $engine) = $bin =~ m{/(([a-z]+)-[\d.]+)/bin$} or next;
         my $driver = $ENGINE{$engine} or next;
         push @sets => {name => $name, driver => $driver, family => $FAMILY{$driver}, bin => $bin};
+    }
+
+    # DBD::mysql gets the newest server of each kind. QORM_TEST_DBD_MYSQL runs every server of the family through it.
+    if ($ENV{QORM_TEST_DBD_MYSQL}) {
+        $_->{dbd} = 'DBD::mysql' for grep { $DBD{$_->{family}} } @sets;
+    }
+    elsif ($ENV{AUTHOR_TESTING} || $ENV{AUTOMATED_TESTING}) {
+        my %newest;
+        for my $set (sort { _set_version($a) <=> _set_version($b) } grep { $DBD{$_->{family}} } @sets) {
+            $newest{$set->{driver}} = $set;
+        }
+        push @sets => map { { %{$newest{$_}}, name => "$newest{$_}->{name}-dbd_mysql", dbd => 'DBD::mysql' } } sort keys %newest;
     }
 
     my %want = map { lc($_) => 1 } split m/\s*,\s*/, $ENV{QORM_TEST_SETS} // '';
@@ -203,7 +284,7 @@ sub _reap {
 }
 
 sub _run_set {
-    my ($code, $set) = @_;
+    my ($code, $set, $tcp) = @_;
 
     # Children inherit the parent's random seed, and temporary names would collide.
     srand();
@@ -214,14 +295,17 @@ sub _run_set {
     $ENV{PATH} = "$set->{bin}:$ENV{PATH}" if $set->{bin};
 
     my %spec = (driver => $set->{driver}, fast_destroy => 1);
-    $spec{dbd_driver} = 'DBD::MariaDB' if $set->{family} =~ m/^(?:MariaDB|MySQL)$/;
+    my $dbd  = $spec{dbd_driver} = $set->{dbd} // $DBD{$set->{family}};
+    delete $spec{dbd_driver} unless $dbd;
 
     my $ok = eval {
         require Test2::Tools::QuickDB;
+        my $port = $tcp ? _tcp_spec($set, \%spec) : undef;
         subtest_buffered $set->{name} => sub {
-            # QuickDB's viable() ignores the dbd_driver asked for, and passes on DBD::mysql alone.
-            skip_all "DBD::MariaDB is not installed" if $spec{dbd_driver} && !eval { require DBD::MariaDB; 1 };
+            # QuickDB's viable() ignores the dbd_driver asked for, and passes when either driver is installed.
+            skip_all "$dbd is not installed" if $dbd && !eval "require $dbd; 1";
             my $db = Test2::Tools::QuickDB::get_db_or_skipall(\%spec);
+            $set->{tcp} = _tcp_login($db, $set, $port) if $tcp;
             require DBIx::QuickORM::Dialect;
             my $why = DBIx::QuickORM::Dialect->for_dbh($db->connect)->unsupported;
             skip_all $why if $why;
@@ -231,6 +315,53 @@ sub _run_set {
     };
     warn $@ unless $ok;
     exit($ok ? 0 : 255);
+}
+
+# Adds a TCP listener on a free port to a QuickDB spec, and returns the port.
+sub _tcp_spec {
+    my ($set, $spec) = @_;
+    my $port = free_port();
+    if ($set->{family} eq 'PostgreSQL') {
+        $spec->{port}   = $port;
+        $spec->{config} = {listen_addresses => "'127.0.0.1'"};
+    }
+    else {
+        # skip_grant_tables in the file is turned off so the restart in _tcp_login() checks logins.
+        $spec->{config} = {mysqld => {skip_networking => '0', port => $port, 'bind-address' => '127.0.0.1', skip_grant_tables => '0'}};
+    }
+    return $port;
+}
+
+# Returns the DSN and login for a host-and-port connection to a started server.
+sub _tcp_login {
+    my ($db, $set, $port) = @_;
+
+    return {dsn => "dbi:Pg:dbname=quickdb;host=127.0.0.1;port=$port", user => $db->username, pass => $db->password} if $set->{family} eq 'PostgreSQL';
+
+    my $driver = ($set->{dbd} // $DBD{$set->{family}}) =~ s/^DBD:://r;
+    # MySQL's own client library needs the server's key to log in with a password over plain TCP.
+    my $key = $driver eq 'mysql' ? 'mysql_get_server_pubkey=1;' : '';
+    my $dsn = "dbi:$driver:database=quickdb;${key}host=127.0.0.1;port=$port";
+    return {dsn => $dsn, user => $db->username, pass => $db->password} if $set->{family} eq 'MariaDB';
+
+    # MySQL and Percona turn networking off under --skip-grant-tables, which QuickDB always passes. Load the grant
+    # tables, give root an empty password (so QuickDB's socket checks still log in), add a TCP user, and restart
+    # without the flag.
+    my $dbh = $db->connect;
+    $dbh->do($_) for "FLUSH PRIVILEGES", "ALTER USER 'root'\@'localhost' IDENTIFIED BY ''", "CREATE USER 'qorm'\@'127.0.0.1' IDENTIFIED BY 'qorm'", "GRANT ALL ON *.* TO 'qorm'\@'127.0.0.1'";
+    $dbh->disconnect;
+    $db->stop;
+    {
+        no strict 'refs';
+        no warnings 'redefine';
+        my $class = ref($db);
+        my $orig  = $class->can('start_command');
+        *{"${class}::start_command"} = sub {
+            grep { $_ ne '--skip-grant-tables' } $orig->(@_);
+        };
+    }
+    $db->start;
+    return {dsn => $dsn, user => 'qorm', pass => 'qorm'};
 }
 
 1;
@@ -245,6 +376,11 @@ __END__
 
 Comma-separated set names or families to run, such as
 C<sqlite,postgresql-17> or C<MySQL>. Unset runs every set.
+
+=item QORM_TEST_DBD_MYSQL
+
+When true, every MySQL-family set runs through L<DBD::mysql> instead of
+L<DBD::MariaDB>.
 
 =item QORM_TEST_CONCURRENCY
 

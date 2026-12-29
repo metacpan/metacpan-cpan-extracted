@@ -151,4 +151,16 @@ subtest 'resolve_auth_server_url and resolve_auth_server_metadata reject non-pub
     like(dies { $resolver->resolve_auth_server_metadata('http://pds.example.com') }, qr/not a valid public host URL/, 'http rejected');
 };
 
+subtest 'user agent name carries the main module version, or dev without it' => sub {
+    my $name = sub { Mojo::ATProto::OAuth::Resolver->new->ua->transactor->name };
+
+    my $unloaded;
+    is(warnings { $unloaded = $name->() }, [], 'no warnings without the main module');
+    is($unloaded, 'Mojo::ATProto::OAuth/dev', 'falls back to dev');
+
+    no warnings 'once';
+    local $Mojo::ATProto::OAuth::VERSION = '9.99';
+    is($name->(), 'Mojo::ATProto::OAuth/9.99', 'uses the main module version');
+};
+
 done_testing;

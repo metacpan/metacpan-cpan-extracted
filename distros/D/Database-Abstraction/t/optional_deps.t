@@ -237,7 +237,7 @@ subtest 'E1: DBM::Deep absent — .dbm file query fails clearly' => sub {
 
 subtest 'E2: AmberDB absent — AmberDB table query fails clearly' => sub {
 	# Needed to create the fixture; skips this subtest when absent.
-	test_needs 'AmberDB', 'DB_File';
+	test_needs { AmberDB => 'v5.26.6' }, 'DB_File';	# older AmberDB cannot build the fixture
 
 	{
 		plan tests => 2;

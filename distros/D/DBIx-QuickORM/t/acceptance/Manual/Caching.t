@@ -129,7 +129,7 @@ do_for_pg {
         like($err, qr/Last replaced by DBIx::QuickORM::Handle::only call in \Q${\__FILE__}\E at line $line\./, "the croak names them too");
     }
 
-    # HOW LONG ROWS ARE HELD
+    # HOW LONG ROWS STAY IN CACHE
     {
         my $tmp_id = $orm->insert(users => {name => 'Tmp'})->field('id');     # the row object is gone at once
         my $held   = $orm->refresh_row(users => {id => $tmp_id}, db => 0);    # undef: nothing holds it
@@ -140,7 +140,7 @@ do_for_pg {
         );
 
         my $kept_id = $keeper->insert(users => {name => 'Kept'})->field('id');
-        my $kept    = $keeper->refresh_row(users => {id => $kept_id}, db => 0);    # held until you call clear_cache()
+        my $kept    = $keeper->refresh_row(users => {id => $kept_id}, db => 0);    # in cache until you call clear_cache()
 
         is($held,                undef,  "by default a row nothing holds is let go");
         is($kept->field('name'), 'Kept', "retain_cache keeps it");
@@ -159,7 +159,7 @@ do_for_pg {
         my $author = $post->follow_fk('users')->only;                              # a hit too: the link is the user's primary key
 
         undef $_ for $ann, $same, $author;
-        my $back = $orm->find(users => $id);                                       # a query: nothing held the copy
+        my $back = $orm->find(users => $id);                                       # a query: nothing kept the copy in cache
 
         is(\@queries, [qw/users posts users/], "the second find and the follow are hits");
         undef $watch;
@@ -185,7 +185,7 @@ do_for_pg {
             },
         );
         $orm->handle('posts')->where({title => 'Temp'})->delete(mark_deleted => 1);
-        my $deleted = $temp->was_deleted;                                          # true: mark_deleted marks the held rows it deleted
+        my $deleted = $temp->was_deleted;                                          # true: mark_deleted marks the cached rows it deleted
 
         ok(!$current, "clear_cache drops the canonical copy");
         ok(!$dropped, "a bulk update drops the table's canonical copies");

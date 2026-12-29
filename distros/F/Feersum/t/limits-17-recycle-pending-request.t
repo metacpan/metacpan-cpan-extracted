@@ -19,17 +19,11 @@ $f->use_socket($socket);
 $f->set_drain_accept_queue(1);   # accept idle connections at once, as the BSDs do
 $f->max_connections(2);
 $f->set_keepalive(1);
-my %slow;
-$f->psgi_request_handler(sub {
-    my $path = shift->{PATH_INFO};
-    return [200, ['Content-Type' => 'text/plain'], ["ok $path"]] unless $path eq '/1';
-    return sub {
-        my $respond = shift;
-        $slow{$path} = AE::timer 0.3 * TMULT, 0, sub {
-            delete $slow{$path};
-            $respond->([200, ['Content-Type' => 'text/plain'], ["ok $path"]]);
-        };
-    };
+my $first;
+sub answer { $_[0]->send_response(200, ['Content-Type' => 'text/plain'], 'ok ' . $_[0]->path) }
+$f->request_handler(sub {
+    my $req = shift;
+    if ($req->path eq '/1') { $first = $req } else { answer($req) }
 });
 
 sub pump { my $cv = AE::cv; my $t = AE::timer $_[0], 0, sub { $cv->send }; $cv->recv }
@@ -46,6 +40,14 @@ my $waiting = client();     # queued while accept is paused
 pump(0.05 * TMULT);
 # once /1 completes the connection looks idle, with /2 unread in the socket
 syswrite $client, "GET /2 HTTP/1.1\r\nHost: x\r\n\r\n";
+my $until = time + 5 * TMULT;
+pump(0.05) until $first || time > $until;
+die "/1 never reached the app\n" unless $first;
+# loopback delivery is not synchronous everywhere (NetBSD)
+vec(my $rin = '', $first->fileno, 1) = 1;
+select($rin, undef, undef, 5 * TMULT) or die "/2 never reached the server\n";
+answer($first);
+undef $first;
 
 $client->blocking(0);
 my ($got, $eof, $deadline) = ('', 0, time + 5 * TMULT);

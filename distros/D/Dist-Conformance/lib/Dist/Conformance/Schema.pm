@@ -1,4 +1,4 @@
-package Dist::Conformance::Schema 0.011;
+package Dist::Conformance::Schema 0.012;
 
 # ABSTRACT: Parse YAML, JSON and INI, and validate the result against a schema
 
@@ -122,7 +122,7 @@ sub first_line ($text) {
 }
 
 # Config::INI::Reader keeps the last value of a repeated key, so it collects each repeat into a list.
-package Dist::Conformance::Schema::INIReader 0.011 {
+package Dist::Conformance::Schema::INIReader 0.012 {
     use parent 'Config::INI::Reader';
 
     sub set_value ( $self, $name, $value ) {
@@ -144,7 +144,7 @@ Dist::Conformance::Schema - Parse YAML, JSON and INI, and validate the result ag
 
 =head1 VERSION
 
-version 0.011
+version 0.012
 
 =head1 SYNOPSIS
 
@@ -312,8 +312,8 @@ C<$schema> in C<$data>, and coerces its booleans, in place.
 
 =back
 
-Returns the errors, as a list of strings that each start with the JSON
-pointer of the key, or an empty list.
+Returns a list of strings, the errors, each of which starts with the JSON
+pointer of the key.  The list is empty when the data is valid.
 
     my @errors = Dist::Conformance::Schema::errors( $data, { type => 'object', required => ['name'] } );
 

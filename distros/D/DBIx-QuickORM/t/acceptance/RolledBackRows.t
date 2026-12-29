@@ -28,7 +28,7 @@ do_for_all_dbs {
         subtest "$lookup: insert" => sub {
             my $row;
             $orm->txn(sub {
-                $row = $orm->insert(people => {id => ++$id, name => 'ins'}, read_back => ['as_given']);
+                $row = $orm->insert(people => {id => ++$id, name => 'ins'}, read_back => 'off');
                 $_[0]->rollback;
             });
             ok(!$row->is_in_db, "A row inserted in a rolled-back transaction is not in the database");
@@ -148,11 +148,11 @@ do_for_all_dbs {
             ok(lives { $parent->refresh->insert_fk('pets', {id => $id}) }, "after which it can");
         };
 
-        subtest "$lookup: load and load_txn" => sub {
-            for my $entry (qw/load load_txn/) {
+        subtest "$lookup: txn and full" => sub {
+            for my $entry (qw/txn full/) {
                 my $row;
                 $orm->txn(sub {
-                    $row = $orm->insert(people => {id => ++$id, name => "ins_$entry"}, read_back => [$entry]);
+                    $row = $orm->insert(people => {id => ++$id, name => "ins_$entry"}, read_back => $entry);
                     $_[0]->rollback;
                 });
                 like(dies { $row->update({name => 'x'}) }, $gone, "'$entry': a row inserted in a rolled-back transaction croaks on update()");
@@ -160,21 +160,21 @@ do_for_all_dbs {
 
                 $row = $orm->insert(people => {id => ++$id, name => 'before'});
                 $orm->txn(sub {
-                    $row->refresh->update({name => 'during'}, read_back => [$entry]);
+                    $row->refresh->update({name => 'during'}, read_back => $entry);
                     $_[0]->rollback;
                 });
                 like(dies { $row->update({name => 'x'}) }, $blocked, "'$entry': a row updated in a rolled-back transaction croaks on update()");
-                ok(lives { $row->refresh->update({name => 'after'}, read_back => [$entry]) }, "'$entry': until refresh()");
+                ok(lives { $row->refresh->update({name => 'after'}, read_back => $entry) }, "'$entry': until refresh()");
                 is($name_of->($id), 'after', "'$entry': and the write is there");
 
                 next unless $savepoints;
                 $orm->txn(sub {
                     my $inner;
-                    $orm->txn(sub { $inner = $orm->insert(people => {id => ++$id, name => "sp_$entry"}, read_back => [$entry]); $_[0]->rollback });
+                    $orm->txn(sub { $inner = $orm->insert(people => {id => ++$id, name => "sp_$entry"}, read_back => $entry); $_[0]->rollback });
                     like(dies { $inner->update({name => 'x'}) }, $gone, "'$entry': a row inserted in a rolled-back savepoint croaks on update()");
-                    $orm->txn(sub { $row->refresh->update({name => 'inner'}, read_back => [$entry]); $_[0]->rollback });
+                    $orm->txn(sub { $row->refresh->update({name => 'inner'}, read_back => $entry); $_[0]->rollback });
                     like(dies { $row->update({name => 'x'}) }, $blocked, "'$entry': a row updated in a rolled-back savepoint croaks on update()");
-                    ok(lives { $row->refresh->update({name => 'outer'}, read_back => [$entry]) }, "'$entry': until refresh()");
+                    ok(lives { $row->refresh->update({name => 'outer'}, read_back => $entry) }, "'$entry': until refresh()");
                 });
                 is($name_of->($id - 1), 'outer', "'$entry': and the outer transaction commits the write");
             }

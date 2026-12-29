@@ -67,6 +67,8 @@ my @files = (
     't/47default-time-zone.t',
     't/48rt-115983.t',
     't/49-without-sub-util.t',
+    't/50large-seconds.t',
+    't/51date-range.t',
     't/zzz-check-breaks.t'
 );
 

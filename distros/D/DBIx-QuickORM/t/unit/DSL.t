@@ -147,6 +147,12 @@ subtest combined => sub {
     load('package DSLT::RowFirst; use DBIx::QuickORM::DSL qw/:table :row/; row { parent }; table "t";');
     is($DSL->table_spec('DSLT::RowFirst')->{row_class}, 'DSLT::RowFirst', "The row block may come first");
 
+    is(DSLT::Combined->qorm_single_table, 'users', "A table class's row class answers its table from qorm_single_table()");
+    is(DSLT::RowFirst->qorm_single_table, 't',     "when the row block comes first too");
+    load('package DSLT::RoleTable; use DBIx::QuickORM::DSL qw/:table :row/; table "rt"; row { parent; with_role };');
+    is(DSLT::RoleTable->qorm_single_table, 'rt',  "and when with_role composed the role's version");
+    is(DSLT::Role->qorm_single_table,      undef, "A row class with no table answers undef");
+
     load('package DSLT::NoRow; use DBIx::QuickORM::DSL qw/:table :row/; table "t";');
     is($DSL->table_spec('DSLT::NoRow'), {kind => 'table', name => 't'}, "Importing :row registers nothing: without a row block the table keeps the default row class");
 
@@ -224,9 +230,9 @@ subtest orm => sub {
     ok(!has_sub('DSLT::ORM', $_), "'$_' is gone once the block finishes") for qw/orm row_class autotype append_autotype retain_cache tables override/;
     is($DSL->table_spec('DSLT::ORM'), undef, "No table spec");
 
-    load('package DSLT::Writes; use DBIx::QuickORM::DSL qw/:orm/; orm { read_back qw/batch load/; table t => sub { read_back "key_only" } };');
-    is($DSL->orm_spec('DSLT::Writes'),     {read_back => [qw/batch load/]},                                "read_back in an orm block sets its spec");
-    is($DSL->table_spec('DSLT::Writes/t'), {kind      => 'table', name => 't', read_back => ['key_only']}, "and in a table sub, the table's");
+    load('package DSLT::Writes; use DBIx::QuickORM::DSL qw/:orm/; orm { read_back "full"; table t => sub { read_back "off" } };');
+    is($DSL->orm_spec('DSLT::Writes'),     {read_back => 'full'},                                   "read_back in an orm block sets its spec");
+    is($DSL->table_spec('DSLT::Writes/t'), {kind      => 'table', name => 't', read_back => 'off'}, "and in a table sub, the table's");
     ok(!has_sub('DSLT::Writes', 'read_back'), "'read_back' is gone once the block finishes");
 
     load('package DSLT::Off; use DBIx::QuickORM::DSL qw/:orm/; orm { autotype };');
@@ -234,8 +240,14 @@ subtest orm => sub {
 
     like(
         dies { load('package DSLT::Conn; use DBIx::QuickORM::DSL qw/:orm/; orm { override(dbh => 1, credentials => {}, retain_cache => 1) };') },
-        qr/^override\(\) cannot take the connection argument\(s\): credentials, dbh/,
+        qr/^override\(\) cannot take the connection or replica argument\(s\): credentials, dbh/,
         "override() croaks on the connection forms",
+    );
+
+    like(
+        dies { load('package DSLT::Rep; use DBIx::QuickORM::DSL qw/:orm/; orm { override(pool => [], connect_to => undef, replica_assignment => "rr") };') },
+        qr/^override\(\) cannot take the connection or replica argument\(s\): connect_to, pool, replica_assignment/,
+        "override() croaks on the pool arguments",
     );
 };
 
@@ -447,7 +459,7 @@ subtest schema => sub {
     like(dies { $t->('DSLT::Mixed',    'table x => sub { schema { 1 }; schema_sql any => "y" };') },          qr/^The table 'x' gives a 'schema' block, so it takes no 'schema_sql'/,                                  "Not with a schema block");
     like(dies { $t->('DSLT::Mixed2',   'table x => sub { schema_sql any => "y"; schema { 1 } };') },          qr/^The table 'x' gives 'schema_sql', so it takes no 'schema' block/,                                    "in either order");
     like(dies { $t->('DSLT::SchTwice', 'table x => sub { schema { 1 }; schema { 2 } };') },                   qr/^The table 'x' gives 'schema' twice/,                                                                 "One schema block per table");
-    like(dies { $t->('DSLT::BadSQL',   'table x => sub { schema_sql oracle => "x" };') },                     qr/got 'oracle', which is not a dialect/,                                                                "schema_sql names known dialects");
+    like(dies { $t->('DSLT::BadSQL',   'table x => sub { schema_sql no_such_db => "x" };') },                 qr/got 'no_such_db', which is not a dialect/,                                                            "schema_sql names known dialects");
     like(dies { $t->('DSLT::BadForm',  'table x => sub { schema_sql "x" };') },                               qr/'schema_sql' takes dialect => \$sql pairs/,                                                           "as pairs");
     like(dies { $t->('DSLT::BadDep',   'table x => sub { schema_sql any => "x", depends => "a" };') },        qr/'depends' as an arrayref/,                                                                            "and depends is a list");
     like(dies { $t->('DSLT::BadOpt',   'table x => sub { schema_sql any => "x", after => 1 };') },            qr/got 'after', which is not a dialect .* or an option \(depends\)/,                                     "and takes only depends");
@@ -661,8 +673,8 @@ subtest table_options => sub {
     EOT
     is($spec->{table_options}, [{any_mysql => 'ROW_FORMAT=COMPRESSED', postgresql => undef}, {mysql => \'ENGINE=InnoDB'}], "table_options adds an entry per call");
 
-    like(dies { schema_spec(q{column 'a' => sub { db_type 'int'; table_options any => 'x' }}) }, qr/^'table_options' is for the table\. Call it outside the column/, "table_options croaks inside a column");
-    like(dies { schema_spec(q{column 'a' => {db_type => 'int'}; table_options oracle => 'x'}) }, qr/^table_options\(\) got 'oracle', which is not a dialect/,        "table_options croaks on a key that is not a dialect");
+    like(dies { schema_spec(q{column 'a' => sub { db_type 'int'; table_options any => 'x' }}) },     qr/^'table_options' is for the table\. Call it outside the column/, "table_options croaks inside a column");
+    like(dies { schema_spec(q{column 'a' => {db_type => 'int'}; table_options no_such_db => 'x'}) }, qr/^table_options\(\) got 'no_such_db', which is not a dialect/,    "table_options croaks on a key that is not a dialect");
     like(
         dies { load(q{package DSLT::OptsRaw; use DBIx::QuickORM::DSL qw/:table/; table opts_raw => sub { schema_sql any => 'CREATE TABLE opts_raw (a int)'; table_options any_mysql => 'ROW_FORMAT=COMPRESSED' };}) },
         qr/^Call 'table_options' in the table's 'schema' block\. For a table given by 'schema_sql', put the options in that SQL/,
@@ -792,6 +804,21 @@ subtest enums => sub {
         local @INC = ($dir, @INC);
         like(dies { load(q{package DSLE::Broken::Enums; use DBIx::QuickORM::DSL 'enum'; enum mood => ['a']}) }, qr/syntax error/, "A parent module's compile error is not swallowed");
     }
+};
+
+subtest accessors => sub {
+    load('package DSLT::AccOn; use DBIx::QuickORM::DSL ":row"; row { parent; accessors };');
+    is(DSLT::AccOn->qorm_accessors, 1, "accessors with no argument defines qorm_accessors() returning 1");
+
+    load('package DSLT::AccOff; use DBIx::QuickORM::DSL ":row"; row { parent "DSLT::AccOn"; accessors 0 };');
+    is(DSLT::AccOff->qorm_accessors, 0, "accessors 0 opts a subclass out");
+
+    load('package DSLT::AccTrue; use DBIx::QuickORM::DSL ":row"; row { parent; accessors "yes" };');
+    is(DSLT::AccTrue->qorm_accessors, 1, "a true argument gives 1");
+
+    ok(!has_sub('DSLT::AccOn', 'accessors'), "The keyword is removed after the block");
+    like(dies { load('package DSLT::AccTwo; use DBIx::QuickORM::DSL ":row"; row { accessors 1, 2 };') }, qr/'accessors' takes no argument or one boolean/, "Two arguments croak");
+    like(dies { DBIx::QuickORM::DSL::accessors() },                                                      qr/'accessors' can only be used inside 'row'/,    "Outside a row block it croaks");
 };
 
 subtest outside => sub {

@@ -31,7 +31,7 @@ Plack::Handler::Feersum - plack adapter for Feersum
 
     plackup -s Feersum app.psgi
     plackup -s Feersum --listen localhost:8080 app.psgi
-    plackup -s Feersum --pre-fork=4 -MMy::App -L delayed app.psgi
+    plackup -s Feersum --pre-fork=4 -MMy::App -L Delayed app.psgi
 
 =head1 DESCRIPTION
 
@@ -51,6 +51,9 @@ compiles the app before the fork, so Feersum croaks with
 C<preload_app =E<gt> 0 requires app_file>.  Adding C<--app-file> only silences
 the croak: the workers still share the precompiled app.  For a per-worker
 load, drive L<Feersum::Runner> directly with C<app_file> and no C<app>.
+
+C<--user> and C<--group> take effect after plackup has compiled the app; add
+C<-L Delayed> to compile it after the drop.
 
 A C<--reuseport=1> parameter can be specified to enable SO_REUSEPORT support
 for better multi-core scaling when combined with C<--pre-fork>. Requires

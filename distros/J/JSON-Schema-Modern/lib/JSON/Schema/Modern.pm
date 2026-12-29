@@ -1,11 +1,11 @@
 use strict;
 use warnings;
-package JSON::Schema::Modern; # git description: v0.656-3-g8ed00d8d
+package JSON::Schema::Modern; # git description: v0.657-10-g66784d56
 # vim: set ts=8 sts=2 sw=2 tw=100 et :
 # ABSTRACT: Validate data against a schema using a JSON Schema
 # KEYWORDS: JSON Schema validator data validation structure specification
 
-our $VERSION = '0.657';
+our $VERSION = '0.658';
 
 use 5.020;  # for fc, unicode_strings features
 use Moo;
@@ -36,7 +36,7 @@ use Feature::Compat::Try;
 use JSON::Schema::Modern::Error;
 use JSON::Schema::Modern::Result;
 use JSON::Schema::Modern::Document;
-use JSON::Schema::Modern::Utilities qw(get_type canonical_uri E abort annotate_self jsonp is_type assert_uri local_annotations is_schema json_pointer_type canonical_uri_type core_types_type core_formats_type load_cached_document jsonp_set);
+use JSON::Schema::Modern::Utilities qw(get_type canonical_uri E abort annotate_self jsonp is_type local_annotations is_schema json_pointer_type canonical_uri_type core_types_type core_formats_type load_cached_document jsonp_set);
 use namespace::clean;
 
 our @CARP_NOT = qw(
@@ -77,6 +77,12 @@ has max_depth => (
   is => 'ro',
   isa => Int,
   default => 50,
+);
+
+has  max_path_length => (
+  is => 'ro',
+  isa => Int,
+  default => 1000,
 );
 
 has validate_formats => (
@@ -606,6 +612,9 @@ sub _traverse_subschema ($self, $schema, $state) {
   return E($state, 'EXCEPTION: maximum traversal depth (%d) exceeded', $self->max_depth)
     if $state->{depth}++ > $self->max_depth;
 
+  return E($state, 'EXCEPTION: maximum schema path length (%d) exceeded', $self->max_path_length)
+    if length $state->{keyword_path} > $self->max_path_length;
+
   push $state->{subschemas}->@*, $state->{traversed_keyword_path}.$state->{keyword_path};
 
   my $schema_type = get_type($schema);
@@ -634,7 +643,7 @@ sub _traverse_subschema ($self, $schema, $state) {
           use autovivification qw(fetch store);
           $vocabulary_cache->{$state->{specification_version}}{$vocabulary}{traverse} //= [
             map [ $_ => $vocabulary->can('_traverse_keyword_'.($_ =~ s/^\$//r)) ],
-              $vocabulary->keywords($state->{specification_version})
+              $vocabulary->keywords($state)
           ];
         })->@*;
         $keyword_index++) {
@@ -706,11 +715,15 @@ sub _evaluate_subschema ($self, $data, $schema, $state) {
 
   # callers created a new $state for us, so we do not propagate upwards changes to depth, traversed
   # paths; but annotations, errors are arrayrefs so their contents will be shared
-  $state->{dynamic_scope} = [ ($state->{dynamic_scope}//[])->@* ];
   delete $state->@{'keyword', grep /^_/, keys %$state};
 
   abort($state, 'EXCEPTION: maximum evaluation depth (%d) exceeded', $self->max_depth)
     if $state->{depth}++ > $self->max_depth;
+
+  abort($state, 'EXCEPTION: maximum data path length (%d) exceeded', $self->max_path_length)
+    if length $state->{data_path} > $self->max_path_length;
+
+  $state->{dynamic_scope} = [ ($state->{dynamic_scope}//[])->@* ];
 
   my $schema_type = get_type($schema);
   return $schema || E($state, 'subschema is false') if $schema_type eq 'boolean';
@@ -767,7 +780,7 @@ sub _evaluate_subschema ($self, $data, $schema, $state) {
           use autovivification qw(fetch store);
           $vocabulary_cache->{$state->{specification_version}}{$vocabulary}{evaluate} //= [
             map [ $_ => $vocabulary->can('_eval_keyword_'.($_ =~ s/^\$//r)) ],
-              $vocabulary->keywords($state->{specification_version})
+              $vocabulary->keywords($state)
           ];
         })->@*;
         $keyword_index++) {
@@ -1043,7 +1056,7 @@ sub _fetch_vocabulary_data ($self, $state, $schema_info) {
 
   my %seen_keyword;
   foreach my $class (@vocabulary_classes) {
-    foreach my $keyword ($class->keywords($schema_info->{specification_version})) {
+    foreach my $keyword ($class->keywords({ $schema_info->%{specification_version} })) {
       $valid = E($state, '%s keyword "%s" conflicts with keyword of the same name from %s',
           $class, $keyword, $seen_keyword{$keyword})
         if $seen_keyword{$keyword};
@@ -1316,7 +1329,7 @@ JSON::Schema::Modern - Validate data against a schema using a JSON Schema
 
 =head1 VERSION
 
-version 0.657
+version 0.658
 
 I use a linearly-increasing version numbering scheme. No meaning should be
 presumed or inferred from the version being less than 1.0.
@@ -1399,6 +1412,13 @@ Defaults to true when C<output_format> is C<flag>, and false otherwise.
 The maximum number of levels deep a schema evaluation may go before evaluation is halted. This is to
 protect against accidental infinite recursion, such as from two subschemas that each reference each
 other, or badly-written schemas that could be optimized. Defaults to 50.
+
+=head2 max_path_length
+
+The maximum length that a path (in json pointer form) can reach, in either data or a schema,
+before an exception is thrown.
+
+Defaults to 1000 (but may be raised in the future pending feedback from the wild).
 
 =head2 validate_formats
 

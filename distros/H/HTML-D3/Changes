@@ -1,5 +1,14 @@
 Revision history for HTML-D3 - Visualise various charts using D3
 
+0.36	Mon Dec 28 09:36:18 PM EST 2026
+	[ Bug Fixes ]
+	- The names under a bar chart's bars were level unless there were more
+	  than eight bars, so a few long names (video titles) ran into each
+	  other.  The chart now measures the widest name against the width of
+	  a bar and, when it does not fit, draws them at 45 degrees with room
+	  made for them below the plot, as the stacked and combo charts do.
+	  t/x-labels.t
+
 0.35	Sat Dec 26 09:37:47 PM EST 2026
 	[ Enhancements ]
 	- render_multi_series_line_chart_snippet() takes colours, the colour of

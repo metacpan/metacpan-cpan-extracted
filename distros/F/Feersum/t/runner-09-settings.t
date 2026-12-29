@@ -23,6 +23,8 @@ my %WANT = (
     read_timeout              => 11,
     header_timeout            => 12,
     write_timeout             => 13,
+    body_timeout              => 22,
+    response_idle_timeout     => 23,
     max_connection_reqs       => 14,
     read_priority             => 1,
     write_priority            => -1,
@@ -50,6 +52,7 @@ sub {
     my $f = Feersum->endjinn;
     my @out;
     for my $m (sort qw(read_timeout header_timeout write_timeout
+                       body_timeout response_idle_timeout
                        max_connection_reqs read_priority write_priority
                        accept_priority max_accept_per_loop max_connections
                        max_read_buf max_body_len max_uri_len wbuf_low_water

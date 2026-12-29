@@ -16,8 +16,10 @@ my @COVERED = qw{
     DBIx::QuickORM::Manual::ForeignKeys
     DBIx::QuickORM::Manual::Background
     DBIx::QuickORM::Manual::BulkInsert
+    DBIx::QuickORM::Manual::Upsert
     DBIx::QuickORM::Manual::Transactions
     DBIx::QuickORM::Manual::ReadBack
+    DBIx::QuickORM::Manual::CustomDialect
     DBIx::QuickORM::Manual::Caching
     DBIx::QuickORM::Manual::Keys
     DBIx::QuickORM::Manual::Values
@@ -25,11 +27,15 @@ my @COVERED = qw{
     DBIx::QuickORM::Manual::OrmClasses
     DBIx::QuickORM::Manual::RowClasses
     DBIx::QuickORM::Manual::Types
+    DBIx::QuickORM::Manual::MoneyTypes
     DBIx::QuickORM::Manual::Dialects
     DBIx::QuickORM::Manual::DBIC
     DBIx::QuickORM::Manual::Optimizations
+    DBIx::QuickORM::Manual::Comparisons
     DBIx::QuickORM::Manual::TempTables
     DBIx::QuickORM::Manual::SchemaBuilding
+    DBIx::QuickORM::Manual::Replicas
+    DBIx::QuickORM::Manual::Failover
     DBIx::QuickORM
     DBIx::QuickORM::Handle
     DBIx::QuickORM::Row
@@ -55,6 +61,8 @@ my @COVERED = qw{
     DBIx::QuickORM::Type::Boolean::Strict
     DBIx::QuickORM::Role::Row
     DBIx::QuickORM::Role::Type
+    DBIx::QuickORM::Role::TypeInfo
+    DBIx::QuickORM::Process::TypeMapper
     DBIx::QuickORM::Connection
     DBIx::QuickORM::LookupTable
     DBIx::QuickORM::LookupTable::Identity
@@ -70,8 +78,17 @@ my @COVERED = qw{
     DBIx::QuickORM::Dialect::MariaDB
     DBIx::QuickORM::Dialect::SQLite
     DBIx::QuickORM::Dialect::DuckDB
+    DBIx::QuickORM::Dialect::Exasol
+    DBIx::QuickORM::Dialect::Firebird
+    DBIx::QuickORM::Dialect::Generic
+    DBIx::QuickORM::Dialect::Oracle
+    DBIx::QuickORM::Dialect::SQLServer
+    DBIx::QuickORM::Registry::Dialect
     DBIx::QuickORM::Role::SQLBuilder
     DBIx::QuickORM::Role::WhereBuilder
+    DBIx::QuickORM::Role::Dialect::DriverTransactions
+    DBIx::QuickORM::Role::Dialect::Returning
+    DBIx::QuickORM::SQLBuilder
     DBIx::QuickORM::SQLBuilder::SQLAbstract
     DBIx::QuickORM::WhereBuilder::RawSQL
     DBIx::QuickORM::WhereBuilder::Simple

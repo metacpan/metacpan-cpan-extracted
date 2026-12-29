@@ -72,6 +72,7 @@ my @files = (
     't/32-xsw-defenses.t',
     't/33-cert-text-anchor.t',
     't/34-xsw-signature-object.t',
+    't/35-xsw-encrypted-advice.t',
     't/author-critic.t',
     't/author-eof.t',
     't/author-eol.t',

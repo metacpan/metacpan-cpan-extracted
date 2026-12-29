@@ -58,6 +58,6 @@
          "web" : "https://web.libera.chat/#mojo"
       }
    },
-   "version" : "1.01",
+   "version" : "1.02",
    "x_serialization_backend" : "JSON::PP version 4.16"
 }

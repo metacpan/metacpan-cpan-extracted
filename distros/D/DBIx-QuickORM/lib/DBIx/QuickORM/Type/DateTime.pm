@@ -2,11 +2,13 @@ package DBIx::QuickORM::Type::DateTime;
 use strict;
 use warnings;
 
-our $VERSION = '0.000039';
+our $VERSION = '0.000041';
 
 use Carp qw/croak/;
 use Hash::Util::FieldHash qw/fieldhash/;
 use Scalar::Util qw/blessed/;
+
+use DBIx::QuickORM::Util qw/load_class/;
 
 use DBIx::QuickORM::Type::DateTime::Lazy();
 
@@ -79,29 +81,33 @@ On MySQL and MariaDB, C<TIMESTAMP> is the type with a time zone, and the type re
 
 =item 6.
 
-If a MySQL or MariaDB C<TIMESTAMP> falls in the hour that repeats when clocks are set back, it may read back an hour off. Keep C<time_zone> at C<UTC> for exact instants.
+On Oracle and Exasol, C<TIMESTAMP WITH LOCAL TIME ZONE> holds an instant but takes no offset. The type reads and writes it in the ORM's C<time_zone>.
 
 =item 7.
 
-L<DateTime::Format::MySQL> 0.08 ignores an offset after fractional seconds. Pass such a value as a DateTime.
+If a MySQL or MariaDB C<TIMESTAMP> falls in the hour that repeats when clocks are set back, it may read back an hour off. Keep C<time_zone> at C<UTC> for exact instants.
 
 =item 8.
 
-C<time> and C<interval> fields are left alone.
+L<DateTime::Format::MySQL> 0.08 ignores an offset after fractional seconds. Pass such a value as a DateTime.
 
 =item 9.
 
-The type deflates only a DateTime, lazy or not, in writes and in C<where()> alike. A plain string is sent as given.
+C<time> and C<interval> fields are left alone.
 
 =item 10.
 
-If the dialect's parser cannot read the text, the type tries L<DateTime::Format::ISO8601>, then the ORM's C<datetime_parsers>. If no parser can read it, building the DateTime croaks.
+The type deflates only a DateTime, lazy or not, in writes and in C<where()> alike. A plain string is sent as given.
 
 =item 11.
 
-On SQLite, values are written as C<YYYY-MM-DD HH:MM:SS>. A C<.fraction> follows only when the seconds have a fraction. A C<+HH:MM> offset follows only for a timestamp with time zone. A date is written as C<YYYY-MM-DD>.
+If the dialect's parser cannot read the text, the type tries L<DateTime::Format::ISO8601>, then the ORM's C<datetime_parsers>. If no parser can read it, building the DateTime croaks.
 
 =item 12.
+
+On SQLite, values are written as C<YYYY-MM-DD HH:MM:SS>. A C<.fraction> follows only when the seconds have a fraction. A C<+HH:MM> offset follows only for a timestamp with time zone. A date is written as C<YYYY-MM-DD>.
+
+=item 13.
 
 SQLite's C<CURRENT_TIMESTAMP> is UTC whatever the ORM's zone.
 
@@ -112,14 +118,6 @@ For more details see L<DBIx::QuickORM::Manual::ScanOverrides/"TIME ZONES">.
 =head1 ATTRIBUTES AND METHODS
 
 =over 4
-
-=item @types = $type->base_types
-
-Returns the database types whose fields get this type through C<autotype>.
-
-    my @types = DBIx::QuickORM::Type::DateTime->base_types;
-    # ('date', 'datetime', 'timestamp', 'timestamptz',
-    #  'timestamp without time zone', 'timestamp with time zone')
 
 =item $bool = $type->is_inflated($value)
 
@@ -154,21 +152,13 @@ copy.
 
     my $shared = DBIx::QuickORM::Type::DateTime->inflated_is_immutable_for_cache;    # 1
 
-=item $db_type = $type->db_type_for($dialect)
+=item \%map = $type->db_type_map
 
-Returns the column type for schema building and temporary tables.
+Returns the map that decides which fields get this type under C<autotype>, and
+which column type is written for a column of this type. See
+L<DBIx::QuickORM::Role::Type> for its entries.
 
-B<Arguments:>
-
-=over 4
-
-=item 1.
-
-$dialect - Required: Instance of L<DBIx::QuickORM::Dialect>.
-
-=back
-
-    my $db_type = DBIx::QuickORM::Type::DateTime->db_type_for($orm->connection->dialect);    # 'timestamptz'
+    my $names = DBIx::QuickORM::Type::DateTime->db_type_map->{common_names};    # ['datetime']
 
 B<NOTES:>
 
@@ -176,7 +166,11 @@ B<NOTES:>
 
 =item 1.
 
-The column type is C<timestamptz> on PostgreSQL and DuckDB, C<datetime(6)> on MySQL and MariaDB, and C<datetime> on SQLite.
+Under C<autotype>, this type takes every field of a standard date, datetime or timestamp type, C<timestamp with local time zone> included. On SQL Server it also takes C<datetime2> and C<datetimeoffset>. It does not take C<timestamp> there, because that column holds a row's version number.
+
+=item 2.
+
+The C<time> entry of the field's record says whether the value has a time zone. The dialect's facts about the column type supply it (L<DBIx::QuickORM::Dialect>).
 
 =back
 
@@ -184,13 +178,19 @@ The column type is C<timestamptz> on PostgreSQL and DuckDB, C<datetime(6)> on My
 
 =cut
 
-my %DB_TYPE = (PostgreSQL => 'timestamptz', DuckDB => 'timestamptz', MySQL => 'datetime(6)', MariaDB => 'datetime(6)', SQLite => 'datetime');
-
-sub base_types                      { ('date', 'datetime', 'timestamp', 'timestamptz', 'timestamp without time zone', 'timestamp with time zone') }
 sub is_inflated                     { blessed($_[1]) && ($_[1]->isa('DateTime') || $_[1]->isa('DBIx::QuickORM::Type::DateTime::Lazy')) ? 1 : 0 }
 sub deflate_in_queries              { 1 }
 sub inflated_is_immutable_for_cache { 1 }
-sub db_type_for                     { $DB_TYPE{$_[1]->name} }
+
+my @CLAIMS = (
+    qw/date datetime timestamptz/,
+    'timestamp without time zone',
+    'timestamp with time zone',
+    'timestamp with local time zone',
+    {sqlserver => [qw/datetime2 datetimeoffset/], any => 'timestamp'},    # SQL Server's TIMESTAMP is a row version
+);
+
+sub db_type_map { {common_names => ['datetime'], claims => [@CLAIMS]} }
 
 =pod
 
@@ -229,12 +229,12 @@ sub inflate {
     my $class = shift;
     my ($raw, $field, $conn) = @_;
 
-    my ($parser, undef, $kind) = $class->_facts($field, $conn);
+    my ($parser, undef, $kind, $local) = $class->_facts($field, $conn);
     my $extra = $conn->datetime_parsers;
     my $zone  = $class->_zone($kind, $conn);
 
     return DBIx::QuickORM::Type::DateTime::Lazy->new(
-        sub { $class->_parse($parser, $extra, $kind, $raw, $zone, $field) },
+        sub { $class->_parse($parser, $extra, $class->_local_parse_kind($kind, $local, $raw), $raw, $zone, $field) },
         $kind,
     );
 }
@@ -293,8 +293,8 @@ sub deflate {
     my ($value, $field, $conn) = @_;
     $value = $class->_unwrap($value);
     croak "Expected a DateTime object" . $class->_for_field($field) . ", got '$value'" unless blessed($value) && $value->isa('DateTime');
-    my (undef, $formatter, $kind) = $class->_facts($field, $conn);
-    return $class->_format($formatter, $kind, $value, $class->_zone($kind, $conn));
+    my (undef, $formatter, $kind, $local) = $class->_facts($field, $conn);
+    return $class->_format($formatter, $kind, $value, $class->_zone($kind, $conn), $local);
 }
 
 =pod
@@ -373,11 +373,11 @@ sub canonical_key_value {
     my $class = shift;
     my ($value, $field, $conn) = @_;
 
-    my ($parser, undef, $kind) = $class->_facts($field, $conn);
+    my ($parser, undef, $kind, $local) = $class->_facts($field, $conn);
     my $zone = $class->_zone($kind, $conn);
 
     my $dt = $class->_unwrap($value);
-    $dt = $class->_parse($parser, $conn->datetime_parsers, $kind, $value, $zone, $field) unless $class->is_inflated($dt);
+    $dt = $class->_parse($parser, $conn->datetime_parsers, $class->_local_parse_kind($kind, $local, $value), $value, $zone, $field) unless $class->is_inflated($dt);
     if (defined $zone) {
         $dt = $dt->clone;
         $dt->set_time_zone($zone) if $dt->time_zone->is_floating;
@@ -528,11 +528,25 @@ sub validate_raw {
     my ($raw, %params) = @_;
     return 0 if ref $raw;
 
-    my ($parser, undef, $kind) = $class->_facts(@params{qw/field connection/});
-    $class->_load_datetime;
+    my ($parser, undef, $kind, $local) = $class->_facts(@params{qw/field connection/});
+    $kind = $class->_local_parse_kind($kind, $local, $raw);
+    $class->_load_datetime($parser);
     my $method = $parser->can("parse_$kind") ? "parse_$kind" : 'parse_datetime';
     local $@;
     return eval { $parser->$method($raw) } ? 1 : 0;
+}
+
+# The parse kind for a value of a field with a local time zone type (Oracle and Exasol TIMESTAMP WITH LOCAL TIME ZONE).
+# The database sends a wall clock with no offset, which is parsed as a plain timestamp and then put in the session zone.
+# parse_timestamptz() would read offset-less text as UTC outside the 32-bit time_t range (DateTime::Format::Pg 0.16014
+# does so on purpose, for old PostgreSQL servers). Any other value, such as text with an offset, keeps the field's own
+# kind. On Oracle, parse_timestamptz() keeps the offset, and Exasol's parser takes no offsets.
+sub _local_parse_kind {
+    my $class = shift;
+    my ($kind, $local, $value) = @_;
+    return $kind unless $local;
+    return 'timestamp' if !ref($value) && $value =~ m/^\d{4}-\d\d-\d\d[ T]\d\d:\d\d(?::\d\d(?:\.\d+)?)?(?:\s+BC)?\z/;
+    return $kind;
 }
 
 sub _unwrap {
@@ -548,14 +562,14 @@ sub _json_datetime {
 
     return ($value->datetime_ref, $value->('kind')) if blessed($value) && $value->isa('DBIx::QuickORM::Type::DateTime::Lazy');
 
-    my ($parser, $extra, $kind, $parse_kind, $zone);
+    my ($parser, $extra, $kind, $local, $parse_kind, $zone);
     if ($field && $conn) {
-        ($parser, undef, $kind) = $class->_facts($field, $conn);
-        ($extra, $parse_kind, $zone) = ($conn->datetime_parsers, $kind, $class->_zone($kind, $conn));
+        ($parser, undef, $kind, $local) = $class->_facts($field, $conn);
+        ($extra, $parse_kind, $zone) = ($conn->datetime_parsers, $class->_local_parse_kind($kind, $local, $value), $class->_zone($kind, $conn));
     }
     else {
-        # parse_timestamptz() keeps a given offset. When the text has no offset, it returns a floating time inside the
-        # 32-bit time_t range (late 1901 to early 2038), and a UTC time outside it.
+        # parse_timestamptz() keeps a given offset. When the text has no offset, DateTime::Format::Pg 0.16014 returns a
+        # floating time inside the 32-bit time_t range (late 1901 to early 2038), and on purpose a UTC time outside it.
         $kind       = !ref($value) && $value =~ m/^\d{4}-\d\d-\d\d\z/ ? 'date' : 'timestamp';
         $parse_kind = $kind eq 'date'                                 ? 'date' : 'timestamptz';
         ($parser, $extra) = ('DateTime::Format::Pg', []);
@@ -566,7 +580,10 @@ sub _json_datetime {
     return ($dt, $kind);
 }
 
-# Keyed by field record: [$dialect, $parser, $formatter, $kind].
+# Keyed by field record: [$dialect, $parser, $formatter, $kind, $local]. $local is true for an instant the database
+# takes as a wall clock of the session zone, with no offset (TIMESTAMP WITH LOCAL TIME ZONE). Such text is parsed as a
+# timestamp, then put in the session zone, because parse_timestamptz() of DateTime::Format::Pg (0.16014, on purpose)
+# returns UTC, not floating, outside 1901 to 2038.
 fieldhash my %FACTS;
 
 sub _facts {
@@ -575,20 +592,17 @@ sub _facts {
 
     my $dialect = $conn->dialect;
     my $facts   = $FACTS{$field};
-    return @{$facts}[1 .. 3] if $facts && $facts->[0] == $dialect;
+    return @{$facts}[1 .. 4] if $facts && $facts->[0] == $dialect;
 
-    my ($parser, $formatter, $instants) = $dialect->datetime_format;
-    $FACTS{$field} = [$dialect, $parser, $formatter, $class->_kind($field, $instants)];
-    return @{$FACTS{$field}}[1 .. 3];
-}
-
-sub _kind {
-    my $class = shift;
-    my ($field, $instants) = @_;
-    my $type = $field->{type} // '';
-    return 'date'        if $type eq 'date';
-    return 'timestamptz' if $type eq 'timestamptz' || $type =~ m/with time zone$/ || ($instants && $instants->{$type});
-    return 'timestamp';
+    my ($parser, $formatter) = $dialect->datetime_format;
+    # A field record made by hand, or in a map saved by an older version, has no time entry.
+    my $db_type = $field->{db_type} // $field->{type};
+    my $kind    = $field->{time}    // (defined($db_type) ? $dialect->_time_fact($db_type) : undef) // '';
+    my $local   = $kind eq 'timestamptz_local' ? 1 : 0;
+    # Any other column holds the text of a plain timestamp.
+    $kind = $local ? 'timestamptz' : 'timestamp' unless $kind eq 'date' || $kind eq 'timestamptz';
+    $FACTS{$field} = [$dialect, $parser, $formatter, $kind, $local];
+    return @{$FACTS{$field}}[1 .. 4];
 }
 
 sub _zone {
@@ -597,12 +611,18 @@ sub _zone {
     return $kind eq 'timestamptz' ? $conn->time_zone : undef;
 }
 
+my %LOADED;
+
+# Loading DateTime and the format classes up front would slow every program that never reads or writes a date. So
+# each class loads the first time a value is parsed or formatted. Building the map or fetching rows does not load them,
+# since values inflate lazily. A class that can already parse or format, such as one defined in a script, is not loaded
+# from a file.
 sub _load_datetime {
+    my $class = shift;
     local $@;
     require DateTime;
     require DateTime::Format::ISO8601;
-    require DateTime::Format::MySQL;
-    require DateTime::Format::Pg;
+    $LOADED{$_} //= ($_->can('parse_datetime') || $_->can('format_datetime')) ? 1 : load_class("The datetime class '$_'", $_) for grep { defined } @_;
 }
 
 sub _parse {
@@ -616,7 +636,7 @@ sub _try_parse {
     my $class = shift;
     my ($parser, $extra, $kind, $raw, $zone, $field) = @_;
 
-    $class->_load_datetime;
+    $class->_load_datetime($parser);
     local $@;
     my $method = $parser->can("parse_$kind") ? "parse_$kind" : 'parse_datetime';
     my @tries  = (
@@ -641,11 +661,12 @@ sub _try_parse {
 
 sub _format {
     my $class = shift;
-    my ($formatter, $kind, $dt, $zone) = @_;
+    my ($formatter, $kind, $dt, $zone, $local) = @_;
 
-    $class->_load_datetime;
+    $class->_load_datetime($formatter);
     $dt = $dt->clone;
-    $dt->set_time_zone($zone) if defined($zone) && $dt->time_zone->is_floating;
+    $dt->set_time_zone($zone) if defined($zone) && ($local || $dt->time_zone->is_floating);
+    $kind = 'timestamp'       if $local;
     return $class->_format_own($kind, $dt) unless $formatter;
 
     my $method = "format_$kind";
@@ -664,6 +685,8 @@ sub _format_own {
     $out .= DateTime::TimeZone->offset_as_string($dt->offset, ':') if $kind eq 'timestamptz';
     return $out;
 }
+
+no Importer;    # imported functions are not methods
 
 1;
 

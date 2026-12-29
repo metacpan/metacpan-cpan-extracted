@@ -106,7 +106,7 @@ $feer->request_handler(sub {
             if ($data eq '/users') {
                 $conn->send("Online: " . join(', ', sort keys %clients));
             } elsif ($data =~ m{^/broadcast (.+)}) {
-                $_->send("#$id: $1") for values %clients;
+                $_->send("#$id: $1") for grep { $_->is_connected } values %clients;
             } else {
                 $conn->send("echo: $data");
             }

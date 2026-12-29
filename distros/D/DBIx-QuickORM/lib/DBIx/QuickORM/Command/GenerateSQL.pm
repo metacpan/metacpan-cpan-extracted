@@ -2,7 +2,7 @@ package DBIx::QuickORM::Command::GenerateSQL;
 use strict;
 use warnings;
 
-our $VERSION = '0.000039';
+our $VERSION = '0.000041';
 
 use Getopt::Yath;
 
@@ -73,7 +73,7 @@ option_group {category => 'Options', group => 'generate'} => sub {
     option dialect => (
         type        => 'Scalar',
         short       => 'd',
-        description => "Required. The dialect to write SQL for: postgresql, mysql, mariadb, sqlite, duckdb, or a dialect class.",
+        description => "Required. The dialect to write SQL for: a dialect name, such as postgresql or sqlite, or a dialect class. The names are the one-database keys listed under DIALECT KEYS in DBIx::QuickORM::Manual::Dialects.",
     );
 
     option version => (
@@ -113,7 +113,7 @@ option_group {category => 'Options', group => 'generate'} => sub {
 
 =item * --dialect NAME, -d NAME
 
-Required. The dialect to write SQL for: C<postgresql>, C<mysql>, C<mariadb>, C<sqlite>, C<duckdb>, or a dialect class. If the name contains C<::>, it is used as a class name, and the class is loaded if needed.
+Required. The dialect to write SQL for: a dialect name, such as C<postgresql> or C<sqlite>, or a dialect class. The names are the one-database keys in L<DBIx::QuickORM::Manual::Dialects/DIALECT KEYS>. If the name contains C<::>, it is used as a class name, and the class is loaded if needed.
 
 =item * --version VERSION, -V VERSION
 

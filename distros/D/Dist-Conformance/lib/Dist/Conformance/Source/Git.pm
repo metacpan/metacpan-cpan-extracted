@@ -1,4 +1,4 @@
-package Dist::Conformance::Source::Git 0.011;
+package Dist::Conformance::Source::Git 0.012;
 
 # ABSTRACT: Standards fetched from a git repository into a cache directory
 
@@ -97,7 +97,7 @@ Dist::Conformance::Source::Git - Standards fetched from a git repository into a 
 
 =head1 VERSION
 
-version 0.011
+version 0.012
 
 =head1 SYNOPSIS
 

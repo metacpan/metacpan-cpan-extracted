@@ -3,20 +3,23 @@ use Test2::V0;
 
 use lib 't/lib';
 use DBIx::QuickORM::Test::SQLite;
+use DBIx::QuickORM::Test::TypeMapper;
 
 use DBI;
 use DBIx::QuickORM;
 use DBIx::QuickORM::Type::JSON;
+use DBIx::QuickORM::Dialect;
 
 my $T      = 'DBIx::QuickORM::Type::JSON';
 my %STRING = (affinity => 'string');
 
 subtest claims => sub {
-    is([$T->base_types], ['json', 'jsonb'], "Base types");
-    ok($T->matches($_,  \%STRING), "'$_' matches by name") for qw/json data_json json_data a_json_b JSON_x/;
-    ok(!$T->matches($_, \%STRING), "'$_' does not")        for qw/jsonish xjson data/;
-    ok(!$T->matches(data_json => {affinity => 'numeric'}), "A field that is not a string does not match");
-    is(warnings { ok(!$T->matches(data_json => {}), "nor does a record with no affinity") }, [], "which gives no warnings");
+    my $D = DBIx::QuickORM::Dialect->for_name('mariadb');
+    ok(takes($T,  $D, 'prefs',     {type => $_}), "A '$_' field is claimed") for qw/json jsonb/;
+    ok(takes($T,  $D, $_,          \%STRING),     "'$_' matches by name")    for qw/json data_json json_data a_json_b JSON_x/;
+    ok(!takes($T, $D, $_,          \%STRING),     "'$_' does not")           for qw/jsonish xjson data/;
+    ok(!takes($T, $D, 'data_json', {affinity => 'numeric'}), "A field that is not a string does not match");
+    is(warnings { ok(!takes($T, $D, 'data_json', {}), "nor does a record with no affinity") }, [], "which gives no warnings");
 };
 
 subtest convert => sub {
@@ -70,12 +73,15 @@ subtest through_the_orm => sub {
     is([$dbh->selectrow_array('SELECT data, extra_json FROM docs')], ['{"k":[1,2]}', '[3]'], "The ORM deflates references and sends plain values as given");
 };
 
-subtest db_type_for => sub {
+subtest column_types => sub {
     my %d = map {
         $_ => do { require "DBIx/QuickORM/Dialect/$_.pm"; "DBIx::QuickORM::Dialect::$_"->new(server_version => $_ eq 'MariaDB' ? 10_007_000 : $_ eq 'PostgreSQL' ? 170000 : 1) }
     } qw/PostgreSQL MySQL MariaDB SQLite DuckDB/;
-    is({map { $_ => $T->db_type_for($d{$_}) } keys %d},                                    {PostgreSQL => 'jsonb', MySQL => 'json', MariaDB => 'json', SQLite => 'json', DuckDB => 'json'}, "The column type for each backend");
-    is($T->db_type_for(DBIx::QuickORM::Dialect::PostgreSQL->new(server_version => 90300)), 'json',                                                                                          "PostgreSQL before 9.4 has no jsonb");
+    my $column = sub { column_for($T, @_) };
+    is({map { $_ => $column->($d{$_}) } keys %d},                                    {PostgreSQL => 'jsonb', MySQL => 'json', MariaDB => 'json', SQLite => 'json', DuckDB => 'json'}, "The column type for each backend");
+    is($column->(DBIx::QuickORM::Dialect::PostgreSQL->new(server_version => 90300)), 'json',                                                                                          "PostgreSQL before 9.4 has no jsonb");
+
+    is($column->($d{SQLite}, {json => undef}), 'text', "With json skipped, the column is text");
 };
 
 # Test origin: AI

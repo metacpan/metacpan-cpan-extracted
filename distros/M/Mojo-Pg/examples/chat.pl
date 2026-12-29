@@ -13,7 +13,7 @@ websocket '/channel' => sub ($c) {
 
   # Forward messages from PostgreSQL to the browser
   my $cb = $c->pg->pubsub->listen(mojochat => sub ($pubsub, $message) { $c->send($message) });
-  $c->on(finish => sub ($c) { $c->pg->pubsub->unlisten(mojochat => $cb) });
+  $c->on(finish => sub ($c, $code, $reason = undef) { $c->pg->pubsub->unlisten(mojochat => $cb) });
 };
 
 app->start;
@@ -25,7 +25,7 @@ __DATA__
 <script>
   var ws  = new WebSocket('<%= url_for('channel')->to_abs %>');
   ws.onmessage = function (e) {
-    document.getElementById('log').innerHTML += '<p>' + e.data + '</p>';
+    document.getElementById('log').appendChild(document.createElement('p')).textContent = e.data;
   };
   function sendChat(input) { ws.send(input.value); input.value = '' }
 </script>

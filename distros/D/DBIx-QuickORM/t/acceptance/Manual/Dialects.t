@@ -33,7 +33,8 @@ do_for_pg {
 
     # ASKING THE DIALECT
     my $dialect = $orm->connection->dialect;
-    # 'PostgreSQL', 'MySQL', 'MariaDB', 'SQLite', or 'DuckDB'
+    # 'PostgreSQL', 'MySQL', 'MariaDB', 'SQLite', 'DuckDB',
+    # 'Oracle', 'SQLServer', 'Firebird', or 'Exasol'
     my $name = $dialect->name;
     # 170004 for PostgreSQL 17.4 (its own number), and elsewhere
     # major * 1_000_000 + minor * 1_000 + patch: 8000036 for MySQL 8.0.36
@@ -105,10 +106,9 @@ my %AUTO_PK = (
     DuckDB     => "INTEGER PRIMARY KEY DEFAULT nextval('users_seq')",
 );
 
-my %MULTI_STATEMENTS = (MySQL      => 1,         MariaDB => 1);
-my %STATE            = (PostgreSQL => '23505',   MySQL   => '23000',   MariaDB => '23000',   SQLite => 'S1000',   DuckDB => 'S1000');
-my %NATIVE           = (PostgreSQL => 7,         MySQL   => 1062,      MariaDB => 1062,      SQLite => 2067,      DuckDB => 1);
-my %QUOTED           = (PostgreSQL => '"users"', MySQL   => '`users`', MariaDB => '`users`', SQLite => '"users"', DuckDB => '"users"');
+my %STATE  = (PostgreSQL => '23505',   MySQL => '23000',   MariaDB => '23000',   SQLite => 'S1000',   DuckDB => 'S1000');
+my %NATIVE = (PostgreSQL => 7,         MySQL => 1062,      MariaDB => 1062,      SQLite => 2067,      DuckDB => 1);
+my %QUOTED = (PostgreSQL => '"users"', MySQL => '`users`', MariaDB => '`users`', SQLite => '"users"', DuckDB => '"users"');
 
 do_for_all_dbs {
     my ($db, $set) = @_;
@@ -143,17 +143,12 @@ do_for_all_dbs {
     my $name = $ann->field('name');
 
     is(\@have, ['email', 'id', 'name', 'prefs'], "$family: what the row holds after an update");
-    if ($MULTI_STATEMENTS{$family}) {
-        my $off = DBIx::QuickORM->new(connect => sub { $db->connect }, multi_statements => 0);
-        my $bo  = $off->insert(users => {name => 'Bo'});
-        is([sort keys %{$bo->update({name => 'Bo B'})->row_data}], ['email', 'id', 'name', 'prefs'], "$family: with multi_statements => 0, every field too, read by load_txn");
-    }
-    is($name, 'Ann B', "the field is there when read");
+    is($name,  'Ann B',                          "the field is there when read");
 
     # SAVEPOINTS
     my $nested = eval {
         $orm->txn(sub {
-            # a savepoint. DuckDB has none, so this croaks
+            # a savepoint. DuckDB and Exasol have none, so this croaks
             $orm->txn(sub { $orm->insert(users => {name => 'Bob'}) });
         });
         1;
@@ -235,7 +230,7 @@ do_for_all_dbs {
         1;
     };
     my $err  = $@;
-    my $kind = $err->kind;    # 'unique_violation' on every database
+    my $kind = $err->kind;    # 'unique_violation' on every database but Exasol, which has no unique keys
 
     # '23505' on PostgreSQL, '23000' on MySQL and MariaDB, 'S1000' on SQLite and DuckDB
     my $state = $err->state;
@@ -250,7 +245,7 @@ do_for_all_dbs {
     # OFFSET without LIMIT
     my @offset_sql;
     my $offset_guard = on_execute { push @offset_sql => $_[0] };
-    # ... LIMIT 9223372036854775807 OFFSET 1, on every database
+    # ... LIMIT 9223372036854775807 OFFSET 1, or OFFSET 1 ROWS on Oracle, SQL Server, and Firebird
     my @rest = $orm->handle('users')->order_by('id')->offset(1)->all;
     undef $offset_guard;
 
@@ -269,7 +264,7 @@ do_for_all_dbs {
     $scratch->drop;    # on MySQL and MariaDB the DROP waits for the commit
     $txn->rollback;
 
-    my $live = $scratch->is_live;    # true on every database: the drop is undone
+    my $live = $scratch->is_live;    # true wherever temp_table() works: the drop is undone
     undef $drop_guard;
 
     ok($live, "$family: the rollback undid the drop");
@@ -288,7 +283,7 @@ do_for_all_dbs {
         # PostgreSQL: "mood" text, ... CHECK ("mood" IN ('happy', 'sad'))
         $moods->handle->insert({id => 1, mood => 'sad'});
 
-        # undef on every database (in strict mode on MySQL and MariaDB), since 'meh' is not one of the values
+        # undef wherever temp_table() works (in strict mode on MySQL and MariaDB), since 'meh' is not one of the values
         my $ok = eval { $moods->handle->insert({id => 2, mood => 'meh'}); 1 };
         undef $create_guard;
         my $strict = !$mysql || $orm->connection->dbh->selectrow_array('SELECT @@session.sql_mode') =~ m/STRICT_(?:TRANS|ALL)_TABLES/;
@@ -327,6 +322,23 @@ do_for_all_dbs {
     is($q,                                                                                      $QUOTED{$family}, "$family: identifier quoting");
     is([map { $_->field('name') } $orm->handle(\"SELECT * FROM $q WHERE name = 'Ann B'")->all], ['Ann B'],        "the quoted name runs");
 };
+
+# DIALECT KEYS: no database needed.
+{
+    my %db_type = (
+        postgresql => 'citext',
+        any_mysql  => 'varchar(200)',
+        any        => 'text',
+    );
+
+    my $pg      = DBIx::QuickORM::Dialect->for_name('postgresql')->pick_value(\%db_type);    # 'citext'
+    my $mariadb = DBIx::QuickORM::Dialect->for_name('mariadb')->pick_value(\%db_type);       # 'varchar(200)'
+    my $sqlite  = DBIx::QuickORM::Dialect->for_name('sqlite')->pick_value(\%db_type);        # 'text'
+
+    is($pg,      'citext',       "PostgreSQL uses its own key");
+    is($mariadb, 'varchar(200)', "MariaDB uses any_mysql");
+    is($sqlite,  'text',         "SQLite uses any");
+}
 
 # Enums in schema building and column types: no database needed.
 {
@@ -401,6 +413,53 @@ do_for_all_dbs {
 
     like($new, qr/`token` uuid/,         "the newest MariaDB has uuid");
     like($old, qr/`token` binary\(16\)/, "MariaDB 10.6 does not");
+}
+
+# Adding column types
+{
+    use DBIx::QuickORM::Dialect::MySQL;
+    DBIx::QuickORM::Dialect::MySQL->append_type_info(common_map => {text_uuid => 'varchar(36)'});
+
+    package My::Type::TextUUID;
+    use parent 'DBIx::QuickORM::Type::UUID';
+
+    sub db_type_map {
+        my $class = shift;
+        return {%{$class->SUPER::db_type_map}, common_names => ['text_uuid', 'uuid']};
+    }
+
+    1;
+
+    package main;
+
+    require DBIx::QuickORM::Process::TypeMapper;
+    my %got;
+    for my $name (qw/mysql mariadb postgresql/) {
+        my $mapper = DBIx::QuickORM::Process::TypeMapper->new(dialect => DBIx::QuickORM::Dialect->for_name($name));
+        $got{$name} = [map { $mapper->db_type_for({name => 'c', type => $_}) } 'My::Type::TextUUID', 'DBIx::QuickORM::Type::UUID'];
+    }
+    is(\%got, {mysql => ['varchar(36)', 'binary(16)'], mariadb => ['varchar(36)', 'uuid'], postgresql => ['uuid', 'uuid']}, "Only the subclass uses the added column type");
+}
+
+# OTHER DATABASES
+{
+    require DBIx::QuickORM::Dialect::Generic;
+    require DBI;
+    my $connect = sub {
+        my $dbh = DBI->connect('dbi:SQLite:dbname=:memory:', '', '', {RaiseError => 1});
+        $dbh->do('CREATE TABLE users (id INTEGER PRIMARY KEY, name TEXT)');
+        return $dbh;
+    };
+
+    my $orm = DBIx::QuickORM->new(
+        connect => $connect,
+        dialect => DBIx::QuickORM::Dialect::Generic->new(
+            limit    => 'fetch',
+            datetime => 'DateTime::Format::Pg',
+        ),
+    );
+
+    is($orm->connection->dialect->name, 'Generic', "The dialect given is used");
 }
 
 done_testing;

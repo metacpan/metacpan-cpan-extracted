@@ -178,4 +178,17 @@ subtest 'new_localhost mimics indigo\'s loopback client for local-dev testing' =
     is($info->{request_uri}, 'urn:ietf:params:oauth:request_uri:req-123', 'PAR still completes normally with a loopback client_id');
 };
 
+subtest 'user agent name carries the module version, or dev without it' => sub {
+    my $name = sub { Mojo::ATProto::OAuth->new->ua->transactor->name };
+
+    no warnings 'once';
+    local $Mojo::ATProto::OAuth::VERSION;
+    my $unversioned;
+    is(warnings { $unversioned = $name->() }, [], 'no warnings without a version');
+    is($unversioned, 'Mojo::ATProto::OAuth/dev', 'falls back to dev');
+
+    $Mojo::ATProto::OAuth::VERSION = '9.99';
+    is($name->(), 'Mojo::ATProto::OAuth/9.99', 'uses the module version');
+};
+
 done_testing;

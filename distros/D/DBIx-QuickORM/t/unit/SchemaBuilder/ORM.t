@@ -29,8 +29,8 @@ subtest no_enum => sub {
 
 subtest croaks => sub {
     like(dies { $new->()->schema_header('x') }, qr/schema_header\(\) takes dialect => \$sql pairs/, "schema_header() takes pairs");
-    like(dies { $new->()->schema_footer(oracle => 'x') },             qr/schema_footer\(\) got 'oracle', which is not a dialect/, "keyed by known dialects");
-    like(dies { $new->()->schema_footer(any    => 'x', after => 1) }, qr/got 'after', which is not a dialect/,                    "and takes no options");
+    like(dies { $new->()->schema_footer(no_such_db => 'x') },             qr/schema_footer\(\) got 'no_such_db', which is not a dialect/, "keyed by known dialects");
+    like(dies { $new->()->schema_footer(any        => 'x', after => 1) }, qr/got 'after', which is not a dialect/,                        "and takes no options");
     ok(!DBIx::QuickORM::SchemaBuilder::ORM->can('schema_sql'), "schema_sql() is for tables and views only");
     like(dies { $new->()->setting('bad name' => 1) },   qr/setting\(\) takes a name and a value/, "A setting needs a plain name");
     like(dies { $new->()->setting(a          => [1]) }, qr/setting\('a'\) takes a plain value/,   "and a plain value");

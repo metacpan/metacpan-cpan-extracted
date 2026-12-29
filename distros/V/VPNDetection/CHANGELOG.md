@@ -2,6 +2,13 @@
 
 What each release changed for you, newest first. Each line is a commit's summary, linked to its full description and diff. Releases before 3.3.2 are described by their release commits.
 
+## 4.3.1 - 2026-12-29
+
+### Fixes
+
+- Refuse a base URL with an @ after its host ([`4bd0d50`](https://github.com/vpndetection-io/sdk-perl/commit/4bd0d500bb926b6d730c03ff4edd3164f683c9b0), [`84c3c11`](https://github.com/vpndetection-io/sdk-perl/commit/84c3c1113f06aee3c0568672640a4b06ecc868f6))
+- Refuse a base URL with a port past 65535 ([`fbc01c2`](https://github.com/vpndetection-io/sdk-perl/commit/fbc01c24103981f8aff620e6b44e8402cf617cfc))
+
 ## 4.3.0 - 2026-12-28
 
 ### Features

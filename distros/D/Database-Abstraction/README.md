@@ -4,7 +4,7 @@ Database::Abstraction - Read-only Database Abstraction Layer (ORM)
 
 ## Version
 
-Version 0.59
+Version 0.60
 
 ## Description
 
@@ -205,7 +205,9 @@ The module probes the `directory` for files in this priority order:
     constructor argument names them.  Joins and operator-hash criteria are not
     supported (as for DBM::Deep).  Schema mode is not supported yet; see
     ["KNOWN LIMITATIONS"](#known-limitations) for the risks of depending on AmberDB.
-    Requires [AmberDB](https://metacpan.org/pod/AmberDB) and [DB\_File](https://metacpan.org/pod/DB_File) (loaded lazily).
+    Requires [AmberDB](https://metacpan.org/pod/AmberDB) 5.26.6 or later (earlier releases write simple-mode
+    tables as `table/<name>.db` and reject non-numeric ids) and [DB\_File](https://metacpan.org/pod/DB_File)
+    (both loaded lazily).
 
 - 4. `PSV`
 
@@ -218,7 +220,24 @@ The module probes the `directory` for files in this priority order:
 - 6. `CSV`
 
     Comma (or custom) separated file, ending `.csv` or `.db`; can be
-    gzipped (`.csv.gz` or `.db.gz`).
+    gzipped (`.csv.gz` or `.db.gz`) or zipped (`.csv.zip` or `.db.zip`;
+    the first member of the archive is read, whatever it is called).
+    **Zip archives** are read with the core module [IO::Uncompress::Unzip](https://metacpan.org/pod/IO%3A%3AUncompress%3A%3AUnzip), so
+    there is no extra dependency.  A zip is looked for as `<name>.csv.zip`,
+    `<name>.db.zip` (delimited text), `<name>.xlsx.zip` (the first member
+    ending `.xlsx`, read by the `XLSX` backend) or `<name>.zip`.  The last
+    form, and any archive named with `filename => 'anything.zip'` (which need
+    not match the class name), is searched for its first member ending `.xlsx`,
+    `.xls`, `.csv`, `.psv`, `.tsv`, `.xml`, `.json`, `.sql`, `.sqlite`,
+    `.sqlite3`, `.dbm`, `.deep` or `.db`.  The member is extracted to a private
+    temporary directory, removed when the object is destroyed, and opened as if it
+    had been there all along, so every file backend works from a zip.
+    Only the first usable member is read.  An un-zipped file for the same name
+    (`<name>.csv`, `<name>.xlsx` and so on) takes priority over an
+    implicitly found zip.  Extraction stops, and the call croaks, once a member
+    exceeds `max_zip_size` bytes (default 1 GiB).  A file that is not a zip
+    archive croaks; it is never read as plain text.  With `host`, the zip is
+    fetched over SSH like any other file.
     **Note:** the default separator is `!` not `,` for historical
     reasons - pass `sep_char => ','` for standard CSVs.
     Requires [Text::xSV::Slurp](https://metacpan.org/pod/Text%3A%3AxSV%3A%3ASlurp) for the slurp fast-path (loaded lazily).
@@ -539,7 +558,9 @@ string which is taken to be `directory`.
 - `filename`
 
     Override the full filename (relative to `directory`).  Takes precedence
-    over `dbname`.
+    over `dbname`.  A name ending `.zip` names a zip archive, which is
+    extracted and read (see ["FILE FORMATS"](#file-formats)); the stem then need not match the
+    class name.
 
 - `host`
 
@@ -624,6 +645,12 @@ string which is taken to be `directory`.
 
     Files smaller than this (in bytes) are loaded entirely into memory for fast
     lookups.  Default is 16 KB.  Set to `0` to force SQL mode for all sizes.
+
+- `max_zip_size`
+
+    The most bytes that will be extracted from a member of a zip archive.
+    Default is 1 GiB (`1073741824`); a member that expands beyond it croaks, which
+    limits the damage from a decompression bomb.  Must be a non-negative integer.
 
 - `no_fixate`
 
@@ -726,7 +753,7 @@ arguments.
 directory      => Str     # data directory, 'host:path' or 'user@host:path'
 host           => Str     # optional: fetch the files over SSH
 dsn | url | database => Str   # alternatives to directory
-filename, id, table, sep_char, max_slurp_size, no_entry, no_fixate,
+filename, id, table, sep_char, max_slurp_size, max_zip_size, no_entry, no_fixate,
 auto_load, infer_types => Bool | Str | Int   # optional
 base_criteria  => HashRef # optional: filter ANDed into every query
 column_names   => ArrayRef[Str]   # optional
@@ -1506,6 +1533,25 @@ triggers it, and how to resolve it.
 - `_Class_: cannot connect: _$DBI::errstr_`
 
     DBI failed to connect to the given `dsn`.  Check credentials and host.
+
+- `_Class_: cannot read _file.zip_: _reason_`
+
+    The file is not a readable zip archive (for example it is corrupt or
+    truncated).  A non-zip file is never read as plain text.
+
+- `_Class_: no usable data file in _file.zip_`
+
+    The archive has no member this module can read (see ["FILE FORMATS"](#file-formats) for the
+    extensions), or, for `.xlsx.zip`, no member ending `.xlsx`.
+
+- `_Class_: _file.zip_ expands to more than _N_ bytes`
+
+    A member is larger than `max_zip_size`.  Raise the limit if the file is
+    trusted.
+
+- `_Class_: max_zip_size must be a non-negative integer, not '_x_'`
+
+    `max_zip_size` was given something other than digits.
 
 - `Can't find a file called '_name_' for the table _T_ in _dir_`
 

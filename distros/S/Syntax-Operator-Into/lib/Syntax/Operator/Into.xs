@@ -40,6 +40,7 @@ enum IntoType {
   INTO_KVPAIR,  /* a parsing intermediate; should not appear in a final list */
   INTO_KVPAIRS,
   INTO_ANONAV,
+  INTO_ANONHV,
 };
 
 struct IntoKVPair {
@@ -83,12 +84,19 @@ static bool is_binding_slurpy(const struct IntoBinding *b)
 #define parse_binding(b)  S_parse_binding(aTHX_ b)
 static void S_parse_binding(pTHX_ struct IntoBinding *b)
 {
-  /* A custom written parser because we need to handle a lot of weird syntax */
+  /* A custom written parser because we need to handle a lot of weird syntax.
+   * The logic here is a little weird and twisty in places, with various
+   * `goto` labels used to avoid duplicated code for similar cases. They share
+   * several of the following variables.
+   */
   lex_read_space(0);
 
   U32 expect_end;
+  char *keypv;
+  STRLEN keylen;
 
-  switch(lex_peek_unichar(0)) {
+  U32 c;
+  switch((c = lex_peek_unichar(0))) {
     case '$':
       b->type = INTO_PADSV;
       goto common_lexvar;
@@ -109,6 +117,10 @@ common_lexvar:
     case '[':
       expect_end = ']';
       b->type = INTO_ANONAV;
+      goto common_list;
+    case '{':
+      expect_end = '}';
+      b->type = INTO_ANONHV;
       goto common_list;
 common_list:
       {
@@ -188,6 +200,11 @@ list_again:
         if(lex_read_unichar(0) != expect_end)
           croak("Expected ',' or '%c' in `into` binding list", expect_end);
 
+        if(b->type == INTO_ANONHV) {
+          if(nkids > 1 || !is_binding_slurpy(kidb + 0))
+            warn("Matching an anonymous hash `into` something other than a kvlist or single slurpy is unlikely to be useful");
+        }
+
         b->list.item   = kidb;
         b->list.nitems = nkids;
         b->list.want_max = have_slurpy ? (size_t)-1 : nkids;
@@ -212,13 +229,6 @@ list_again:
       return;
     }
 
-    case 'u':
-      if(lex_consume("undef")) {
-        b->type = INTO_HOLE;
-        return;
-      }
-      goto unknown_binding;
-
     case '.':
       if(lex_consume("...")) {
         b->type = INTO_HOLE_LIST;
@@ -226,8 +236,68 @@ list_again:
       }
       goto unknown_binding;
 
-unknown_binding:
+    case '\'':
+    case '"': {
+parse_quoted_string:
+      OP *quoteop = parse_arithexpr(0); /* it should be a quoted string */
+      if(!quoteop)
+        croak("Expected a quoted string literal in `into` binding list");
+      if(quoteop->op_type != OP_CONST)
+        croak("Non-constant quoted strings are not permitted in `into` binding list");
+
+      SV *keysv = newSVsv(cSVOPx(quoteop)->op_sv);
+      op_free(quoteop);
+
+      SAVEFREESV(keysv);
+      lex_read_space(0);
+      if((lex_peek_unichar(0) == '=') && lex_read_unichar(0) &&
+          (lex_peek_unichar(0) == '>')) {
+        keypv  = SvPVX(keysv);
+        keylen = SvCUR(keysv);
+        goto make_binding_kvpair;
+      }
+      croak("Unexpected quoted string in `into` binding list");
+    }
+
     default:
+      if(isIDFIRST_uni(c)) {
+        keypv = PL_parser->bufptr;
+        lex_read_unichar(0);
+        while(isIDCONT_uni(lex_peek_unichar(0)))
+          lex_read_unichar(0);
+        keylen = PL_parser->bufptr - keypv;
+        lex_read_space(0);
+        if((lex_peek_unichar(0) == '=') && lex_read_unichar(0) &&
+           (lex_peek_unichar(0) == '>')) {
+          /* name => BINDING */
+make_binding_kvpair:
+          lex_read_unichar(0);
+          lex_read_space(0);
+          b->type = INTO_KVPAIR;
+          b->kvpair.keylen = keylen;
+          b->kvpair.keypv = savepvn(keypv, keylen);
+          PERL_HASH(b->kvpair.keyhash, b->kvpair.keypv, b->kvpair.keylen);
+          Newx(b->kvpair.b, 1, struct IntoBinding);
+          parse_binding(b->kvpair.b);
+          return;
+        }
+        /* The various special cases */
+        if(keylen == 1 && strnEQ("q", keypv, keylen)) {
+          PL_parser->bufptr = keypv;
+          goto parse_quoted_string;
+        }
+        else if(keylen == 2 && strnEQ("qq", keypv, keylen)) {
+          PL_parser->bufptr = keypv;
+          goto parse_quoted_string;
+        }
+        else if(keylen == 5 && strnEQ("undef", keypv, keylen)) {
+          b->type = INTO_HOLE;
+          return;
+        }
+        croak("Unexpected bareword '%.*s' in `into` binding list",
+          keylen, keypv);
+      }
+unknown_binding:
       croak("TODO: parse a binding here >%s", PL_parser->bufptr);
   }
 }
@@ -253,6 +323,15 @@ static bool S_check_binding(pTHX_ const struct IntoBinding *b, SV *from)
         croak("TODO: cannot currently handle magical AVs");
       if(!check_binding_from_svs(b, AvARRAY(av), av_count(av)))
         return false;
+      return true;
+    }
+
+    case INTO_ANONHV: {
+      /* TODO: Allow objects that have HV'ify overload */
+      if(!SvROK(from) || SvTYPE(SvRV(from)) != SVt_PVHV)
+        return false;
+      HV *hv = (HV *)SvRV(from);
+      /* TODO: check_binding_from_hv ? */
       return true;
     }
   }
@@ -299,8 +378,14 @@ static bool S_check_binding_from_svs(pTHX_ const struct IntoBinding *b, SV **svp
   croak("TODO: unhandled check from SVs case type=%d", b->type);
 }
 
-#define do_binding_from_svs(b, svp, n)  S_do_binding_from_svs(aTHX_ b, svp, n)
-static bool S_do_binding_from_svs(pTHX_ const struct IntoBinding *b, SV **svp, IV n);
+enum {
+  BINDING_FROM_SVS,
+  /* TODO: Consider a FROM_AV directly as well */
+  BINDING_FROM_HV,
+};
+#define do_binding_from_svs(b, svp, n)  S_do_binding_from_ANY(aTHX_ b, BINDING_FROM_SVS, svp, n)
+#define do_binding_from_hv(b, hv)       S_do_binding_from_ANY(aTHX_ b, BINDING_FROM_HV,  hv, 0)
+static bool S_do_binding_from_ANY(pTHX_ const struct IntoBinding *b, int from, void *source, IV n);
 
 #define do_binding(b, from)  S_do_binding(aTHX_ b, from)
 static bool S_do_binding(pTHX_ const struct IntoBinding *b, SV *from)
@@ -322,6 +407,23 @@ static bool S_do_binding(pTHX_ const struct IntoBinding *b, SV *from)
       return do_binding_from_svs(b, AvARRAY(av), av_count(av));
     }
 
+    case INTO_ANONHV: {
+      HV *hv = (HV *)SvRV(from);
+      if(b->list.nitems == 1 && (b->list.item->type == INTO_KVPAIRS))
+        return do_binding_from_hv(b->list.item, hv);
+
+      I32 nkeys = hv_iterinit(hv);
+      AV *tmpav = newAV();
+      SAVEFREESV((SV *)tmpav);
+      av_extend(tmpav, (nkeys * 2) - 1);
+      HE *he;
+      while((he = hv_iternext(hv))) {
+        av_push(tmpav, newSVpvn_flags(HeKEY(he), HeKLEN(he), HeUTF8(he) ? SVf_UTF8 : 0));
+        av_push(tmpav, SvREFCNT_inc(HeVAL(he)));
+      }
+      return do_binding_from_svs(b, AvARRAY(tmpav), av_count(tmpav));
+    }
+
     case INTO_PADAV:
     case INTO_PADHV:
       croak("ARGH! should use do_binding_from_* for type=%d", b->type);
@@ -330,8 +432,21 @@ static bool S_do_binding(pTHX_ const struct IntoBinding *b, SV *from)
   croak("TODO: unhandled do case type=%d", b->type);
 }
 
-static bool S_do_binding_from_svs(pTHX_ const struct IntoBinding *b, SV **svp, IV n)
+static bool S_do_binding_from_ANY(pTHX_ const struct IntoBinding *b, int from, void *source, IV n)
 {
+  SV **svp  = NULL;            /* BINDING_FROM_SVS */
+  HV *srchv = NULL; HE *srche; /* BINDING_FROM_HV */
+
+  switch(from) {
+    case BINDING_FROM_SVS:
+      svp = (SV **)source;
+      break;
+
+    case BINDING_FROM_HV:
+      srchv = (HV *)source;
+      break;
+  }
+
   IV i;
 
   switch(b->type) {
@@ -339,6 +454,7 @@ static bool S_do_binding_from_svs(pTHX_ const struct IntoBinding *b, SV **svp, I
       return true;
 
     case INTO_PADAV: {
+      assert(svp);
       save_clearsv(&(PAD_SVl(b->padix)));
       AV *av = (AV *)PAD_SVl(b->padix);
       assert(SvTYPE(av) == SVt_PVAV);
@@ -355,6 +471,7 @@ static bool S_do_binding_from_svs(pTHX_ const struct IntoBinding *b, SV **svp, I
     }
 
     case INTO_PADHV: {
+      assert(svp);
       save_clearsv(&PAD_SVl(b->padix));
       HV *hv = (HV *)PAD_SVl(b->padix);
       assert(SvTYPE(hv) == SVt_PVHV);
@@ -377,7 +494,10 @@ static bool S_do_binding_from_svs(pTHX_ const struct IntoBinding *b, SV **svp, I
     }
 
     case INTO_LIST:
-    case INTO_ANONAV: {
+    case INTO_ANONAV:
+    case INTO_ANONHV:
+    {
+      assert(svp);
       IV want_min = b->list.want_min,
          trailing = b->list.trailing;
 
@@ -401,6 +521,9 @@ static bool S_do_binding_from_svs(pTHX_ const struct IntoBinding *b, SV **svp, I
     }
 
     case INTO_KVPAIRS: {
+      /* Beware: might be BINDING_FROM_SVS or BINDING_FROM_HV in this section */
+      assert(svp || srchv);
+
       /* We have to handle the pairs and the rest slurpy all at once here */
       struct IntoBinding *rest = b->kvpairs.rest;
 
@@ -436,15 +559,42 @@ static bool S_do_binding_from_svs(pTHX_ const struct IntoBinding *b, SV **svp, I
       char *got_req = safecalloc(b->kvpairs.npairs, 1);
       SAVEFREEPV(got_req);
 
-      for(i = 0; i < n; i += 2) {
-        SV *key   =           svp[i];
-        SV *value = (i+1)<n ? svp[i+1] : &PL_sv_undef;
+      switch(from) {
+        case BINDING_FROM_SVS: i = 0; break;
+        case BINDING_FROM_HV:  hv_iterinit(srchv); break;
+      }
 
-        /* TODO: upgrade key to UTF8 */
+      while(1) {
+        SV *key, *value;
+        const char *keypv;
         STRLEN keylen;
-        const char *keypv = SvPV(key, keylen);
         U32 keyhash;
-        PERL_HASH(keyhash, keypv, keylen);
+
+next_pair:
+        switch(from) {
+          case BINDING_FROM_SVS:
+            if(i >= n) goto last_pair;
+            key   =           svp[i];
+            value = (i+1)<n ? svp[i+1] : &PL_sv_undef;
+            i+=2;
+
+            /* TODO: upgrade key to UTF8 */
+            keypv = SvPV(key, keylen);
+            PERL_HASH(keyhash, keypv, keylen);
+            break;
+
+          case BINDING_FROM_HV:
+            srche = hv_iternext(srchv);
+            if(!srche) goto last_pair;
+
+            key = NULL; /* lazily fill it in later */
+            /* TODO: upgrade key to UTF8 */
+            keypv   = HeKEY(srche);
+            keylen  = HeKLEN(srche);
+            keyhash = HeHASH(srche);
+            value   = HeVAL(srche);
+            break;
+        }
 
         for(int i = 0; i < b->kvpairs.npairs; i++) {
           struct IntoKVPair *pair = b->kvpairs.pairs + i;
@@ -471,6 +621,10 @@ static bool S_do_binding_from_svs(pTHX_ const struct IntoBinding *b, SV **svp, I
           case INTO_PADAV:
             AV *av = (AV *)PAD_SVl(rest->padix);
             av_extend(av, av_count(av)+1);
+            if(!key) {
+              assert(srche);
+              key = hv_iterkeysv(srche);
+            }
             if(av_store(av, AvFILL(av)+1, key))
               SvREFCNT_inc_NN(key);
             if(av_store(av, AvFILL(av)+1, value))
@@ -479,12 +633,19 @@ static bool S_do_binding_from_svs(pTHX_ const struct IntoBinding *b, SV **svp, I
 
           case INTO_PADHV:
             HV *hv = (HV *)PAD_SVl(rest->padix);
-            if(hv_store_ent(hv, key, value, 0))
-              SvREFCNT_inc(value);
+            if(key) {
+              if(hv_store_ent(hv, key, value, 0))
+                SvREFCNT_inc(value);
+            }
+            else {
+              assert(keypv);
+              if(hv_store(hv, keypv, keylen, value, keyhash))
+                SvREFCNT_inc(value);
+            }
             break;
         }
-next_pair:
       }
+last_pair:
 
       for(i = 0; i < b->kvpairs.npairs; i++) {
         struct IntoKVPair *pair = b->kvpairs.pairs + i;
@@ -542,6 +703,8 @@ pad_common:
       name = "INTO_LIST"; goto list_common;
     case INTO_ANONAV:
       name = "INTO_ANONAV"; goto list_common;
+    case INTO_ANONHV:
+      name = "INTO_ANONHV"; goto list_common;
 list_common:
       opdump_printf(ctx, "%s [items=%zd", name, b->list.want_min);
       if(b->list.want_max == (size_t)-1)

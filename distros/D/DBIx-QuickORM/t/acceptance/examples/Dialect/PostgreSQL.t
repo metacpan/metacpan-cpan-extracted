@@ -7,6 +7,7 @@ use Test2::V0;
 
 use lib 't/lib';
 
+use DBIx::QuickORM;
 use DBIx::QuickORM::Dialect;
 use DBIx::QuickORM::Test::Examples;
 
@@ -23,27 +24,37 @@ do_for_pg {
     isa_ok($dialect, ['DBIx::QuickORM::Dialect::PostgreSQL'], "the dialect for DBD::Pg");
     is($pg96->server_version, 90600, "a dialect for an older server");
 
+    # supports_upsert
+    {
+        my $orm = DBIx::QuickORM->new(dbh => $dbh);
+
+        my $map    = $orm->connection->db_map;
+        my $native = $dialect->supports_upsert($map->table_ref('users'), $map, []);    # 1 on 9.5 and later
+
+        is($native, $dbh->{pg_server_version} >= 90500 ? 1 : 0, "ON CONFLICT from 9.5");
+    }
+
     # bind_limit
     {
-        my $max = $dialect->bind_limit;    # 65535
+        my $max = $dialect->bind_limit;                                                # 65535
 
         is($max, 65535, "the bind limit");
     }
 
     # supports_isolation, supports_async
     {
-        my $levels = $dialect->supports_isolation;    # 1
-        my $async  = $dialect->supports_async;        # 1
+        my $levels = $dialect->supports_isolation;                                     # 1
+        my $async  = $dialect->supports_async;                                         # 1
 
         is($levels, 1, "isolation levels");
         is($async,  1, "async queries");
     }
 
-    # begin_sql
+    # session_isolation_level
     {
-        my @sql = $dialect->begin_sql('REPEATABLE READ');    # ('BEGIN ISOLATION LEVEL REPEATABLE READ')
+        my $start = $dialect->session_isolation_level;                                 # undef
 
-        is(\@sql, ['BEGIN ISOLATION LEVEL REPEATABLE READ'], "one statement with the level");
+        is($start, undef, "the ORM always sets the session's level");
     }
 
     # async_prepare_attrs, async_result

@@ -803,7 +803,13 @@ sub trace
           or $@ =~ /not found/
           or die "trace: cannot stop the session: $@";
     };
-    return $trace->_run( $spb, \%cb );
+    my $r;
+    return $r if eval { $r = $trace->_run( $spb, \%cb ); 1 };
+    # a callback or a signal handler died: stop the session now, rather
+    # than leave it to the server to notice that its connection is gone
+    my $err = $@;
+    eval { $self->trace_stop($id) } if defined $id;
+    die $err;
 }
 
 sub trace_list
@@ -923,7 +929,8 @@ Connects and returns the service object. Parameters, all optional:
 =item host, port
 
 The server; C<port> is a number or service name. Without a host the client
-library connects locally, or uses the embedded engine.
+library connects locally, or uses the embedded engine (L<DBD::FirebirdPP>,
+which has no client library, connects to C<localhost>).
 
 =item user, password, role
 
@@ -937,7 +944,8 @@ The database to be worked on, when it has its own security database
 
 =back
 
-L<DBD::FirebirdEmbedded> has the same method.
+L<DBD::FirebirdEmbedded>, L<DBD::FirebirdFFI> and L<DBD::FirebirdPP> have the
+same method.
 
 =head2 $service->backup( { params } )
 

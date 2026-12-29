@@ -53,7 +53,7 @@ do_for_all_dbs {
 
     my $dbh = $db->connect;
     $ddl{json} = 'JSON'     if $family eq 'PostgreSQL' && $dbh->{pg_server_version} < 90400;         # JSONB arrived in 9.4
-    $ddl{uuid} = 'CHAR(36)' if $family eq 'MariaDB'    && $dbh->{mariadb_serverversion} < 100700;    # UUID arrived in 10.7 (lab: 10.6 on MidnightBSD, DragonFly)
+    $ddl{uuid} = 'CHAR(36)' if $family eq 'MariaDB'    && ($dbh->{mariadb_serverversion} // $dbh->{mysql_serverversion}) < 100700;    # UUID arrived in 10.7 (lab: 10.6 on MidnightBSD, DragonFly)
 
     $dbh->do(<<"    EOT");
         CREATE TABLE things (

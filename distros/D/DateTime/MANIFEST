@@ -87,6 +87,8 @@ t/46warnings.t
 t/47default-time-zone.t
 t/48rt-115983.t
 t/49-without-sub-util.t
+t/50large-seconds.t
+t/51date-range.t
 t/zzz-check-breaks.t
 xt/author/clean-namespaces.t
 xt/author/eol.t
@@ -143,6 +145,8 @@ xt/author/pp-46warnings.t
 xt/author/pp-47default-time-zone.t
 xt/author/pp-48rt-115983.t
 xt/author/pp-49-without-sub-util.t
+xt/author/pp-50large-seconds.t
+xt/author/pp-51date-range.t
 xt/author/test-version.t
 xt/extra/pp-is-loaded.t
 xt/extra/test-all-my-deps.t

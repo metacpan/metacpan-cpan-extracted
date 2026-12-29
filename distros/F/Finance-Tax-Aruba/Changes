@@ -7,7 +7,13 @@ TODO:
     * Convert to Object::Pad / Corina
     * Add SVB fees
     * Add Profit tax
-    * Add tourist levy
+
+0.017     2026-12-28 14:31:38Z
+
+    * Add Finance::Tax::Aruba::StayTax: the special tax on stay, per night for
+      each occupied room
+    * Add Finance::Tax::Aruba::TouristLevy: the 9.5% tourist levy, with the
+      all inclusive and timeshare rules
 
 0.016     2026-11-25 20:47:55Z
 

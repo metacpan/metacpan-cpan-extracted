@@ -1,7 +1,7 @@
 use strict;
 use warnings;
 
-use Test::More tests => 7;
+use Test::More tests => 8;
 
 use FindBin ();
 
@@ -226,6 +226,25 @@ subtest 'dig(unblessed ARRAY, ...) throws' => sub {
         steps              => ['1.5'],
         expected_exception => q{dig: step 1, '1.5': not an array index, and the value is an unblessed ARRAY reference},
     );
+};
+
+subtest 'dig(unblessed ARRAY, ...) with an integer written another way throws' => sub {
+    # Perl would read element 0 for '0x1' and '', and element 1 for the rest
+    my @steps = ( '+1', ' 1', '1 ', "1\n", '1.0', '1e0', '0x1', '' );
+
+    plan tests => scalar @steps;
+
+    my $test_data = Local::TestData->new;
+
+    for my $step (@steps) {
+        dig_dies(
+            test_data          => $test_data,
+            why                => 'only digits, after an optional minus sign, are an index',
+            start_def          => [qw(zero one)],
+            steps              => [$step],
+            expected_exception => qq{dig: step 1, '$step': not an array index, and the value is an unblessed ARRAY reference},
+        );
+    }
 };
 
 subtest 'dig(other reference, ...) throws' => sub {

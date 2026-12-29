@@ -20,7 +20,7 @@ do_for_pg {
     my ($db) = @_;
     $db->connect->do($SCHEMA);
 
-    my $orm = DBIx::QuickORM->new(connect => sub { $db->connect });
+    my $orm = DBIx::QuickORM->new(connect => sub { $db->connect }, read_back => 'full');
 
     # Alice (two posts with views, one without), Amy (no email, one post without views), Bob (no posts).
     my $id     = $orm->insert(users => {name => 'Alice', email => 'alice@example.com'})->field('id');
@@ -277,6 +277,42 @@ do_for_pg {
         is($orm->handle('users')->where({name => 'Changed'})->count, 0, "nothing changed");
     }
 
+    # ignore_cache, read_cache
+    {
+        my $users = $orm->handle('users')->ignore_cache;
+        my $user  = $users->find($id);                     # always queries the database
+
+        my $cached = $users->read_cache->find($id);        # no query if the row is in the row cache
+
+        is($user->field('name'), 'Alice', "ignore_cache() finds the row");
+        ref_is($cached->row_data, $user->row_data, "and read_cache() finds the same canonical row");
+    }
+
+    # replica, no_replica
+    {
+        my $orm = DBIx::QuickORM->new(
+            pool => [
+                {dsn => $db->connect_string, user => $db->username, pass => $db->password},
+                main => {primary => 1},
+                map { ($_ => {replica => 1}) } qw/a reports audit/,
+            ],
+        );
+        my $id    = $orm->handle('users')->where({name => 'Alice'})->one->field('id');
+        my $total = $orm->handle('users')->count;
+
+        my $users = $orm->handle('users');
+
+        my @all  = $users->replica->all;                              # replica_assignment chooses the replica
+        my $n    = $users->replica('reports')->count;                 # this replica, or croak
+        my @some = $users->replica(rr => 'reports', 'audit')->all;    # round robin over these replicas
+
+        my $user = $users->replica->no_replica->find($id);            # canonical
+
+        is([scalar(@all), $n, scalar(@some)], [$total, $total, $total], "replica() reads every row");
+        ok(!$orm->is_canon(users => $all[0]), "and the rows are not canonical");
+        ok($orm->is_canon(users  => $user),   "no_replica() reads canonical rows");
+    }
+
     # where_builders
     {
         my $h = $orm->handle('users')->where_builders(['DBIx::QuickORM::WhereBuilder::SQLAbstract'])->where({name => 'Bob'});
@@ -344,8 +380,8 @@ do_for_pg {
     {
         my $h = $orm->handle('users')->order_by('name');
 
-        my $first = $h->first;                            # runs the query
-        my $last  = $h->last;                             # same rows, no second query
+        my $first = $h->first;    # runs the query
+        my $last  = $h->last;     # same rows, no second query
 
         is([$first->field('name'), $last->field('name')], ['Alice', 'Bob'], "first and last");
     }
@@ -415,6 +451,15 @@ do_for_pg {
         is($n, 2, "count");
     }
 
+    # read_back
+    {
+        my $posts = $orm->handle('posts')->read_back('txn');
+        my $post  = $posts->insert({user_id => $id, title => 'Draft'});    # read back with a SELECT
+
+        is([$posts->read_back, $post->field('title')], ['txn', 'Draft'], "read_back");
+        $post->delete;
+    }
+
     # update
     {
         my $changed = $orm->handle('posts')->where({user_id => $id})->update({views => 0});
@@ -453,6 +498,31 @@ do_for_pg {
         is([map { $_->field('title') } @$posts], ['Post 1', 'Post 2'], "insert_many gives the rows");
     }
 
+    # upsert
+    {
+        my $users = $orm->handle('users');
+        my $ann   = $users->upsert({email => 'ann@example.com', name => 'Ann'}, by => ['email']);
+
+        is($ann->field('name'), 'Ann', "the row");
+
+        $ann->delete;
+    }
+
+    # upsert_many
+    {
+        my $users = $orm->handle('users')->upsert_many(
+            [
+                {email => 'ann@example.com', name => 'Ann D'},
+                {email => 'di@example.com',  name => 'Di'},
+            ],
+            by => ['email'],
+        );
+
+        is([map { $_->field('name') } @$users], ['Ann D', 'Di'], "the rows, in input order");
+
+        $_->delete for @$users;
+    }
+
     # find
     {
         my $users = $orm->handle('users');
@@ -465,6 +535,20 @@ do_for_pg {
 
         is($user->field('name'), 'Alice', "find takes the key in each form");
         is($data->{name},        'Alice', "data_only");
+    }
+
+    # find_many
+    {
+        my @posts = $orm->handle('posts')->all;
+        my @ids   = map { $_->field('user_id') } @posts;
+        my $users = $orm->handle('users')->find_many(\@ids);
+
+        # $users->[$i] is the author of $posts[$i], or undef
+        my $name = $users->[0]->field('name');
+
+        my $first = $orm->find(users => $posts[0]->field('user_id'));
+        is(scalar(@$users), scalar(@posts),        "one slot per key");
+        is($name,           $first->field('name'), "the author of the first post");
     }
 
     # refresh_row
@@ -591,7 +675,7 @@ do_for_pg {
     my ($db) = @_;
     $db->connect->do($EXTENDED_SCHEMA);
 
-    my $orm = DBIx::QuickORM->new(connect => sub { $db->connect });
+    my $orm = DBIx::QuickORM->new(connect => sub { $db->connect }, read_back => 'full');
 
     my $alice = $orm->insert(users => {name => 'Alice'});
     my $amy   = $orm->insert(users => {name => 'Amy', referred_by => $alice->field('id')});

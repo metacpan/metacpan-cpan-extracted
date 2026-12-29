@@ -1,4 +1,4 @@
-package Dist::Conformance::Check::CriticProfile 0.011;
+package Dist::Conformance::Check::CriticProfile 0.012;
 
 # ABSTRACT: The perlcritic profile is its template, with the overrides of the repository
 
@@ -209,7 +209,7 @@ Dist::Conformance::Check::CriticProfile - The perlcritic profile is its template
 
 =head1 VERSION
 
-version 0.011
+version 0.012
 
 =head1 DESCRIPTION
 
@@ -323,7 +323,9 @@ The entries of C<overrides>, by the full name of each policy, as the template C<
 
 =over 4
 
-=item standard - HashRef - the template, as L<profile_of|/"profile_of($text, $where)"> returns it
+=item standard
+
+HashRef - the template, as L<profile_of|/"profile_of($text, $where)"> returns it
 
 =back
 
@@ -397,7 +399,7 @@ L<Config::Tiny> reads them.
 
 =back
 
-Returns the key and the value, as a list, or an empty list for a line that
+Returns a list of two strings, the key and the value, or an empty list for a line that
 sets none, such as a comment.
 
     my ( $key, $value ) = parameter_of("severity = 3\n");
@@ -418,7 +420,7 @@ The other lines stay as they were.
 
 =back
 
-Returns the new lines, as a list.
+Returns a list of strings, the new lines.
 
     my @lines = rewrite( [ "# a comment\n", "max = 3\n" ], { max => 5 } );
 
@@ -434,7 +436,7 @@ How the profile C<$have> differs from C<$want>, as phrases for a person.
 
 =back
 
-Returns the phrases, as a list, which is empty when Perl::Critic reads both
+Returns a list of strings, the phrases, which is empty when Perl::Critic reads both
 the same.
 
     my @differences = differences( profile_of( $text, $file ), profile_of( $expected, $template ) );

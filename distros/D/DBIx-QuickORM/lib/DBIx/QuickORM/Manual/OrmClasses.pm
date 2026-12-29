@@ -2,7 +2,7 @@ package DBIx::QuickORM::Manual::OrmClasses;
 use strict;
 use warnings;
 
-our $VERSION = '0.000039';
+our $VERSION = '0.000041';
 
 =pod
 
@@ -56,7 +56,7 @@ The ORM gets its fields from the database scan. A C<schema> block declares colum
 
 =item 2.
 
-The C<orm> block takes these keywords: C<row_class>, C<autotype>, C<append_autotype>, C<auto_omit>, C<retain_cache>, C<read_back>, C<multi_statements>, C<tables>, and C<override(%args)> for any other C<new()> argument except the connection arguments.
+The C<orm> block takes these keywords: C<row_class>, C<autotype>, C<append_autotype>, C<auto_omit>, C<retain_cache>, C<read_back>, C<tables>, and C<override(%args)> for any other C<new()> argument except the connection arguments.
 
 =item 3.
 
@@ -167,7 +167,7 @@ C<omit> and C<default_fields> count as one setting, so a higher entry for either
 
 =item 3.
 
-C<types> merge per field, and C<fks> per target table.
+C<types> merges per field, C<fks> per target table, and C<column_types> per common name.
 
 =back
 

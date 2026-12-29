@@ -6,7 +6,7 @@ use EV ();
 use Carp ();
 use Socket ();
 
-our $VERSION = '1.511';
+our $VERSION = '1.513';
 
 require Feersum::Connection;
 require Feersum::Connection::Handle;
@@ -346,6 +346,8 @@ heartbeat if you also set C<max_connections>>: dead streams are not idle
 keepalive connections, so they are never evicted to make room, and once
 enough accumulate the server stops serving and cannot recover.
 C<write_timeout> does not help, since nothing is pending.
+C<response_idle_timeout> closes a stream whose app stopped writing; the slot
+returns once the app drops the writer, which C<response_guard> signals.
 
 =head2 PSGI extensions
 
@@ -655,15 +657,29 @@ blocks an idle connection has no header deadline.
 It bounds the header phase only: the request body is governed by
 C<read_timeout>, which resets on every read, so a client trickling one body
 byte per interval holds its connection indefinitely and, never being idle,
-cannot be evicted to make room under C<max_connections>.  For untrusted
-clients, put a body-buffering reverse proxy in front and consider setting
-C<write_timeout> for the response phase.
+cannot be evicted to make room under C<max_connections>.  Set C<body_timeout>
+to bound it, or put a body-buffering reverse proxy in front.
 
 Unlike the other per-connection tunables this one is read at the start of
 each request, so lowering it reaches connections that are already open.
 
 Recommended: 30-60 seconds when directly internet-exposed; can be left
 disabled behind a reverse proxy.
+
+=item C<< body_timeout() >>
+
+=item C<< body_timeout($seconds) >>
+
+Get or set the request body deadline.  Default 0 (disabled).
+
+A request whose body is not complete within this many seconds of its headers
+gets C<408 Request Timeout>; on HTTP/2 the stream is reset (C<CANCEL>) and the
+connection keeps serving.  Like C<header_timeout> it does not reset when data
+arrives, so it bounds a client that trickles its upload.  Size it for the
+largest upload over the slowest link you serve.
+
+Extended CONNECT tunnels are exempt.  Read when each body starts, so a change
+reaches open connections.
 
 =item C<< graceful_shutdown(sub { .... }) >>
 
@@ -917,7 +933,7 @@ The limit is approximate: on a plain connection the check precedes the
 growth (rejected slightly below), on TLS it follows decryption (accepted
 slightly above), a difference of a few tens of KiB.  It does not apply to
 HTTP/2, which is bounded by C<max_body_len>, C<max_h2_concurrent_streams>
-and the enforced SETTINGS_MAX_HEADER_LIST_SIZE.
+and FEER_H2_MAX_HEADER_LIST_SIZE.
 
 =item C<< max_body_len() >>
 
@@ -979,6 +995,30 @@ Independently, an HTTP/2 connection's pending ciphertext is capped at 16MB:
 past that Feersum stops draining nghttp2's output queue, so nghttp2's own
 flood detection closes a peer that stops reading but keeps the session busy.
 A response larger than the cap is unaffected.
+
+=item C<< response_idle_timeout() >>
+
+=item C<< response_idle_timeout($seconds) >>
+
+Get or set the deadline between an application's writes to a streaming
+response.  Default 0 (disabled).
+
+A streaming response (C<start_streaming>, or a PSGI delayed response with a
+writer) whose application does not call C<write>, C<write_array> or
+C<sendfile> for this many seconds is closed, releasing C<response_guard>; on
+HTTP/2 the stream is reset (C<CANCEL>) and the connection keeps serving.
+Further writes croak as on any closed connection.  It catches a writer the
+application forgot or lost, which otherwise holds its connection until the
+client leaves.  An SSE or long-poll app must send heartbeats more often than
+this.
+
+It is not a write deadline: while earlier output still waits on the client the
+deadline is extended (a slow reader is C<write_timeout>'s business), and a
+C<poll_cb> writer is idle from when it was last offered a write and declined.
+A body Feersum sends itself (an array, a filehandle or a C<getline> object) is
+not covered.  Taken-over sockets (C<psgix.io>), TLS tunnels and HTTP/2 tunnels
+are exempt.  Read at each write, so a change reaches open responses at their
+next write.
 
 =item C<< linger_timeout() >>
 

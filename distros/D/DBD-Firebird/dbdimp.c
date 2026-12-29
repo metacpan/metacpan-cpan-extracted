@@ -160,8 +160,18 @@ static void ib_make_bignum(SV *sv, const char *cls)
 }
 
 
+/* undo a prepare that failed. DBI does not call dbd_st_destroy for the
+   handle, so the statement must be dropped here: the client library keeps
+   the address of imp_sth->stmt, and would write to it at the detach, after
+   DBI has freed the imp_sth (memory corruption, seen with Firebird 3) */
 void ib_cleanup_st_prepare (imp_sth_t *imp_sth)
 {
+    if (imp_sth->stmt)
+    {
+        ISC_STATUS status[ISC_STATUS_LENGTH];
+        isc_dsql_free_statement(status, &(imp_sth->stmt), DSQL_drop);
+        imp_sth->stmt = 0;
+    }
     FREE_SETNULL(imp_sth->in_sqlda);
     FREE_SETNULL(imp_sth->out_sqlda);
     FREE_SETNULL(imp_sth->out_desc);
@@ -3371,6 +3381,7 @@ int dbd_st_prepare(SV *sth, imp_sth_t *imp_sth, char *statement, SV *attribs)
         case isc_info_sql_stmt_put_segment:
         default:
             do_error(sth, 10, "Statement type is not implemented in this version of DBD::Firebird");
+            ib_cleanup_st_prepare(imp_sth);
             return FALSE;
             break;
     }
@@ -3384,15 +3395,11 @@ int dbd_st_prepare(SV *sth, imp_sth_t *imp_sth, char *statement, SV *attribs)
                 ? "fb_scrollable needs a SELECT statement (without FOR UPDATE)"
                 : "fb_scrollable needs a Firebird 4.0 or later client library");
             /* a prepared statement keeps its tables in use: drop it */
-            isc_dsql_free_statement(status, &(imp_sth->stmt), DSQL_drop);
-            imp_sth->stmt = 0;
             ib_cleanup_st_prepare(imp_sth);
             return FALSE;
         }
 #else
         do_error(sth, 2, "fb_scrollable: " IB_NO_SCROLL_MSG);
-        isc_dsql_free_statement(status, &(imp_sth->stmt), DSQL_drop);
-        imp_sth->stmt = 0;
         ib_cleanup_st_prepare(imp_sth);
         return FALSE;
 #endif
@@ -3418,6 +3425,8 @@ int dbd_st_prepare(SV *sth, imp_sth_t *imp_sth, char *statement, SV *attribs)
     /* scan statement for '?', ':1' and/or ':foo' style placeholders    */
     /* realloc in_sqlda where needed */
     dbd_preparse(sth, imp_sth, statement);
+    if (!imp_sth->in_sqlda)     /* it failed, and cleaned up */
+        return FALSE;
 
     DBI_TRACE_imp_xxh(imp_sth, 3, (DBIc_LOGPIO(imp_sth), "dbd_st_prepare: dbd_describe passed.\n"
                             "out_sqlda: sqld: %d, sqln: %d.\n",
@@ -3817,6 +3826,18 @@ int dbd_st_execute(SV *sth, imp_sth_t *imp_sth)
 
 unsigned get_charset_bytes_per_char(const ISC_SHORT subtype, SV *sth);
 
+/* 10^n as Perl's number type. NUMERICs are divided by it in that type: a
+ * quotient of doubles has extra digits (1000000.01000000001) in a perl with
+ * -Duselongdouble or -Dusequadmath */
+static NV ib_pow10(int n)
+{
+    NV p = 1;
+
+    while (n-- > 0)
+        p *= 10;
+    return p;
+}
+
 /* from out_sqlda to AV */
 /*
  * One non-NULL value to Perl: a select-list item (i is its index) or an
@@ -3848,26 +3869,16 @@ static void ib_sv_from_var(SV *sth, imp_sth_t *imp_sth, imp_dbh_t *imp_dbh,
 
         case SQL_SHORT:
             if (var->sqlscale) /* handle NUMERICs */
-            {
-                double numeric;
-
-                numeric = ((double) (*(short *) var->sqldata)) /
-                           pow(10.0, (double) -var->sqlscale);
-                sv_setnv(sv, numeric);
-            }
+                sv_setnv(sv, (NV) (*(short *) var->sqldata) /
+                             ib_pow10(-var->sqlscale));
             else
                 sv_setiv(sv, *(short *) (var->sqldata));
             break;
 
         case SQL_LONG:
             if (var->sqlscale) /* handle NUMERICs */
-            {
-                double numeric;
-
-                numeric = ((double) (*(ISC_LONG *) var->sqldata)) /
-                           pow(10.0, (double) -var->sqlscale);
-                sv_setnv(sv, numeric);
-            }
+                sv_setnv(sv, (NV) (*(ISC_LONG *) var->sqldata) /
+                             ib_pow10(-var->sqlscale));
             else
                 sv_setiv(sv, *(ISC_LONG *) (var->sqldata));
             break;
@@ -3956,11 +3967,9 @@ static void ib_sv_from_var(SV *sth, imp_sth_t *imp_sth, imp_dbh_t *imp_dbh,
                 double d = *(double *)var->sqldata;
                 short  q = -var->sqlscale;
 
-                sv_setnv(sv, d > 0?
-                         floor(d * pow(10.0, (double) q)) /
-                               pow(10.0, (double) q):
-                         ceil(d * pow(10.0, (double) q)) /
-                               pow(10.0, (double) q));
+                sv_setnv(sv, (NV) (d > 0 ? floor(d * pow(10.0, (double) q))
+                                         : ceil(d * pow(10.0, (double) q))) /
+                             ib_pow10(q));
             }
             else
                 sv_setnv(sv, *(double *) (var->sqldata));

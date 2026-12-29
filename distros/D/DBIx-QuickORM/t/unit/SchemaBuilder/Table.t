@@ -78,11 +78,11 @@ subtest column_options => sub {
     like(dies { $new->()->add_column('a', {db_type => 'integer', on_delete => 'x'}) }, qr/column 'a' got unknown option\(s\): on_delete/,            "Actions go inside references");
     like(dies { $new->()->add_column('a', {db_type => 'integer', check => 'a > 0'}) }, qr/column 'a': 'check' must be \\\$sql or an sql\(\) marker/, "check is SQL");
     like(dies { $new->()->add_column('a', {generated => 'a + 1'}) },                   qr/column 'a': 'generated' must be/,                          "as is generated");
-    like(dies { $new->()->add_column('a', {collate => {oracle => 'x'}}) },             qr/'collate' names unknown database\(s\): oracle/,            "collate names known databases");
-    like(dies { $new->()->add_column('a', {db_type => {oracle => 'x'}}) },             qr/'db_type' names unknown database\(s\): oracle/,            "as does db_type");
+    like(dies { $new->()->add_column('a', {collate => {no_such_db => 'x'}}) },         qr/'collate' got 'no_such_db', which is not a dialect key/,   "collate names known databases");
+    like(dies { $new->()->add_column('a', {db_type => {no_such_db => 'x'}}) },         qr/'db_type' got 'no_such_db', which is not a dialect key/,   "as does db_type");
     like(dies { $new->()->add_column('a', {db_type => ['x']}) },                       qr/'db_type' must be a string, or a hashref of database/,     "which is a string or a hash");
     like(dies { $new->()->add_column('a', {identity => ['x']}) },                      qr/'identity' must be a true or false value, or a hashref/,   "identity a flag or a hash");
-    like(dies { $new->()->add_column('a', {identity => {oracle => 1}}) },              qr/'identity' names unknown database\(s\): oracle/,           "of known databases");
+    like(dies { $new->()->add_column('a', {identity => {no_such_db => 1}}) },          qr/'identity' got 'no_such_db', which is not a dialect key/,  "of known databases");
 };
 
 subtest references => sub {
@@ -105,7 +105,7 @@ subtest references => sub {
     );
 
     like(dies { $new->()->add_column('x', {references => {a => 'b'}}) }, qr/column 'x': 'references' takes a table, then optionally its column/, "The old hash form croaks");
-    like(dies { $new->()->add_column('x', {references => ['a', 'b', 'c']}) },            qr/'references' takes a table/,                                                          "as do extra arguments");
+    like(dies { $new->()->add_column('x', {references => ['a', 'b', 'c']}) },            qr/'references' takes a table/,                                                           "as do extra arguments");
     like(dies { $new->()->add_column('x', {references => ['a', 'b', {cascade => 1}]}) }, qr/'references' got unknown option\(s\): cascade\. It takes 'on_delete' and 'on_update'/, "Only actions");
 };
 
@@ -134,22 +134,22 @@ subtest constraints => sub {
         "foreign keys, their columns the same names when not given"
     );
 
-    like(dies { $new->()->add_check('a > 0') },                                                                  qr/add_check\(\) takes \\\$sql or an sql\(\) marker, then an optional hashref/,                          "add_check() takes SQL");
-    like(dies { $new->()->add_check(\'a > 0', name => 'x') },                                                    qr/add_check\(\) takes \\\$sql or an sql\(\) marker/,                                                    "then a hashref, not a list");
-    like(dies { $new->()->add_check(\'a > 0', 'x') },                                                            qr/add_check\(\) takes its options as a hashref/,                                                        "nor a string");
+    like(dies { $new->()->add_check('a > 0') },                                                                  qr/add_check\(\) takes \\\$sql or an sql\(\) marker, then an optional hashref/,                           "add_check() takes SQL");
+    like(dies { $new->()->add_check(\'a > 0', name => 'x') },                                                    qr/add_check\(\) takes \\\$sql or an sql\(\) marker/,                                                     "then a hashref, not a list");
+    like(dies { $new->()->add_check(\'a > 0', 'x') },                                                            qr/add_check\(\) takes its options as a hashref/,                                                         "nor a string");
     like(dies { $new->()->add_check(\'a > 0', {bogus => 1}) },                                                   qr/add_check\(\) got unknown option\(s\): bogus\. It takes 'name'/,                                       "and only a name");
-    like(dies { $new->()->add_unique() },                                                                        qr/add_unique\(\) needs a column name or an arrayref of them/,                                           "add_unique() needs columns");
-    like(dies { $new->()->add_unique([]) },                                                                      qr/add_unique\(\) needs at least one column/,                                                            "at least one");
-    like(dies { $new->()->add_unique('a', 'b') },                                                                qr/add_unique\(\) takes its options as a hashref/,                                                       "The old list form croaks");
-    like(dies { $new->()->add_unique(['a'], {}, 'x') },                                                          qr/add_unique\(\) takes one column or an arrayref of columns, then an optional hashref/,                 "as does more");
+    like(dies { $new->()->add_unique() },                                                                        qr/add_unique\(\) needs a column name or an arrayref of them/,                                            "add_unique() needs columns");
+    like(dies { $new->()->add_unique([]) },                                                                      qr/add_unique\(\) needs at least one column/,                                                             "at least one");
+    like(dies { $new->()->add_unique('a', 'b') },                                                                qr/add_unique\(\) takes its options as a hashref/,                                                        "The old list form croaks");
+    like(dies { $new->()->add_unique(['a'], {}, 'x') },                                                          qr/add_unique\(\) takes one column or an arrayref of columns, then an optional hashref/,                  "as does more");
     like(dies { $new->()->add_unique('a', {using => 'x'}) },                                                     qr/add_unique\(\) got unknown option\(s\): using\. It takes 'name'/,                                      "Uniques take a name only");
-    like(dies { $new->()->add_unique([\'a']) },                                                                  qr/add_unique\(\) takes column names as plain strings/,                                                  "Columns are names");
-    like(dies { $new->()->add_foreign_key('a') },                                                                qr/add_foreign_key\(\) needs the other table: \{table => \$name\}/,                                      "add_foreign_key() needs the table");
-    like(dies { $new->()->add_foreign_key(['a'], 'o', ['x']) },                                                  qr/add_foreign_key\(\) takes one column or an arrayref of columns/,                                      "The old positional form croaks");
-    like(dies { $new->()->add_foreign_key('a', {table => 'o', columns => ['x', 'y']}) },                         qr/as many of the other table's columns as its own/,                                                     "Both sides have one length");
+    like(dies { $new->()->add_unique([\'a']) },                                                                  qr/add_unique\(\) takes column names as plain strings/,                                                   "Columns are names");
+    like(dies { $new->()->add_foreign_key('a') },                                                                qr/add_foreign_key\(\) needs the other table: \{table => \$name\}/,                                       "add_foreign_key() needs the table");
+    like(dies { $new->()->add_foreign_key(['a'], 'o', ['x']) },                                                  qr/add_foreign_key\(\) takes one column or an arrayref of columns/,                                       "The old positional form croaks");
+    like(dies { $new->()->add_foreign_key('a', {table => 'o', columns => ['x', 'y']}) },                         qr/as many of the other table's columns as its own/,                                                      "Both sides have one length");
     like(dies { $new->()->add_foreign_key('a', {table => 'o', cascade => 1}) },                                  qr/got unknown option\(s\): cascade\. It takes 'table', 'columns', 'name', 'on_delete', and 'on_update'/, "with known options");
-    like(dies { $new->()->add_column('a', {db_type => 'integer'})->add_unique('b')->spec },                      qr/names the column 'b', which was not added/,                                                           "Uniques name added columns");
-    like(dies { $new->()->add_column('a', {db_type => 'integer'})->add_foreign_key('b', {table => 'o'})->spec }, qr/names the column 'b'/,                                                                                "as do foreign keys");
+    like(dies { $new->()->add_column('a', {db_type => 'integer'})->add_unique('b')->spec },                      qr/names the column 'b', which was not added/,                                                            "Uniques name added columns");
+    like(dies { $new->()->add_column('a', {db_type => 'integer'})->add_foreign_key('b', {table => 'o'})->spec }, qr/names the column 'b'/,                                                                                 "as do foreign keys");
 };
 
 subtest primary_key => sub {
@@ -198,7 +198,7 @@ subtest indexes => sub {
 
     like(dies { $new->()->add_column('u', {db_type => 'text', unique => 1, indexed => 1}) },                  qr/column 'u': 'unique' already gives the column an index, so it takes no 'indexed'/,         "unique with indexed croaks");
     like(dies { $new->()->add_column('i', {db_type => 'text', indexed => [1]}) },                             qr/column 'i': 'indexed' must be 1, or a hashref of dialect/,                                 "indexed is 1 or a hash");
-    like(dies { $new->()->add_column('i', {db_type => 'text', indexed => {oracle => undef}}) },               qr/'indexed' names unknown dialect\(s\): oracle/,                                             "of known dialects");
+    like(dies { $new->()->add_column('i', {db_type => 'text', indexed => {no_such_db => undef}}) },           qr/'indexed' got 'no_such_db', which is not a dialect key/,                                   "of known dialects");
     like(dies { $new->()->add_column('i', {db_type => 'text', indexed => {postgresql => 'gin'}}) },           qr/the 'postgresql' entry must be an options hash, undef, or a reference to the index's SQL/, "A plain string entry is ambiguous, so it croaks");
     like(dies { $new->()->add_column('i', {db_type => 'text', indexed => {postgresql => {kind => 'gin'}}}) }, qr/the 'postgresql' entry got unknown option\(s\): kind/,                                     "Entries take name, unique, and using");
     like(dies { $new->()->add_index(['a'], {using => 'b tree'}) },                                            qr/'using' must be an index type name, such as 'btree', or a reference to the SQL/,           "using is a word or SQL");
@@ -217,9 +217,9 @@ subtest table_options => sub {
     is($b->spec->{table_options}, [{any_mysql => 'ROW_FORMAT=COMPRESSED', sqlite => undef}, {postgresql => \'WITH (fillfactor = 70)'}], "Each call adds its entries, in order");
 
     like(dies { $new->()->table_options() }, qr/table_options\(\) takes dialect => \$sql pairs, and got none/, "table_options() croaks without dialect and SQL pairs");
-    like(dies { $new->()->table_options(oracle => 'x') },             qr/table_options\(\) got 'oracle', which is not a dialect/, "keyed by dialect");
-    like(dies { $new->()->table_options(any    => {a => 1}) },        qr/table_options\(\): the 'any' entry must be SQL/,         "each SQL or undef");
-    like(dies { $new->()->table_options(any    => 'a', any => 'b') }, qr/table_options\(\) gives 'any' twice/,                    "and each dialect once");
+    like(dies { $new->()->table_options(no_such_db => 'x') },             qr/table_options\(\) got 'no_such_db', which is not a dialect/, "keyed by dialect");
+    like(dies { $new->()->table_options(any        => {a => 1}) },        qr/table_options\(\): the 'any' entry must be SQL/,             "each SQL or undef");
+    like(dies { $new->()->table_options(any        => 'a', any => 'b') }, qr/table_options\(\) gives 'any' twice/,                        "and each dialect once");
 };
 
 subtest croaks => sub {
@@ -230,6 +230,22 @@ subtest croaks => sub {
     like(dies { $new->()->fill('users') },                            qr/fill\(\) takes one handle/,                   "fill() takes a handle or bound SQL");
     like(dies { $new->()->fill(\['SELECT 1'])->fill(\['SELECT 2']) }, qr/fill\(\) was called already/,                 "once");
     like(dies { $new->()->row_class() },                              qr/row_class\(\) takes one class name or undef/, "row_class() takes one");
+};
+
+# The registry is process-wide, so this dialect class has a name no other test uses.
+{
+
+    package Test::TableT::Quux;
+    use parent -norequire, 'DBIx::QuickORM::Dialect';
+}
+
+subtest dialect_keys_at_call_time => sub {
+    like(dies { $new->()->add_column('a', {db_type => {quux => 'x'}}) }, qr/'db_type' got 'quux', which is not a dialect key \(any, .*\)\. If it is the key of a dialect of your own, load that dialect's module first at /, "A key is refused before its dialect registers");
+    like(dies { $new->()->add_column('i', {db_type => 'text', indexed => {quux => undef}}) }, qr/'indexed' got 'quux', which is not a dialect key .*If it is the key of a dialect of your own, load that dialect's module first at /, "in index dialects too");
+
+    DBIx::QuickORM::Registry::Dialect->register(package => 'Test::TableT::Quux');
+    ok(lives { $new->()->add_column('a', {db_type => {quux => 'x'}}) }, "It is accepted once the dialect registers");
+    ok(lives { $new->()->add_column('i', {db_type => 'text', indexed => {quux => undef}}) }, "in index dialects too");
 };
 
 done_testing;

@@ -4,7 +4,7 @@ package JSON::Schema::Modern::Vocabulary::Core;
 # vim: set ts=8 sts=2 sw=2 tw=100 et :
 # ABSTRACT: Implementation of the JSON Schema Core vocabulary
 
-our $VERSION = '0.657';
+our $VERSION = '0.658';
 
 use 5.020;
 use Moo;
@@ -18,7 +18,7 @@ no if "$]" >= 5.033001, feature => 'multidimensional';
 no if "$]" >= 5.033006, feature => 'bareword_filehandles';
 no if "$]" >= 5.041009, feature => 'smartmatch';
 no feature 'switch';
-use JSON::Schema::Modern::Utilities qw(is_type abort assert_keyword_type canonical_uri E assert_uri_reference assert_uri jsonp);
+use JSON::Schema::Modern::Utilities qw(is_type abort assert_keyword_type canonical_uri E assert_schema_uri_reference assert_schema_uri jsonp);
 use namespace::clean;
 
 with 'JSON::Schema::Modern::Vocabulary';
@@ -30,7 +30,23 @@ sub vocabulary ($class) {
 
 sub evaluation_order ($class) { 0 }
 
-sub keywords ($class, $spec_version) {
+sub keywords ($class, $state = {}) {
+  my $spec_version = $state->{specification_version} // '';
+
+  return (
+    '$schema',
+    'id', '$id',
+    '$anchor',
+    '$recursiveAnchor',
+    '$dynamicAnchor',
+    '$ref',
+    '$recursiveRef',
+    '$dynamicRef',
+    '$vocabulary',
+    'definitions', '$defs',
+    '$comment',
+  ) if not $spec_version;
+
   return (
     '$schema',  # must be first to ensure we use the correct Core keywords and subsequent vocabularies
     $spec_version eq 'draft4' ? 'id' : '$id',
@@ -53,7 +69,7 @@ sub keywords ($class, $spec_version) {
 
 sub _traverse_keyword_id ($class, $schema, $state) {
   return if not assert_keyword_type($state, $schema, 'string')
-    or not assert_uri_reference($state, $schema);
+    or not assert_schema_uri_reference($state, $schema);
 
   my $uri = Mojo::URL->new($schema->{$state->{keyword}});
 
@@ -138,7 +154,7 @@ sub _traverse_keyword_schema ($class, $schema, $state) {
   # Note that because this keyword is parsed ahead of "id"/"$id", location information may not
   # be correct if an error occurs when parsing this keyword.
   return E($state, '$schema value is not a string') if not is_type('string', $schema->{'$schema'});
-  return if not assert_uri($state, $schema, $schema->{'$schema'});
+  return if not assert_schema_uri($state, $schema, $schema->{'$schema'});
 
   my ($spec_version, $vocabularies);
 
@@ -288,7 +304,7 @@ sub _traverse_keyword_dynamicAnchor ($class, $schema, $state) {
 
 sub _traverse_keyword_ref ($class, $schema, $state) {
   return if not assert_keyword_type($state, $schema, 'string')
-    or not assert_uri_reference($state, $schema);
+    or not assert_schema_uri_reference($state, $schema);
 
   push $state->{references}->@*, [
     $state->{keyword},
@@ -376,7 +392,7 @@ sub _traverse_keyword_vocabulary ($class, $schema, $state) {
       next;
     }
 
-    $valid = 0 if not assert_uri({ %$state, _keyword_path_suffix => $uri }, undef, $uri);
+    $valid = 0 if not assert_schema_uri({ %$state, _keyword_path_suffix => $uri }, undef, $uri);
   }
 
   # we cannot return an error here for invalid or incomplete vocabulary lists, because
@@ -421,7 +437,7 @@ JSON::Schema::Modern::Vocabulary::Core - Implementation of the JSON Schema Core 
 
 =head1 VERSION
 
-version 0.657
+version 0.658
 
 I use a linearly-increasing version numbering scheme. No meaning should be
 presumed or inferred from the version being less than 1.0.

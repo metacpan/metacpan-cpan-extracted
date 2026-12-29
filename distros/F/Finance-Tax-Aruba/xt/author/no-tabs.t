@@ -25,6 +25,8 @@ my @files = (
     'lib/Finance/Tax/Aruba/Income/2026.pm',
     'lib/Finance/Tax/Aruba/Role/BBO/TaxYear.pm',
     'lib/Finance/Tax/Aruba/Role/Income/TaxYear.pm',
+    'lib/Finance/Tax/Aruba/StayTax.pm',
+    'lib/Finance/Tax/Aruba/TouristLevy.pm',
     't/00-compile.t',
     't/2020.t',
     't/2021.t',
@@ -34,7 +36,9 @@ my @files = (
     't/2025.t',
     't/bbo.t',
     't/lib/Test/TestFinanceAW.pm',
-    't/reparatietoeslag.t'
+    't/reparatietoeslag.t',
+    't/stay-tax.t',
+    't/tourist-levy.t'
 );
 
 notabs_ok($_) foreach @files;

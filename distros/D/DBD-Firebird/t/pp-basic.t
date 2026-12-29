@@ -34,7 +34,7 @@ require DBD::FirebirdPP;
 plan skip_all => "no random numbers for the login: $@"
   if !eval { DBD::FirebirdPP::Auth->new( 'u', 'p' ); 1 };
 
-( my $dsn = $T->{tdsn} ) =~ s/^dbi:Firebird(?:FFI)?:/dbi:FirebirdPP:/i
+( my $dsn = $T->{tdsn} ) =~ s/^dbi:Firebird(?:FFI|Cpp|Rust)?:/dbi:FirebirdPP:/i
   or BAIL_OUT("unexpected DSN $T->{tdsn}");
 $dsn =~ s/;?ib_charset=[^;]*//i;
 $dsn .= ';ib_charset=UTF8';
@@ -88,6 +88,31 @@ if ($plain) {
 }
 else {
     like $@, qr/wire encryption/i, 'WireCrypt=Disabled, with a server that requires it';
+}
+
+# zlib compression (WireCompression), also with an encryption and without
+my $compressed = sub {
+    my ( $dbh, $want ) = @_;
+  SKIP: {
+        skip 'MON$WIRE_COMPRESSED needs Firebird 4.0', 1 if $major < 4;
+        is( ( $dbh->selectrow_array( 'SELECT MON$WIRE_COMPRESSED FROM MON$ATTACHMENTS'
+                    . ' WHERE MON$ATTACHMENT_ID = CURRENT_CONNECTION' ) )[0] ? 1 : 0,
+            $want, '... says the server' );
+    }
+};
+ok !( tied %$dbh )->{fbpp_wire}->compressed, 'not compressed by default';
+$compressed->( $dbh, 0 );
+for my $config ( 'WireCompression=true', $plain ? 'WireCompression=true;WireCrypt=Disabled' : () ) {
+    my $z = $connect->( $dsn, fb_config => $config, LongReadLen => 2_000_000 );
+    ok( ( tied %$z )->{fbpp_wire}->compressed, "$config: compressed" );
+    $compressed->( $z, 1 );
+    is !!$cipher->($z), !!( $config !~ /Disabled/ && $cipher->($dbh) ), '... encrypted as without it';
+    my $text = join '', map { chr( 32 + $_ % 95 ) . ( $_ % 7 ? '' : "\n" ) } 1 .. 1_500_000;
+    is $z->selectrow_array( 'SELECT CAST(? AS BLOB SUB_TYPE TEXT) FROM RDB$DATABASE', undef, $text ), $text,
+      '... 1.5 MB there and back';
+    is_deeply $z->selectall_arrayref('SELECT RDB$RELATION_ID FROM RDB$RELATIONS ORDER BY 1'),
+      $dbh->selectall_arrayref('SELECT RDB$RELATION_ID FROM RDB$RELATIONS ORDER BY 1'), '... rows';
+    $z->disconnect;
 }
 
 # the SQLSTATE is compared with DBD::FirebirdFFI only: DBD::Firebird has none
@@ -343,10 +368,13 @@ SKIP: {
 
 # ---- cancel from one of Perl's usual signal handlers ----
 
-SKIP: {
+# (on a compressed connection too: the cancel goes into the same zlib stream)
+for my $config ( '', 'WireCompression=true' ) {
+  SKIP: {
     skip 'no alarm that interrupts', 5 if $^O eq 'MSWin32';
-    my $h = $connect->($dsn);
-    ok !$h->func('fb_cancel'), 'nothing to cancel';
+    my $h = $connect->( $dsn, $config ? ( fb_config => $config ) : () );
+    my $on = $config ? ", $config" : '';
+    ok !$h->func('fb_cancel'), "nothing to cancel$on";
     my $sent;
     local $SIG{ALRM} = sub { $sent = $h->func('fb_cancel') };
     alarm 1;
@@ -356,12 +384,14 @@ SKIP: {
     like $@, qr/cancelled/, '... with the error of the server';
     ok $sent, '... fb_cancel says so';
     is $h->selectrow_array('SELECT 1 FROM RDB$DATABASE'), 1, '... the connection goes on';
+  }
 }
 
 # ---- arrays: each driver reads what each driver wrote ----
 
 my $arrays = 'TEST_PP_A';
-{
+SKIP: {
+    skip 'arrays: not in ' . $T->dbd . ' yet', 3 if $T->is_cpp || $T->is_rust;
     # a prepare that failed (above) leaves the transaction open, and its
     # snapshot would not have the new table: a query ends it
     $ref->selectrow_array('SELECT 1 FROM RDB$DATABASE');
@@ -392,7 +422,7 @@ is_deeply [ map { $_->{COLUMN_NAME} } @{ $dbh->column_info( undef, undef, $table
   [ 'ID', 'W', map { "C$_" } 1 .. @columns ], 'column_info';
 is_deeply [ $dbh->primary_key( undef, undef, $table ) ], ['ID'], 'primary_key';
 $ref->disconnect;
-ok $dbh->do("DROP TABLE $_"), "DROP TABLE $_" for $arrays, $table;
+ok $dbh->do("DROP TABLE $_"), "DROP TABLE $_" for ( $T->is_cpp || $T->is_rust ? () : $arrays ), $table;
 ok $dbh->disconnect, 'disconnect';
 ok !$dbh->ping, 'no ping after it';
 

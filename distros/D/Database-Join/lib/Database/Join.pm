@@ -77,7 +77,7 @@ Readonly::Hash my %MANDATORY_OP_SQL => (
 	contains => 'LIKE',
 );
 
-use version; our $VERSION = version->declare('0.012.0');
+use version; our $VERSION = version->declare('0.012.1');
 
 # Package-level cache for threads availability.  undef = not yet checked;
 # 1 = available; 0 = not available.  Checked lazily on the first parallel
@@ -130,7 +130,7 @@ Database::Join - Read-only combined view across two or more Database::Abstractio
 
 =head1 VERSION
 
-Version 0.012.0
+Version 0.012.1
 
 =head1 SYNOPSIS
 
@@ -308,7 +308,10 @@ C<Database::Abstraction>, not of this module.  For example, from
 C<Database::Abstraction> 0.59 a table may be an AmberDB file, and its
 C<directory> argument may be written as C<hostname:path> or
 C<user@hostname:path> (not on Windows).  Such tables join exactly like any
-other.  Build each one first, then give them to C<new()>.
+other.  From C<Database::Abstraction> 0.60 a table may also be read from a
+zip archive (C<name.csv.zip>, C<name.db.zip>, C<name.zip>, or
+C<< filename => 'x.zip' >>), which joins like an unzipped file (C<t/zip.t>).
+Build each one first, then give them to C<new()>.
 
 The module exposes the same read-only API as C<Database::Abstraction>:
 C<selectall_arrayref>, C<selectall_array>, C<fetchrow_hashref>, C<count>,

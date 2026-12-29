@@ -2,7 +2,7 @@ package DBIx::QuickORM::RowState;
 use strict;
 use warnings;
 
-our $VERSION = '0.000039';
+our $VERSION = '0.000041';
 
 use Hash::Util::FieldHash qw/fieldhash/;
 use Scalar::Util qw/blessed refaddr weaken/;
@@ -39,7 +39,7 @@ undoes or sets marks as its transactions roll back.
 
 =item * C<rolled_back> - The row data was stored by a transaction or savepoint that then rolled back.
 
-=item * C<key_lost> - The primary key of the row is unknown. Either a write set the key with C<sql()> and the database could not return it, or an insert reported no row. After an insert that reported no row, the row may or may not have been written.
+=item * C<key_lost> - The primary key of the row is unknown. A write set the key with C<sql()> and the database could not return it, an insert stored the key as C<NULL>, or an insert reported no row. After an insert that reported no row, the row may or may not have been written.
 
 =back
 

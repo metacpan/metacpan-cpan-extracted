@@ -23,52 +23,58 @@ name: Finance-Tax-Aruba
 provides:
   Finance::Tax::Aruba:
     file: lib/Finance/Tax/Aruba.pm
-    version: '0.016'
+    version: '0.017'
   Finance::Tax::Aruba::BBO:
     file: lib/Finance/Tax/Aruba/BBO.pm
-    version: '0.016'
+    version: '0.017'
   Finance::Tax::Aruba::BBO::2020:
     file: lib/Finance/Tax/Aruba/BBO/2020.pm
-    version: '0.016'
+    version: '0.017'
   Finance::Tax::Aruba::BBO::2021:
     file: lib/Finance/Tax/Aruba/BBO/2021.pm
-    version: '0.016'
+    version: '0.017'
   Finance::Tax::Aruba::BBO::2022:
     file: lib/Finance/Tax/Aruba/BBO/2022.pm
-    version: '0.016'
+    version: '0.017'
   Finance::Tax::Aruba::BBO::2023:
     file: lib/Finance/Tax/Aruba/BBO/2023.pm
-    version: '0.016'
+    version: '0.017'
   Finance::Tax::Aruba::BBO::2024:
     file: lib/Finance/Tax/Aruba/BBO/2024.pm
-    version: '0.016'
+    version: '0.017'
   Finance::Tax::Aruba::BBO::2025:
     file: lib/Finance/Tax/Aruba/BBO/2025.pm
-    version: '0.016'
+    version: '0.017'
   Finance::Tax::Aruba::Income:
     file: lib/Finance/Tax/Aruba/Income.pm
-    version: '0.016'
+    version: '0.017'
   Finance::Tax::Aruba::Income::2020:
     file: lib/Finance/Tax/Aruba/Income/2020.pm
-    version: '0.016'
+    version: '0.017'
   Finance::Tax::Aruba::Income::2021:
     file: lib/Finance/Tax/Aruba/Income/2021.pm
-    version: '0.016'
+    version: '0.017'
   Finance::Tax::Aruba::Income::2023:
     file: lib/Finance/Tax/Aruba/Income/2023.pm
-    version: '0.016'
+    version: '0.017'
   Finance::Tax::Aruba::Income::2025:
     file: lib/Finance/Tax/Aruba/Income/2025.pm
-    version: '0.016'
+    version: '0.017'
   Finance::Tax::Aruba::Income::2026:
     file: lib/Finance/Tax/Aruba/Income/2026.pm
-    version: '0.016'
+    version: '0.017'
   Finance::Tax::Aruba::Role::BBO::TaxYear:
     file: lib/Finance/Tax/Aruba/Role/BBO/TaxYear.pm
-    version: '0.016'
+    version: '0.017'
   Finance::Tax::Aruba::Role::Income::TaxYear:
     file: lib/Finance/Tax/Aruba/Role/Income/TaxYear.pm
-    version: '0.016'
+    version: '0.017'
+  Finance::Tax::Aruba::StayTax:
+    file: lib/Finance/Tax/Aruba/StayTax.pm
+    version: '0.017'
+  Finance::Tax::Aruba::TouristLevy:
+    file: lib/Finance/Tax/Aruba/TouristLevy.pm
+    version: '0.017'
 requires:
   Carp: '0'
   DateTime: '0'
@@ -83,10 +89,10 @@ requires:
   perl: '5.010'
 resources:
   repository: git://gitlab.com/opndev/perl5/finance-tax-aruba.git
-version: '0.016'
+version: '0.017'
 x_contributors:
   - 'Wesley Schwengle <waterkip@cpan.org>'
   - 'Shlomi Fish <shlomif@shlomifish.org>'
 x_generated_by_perl: v5.44.0
-x_serialization_backend: 'YAML::Tiny version 1.76'
+x_serialization_backend: 'YAML::Tiny version 1.78'
 x_spdx_expression: BSD-3-Clause

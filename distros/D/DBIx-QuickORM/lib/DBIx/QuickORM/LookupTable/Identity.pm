@@ -2,7 +2,7 @@ package DBIx::QuickORM::LookupTable::Identity;
 use strict;
 use warnings;
 
-our $VERSION = '0.000039';
+our $VERSION = '0.000041';
 
 use Carp qw/croak confess/;
 use Scalar::Util qw/weaken/;
@@ -480,7 +480,7 @@ B<What each cause means:>
 
 =item * C<deleted> - The row was deleted, or a read found that it no longer exists.
 
-=item * C<key_lost> - The primary key is unknown. Either you set the key with C<sql()> and the database could not return it, or an insert reported no row. After an insert that reported no row, the row may or may not be in the database.
+=item * C<key_lost> - The primary key is unknown. You set the key with C<sql()> and the database could not return it, an insert stored the key as C<NULL>, or an insert reported no row. After an insert that reported no row, the row may or may not be in the database.
 
 =item * C<not_in_db> - C<vivify()> built the hash, or its insert rolled back.
 

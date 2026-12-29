@@ -49,8 +49,28 @@ compiler and no Firebird headers; see `perldoc DBD::FirebirdFFI`.
 
 `DBD::FirebirdPP` (`dbi:FirebirdPP:`) is a first prototype of a driver in Perl
 only: it speaks the Firebird wire protocol itself and does not need the client
-library either. Events, the services API and some other features
-are still missing; see `perldoc DBD::FirebirdPP`.
+library either. It has events and the services API too; `perldoc
+DBD::FirebirdPP` says what is still missing.
+
+`DBD::FirebirdCpp` (`dbi:FirebirdCpp:`) is a driver on
+[fb-cpp](https://github.com/asfernandes/fb-cpp), the C++ wrapper of the OO
+API of Firebird, which comes with the distribution. It is built too when a
+C++20 compiler and the headers of Firebird 4.0 or later are found (Linux, the
+BSDs, macOS); `perl Makefile.PL --no-cpp` leaves it out. Events, the
+services API, arrays and streaming BLOBs are still missing; see
+`perldoc DBD::FirebirdCpp` and [cpp/README.md](cpp/README.md).
+
+`DBD::FirebirdRust` (`dbi:FirebirdRust:`) is a driver on
+[rsfbclient](https://github.com/fernandobatels/rsfbclient), the Firebird
+client written in Rust, in its own implementation of the wire protocol: it
+needs no Firebird client library. It is built too when `cargo` can fetch the
+crates it needs and FFI::Platypus is installed (Linux, the BSDs, macOS);
+`perl Makefile.PL --no-rust` leaves it out. Without a Rust toolchain, use the
+library built for the release: see
+[Prebuilt library](rust/README.md#prebuilt-library). It has what DBD::FirebirdCpp
+has, events, the services API, arrays and streaming BLOBs; see
+`perldoc DBD::FirebirdRust` and
+[rust/README.md](rust/README.md).
 
 ## Installation
 

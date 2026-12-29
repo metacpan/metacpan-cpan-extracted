@@ -1,5 +1,45 @@
 Revision history for Database-Abstraction
 
+0.60	Mon Dec 28 04:23:51 PM EST 2026
+	[ Bug Fixes ]
+	- t/amberdb.t and t/optional_deps.t (E2) failed with AmberDB 5.26.5 or
+	  older, which writes simple-mode tables to table/<name>.db and rejects
+	  non-numeric ids ("Invalid or missing record ID"), so the fixture could not
+	  be built.  The tests now skip unless AmberDB 5.26.6 or later is installed,
+	  and that version is declared as the recommended minimum.
+	  https://www.cpantesters.org/cpan/report/f6eeedd0-fcb1-11f1-978d-f2396e8775ea
+	[ Enhancements ]
+	- Zip archives can now be read, as gzip files already could.  The
+	  reader is IO::Uncompress::Unzip, which is in core Perl, so there is no
+	  new dependency.
+	  * <name>.csv.zip and <name>.db.zip are read as delimited files (the
+	  first member, whatever it is called).
+	  * <name>.xlsx.zip is read by the XLSX backend (first member ending
+	  .xlsx).
+	  * Any other zip, either <name>.zip or one named with
+	  filename => 'anything.zip' (the name need not match the class), is
+	  searched for its first member with a recognised extension (xlsx, xls,
+	  csv, psv, tsv, xml, json, sql, sqlite, sqlite3, dbm, deep or db).  That
+	  member is extracted to a private temporary directory as <name>.<ext>
+	  and opened by the usual detection, so every file backend works from a
+	  zip.  The directory is removed when the object is destroyed.  Only the
+	  first usable member is read.
+	  * An un-zipped file for the same name wins over an implicitly found zip.
+	  * Works with host: the zip is fetched over SSH (csv.zip, db.zip,
+	  xlsx.zip and zip are probed, or give filename).
+	- New max_zip_size constructor argument: the most bytes extracted from a
+	  zip member, default 1 GiB.  A larger member croaks, which limits the
+	  damage from a decompression bomb.
+	- A file that is not a zip archive croaks.  IO::Uncompress::Unzip would
+	  otherwise pass non-zip input through unchanged, so it was read as plain
+	  text without an error.
+	- The new messages are documented under MESSAGES.
+	[ Other ]
+	- Test::Needs 0.002010 or later is now required for the tests, for the
+	  { Module => version } form.
+	- t/zip.t covers archives made by the zip command, including zip64 and
+	  streamed (data descriptor) archives.
+
 0.59	Fri Dec 18 09:26:04 PM EST 2026
 	[ Enhancements ]
 	- New AmberDB backend (simple mode).  A Berkeley DB Hash .db file whose

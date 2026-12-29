@@ -1,4 +1,4 @@
-package Dist::Conformance::Config 0.011;
+package Dist::Conformance::Config 0.012;
 
 # ABSTRACT: .conformance.yml, which picks the flavor of a repository and its source
 
@@ -65,7 +65,7 @@ Dist::Conformance::Config - .conformance.yml, which picks the flavor of a reposi
 
 =head1 VERSION
 
-version 0.011
+version 0.012
 
 =head1 SYNOPSIS
 

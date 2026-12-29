@@ -7,6 +7,7 @@ use Test2::V0;
 
 use lib 't/lib';
 
+use DBIx::QuickORM;
 use DBIx::QuickORM::Dialect;
 use DBIx::QuickORM::Test qw/do_for_all_dbs db_sets/;
 
@@ -242,16 +243,28 @@ local $ENV{QORM_TEST_SETS} = join ',' => @names;
         is($enforced, 1, "foreign keys enforced");
     }
 
+    # supports_upsert
+    {
+        $dbh->do("CREATE TABLE users (id INTEGER NOT NULL PRIMARY KEY, email VARCHAR(100) UNIQUE, name VARCHAR(100))");
+        $dbh->do("CREATE TABLE posts (id INTEGER NOT NULL PRIMARY KEY, user_id INTEGER REFERENCES users (id), title VARCHAR(100))");
+        my $orm = DBIx::QuickORM->new(dbh => $dbh);
+
+        my $map    = $orm->connection->db_map;
+        my $native = $sqlite->supports_upsert($map->table_ref('users'), $map, []);    # 1
+
+        is($native, 1, "ON CONFLICT");
+    }
+
     # supports_second_connection
     {
-        my $shared = $dialect->supports_second_connection($dbh);          # 0 for an in-memory database
+        my $shared = $dialect->supports_second_connection($dbh);                      # 0 for an in-memory database
 
         is($shared, $in_memory ? 0 : 1, "only a database file");
     }
 
     # scan_cache_key
     {
-        my $key = $dialect->scan_cache_key($dbh, 'main');                 # undef for an in-memory database
+        my $key = $dialect->scan_cache_key($dbh, 'main');                             # undef for an in-memory database
 
         is(defined($key), !$in_memory, "a key only for a database file");
     }

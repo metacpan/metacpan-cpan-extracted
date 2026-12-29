@@ -126,8 +126,7 @@ accept_on_fd(struct feer_server *server, int fd)
              * to accept(), so the shutdown drain would close the listener on it */
             if (!server->drain_accept_queue) {
                 trace("going to defer accept on %d\n",fd);
-                if (setsockopt(fd, IPPROTO_TCP, TCP_DEFER_ACCEPT, &(int){1}, sizeof(int)) < 0)
-                    trouble("setsockopt TCP_DEFER_ACCEPT fd=%d: %s\n", fd, strerror(errno));
+                feer_set_defer_accept(fd, 1);
             }
 #endif
             break;
@@ -381,68 +380,32 @@ read_timeout (struct feer_server *server, ...)
 
 double
 header_timeout (struct feer_server *server, ...)
+    ALIAS:
+        write_timeout = 1
+        linger_timeout = 2
+        eof_park_timeout = 3
+        body_timeout = 4
+        response_idle_timeout = 5
     PROTOTYPE: $;$
     CODE:
 {
+    static const size_t field[] = {
+        offsetof(struct feer_server, header_timeout),
+        offsetof(struct feer_server, write_timeout),
+        offsetof(struct feer_server, linger_timeout),
+        offsetof(struct feer_server, eof_park_timeout),
+        offsetof(struct feer_server, body_timeout),
+        offsetof(struct feer_server, response_idle_timeout),
+    };
+    double *timeout = (double *)((char *)server + field[ix]);
     if (items > 1) {
         double val = SvNV(ST(1));
         if (!(val >= 0.0))
-            croak("header_timeout must be non-negative (0 to disable)");
-        trace("set header_timeout %f\n", val);
-        server->header_timeout = val;
+            croak("%s must be non-negative (0 to disable)", GvNAME(CvGV(cv)));
+        trace("set %s %f\n", GvNAME(CvGV(cv)), val);
+        *timeout = val;
     }
-    RETVAL = server->header_timeout;
-}
-    OUTPUT:
-        RETVAL
-
-double
-write_timeout (struct feer_server *server, ...)
-    PROTOTYPE: $;$
-    CODE:
-{
-    if (items > 1) {
-        double val = SvNV(ST(1));
-        if (!(val >= 0.0))
-            croak("write_timeout must be non-negative (0 to disable)");
-        trace("set write_timeout %f\n", val);
-        server->write_timeout = val;
-    }
-    RETVAL = server->write_timeout;
-}
-    OUTPUT:
-        RETVAL
-
-double
-linger_timeout (struct feer_server *server, ...)
-    PROTOTYPE: $;$
-    CODE:
-{
-    if (items > 1) {
-        double val = SvNV(ST(1));
-        if (!(val >= 0.0))
-            croak("linger_timeout must be non-negative (0 to disable)");
-        trace("set linger_timeout %f\n", val);
-        server->linger_timeout = val;
-    }
-    RETVAL = server->linger_timeout;
-}
-    OUTPUT:
-        RETVAL
-
-double
-eof_park_timeout (struct feer_server *server, ...)
-    PROTOTYPE: $;$
-    CODE:
-{
-    if (items > 1) {
-        double val = SvNV(ST(1));
-        if (!(val >= 0.0))
-            croak("eof_park_timeout must be non-negative (0 to disable)");
-        trace("set eof_park_timeout %f\n", val);
-        server->eof_park_timeout = val;
-    }
-    RETVAL = server->eof_park_timeout;
+    RETVAL = *timeout;
 }
     OUTPUT:
         RETVAL
@@ -475,12 +438,8 @@ set_drain_accept_queue (struct feer_server *server, SV *set)
      * shutdown drain would close the listener on top of it. */
     for (int i = 0; i < server->n_listeners; i++) {
         struct feer_listen *lsnr = &server->listeners[i];
-        if (lsnr->is_tcp && lsnr->fd >= 0
-            && setsockopt(lsnr->fd, IPPROTO_TCP, TCP_DEFER_ACCEPT,
-                          &(int){ server->drain_accept_queue ? 0 : 1 },
-                          sizeof(int)) < 0)
-            trouble("setsockopt TCP_DEFER_ACCEPT fd=%d: %s\n",
-                    lsnr->fd, strerror(errno));
+        if (lsnr->is_tcp && lsnr->fd >= 0)
+            feer_set_defer_accept(lsnr->fd, !server->drain_accept_queue);
     }
 #endif
 }

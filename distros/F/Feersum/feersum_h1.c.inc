@@ -386,18 +386,70 @@ read_timeout_cleanup:
 }
 
 // non-resetting header deadline (Slowloris)
+/* Output waiting on the peer is the client's pace, not an idle app: a poll_cb
+ * writer is not called until it drains.  A paused or parked writer has stopped
+ * the write watcher (on HTTP/2: declined), so an active one is waiting on the
+ * peer. */
+static int
+feer_output_queued(struct feer_conn *c)
+{
+#ifdef FEERSUM_HAS_H2
+    if (c->is_h2_stream) {
+        struct feer_h2_stream *st = H2_STREAM_FROM_PC(c);
+        return st && h2_stream_output_ready(st);
+    }
+#endif
+    return c->wbuf_rinq || c->sendfile_fd >= 0 || ev_is_active(&c->write_ev_io);
+}
+
 static void
 conn_header_timeout (EV_P_ ev_timer *w, int revents)
 {
     dCONN;
     SvREFCNT_inc_void_NN(c->self);
 
-    if (unlikely(!(revents & EV_TIMER) || c->receiving == RECEIVE_SHUTDOWN)) {
+    if (unlikely(!(revents & EV_TIMER))) {
         if (revents & EV_ERROR)
             trouble("EV error on header timer, fd=%d revents=0x%08x\n",
                 c->fd, revents);
         goto header_timeout_cleanup;
     }
+
+    /* response_idle_timeout: the app's writer went quiet */
+    if (c->responding == RESPOND_STREAMING && !c->io_taken) {
+        if (feer_output_queued(c)) {
+            touch_response_idle(c);
+            goto header_timeout_cleanup;
+        }
+#ifdef FEERSUM_HAS_H2
+        if (c->is_h2_stream) {
+            struct feer_h2_stream *st = H2_STREAM_FROM_PC(c);
+            if (st && st->parent && st->parent->h2_session && !st->is_tunnel) {
+                dTHX;
+                trace("H2 response idle timeout stream=%d fd=%d\n",
+                      st->stream_id, st->parent->fd);
+                change_responding_state(c, RESPOND_SHUTDOWN);
+                h2_submit_rst(st->parent->h2_session, st->stream_id, NGHTTP2_CANCEL);
+                h2_session_send_and_poll(aTHX_ st->parent);
+            }
+            goto header_timeout_cleanup;
+        }
+#endif
+        trace("response idle timeout fd=%d\n", c->fd);
+        c->is_keepalive = 0;
+        change_receiving_state(c, RECEIVE_SHUTDOWN);
+        feer_shutdown_conn(c, "response idle timeout");
+        goto header_timeout_cleanup;
+    }
+
+#ifdef FEERSUM_HAS_H2
+    /* a pseudo-conn arms only the response idle deadline */
+    if (c->is_h2_stream)
+        goto header_timeout_cleanup;
+#endif
+
+    if (c->receiving == RECEIVE_SHUTDOWN)
+        goto header_timeout_cleanup;
 
 #ifdef FEERSUM_HAS_H2
     if (c->h2_session) {
@@ -430,6 +482,11 @@ conn_header_timeout (EV_P_ ev_timer *w, int revents)
         {
             respond_with_server_error(c, "Header timeout (possible Slowloris attack)\n", 408);
         }
+    }
+    else if ((c->receiving == RECEIVE_BODY || c->receiving == RECEIVE_CHUNKED)
+             && c->responding == RESPOND_NOT_STARTED) {
+        trace("body deadline timeout %d\n", c->fd);
+        respond_with_server_error(c, "Request body timeout\n", 408);
     }
 
 header_timeout_cleanup:
@@ -532,12 +589,7 @@ setup_accepted_conn(EV_P_ int fd, struct sockaddr *sa, socklen_t sa_len,
     // header_timeout may be 0
     restart_read_timer(c);
 
-    if (srvr->header_timeout > 0.0) {
-        ev_timer_set(&c->header_ev_timer, srvr->header_timeout, 0.0);
-        ev_timer_start(feersum_ev_loop, &c->header_ev_timer);
-        SvREFCNT_inc_void_NN(c->self);
-        trace("started header deadline timer %d (%.1fs)\n", c->fd, srvr->header_timeout);
-    }
+    restart_header_timer(c);
 
 #ifdef TCP_DEFER_ACCEPT
     // drain_accept_queue turns TCP_DEFER_ACCEPT off, so data may not be there
@@ -550,11 +602,11 @@ setup_accepted_conn(EV_P_ int fd, struct sockaddr *sa, socklen_t sa_len,
     {
         try_conn_read(EV_A, &c->read_ev_io, EV_READ);
     }
-    assert(SvREFCNT(c->self) <= (srvr->header_timeout > 0.0 ? 5 : 4));
+    assert(SvREFCNT(c->self) <= (4 + ev_is_active(&c->header_ev_timer)));
 #else
     if (lsnr->is_tcp) {
         start_read_watcher(c);
-        assert(SvREFCNT(c->self) == (srvr->header_timeout > 0.0 ? 4 : 3));
+        assert(SvREFCNT(c->self) == (3 + ev_is_active(&c->header_ev_timer)));
     } else {
 #ifdef FEERSUM_HAS_TLS
         // try_tls_conn_read never arms a watcher itself
@@ -563,7 +615,7 @@ setup_accepted_conn(EV_P_ int fd, struct sockaddr *sa, socklen_t sa_len,
         else
 #endif
             try_conn_read(EV_A, &c->read_ev_io, EV_READ);
-        assert(SvREFCNT(c->self) <= (srvr->header_timeout > 0.0 ? 5 : 4));
+        assert(SvREFCNT(c->self) <= (4 + ev_is_active(&c->header_ev_timer)));
     }
 #endif
     SvREFCNT_dec(c->self);
@@ -1210,6 +1262,7 @@ got_cl:
 
     if (unlikely(c->expected_cl && c->received_cl < c->expected_cl)) {
         send_100_continue(c);
+        arm_header_timer(c, c->server->body_timeout);
         return 1;
     }
     goto got_it_all;
@@ -1229,8 +1282,10 @@ got_chunked:
 
     {
         int ret = try_parse_chunked(c);
-        if (ret == 1)
+        if (ret == 1) {
+            arm_header_timer(c, c->server->body_timeout);
             return 1;
+        }
         if (ret == -2) {
             // headers and an oversize chunk in one segment land here, not in
             // try_conn_read; falling through would dispatch a truncated body

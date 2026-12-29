@@ -7,7 +7,7 @@
 #
 #   The GNU Lesser General Public License, Version 2.1, February 1999
 #
-package Config::Model::SearchElement 2.170;
+package Config::Model::SearchElement 2.171;
 use v5.20;
 
 use Log::Log4perl qw(get_logger :levels);
@@ -302,7 +302,7 @@ Config::Model::SearchElement - Search an element in a configuration model
 
 =head1 VERSION
 
-version 2.170
+version 2.171
 
 =head1 SYNOPSIS
 

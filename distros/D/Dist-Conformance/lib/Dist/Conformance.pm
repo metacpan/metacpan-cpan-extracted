@@ -1,4 +1,4 @@
-package Dist::Conformance 0.011;
+package Dist::Conformance 0.012;
 
 # ABSTRACT: Whether the development harness of a repository conforms to its standards, and bringing it up to date
 
@@ -219,7 +219,7 @@ Dist::Conformance - Whether the development harness of a repository conforms to 
 
 =head1 VERSION
 
-version 0.011
+version 0.012
 
 =head1 SYNOPSIS
 
@@ -241,7 +241,7 @@ development harness conform to the standards of an organization, and if not,
 can the tool bring it up to date?
 
 The harness is everything around the code that makes working on it safe: the
-agent's instructions in F<CLAUDE.md>, the perlcritic profile and the
+agent's instructions in F<AGENTS.md>, the perlcritic profile and the
 configuration of the other tools, the git hooks that run them, the files that
 the build needs, and the Claude Code settings that load the right plugin.
 
@@ -384,11 +384,17 @@ The check C<$name> of the flavor, from its merged configuration.
 
 =over 4
 
-=item name - Str - the name of the check in the flavor
+=item name
 
-=item config - HashRef - its merged configuration, with C<module> when the module is not the name
+Str - the name of the check in the flavor
 
-=item variables - HashRef - the values of the placeholders of the templates
+=item config
+
+HashRef - its merged configuration, with C<module> when the module is not the name
+
+=item variables
+
+HashRef - the values of the placeholders of the templates
 
 =back
 
@@ -414,7 +420,9 @@ Runs the update of every check that is not skipped on the checkout, after fetchi
 
 =over 4
 
-=item dry_run - Bool - optional: when true, writes nothing, and says what it would write
+=item dry_run
+
+Bool - optional: when true, writes nothing, and says what it would write
 
 =back
 

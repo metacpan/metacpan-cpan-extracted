@@ -3,7 +3,7 @@ package Data::Dig::XS;
 use strict;
 use warnings;
 
-our $VERSION = '0.012';
+our $VERSION = '0.013';
 
 use XSLoader ();
 
@@ -21,51 +21,60 @@ __END__
 
 =head1 NAME
 
-Data::Dig::XS - the walk of Data::Dig in XS, an optional speed-up
+Data::Dig::XS - make Data::Dig several times faster, with XS
 
 =head1 SYNOPSIS
 
-    # Data::Dig uses Data::Dig::XS when it is installed
+    # Load Data::Dig as before: it uses Data::Dig::XS when that is installed
     use Data::Dig qw(dig);
 
     my $city = dig( $order, qw(customer address city) );
 
-    # XS, or PP if it uses its own functions
-    print Data::Dig->backend;
+    # Check that it is in use
+    print Data::Dig->backend;    # XS
 
 =head1 DESCRIPTION
 
 Data::Dig::XS makes C<dig> and C<dig_m>, the functions of L<Data::Dig>, faster.
-Install it, which needs a C compiler, and load Data::Dig as before: Data::Dig
-loads this module, and there is nothing in it to call.
+Data::Dig loads it automatically if it is available. Installing it needs a C
+compiler.
 
-It takes the common steps in C: a method found on an object, a key of a plain
-hash and an index of a plain array. Data::Dig takes the rest, such as an
-C<AUTOLOAD> method, a class name, a tied hash or an object that overloads
-C<@{}>, and throws the errors, so those walks are no faster.
+The common steps run in C: a method found on an object, a key of a plain hash
+and an index of a plain array. When a walk reaches any other step, such as an
+C<AUTOLOAD> method, a tied hash or a key stored as UTF-8, Data::Dig takes the
+rest of the walk at its usual speed.
 
-Where every step is taken in C, a three-step walk was about 5 times as fast as
-Data::Dig's pure-Perl version for methods, 19 times for hash keys and 25 times
-for array indexes, on Perl 5.44.0 and an Apple M4. The methods were plain
-accessors; the more work a method does, the smaller the gain.
+A three-step walk that runs entirely in C was about 5 times as fast as in pure
+Perl for methods, 19 times for hash keys and 25 times for array indexes, on Perl
+5.44.0 and an Apple M4. The methods were plain accessors; the more work a method
+does, the smaller the gain.
 
-For methods, that is also faster than the guarded chain,
-C<$x && $x-E<gt>a && $x-E<gt>a-E<gt>b>, which calls each method again for every
-step after it: the walk took about three-quarters of the time. For hash keys and
-array indexes, the guarded chain is still faster, by 20 to 30 nanoseconds a walk.
+For methods, the walk took about three-quarters of the time of the guarded chain,
+C<$x && $x-E<gt>a && $x-E<gt>a-E<gt>b && $x-E<gt>a-E<gt>b-E<gt>c>, which calls
+each method again for every step after it. For hash keys, it took about 1.4 times
+as long as the guarded chain, and for array indexes, about 1.5 times.
 
 =head1 CAVEATS
 
-In a method that a step calls, C<caller> gives the package that called C<dig> or
-C<dig_m>. With the pure-Perl version in Data::Dig, it gives C<Data::Dig>.
+C<caller> skips XS functions. In a method called by the XS version of C<dig> or
+C<dig_m>, it gives the package that called C<dig> or C<dig_m>, as in a direct
+call. In a method called by the pure-Perl version, it gives C<Data::Dig>. That
+includes the steps that the XS version leaves to Data::Dig; see
+L</DESCRIPTION>.
 
-The XS version leaves the less common kinds of steps, such as an C<AUTOLOAD>
-method, to Data::Dig; see L</DESCRIPTION>. When a walk reaches one, Data::Dig
-takes over the rest of the walk, and C<caller> gives C<Data::Dig> from there on.
+Similarly, a stack trace from C<confess> doesn't show the XS version of C<dig>
+or C<dig_m>. It does show the pure-Perl version, as a few calls inside
+Data::Dig.
 
-When a method dies, a C<$SIG{__DIE__}> handler runs once. With the pure-Perl
-version, or once Data::Dig has taken over the walk, it runs twice, as Data::Dig
-catches the error and throws it again.
+The XS version calls methods without an C<eval>, so when a method dies, a
+C<$SIG{__DIE__}> handler runs only once. However, the pure-Perl version traps
+all errors with an C<eval> and rethrows them, so the handler runs twice. That
+includes the steps that the XS version leaves to Data::Dig, such as a call to an
+C<AUTOLOAD> method or a missing one.
+
+When a method written in C dies, the pure-Perl version prefixes its message with
+the function name and step, such as C<dig: step 2, 'name':>, as both versions do
+when a step itself fails. The XS version leaves the message as it is.
 
 =head1 TRIVIA
 
@@ -85,12 +94,14 @@ warnings. The XS version dies with C<Label not found>, which is more than fair.
 
 =head1 SEE ALSO
 
-L<Data::Dig> has the functions and their documentation. It is pure Perl, and
-doesn't need this module.
+L<Data::Dig> documents C<dig> and C<dig_m>. To use its pure-Perl version with
+this module installed, see L<Data::Dig/ENVIRONMENT>.
 
 =head1 SUPPORT
 
-Report bugs at L<https://github.com/tmhall/perl-Data-Dig-XS/issues>.  Report security vulnerabilities as L<https://github.com/tmhall/perl-Data-Dig-XS/security/policy> says.
+Report bugs at L<https://github.com/tmhall/perl-Data-Dig-XS/issues>. Report
+security vulnerabilities as
+L<https://github.com/tmhall/perl-Data-Dig-XS/security/policy> says.
 
 =head1 SOURCE
 

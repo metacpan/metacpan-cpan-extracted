@@ -1,4 +1,33 @@
 
+/* A ref with a "" method is that string, not its referent.  Only a defined
+ * method: other overloading would croak "no method found" here. */
+INLINE_UNLESS_DEBUG
+static SV*
+feer_deref_body (pTHX_ SV *ref)
+{
+    if (unlikely(SvAMAGIC(ref))) {
+        HV *stash = SvSTASH(SvRV(ref));
+        MAGIC *mg = Gv_AMG(stash)
+            ? mg_find((const SV *)stash, PERL_MAGIC_overload_table) : NULL;
+        if (mg && ((AMT *)mg->mg_ptr)->table[string_amg]) {
+            SV *str = amagic_call(ref, &PL_sv_undef, string_amg,
+                                  AMGf_noright | AMGf_unary);
+            if (str) return str;
+        }
+    }
+    return SvRV(ref);
+}
+
+static SV*
+feer_write_arg (pTHX_ SV *body)
+{
+    if (!SvROK(body)) return body;
+    SV *refd = feer_deref_body(aTHX_ body);
+    if (!SvOK(refd) || SvROK(refd))
+        croak("body must be a scalar, scalar ref or undef");
+    return refd;
+}
+
 INLINE_UNLESS_DEBUG
 static SV*
 fetch_av_normal (pTHX_ AV *av, I32 i)
@@ -8,7 +37,7 @@ fetch_av_normal (pTHX_ AV *av, I32 i)
     SV *sv = *elt;
     if (unlikely(SvMAGICAL(sv))) sv = sv_2mortal(newSVsv(sv));
     if (unlikely(!SvOK(sv))) return NULL;
-    if (unlikely(SvROK(sv))) sv = SvRV(sv);
+    if (unlikely(SvROK(sv))) sv = feer_deref_body(aTHX_ sv);
     return sv;
 }
 
@@ -556,17 +585,28 @@ new_feer_conn (EV_P_ int conn_fd, struct sockaddr *sa, socklen_t sa_len,
     return c;
 }
 
+/* The class alone would also pass a copy (Storable::dclone) or a forged bless */
+INLINE_UNLESS_DEBUG static bool
+feer_conn_is_live (SV *sv)
+{
+    return SvPOK(sv) && SvLEN(sv) >= sizeof(struct feer_conn)
+        && ((struct feer_conn *)SvPVX(sv))->self == sv;
+}
+
 INLINE_UNLESS_DEBUG
 static struct feer_conn *
 sv_2feer_conn (SV *rv)
 {
     if (likely(SvROK(rv) && !SvGMAGICAL(rv))) {
         SV *sv = SvRV(rv);
-        if (likely(SvOBJECT(sv) && SvSTASH(sv) == feer_conn_stash))
+        if (likely(SvOBJECT(sv) && SvSTASH(sv) == feer_conn_stash
+                   && feer_conn_is_live(sv)))
             return (struct feer_conn *)SvPVX(sv);
     }
     if (unlikely(!sv_isa(rv,"Feersum::Connection")))
        croak("object is not of type Feersum::Connection");
+    if (unlikely(!feer_conn_is_live(SvRV(rv))))
+       croak("not a live Feersum::Connection (a copied object?)");
     return (struct feer_conn *)SvPVX(SvRV(rv));
 }
 
@@ -946,23 +986,46 @@ feersum_poll_retry_park(struct feer_conn *c)
     trace("poll_cb declined, parked fd=%d retry in %.3fs\n", c->fd, iv);
 }
 
+/* An expiry still pending would run after a re-arm and judge the new phase:
+ * cancel it, dropping the ref its callback would have released. */
 INLINE_UNLESS_DEBUG static void
 stop_header_timer(struct feer_conn *c) {
-    if (unlikely(!ev_is_active(&c->header_ev_timer)))
+    if (likely(ev_is_active(&c->header_ev_timer)))
+        ev_timer_stop(feersum_ev_loop, &c->header_ev_timer);
+    else if (unlikely(ev_is_pending(&c->header_ev_timer)))
+        ev_clear_pending(feersum_ev_loop, &c->header_ev_timer);
+    else
         return;
     trace("stop header timer %d\n", c->fd);
-    ev_timer_stop(feersum_ev_loop, &c->header_ev_timer);
     SvREFCNT_dec(c->self);
+}
+
+/* One deadline per phase: headers, then the request body, then the gap
+ * between a streaming response's writes. */
+INLINE_UNLESS_DEBUG static void
+arm_header_timer(struct feer_conn *c, double timeout) {
+    if (timeout <= 0.0) {
+        stop_header_timer(c);
+        return;
+    }
+    SvREFCNT_inc_void_NN(c->self); /* first: the stop may drop the last ref */
+    stop_header_timer(c);
+    trace("arm header timer %d (%.1fs)\n", c->fd, timeout);
+    ev_timer_set(&c->header_ev_timer, timeout, 0.0);
+    ev_timer_start(feersum_ev_loop, &c->header_ev_timer);
 }
 
 INLINE_UNLESS_DEBUG static void
 restart_header_timer(struct feer_conn *c) {
-    double timeout = c->server->header_timeout;
-    if (timeout <= 0.0) return;
-    stop_header_timer(c);
-    ev_timer_set(&c->header_ev_timer, timeout, 0.0);
-    ev_timer_start(feersum_ev_loop, &c->header_ev_timer);
-    SvREFCNT_inc_void_NN(c->self);
+    arm_header_timer(c, c->server->header_timeout);
+}
+
+/* Only an app-held writer: a server-pumped body moves at the client's pace.
+ * At 0 it still stops the timer, so disabling reaches open responses. */
+INLINE_UNLESS_DEBUG static void
+touch_response_idle(struct feer_conn *c) {
+    if (c->responding == RESPOND_STREAMING && c->fd >= 0)
+        arm_header_timer(c, c->server->response_idle_timeout);
 }
 
 INLINE_UNLESS_DEBUG static void
@@ -1056,17 +1119,25 @@ feer_server_recycle_idle_conn(struct feer_server *srvr)
     // Only watcher refs keep the conn alive: stop_all_watchers could DESTROY
     // it before safe_close_conn runs.
     SvREFCNT_inc_void_NN(c->self);
+    int keep_linger = 0;
 #ifdef FEERSUM_HAS_H2
-    /* GOAWAY before the FIN (RFC 9113 6.8) */
-    if (c->h2_session && !c->h2_goaway_sent) {
-        nghttp2_submit_goaway(c->h2_session, NGHTTP2_FLAG_NONE,
-                              nghttp2_session_get_last_proc_stream_id(c->h2_session),
-                              NGHTTP2_NO_ERROR, NULL, 0);
-        c->h2_goaway_sent = 1;
-        feer_h2_session_send(c);
+    if (c->h2_session && !c->closing_linger) {
+        /* At shutdown the peer still acks DATA in flight, which a close would
+         * RST away; eviction must free the socket now. */
+        c->want_linger_close = srvr->shutting_down;
+        /* GOAWAY before the FIN (RFC 9113 6.8) */
+        if (!c->h2_goaway_sent) {
+            nghttp2_submit_goaway(c->h2_session, NGHTTP2_FLAG_NONE,
+                                  nghttp2_session_get_last_proc_stream_id(c->h2_session),
+                                  NGHTTP2_NO_ERROR, NULL, 0);
+            c->h2_goaway_sent = 1;
+            feer_h2_session_send(c);
+        }
+        keep_linger = srvr->shutting_down && c->closing_linger;
     }
 #endif
-    feer_shutdown_conn(c, "recycled for new connection");
+    if (!keep_linger)
+        feer_shutdown_conn(c, "recycled for new connection");
     SvREFCNT_dec(c->self);
     return 1;
 }

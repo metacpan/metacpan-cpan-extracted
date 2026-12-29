@@ -31,6 +31,8 @@ do_for_all_dbs {
         is(scalar($dbh->selectrow_array("SELECT '$TEXT'")), $TEXT, "A string in the SQL text comes back as characters");
 
         my @values = ($TEXT, "caf\x{e9}");
+        # DBD::mysql sends a string's internal bytes, so SQL run on the handle itself needs its strings upgraded.
+        if (($set->{dbd} // '') eq 'DBD::mysql') { utf8::upgrade($_) for @values }
         $dbh->do('INSERT INTO qorm_utf8 (v) VALUES (?)', undef, $_) for @values;
         is([sort @{$dbh->selectcol_arrayref('SELECT v FROM qorm_utf8')}], [sort @values], "Bound strings, including a Latin-1 one, are stored and read back as characters");
     };

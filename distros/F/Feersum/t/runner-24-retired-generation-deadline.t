@@ -125,8 +125,10 @@ MASTER
                 if (waitpid($master, POSIX::WNOHANG()) == $master) { $reaped = 1; return 1 }
                 return 0;
             }, 10 * TMULT), 'master exits within the shutdown budget';
-            # Timer slack can fire the shutdown backstop with the retirement
-            # deadline; the master then exits leaving its kill for init to reap.
+            if ($scenario == 1) {
+                is $?, 0, 'retirement deadline, not the shutdown backstop, ends the drain'
+                    or diag slurp("$dir/master.log");
+            }
             ok await(sub { not_running($old) }, 5 * TMULT),
                 'master leaves no retired generation running'
                 or diag slurp("$dir/master.log");

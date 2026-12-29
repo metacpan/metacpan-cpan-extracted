@@ -1,4 +1,4 @@
-package Dist::Conformance::Snapshot 0.011;
+package Dist::Conformance::Snapshot 0.012;
 
 # ABSTRACT: What a check can read of a repository: its paths, their blob SHAs and their contents
 
@@ -38,7 +38,7 @@ sub sha ( $self, $path ) { return $self->paths->{$path} }
 
 # The paths inside C<$directory>, at any depth, relative to it and sorted.
 # @param   directory  Str  the directory, without a trailing C</>
-# @returns the paths, as a list
+# @returns a list of strings, the paths
 # @example my @workflows = $snapshot->under('.github/workflows');
 sub under ( $self, $directory ) {
     my $prefix = "$directory/";
@@ -68,7 +68,7 @@ Dist::Conformance::Snapshot - What a check can read of a repository: its paths, 
 
 =head1 VERSION
 
-version 0.011
+version 0.012
 
 =head1 SYNOPSIS
 
@@ -123,7 +123,9 @@ Whether the snapshot has a file at C<$path>.
 
 =over 4
 
-=item path - Str - the path
+=item path
+
+Str - the path
 
 =back
 
@@ -157,7 +159,9 @@ The git blob SHA of C<$path>.
 
 =over 4
 
-=item path - Str - the path
+=item path
+
+Str - the path
 
 =back
 
@@ -171,11 +175,13 @@ The paths inside C<$directory>, at any depth, relative to it and sorted.
 
 =over 4
 
-=item directory - Str - the directory, without a trailing C</>
+=item directory
+
+Str - the directory, without a trailing C</>
 
 =back
 
-Returns the paths, as a list.
+Returns a list of strings, the paths.
 
     my @workflows = $snapshot->under('.github/workflows');
 

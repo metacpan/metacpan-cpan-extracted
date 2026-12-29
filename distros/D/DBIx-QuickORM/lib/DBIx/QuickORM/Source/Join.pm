@@ -2,7 +2,7 @@ package DBIx::QuickORM::Source::Join;
 use strict;
 use warnings;
 
-our $VERSION = '0.000039';
+our $VERSION = '0.000041';
 
 use Carp qw/croak confess/;
 use Scalar::Util qw/refaddr/;
@@ -190,7 +190,8 @@ sub extend {
 
     croak "A join is 'inner' or 'left'" unless $type eq 'inner' || $type eq 'left';
     my $component = {type => $type, table => $table, as => $opts{as} // $table, from => $opts{from} // $self->{+COMPONENTS}->[0]->{as}, link => $opts{link}};
-    return ref($self)->new(db_map => $self->{+DB_MAP}, components => [@{$self->{+COMPONENTS}}, $component]);
+    # _db_map is private: the handle passes its current map, which may have gained a temporary table since this join was built.
+    return ref($self)->new(db_map => $opts{_db_map} // $self->{+DB_MAP}, components => [@{$self->{+COMPONENTS}}, $component]);
 }
 
 =pod
@@ -340,10 +341,10 @@ sub from_sql {
     };
     my ($base, @joined) = @{$self->{+COMPONENTS}};
 
-    my $sql = $q->($base->{table}) . ' AS ' . $q->($base->{as});
+    my $sql = $q->($base->{table}) . ' ' . $q->($base->{as});
     for my $c (@joined) {
         my $on = join ' AND ' => map { $q->($c->{from}, $_) . ' = ' . $q->($c->{as}, $c->{link}->{$_}) } sort keys %{$c->{link}};
-        $sql .= ' ' . uc($c->{type}) . ' JOIN ' . $q->($c->{table}) . ' AS ' . $q->($c->{as}) . " ON $on";
+        $sql .= ' ' . uc($c->{type}) . ' JOIN ' . $q->($c->{table}) . ' ' . $q->($c->{as}) . " ON $on";
     }
 
     return ($sql, []);

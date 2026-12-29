@@ -1422,9 +1422,11 @@ subtest 'render_bar_chart_snippet - rotate labels when more than 8 vertical bars
 
 	like($html, qr/rotate\(-45\)/, 'x-axis labels rotated -45° when > 8 vertical bars');
 
-	# Fewer than 9 bars must NOT rotate
+	# Fewer than 9 bars are not turned unconditionally: the chart measures the
+	# names in the browser and turns them only when one is wider than its bar
 	my $html_few = HTML::D3->new()->render_bar_chart_snippet(\@BAR_DATA)->{html};
-	unlike($html_few, qr/rotate\(-45\)/, 'labels not rotated when 4 bars (≤ 8)');
+	unlike($html_few, qr/if \(true\) g\.selectAll/, 'labels not always rotated when 4 bars (≤ 8)');
+	like($html_few, qr/if \(rotateX\) g\.selectAll\("\.bc-x-axis text"\)/, 'but turned when they do not fit');
 };
 
 subtest 'render_bar_chart_snippet - x_label appears in output when provided' => sub {

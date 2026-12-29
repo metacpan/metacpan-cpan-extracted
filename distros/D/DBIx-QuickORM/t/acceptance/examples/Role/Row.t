@@ -15,7 +15,7 @@ do_for_pg {
     my ($db) = @_;
     $db->connect->do($SCHEMA);
     my %credentials = (dsn => $db->connect_string, user => $db->username, pass => $db->password);
-    my $orm         = DBIx::QuickORM->new(credentials => \%credentials);
+    my $orm         = DBIx::QuickORM->new(credentials => \%credentials, read_back => 'full');
 
     # SYNOPSIS
     {
@@ -56,8 +56,8 @@ do_for_pg {
                 prefs => {theme => 'dark'},
             },
         );
-        my $data = $ann->TO_JSON;                                                        # {id => 1, name => 'Ann', prefs => {theme => 'dark'}, created => '2024-02-03T04:05:06Z', ...}
-        my $text = JSON::PP->new->convert_blessed->encode($ann);                         # calls TO_JSON()
+        my $data = $ann->TO_JSON;                                   # {id => 1, name => 'Ann', prefs => {theme => 'dark'}, created => '2024-02-03T04:05:06Z', ...}
+        my $text = JSON::PP->new->convert_blessed->encode($ann);    # calls TO_JSON()
 
         like($data, {name => 'Ann', prefs => {theme => 'dark'}, created => qr/Z\z/}, "TO_JSON()");
         like($text, qr/"theme":"dark"/,                                              "through an encoder");
@@ -88,16 +88,30 @@ do_for_pg {
                 prefs => {theme => 'dark'},
             },
         );
-        my $text  = $bob->field('prefs');                                                 # the JSON text
-        my $prefs = $bob->inflated_field('prefs');                                        # {theme => 'dark'}
+        my $text  = $bob->field('prefs');             # the JSON text
+        my $prefs = $bob->inflated_field('prefs');    # {theme => 'dark'}
 
         isa_ok($bob, ['My::Row'], "rows use the class");
         like($text, qr/^\{"theme":\s*"dark"\}$/, "field gives the raw form");
         is($prefs, {theme => 'dark'}, "inflated_field the inflated one");
 
         # fast_bless
-        my $fast = My::Row->fast_bless;                                                   # 0
+        my $fast = My::Row->fast_bless;               # 0
         is($fast, 0, "the role's fast_bless is false");
+    }
+
+    # qorm_single_table
+    {
+
+        package My::Row::Posts;
+        use parent 'DBIx::QuickORM::Row';
+
+        sub qorm_single_table { 'posts' }
+
+        package main;
+
+        is(My::Row::Posts->qorm_single_table, 'posts', "a class names its table");
+        is(My::Row->qorm_single_table,        undef,   "the role returns undef");
     }
 
     my $user = $orm->insert(users => {name => 'Ann', email => 'ann2@example.com', prefs => {theme => 'dark'}});
@@ -107,8 +121,8 @@ do_for_pg {
     {
         my $post = $user->insert_fk('posts', {title => 'Meta'});
 
-        my $pk     = $post->qorm_table_record->{pk};                                      # ['id']
-        my $fields = $post->qorm_table_record->{fields};                                  # name to field record
+        my $pk     = $post->qorm_table_record->{pk};        # ['id']
+        my $fields = $post->qorm_table_record->{fields};    # name to field record
 
         is($pk, ['id'], "the table's key");
         ok($fields->{title}, "and its field records");
@@ -118,7 +132,7 @@ do_for_pg {
     # field / fields
     {
         my $name  = $user->field('name');
-        my $prefs = $user->field('prefs');                                                # {theme => 'dark'}
+        my $prefs = $user->field('prefs');                         # {theme => 'dark'}
         my $year  = $user->field('created')->datetime_ref->year;
 
         my ($nick, $email) = $user->fields('name', 'email');
@@ -213,10 +227,9 @@ do_for_pg {
 
     # update with read_back
     {
-        $user->update({name => 'Ann Lee'}, read_back => ['load']);        # the row as stored, read with a second query
-        $user->update({name => 'Ann Ray'}, read_back => ['as_given']);    # the key and name, with no read
+        $user->update({name => 'Ann Ray'}, read_back => 'off');
 
-        is([sort keys %{$user->row_data}], [qw/id name/], "update() with ['as_given'] leaves the row holding the key and the value written");
+        is([sort keys %{$user->row_data}], [qw/id name/], "update() with 'off' leaves the row holding the key and the value written");
     }
 
     # update with sql() and load
@@ -226,10 +239,10 @@ do_for_pg {
                 name    => 'Ann Lee',
                 created => sql('NOW()'),
             },
-            read_back => ['as_given'],
+            read_back => 'off',
         )->load;
 
-        ok(defined $user->row_data->{created}, "load() after an update under as_given fetches a value written with sql()");
+        ok(defined $user->row_data->{created}, "load() after an update under 'off' fetches a value written with sql()");
     }
 
     # load
@@ -294,6 +307,25 @@ do_for_pg {
         is($draft->is_in_db, 1, "the row is in the database");
     }
 
+    # upsert
+    {
+        my $ann = $orm->vivify(users => {email => 'ann@example.com', name => 'Ann'});
+        $ann->upsert(by => ['email']);
+
+        my $id = $ann->field('id');          # the stored row's id
+
+        ok($id, "the stored row's id");
+        is($ann->is_in_db, 1, "the row is in the database");
+    }
+
+    # find_or_insert
+    {
+        my $bo = $orm->vivify(users => {email => 'bo@example.com', name => 'Bo'});
+        $bo->find_or_insert(by => ['email']);
+
+        is($bo->is_in_db, 1, "inserted, since no row had the email");
+    }
+
     # modify
     {
         my $draft = $orm->vivify(users => {name => 'Draft'});
@@ -334,7 +366,7 @@ do_for_pg {
 do_for_pg {
     my ($db) = @_;
     $db->connect->do($EXTENDED_SCHEMA);
-    my $orm = DBIx::QuickORM->new(connect => sub { $db->connect });
+    my $orm = DBIx::QuickORM->new(connect => sub { $db->connect }, read_back => 'full');
 
     my $alice   = $orm->insert(users    => {name    => 'Alice'});
     my $user    = $orm->insert(users    => {name    => 'Kid',   referred_by => $alice->field('id')});

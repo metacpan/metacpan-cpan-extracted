@@ -17,6 +17,7 @@ t/03into-padhv.t
 t/10into-list.t
 t/11into-kvlist.t
 t/15into-anonav.t
+t/16into-anonhv.t
 t/30closure.t
 t/40croak.t
 t/70into+if.t

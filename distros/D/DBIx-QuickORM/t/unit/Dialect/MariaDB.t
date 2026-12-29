@@ -14,4 +14,10 @@ is($D->error_kind(4025, 'HY000', 'text'), 'check_violation',  "MariaDB's CHECK c
 is($D->error_kind(3819, 'HY000', 'text'), undef,              "not MySQL's");
 is($D->error_kind(1062, '23000', 'text'), 'unique_violation', "The rest are MySQL's");
 
+subtest upsert => sub {
+    my $maria = DBIx::QuickORM::Dialect->for_name('mariadb', '11.8');
+    is($maria->upsert_value_sql('name'),                                   'VALUES(`name`)',                              "MariaDB always uses VALUES()");
+    is($maria->upsert_sql({name => 'users', pk => ['id']}, ['email'], []), 'ON DUPLICATE KEY UPDATE `id` = `users`.`id`', "with no row alias");
+};
+
 done_testing;
