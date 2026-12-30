@@ -1,5 +1,43 @@
 Revision history for Kubernetes-REST
 
+1.115     2026-12-29 22:03:13Z
+
+ - Security: no request follows a redirect any more. Kubernetes::REST::LWPIO
+   (the default) and Kubernetes::REST::HTTPTinyIO set max_redirect to 0, also
+   for the duration of each request on a ua passed to them. Before, a redirect
+   could carry credentials or the body of a write to another host. Affected:
+   every release from 1.000 to 1.114; how much was sent depends on the installed
+   LWP::UserAgent or HTTP::Tiny.
+ - Security: the bearer token is no longer quoted in an error. Whitespace
+   around it is not sent, a token with a control character or line break is
+   not sent at all (status 599, without the value), and both shipped backends
+   replace a sent Authorization value in an error body with [redacted]. With
+   HTTPTinyIO, a token with a line break was part of the 599 message.
+ - Security: when a Secret cannot be inflated, the error and the inflate_list
+   warning name the kind, the name and the field only, no longer the values.
+ - Behaviour change: with max_redirect 0, Kubernetes::REST::LWPIO also no
+   longer repeats a request answered 401 or 407 with the credentials set on
+   its ua through LWP::UserAgent's credentials method; the status comes back.
+ - Behaviour change: a 3xx answer now dies with a Kubernetes::REST::APIError
+   naming the status and the origin of the target, from every checked
+   response and check_response. Before, a redirect of a GET was followed and
+   one that was not could count as a result.
+ - A trailing slash on the server endpoint no longer gives "//" in the URL.
+ - Requires perl 5.012. MooX::Options needs Getopt::Long::Descriptive,
+   which needs it from 0.117 on.
+ - Requires HTTP::Tiny 0.056, which was only recommended. It is core only
+   from perl 5.14, so on perl 5.12 Kubernetes::REST::HTTPTinyIO failed to
+   load with "Can't locate HTTP/Tiny.pm". 0.056 keeps a missing or
+   unreadable ssl_ca_file an error on perls whose core HTTP::Tiny is older.
+ - kube_client prints a result that is a bare value, such as 0, with
+   --output json instead of dying with "hash- or arrayref expected" under
+   Cpanel::JSON::XS 4.40.
+ - Requires IO::K8s 1.114.
+ - Test suite: t/47 parses on perl 5.18 and 5.20, t/13 parses on perl 5.12,
+   and the TLS test server of t/83 survives clients that drop the connection.
+ - An exec credential plugin that prints nothing is reported as returning
+   no token on Windows too, instead of as output that is not UTF-8.
+
 1.114     2026-12-05 20:35:23Z
 
  - Documentation: the tutorial in Kubernetes::REST::Example and the

@@ -13,12 +13,17 @@
 # (k315). A check of libgit2 alone (k293) could not see that, and neither can
 # verify-binary.sh, which runs in the build container where the lib is present.
 # This compares names against the list below, so it works in that container.
+#
+# On macOS there is no documented set: otool -L reads each object, and every
+# dependency must be part of the system (/usr/lib, /System/Library) or one the
+# binary brings (@rpath and friends, matched by name). A path into Homebrew,
+# /usr/local or the build tree fails.
 set -euo pipefail
 
 # The documented runtime set: what a target must have installed for the
 # binary to run. The one place it is listed -- the release workflow prints it
-# into each tarball's README with --list. README.md ("Binary (no Perl
-# needed)") names the same libs in prose; change the two together.
+# into each tarball's README with --list. docs/install.md ("Linux binary")
+# names the same libs in prose; change the two together.
 RUNTIME_LIBS=(libssl libcrypto libssh2 libz libzstd)
 
 # Never worth documenting: glibc and the toolchain runtime every Linux target
@@ -35,6 +40,10 @@ BIN=$(realpath "${1:?usage: check-binary-libs.sh <karr-binary> | --list}")
 # Checked here because nothing below would notice: unzip quietly falls back to
 # "$BIN.zip", and ldd's failure on the loader is ignored like any other.
 [ -f "$BIN" ] || { echo "FAIL: no such file: $BIN" >&2; exit 1; }
+if [ "$(uname -s)" = Darwin ]; then
+  exec perl "$(dirname "${BASH_SOURCE[0]}")/macos/check-binary-libs.pl" "$BIN"
+fi
+
 allowed=$(IFS='|'; echo "${RUNTIME_LIBS[*]}|${BASE_LIBS[*]}")
 
 work=$(mktemp -d)
@@ -83,7 +92,7 @@ if [ -n "$undocumented" ]; then
   echo "FAIL: the binary needs libs outside the documented runtime set (${RUNTIME_LIBS[*]})." >&2
   echo "A target without them cannot start it. Build on an image that does not link them" >&2
   echo "(release-binaries.yml pins perl:5.40-bookworm for this), or, if the new dependency" >&2
-  echo "is meant to ship, add it to RUNTIME_LIBS here and to the README's runtime list." >&2
+  echo "is meant to ship, add it to RUNTIME_LIBS here and to the list in docs/install.md." >&2
   exit 1
 fi
 echo "runtime-libs check: only the documented libs are needed"

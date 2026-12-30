@@ -18,6 +18,7 @@ use HTTP::Tiny;
 use LWP::Protocol::https;
 use Path::Tiny qw( path );
 use POSIX ();
+use Socket qw( SOL_SOCKET SO_LINGER );
 
 use Kubernetes::REST::HTTPRequest;
 use Kubernetes::REST::HTTPTinyIO;
@@ -75,7 +76,12 @@ sub spawn_tls_server {
     die "fork: $!" unless defined $pid;
     if (!$pid) {
         local $SIG{TERM} = sub { POSIX::_exit(0) };
-        while (my $c = $listen->accept) {
+        # A client that goes away mid-answer must not end the server: no
+        # SIGPIPE, and a failed accept (a connection reset before it was
+        # taken) is skipped, not the end of the loop.
+        local $SIG{PIPE} = 'IGNORE';
+        while (1) {
+            my $c = $listen->accept or next;
             IO::Socket::SSL->start_SSL($c,
                 SSL_server => 1,
                 SSL_cert   => $server_cert->{cert},
@@ -87,7 +93,6 @@ sub spawn_tls_server {
                 . "Content-Length: 2\r\nConnection: close\r\n\r\nok";
             close $c;
         }
-        POSIX::_exit(0);
     }
     close $listen;
     return { port => $port, pid => $pid };
@@ -305,5 +310,28 @@ for my $name (sort keys %backend) {
             or diag $res->content;
     };
 }
+
+# The test server outlives clients that go away: a handshake the client aborts
+# (the rejecting cases above) and a client that resets the connection before it
+# has read the answer. The server then writes into a dead socket (SIGPIPE) or
+# its accept() fails; either ended the forked server silently, and every later
+# connect got "Connection refused" - the last case here, on slower machines.
+subtest 'the TLS test server survives clients that drop the connection' => sub {
+    my $server = spawn_tls_server(make_server_cert($cluster_ca));
+    for my $n (1 .. 20) {
+        my $c = IO::Socket::SSL->new(
+            PeerAddr => '127.0.0.1', PeerPort => $server->{port},
+            SSL_verify_mode => 0,
+        ) or next;
+        print {$c} "GET /version HTTP/1.1\r\nHost: x\r\n\r\n";
+        # RST on close: the answer meets a connection that is already gone.
+        setsockopt $c, SOL_SOCKET, SO_LINGER, pack('ii', 1, 0);
+        close $c;
+    }
+    is kill(0, $server->{pid}), 1, 'the server process is still there';
+    my $io = Kubernetes::REST::HTTPTinyIO->new(ssl_ca_pem => $cluster_ca->{pem});
+    is fetch($io, $server)->status, 200, 'and still answers';
+    stop_server($server);
+};
 
 done_testing;

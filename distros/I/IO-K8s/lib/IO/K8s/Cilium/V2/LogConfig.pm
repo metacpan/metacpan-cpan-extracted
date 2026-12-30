@@ -1,6 +1,6 @@
 package IO::K8s::Cilium::V2::LogConfig;
 # ABSTRACT: Log specifies custom policy-specific Hubble logging configuration.
-our $VERSION = '1.113';
+our $VERSION = '1.114';
 use IO::K8s::Resource;
 
 k8s value => Str, { pattern => qr/^\PC*$/ };
@@ -20,7 +20,7 @@ IO::K8s::Cilium::V2::LogConfig - Log specifies custom policy-specific Hubble log
 
 =head1 VERSION
 
-version 1.113
+version 1.114
 
 =head2 value
 

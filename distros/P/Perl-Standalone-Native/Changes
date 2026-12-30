@@ -1,0 +1,24 @@
+Revision history for Perl-Standalone-Native
+
+v0.2.0  2026-12-30 12:27:12 JST
+  - Breaking change: generate one module per target and use names like
+    linux_amd64. Regenerate images and pass the module prefix to load.
+  - Add load_image for an explicit image and load_file for a library path.
+  - Remove runtime SHA-256 checks and library and function caches.
+    Load once and reuse the returned object or function references.
+
+v0.1.2  2026-12-30 11:24:02 JST
+  - Add function2 to pass two byte strings to a C function.
+  - Stop clearing the bridge output buffer after each call.
+
+v0.1.1  2026-12-30 10:43:03 JST
+  - (Not released to CPAN due to macOS CI runner availability issues.)
+
+v0.1.0  2026-12-29 22:44:54 JST
+  - Initial release as Perl::Standalone::Native (formerly Perl::Pure::Native).
+
+v0.0.2  2026-12-29 21:52:13 JST
+  - Add FreeBSD on amd64 and arm64 and Linux on i686 and ARMv7 hard-float.
+
+v0.0.1  2026-12-29 20:52:43 JST
+  - Initial release.

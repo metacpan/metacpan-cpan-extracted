@@ -4,6 +4,14 @@ information, see the file 'HISTORY'.
 Note that the filename "ChangeLog" is recognized by the CPAN machinery as the
 name of a change log.
 
+New in 1.47 (Released December 29, 2026)
+
+  Fix mouse_trafo -- always returned information for (0,0) instead
+  of the location from the arguments.  Thanks Peder Stray
+  <peder.stray@gmail.com>
+
+  Add "bugtracker" resource to metadata with maintainer's email address.
+
 New in 1.46 (Released February 27, 2026)
 
   Add BUTTON5 constants: BUTTON5_RELEASED, BUTTON5_PRESSED, BUTTON5_CLICKED,

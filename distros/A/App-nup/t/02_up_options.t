@@ -45,19 +45,19 @@ subtest 'pager options' => sub {
     my $pager;
 
     $pager = 'less';
-    $pager .= ' -F +Gg' if $pager =~ /\bless\b/;
-    is $pager, 'less -F +Gg', 'less gets -F +Gg options';
+    $pager .= ' +Gg' if $pager =~ /\bless\b/;
+    is $pager, 'less +Gg', 'less gets +Gg options';
 
     $pager = '/usr/bin/less';
-    $pager .= ' -F +Gg' if $pager =~ /\bless\b/;
-    is $pager, '/usr/bin/less -F +Gg', '/usr/bin/less gets -F +Gg options';
+    $pager .= ' +Gg' if $pager =~ /\bless\b/;
+    is $pager, '/usr/bin/less +Gg', '/usr/bin/less gets +Gg options';
 
     $pager = 'more';
-    $pager .= ' -F +Gg' if $pager =~ /\bless\b/;
+    $pager .= ' +Gg' if $pager =~ /\bless\b/;
     is $pager, 'more', 'more does not get less options';
 
     $pager = 'lv';
-    $pager .= ' -F +Gg' if $pager =~ /\bless\b/;
+    $pager .= ' +Gg' if $pager =~ /\bless\b/;
     is $pager, 'lv', 'lv does not get less options';
 };
 

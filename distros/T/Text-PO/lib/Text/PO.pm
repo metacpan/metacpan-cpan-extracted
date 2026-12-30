@@ -1,10 +1,10 @@
 ##----------------------------------------------------------------------------
 ## PO Files Manipulation - ~/lib/Text/PO.pm
-## Version v1.0.4
+## Version v1.0.5
 ## Copyright(c) 2018-2026 DEGUEST Pte. Ltd.
 ## Author: Jacques Deguest <jack@deguest.jp>
 ## Created 2018/06/21
-## Modified 2026/12/25
+## Modified 2026/12/29
 ## All rights reserved
 ## This program is free software; you can redistribute  it  and/or  modify  it
 ## under the same terms as Perl itself.
@@ -43,7 +43,7 @@ BEGIN
         require JSON::PP;
         $JSON_CLASS   = 'JSON::PP';
     }
-    our $VERSION = 'v1.0.4';
+    our $VERSION = 'v1.0.5';
 };
 
 use strict;
@@ -1783,7 +1783,7 @@ Or, maybe using the object overloading directly:
 
 =head1 VERSION
 
-    v1.0.4
+    v1.0.5
 
 =head1 DESCRIPTION
 

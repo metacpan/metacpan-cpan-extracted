@@ -670,7 +670,7 @@ subtest 'Special case 4: a SQLite file, one table named' => sub {
 	_sqlite($dir, 'shop', qw(orders customers))->disconnect;
 
 	my $src = $DS->new(directory => $dir, table => 'shop', internal_table => 'orders');
-	ok(-l File::Spec->catfile("$src->{_tmpdir}", 'orders.sqlite'), 'a symlink for the named table');
+	ok(-e File::Spec->catfile("$src->{_tmpdir}", 'orders.sqlite'), 'an alias for the named table (a link, or a copy where links are refused)');
 	is_deeply($src->fetch_all, [ { label => 'in orders' } ], 'a fetch opens that table');
 
 	throws_ok { $DS->new(directory => $dir, table => 'shop', internal_table => 'absent') }
@@ -710,7 +710,7 @@ subtest 'Special case 5: an SFTP file' => sub {
 _transition($READY, 'out of scope', $DESTROY, sub {
 	my $src = $DS->new(directory => _dir_with('my data.csv', $CSV_TEXT), table => 'my data');
 	my $tmp = "$src->{_tmpdir}";
-	ok(-l File::Spec->catfile($tmp, 'my_data.csv'), 'a symlink is held');
+	ok(-e File::Spec->catfile($tmp, 'my_data.csv'), 'an alias is held');
 
 	my $weak = $src;
 	weaken($weak);

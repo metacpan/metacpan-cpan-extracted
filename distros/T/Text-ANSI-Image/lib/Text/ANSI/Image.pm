@@ -1,6 +1,6 @@
 package Text::ANSI::Image;
 
-our $VERSION = "0.08";
+our $VERSION = "0.09";
 
 use v5.16;
 use warnings;
@@ -66,6 +66,7 @@ sub new {
 	resend => undef,	# file for the sequences which send them again (kitty)
 	inline => undef,	# file, data or rows: the image sent in its rows (kitty)
 	cache  => undef,	# directory where the files made are kept (kitty)
+	tmux   => 0,		# in tmux: the images go through it (kitty)
 	%opt,
     }, $class;
     !defined $obj->{inline} or $obj->{inline} =~ /\A(?:file|data|rows)\z/
@@ -189,7 +190,7 @@ sub svg_size {
     my($attr) = $text =~ m{\A
 	(?: \xef\xbb\xbf )?
 	(?> \s+ | <\?.*?\?> | <!--.*?--> | <!DOCTYPE [^>\[]* (?: \[ .*? \] \s* )? > )*
-	<(?:[\w.-]+:)?svg (?= [\s/>] ) ( (?: [^>"'] | "[^"]*" | '[^']*' )*+ ) >
+	<(?:[\w.-]+:)?svg (?= [\s/>] ) ( (?: [^>"']++ | "[^"]*" | '[^']*' )*+ ) >
     }xs or return;
     my %attr;
     $attr{$1} = $2 // $3
@@ -497,7 +498,9 @@ sub probe {
     $fh or open $fh, '+<:raw', $opt{tty} // '/dev/tty' or return undef;
     my $timeout = $opt{timeout} // 1;
     my $tmp = File::Temp->new(TEMPLATE => 'tty-graphics-protocol-XXXXXXXX', TMPDIR => 1);
-    print $tmp "\0\0\0";
+    # a PNG of a pixel: iTerm2 reads nothing else by its path
+    binmode $tmp;
+    print $tmp MIME::Base64::decode_base64('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGNgYGAAAAAEAAH2FzhVAAAAAElFTkSuQmCC');
     close $tmp;
     my $path = File::Spec->rel2abs("$tmp");
     utf8::encode($path) if utf8::is_utf8($path);
@@ -529,7 +532,7 @@ sub probe {
     syswrite $fh, join '',
 	"\e[>0q",
 	"\e_Gi=31,s=1,v=1,a=q,t=d,f=24;AAAA\e\\",
-	"\e_Gi=32,s=1,v=1,a=q,t=f,f=24;$path\e\\",
+	"\e_Gi=32,s=1,v=1,a=q,t=f,f=100;$path\e\\",
 	"\e[c";
     my $in = '';
     my $end = Time::HiRes::time() + $timeout;
@@ -603,7 +606,7 @@ Text::ANSI::Image - images as lines of text for the terminal
 
 =head1 VERSION
 
-Version 0.08
+Version 0.09
 
 =head1 DESCRIPTION
 
@@ -762,6 +765,24 @@ C<rows>, and the PNG of a JPEG, a GIF or an SVG, which C<file> sends by its
 path then.  Each is named by the path, the size and the time of the
 image and by its cells, and is made only when it is not there.  They
 are not removed; the terminal reads them whenever the rows are shown.
+
+=item B<tmux> =E<gt> C<1> | C<file>
+
+The rows are shown in B<tmux> (C<kitty> only): the sequences which
+send the images are put in the passthrough sequence of tmux
+(C<ESC P tmux; ... ESC \>), which gives them to the terminal outside.
+C<allow-passthrough> of tmux (3.3 or later) has to be on for the pane.
+The rows themselves are text to tmux, which draws them again when the
+window is shown again or its panes change; the terminal outside has to
+take colors of 24 bits (C<RGB> of C<terminal-features>), as the color
+is the id of the image.  tmux shows all on one screen of the terminal,
+so the images sent by B<flush> are seen in a pager as well.  C<less>
+(716) does not pass on the sequences of B<inline> in this form.
+
+With C<file>, B<flush> sends the path of a PNG in place of its data,
+and that of the PNG in B<cache> for the other types: the data of many
+images takes long to go through tmux.  The terminal outside has to
+read the files.
 
 =back
 

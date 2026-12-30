@@ -1,7 +1,7 @@
 # ABSTRACT: Default a command's claim name from KARR_CLAIM when the flag is omitted
 
 package App::karr::Role::ClaimDefault;
-our $VERSION = '0.602';
+our $VERSION = '0.700';
 use Moo::Role;
 # Loaded without importing, and every call below is qualified. A Moo::Role
 # composes every sub in its package into its consumers, imported ones included
@@ -66,14 +66,15 @@ App::karr::Role::ClaimDefault - Default a command's claim name from KARR_CLAIM w
 
 =head1 VERSION
 
-version 0.602
+version 0.700
 
 =head1 DESCRIPTION
 
 The one place the C<--claim> default is resolved. ADR 0005 carries the claim
 name per process in the C<KARR_CLAIM> environment variable: every command that
 takes C<--claim> (L<App::karr::Cmd::Move>, L<App::karr::Cmd::Handoff>,
-L<App::karr::Cmd::Pick>, L<App::karr::Cmd::Edit>, L<App::karr::Cmd::Create>) and
+L<App::karr::Cmd::Pick>, L<App::karr::Cmd::Edit>, L<App::karr::Cmd::Create>,
+L<App::karr::Cmd::Archive>, L<App::karr::Cmd::Delete>) and
 C<karr list --claimed-by> (L<App::karr::Cmd::List>) defaults to C<$KARR_CLAIM>
 when the flag is omitted. An explicit value on the command line always wins;
 there is no silent fallback to anything else.
@@ -143,7 +144,7 @@ the C<move> target, or the C<edit --status> (the card's current status when
 that is omitted). An undefined C<$status> leaves only the explicit flag.
 
 Whether the column takes the claim is not this method's question. C<backlog>
-holds none (ticket k306): the environment never reaches it here, since it
+holds none: the environment never reaches it here, since it
 needs no claim, and an explicit flag resolved for it is refused by the caller
 (L<App::karr::Role::TaskMutation/check_held_back_claim>, and C<karr create>'s
 own check).
@@ -159,7 +160,7 @@ C<option claimed_by>: the explicit filter value, otherwise L</env_claim>.
 
 =head2 Issues
 
-Please report bugs and feature requests on GitHub at
+Please report bugs and feature requests at
 L<https://github.com/Getty/karr/issues>.
 
 =head2 IRC

@@ -234,7 +234,8 @@ for my $pred ([col('a') > 0, 'a col() predicate'], [sub { 1 }, 'a closure']) {
 	}
 }
 
-# 7. write_table()
+# 7. write_table(), which holds a cell while its FETCH runs since 0.3510, so that
+# the value is not lost before perl 5.18 either
 {
 	my $dir = tempdir(CLEANUP => 1);
 	# each cell is given a buffer of its own (an append un-shares a copy-on-
@@ -245,14 +246,14 @@ for my $pred ([col('a') > 0, 'a col() predicate'], [sub { 1 }, 'a closure']) {
 	my $row = $aoa->[2];
 	tie $row->[2], 'OnceThen', 2, sub { @$row = () };
 	lives_ok { write_table($aoa, "$dir/aoa.csv") } 'write_table AoA: a FETCH that empties its row does not write freed text';
-	is_deeply(read_table("$dir/aoa.csv", output_type => 'aoa'), [[qw(id name x)], ['r1', 'alpha', 1], ['r2', 'beta', $cell_survives ? 2 : undef], ['r3', 'gamma', 3]],
+	is_deeply(read_table("$dir/aoa.csv", output_type => 'aoa'), [[qw(id name x)], ['r1', 'alpha', 1], ['r2', 'beta', 2], ['r3', 'gamma', 3]],
 		'write_table AoA: the row is written as it was read');
 	my $aoh = [{ id => 'r1', name => 'alpha', x => 1 }, { id => 'r2', name => 'beta', x => 2 }];
 	$own->(values %$_) for @$aoh;
 	my $h = $aoh->[1];
 	tie $h->{x}, 'OnceThen', 2, sub { %$h = () };
 	lives_ok { write_table($aoh, "$dir/aoh.csv", row_names => 0) } 'write_table AoH: a FETCH that empties its row does not write freed text';
-	is_deeply(read_table("$dir/aoh.csv", output_type => 'aoa'), [[qw(id name x)], ['r1', 'alpha', 1], ['r2', 'beta', $cell_survives ? 2 : undef]],
+	is_deeply(read_table("$dir/aoh.csv", output_type => 'aoa'), [[qw(id name x)], ['r1', 'alpha', 1], ['r2', 'beta', 2]],
 		'write_table AoH: the row is written as it was read');
 }
 

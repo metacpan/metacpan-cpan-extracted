@@ -1,6 +1,127 @@
 Revision history for SimpleFlow
 
 
+0.1963 2026-12-29 (Claude Opus 5.6 and Kimi K3.1 Pro helped)
+
+ [Incompatible changes]
+
+ - **A reference as a filename, or as a word of a list `cmd`, is refused.**
+     It was used as the string `HASH(0x...)`. An object that stands for a
+     string, as Path::Tiny's and File::Temp's do, is accepted as before.
+
+ - **`report()` refuses one file for both `html` and `svg`.** The image
+     replaced the page.
+
+ [Fixed]
+
+ - **A script that ran a task for each line of its `STDIN` stopped after the
+     first line when `STDIN` was a pipe,** without an error. `STDIN` was
+     reopened for each command, and the lines perl had read ahead were lost.
+     This began in 0.17. The command now gets the null device in its own
+     process, and the script's `STDIN` is never touched. On MSWin32 it gets
+     an empty pipe, which has been tried only by running that code on Linux.
+
+ - **A pipeline that failed exited 0 if it then ran a `task()` or
+     `parallel()` in an `END` block.** The command's status took the place of
+     the script's exit code. It no longer does, on perl 5.14 and later.
+
+ - **Every step failed in a script that ignores `SIGCHLD` or has a handler
+     for it that waits for any child.** The command was reaped before
+     `task()` could read its status, so one that had succeeded was recorded
+     with `exit => -1`, and its outputs were moved to `.failed`. This
+     began in 0.19, when `task()` stopped using `system()`. `SIGCHLD` now
+     has its default action while a command runs; a handler is called once
+     afterwards, and an ignored `SIGCHLD` stays ignored.
+
+ - **A failed step's `output_dir => 'out/'`, with the slash, was not moved
+     aside,** and so the next run skipped the step as done before.
+
+ - **A failed step could lose an output** when one was named like another's
+     `.failed` and the two were spelled differently, as `./././././out` and
+     `out.failed` are: the second was deleted. An output declared under
+     two names through a symbolic link to its directory was deleted too.
+
+ - **A command could read a file of the caller's as its standard input,**
+     when `STDIN` was closed and that file had been given descriptor 0.
+
+ - **After a call under `local *STDOUT = $fh`, `print` still wrote to
+     `$fh`.** The handle that `task()` selected afterwards was `$fh`, not
+     `STDOUT`. This began in 0.18. The same held for a selected `STDERR`.
+
+ - **A process that a step left in the background held the script's own
+     output open,** so `perl pipeline.pl | tee log` did not end until that
+     process did. The command inherited the copies that `task()` keeps of
+     the caller's `STDOUT` and `STDERR`, and of descriptor 0. It no longer
+     does. This began in 0.18. Nor does it inherit the lock of `lock`, or a
+     capture file, when the caller has raised `$^F`.
+
+ - **`task()`, `parallel()` and `report()` cleared the caller's `$@`,** and
+     an error not yet looked at was lost. A call that returns now leaves
+     `$@` as it was.
+
+ - **`parallel()` left steps running behind it** when it could not start
+     another, for want of a process, and when a handler of the caller's
+     died. It now waits for the running steps in the first case, and ends
+     them in the second.
+
+ - **`stale_cmd` skipped a step whose command record was empty or could not
+     be read,** as if the command had not changed. The step is run again.
+
+ - **`stale` did not look inside an `input_dir` that is a symbolic link,**
+     and so skipped a step with a newer input file.
+
+ - **`lock` died in a script that had closed `STDIN`, and `report()` in one
+     that had closed `STDOUT` or `STDERR`,** as a daemon does.
+
+ - With `stderr_file`, the reason that a command could not be launched was
+     in neither the record nor the file. It is now in the file.
+
+ - An alarm of the caller's whose handler died just after a command was
+     started left the command running.
+
+ - An alarm of the caller's was cancelled when a timed command could not be
+     started for want of a pipe.
+
+ - `stale` died when an input or an output disappeared while its time was
+     being read.
+
+ - `env => { NAME => undef }` did not remove a variable that a docker or
+     podman image sets. For podman this uses `--unsetenv`, which it has from
+     4.0.0; an older one refuses the option.
+
+ - A `dir` with a colon or a comma in its name could not be mounted in a
+     container.
+
+ - `report()` takes `Flow` and `flow` for one file on a filesystem that
+     ignores case, and draws a bar for a duration near the largest number.
+
+ - A long value inside `env` or a list of files was printed to the terminal
+     and the log in full. It is cut at 4,096 characters, as other text is.
+
+ - **Three mistakes printed the value of a secret with the error:** an
+     object given as `env`, `env_secret` given as a string or a hash and not
+     a list, and a bad key in `%SimpleFlow::DEFAULTS` when only the task's
+     own `env_secret` named the secret.
+
+ - **`$/`, `$,` and `$\` set by the caller broke files.** With `$/` undef,
+     `stale_cmd` re-ran an unchanged command and `report()` refused a good
+     trace; `$,` and `$\` were written into the trace.
+
+ - `report()` names the line of the trace when a name in it holds a NUL. It
+     died inside a filetest.
+
+ [Documentation]
+
+ - The log was said to hold the full record. It holds at most 4,096
+     characters of each field, as it has since that limit came in.
+
+ [Tests]
+
+ - `t/15.fixes.t` has a test for each of these, and each was confirmed to
+     fail against 0.1962. `t/16.mutants.t` covers behavior that the suite
+     did not notice being broken, found by mutation testing.
+
+
 0.1962 2026-11-30
 
  [Fixed]

@@ -1,6 +1,6 @@
 package IO::K8s::PrometheusOperator::V1::ManagedIdentity;
 # ABSTRACT: managedIdentity defines the Azure User-assigned Managed identity.
-our $VERSION = '1.113';
+our $VERSION = '1.114';
 use IO::K8s::Resource;
 
 k8s clientId => Str;
@@ -20,7 +20,7 @@ IO::K8s::PrometheusOperator::V1::ManagedIdentity - managedIdentity defines the A
 
 =head1 VERSION
 
-version 1.113
+version 1.114
 
 =head2 clientId
 

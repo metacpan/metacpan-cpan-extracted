@@ -87,7 +87,7 @@ subtest 'spellings in flight together share one request' => sub {
         )->wait;
         is_deeply([$origin->paths], ["/$carries"], "$carries: a batch of the other spellings joined the lookup");
         is_deeply([sort keys %$batch], [sort @rest], "$carries: and answered each as passed");
-        is($batch->{$_}, $single, "$carries: $_ took the lookup's answer") for @rest;
+        is_deeply($batch->{$_}, $single, "$carries: $_ took the lookup's answer") for @rest;
     }
 };
 

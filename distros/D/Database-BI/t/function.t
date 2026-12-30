@@ -2744,7 +2744,7 @@ subtest 'Dashboard::_list_dir -- unsupported file extensions excluded from files
 	my $tmp = File::Temp::tempdir(CLEANUP => 1);
 	my $dir = Mojo::File->new($tmp);
 	Mojo::File->new("$tmp/report.csv")->spew("id,name\n1,A\n");
-	Mojo::File->new("$tmp/archive.zip")->spew("zip content");
+	Mojo::File->new("$tmp/archive.rar")->spew("rar content");
 	Mojo::File->new("$tmp/notes.txt")->spew("plain text");
 
 	my $tx     = $t->ua->build_tx(GET => '/');
@@ -2753,7 +2753,7 @@ subtest 'Dashboard::_list_dir -- unsupported file extensions excluded from files
 	my @files  = map { $_->{name} } @{ $result->{files} };
 
 	ok  grep { $_ eq 'report.csv' }  @files, 'report.csv included (supported extension)';
-	ok !grep { $_ eq 'archive.zip' } @files, 'archive.zip excluded (unsupported extension)';
+	ok !grep { $_ eq 'archive.rar' } @files, 'archive.rar excluded (unsupported extension)';
 	ok !grep { $_ eq 'notes.txt' }   @files, 'notes.txt excluded (unsupported extension)';
 };
 
@@ -9293,7 +9293,9 @@ sub croak_rethrow {
 		}
 		is length('x' x $CALC{max_pattern}), $CALC{max_pattern}, 'the longest allowed';
 		lives_ok { $compile->('x' x $CALC{max_pattern}) } 'is accepted';
-		memory_cycle_ok $got, 'the summary holds no cycle';
+		# Devel::Cycle cannot walk a compiled pattern (it warns "Unhandled type:
+		# REGEXP"), and a pattern holds no references, so check the rest.
+		memory_cycle_ok { %{$got}, re => undef }, 'the summary holds no cycle';
 	};
 
 	# Purpose: (?{ }) and friends run Perl code inside the engine; a pattern from
@@ -11910,5 +11912,277 @@ subtest 'Dashboard::_lookup_place_ok -- a file in the temporary folder must be o
 	Test::Mockingbird::restore_all();
 	keeps_globals_ok('_lookup_place_ok', sub { $fn->($c, Mojo::File->new($data)->child('x.csv')) });
 };
+
+# ============================================================================
+# PART V: month labels and bar order (0.028.1)
+#
+# month_label, _month_labels, _bar_labels and _bar_order turn a chart's
+# categories into the words a reader sees.  They take text from a data file
+# and from a URL, so most of these checks are hostile: shapes that nearly are
+# a date, references where text belongs, a list that is not a list, and input
+# that must not be changed under the caller.
+# ============================================================================
+
+use Database::BI::Util ();
+
+Readonly my $AUG_2025     => 'Aug 2025';
+Readonly my $AUG          => 'Aug';
+Readonly my $ISO_AUG      => '2025-08-01';
+Readonly my $BIG_LIST     => 20_000;
+Readonly my $LONG_TEXT    => 200_000;
+
+my $MONTH_LABEL = \&Database::BI::Util::month_label;
+my $MONTH_ASKED = \&Database::BI::Controller::Dashboard::_month_labels;
+my $BAR_LABELS  = \&Database::BI::Controller::Dashboard::_bar_labels;
+my $BAR_ORDER   = \&Database::BI::Controller::Dashboard::_bar_order;
+
+# ---------------------------------------------------------------------------
+# Subtest: Util::month_label
+#
+# Strategy: the good shapes first, then every near miss.  A value that is not
+# exactly a date at the front must come back as it came, never as a guess, or
+# a category such as "Other" or a typo would be given a month it does not have.
+# ---------------------------------------------------------------------------
+subtest 'month_label -- writes a month bucket, and nothing else' => sub {
+	is $MONTH_LABEL->($ISO_AUG), $AUG_2025, 'a month start';
+	is $MONTH_LABEL->($ISO_AUG, 1), $AUG, 'the name alone';
+	is $MONTH_LABEL->('2025-08-31'), $AUG_2025, 'any day of the month';
+	is $MONTH_LABEL->('2025-08-01T10:00:00Z'), $AUG_2025, 'a timestamp with T';
+	is $MONTH_LABEL->('2025-08-01 10:00'), $AUG_2025, 'a timestamp with a space';
+	is $MONTH_LABEL->('2025-12-01'), 'Dec 2025', 'the last month';
+	is $MONTH_LABEL->('2025-01-01'), 'Jan 2025', 'the first month';
+	returns_is $MONTH_LABEL->($ISO_AUG), { type => 'string' }, 'a label is a string';
+
+	# Near misses: each one must come back exactly as written.
+	for my $bad ('2025-00-01', '2025-13-01', '2025-99-01', '2025-8-01', '2025-08',
+		'2025-08-0', '25-08-01', ' 2025-08-01', '2025-08-01Xjunk', "2025-08-01\n",
+		"2025-08-01\0", 'Other', '', '0', '2025/08/01', '01-Aug-2025',
+		"\x{663}\x{660}25-08-01", '2025-08-01extra', '<b>2025-13-01</b>') {
+		(my $shown = $bad) =~ s/[^\x20-\x7e]/?/g;
+		is $MONTH_LABEL->($bad), $bad, "not a month bucket, so as written: [$shown]";
+		is $MONTH_LABEL->($bad, 1), $bad, "... also with the name alone: [$shown]";
+	}
+
+	# Not text at all.
+	is $MONTH_LABEL->(undef), undef, 'undef stays undef';
+	my $ref = [ $ISO_AUG ];
+	is $MONTH_LABEL->($ref), $ref, 'a reference is returned, not stringified into a label';
+	my $code = sub { 1 };
+	is $MONTH_LABEL->($code), $code, 'so is a code reference';
+
+	# A very long value must neither hang nor be cut.
+	my $long = ('x' x $LONG_TEXT) . $ISO_AUG;
+	is $MONTH_LABEL->($long), $long, 'a long value with a date at the end is as written';
+	my $dated = $ISO_AUG . (' x' x $LONG_TEXT);
+	is $MONTH_LABEL->($dated), $AUG_2025, 'a long value with a date at the front is a month';
+
+	# Markup is text here: it is neither read nor changed.
+	is $MONTH_LABEL->('<script>alert(1)</script>'), '<script>alert(1)</script>', 'markup is as written';
+
+	keeps_globals_ok('month_label', sub { $MONTH_LABEL->($ISO_AUG, 1) });
+	{
+		local $_ = 'kept';
+		$MONTH_LABEL->('2025-08-01');
+		is $_, 'kept', 'month_label leaves $_ alone';
+	}
+	diag "month_label('$ISO_AUG') = " . $MONTH_LABEL->($ISO_AUG) if $ENV{TEST_VERBOSE};
+};
+
+# ---------------------------------------------------------------------------
+# Subtest: Dashboard::_month_labels
+#
+# Strategy: only the two words mean anything, in any case.  Anything else, and
+# in particular a reference (a URL can repeat a parameter), asks for nothing.
+# ---------------------------------------------------------------------------
+subtest '_month_labels -- what a labels setting asks for' => sub {
+	is $MONTH_ASKED->('month'), 0, 'month is 0 (with the year)';
+	is $MONTH_ASKED->('month-name'), 1, 'month-name is 1 (name alone)';
+	is $MONTH_ASKED->('MONTH'), 0, 'case does not matter';
+	is $MONTH_ASKED->('Month-Name'), 1, '... either word';
+
+	for my $bad (undef, '', ' ', 'months', 'week', ' month', 'month ', "month\n", 'month-name ',
+		'month_name', 'month-nam', '0', '1', [ 'month' ], { month => 1 }, \'month', sub { 'month' }) {
+		my $shown = defined $bad ? (ref $bad || "[$bad]") : 'undef';
+		$shown =~ s/[^\x20-\x7e]/?/g;
+		is $MONTH_ASKED->($bad), undef, "asks for nothing: $shown";
+	}
+	keeps_globals_ok('_month_labels', sub { $MONTH_ASKED->('month') });
+};
+
+# ---------------------------------------------------------------------------
+# Subtest: Dashboard::_bar_labels
+#
+# Strategy: mock the formatter, so the test shows _bar_labels asks it once for
+# each bar and passes the right flag, whatever the formatter answers.  Then
+# the real formatter, and the caller's list, which must never be changed.
+# ---------------------------------------------------------------------------
+subtest '_bar_labels -- relabels bars without touching the caller list' => sub {
+	my @calls;
+	Test::Mockingbird::mock('Database::BI::Util::month_label', sub {
+		push @calls, [ @_ ];
+		return 'L:' . ($_[0] // 'undef');
+	});
+	my $bars = [ [ $ISO_AUG, 3 ], [ 'Other', 1 ] ];
+	my $out  = $BAR_LABELS->($bars, 'month');
+	is_deeply $out, [ [ 'L:2025-08-01', 3 ], [ 'L:Other', 1 ] ], 'every bar is relabelled, values kept';
+	is_deeply \@calls, [ [ $ISO_AUG, 0 ], [ 'Other', 0 ] ], 'month passes name_only 0';
+	@calls = ();
+	$BAR_LABELS->($bars, 'month-name');
+	is_deeply [ map { $_->[1] } @calls ], [ 1, 1 ], 'month-name passes name_only 1';
+	@calls = ();
+	is $BAR_LABELS->($bars, 'week'), $bars, 'an unknown setting returns the very same list';
+	is $BAR_LABELS->($bars, undef), $bars, 'so does none';
+	is scalar(@calls), 0, 'and the formatter is not asked';
+	Test::Mockingbird::restore_all();
+
+	# The real formatter.
+	my $input = [ [ '2025-12-01', 53 ], [ '2026-01-01', 4, 'extra' ], [ 'Other', 1 ], [ undef, 2 ] ];
+	my $copy  = [ map { [ @{$_} ] } @{$input} ];
+	my $real  = $BAR_LABELS->($input, 'month');
+	is_deeply $real, [ [ 'Dec 2025', 53 ], [ 'Jan 2026', 4, 'extra' ], [ 'Other', 1 ], [ undef, 2 ] ],
+		'months written, a third element kept, undef kept';
+	is_deeply $input, $copy, 'the caller list is not changed';
+	isnt $real, $input, 'a new list is returned when labels are written';
+	is_deeply $BAR_LABELS->([], 'month'), [], 'no bars, no bars';
+	memory_cycle_ok($real, '_bar_labels output has no circular references');
+	keeps_globals_ok('_bar_labels', sub { $BAR_LABELS->($input, 'month-name') });
+};
+
+# ---------------------------------------------------------------------------
+# Subtest: Dashboard::_bar_order
+#
+# Strategy: the order list comes from a recipe or a URL, so it may be empty,
+# repeat a name, hold undef, be huge, or not be a list at all.  None of those
+# may lose a bar, change the caller's list, or reorder the bars the list does
+# not name.
+# ---------------------------------------------------------------------------
+subtest '_bar_order -- named bars first, the rest as they were' => sub {
+	my $bars = [ [ 'Wed', 1 ], [ 'Mon', 2 ], [ 'Zed', 3 ], [ 'Tue', 4 ], [ 'Abc', 5 ] ];
+	my $copy = [ map { [ @{$_} ] } @{$bars} ];
+	my $got  = $BAR_ORDER->($bars, [ qw(Mon Tue Wed) ]);
+	is_deeply [ map { $_->[0] } @{$got} ], [ qw(Mon Tue Wed Zed Abc) ],
+		'listed first in the list order, then the others in their old order';
+	is_deeply $bars, $copy, 'the caller list is not changed';
+	is_deeply $got->[0], [ 'Mon', 2 ], 'a bar keeps its value';
+	memory_cycle_ok($got, '_bar_order output has no circular references');
+
+	# Hostile lists: every one must leave all five bars in place.
+	my %lists = (
+		'empty list'        => [],
+		'not a list'        => 'Mon,Tue',
+		'a hash'            => { Mon => 1 },
+		'undef'             => undef,
+		'a code reference'  => sub { 'Mon' },
+		'only unknown names' => [ qw(Nope Never) ],
+		'only undef'        => [ undef, undef ],
+	);
+	for my $name (sort keys %lists) {
+		my $out = $BAR_ORDER->($bars, $lists{$name});
+		is_deeply [ map { $_->[0] } @{$out} ], [ map { $_->[0] } @{$bars} ],
+			"$name: every bar kept, order unchanged";
+	}
+
+	# A repeated name is placed once, at its first position.
+	my $rep = $BAR_ORDER->($bars, [ qw(Mon Tue Mon) ]);
+	is_deeply [ map { $_->[0] } @{$rep}[0, 1] ], [ qw(Mon Tue) ], 'a repeated name counts at its first place';
+	is scalar(@{$rep}), scalar(@{$bars}), 'and no bar is doubled or lost';
+
+	# An undef in the list is skipped, and does not shift the others.
+	my $skip = $BAR_ORDER->($bars, [ undef, 'Tue', undef, 'Mon' ]);
+	is_deeply [ map { $_->[0] } @{$skip}[0, 1] ], [ qw(Tue Mon) ], 'undef in the list is skipped';
+
+	# Names that look like other things are still just names.
+	my $odd = [ [ '0', 1 ], [ '', 2 ], [ '10', 3 ], [ '9', 4 ], [ 'a b', 5 ], [ undef, 6 ] ];
+	my $oo  = $BAR_ORDER->($odd, [ '9', '0', 'a b' ]);
+	is_deeply [ map { $_->[0] } @{$oo}[0 .. 2] ], [ '9', '0', 'a b' ], 'numeric-looking names are compared as text';
+	is scalar(@{$oo}), scalar(@{$odd}), 'an undef or empty bar is kept';
+
+	# Labels are compared as the reader sees them, so order follows labels.
+	my $months = $BAR_LABELS->([ [ '2025-12-01', 1 ], [ '2026-01-01', 2 ] ], 'month');
+	my $mo     = $BAR_ORDER->($months, [ 'Jan 2026', 'Dec 2025' ]);
+	is_deeply [ map { $_->[0] } @{$mo} ], [ 'Jan 2026', 'Dec 2025' ], 'a month label can be ordered';
+
+	# No bars at all.
+	is_deeply $BAR_ORDER->([], [ 'Mon' ]), [], 'no bars, no bars';
+
+	# Order is the same when asked twice: a second pass changes nothing.
+	my $once  = $BAR_ORDER->($bars, [ qw(Mon Tue Wed) ]);
+	my $twice = $BAR_ORDER->($once, [ qw(Mon Tue Wed) ]);
+	is_deeply $twice, $once, 'ordering again changes nothing';
+
+	# Resource exhaustion: a very long list and many bars must stay quick.
+	my @many = map { [ "b$_", $_ ] } 1 .. $BIG_LIST;
+	my @names = map { "b$_" } reverse 1 .. $BIG_LIST;
+	my $start = time;
+	my $big = $BAR_ORDER->(\@many, \@names);
+	cmp_ok time - $start, '<', 10, 'a list of ' . $BIG_LIST . ' names is not slow';
+	is $big->[0][0], "b$BIG_LIST", 'the last name is first';
+	is scalar(@{$big}), $BIG_LIST, 'every bar kept';
+
+	keeps_globals_ok('_bar_order', sub { $BAR_ORDER->($bars, [ 'Mon' ]) });
+	diag 'ordered: ' . join(',', map { $_->[0] } @{$got}) if $ENV{TEST_VERBOSE};
+};
+
+# ---------------------------------------------------------------------------
+# Subtest: Recipe settings order, no axis title, labels and colours
+#
+# Strategy: force each guard clause in the reader, so a mistake is reported
+# with its line number rather than stored, and a setting on the wrong kind of
+# card is refused.
+# ---------------------------------------------------------------------------
+subtest 'Recipe -- order, no axis title, labels and colours refuse mistakes' => sub {
+	require Database::BI::Recipe;
+	my $RC = 'Database::BI::Recipe';
+	my $card = sub {
+		my ($kind, @lines) = @_;
+		my $x = $RC->parse(text => join "\n", 'recipe "T"', 'data table two', 'canvas "C"',
+			"    $kind", map { "        $_" } @lines, '');
+		return $x;
+	};
+	my $options = sub { ((grep { $_->{type} eq 'canvas' } $_[0]->items)[0]{cards}[0]{options}) };
+
+	my $ok = $card->('bar', 'category a', 'order Mon, "Late night", Tue', 'no axis title');
+	is_deeply [ $ok->errors ], [], 'good settings read';
+	is_deeply $options->($ok)->{order}, [ 'Mon', 'Late night', 'Tue' ], 'order keeps names, quotes included';
+	is $options->($ok)->{no_x_label}, 1, 'no axis title is a flag';
+
+	for my $case (
+		[ 'order'               => qr/order needs a list/ ],
+		[ 'order Mon,'          => qr/order needs a list/ ],
+		[ 'order Mon Tue'       => qr/order needs a list/ ],
+		[ 'order ,'             => qr/order needs a list/ ],
+		[ 'no axis title yes'   => qr/"yes" was not expected/ ],
+		[ 'labels'              => qr/./ ],
+		[ 'labels week'         => qr/labels is month/ ],
+		[ 'labels month-name x' => qr/./ ],
+	) {
+		my ($line, $want) = @{$case};
+		my @err = $card->('bar', 'category a', $line)->errors;
+		ok scalar(@err), "refused: $line";
+		like $err[0] // '', $want, "... with a reason: $line";
+		like $err[0] // '', qr/\Aline [0-9]+: /, '... and its line number';
+	}
+
+	# Each setting is for certain kinds of card only.
+	for my $pair ([ pie => 'order A, B' ], [ pie => 'no axis title' ], [ line => 'order A' ],
+		[ pie => 'labels month' ], [ bar => 'colours #ffffff' ], [ pie => 'colours #ffffff' ]) {
+		my ($kind, $line) = @{$pair};
+		my @err = $card->($kind, $kind eq 'line' ? ('x a', 'y count of b') : ('category a'), $line)->errors;
+		ok scalar(@err), "a $kind card refuses: $line";
+	}
+
+	# Colours: only #rrggbb, and a bad one must not be stored.
+	for my $bad ('red', '#fff', '#12345', '#1234567', '#gggggg', 'url(x)', '#e6b800; x') {
+		ok scalar($card->('line', 'x a', 'y count of b', "colours $bad")->errors), "colour refused: $bad";
+	}
+	my $good = $card->('line', 'x a', 'y count of b', 'colours #E6B800, #1F6FD0');
+	is_deeply $options->($good)->{colours}, [ '#e6b800', '#1f6fd0' ], 'colours are lower-cased';
+
+	# Parsing the same text twice gives the same card: no hidden state.
+	my @text = ('category a', 'order Mon, Tue');
+	is_deeply $options->($card->('bar', @text)), $options->($card->('bar', @text)), 'the reader keeps no state between recipes';
+	memory_cycle_ok($options->($ok), 'a parsed card has no circular references');
+};
+
 
 done_testing();

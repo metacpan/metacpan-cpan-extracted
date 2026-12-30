@@ -7,7 +7,7 @@ use Carp ();
 
 use VPNDetection::Error;
 
-our $VERSION = '4.3.1';
+our $VERSION = '4.3.2';
 
 # The formats a dataset is published in. Anything else is refused before it
 # reaches the API, whose 400 would cost a round trip and name nothing to act on.
@@ -271,8 +271,11 @@ sub _assert_dataset {
     my ($method, $id, $format) = @_;
     Carp::croak("database->$method: expected a dataset ID") if !defined $id || !length $id;
     Carp::croak("database->$method: expected a format") if !defined $format || !length $format;
-    Carp::croak("database->$method: '$format' is not a published format; expected one of "
-        . join(', ', FORMATS)) unless $FORMAT{$format};
+    return if $FORMAT{$format};
+    # Repeated only when it is as short as a format's name: an API key passed in its
+    # place would reach a log.
+    my $said = $format =~ /\A[A-Za-z0-9._-]{1,16}\z/ ? "'$format'" : 'the format given';
+    Carp::croak("database->$method: $said is not a published format; expected one of " . join(', ', FORMATS));
 }
 
 sub _location {

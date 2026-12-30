@@ -1,12 +1,13 @@
 # ABSTRACT: Push guard with automatic retry on scope exit
 
 package App::karr::SyncGuard;
-our $VERSION = '0.602';
+our $VERSION = '0.700';
 use Moo;
 use strict;
 use warnings;
 use Scalar::Util qw( refaddr weaken );
 use App::karr::Git;
+use App::karr::CloneState;
 
 
 # Process-wide registry of armed guards, keyed by refaddr with weakened values
@@ -107,7 +108,8 @@ sub DESTROY {
         return if $self->{_done};
         return unless $App::karr::Git::WRITES;
         warn "Push skipped: karr exited before the board was pushed.\n"
-          . "Local refs are intact. Run 'karr sync' to push them.\n";
+          . "The change is saved in this clone, not on the remote. "
+          . "Run 'karr sync' to push it.\n";
         return;
     }
 
@@ -135,13 +137,23 @@ sub _insurance_push {
         $ok = $git->push;
         if ($ok) {
             $self->{_done} = 1;
+            if ( my $state = App::karr::CloneState->for_git($git) ) {
+                $state->note_push_landed( sent => $git->push_sent );
+            }
             return 1;
         }
         # Native Git::Native/libgit2 ops set no shell exit code; the failure
-        # detail lives in $git->last_error (see App::karr::Git).
-        $err = "git push failed: " . ( $git->last_error // 'unknown error' );
+        # detail lives in $git->last_error (see App::karr::Git). The guarded
+        # board push already says "git push failed: ..." there, and saying
+        # it twice was k333.
+        my $why = $git->last_error // 'unknown error';
+        $err = $why =~ /\Agit push\b/ ? $why : "git push failed: $why";
         push @{$self->{_errors}}, $err;
         print STDERR "  $err\n";
+
+        # Denied write access is as final as a rejection, and asked first: a
+        # denied CLI push can list its refs as refused too (k333).
+        last if $self->_denied;
 
         # A push the far side refused ref by ref is not a lost connection: the
         # remote was reached and gave its answer, so the other two attempts
@@ -162,6 +174,12 @@ sub _insurance_push {
           && @{ $git->push_rejections }
           && !( $git->can('push_contention') && $git->push_contention );
 
+        # Stale is the third answer (k322): another clone published refs this
+        # push carried, and the same push can never land them. What they need
+        # is a pull, which a command that has already died is not the place
+        # to run -- 'karr sync' is, and it says so below.
+        last if $git->can('push_stale') && @{ $git->push_stale };
+
         sleep 1 if $attempt < 3;
     }
 
@@ -175,11 +193,26 @@ sub _insurance_push {
     # command that will be refused identically, and says nothing about the one
     # thing they need to know -- that the remote, not the network, said no. The
     # per-ref reasons are in the error printed just above.
+    #
+    # Denied (k333) is the one answer that leaves nothing behind: the dead
+    # command's writes are taken back, as sync_after takes a live one's, and
+    # the clone becomes read-only. Everything else stays here, and says what
+    # is in this clone and not on the remote.
+    if ( $self->_denied ) {
+        warn App::karr::CloneState->denied_push( $git, take_back => 1 ) . "\n";
+        return 0;
+    }
+    my $saved = App::karr::CloneState->failed_push($git);
     warn $self->_rejected
-      ? "Push rejected by the remote. Local refs are intact.\n"
+      ? "Push rejected by the remote.\n$saved\n"
         . "The refs above were refused, not lost in transit, so pushing again "
         . "would only be refused again.\n"
-      : "Push failed after 3 attempts. Local refs are intact.\n"
+      : ( $git->can('push_stale') && @{ $git->push_stale } )
+      ? "Push not sent: the remote changed refs this clone had changed too.\n"
+        . "$saved\n"
+        . "Run 'karr sync' to pull the other clone's version in and push "
+        . "again.\n"
+      : "Push failed after 3 attempts.\n$saved\n"
         . "Run 'karr sync' to retry.\n"
         . "Errors: " . join( ', ', $self->errs ) . "\n";
     return 0;
@@ -199,6 +232,16 @@ sub _rejected {
     return 1;
 }
 
+# Whether the last push was denied write access (App::karr::Git/push_failure).
+# The `can` is for the same duck-typed doubles _rejected allows for.
+sub _denied {
+    my ($self) = @_;
+    my $git = $self->git;
+    return 0 unless $git && $git->can('push_failure');
+    my $failure = $git->push_failure or return 0;
+    return ( $failure->{class} // '' ) eq 'denied' ? 1 : 0;
+}
+
 1;
 
 __END__
@@ -213,7 +256,7 @@ App::karr::SyncGuard - Push guard with automatic retry on scope exit
 
 =head1 VERSION
 
-version 0.602
+version 0.700
 
 =head1 SYNOPSIS
 
@@ -257,8 +300,9 @@ Both the DESTRUCT report and L</flush_armed> gate on
 C<$App::karr::Git::WRITES>, so a command that died before writing any ref
 neither pushes nor advises a sync. DESTROY reads that package scalar rather
 than the C<git> attribute because blessed objects are destroyed in undefined
-order in this phase. Local refs are untouched either way, so C<karr sync>
-always completes the push.
+order in this phase. What the command wrote stays saved in this clone, not on
+the remote, until C<karr sync> completes the push -- except after a denied
+push, which takes it back (L</flush_armed>).
 
 =head2 git
 
@@ -306,7 +350,16 @@ advise one: the far side already gave its answer, so it names what was refused
 instead of pointing at a C<karr sync> that would be refused identically. A
 rejection that is only contention (L<App::karr::Git/push_contention>) is
 retried and, if it still stands after three attempts, reported as the ordinary
-failure it is.
+failure it is. Every one of those warnings ends on what is saved in this clone
+and not on the remote (L<App::karr::CloneState/saved_here_line>), and the
+failure is remembered for the lasting warning later commands print.
+
+A push denied write access (L<App::karr::Git/push_failure>) is not retried
+either. The dead command's writes are taken back
+(L<App::karr::Git/take_back_journal>, the id counter included), the clone
+becomes read-only for the board (L<App::karr::CloneState>), and the warning
+is the denial message every denied push ends on
+(L<App::karr::CloneState/denial_message>).
 
 =head2 errs
 
@@ -318,7 +371,7 @@ Returns the list of error messages from retry attempts.
 
 =head2 Issues
 
-Please report bugs and feature requests on GitHub at
+Please report bugs and feature requests at
 L<https://github.com/Getty/karr/issues>.
 
 =head2 IRC

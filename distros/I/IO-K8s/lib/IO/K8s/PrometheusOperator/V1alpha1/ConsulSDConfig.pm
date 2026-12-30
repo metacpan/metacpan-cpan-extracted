@@ -1,6 +1,6 @@
 package IO::K8s::PrometheusOperator::V1alpha1::ConsulSDConfig;
 # ABSTRACT: ConsulSDConfig defines a Consul service discovery configuration See https://prometheus.io/docs/prometheus/latest/configuration/configuration/#consul_sd_config
-our $VERSION = '1.113';
+our $VERSION = '1.114';
 use IO::K8s::Resource;
 
 k8s allowStale           => Bool;
@@ -27,7 +27,7 @@ k8s services             => [Str];
 k8s tagSeparator         => Str;
 k8s tags                 => [Str];
 k8s tlsConfig            => '+IO::K8s::PrometheusOperator::V1alpha1::SafeTLSConfig';
-k8s tokenRef             => 'Core::V1::ConfigMapKeySelector';
+k8s tokenRef             => 'Core::V1::SecretKeySelector';
 
 
 
@@ -68,7 +68,7 @@ IO::K8s::PrometheusOperator::V1alpha1::ConsulSDConfig - ConsulSDConfig defines a
 
 =head1 VERSION
 
-version 1.113
+version 1.114
 
 =head2 allowStale
 

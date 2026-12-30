@@ -16,7 +16,7 @@ is this README, `setup.sh`, `bin/`, `scripts/` and the article below.
 
 - Perl (5.20+) with the dependencies of this checkout installed. From the
   repository root, `cpanm --installdeps .` or whatever your
-  [Dist::Zilla](https://dzil.org) setup prefers; running `prove -l t/` once
+  [Dist::Zilla](https://dzil.org) setup prefers; running `prove -lr t/` once
   from the root is a good sanity check.
 - `git` on `PATH`.
 - Nothing else: no server, no network, no credentials.
@@ -318,12 +318,12 @@ updated: 2026-03-12T10:00:00Z
 Task description here.
 ```
 
-This compatibility isn't nostalgia but a bridge. `karr materialize` writes the
-refs out as a file tree (`tasks/` plus `config.yml`), `karr import --yes` reads
-it back. That's the way to `kanban-md` and back, and the way for everything
-you'd rather grep than query. It's explicitly **not** a second storage format:
-the file tree is a materialized view, it always sits in `.gitignore`, and it's
-never committed. The refs are canonical.
+This compatibility isn't nostalgia but a bridge. `karr materialize ../board`
+writes the refs out as a file tree (`tasks/` plus `config.yml`),
+`karr import ../board --yes` reads it back. That's the way to `kanban-md` and
+back, and the way for everything you'd rather grep than query. It's explicitly
+**not** a second storage format: the file tree is a materialized view, best kept
+outside the repository. The refs are canonical.
 
 The compatibility also has a consequence you see in an unexpected place.
 Cross-board references (more on that later) sit on the card as a **tag**,
@@ -475,9 +475,6 @@ What happens:
    board.
 2. **It writes the refs.** `refs/karr/config` gets the sparse overrides (with
    `init --name` exactly the name), `refs/karr/meta/next-id` the counter.
-3. **It augments `.gitignore`** — namely for the materialized file view:
-   `tasks/` and `config.yml`. If these paths are already tracked by Git in the
-   repository, `init` leaves `.gitignore` alone and says so.
 
 Options: `--statuses` replaces the default status list with your own
 (comma-separated), `--claude-skill` places the two shipped skills at
@@ -489,14 +486,8 @@ earlier release.
 
 ### The `.gitignore` trap
 
-There was a bug here for a long time, and it's important enough for its own
-paragraph.
-
-`karr init` writes **only** `tasks/` and `config.yml` into `.gitignore`. That's
-the materialized file view of the board, and it's enough for that. But
-`karr-foundation` lays down four more files per repository, and `init` doesn't
-write those in — simply because `init` knows nothing about `karr-foundation`.
-Anyone using `karr-foundation` adds them by hand:
+`karr init` doesn't touch `.gitignore`. But `karr-foundation` lays down four
+files per repository, and anyone using it adds them by hand:
 
 ```gitignore
 .karr
@@ -2148,8 +2139,8 @@ the rest.
 > chain from the CLI (`karr-foundation plan`), and cross-board links in a chain
 > (the `ticket_links` precheck fact). The table and the subsections after it,
 > and the remarks in sections 5 and 7 that the judgement layer is missing,
-> describe the state before that; the "What is built, and what is not" table in
-> the distribution's `README.md` is the current one.
+> describe the state before that; the distribution's `docs/foundation.md`
+> describes the current one.
 
 | Piece | Status |
 |---|---|
@@ -2228,8 +2219,8 @@ an answer to a different question.
   reuses an identifier inherits unanswered questions underneath it.
 - **`karr needs` doesn't fetch.** The remote board's state is as fresh as its
   last `karr sync`.
-- **`karr init` doesn't write the foundation files into `.gitignore`.** Four
-  lines by hand, see section 2.
+- **The foundation files are not ignored for you.** Four `.gitignore` lines by
+  hand, see section 2.
 - **`git clone` doesn't fetch `refs/karr/*`.** A fresh clone needs a `karr
   sync` before it sees the board.
 - **Cross-board references live in `tags`**, so `karr edit --add-tag` can bypass
@@ -2277,5 +2268,5 @@ That's the state: the VM runs. The compiler is still missing.
 ---
 
 *`App::karr` is free software under the same terms as Perl 5 itself. The source
-for this text is the distribution's README and its code; every command and every
+for this text is the distribution's documentation and its code; every command and every
 output shown here comes from a real run or from the code that produces it.*

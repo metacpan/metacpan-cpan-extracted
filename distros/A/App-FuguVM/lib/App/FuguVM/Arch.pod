@@ -16,9 +16,10 @@ App::FuguVM::Arch - the architecture table of the supported guests
 
 The module holds the architecture table and nothing else. Each entry
 maps one OpenBSD architecture name, C<amd64> or C<arm64>, to the QEMU
-binary, the machine type, the TCG CPU model, the host machine names,
-and the firmware paths. The QEMU spellings, C<x86_64> and C<aarch64>,
-stay inside the table.
+binary, the machine type, the TCG CPU model, the network device
+model, the interface name of that device in the guest, the host
+machine names, and the firmware paths. The QEMU spellings, C<x86_64>
+and C<aarch64>, stay inside the table.
 
 The module uses core Perl only, and it loads no other module of the
 distribution.
@@ -40,11 +41,25 @@ C<AMD64> is an unknown value.
 Return the supported names, sorted. A diagnostic names them, so the
 message and the table cannot disagree.
 
-=head2 name, qemu_binary, machine, tcg_cpu
+=head2 name, qemu_binary, machine, tcg_cpu, net_device, net_interface
 
 C<name> is the OpenBSD name of the architecture. C<qemu_binary> is
-the QEMU binary name. C<machine> is the C<-M> machine string.
+the QEMU binary name. C<machine> is the C<-M> machine string. The
+arm64 string is the plain C<virt>, with no option: an address limit on
+the machine is a memory limit on the guest.
 C<tcg_cpu> is the C<-cpu> model for software emulation.
+
+C<net_device> is the QEMU model of the network device: C<e1000e> for
+arm64, and C<virtio-net-pci> for amd64. The arm64 kernel of OpenBSD
+stores the index of a virtio ring as two byte stores, and QEMU reads
+the index between them. The ring then breaks, and the guest loses its
+network. C<e1000e> holds each ring index in a device register, and
+the guest writes a register with one store.
+
+C<net_interface> is the name that an OpenBSD guest gives to the
+device: C<em0> for arm64, and C<vio0> for amd64. The installer names
+the interface file after it, so an installed disk belongs to one
+model.
 
 =head2 firmware_paths, firmware_glob
 
@@ -72,7 +87,7 @@ calls no syscall, so a test proves every branch on any host.
 
 =head1 SEE ALSO
 
-L<App::FuguVM::Config>, L<App::FuguVM::Guest>, L<fuguvm(1)>
+L<App::FuguVM::Config>, L<App::FuguVM::Guest>, L<fuguvm(1)>, L<fuguvm(7)>
 
 =head1 AUTHOR
 

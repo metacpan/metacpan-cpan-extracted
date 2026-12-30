@@ -9,7 +9,7 @@
 
 name:      perl-Net-validMX
 summary:   Net-validMX - Perl DNS mail exchange & email format validation module
-version:   2.5.2
+version:   2.7.0
 release:   0
 vendor:    The McGrail Foundation & Kevin A. McGrail <kevin.mcgrail-netvalidmx@mcgrail.com>
 packager:  The McGrail Foundation

@@ -70,6 +70,18 @@ can be moved or edited in any column. `pick` and `handoff` always claim and
 take `KARR_CLAIM` as before. The shared resolution is
 `App::karr::Role::ClaimDefault::resolved_claim_for`.
 
+> Later: the list above named five commands, but `archive` and `delete` had
+> taken `--claim` since k269, so seven declared it, the "seven commands" in
+> Consequences below. Both were left reading the flag alone. A holder working
+> under `KARR_CLAIM` had to name itself again to archive or delete its own card,
+> while `move ID archived` let it through on the environment, and since k371
+> their activity-log entries fell back to the Git identity. No reason against
+> them was recorded. Delete's guard against an accidental removal is its
+> confirmation prompt (`--yes`), not the claim check, which only asks who the
+> caller is. k373 made both compose `ClaimDefault`. They write no claim, so they
+> take `KARR_CLAIM` the way `check_claim` does everywhere: `--claim`, else
+> `KARR_CLAIM`. The claim is checked and logged under that name, never stamped.
+
 ## The value: `agent-name` is the checkout, not a random word
 
 `karr agent-name` returns the **current worktree's root directory name**,

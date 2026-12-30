@@ -1,7 +1,7 @@
 # ABSTRACT: Delete a task
 
 package App::karr::Cmd::Delete;
-our $VERSION = '0.602';
+our $VERSION = '0.700';
 use Moo;
 use MooX::Cmd;
 use MooX::Options (
@@ -12,10 +12,11 @@ use App::karr::CrossBoard;
 use App::karr::Role::BoardAccess;
 use App::karr::Role::Output;
 use App::karr::Role::TaskMutation;
+use App::karr::Role::ClaimDefault;
 use App::karr::Task;
 
 with 'App::karr::Role::BoardAccess', 'App::karr::Role::Output',
-     'App::karr::Role::TaskMutation';
+     'App::karr::Role::TaskMutation', 'App::karr::Role::ClaimDefault';
 
 
 option yes => (
@@ -27,7 +28,7 @@ option yes => (
 option claim => (
   is => 'ro',
   format => 's',
-  doc => 'Delete a task claimed by this agent',
+  doc => 'Delete a task claimed by this agent (defaults to KARR_CLAIM)',
 );
 
 sub execute {
@@ -55,7 +56,9 @@ sub execute {
   # die from inside this loop, which on delete was the worst version of the bug
   # in ticket #61: the ids already removed locally never reached sync_after, so
   # the batch reported failure with the remote still holding cards karr had
-  # deleted.
+  # deleted. What it did is said once the push is through, not per id as it
+  # goes (k333): a denied push takes every delete of the batch back.
+  my @said;
   my ($results, $failed) = $self->run_batch(\@ids, sub {
     my ($id) = @_;
 
@@ -72,7 +75,10 @@ sub execute {
     # no --claim option; karr's delete takes one so the hint the claim check
     # prints is followable. Releasing the claim (or letting it expire) stays
     # the other way through, for the holder as much as for anybody else.
-    $self->check_claim($task, $self->claim);
+    # --claim falls back to KARR_CLAIM (k373), as in every other command that
+    # checks a claim: the check identifies the caller, and the environment is
+    # who the caller is (ADR 0005).
+    $self->check_claim($task, $self->resolved_claim);
 
     # Before the confirmation, never after it. The point of the warning is that
     # it can still change the answer, and the operator who reads it and types
@@ -188,7 +194,8 @@ sub execute {
       unless ($answer =~ /^y/i) {
         # Answering "n" is an answer, not a failure: the batch carries on and
         # the command still exits 0 if nothing else went wrong.
-        printf "Skipped task %d: %s\n", $task->id, $task->title unless $self->json;
+        push @said, sprintf( "Skipped task %d: %s", $task->id, $task->title )
+          unless $self->json;
         # The warnings ride along on a card that was kept, too. Under --json
         # the pair is their only channel, and this is the case they were for:
         # `deleted => false` sits beside them and says plainly that the delete
@@ -198,22 +205,27 @@ sub execute {
       }
     }
 
-    $self->delete_task_guarded($task->id, $self->claim);
-    printf "Deleted task %d: %s\n", $task->id, $task->title unless $self->json;
+    $self->delete_task_guarded($task->id, $self->resolved_claim);
     # Reported here and not before the prompt, because a card the operator
     # answered "n" for had its claim examined but not overridden. The two
     # check_claim calls on this path -- the one above and the one inside
     # delete_task_guarded -- record into the same slot, so this is still one
     # line (#177). Deleting the card is also the one case where nothing survives
     # to be read afterwards, which is what makes the trace matter most here.
-    return { id => $task->id, title => $task->title, deleted => \1,
+    # On STDERR it follows the outcome line, once the push is through (k333).
+    my $tid     = $task->id;
+    my $reports = sub { $self->expired_claim_report($tid) };
+    push @said, [ "Deleted task $tid", ': ' . $task->title, $reports ]
+      unless $self->json;
+    return { id => $tid, title => $task->title, deleted => \1,
              @warning_report,
-             $self->expired_claim_report( $task->id ) };
+             ( $self->json ? $reports->() : () ) };
   });
 
-  $self->sync_after;
-
-  $self->print_json_results(@$results);
+  $self->sync_after_and_report( sub {
+    $self->print_outcome( $_[0], @said );
+    $self->print_json_results(@$results);
+  } );
 
   $self->report_batch_failure($failed, scalar @ids);
 }
@@ -359,7 +371,7 @@ App::karr::Cmd::Delete - Delete a task
 
 =head1 VERSION
 
-version 0.602
+version 0.700
 
 =head1 SYNOPSIS
 
@@ -388,7 +400,8 @@ answer, the command refuses rather than guessing.
 
 Delete a task claimed by this agent. This is the key to the claim rule: a card
 held by C<NAME> is deleted when C<--claim NAME> is passed, and a card held by
-anybody else is still refused. The claim is not re-stamped -- the card is
+anybody else is still refused. Defaults to C<KARR_CLAIM> when omitted (ADR
+0005); an explicit C<--claim> wins. The claim is not re-stamped -- the card is
 being removed, so the name only unlocks the check.
 
 =back
@@ -406,7 +419,12 @@ or false -- under C<--json>.
 
 A task with a live claim is not deleted, whoever holds it -- unless C<--claim>
 names the holder, which is how the holder (or an agent acting for it) deletes
-its own card. Release the claim with C<< karr edit ID --release >> or wait for
+its own card. C<--claim> defaults to C<KARR_CLAIM>, as on every command that
+checks a claim, so a holder working under it deletes its card without naming
+itself again. The confirmation prompt (or C<--yes>) is what guards the
+destruction; the claim check only asks whether the caller is the holder, and
+the environment answers that question here as it does for C<move> and C<edit>.
+Release the claim with C<< karr edit ID --release >> or wait for
 C<claim_timeout> to expire it.
 
 =head1 DEPENDENTS
@@ -474,7 +492,7 @@ L<App::karr::Cmd::Backup>, L<App::karr::Cmd::Destroy>
 
 =head2 Issues
 
-Please report bugs and feature requests on GitHub at
+Please report bugs and feature requests at
 L<https://github.com/Getty/karr/issues>.
 
 =head2 IRC

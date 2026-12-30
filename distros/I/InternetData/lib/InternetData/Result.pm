@@ -5,7 +5,7 @@ use warnings;
 
 use Carp ();
 
-our $VERSION = '2.6.1';
+our $VERSION = '2.6.2';
 
 our @FLAGS = qw(
     is_vpn is_tor is_relay is_resproxy is_dcproxy is_mobproxy is_ispproxy is_pubproxy is_hosting is_cdn
@@ -260,7 +260,7 @@ The field names this answer carried, in wire order.
 
 =head2 raw
 
-The decoded response body, untouched. Treat it, and the result itself, as read
-only: the cache hands the same object to every later caller of an address.
+The decoded response body, untouched. Each call gets its own copy of an answer,
+so an edit of the result or of this reaches no other caller.
 
 =cut

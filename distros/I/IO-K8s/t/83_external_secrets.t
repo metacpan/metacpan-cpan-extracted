@@ -7,7 +7,7 @@ use Test::Exception;
 use IO::K8s;
 use IO::K8s::ExternalSecrets;
 
-# --- All ExternalSecrets CRD classes (matching upstream external-secrets v2.10.0) ---
+# --- All ExternalSecrets CRD classes (matching upstream external-secrets v2.15.0) ---
 
 my %v1_classes = (
     ExternalSecret        => { plural => 'externalsecrets',        namespaced => 1 },

@@ -1,5 +1,13 @@
 Revision history for Perl module Text::PO
 
+v1.0.5 2026-12-29T19:27:37+0900
+    - Added gettext_noop() to Text::PO::Gettext and to share/gettext.js, to mark a msgid
+      seen, for example in a variable, so that they can be extracted from the source code.
+    - po.pl: added --check to compare the msgid used in Perl and JavaScript files with the
+      PO files, and --extract to print them as PO entries.
+    - po.pl: --as-json and --compile now leave out the fuzzy entries, as msgfmt does,
+      unless --use-fuzzy is specified.
+
 v1.0.4 2026-12-25T21:45:18+0900
     - Added the default_locale constructor option to identify the locale of source msgids
       returned when a catalogue has no non-empty translation.

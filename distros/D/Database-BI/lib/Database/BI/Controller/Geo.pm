@@ -3,7 +3,7 @@ package Database::BI::Controller::Geo;
 use strict;
 use warnings;
 
-our $VERSION = '0.028.0';
+our $VERSION = '0.028.1';
 
 use Mojo::Base 'Database::BI::Controller::Dashboard', -strict, -signatures;
 
@@ -2266,7 +2266,7 @@ Database::BI::Controller::Geo - maps and places
 
 =head1 VERSION
 
-0.028.0
+0.028.1
 
 =head1 DESCRIPTION
 

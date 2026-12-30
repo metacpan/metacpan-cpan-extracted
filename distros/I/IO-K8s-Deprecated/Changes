@@ -1,5 +1,15 @@
 Revision history for IO-K8s-Deprecated
 
+1.114     2026-12-29 21:23:57Z
+
+    * The name guard (t/02-name-guard.t) counts a file of an installed
+      IO-K8s as shipped only when its .packlist lists it and the file
+      carries that IO::K8s's version. An upgraded IO-K8s keeps the
+      .packlist entries of the release it replaced, so the classes an older
+      IO-K8s left behind are not reported as collisions. A listed file a
+      tombstone overwrote cannot be decided from the tree; that comparison
+      is skipped.
+
 1.112     2026-10-30 22:25:44Z
 
     * 212 new tombstones for the classes of IO-K8s 0.01 to 0.03 (2018)

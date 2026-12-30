@@ -1,49 +1,33 @@
 # ABSTRACT: The one dispatch path shared by bin/karr and the in-process test runner
 
 package App::karr::Dispatch;
-our $VERSION = '0.602';
+our $VERSION = '0.700';
 use strict;
 use warnings;
 use Exporter qw( import );
 use Scalar::Util qw( blessed );
 use Module::Runtime qw( use_module );
 use App::karr;
+use App::karr::CloneState;
+use App::karr::Git;
 use App::karr::SyncGuard;
 use App::karr::Encoding qw( decode_argv enable_std_utf8 );
 use App::karr::Error qw( is_usage_error set_original_argv );
+use App::karr::Role::BoardDiscovery;
 use App::karr::Role::CliArgs;
 
-our @EXPORT_OK = qw( dispatch );
+our @EXPORT_OK = qw( dispatch lasting_warnings );
 
 
-# An empty argument never reaches a command, so it is refused here while it is
-# still visible (ticket #243).
+# karr does not accept an empty argument (tickets #243, #383). It is almost
+# always an unset shell variable (`karr move "$IDS" todo`), so it is refused
+# here, for every position and option value, before any command sees it.
 #
-# MooX::Cmd copies argv with `shellwords(join ' ', map { quotemeta } @ARGV)`
-# (MooX::Cmd::Role 1.000, line 132) before it even looks for the command name.
-# That round trip is the identity on every non-empty argument -- quotemeta
-# escapes, shellwords unescapes -- but the empty string contributes nothing to
-# the joined line and shellwords never returns an empty field, so the transform
-# is exactly `grep { length }`. No spelling of an empty argument survives it,
-# which is why this could not be fixed by letting the token through to the
-# `defined && length` guards of #239: by the time any karr code runs there is
-# nothing left to hand them.
-#
-# What the deletion leaves is a shorter argv, so every argument after the empty
-# one moves one place to the left. `karr move "$IDS" todo` with an unset $IDS
-# arrives as `karr move todo`, reads `todo` as the id, and reports "Task todo
-# not found" -- an error about a card, for a mistake in the caller's variable.
-# Elsewhere the loss was worse than misleading rather than merely wrong:
-# `karr show ""` printed whichever card was touched last and exited 0, and
-# `karr skill ""` fell through to its default action and installed skill files.
-#
-# Refusing takes nothing away that ever worked. An empty argument is dropped in
-# every position of every command, so no invocation that produced the result
-# its caller wanted changes meaning -- empty option values (`--claim ""`,
-# `--body ""`) included, which are dropped by the same rule and today either
-# eat the following token as the value or fail with "Option claim requires an
-# argument". Clearing a value by passing an empty one is a feature karr does
-# not have; if it ever gets one, this guard is where the exception belongs.
+# The refusal is karr's own: MooX::Cmd 1.002 hands an empty argument on as
+# given, and not every command would object. `show ""` would print a card and
+# exit 0, and `list --status ""` would apply no filter. Clearing a value by
+# passing an empty one is not a feature karr has; if it gets one, the exception
+# belongs here.
 sub _refuse_empty_argument {
     my @at = grep { !length $ARGV[$_] } 0 .. $#ARGV;
     return unless @at;
@@ -63,9 +47,8 @@ sub _refuse_empty_argument {
     die 'Usage error: '
       . ( @at == 1 ? "argument $where is empty" : "arguments $where are empty" )
       . ": $line\n"
-      . "An empty argument is dropped before any command sees it, and every\n"
-      . "argument after it moves one place to the left. Check the shell\n"
-      . "variable expanded there -- it is unset or empty.\n";
+      . "karr does not accept an empty argument. Check the shell variable\n"
+      . "expanded there -- it is unset or empty.\n";
 }
 
 # An option name with a dash in it does not survive standing behind a boolean
@@ -104,7 +87,7 @@ sub _normalize_option_argv {
     # Both calls are class-method calls: normalize_option_argv reads the option
     # table and nothing else, so it needs no instance -- and no instance exists
     # yet, which is the point of doing this here. Every App::karr::Cmd::* class
-    # composes App::karr::Role::CliArgs (t/256 pins that, because a command that
+    # composes App::karr::Role::CliArgs (t/263 pins that, because a command that
     # forgot to would silently keep the defect for its own dashed options), but
     # the guard stays: MooX::Cmd's plugin scan decides what a command class is,
     # not this file.
@@ -127,6 +110,12 @@ sub dispatch {
     # Localising it lets an embedding host call dispatch repeatedly, and lets
     # bin/karr pass its own @ARGV in unchanged.
     local @ARGV = @argv;
+
+    # One run, one account of the push state (k333): nothing this process
+    # printed or discovered for an earlier run counts for this one. A no-op
+    # under bin/karr, which dispatches once; the in-process host runs many.
+    App::karr::CloneState->reset_reported;
+    $App::karr::Role::BoardDiscovery::DISCOVERED_ROOT = undef;
 
     # The character/octet boundary (ticket #53). Everything the OS hands in is
     # bytes; everything a command body sees is Perl characters. @ARGV comes in
@@ -189,10 +178,53 @@ sub dispatch {
         # exits bypass this eval.
         my $is_usage = is_usage_error($err);
 
+        # The lasting warnings (k333) go in front of the error, so the error
+        # stays the last thing printed: its last line is often the invocation
+        # that would have worked (k263). Only when this run wrote nothing --
+        # otherwise the push insurance still to come in bin/karr's END block
+        # may publish what they would name, and they wait for it there.
+        lasting_warnings( $is_usage ? 2 : 1 ) unless App::karr::Git->pending_writes;
+
         print STDERR $err if defined $err && length $err;
         exit( $is_usage ? 2 : 1 );
     }
 
+    return;
+}
+
+
+sub lasting_warnings {
+    my ($exit) = @_;
+
+    # A usage error ends on its answer, after the usage block (ADR 0002,
+    # k263): an agent reads it through `tail -n`, and a warning after it would
+    # be what it reads instead. The command did not run; the next one warns.
+    return if defined $exit && $exit == 2;
+
+    # A denial, a refusal or a failed push printed in this run has said it
+    # all already (App::karr::CloneState/reported).
+    return if App::karr::CloneState->reported;
+
+    # Only a command that found a repository has a clone to speak of: board-less
+    # commands never discover one, and neither does a run that failed first.
+    my $root = $App::karr::Role::BoardDiscovery::DISCOVERED_ROOT;
+    return unless defined $root;
+
+    # Never dies and never touches the network: the lines come from git config
+    # and the remote's last known state. A clone that cannot be read here has
+    # nothing to add to whatever the command already said.
+    my @lines = do {
+        local $@;
+        eval {
+            my $state = App::karr::CloneState->for_git(
+                App::karr::Git->new( dir => $root ) );
+            $state ? $state->warning_lines : ();
+        };
+    };
+    return unless @lines;
+
+    App::karr::CloneState->mark_reported;
+    print STDERR "$_\n" for @lines;
     return;
 }
 
@@ -212,7 +244,7 @@ App::karr::Dispatch - The one dispatch path shared by bin/karr and the in-proces
 
 =head1 VERSION
 
-version 0.602
+version 0.700
 
 =head1 SYNOPSIS
 
@@ -263,6 +295,44 @@ on success; on failure it prints the message to C<STDERR> and C<exit>s C<1> or
 C<2> -- which, under an embedding host that overrides C<exit> (see
 L</EMBEDDING>), becomes the host's exit-signal instead.
 
+=head2 lasting_warnings
+
+    lasting_warnings($exit_code);
+
+Prints the lasting warnings about this clone's push state
+(L<App::karr::CloneState/warning_lines>) to C<STDERR>, once a command is
+through: that this clone cannot write the board because the remote denied it
+write access, and which board changes are still not on the remote. Every
+command that found a repository (L<App::karr::Role::BoardDiscovery>) gets
+them, read commands and bare C<karr> included, whether it succeeded or failed,
+C<--quiet> or not; C<STDOUT> stays untouched, so C<--json> output stays
+parseable. Nothing is printed
+
+=over 4
+
+=item * after a usage error (C<$exit_code> C<2>), which ends on its answer;
+
+=item * when this run already printed a denial, a refusal or a failed push
+(L<App::karr::CloneState/reported>) -- it has said all of this;
+
+=item * for a command that never found a repository: C<--version>, C<--help>,
+C<agent-name>, C<skill>, C<completion>, C<dashboard>, C<get-refs>,
+C<set-refs>, or one that failed before discovery;
+
+=item * a second time in the same run.
+
+=back
+
+It is called once a command is through, after the push insurance
+(L<App::karr::SyncGuard/flush_armed>), so the changes it names are the ones
+still not on the remote after that last push: from F<bin/karr>'s C<END> block,
+which also covers a command that called C<exit> itself, and by the in-process
+test runner after each L</dispatch>. A command that failed without writing
+anything -- no insurance push to wait for -- gets them earlier, from
+L</dispatch>'s handler, in front of its error: the error stays the last thing
+printed, and its last line is often the invocation that would have worked.
+It never dies and never changes the exit code.
+
 =head1 SEE ALSO
 
 L<karr>, L<App::karr>, L<App::karr::Error>, L<App::karr::Encoding>,
@@ -272,7 +342,7 @@ L<App::karr::SyncGuard>
 
 =head2 Issues
 
-Please report bugs and feature requests on GitHub at
+Please report bugs and feature requests at
 L<https://github.com/Getty/karr/issues>.
 
 =head2 IRC

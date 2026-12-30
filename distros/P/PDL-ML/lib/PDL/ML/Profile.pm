@@ -6,7 +6,7 @@ use warnings;
 use Carp qw(croak);
 use Exporter 'import';
 
-our $VERSION = '0.006';
+our $VERSION = '0.007';
 
 our @EXPORT_OK = qw(
     profile_linear
@@ -244,6 +244,184 @@ network layers (Linear, Conv2d, Attention, Transformer blocks) and optional
 model file inspection (Safetensors, GGUF, ONNX).
 
 A command-line interface is installed as C<pdl-ml-profile>.
+
+=head1 FUNCTIONS
+
+The layer functions, L</profile_linear> to L</profile_transformer_block>,
+return a hashref with these keys:
+
+=over 4
+
+=item * C<op>: name of the layer type
+
+=item * C<macs>: multiply-accumulate operations
+
+=item * C<flops>: floating-point operations, two per MAC plus one per bias
+addition
+
+=item * C<params>: number of parameters
+
+=item * C<bytes>: size of the parameters
+
+=back
+
+Their C<dtype> option sets the bytes per parameter. The default is C<FP32>.
+Names are case-sensitive, and an unknown name counts as 4 bytes:
+
+=over 4
+
+=item * 4 bytes: C<FP32>, C<F32>, C<FLOAT>, C<float32>
+
+=item * 2 bytes: C<FP16>, C<F16>, C<BF16>, C<float16>, C<bfloat16>
+
+=item * 1 byte: C<INT8>, C<I8>, C<FP8>, C<int8>, C<uint8>
+
+=item * half a byte: C<INT4>, C<FP4>, C<Q4_0>, C<Q4_K>
+
+=back
+
+=head2 profile_linear
+
+=for ref
+
+Estimate the cost of a linear (fully connected) layer.
+
+=for usage
+
+    my $p = profile_linear(in_features => 2048, out_features => 2048,
+        batch => 1, seq_len => 256, bias => 0, dtype => 'FP16');
+
+C<batch> and C<seq_len> default to 1, and C<bias> to true. C<op> is C<Linear>.
+Dies without C<in_features> or C<out_features>.
+
+=head2 profile_conv2d
+
+=for ref
+
+Estimate the cost of a 2-D convolution layer.
+
+=for usage
+
+    my $p = profile_conv2d(in_channels => 3, out_channels => 64,
+        out_height => 112, out_width => 112, kernel_size => 7);
+
+C<out_height> and C<out_width> are the size of the output, not the input.
+C<kernel_size> defaults to 3; C<kernel_h> and C<kernel_w> override it for one
+direction. C<batch> and C<groups> default to 1, and C<bias> to true. C<op> is
+C<Conv2d>.
+
+Dies if a channel count or output size is missing, or if C<groups> does not
+divide C<in_channels>. It does not check that C<groups> divides
+C<out_channels>.
+
+=head2 profile_attention
+
+=for ref
+
+Estimate the cost of a multi-head attention layer.
+
+=for usage
+
+    my $p = profile_attention(seq_len => 512, num_heads => 32,
+        head_dim => 128, kv_heads => 8, dtype => 'FP16');
+
+Counts the query, key, value, and output projections, without bias, and the two
+matrix products of the attention itself. The softmax is not counted.
+C<kv_heads> is the number of key and value heads, C<num_heads> by default.
+C<batch> defaults to 1. C<op> is C<Attention>. Dies without C<seq_len>,
+C<num_heads>, or C<head_dim>.
+
+=head2 profile_transformer_block
+
+=for ref
+
+Estimate the cost of a transformer block: attention plus MLP.
+
+=for usage
+
+    my $p = profile_transformer_block(hidden_size => 4096,
+        intermediate_size => 11008, num_heads => 32, kv_heads => 8,
+        seq_len => 512, dtype => 'FP16');
+
+Adds up L</profile_attention> and the linear layers of the MLP, without bias.
+Normalization and activation functions are not counted. Defaults:
+
+=over 4
+
+=item * C<intermediate_size>: four times C<hidden_size>
+
+=item * C<head_dim>: C<hidden_size> divided by C<num_heads>
+
+=item * C<kv_heads>: C<num_heads>
+
+=item * C<seq_len>: 512
+
+=item * C<batch>: 1
+
+=item * C<gated_mlp>: true, which counts a second up-projection
+
+=back
+
+C<op> is C<TransformerBlock>. Dies without C<hidden_size> or C<num_heads>, or
+if C<head_dim> is not given and C<num_heads> does not divide C<hidden_size>.
+
+=head2 profile_safetensors
+
+=for ref
+
+Count the ndarrays and parameters of a Safetensors file.
+
+=for usage
+
+    my $p = profile_safetensors($file);
+
+Meant to return a hashref with C<op>, C<path>, C<tensors>, C<params>, and
+C<bytes>, the file size. It calls C<< PDL::IO::Safetensors->new >>, which
+L<PDL::IO::Safetensors> 0.018 does not have, so it dies with that version. It
+also dies if the file does not exist.
+
+=head2 profile_gguf
+
+=for ref
+
+Count the ndarrays of a GGUF file.
+
+=for usage
+
+    my $p = profile_gguf($file);
+
+Meant to return a hashref with C<op>, C<path>, C<tensors>, and C<bytes>, the
+file size. It calls C<< PDL::IO::GGUF->new >>, which L<PDL::IO::GGUF> 0.016
+does not have, so it dies with that version. It also dies if the file does not
+exist.
+
+=head2 profile_onnx
+
+=for ref
+
+Return the size of an ONNX file.
+
+=for usage
+
+    my $p = profile_onnx($file);
+
+Returns a hashref with C<op> (C<ONNX>), C<path>, and C<bytes>, the file size.
+The file is not parsed, so there are no parameter or operation counts. Dies if
+the file does not exist or L<PDL::IO::ONNX> is not installed.
+
+=head2 format_summary
+
+=for ref
+
+Format a profile as one line of text.
+
+=for usage
+
+    print format_summary($p), "\n";
+
+Takes a hashref from any of the functions above. Returns a string with
+GFLOPs, GMACs, millions of parameters, and MiB. Missing values are shown as 0.
+Dies if the argument is not a hashref.
 
 =head1 COPYRIGHT AND LICENSE
 

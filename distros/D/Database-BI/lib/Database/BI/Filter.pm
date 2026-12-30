@@ -6,7 +6,7 @@ use warnings;
 # get this feature from Mojo::Base -strict.
 use feature 'unicode_strings';
 
-our $VERSION = '0.028.0';
+our $VERSION = '0.028.1';
 
 use Mojo::JSON qw(from_json);
 use Readonly;
@@ -24,6 +24,9 @@ Readonly my %OPERATOR  => map { $_ => 1 } @OPERATORS;
 # The precision, in characters of an ISO key, of a day and of a second.
 Readonly my $DAY_PRECISION    => 10;
 Readonly my $SECOND_PRECISION => 19;
+
+# Colons a between value is searched for a split: a time bound holds three.
+Readonly my $MAX_BOUND_COLONS => 4;
 
 # The operators SQL LIKE stands in for, and the pattern each makes.
 Readonly my %LIKE => (
@@ -201,9 +204,13 @@ sub _between_matcher {
 sub between_bounds {
 	my ($val) = @_;
 	return () unless defined $val;
+	# A bound that is a time holds at most three colons (hh:mm:ss, and the
+	# offset's), so only the first four colons can end one.  Trying every colon
+	# copied the text again for each, which took seconds on a value of a
+	# hundred thousand colons.
 	my @at;
 	my $pos = -1;
-	push @at, $pos while ($pos = index($val, ':', $pos + 1)) != -1;
+	while (@at < $MAX_BOUND_COLONS && ($pos = index($val, ':', $pos + 1)) != -1) { push @at, $pos }
 	return () unless @at;
 	for my $i (@at) {
 		my ($lo, $hi) = (substr($val, 0, $i), substr($val, $i + 1));

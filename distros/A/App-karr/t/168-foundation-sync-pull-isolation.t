@@ -1,6 +1,34 @@
+#!/usr/bin/env perl
 use strict;
 use warnings;
 use Test::More;
+# k328: karr-foundation refuses a drain on MSWin32 -- no fork, process groups or /bin/sh there.
+BEGIN { plan skip_all => 'karr-foundation cannot run agents on MSWin32' if $^O eq 'MSWin32' }
+use lib 't/lib';
+# A t/lib helper before any App::karr module (k402): the guard and the
+# retry-pause override only reach code compiled after them.
+use TestGit qw( require_git_c );
+require_git_c();
+
+# karr-foundation: refreshing a board from its remote.
+#
+# One block per former test file (k402), each in a package of its own, with its
+# header comment and ticket number. A block leaves %ENV as it found it.
+
+# =========================================================================
+# 168-foundation-sync-pull-isolation.t
+# =========================================================================
+{
+    package K402::T168;
+    use Test::More;
+    local %ENV = %ENV;
+
+use Test::More;
+# k328: karr-foundation refuses a drain on MSWin32 -- no fork, process groups or /bin/sh there.
+use lib q{t/lib};
+use TestSandbox;
+use TestEnv;
+use TestGit qw( require_git_c short_deadline );
 use Path::Tiny qw( path tempdir );
 use File::Path qw( make_path );
 use File::Temp qw( tempdir );
@@ -9,6 +37,9 @@ use YAML::XS ();
 use App::karr::Foundation;
 use App::karr::Git;
 use App::karr::Task;
+
+my $home = tempdir( CLEANUP => 1 );
+local $ENV{HOME} = $home;
 
 # ---------------------------------------------------------------------------
 # Ticket #168: Foundation::_sync_pull aborts the whole run when one repo's
@@ -117,6 +148,9 @@ subtest 'a pull that refuses on one board does not abort the run' => sub {
     # holds the stale OID -- exactly the shape the unapplied-refs guard
     # refuses, which is the third trigger added by #154.
     my $lock = _stale_lock( $a, 'refs/karr/tasks/1/data' );
+    # Nobody releases that lock, so the refused pulls below need not retry it
+    # for the full deadline.
+    local $App::karr::Git::CAS_DEADLINE = short_deadline();
 
     # Sanity-check the setup itself: the lock really does refuse A's pull,
     # independently of any foundation behaviour. This is what the foundation
@@ -210,11 +244,9 @@ subtest '_process_repo: a failing pull is isolated, the rest of the function is 
         . "on_idle: always-run\n"
         . "max_runtime: 5\n" );
 
-    # Isolate HOME so the default ~/.config/karr-foundation/config.yml path
-    # cannot resolve to a real file on the machine running the tests.
-    local $ENV{HOME} = tempdir( CLEANUP => 1 );
     my $f = App::karr::Foundation->new();
     my @warnings;
+    local $App::karr::Git::CAS_DEADLINE = short_deadline();
     my $died = !do {
         local $SIG{__WARN__} = sub { push @warnings, $_[0] };
         eval { $f->_process_repo( path($a) ); 1 };
@@ -227,5 +259,181 @@ subtest '_process_repo: a failing pull is isolated, the rest of the function is 
 
     unlink $lock;
 };
+
+subtest 'unreachable remote is isolated and can recover' => sub {
+    my $work = tempdir( CLEANUP => 1 );
+    my $remote = "$work/origin.git";
+    _sys( 'git', 'init', '-q', '--bare', $remote );
+    my $bad = "$work/stale";
+    my $good = "$work/healthy";
+    for my $repo ( $bad, $good ) {
+        _sys( 'git', 'clone', '-q', $remote, $repo );
+        _sys( 'git', '-C', $repo, 'config', 'user.email', 'agent@example.invalid' );
+        _sys( 'git', '-C', $repo, 'config', 'user.name', 'test' );
+    }
+    my $git = App::karr::Git->new( dir => $bad );
+    $git->write_config_ref( { board => { name => 'Test Board' } } );
+    $git->save_task_ref( _task( 1, 'Ready work' ) );
+    ok $git->push, 'publish the board';
+    ok( App::karr::Git->new( dir => $good )->pull, 'healthy clone has the board' );
+    for my $repo ( $bad, $good ) {
+        path("$repo/.karr")->spew_utf8(
+            "command: touch $repo/agent-ran\non_idle: always-run\n"
+            . "on_drained: touch $repo/hook-ran\nmax_runtime: 5\n" );
+    }
+    _sys( 'git', '-C', $bad, 'remote', 'set-url', 'origin', "$work/missing.git" );
+    my $pulled = eval { App::karr::Git->new( dir => $bad )->pull };
+    is $@, '', 'the transport failure does not throw';
+    ok !$pulled, 'the real transport failure returns false';
+    my $cfg = path("$work/config.yml");
+    $cfg->spew_utf8( "dirs:\n  - $bad\n  - $good\n" );
+    my ( $exit, $warnings ) = _run_capturing( "$cfg", force => 1 );
+    is $exit, 0, 'failure does not abort the fleet';
+    ok !path("$bad/agent-ran")->exists, 'stale board starts no agent';
+    ok !path("$bad/hook-ran")->exists, 'stale board starts no drained hook';
+    ok path("$good/agent-ran")->exists, 'independent healthy board runs';
+    ok scalar( grep { index( $_, $bad ) >= 0 } @$warnings ), 'failure names the affected board';
+    ok !App::karr::Git->new( dir => $bad )->load_task_ref(1)->has_blocked,
+        'the stale task is not auto-blocked';
+    path("$bad/agent-ran")->remove if path("$bad/agent-ran")->exists;
+    _sys( 'git', '-C', $bad, 'remote', 'set-url', 'origin', $remote );
+    _run_capturing( "$cfg", force => 1 );
+    ok path("$bad/agent-ran")->exists, 'recovered board runs on the next tick';
+};
+}
+
+# =========================================================================
+# 393-foundation-enable.t
+# =========================================================================
+{
+    package K402::T393;
+    use Test::More;
+    local %ENV = %ENV;
+
+use Test::More;
+use lib 't/lib';
+use TestSandbox;
+use TestEnv;
+use TestGit qw( require_git_c );
+use TestKarr qw( run_karr );
+use Path::Tiny qw( path tempdir );
+use App::karr::Foundation;
+use App::karr::Git;
+use App::karr::BoardStore;
+use App::karr::Task;
+
+
+sub sys { system(@_) == 0 or die "system @_: $?" }
+sub store_of {
+  my ( $repo ) = @_;
+  return App::karr::BoardStore->new( git => App::karr::Git->new( dir => $repo ) );
+}
+sub karr {
+  my ( $repo, @args ) = @_;
+  my $r = run_karr( $repo, '--dir', $repo, @args );
+  die "karr @args: $r->{stderr}" if $r->{exit};
+  return $r;
+}
+
+for my $concurrent ( 1, 2 ) {
+  for my $mixed ( 0, 1 ) {
+    subtest "parked board refresh, concurrent=$concurrent mixed=$mixed" => sub {
+      my $work = tempdir( CLEANUP => 1 );
+      local $ENV{HOME} = "$work";
+      my $remote = "$work/origin.git";
+      my $a = "$work/a";
+      my $b = "$work/b";
+      sys( 'git', 'init', '-q', '--bare', $remote );
+      for my $repo ( $a, $b ) {
+        sys( 'git', 'clone', '-q', $remote, $repo );
+        sys( 'git', '-C', $repo, 'config', 'user.name', 'test' );
+        sys( 'git', '-C', $repo, 'config', 'user.email', 'agent@example.invalid' );
+      }
+      karr( $a, 'init' );
+      my $git = App::karr::Git->new( dir => $a );
+      $git->save_task_ref( App::karr::Task->new( id => 1, title => 'Ready', status => 'todo' ) );
+      ok $git->push, 'publish test board';
+      ok( App::karr::Git->new( dir => $b )->pull, 'clone receives board' );
+      karr( $a, 'disable', '--reason', 'paused' );
+      ok( App::karr::Git->new( dir => $b )->pull, 'clone receives disable' );
+      path("$b/.karr")->spew_utf8(
+        "command: touch $b/agent-ran\non_idle: always-run\n"
+        . "on_drained: touch $b/hook-ran\nmax_runtime: 5\n" );
+      my $dirs = "  - $b\n";
+      if ( $mixed ) {
+        my $healthy = "$work/healthy";
+        sys( 'git', 'init', '-q', $healthy );
+        my $g = App::karr::Git->new( dir => $healthy );
+        $g->write_config_ref( { board => { name => 'Healthy' } } );
+        $g->save_task_ref( App::karr::Task->new( id => 1, title => 'Healthy', status => 'todo' ) );
+        path("$healthy/.karr")->spew_utf8(
+          "command: touch $healthy/agent-ran\non_idle: always-run\nmax_runtime: 5\n" );
+        $dirs .= "  - $healthy\n";
+      }
+      my $cfg = path("$work/config.yml");
+      $cfg->spew_utf8( "concurrent: $concurrent\ndirs:\n$dirs" );
+      my $run = sub {
+        my ( %options ) = @_;
+        return App::karr::Foundation->new( config => "$cfg", %options )->run;
+      };
+      $run->( force => 1 );
+      ok !path("$b/agent-ran")->exists, 'disabled board stays inert even under force';
+      ok !path("$b/hook-ran")->exists, 'disabled board runs no hook';
+      ok( !App::karr::Git->new( dir => $b )->load_task_ref(1)->has_blocked,
+        'disabled board does not auto-block its task' );
+      ok path("$work/healthy/agent-ran")->exists, 'healthy board runs independently' if $mixed;
+      is( store_of($b)->foundation_reason, 'paused', 'disabled reason remains visible' );
+      karr( $a, 'enable' );
+      $run->( dry_run => 1 );
+      ok( !store_of($b)->foundation_enabled, 'dry run does not refresh board state' );
+      $run->( status => 1 );
+      ok !path("$b/agent-ran")->exists, 'dry run and status start no agent';
+      ok( !store_of($b)->foundation_enabled, 'status does not refresh board state' );
+      sys( 'git', '-C', $b, 'remote', 'set-url', 'origin', "$work/missing.git" );
+      $run->( force => 1 );
+      ok !path("$b/agent-ran")->exists, 'failed refresh keeps parked board inert';
+      ok !path("$b/hook-ran")->exists, 'failed refresh starts no hook';
+      ok( !store_of($b)->foundation_enabled, 'failed refresh leaves the board disabled' );
+      sys( 'git', '-C', $b, 'remote', 'set-url', 'origin', $remote );
+      $run->();
+      ok( store_of($b)->foundation_enabled, 'normal tick refreshes the enabled flag' );
+      ok path("$b/agent-ran")->exists, 'normal tick learns the remote enable and runs';
+      path("$b/agent-ran")->remove if path("$b/agent-ran")->exists;
+      karr( $a, 'disable', '--reason', 'paused again' );
+      $run->();
+      ok !path("$b/agent-ran")->exists, 'remote disable prevents a new start after pull';
+      ok( !store_of($b)->foundation_enabled, 'remote disable refreshes the disabled flag' );
+      is( store_of($b)->foundation_reason, 'paused again', 'new disable reason is refreshed' );
+    };
+  }
+}
+
+subtest 'unconfigured fleet remains read-only and does not refresh' => sub {
+  my $work = tempdir( CLEANUP => 1 );
+  local $ENV{HOME} = "$work";
+  my $remote = "$work/origin.git";
+  my $a = "$work/a";
+  my $b = "$work/b";
+  sys( 'git', 'init', '-q', '--bare', $remote );
+  for my $repo ( $a, $b ) {
+    sys( 'git', 'clone', '-q', $remote, $repo );
+    sys( 'git', '-C', $repo, 'config', 'user.name', 'test' );
+    sys( 'git', '-C', $repo, 'config', 'user.email', 'agent@example.invalid' );
+  }
+  karr( $a, 'init' );
+  karr( $a, 'disable', '--reason', 'parked' );
+  ok( App::karr::Git->new( dir => $b )->pull, 'clone receives disabled board' );
+  ok( !store_of($b)->foundation_enabled, 'clone is disabled before remote enable' );
+  karr( $a, 'enable' );
+  my $config = path("$work/config.yml");
+  $config->spew_utf8( "dirs:\n  - $b\n" );
+  is( App::karr::Foundation->new( config => "$config" )->run, 0,
+    'unconfigured fleet can show its overview' );
+  ok( !store_of($b)->foundation_enabled, 'overview does not pull the remote enable' );
+  is( store_of($b)->foundation_reason, 'parked', 'the local reason remains unchanged' );
+  ok !path("$b/.karr.state")->exists, 'overview writes no execution state';
+  ok !path("$b/.karr.log")->exists, 'overview starts no agent or hook';
+};
+}
 
 done_testing;

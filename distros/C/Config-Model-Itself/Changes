@@ -1,3 +1,15 @@
+2.034 2026-12-29
+
+  Bug fix:
+    * Update model to suppress deprecation warnings
+    * factorize_model: don't write undef element
+
+  Misc:
+    * require perl v5.24
+
+  Doc:
+    * Itself: add missing doc for write_all() parameter
+
 2.033 2026-11-20
 
   Model changes:

@@ -1,9 +1,9 @@
 package IO::K8s::Api::Core::V1::PodSchedulingGroup;
 # ABSTRACT: PodSchedulingGroup is used to associate a Pod with the PodGroup runtime instance it belongs to for gang-scheduling purposes.
-our $VERSION = '1.113';
+our $VERSION = '1.114';
 use IO::K8s::Resource;
 
-k8s podGroupName => Str, 'required';
+k8s podGroupName => Str;
 
 
 1;
@@ -20,11 +20,11 @@ IO::K8s::Api::Core::V1::PodSchedulingGroup - PodSchedulingGroup is used to assoc
 
 =head1 VERSION
 
-version 1.113
+version 1.114
 
 =head2 podGroupName
 
-PodGroupName is the name of a PodGroup object in the scheduling.k8s.io group that this pod belongs to for gang-scheduling purposes. The PodGroup must exist in the same namespace as this pod.
+PodGroupName specifies the name of the standalone PodGroup object that represents the runtime instance of this group. Must be a DNS subdomain.
 
 =head1 SUPPORT
 

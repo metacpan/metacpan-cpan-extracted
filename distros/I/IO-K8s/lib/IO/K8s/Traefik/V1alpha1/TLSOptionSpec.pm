@@ -1,6 +1,6 @@
 package IO::K8s::Traefik::V1alpha1::TLSOptionSpec;
 # ABSTRACT: TLSOptionSpec defines the desired state of a TLSOption.
-our $VERSION = '1.113';
+our $VERSION = '1.114';
 use IO::K8s::Resource;
 
 k8s alpnProtocols            => [Str];
@@ -36,17 +36,17 @@ IO::K8s::Traefik::V1alpha1::TLSOptionSpec - TLSOptionSpec defines the desired st
 
 =head1 VERSION
 
-version 1.113
+version 1.114
 
 =head2 alpnProtocols
 
 ALPNProtocols defines the list of supported application level protocols for the TLS handshake, in order of preference.
-More info: https://doc.traefik.io/traefik/v3.7/reference/routing-configuration/http/tls/tls-certificates/#certificates-stores#alpn-protocols
+More info: https://doc.traefik.io/traefik/v3.8/reference/routing-configuration/http/tls/tls-certificates/#certificates-stores#alpn-protocols
 
 =head2 cipherSuites
 
 CipherSuites defines the list of supported cipher suites for TLS versions up to TLS 1.2.
-More info: https://doc.traefik.io/traefik/v3.7/reference/routing-configuration/http/tls/tls-certificates/#certificates-stores#cipher-suites
+More info: https://doc.traefik.io/traefik/v3.8/reference/routing-configuration/http/tls/tls-certificates/#certificates-stores#cipher-suites
 
 =head2 clientAuth
 
@@ -55,7 +55,7 @@ ClientAuth defines the server's policy for TLS Client Authentication.
 =head2 curvePreferences
 
 CurvePreferences defines the preferred elliptic curves.
-More info: https://doc.traefik.io/traefik/v3.7/reference/routing-configuration/http/tls/tls-certificates/#certificates-stores#curve-preferences
+More info: https://doc.traefik.io/traefik/v3.8/reference/routing-configuration/http/tls/tls-certificates/#certificates-stores#curve-preferences
 
 =head2 disableSessionTickets
 

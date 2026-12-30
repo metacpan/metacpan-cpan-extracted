@@ -1,7 +1,7 @@
 # ABSTRACT: Turn the dependency ids a command was given into validated numbers
 
 package App::karr::Role::DependencyArgs;
-our $VERSION = '0.602';
+our $VERSION = '0.700';
 use Moo::Role;
 
 # What this role calls on its consumer (ticket #128's rule): usage_error from
@@ -74,7 +74,7 @@ App::karr::Role::DependencyArgs - Turn the dependency ids a command was given in
 
 =head1 VERSION
 
-version 0.602
+version 0.700
 
 =head1 DESCRIPTION
 
@@ -135,7 +135,7 @@ legal, because that is how a dependency on a deleted task is cleaned up.
 
 =head2 Issues
 
-Please report bugs and feature requests on GitHub at
+Please report bugs and feature requests at
 L<https://github.com/Getty/karr/issues>.
 
 =head2 IRC

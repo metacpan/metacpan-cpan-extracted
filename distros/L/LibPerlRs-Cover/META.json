@@ -1,0 +1,76 @@
+{
+   "abstract" : "Fast code coverage that writes a Devel::Cover database",
+   "author" : [
+      "Kobayasi, Hiroaki (hkoba)"
+   ],
+   "dynamic_config" : 1,
+   "generated_by" : "ExtUtils::MakeMaker version 7.76, CPAN::Meta::Converter version 2.150013",
+   "license" : [
+      "perl_5"
+   ],
+   "meta-spec" : {
+      "url" : "http://search.cpan.org/perldoc?CPAN::Meta::Spec",
+      "version" : 2
+   },
+   "name" : "LibPerlRs-Cover",
+   "no_index" : {
+      "directory" : [
+         "t",
+         "inc"
+      ]
+   },
+   "prereqs" : {
+      "build" : {
+         "requires" : {
+            "JSON::PP" : "0"
+         }
+      },
+      "configure" : {
+         "requires" : {
+            "ExtUtils::MakeMaker" : "6.64"
+         }
+      },
+      "runtime" : {
+         "recommends" : {
+            "Pod::Coverage" : "0.06"
+         },
+         "requires" : {
+            "B" : "0",
+            "B::Deparse" : "0",
+            "Devel::Cover" : "1.52",
+            "XSLoader" : "0",
+            "perl" : "5.032"
+         },
+         "suggests" : {
+            "Sereal::Decoder" : "0",
+            "Sereal::Encoder" : "0"
+         }
+      },
+      "test" : {
+         "requires" : {
+            "File::Temp" : "0",
+            "JSON::PP" : "0",
+            "Test::More" : "0.88"
+         }
+      }
+   },
+   "release_status" : "stable",
+   "resources" : {
+      "bugtracker" : {
+         "web" : "https://github.com/hkoba/perl-LibPerlRs-Cover/issues"
+      },
+      "repository" : {
+         "type" : "git",
+         "url" : "https://github.com/hkoba/perl-LibPerlRs-Cover.git",
+         "web" : "https://github.com/hkoba/perl-LibPerlRs-Cover"
+      }
+   },
+   "version" : "0.02",
+   "x_external_build_requirements" : {
+      "cargo" : "Rust toolchain (cargo >= 1.88)",
+      "libclang" : "for bindgen, which libperl-sys runs at build time",
+      "libperl" : "a shared libperl (useshrplib)",
+      "network" : "crates.io access at build time"
+   },
+   "x_serialization_backend" : "JSON::PP version 4.19"
+}

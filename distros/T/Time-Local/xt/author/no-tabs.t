@@ -10,7 +10,8 @@ my @files = (
     'lib/Time/Local.pm',
     't/00-report-prereqs.dd',
     't/00-report-prereqs.t',
-    't/Local.t'
+    't/Local.t',
+    't/subhour-dst.t'
 );
 
 notabs_ok($_) foreach @files;

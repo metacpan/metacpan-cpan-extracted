@@ -19,6 +19,14 @@ for my $name (sort @names) {
     print "\n";
 }
 
+# One character per step: '_' below 0, then darker towards 1, '^' above 1
+sub shade {
+    my ($v) = @_;
+    return '_' if $v < -0.001;
+    return '^' if $v > 1.001;
+    return substr ' .:-=+*#%@', int($v * 9 + 0.5), 1;
+}
+
 # Visual comparison of key easing families
 print "\n";
 for my $family (['quad', 'Quadratic'], ['cubic', 'Cubic'], ['circ', 'Circular'],
@@ -30,13 +38,7 @@ for my $family (['quad', 'Quadratic'], ['cubic', 'Cubic'], ['circ', 'Circular'],
         my $name = "${prefix}_${suffix}";
         my $e = env($def, morpher_formula => $name);
         printf "  %-14s  ", $name;
-        for my $i (0 .. 40) {
-            my $v = $e->at($i / 40);
-            my $bar = int($v * 20 + 0.5);
-            $bar = 0 if $bar < 0;
-            $bar = 20 if $bar > 20;
-            print $i % 10 == 0 ? '|' : ($bar == int(0.5 * 20 + 0.5) ? '.' : ' ');
-        }
+        print '|', join('', map { shade($e->at($_ / 40)) } 0 .. 40), '|';
         printf "  %.3f\n", $e->at(0.5);
     }
     print "\n";

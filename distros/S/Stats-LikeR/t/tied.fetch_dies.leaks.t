@@ -84,6 +84,9 @@ my %frame = (
 );
 my $right  = [ { g => 'a', z => 1 }, { g => 'b', z => 2 } ];
 my $by_x   = col('x') > 1;
+my $by_g   = col('g')->match(qr/^a/);
+my $plain  = { x => [ 1, undef, 3, 5 ], y => [ 2, 1, 4, 3 ] };
+my $fit    = aov(\%col, 'x ~ g');
 my $one    = sub { 1 };
 my $cell   = map_cell { 1 };
 my @hashed = qw(HoA AoH HoH); # the shapes with column names
@@ -95,24 +98,35 @@ my @call   = (
 	[ 'assign map_cell', \@hashed,          sub { assign($_[0], x => $cell) } ],
 	[ 'bfill',           [ @hashed, 'AoA' ], sub { bfill($_[0]) } ],
 	[ 'cfilter',         \@hashed,          sub { cfilter($_[0], keep => $one) } ],
+	[ 'cohen_d',         ['vector'],        sub { cohen_d($_[0], [ 1, 4, 6 ]) } ],
 	[ 'colnames',        [ @hashed, 'AoA' ], sub { my @c = colnames($_[0]) } ],
 	[ 'concat',          [ @hashed, 'AoA' ], sub { concat($_[0]) } ],
+	[ 'cramers_v',       ['vector'],        sub { cramers_v([ 1, 1, 2, 2 ], $_[0]) } ],
 	[ 'csort',           \@hashed,          sub { csort($_[0], 'x') } ],
 	[ 'drop_cols',       \@hashed,          sub { my $r = drop_cols($_[0], 'x') } ],
 	[ 'drop_duplicates', [qw(HoA AoH AoA)], sub { my $r = drop_duplicates($_[0]) } ],
+	[ 'dropna rows',     \@hashed,          sub { dropna($_[0], rows => [ 1, 'r1' ]) } ],
+	[ 'dropna rows list', ['vector'],       sub { dropna($plain, rows => $_[0]) } ],
+	[ 'eta_squared',     ['vector'],        sub { eta_squared($_[0], [qw(a a b b)]) } ],
 	[ 'filter',          \@hashed,          sub { filter($_[0], $by_x) } ],
+	[ 'filter ->match',  \@hashed,          sub { filter($_[0], $by_g) } ],
 	[ 'group_by',        \@hashed,          sub { group_by($_[0], 'x', 'g') } ],
 	[ 'h2aoh',           ['hash'],          sub { h2aoh($_[0]) } ],
 	[ 'hoa2aoh',         ['HoA'],           sub { hoa2aoh($_[0]) } ],
 	[ 'hoh2hoa',         ['HoH'],           sub { hoh2hoa($_[0]) } ],
+	[ 'hosmer_lemeshow', ['vector'],        sub { hosmer_lemeshow([ 0, 1, 1, 0 ], $_[0], g => 3) } ],
 	[ 'interpolate',     ['HoA'],           sub { interpolate($_[0]) } ],
+	[ 'interpolate x',   ['vector'],        sub { interpolate($plain, x => $_[0], cols => ['x']) } ],
 	[ 'mean',            ['vector'],        sub { mean($_[0]) } ],
 	[ 'merge',           \@hashed,          sub { merge($_[0], $right, on => 'g') } ],
 	[ 'ncol',            [ @hashed, 'AoA' ], sub { ncol($_[0]) } ],
 	[ 'nrow',            [ 'HoA', 'HoH' ],  sub { nrow($_[0]) } ],
+	[ 'qcut',            ['vector'],        sub { my $r = qcut($_[0], 2, codes => 1) } ],
 	[ 'rename_cols',     \@hashed,          sub { my $r = rename_cols($_[0], x => 'q') } ],
 	[ 'select_cols',     \@hashed,          sub { my $r = select_cols($_[0], 'x') } ],
+	[ 'smd',             ['vector'],        sub { smd([ 1, 4, 6 ], $_[0]) } ],
 	[ 'transpose',       ['HoH'],           sub { transpose($_[0]) } ],
+	[ 'TukeyHSD',        \@hashed,          sub { TukeyHSD($fit, data => $_[0], response => 'x') } ],
 	[ 'uniq',            ['vector'],        sub { uniq($_[0]) } ],
 	[ 'vals',            \@hashed,          sub { vals($_[0], 'x') } ],
 	[ 'value_counts',    \@hashed,          sub { value_counts($_[0], 'g') } ],

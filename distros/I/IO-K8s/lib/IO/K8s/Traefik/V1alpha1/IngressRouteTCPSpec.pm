@@ -1,6 +1,6 @@
 package IO::K8s::Traefik::V1alpha1::IngressRouteTCPSpec;
 # ABSTRACT: IngressRouteTCPSpec defines the desired state of IngressRouteTCP.
-our $VERSION = '1.113';
+our $VERSION = '1.114';
 use IO::K8s::Resource;
 
 k8s entryPoints      => [Str];
@@ -26,13 +26,13 @@ IO::K8s::Traefik::V1alpha1::IngressRouteTCPSpec - IngressRouteTCPSpec defines th
 
 =head1 VERSION
 
-version 1.113
+version 1.114
 
 =head2 entryPoints
 
 EntryPoints defines the list of entry point names to bind to.
 Entry points have to be configured in the static configuration.
-More info: https://doc.traefik.io/traefik/v3.7/reference/install-configuration/entrypoints/
+More info: https://doc.traefik.io/traefik/v3.8/reference/install-configuration/entrypoints/
 Default: all.
 
 =head2 ingressClassName
@@ -46,7 +46,7 @@ Routes defines the list of routes.
 =head2 tls
 
 TLS defines the TLS configuration on a layer 4 / TCP Route.
-More info: https://doc.traefik.io/traefik/v3.7/reference/routing-configuration/tcp/routing/router/#tls
+More info: https://doc.traefik.io/traefik/v3.8/reference/routing-configuration/tcp/routing/router/#tls
 
 =head1 SUPPORT
 

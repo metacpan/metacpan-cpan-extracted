@@ -35,6 +35,8 @@ eg/118-raymarched-sdf-ascii-renderer.pl
 eg/119-chladni-plate-cymatics.pl
 eg/12-ascii-plot.pl
 eg/120-audio-spectrum-waterfall.pl
+eg/121-note-release.pl
+eg/122-css-easing.pl
 eg/13-easing-curves.pl
 eg/14-splines.pl
 eg/15-drum-machine.pl
@@ -137,6 +139,11 @@ morpher_jit.h
 README.md
 SegmentedEnvelope.xs
 t/envelopes.t
+t/formula.t
+t/sampling.t
+t/shaping.t
+t/threads.t
+t/transforms.t
 t/use.t
 tinyexpr.c
 tinyexpr.h

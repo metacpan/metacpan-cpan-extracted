@@ -1,7 +1,7 @@
 # ABSTRACT: Hand off a task for review
 
 package App::karr::Cmd::Handoff;
-our $VERSION = '0.602';
+our $VERSION = '0.700';
 use Moo;
 use MooX::Cmd;
 use MooX::Options (
@@ -135,13 +135,20 @@ sub execute {
     }
   });
 
-  $self->sync_after;
+  # Said once the push is through (k333): a denied push takes the handoff
+  # back, and a push that failed keeps it in this clone and says so.
+  $self->sync_after_and_report(
+    sub { $self->_report_handoff( $task, $target, $_[0] ) } );
+}
+
+sub _report_handoff {
+  my ($self, $task, $target, $note) = @_;
 
   # A handoff re-stamps claimed_by, so it is the command that most thoroughly
   # erases whoever held the card before -- and the one #176's agent, having lost
   # its own claim name, reaches for. If check_claim above only let it through
   # because the claim had expired, this is where that is said (#177).
-  my %expired = $self->expired_claim_report( $task->id );
+  my %expired = $self->expired_claim_report( $task->id, $task );
 
   # The handoff target is a working column, so apply_status_change above will
   # have recorded any unsatisfied dependencies; this emits them (ticket #123).
@@ -152,7 +159,7 @@ sub execute {
     return;
   }
 
-  my $msg = sprintf "Handed off task %d -> %s", $task->id, $target;
+  my $msg = sprintf "Handed off task %d%s -> %s", $task->id, $note, $target;
   # length, not truth on this side too: the guard above blocks the card for
   # --block 0, so the line reporting the handoff has to say so -- it read
   # `if $self->block` and denied a block that had just happened (ticket #230,
@@ -177,21 +184,27 @@ App::karr::Cmd::Handoff - Hand off a task for review
 
 =head1 VERSION
 
-version 0.602
+version 0.700
 
 =head1 SYNOPSIS
 
     karr handoff 7 --claim agent-fox
-    karr handoff 7 --claim agent-fox --note "Implementation complete" --timestamp
+    karr handoff 7 --claim agent-fox --note "Implementation complete" --timestamp --release
     karr handoff 7 --claim agent-fox --block "waiting for QA" --release
 
 =head1 DESCRIPTION
 
 Moves a task into the board's review column -- C<review> where the board
 configures one, the last non-terminal column where it does not
-(L<App::karr::Config/handoff_status>) -- and refreshes its claim so the next
-stage of work can see who handed it off. The command can append a note, add a
-blocker, and optionally release the claim after the handoff.
+(L<App::karr::Config/handoff_status>). The command can append a note, add a
+blocker, and release the claim after the handoff.
+
+The normal handoff of finished work to review uses C<--release>: the card lands
+in review unclaimed, so the reviewer can claim it under their own name. Without
+C<--release> the handoff refreshes the claim for the agent handing off, who then
+still holds the card and keeps the reviewer from claiming it -- right only for
+the deliberate case of staying the holder, for instance when the reviewer works
+under the same claim name.
 
 =head1 OPTIONS
 
@@ -211,9 +224,15 @@ the existing body by a blank line -- an empty body gains no separator --
 optionally prefixed with the current UTC timestamp. C<karr edit --append-body>
 appends by the same rule, in the same form.
 
-=item * C<--block>, C<--release>
+=item * C<--block>
 
-Record a blocking reason and/or clear the claim immediately after the handoff.
+Record a blocking reason on the card as part of the handoff.
+
+=item * C<--release>
+
+Clear the claim immediately after the handoff, so the next person claims the
+card under their own name. Use it for every implementation-complete handoff to
+review.
 
 =back
 
@@ -226,7 +245,7 @@ L<App::karr::Cmd::Edit>, L<App::karr::Cmd::Log>
 
 =head2 Issues
 
-Please report bugs and feature requests on GitHub at
+Please report bugs and feature requests at
 L<https://github.com/Getty/karr/issues>.
 
 =head2 IRC

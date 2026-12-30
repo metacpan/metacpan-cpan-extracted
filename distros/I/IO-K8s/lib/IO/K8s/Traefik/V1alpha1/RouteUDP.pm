@@ -1,6 +1,6 @@
 package IO::K8s::Traefik::V1alpha1::RouteUDP;
 # ABSTRACT: RouteUDP holds the UDP route configuration.
-our $VERSION = '1.113';
+our $VERSION = '1.114';
 use IO::K8s::Resource;
 
 k8s services => ['+IO::K8s::Traefik::V1alpha1::ServiceUDP'];
@@ -20,7 +20,7 @@ IO::K8s::Traefik::V1alpha1::RouteUDP - RouteUDP holds the UDP route configuratio
 
 =head1 VERSION
 
-version 1.113
+version 1.114
 
 =head2 services
 

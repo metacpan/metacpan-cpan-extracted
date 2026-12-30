@@ -1,6 +1,6 @@
-# $Id: encoding.pm,v 3.01 2026/10/26 01:42:18 dankogai Exp $
+# $Id: encoding.pm,v 3.02 2026/12/29 11:36:30 dankogai Exp $
 package encoding;
-our $VERSION = '3.01';
+our $VERSION = '3.02';
 
 use Encode;
 use strict;
@@ -83,16 +83,16 @@ sub _get_locale_encoding {
             # (the Estonian database at http://www.eki.ee/letter/
             # would be excellent!) --jhi
             if (lc($locale_encoding) eq 'euc') {
-                if ( $country_language =~ /^ja_JP|japan(?:ese)?$/i ) {
+                if ( $country_language =~ /^(?:ja_JP|japan(?:ese)?)$/i ) {
                     $locale_encoding = 'euc-jp';
                 }
-                elsif ( $country_language =~ /^ko_KR|korean?$/i ) {
+                elsif ( $country_language =~ /^(?:ko_KR|korean?)$/i ) {
                     $locale_encoding = 'euc-kr';
                 }
-                elsif ( $country_language =~ /^zh_CN|chin(?:a|ese)$/i ) {
+                elsif ( $country_language =~ /^(?:zh_CN|chin(?:a|ese))$/i ) {
                     $locale_encoding = 'euc-cn';
                 }
-                elsif ( $country_language =~ /^zh_TW|taiwan(?:ese)?$/i ) {
+                elsif ( $country_language =~ /^(?:zh_TW|taiwan(?:ese)?)$/i ) {
                     $locale_encoding = 'euc-tw';
                 }
                 else {

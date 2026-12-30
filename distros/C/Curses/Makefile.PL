@@ -584,6 +584,7 @@ my $components =
     ($menus  ? " MENUS "  : "") .
     ($forms  ? " FORMS "  : "");
 
+my $mm_ver = ExtUtils::MakeMaker->VERSION;
 WriteMakefile(NAME         => 'Curses',
               INC          => "$panel_inc $menu_inc $form_inc $inc",
               LIBS         => [ "$panel_libs $menu_libs $form_libs $libs" ],
@@ -593,6 +594,21 @@ WriteMakefile(NAME         => 'Curses',
               dist         => { COMPRESS   => 'gzip -9f'          },
               postamble    => { COMPONENTS => $components         },
               VERSION_FROM => 'Curses.pm',
+              ($mm_ver < 6.46 ? () : (META_MERGE => {
+                  'meta-spec' => { version => 2 },
+                  dynamic_config => 1,
+                  resources => {
+                      bugtracker => {
+                          mailto => 'bryanh@giraffe-data.com',
+                      },
+#                      homepage => 'TK',
+#                      repository => {
+#                          url => 'TK',
+#                          web => 'TK',
+#                          type => 'TK',
+#                      },
+                  },
+              })),
 );
 
 sub MY::postamble {

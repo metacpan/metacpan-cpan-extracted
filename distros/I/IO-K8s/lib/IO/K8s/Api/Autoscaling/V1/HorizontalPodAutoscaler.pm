@@ -1,11 +1,11 @@
 package IO::K8s::Api::Autoscaling::V1::HorizontalPodAutoscaler;
 # ABSTRACT: configuration of a horizontal pod autoscaler.
-our $VERSION = '1.113';
+our $VERSION = '1.114';
 use IO::K8s::APIObject;
 with 'IO::K8s::Role::Namespaced';
 
 
-k8s spec => 'Autoscaling::V1::HorizontalPodAutoscalerSpec';
+k8s spec => 'Autoscaling::V1::HorizontalPodAutoscalerSpec', 'required';
 
 
 k8s status => 'Autoscaling::V1::HorizontalPodAutoscalerStatus';
@@ -24,7 +24,7 @@ IO::K8s::Api::Autoscaling::V1::HorizontalPodAutoscaler - configuration of a hori
 
 =head1 VERSION
 
-version 1.113
+version 1.114
 
 =head1 DESCRIPTION
 

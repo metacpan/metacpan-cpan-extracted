@@ -33,7 +33,7 @@ services.
 
 =head1 FEATURES
 
-Staged source version 0.21.0 declares execution contract 0.4.0, independently
+Staged source version 0.22.0 declares execution contract 0.4.0, independently
 of the previously published CPAN version 0.20.0. Governed Agent execution uses
 C<Praxo::Candidate::Runner>. Native configuration uses
 C<Praxo::Contract04::Config::load>, returning a revision-pinned Assembly with

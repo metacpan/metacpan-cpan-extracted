@@ -1,10 +1,10 @@
 package IO::K8s::PrometheusOperator::V1::StorageSpec;
 # ABSTRACT: storage defines the storage used by Prometheus.
-our $VERSION = '1.113';
+our $VERSION = '1.114';
 use IO::K8s::Resource;
 
 k8s disableMountSubPath => Bool;
-k8s emptyDir            => '+IO::K8s::PrometheusOperator::V1::EmptyDirVolumeSource';
+k8s emptyDir            => 'Core::V1::EmptyDirVolumeSource';
 k8s ephemeral           => '+IO::K8s::PrometheusOperator::V1::EphemeralVolumeSource';
 k8s volumeClaimTemplate => '+IO::K8s::PrometheusOperator::V1::EmbeddedPersistentVolumeClaim';
 
@@ -26,7 +26,7 @@ IO::K8s::PrometheusOperator::V1::StorageSpec - storage defines the storage used 
 
 =head1 VERSION
 
-version 1.113
+version 1.114
 
 =head2 disableMountSubPath
 

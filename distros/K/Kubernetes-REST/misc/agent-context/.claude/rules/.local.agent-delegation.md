@@ -35,7 +35,9 @@ entries follow skill `getty-git-commit-style`, whoever commits.
 **Card life cycle:** the main agent hands out a card → the worker notes its progress and
 hands it to `review` → the reviewer checks it → the committer commits and marks it `done`.
 
-**The reviewer checks before the commit.** The team's reviewer (without one: the main
-agent) runs the checks itself (build, tests, whatever the project rules name) rather than
-trusting the worker's report. A red run sends the card back to the worker. Without a green
-run, no commit and no `done`.
+**The reviewer checks before the commit.** Implementers run the targeted tests that cover
+the behaviour they changed (including the regression test). The team's reviewer (without
+one: the main agent) runs the full suite and the project's checks (build, whatever the
+project rules name) itself on the exact candidate before the verdict, rather than trusting
+the worker's report; a change after the review needs a new review. A red run sends the card
+back to the worker. Without a green run, no commit and no `done`.

@@ -168,11 +168,11 @@ sub version {
 }
 
 sub vprint {
-    say $_[0] if ($opt_verbose or $opt_debug);
+    say STDERR $_[0] if ($opt_verbose or $opt_debug);
 }
 
 sub dprint {
-    say "#$_[0]" if ($opt_debug);
+    say STDERR "#$_[0]" if ($opt_debug);
 }
 
 __END__
@@ -187,7 +187,7 @@ fu-rename - rename sequences
 
 =head1 VERSION
 
-version 1.7.0
+version 1.7.1
 
 =head1 SYNOPSIS
 

@@ -1,6 +1,6 @@
 package IO::K8s::Api::Storage::V1::VolumeAttributesClass;
 # ABSTRACT: VolumeAttributesClass represents a specification of mutable volume attributes defined by the CSI driver. The class can be specified during dynamic provisioning of PersistentVolumeClaims, and changed in the PersistentVolumeClaim spec after provisioning.
-our $VERSION = '1.113';
+our $VERSION = '1.114';
 use IO::K8s::APIObject;
 
 
@@ -23,7 +23,7 @@ IO::K8s::Api::Storage::V1::VolumeAttributesClass - VolumeAttributesClass represe
 
 =head1 VERSION
 
-version 1.113
+version 1.114
 
 =head1 DESCRIPTION
 
@@ -34,7 +34,7 @@ C<metadata>, C<api_version()>, and C<kind()>.
 
 =head2 driverName
 
-Name of the CSI driver This field is immutable.
+driverName is the name of the CSI driver This field is immutable.
 
 =head2 parameters
 

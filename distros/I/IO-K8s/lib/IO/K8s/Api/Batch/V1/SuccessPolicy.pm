@@ -1,6 +1,6 @@
 package IO::K8s::Api::Batch::V1::SuccessPolicy;
 # ABSTRACT: SuccessPolicy describes when a Job can be declared as succeeded based on the success of some indexes.
-our $VERSION = '1.113';
+our $VERSION = '1.114';
 use IO::K8s::Resource;
 
 k8s rules => ['Batch::V1::SuccessPolicyRule'], 'required';
@@ -20,11 +20,11 @@ IO::K8s::Api::Batch::V1::SuccessPolicy - SuccessPolicy describes when a Job can 
 
 =head1 VERSION
 
-version 1.113
+version 1.114
 
 =head2 rules
 
-rules represents the list of alternative rules for the declaring the Jobs as successful before `.status.succeeded >= .spec.completions`. Once any of the rules are met, the "SucceededCriteriaMet" condition is added, and the lingering pods are removed. The terminal state for such a Job has the "Complete" condition. Additionally, these rules are evaluated in order; Once the Job meets one of the rules, other rules are ignored. At most 20 elements are allowed.
+rules represents the list of alternative rules for the declaring the Jobs as successful before C<< .status.succeeded >= .spec.completions >>. Once any of the rules are met, the "SuccessCriteriaMet" condition is added, and the lingering pods are removed. The terminal state for such a Job has the "Complete" condition. Additionally, these rules are evaluated in order; Once the Job meets one of the rules, other rules are ignored. At most 20 elements are allowed.
 
 =head1 SUPPORT
 

@@ -1,5 +1,5 @@
 package IO::K8s::Deprecated;
-our $VERSION = '1.112';
+our $VERSION = '1.114';
 # ABSTRACT: Registry of CPAN redirect stubs for renamed/retired IO::K8s modules
 
 use strict;
@@ -20,7 +20,7 @@ IO::K8s::Deprecated - Registry of CPAN redirect stubs for renamed/retired IO::K8
 
 =head1 VERSION
 
-version 1.112
+version 1.114
 
 =head1 DESCRIPTION
 
@@ -726,7 +726,7 @@ Contributions are welcome! Please fork the repository and submit a pull request.
 
 =item *
 
-Torsten Raudssus <torsten@raudssus.de>
+Torsten Raudssus <getty@cpan.org>
 
 =item *
 

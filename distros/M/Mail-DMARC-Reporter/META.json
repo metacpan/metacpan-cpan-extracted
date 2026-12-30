@@ -1,0 +1,97 @@
+{
+   "abstract" : "create and send DMARC aggregate reports from OpenDMARC history",
+   "author" : [
+      "Nigel Horne <njh@nigelhorne.com>"
+   ],
+   "dynamic_config" : 1,
+   "generated_by" : "ExtUtils::MakeMaker version 7.78, CPAN::Meta::Converter version 2.150015",
+   "license" : [
+      "gpl_2"
+   ],
+   "meta-spec" : {
+      "url" : "http://search.cpan.org/perldoc?CPAN::Meta::Spec",
+      "version" : 2
+   },
+   "name" : "Mail-DMARC-Reporter",
+   "no_index" : {
+      "directory" : [
+         "t",
+         "inc"
+      ]
+   },
+   "prereqs" : {
+      "build" : {
+         "requires" : {
+            "ExtUtils::MakeMaker" : "0"
+         }
+      },
+      "configure" : {
+         "requires" : {
+            "ExtUtils::MakeMaker" : "6.64"
+         }
+      },
+      "runtime" : {
+         "requires" : {
+            "Carp" : "0",
+            "DBD::SQLite" : "0",
+            "DBI" : "0",
+            "Digest::MD5" : "0",
+            "Encode" : "0",
+            "Errno" : "0",
+            "Fcntl" : "0",
+            "File::Spec" : "0",
+            "FindBin" : "0",
+            "Getopt::Long" : "0",
+            "IO::Compress::Gzip" : "0",
+            "MIME::Base64" : "0",
+            "Net::DNS" : "0",
+            "Object::Configure" : "0",
+            "Params::Get" : "0",
+            "Pod::Usage" : "0",
+            "Scalar::Util" : "0",
+            "Socket" : "0",
+            "Time::Local" : "0",
+            "perl" : "5.016",
+            "version" : "0"
+         }
+      },
+      "test" : {
+         "requires" : {
+            "Errno" : "0",
+            "File::Temp" : "0",
+            "IO::Uncompress::Gunzip" : "0",
+            "POSIX" : "0",
+            "Readonly" : "0",
+            "Test::Memory::Cycle" : "0",
+            "Test::Mockingbird" : "0.14",
+            "Test::More" : "0",
+            "Test::Most" : "0",
+            "Test::Needs" : "0",
+            "Test::Permissions" : "v0.1.0",
+            "Test::Returns" : "0.03",
+            "Test::Without::Module" : "0"
+         }
+      }
+   },
+   "provides" : {
+      "Mail::DMARC::Reporter" : {
+         "file" : "lib/Mail/DMARC/Reporter.pm",
+         "version" : "0.001.0"
+      }
+   },
+   "release_status" : "stable",
+   "resources" : {
+      "bugtracker" : {
+         "mailto" : "bug-Mail-DMARC-Reporter@rt.cpan.org",
+         "web" : "https://rt.cpan.org/Public/Dist/Display.html?Name=Mail-DMARC-Reporter"
+      },
+      "homepage" : "https://metacpan.org/pod/Mail::DMARC::Reporter",
+      "repository" : {
+         "type" : "git",
+         "url" : "https://github.com/nigelhorne/Mail-DMARC-Reporter.git",
+         "web" : "https://github.com/nigelhorne/Mail-DMARC-Reporter"
+      }
+   },
+   "version" : "0.001.0",
+   "x_serialization_backend" : "JSON::PP version 4.19"
+}

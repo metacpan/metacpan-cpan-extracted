@@ -1,3 +1,4 @@
+#!/usr/bin/env perl
 use strict;
 use warnings;
 use Test::More;
@@ -111,7 +112,15 @@ local *Rex::Logger::info = sub { push @log, [ $_[1] // 'info', $_[0] ] };
 use warnings 'redefine';
 
 my $slurp = sub { open(my $fh, '<', $_[0]) or die $!; local $/; <$fh> };
-my $mode  = sub { ( stat $_[0] )[2] & 07777 };
+# Windows keeps no POSIX file mode: stat reports 0666 for every writable
+# file, whatever chmod was given, and the file's ACL guards it there.
+sub mode_is {
+  my ( $file, $want, $name ) = @_;
+  SKIP: {
+    skip 'no POSIX file modes on Windows', 1 if $^O eq 'MSWin32';
+    is( ( stat $file )[2] & 07777, $want, $name );
+  }
+}
 
 @fetched = ();
 is(fetch_kubeconfig(server => 'cp.example.com'), $patched, 'returns the patched kubeconfig');
@@ -135,7 +144,7 @@ for my $umask ( 022, 0 ) {
   @log = ();
   my $got = fetch_kubeconfig(server => 'cp.example.com', file => $file);
   umask $old;
-  is($mode->($file), 0600, sprintf('file: 0600 under umask %03o', $umask));
+  mode_is($file, 0600, sprintf('file: 0600 under umask %03o', $umask));
   is($slurp->($file), $got, 'file: holds what is returned');
   is_deeply(\@log, [ [ info => 'Kubeconfig saved to '.$file ] ], 'file: says where it went');
 }
@@ -146,7 +155,7 @@ for my $umask ( 022, 0 ) {
   close $fh;
   chmod 0644, $file;
   fetch_kubeconfig(server => 'cp.example.com', file => $file);
-  is($mode->($file), 0600, 'existing 0644 file: now 0600');
+  mode_is($file, 0600, 'existing 0644 file: now 0600');
   is($slurp->($file), $patched, 'existing file: replaced, no old tail left');
 }
 SKIP: {
@@ -156,7 +165,7 @@ SKIP: {
   fetch_kubeconfig(server => 'cp', file => $link);
   ok(-l $link, 'symlinked file: the link stays a link');
   is($slurp->($target), $slurp->($link), 'symlinked file: the target is written');
-  is($mode->($target), 0600, 'symlinked file: the target is 0600');
+  mode_is($target, 0600, 'symlinked file: the target is 0600');
 }
 
 # filter: the caller's policy, applied between patch and write. This is the
@@ -179,7 +188,7 @@ SKIP: {
   is_deeply(\@seen, [ patch_kubeconfig_server($kc, '203.0.113.10') ],
     'filter: gets the patched kubeconfig, once');
   is($slurp->($file), $got, 'filter: its result is what is written');
-  is($mode->($file), 0600, 'filter: still 0600');
+  mode_is($file, 0600, 'filter: still 0600');
   unlike($got, qr/certificate-authority-data/, 'filter: the CA is gone');
   my $doc = YAML::PP->new(boolean => 'JSON::PP')->load_string($got);
   my $cluster = $doc->{clusters}[0]{cluster};

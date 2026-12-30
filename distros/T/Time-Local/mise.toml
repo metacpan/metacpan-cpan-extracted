@@ -1,0 +1,9 @@
+[tools]
+node = "26.15.1"
+"npm:oxfmt" = "0.84.0"
+typos = "1.53.0"
+"github:houseabsolute/omegasort" = "0.3.0"
+"github:houseabsolute/precious" = "1.0.0"
+
+[settings]
+minimum_release_age = "3d"

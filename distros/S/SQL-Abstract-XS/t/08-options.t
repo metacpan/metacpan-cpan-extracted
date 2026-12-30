@@ -108,6 +108,18 @@ subtest q{new(name_sep => '.', quote_char => '"', logic => 'and', cmp => 'like')
     [' WHERE ( ( "a" LIKE ? AND ( "b" LIKE ? AND "b" LIKE ? ) ) ) ORDER BY "a" DESC', 1, 1, 2], 'right statement';
   is_deeply [$sql->values({a => 1, b => [1, 2]})],   [1, [1, 2]], 'right statement';
   is_deeply [$sql->values({c => \['?', [c => 1]]})], [['c', 1]],  'right statement';
+  is_deeply [$sql->select('t', '*', undef, {offset => 5})], ['SELECT * FROM "t"  OFFSET ?', 5], 'right statement';
+  is_deeply [$sql->select('t', '*', undef, {limit => undef, offset => 0})], ['SELECT * FROM "t"  OFFSET ?', 0],
+    'right statement';
+  is_deeply [$sql->select('t', '*', undef, {limit => 0, offset => 5})], ['SELECT * FROM "t"  LIMIT ? OFFSET ?', 0, 5],
+    'right statement';
+  is_deeply [$sql->select('t', '*', undef, {order_by => 'a', offset => 5, for => 'update'})],
+    ['SELECT * FROM "t"  ORDER BY "a" OFFSET ? FOR UPDATE', 5], 'right statement';
+  eval { $sql->select('t', '*', undef, {offset => [1]}) };
+  is $@ =~ s/ at \S+ line \d+\.\n//r, 'offset must be a number', 'right error';
+  is_deeply [$sql->where({a => 1}, {offset => 5})], [' WHERE ( "a" LIKE ? ) OFFSET ?', 1, 5], 'right statement';
+  is_deeply [$sql->insert('t', {a => 1}, {on_conflict => undef})],
+    ['INSERT INTO "t" ("a") VALUES (?)  ON CONFLICT DO NOTHING', 1], 'right statement';
 };
 
 subtest q{new(name_sep => '.', quote_char => '"', logic => 'AND', cmp => 'NOT LIKE', case => 'lower')} => sub {
@@ -231,6 +243,18 @@ subtest q{new(name_sep => '.', quote_char => '"', logic => 'AND', cmp => 'NOT LI
     'right statement';
   is_deeply [$sql->values({a => 1, b => [1, 2]})],   [1, [1, 2]], 'right statement';
   is_deeply [$sql->values({c => \['?', [c => 1]]})], [['c', 1]],  'right statement';
+  is_deeply [$sql->select('t', '*', undef, {offset => 5})], ['select * from "t"  offset ?', 5], 'right statement';
+  is_deeply [$sql->select('t', '*', undef, {limit => undef, offset => 0})], ['select * from "t"  offset ?', 0],
+    'right statement';
+  is_deeply [$sql->select('t', '*', undef, {limit => 0, offset => 5})], ['select * from "t"  limit ? offset ?', 0, 5],
+    'right statement';
+  is_deeply [$sql->select('t', '*', undef, {order_by => 'a', offset => 5, for => 'update'})],
+    ['select * from "t"  order by "a" offset ? for UPDATE', 5], 'right statement';
+  eval { $sql->select('t', '*', undef, {offset => [1]}) };
+  is $@ =~ s/ at \S+ line \d+\.\n//r, 'offset must be a number', 'right error';
+  is_deeply [$sql->where({a => 1}, {offset => 5})], [' where ( "a" not like ? ) offset ?', 1, 5], 'right statement';
+  is_deeply [$sql->insert('t', {a => 1}, {on_conflict => undef})],
+    ['insert into "t" ("a") values (?)  on conflict do nothing', 1], 'right statement';
 };
 
 subtest q{new(name_sep => '.', quote_char => '"', logic => 'or', cmp => '!=')} => sub {
@@ -333,6 +357,18 @@ subtest q{new(name_sep => '.', quote_char => '"', logic => 'or', cmp => '!=')} =
     [' WHERE ( ( "a" != ? AND ( "b" != ? OR "b" != ? ) ) ) ORDER BY "a" DESC', 1, 1, 2], 'right statement';
   is_deeply [$sql->values({a => 1, b => [1, 2]})],   [1, [1, 2]], 'right statement';
   is_deeply [$sql->values({c => \['?', [c => 1]]})], [['c', 1]],  'right statement';
+  is_deeply [$sql->select('t', '*', undef, {offset => 5})], ['SELECT * FROM "t"  OFFSET ?', 5], 'right statement';
+  is_deeply [$sql->select('t', '*', undef, {limit => undef, offset => 0})], ['SELECT * FROM "t"  OFFSET ?', 0],
+    'right statement';
+  is_deeply [$sql->select('t', '*', undef, {limit => 0, offset => 5})], ['SELECT * FROM "t"  LIMIT ? OFFSET ?', 0, 5],
+    'right statement';
+  is_deeply [$sql->select('t', '*', undef, {order_by => 'a', offset => 5, for => 'update'})],
+    ['SELECT * FROM "t"  ORDER BY "a" OFFSET ? FOR UPDATE', 5], 'right statement';
+  eval { $sql->select('t', '*', undef, {offset => [1]}) };
+  is $@ =~ s/ at \S+ line \d+\.\n//r, 'offset must be a number', 'right error';
+  is_deeply [$sql->where({a => 1}, {offset => 5})], [' WHERE ( "a" != ? ) OFFSET ?', 1, 5], 'right statement';
+  is_deeply [$sql->insert('t', {a => 1}, {on_conflict => undef})],
+    ['INSERT INTO "t" ("a") VALUES (?)  ON CONFLICT DO NOTHING', 1], 'right statement';
 };
 
 subtest q{new(name_sep => '.', quote_char => '"', cmp => '<', bindtype => 'normal')} => sub {
@@ -432,6 +468,18 @@ subtest q{new(name_sep => '.', quote_char => '"', cmp => '<', bindtype => 'norma
     [' WHERE ( ( "a" < ? AND ( "b" < ? OR "b" < ? ) ) ) ORDER BY "a" DESC', 1, 1, 2], 'right statement';
   is_deeply [$sql->values({a => 1, b => [1, 2]})],   [1, [1, 2]], 'right statement';
   is_deeply [$sql->values({c => \['?', [c => 1]]})], [['c', 1]],  'right statement';
+  is_deeply [$sql->select('t', '*', undef, {offset => 5})], ['SELECT * FROM "t"  OFFSET ?', 5], 'right statement';
+  is_deeply [$sql->select('t', '*', undef, {limit => undef, offset => 0})], ['SELECT * FROM "t"  OFFSET ?', 0],
+    'right statement';
+  is_deeply [$sql->select('t', '*', undef, {limit => 0, offset => 5})], ['SELECT * FROM "t"  LIMIT ? OFFSET ?', 0, 5],
+    'right statement';
+  is_deeply [$sql->select('t', '*', undef, {order_by => 'a', offset => 5, for => 'update'})],
+    ['SELECT * FROM "t"  ORDER BY "a" OFFSET ? FOR UPDATE', 5], 'right statement';
+  eval { $sql->select('t', '*', undef, {offset => [1]}) };
+  is $@ =~ s/ at \S+ line \d+\.\n//r, 'offset must be a number', 'right error';
+  is_deeply [$sql->where({a => 1}, {offset => 5})], [' WHERE ( "a" < ? ) OFFSET ?', 1, 5], 'right statement';
+  is_deeply [$sql->insert('t', {a => 1}, {on_conflict => undef})],
+    ['INSERT INTO "t" ("a") VALUES (?)  ON CONFLICT DO NOTHING', 1], 'right statement';
 };
 
 subtest q{new(name_sep => '.', quote_char => '"', sqltrue => 'TRUE', sqlfalse => 'FALSE')} => sub {
@@ -531,6 +579,18 @@ subtest q{new(name_sep => '.', quote_char => '"', sqltrue => 'TRUE', sqlfalse =>
     [' WHERE ( ( "a" = ? AND ( "b" = ? OR "b" = ? ) ) ) ORDER BY "a" DESC', 1, 1, 2], 'right statement';
   is_deeply [$sql->values({a => 1, b => [1, 2]})],   [1, [1, 2]], 'right statement';
   is_deeply [$sql->values({c => \['?', [c => 1]]})], [['c', 1]],  'right statement';
+  is_deeply [$sql->select('t', '*', undef, {offset => 5})], ['SELECT * FROM "t"  OFFSET ?', 5], 'right statement';
+  is_deeply [$sql->select('t', '*', undef, {limit => undef, offset => 0})], ['SELECT * FROM "t"  OFFSET ?', 0],
+    'right statement';
+  is_deeply [$sql->select('t', '*', undef, {limit => 0, offset => 5})], ['SELECT * FROM "t"  LIMIT ? OFFSET ?', 0, 5],
+    'right statement';
+  is_deeply [$sql->select('t', '*', undef, {order_by => 'a', offset => 5, for => 'update'})],
+    ['SELECT * FROM "t"  ORDER BY "a" OFFSET ? FOR UPDATE', 5], 'right statement';
+  eval { $sql->select('t', '*', undef, {offset => [1]}) };
+  is $@ =~ s/ at \S+ line \d+\.\n//r, 'offset must be a number', 'right error';
+  is_deeply [$sql->where({a => 1}, {offset => 5})], [' WHERE ( "a" = ? ) OFFSET ?', 1, 5], 'right statement';
+  is_deeply [$sql->insert('t', {a => 1}, {on_conflict => undef})],
+    ['INSERT INTO "t" ("a") VALUES (?)  ON CONFLICT DO NOTHING', 1], 'right statement';
 };
 
 subtest q{new(name_sep => '.', quote_char => '"', bindtype => 'columns')} => sub {
@@ -660,6 +720,18 @@ subtest q{new(name_sep => '.', quote_char => '"', bindtype => 'columns')} => sub
     'right statement';
   is_deeply [$sql->values({a => 1, b => [1, 2]})],   [['a', 1], ['b', [1, 2]]], 'right statement';
   is_deeply [$sql->values({c => \['?', [c => 1]]})], [['c', 1]],                'right statement';
+  is_deeply [$sql->select('t', '*', undef, {offset => 5})], ['SELECT * FROM "t"  OFFSET ?', 5], 'right statement';
+  is_deeply [$sql->select('t', '*', undef, {limit => undef, offset => 0})], ['SELECT * FROM "t"  OFFSET ?', 0],
+    'right statement';
+  is_deeply [$sql->select('t', '*', undef, {limit => 0, offset => 5})], ['SELECT * FROM "t"  LIMIT ? OFFSET ?', 0, 5],
+    'right statement';
+  is_deeply [$sql->select('t', '*', undef, {order_by => 'a', offset => 5, for => 'update'})],
+    ['SELECT * FROM "t"  ORDER BY "a" OFFSET ? FOR UPDATE', 5], 'right statement';
+  eval { $sql->select('t', '*', undef, {offset => [1]}) };
+  is $@ =~ s/ at \S+ line \d+\.\n//r, 'offset must be a number', 'right error';
+  is_deeply [$sql->where({a => 1}, {offset => 5})], [' WHERE ( "a" = ? ) OFFSET ?', ['a', 1], 5], 'right statement';
+  is_deeply [$sql->insert('t', {a => 1}, {on_conflict => undef})],
+    ['INSERT INTO "t" ("a") VALUES (?)  ON CONFLICT DO NOTHING', ['a', 1]], 'right statement';
 };
 
 subtest q{new(array_datatypes => 1, name_sep => '.', quote_char => '"', bindtype => 'columns', case => 'lower')} =>
@@ -796,6 +868,18 @@ subtest q{new(array_datatypes => 1, name_sep => '.', quote_char => '"', bindtype
     'right statement';
   is_deeply [$sql->values({a => 1, b => [1, 2]})],   [['a', 1], ['b', [1, 2]]], 'right statement';
   is_deeply [$sql->values({c => \['?', [c => 1]]})], [['c', 1]],                'right statement';
+  is_deeply [$sql->select('t', '*', undef, {offset => 5})], ['select * from "t"  offset ?', 5], 'right statement';
+  is_deeply [$sql->select('t', '*', undef, {limit => undef, offset => 0})], ['select * from "t"  offset ?', 0],
+    'right statement';
+  is_deeply [$sql->select('t', '*', undef, {limit => 0, offset => 5})], ['select * from "t"  limit ? offset ?', 0, 5],
+    'right statement';
+  is_deeply [$sql->select('t', '*', undef, {order_by => 'a', offset => 5, for => 'update'})],
+    ['select * from "t"  order by "a" offset ? for UPDATE', 5], 'right statement';
+  eval { $sql->select('t', '*', undef, {offset => [1]}) };
+  is $@ =~ s/ at \S+ line \d+\.\n//r, 'offset must be a number', 'right error';
+  is_deeply [$sql->where({a => 1}, {offset => 5})], [' where ( "a" = ? ) offset ?', ['a', 1], 5], 'right statement';
+  is_deeply [$sql->insert('t', {a => 1}, {on_conflict => undef})],
+    ['insert into "t" ("a") values (?)  on conflict do nothing', ['a', 1]], 'right statement';
   };
 
 subtest q{new({array_datatypes => 1, name_sep => '.', quote_char => '"'})} => sub {
@@ -895,6 +979,242 @@ subtest q{new({array_datatypes => 1, name_sep => '.', quote_char => '"'})} => su
     [' WHERE ( ( "a" = ? AND ( "b" = ? OR "b" = ? ) ) ) ORDER BY "a" DESC', 1, 1, 2], 'right statement';
   is_deeply [$sql->values({a => 1, b => [1, 2]})],   [1, [1, 2]], 'right statement';
   is_deeply [$sql->values({c => \['?', [c => 1]]})], [['c', 1]],  'right statement';
+  is_deeply [$sql->select('t', '*', undef, {offset => 5})], ['SELECT * FROM "t"  OFFSET ?', 5], 'right statement';
+  is_deeply [$sql->select('t', '*', undef, {limit => undef, offset => 0})], ['SELECT * FROM "t"  OFFSET ?', 0],
+    'right statement';
+  is_deeply [$sql->select('t', '*', undef, {limit => 0, offset => 5})], ['SELECT * FROM "t"  LIMIT ? OFFSET ?', 0, 5],
+    'right statement';
+  is_deeply [$sql->select('t', '*', undef, {order_by => 'a', offset => 5, for => 'update'})],
+    ['SELECT * FROM "t"  ORDER BY "a" OFFSET ? FOR UPDATE', 5], 'right statement';
+  eval { $sql->select('t', '*', undef, {offset => [1]}) };
+  is $@ =~ s/ at \S+ line \d+\.\n//r, 'offset must be a number', 'right error';
+  is_deeply [$sql->where({a => 1}, {offset => 5})], [' WHERE ( "a" = ? ) OFFSET ?', 1, 5], 'right statement';
+  is_deeply [$sql->insert('t', {a => 1}, {on_conflict => undef})],
+    ['INSERT INTO "t" ("a") VALUES (?)  ON CONFLICT DO NOTHING', 1], 'right statement';
+};
+
+subtest q{new(name_sep => '.', quote_char => '"', dialect => 'SQLite')} => sub {
+  my $sql = SQL::Abstract::XS->new(name_sep => '.', quote_char => '"', dialect => 'SQLite');
+  is_deeply [$sql->select('t', '*', {a => 1, b => [1, 2]})],
+    ['SELECT * FROM "t" WHERE ( "a" = ? AND ( "b" = ? OR "b" = ? ) )', 1, 1, 2], 'right statement';
+  is_deeply [$sql->select('t', '*', [a => 1, b => 2])], ['SELECT * FROM "t" WHERE ( "a" = ? OR "b" = ? )', 1, 2],
+    'right statement';
+  is_deeply [$sql->select('t', '*', [a => 1, [b => 2, c => 3], {d => 4, e => 5}])],
+    ['SELECT * FROM "t" WHERE ( "a" = ? OR ( "b" = ? OR "c" = ? ) OR ( "d" = ? AND "e" = ? ) )', 1, 2, 3, 4, 5],
+    'right statement';
+  is_deeply [$sql->select('t', '*', {a => [-and => 1, 2], b => [-or => 3, 4]})],
+    ['SELECT * FROM "t" WHERE ( ( "a" = ? AND "a" = ? ) AND ( "b" = ? OR "b" = ? ) )', 1, 2, 3, 4], 'right statement';
+  is_deeply [$sql->select('t', '*', {a => {'=' => [1, 2]}, b => {-like => 'x'}})],
+    ['SELECT * FROM "t" WHERE ( ( "a" = ? OR "a" = ? ) AND "b" LIKE ? )', 1, 2, 'x'], 'right statement';
+  is_deeply [$sql->select('t', '*', {a => undef, b => {'!=' => undef}})],
+    ['SELECT * FROM "t" WHERE ( "a" IS NULL AND "b" IS NOT NULL )'], 'right statement';
+  is_deeply [$sql->select('t', '*', {a => {-in => []}, b => {-not_in => []}})],
+    ['SELECT * FROM "t" WHERE ( 0=1 AND 1=1 )'], 'right statement';
+  is_deeply [$sql->select('t', '*', {a => []})], ['SELECT * FROM "t" WHERE 0=1'], 'right statement';
+  is_deeply [$sql->select('t', '*', {a => {-between => [1, 2]}, b => {-in => [1, 2]}})],
+    ['SELECT * FROM "t" WHERE ( ( "a" BETWEEN ? AND ? ) AND "b" IN ( ?, ? ) )', 1, 2, 1, 2], 'right statement';
+  is_deeply [$sql->select('t', '*', {-or => [a => 1, b => 2], c => [3, 4]})],
+    ['SELECT * FROM "t" WHERE ( ( "a" = ? OR "b" = ? ) AND ( "c" = ? OR "c" = ? ) )', 1, 2, 3, 4], 'right statement';
+  is_deeply [$sql->select('t', '*', {-not => {a => 1}, -bool => 'b'})],
+    ['SELECT * FROM "t" WHERE ( "b" AND (NOT "a" = ?) )', 1], 'right statement';
+  is_deeply [$sql->select('t', '*', {a => {-ident => 'b'}, c => {-value => [1]}, e => {-json => [1]}})],
+    ['SELECT * FROM "t" WHERE ( "a" = "b" AND "c" = ? AND "e" = ? )', [1], {'json' => [1]}], 'right statement';
+  is_deeply [$sql->select('t', '*', {a => \['= ?', 2]})], ['SELECT * FROM "t" WHERE "a" = ?', 2], 'right statement';
+  is_deeply [$sql->select('t', '*', {a => \['= ?', [x => 2]]})], ['SELECT * FROM "t" WHERE "a" = ?', ['x', 2]],
+    'right statement';
+  is_deeply [
+    $sql->select(
+      't', '*', {a => {-in => \['(SELECT ?)', [y => 1]]}, b => {-between => \['? AND ?', [b => 1], [b => 2]]}}
+    )
+    ],
+    ['SELECT * FROM "t" WHERE ( "a" IN ( SELECT ? ) AND ( "b" BETWEEN ? AND ? ) )', ['y', 1], ['b', 1], ['b', 2]],
+    'right statement';
+  is_deeply [$sql->select('t', '*', {a => {'>' => {-lower => 'X'}}})], ['SELECT * FROM "t" WHERE "a" > LOWER(?)', 'X'],
+    'right statement';
+  is_deeply [$sql->select('t', '*', {a => {-like => ['x', 'y']}, b => {-not_like => ['x', 'y']}})],
+    [
+    'SELECT * FROM "t" WHERE ( ( "a" LIKE ? OR "a" LIKE ? ) AND ( "b" NOT LIKE ? OR "b" NOT LIKE ? ) )',
+    'x', 'y', 'x', 'y'
+    ],
+    'right statement';
+  is_deeply [
+    $sql->select(
+      't',
+      ['a', [b => 'c']],
+      {a => 1},
+      {
+        group_by => ['a'],
+        having   => {b     => [1, 2]},
+        order_by => {-desc => 'a'},
+        limit    => 5,
+        offset   => 10,
+        for      => 'update'
+      }
+    )
+    ],
+    [
+    'SELECT "a", "b" AS "c" FROM "t" WHERE "a" = ?  GROUP BY "a" HAVING ( "b" = ? OR "b" = ? ) ORDER BY "a" DESC LIMIT ? OFFSET ? FOR UPDATE',
+    1,
+    1,
+    2,
+    5,
+    10
+    ],
+    'right statement';
+  is_deeply [$sql->select(['t', [-left => 'u', t_id => 'id']], '*', [a => 1, b => 2], ['a', {-asc => 'b'}])],
+    [
+    'SELECT * FROM "t" LEFT JOIN "u" ON ("u"."t_id" = "t"."id") WHERE ( "a" = ? OR "b" = ? )  ORDER BY "a", "b" ASC',
+    1, 2
+    ],
+    'right statement';
+  is_deeply [$sql->insert('t', {a => 1, b => [1, 2], d => undef})],
+    ['INSERT INTO "t" ("a", "b", "d") VALUES (?, ?, ?)', 1, [1, 2], undef], 'right statement';
+  is_deeply [$sql->insert('t', {c => \['? + ?', 1, 2]})], ['INSERT INTO "t" ("c") VALUES (? + ?)', 1, 2],
+    'right statement';
+  is_deeply [$sql->insert('t', {c => \['? + ?', [c => 1], [c => 2]]})],
+    ['INSERT INTO "t" ("c") VALUES (? + ?)', ['c', 1], ['c', 2]], 'right statement';
+  is_deeply [$sql->insert('t', {a => [1, 2]}, {on_conflict => [a => {a => [3]}], returning => 'id'})],
+    ['INSERT INTO "t" ("a") VALUES (?)  ON CONFLICT ("a") DO UPDATE SET "a" = ? RETURNING "id"', [1, 2], [3]],
+    'right statement';
+  is_deeply [$sql->insert('t', [{a => 1}, {b => [2]}])],
+    ['INSERT INTO "t" ("a", "b") VALUES (?, DEFAULT), (DEFAULT, ?)', 1, [2]], 'right statement';
+  is_deeply [$sql->insert('t', [1, [2]])], ['INSERT INTO "t" VALUES (?, ?)', 1, [2]], 'right statement';
+  is_deeply [$sql->update('t', {a => [1, 2], c => {-json => [1]}}, {id => [1, 2]}, {returning => '*'})],
+    ['UPDATE "t" SET "a" = ?, "c" = ? WHERE ( "id" = ? OR "id" = ? ) RETURNING *', [1, 2], {'json' => [1]}, 1, 2],
+    'right statement';
+  is_deeply [$sql->update('t', {b => \['? + 1', [b => 1]]}, {id => 1})],
+    ['UPDATE "t" SET "b" = ? + 1 WHERE "id" = ?', ['b', 1], 1], 'right statement';
+  is_deeply [$sql->delete('t', [a => 1, b => {-in => [1, 2]}])],
+    ['DELETE FROM "t" WHERE ( "a" = ? OR "b" IN ( ?, ? ) )', 1, 1, 2], 'right statement';
+  is_deeply [$sql->where({a => 1, b => [1, 2]}, {-desc => 'a'})],
+    [' WHERE ( ( "a" = ? AND ( "b" = ? OR "b" = ? ) ) ) ORDER BY "a" DESC', 1, 1, 2], 'right statement';
+  is_deeply [$sql->values({a => 1, b => [1, 2]})],   [1, [1, 2]], 'right statement';
+  is_deeply [$sql->values({c => \['?', [c => 1]]})], [['c', 1]],  'right statement';
+  is_deeply [$sql->select('t', '*', undef, {offset => 5})], ['SELECT * FROM "t"  LIMIT -1 OFFSET ?', 5],
+    'right statement';
+  is_deeply [$sql->select('t', '*', undef, {limit => undef, offset => 0})],
+    ['SELECT * FROM "t"  LIMIT -1 OFFSET ?', 0], 'right statement';
+  is_deeply [$sql->select('t', '*', undef, {limit => 0, offset => 5})], ['SELECT * FROM "t"  LIMIT ? OFFSET ?', 0, 5],
+    'right statement';
+  is_deeply [$sql->select('t', '*', undef, {order_by => 'a', offset => 5, for => 'update'})],
+    ['SELECT * FROM "t"  ORDER BY "a" LIMIT -1 OFFSET ? FOR UPDATE', 5], 'right statement';
+  eval { $sql->select('t', '*', undef, {offset => [1]}) };
+  is $@ =~ s/ at \S+ line \d+\.\n//r, 'offset must be a number', 'right error';
+  is_deeply [$sql->where({a => 1}, {offset => 5})], [' WHERE ( "a" = ? ) LIMIT -1 OFFSET ?', 1, 5], 'right statement';
+  is_deeply [$sql->insert('t', {a => 1}, {on_conflict => undef})],
+    ['INSERT INTO "t" ("a") VALUES (?)  ON CONFLICT DO NOTHING', 1], 'right statement';
+};
+
+subtest q{new(name_sep => '.', quote_char => '"', dialect => 'SQLite', case => 'lower')} => sub {
+  my $sql = SQL::Abstract::XS->new(name_sep => '.', quote_char => '"', dialect => 'SQLite', case => 'lower');
+  is_deeply [$sql->select('t', '*', {a => 1, b => [1, 2]})],
+    ['select * from "t" where ( "a" = ? and ( "b" = ? or "b" = ? ) )', 1, 1, 2], 'right statement';
+  is_deeply [$sql->select('t', '*', [a => 1, b => 2])], ['select * from "t" where ( "a" = ? or "b" = ? )', 1, 2],
+    'right statement';
+  is_deeply [$sql->select('t', '*', [a => 1, [b => 2, c => 3], {d => 4, e => 5}])],
+    ['select * from "t" where ( "a" = ? or ( "b" = ? or "c" = ? ) or ( "d" = ? and "e" = ? ) )', 1, 2, 3, 4, 5],
+    'right statement';
+  is_deeply [$sql->select('t', '*', {a => [-and => 1, 2], b => [-or => 3, 4]})],
+    ['select * from "t" where ( ( "a" = ? and "a" = ? ) and ( "b" = ? or "b" = ? ) )', 1, 2, 3, 4], 'right statement';
+  is_deeply [$sql->select('t', '*', {a => {'=' => [1, 2]}, b => {-like => 'x'}})],
+    ['select * from "t" where ( ( "a" = ? or "a" = ? ) and "b" like ? )', 1, 2, 'x'], 'right statement';
+  is_deeply [$sql->select('t', '*', {a => undef, b => {'!=' => undef}})],
+    ['select * from "t" where ( "a" is null and "b" is not null )'], 'right statement';
+  is_deeply [$sql->select('t', '*', {a => {-in => []}, b => {-not_in => []}})],
+    ['select * from "t" where ( 0=1 and 1=1 )'], 'right statement';
+  is_deeply [$sql->select('t', '*', {a => []})], ['select * from "t" where 0=1'], 'right statement';
+  is_deeply [$sql->select('t', '*', {a => {-between => [1, 2]}, b => {-in => [1, 2]}})],
+    ['select * from "t" where ( ( "a" between ? and ? ) and "b" in ( ?, ? ) )', 1, 2, 1, 2], 'right statement';
+  is_deeply [$sql->select('t', '*', {-or => [a => 1, b => 2], c => [3, 4]})],
+    ['select * from "t" where ( ( "a" = ? or "b" = ? ) and ( "c" = ? or "c" = ? ) )', 1, 2, 3, 4], 'right statement';
+  is_deeply [$sql->select('t', '*', {-not => {a => 1}, -bool => 'b'})],
+    ['select * from "t" where ( "b" and (not "a" = ?) )', 1], 'right statement';
+  is_deeply [$sql->select('t', '*', {a => {-ident => 'b'}, c => {-value => [1]}, e => {-json => [1]}})],
+    ['select * from "t" where ( "a" = "b" and "c" = ? and "e" = ? )', [1], {'json' => [1]}], 'right statement';
+  is_deeply [$sql->select('t', '*', {a => \['= ?', 2]})], ['select * from "t" where "a" = ?', 2], 'right statement';
+  is_deeply [$sql->select('t', '*', {a => \['= ?', [x => 2]]})], ['select * from "t" where "a" = ?', ['x', 2]],
+    'right statement';
+  is_deeply [
+    $sql->select(
+      't', '*', {a => {-in => \['(SELECT ?)', [y => 1]]}, b => {-between => \['? AND ?', [b => 1], [b => 2]]}}
+    )
+    ],
+    ['select * from "t" where ( "a" in ( SELECT ? ) and ( "b" between ? AND ? ) )', ['y', 1], ['b', 1], ['b', 2]],
+    'right statement';
+  is_deeply [$sql->select('t', '*', {a => {'>' => {-lower => 'X'}}})], ['select * from "t" where "a" > lower(?)', 'X'],
+    'right statement';
+  is_deeply [$sql->select('t', '*', {a => {-like => ['x', 'y']}, b => {-not_like => ['x', 'y']}})],
+    [
+    'select * from "t" where ( ( "a" like ? or "a" like ? ) and ( "b" not like ? or "b" not like ? ) )',
+    'x', 'y', 'x', 'y'
+    ],
+    'right statement';
+  is_deeply [
+    $sql->select(
+      't',
+      ['a', [b => 'c']],
+      {a => 1},
+      {
+        group_by => ['a'],
+        having   => {b     => [1, 2]},
+        order_by => {-desc => 'a'},
+        limit    => 5,
+        offset   => 10,
+        for      => 'update'
+      }
+    )
+    ],
+    [
+    'select "a", "b" as "c" from "t" where "a" = ?  group by "a" having ( "b" = ? or "b" = ? ) order by "a" desc limit ? offset ? for UPDATE',
+    1,
+    1,
+    2,
+    5,
+    10
+    ],
+    'right statement';
+  is_deeply [$sql->select(['t', [-left => 'u', t_id => 'id']], '*', [a => 1, b => 2], ['a', {-asc => 'b'}])],
+    [
+    'select * from "t" left join "u" on ("u"."t_id" = "t"."id") where ( "a" = ? or "b" = ? )  order by "a", "b" asc',
+    1, 2
+    ],
+    'right statement';
+  is_deeply [$sql->insert('t', {a => 1, b => [1, 2], d => undef})],
+    ['insert into "t" ("a", "b", "d") values (?, ?, ?)', 1, [1, 2], undef], 'right statement';
+  is_deeply [$sql->insert('t', {c => \['? + ?', 1, 2]})], ['insert into "t" ("c") values (? + ?)', 1, 2],
+    'right statement';
+  is_deeply [$sql->insert('t', {c => \['? + ?', [c => 1], [c => 2]]})],
+    ['insert into "t" ("c") values (? + ?)', ['c', 1], ['c', 2]], 'right statement';
+  is_deeply [$sql->insert('t', {a => [1, 2]}, {on_conflict => [a => {a => [3]}], returning => 'id'})],
+    ['insert into "t" ("a") values (?)  on conflict ("a") do update set "a" = ? returning "id"', [1, 2], [3]],
+    'right statement';
+  is_deeply [$sql->insert('t', [{a => 1}, {b => [2]}])],
+    ['insert into "t" ("a", "b") values (?, default), (default, ?)', 1, [2]], 'right statement';
+  is_deeply [$sql->insert('t', [1, [2]])], ['insert into "t" values (?, ?)', 1, [2]], 'right statement';
+  is_deeply [$sql->update('t', {a => [1, 2], c => {-json => [1]}}, {id => [1, 2]}, {returning => '*'})],
+    ['update "t" set "a" = ?, "c" = ? where ( "id" = ? or "id" = ? ) returning *', [1, 2], {'json' => [1]}, 1, 2],
+    'right statement';
+  is_deeply [$sql->update('t', {b => \['? + 1', [b => 1]]}, {id => 1})],
+    ['update "t" set "b" = ? + 1 where "id" = ?', ['b', 1], 1], 'right statement';
+  is_deeply [$sql->delete('t', [a => 1, b => {-in => [1, 2]}])],
+    ['delete from "t" where ( "a" = ? or "b" in ( ?, ? ) )', 1, 1, 2], 'right statement';
+  is_deeply [$sql->where({a => 1, b => [1, 2]}, {-desc => 'a'})],
+    [' where ( ( "a" = ? and ( "b" = ? or "b" = ? ) ) ) order by "a" desc', 1, 1, 2], 'right statement';
+  is_deeply [$sql->values({a => 1, b => [1, 2]})],   [1, [1, 2]], 'right statement';
+  is_deeply [$sql->values({c => \['?', [c => 1]]})], [['c', 1]],  'right statement';
+  is_deeply [$sql->select('t', '*', undef, {offset => 5})], ['select * from "t"  limit -1 offset ?', 5],
+    'right statement';
+  is_deeply [$sql->select('t', '*', undef, {limit => undef, offset => 0})],
+    ['select * from "t"  limit -1 offset ?', 0], 'right statement';
+  is_deeply [$sql->select('t', '*', undef, {limit => 0, offset => 5})], ['select * from "t"  limit ? offset ?', 0, 5],
+    'right statement';
+  is_deeply [$sql->select('t', '*', undef, {order_by => 'a', offset => 5, for => 'update'})],
+    ['select * from "t"  order by "a" limit -1 offset ? for UPDATE', 5], 'right statement';
+  eval { $sql->select('t', '*', undef, {offset => [1]}) };
+  is $@ =~ s/ at \S+ line \d+\.\n//r, 'offset must be a number', 'right error';
+  is_deeply [$sql->where({a => 1}, {offset => 5})], [' where ( "a" = ? ) limit -1 offset ?', 1, 5], 'right statement';
+  is_deeply [$sql->insert('t', {a => 1}, {on_conflict => undef})],
+    ['insert into "t" ("a") values (?)  on conflict do nothing', 1], 'right statement';
 };
 
 done_testing;

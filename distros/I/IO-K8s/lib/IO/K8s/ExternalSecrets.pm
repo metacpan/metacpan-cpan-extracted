@@ -1,10 +1,10 @@
 package IO::K8s::ExternalSecrets;
 # ABSTRACT: external-secrets CRD resource map provider for IO::K8s
-our $VERSION = '1.113';
+our $VERSION = '1.114';
 use Moo;
 with 'IO::K8s::Role::ResourceMap';
 
-sub upstream_version { 'v2.10.0' }  # external-secrets/external-secrets
+sub upstream_version { 'v2.15.0' }  # external-secrets/external-secrets
 
 # Upstream CRD manifests for the pinned upstream_version, consumed by
 # maint/crd-drift-check.pl. Data only -- no fetching happens here. `base`
@@ -88,9 +88,11 @@ IO::K8s::ExternalSecrets - external-secrets CRD resource map provider for IO::K8
 
 =head1 VERSION
 
-version 1.113
+version 1.114
 
 =head1 SYNOPSIS
+
+    use IO::K8s;
 
     my $k8s = IO::K8s->new(with => ['IO::K8s::ExternalSecrets']);
 
@@ -125,7 +127,7 @@ Custom Resource Definitions. Registers 25 C<resource_map> entries: six
 Kinds in C<external-secrets.io> and 19 Kinds in
 C<generators.external-secrets.io/v1alpha1> (see
 L</"Included Kinds (generators.external-secrets.io/v1alpha1)"> below),
-matching upstream external-secrets v2.10.0.
+matching upstream external-secrets v2.15.0.
 
 C<generators.external-secrets.io> is a separate upstream API group (Go
 package C<apis/generators/v1alpha1>, not C<apis/externalsecrets/*>) from
@@ -142,9 +144,11 @@ C<IO::K8s::ExternalSecrets::V1::*> / C<IO::K8s::ExternalSecrets::V1alpha1::*>
 classes, one per upstream Go structure, named after the upstream Go types
 (C<github.com/external-secrets/external-secrets/apis/externalsecrets/v1>
 and C<.../v1alpha1>). Embedded core Kubernetes types are referenced, not
-re-modeled -- e.g. a condition list reuses a shipped C<Core::V1>/C<Meta::V1>
-condition-shaped class rather than a per-Kind copy (D5's C<reuse_core>), and
-several small cross-provider reference structs -- L<IO::K8s::ExternalSecrets::V1::SecretKeySelector>
+re-modeled. Every status condition list uses its own per-provider class named
+after the upstream Go type (L<IO::K8s::ExternalSecrets::V1::ExternalSecretStatusCondition>,
+L<IO::K8s::ExternalSecrets::V1alpha1::PushSecretStatusCondition>,
+L<IO::K8s::ExternalSecrets::V1alpha1::GeneratorStateStatusCondition>, ...).
+Several small cross-provider reference structs -- L<IO::K8s::ExternalSecrets::V1::SecretKeySelector>
 (external-secrets' own, cross-namespace-capable variant, not
 C<Core::V1::SecretKeySelector>), L<IO::K8s::ExternalSecrets::V1::ServiceAccountSelector>,
 L<IO::K8s::ExternalSecrets::V1::CAProvider> -- are the literal same upstream
@@ -175,9 +179,9 @@ it is shared rather than re-modeled; its own wrapper fields
 (C<namespaceSelectors>, C<pushSecretMetadata>, C<pushSecretName>,
 C<refreshTime>) live on
 L<IO::K8s::ExternalSecrets::V1alpha1::ClusterPushSecretSpec>. Its
-C<status.conditions> reuses the same L<IO::K8s::Api::Core::V1::NamespaceCondition>
-class C<PushSecretStatus> already reuses for the identical
-C<PushSecretStatusCondition> Go type.
+C<status.conditions> uses the same
+L<IO::K8s::ExternalSecrets::V1alpha1::PushSecretStatusCondition> class
+C<PushSecretStatus> uses for the identical Go type.
 
 B<Scope (D9):> C<ClusterSecretStore>, C<ClusterExternalSecret>,
 C<ClusterPushSecret> and C<ClusterGenerator> are cluster-scoped upstream
@@ -234,8 +238,8 @@ C<BeyondtrustWorkloadCredentialsDynamicSecret>'s C<provider> is the
 literal same L<IO::K8s::ExternalSecrets::V1::BeyondtrustWorkloadCredentialsProvider>.
 C<ECRAuthorizationToken> and C<STSSessionToken> both reuse
 L<IO::K8s::ExternalSecrets::V1::AWSAuth> for their C<auth> field.
-C<GeneratorState> reuses L<IO::K8s::Api::Core::V1::NamespaceCondition> for
-C<status.conditions>, the same way C<PushSecretStatus> does. A handful of
+C<GeneratorState>'s C<status.conditions> are
+L<IO::K8s::ExternalSecrets::V1alpha1::GeneratorStateStatusCondition>. A handful of
 generator-only fields narrow the usual cross-namespace
 C<SecretKeySelector> down to a same-namespace, two-field
 L<IO::K8s::ExternalSecrets::V1alpha1::SecretRef> (C<Grafana>'s

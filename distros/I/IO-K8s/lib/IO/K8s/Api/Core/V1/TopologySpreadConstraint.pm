@@ -1,6 +1,6 @@
 package IO::K8s::Api::Core::V1::TopologySpreadConstraint;
 # ABSTRACT: TopologySpreadConstraint specifies how to spread matching pods among the given topology.
-our $VERSION = '1.113';
+our $VERSION = '1.114';
 use IO::K8s::Resource;
 
 k8s labelSelector => 'Meta::V1::LabelSelector';
@@ -41,7 +41,7 @@ IO::K8s::Api::Core::V1::TopologySpreadConstraint - TopologySpreadConstraint spec
 
 =head1 VERSION
 
-version 1.113
+version 1.114
 
 =head2 labelSelector
 
@@ -67,13 +67,13 @@ For example, in a 3-zone cluster, MaxSkew is set to 2, MinDomains is set to 5 an
 
 NodeAffinityPolicy indicates how we will treat Pod's nodeAffinity/nodeSelector when calculating pod topology spread skew. Options are: - Honor: only nodes matching nodeAffinity/nodeSelector are included in the calculations. - Ignore: nodeAffinity/nodeSelector are ignored. All nodes are included in the calculations.
 
-If this value is nil, the behavior is equivalent to the Honor policy. This is a beta-level feature default enabled by the NodeInclusionPolicyInPodTopologySpread feature flag.
+If this value is nil, the behavior is equivalent to the Honor policy.
 
 =head2 nodeTaintsPolicy
 
 NodeTaintsPolicy indicates how we will treat node taints when calculating pod topology spread skew. Options are: - Honor: nodes without taints, along with tainted nodes for which the incoming pod has a toleration, are included. - Ignore: node taints are ignored. All nodes are included.
 
-If this value is nil, the behavior is equivalent to the Ignore policy. This is a beta-level feature default enabled by the NodeInclusionPolicyInPodTopologySpread feature flag.
+If this value is nil, the behavior is equivalent to the Ignore policy.
 
 =head2 topologyKey
 

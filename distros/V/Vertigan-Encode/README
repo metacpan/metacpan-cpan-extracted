@@ -1,0 +1,908 @@
+Vertigan-Encode 0.0.7
+
+INSTALLATION
+
+  cpanm Vertigan::Encode
+
+or, from this directory:
+
+  perl Makefile.PL
+  make
+  make test
+  make install
+
+NAME
+    Vertigan::Encode - Encoding, decoding and escaping
+
+VERSION
+    Version 0.0.7
+
+SYNOPSIS
+      use Vertigan::Encode;                             # encode and decode
+
+      my $pct  = encode('http',   'hello world');       # 'hello%20world'
+      my $html = encode('html',   '<b>');               # '&lt;b&gt;'
+      my $json = encode('json',   { name => 'Alice' }); # '{"name":"Alice"}'
+      my $b64  = encode('base64', $binary_data);
+      my $str  = decode('http',   $pct);                # 'hello world'
+
+      use Vertigan::Encode qw(safe split_csv);
+      my $log  = safe('log', $input);                   # clean, for a message
+      my @cols = split_csv(q{a,"b,c",d});               # ('a', 'b,c', 'd')
+
+      my $e    = Vertigan::Encode->new($text);          # an object, for chaining
+      my $tok  = $e->encoded('utf8')->encoded('url64')->value;
+      print $e->encoded('html');
+
+DESCRIPTION
+    Turns data into text formats and back (URL, HTML, XML, JSON, YAML, CSV,
+    Base64 and the like, and every character encoding Perl knows), escapes
+    values for messages, shells and SQL, and holds the program's "CHARACTER
+    MODE". Vertigan::String has functions of the same names that pass the
+    call on to these, so code that uses it doesn't need this module as well.
+
+    It needs Perl 5.16 or later and only core modules. Faster or fuller
+    optional ones are used where they are installed (see "Optional
+    upgrades"), and each is loaded the first time it is needed.
+
+EXPORTS
+      use Vertigan::Encode;                 # encode decode
+      use Vertigan::Encode qw(safe octets unicode_mode split_csv lckeys
+                              encoded decoded erase);
+      use Vertigan::Encode qw(:all);        # all ten
+      use Vertigan::Encode qw(:fatal);      # encode decode, made fatal
+
+    ":default" and ":std" are the defaults. ":fatal", added to any import
+    list, makes the "encode", "decode", "encoded" and "decoded" imported in
+    it croak at the caller's line with the reason instead of reporting an
+    error and returning false (see "fatal_import" in Vertigan::Logging). It
+    doesn't cover the methods of an object made with "new".
+
+    NB: Perl's own Encode also exports "encode" and "decode", which take
+    only character encodings. In a file that uses both modules, import from
+    one of them with an empty list: "use Encode ();".
+
+    Vertigan::String's functions give the same results as these but are not
+    the same subroutines, so importing a name from both modules into one
+    package makes "perl -w" warn that it is redefined.
+
+ERRORS
+    Misuse croaks at the caller's line. Bad outside data is reported once,
+    at the error level, through Vertigan::Logging, and the call returns
+    false: "undef", or an empty list in list context. A caveat warns.
+    Messages begin with the function name and never hold the input, beyond a
+    cleaned name or number of at most 40 characters. "ERRORS" in
+    Vertigan::String says more.
+
+    "encode"
+        Croaks on an unknown scheme, a plain reference where the scheme
+        needs text, an unusable "html" character class, an unknown "csv"
+        option, more than one value for "json", and data that "json" or
+        "yaml" cannot represent. Reports and returns false for "hex" of a
+        non-number. Warns when "utf8" input holds a character UTF-8 cannot
+        represent.
+
+    "decode"
+        Reports and returns false for an unknown scheme and for malformed
+        "json", "yaml", "hex", "base16", "base32", "url64", "phc64" or
+        "crypt64" input, and for input that one of Perl's encodings can't
+        decode, unless the "error" option asks to handle it (see "Options").
+        Croaks only on an unknown option or an "error" that is not a scalar
+        reference.
+
+    "safe"
+        Croaks on an unknown handler, on a plain reference, in "sql" on a
+        backslash or a NUL, and in "shell" on a NUL.
+
+    "erase"
+        Croaks on a pattern that does not compile, and on a plain reference
+        as the string.
+
+    "split_csv"
+        Croaks on a plain reference. Warns of an unterminated quote and
+        returns the fields it read.
+
+    "lckeys"
+        Croaks on a list with an odd number of elements.
+
+    "new"
+        Croaks on a reference to anything but a string, an array or a hash,
+        unless it is an object.
+
+    "encoded", "decoded"
+        As "encode" and "decode", and croak where the type needs text and
+        the value held is a hash or holds a plain reference. So do "safe",
+        "erase", "octets" and "split_csv" as methods.
+
+    "octets"
+        Croaks on a plain reference.
+
+    "unicode_mode"
+        Has no failure cases.
+
+CHARACTER MODE
+      use Vertigan qw(:Way);              # turns it on, for the whole program
+      Vertigan::Encode::unicode_mode(1);  # the same, by hand
+
+    Character mode is a switch for the whole program, off unless something
+    turns it on. Vertigan's ":UTF8", ":Unicode", ":Way" and ":all" turn it
+    on; ":std" and the modules used on their own leave it off. With it off,
+    the libraries behave as they always have and work in bytes where they
+    always did.
+
+    With it on, text inside the program is characters, and each library
+    turns it into bytes, or back, where it meets the outside world: form
+    values and cookies come back decoded (Vertigan::Web::CGI), so do file
+    names (Vertigan::File), and Vertigan::Template encodes its output only
+    when the handle it prints to does not. In this module:
+
+    *   A string is taken as text, and used as its UTF-8, wherever bytes are
+        needed when it has Perl's UTF-8 flag on, as text that has been
+        decoded, read with Vertigan::File, or written under "use utf8" has.
+        A string without the flag is taken as bytes. This applies to the
+        "http", "base16", "base32", "base64", "url64", "phc64", "qp" and
+        "crypt64" encodings, to the message and key of "digest" in
+        Vertigan::String, and to what decode('json') and decode('yaml') are
+        given. "octets" applies the same rule, for code of your own.
+
+    *   decode('http') returns text: the bytes are decoded as UTF-8, as by
+        decode('utf8').
+
+    *   encode('json') returns ASCII: every character outside ASCII is
+        written as a "\uXXXX" escape, which every JSON reader turns back
+        into the same character. ASCII is the same as characters and as
+        bytes, so the result can be printed through a UTF-8 layer, written
+        with Vertigan::File, sent, signed or encoded in Base64 without being
+        encoded twice.
+
+    *   decode('utf8') returns a string with the UTF-8 flag on as it is, so
+        text decoded once is not decoded again.
+
+    Whatever the mode, a string holding a character above 0xFF can only be
+    text, so the schemes that work on bytes use its UTF-8 rather than fail,
+    and decode('utf8') returns it as it is.
+
+    NB: The mode belongs to the program, not to a package: one module that
+    turns it on turns it on for all of them. Text joined to binary data
+    takes on the UTF-8 flag, and is then taken as text: keep the two apart,
+    or join bytes to bytes (with "octets"). Data that a program running
+    without the mode stored with non-ASCII text in it was usually encoded
+    twice, so it reads back wrong once the mode is on, and needs
+    decode('utf8') applied once, or converting.
+
+FUNCTIONS
+  encode
+      my $result = encode($type, $data);
+
+    Encodes $data using the named scheme. $type is case-insensitive. Any
+    scheme not listed below is forwarded to "Encode::encode($type, $data)",
+    giving access to all Perl character encodings. A scheme name that is
+    neither built in nor a known encoding croaks, as does data that json or
+    yaml cannot represent (a code reference, say); see "ERRORS".
+
+   Built-in schemes
+    http
+        Percent-encodes every byte that is not an ASCII letter or digit.
+        Suitable for encoding individual URI query-string values. Text is
+        encoded as its UTF-8 (see "CHARACTER MODE"), so in character mode
+        "caf\x{e9}" gives "caf%C3%A9".
+
+          encode('http', 'hello world & more!')
+          # => 'hello%20world%20%26%20more%21'
+
+    html
+        Encodes the HTML special characters "&", "<", ">", """, "'" and "`"
+        as entities; every other character, including non-ASCII, passes
+        through unchanged. HTML::Escape is used for speed when installed and
+        gives identical output. An optional second argument is a character
+        class (as written inside "[...]") naming the characters to encode
+        instead; those without an entity above become "&#xHH;". A class that
+        does not compile croaks.
+
+          encode('html', '<script>alert(1)</script>')
+          # => '&lt;script&gt;alert(1)&lt;/script&gt;'
+          encode('html', 'a<b & c', '<')
+          # => 'a&lt;b & c'
+
+    xml XML entity escaping. Like "html" but strictly limited to the five
+        XML predefined entities ("&amp;", "&lt;", "&gt;", "&quot;",
+        "&apos;"), with no HTML-only entities such as "&nbsp;".
+
+          encode('xml', q{<tag attr="it's">})
+          # => '&lt;tag attr=&quot;it&apos;s&quot;&gt;'
+
+    json
+        Serialises a Perl data structure to a JSON string. Text in it comes
+        out as UTF-8 bytes, or, in "CHARACTER MODE", as ASCII with "\uXXXX"
+        escapes. The keys of a hash come in any order. It takes one value;
+        more croak.
+
+          encode('json', { name => 'Alice', age => 30 })
+          # => '{"age":30,"name":"Alice"}', or with name first
+          encode('json', 'text')                          # => '"text"'
+          encode('json', undef)                           # => 'null'
+
+    yaml
+        Serialises a Perl data structure to a YAML string. Text in it comes
+        out as UTF-8 bytes, in "CHARACTER MODE" too. Each further argument
+        is another document.
+
+          encode('yaml', { name => 'Alice', age => 30 })
+          # => "---\nage: 30\nname: Alice\n"
+
+    rot13
+        Applies the ROT13 substitution cipher to alphabetic characters.
+        Self-inverse.
+
+          encode('rot13', 'Hello, World!')   # => 'Uryyb, Jbeyq!'
+
+    hex Converts a number to its hexadecimal representation. Integers below
+        2**64 come out as plain lower-case hex with a leading minus sign for
+        negatives. Non-integers and larger integers use C99 hex-float format
+        ("sprintf '%a'"), which is exact and round-trip safe; infinity and
+        NaN come out as text. Scientific notation in the input is parsed
+        normally; input that is not a number reports an error and returns
+        false.
+
+          encode('hex', 255)    # => 'ff'
+          encode('hex', -255)   # => '-ff'
+          encode('hex', 3.14)   # => '0x1.91eb851eb851fp+1'
+          encode('hex', 2**70)  # => '0x1p+70'
+          encode('hex', '1e5')  # => '186a0'
+
+    csv Quotes each argument as a CSV field where needed: a field containing
+        a comma, """, CR or LF is wrapped in """ with inner """ doubled.
+        Returns the fields in list context, or one line joined with commas
+        in scalar context.
+
+        "split_csv" reads the line back, with one exception: it also takes
+        "\"" as an escaped quote. A quoted field that ends in a backslash,
+        or has one before a """, comes back wrong, and can take the next
+        field with it. To read such data back, use another CSV reader.
+
+          my $line = encode('csv', 'a', 'b,c', 'say "hi"');
+          # => 'a,"b,c","say ""hi"""'
+
+        A trailing hash reference holds options. "safe" guards against
+        spreadsheet formula injection: a spreadsheet runs a cell that starts
+        with "=", "+", "-", "@", a tab or a carriage return as a formula, so
+        with "safe => 1" such a field gets a "'" put in front, which makes
+        it text. Use it for any export that carries text from users or
+        clients. A field that is a plain number, such as -5, +61412345678 or
+        1.5, is not a formula and is left alone. The "'" is not removed
+        again by decode('csv') or "split_csv"; it is part of the guarded
+        copy for the spreadsheet, not of the data. An unknown option croaks.
+
+          encode('csv', 'Acme', '=HYPERLINK("http://x")', { safe => 1 });
+          # => q{Acme,"'=HYPERLINK(""http://x"")"}
+
+    base16
+        Hex encoding of a byte string. Useful for displaying binary data,
+        digest output, or any bytes in a text-safe ASCII form.
+
+          encode('base16', 'hello')   # => '68656c6c6f'
+
+    base32
+        RFC 4648 Base32 encoding, alphabet "A-Z2-7". Used for TOTP secrets
+        and other applications where case-insensitive human transcription
+        matters.
+
+          encode('base32', 'hello')   # => 'NBSWY3DP'
+
+    base64
+        Standard Base64 encoding. Output includes a trailing newline as
+        returned by "MIME::Base64::encode_base64". Accepts an optional
+        second argument to override the line terminator ('' for no line
+        wrapping, "\r\n" for CRLF, etc.).
+
+          encode('base64', "\x00\x01\x02\x03")        # => "AAECAw==\n"
+          encode('base64', "\x00\x01\x02\x03", '')    # => 'AAECAw=='
+
+    url64
+        URL-safe Base64 ("-" and "_" instead of "+" and "/"). No line-breaks
+        or padding issues in URIs.
+
+          encode('url64', "\xfb\xff\xfe")   # => '-__-'
+
+    phc64
+        Standard Base64 alphabet without padding. Used in PHC-format
+        password hashes (Argon2 and similar) where "=" conflicts with the
+        "$" field separator.
+
+          encode('phc64', "\x00\x01\x02\x03")   # => 'AAECAw'
+
+    crypt64 / b64
+        Crypt-style Base64 with the alphabet "./0-9A-Za-z", as used for
+        salts in yescrypt and sha-crypt setting strings. (bcrypt has the
+        same characters in another order.) Output length is always a
+        multiple of 4.
+
+        NB: "b64" is another name for "crypt64", not for "base64". The two
+        look alike and neither can be decoded as the other.
+
+          encode('crypt64', 'password')   # => 'k3qQnRrPmF4.'
+
+    qp  MIME quoted-printable encoding. Used for transferring 8-bit data
+        through 7-bit-only channels, especially email bodies and headers
+        carrying non-ASCII text. Data that doesn't end in a newline gets a
+        soft line break ("=" and a newline) at the end, which decoding
+        removes.
+
+          encode('qp', "caf\xc3\xa9\n")   # => "caf=C3=A9\n"
+
+    utf8 / utf-8
+        Encodes a Perl character string to UTF-8 bytes. Both spellings are
+        recognised as built-ins; they share an implementation.
+
+          encode('utf-8', "\x{263A}")   # => "\xe2\x98\xba"
+
+        A surrogate ("U+D800" to "U+DFFF") or a code point above "U+10FFFF"
+        cannot be represented. It is replaced with "U+FFFD", and the call
+        warns once with the count and the position of the first one (never
+        the character itself): "encode: utf8: 1 character cannot be
+        represented; replaced with U+FFFD (first at position 1)". The
+        replacement is the same whether or not Unicode::UTF8 is installed,
+        but the warning is only given when it is. Noncharacters such as
+        "U+FFFE" are legal for interchange: Unicode::UTF8 encodes them as
+        they are, while core Encode replaces them with "U+FFFD".
+
+    nf  Puts a character string in Unicode Normalization Form C: a letter
+        followed by a combining mark is replaced by the single precomposed
+        character where there is one, and Hangul letters are joined into
+        syllables. Strings that look the same then compare the same, which
+        is what you want before storing or comparing text such as names. The
+        name can also be written "naturalform" or "nform"; other names such
+        as "nfd" are not forms of this and are treated as encoding names.
+
+          encode('nf', "e\x{301}")   # => "\x{e9}"  (e + combining acute => e-acute)
+
+        It works on characters, not bytes, so decode UTF-8 input first.
+        Several arguments are joined, as for "http", and a string that is
+        already normalised comes back unchanged. Only the canonical forms
+        are used: compatibility characters such as the "fi" ligature
+        ("U+FB01") are left alone. Unicode::Normalize (a core module) does
+        the work and is loaded on first use.
+
+    nfk Puts a character string in Unicode Normalization Form KC: as "nf",
+        and then compatibility characters are replaced by their plain
+        equivalents, so the "fi" ligature ("U+FB01") becomes "fi", a
+        full-width "U+FF21" becomes "A", and "U+00B2" (superscript two)
+        becomes 2. The name can also be written "naturalformk" or "nformk".
+
+          encode('nfk', "\x{FB01}le")   # => "file"
+
+        This loses information, so use it to compare or search text, or to
+        check a name, and keep the original for display and storage.
+        Everything else is as for "nf".
+
+    *anything else*
+        Forwarded to "Encode::encode($type, $data)".
+
+   Optional upgrades
+    The module functions correctly using only Perl core modules. Installing
+    any of the following from CPAN will improve performance and/or
+    completeness for the schemes that use them:
+
+    Unicode::UTF8
+        A compiled C library providing roughly 600%-1200% speed increases
+        over core Encode for UTF-8 conversion.
+
+    HTML::Escape
+        An XS-based HTML escaper that runs substantially faster than the
+        pure-Perl regex fallback used by "encode('html', ...)".
+
+    HTML::Entities
+        Used by "decode('html', ...)", for speed and because it also decodes
+        entities that lack their semicolon, as browsers do. The names are
+        the same as in the built-in table: HTML 4's 252, such as "&eacute;",
+        "&mdash;" and "&copy;", plus "&apos;". Encoding does not use it.
+
+    Cpanel::JSON::XS
+        Modern XS-based JSON encoder/decoder; significantly faster than core
+        JSON::PP and the recommended choice for high-throughput JSON work.
+
+    JSON::XS
+        XS-based JSON encoder/decoder; substantially faster than core
+        JSON::PP.
+
+    YAML::XS
+        XS-based YAML parser/serialiser built on libyaml. Faster and
+        supports considerably more of the YAML spec than core
+        CPAN::Meta::YAML, which only handles a small YAML 1.0 subset.
+
+    YAML::PP
+        Pure-Perl YAML 1.2 implementation with broader spec coverage than
+        CPAN::Meta::YAML if you need better YAML support without an XS
+        dependency.
+
+  decode
+      my $result = decode($type, $data);
+
+    Decodes $data from the named scheme. The inverse of "encode". $type is
+    case-insensitive. Unrecognised schemes are forwarded to
+    "Encode::decode($type, $data)" with an ISO-8859-1 fallback for byte
+    sequences the target encoding cannot represent.
+
+    Input that cannot be decoded, and a scheme name that is not recognised,
+    report an error and return false ("undef", or an empty list in list
+    context) rather than die or guess; see "ERRORS". The json and yaml
+    messages give a position, never the input.
+
+   Options
+      my $data = decode('json', $body, { error => \my $why });
+      if (defined $why) { ... }            # $body was not valid JSON
+
+    A trailing hash reference holds options. "error" takes a reference to a
+    scalar and means that the caller will handle bad input: nothing is
+    reported, a ":fatal" import does not croak, and the message that would
+    have been reported is left in the scalar. The scalar is set to "undef"
+    first, so it is "undef" after a successful call, and it is the way to
+    tell malformed input from valid input that decodes to "undef" (a JSON
+    "null"). The return value for bad input is unchanged. Use it for text
+    from a user or a client, where bad input is routine and should not fill
+    the log. An unknown option, or an "error" that is not a scalar
+    reference, croaks.
+
+   Built-in schemes
+    http
+        Decodes percent-encoded sequences and converts "+" to space (HTML
+        form encoding). The result is bytes, or, in "CHARACTER MODE", those
+        bytes decoded as UTF-8, as by decode('utf8').
+
+          decode('http', 'hello%20world')   # => 'hello world'
+          decode('http', 'hello+world')     # => 'hello world'
+
+    html
+        Decodes HTML entities: named ("&amp;", "&eacute;", ...), decimal
+        numeric ("&#65;") and hexadecimal numeric ("&#x41;"). The names are
+        HTML 4's, and "&apos;"; any other is left as it is, and so is a
+        number that stands for no character. HTML::Entities, when installed,
+        also decodes those without a semicolon.
+
+          decode('html', '&lt;b&gt;')   # => '<b>'
+
+    xml Decodes the same entities as "html", including "&apos;".
+
+          decode('xml', '&lt;a&gt; &amp; &apos;b&apos;')   # => "<a> & 'b'"
+
+    json
+        Deserialises a JSON string into a Perl data structure. Malformed
+        JSON reports an error and returns false. It may be given UTF-8 bytes
+        or, in "CHARACTER MODE", text: a string with the UTF-8 flag on, or
+        one that is not valid UTF-8 and so can only be characters. If an
+        object has the same key more than once, the last value is used,
+        without a warning.
+
+          decode('json', '{"name":"Alice"}')   # => { name => 'Alice' }
+          decode('json', '"text"')             # => 'text'
+
+    yaml
+        Parses a YAML string into a Perl data structure. In scalar context
+        returns the first document; in list context returns every document
+        from a multi-doc stream. Malformed YAML reports an error and returns
+        false, and so does a document that refers to itself. It is given
+        UTF-8 bytes or text, as "json" is. Objects in it are never made, nor
+        code compiled.
+
+          my $data = decode('yaml', $single_doc);
+          my @docs = decode('yaml', $multi_doc_string);
+
+        NB: The YAML modules read plain words differently. With only core
+        CPAN::Meta::YAML, "false", "no" and "null" are strings, and so true.
+        Compare such a value with the word, or install YAML::XS or YAML::PP.
+
+    csv Splits one CSV line into its fields, exactly as "split_csv" does.
+
+          my @fields = decode('csv', q{a,"b,c",d});   # ('a', 'b,c', 'd')
+
+    rot13
+        Self-inverse: applying twice returns the original.
+
+          decode('rot13', 'Uryyb')   # => 'Hello'
+
+    hex The reverse of encode('hex'): plain hex (with an optional "0x" and
+        leading minus) gives an integer, and C99 hex-float format gives the
+        exact number back. Input that is not a hexadecimal number, or is an
+        integer of more than 64 bits, reports an error and returns false.
+
+          decode('hex', 'ff')                     # => 255
+          decode('hex', '-ff')                    # => -255
+          decode('hex', '0x1.91eb851eb851fp+1')   # => 3.14
+
+    base16
+        Converts hex digits back to the bytes they encode. A character that
+        is not a hex digit, or an odd number of digits, reports an error and
+        returns false.
+
+          decode('base16', '68656c6c6f')   # => 'hello'
+
+    base32
+        RFC 4648 Base32. Lower case and missing "=" padding are accepted;
+        input containing any other character reports an error, giving its
+        position, and returns false: "undef" in scalar context, an empty
+        list in list context.
+
+          decode('base32', 'MZXW6YTBOI======')   # => 'foobar'
+
+    base64
+        Decodes standard Base64. As in mail, characters outside its alphabet
+        are skipped, so it never fails.
+
+          decode('base64', 'AAECAw==')   # => "\x00\x01\x02\x03"
+
+    url64
+        Decodes URL-safe Base64, with or without "=" padding. Any other
+        character reports an error, giving its position, and so does a
+        string that is cut short or has stray bits at the end; it then
+        returns false. So each value has only one spelling.
+
+          decode('url64', '-__-')   # => "\xfb\xff\xfe"
+
+    phc64
+        Decodes the unpadded standard Base64 used in PHC password-hash
+        strings, and is as strict as "url64".
+
+          decode('phc64', 'aGVsbG8')   # => 'hello'
+
+    crypt64
+        Decodes crypt-style Base64; a character outside "./0-9A-Za-z"
+        reports an error, giving its position, and returns false. If the
+        original input was not a multiple of 3 bytes, trailing "\0" bytes
+        may be present and should be stripped:
+
+          my $plain = decode('crypt64', 'k3qQnRrPmF4.');
+          $plain =~ s/\0+$//;   # => 'password'
+
+    qp  Decodes quoted-printable text, as used in MIME email bodies.
+
+          decode('qp', 'caf=C3=A9')   # => "caf\xc3\xa9"
+
+    utf8 / utf-8
+        Decodes UTF-8 bytes into a Perl character string. Both spellings are
+        recognised as built-ins; they share an implementation.
+
+        A string that is text already is returned as it is: one holding a
+        character above 0xFF, and in "CHARACTER MODE" one with Perl's UTF-8
+        flag on, so decoding twice does no harm there.
+
+        Bytes that are not valid UTF-8 are salvaged as ISO-8859-1 rather
+        than throwing or being replaced with "U+FFFD", and the valid
+        characters around them are decoded: "\xc3\xa9\xe9" gives "\xe9\xe9".
+
+          decode('utf-8', "\xe2\x98\xba")   # => "\x{263A}"
+
+    nf  Puts a character string in Unicode Normalization Form D, the
+        counterpart of "encode('nf', ...)": a precomposed character is split
+        into its base letter and combining mark or marks, and Hangul
+        syllables into their letters.
+
+          decode('nf', "\x{e9}")   # => "e\x{301}"  (e-acute => e + combining acute)
+
+        Splitting first makes it easy to remove accents:
+
+          (my $plain = decode('nf', $text)) =~ s/\p{Mn}//g;
+
+        As for "encode", it works on characters, not bytes, joins several
+        arguments, and leaves compatibility characters alone. It does not
+        undo encode('nf') exactly, since a string that was composed in the
+        original comes back decomposed. The name can also be written
+        "naturalform" or "nform". Unicode::Normalize (a core module) does
+        the work and is loaded on first use.
+
+    nfk Puts a character string in Unicode Normalization Form KD, the
+        counterpart of "encode('nfk', ...)": compatibility characters are
+        replaced by their plain equivalents, as for "encode", and
+        precomposed characters are split into their base letter and
+        combining marks, as for "decode('nf', ...)". The name can also be
+        written "naturalformk" or "nformk".
+
+          decode('nfk', "\x{FB01}\x{e9}")   # => "fie\x{301}"
+
+        It loses information in the same way, and everything else is as for
+        "nf".
+
+    *anything else*
+        Forwarded to "Encode::decode($type, $data)" with an ISO-8859-1
+        fallback for any bytes the target encoding cannot represent. Input
+        that still can't be decoded, such as text given for bytes, reports
+        an error and returns false.
+
+   Dependencies
+    The first of these that is installed is used:
+
+    *   json: Cpanel::JSON::XS -> JSON::XS -> JSON::PP (core).
+
+    *   yaml: YAML::XS -> YAML::PP -> CPAN::Meta::YAML (core).
+
+    *   html, xml: HTML::Entities -> built-in table of HTML 4 entities.
+        HTML::Escape is encode-only and is not used on the decode path.
+
+    *   utf8 / utf-8: Unicode::UTF8 -> Encode (core).
+
+    *   base64, url64, phc64: MIME::Base64 (core).
+
+    *   *anything else*: Encode (core).
+
+  unicode_mode
+      unicode_mode(1);              # character mode on (see CHARACTER MODE)
+      my $on  = unicode_mode();     # 1 or 0
+      my $was = unicode_mode(0);    # off again; the old setting is returned
+
+    Turns "CHARACTER MODE" on or off, for the whole program, and returns
+    what it was before; with no argument it only returns it. Vertigan calls
+    it for ":UTF8", ":Unicode", ":Way" and ":all", which is the usual way to
+    turn it on. It cannot fail.
+
+  octets
+      my $bytes = octets($string);
+
+    Returns $string as the bytes the encodings that work on bytes would use:
+    its UTF-8 if it is text, and the string itself otherwise. A string
+    holding a character above 0xFF is always text, and in "CHARACTER MODE"
+    so is any string with Perl's UTF-8 flag on. Use it where your own code
+    hands a string to something that needs bytes, such as "crypt" or a
+    socket. "undef" is returned as it is. A plain reference croaks.
+
+  new
+      my $e = Vertigan::Encode->new($string);      # or \$string, \@array, \%hash
+
+      print $e->encoded('html');                   # its value, in a string
+      my $b64  = $e->encoded('utf8')->encoded('base64', '')->value;
+      my $data = $e->decoded('base64')->decoded('json')->value;
+      my $json = $e->split_csv->encoded('json')->value;
+      my $log  = $e->decoded('http')->safe('log')->value;
+      my $text = $e->erase('scripts')->erase('html')->erase('squeeze')->value;
+
+      my $r = $e->decoded('json', { error => \my $why });
+      if ($r) { my $data = $r->value; ... }        # false if a step failed
+
+    An object that holds one value. "encoded", "decoded", "safe", "erase",
+    "octets", "split_csv" and "lckeys" are its methods, and each returns a
+    new object that holds the result, so they can be called one after
+    another. The object a method is called on doesn't change, and can be
+    used any number of times.
+
+    A string is copied, also when it is given by reference, so changing the
+    original later doesn't change the object. An array or hash is held by
+    reference, so a change to it does show. Another object of this class is
+    copied; an object of any other class is held as it is. Any other
+    reference croaks.
+
+   value
+    Returns what the object holds: a string, or a reference to an array, a
+    hash or other data. In a string, or where it is printed or compared as
+    one, the object is its value already. Elsewhere call "value": for an
+    array or hash, for data to be stored or serialised, and to test the
+    result with "defined" or "ref". "encode" and "decode", called as
+    functions, take an object that holds a string, or data for "json" or
+    "yaml", as their data, and return false for one whose chain failed.
+
+   Methods
+    "$e->encoded($type, ...)" and "$e->decoded($type, ...)" are "encoded,
+    decoded" of the value held, and can also be written "encode" and
+    "decode". "$e->safe($handler)", "$e->erase($what)", "$e->octets" and
+    "$e->split_csv" are "safe", "erase", "octets" and "split_csv" of it: an
+    array is joined, and a hash croaks. "lckeys" is "lckeys" of its
+    arguments or, with none, of the hash, or array of key and value pairs,
+    held.
+
+    Each works as in scalar context, so encoded('csv') gives a line and
+    decoded('yaml') the first document. "split_csv" and decoded('csv') give
+    an array.
+
+    A method whose result is undef, as when it is given bad data, once the
+    error has been reported, ends the chain: the calls after it are skipped,
+    "value" returns undef and the object is false. It is true otherwise,
+    even for an empty string or 0. Misuse croaks as usual.
+
+    "$e->unicode_mode(...)" is "unicode_mode" itself: it sets the mode of
+    the whole program, not of the object, and returns a plain value.
+
+    NB: Put "safe", or an encoding that makes text safe for where it is
+    going, last: a call after it can undo it, as decoded('http') does
+    safe('shell').
+
+  encoded, decoded
+      my $html = encoded('html', $string);
+      my $b64  = encoded('base64', \@parts, '');   # the parts joined, then encoded
+      my $json = encoded('json', \%hash);
+      my $line = encoded('csv', \@fields);
+      my $text = decoded('utf8', \$bytes);
+      my $data = decoded('json', \@chunks, { error => \my $why });
+
+    As "encode" and "decode", for one value that may also be given by
+    reference or as an object made with "new". They take the same types and
+    further arguments, and return a plain result, not an object, in the same
+    way. What an array or hash becomes depends on the type:
+
+    "json", "yaml" ("encoded" only)
+        The structure is serialised.
+
+    "csv" ("encoded" only)
+        Each element of an array is a field: one line in scalar context, a
+        list of fields in list context. A hash croaks, as does an array with
+        a plain reference in it.
+
+    Everything else, and all of "decoded"
+        The elements of an array are joined into one string, with nothing
+        between. A hash croaks, as does an array with a plain reference in
+        it.
+
+  safe
+      my $log    = safe('log', $input);
+      my $html   = safe('html', $input);
+      my $shell  = safe('shell', $input);    # already quoted
+      my $quoted = safe('sql', $input);      # place inside SQL single quotes
+      my $text   = safe('controls', $input);
+      my $word   = safe('nonword', $input);
+
+    Makes a value from outside safe for one use, named by the handler; an
+    unknown one croaks. Names are not case-sensitive.
+
+    "log"
+        For messages: every character but printable ASCII becomes "?", and
+        text over 40 characters is cut there, with an ellipsis. "undef"
+        becomes the text "undef".
+
+    "html"
+        For the text of a page or a quoted attribute: the special characters
+        become entities, as by encode('html'). No tags are removed.
+
+    "shell"
+        One argument for a POSIX shell, in single quotes, so nothing in it
+        is special: "it's" becomes 'it'\''s', and an empty string or "undef"
+        becomes ''. A NUL croaks. Don't add quotes of your own. A command
+        can still take a value that starts with "-" as an option: put "--"
+        before it. Not for the Windows command prompt. Prefer the list form
+        of "system" or "exec", which needs no quoting.
+
+    "sql"
+        Doubles single quotes for SQL-standard string-literal content, and
+        croaks on a backslash or NUL, whose treatment varies by database and
+        mode. The caller must add the surrounding quotes. It is not suitable
+        for identifiers, SQL syntax, or as a replacement for parameterised
+        queries; use Vertigan's bind values wherever possible. "undef" is
+        returned as it is.
+
+    "controls"
+        For display: removes the characters "erase" does under that name,
+        which can hide text or change the order it is shown in. Line breaks
+        and tabs stay, so use "log" for a message.
+
+    "nonword"
+        For a plain identifier: keeps only "[A-Za-z0-9_]", as "erase" does.
+        The result may be empty.
+
+    The other presets of "erase" are not handlers here, because what they
+    leave is not safe: text without its tags can still hold one.
+
+  erase
+      my $clean = erase('html', $html);        # strip tags, keep text
+      my $clean = erase('scripts', $html);     # drop <script>/<style> blocks
+      my $clean = erase('htmlcomments', $s);   # remove <!-- ... --> comments
+      my $clean = erase('squeeze', $s);        # collapse whitespace and trim
+      my $clean = erase('controls', $s);       # strip controls, zero-width, bidi
+      my $clean = erase('nonword', $s);        # keep only [A-Za-z0-9_]
+      my $clean = erase('dirdots', $path);     # remove .. path segments
+      my $clean = erase('\d+', $s);            # any non-preset arg is a regexp
+
+    Removes a preset class of content, or an arbitrary pattern, from a
+    string; returns the result (a missing second argument is treated as '').
+    The first argument is either a preset name: "html" (tags only),
+    "scripts" (script/style blocks including contents), "htmlcomments",
+    "squeeze" (whitespace runs to a single space, trimmed), "controls"
+    (control characters, U+0080 to U+009F included, other than tab, LF and
+    CR, plus zero-width, BOM and bidirectional-control characters),
+    "nonword" (everything except ASCII "[A-Za-z0-9_]"), or "dirdots" (".."
+    path segments); or, if it matches no preset, a regexp whose every match
+    is erased. "controls" operates on decoded text, so apply it after the
+    UTF-8 flag is set. A pattern that does not compile croaks. Preset names
+    are case-sensitive.
+
+    NB: The preset first argument falls through to being used as a regexp,
+    so never pass an untrusted value there: "erase('.', $s)" erases
+    everything and a pathological pattern can hang on backtracking. Pass
+    quotemeta($str) to match a literal. The "html"/"scripts" modes are
+    cosmetic plaintext helpers, not HTML sanitisers. "dirdots" leaves
+    absolute paths and drive letters as they are, so join its result under a
+    fixed base directory rather than using it as a path on its own.
+
+  split_csv
+      my @fields = split_csv($line);
+
+    Parses a single CSV line and returns a list of field strings. Handles:
+
+    *   Quoted fields containing embedded commas.
+
+    *   """ as the quoting character. "'" is an ordinary character, so
+        values such as "O'Brien" and "'90s" need no quoting.
+
+    *   Leading whitespace before a quoted field (discarded).
+
+    *   Doubled-quote escaping: "she said ""hello"" becomes "she said
+        "hello"".
+
+    *   Backslash-escaped quotes: "she said \"hello\"" becomes "she said
+        "hello"". So a quoted field can't end in a backslash (see "csv"
+        under "encode").
+
+    *   A trailing line ending ("\n", "\r\n" or "\r"), which is removed.
+
+    Does not support multi-line fields (newlines inside quoted strings). A
+    quote still open at the end of the line warns, without repeating the
+    line, and the rest of the line is returned as the last field.
+
+   Examples
+      split_csv('one,two,three')
+      # => ('one', 'two', 'three')
+
+      split_csv(q{one,"two,three",four})
+      # => ('one', 'two,three', 'four')
+
+      split_csv(q{name,'90s music,rock})
+      # => ('name', q{'90s music}, 'rock')   single quotes are ordinary
+
+      split_csv('one,  "two,three",four')
+      # => ('one', 'two,three', 'four')   leading whitespace discarded
+
+      split_csv(q{one,"she said ""hello""",three})
+      # => ('one', 'she said "hello"', 'three')   doubled quotes
+
+      split_csv(q{one,"she said \"hello\"",three})
+      # => ('one', 'she said "hello"', 'three')   quotes with a backslash
+
+  lckeys
+      my %lc  = lckeys(%opts);            # flatten keys from a flat list
+      my $ref = lckeys(\%opts);           # or pass a hash reference
+      my %lc  = lckeys(Name=>'Alice', Age=>30);  # inline hash
+
+      # context-sensitive return
+      my %h   = lckeys(\%opts);           # list context  -> flat hash
+      my $ref = lckeys(\%opts);           # scalar context -> hash reference
+
+    Returns a copy of a hash with every key case-folded to lowercase via
+    Perl's "fc" operator. The original hash is not modified. It croaks on a
+    list with an odd number of elements. Where two keys differ only in case,
+    the value kept is that of the last in "sort" order, so "name" wins over
+    "Name".
+
+    "fc" is used rather than "lc" so that Unicode case-folding rules are
+    applied correctly: for example, the German sharp-s ("\x{df}") folds to
+    "ss".
+
+    Arguments
+
+    Accepts the hash in either of two forms:
+
+    A hash reference
+          lckeys(\%opts)
+
+    A flat key/value list
+          lckeys(%opts)
+          lckeys(Name => 'Alice', Age => 30)
+
+    Return value
+
+    In list context returns a flat hash ("%h = lckeys(...)"). In scalar
+    context returns a hash reference ("$ref = lckeys(...)").
+
+    Example
+
+      my %raw = (Name => 'Alice', AGE => 30, 'Content-Type' => 'text/html');
+      my %lc  = lckeys(%raw);
+      # %lc is (name => 'Alice', age => 30, 'content-type' => 'text/html')
+
+AUTHOR
+    Steven Vertigan. "steve@vertigan.au"
+
+ACKNOWLEDGEMENTS
+    *   Although originally coded by hand most parts of this module have
+        been reviewed for security and improved by Claude Opus & Sonnet 4.8
+        to 5.6.
+
+LICENSE
+    This library is free software. You may distribute it under the same
+    terms as Perl itself.
+
+
+Generated by setup-cpan-build. Delete this line to keep your own version.

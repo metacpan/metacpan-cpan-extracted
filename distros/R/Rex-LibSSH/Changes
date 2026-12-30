@@ -1,5 +1,11 @@
 Revision history for Rex-LibSSH
 
+0.008     2026-12-30 04:04:26Z
+  - t/09-bsd-stat.t runs on BSD hosts: there the target uses the host's own
+    BSD stat, and the GNU-based stand-in is built only where stat is GNU or
+    BusyBox stat
+  - Requires Net::LibSSH 0.007.
+
 0.007     2026-12-01 19:28:30Z
   - The tests against a local sshd skip for a user whose login shell runs no
     commands (nologin, false): sshd runs every command through that shell

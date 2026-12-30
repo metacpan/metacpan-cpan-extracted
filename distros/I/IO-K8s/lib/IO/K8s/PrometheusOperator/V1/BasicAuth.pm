@@ -1,10 +1,10 @@
 package IO::K8s::PrometheusOperator::V1::BasicAuth;
 # ABSTRACT: basicAuth defines the Basic Authentication credentials used by the client.
-our $VERSION = '1.113';
+our $VERSION = '1.114';
 use IO::K8s::Resource;
 
-k8s password => 'Core::V1::ConfigMapKeySelector';
-k8s username => 'Core::V1::ConfigMapKeySelector';
+k8s password => 'Core::V1::SecretKeySelector';
+k8s username => 'Core::V1::SecretKeySelector';
 
 
 
@@ -22,7 +22,7 @@ IO::K8s::PrometheusOperator::V1::BasicAuth - basicAuth defines the Basic Authent
 
 =head1 VERSION
 
-version 1.113
+version 1.114
 
 =head2 password
 

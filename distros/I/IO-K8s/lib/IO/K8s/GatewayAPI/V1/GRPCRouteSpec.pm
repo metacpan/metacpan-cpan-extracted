@@ -1,6 +1,6 @@
 package IO::K8s::GatewayAPI::V1::GRPCRouteSpec;
 # ABSTRACT: Spec defines the desired state of GRPCRoute.
-our $VERSION = '1.113';
+our $VERSION = '1.114';
 use IO::K8s::Resource;
 
 k8s hostnames  => [Str], { pattern => qr/^(\*\.)?[a-z0-9]([-a-z0-9]*[a-z0-9])?(\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*$/ };
@@ -24,7 +24,7 @@ IO::K8s::GatewayAPI::V1::GRPCRouteSpec - Spec defines the desired state of GRPCR
 
 =head1 VERSION
 
-version 1.113
+version 1.114
 
 =head2 hostnames
 
@@ -64,11 +64,30 @@ match with the criteria above, then the GRPCRoute MUST NOT be accepted by
 the implementation. The implementation MUST raise an 'Accepted' Condition
 with a status of `False` in the corresponding RouteParentStatus.
 
+In the event that multiple GRPCRoutes specify intersecting hostnames (e.g.
+overlapping wildcard matching and exact matching hostnames), precedence must
+be given to rules from the GRPCRoute with the largest number of:
+
+* Characters in a matching non-wildcard hostname.
+* Characters in a matching hostname.
+
+When multiple GRPCRoutes attach to the same Listener and yield identical
+Listener/Route intersected hostnames, implementations SHOULD evaluate
+precedence using the original hostnames configured on the Route, not the
+calculated Listener/Route hostname intersection.
+
+Resolving Route precedence using original Route hostname specificity is an
+Extended feature. Implementations that support this behavior SHOULD claim
+support for the `GatewayRouteHostnameIntersectionPrecedence` feature.
+Implementations that do not support this feature MAY evaluate precedence
+using the calculated Listener/Route hostname intersection.
+
 If a Route (A) of type HTTPRoute or GRPCRoute is attached to a
 Listener and that listener already has another Route (B) of the other
 type attached and the intersection of the hostnames of A and B is
-non-empty, then the implementation MUST accept exactly one of these two
-routes, determined by the following criteria, in order:
+non-empty, then the implementation MAY reject one of the two routes.
+An implementation that does so MUST accept exactly one of them,
+determined by the following criteria, in order:
 
 * The oldest Route based on creation timestamp.
 * The Route appearing first in alphabetical order by

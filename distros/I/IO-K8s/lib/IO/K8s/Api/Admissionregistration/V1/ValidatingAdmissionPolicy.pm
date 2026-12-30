@@ -1,6 +1,6 @@
 package IO::K8s::Api::Admissionregistration::V1::ValidatingAdmissionPolicy;
 # ABSTRACT: ValidatingAdmissionPolicy describes the definition of an admission validation policy that accepts or rejects an object without changing it.
-our $VERSION = '1.113';
+our $VERSION = '1.114';
 use IO::K8s::APIObject;
 
 
@@ -23,7 +23,7 @@ IO::K8s::Api::Admissionregistration::V1::ValidatingAdmissionPolicy - ValidatingA
 
 =head1 VERSION
 
-version 1.113
+version 1.114
 
 =head1 DESCRIPTION
 
@@ -34,11 +34,11 @@ C<metadata>, C<api_version()>, and C<kind()>.
 
 =head2 spec
 
-Specification of the desired behavior of the ValidatingAdmissionPolicy.
+spec defines the desired behavior of the ValidatingAdmissionPolicy.
 
 =head2 status
 
-The status of the ValidatingAdmissionPolicy, including warnings that are useful to determine if the policy behaves in the expected way. Populated by the system. Read-only.
+status represents the current status of the ValidatingAdmissionPolicy, including warnings that are useful to determine if the policy behaves in the expected way. Populated by the system. Read-only.
 
 =head1 SEE ALSO
 

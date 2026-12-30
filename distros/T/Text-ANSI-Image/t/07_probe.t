@@ -57,7 +57,9 @@ my($fh, $pid) = terminal(sub {
     $asked = shift;
     my($path) = $asked =~ /i=32,[^;]*;([^\e]*)/;
     $path = decode_base64($path);
-    my $file = -f $path && -s _ == 3 ? 'OK' : 'EBADF:x';
+    # iTerm2 reads only a PNG by its path
+    my $file = do { open my $fh, '<:raw', $path and local $/; <$fh> // '' } =~ /\A\x89PNG\r\n\x1a\n.*IEND.{4}\z/s
+	? 'OK' : 'EBADF:Failed to read image file';
     "\eP>|iTerm2 3.7.10\e\\\e_Gi=31;OK\e\\\e_Gi=32;$file\e\\\e[?62;c";
 });
 my $probe = Text::ANSI::Image->probe(fh => $fh);
@@ -68,7 +70,7 @@ is_deeply($probe, { name => 'iTerm2', version => '3.7.10', graphics => 1, file =
 # what is asked, in a terminal of its own
 ($fh, $pid) = terminal(sub {
     my $in = shift;
-    $in =~ /\A\e\[>0q\e_Gi=31,s=1,v=1,a=q,t=d,f=24;AAAA\e\\\e_Gi=32,s=1,v=1,a=q,t=f,f=24;[A-Za-z0-9+\/=]+\e\\\e\[c\z/
+    $in =~ /\A\e\[>0q\e_Gi=31,s=1,v=1,a=q,t=d,f=24;AAAA\e\\\e_Gi=32,s=1,v=1,a=q,t=f,f=100;[A-Za-z0-9+\/=]+\e\\\e\[c\z/
 	? "\e[?62c" : "\e_Gi=31;OK\e\\\e[?62c";
 });
 is_deeply(Text::ANSI::Image->probe(fh => $fh), { graphics => 0, file => 0 }, 'probe: what is sent');

@@ -356,6 +356,7 @@ RECIPE
 		->element_exists('button#recipe-load.btn-tool', 'Load a file looks like Check and Run')
 		->element_exists('input#recipe-file[type="file"][hidden]', 'the browser-styled file button is not shown')
 		->element_exists('#recipe-cancel + button#recipe-copy.btn-tool[disabled]', 'Copy is after Cancel, off until there is text')
+		->element_exists('button#recipe-save.btn-tool[hidden]', 'Save is there, hidden until the box has a change to save')
 		->element_exists('nav a#site-nav-recipes[href="/recipes"]')
 		->element_exists('#recipe-cancel[hidden]', 'Cancel is there, hidden until a recipe is edited')
 		->element_exists('#recipe-editing[hidden]', 'and so is the note saying which')

@@ -47,6 +47,7 @@ struct sqlaxs_opts {
   I8   cmp_null;      /* "column => undef" is IS NULL (1), IS NOT NULL (0) or an error (-1) */
   bool lower, columns, logic_or, whole_names;
   bool simple;        /* one byte closes and escapes a quoted identifier */
+  bool sqlite;        /* the dialect is SQLite and not Pg */
   bool taint;         /* an option that ends up in every statement was tainted */
 };
 
@@ -1483,6 +1484,8 @@ static void select_tail(pTHX_ ctx *c, SV *order) {
     push_copy(aTHX_ c, limit);
   }
   if (is_number_option(offset, "offset")) {
+    /* SQLite has no OFFSET without a LIMIT, and a negative one is none */
+    if (c->opts->sqlite && option_kind(limit) == T_UNDEF) KW(" LIMIT -1", " limit -1");
     KW(" OFFSET ?", " offset ?");
     push_copy(aTHX_ c, offset);
   }
@@ -1863,8 +1866,8 @@ static void statement_options(pTHX_ SV *options, SV **returning, SV **on_conflic
  */
 
 static const char *const option_names[] = {"quote_char", "escape_char", "name_sep", "case", "array_datatypes", "cmp",
-  "logic", "sqltrue", "sqlfalse", "bindtype"};
-enum { O_QUOTE, O_ESCAPE, O_SEP, O_CASE, O_ARRAYS, O_CMP, O_LOGIC, O_TRUE, O_FALSE, O_BINDTYPE, O_COUNT };
+  "logic", "sqltrue", "sqlfalse", "bindtype", "dialect"};
+enum { O_QUOTE, O_ESCAPE, O_SEP, O_CASE, O_ARRAYS, O_CMP, O_LOGIC, O_TRUE, O_FALSE, O_BINDTYPE, O_DIALECT, O_COUNT };
 
 static int option_index(const char *p, STRLEN len) {
   int i;
@@ -2036,6 +2039,13 @@ SV *sqlaxs_new(pTHX_ SV *klass, SV **args, I32 n) {
     s = string_of(aTHX_ NULL, v, option_names[O_BINDTYPE]);
     if (memEQs(s.p, s.len, "columns")) o.columns = TRUE;
     else if (memNEs(s.p, s.len, "normal")) croak("Option \"bindtype\" must be \"normal\" or \"columns\"");
+  }
+
+  v = val[O_DIALECT];
+  if (is_set(aTHX_ v)) {
+    s = string_of(aTHX_ NULL, v, option_names[O_DIALECT]);
+    if (memEQs(s.p, s.len, "SQLite")) o.sqlite = TRUE;
+    else if (memNEs(s.p, s.len, "Pg")) croak("Option \"dialect\" must be \"Pg\" or \"SQLite\"");
   }
 
   o.sqltrue_len  = LIT_LEN("1=1");

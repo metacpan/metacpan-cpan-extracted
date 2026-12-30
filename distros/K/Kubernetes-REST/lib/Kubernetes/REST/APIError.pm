@@ -1,5 +1,5 @@
 package Kubernetes::REST::APIError;
-our $VERSION = '1.114';
+our $VERSION = '1.115';
 # ABSTRACT: An HTTP error status answered by the Kubernetes API
 use Moo;
 use Carp ();
@@ -95,7 +95,7 @@ Kubernetes::REST::APIError - An HTTP error status answered by the Kubernetes API
 
 =head1 VERSION
 
-version 1.114
+version 1.115
 
 =head1 SYNOPSIS
 
@@ -116,9 +116,9 @@ version 1.114
 =head1 DESCRIPTION
 
 What L<Kubernetes::REST> dies with when the API server answers a request with
-an HTTP error status (400 and up) - from every method that checks a
-response, and from the public L<Kubernetes::REST/check_response> an async
-wrapper calls.
+an HTTP error status (400 and up), or with a redirect (3xx), which is never
+followed - from every method that checks a response, and from the public
+L<Kubernetes::REST/check_response> an async wrapper calls.
 
 The object stringifies to exactly the message these errors carried as plain
 strings, location included:
@@ -149,6 +149,10 @@ Required. The HTTP status code, as a number (C<404>, C<409>, C<500>, ...).
 
 The response body, decoded from UTF-8 to characters - leniently, so a
 truncated or non-UTF-8 body still yields a string. Empty when there was none.
+
+For a 3xx it is not the response body but C<redirect to ORIGIN not followed>,
+with scheme, host and port of the C<Location> only; the response headers are
+in L</response>.
 
 =head2 context
 

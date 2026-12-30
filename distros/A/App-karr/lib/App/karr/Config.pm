@@ -1,7 +1,7 @@
 # ABSTRACT: Board configuration management
 
 package App::karr::Config;
-our $VERSION = '0.602';
+our $VERSION = '0.700';
 use Moo;
 use YAML::XS qw( LoadFile DumpFile );
 use JSON::MaybeXS qw( JSON );
@@ -402,7 +402,7 @@ sub handoff_status {
 sub status_requires_claim {
   my ($self, $status_name) = @_;
   # Through L</status_config> rather than walking `statuses` a second time
-  # (ticket #121). The bare-string rule t/53-config-semantics.t records --
+  # (ticket #121). The bare-string rule t/129-config-list-entry-rendering.t records --
   # only an explicit require_claim flag demands a claim -- survives the fold
   # because status_config synthesizes { name => $s } for a bare entry, which
   # carries no require_claim key and so answers 0 here.
@@ -592,7 +592,7 @@ App::karr::Config - Board configuration management
 
 =head1 VERSION
 
-version 0.602
+version 0.700
 
 =head1 SYNOPSIS
 
@@ -971,7 +971,8 @@ kanban-md rewrites F<config.yml> the moment it loads one, migrating it to its
 own schema version and re-serializing it from its Go structs, so every key that
 schema does not know is simply gone: karr's C<foundation> and C<lock_timeout>
 among them. A board turned off with C<karr disable> came back B<on> from an
-ordinary C<karr materialize> / C<kanban list> / C<karr import --yes> round trip
+ordinary C<karr materialize DIR> / C<kanban list> / C<karr import DIR --yes>
+round trip
 (ticket #87). Reading the view as "here is what changed" rather than "here is
 the whole config" is what makes a key kanban-md never heard of survive it.
 
@@ -987,7 +988,7 @@ karr's and are not recorded as deliberate per-board overrides (ticket #88).
 
 =head2 Issues
 
-Please report bugs and feature requests on GitHub at
+Please report bugs and feature requests at
 L<https://github.com/Getty/karr/issues>.
 
 =head2 IRC

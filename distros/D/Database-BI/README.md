@@ -4,7 +4,7 @@ Database::BI - Web-based Business Intelligence viewer for data files
 
 ## Version
 
-0.028.0
+0.028.1
 
 ## Description
 
@@ -602,6 +602,10 @@ perl Makefile.PL
     orient=h           horizontal bars (default: vertical)
     sort=value|label   sort bars by descending value or ascending label
     max=N              collapse bars beyond the top-N into an "Other" bar
+    bar_order=<name>   repeat it to put the bars in that order; others follow
+    labels=month       write a category such as 2025-08-01 as "Aug 2025", or
+                       (month-name) as "Aug"; the bars stay in date order
+                       (optional)
     back=<url>         URL for the second breadcrumb link (optional; default "/")
     back2=<url>        URL for the outermost breadcrumb link (optional)
     back2_label=<text> Label for the back2 link (optional; default "Back")
@@ -2444,6 +2448,8 @@ its files and checks its formulas, and lists what **Run** would do, changing
 nothing.  **Run** carries it out and links to each canvas.  A mistake is listed
 with its line number; click the number to select the line.  The box keeps what
 you typed when the page is reloaded.  **Copy** puts it on the clipboard.
+**Save** appears once you change the recipe in the box, and writes it to a
+file; a recipe that came from a file is offered under that file's name.
 - **Run recipe again**, on a canvas a recipe made.  The canvas keeps its
 recipe (and any `--set` values it was run with), so this runs it once more:
 the same steps, the data read afresh.  The Recipes page also lists the recipes
@@ -2591,9 +2597,10 @@ Kind        Needs                         Also takes
 text        its text                      size (8-96 points), font, colour,
                                           background, align, bold, italic,
                                           framed
-bar         category                      value, measure, top, horizontal
+bar         category                      value, measure, top, horizontal,
+                                          labels, order, no axis title
 pie         category                      value (rows when not given), measure
-line        x, y                          series, measure
+line        x, y                          series, measure, labels, colours
 scatter     x, y                          series, size
 heatmap     x, y                          value, measure, show values
 stacked     category, series              value, measure
@@ -2628,6 +2635,25 @@ a link.  A map's `colour COLUMN` colours its markers by that column's values; ea
 wins), and `colour default #rrggbb` colours the rest.  A map's `bounds` is
 `country`, `state`, `county`, `city`,
 `town` or `neighbourhood`.
+
+`order Mon, Tue, Wed` puts a bar card's bars in the order given, after any
+`labels`; a category the list leaves out follows, as it was.  A name with a
+space is written in quotes.  The Bar page takes `bar_order=` once for each name.
+
+`no axis title` leaves the name of the category column off a bar's
+x axis, for a chart whose categories say what they are.
+
+`labels month` writes each `YYYY-MM-DD` category of a bar (a month bucket
+made by `span(date, '1mon')`) or each x value of a line that has a `series`
+as `Aug 2025`; `labels month-name` writes it as `Aug`.  The points are put
+in order on the dates first, so the months stay in sequence, whichever series
+has the earliest.  A line's `colours #e6b800, #1f6fd0` gives each series its
+colour, in the order of the series' names (a name sorts after a name that is
+smaller, so `2025` comes before `2026`); more series than colours
+take the colours again.  To put two years on one axis, make a field that is the
+month of the year in a fixed year (`concat('2000-', substr(span(date,
+'1mon'), 5, 2), '-01')`) and a field that names the year.  Colours need
+HTML::D3 0.35; with an older copy the lines take the scheme's.
 
 Anything else a stored card holds can be set by its stored name, with
 `encode KEY VALUE` or `option KEY VALUE`.

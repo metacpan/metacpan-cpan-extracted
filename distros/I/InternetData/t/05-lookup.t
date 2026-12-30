@@ -665,7 +665,7 @@ subtest 'concurrent misses for one address share one request' => sub {
     )->wait;
     is_deeply([sort $origin->paths], ['/9.9.9.2', '/batch'], 'the lookup and the batch each sent once');
     is_deeply($batches[-1], ['9.9.9.3'], 'the batch left out the address the lookup was fetching');
-    is($batch->{'9.9.9.2'}, $single, 'and took the lookup\'s answer for it');
+    is_deeply($batch->{'9.9.9.2'}, $single, 'and took the lookup\'s answer for it');
 
     # A lookup waits for a batch that boarded its address before sending.
     $origin->reset;
@@ -675,7 +675,7 @@ subtest 'concurrent misses for one address share one request' => sub {
         $client->lookup_p('9.9.9.5')->then(sub { $late = shift }),
     )->wait;
     is_deeply([$origin->paths], ['/batch'], 'a lookup of an address a batch is fetching sends nothing');
-    is($late, $first->{'9.9.9.5'}, 'and takes the batch\'s answer');
+    is_deeply($late, $first->{'9.9.9.5'}, 'and takes the batch\'s answer');
 
     # A failure reaches every waiter, and is cached for none.
     $origin->reset;

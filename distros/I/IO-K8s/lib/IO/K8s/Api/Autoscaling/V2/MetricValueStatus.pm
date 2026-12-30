@@ -1,6 +1,6 @@
 package IO::K8s::Api::Autoscaling::V2::MetricValueStatus;
 # ABSTRACT: MetricValueStatus holds the current value for a metric
-our $VERSION = '1.113';
+our $VERSION = '1.114';
 use IO::K8s::Resource;
 
 k8s averageUtilization => Int;
@@ -26,11 +26,11 @@ IO::K8s::Api::Autoscaling::V2::MetricValueStatus - MetricValueStatus holds the c
 
 =head1 VERSION
 
-version 1.113
+version 1.114
 
 =head2 averageUtilization
 
-currentAverageUtilization is the current value of the average of the resource metric across all relevant pods, represented as a percentage of the requested value of the resource for the pods.
+averageUtilization is the current value of the average of the resource metric across all relevant pods, represented as a percentage of the requested value of the resource for the pods.
 
 =head2 averageValue
 

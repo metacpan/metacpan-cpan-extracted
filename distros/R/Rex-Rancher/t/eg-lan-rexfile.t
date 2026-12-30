@@ -1,3 +1,4 @@
+#!/usr/bin/env perl
 use strict;
 use warnings;
 use Test::More;
@@ -198,6 +199,20 @@ for my $dir (@INC) {
   my $abs = File::Spec->file_name_is_absolute($dir) ? $dir : abs_path($dir);
   push @INC_ARGS, "-I$abs" if $abs && -d $abs;
 }
+
+# eg/lan.Rexfile connects through Rex::LibSSH, which Rex::Rancher only
+# recommends. Nothing here connects, and Rex/LibSSH.pm itself is an empty
+# module (Rex loads the LibSSH interface classes when it connects), so a
+# stand-in after every real library directory takes its place where
+# Rex::LibSSH is not installed; an installed one is found first.
+my $STANDIN = File::Spec->catdir( $TMP, 'standin' );
+mkdir $_ or die "cannot create $_: $!\n"
+  for $STANDIN, File::Spec->catdir( $STANDIN, 'Rex' );
+open my $standin_fh, '>', File::Spec->catfile( $STANDIN, 'Rex', 'LibSSH.pm' )
+  or die "cannot write the Rex::LibSSH stand-in: $!\n";
+print {$standin_fh} "package Rex::LibSSH;\n1;\n";
+close $standin_fh or die "cannot close the Rex::LibSSH stand-in: $!\n";
+push @INC_ARGS, "-I$STANDIN";
 
 my $KUBECONFIG = File::Spec->catfile( $TMP, 'kubeconfig.yaml' );
 

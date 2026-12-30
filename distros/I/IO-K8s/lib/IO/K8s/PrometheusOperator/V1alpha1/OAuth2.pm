@@ -1,10 +1,10 @@
 package IO::K8s::PrometheusOperator::V1alpha1::OAuth2;
 # ABSTRACT: oauth2 defines the optional OAuth 2.0 configuration to authenticate against the target HTTP endpoint.
-our $VERSION = '1.113';
+our $VERSION = '1.114';
 use IO::K8s::Resource;
 
 k8s clientId             => '+IO::K8s::PrometheusOperator::V1alpha1::SecretOrConfigMap', { required => 'schema' };
-k8s clientSecret         => 'Core::V1::ConfigMapKeySelector', { required => 'schema' };
+k8s clientSecret         => 'Core::V1::SecretKeySelector', { required => 'schema' };
 k8s endpointParams       => HashRef[Str];
 k8s noProxy              => Str;
 k8s proxyConnectHeader   => HashRef[ArrayRef[InstanceOf['IO::K8s::Api::Core::V1::SecretKeySelector']]];
@@ -38,7 +38,7 @@ IO::K8s::PrometheusOperator::V1alpha1::OAuth2 - oauth2 defines the optional OAut
 
 =head1 VERSION
 
-version 1.113
+version 1.114
 
 =head2 clientId
 

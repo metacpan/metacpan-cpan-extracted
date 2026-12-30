@@ -1,6 +1,6 @@
 package IO::K8s::PrometheusOperator::V1::MetadataConfig;
 # ABSTRACT: metadataConfig defines how to send a series metadata to the remote storage.
-our $VERSION = '1.113';
+our $VERSION = '1.114';
 use IO::K8s::Resource;
 
 k8s maxSamplesPerSend => Int, { minimum => -1 };
@@ -24,7 +24,7 @@ IO::K8s::PrometheusOperator::V1::MetadataConfig - metadataConfig defines how to 
 
 =head1 VERSION
 
-version 1.113
+version 1.114
 
 =head2 maxSamplesPerSend
 

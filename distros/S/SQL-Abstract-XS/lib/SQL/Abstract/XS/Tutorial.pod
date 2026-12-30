@@ -284,8 +284,7 @@ Names and values work too, which allows for the same column more than once.
   # "SELECT * FROM users WHERE ( name = ? OR name LIKE ? )", 'sri', 'jan%'
   $sql->select('users', '*', [name => 'sri', name => {-like => 'jan%'}]);
 
-C<-and> and C<-or> say how to combine what follows them, a hash or an array. They can be nested as deep as you will
-ever need.
+C<-and> and C<-or> say how to combine what follows them, a hash or an array.
 
   # "SELECT * FROM users WHERE ( ( role = ? OR age > ? ) AND active = ? )", 'admin', 18, 1
   $sql->select('users', '*', {active => 1, -or => [role => 'admin', age => {'>' => 18}]});
@@ -354,6 +353,8 @@ C<limit> and C<offset> are values like all others.
 
   # "SELECT * FROM users  ORDER BY id LIMIT ? OFFSET ?", 10, 20
   $sql->select('users', '*', undef, {order_by => 'id', limit => 10, offset => 20});
+
+For an C<offset> without a C<limit> it matters which database you use, see L</"OTHER DATABASES">.
 
 =head2 GROUP BY and HAVING
 
@@ -521,9 +522,9 @@ In conditions an array is always a list of alternatives, and C<-value> makes it 
   # 'SELECT * FROM users WHERE roles @> ?', ['admin']
   $sql->select('users', '*', {roles => {'@>' => {-value => ['admin']}}});
 
-C<-json> wraps a value in a hash that L<Mojo::Pg> encodes as JSON before it is sent. Other drivers do not know what to
-do with it. A hash with nothing but C<-json> is the one hash that L</"INSERT"> and L</"UPDATE"> do not pass on as it
-is.
+C<-json> wraps a value in a hash that L<Mojo::Pg> and L<Mojo::SQLite> encode as JSON before it is sent. Other drivers
+do not know what to do with it. A hash with nothing but C<-json> is the one hash that L</"INSERT"> and L</"UPDATE"> do
+not pass on as it is.
 
   # "INSERT INTO users (name, settings) VALUES (?, ?)", 'sri', {json => {theme => 'dark'}}
   $sql->insert('users', {name => 'sri', settings => {-json => {theme => 'dark'}}});
@@ -550,6 +551,43 @@ Literal SQL and fields passed as a string are not touched, there you quote what 
 
   # 'SELECT id, "order" FROM "users" WHERE "group" = "role"  ORDER BY "order" DESC'
   $quoted->select('users', 'id, "order"', {group => \'= "role"'}, \'"order" DESC');
+
+=head1 OTHER DATABASES
+
+Everything so far was written for PostgreSQL. For SQLite there is a dialect.
+
+  my $sqlite = SQL::Abstract::XS->new(dialect => 'SQLite');
+
+It writes the few things differently that SQLite has another notation for, like skipping rows without a limit.
+
+  # "SELECT * FROM users  ORDER BY id OFFSET ?", 20
+  $sql->select('users', '*', undef, {order_by => 'id', offset => 20});
+
+  # "SELECT * FROM users  ORDER BY id LIMIT -1 OFFSET ?", 20
+  $sqlite->select('users', '*', undef, {order_by => 'id', offset => 20});
+
+Almost everything else is the same for both, including C<on_conflict> and C<returning>.
+
+  # "INSERT INTO users (email, name) VALUES (?, ?)  ON CONFLICT (email) DO UPDATE SET name = ? RETURNING id",
+  #   'sri@example.com', 'sri', 'sri'
+  $sqlite->insert('users', {name => 'sri', email => 'sri@example.com'},
+    {on_conflict => [email => {name => 'sri'}], returning => 'id'});
+
+A dialect does not keep you from using what the database does not have. The statement is generated, and SQLite says
+that it does not understand C<FOR UPDATE>. The table in L<SQL::Abstract::XS/"DIALECTS"> shows what works where, and
+what to use instead.
+
+  # "SELECT * FROM jobs WHERE state = ?  FOR UPDATE", 'inactive'
+  $sqlite->select('jobs', '*', {state => 'inactive'}, {for => 'update'});
+
+Literal SQL is never changed either, so it has to be right for your database. When SQLite inserts the result of a
+query, it needs a C<WHERE> to tell C<ON CONFLICT> from the C<ON> of a join, even if it is always true.
+
+  # "INSERT INTO archive SELECT * FROM users WHERE true  ON CONFLICT DO NOTHING"
+  $sqlite->insert('archive', \'SELECT * FROM users WHERE true', {on_conflict => undef});
+
+Quoting is not part of the dialect, L<SQL::Abstract::XS/"quote_char"> and L<SQL::Abstract::XS/"name_sep"> are set as
+always.
 
 =head1 WHERE CLAUSES FOR YOUR OWN STATEMENTS
 

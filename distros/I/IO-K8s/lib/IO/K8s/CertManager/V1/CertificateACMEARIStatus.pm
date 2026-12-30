@@ -1,13 +1,15 @@
 package IO::K8s::CertManager::V1::CertificateACMEARIStatus;
 # ABSTRACT: ARI stores the ACME Renewal Information that is fetched from the ACME server in accordance with RFC 9773.
-our $VERSION = '1.113';
+our $VERSION = '1.114';
 use IO::K8s::Resource;
 
+k8s certID          => Str;
 k8s explanationURL  => Str;
 k8s lastChecked     => Time;
 k8s lastError       => Str;
 k8s nextCheck       => Time;
 k8s suggestedWindow => '+IO::K8s::CertManager::V1::ACMERenewalWindow';
+
 
 
 
@@ -28,7 +30,13 @@ IO::K8s::CertManager::V1::CertificateACMEARIStatus - ARI stores the ACME Renewal
 
 =head1 VERSION
 
-version 1.113
+version 1.114
+
+=head2 certID
+
+CertID is the ARI CertID (RFC 9773) of the certificate this renewal information was
+fetched for. This is used to determine if we need to re-fetch the renewal information
+as changed cert id means that ARI fetched before is stale.
 
 =head2 explanationURL
 

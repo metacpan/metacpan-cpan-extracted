@@ -1,6 +1,6 @@
 package IO::K8s::Api::Admissionregistration::V1::ValidatingWebhook;
 # ABSTRACT: ValidatingWebhook describes an admission webhook and the resources and operations it applies to.
-our $VERSION = '1.113';
+our $VERSION = '1.114';
 use IO::K8s::Resource;
 
 k8s admissionReviewVersions => [Str], 'required';
@@ -50,7 +50,7 @@ IO::K8s::Api::Admissionregistration::V1::ValidatingWebhook - ValidatingWebhook d
 
 =head1 VERSION
 
-version 1.113
+version 1.114
 
 =head2 admissionReviewVersions
 
@@ -87,7 +87,7 @@ Defaults to "Equivalent"
 
 =head2 name
 
-The name of the admission webhook. Name should be fully qualified, e.g., imagepolicy.kubernetes.io, where "imagepolicy" is the name of the webhook, and kubernetes.io is the name of the organization. Required.
+name is the name of the admission webhook. Name should be fully qualified, e.g., imagepolicy.kubernetes.io, where "imagepolicy" is the name of the webhook, and kubernetes.io is the name of the organization. Required.
 
 =head2 namespaceSelector
 

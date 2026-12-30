@@ -11,7 +11,6 @@
 .claude/skills/net-libssh-hazards/SKILL.md
 .github/workflows/ci.yml
 .gitignore
-.worktreeinclude
 CLAUDE.md
 Changes
 LICENSE

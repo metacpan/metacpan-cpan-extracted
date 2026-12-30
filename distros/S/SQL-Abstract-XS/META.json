@@ -1,5 +1,5 @@
 {
-   "abstract" : "Very experimental and very fast SQL generation",
+   "abstract" : "Very fast SQL generation",
    "author" : [
       "Sebastian Riedel <s@kraih.com>"
    ],
@@ -58,6 +58,6 @@
          "web" : "https://github.com/mojolicious/sql-abstract-xs"
       }
    },
-   "version" : "1.01",
+   "version" : "1.02",
    "x_serialization_backend" : "JSON::PP version 4.16"
 }

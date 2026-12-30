@@ -1,6 +1,6 @@
 package IO::K8s::Traefik::V1alpha1::IPWhiteList;
 # ABSTRACT: Deprecated: please use IPAllowList instead.
-our $VERSION = '1.113';
+our $VERSION = '1.114';
 use IO::K8s::Resource;
 
 k8s ipStrategy  => '+IO::K8s::Traefik::V1alpha1::IPStrategy';
@@ -22,12 +22,12 @@ IO::K8s::Traefik::V1alpha1::IPWhiteList - Deprecated: please use IPAllowList ins
 
 =head1 VERSION
 
-version 1.113
+version 1.114
 
 =head2 ipStrategy
 
 IPStrategy holds the IP strategy configuration used by Traefik to determine the client IP.
-More info: https://doc.traefik.io/traefik/v3.7/middlewares/http/ipallowlist/#ipstrategy
+More info: https://doc.traefik.io/traefik/v3.8/middlewares/http/ipallowlist/#ipstrategy
 
 =head2 sourceRange
 

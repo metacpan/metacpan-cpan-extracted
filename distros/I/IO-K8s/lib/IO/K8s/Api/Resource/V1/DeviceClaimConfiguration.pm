@@ -1,6 +1,6 @@
 package IO::K8s::Api::Resource::V1::DeviceClaimConfiguration;
 # ABSTRACT: DeviceClaimConfiguration is used for configuration parameters in DeviceClaim.
-our $VERSION = '1.113';
+our $VERSION = '1.114';
 use IO::K8s::Resource;
 
 k8s opaque => 'Resource::V1::OpaqueDeviceConfiguration';
@@ -23,7 +23,7 @@ IO::K8s::Api::Resource::V1::DeviceClaimConfiguration - DeviceClaimConfiguration 
 
 =head1 VERSION
 
-version 1.113
+version 1.114
 
 =head2 opaque
 
@@ -31,7 +31,9 @@ Opaque provides driver-specific configuration parameters.
 
 =head2 requests
 
-Requests lists the names of requests where the configuration applies. If empty, it applies to all requests. References to subrequests must include the name of the main request and may include the subrequest using the format C<< <main request>/<subrequest> >>. If just the main request is given, the configuration applies to all subrequests.
+Requests lists the names of requests where the configuration applies. If empty, it applies to all requests.
+
+References to subrequests must include the name of the main request and may include the subrequest using the format <main request>[/<subrequest>]. If just the main request is given, the configuration applies to all subrequests.
 
 =head1 SUPPORT
 

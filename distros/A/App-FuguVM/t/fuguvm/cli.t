@@ -167,7 +167,7 @@ SKIP: {
     is($result2, 0, 'second init (idempotent) returns success');
 }
 
-# Init writes the arch directive beside the other defaults
+# Init writes the arch and cpus directives beside the other defaults
 {
     my $tmpdir = tempdir(CLEANUP => 1);
     App::FuguVM::CLI->run('init', $tmpdir);
@@ -176,6 +176,11 @@ SKIP: {
     my $conf = do { local $/; <$fh> };
     close $fh;
     like($conf, qr/^arch = arm64$/m, 'init writes arch = arm64');
+    like($conf, qr/^cpus = 2$/m, 'init writes cpus = 2');
+
+    my $version = App::FuguVM::Config::DEFAULT_VERSION();
+    like($conf, qr/^version = \Q$version\E$/m,
+	'init writes the default version of the loader');
 }
 
 # An unknown arch value is a configuration error, exit code 3. A VM
@@ -803,7 +808,7 @@ SKIP: {
 # Save, restore, and the refusals, over a real backing chain
 SKIP: {
     my $has_qemu = `which qemu-img 2>/dev/null`;
-    skip 'qemu-img not installed', 12 unless $has_qemu;
+    skip 'qemu-img not installed', 13 unless $has_qemu;
 
     my $project = _cache_project();
     my $state_dir = "$project/.fuguvm/state";
@@ -812,14 +817,14 @@ SKIP: {
 
     my $source = "$project/source.qcow2";
     system('qemu-img', 'create', '-f', 'qcow2', $source, '16M') == 0
-	or skip 'cannot create a test disk image', 12;
+	or skip 'cannot create a test disk image', 13;
 
     # A snapshot of a standalone disk is not possible. Say so. Do
     # not crash.
     my $disk = App::FuguVM::Disk->new($state_dir);
     $disk->create('default', '16M');
     my $state = App::FuguVM::State->new($state_dir, 'default');
-    $state->mark_installed('arm64');
+    $state->mark_installed('arm64', 'e1000e');
 
     local $SIG{__WARN__} = sub {};
     is(App::FuguVM::CLI->run("--project=$project", '--quiet',
@@ -857,6 +862,8 @@ SKIP: {
 
     my $reseeded = App::FuguVM::State->new($state_dir, 'default');
     ok($reseeded->is_installed, 'restore reseeds installed state');
+    is($reseeded->get_installed_net_device, 'e1000e',
+	'and the network device model of the architecture');
     is($reseeded->get_root_password, 'pw',
 	'restore reseeds the root password from the base');
 
@@ -894,7 +901,7 @@ SKIP: {
     my $base = $cache->store($key, $source, { root_password => 'pw' });
     App::FuguVM::Disk->new("$project/.fuguvm/state")
 	->create('default', undef, $base);
-    App::FuguVM::State->new("$project/.fuguvm/state", 'default')->mark_installed('arm64');
+    App::FuguVM::State->new("$project/.fuguvm/state", 'default')->mark_installed('arm64', 'e1000e');
 
     is(_capture_stdout($project, 'snapshot', 'list', '--names'), '',
 	'nothing on stdout when there are no snapshots');
@@ -964,7 +971,7 @@ SKIP: {
 	or skip 'cannot create a test disk image', 14;
     my $base = $cache->store($key, $source, { root_password => 'pw' });
     App::FuguVM::Disk->new($state_dir)->create('default', undef, $base);
-    App::FuguVM::State->new($state_dir, 'default')->mark_installed('arm64');
+    App::FuguVM::State->new($state_dir, 'default')->mark_installed('arm64', 'e1000e');
 
     # A running guest refuses with 5. The test writes its own
     # process ID, so Fugu::Process->is_alive reports a live guest.

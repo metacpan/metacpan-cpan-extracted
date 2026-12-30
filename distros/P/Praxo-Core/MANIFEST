@@ -20,6 +20,7 @@ tests/run.pl
 tests/authorization.pl
 tests/candidate.pl
 tests/candidate_binding.pl
+tests/correlation.pl
 tests/execution.pl
 tests/http_integration.pl
 tests/http_integration.py
@@ -46,6 +47,7 @@ lib/Praxo/Candidate/Tools.pm
 lib/Praxo/Core.pm
 lib/Praxo/Errors.pm
 lib/Praxo/Execution.pm
+lib/Praxo/ExecutionCorrelation.pm
 lib/Praxo/Experimental/PortableConfig.pm
 lib/Praxo/Experimental/PortableParser.pm
 lib/Praxo/Experimental/PortableLoader.pm
@@ -71,6 +73,7 @@ tests/run_spec04.py
 tests/run_spec04_mcp.py
 tests/run_spec04_artifact_consumer.py
 api/0.21.0.txt
+api/0.22.0.txt
 README.md
 CHANGELOG.md
 lib/Praxo/Json.pm

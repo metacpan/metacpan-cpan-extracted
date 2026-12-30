@@ -1,9 +1,18 @@
+#!/usr/bin/env perl
 use strict;
 use warnings;
 use Test::More;
+use Config;
+# k358: every transport runs in a forked child; the Windows fork emulation ends the
+# run without TAP.
+BEGIN {
+    plan skip_all => 'fork is not available on this platform' unless $Config{d_fork};
+}
 use lib 't/lib';
 use TestGit qw( require_git_c );
+use TestClosures qw( require_native_transport );
 require_git_c();
+require_native_transport();    # k386: nothing here without libgit2's transport
 use File::Temp qw( tempdir );
 use IO::Socket::INET;
 use POSIX ();
@@ -129,7 +138,7 @@ subtest 'a silent peer ends the native fetch instead of hanging it' => sub {
         # The CLI fallback has always had a timeout; disabling it is what
         # pins this test to the native path.
         local $ENV{KARR_NO_CLI_FALLBACK}   = 1;
-        local $ENV{KARR_TRANSPORT_TIMEOUT} = 3;
+        local $ENV{KARR_TRANSPORT_TIMEOUT} = 1;
         my $git = App::karr::Git->new( dir => $dir );
         # 1 would mean "fetch succeeded", which cannot happen here.
         return !$git->fetch('origin');
@@ -142,7 +151,7 @@ subtest 'a silent peer ends the native fetch instead of hanging it' => sub {
     SKIP: {
         skip 'the fetch never returned', 2 unless defined $exit;
         is $exit, 0, 'and it reported failure rather than a phantom success';
-        cmp_ok $elapsed, '>=', 1.5,
+        cmp_ok $elapsed, '>=', 0.8,
             sprintf 'it waited for the timeout first (%.2fs), so it was the '
                 . 'timeout that ended it, not an instant error', $elapsed;
     }
@@ -154,7 +163,7 @@ subtest 'KARR_TRANSPORT_TIMEOUT=0 still means no limit' => sub {
     # The counter-proof for the subtest above: with the knob turned off the
     # native fetch has to keep waiting. If this one ever ends by itself, the
     # bound measured above came from somewhere other than this setting.
-    my ( $exit, $elapsed ) = bounded_child( 8, sub {
+    my ( $exit, $elapsed ) = bounded_child( 4, sub {
         local $ENV{KARR_NO_CLI_FALLBACK}   = 1;
         local $ENV{KARR_TRANSPORT_TIMEOUT} = 0;
         my $git = App::karr::Git->new( dir => $dir );
@@ -177,7 +186,7 @@ subtest 'a silent ssh:// peer ends the native fetch instead of hanging it' => su
 
     my ( $exit, $elapsed ) = bounded_child( 25, sub {
         local $ENV{KARR_NO_CLI_FALLBACK}   = 1;
-        local $ENV{KARR_TRANSPORT_TIMEOUT} = 3;
+        local $ENV{KARR_TRANSPORT_TIMEOUT} = 1;
         my $git = App::karr::Git->new( dir => $dir );
         # 1 would mean "fetch succeeded", which cannot happen here.
         return !$git->fetch('origin');
@@ -191,7 +200,7 @@ subtest 'a silent ssh:// peer ends the native fetch instead of hanging it' => su
     SKIP: {
         skip 'the fetch never returned', 2 unless defined $exit;
         is $exit, 0, 'and it reported failure rather than a phantom success';
-        cmp_ok $elapsed, '>=', 1.5,
+        cmp_ok $elapsed, '>=', 0.8,
             sprintf 'it waited for the timeout first (%.2fs), so it was the '
                 . 'timeout that ended it, not an instant error', $elapsed;
     }

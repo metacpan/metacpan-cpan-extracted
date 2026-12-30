@@ -1,5 +1,5 @@
 package Kubernetes::REST::Error;
-our $VERSION = '1.114';
+our $VERSION = '1.115';
 # ABSTRACT: Compatibility helper for deprecated v0 error handling
   use Moo;
   use Types::Standard qw/Str/;
@@ -42,7 +42,7 @@ Kubernetes::REST::Error - Compatibility helper for deprecated v0 error handling
 
 =head1 VERSION
 
-version 1.114
+version 1.115
 
 =head1 DESCRIPTION
 

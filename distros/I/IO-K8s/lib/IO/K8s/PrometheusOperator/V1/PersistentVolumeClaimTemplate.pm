@@ -1,6 +1,6 @@
 package IO::K8s::PrometheusOperator::V1::PersistentVolumeClaimTemplate;
 # ABSTRACT: Will be used to create a stand-alone PVC to provision the volume.
-our $VERSION = '1.113';
+our $VERSION = '1.114';
 use IO::K8s::Resource;
 
 k8s metadata => Opaque;
@@ -22,7 +22,7 @@ IO::K8s::PrometheusOperator::V1::PersistentVolumeClaimTemplate - Will be used to
 
 =head1 VERSION
 
-version 1.113
+version 1.114
 
 =head2 metadata
 

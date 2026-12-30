@@ -1,6 +1,6 @@
 package IO::K8s::Api::Core::V1::PodResourceClaimStatus;
 # ABSTRACT: PodResourceClaimStatus is stored in the PodStatus for each PodResourceClaim which references a ResourceClaimTemplate. It stores the generated name for the corresponding ResourceClaim.
-our $VERSION = '1.113';
+our $VERSION = '1.114';
 use IO::K8s::Resource;
 
 k8s name => Str, 'required';
@@ -23,7 +23,7 @@ IO::K8s::Api::Core::V1::PodResourceClaimStatus - PodResourceClaimStatus is store
 
 =head1 VERSION
 
-version 1.113
+version 1.114
 
 =head2 name
 
@@ -31,7 +31,11 @@ Name uniquely identifies this resource claim inside the pod. This must match the
 
 =head2 resourceClaimName
 
-ResourceClaimName is the name of the ResourceClaim that was generated for the Pod in the namespace of the Pod. If this is unset, then generating a ResourceClaim was not necessary. The pod.spec.resourceClaims entry can be ignored in this case.
+ResourceClaimName is the name of the ResourceClaim that was generated for the Pod in the namespace of the Pod.
+
+When the DRAWorkloadResourceClaims feature is enabled and the corresponding PodResourceClaim matches a PodGroupResourceClaim made by the Pod's PodGroup, then this is the name of the ResourceClaim generated and reserved for the PodGroup.
+
+If this is unset, then generating a ResourceClaim was not necessary. The pod.spec.resourceClaims entry can be ignored in this case.
 
 =head1 SUPPORT
 

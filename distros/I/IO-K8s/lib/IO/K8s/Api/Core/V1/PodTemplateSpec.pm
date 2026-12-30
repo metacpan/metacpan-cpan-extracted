@@ -1,6 +1,6 @@
 package IO::K8s::Api::Core::V1::PodTemplateSpec;
 # ABSTRACT: PodTemplateSpec describes the data a pod should have when created from a template
-our $VERSION = '1.113';
+our $VERSION = '1.114';
 use IO::K8s::Resource;
 
 
@@ -24,7 +24,7 @@ IO::K8s::Api::Core::V1::PodTemplateSpec - PodTemplateSpec describes the data a p
 
 =head1 VERSION
 
-version 1.113
+version 1.114
 
 =head1 DESCRIPTION
 
@@ -32,7 +32,7 @@ PodTemplateSpec describes the data a pod should have when created from a templat
 
 =head2 metadata
 
-Standard object's metadata. See L<IO::K8s::Apimachinery::Pkg::Apis::Meta::V1::ObjectMeta>.
+Standard object's metadata. More info: https://git.k8s.io/community/contributors/devel/sig-architecture/api-conventions.md#metadata
 
 =head2 spec
 

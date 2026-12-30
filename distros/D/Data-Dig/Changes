@@ -1,5 +1,10 @@
 Revision history for Data-Dig
 
+1.000  2026-12-30
+    [Changed]
+    - The interface is stable (#140)
+    - The POD is shorter and clearer (#148, #152, #154, #155)
+
 0.031  2026-12-29
     [Changed]
     - The POD is clearer, and warns about untrusted steps (#129, #131, #144)

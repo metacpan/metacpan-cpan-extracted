@@ -4,7 +4,7 @@ package IO::K8s::Api::Resource::V1alpha3::PodSchedulingContextStatus;
 use strict;
 use warnings;
 
-our $VERSION = '1.112';
+our $VERSION = '1.114';
 
 die __PACKAGE__ . " has been removed. It was the nested status type for"
   . " IO::K8s::Api::Resource::V1alpha3::PodSchedulingContext, part of"
@@ -33,7 +33,7 @@ IO::K8s::Api::Resource::V1alpha3::PodSchedulingContextStatus - REMOVED -- classi
 
 =head1 VERSION
 
-version 1.112
+version 1.114
 
 =head1 DESCRIPTION
 
@@ -85,7 +85,7 @@ Contributions are welcome! Please fork the repository and submit a pull request.
 
 =item *
 
-Torsten Raudssus <torsten@raudssus.de>
+Torsten Raudssus <getty@cpan.org>
 
 =item *
 

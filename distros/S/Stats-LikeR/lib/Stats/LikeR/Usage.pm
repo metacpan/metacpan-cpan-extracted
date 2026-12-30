@@ -902,7 +902,8 @@ options:
                          row is kept when every one returns true
   na_strings => STRS     a string or array ref of field texts read as undef;
                          also na_values or undef_val (default: none)
-  colClasses => CLASSES  numeric, integer or character: one for all columns, an
+  colClasses => CLASSES  numeric, integer, character or date (2026-11-15, also
+                         from an .xlsx's day numbers): one for all columns, an
                          array ref by position or a hash ref by name (default:
                          text, with an integer such as 42 stored as a number)
   keep_cols => COLS      a column name, a qr// regex, or an array ref of
@@ -3129,7 +3130,7 @@ Stats::LikeR::Usage
 
 =head1 VERSION
 
-version 0.3509
+version 0.3511
 
 =head1 AUTHOR
 

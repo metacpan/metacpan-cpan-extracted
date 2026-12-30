@@ -10,6 +10,38 @@ use Mojo::File		();
 use Encode		qw(decode);
 use Scalar::Util	qw(blessed);
 
+# ======================================================================
+# DU map for the 0.028.x lifecycles (sections 39-43).  D defines, U uses,
+# K kills.  Earlier sections keep their own chains beside their tests.
+#
+#   DataSource::_unpack_gz
+#     $tmp   D File::Temp->newdir   U $out path, rename   K scope exit on a croak,
+#                                    or $self->{_gz_tmpdir} keeps it until DESTROY
+#     $in    D Gunzip->new          U read loop           K close (on every exit,
+#                                    including past the size cap)
+#     $ofh   D open '>:raw' $out    U print each block    K close (before the
+#                                    size croak, and after the loop)
+#     $total D 0                    U each block, vs cap  K scope exit
+#     $buf   D each read            U print               (no dead initial store)
+#     $self->{_gz_tmpdir}  D on success only  U keeps the copy alive  K DESTROY
+#
+#   Dashboard::_store_lock / StoreLock::DESTROY
+#     $fh    D open '>>' lock file  U flock LOCK_EX|LOCK_NB   K DESTROY (LOCK_UN, close)
+#                                    or scope exit when the lock was not taken
+#     %STORE_LOCKS_HELD{$path}  D when taken  U nested caller gets empty guard
+#                                    K DESTROY
+#
+#   Alert::_write_json
+#     $dir   D splitpath            U -d, make_path, tempfile
+#     $fh/$tmp D tempfile           U print, close, rename   K close + unlink on
+#                                    any failure; $path replaced only by rename
+#
+#   Filter object
+#     {spec,column,op,value}  D parse   U matchers (never written afterwards)
+#     {_matcher}              D first apply/matches   U every later row   K object
+#     $records (apply)        U read only; the result is a new array
+# ======================================================================
+
 # ------------------------------------------------------------------
 # Bootstrap: app loaded FIRST so modules enter %INC via require
 # (post-CHECK), keeping :Private stash entries intact for direct calls.
@@ -2573,6 +2605,282 @@ subtest 'Geocode TOCTOU -- two resolve calls with same input cache each get thei
 			is_deeply [ grep { /\A\.bi-store-/ } $names_in->($dir) ], [], 'no temporary file survives the race';
 		}
 	};
+}
+
+# ======================================================================
+# Sections 39-43: lifecycles added in 0.028.x (see the DU map at the top)
+# ======================================================================
+{
+	require IO::Compress::Gzip;
+	require Database::BI::Filter;
+	require Database::BI::Alert;
+	use Test::Permissions qw(can_revoke_create with_revoked);
+	use Test::Returns qw(returns_is);
+
+	Readonly my $DS         => 'Database::BI::Model::DataSource';
+	Readonly my $ROUNDS     => 40;
+	Readonly my $FD_SLACK   => 0;
+	Readonly my $ROWS_TEXT  => "id,v\n1,one\n2,two\n";
+	Readonly my $LATER_TEXT => "id,v\n9,nine\n";
+	Readonly my $TMP_PREFIX => 'newdir';
+
+	my $fds = sub {
+		return undef unless -d '/proc/self/fd';
+		opendir my $dh, '/proc/self/fd' or return undef;
+		my $n = grep { !/\A\.\.?\z/ } readdir $dh;
+		return $n - 1;	# the handle opendir itself holds
+	};
+	my $gz = sub {
+		my ($dir, $name, $text) = @_;
+		IO::Compress::Gzip::gzip(\$text => "$dir/$name") or BAIL_OUT 'gzip';
+	};
+
+	# Section 39: $tmp is D at newdir, U as the home of the copy, and K when the
+	# object goes (success) or when the unzip croaks (failure): never both missing
+	# and never left behind.
+	subtest 'gzip: the unzipped copy lives exactly as long as its source object' => sub {
+		my $dir = tempdir(CLEANUP => 1);
+		$gz->($dir, 'dfok.csv.gz', $ROWS_TEXT);
+		my $src = $DS->new(directory => $dir, table => 'dfok');
+		my $copy = $src->{_gz_tmpdir};
+		ok defined $copy && -d "$copy", 'a folder holds the copy while the object lives';
+		diag "copy folder: $copy" if $ENV{TEST_VERBOSE};
+		is scalar @{ $src->fetch_all }, 2, 'and the rows come from it';
+		my $name = "$copy";
+		undef $src;
+		undef $copy;
+		ok !-e $name, 'the folder is gone once the object is';
+	};
+
+	subtest 'gzip: the copy is a snapshot, so the file changing or going afterwards cannot tear a read' => sub {
+		my $dir = tempdir(CLEANUP => 1);
+		$gz->($dir, 'dfsnap.csv.gz', $ROWS_TEXT);
+		my $src = $DS->new(directory => $dir, table => 'dfsnap');
+		# The check (the archive exists, is unzipped) is done; now the original changes.
+		$gz->($dir, 'dfsnap.csv.gz', $LATER_TEXT);
+		is_deeply [ sort map { $_->{id} } @{ $src->fetch_all } ], [ 1, 2 ], 'rewritten after opening: this object still reads what it unzipped';
+		unlink "$dir/dfsnap.csv.gz";
+		is scalar @{ $src->fetch_all }, 2, 'deleted after opening: the rows are still there';
+		$gz->($dir, 'dfsnap3.csv.gz', $LATER_TEXT);
+		my $other = $DS->new(directory => $dir, table => 'dfsnap3');
+		is $other->fetch_all->[0]{id}, 9, 'a second object over another archive is unaffected';
+		is scalar @{ $src->fetch_all }, 2, 'and the first is unaffected by it';
+	};
+
+	subtest 'gzip: every failure path leaves no folder and no handle behind' => sub {
+		my $dir = tempdir(CLEANUP => 1);
+		$gz->($dir, 'dfbad.csv.gz', $ROWS_TEXT);
+		open my $z, '>', "$dir/dfempty.csv.gz" or BAIL_OUT $!; close $z;
+		Mojo::File->new($dir, 'dftext.csv.gz')->spew("plain\n");
+		my $bytes = Mojo::File->new("$dir/dfbad.csv.gz")->slurp;
+		Mojo::File->new($dir, 'dfcrc.csv.gz')->spew(substr($bytes, 0, -8) . "\xff\xff\xff\xff" . substr($bytes, -4));
+		$gz->($dir, 'dfbig.csv.gz', "id\n" . join('', map { "$_\n" } 1 .. 400_000));
+
+		# Remember each folder newdir makes, calling the real one.
+		my @made;
+		my $orig = \&File::Temp::newdir;
+		my $guard = Test::Mockingbird::mock_scoped('File::Temp::newdir', sub { my $d = $orig->(@_); push @made, "$d"; return $d });
+
+		my $before = $fds->();
+		for my $round (1 .. 3) {
+			for my $t (qw(dfempty dftext dfcrc)) {
+				dies_ok { $DS->new(directory => $dir, table => $t)->fetch_all } "$t fails";
+			}
+			no warnings 'once';
+			local $Database::BI::Model::DataSource::GZ_MAX_MIB = 1;
+			dies_ok { $DS->new(directory => $dir, table => 'dfbig')->fetch_all } 'past the cap fails';
+		}
+		cmp_ok scalar(@made), '>=', 1, 'folders were made for the attempts' or diag 'no folders recorded';
+		is scalar(grep { -e $_ } @made), 0, 'and every one has gone';
+		SKIP: {
+			skip 'no /proc/self/fd here', 1 unless defined $before;
+			is $fds->(), $before + $FD_SLACK, 'no descriptor is left open';
+		}
+	};
+
+	subtest 'gzip: many open-use-close rounds do not leak a descriptor' => sub {
+		my $dir = tempdir(CLEANUP => 1);
+		$gz->($dir, 'dfloop.csv.gz', $ROWS_TEXT);
+		SKIP: {
+			skip 'no /proc/self/fd here', 2 unless defined $fds->();
+			$DS->new(directory => $dir, table => 'dfloop')->fetch_all;	# warm up lazy loads
+			my $before = $fds->();
+			for (1 .. $ROUNDS) {
+				my $s = $DS->new(directory => $dir, table => 'dfloop');
+				$s->fetch_all;
+			}
+			is $fds->(), $before, "$ROUNDS opens leave the descriptor count where it was";
+			my @held = map { $DS->new(directory => $dir, table => 'dfloop') } 1 .. 5;
+			$_->fetch_all for @held;
+			@held = ();
+			is $fds->(), $before, 'five held at once, then all released';
+		}
+	};
+
+	# Section 40: the lock handle is D at open, U by flock, K by DESTROY.
+	subtest 'store lock: the guard owns the handle, and DESTROY gives it back' => sub {
+		my $dir  = tempdir(CLEANUP => 1);
+		my $path = "$dir/store.json";
+		my $c    = Database::BI::Controller::Dashboard->new(app => $t->app);
+		my $lock = \&Database::BI::Controller::Dashboard::_store_lock;
+		require Fcntl;
+		my $probe = sub {
+			open my $fh, '>>', "$path.lock" or return undef;
+			my $got = flock($fh, Fcntl::LOCK_EX() | Fcntl::LOCK_NB()) ? 1 : 0;
+			return $got;
+		};
+
+		is $probe->(), 1, 'free before anyone takes it';
+		{
+			my $guard = $lock->($c, $path);
+			is $probe->(), 0, 'held while the guard lives';
+			my $inner = $lock->($c, $path);
+			isa_ok $inner, 'Database::BI::Controller::Dashboard::StoreLock', 'a nested request';
+			undef $inner;
+			is $probe->(), 0, 'the nested guard going does not release the outer lock';
+		}
+		is $probe->(), 1, 'released when the guard goes out of scope';
+
+		SKIP: {
+			skip 'no /proc/self/fd here', 1 unless defined $fds->();
+			my $before = $fds->();
+			$lock->($c, $path) for 1 .. $ROUNDS;
+			is $fds->(), $before, "$ROUNDS take-and-release cycles leak no descriptor";
+		}
+		my $g = $lock->($c, undef);
+		isa_ok $g, 'Database::BI::Controller::Dashboard::StoreLock', 'no path gives an empty guard, not undef';
+		is $probe->(), 1, 'and that takes nothing';
+	};
+
+	subtest 'store lock: a lock file that cannot be made is logged, and the save goes ahead' => sub {
+		my $dir = tempdir(CLEANUP => 1);
+		SKIP: {
+			skip 'cannot revoke create here', 4 unless can_revoke_create($dir);
+			my $c = Database::BI::Controller::Dashboard->new(app => $t->app);
+			my @logged;
+			my $log_guard = Test::Mockingbird::mock_scoped('Mojo::Log::warn', sub { shift; push @logged, @_ });
+			my $before = $fds->();
+			with_revoked('create', $dir, sub {
+				my $g = Database::BI::Controller::Dashboard::_store_lock($c, "$dir/s.json");
+				isa_ok $g, 'Database::BI::Controller::Dashboard::StoreLock', 'a guard is still given';
+				ok !exists $g->{fh}, 'but it holds no handle';
+			});
+			like "@logged", qr/Cannot open .*s\.json\.lock/, 'the refusal is logged';
+			is $fds->(), $before, 'and no descriptor is left over' if defined $before;
+		}
+	};
+
+	# Section 41: _write_json -- $fh/$tmp are D by tempfile and K on every exit;
+	# the target is changed only by the final rename.
+	subtest 'Alert::_write_json: the target changes only by rename, every failure removes the temporary' => sub {
+		my $dir  = tempdir(CLEANUP => 1);
+		my $path = "$dir/state.json";
+		my $write = \&Database::BI::Alert::_write_json;
+		my $names = sub { my ($d) = @_; opendir my $dh, $d or return (); return sort grep { !/\A\.\.?\z/ } readdir $dh };
+
+		my ($ok, $why) = $write->($path, { n => 1 }, 'state');
+		is $ok, 1, 'a write succeeds';
+		is_deeply decode_json_file($path), { n => 1 }, 'and holds the data';
+		is_deeply [ $names->($dir) ], ['state.json'], 'with no temporary left';
+
+		# The target is a folder: rename fails after the temporary was written.
+		mkdir "$dir/folder" or BAIL_OUT $!;
+		my $before = $fds->();
+		($ok, $why) = $write->("$dir/folder", { n => 2 }, 'state');
+		is $ok, 0, 'a rename onto a folder fails';
+		like $why, qr/cannot write state/, 'with a reason';
+		is_deeply [ $names->($dir) ], [ 'folder', 'state.json' ], 'the temporary is removed';
+		is $fds->(), $before, 'the handle is closed' if defined $before;
+		is_deeply decode_json_file($path), { n => 1 }, 'the earlier file is untouched';
+
+		# TOCTOU: the folder passes -d, then is removed before tempfile runs.
+		my $victim = "$dir/vanishing";
+		mkdir $victim or BAIL_OUT $!;
+		my $orig = \&File::Temp::tempfile;
+		my $guard = Test::Mockingbird::mock_scoped('Database::BI::Alert::tempfile', sub {
+			rmdir $victim;	# the check has passed; now the folder goes
+			return $orig->(@_);
+		});
+		($ok, $why) = $write->("$victim/state.json", { n => 3 }, 'state');
+		is $ok, 0, 'a folder removed after the check is a failure, not a crash';
+		like $why, qr/cannot write a state/, 'that names what could not be written';
+		undef $guard;
+
+		for my $bad (undef, '') {
+			($ok, $why) = $write->($bad, {}, 'state');
+			is $ok, 0, 'no path is refused' . (defined $bad ? ' (empty)' : ' (undef)');
+		}
+		SKIP: {
+			skip 'cannot revoke create here', 3 unless can_revoke_create($dir);
+			with_revoked('create', $dir, sub {
+				($ok, $why) = $write->($path, { n => 4 }, 'state');
+				is $ok, 0, 'a folder that cannot be added to is a failure';
+			});
+			is_deeply decode_json_file($path), { n => 1 }, 'the earlier file survives';
+			is_deeply [ $names->($dir) ], [ 'folder', 'state.json' ], 'and nothing was made';
+		}
+	};
+
+	# Section 42: the filter object's matcher is D once, U many; the rows are read only.
+	subtest 'Filter: the matcher is made once, rows are only read, and globals are untouched' => sub {
+		my @rows = map { { id => $_, v => "x$_" } } 1 .. 5;
+		my $snapshot = [ map { { %$_ } } @rows ];
+		my $f = Database::BI::Filter->parse('id:gt:2');
+		ok !exists $f->{_matcher}, 'nothing is built at parse';
+		my $kept = $f->apply(\@rows);
+		my $made = $f->{_matcher};
+		ok ref $made eq 'CODE', 'built by the first use';
+		$f->apply(\@rows);
+		$f->matches($rows[0]);
+		is $f->{_matcher}, $made, 'and kept for every later use';
+		is_deeply \@rows, $snapshot, 'the rows were only read';
+		isnt $kept, \@rows, 'the result is a new array';
+		is $kept->[0], $rows[2], 'holding the same row hashes, not copies';
+		push @$kept, 'extra';
+		is scalar(@rows), 5, 'changing the result does not change the input';
+		returns_is($f->spec, { type => 'string' }, 'the spec is a string');
+		is "$f", 'id:gt:2', 'and stringifies to it';
+
+		my $other = Database::BI::Filter->parse('id:gt:2');
+		isnt Scalar::Util::refaddr($other), Scalar::Util::refaddr($f), 'a second object of the same spec is its own';
+		$other->apply(\@rows);
+		isnt $other->{_matcher}, $f->{_matcher}, 'with its own matcher';
+
+		local $_ = 'topic';
+		local $@ = 'error text';
+		$f->apply(\@rows);
+		Database::BI::Filter::in_values('not json');
+		is $_, 'topic', '$_ is as it was';
+		is $@, 'error text', '$@ is as it was, even after a JSON read that failed';
+	};
+
+	# Section 43: two objects in one process, each with its own lifecycle.
+	subtest 'two data sources and two stores in one process do not share state' => sub {
+		my ($d1, $d2) = map { tempdir(CLEANUP => 1) } 1 .. 2;
+		$gz->($d1, 'dfone.csv.gz', "k\nalpha\n");
+		$gz->($d2, 'dftwo.csv.gz', "k\nbeta\n");
+		my ($s1, $s2) = ($DS->new(directory => $d1, table => 'dfone'), $DS->new(directory => $d2, table => 'dftwo'));
+		isnt "$s1->{_gz_tmpdir}", "$s2->{_gz_tmpdir}", 'each has a folder of its own';
+		my $gone = "$s1->{_gz_tmpdir}";
+		undef $s1;
+		ok !-e $gone, 'one going removes its folder';
+		is $s2->fetch_all->[0]{k}, 'beta', 'and the other still reads';
+		ok -d "$s2->{_gz_tmpdir}", 'with its folder in place';
+
+		my $c = Database::BI::Controller::Dashboard->new(app => $t->app);
+		my ($p1, $p2) = map { tempdir(CLEANUP => 1) . '/s.json' } 1 .. 2;
+		my $lock = \&Database::BI::Controller::Dashboard::_store_lock;
+		my ($g1, $g2) = ($lock->($c, $p1), $lock->($c, $p2));
+		ok exists $g1->{fh} && exists $g2->{fh}, 'two paths are locked at once';
+		undef $g1;
+		my $g3 = $lock->($c, $p1);
+		ok exists $g3->{fh}, 'the first can be taken again while the second is held';
+	};
+}
+
+sub decode_json_file {
+	my ($file) = @_;
+	return Mojo::JSON::decode_json(Mojo::File->new($file)->slurp);
 }
 
 done_testing;

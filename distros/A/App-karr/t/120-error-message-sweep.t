@@ -1,21 +1,19 @@
+#!/usr/bin/env perl
 use strict;
 use warnings;
 use Test::More;
 use lib 't/lib';
 use TestGit qw( require_git_c );
 require_git_c();
-use TestKarr qw( run_karr );
+use TestKarr qw( run_karr run_foundation );
 use File::Temp qw( tempdir );
 use Path::Tiny qw( path );
-use Cwd qw( abs_path getcwd );
-use IPC::Open3 qw( open3 );
-use Symbol qw( gensym );
 
 use App::karr::Role::SyncLifecycle;
 use App::karr::Task;
 
-# Ticket #77, the rest of the sweep that t/81-error-messages.t deliberately left
-# alone. Every case below was reproduced against the pre-fix tree, and every
+# Ticket #77, the rest of the sweep that the t/81-error-messages.t block of
+# t/263-error-shows-working-command.t deliberately left alone. Every case below was reproduced against the pre-fix tree, and every
 # "no source location" assertion here fails against it:
 #
 #   $ cd /tmp/not-a-repo && karr list
@@ -44,27 +42,6 @@ use App::karr::Task;
 # OS gave, the line and column YAML::XS objected at -- has to survive the fix,
 # so each case asserts the useful half is still there.
 
-my $ROOT = abs_path('.');
-
-sub run_bin {
-    my ( $bin, $cwd, @argv ) = @_;
-    my $old = getcwd();
-    chdir $cwd or die "chdir $cwd: $!";
-    my $errfh = gensym;
-    my $pid = open3( my $in, my $outfh, $errfh, $^X, "-I$ROOT/lib", "$ROOT/bin/$bin", @argv );
-    close $in;
-    my $out = do { local $/; <$outfh> };
-    my $err = do { local $/; <$errfh> };
-    waitpid( $pid, 0 );
-    my $exit = $? >> 8;
-    chdir $old or die "chdir $old: $!";
-    return {
-        exit   => $exit,
-        stdout => defined $out ? $out : '',
-        stderr => defined $err ? $err : '',
-    };
-}
-
 sub new_board {
     my $repo = tempdir( CLEANUP => 1 );
     system( 'git', 'init', '-q', $repo ) == 0 or die 'git init failed';
@@ -74,6 +51,11 @@ sub new_board {
     die "karr init failed: $r->{stderr}" unless $r->{exit} == 0;
     return $repo;
 }
+
+# restore, backup and context share one board (k402): each call below fails or
+# only writes a file beside it.
+my $BOARD;
+sub board { return $BOARD //= new_board() }
 
 # An unwritable directory inside $parent, or a skip reason.
 sub unwritable_dir {
@@ -105,7 +87,7 @@ subtest 'karr outside a git repository says so and nothing else' => sub {
 };
 
 subtest 'karr restore names the --input it could not read' => sub {
-    my $repo = new_board();
+    my $repo = board();
     my $missing = path($repo)->child('no-such-backup.yml');
     my $r = run_karr( $repo, 'restore', '--yes', '--input', "$missing" );
 
@@ -121,7 +103,7 @@ subtest 'karr restore names the --input it could not read' => sub {
 subtest 'karr backup reports an --output it cannot write' => sub {
     plan skip_all => 'running as root: an unwritable directory is still writable'
         if $ROOT_USER;
-    my $repo = new_board();
+    my $repo = board();
     my $dir = unwritable_dir($repo) or plan skip_all => "cannot chmod: $!";
     my $target = $dir->child('backup.yml');
 
@@ -140,7 +122,7 @@ subtest 'karr backup reports an --output it cannot write' => sub {
 subtest 'karr context --write reports an unwritable parent directory' => sub {
     plan skip_all => 'running as root: an unwritable directory is still writable'
         if $ROOT_USER;
-    my $repo = new_board();
+    my $repo = board();
     my $dir = unwritable_dir($repo) or plan skip_all => "cannot chmod: $!";
     my $target = $dir->child('context.md');
 
@@ -163,7 +145,7 @@ subtest 'karr context --write still overwrites a read-only target file' => sub {
     # a temp file into place, so the mode of the existing file is irrelevant --
     # only the directory has to be writable. Guarding the write must not turn
     # this into an error.
-    my $repo = new_board();
+    my $repo = board();
     my $target = path($repo)->child('ctx.md');
     $target->spew_utf8("previous content\n");
     chmod 0400, "$target" or plan skip_all => "cannot chmod: $!";
@@ -198,11 +180,13 @@ subtest 'karr init --claude-skill reports an unwritable .claude' => sub {
 };
 
 subtest 'karr-foundation reports a broken config without leaking its own source' => sub {
+  plan skip_all => 'needs a drain, which karr-foundation refuses on MSWin32 (k325)'
+    if $^O eq 'MSWin32';
     my $tmp = tempdir( CLEANUP => 1 );
 
     my $broken = path($tmp)->child('broken.yml');
     $broken->spew_utf8("foo: [unclosed\n");
-    my $r = run_bin( 'karr-foundation', $tmp, '--config', "$broken" );
+    my $r = run_foundation( $tmp, '--config', "$broken" );
     isnt $r->{exit}, 0, 'an unparseable config fails the run';
     like $r->{stderr}, qr/Cannot parse config \Q$broken\E/, 'the config is named';
     # clean_error would keep only "YAML::XS::Load Error: The problem:" and throw
@@ -214,7 +198,7 @@ subtest 'karr-foundation reports a broken config without leaking its own source'
 
     my $seq = path($tmp)->child('sequence.yml');
     $seq->spew_utf8("- a\n- b\n");
-    my $s = run_bin( 'karr-foundation', $tmp, '--config', "$seq" );
+    my $s = run_foundation( $tmp, '--config', "$seq" );
     isnt $s->{exit}, 0, 'a config that is not a mapping fails the run';
     like $s->{stderr}, qr/Config must be a YAML mapping/, 'and says why';
     unlike $s->{stderr}, qr/ at \S+ line \d+/, 'no source location'

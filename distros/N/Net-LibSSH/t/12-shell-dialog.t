@@ -44,11 +44,17 @@ sub connect_fake {
     return $ssh;
 }
 
+# How long to wait for an answer the fake server is sure to send. A busy
+# machine can hold either process back for seconds, so this is not a window
+# the answer has to fit in: a wait that sees the answer ends at once, and the
+# bound only keeps a read that never delivers from hanging the file.
+my $ANSWER_WITHIN = 60;
+
 # Read until $re matches the accumulated output or $secs pass; returns it.
 sub read_until {
     my ($ch, $re, $secs) = @_;
     my $got = '';
-    my $end = time + ($secs // 5);
+    my $end = time + ($secs // $ANSWER_WITHIN);
     while (time < $end && $got !~ $re) {
         my $r = $ch->read_timeout(0.5);
         last unless defined $r;
@@ -104,17 +110,20 @@ sub read_until {
     is eval { read_until($ch, qr/switch#\z/) }, "\r\nvt100 132x50\r\nswitch#",
         'the server saw the terminal type and window size that were requested' or diag $@;
 
-    # A slow device: nothing for a while, then the answer.
+    # A slow device: nothing for a while, then the answer. The server holds
+    # the answer back for two seconds, which is what the two empty reads rely
+    # on; when the answer then comes is up to the machine, so the third read
+    # waits for it instead of giving it a few seconds.
     $ch->write("slow\r");
     is eval { $ch->read_timeout(0.3) }, '', 'a slow command: first a timeout' or diag $@;
     is eval { $ch->read_timeout(0) }, '',  'read_timeout(0) polls without waiting' or diag $@;
-    is eval { read_until($ch, qr/switch#\z/, 6) }, "\r\ndone\r\nswitch#",
+    is eval { read_until($ch, qr/switch#\z/) }, "\r\ndone\r\nswitch#",
         'and the answer arrives on a later read' or diag $@;
 
     # read_timeout(0) is a poll, not a read of nothing: it picks data up.
     $ch->write("echo polled\r");
     my $got = '';
-    my $end = time + 5;
+    my $end = time + $ANSWER_WITHIN;
     while (time < $end && $got !~ /switch#\z/) {
         my $r = eval { $ch->read_timeout(0) };
         $got .= $r if defined $r;

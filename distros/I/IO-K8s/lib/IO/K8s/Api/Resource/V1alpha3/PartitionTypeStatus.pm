@@ -1,6 +1,6 @@
 package IO::K8s::Api::Resource::V1alpha3::PartitionTypeStatus;
 # ABSTRACT: PartitionTypeStatus reports allocatability for a single partition type, identified by the value of a grouping attribute.
-our $VERSION = '1.113';
+our $VERSION = '1.114';
 use IO::K8s::Resource;
 
 k8s allocatable => Int, 'required';
@@ -29,7 +29,7 @@ IO::K8s::Api::Resource::V1alpha3::PartitionTypeStatus - PartitionTypeStatus repo
 
 =head1 VERSION
 
-version 1.113
+version 1.114
 
 =head2 allocatable
 

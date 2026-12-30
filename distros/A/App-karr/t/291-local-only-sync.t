@@ -1,9 +1,32 @@
+#!/usr/bin/env perl
 use strict;
 use warnings;
 use Test::More;
 use lib 't/lib';
+use Cwd ();
+use lib Cwd::abs_path('lib');
 use TestGit qw( require_git_c );
+# First, so that its exit override is in place before any App::karr module
+# compiles.
+use TestKarr ();
 require_git_c();
+
+# What does and does not reach the remote: --local-only, restore and backup.
+#
+# One block per former test file (k402), each in a package of its own, with its
+# header comment and ticket number. A block leaves %ENV (HOME included) and the
+# pending-write count as it found them.
+
+# =========================================================================
+# 291-local-only-sync.t
+# =========================================================================
+{
+    package K402::T291;
+    use Test::More;
+    local %ENV = %ENV;
+    local $App::karr::Git::WRITES = 0;
+
+use Test::More;
 use TestKarr qw( run_karr );
 use File::Temp qw( tempdir );
 
@@ -157,5 +180,118 @@ subtest 'no remote: --local-only is a harmless no-op that still succeeds' => sub
     like( _run_karr( $repo, 'show', $id )->{stdout}, qr/Status:\s+in-progress/,
         'the local write landed' );
 };
+}
+
+# =========================================================================
+# 54-destructive-sync.t
+# =========================================================================
+{
+    package K402::T54;
+    use Test::More;
+    local %ENV = %ENV;
+    local $App::karr::Git::WRITES = 0;
+
+use Test::More;
+use TestKarr qw( run_karr run_karr_stdin );
+use File::Temp qw( tempdir );
+use YAML::XS qw( Load );
+
+use App::karr::Git;
+
+# Ticket #23: Backup/Restore/Destroy now run through Role::SyncLifecycle
+# (sync_before / sync_after) instead of hand-rolled $git->pull / $git->push.
+# These tests pin the *behaviour* the switch must preserve -- which refs end up
+# where -- not the sync progress text (that wording is changing under #27).
+#
+#  * Restore rewrites refs/karr/* and its sync_after must mirror the rewrite to
+#    the remote, pruning refs that are absent from the snapshot.
+#  * Backup is read-only: it takes the retrying pull, but its guard is marked
+#    done so the read path never pushes local-only state to the remote.
+
+sub _git_ok {
+    my (@cmd) = @_;
+    my $rc = system(@cmd);
+    is($rc, 0, "@cmd");
+}
+
+# In-process runner (t/lib/TestKarr.pm): same ($cwd, $stdin, @argv) signature
+# and { exit, stdout, stderr } return as the open3 helper this file used to
+# carry, dispatched through the shared App::karr::Dispatch path.
+# KARR_TEST_SUBPROC=1 restores the old open3 path.
+sub _run_karr {
+    my ( $cwd, $stdin, @argv ) = @_;
+    return defined $stdin
+        ? run_karr_stdin( $cwd, $stdin, @argv )
+        : run_karr( $cwd, @argv );
+}
+
+sub _init_repo {
+    my $repo = tempdir( CLEANUP => 1 );
+    _git_ok( 'git', 'init', '-q', $repo );
+    _git_ok( 'git', '-C', $repo, 'config', 'user.email', 'test@example.com' );
+    _git_ok( 'git', '-C', $repo, 'config', 'user.name', 'Test User' );
+    return $repo;
+}
+
+sub _init_remote_pair {
+    my $remote = tempdir( CLEANUP => 1 );
+    my $local  = _init_repo();
+
+    _git_ok( 'git', 'init', '--bare', '-q', $remote );
+    _git_ok( 'git', '-C', $local, 'remote', 'add', 'origin', $remote );
+
+    return ($local, $remote);
+}
+
+subtest 'restore mirrors the rewrite to the remote and prunes stale refs' => sub {
+    my ( $repo, $remote ) = _init_remote_pair();
+    is( _run_karr( $repo, undef, 'init', '--name', 'Restore Board' )->{exit}, 0, 'board initialized' );
+    is( _run_karr( $repo, undef, 'create', 'First task' )->{exit}, 0, 'first task created' );
+    is( _run_karr( $repo, undef, 'sync' )->{exit}, 0, 'first task synced to remote' );
+
+    my $backup = _run_karr( $repo, undef, 'backup' );
+    is( $backup->{exit}, 0, 'backup succeeds' );
+
+    # Second task lands on the remote too, but is NOT in the snapshot.
+    is( _run_karr( $repo, undef, 'create', 'Second task' )->{exit}, 0, 'second task created' );
+    is( _run_karr( $repo, undef, 'sync' )->{exit}, 0, 'second task synced to remote' );
+
+    my $remote_git = App::karr::Git->new( dir => $remote );
+    is_deeply( [ $remote_git->list_task_refs ], [ 1, 2 ], 'remote holds both tasks before restore' );
+
+    my $restore = _run_karr( $repo, $backup->{stdout}, 'restore', '--yes' );
+    is( $restore->{exit}, 0, 'restore with --yes succeeds' );
+
+    my $local_git = App::karr::Git->new( dir => $repo );
+    is_deeply( [ $local_git->list_task_refs ], [1], 'local refs match the snapshot' );
+
+    # sync_after must have pushed the rewrite with prune, so the remote loses
+    # task 2 (present on the remote, absent from the snapshot).
+    is_deeply( [ $remote_git->list_task_refs ], [1], 'remote rewrite mirrored: stale task pruned' );
+};
+
+subtest 'backup is read-only and never pushes local-only state' => sub {
+    my ( $repo, $remote ) = _init_remote_pair();
+    is( _run_karr( $repo, undef, 'init', '--name', 'Backup Board' )->{exit}, 0, 'board initialized' );
+    is( _run_karr( $repo, undef, 'create', 'First task' )->{exit}, 0, 'task created' );
+    is( _run_karr( $repo, undef, 'sync' )->{exit}, 0, 'task synced to remote' );
+
+    # A local-only ref the remote has never seen. If backup ever pushed, this
+    # would be mirrored to the remote.
+    my $local_git = App::karr::Git->new( dir => $repo );
+    $local_git->write_ref( 'refs/karr/log/backup-probe', qq({"probe":1}) );
+
+    my $backup = _run_karr( $repo, undef, 'backup' );
+    is( $backup->{exit}, 0, 'backup exits successfully against a repo with a remote' );
+
+    my $snapshot = Load( $backup->{stdout} );
+    is( $snapshot->{version}, 1, 'snapshot still produced' );
+
+    my $remote_git = App::karr::Git->new( dir => $remote );
+    ok( !$remote_git->ref_exists('refs/karr/log/backup-probe'),
+        'read-only backup did not push the local-only ref to the remote' );
+    is_deeply( [ $remote_git->list_task_refs ], [1], 'remote task refs left untouched by backup' );
+};
+}
 
 done_testing;

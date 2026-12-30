@@ -4,7 +4,7 @@ use ExtUtils::MakeMaker;
 
 WriteMakefile(
 	NAME             => 'App::FuguVM',
-	VERSION          => '0.3.1',
+	VERSION          => '0.4.0',
 	ABSTRACT         => 'install and manage OpenBSD virtual machines under QEMU',
 	LICENSE          => 'open_source',
 	MIN_PERL_VERSION => '5.036',
@@ -56,6 +56,8 @@ WriteMakefile(
 		'share/fuguvm/expect/login.exp' => '$(INST_LIB)/auto/share/dist/App-FuguVM/fuguvm/expect/login.exp',
 		'share/fuguvm/fuguvm.conf.sample' => '$(INST_LIB)/auto/share/dist/App-FuguVM/fuguvm/fuguvm.conf.sample',
 		'share/fuguvm/signify/openbsd-78-base.pub' => '$(INST_LIB)/auto/share/dist/App-FuguVM/fuguvm/signify/openbsd-78-base.pub',
+		'share/fuguvm/signify/openbsd-79-base.pub' => '$(INST_LIB)/auto/share/dist/App-FuguVM/fuguvm/signify/openbsd-79-base.pub',
+		'share/fuguvm/signify/openbsd-80-base.pub' => '$(INST_LIB)/auto/share/dist/App-FuguVM/fuguvm/signify/openbsd-80-base.pub',
 		'share/fuguvm/vms/default.conf.sample' => '$(INST_LIB)/auto/share/dist/App-FuguVM/fuguvm/vms/default.conf.sample',
 		'share/fuguvm/vms/minimal.conf.sample' => '$(INST_LIB)/auto/share/dist/App-FuguVM/fuguvm/vms/minimal.conf.sample'
 	},

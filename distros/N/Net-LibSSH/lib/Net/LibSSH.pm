@@ -5,7 +5,7 @@ package Net::LibSSH;
 use strict;
 use warnings;
 
-our $VERSION = '0.006';
+our $VERSION = '0.007';
 
 use XSLoader;
 XSLoader::load('Net::LibSSH', $VERSION);
@@ -25,7 +25,7 @@ Net::LibSSH - Perl binding for libssh - SSH without SFTP dependency
 
 =head1 VERSION
 
-version 0.006
+version 0.007
 
 =head1 SYNOPSIS
 
@@ -168,6 +168,16 @@ libssh 0.12.2, as supplied by L<Alien::libssh>, has all of the SHA-1 key
 exchanges, C<ssh-rsa>, and the CBC and 3DES ciphers used in the examples
 above. Pointing the key exchange list at an algorithm that the server also
 lacks is not an error here either — it surfaces as C<connect> returning 0.
+
+C<ssh-rsa> also needs the system's consent. It signs with RSA over SHA-1,
+and on RHEL 9 and its rebuilds such as Rocky Linux the default system
+crypto policy forbids SHA-1 signatures in OpenSSL, which libssh uses to
+check the host key signature. There C<< hostkeys => 'ssh-rsa' >> still
+gets the algorithm negotiated, but the signature is refused: C<connect>
+returns 0 and C<error> reads C<"Failed to verify server hostkey signature">.
+On such a system the option alone does not reach a device that offers
+only C<ssh-rsa>; the system policy has to allow SHA-1 as well, for example
+with C<update-crypto-policies --set DEFAULT:SHA1>.
 
 Enabling these algorithms makes the session as weak as the weakest one you
 listed. Do it only for a device you cannot update, and only in the one

@@ -12,7 +12,8 @@ plan skip_all => 'ps required' unless rss();
 
 my $corpus     = do "$FindBin::Bin/corpus.pl" or die $@ || $!;
 my @statements = map { eval "sub { \$_[0]->$_->{code} }" or die $@ } map { @{$_->[1]} } @{$corpus->{sections}};
-my @objects    = map { SQL::Abstract::XS->new(@$_) } @{$corpus->{sets}};
+my @sets       = (@{$corpus->{sets}}, @{$corpus->{dialects}});
+my @objects    = map { SQL::Abstract::XS->new(@$_) } @sets;
 
 sub round {
   for my $sql (@objects) {
@@ -23,8 +24,8 @@ sub round {
   }
 
   # Objects come and go too, and so do the ones that are never finished
-  SQL::Abstract::XS->new(@$_) for @{$corpus->{sets}};
-  eval { SQL::Abstract::XS->new(quote_char => '"', $_ => {}) } for qw(name_sep case cmp bogus);
+  SQL::Abstract::XS->new(@$_) for @sets;
+  eval { SQL::Abstract::XS->new(quote_char => '"', $_ => {}) } for qw(name_sep case cmp dialect bogus);
 }
 
 round() for 1 .. 10;

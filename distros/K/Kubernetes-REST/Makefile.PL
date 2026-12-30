@@ -2,7 +2,7 @@
 use strict;
 use warnings;
 
-use 5.010;
+use 5.012;
 
 use ExtUtils::MakeMaker;
 
@@ -20,10 +20,11 @@ my %WriteMakefileArgs = (
     "bin/kube_watch"
   ],
   "LICENSE" => "apache",
-  "MIN_PERL_VERSION" => "5.010",
+  "MIN_PERL_VERSION" => "5.012",
   "NAME" => "Kubernetes::REST",
   "PREREQ_PM" => {
-    "IO::K8s" => "1.113",
+    "HTTP::Tiny" => "0.056",
+    "IO::K8s" => "1.114",
     "IO::Socket::SSL" => 0,
     "JSON::MaybeXS" => 0,
     "LWP::Protocol::https" => 0,
@@ -42,7 +43,7 @@ my %WriteMakefileArgs = (
     "Test::Exception" => 0,
     "Test::More" => "0.98"
   },
-  "VERSION" => "1.114",
+  "VERSION" => "1.115",
   "test" => {
     "TESTS" => "t/*.t"
   }
@@ -50,7 +51,8 @@ my %WriteMakefileArgs = (
 
 
 my %FallbackPrereqs = (
-  "IO::K8s" => "1.113",
+  "HTTP::Tiny" => "0.056",
+  "IO::K8s" => "1.114",
   "IO::Socket::SSL" => 0,
   "JSON::MaybeXS" => 0,
   "LWP::Protocol::https" => 0,

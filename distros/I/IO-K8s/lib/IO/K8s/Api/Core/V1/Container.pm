@@ -1,6 +1,6 @@
 package IO::K8s::Api::Core::V1::Container;
 # ABSTRACT: A single application container that you want to run within a pod.
-our $VERSION = '1.113';
+our $VERSION = '1.114';
 use IO::K8s::Resource;
 
 k8s args => [Str];
@@ -92,7 +92,7 @@ IO::K8s::Api::Core::V1::Container - A single application container that you want
 
 =head1 VERSION
 
-version 1.113
+version 1.114
 
 =head2 args
 
@@ -108,7 +108,7 @@ List of environment variables to set in the container. Cannot be updated.
 
 =head2 envFrom
 
-List of sources to populate environment variables in the container. The keys defined within a source must be a C_IDENTIFIER. All invalid keys will be reported as an event when the container is starting. When a key exists in multiple sources, the value associated with the last source will take precedence. Values defined by an Env with a duplicate key will take precedence. Cannot be updated.
+List of sources to populate environment variables in the container. The keys defined within a source may consist of any printable ASCII characters except '='. When a key exists in multiple sources, the value associated with the last source will take precedence. Values defined by an Env with a duplicate key will take precedence. Cannot be updated.
 
 =head2 image
 
@@ -140,7 +140,7 @@ Periodic probe of container service readiness. Container will be removed from se
 
 =head2 resizePolicy
 
-Resources resize policy for the container.
+Resources resize policy for the container. This field cannot be set on ephemeral containers.
 
 =head2 resources
 
@@ -148,7 +148,7 @@ Compute Resources required by this container. Cannot be updated. More info: http
 
 =head2 restartPolicy
 
-RestartPolicy defines the restart behavior of individual containers in a pod. This field may only be set for init containers, and the only allowed value is "Always". For non-init containers or when this field is not specified, the restart behavior is defined by the Pod's restart policy and the container type. Setting the RestartPolicy as "Always" for the init container will have the following effect: this init container will be continually restarted on exit until all regular containers have terminated. Once all regular containers have completed, all init containers with restartPolicy "Always" will be shut down. This lifecycle differs from normal init containers and is often referred to as a "sidecar" container. Although this init container still starts in the init container sequence, it does not wait for the container to complete before proceeding to the next init container. Instead, the next init container starts immediately after this init container is started, or after any startupProbe has successfully completed.
+RestartPolicy defines the restart behavior of individual containers in a pod. This overrides the pod-level restart policy. When this field is not specified, the restart behavior is defined by the Pod's restart policy and the container type. Additionally, setting the RestartPolicy as "Always" for the init container will have the following effect: this init container will be continually restarted on exit until all regular containers have terminated. Once all regular containers have completed, all init containers with restartPolicy "Always" will be shut down. This lifecycle differs from normal init containers and is often referred to as a "sidecar" container. Although this init container still starts in the init container sequence, it does not wait for the container to complete before proceeding to the next init container. Instead, the next init container starts immediately after this init container is started, or after any startupProbe has successfully completed.
 
 =head2 restartPolicyRules
 

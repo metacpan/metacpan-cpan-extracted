@@ -1,0 +1,10 @@
+Revision history for Vertigan-Date
+
+0.0.7  2026-12-30
+    - First CPAN release.
+    - For code that used get_date before this release:
+      - day and week are calendar days, not 86400 seconds
+      - a failure returns undef in list context too, not an empty list
+      - get_date('gmt') with no template returns a Time::Piece object
+      - option names are not case-sensitive, and an unknown one warns
+      - day 00, offsets beyond 23:59 and dates out of range are refused

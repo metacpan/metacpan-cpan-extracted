@@ -44,6 +44,7 @@ t/26-proxy-match.t
 t/27-batch-bytes.t
 t/28-base-url-login.t
 t/29-base-url-past-host.t
+t/30-lone-surrogate.t
 t/lib/VPNDetectionTest.pm
 t/lib/VPNDetectionTest/Origin.pm
 testdata/testdata.json

@@ -1,12 +1,12 @@
 package IO::K8s::K3s::V1::HelmChartConfig;
 # ABSTRACT: HelmChartConfig represents additional configuration for the installation of Helm chart release.
-our $VERSION = '1.113';
+our $VERSION = '1.114';
 use IO::K8s::APIObject
     api_version     => 'helm.cattle.io/v1',
     resource_plural => 'helmchartconfigs';
 with 'IO::K8s::Role::Namespaced', 'IO::K8s::Role::HelmManaged';
 
-k8s spec => '+IO::K8s::K3s::V1::HelmChartConfigSpec', { required => 'schema' };
+k8s spec => '+IO::K8s::K3s::V1::HelmChartConfigSpec';
 
 
 1;
@@ -23,7 +23,7 @@ IO::K8s::K3s::V1::HelmChartConfig - HelmChartConfig represents additional config
 
 =head1 VERSION
 
-version 1.113
+version 1.114
 
 =head2 spec
 

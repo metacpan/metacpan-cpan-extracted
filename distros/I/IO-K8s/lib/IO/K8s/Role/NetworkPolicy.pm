@@ -1,6 +1,6 @@
 package IO::K8s::Role::NetworkPolicy;
 # ABSTRACT: Role for building network policies (core K8s and Cilium)
-our $VERSION = '1.113';
+our $VERSION = '1.114';
 use IO::K8s::Types::Net qw( cidr_contains );
 use Carp qw(croak);
 # Imports above `use Moo::Role` on purpose: Role::Tiny treats subs already in
@@ -409,22 +409,22 @@ IO::K8s::Role::NetworkPolicy - Role for building network policies (core K8s and 
 
 =head1 VERSION
 
-version 1.113
+version 1.114
 
 =head1 SYNOPSIS
 
-    package My::NetPol;
-    use IO::K8s::APIObject api_version => 'networking.k8s.io/v1';
-    with 'IO::K8s::Role::NetworkPolicy';
+    use IO::K8s::Api::Networking::V1::NetworkPolicy;
 
-    sub _netpol_format { 'core' }   # or 'cilium'
-
-    package main;
-    my $p = My::NetPol->new;
+    my $p = IO::K8s::Api::Networking::V1::NetworkPolicy->new(
+        metadata => { name => 'web', namespace => 'default' },
+    );
     $p->select_pods(app => 'web')
       ->allow_ingress_from_pods({ app => 'nginx' }, ports => [{ port => 8080 }])
-      ->allow_egress_to_dns
-      ->deny_all_egress;
+      ->allow_egress_to_dns;
+
+    # The same chain builds a CiliumNetworkPolicy:
+    #   my $k8s = IO::K8s->new(with => ['IO::K8s::Cilium']);
+    #   my $c   = $k8s->new_object('CiliumNetworkPolicy', metadata => { ... });
 
 =head1 DESCRIPTION
 
@@ -444,9 +444,14 @@ paths live in the same role because most consumers either commit fully to
 core K8s or fully to Cilium and do not switch mid-flow.
 
 CIDR-accepting methods (C<allow_ingress_from_cidrs>, C<allow_egress_to_cidrs>)
-validate each input through L<IO::K8s::Types::Net/IPAddress> semantics and
-croak on a malformed value rather than letting the cluster reject the
-manifest after the fact.
+validate each input as CIDR notation (it must contain a C</> and parse as a
+network, checked with L<Net::IP>) and croak on a malformed value rather than
+letting the cluster reject the manifest after the fact.
+
+The bundled L<IO::K8s::Api::Networking::V1::NetworkPolicy>,
+L<IO::K8s::Cilium::V2::CiliumNetworkPolicy> and
+L<IO::K8s::Cilium::V2::CiliumClusterwideNetworkPolicy> already compose this
+role.
 
 =head2 select_pods
 
@@ -567,10 +572,21 @@ C<spec.egressDeny = [{}]>. Returns C<$self> for chaining.
 
 =head1 REQUIRED METHODS
 
+The role C<requires> three methods; a class that lacks any of them fails at
+composition time, naming the missing method.
+
 =head2 _netpol_format
 
-Must return C<'core'> or C<'cilium'>. The role dispatches all method bodies
-on this answer; a missing or unknown value is treated as a no-op.
+Must return C<'core'> or C<'cilium'>, and is supplied by the consumer. The
+role dispatches all method bodies on this answer; a value other than those
+two is treated as a no-op.
+
+=head2 spec_push, spec_set
+
+The Cilium branch writes its rules through these
+L<IO::K8s::Role::SpecBuilder> methods. Every class built with
+L<IO::K8s::APIObject> already has them, so a consumer only has to supply
+C<_netpol_format>.
 
 =head1 SEE ALSO
 

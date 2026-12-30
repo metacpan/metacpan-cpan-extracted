@@ -1,7 +1,7 @@
 # ABSTRACT: Activity log writer for karr board operations
 
 package App::karr::ActivityLog;
-our $VERSION = '0.602';
+our $VERSION = '0.700';
 use Moo;
 use App::karr::Encoding qw( json_encode json_decode );
 use POSIX qw( strftime );
@@ -320,7 +320,7 @@ App::karr::ActivityLog - Activity log writer for karr board operations
 
 =head1 VERSION
 
-version 0.602
+version 0.700
 
 =head1 SYNOPSIS
 
@@ -481,7 +481,7 @@ an expensive read of the last line.
 
 =head2 Issues
 
-Please report bugs and feature requests on GitHub at
+Please report bugs and feature requests at
 L<https://github.com/Getty/karr/issues>.
 
 =head2 IRC

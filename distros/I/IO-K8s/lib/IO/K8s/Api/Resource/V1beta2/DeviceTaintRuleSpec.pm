@@ -1,12 +1,12 @@
 package IO::K8s::Api::Resource::V1beta2::DeviceTaintRuleSpec;
 # ABSTRACT: DeviceTaintRuleSpec specifies the selector and one taint.
-our $VERSION = '1.113';
+our $VERSION = '1.114';
 use IO::K8s::Resource;
 
 k8s deviceSelector => 'Resource::V1beta2::DeviceTaintSelector';
 
 
-k8s taint => 'Resource::V1::DeviceTaint', 'required';
+k8s taint => 'Resource::V1beta2::DeviceTaint', 'required';
 
 
 1;
@@ -23,7 +23,7 @@ IO::K8s::Api::Resource::V1beta2::DeviceTaintRuleSpec - DeviceTaintRuleSpec speci
 
 =head1 VERSION
 
-version 1.113
+version 1.114
 
 =head2 deviceSelector
 

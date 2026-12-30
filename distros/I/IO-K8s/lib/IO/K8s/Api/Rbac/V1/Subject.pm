@@ -1,6 +1,6 @@
 package IO::K8s::Api::Rbac::V1::Subject;
 # ABSTRACT: Subject contains a reference to the object or user identities a role binding applies to.  This can either hold a direct API object reference, or a value for non-objects such as user and group names.
-our $VERSION = '1.113';
+our $VERSION = '1.114';
 use IO::K8s::Resource;
 
 k8s apiGroup => Str;
@@ -29,11 +29,11 @@ IO::K8s::Api::Rbac::V1::Subject - Subject contains a reference to the object or 
 
 =head1 VERSION
 
-version 1.113
+version 1.114
 
 =head2 apiGroup
 
-APIGroup holds the API group of the referenced subject. Defaults to "" for ServiceAccount subjects. Defaults to "rbac.authorization.k8s.io" for User and Group subjects.
+apiGroup holds the API group of the referenced subject. Defaults to "" for ServiceAccount subjects. Defaults to "rbac.authorization.k8s.io" for User and Group subjects.
 
 =head2 kind
 

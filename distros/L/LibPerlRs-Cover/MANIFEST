@@ -1,0 +1,23 @@
+build.rs
+builder/cargo-build.pl
+Cargo.lock
+Cargo.toml
+Changes
+docs/internals.ja.md
+docs/internals.md
+docs/results.ja.md
+docs/results.md
+lib/LibPerlRs/Cover.pm
+lib/LibPerlRs/Cover/Deparse.pm
+lib/LibPerlRs/Cover/Ignore.pm
+lib/LibPerlRs/Cover/Pod.pm
+LICENSE
+Makefile.PL
+MANIFEST			This list of files
+README.ja.md
+README.md
+src/lib.rs
+src/out.rs
+t/01_basic.t
+META.yml                                 Module YAML meta-data (added by MakeMaker)
+META.json                                Module JSON meta-data (added by MakeMaker)

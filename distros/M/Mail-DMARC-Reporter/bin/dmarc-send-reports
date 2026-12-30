@@ -1,0 +1,234 @@
+#!/usr/bin/env perl
+
+use strict;
+use warnings;
+
+use Encode qw(decode encode);
+use FindBin qw($Bin);
+use Getopt::Long qw(GetOptions);
+use Pod::Usage qw(pod2usage);
+use lib grep { -d } map { "$Bin/../$_" } qw(lib lib/perl5);
+
+use Mail::DMARC::Reporter;
+
+my %opt;
+my $help;
+GetOptions(
+	'db=s' => \$opt{'db'},
+	'org-name=s' => \$opt{'org_name'},
+	'email=s' => \$opt{'email'},
+	'from=s' => \$opt{'from'},
+	'sendmail=s' => \$opt{'sendmail'},
+	'date=s' => \$opt{'date'},
+	'dry-run|n' => \$opt{'dry_run'},
+	'help|h' => \$help,
+) or pod2usage(-exitval => 2, -verbose => 0);
+pod2usage(-exitval => 0, -verbose => 1) if($help);
+
+my %env = (
+	'db' => 'DMARC_DB',
+	'org_name' => 'DMARC_ORG_NAME',
+	'email' => 'DMARC_EMAIL',
+	'from' => 'DMARC_FROM',
+	'date' => 'DMARC_DATE',
+);
+foreach my $key (keys %env) {
+	next if(defined($opt{$key}) && $opt{$key} ne '');
+	$opt{$key} = $ENV{$env{$key}} if(defined($ENV{$env{$key}}) && $ENV{$env{$key}} ne '');
+}
+$opt{'sendmail'} = $ENV{'SENDMAIL'}
+	if(!defined($opt{'sendmail'}) || $opt{'sendmail'} eq '');
+$opt{'sendmail'} //= '/usr/sbin/sendmail';
+$opt{'from'} = $opt{'email'} if(!defined($opt{'from'}) || $opt{'from'} eq '');
+
+# The command line and environment give bytes; the module wants characters
+$opt{'org_name'} = decode('UTF-8', $opt{'org_name'}) if(defined($opt{'org_name'}));
+
+pod2usage(
+	-exitval => 2, -verbose => 0,
+	-message => "Need --db FILE, --org-name NAME and --email ADDRESS\n",
+) unless(defined($opt{'db'}) && length($opt{'db'})
+	&& defined($opt{'org_name'}) && length($opt{'org_name'})
+	&& defined($opt{'email'}) && length($opt{'email'}));
+
+my $reporter = eval { Mail::DMARC::Reporter->new(db => $opt{'db'}) };
+if(!$reporter) {
+	my $error = $@ || 'Cannot open database';
+	$error =~ s/\s+\z//;
+	print STDERR "$0: $error\n";
+	exit(1);
+}
+
+my $result = eval {
+	$reporter->send_reports(
+		'date' => $opt{'date'},
+		'org_name' => $opt{'org_name'},
+		'email' => $opt{'email'},
+		'from' => $opt{'from'},
+		'sendmail' => $opt{'sendmail'},
+		'dry_run' => $opt{'dry_run'} ? 1 : 0,
+	);
+};
+if(!$result) {
+	my $error = $@ || 'Cannot send reports';
+	$error =~ s/\s+\z//;
+	print STDERR "$0: $error\n";
+	exit(1);
+}
+
+if($opt{'dry_run'}) {
+	foreach my $skipped (@{$result->{'skipped'}}) {
+		print "Skipped $skipped->{'domain'}: $skipped->{'reason'}\n";
+	}
+	foreach my $failed (@{$result->{'failed'}}) {
+		print STDERR "Failed report for $failed->{'domain'}: $failed->{'error'}\n";
+	}
+	foreach my $report (@{$result->{'previews'}}) {
+		print "Report for $report->{'domain'} to $report->{'recipients'}\n";
+		print "Report-ID: $report->{'report_id'}\n";
+		print "File: $report->{'filename'}\n";
+		print "Messages: $report->{'message_count'}\n\n";
+		print encode('UTF-8', $report->{'xml'});
+		print "\n";
+	}
+	exit(@{$result->{'failed'}} ? 1 : 0);
+}
+
+foreach my $sent (@{$result->{'sent'}}) {
+	print "Sent report for $sent->{'domain'} to $sent->{'recipients'} ($sent->{'report_id'})\n";
+}
+foreach my $skipped (@{$result->{'skipped'}}) {
+	print "Skipped $skipped->{'domain'}: $skipped->{'reason'}\n";
+}
+foreach my $failed (@{$result->{'failed'}}) {
+	print STDERR "Failed report for $failed->{'domain'}: $failed->{'error'}\n";
+}
+
+exit(@{$result->{'failed'}} ? 1 : 0);
+
+=pod
+
+=head1 NAME
+
+dmarc-send-reports - send DMARC aggregate reports from OpenDMARC history
+
+=head1 SYNOPSIS
+
+	dmarc-send-reports --db FILE --org-name NAME --email ADDRESS [options]
+
+	dmarc-send-reports --dry-run --db FILE --org-name NAME --email ADDRESS
+
+=head1 DESCRIPTION
+
+Reads messages stored by C<dmarc-import-history>, builds one DMARC aggregate
+report for each policy domain with unreported messages in the selected UTC day,
+and sends each report through sendmail(1) to the mailto reporting addresses in
+that domain's DMARC record.
+
+Reports are sent as RFC 7489 XML, gzip-compressed, in a MIME attachment.  The
+sending domain is selected from the DMARC record only; reports are not sent to
+domains without a C<mailto:> C<rua> address, and those messages are recorded as
+skipped.  An address at another domain is used only if that domain has agreed
+in DNS (RFC 7489 section 7.1).  If DNS cannot answer, the report is listed as
+failed and nothing is recorded; use C<--date> to run that day again.
+
+Reports that failed to send are retried on the next run, with the same report
+ID and XML.  Messages already used in a report are not reported again.
+
+A dry run prints the XML of each report that would be sent, and changes
+nothing in the database.  It does not retry failed reports.
+
+=head1 OPTIONS
+
+=over 4
+
+=item B<--db> FILE
+
+The SQLite database file.  Default C<DMARC_DB>.  Required.
+
+=item B<--org-name> NAME
+
+The organization name put in each report, encoded as UTF-8.  Default
+C<DMARC_ORG_NAME>.  Required.
+
+=item B<--email> ADDRESS
+
+The reporting contact address put in each report.  Default C<DMARC_EMAIL>.
+Required.  Printable ASCII only, as for C<--from>.
+
+=item B<--from> ADDRESS
+
+The envelope sender and From: header of the report email.  Default
+C<DMARC_FROM>, then the value of C<--email>.  Must be a valid address.
+
+=item B<--sendmail> PATH
+
+The sendmail program.  Default C<SENDMAIL>, then C</usr/sbin/sendmail>.
+
+=item B<--date> YYYY-MM-DD
+
+The UTC day to report.  Default C<DMARC_DATE>, then yesterday in UTC.
+
+=item B<--dry-run> (C<-n>)
+
+Print the reports that would be sent and change nothing.
+
+=item B<--help> (C<-h>)
+
+Print this documentation and exit 0.
+
+=back
+
+=head1 ENVIRONMENT
+
+=over 4
+
+=item C<DMARC_DB>
+
+Default for C<--db>.
+
+=item C<DMARC_ORG_NAME>
+
+Default for C<--org-name>.
+
+=item C<DMARC_EMAIL>
+
+Default for C<--email>.
+
+=item C<DMARC_FROM>
+
+Default for C<--from>.
+
+=item C<DMARC_DATE>
+
+Default for C<--date>.
+
+=item C<SENDMAIL>
+
+Default for C<--sendmail>.
+
+=back
+
+=head1 EXIT STATUS
+
+C<0> when every report was sent, skipped, or printed by a dry run, including
+when there were no new messages.  C<1> when the database could not be opened,
+the arguments were not usable, or at least one report could not be sent or
+checked in DNS.
+C<2> when the command options were not usable.
+
+=head1 SEE ALSO
+
+C<dmarc-import-history>, L<Mail::DMARC::Reporter>.
+
+=head1 AUTHOR
+
+Nigel Horne, C<< <njh at nigelhorne.com> >>
+
+=head1 LICENCE
+
+Copyright 2026 Nigel Horne.
+
+GNU General Public License, version 2, as in the F<LICENSE> file.
+
+=cut

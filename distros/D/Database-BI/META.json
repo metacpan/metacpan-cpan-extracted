@@ -49,8 +49,8 @@
             "Crypt::URandom" : "0",
             "Cwd" : "0",
             "DB_File" : "0",
-            "Database::Abstraction" : "0.57",
-            "Database::Join" : "v0.11.4",
+            "Database::Abstraction" : "0.60",
+            "Database::Join" : "v0.12.1",
             "Digest::MD5" : "0",
             "Digest::SHA" : "0",
             "Encode" : "0",
@@ -63,7 +63,7 @@
             "File::Temp" : "0",
             "FindBin" : "0",
             "Getopt::Long" : "0",
-            "HTML::D3" : "0.34",
+            "HTML::D3" : "0.36",
             "HTML::TableExtract" : "0",
             "HTML::TagCloud" : "0.38",
             "HTTP::Message" : "0",
@@ -141,6 +141,6 @@
          "web" : "https://github.com/nigelhorne/Database-BI"
       }
    },
-   "version" : "0.028.0",
+   "version" : "0.028.1",
    "x_serialization_backend" : "JSON::PP version 4.19"
 }

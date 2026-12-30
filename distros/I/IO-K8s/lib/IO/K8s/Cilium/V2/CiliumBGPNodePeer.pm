@@ -1,6 +1,6 @@
 package IO::K8s::Cilium::V2::CiliumBGPNodePeer;
 # ABSTRACT: CiliumBGPNodePeer
-our $VERSION = '1.113';
+our $VERSION = '1.114';
 use IO::K8s::Resource;
 
 k8s autoDiscovery => '+IO::K8s::Cilium::V2::BGPAutoDiscovery';
@@ -30,7 +30,7 @@ IO::K8s::Cilium::V2::CiliumBGPNodePeer - CiliumBGPNodePeer
 
 =head1 VERSION
 
-version 1.113
+version 1.114
 
 =head2 autoDiscovery
 

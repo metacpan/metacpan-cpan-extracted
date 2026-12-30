@@ -5,8 +5,10 @@ All six take `--json` and `--compact`.
 ## list
 
 ```bash
-karr list                                  # open cards
-karr list --compact                        # one line per card
+karr list                                  # open cards, filtered by $KARR_CLAIM if set
+karr list --compact                        # one line per matching card
+( unset KARR_CLAIM; karr list --compact )  # all open cards; preserve the session claim
+karr list --unclaimed --status review      # released handoffs and expired claims
 karr list --status todo,in-progress
 karr list --priority high,critical
 karr list --tag backend
@@ -29,7 +31,7 @@ urgent first. `-n`/`--limit` cuts after filtering **and** sorting, so
 `--sort priority -n 5` is the five most urgent cards, not five arbitrary ones
 put in order — the "what next" call without pulling the whole board.
 
-`--unclaimed` is "no live claim": no claim, or one older than
+`--unclaimed` suppresses the implicit `KARR_CLAIM` filter. It means "no live claim": no claim, or one older than
 `claim_timeout` — the same claim test `pick` uses, without taking the card.
 It is not "what `pick` would take": a blocked card and a card in `backlog`
 hold no claim, so both are listed, while `pick` refuses them. The pick set is

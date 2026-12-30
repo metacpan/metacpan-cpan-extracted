@@ -1,0 +1,81 @@
+# TikTok Studio Overview: one canvas of how a week of videos did, to save as a PNG.
+#
+# Get the file: TikTok Studio > Analytics > Download data.  You get
+# Overview_<date>_<number>_<account>.zip holding Overview.xlsx.  Database::BI
+# reads the zip as it comes, so there is nothing to unpack: change the name on
+# the "data file" line below to the file you downloaded.
+#
+# The sheet has Date (written "December 20", with no year), Video Views,
+# Profile Views, Likes, Comments and Shares, one row for each day of the
+# period you chose.  The year is not in the file, so say it: the default is
+# below, or run with  bi-recipe --set YEAR=2027 ...  (for a period that runs
+# over New Year, download each side separately).
+#
+# Several downloads of the same year: stack them with
+#   data files "~/Downloads/Overview_*.zip"
+# (a day in two downloads then shows twice).
+
+recipe "TikTok overview"
+
+set YEAR 2026
+
+data file "~/Downloads/Overview_2026-12-20_1798295556_nigelhorne4.zip"
+
+# The day as a real date (2026-12-20), so days sort in order and the weekday can be read.
+# The file has the month's full name; its first three letters are what %b reads.
+field day = span(epoch(concat(substr(Date, 0, 3), ' ', rx(Date, '([0-9]+)$'), ' $YEAR'), '%b %d %Y'), '1d')
+
+# Monday to Sunday, as three letters.  A field cannot read another field, so the date is read again.
+field weekday_name = substr('MonTueWedThuFriSatSun', (weekday(span(epoch(concat(substr(Date, 0, 3), ' ', rx(Date, '([0-9]+)$'), ' $YEAR'), '%b %d %Y'), '1d')) - 1) * 3, 3)
+
+# Likes, comments and shares together: what people did after watching.
+field engagement = Likes + Comments + Shares
+
+# Engagement per 100 views; a day with no views is 0, not an error.
+field engagement_rate = if(Video_Views > 0, round((Likes + Comments + Shares) / Video_Views * 100, 1), 0)
+
+# Share of the people who watched who then went to the profile.
+field profile_rate = if(Video_Views > 0, round(Profile_Views / Video_Views * 100, 1), 0)
+
+# In a card, a column with a space in its name is in quotes; in a formula, the
+# space is written as an underscore.
+canvas "TikTok overview"
+    text "TikTok overview"
+        size 30
+        bold
+        align centre
+        colour #111111
+    line "Video views each day"
+        x day
+        y sum of "Video Views"
+        width full
+        height 3
+    bar "Likes each day"
+        category day
+        value sum of Likes
+        no axis title
+        width half
+    bar "Shares each day"
+        category day
+        value sum of Shares
+        no axis title
+        width half
+    bar "Engagement per 100 views"
+        category day
+        value sum of engagement_rate
+        no axis title
+        width half
+    bar "Profile views per 100 views"
+        category day
+        value sum of profile_rate
+        no axis title
+        width half
+    bar "Average views by day of the week"
+        category weekday_name
+        order Mon, Tue, Wed, Thu, Fri, Sat, Sun
+        value avg of "Video Views"
+        no axis title
+        width full
+        height 2
+    table "The numbers"
+        columns day, "Video Views", "Profile Views", Likes, Comments, Shares, engagement_rate

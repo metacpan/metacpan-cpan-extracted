@@ -1,7 +1,7 @@
 # ABSTRACT: Rex SSH connection via Net::LibSSH (no SFTP required)
 
 package Rex::Interface::Connection::LibSSH;
-our $VERSION = '0.007';
+our $VERSION = '0.008';
 use strict;
 use warnings;
 
@@ -170,7 +170,7 @@ Rex::Interface::Connection::LibSSH - Rex SSH connection via Net::LibSSH (no SFTP
 
 =head1 VERSION
 
-version 0.007
+version 0.008
 
 =head1 SYNOPSIS
 

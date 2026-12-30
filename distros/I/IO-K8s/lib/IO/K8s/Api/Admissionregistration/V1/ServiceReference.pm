@@ -1,6 +1,6 @@
 package IO::K8s::Api::Admissionregistration::V1::ServiceReference;
 # ABSTRACT: ServiceReference holds a reference to Service.legacy.k8s.io
-our $VERSION = '1.113';
+our $VERSION = '1.114';
 use IO::K8s::Resource;
 
 k8s name => Str, 'required';
@@ -29,7 +29,7 @@ IO::K8s::Api::Admissionregistration::V1::ServiceReference - ServiceReference hol
 
 =head1 VERSION
 
-version 1.113
+version 1.114
 
 =head2 name
 
@@ -45,7 +45,7 @@ version 1.113
 
 =head2 port
 
-If specified, the port on the service that hosting webhook. Default to 443 for backward compatibility. `port` should be a valid port number (1-65535, inclusive).
+port is the port on the service that hosts the webhook. Default to 443 for backward compatibility. C<port> should be a valid port number (1-65535, inclusive).
 
 =head1 SUPPORT
 

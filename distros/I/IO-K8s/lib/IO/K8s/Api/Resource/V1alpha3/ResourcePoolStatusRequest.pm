@@ -1,7 +1,7 @@
 package IO::K8s::Api::Resource::V1alpha3::ResourcePoolStatusRequest;
 # ABSTRACT: ResourcePoolStatusRequest triggers a one-time calculation of resource pool status based on the provided filters. Once status is set, the request is considered complete and will not be reprocessed. Users should delete and recreate requests to get updated information.
-our $VERSION = '1.113';
-use IO::K8s::APIObject;
+our $VERSION = '1.114';
+use IO::K8s::APIObject metadata_required => 1;
 
 
 k8s spec => 'Resource::V1alpha3::ResourcePoolStatusRequestSpec', 'required';
@@ -23,7 +23,7 @@ IO::K8s::Api::Resource::V1alpha3::ResourcePoolStatusRequest - ResourcePoolStatus
 
 =head1 VERSION
 
-version 1.113
+version 1.114
 
 =head1 DESCRIPTION
 

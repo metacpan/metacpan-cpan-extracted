@@ -1,6 +1,6 @@
 package IO::K8s::Api::Autoscaling::V2::HPAScalingRules;
 # ABSTRACT: HPAScalingRules configures the scaling behavior for one direction. These Rules are applied after calculating DesiredReplicas from metrics for the HPA. They can limit the scaling velocity by specifying scaling policies. They can prevent flapping by specifying the stabilization window, so that the number of replicas is not set instantly, instead, the safest value from the stabilization window is chosen.
-our $VERSION = '1.113';
+our $VERSION = '1.114';
 use IO::K8s::Resource;
 
 k8s policies => ['Autoscaling::V2::HPAScalingPolicy'];
@@ -29,11 +29,11 @@ IO::K8s::Api::Autoscaling::V2::HPAScalingRules - HPAScalingRules configures the 
 
 =head1 VERSION
 
-version 1.113
+version 1.114
 
 =head2 policies
 
-policies is a list of potential scaling polices which can be used during scaling. At least one policy must be specified, otherwise the HPAScalingRules will be discarded as invalid
+policies is a list of potential scaling polices which can be used during scaling. If not set, use the default values: - For scale up: allow doubling the number of pods, or an absolute change of 4 pods in a 15s window. - For scale down: allow all pods to be removed in a 15s window.
 
 =head2 selectPolicy
 
@@ -45,11 +45,9 @@ stabilizationWindowSeconds is the number of seconds for which past recommendatio
 
 =head2 tolerance
 
-tolerance is the tolerance on the ratio between the current and desired metric value under which no additional scaling is performed. If not set, the default cluster-wide tolerance is applied (by default 10%).
+tolerance is the tolerance on the ratio between the current and desired metric value under which no updates are made to the desired number of replicas (e.g. 0.01 for 1%). Must be greater than or equal to zero. If not set, the default cluster-wide tolerance is applied (by default 10%).
 
-For example, if autoscaling is triggered by consecutive (in a row) metric values, that violate the tolerance and this is configured to 0.1, this means that we will start scaling up/down only when the ratio of desired metric value to the current metric value is more than 1.1 or less than 0.9 respectively.
-
-This is a beta field and requires enabling the HPAConfigurableTolerance feature gate.
+For example, if autoscaling is configured with a memory consumption target of 100Mi, and scale-down and scale-up tolerances of 5% and 1% respectively, scaling will be triggered when the actual consumption falls below 95Mi or exceeds 101Mi.
 
 =head1 SUPPORT
 

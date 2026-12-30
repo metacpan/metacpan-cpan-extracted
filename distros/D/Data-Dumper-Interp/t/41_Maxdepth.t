@@ -3,7 +3,6 @@ use FindBin qw($Bin);
 use lib $Bin;
 use t_Common qw/oops btw/; # strict, warnings, Carp, etc.
 use t_TestCommon ':silent', qw/bug $debug t_ok t_is t_like/; # Test2::V0 etc.
-use feature qw/signatures/;
 
 use Data::Dumper::Interp;
 $Data::Dumper::Interp::Debug = $debug if $debug;
@@ -28,7 +27,8 @@ my $data = [ "LEVEL1a",
 my $max_level = max( (Data::Dumper->new([$data])->Dump =~ /LEVEL(\d++)/g) );
 note "max_level=$max_level";
 
-sub checktags($codetail) {
+sub checktags($) {
+  my $codetail = shift;
   for my $md (1..$max_level+1) {
     my $code = "visnew->Maxdepth($md)->$codetail";
     my $str = eval $code; oops "$code --> $@" if $@;

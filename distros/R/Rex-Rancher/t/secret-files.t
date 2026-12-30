@@ -1,3 +1,4 @@
+#!/usr/bin/env perl
 use strict;
 use warnings;
 use Test::More;
@@ -26,6 +27,11 @@ my @log;
   *Rex::Rancher::Agent::run   = $run;
   *Rex::Commands::File::file  = $file;
   *Rex::Rancher::Server::file = $file;
+
+  # The commands go to a Linux host over SSH. Rex builds paths in the flavour
+  # of the connection (Rex::Helper::File::Spec), and without one, on Windows,
+  # it would join the tmp name with backslashes.
+  *Rex::is_ssh = sub { 1 };
 }
 
 sub secret_ok {

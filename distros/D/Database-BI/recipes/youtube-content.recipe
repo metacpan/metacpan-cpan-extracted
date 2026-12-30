@@ -1,0 +1,184 @@
+# YouTube Studio content report: four canvases of how a month of videos did.
+#
+# Get the file: YouTube Studio > Insights > Advanced mode, then the download
+# icon in the top right-hand corner, and choose the CSV format.  You get a zip such as
+# "Content 2026-11-30_2026-12-28 Your Name.zip" holding three files:
+#
+#   Totals.csv      Date, Views: all the channel's views, one row a day
+#   Chart data.csv  the same by day for each of the top videos
+#   Table data.csv  one row a video: views, watch time, subscribers,
+#                   thumbnail impressions and click-through rate
+#
+# Database::BI reads the zip as it comes, so there is nothing to unpack: each
+# data line names the zip and then the file in it ("table" is the file's name).
+# Change the zip's name below to the file you downloaded.  A new download is a
+# new name: change it and run the recipe again.
+
+recipe "YouTube content"
+
+set zip "~/Downloads/Content 2026-11-30_2026-12-28 Nigel Horne.zip"
+
+# --- 1. The channel, day by day (Totals.csv) -------------------------------
+
+data file "$zip" table "Totals.csv"
+
+# Monday to Sunday, as three letters.  The date is already ISO (2026-12-25).
+field weekday_name = substr('MonTueWedThuFriSatSun', (weekday(Date) - 1) * 3, 3)
+
+canvas "YouTube: views each day"
+    text "YouTube: views each day"
+        size 30
+        bold
+        align centre
+        colour #111111
+    line "Views each day"
+        x Date
+        y sum of Views
+        width full
+        height 3
+    bar "Average views by day of the week"
+        category weekday_name
+        order Mon, Tue, Wed, Thu, Fri, Sat, Sun
+        value avg of Views
+        no axis title
+        width half
+    table "The days"
+        columns Date, Views
+        width half
+        height 3
+
+# --- 2. Each video (Table data.csv) ----------------------------------------
+
+data file "$zip" table "Table data.csv"
+
+# The title with the year it was published, so two videos with one title
+# (Silent Night, 2025 and 2026) are two bars.  In a formula a column with a space
+# in its name is written with an underscore.
+field video = concat(Video_title, ' ', rx(Video_publish_time, '([0-9]+)$'))
+
+# The first row of the file is the channel's own totals, not a video, so each
+# card leaves it out.
+canvas "YouTube: each video"
+    text "YouTube: each video"
+        size 30
+        bold
+        align centre
+        colour #111111
+    bar "Views by video"
+        category video
+        value sum of Views
+        where Content is not Total
+        top 10
+        no axis title
+        width full
+        height 3
+    bar "Watch time (hours) by video"
+        category video
+        value sum of "Watch time (hours)"
+        where Content is not Total
+        top 10
+        no axis title
+        width half
+        height 3
+    bar "Thumbnail click-through rate (%)"
+        category video
+        value avg of "Thumbnail click-through rate (%)"
+        where Content is not Total
+        where "Thumbnail impressions" > 100
+        top 10
+        no axis title
+        width half
+        height 3
+    table "The videos"
+        columns video, "Video publish time", Duration, Views, "Watch time (hours)", Subscribers, "Thumbnail impressions", "Thumbnail click-through rate (%)"
+        where Content is not Total
+        width full
+        height 4
+
+# --- 3. Which video, each day (Chart data.csv) -----------------------------
+
+data file "$zip" table "Chart data.csv"
+
+# As above: the title with the year it was published, so two videos with one title
+# (Silent Night, 2025 and 2026) are two bars.  In a formula a column with a space
+# in its name is written with an underscore.
+field video = concat(Video_title, ' ', rx(Video_publish_time, '([0-9]+)$'))
+
+canvas "YouTube: top videos each day"
+    text "YouTube: top videos each day"
+        size 30
+        bold
+        align centre
+        colour #111111
+    stacked "Views each day, by video"
+        category Date
+        series video
+        value sum of Views
+        width full
+        height 4
+
+# --- 4. All three files together ---------------------------------------------
+
+# One canvas whose rows are a top video on a day (Chart data.csv), with the
+# video's own figures for the period (Table data.csv, matched on Content) and the
+# channel's views that day (Totals.csv, matched on Date) added to each row.  The
+# columns the files share are named after their file when they meet, so Views is
+# the video's views that day, "Table data.csv.Views" the video's views over the
+# period and "Totals.csv.Views" the channel's views that day.
+#
+# A video's period figures and the channel's day figure are repeated on each row
+# they belong to, so these cards take their average (every row of a video or of a
+# day has the same value), never their sum.  Only the videos in Chart data.csv are
+# here, the top few, not every video in Table data.csv.
+data file "$zip" table "Chart data.csv"
+join file "$zip" table "Table data.csv" on Content
+join file "$zip" table "Totals.csv" on Date
+
+field weekday_name = substr('MonTueWedThuFriSatSun', (weekday(Date) - 1) * 3, 3)
+
+canvas "YouTube: Combined Data"
+    text "YouTube: Combined Data"
+        size 30
+        bold
+        align centre
+        colour #111111
+    line "Channel views each day"
+        x Date
+        y avg of "Totals.csv.Views"
+        width full
+        height 3
+    stacked "Views each day, by video"
+        category Date
+        series video
+        value sum of Views
+        width full
+        height 3
+    bar "Views by video, over the period"
+        category video
+        value avg of "Table data.csv.Views"
+        no axis title
+        width half
+        height 3
+    bar "Watch time (hours) by video"
+        category video
+        value avg of "Watch time (hours)"
+        no axis title
+        width half
+        height 3
+    bar "Thumbnail click-through rate (%)"
+        category video
+        value avg of "Thumbnail click-through rate (%)"
+        no axis title
+        width half
+        height 3
+    bar "Average channel views by day of the week"
+        category weekday_name
+        order Mon, Tue, Wed, Thu, Fri, Sat, Sun
+        value avg of "Totals.csv.Views"
+        no axis title
+        width half
+        height 3
+    table "Day by day"
+        columns Date, video, Views, "Totals.csv.Views"
+        width full
+        height 4

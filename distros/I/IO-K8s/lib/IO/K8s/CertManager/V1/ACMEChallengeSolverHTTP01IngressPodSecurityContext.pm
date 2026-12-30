@@ -1,6 +1,6 @@
 package IO::K8s::CertManager::V1::ACMEChallengeSolverHTTP01IngressPodSecurityContext;
 # ABSTRACT: If specified, the pod's security context
-our $VERSION = '1.113';
+our $VERSION = '1.114';
 use IO::K8s::Resource;
 
 k8s fsGroup             => Int;
@@ -9,9 +9,9 @@ k8s runAsGroup          => Int;
 k8s runAsNonRoot        => Bool;
 k8s runAsUser           => Int;
 k8s seLinuxOptions      => 'Core::V1::SELinuxOptions';
-k8s seccompProfile      => 'Core::V1::AppArmorProfile';
+k8s seccompProfile      => 'Core::V1::SeccompProfile';
 k8s supplementalGroups  => [Int];
-k8s sysctls             => ['Core::V1::HTTPHeader'];
+k8s sysctls             => ['Core::V1::Sysctl'];
 
 
 
@@ -36,7 +36,7 @@ IO::K8s::CertManager::V1::ACMEChallengeSolverHTTP01IngressPodSecurityContext - I
 
 =head1 VERSION
 
-version 1.113
+version 1.114
 
 =head2 fsGroup
 

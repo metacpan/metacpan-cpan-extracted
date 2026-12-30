@@ -1,7 +1,7 @@
 # ABSTRACT: Store helper payloads in a Git ref
 
 package App::karr::Cmd::SetRefs;
-our $VERSION = '0.602';
+our $VERSION = '0.700';
 use Moo;
 use MooX::Cmd;
 use MooX::Options (
@@ -9,6 +9,7 @@ use MooX::Options (
 );
 use App::karr::Encoding qw( from_octets );
 use App::karr::Git;
+use App::karr::CloneState;
 use App::karr::Role::CliArgs;
 use App::karr::Role::ExitCodes;
 
@@ -64,13 +65,30 @@ sub execute {
   # that argv shape was a usage error before, so no invocation that worked
   # changes meaning -- whereas joining with newlines instead would silently
   # rewrite the payload of every multi-word call, including the one this
-  # command's own SYNOPSIS, the README and the packaged skill all teach.
+  # command's own SYNOPSIS, docs/storage.md and the packaged skill all teach.
   my $content = @content_parts
     ? join( ' ', @content_parts )
     : $self->_payload_from_stdin;
 
+  # A helper ref is not the board, but it goes to the same remote under the
+  # same push URL: a clone that cannot write that remote, or is read-only by
+  # hand, writes nothing that could not be published (k333).
+  my $state = App::karr::CloneState->for_git($git);
+  $state->refuse_writes if $state;
+
+  # Journalled, so a denied push can take the write back as the board's are.
+  $git->start_journal( root => $ref );
   $git->write_ref($ref, $content) or die "Failed to write $ref\n";
-  $git->push_ref($ref) or die "Failed to push $ref\n";
+  unless ( $git->push_ref($ref) ) {
+    my $failure = $git->push_failure;
+    die App::karr::CloneState->denied_push( $git, take_back => 1 ) . "\n"
+      if $failure && $failure->{class} eq 'denied';
+    my $why = $failure && length( $failure->{reason} // '' ) ? ": $failure->{reason}" : '';
+    die "Failed to push $ref$why.\n"
+      . "It is saved in this clone, not on the remote: run the command again "
+      . "once the remote takes it.\n";
+  }
+  $state->note_push_landed( sent => $git->push_sent ) if $state;
 
   print STDERR "Stored $ref\n";
 }
@@ -117,7 +135,7 @@ App::karr::Cmd::SetRefs - Store helper payloads in a Git ref
 
 =head1 VERSION
 
-version 0.602
+version 0.700
 
 =head1 SYNOPSIS
 
@@ -146,10 +164,15 @@ rather than a command that sits there waiting.
 
 Like the rest of the Perl CLI, this works fine from a local install, and the
 same command can be run from the Docker wrapper if you prefer the vendored
-runtime style described in the README.
+runtime style described in F<docs/docker.md>.
 
 C<--dir> names the starting point for Git repository discovery and works both
 before the command (C<karr --dir PATH set-refs REF TEXT>) and after it.
+
+The helper ref is pushed to the same remote the board syncs with, so a clone
+that is read-only for the board (L<App::karr::CloneState>) refuses this too,
+before anything is written. A push denied write access takes the write back
+and makes the clone read-only, the way a denied board push does.
 
 =head1 SEE ALSO
 
@@ -160,7 +183,7 @@ L<App::karr::Cmd::Backup>, L<App::karr::Git>
 
 =head2 Issues
 
-Please report bugs and feature requests on GitHub at
+Please report bugs and feature requests at
 L<https://github.com/Getty/karr/issues>.
 
 =head2 IRC

@@ -80,7 +80,7 @@ subtest 'class metadata (v1alpha1 and v1beta1)' => sub {
 subtest 'IO::K8s::AgentSandbox resource_map' => sub {
     my $provider = IO::K8s::AgentSandbox->new;
     ok($provider->does('IO::K8s::Role::ResourceMap'), 'consumes ResourceMap role');
-    is($provider->upstream_version, 'v1.0.0', 'upstream_version is v1.0.0');
+    is($provider->upstream_version, 'v1.0.14', 'upstream_version is v1.0.14');
     my $map = $provider->resource_map;
 
     # 4 short names (each resolving to the v1beta1/storage class) plus 4

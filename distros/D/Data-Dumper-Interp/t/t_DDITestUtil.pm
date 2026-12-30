@@ -7,7 +7,6 @@
 package t_DDITestUtil;
 
 use t_Common qw/oops/;  # strict, warnings, Data::Dumper::Interp, ...
-use experimental qw/signatures/;
 
 require Exporter;
 use parent 'Exporter';
@@ -29,14 +28,15 @@ BEGIN{
 
 use Data::Dumper::Interp;
 sub get_addrvis_ndigits()     { $Data::Dumper::Interp::addrvis_ndigits // oops}
-sub set_addrvis_ndigits($nd)  { $Data::Dumper::Interp::addrvis_ndigits = $nd; }
+sub set_addrvis_ndigits($)    { $Data::Dumper::Interp::addrvis_ndigits = $_[0]; }
 sub get_addrvis_seen()        { $Data::Dumper::Interp::addrvis_seen // oops}
 sub get_addrvis_dec_abbrs()   { $Data::Dumper::Interp::addrvis_dec_abbrs // oops}
 #sub get_addrvis_HEX_FIRST()   { Data::Dumper::Interp::_ADDRVIS_HEX_FIRST() // oops}
 #sub get_addrvis_NDIG_USES_HEX()   { Data::Dumper::Interp::_ADDRVIS_NDIG_USES_HEX() // oops}
 
 
-sub parse_addrvis_result($input) {
+sub parse_addrvis_result($) {
+  my $input = shift;
   # RETURNS ($type, $decimalpart, $hexpart,$sid_dec, $sid_hex)
 
   # We don't care where a shared-object marker is as long as it is within the <...>
@@ -51,7 +51,8 @@ sub parse_addrvis_result($input) {
   return($type, $dec, $hex, $shared_dec, $shared_hex);
 }
 
-sub test_addrvis_result($got, $exp_ndigits, $value, $shared_id=undef) {
+sub test_addrvis_result($$$$) {
+  my ($got, $exp_ndigits, $value, $shared_id) = @_;
   # If $value is undef, accept any value
 oops unless $exp_ndigits < 20 && $value =~ /^\d+$/ && ($shared_id//0) =~ /^\d+$/;
   my ($decchars, $hexchars) =
@@ -91,7 +92,8 @@ oops unless $exp_ndigits < 20 && $value =~ /^\d+$/ && ($shared_id//0) =~ /^\d+$/
   return 1;  # e.g. so can do "ok(test(...))";
 }
 
-sub test_addrvis($arg, $exp_ndigits, $exp_value, $exp_shared_id=undef) {
+sub test_addrvis($$$;$) {
+  my ($arg, $exp_ndigits, $exp_value, $exp_shared_id) = @_;
   my $got = Data::Dumper::Interp::addrvis($arg);
   test_addrvis_result($got, $exp_ndigits, $exp_value, $exp_shared_id)
 }

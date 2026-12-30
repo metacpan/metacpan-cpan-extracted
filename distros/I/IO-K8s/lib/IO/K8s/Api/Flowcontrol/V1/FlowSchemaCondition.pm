@@ -1,6 +1,6 @@
 package IO::K8s::Api::Flowcontrol::V1::FlowSchemaCondition;
 # ABSTRACT: FlowSchemaCondition describes conditions for a FlowSchema.
-our $VERSION = '1.113';
+our $VERSION = '1.114';
 use IO::K8s::Resource;
 
 k8s lastTransitionTime => Time;
@@ -32,7 +32,7 @@ IO::K8s::Api::Flowcontrol::V1::FlowSchemaCondition - FlowSchemaCondition describ
 
 =head1 VERSION
 
-version 1.113
+version 1.114
 
 =head2 lastTransitionTime
 
@@ -48,7 +48,7 @@ version 1.113
 
 =head2 status
 
-`status` is the status of the condition. Can be True, False, Unknown. Required.
+C<status> is the status of the condition. Should be specified and set to one of True, False, Unknown.
 
 =head2 type
 

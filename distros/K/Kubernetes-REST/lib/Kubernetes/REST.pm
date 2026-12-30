@@ -1,5 +1,5 @@
 package Kubernetes::REST;
-our $VERSION = '1.114';
+our $VERSION = '1.115';
 # ABSTRACT: A Perl REST Client for the Kubernetes API
 use Moo;
 use Carp qw(croak carp);
@@ -192,7 +192,7 @@ has cluster_version => (
     default => sub {
         my $self = shift;
         my $response = $self->_request('GET', '/version');
-        return 'unknown' if $response->status >= 400;
+        return 'unknown' if $response->status >= 300;
         my $info = $self->_json->decode($response->content);
         return $info->{gitVersion} // 'unknown';
     },
@@ -784,7 +784,7 @@ sub _fetch_discovery_legacy_groups {
 # request.
 sub _legacy_resource_list_ok {
     my ($self, $response, $api_version, $path) = @_;
-    return 1 if $response->status < 400;
+    return 1 if $response->status < 300;
     return 0 if $response->status == 404;
     eval { $self->_check_response($response, "discovery GET $path") };
     $self->_carp_past_builders("discovery: cannot read apiVersion '$api_version',"
@@ -1219,7 +1219,10 @@ sub _build_path {
 sub _prepare_request {
     my ($self, $method, $path, %opts) = @_;
 
-    my $url = $self->server->endpoint . $path;
+    # No "//" from an endpoint written with a trailing slash: a server or proxy
+    # that redirects it to the clean path would not be followed.
+    (my $endpoint = $self->server->endpoint) =~ s{/+\z}{};
+    my $url = $endpoint . $path;
     my $content_type = $opts{content_type} // 'application/json';
     my $body = $opts{body};
     my $parameters = $opts{parameters};
@@ -1251,6 +1254,11 @@ sub _prepare_request {
     # Only add Authorization header when a token is available
     # (client-certificate auth doesn't need a Bearer token)
     my $token = $self->credentials->token;
+    # A token read from a file ends with a newline more often than not.
+    if (defined $token) {
+        $token =~ s/\A\s+//;
+        $token =~ s/\s+\z//;
+    }
     if (defined $token && length $token) {
         $headers{'Authorization'} = 'Bearer ' . $token;
     }
@@ -1292,6 +1300,16 @@ sub _check_response {
     # Before the status is looked at, so an error response delivers its
     # warnings ahead of the APIError (karr k79).
     $self->_deliver_warnings($response, $context);
+    # A redirect is never followed, and is no result either: its body would
+    # inflate to an empty object, or count as a delete that happened.
+    if ($response->status >= 300 && $response->status < 400) {
+        Kubernetes::REST::APIError->throw(
+            code     => 0 + $response->status,
+            body     => $self->_redirect_text($response),
+            context  => $context,
+            response => $response,
+        );
+    }
     if ($response->status >= 400) {
         # Response bodies are bytes; the error message is read by humans, so
         # decode it (leniently - a truncated or non-UTF-8 body must not turn a
@@ -1308,6 +1326,27 @@ sub _check_response {
         );
     }
     return $response;
+}
+
+# What a redirect is reported with, instead of its body: that body may echo
+# the whole target URL. Of the target only the origin is named - no userinfo,
+# path or query.
+sub _redirect_text {
+    my ($self, $response) = @_;
+    my $headers = $response->can('headers') ? $response->headers : undef;
+    my $location = ref $headers eq 'HASH' && ref $headers->{location} eq 'ARRAY'
+        ? $headers->{location}[0] : undef;
+    return 'redirect not followed (no Location)'
+        unless defined $location && length $location;
+    my ($scheme, $authority) = $location =~ m{\A([A-Za-z][A-Za-z0-9+.\-]*:)?//([^/?#\\]*)};
+    if (!defined $authority) {
+        return 'redirect not followed (Location without a host)'
+            if $location =~ /\A[A-Za-z][A-Za-z0-9+.\-]*:/;
+        return 'redirect to the same origin not followed';
+    }
+    $authority =~ s/\A.*@//s;
+    $authority =~ s/[^A-Za-z0-9.\-_:\[\]%]/?/g;
+    return 'redirect to ' . lc($scheme // '') . '//' . $authority . ' not followed';
 }
 
 # The API server says what it did not do as asked - a field it dropped
@@ -1363,12 +1402,53 @@ sub _exact_class {
 
 sub _inflate_object {
     my ($self, $class, $response) = @_;
-    return $self->k8s->json_to_object($self->_exact_class($class), $response->content);
+    my $object;
+    return $object if eval {
+        $object = $self->k8s->json_to_object($self->_exact_class($class), $response->content);
+        1;
+    };
+    my $error = $@;
+    my $struct = eval { $self->_json->decode($response->content) };
+    die $error unless $self->_is_secret($class, $struct);
+    croak $self->_secret_inflate_reason($error, $struct);
+}
+
+# Whether what is being inflated is a Secret: the class asked for, or the kind
+# the answer gives itself.
+sub _is_secret {
+    my ($self, $class, $struct) = @_;
+    return 1 if ($class // '') =~ /(?:\A\+?|::)Secret\z/;
+    return ref $struct eq 'HASH' && ($struct->{kind} // '') eq 'Secret';
+}
+
+# Why a Secret could not be inflated, without any of it: the messages of the
+# object model and the JSON decoder quote what they were given. Kind, name and
+# field name are all that is said.
+sub _secret_inflate_reason {
+    my ($self, $error, $struct) = @_;
+    my $meta = ref $struct eq 'HASH' ? $struct->{metadata} : undef;
+    my $name = ref $meta eq 'HASH' && !ref $meta->{name} ? $meta->{name} : undef;
+    my $text = "$error";
+    my ($field) = $text =~ /\(in \$args->\{"?(\w+)"?\}\)/;
+    ($field) = $text =~ /\bfield '?(\w+)/ unless defined $field;
+    ($field) = $text =~ /Missing required arguments: (\w+)/ unless defined $field;
+    return 'Cannot inflate Secret' . (defined $name ? " '$name'" : '') . ': '
+        . (defined $field ? "field '$field' was rejected"
+            : defined $struct ? 'the object was rejected'
+            : 'the answer is not valid JSON')
+        . ' (details withheld, they would quote values)';
 }
 
 sub _inflate_list {
     my ($self, $class, $response) = @_;
-    my $struct = $self->_json->decode($response->content);
+    my $secret = $self->_is_secret($class);
+    my $struct = eval { $self->_json->decode($response->content) };
+    if (!defined $struct) {
+        die $@ unless $secret;
+        croak $self->_secret_inflate_reason($@, undef);
+    }
+    croak 'Cannot inflate SecretList: it holds no array of items'
+        if $secret && !(ref $struct eq 'HASH' && ref($struct->{items} // []) eq 'ARRAY');
     my $items = $struct->{items} // [];
     my $exact_class = $self->_exact_class($class);
     my (@objects, @dropped);
@@ -1385,6 +1465,8 @@ sub _inflate_list {
         # and why - typically the installed IO::K8s not knowing a field the
         # cluster version serves.
         my $err = $@ || 'inflated to undef';
+        $err = $self->_secret_inflate_reason($err, $item)
+            if $secret || $self->_is_secret($class, $item);
         $err =~ s/\s+\z//;
         my $name = ref $item eq 'HASH' && ref $item->{metadata} eq 'HASH'
             ? $item->{metadata}{name}
@@ -2646,7 +2728,7 @@ Kubernetes::REST - A Perl REST Client for the Kubernetes API
 
 =head1 VERSION
 
-version 1.114
+version 1.115
 
 =head1 SYNOPSIS
 
@@ -3236,8 +3318,13 @@ This is a public API for async wrappers that execute HTTP requests through their
 
     $api->check_response($response, "get Pod");
 
-Validate an HTTP response. Returns the response on success. On a status code
->= 400 it dies with a L<Kubernetes::REST::APIError>, which carries the status
+Validate an HTTP response. Returns the response on success.
+
+A 3xx status dies with a L<Kubernetes::REST::APIError>: no backend follows a
+redirect, and a redirect is no result. Its C<body> names the origin the
+redirect points to (scheme, host and port, without userinfo, path or query).
+
+On a status code >= 400 it dies with a L<Kubernetes::REST::APIError>, which carries the status
 (C<code>, C<is_not_found>, C<is_conflict>), the C<reason>, C<message> and
 C<details> of a Kubernetes C<Status> body, the decoded C<body>, the
 C<context> and the C<response>. It stringifies to the message this method

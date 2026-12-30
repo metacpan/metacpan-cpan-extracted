@@ -1,6 +1,6 @@
 package IO::K8s::Api::Resource::V1::ResourcePool;
 # ABSTRACT: ResourcePool describes the pool that ResourceSlices belong to.
-our $VERSION = '1.113';
+our $VERSION = '1.114';
 use IO::K8s::Resource;
 
 k8s generation => Int, 'required';
@@ -26,7 +26,7 @@ IO::K8s::Api::Resource::V1::ResourcePool - ResourcePool describes the pool that 
 
 =head1 VERSION
 
-version 1.113
+version 1.114
 
 =head2 generation
 
@@ -36,7 +36,7 @@ Combined with ResourceSliceCount, this mechanism enables consumers to detect poo
 
 =head2 name
 
-Name is used to identify the pool. For node-local devices, this is often the node name, but this is not required.
+Name is used to identify the pool. For node-local devices, this is often the node name, but this is not required. A field selector can be used to list only ResourceSlice objects belonging to a certain pool.
 
 It must not be longer than 253 characters and must consist of one or more DNS sub-domains separated by slashes. This field is immutable.
 

@@ -1,0 +1,64 @@
+---
+abstract: 'create and send DMARC aggregate reports from OpenDMARC history'
+author:
+  - 'Nigel Horne <njh@nigelhorne.com>'
+build_requires:
+  Errno: '0'
+  ExtUtils::MakeMaker: '0'
+  File::Temp: '0'
+  IO::Uncompress::Gunzip: '0'
+  POSIX: '0'
+  Readonly: '0'
+  Test::Memory::Cycle: '0'
+  Test::Mockingbird: '0.14'
+  Test::More: '0'
+  Test::Most: '0'
+  Test::Needs: '0'
+  Test::Permissions: v0.1.0
+  Test::Returns: '0.03'
+  Test::Without::Module: '0'
+configure_requires:
+  ExtUtils::MakeMaker: '6.64'
+dynamic_config: 1
+generated_by: 'ExtUtils::MakeMaker version 7.78, CPAN::Meta::Converter version 2.150015'
+license: gpl
+meta-spec:
+  url: http://module-build.sourceforge.net/META-spec-v1.4.html
+  version: '1.4'
+name: Mail-DMARC-Reporter
+no_index:
+  directory:
+    - t
+    - inc
+provides:
+  Mail::DMARC::Reporter:
+    file: lib/Mail/DMARC/Reporter.pm
+    version: 0.001.0
+requires:
+  Carp: '0'
+  DBD::SQLite: '0'
+  DBI: '0'
+  Digest::MD5: '0'
+  Encode: '0'
+  Errno: '0'
+  Fcntl: '0'
+  File::Spec: '0'
+  FindBin: '0'
+  Getopt::Long: '0'
+  IO::Compress::Gzip: '0'
+  MIME::Base64: '0'
+  Net::DNS: '0'
+  Object::Configure: '0'
+  Params::Get: '0'
+  Pod::Usage: '0'
+  Scalar::Util: '0'
+  Socket: '0'
+  Time::Local: '0'
+  perl: '5.016'
+  version: '0'
+resources:
+  bugtracker: https://rt.cpan.org/Public/Dist/Display.html?Name=Mail-DMARC-Reporter
+  homepage: https://metacpan.org/pod/Mail::DMARC::Reporter
+  repository: https://github.com/nigelhorne/Mail-DMARC-Reporter.git
+version: 0.001.0
+x_serialization_backend: 'CPAN::Meta::YAML version 0.022'

@@ -3,13 +3,13 @@
 # Read by maint/crd-drift-check.pl --render/--check for --provider
 # AgentSandbox. `names` maps the logical path below each Kind (what
 # IO::K8s::AutoGen::class_path returns) to the upstream Go type name at the
-# pinned upstream_version (v1.0.0): api/v1beta1/sandbox_types.go
+# pinned upstream_version (v1.0.14): api/v1beta1/sandbox_types.go
 # (sigs.k8s.io/agent-sandbox, group agents.x-k8s.io -- PodMetadata,
 # EmbeddedObjectMetadata, PodTemplate, PersistentVolumeClaimTemplate,
 # Lifecycle, ShutdownPolicy) and extensions/api/v1beta1/*.go (group
 # extensions.agents.x-k8s.io -- sandboxclaim_types.go, sandboxtemplate_types.go,
 # sandboxwarmpool_types.go), fetched via `gh api
-# repos/kubernetes-sigs/agent-sandbox/contents/...?ref=v1.0.0` (no v1alpha1
+# repos/kubernetes-sigs/agent-sandbox/contents/...?ref=v1.0.14` (no v1alpha1
 # directory exists at this tag -- see lib/IO/K8s/AgentSandbox.pm and
 # maint/crd-drift-exceptions.yaml's ignore_unrendered for that track).
 #

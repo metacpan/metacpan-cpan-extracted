@@ -34,8 +34,8 @@ WriteMakefile(
 		'CHI'			=> 0,
 		'CGI::Info'	=> 0,
 		'CGI::Lingua'		=> '0.88',	# 0.88 reads the locale (LC_ALL, then LC_MESSAGES, then LANG), which the scripts' messages follow
-		'Database::Abstraction'	=> '0.57',	# 0.56 reads "" inside a quoted field as one quote; 0.55 requires the CSV and XML readers it loads (DBD::CSV, Text::xSV::Slurp, XML::Simple); 0.54 reads a table named data (Export > SQLite); 0.50 added redis_key + standalone-key support; 0.49 added aggregate(); 0.48 added limit/offset support in selectall_arrayref
-		'Database::Join' => '0.011.4',	# 0.011.1: a driver failure always has a message; 0.011.0 added Database::Join::Catalog, through which every table list, column list and SQLite write goes; 0.009.0 added aggregate(), limit/offset/sort_by, dbi_source(); 0.004.0 added backend=>'auto' SQLite spill
+		'Database::Abstraction'	=> '0.60',	# 0.60 reads zip archives; 0.56 reads "" inside a quoted field as one quote; 0.55 requires the CSV and XML readers it loads (DBD::CSV, Text::xSV::Slurp, XML::Simple); 0.54 reads a table named data (Export > SQLite); 0.50 added redis_key + standalone-key support; 0.49 added aggregate(); 0.48 added limit/offset support in selectall_arrayref
+		'Database::Join' => '0.012.1',	# 0.012.1 joins tables read from zip archives; 0.011.1: a driver failure always has a message; 0.011.0 added Database::Join::Catalog, through which every table list, column list and SQLite write goes; 0.009.0 added aggregate(), limit/offset/sort_by, dbi_source(); 0.004.0 added backend=>'auto' SQLite spill
 		'Net::SFTP::Foreign' => 0,
 		'Object::Configure'	=> '0.25',	# cache_dir for each object that keeps a cache (Database::BI::CacheDir); 0.25: configure($class, \%params), and logger => [] keeps a syslog universal.yml from opening
 		'File::Path'	=> '2.07',	# For remove_tree in Dashboard.pm at runtime
@@ -44,7 +44,7 @@ WriteMakefile(
 		'Statistics::LineFit'	=> '0.06',	# the line graph's trend line
 		'Statistics::Lite'	=> '3.62',	# the line graph's min, max and mean when not pushed to SQL
 		'IPC::System::Simple' => 0,	# For autodie (:all) in DataSource.pm at runtime
-		'HTML::D3' => '0.34',	# 0.34 turns a heatmap's column names that do not fit; 0.33 turns stacked and combo x axis names that do not fit and keeps a stacked chart's colours steady; 0.32 keeps a heatmap's long row names and the y axis title clear of each other; 0.31 writes the ellipsis on a shortened name as an escape (it was doubly encoded); 0.30 puts a Content-Security-Policy nonce on its scripts; 0.29 colours treemap tiles by a measure, takes a combo scheme and escapes tooltip text; 0.27 stops a label ending the script it is written into; 0.20 added radius_range support for render_scatter_chart_snippet; 0.19 added scatter/stacked/combo/treemap/histogram snippets
+		'HTML::D3' => '0.36',	# 0.36 turns a bar chart's x axis names that do not fit; 0.35 takes series colours and an x axis order for a multi-series line; 0.34 turns a heatmap's column names that do not fit; 0.33 turns stacked and combo x axis names that do not fit and keeps a stacked chart's colours steady; 0.32 keeps a heatmap's long row names and the y axis title clear of each other; 0.31 writes the ellipsis on a shortened name as an escape (it was doubly encoded); 0.30 puts a Content-Security-Policy nonce on its scripts; 0.29 colours treemap tiles by a measure, takes a combo scheme and escapes tooltip text; 0.27 stops a label ending the script it is written into; 0.20 added radius_range support for render_scatter_chart_snippet; 0.19 added scatter/stacked/combo/treemap/histogram snippets
 		'HTML::TagCloud' => '0.38',	# word cloud page (/wordcloud)
 		'HTML::TableExtract'	=> 0,
 		'HTTP::Request'			=> 0,		# Used by Ask.pm and Summary.pm for LLM API calls (ships with libwww-perl but not core)

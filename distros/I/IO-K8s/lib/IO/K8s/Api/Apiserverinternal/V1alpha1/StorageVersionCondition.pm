@@ -1,6 +1,6 @@
 package IO::K8s::Api::Apiserverinternal::V1alpha1::StorageVersionCondition;
 # ABSTRACT: Describes the state of the storageVersion at a certain point.
-our $VERSION = '1.113';
+our $VERSION = '1.114';
 use IO::K8s::Resource;
 
 k8s lastTransitionTime => Time;
@@ -35,23 +35,23 @@ IO::K8s::Api::Apiserverinternal::V1alpha1::StorageVersionCondition - Describes t
 
 =head1 VERSION
 
-version 1.113
+version 1.114
 
 =head2 lastTransitionTime
 
-Last time the condition transitioned from one status to another.
+lastTransitionTime is the last time the condition transitioned from one status to another.
 
 =head2 message
 
-A human readable message indicating details about the transition.
+message is a human readable string indicating details about the transition.
 
 =head2 observedGeneration
 
-If set, this represents the .metadata.generation that the condition was set based upon.
+observedGeneration represents the .metadata.generation that the condition was set based upon, if field is set.
 
 =head2 reason
 
-The reason for the condition's last transition.
+reason for the condition's last transition.
 
 =head2 status
 

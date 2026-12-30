@@ -5,7 +5,7 @@ use strict;
 use Carp ();
 use Exporter;
 
-our $VERSION = '1.35';
+our $VERSION = '1.36';
 
 use parent 'Exporter';
 
@@ -44,13 +44,11 @@ if ( $] < 5.012000 ) {
     if ( $^O eq 'MacOS' ) {
 
         # time_t is unsigned...
-        $MaxInt = ( 1 << ( 8 * $Config::Config{ivsize} ) )
-            - 1;    ## no critic qw(ProhibitPackageVars)
+        $MaxInt = ( 1 << ( 8 * $Config::Config{ivsize} ) ) - 1;    ## no critic qw(ProhibitPackageVars)
     }
     else {
         $MaxInt
-            = ( ( 1 << ( 8 * $Config::Config{ivsize} - 2 ) ) - 1 ) * 2
-            + 1;    ## no critic qw(ProhibitPackageVars)
+            = ( ( 1 << ( 8 * $Config::Config{ivsize} - 2 ) ) - 1 ) * 2 + 1;  ## no critic qw(ProhibitPackageVars)
     }
 
     $MaxDay = int( ( $MaxInt - ( SECS_PER_DAY / 2 ) ) / SECS_PER_DAY ) - 1;
@@ -148,13 +146,17 @@ sub timegm {
         ++$md
             if $month == 1 && _is_leap_year( $year + 1900 );
 
-        Carp::croak("Day '$mday' out of range 1..$md")
+        Carp::croak( "Day '$mday' out of range 1..$md"
+                . _in_date( $year, $month, $mday ) )
             if $mday > $md or $mday < 1;
-        Carp::croak("Hour '$hour' out of range 0..23")
+        Carp::croak( "Hour '$hour' out of range 0..23"
+                . _in_time( $hour, $min, $sec ) )
             if $hour > 23 or $hour < 0;
-        Carp::croak("Minute '$min' out of range 0..59")
+        Carp::croak( "Minute '$min' out of range 0..59"
+                . _in_time( $hour, $min, $sec ) )
             if $min > 59 or $min < 0;
-        Carp::croak("Second '$sec' out of range 0..59")
+        Carp::croak( "Second '$sec' out of range 0..59"
+                . _in_time( $hour, $min, $sec ) )
             if $sec >= 60 or $sec < 0;
     }
 
@@ -180,6 +182,30 @@ sub timegm {
                 + ( SECS_PER_DAY * $days )
         ) + $subsec
     );
+}
+
+# We include the full date in the error because the month is 0-based, which
+# makes it easy to pass the wrong month by accident. Without the date, a
+# message like "Day '30' out of range 1..28" is confusing when the caller
+# thinks they passed January.
+#
+# This takes the year and month as timegm() uses them internally, so the year
+# is an offset from 1900 and the month is 0-based. We use %s for the day so
+# that a bad value like "30.5" is shown as it was given, instead of being
+# truncated to an integer.
+sub _in_date {
+    return sprintf(
+        ' in the date %04d-%02d-%02s', $_[0] + 1900, $_[1] + 1,
+        $_[2]
+    );
+}
+
+# We include the full time for the same reason we include the date. It shows
+# the caller how we read all of their arguments, which helps when they were
+# passed in the wrong order. We use %s so that a bad value like "59.5" is
+# shown as it was given.
+sub _in_time {
+    return sprintf( ' in the time %02s:%02s:%02s', @_ );
 }
 
 sub _is_leap_year {
@@ -223,15 +249,19 @@ sub timelocal {
     # Are we close to a DST change or are we done
     my $dst_off = $ref_t - _timegm( localtime($loc_t) );
 
-    # If this evaluates to true, it means that the value in $loc_t is
-    # the _second_ hour after a DST change where the local time moves
-    # backward.
-    if (
-        !$dst_off
-        && ( ( $ref_t - SECS_PER_HOUR )
-            - _timegm( localtime( $loc_t - SECS_PER_HOUR ) ) < 0 )
-    ) {
-        return ( $loc_t - SECS_PER_HOUR ) + $subsec;
+    # If $loc_t already matches the requested wall time, look for a
+    # backward transition within the preceding hour. Use the actual
+    # offset difference, which can be less than an hour, and verify that
+    # the earlier epoch also represents the requested wall time.
+    if ( !$dst_off ) {
+        my $overlap_off = ( $ref_t - SECS_PER_HOUR )
+            - _timegm( localtime( $loc_t - SECS_PER_HOUR ) );
+
+        if ( $overlap_off < 0 ) {
+            my $earlier = $loc_t + $overlap_off;
+            return $earlier + $subsec
+                if _timegm( localtime($earlier) ) == $ref_t;
+        }
     }
 
     # Adjust for DST change
@@ -278,7 +308,7 @@ Time::Local - Efficiently compute time from local and GMT time
 
 =head1 VERSION
 
-version 1.35
+version 1.36
 
 =head1 SYNOPSIS
 
@@ -508,7 +538,7 @@ Dave Rolsky <autarch@urth.org>
 
 =head1 CONTRIBUTORS
 
-=for stopwords Florian Ragwitz Gregory Oschwald J. Nick Koston Tom Wyant Unknown
+=for stopwords Florian Ragwitz Gregory Oschwald J. Nick Koston Tom Wyant Unknown Vibhor Aggarwal
 
 =over 4
 
@@ -532,11 +562,15 @@ Tom Wyant <wyant@cpan.org>
 
 Unknown <unknown@example.com>
 
+=item *
+
+Vibhor Aggarwal <108814060+vibhor-aggr@users.noreply.github.com>
+
 =back
 
 =head1 COPYRIGHT AND LICENSE
 
-This software is copyright (c) 1997 - 2023 by Graham Barr & Dave Rolsky.
+This software is copyright (c) 1997 - 2026 by Graham Barr & Dave Rolsky.
 
 This is free software; you can redistribute it and/or modify it under
 the same terms as the Perl 5 programming language system itself.

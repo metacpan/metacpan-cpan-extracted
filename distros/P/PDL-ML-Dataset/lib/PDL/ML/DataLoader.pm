@@ -8,7 +8,7 @@ use Scalar::Util qw(blessed looks_like_number);
 use PDL::LiteF;
 use PDL::ML::Dataset;
 
-our $VERSION = '0.002';
+our $VERSION = '0.003';
 
 sub new {
     my ($class, %args) = @_;
@@ -151,6 +151,84 @@ Iterates over a L<PDL::ML::Dataset> or L<PDL::ML::DataFrame> in fixed-size
 mini-batches, stacking equal-shape L<PDL> ndarrays along the batch dimension
 and right-padding variable-length 1-D token-ID ndarrays while emitting
 C<attention_mask>.
+
+=head1 METHODS
+
+=head2 new
+
+=for ref
+
+Make a mini-batch iterator over a dataset.
+
+=for usage
+
+    my $loader = PDL::ML::DataLoader->new(
+        dataset    => $dataset,
+        batch_size => 32,
+        shuffle    => 1,
+        seed       => 42,
+        drop_last  => 1,
+    );
+
+C<dataset> is required: a L<PDL::ML::Dataset>, a L<PDL::ML::DataFrame>, or an
+object with a compatible C<iter> method. The other options are:
+
+=over 4
+
+=item C<batch_size>
+
+Items per batch, 32 by default.
+
+=item C<shuffle>, C<buffer_size>, C<seed>
+
+Shuffle the items with L<PDL::ML::Dataset/shuffle>. The buffer holds 16 batches
+by default.
+
+=item C<drop_last>
+
+Leave out a last batch that is not full.
+
+=item C<pad_id>
+
+The value that fills up shorter 1-D ndarrays, 0 by default.
+
+=item C<collate_fn>
+
+A coderef that makes a batch from an arrayref of items, in place of the rules
+under L</next_batch>.
+
+=back
+
+=head2 next_batch
+
+=for ref
+
+Return the next batch, or undef at the end.
+
+=for usage
+
+    while (my $batch = $loader->next_batch) { ... }
+
+If the items are hashrefs, the batch is a hashref with the same keys. For each
+key, ndarrays of the same shape are stacked along a new last dimension, and
+numbers become a C<float> ndarray. 1-D ndarrays of different lengths are padded on
+the right, and a C<byte> mask of the real elements is added as C<attention_mask>
+for C<input_ids>, or as the key's name followed by C<_mask> for others. Any other
+values stay as an arrayref.
+
+If the items are not hashrefs, the batch is an arrayref of them.
+
+=head2 reset
+
+=for ref
+
+Go back to the start of the dataset.
+
+=for usage
+
+    $loader->reset;
+
+Returns the object.
 
 =head1 COPYRIGHT AND LICENSE
 

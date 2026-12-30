@@ -159,13 +159,7 @@ SKIP: {
 		pass('the network accepts each connection, loopback bind unproven');
 	}
 	else {
-		my $reached = IO::Socket::INET->new(
-			PeerAddr => $outbound,
-			PeerPort => $port,
-			Proto    => 'tcp',
-			Timeout  => 2,
-		);
-		is( $reached, undef,
+		ok( !_connects( $outbound, $port ),
 			"a connection to $outbound:$port fails" );
 	}
 
@@ -229,14 +223,24 @@ sub _network_intercepts ($address)
 	my $closed = $listener->sockport;
 	close $listener;
 
+	return _connects( $address, $closed );
+}
+
+# _connects($address, $port):
+#	Return 1 when a connection to $address:$port has a peer. A
+#	timed connect can return a socket for a refused connection, so
+#	the socket alone proves nothing.
+sub _connects ( $address, $port )
+{
 	my $sock = IO::Socket::INET->new(
 		PeerAddr => $address,
-		PeerPort => $closed,
+		PeerPort => $port,
 		Proto    => 'tcp',
 		Timeout  => 2,
 	) or return 0;
 
+	my $live = defined $sock->connected;
 	close $sock;
 
-	return 1;
+	return $live ? 1 : 0;
 }

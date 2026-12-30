@@ -452,6 +452,66 @@ subtest 'k110: a flagged pattern renders as a string with the flags inlined, not
         qr/does not match the pattern/, '...and still rejects a non-member';
 };
 
+subtest 'a mid-string inline flag group renders as a plain string, an atomic group still croaks' => sub {
+    # Upstream writes `((?i)january|...)` into the middle of a pattern
+    # (AlertmanagerConfig months). No leading flag, so nothing is hoisted
+    # into the compiled regex's flags: the text alone carries the group, and
+    # a qr// rendering of it is one IO::K8s::CRD cannot emit back.
+    is(IO::K8s::CRD::Emitter::_pattern_literal(qr/^((?i)jan|feb)$/), q{'^((?i)jan|feb)$'},
+        'a (?i) in the middle of the text renders as a plain string');
+    is(IO::K8s::CRD::Emitter::_pattern_literal(qr/^(x|(?i:jan))$/), q{'^(x|(?i:jan))$'},
+        'a scoped (?i:...) group renders as a plain string');
+    is(IO::K8s::CRD::Emitter::_pattern_literal(qr/^(?=a)b$/), 'qr/^(?=a)b$/',
+        'a lookahead is no flag group and keeps the qr// form');
+    is(IO::K8s::CRD::Emitter::_pattern_literal(qr/^(?>a+)b$/), 'qr/^(?>a+)b$/',
+        'an atomic group is no flag group and keeps the qr// form');
+
+    my $schema = {
+        type => 'object',
+        'x-kubernetes-group-version-kind' => [ { group => 'midflag.example.com', version => 'v1', kind => 'MidFlag' } ],
+        properties => {
+            spec => {
+                type       => 'object',
+                properties => {
+                    month  => { type => 'string', pattern => '^((?i)jan|feb)$' },
+                    scoped => { type => 'string', pattern => '^(x|(?i:jan))$' },
+                    ahead  => { type => 'string', pattern => '^(?=a)b$' },
+                    atomic => { type => 'string', pattern => '^(?>a+)b$' },
+                },
+            },
+        },
+    };
+    my $gen = IO::K8s::AutoGen::get_or_generate('com.example.midflag.v1.MidFlag', $schema, {}, 'IO::K8s::_AUTOGEN_midflag',
+        api_version => 'midflag.example.com/v1', kind => 'MidFlag', resource_plural => 'midflags', is_namespaced => 1);
+    my $files = IO::K8s::CRD::Emitter->new(base => 'TestMidFlag::V1')->render($gen);
+    my $src   = $files->{'TestMidFlag/V1/MidFlagSpec.pm'};
+
+    like($src, qr/^k8s month\s+=> Str, \{ pattern => '\^\(\(\?i\)jan\|feb\)\$' \};$/m,
+        'the rendered class carries the mid-string flag group as a string');
+    like($src, qr/^k8s scoped\s+=> Str, \{ pattern => '\^\(x\|\(\?i:jan\)\)\$' \};$/m,
+        '...and the scoped one');
+    like($src, qr{^k8s ahead\s+=> Str, \{ pattern => qr/\^\(\?=a\)b\$/ \};$}m,
+        '...while the lookahead stays a qr//');
+    like($src, qr{^k8s atomic\s+=> Str, \{ pattern => qr/\^\(\?>a\+\)b\$/ \};$}m,
+        '...and so does the atomic group');
+    ok(eval "$src\n1;", 'emitted source compiles') or diag $@;
+
+    # the atomic group is what to_crd refuses (a lookahead it emits as is);
+    # the flag groups are not refused any more
+    throws_ok { IO::K8s::CRD::_schema_for_class('TestMidFlag::V1::MidFlagSpec') }
+        qr/cannot be emitted as ECMA262/, 'a class carrying the atomic group still croaks in to_crd';
+
+    my $src2 = $src;
+    $src2 =~ s/^k8s atomic\b.*\n//m;
+    $src2 =~ s/TestMidFlag::V1::MidFlagSpec/TestMidFlag::V1::MidFlagSpec2/g;
+    ok(eval "$src2\n1;", 'the class without the lookahead compiles') or diag $@;
+    my $props = IO::K8s::CRD::_schema_for_class('TestMidFlag::V1::MidFlagSpec2')->{properties};
+    is($props->{month}{pattern},  '^((?i)jan|feb)$', 'to_crd re-emits the mid-string (?i) verbatim');
+    is($props->{scoped}{pattern}, '^(x|(?i:jan))$',  'and the scoped group');
+    is($props->{ahead}{pattern}, '^(?=a)b$', 'a lookahead goes through to_crd untouched');
+    lives_ok { TestMidFlag::V1::MidFlagSpec2->new(month => 'FEB') } 'the inline (?i) still accepts upper case';
+};
+
 subtest 'k110: the flag fold is verified, never assumed' => sub {
     # No inline modifier in the text: the flags have to be prefixed.
     is(IO::K8s::CRD::Emitter::_pattern_literal(qr/^abort$/i), q{'(?i)^abort$'},
@@ -469,10 +529,14 @@ subtest 'k110: the flag fold is verified, never assumed' => sub {
     # onto the string path.
     # The pattern text is ASCII on purpose: a non-ASCII one takes the
     # string path on its own (k114), which would prove nothing about 'u'.
-    my $utf8_born = do { my $p = '^[0-9]+s$'; utf8::upgrade($p); qr/$p/ };
-    is((re::regexp_pattern($utf8_born))[1], 'u', 'fixture really does carry the implicit u flag');
-    like(IO::K8s::CRD::Emitter::_pattern_literal($utf8_born), qr{\Aqr/},
-        'an implicit u flag alone still renders as qr/.../');
+    # perl before 5.14 has no character-set flags, so there is no u to see.
+    SKIP: {
+        skip 'perl before 5.14 sets no u flag', 2 if $] < 5.014;
+        my $utf8_born = do { my $p = '^[0-9]+s$'; utf8::upgrade($p); qr/$p/ };
+        is((re::regexp_pattern($utf8_born))[1], 'u', 'fixture really does carry the implicit u flag');
+        like(IO::K8s::CRD::Emitter::_pattern_literal($utf8_born), qr{\Aqr/},
+            'an implicit u flag alone still renders as qr/.../');
+    }
 
     # Every modifier re::regexp_pattern actually reports (i m s x n a d l)
     # does have an inline spelling, so this drives the guard with a flag

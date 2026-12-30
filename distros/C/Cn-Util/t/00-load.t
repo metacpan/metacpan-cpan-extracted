@@ -1,5 +1,5 @@
 #!/usr/bin/env perl
-# Compile-load the module, confirm every advertised symbol is exported, and
+# Compile-load the module, confirm ':all' exports every advertised symbol, and
 # check what `use Cn::Util` installs besides: p() and np(), and autodie.
 require 5.010001;
 use strict;
@@ -9,7 +9,7 @@ use Capture::Tiny 'capture';
 use File::Spec;
 use File::Temp 'tempdir';
 
-BEGIN { use_ok('Cn::Util') or BAIL_OUT('Cn::Util failed to compile') }
+BEGIN { use_ok('Cn::Util', ':all') or BAIL_OUT('Cn::Util failed to compile') }
 
 my @exported = qw(
 	dir execute file2string format_commas
@@ -21,9 +21,9 @@ for my $sym (@exported) {
 	ok( main->can($sym), "exported: $sym" );
 }
 
-# @EXPORT and this list must not drift apart in either direction.
-is_deeply( [sort @Cn::Util::EXPORT], [sort @exported],
-	'@EXPORT matches the list checked above' );
+# @EXPORT_OK and this list must not drift apart in either direction.
+is_deeply( [sort @Cn::Util::EXPORT_OK], [sort @exported],
+	'@EXPORT_OK matches the list checked above' );
 
 # p() and np() are installed into the caller's package by Cn::Util as lazy
 # stubs that pull in DDP on first call, so scripts get them without a `use DDP`
@@ -99,6 +99,51 @@ END
 	isnt( $exit, 0, 'autodie is in effect in the file that used Cn::Util' );
 	like( $err, qr/\Q$missing\E/, 'the autodie error names the file' );
 	unlike( $out, qr/open returned/, 'the open did not return' );
+}
+
+# A path cannot be quoted in a #line directive, which carried it up to 0.0243:
+# with a '"' in it the script silently got no autodie, and after a newline the
+# rest of the name was compiled as perl.  Neither character is allowed in a
+# Windows file name.
+SKIP: {
+	skip 'Windows allows neither " nor a newline in a file name', 2 if $^O eq 'MSWin32';
+	my $tmp = tempdir(CLEANUP => 1);
+	my $missing = File::Spec->catfile($tmp, 'missing.txt');
+	for my $case ([ 'a double quote' => 'q"d.pl' ], [ 'a newline' => "n\n; die 'compiled'; #.pl" ]) {
+		my ($what, $name) = @$case;
+		my $script = File::Spec->catfile($tmp, $name);
+		open my $fh, '>', $script or die "$script: $!";
+		print $fh "use Cn::Util;\nopen my \$fh, '<', \$ARGV[0];\nprint qq{open returned\\n};\n";
+		close $fh or die "$script: $!";
+		my ($out, $err) = capture {
+			system($^X, (map { "-I$_" } grep { !ref } @INC), $script, $missing);
+		};
+		ok( $out eq '' && $err =~ /\ACan't open '\Q$missing\E'/, "autodie reaches a script with $what in its path" )
+			or diag("$out$err");
+	}
+}
+
+# autodie reaches a package other than main.
+ok( !eval q{package Local::Autodie; BEGIN { Cn::Util->import } open my $fh, '<', __FILE__ . '.missing'; 1},
+	'autodie is in effect in a package other than main' );
+
+# The first p() of a program loads DDP, which emptied $@ up to 0.0243, so a
+# script's first `p $@` printed "".  It needs a fresh perl.
+{
+	my $script = File::Spec->catfile(tempdir(CLEANUP => 1), 'p.pl');
+	open my $fh, '>', $script or die "$script: $!";
+	print $fh <<'END';
+use Cn::Util;
+eval { die "first error\n" };
+p $@;
+print "kept\n" if $@ =~ /\Afirst error/;
+END
+	close $fh or die "$script: $!";
+	my ($out) = capture {
+		system($^X, (map { "-I$_" } grep { !ref } @INC), $script);
+	};
+	like( $out, qr/first error/, 'the first p $@ prints the error' );
+	like( $out, qr/^kept$/m, '...and leaves it in $@' );
 }
 
 done_testing;

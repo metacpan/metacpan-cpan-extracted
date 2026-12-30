@@ -1098,6 +1098,36 @@
       "why": "a bare number is no address"
     },
     {
+      "ip": "010.0.0.1",
+      "expect": false,
+      "why": "a leading zero is no address: some parsers read 010 as eight, and the API refuses it"
+    },
+    {
+      "ip": "::ffff:010.0.0.1",
+      "expect": false,
+      "why": "the same inside an IPv4-mapped address"
+    },
+    {
+      "ip": "１０.0.0.1",
+      "expect": false,
+      "why": "fullwidth digits, which some parsers read as 10"
+    },
+    {
+      "ip": "+10.0.0.1",
+      "expect": false,
+      "why": "nor is an octet with a sign"
+    },
+    {
+      "ip": "10.0.0.01e0",
+      "expect": false,
+      "why": "nor is one written with an exponent"
+    },
+    {
+      "ip": "1.2.3",
+      "expect": false,
+      "why": "three octets are no address"
+    },
+    {
       "ip": "0.255.255.255",
       "expect": true,
       "why": "last address of 0.0.0.0/8"
@@ -2327,6 +2357,7 @@
       " 8.8.8.8",
       "8.8.8.8 ",
       "08.8.8.8",
+      "010.8.8.8",
       "8.8.8.8/32",
       "134744072",
       "0x8.0x8.0x8.0x8",
@@ -16407,7 +16438,9 @@
       "https://alice:12/3/@api.internetdata.io",
       "https://alice:123/456@api.internetdata.io/v1",
       "https://alice:123?456@api.internetdata.io",
-      "https://alice:123#456@api.internetdata.io"
+      "https://alice:123#456@api.internetdata.io",
+      "http://alice:12/3/@gateway/v1",
+      "https://alice:123/456/@localhost"
     ],
     "accepted": [
       "https://proxy.example.test/v1",
@@ -18829,6 +18862,8 @@
       "spider",
       "stape",
       "statuscake",
+      "statusdrift-browser/",
+      "statusdrift/",
       "stripe/1.0",
       "super monitoring",
       "trustedsite/",
@@ -18838,6 +18873,7 @@
       "updown.io daemon",
       "uptime",
       "uptimia",
+      "wallabag;",
       "watchfulli/",
       "wayflyer/",
       "websiteops",
@@ -18884,6 +18920,12 @@
       "CortexWP-AI-Connector",
       "Kerubi Crawler/1.0",
       "Super Monitoring",
+      "Mozilla/5.0 (compatible; wallabag; +https://wallabag.it)",
+      "Mozilla/5.0 (compatible; StatusDrift/1.0; https://statusdrift.com/user-agent)",
+      "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/156.0.0.0 Safari/537.36 StatusDrift-Browser/2027.02 (+https://statusdrift.com)",
+      "CheckTheCal LinkFinderBot/1.0 (+https://checkthecal.com/link-finder-bot; calendar link finder)",
+      "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/131.0.0.0 Safari/537.36 KonversAI-Bot/1.0 (+https://konvers.ai; contact@konvers.ai)",
+      "AnaleoBot-Manual/1.0",
       "UptimeBot/1.0 (+https://www.getuptime.co)",
       "FeedOtter/2.1",
       "Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)",

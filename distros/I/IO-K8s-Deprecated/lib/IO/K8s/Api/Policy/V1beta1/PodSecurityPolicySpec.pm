@@ -4,7 +4,7 @@ package IO::K8s::Api::Policy::V1beta1::PodSecurityPolicySpec;
 use strict;
 use warnings;
 
-our $VERSION = '1.112';
+our $VERSION = '1.114';
 
 die __PACKAGE__ . " has been removed. It was part of PodSecurityPolicy"
   . " (policy/v1beta1), which Kubernetes removed in v1.25. Pod Security"
@@ -28,7 +28,7 @@ IO::K8s::Api::Policy::V1beta1::PodSecurityPolicySpec - REMOVED -- dropped by Kub
 
 =head1 VERSION
 
-version 1.112
+version 1.114
 
 =head1 DESCRIPTION
 
@@ -76,7 +76,7 @@ Contributions are welcome! Please fork the repository and submit a pull request.
 
 =item *
 
-Torsten Raudssus <torsten@raudssus.de>
+Torsten Raudssus <getty@cpan.org>
 
 =item *
 

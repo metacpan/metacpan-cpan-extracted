@@ -1,11 +1,11 @@
 #!/usr/local/bin/perl
 ##----------------------------------------------------------------------------
-## PO Files Manipulation - ~/lib//mnt/src/perl/Text-PO/scripts/po.pl
-## Version v0.3.0
+## PO Files Manipulation - ~/scripts/po.pl
+## Version v0.4.2
 ## Copyright(c) 2024 DEGUEST Pte. Ltd.
 ## Author: Jacques Deguest <jack@deguest.jp>
 ## Created 2021/07/24
-## Modified 2025/12/01
+## Modified 2026/12/29
 ## All rights reserved
 ## 
 ## This program is free software; you can redistribute  it  and/or  modify  it
@@ -24,7 +24,7 @@ BEGIN
     use Text::PO::MO;
     use Text::Wrap ();
     our $PLURALS = {};
-    our $VERSION = 'v0.3.0';
+    our $VERSION = 'v0.4.2';
 };
 
 {
@@ -52,8 +52,10 @@ BEGIN
         as_po               => { type => 'boolean' },
         add                 => { type => 'boolean' },
         add_include         => { type => 'boolean' },
+        check               => { type => 'boolean' },
         compile             => { type => 'boolean' },
         dump                => { type => 'boolean' },
+        extract             => { type => 'boolean' },
         init                => { type => 'boolean' },
         pp                  => { type => 'boolean', alias => [qw( pre-processing )] },
         sync                => { type => 'boolean' },
@@ -64,6 +66,8 @@ BEGIN
         bugs_to             => { type => 'string', class => [qw( init meta )] },
         charset             => { type => 'string', class => [qw( init meta )], default => 'utf-8' },
         created_on          => { type => 'datetime', class => [qw( init meta )] },
+        # Used with --check: the directory containing the locales
+        dir                 => { type => 'string', default => 'locale' },
         domain              => { type => 'string' },
         encoding            => { type => 'string', class => [qw( init meta )], default => '8bit' },
         # Used for includes
@@ -71,9 +75,13 @@ BEGIN
         header              => { type => 'string' },
         include             => { type => 'boolean' },
         lang                => { type => 'string', alias => [qw( language )], class => [qw( init meta )], re => qr/^[a-z]{2}(?:_[A-Z]{2})?$/ },
+        # Used with --check: the locales to check, separated by a comma. By default, all those having the domain.
+        locales             => { type => 'string' },
         max_recurse         => { type => 'integer', default => 0 },
         msgid               => { type => 'string', class => [qw( edit )] },
         msgstr              => { type => 'string', class => [qw( edit )] },
+        # Used with --check and --extract: the name of the object on which gettext is called
+        object              => { type => 'string', default => 'po' },
         output              => { type => 'file' },
         output_dir          => { type => 'file' },
         overwrite           => { type => 'boolean', default => 0 },
@@ -86,6 +94,8 @@ BEGIN
         team                => { type => 'string', class => [qw( init meta )], alias => [qw( language-team )] },
         translator          => { type => 'string', class => [qw( init meta )] },
         tz                  => { type => 'string', alias => [qw( time_zone timezone )], class => [qw( init meta )] },
+        # Used with --as-json and --compile
+        use_fuzzy           => { type => 'boolean', default => 0 },
         version             => { type => 'string', class => [qw( init meta )] },
 
         # Generic options
@@ -179,6 +189,17 @@ EOT
         my $f = shift( @ARGV ) || bailout( "No po file to add the include to was provided." );
         _message( 3, "Adding include to file \"$f\"." );
         &add_include( in => $f, file => $opts->{file} );
+    }
+    elsif( $opts->{extract} )
+    {
+        bailout( "No Perl or JavaScript file to read was provided." ) if( !scalar( @ARGV ) );
+        &extract( @ARGV );
+    }
+    elsif( $opts->{check} )
+    {
+        bailout( "No Perl or JavaScript file to check was provided." ) if( !scalar( @ARGV ) );
+        # As with diff, the exit code is 1 when there is something to report.
+        exit( &check( @ARGV ) ? 1 : 0 );
     }
     else
     {
@@ -442,6 +463,59 @@ sub bailout
     exit(1);
 }
 
+# po.pl --check --domain com.example.api lib/My/Module.pm
+# Compares the msgid found in Perl and JavaScript files with the PO files of a domain, and changes nothing.
+# Returns the number of problems found.
+sub check
+{
+    my @files = @_;
+    my $domain = $opts->{domain} || bailout( "No domain to check was specified." );
+    my @locales = split( /[[:blank:]]*,[[:blank:]]*/, ( $opts->{locales} // '' ) );
+    if( !scalar( @locales ) )
+    {
+        opendir( my $dh, $opts->{dir} ) || bailout( "Unable to open the directory \"$opts->{dir}\": $!" );
+        @locales = sort( grep{ !/^\./ && -e( "$opts->{dir}/$_/LC_MESSAGES/${domain}.po" ) } readdir( $dh ) );
+        closedir( $dh );
+        bailout( "No PO file for the domain \"$domain\" was found in \"$opts->{dir}\"." ) if( !scalar( @locales ) );
+    }
+    my( $found, $order, $skipped ) = &_extract_msgid( @files );
+    my $total = 0;
+    $out->printf( "%d msgid found in %d file(s) for the domain %s\n", scalar( @$order ), scalar( @files ), $domain );
+    foreach my $locale ( @locales )
+    {
+        my $f = "$opts->{dir}/$locale/LC_MESSAGES/${domain}.po";
+        bailout( "The PO file \"$f\" does not exist." ) if( !-e( $f ) );
+        my $po = Text::PO->new(
+            debug   => $opts->{debug},
+            # A msgid can be provided by an included file.
+            include => 1,
+            ( $opts->{max_recurse} ? ( max_recurse => $opts->{max_recurse} ) : () ),
+        ) || bailout( Text::PO->error );
+        $po->parse( $f ) || bailout( $po->error );
+        my $all = {};
+        foreach my $e ( @{$po->elements} )
+        {
+            my $id = $e->msgid_as_text // '';
+            $all->{ $id } = $e if( !$e->is_meta && length( $id ) );
+        }
+        my @missing = grep{ !exists( $all->{ $_ } ) } @$order;
+        my @empty   = grep{ exists( $all->{ $_ } ) && !length( &_msgstr_text( $all->{ $_ } ) ) } @$order;
+        # A fuzzy entry is a guess from msgmerge, so it needs to be reviewed, even when those files do not use it.
+        my @fuzzy   = grep{ &_is_fuzzy( $all->{ $_ } ) } sort( keys( %$all ) );
+        $out->printf( "\n%s: %d missing, %d without translation, %d fuzzy\n", $f, scalar( @missing ), scalar( @empty ), scalar( @fuzzy ) );
+        $out->print( "  missing: $_\n           $found->{ $_ }->{refs}->[0]\n" ) for( @missing );
+        $out->print( "  empty:   $_\n" ) for( @empty );
+        $out->print( "  fuzzy:   $_\n           ", &_msgstr_text( $all->{ $_ } ), "\n" ) for( @fuzzy );
+        $total += scalar( @missing ) + scalar( @empty ) + scalar( @fuzzy );
+    }
+    if( scalar( @$skipped ) )
+    {
+        $out->print( "\nTo be checked by hand, because the msgid is a variable, or contains one:\n" );
+        $out->print( "  $_\n" ) for( @$skipped );
+    }
+    return( $total );
+}
+
 sub compile
 {
     my $p = $opt->_get_args_as_hash( @_ );
@@ -482,10 +556,35 @@ sub compile
     }
     # Exchange a string for a Module::Generic::File object
     $o = $opt->new_file( $o );
+    &_remove_fuzzy( $po );
     _message( 3, "Saving data to mo file \"$o\"." );
     my $mo = Text::PO::MO->new( file => $o, debug => $opts->{debug} );
     $o->parent->mkpath;
     $mo->write( $po ) || bailout( "Unable to write to \"$o\": ", $mo->error );
+    return(1);
+}
+
+# po.pl --extract lib/My/Module.pm > messages.pot
+# Prints to STDOUT the msgid found in Perl and JavaScript files, as PO entries without translation.
+sub extract
+{
+    my( $found, $order, $skipped ) = &_extract_msgid( @_ );
+    my $po = Text::PO->new( debug => $opts->{debug} ) || bailout( Text::PO->error );
+    foreach my $msgid ( @$order )
+    {
+        my $def = $found->{ $msgid };
+        $out->print( "#: $_\n" ) for( @{$def->{refs}} );
+        $out->printf( "msgid \"%s\"\n", $po->quote( $msgid ) );
+        if( defined( $def->{plural} ) )
+        {
+            $out->printf( "msgid_plural \"%s\"\nmsgstr[0] \"\"\n\n", $po->quote( $def->{plural} ) );
+        }
+        else
+        {
+            $out->print( "msgstr \"\"\n\n" );
+        }
+    }
+    $err->print( "The msgid is a variable, or contains one, at $_\n" ) for( @$skipped );
     return(1);
 }
 
@@ -814,6 +913,7 @@ sub to_json
         bailout( "Unknown source file \"$f\"" );
     }
 
+    &_remove_fuzzy( $po );
     my $json = $po->as_json({ pretty => 1, canonical => 1 });
     _messagec( 3, "<red>", $po->error, "</>" ) if( !$json );
     my $fh;
@@ -901,6 +1001,59 @@ sub to_po
     return(1);
 }
 
+# Finds the calls to gettext, gettextf and ngettext in Perl and JavaScript files, and the msgid marked with dgettext_noop.
+# Returns an hash reference of msgid to their references and plural form, an array reference of those msgid in
+# the order they were found, and an array reference of the places where the msgid is not a plain string.
+sub _extract_msgid
+{
+    my @files = @_;
+    # The method call, preceded by the object holding the translations, such as $self->po->gettext( or self.po.gettext(
+    my $object = quotemeta( $opts->{object} );
+    my $call   = qr/(?<![\w\$])\$?(?:\w+(?:->|\.))*${object}(?:->|\.)(n?)gettextf?\(\s*/;
+    # The marker for a msgid translated elsewhere. It specifies its domain, so the object does not matter.
+    my $marker = qr/(?<![\w\$])\$?(?:\w+(?:->|\.))*(d)gettext_noop\(\s*/;
+    my $domain = $opts->{domain} // '';
+    my( $found, $order, $skipped ) = ( {}, [], [] );
+    foreach my $file ( @files )
+    {
+        open( my $fh, '<:encoding(UTF-8)', $file ) || bailout( "Unable to open the file \"$file\": $!" );
+        my $text = do{ local $/; <$fh> } // '';
+        close( $fh );
+        my $is_perl = $file =~ /\.(?:pm|pl|psgi|cgi|t)$/ ? 1 : 0;
+        $text =~ s/^__(?:END|DATA)__\n.*//ms if( $is_perl );
+        while( $text =~ /$call|$marker/g )
+        {
+            my( $plural, $is_marker, $start ) = ( $1, $2, $-[0] );
+            my $before = substr( $text, 0, $start );
+            my $line   = 1 + ( $before =~ tr/\n// );
+            $before =~ s/.*\n//s;
+            # Commented out code is ignored.
+            next if( $is_perl ? $before =~ /^\s*#/ : $before =~ m{^\s*(?://|/?\*)} );
+            if( $is_marker )
+            {
+                my $msgid_domain = &_read_string( \$text, $is_perl );
+                if( !defined( $msgid_domain ) || $text !~ /\G\s*,\s*/gc )
+                {
+                    push( @$skipped, "$file:$line" );
+                    next;
+                }
+                next if( length( $domain ) && $msgid_domain ne $domain );
+            }
+            my $msgid = &_read_string( \$text, $is_perl );
+            my $msgid_plural = ( defined( $msgid ) && $plural && $text =~ /\G\s*,\s*/gc ) ? &_read_string( \$text, $is_perl ) : undef;
+            if( !defined( $msgid ) || $text !~ /\G\s*[,\)]/gc )
+            {
+                push( @$skipped, "$file:$line" );
+                next;
+            }
+            push( @$order, $msgid ) if( !$found->{ $msgid } );
+            $found->{ $msgid } ||= { refs => [], plural => $msgid_plural };
+            push( @{$found->{ $msgid }->{refs}}, "$file:$line" );
+        }
+    }
+    return( $found, $order, $skipped );
+}
+
 sub _get_plural_rule
 {
     my( $locale ) = @_;
@@ -940,6 +1093,12 @@ sub _get_plural_rule
         ( $token, $expr ) = split( /[[:blank:]]*=[[:blank:]]*/, $expr, 2 );
         return( [$n, $expr] );
     }
+}
+
+sub _is_fuzzy
+{
+    my $e = shift( @_ );
+    return( scalar( grep{ $_ eq 'fuzzy' } @{$e->flags || []} ) ? 1 : 0 );
 }
 
 sub _load_plurals
@@ -1217,6 +1376,60 @@ sub _messagec
     }
     return( _message( $required_level, $opt->colour_parse( @_ ) ) );
 }
+# Returns the localised text of an element as a string, whether it is plural, on multiple lines, or neither.
+sub _msgstr_text
+{
+    my $e = shift( @_ );
+    my $str = $e->msgstr;
+    return( $str // '' ) if( ref( $str ) ne 'ARRAY' );
+    return( join( ' / ', map{ ref( $_ ) eq 'ARRAY' ? join( '', @$_ ) : ( $_ // '' ) } @$str ) ) if( $e->plural );
+    return( join( '', @$str ) );
+}
+
+# Reads one string, possibly made of several ones joined together, from the current position in the text.
+# Returns undef if this is not a plain string.
+sub _read_string
+{
+    my( $ref, $is_perl ) = @_;
+    my $quoted = qr/"(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*'/s;
+    my $op     = $is_perl ? qr/\./ : qr/\+/;
+    my $map    = { n => "\n", t => "\t", r => "\r" };
+    my $res;
+    while( $$ref =~ /\G\s*($quoted)/gc )
+    {
+        my $str  = $1;
+        my $type = substr( $str, 0, 1 );
+        $str = substr( $str, 1, -1 );
+        # In a Perl string with single quotes, only the quote and the backslash can be escaped.
+        if( $is_perl && $type eq "'" )
+        {
+            $str =~ s/\\(['\\])/$1/g;
+        }
+        else
+        {
+            return if( $is_perl && $str =~ /(?<!\\)(?:\\\\)*[\$\@][\w\{]/ );
+            $str =~ s/\\(.)/exists( $map->{ $1 } ) ? $map->{ $1 } : $1/ges;
+        }
+        $res = ( $res // '' ) . $str;
+        last if( $$ref !~ /\G\s*$op/gc );
+        return if( $$ref !~ /\G\s*(?=["'])/gc );
+    }
+    return( $res );
+}
+
+# As msgfmt does, the fuzzy entries are left out, unless --use-fuzzy is specified.
+# They are guesses from msgmerge, and must not be shown to users until someone has reviewed them.
+sub _remove_fuzzy
+{
+    my $po = shift( @_ );
+    return if( $opts->{use_fuzzy} );
+    my $all  = $po->elements;
+    my @keep = grep{ $_->is_meta || !&_is_fuzzy( $_ ) } @$all;
+    my $n    = scalar( @$all ) - scalar( @keep );
+    return if( !$n );
+    $po->elements( \@keep );
+    $err->print( "$n fuzzy entries were left out. They need to be reviewed, or use --use-fuzzy to keep them.\n" ) if( !$opts->{quiet} );
+}
 # NOTE: POD
 __END__
 
@@ -1263,6 +1476,12 @@ po - GNU PO file manager
     # Pre-process a PO file and write to a separate destination
     po --pp --output /some/where/messages.normalised.po messages.po
 
+    # Compare the msgid used in Perl and JavaScript files with the PO files of a domain
+    po --check --domain com.example.api lib/My/Module.pm share/app.js
+
+    # Print the msgid used in Perl and JavaScript files as PO entries
+    po --extract lib/My/Module.pm share/app.js > messages.pot
+
     # Add a msgid
     po --add --msgid "Hello world!" --msgstr "Salut tout le monde !" messages.po
 
@@ -1276,9 +1495,11 @@ po - GNU PO file manager
     --add-include           Add an include directive to the po file
     --as-po                 Write the file as a po file
     --as-json               Write the po file as json on the STDOUT
+    --check                 Check that the msgid used in some Perl and JavaScript files exist in the PO files
     --compile               Create a machine object file (.mo)
     --domain                The po file domain
     --dump                  Dump the PO file in a format suitable for a .po file
+    --extract               Print the msgid used in some Perl and JavaScript files as PO entries on the STDOUT
     --init                  Create an initial po file such as .pot
     --pre-process or --pp   Pre-process all possible include directive
     --sync                  Synchronise a GNU PO file with another one
@@ -1288,6 +1509,7 @@ po - GNU PO file manager
     --bugs-to               Sets the value for the meta field C<Report-Msgid-Bugs-To>
     --charset               Sets the character encoding value in C<Content-Type>
     --created-on            Sets the value for the meta field C<POT-Creation-Date>
+    --dir                   The directory containing the locales, used with C<--check>. Default to C<locale>
     --domain                The domain, such as C<com.example.api>
     --encoding              Sets the value for the meta field C<Content-Transfer-Encoding>
     --file                  Specify the file to include with C<--add-include>
@@ -1295,9 +1517,11 @@ po - GNU PO file manager
     --include               Enable the processing of include directives in the PO files
     --noinclude             Disable the processing of include directives in the PO files
     --lang                  The locale to use, such as en_US
+    --locales               The locales to check with C<--check>, separated by a comma. Default to all
     --max-recurse           An unsigned integer to define the maximum recursion allowed when resolving include directives
     --msgid                 The C<msgid> to add
     --msgstr                The localised text to add for the given C<msgid>
+    --object                The name of the object on which C<gettext> is called. Default to C<po>
     --output                The output file
     --output-dir            Output directory
     --overwrite             Boolean. If true, this will allow overwriting existing file
@@ -1309,6 +1533,7 @@ po - GNU PO file manager
     --team                  Sets the value for the meta field C<Language-Team>
     --translator            Sets the value for the meta field C<Last-Translator>
     --tz, --time-zone, --timezone Sets the time zone to use for the date in C<PO-Revision-Date> and C<POT-Creation-Date>
+    --use-fuzzy             Boolean. If true, the fuzzy entries are kept with C<--as-json> and C<--compile>
     --version               Sets the version to be used in the meta field C<Project-Id-Version>
 
     Standard options:
@@ -1323,7 +1548,7 @@ po - GNU PO file manager
 
 =head1 VERSION
 
-    v0.3.0
+    v0.4.2
 
 =head1 DESCRIPTION
 
@@ -1488,6 +1713,19 @@ The string to be used for the PO file header field C<Bugs-To>
 
 The PO file character set. This should be C<utf-8>
 
+=head2 --check
+
+Checks that every C<msgid> used in the Perl and JavaScript files provided exists in the PO files of the domain specified with C<--domain>, and has a translation. It also reports all the fuzzy entries of those PO files, because they need to be reviewed. No file is changed.
+
+    po --check --domain com.example.api lib/My/Module.pm
+    po --check --domain com.example.api --dir /some/where/locale --locales fr-FR,ja-JP $(find lib -name '*.pm')
+
+The PO files are C<$dir/$locale/LC_MESSAGES/$domain.po>, where C<$dir> is specified with C<--dir>, and their include directives are resolved.
+
+The exit code is C<1> when there is something to report, and C<0> otherwise.
+
+See also L</--object>
+
 =head2 --compile
 
 Takes a po file and compiles it into a binary file wth extension C<mo>
@@ -1498,6 +1736,10 @@ Takes a po file and compiles it into a binary file wth extension C<mo>
 =head2 --create-on
 
 The PO file creation date. This can be an ISO 8601 date, or a unix timestamp, or even a relative date such as C<+1D>. See L<Module::Generic/_set_get_datetime> for more information
+
+=head2 --dir
+
+The directory containing the locales, used with C<--check>. Default to C<locale>
 
 =head2 --domain
 
@@ -1516,6 +1758,22 @@ Dump the data contained as a GNU PO file to the STDOUT
 =head2 --encoding
 
 The PO file encoding. This defaults to C<8bit>. There is no reason to change this.
+
+=head2 --extract
+
+Prints to the C<STDOUT> the C<msgid> used in the Perl and JavaScript files provided, as PO entries without translation.
+
+    po --extract lib/My/Module.pm > messages.pot
+
+This recognises the calls to C<gettext>, C<gettextf> and C<ngettext>, and strings joined together. When the C<msgid> is a variable, or contains one, it cannot be extracted, and its location is printed to C<STDERR>.
+
+A C<msgid> can also be marked, when its translation takes place later or elsewhere, and C<gettext> is thus called with a variable:
+
+    my $title = $self->dgettext_noop( 'com.example.notifications', 'Your plan is active' );
+
+C<dgettext_noop> is a method, or a function, that you define, and that merely returns its last argument. Both arguments must be plain strings. If C<--domain> is specified, only the C<msgid> marked for that domain are taken into account, whatever the value of C<--object>. This applies to L</--check> as well.
+
+See also L</--object>
 
 =head2 --header
 
@@ -1543,6 +1801,10 @@ The PO file locale language
 
     po --init --domain com.example.api --lang fr_FR ./fr_FR/com.example.api.po
 
+=head2 --locales
+
+The locales to check with C<--check>, separated by a comma. By default, all the locales having the domain are checked.
+
 =head2 --max-recurse
 
     po --pp --max-recurse N com.example.api.po
@@ -1558,6 +1820,14 @@ The localised string original text.
 =head2 --msgstr
 
 The localised string
+
+=head2 --object
+
+The name of the object on which C<gettext> is called, used with C<--check> and C<--extract>. Default to C<po>, which matches C<< $self->po->gettext >>, C<< $po->gettext >> and C<self.po.gettext>
+
+If a file uses several domains, each with its own object, check them one at a time:
+
+    po --check --domain com.example.notifications --object po_notify share/app.js
 
 =head2 --output
 
@@ -1620,6 +1890,10 @@ The PO file C<Translator> field containing the name of the person or group in ch
 =head2 --tz, --time-zone, --timezone
 
 The time zone to use in the PO file meta information header
+
+=head2 --use-fuzzy
+
+With C<--as-json> and C<--compile>, the fuzzy entries are left out, as C<msgfmt> does, because they are guesses from C<msgmerge> that no one has reviewed. The original text is then used instead. Use this option to keep them.
 
 =head2 --version
 

@@ -34,124 +34,201 @@ return [
 
         include => 'Itself::CommonElement',
 
-        'element' => [
-
-            [
-                qw/allow_keys_from allow_keys_matching follow_keys_from
-                  warn_if_key_match warn_unless_key_match/
-            ] => {
-                type       => 'leaf',
-                level      => 'hidden',
-                value_type => 'uniline',
-                warp       => {
-                    follow  => { 't' => '?type' },
-                    'rules' => [{
-                        when => '$t eq "hash"',
-                        apply => { level => 'normal', }
-                    }]
-                }
-            },
-
-            [qw/ordered/] => {
-                type       => 'leaf',
-                level      => 'hidden',
-                value_type => 'boolean',
-                warp       => {
-                    follow  => { 't' => '?type' },
-                    'rules' => [{
-                        when => '$t eq "hash" or $t eq "check_list"',
-                        apply => { level => 'normal', }
-                    }]
-                }
-            },
-
-            [qw/default_keys auto_create_keys allow_keys/] => {
-                type       => 'list',
-                level      => 'hidden',
-                cargo      => { type => 'leaf', value_type => 'string' },
-                warp       => {
-                    follow  => { 't'            => '?type' },
-                    'rules' => [{
-                        when => '$t eq "hash"',
-                        apply => { level => 'normal', }
-                    }]
-                }
-            },
-
-            [qw/auto_create_ids/] => {
-                type       => 'leaf',
-                level      => 'hidden',
-                value_type => 'string',
-                warp       => {
-                    follow  => { 't'            => '?type' },
-                    'rules' => [{
-                        when => '$t eq "list"',
-                        apply => { level => 'normal', }
-                    }]
-                }
-            },
-
-            'max_nb' => {
-                type       => 'leaf',
-                level      => 'hidden',
-                value_type => 'integer',
-                warp       => {
-                    follow  => { 'type'            => '?type', },
-                    'rules' => [{
-                        when =>  '$type eq "hash"',
-                        apply => { level => 'normal', }
-                    }]
-                }
-            },
-
-            'replace' => {
-                type       => 'hash',
-                index_type => 'string',
-                level      => 'hidden',
-                warp       => {
-                    follow  => { 't' => '?type' },
-                    'rules' => [{
-                        when => '$t eq "leaf" or $t eq "check_list"',
-                        apply => { level => 'normal', }
-                    }]
+        element => [
+          {
+            level => 'hidden',
+            name => 'allow_keys_from',
+            type => 'leaf',
+            value_type => 'uniline',
+            warp => {
+              follow => {
+                t => '?type',
+              },
+              rules => [
+                {
+                  apply => {
+                    level => 'normal',
+                  },
+                  when => '$t eq "hash"',
                 },
-
-                # TBD this could be a reference if we restrict replace to
-                # enum value...
-                cargo => { type => 'leaf', value_type => 'string' },
+              ],
             },
-
-            [ qw/duplicates/ ] => {
-                type       => 'leaf',
-                level      => 'hidden',
-                value_type => 'enum',
-                choice     => [qw/allow suppress warn forbid/],
-                upstream_default => 'allow',
-                warp       => {
-                    follow  => { 't' => '?type' },
-                    'rules' => [{
-                        when =>  '$t eq "hash" or $t eq "list"',
-                        apply => { level => 'normal', }
-                    }]
-                }
-            },
-
-            help => {
-                type       => 'hash',
-                index_type => 'string',
-                level      => 'hidden',
-                warp       => {
-                    follow  => { 't' => '?type' },
-                    'rules' => [{
-                        when => '$t eq "leaf" or $t eq "check_list"',
-                        apply => { level => 'normal', }
-                    }]
+          },
+          {
+            alias => 'allow_keys_from',
+            name => 'allow_keys_matching',
+          },
+          {
+            alias => 'allow_keys_from',
+            name => 'follow_keys_from',
+          },
+          {
+            alias => 'allow_keys_from',
+            name => 'warn_if_key_match',
+          },
+          {
+            alias => 'allow_keys_from',
+            name => 'warn_unless_key_match',
+          },
+          {
+            level => 'hidden',
+            name => 'ordered',
+            type => 'leaf',
+            value_type => 'boolean',
+            warp => {
+              follow => {
+                t => '?type',
+              },
+              rules => [
+                {
+                  apply => {
+                    level => 'normal',
+                  },
+                  when => '$t eq "hash" or $t eq "check_list"',
                 },
-
-                # TBD this could be a reference if we restrict replace to
-                # enum value...
-                cargo => { type => 'leaf', value_type => 'string' },
+              ],
             },
+          },
+          {
+            cargo => {
+              type => 'leaf',
+              value_type => 'string',
+            },
+            level => 'hidden',
+            name => 'default_keys',
+            type => 'list',
+            warp => {
+              follow => {
+                t => '?type',
+              },
+              rules => [
+                {
+                  apply => {
+                    level => 'normal',
+                  },
+                  when => '$t eq "hash"',
+                },
+              ],
+            },
+          },
+          {
+            alias => 'default_keys',
+            name => 'auto_create_keys',
+          },
+          {
+            alias => 'default_keys',
+            name => 'allow_keys',
+          },
+          {
+            level => 'hidden',
+            name => 'auto_create_ids',
+            type => 'leaf',
+            value_type => 'string',
+            warp => {
+              follow => {
+                t => '?type',
+              },
+              rules => [
+                {
+                  apply => {
+                    level => 'normal',
+                  },
+                  when => '$t eq "list"',
+                },
+              ],
+            },
+          },
+          {
+            level => 'hidden',
+            name => 'max_nb',
+            type => 'leaf',
+            value_type => 'integer',
+            warp => {
+              follow => {
+                type => '?type',
+              },
+              rules => [
+                {
+                  apply => {
+                    level => 'normal',
+                  },
+                  when => '$type eq "hash"',
+                },
+              ],
+            },
+          },
+          {
+            cargo => {
+              type => 'leaf',
+              value_type => 'string',
+            },
+            index_type => 'string',
+            level => 'hidden',
+            name => 'replace',
+            type => 'hash',
+            warp => {
+              follow => {
+                t => '?type',
+              },
+              rules => [
+                {
+                  apply => {
+                    level => 'normal',
+                  },
+                  when => '$t eq "leaf" or $t eq "check_list"',
+                },
+              ],
+            },
+          },
+          {
+            choice => [
+              'allow',
+              'suppress',
+              'warn',
+              'forbid',
+            ],
+            level => 'hidden',
+            name => 'duplicates',
+            type => 'leaf',
+            upstream_default => 'allow',
+            value_type => 'enum',
+            warp => {
+              follow => {
+                t => '?type',
+              },
+              rules => [
+                {
+                  apply => {
+                    level => 'normal',
+                  },
+                  when => '$t eq "hash" or $t eq "list"',
+                },
+              ],
+            },
+          },
+          {
+            cargo => {
+              type => 'leaf',
+              value_type => 'string',
+            },
+            index_type => 'string',
+            level => 'hidden',
+            name => 'help',
+            type => 'hash',
+            warp => {
+              follow => {
+                t => '?type',
+              },
+              rules => [
+                {
+                  apply => {
+                    level => 'normal',
+                  },
+                  when => '$t eq "leaf" or $t eq "check_list"',
+                },
+              ],
+            },
+          },
         ],
 
         'description' => [

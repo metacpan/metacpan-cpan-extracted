@@ -1,6 +1,6 @@
 package IO::K8s::Api::Resource::V1::DeviceToleration;
 # ABSTRACT: The ResourceClaim this DeviceToleration is attached to tolerates any taint that matches the triple using the matching operator.
-our $VERSION = '1.113';
+our $VERSION = '1.114';
 use IO::K8s::Resource;
 
 k8s effect => Str;
@@ -32,23 +32,11 @@ IO::K8s::Api::Resource::V1::DeviceToleration - The ResourceClaim this DeviceTole
 
 =head1 VERSION
 
-version 1.113
+version 1.114
 
 =head2 effect
 
 Effect indicates the taint effect to match. Empty means match all taint effects. When specified, allowed values are NoSchedule and NoExecute.
-
-Possible enum values:
-
-=over 4
-
-=item * C<"NoExecute"> Evict any already-running pods that do not tolerate the device taint.
-
-=item * C<"NoSchedule"> Do not allow new pods to schedule which use a tainted device unless they tolerate the taint, but allow all pods submitted to Kubelet without going through the scheduler to start, and allow all already-running pods to continue running.
-
-=item * C<"None"> No effect, the taint is purely informational.
-
-=back
 
 =head2 key
 
@@ -58,19 +46,9 @@ Key is the taint key that the toleration applies to. Empty means match all taint
 
 Operator represents a key's relationship to the value. Valid operators are Exists and Equal. Defaults to Equal. Exists is equivalent to wildcard for value, so that a ResourceClaim can tolerate all taints of a particular category.
 
-Possible enum values:
-
-=over 4
-
-=item * C<"Equal">
-
-=item * C<"Exists">
-
-=back
-
 =head2 tolerationSeconds
 
-TolerationSeconds represents the period of time the toleration (which must be of effect NoExecute, otherwise this field is ignored) tolerates the taint. By default, it is not set, which means tolerate the taint forever (do not evict). Zero and negative values will be treated as 0 (evict immediately) by the system.
+TolerationSeconds represents the period of time the toleration (which must be of effect NoExecute, otherwise this field is ignored) tolerates the taint. By default, it is not set, which means tolerate the taint forever (do not evict). Zero and negative values will be treated as 0 (evict immediately) by the system. If larger than zero, the time when the pod needs to be evicted is calculated as <time when taint was adedd> + <toleration seconds>.
 
 =head2 value
 

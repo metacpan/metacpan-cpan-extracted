@@ -1,6 +1,6 @@
 package IO::K8s::Cilium::V2::CiliumLoadBalancerIPPoolIPBlock;
 # ABSTRACT: CiliumLoadBalancerIPPoolIPBlock describes a single IP block.
-our $VERSION = '1.113';
+our $VERSION = '1.114';
 use IO::K8s::Resource;
 
 k8s cidr  => Str;
@@ -24,7 +24,7 @@ IO::K8s::Cilium::V2::CiliumLoadBalancerIPPoolIPBlock - CiliumLoadBalancerIPPoolI
 
 =head1 VERSION
 
-version 1.113
+version 1.114
 
 =head2 cidr
 

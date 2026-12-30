@@ -1,11 +1,11 @@
 package IO::K8s::Api::Resource::V1::ResourceClaimTemplate;
 # ABSTRACT: ResourceClaimTemplate is used to produce ResourceClaim objects.
-our $VERSION = '1.113';
+our $VERSION = '1.114';
 use IO::K8s::APIObject;
 with 'IO::K8s::Role::Namespaced';
 
 
-k8s spec => 'Resource::V1::ResourceClaimTemplateSpec', 'required';
+k8s spec => 'Resource::V1::ResourceClaimTemplateSpec';
 
 1;
 
@@ -21,7 +21,7 @@ IO::K8s::Api::Resource::V1::ResourceClaimTemplate - ResourceClaimTemplate is use
 
 =head1 VERSION
 
-version 1.113
+version 1.114
 
 =head1 DESCRIPTION
 

@@ -8,7 +8,7 @@ use 5.016;
 use strict;
 use warnings;
 
-our $VERSION = '1.01';
+our $VERSION = '1.02';
 
 require XSLoader;
 XSLoader::load('SQL::Abstract::XS', $VERSION);
@@ -19,7 +19,7 @@ XSLoader::load('SQL::Abstract::XS', $VERSION);
 
 =head1 NAME
 
-SQL::Abstract::XS - Very experimental and very fast SQL generation
+SQL::Abstract::XS - Very fast SQL generation
 
 =head1 SYNOPSIS
 
@@ -61,7 +61,8 @@ The first line is the average of eight typical statements, the other two are who
 PostgreSQL server. See L</"PERFORMANCE">.
 
 For everything both modules accept, the SQL and the bind values are exactly the same as those of L<SQL::Abstract::Pg>
-1.01 with L<SQL::Abstract> 2.000004, down to the whitespace. What they do not have in common:
+1.01 with L<SQL::Abstract> 2.000004, down to the whitespace. For other databases than PostgreSQL there are
+L</"DIALECTS">. What the two modules do not have in common:
 
 =over 2
 
@@ -74,9 +75,6 @@ L</"DIFFERENCES">.
 =item * No Perl code runs while a statement is generated, and no input can make it crash. See L</"SECURITY">.
 
 =back
-
-This module is B<very experimental>. It is new, and while it is tested against the original with hundreds of thousands
-of random statements, it has not seen much real use yet.
 
 All features are explained with examples in L<SQL::Abstract::XS::Tutorial>.
 
@@ -95,11 +93,11 @@ L<Mojo::Pg> and L<Mojo::SQLite> both let you replace the generator they use.
   use SQL::Abstract::XS;
 
   my $sqlite = Mojo::SQLite->new('sqlite:test.db');
-  $sqlite->abstract(SQL::Abstract::XS->new(name_sep => '.', quote_char => '"'));
+  $sqlite->abstract(SQL::Abstract::XS->new(dialect => 'SQLite', name_sep => '.', quote_char => '"'));
   $sqlite->db->select('users', '*', {id => 23});
 
-These are the options the two use themselves. C<ON CONFLICT> and C<RETURNING> are understood by SQLite too, C<FOR
-UPDATE> and the C<-json> operator of L<Mojo::Pg> are not.
+These are the options the two use themselves, plus the L</"dialect"> for SQLite. See L</"DIALECTS"> for what works
+with which database.
 
 =head1 OPTIONS
 
@@ -145,6 +143,17 @@ Keywords and operators in C<lower> or C<upper> case, defaults to C<upper>. Names
   $sql->select('users', '*', {name => 'sri%'});
 
 Operator to compare a column with a value that comes without one, defaults to C<=>.
+
+=head2 dialect
+
+  my $sql = SQL::Abstract::XS->new(dialect => 'SQLite');
+
+  # "SELECT * FROM users  LIMIT -1 OFFSET ?", 20
+  $sql->select('users', '*', undef, {offset => 20});
+
+Database to write SQL for, C<Pg> or C<SQLite>, defaults to C<Pg>. These are the names of the L<DBI> drivers, and case
+matters. It changes no other option, so names are still only quoted if you set L</"quote_char">. See L</"DIALECTS">
+for everything that depends on it.
 
 =head2 escape_char
 
@@ -213,6 +222,61 @@ SQL for a condition that can never be true, defaults to C<0=1>.
   $sql->select('users', '*', {id => {-not_in => []}});
 
 SQL for a condition that is always true, defaults to C<1=1>.
+
+=head1 DIALECTS
+
+Where databases have different ways to write the same thing, the L</"dialect"> picks the right one. That is all it
+does: B<a dialect changes how something is written, never whether it is allowed>. What a database does not have is
+still generated, and it is the database that complains.
+
+  Feature                                 Pg        SQLite
+  offset without limit                    OFFSET ?  LIMIT -1 OFFSET ?
+  limit, with or without offset           yes       yes
+  on_conflict                             yes       yes, since 3.24
+  returning                               yes       yes, since 3.35
+  Right and full joins                    yes       yes, since 3.39
+  Many rows, all with the same columns    yes       yes
+  Many rows with different columns        yes       no, DEFAULT is not a value
+  for                                     yes       no, there are no row locks
+  Operators like ILIKE, ~* and @>         yes       no
+  Arrays as values                        yes       no, there are no array types
+  -json with Mojo::Pg and Mojo::SQLite    yes       yes
+
+SQL in this table is what a dialect writes differently, C<yes> and C<no> say if the database has the feature. What is
+not listed works with both.
+
+=head2 Pg
+
+  my $sql = SQL::Abstract::XS->new(dialect => 'Pg');
+
+  # "SELECT * FROM users  ORDER BY id OFFSET ?", 20
+  $sql->select('users', '*', undef, {order_by => 'id', offset => 20});
+
+PostgreSQL, the default, and exactly what L<SQL::Abstract::Pg> generates.
+
+=head2 SQLite
+
+  my $sql = SQL::Abstract::XS->new(dialect => 'SQLite');
+
+  # "SELECT * FROM users  ORDER BY id LIMIT -1 OFFSET ?", 20
+  $sql->select('users', '*', undef, {order_by => 'id', offset => 20});
+
+SQLite has no C<OFFSET> without a C<LIMIT>, and a negative one means that there is none. What to use for the features
+it does not have:
+
+=over 2
+
+=item * Many rows with different columns: give all rows the same columns, with C<undef> for C<NULL>, or insert them
+one by one.
+
+=item * C<for>: leave it out. SQLite does not lock rows but the whole database, with a transaction.
+
+=item * C<-ilike>: C<-like>, which ignores the case of ASCII characters in SQLite.
+
+=item * Arrays: C<-json>, with L<Mojo::SQLite>. Do not rely on an error here, drivers can take an array reference for
+a string.
+
+=back
 
 =head1 METHODS
 
@@ -466,6 +530,11 @@ So is data that takes more than 16 million expressions to walk, even if no SQL c
 =back
 
 All of this is tested, some of it with random statements. See F<docs/Design.md> in the distribution.
+
+Please report security issues privately through
+L<GitHub|https://github.com/mojolicious/sql-abstract-xs/security/advisories/new>, and do not use the public issue
+tracker. Reports need to be written in your own words and include a reproducer, see
+L<SECURITY.md|https://github.com/mojolicious/sql-abstract-xs/blob/main/SECURITY.md> for details.
 
 =head1 PERFORMANCE
 

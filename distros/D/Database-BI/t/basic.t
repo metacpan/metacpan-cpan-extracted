@@ -33,8 +33,11 @@ subtest 'Home page' => sub {
 # ---------------------------------------------------------------------------
 subtest 'View table' => sub {
 	$t->get_ok('/view/sales')->status_is(200);
-	# Path traversal characters are rejected with 404.
-	$t->get_ok('/view/../etc/passwd')->status_is(404);
+	# Path traversal characters are refused: 404 from the route, or 400 from
+	# Mojolicious 9.56 and later, which rejects a climbing path itself.
+	$t->get_ok('/view/../etc/passwd');
+	ok(scalar(grep { $t->tx->res->code == $_ } 400, 404), 'a climbing path is refused (400 or 404)')
+		or diag 'status ' . $t->tx->res->code;
 	# A nonexistent table is a 404 page that names it.
 	$t->get_ok('/view/nonexistent_xyz_table')->status_is(404)
 	  ->content_like(qr/There is no table called &quot;nonexistent_xyz_table&quot;/);

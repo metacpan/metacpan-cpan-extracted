@@ -8,7 +8,7 @@ use warnings;
 use Carp qw(croak);
 use overload '""' => \&to_string, fallback => 1;
 
-our $VERSION = 'v0.1.2';
+our $VERSION = 'v0.2.0';
 
 sub new {
     my ( $class, %field ) = @_;

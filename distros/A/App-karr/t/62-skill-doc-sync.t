@@ -1,3 +1,4 @@
+#!/usr/bin/env perl
 # t/62-skill-doc-sync.t - every bundled skill lives in two places: under
 # share/<skill>/ (shipped to users) and under the repo's own
 # .claude/skills/<skill>/ (what this repo's agents are briefed with). Two
@@ -8,6 +9,10 @@
 # (everything after the leading YAML frontmatter) must stay byte-identical;
 # only the frontmatter (e.g. `name:`) is allowed to differ. A file present on
 # one side only is a drift as much as a differing body is.
+#
+# The frontmatter itself must parse: `karr skill install` ships share/ as it is,
+# and an unquoted description containing ": " is not YAML, so every SKILL.md
+# needs a frontmatter block that loads with a name and a description.
 use strict;
 use warnings;
 use Test::More;
@@ -16,6 +21,7 @@ use Path::Tiny qw( path );
 
 use App::karr::Role::SkillFile;
 use App::karr::Cmd::Skill;
+use App::karr::Encoding qw( yaml_load );
 
 my $repo_root = path($FindBin::Bin)->parent;
 
@@ -23,14 +29,43 @@ my $repo_root = path($FindBin::Bin)->parent;
 # without its two directories fails here instead of shipping half-done.
 my @skills = App::karr::Cmd::Skill->_skill_names;
 
+# Runs before the checkout check below: share/ is in a dzil build and is what
+# users get, so it is checked there too; the .claude/ copies when present.
+sub check_frontmatter {
+  my ($file) = @_;
+  my $label = $file->relative($repo_root)->stringify;
+  subtest "frontmatter: $label" => sub {
+    my ($yaml) = $file->slurp_utf8 =~ /\A---\n(.*?\n)---\n/s;
+    ok defined $yaml, 'has a leading frontmatter block'
+      or return;
+    my $data = eval { yaml_load($yaml) };
+    is $@, '', 'parses as YAML';
+    is ref $data, 'HASH', 'is a mapping'
+      or return;
+    for my $key (qw( name description )) {
+      ok defined $data->{$key} && !ref $data->{$key} && length $data->{$key},
+        "has a non-empty $key";
+    }
+  };
+}
+
+for my $skill (@skills) {
+  check_frontmatter( $repo_root->child( 'share', $skill, 'SKILL.md' ) );
+  my $copy = $repo_root->child( '.claude', 'skills', $skill, 'SKILL.md' );
+  check_frontmatter($copy) if $copy->is_file;
+}
+
 # .claude/ is not shipped in a dzil build, so under `dzil test` (or any
 # checkout missing one of these directories) this is a repo-hygiene check that
 # doesn't apply - skip rather than fail.
 my @missing = grep { !$_->is_dir }
               map  { ( $repo_root->child( 'share', $_ ), $repo_root->child( '.claude', 'skills', $_ ) ) }
               @skills;
-plan skip_all => "@missing not found - skipping doc-sync check outside a full source checkout"
-  if @missing;
+if (@missing) {
+  note "@missing not found - skipping doc-sync check outside a full source checkout";
+  done_testing;
+  exit 0;
+}
 
 # Strip a leading YAML frontmatter block delimited by the first two '---'
 # lines. The frontmatter (name/description) legitimately differs between

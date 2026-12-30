@@ -12,6 +12,7 @@ use Mojo::URL;
 use Mojo::UserAgent;
 use Mojo::Util ();
 use Scalar::Util ();
+use Storable ();
 use overload ();
 
 use InternetData::AsnResult;
@@ -23,7 +24,7 @@ use InternetData::Error;
 use InternetData::Oauth;
 use InternetData::Result;
 
-our $VERSION = '2.6.1';
+our $VERSION = '2.6.2';
 our @EXPORT_OK = ('is_bogon');
 
 use constant DEFAULT_BASE_URL => 'https://api.internetdata.io';
@@ -307,20 +308,17 @@ sub new {
         unless _is_web_url($base_url) || (_is_path($base_url) && $ua->server->app);
     # A call of such a URL fails or goes to another host, and the sign-in link
     # would carry the password.
-    Carp::croak('InternetData->new: base_url holds a login that cannot be read; '
-        . 'percent-encode its @ / \ ? and #, and any @ in a path as %40') if _is_misread_login($base_url);
-    # The system keeps only the low 16 bits of a larger port, so the request, API
-    # key and all, would go to another one.
-    my $port = Mojo::URL->new($base_url)->port;
-    Carp::croak("InternetData->new: base_url's port must be 65535 or below")
-        if defined $port && !($port =~ /\A[0-9]+\z/ && $port <= 65535);
+    Carp::croak('InternetData->new: base_url holds an @ outside its login, or a login that cannot be read; '
+        . q{percent-encode the login's @ / \ ? and #, and write a literal @ as %40}) if _is_misread_login($base_url);
+    Carp::croak("InternetData->new: base_url's port must be a number from 1 to 65535")
+        if _has_bad_port($base_url);
 
     my $self = bless {
         # Kept out of a dump's sight (see InternetData::Hidden). The flights are the
         # addresses with a request under way, each a promise its waiters take the
         # answer from (see _board).
         hidden => InternetData::Hidden->new({
-            api_key => $api_key, base_url => $base_url, ua => $ua, flights => {},
+            api_key => $api_key, base_url => $base_url, login => _login($base_url), ua => $ua, flights => {},
         }),
         concurrency => 0 + $concurrency,
         retries => 0 + $retries,
@@ -382,11 +380,11 @@ sub lookup_p {
     my $key = _key($ip, $agent);
     if ($self->{cache}) {
         my $hit = $self->{cache}->get($key);
-        return _answer_p($hit) if $hit;
+        return _answer_p(_own($hit)) if $hit;
         # A miss for an address already in flight, for a lookup or a batch,
         # takes that request's answer rather than sending its own.
         my $flying = $self->_hidden->{flights}{$key};
-        return $flying->then(\&_answer_p) if $flying;
+        return $flying->then(sub { _answer_p(_own(shift)) }) if $flying;
     }
 
     my $flight = $self->_board($key);
@@ -411,7 +409,7 @@ sub lookup_p {
             # never reach this far.
             $self->{cache}->set($key, $result) if $self->{cache};
             $self->_land($key, $flight, 1, $result);
-            return _answer_p($result);
+            return _answer_p($self->{cache} ? _own($result) : $result);
         },
         sub {
             my $error = shift;
@@ -419,6 +417,17 @@ sub lookup_p {
             return Mojo::Promise->reject($error);
         },
     );
+}
+
+# A copy of an answer for one caller. An answer holds hashes and lists, so an edit of the
+# one the cache holds would reach every later caller of the address. The copy keeps what
+# the result and its raw body share. A program may tell Storable not to bless what it
+# reads, which would leave a copy with no methods. An error is returned as it is.
+sub _own {
+    my ($answer) = @_;
+    return $answer unless Scalar::Util::blessed($answer) && $answer->isa('InternetData::Result');
+    local $Storable::flags = 6;
+    return Storable::dclone($answer);
 }
 
 # A capped answer, one carrying `cap_reached`, is a failed call: it raises a
@@ -658,6 +667,8 @@ sub lookup_batch_p {
     return $done->then(sub {
         return { map {
             my $answer = $answers{ InternetData::Bogon::wire($_) };
+            # The cache and the flights may hold it too.
+            $answer = _own($answer) if $self->{cache};
             ($_ => _capped($answer) || $answer);
         } @asked };
     });
@@ -1171,8 +1182,16 @@ sub _headers {
 
 sub _url {
     my ($self, $path, %query) = @_;
-    my $url = Mojo::URL->new($self->_hidden->{base_url} . $path);
+    my $url = $self->_with_login(Mojo::URL->new($self->_hidden->{base_url} . $path));
     $url->query(%query) if %query;
+    return $url;
+}
+
+# Gives a URL built on the base URL the login it sends, as bytes (see _login).
+sub _with_login {
+    my ($self, $url) = @_;
+    my $login = $self->_hidden->{login};
+    $url->userinfo($login) if defined $login;
     return $url;
 }
 
@@ -1241,6 +1260,17 @@ sub _base_url {
     return $url;
 }
 
+# The user and password of a base URL as the bytes to send, or undef for none. Mojo passes
+# what it parsed to a Base64 encoder that dies on a character past U+00FF, so they are
+# made bytes here: a character past ASCII as its UTF-8, unless the string holds those
+# bytes already, and a percent-encoded byte as itself.
+sub _login {
+    my ($base) = @_;
+    my ($login) = $base =~ m{\A[^:/?#]+://([^/\\?#\@]+)\@} or return undef;
+    $login = Mojo::Util::encode('UTF-8', $login) unless defined Mojo::Util::decode('UTF-8', $login);
+    return Mojo::Util::url_unescape($login);
+}
+
 # Whether a string is a whole URL Mojo::UserAgent can request: a scheme it speaks
 # and a host, or a port alone, which Mojo takes for this machine.
 sub _is_web_url {
@@ -1249,27 +1279,30 @@ sub _is_web_url {
     return length($url->host // '') || defined $url->port ? 1 : 0;
 }
 
-# Whether a login holds a `@`, `/`, `\`, `?` or `#` written as itself, which ends
-# the host early. What is left to name the host then holds a `@` or the `:` of the
-# password, a bracketed IPv6 address having its colons; or the `@` is left in the
-# path, a query or a fragment. A backslash can leave a host that reads as one, the
-# login's own first part, so a `@` anywhere after one there is looked for by itself,
-# in a socket URL too. A password of digits before a `/` reads as a port and the
-# login's name as the host, so a `@` in the path is taken only after a host holding
-# a `.` or `:`, which such a name seldom does, and only where it opens a segment
-# holding neither, as in `https://proxy.example.com/v1/@edge`.
+# Whether a base URL holds a `@` anywhere but before its one host. A `/`, `\`, `?` or `#`
+# written as itself in a login ends the host early and leaves the rest of the login, its
+# `@` included, in the path, query or fragment, so no `@` there is taken, whatever the URL
+# looks like. Both patterns cut a URL where Mojo::URL does.
 sub _is_misread_login {
     my ($base) = @_;
-    return 0 unless index($base, '@') >= 0;
-    return 1 if $base =~ m{\A[a-z+]+://[^/?#]*\\.*\@}is;
-    return 0 unless $base =~ m{\Ahttps?://[^/?#]*([^?#]*)}i;
-    my $path = $1;
-    return 1 if $base =~ /[?#].*\@/s;
-    my $host = Mojo::URL->new($base)->host // '';
-    return 1 if $host =~ /\A[^\[]*[\@:]/;
-    return 0 unless index($path, '@') >= 0;
-    return 1 if $host !~ /[.:]/;
-    return (grep { /\@/ && !/\A\@[^\@.:]*\z/ } split m{/}, $path) ? 1 : 0;
+    # One past the end of the host, or a second one before it.
+    return 1 if $base =~ m{\A[^:/?#]+://[^/\\?#]*[/\\?#].*\@}s;
+    return 1 if $base =~ m{\A[^:/?#]+://[^/\\?#]*\@[^/\\?#]*\@};
+    # One percent-encoded in a host name. A socket's path may hold one.
+    my $url = Mojo::URL->new($base);
+    return $url->protocol =~ /\Ahttps?\z/ && ($url->host // '') =~ /\@/ ? 1 : 0;
+}
+
+# Whether a base URL names a port that is no number from 1 to 65535. The system keeps only
+# the low 16 bits of a larger one, so the request, API key and all, would go to another.
+# Text that is no digits stays in the host, where Mojo::UserAgent fails every call.
+sub _has_bad_port {
+    my $url = Mojo::URL->new(shift);
+    my $port = $url->port;
+    return 1 if defined $port && !($port =~ /\A[0-9]+\z/ && $port >= 1 && $port <= 65535);
+    return 0 unless $url->protocol =~ /\Ahttps?\z/;
+    # A `:` or `]` outside a bracketed IPv6 address has such text beside it.
+    return ($url->host // '') =~ /\A(?!\[[^\]]*\]\z).*[:\]]/s ? 1 : 0;
 }
 
 # Whether a base URL is a path, the empty one that `/` trims to included, which
@@ -1372,12 +1405,12 @@ host name without its scheme included. A path, C</> included, is taken only wher
 an application serves it: C<ua>'s own, or a L<Mojolicious::Lite> one.
 
 A user and password in it are sent as Basic authentication where no API key is,
+as UTF-8 where they hold characters past ASCII,
 and are left out of L<InternetData::Oauth/authorization_url($client_id, $redirect_uri, $code_challenge, %options)>
 and of a dump of the client. Percent-encode a C<@>, C</>, C<\>, C<?> or C<#> in
-them. Written as itself it ends the host early, and C<new> croaks on what is left.
-A C<@> in the path is taken only after a host holding a C<.> or C<:>, where it
-opens a segment holding neither, as in C<https://proxy.example.com/v1/@edge>:
-write any other as C<%40>. A port past 65535 croaks too.
+them: written as itself it ends the host early. So C<new> croaks on any C<@> past
+the host, in the path, query or fragment: write a literal one there as C<%40>.
+A port that is no number from 1 to 65535 croaks too.
 
 =item cache_size
 

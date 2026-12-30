@@ -1,6 +1,6 @@
 package IO::K8s::Cilium::V2::ControllerStatus;
 # ABSTRACT: ControllerStatus is the status of a failing controller.
-our $VERSION = '1.113';
+our $VERSION = '1.114';
 use IO::K8s::Resource;
 
 k8s configuration => '+IO::K8s::Cilium::V2::ControllerStatusConfiguration';
@@ -26,7 +26,7 @@ IO::K8s::Cilium::V2::ControllerStatus - ControllerStatus is the status of a fail
 
 =head1 VERSION
 
-version 1.113
+version 1.114
 
 =head2 configuration
 

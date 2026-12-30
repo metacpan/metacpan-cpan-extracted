@@ -1,10 +1,10 @@
 package IO::K8s::PrometheusOperator::V1::AzureOAuth;
 # ABSTRACT: oauth defines the oauth config that is being used to authenticate.
-our $VERSION = '1.113';
+our $VERSION = '1.114';
 use IO::K8s::Resource;
 
 k8s clientId     => Str, { required => 'schema' };
-k8s clientSecret => 'Core::V1::ConfigMapKeySelector', { required => 'schema' };
+k8s clientSecret => 'Core::V1::SecretKeySelector', { required => 'schema' };
 k8s tenantId     => Str, { required => 'schema', pattern => qr/^[0-9a-zA-Z-.]+$/ };
 
 
@@ -24,7 +24,7 @@ IO::K8s::PrometheusOperator::V1::AzureOAuth - oauth defines the oauth config tha
 
 =head1 VERSION
 
-version 1.113
+version 1.114
 
 =head2 clientId
 

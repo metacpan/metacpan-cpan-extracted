@@ -18,7 +18,7 @@
 use v5.36;
 
 package App::FuguVM::Config;
-our $VERSION = '0.3.1';
+our $VERSION = '0.4.0';
 
 use Fugu::Config;
 use Fugu::File;
@@ -35,11 +35,12 @@ use App::FuguVM::Arch;
 use constant {
 	DEFAULT_ARCH         => 'arm64',
 	DEFAULT_MEMORY       => 2048,
+	DEFAULT_CPUS         => 2,
 	DEFAULT_DISK_SIZE    => '8G',
 	DEFAULT_SSH_PORT     => 2222,
 	DEFAULT_CONSOLE_PORT => 4444,
 	DEFAULT_BIND_ADDRESS => '127.0.0.1',
-	DEFAULT_VERSION      => '7.8',
+	DEFAULT_VERSION      => '8.0',
 
 	# The word that makes a port directive take a free host port.
 	# This constant is the one home of the word.
@@ -127,7 +128,7 @@ sub load_vm ( $self, $name )
 
 	# Then look for a file of its own under vms/. This is not a
 	# fallback: 'fuguvm init' writes vms/default.conf, and
-	# fuguvm(1) documents the directory. A vm block in the
+	# fuguvmrc(5) documents the directory. A vm block in the
 	# project or global config wins over it.
 	if ( !defined $vm ) {
 		my $vm_file = "$self->{data_dir}/vms/$name.conf";
@@ -140,11 +141,25 @@ sub load_vm ( $self, $name )
 
 	return if !defined $vm;
 
+	# The declaration name is the one name of a guest. The state
+	# directory, the disk directory and each message take it. A
+	# name directive would make a second name: the disk of the
+	# guest would then go where QEMU does not look.
+	if ( exists $vm->{name} ) {
+		$self->{error} = sprintf(
+			"VM '%s': name is not a directive, because the"
+			    . ' declaration names the guest',
+			$name
+		);
+		return;
+	}
+	$vm->{name} = $name;
+
 	# Apply the defaults
-	$vm->{name}         //= $name;
 	$vm->{arch}         //= DEFAULT_ARCH;
 	$vm->{version}      //= DEFAULT_VERSION;
 	$vm->{memory}       //= DEFAULT_MEMORY;
+	$vm->{cpus}         //= DEFAULT_CPUS;
 	$vm->{disk_size}    //= DEFAULT_DISK_SIZE;
 	$vm->{ssh_port}     //= DEFAULT_SSH_PORT;
 	$vm->{console_port} //= DEFAULT_CONSOLE_PORT;
@@ -156,6 +171,31 @@ sub load_vm ( $self, $name )
 		    sprintf( "VM '%s': unknown arch '%s' (accepted values: %s)",
 			$name, $vm->{arch},
 			join( ', ', App::FuguVM::Arch->names ) );
+		return;
+	}
+
+	# This loader is also the boundary of the memory directive. QEMU
+	# reads the value as a size in megabytes, or with an M or a G in
+	# each case.
+	# A value that QEMU refuses must fail here: the install boot
+	# takes a fixed memory, so QEMU would read the value only after
+	# the whole install.
+	if ( !_valid_memory( $vm->{memory} ) ) {
+		$self->{error} = sprintf(
+			"VM '%s': memory '%s' is not a decimal integer of 1"
+			    . " or more, with an optional M, G, m or g",
+			$name, $vm->{memory} );
+		return;
+	}
+
+	# This loader is also the boundary of the cpus directive. It sets
+	# no upper limit: the QEMU machine bounds the count, and QEMU
+	# reports a count above that limit.
+	if ( !_valid_cpus( $vm->{cpus} ) ) {
+		$self->{error} = sprintf(
+			"VM '%s': cpus '%s' is not a decimal integer of 1"
+			    . " or more",
+			$name, $vm->{cpus} );
 		return;
 	}
 
@@ -351,6 +391,27 @@ sub _resolve_path ( $self, $value )
 sub error ($self)
 {
 	return $self->{error};
+}
+
+# _valid_memory($value):
+#	Report if a memory directive holds a decimal integer of 1 or
+#	more, with an optional M or G in each case, as QEMU reads it.
+#	The unit of a value with no letter is the megabyte.
+sub _valid_memory ($value)
+{
+	return 0 if !defined $value;
+
+	return $value =~ /^[1-9][0-9]*[MGmg]?\z/ ? 1 : 0;
+}
+
+# _valid_cpus($value):
+#	Report if a cpus directive holds a decimal integer of 1 or
+#	more. A leading zero is not decimal.
+sub _valid_cpus ($value)
+{
+	return 0 if !defined $value;
+
+	return $value =~ /^[1-9][0-9]*\z/ ? 1 : 0;
 }
 
 # _valid_port($value):

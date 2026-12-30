@@ -1,6 +1,6 @@
 package IO::K8s::Resource;
 # ABSTRACT: Base class for all Kubernetes resources
-our $VERSION = '1.113';
+our $VERSION = '1.114';
 use v5.10;
 use strict;
 use warnings;
@@ -1280,28 +1280,32 @@ IO::K8s::Resource - Base class for all Kubernetes resources
 
 =head1 VERSION
 
-version 1.113
+version 1.114
 
 =head1 SYNOPSIS
 
-    package IO::K8s::Api::Core::V1::Pod;
+    package My::K8s::WidgetSpec;
     use IO::K8s::Resource;
 
-    k8s apiVersion => 'Str';
-    k8s kind => 'Str';
-    k8s metadata => 'Meta::V1::ObjectMeta';
-    k8s spec => 'Core::V1::PodSpec';
+    k8s replicas => Int, 'required';
+    k8s image    => Str;
+    k8s template => 'Core::V1::PodTemplateSpec';   # nested object
+    k8s ports    => ['Core::V1::ContainerPort'];   # array of objects
 
     1;
 
 =head1 DESCRIPTION
 
-Base class that sets up Moo, inheritance, and provides the C<k8s> DSL.
-Just C<use IO::K8s::Resource;> - no need for C<use Moo> or C<extends>.
+Sets up a class for embedded Kubernetes objects -- the nested parts of an API
+object, such as a C<PodSpec>, a C<Container> or an C<ObjectMeta> -- and
+provides the C<k8s> DSL. Just C<use IO::K8s::Resource;> - no need for
+C<use Moo>: it imports L<Moo> and composes L<IO::K8s::Role::Resource> into the
+class. It does not add a superclass, so such a class is not
+C<< ->isa('IO::K8s::Resource') >>; ask C<< ->does('IO::K8s::Role::Resource') >>
+instead.
 
-=head1 NAME
-
-IO::K8s::Resource - Base class for Kubernetes resources
+Top-level kinds that carry C<apiVersion>, C<kind> and C<metadata> (C<Pod>,
+C<Deployment>, a CRD) use L<IO::K8s::APIObject> instead.
 
 =head1 EXPORTED FUNCTIONS
 
@@ -1322,7 +1326,7 @@ IO::K8s::Resource - Base class for Kubernetes resources
     k8s headers => HashRef[ArrayRef[InstanceOf['IO::K8s::Api::Core::V1::SecretKeySelector']]];  # Map of object lists
     k8s rows => [ {} ];                         # Array of opaque hashes
     k8s matrix => [ [] ];                       # Array of opaque arrays
-    k8s spec => {                              # Inline struct
+    k8s settings => {                          # Inline struct
         replicas => Int,
         selector => Str,
         template => HashRef[Str],
@@ -1361,7 +1365,7 @@ emits C<additionalProperties: {type: array, items: ...}>. Other element
 types (C<HashRef[ArrayRef[Int]]>) are not modelled; declare such a field
 C<Opaque>.
 
-Inline structs auto-generate an inner class (e.g. C<MyClass::_Spec>) with
+Inline structs auto-generate an inner class (e.g. C<MyClass::_Settings>) with
 the declared fields. Hashrefs are auto-coerced to the inner class on
 construction, through the very same coercion a named nested class gets --
 so a plain container inside the hashref is copied one level rather than
@@ -1420,7 +1424,7 @@ original keys.
 The compile-time sugar this module imports -- the Moo keywords C<has>,
 C<with>, C<extends>, C<before>, C<after>, C<around>, the C<k8s> function
 and the type names C<Str>, C<Int>, C<Bool>, C<Num>, C<IntOrStr>,
-C<Quantity>, C<Time> (and C<HashRef>, C<Opaque>) -- is removed from the
+C<Quantity>, C<Time> (and C<ArrayRef>, C<HashRef>, C<InstanceOf>, C<Opaque>) -- is removed from the
 class again once the scope that said C<use> has finished compiling, and at
 once for a class built at runtime (inline structs, L<IO::K8s::AutoGen>).
 None of these names is a method of a finished class, so a field may be
@@ -1600,6 +1604,19 @@ field once per class.
 The registry (C<_k8s_attr_info>) keeps C<required> as a plain C<1> (absent
 when not required, matching the pre-D3 shape) and every other given option,
 one level deep, under C<options>.
+
+=head1 METHODS
+
+=head2 class_prefixes
+
+    my $prefixes = IO::K8s::Resource->class_prefixes;
+    # { Core => 'IO::K8s::Api::Core', Meta => 'IO::K8s::Apimachinery::...', ... }
+
+Class method. Returns the table that expands the short class names a C<k8s>
+declaration is written with (C<Core::V1::PodSpec>): short prefix to full Perl
+namespace. It is the live table, not a copy -- treat it as read-only. Used
+by L<IO::K8s::CRD::Emitter> to write a rendered class reference in the short
+form a hand-written class would use instead of C<+Full::Class::Name>.
 
 =head1 SUPPORT
 

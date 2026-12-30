@@ -1,6 +1,6 @@
 package App::ansipic;
 
-our $VERSION = "0.08";
+our $VERSION = "0.09";
 
 use v5.16;
 use warnings;

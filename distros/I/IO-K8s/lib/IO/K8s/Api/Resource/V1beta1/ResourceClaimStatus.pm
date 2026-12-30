@@ -1,6 +1,6 @@
 package IO::K8s::Api::Resource::V1beta1::ResourceClaimStatus;
 # ABSTRACT: ResourceClaimStatus tracks whether the resource has been allocated and what the result of that was.
-our $VERSION = '1.113';
+our $VERSION = '1.114';
 use IO::K8s::Resource;
 
 k8s allocation => 'Resource::V1beta1::AllocationResult';
@@ -26,7 +26,7 @@ IO::K8s::Api::Resource::V1beta1::ResourceClaimStatus - ResourceClaimStatus track
 
 =head1 VERSION
 
-version 1.113
+version 1.114
 
 =head2 allocation
 

@@ -1,5 +1,19 @@
 Revision history for Math-SegmentedEnvelope
 
+0.04  2026-12-29
+    - Fix build on threaded perls and Windows
+    - Fix crash with stack-heavy Perl morphers and hang on NaN in ncr/npr
+    - Fix formula results with TCC and on Cygwin
+    - Fix values at end points and zero-length segments
+    - Fix morpher, flag and subclass handling in transforms
+    - Fix unseeded random envelopes being identical
+    - area and integrate follow curves and morphers (results change)
+    - back_* and elastic_* morphers go below zero (results change)
+    - to_supercollider converts curves to SuperCollider curvature (output changes)
+    - Faster static, now a plain code reference
+    - at and static evaluators accept several times
+    - Add packed_table, release_at, simplify, to_css and bundle
+
 0.03  2026-09-23
     - High-performance C XS engine rewrite with fast segment caching
     - TinyExpr formula support with JIT compilation (x86-64 / TCC)

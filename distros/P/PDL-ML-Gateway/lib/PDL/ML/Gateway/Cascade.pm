@@ -5,7 +5,7 @@ use strict;
 use warnings;
 use Carp qw(croak);
 
-our $VERSION = '0.016';
+our $VERSION = '0.017';
 
 sub new {
     my ($class, %args) = @_;
@@ -41,3 +41,53 @@ sub execute {
 }
 
 1;
+
+__END__
+
+=head1 NAME
+
+PDL::ML::Gateway::Cascade - Try a list of backends in order until one succeeds
+
+=head1 DESCRIPTION
+
+A cascade holds a list of tiers, such as a local model and then a cloud model.
+Each tier is a code reference. A request goes to the next tier when one fails.
+
+=head1 METHODS
+
+=head2 new
+
+=for ref
+
+Create a cascade from a list of tiers.
+
+=for usage
+
+    my $cascade = PDL::ML::Gateway::Cascade->new(tiers => [
+      { name => 'local', call => sub { my ($request) = @_; ... } },
+      { name => 'cloud', call => sub { my ($request) = @_; ... } },
+    ]);
+
+C<name> is C<tier> by default. Dies if C<tiers> is not an array reference with
+at least one entry, or if an entry has no C<call> code reference.
+
+=head2 execute
+
+=for ref
+
+Pass a request to each tier in order and return the first result.
+
+=for usage
+
+    my ($result, $name) = $cascade->execute($request);
+
+C<$request> can be any value; the tiers get it unchanged. A tier fails if it
+dies or returns C<undef>. Each one is called in scalar context. Returns the
+result and the name of the tier that gave it, so call this in list context.
+Dies with all the errors if every tier fails.
+
+=head1 COPYRIGHT AND LICENSE
+
+Copyright (c) 2026 by Google LLC. Same terms as Perl itself.
+
+=cut

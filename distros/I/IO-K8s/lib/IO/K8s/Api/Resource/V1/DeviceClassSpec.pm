@@ -1,6 +1,6 @@
 package IO::K8s::Api::Resource::V1::DeviceClassSpec;
 # ABSTRACT: DeviceClassSpec is used in a [DeviceClass] to define what can be allocated and how to configure it.
-our $VERSION = '1.113';
+our $VERSION = '1.114';
 use IO::K8s::Resource;
 
 k8s config => ['Resource::V1::DeviceClassConfiguration'];
@@ -26,7 +26,7 @@ IO::K8s::Api::Resource::V1::DeviceClassSpec - DeviceClassSpec is used in a [Devi
 
 =head1 VERSION
 
-version 1.113
+version 1.114
 
 =head2 config
 
@@ -37,8 +37,6 @@ They are passed to the driver, but are not considered while allocating the claim
 =head2 extendedResourceName
 
 ExtendedResourceName is the extended resource name for the devices of this class. The devices of this class can be used to satisfy a pod's extended resource requests. It has the same format as the name of a pod's extended resource. It should be unique among all the device classes in a cluster. If two device classes have the same name, then the class created later is picked to satisfy a pod's extended resource requests. If two classes are created at the same time, then the name of the class lexicographically sorted first is picked.
-
-This is a beta field.
 
 =head2 selectors
 

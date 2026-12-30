@@ -1,6 +1,6 @@
 package IO::K8s::Role::MiddlewareTCPBuilder;
 # ABSTRACT: Role for building Traefik TCP middleware configuration
-our $VERSION = '1.113';
+our $VERSION = '1.114';
 use Moo::Role;
 
 # The fluent setters below build the spec through IO::K8s::Role::SpecBuilder
@@ -48,17 +48,12 @@ IO::K8s::Role::MiddlewareTCPBuilder - Role for building Traefik TCP middleware c
 
 =head1 VERSION
 
-version 1.113
+version 1.114
 
 =head1 SYNOPSIS
 
-    package My::TraefikMiddlewareTCP;
-    use IO::K8s::APIObject
-        api_version     => 'traefik.io/v1alpha1',
-        resource_plural => 'middlewaretcps';
-    with 'IO::K8s::Role::MiddlewareTCPBuilder';
+    use IO::K8s;
 
-    package main;
     my $k8s = IO::K8s->new(with => ['IO::K8s::Traefik']);
     my $mw = $k8s->new_object('MiddlewareTCP',
         metadata => { name => 'db-guard', namespace => 'default' },

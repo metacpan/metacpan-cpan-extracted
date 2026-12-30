@@ -364,13 +364,16 @@ subtest 'registry guard: every k8s-attribute target class is loadable' => sub {
     # K/M/G/T/E/P(i) prefix" pattern), abort|warn-enum-shaped (abort,
     # PrometheusOperator's RuleGroup.partial_response_strategy), and
     # filename-shaped (config.yaml, PrometheusOperator's
-    # V1alpha1::FileSDConfig.files, which requires a .json/.yml/.yaml suffix).
+    # V1alpha1::FileSDConfig.files, which requires a .json/.yml/.yaml suffix),
+    # and the AlertmanagerConfig time-interval shapes (22:00 for a clock time,
+    # march for a month, monday for a weekday, 2024 for a year).
     # Every call site below greps this same pool for the first entry that
     # satisfies the field's own pattern rather than assuming one fixed shape --
     # a value the field's own constraint rejects isn't a valid instance of it.
     my @PATTERN_CANDIDATES = (
         '100', '404', '500', '8080', 'a', 'b', '1h', '10.0.0.1', '10.0.0.0/24', '65000:1:1', 'https://example.com',
         '@daily', 'test@project.iam.gserviceaccount.com', 'serviceaccount-abc', '512MB', 'abort', 'config.yaml',
+        '22:00', 'march', 'monday', '2024',
     );
 
     sub synth_scalar {
@@ -836,7 +839,7 @@ subtest 'k191: every core is_hash_of_str field is additionalProperties {type: st
                 push @unmatched, "$class.$attr";
                 next;
             }
-            $prop = $defs->{ ($prop->{'$ref'} =~ s{^#/definitions/}{}r) } // $prop if $prop->{'$ref'};
+            $prop = $defs->{ do { (my $name = $prop->{'$ref'}) =~ s{^#/definitions/}{}; $name } } // $prop if $prop->{'$ref'};
             my $ap = $prop->{additionalProperties};
             $checked++;
             my $ok = ref $ap eq 'HASH' && ($ap->{type} // '') eq 'string' && !$ap->{'$ref'};
@@ -907,7 +910,7 @@ subtest 'k196: every core scalar field has the kind its upstream property declar
             next if $prop->{'$ref'};
             $checked++;
             $numbers++ if ($prop->{type} // '') eq 'number';
-            push @wrong, "$class.$attr: declared " . ($flag =~ s/^is_//r)
+            push @wrong, "$class.$attr: declared " . do { (my $name = $flag) =~ s/^is_//; $name }
                 . ", upstream type " . ($prop->{type} // '(none)')
                 unless ($prop->{type} // '') eq $WANT{$flag};
         }

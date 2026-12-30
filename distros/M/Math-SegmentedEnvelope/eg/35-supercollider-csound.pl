@@ -24,10 +24,11 @@ for my $pair (@envelopes) {
 print ")\n\n";
 
 # SuperCollider SynthDef using the ADSR
-print <<'SC';
+(my $env = $envelopes[0][1]->to_supercollider) =~ s/\s+\z//;
+print <<"SC";
 // Usage in a SynthDef:
-SynthDef(\envDemo, {
-    var env = Env([0, 1, 0.7, 0.7, 0], [0.01, 0.1, 0.5, 0.3], [2, -2, 1, -2]);
+SynthDef(\\envDemo, {
+    $env
     var amp = EnvGen.kr(env, doneAction: 2);
     var sig = SinOsc.ar(440) * amp;
     Out.ar(0, sig ! 2);

@@ -1,6 +1,6 @@
 package IO::K8s::GatewayAPI::V1::TLSRouteSpec;
 # ABSTRACT: Spec defines the desired state of TLSRoute.
-our $VERSION = '1.113';
+our $VERSION = '1.114';
 use IO::K8s::Resource;
 
 k8s hostnames  => [Str], { required => 'schema', pattern => qr/^(\*\.)?[a-z0-9]([-a-z0-9]*[a-z0-9])?(\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*$/ };
@@ -24,7 +24,7 @@ IO::K8s::GatewayAPI::V1::TLSRouteSpec - Spec defines the desired state of TLSRou
 
 =head1 VERSION
 
-version 1.113
+version 1.114
 
 =head2 hostnames
 
@@ -35,6 +35,24 @@ the RFC 1123 definition of a hostname with 2 notable exceptions:
 1. IPs are not allowed in SNI hostnames per RFC 6066.
 2. A hostname may be prefixed with a wildcard label (`*.`). The wildcard
    label must appear by itself as the first label.
+
+In the event that multiple TLSRoutes specify intersecting hostnames (e.g.
+overlapping wildcard matching and exact matching hostnames), precedence must
+be given to rules from the TLSRoute with the largest number of:
+
+* Characters in a matching non-wildcard hostname.
+* Characters in a matching hostname.
+
+When multiple TLSRoutes attach to the same Listener and yield identical
+Listener/Route intersected hostnames, implementations SHOULD evaluate
+precedence using the original hostnames configured on the Route, not the
+calculated Listener/Route hostname intersection.
+
+Resolving Route precedence using original Route hostname specificity is an
+Extended feature. Implementations that support this behavior SHOULD claim
+support for the `GatewayRouteHostnameIntersectionPrecedence` feature.
+Implementations that do not support this feature MAY evaluate precedence
+using the calculated Listener/Route hostname intersection.
 
 =head2 parentRefs
 

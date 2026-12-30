@@ -1,0 +1,92 @@
+{
+   "abstract" : "Point at the value that a warning or an error is about",
+   "author" : [
+      "kobaken <kentafly88@gmail.com>"
+   ],
+   "dynamic_config" : 0,
+   "generated_by" : "Minilla/v3.3.2",
+   "license" : [
+      "perl_5"
+   ],
+   "meta-spec" : {
+      "url" : "http://search.cpan.org/perldoc?CPAN::Meta::Spec",
+      "version" : "2"
+   },
+   "name" : "Devel-Pinpoint",
+   "no_index" : {
+      "directory" : [
+         "t",
+         "xt",
+         "inc",
+         "share",
+         "eg",
+         "examples",
+         "author",
+         "builder"
+      ]
+   },
+   "prereqs" : {
+      "configure" : {
+         "requires" : {
+            "Module::Build::Tiny" : "0.035"
+         }
+      },
+      "develop" : {
+         "requires" : {
+            "Test::CPAN::Meta" : "0",
+            "Test::MinimumVersion::Fast" : "0.04",
+            "Test::PAUSE::Permissions" : "0.07",
+            "Test::Pod" : "1.41",
+            "Test::Spellunker" : "v0.2.7"
+         }
+      },
+      "runtime" : {
+         "requires" : {
+            "B::SourceMap" : "v0.0.7",
+            "perl" : "v5.38.0"
+         }
+      },
+      "test" : {
+         "requires" : {
+            "Test2::V0" : "0.000147"
+         }
+      }
+   },
+   "provides" : {
+      "Devel::Pinpoint" : {
+         "file" : "lib/Devel/Pinpoint.pm",
+         "version" : "v0.0.1"
+      },
+      "Devel::Pinpoint::Concatenation" : {
+         "file" : "lib/Devel/Pinpoint/Concatenation.pm"
+      },
+      "Devel::Pinpoint::Dereference" : {
+         "file" : "lib/Devel/Pinpoint/Dereference.pm"
+      },
+      "Devel::Pinpoint::Function" : {
+         "file" : "lib/Devel/Pinpoint/Function.pm"
+      },
+      "Devel::Pinpoint::Source" : {
+         "file" : "lib/Devel/Pinpoint/Source.pm"
+      },
+      "Devel::Pinpoint::Value" : {
+         "file" : "lib/Devel/Pinpoint/Value.pm"
+      }
+   },
+   "release_status" : "stable",
+   "resources" : {
+      "bugtracker" : {
+         "web" : "https://github.com/kfly8/Devel-Pinpoint/issues"
+      },
+      "homepage" : "https://github.com/kfly8/Devel-Pinpoint",
+      "repository" : {
+         "type" : "git",
+         "url" : "https://github.com/kfly8/Devel-Pinpoint.git",
+         "web" : "https://github.com/kfly8/Devel-Pinpoint"
+      }
+   },
+   "version" : "v0.0.1",
+   "x_authority" : "cpan:KFLY",
+   "x_serialization_backend" : "JSON::PP version 4.16",
+   "x_static_install" : 0
+}

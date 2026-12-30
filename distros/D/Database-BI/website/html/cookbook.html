@@ -52,6 +52,8 @@
 	<p>Examples</p>
 	<ul>
 		<li><a href="#dmarc">Who is sending mail as your domain: DMARC reports</a></li>
+		<li><a href="#tiktok">How your TikTok videos are doing</a></li>
+		<li><a href="#youtube">How your YouTube videos are doing</a></li>
 	</ul>
 </nav>
 
@@ -493,6 +495,438 @@ bi-recipe dmarc.recipe</code></pre></li>
 	hands. Keep the old files too if the map must match exactly
 	(<code>--set dbip=...</code>). The map&rsquo;s background is drawn by
 	OpenStreetMap, and changes as that map does.</dd>
+</dl>
+
+<h2 id="tiktok">How your TikTok videos are doing</h2>
+<p>
+	TikTok Studio lets you download the daily numbers for your account as a zip
+	file. Database::BI reads that zip as it comes, so there is nothing to
+	unpack. <strong>This needs Database::BI 0.028.1 or later</strong>; an older
+	copy cannot read a zip. This example turns it into one canvas: views each day, likes,
+	shares, engagement, profile visits and which day of the week does best.
+</p>
+
+<h3 id="tiktok-download">1. Download the file</h3>
+<ol>
+	<li>Sign in to TikTok on the web and open <strong>TikTok Studio</strong>
+	(<code>tiktok.com/tiktokstudio</code>). Go to
+	<strong>Analytics</strong>.</li>
+	<li>Choose the period to look at, such as the last 7 days.</li>
+	<li>Click <strong>Download data</strong>.</li>
+	<li>Your browser saves a file named like
+	<code>Overview_2026-12-20_1798295556_<em>account</em>.zip</code>, usually in
+	<code>~/Downloads</code>. <strong>Leave it zipped.</strong></li>
+</ol>
+<p>
+	The zip holds one spreadsheet, <code>Overview.xlsx</code>, with a row for
+	each day and the columns <code>Date</code>, <code>Video Views</code>,
+	<code>Profile Views</code>, <code>Likes</code>, <code>Comments</code> and
+	<code>Shares</code>. The date is written <code>December 20</code>, with no
+	year. Database::BI opens the first spreadsheet (or CSV, JSON or other
+	<a href="data.html#sources">file it knows</a>) it finds inside a zip, in the
+	column order the sheet has.
+</p>
+
+<h3 id="tiktok-recipe">2. The recipe</h3>
+<p>
+	It is in the <code>recipes</code> folder of the distribution as
+	<code>tiktok-overview.recipe</code>, or save this text under that name. Change the name on the
+	<code>data file</code> line to the file you downloaded. A path that starts
+	<code>~/</code> is in your home folder.
+</p>
+<pre><code>recipe &quot;TikTok overview&quot;
+
+set YEAR 2026
+
+data file &quot;~/Downloads/Overview_2026-12-20_1798295556_nigelhorne4.zip&quot;
+
+# The day as a real date (2026-12-20), so days sort in order and the weekday can be read.
+# The file has the month&#x27;s full name; its first three letters are what %b reads.
+field day = span(epoch(concat(substr(Date, 0, 3), &#x27; &#x27;, rx(Date, &#x27;([0-9]+)$&#x27;), &#x27; $YEAR&#x27;), &#x27;%b %d %Y&#x27;), &#x27;1d&#x27;)
+
+# Monday to Sunday, as three letters.  A field cannot read another field, so the date is read again.
+field weekday_name = substr(&#x27;MonTueWedThuFriSatSun&#x27;, (weekday(span(epoch(concat(substr(Date, 0, 3), &#x27; &#x27;, rx(Date, &#x27;([0-9]+)$&#x27;), &#x27; $YEAR&#x27;), &#x27;%b %d %Y&#x27;), &#x27;1d&#x27;)) - 1) * 3, 3)
+
+# Likes, comments and shares together: what people did after watching.
+field engagement = Likes + Comments + Shares
+
+# Engagement per 100 views; a day with no views is 0, not an error.
+field engagement_rate = if(Video_Views &gt; 0, round((Likes + Comments + Shares) / Video_Views * 100, 1), 0)
+
+# Share of the people who watched who then went to the profile.
+field profile_rate = if(Video_Views &gt; 0, round(Profile_Views / Video_Views * 100, 1), 0)
+
+# In a card, a column with a space in its name is in quotes; in a formula, the
+# space is written as an underscore.
+canvas &quot;TikTok overview&quot;
+    text &quot;TikTok overview&quot;
+        size 30
+        bold
+        align centre
+        colour #111111
+    line &quot;Video views each day&quot;
+        x day
+        y sum of &quot;Video Views&quot;
+        width full
+        height 3
+    bar &quot;Likes each day&quot;
+        category day
+        value sum of Likes
+        no axis title
+        width half
+    bar &quot;Shares each day&quot;
+        category day
+        value sum of Shares
+        no axis title
+        width half
+    bar &quot;Engagement per 100 views&quot;
+        category day
+        value sum of engagement_rate
+        no axis title
+        width half
+    bar &quot;Profile views per 100 views&quot;
+        category day
+        value sum of profile_rate
+        no axis title
+        width half
+    bar &quot;Average views by day of the week&quot;
+        category weekday_name
+        order Mon, Tue, Wed, Thu, Fri, Sat, Sun
+        value avg of &quot;Video Views&quot;
+        no axis title
+        width full
+        height 2
+    table &quot;The numbers&quot;
+        columns day, &quot;Video Views&quot;, &quot;Profile Views&quot;, Likes, Comments, Shares, engagement_rate</code></pre>
+<p>
+	Because the sheet has no year, the <code>set YEAR</code> line says which one
+	it is; change it, or run with <code>--set YEAR=2027</code>. A period that
+	runs over New Year needs one download for each year, run one at a time. In a
+	<code>field</code> formula a column named <code>Video Views</code> is written
+	<code>Video_Views</code>; in a card it is quoted. Engagement is likes,
+	comments and shares together, and the two rates are per 100 views, with 0 for
+	a day that had no views. To stack several downloads of one year, replace the
+	data line with <code>data files &quot;~/Downloads/Overview_*.zip&quot;</code>;
+	a day that is in two downloads then shows twice.
+</p>
+
+<h3 id="tiktok-run">3. Run it</h3>
+<p>On the <strong>Recipes</strong> page:</p>
+<ol>
+	<li>Click <strong>Load a file</strong> and choose
+	<code>tiktok-overview.recipe</code>, or paste the recipe into the box.</li>
+	<li>Click <strong>Check</strong>. The result lists what <strong>Run</strong>
+	would do and changes nothing; a mistake is listed with its line number.</li>
+	<li>Click <strong>Run</strong>, then the link to the canvas
+	<em>TikTok overview</em>.</li>
+</ol>
+<p>Or from a terminal:</p>
+<pre><code>bi-recipe --dry-run tiktok-overview.recipe
+bi-recipe tiktok-overview.recipe
+bi-recipe --set YEAR=2027 tiktok-overview.recipe</code></pre>
+<p>
+	Next week, download a new file, change the name on the data line and run it
+	again: the same canvas is brought up to date, so its address stays the same.
+	Click <strong>Save image</strong> on the canvas for a picture to share.
+</p>
+
+<h3 id="tiktok-reading">4. Reading it</h3>
+<dl class="spec">
+	<dt>Video views each day</dt>
+	<dd>How many people watched on each day. A spike is usually one video
+	taking off; look at what you posted the day before.</dd>
+	<dt>Engagement per 100 views</dt>
+	<dd>Of every hundred people who watched, how many liked, commented or shared.
+	A day with few views can swing this a lot, so read it beside the views.</dd>
+	<dt>Profile views per 100 views</dt>
+	<dd>How many of those who watched then went to your profile, which is where
+	followers come from.</dd>
+	<dt>Average views by day of the week</dt>
+	<dd>Which weekday brings the most views, Monday to Sunday. One week is a
+	small sample, so stack several downloads before trusting it.</dd>
+</dl>
+
+<h2 id="youtube">How your YouTube videos are doing</h2>
+<p>
+	YouTube Studio lets you download the numbers behind its Insights. The
+	download is a zip of three CSV files, and this example turns them into four
+	canvases: the channel day by day, each video, which video drove each day, and
+	all three together.
+	Reading a file inside a zip, and the weekday bars' <code>order</code> setting, need Database::BI 0.028.1 or later.
+</p>
+
+<h3 id="youtube-download">1. Download the file</h3>
+<ol>
+	<li>Open <strong>YouTube Studio</strong> and go to
+	<strong>Insights</strong>. Choose the period to look at.</li>
+	<li>Click <strong>Advanced mode</strong>.</li>
+	<li>Click the <strong>download icon</strong> in the top right-hand corner
+	and choose the <strong>CSV</strong> format.</li>
+	<li>Your browser saves a zip named like
+	<code>Content 2026-11-30_2026-12-28 Your Name.zip</code>.</li>
+</ol>
+<p>The zip holds three files:</p>
+<div class="table-wrap">
+<table>
+	<thead><tr><th>File</th><th>Holds</th></tr></thead>
+	<tbody>
+		<tr><td><code>Totals.csv</code></td><td><code>Date</code>, <code>Views</code>: all the channel&rsquo;s views, a row for each day</td></tr>
+		<tr><td><code>Chart data.csv</code></td><td>the same by day for each of the top videos, with the video&rsquo;s title and publish time</td></tr>
+		<tr><td><code>Table data.csv</code></td><td>a row for each video: views, watch time (hours), subscribers, thumbnail impressions and click-through rate. Its first row, <code>Total</code>, is the channel as a whole</td></tr>
+	</tbody>
+</table>
+</div>
+<p>
+	Leave it zipped. Database::BI reads a file inside a zip when the data line
+	names it: <code>data file &quot;Content&hellip;.zip&quot; table &quot;Totals.csv&quot;</code>.
+	With no <code>table</code> it reads the zip&rsquo;s first file only, which
+	for this zip would be one of the three. Nothing needs unpacking.
+</p>
+
+<h3 id="youtube-recipe">2. The recipe</h3>
+<p>
+	It is in the <code>recipes</code> folder of the distribution as
+	<code>youtube-content.recipe</code>, or save this text under that name.
+	Change the name on the <code>set zip</code> line to the file you downloaded.
+</p>
+<pre><code># YouTube Studio content report: four canvases of how a month of videos did.
+#
+# Get the file: YouTube Studio &gt; Insights &gt; Advanced mode, then the download
+# icon in the top right-hand corner, and choose the CSV format.  You get a zip such as
+# &quot;Content 2026-11-30_2026-12-28 Your Name.zip&quot; holding three files:
+#
+#   Totals.csv      Date, Views: all the channel&#x27;s views, one row a day
+#   Chart data.csv  the same by day for each of the top videos
+#   Table data.csv  one row a video: views, watch time, subscribers,
+#                   thumbnail impressions and click-through rate
+#
+# Database::BI reads the zip as it comes, so there is nothing to unpack: each
+# data line names the zip and then the file in it (&quot;table&quot; is the file&#x27;s name).
+# Change the zip&#x27;s name below to the file you downloaded.  A new download is a
+# new name: change it and run the recipe again.
+
+recipe &quot;YouTube content&quot;
+
+set zip &quot;~/Downloads/Content 2026-11-30_2026-12-28 Nigel Horne.zip&quot;
+
+# --- 1. The channel, day by day (Totals.csv) -------------------------------
+
+data file &quot;$zip&quot; table &quot;Totals.csv&quot;
+
+# Monday to Sunday, as three letters.  The date is already ISO (2026-12-25).
+field weekday_name = substr(&#x27;MonTueWedThuFriSatSun&#x27;, (weekday(Date) - 1) * 3, 3)
+
+canvas &quot;YouTube: views each day&quot;
+    text &quot;YouTube: views each day&quot;
+        size 30
+        bold
+        align centre
+        colour #111111
+    line &quot;Views each day&quot;
+        x Date
+        y sum of Views
+        width full
+        height 3
+    bar &quot;Average views by day of the week&quot;
+        category weekday_name
+        order Mon, Tue, Wed, Thu, Fri, Sat, Sun
+        value avg of Views
+        no axis title
+        width half
+    table &quot;The days&quot;
+        columns Date, Views
+        width half
+        height 3
+
+# --- 2. Each video (Table data.csv) ----------------------------------------
+
+data file &quot;$zip&quot; table &quot;Table data.csv&quot;
+
+# The title with the year it was published, so two videos with one title
+# (Silent Night, 2025 and 2026) are two bars.  In a formula a column with a space
+# in its name is written with an underscore.
+field video = concat(Video_title, &#x27; &#x27;, rx(Video_publish_time, &#x27;([0-9]+)$&#x27;))
+
+# The first row of the file is the channel&#x27;s own totals, not a video, so each
+# card leaves it out.
+canvas &quot;YouTube: each video&quot;
+    text &quot;YouTube: each video&quot;
+        size 30
+        bold
+        align centre
+        colour #111111
+    bar &quot;Views by video&quot;
+        category video
+        value sum of Views
+        where Content is not Total
+        top 10
+        no axis title
+        width full
+        height 3
+    bar &quot;Watch time (hours) by video&quot;
+        category video
+        value sum of &quot;Watch time (hours)&quot;
+        where Content is not Total
+        top 10
+        no axis title
+        width half
+        height 3
+    bar &quot;Thumbnail click-through rate (%)&quot;
+        category video
+        value avg of &quot;Thumbnail click-through rate (%)&quot;
+        where Content is not Total
+        where &quot;Thumbnail impressions&quot; &gt; 100
+        top 10
+        no axis title
+        width half
+        height 3
+    table &quot;The videos&quot;
+        columns video, &quot;Video publish time&quot;, Duration, Views, &quot;Watch time (hours)&quot;, Subscribers, &quot;Thumbnail impressions&quot;, &quot;Thumbnail click-through rate (%)&quot;
+        where Content is not Total
+        width full
+        height 4
+
+# --- 3. Which video, each day (Chart data.csv) -----------------------------
+
+data file &quot;$zip&quot; table &quot;Chart data.csv&quot;
+
+# As above: the title with the year it was published, so two videos with one title
+# (Silent Night, 2025 and 2026) are two bars.  In a formula a column with a space
+# in its name is written with an underscore.
+field video = concat(Video_title, &#x27; &#x27;, rx(Video_publish_time, &#x27;([0-9]+)$&#x27;))
+
+canvas &quot;YouTube: top videos each day&quot;
+    text &quot;YouTube: top videos each day&quot;
+        size 30
+        bold
+        align centre
+        colour #111111
+    stacked &quot;Views each day, by video&quot;
+        category Date
+        series video
+        value sum of Views
+        width full
+        height 4
+
+# --- 4. All three files together ---------------------------------------------
+
+# One canvas whose rows are a top video on a day (Chart data.csv), with the
+# video&#x27;s own figures for the period (Table data.csv, matched on Content) and the
+# channel&#x27;s views that day (Totals.csv, matched on Date) added to each row.  The
+# columns the files share are named after their file when they meet, so Views is
+# the video&#x27;s views that day, &quot;Table data.csv.Views&quot; the video&#x27;s views over the
+# period and &quot;Totals.csv.Views&quot; the channel&#x27;s views that day.
+#
+# A video&#x27;s period figures and the channel&#x27;s day figure are repeated on each row
+# they belong to, so these cards take their average (every row of a video or of a
+# day has the same value), never their sum.  Only the videos in Chart data.csv are
+# here, the top few, not every video in Table data.csv.
+data file &quot;$zip&quot; table &quot;Chart data.csv&quot;
+join file &quot;$zip&quot; table &quot;Table data.csv&quot; on Content
+join file &quot;$zip&quot; table &quot;Totals.csv&quot; on Date
+
+field weekday_name = substr(&#x27;MonTueWedThuFriSatSun&#x27;, (weekday(Date) - 1) * 3, 3)
+
+canvas &quot;YouTube: Combined Data&quot;
+    text &quot;YouTube: Combined Data&quot;
+        size 30
+        bold
+        align centre
+        colour #111111
+    line &quot;Channel views each day&quot;
+        x Date
+        y avg of &quot;Totals.csv.Views&quot;
+        width full
+        height 3
+    stacked &quot;Views each day, by video&quot;
+        category Date
+        series video
+        value sum of Views
+        width full
+        height 3
+    bar &quot;Views by video, over the period&quot;
+        category video
+        value avg of &quot;Table data.csv.Views&quot;
+        no axis title
+        width half
+        height 3
+    bar &quot;Watch time (hours) by video&quot;
+        category video
+        value avg of &quot;Watch time (hours)&quot;
+        no axis title
+        width half
+        height 3
+    bar &quot;Thumbnail click-through rate (%)&quot;
+        category video
+        value avg of &quot;Thumbnail click-through rate (%)&quot;
+        no axis title
+        width half
+        height 3
+    bar &quot;Average channel views by day of the week&quot;
+        category weekday_name
+        order Mon, Tue, Wed, Thu, Fri, Sat, Sun
+        value avg of &quot;Totals.csv.Views&quot;
+        no axis title
+        width half
+        height 3
+    table &quot;Day by day&quot;
+        columns Date, video, Views, &quot;Totals.csv.Views&quot;
+        width full
+        height 4
+</code></pre>
+<p>
+	The <code>Total</code> row of <code>Table data.csv</code> is the channel, not a
+	video, so each card there says <code>where Content is not Total</code>. The
+	<code>video</code> field puts the year a video was published after its title:
+	two videos called Silent Night (2025 and 2026) are then two bars, <em>Silent
+	Night 2025</em> and <em>Silent Night 2026</em>. In a <code>field</code>
+	formula a column named <code>Video title</code> is written
+	<code>Video_title</code>; in a card it is quoted. A column with brackets in its
+	name, such as <code>Watch time (hours)</code>, cannot be used in a formula.
+</p>
+
+<p>
+	The fourth canvas, <em>YouTube: Combined Data</em>, puts the three files in
+	one. A canvas reads one table, so the recipe joins them: each row of
+	<code>Chart data.csv</code> (a top video on a day) gets that video&rsquo;s
+	figures from <code>Table data.csv</code>, matched on <code>Content</code>, and the
+	channel&rsquo;s views that day from <code>Totals.csv</code>, matched on
+	<code>Date</code>. A column that two files share is named after the file it
+	came from, so <code>Views</code> is the video&rsquo;s views that day,
+	<code>Table data.csv.Views</code> its views over the period and
+	<code>Totals.csv.Views</code> the channel&rsquo;s that day. A figure that is
+	repeated on every row it belongs to is averaged, never added up. Only the videos
+	in <code>Chart data.csv</code> are in this canvas.
+</p>
+
+<h3 id="youtube-run">3. Run it</h3>
+<p>On the <strong>Recipes</strong> page, click <strong>Load a file</strong> and
+choose the recipe, click <strong>Check</strong> to see what it would do, then
+<strong>Run</strong>. The result links to the four canvases. Or from a
+terminal:</p>
+<pre><code>bi-recipe --dry-run youtube-content.recipe
+bi-recipe youtube-content.recipe</code></pre>
+<p>
+	Next month, download a new file and run it again with the new name:
+	each canvas is brought up to date in place. The name can also be given on
+	the command line:
+	<code>bi-recipe --set zip=&quot;~/Downloads/Content&hellip;.zip&quot;
+	youtube-content.recipe</code>.
+</p>
+
+<h3 id="youtube-reading">4. Reading it</h3>
+<dl class="spec">
+	<dt>Views each day, and by day of the week</dt>
+	<dd>The line shows when views come; the bars show which weekday does best.
+	A month is only four of each weekday, so one big day moves its bar.</dd>
+	<dt>Click-through rate</dt>
+	<dd>The share of thumbnail impressions that became a view. A video with a few
+	impressions can have a very high rate, so the card leaves out any with 100 or
+	fewer.</dd>
+	<dt>Views each day, by video</dt>
+	<dd>A busy day is usually one video. Only the top videos are in
+	<code>Chart data.csv</code>, so the stacks can be a little lower than the
+	line of all views.</dd>
 </dl>
 
 </main>

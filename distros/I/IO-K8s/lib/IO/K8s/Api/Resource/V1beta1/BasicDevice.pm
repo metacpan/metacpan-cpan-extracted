@@ -1,6 +1,6 @@
 package IO::K8s::Api::Resource::V1beta1::BasicDevice;
 # ABSTRACT: BasicDevice defines one device instance.
-our $VERSION = '1.113';
+our $VERSION = '1.114';
 use IO::K8s::Resource;
 
 k8s allNodes => Bool;
@@ -56,7 +56,7 @@ IO::K8s::Api::Resource::V1beta1::BasicDevice - BasicDevice defines one device in
 
 =head1 VERSION
 
-version 1.113
+version 1.114
 
 =head2 allNodes
 

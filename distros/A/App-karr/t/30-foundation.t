@@ -1,8 +1,36 @@
+#!/usr/bin/env perl
 use strict;
 use warnings;
 use Test::More;
+# k328: karr-foundation refuses a drain on MSWin32 -- no fork, process groups or /bin/sh there.
+BEGIN { plan skip_all => 'karr-foundation cannot run agents on MSWin32' if $^O eq 'MSWin32' }
+use lib 't/lib';
+# A t/lib helper before any App::karr module (k402): the guard and the
+# retry-pause override only reach code compiled after them.
+use TestGit qw( git_at_least );
+
+# karr-foundation basics, and its warnings in ASCII.
+#
+# One block per former test file (k402), each in a package of its own, with its
+# header comment and ticket number. A block leaves %ENV as it found it.
+
+# =========================================================================
+# 30-foundation.t
+# =========================================================================
+{
+    package K402::T30;
+    use Test::More;
+    local %ENV = %ENV;
+
+SKIP: {
+    skip 'git too old (need >= 2.4 for karr)', 1 if !git_at_least( 2, 4 );
+
+use Test::More;
+# k328: karr-foundation refuses a drain on MSWin32 -- no fork, process groups or /bin/sh there.
 use Path::Tiny qw( path tempdir );
 use YAML::XS ();
+use lib "t/lib";
+use TestGit qw( git_at_least require_git_c );
 
 use App::karr::Foundation;
 use App::karr::Git;
@@ -75,7 +103,7 @@ subtest 'missing config warns and returns empty' => sub {
   # #214: an in-process caller leaves STDERR without the :encoding(UTF-8) layer
   # bin/karr-foundation installs via enable_std_utf8, so a special character in
   # it would warn "Wide character in warn" over every run that provoked one.
-  # t/214-foundation-ascii-messages.t is what keeps it that way.
+  # The second block below and t/124-source-ascii-only.t keep it that way.
   my @warnings;
   my $cfg = do {
     local $SIG{__WARN__} = sub { push @warnings, $_[0] };
@@ -168,6 +196,7 @@ subtest '_discover_repos: scan finds a karr repo whose refs are packed (#16)' =>
 };
 
 subtest '_discover_repos: scan finds a karr board inside a git worktree (#16)' => sub {
+  plan skip_all => "git worktree needs git 2.5" unless git_at_least( 2, 5 );
   my $main = make_git_repo();
   # Worktrees need a commit to branch from.
   $main->child('README')->spew_utf8("x\n");
@@ -176,7 +205,7 @@ subtest '_discover_repos: scan finds a karr board inside a git worktree (#16)' =
 
   my $parent = tempdir( CLEANUP => 1 );
   my $wt     = $parent->child('wt');
-  system( 'git', '-C', "$main", 'worktree', 'add', '-q', '-b', 'feature', "$wt" ) == 0
+  system( "git -C '$main' worktree add -b feature '$wt' >/dev/null 2>&1" ) == 0
     or die "worktree add failed";
   ok -f "$wt/.git", '.git in worktree is a file, not a directory';
 
@@ -247,13 +276,6 @@ subtest 'no lock file → not held' => sub {
   ok ! $f->_lock_held( $dir ), 'no lock when file absent';
 };
 
-subtest 'stale lock (dead PID) → not held' => sub {
-  my $dir = tempdir( CLEANUP => 1 );
-  $dir->child('.karr.lock')->spew_utf8("999999999\n");  # unlikely PID
-  my $f   = new_foundation();
-  ok ! $f->_lock_held( $dir ), 'stale lock treated as not held';
-};
-
 # Ticket #162: the lock's source of truth is flock(2) on an open fd, not the
 # pid written in the file. A file that names our pid but has no flock is
 # stale and not held — the previous foundation died without releasing, and
@@ -287,41 +309,6 @@ subtest 'acquire and release round-trip' => sub {
   $f->_release_lock( $dir );
   ok ! $f->_lock_held( $dir ), 'not held after release';
   ok ! $dir->child('.karr.lock')->exists, 'lock file removed on release';
-};
-
-# Two ticks cannot both hold the lock: the second one's LOCK_EX|LOCK_NB
-# probe fails with EWOULDBLOCK. The previous design let the second tick
-# spew over the first one's pid text and then unlock the file on its way
-# out, leaving a third tick to think the board was free while the first
-# one was still running (#162).
-subtest 'two acquires in sequence: only the second waits' => sub {
-  my $dir = tempdir( CLEANUP => 1 );
-  my $f1 = new_foundation();
-  my $f2 = new_foundation();
-  ok $f1->_acquire_lock( $dir ), 'first acquires';
-  ok ! $f2->_acquire_lock( $dir ), 'second refuses (EWOULDBLOCK)';
-  ok $f1->_lock_held( $dir ),  'first still holds it';
-  $f1->_release_lock( $dir );
-  ok $f2->_acquire_lock( $dir ), 'second succeeds once first released';
-  $f2->_release_lock( $dir );
-};
-
-# _release_lock does not touch a lock that a different foundation instance
-# holds. Without this, a foundation whose process restart re-acquired
-# cleanly would, on its way out, unlock the file its successor already
-# owns — the successor's drain would then race the next tick (#162 again,
-# different shape: pid-recycled via systemd's restart loop).
-subtest 'release refuses to unlock somebody else\'s lock' => sub {
-  my $dir = tempdir( CLEANUP => 1 );
-  my $f1 = new_foundation();
-  my $f2 = new_foundation();
-  $f1->_acquire_lock( $dir );
-  # Force f2's release attempt on f1's lock. f2 has no fd, so the call is
-  # a no-op — the lock stays held by f1.
-  $f2->_release_lock( $dir );
-  ok $f1->_lock_held( $dir ), 'f1 still holds it after f2\'s release';
-  ok -e $dir->child('.karr.lock'), 'lock file still present';
-  $f1->_release_lock( $dir );
 };
 
 # ---------------------------------------------------------------------------
@@ -379,5 +366,146 @@ subtest 'run with --dry-run: does not execute' => sub {
   ok ! $repo->child('__sentinel__')->exists,
     'sentinel not created — dry-run did not execute';
 };
+}
+}
+
+# =========================================================================
+# 214-foundation-ascii-messages.t (the warning subtests)
+# =========================================================================
+{
+    package K402::T214;
+    use Test::More;
+    local %ENV = %ENV;
+
+use Test::More;
+# k328: karr-foundation refuses a drain on MSWin32 -- no fork, process groups or /bin/sh there.
+use Path::Tiny qw( path tempdir );
+
+use App::karr::Foundation;
+use App::karr::Foundation::Limits;
+
+# Ticket #214: karr-foundation's own messages are ASCII.
+#
+# F<bin/karr-foundation> calls App::karr::Encoding::enable_std_utf8() before it
+# builds anything, so through the script an em dash in a warning comes out
+# right. Loaded as a module it does not: t/31-foundation-drain.t and
+# t/33-foundation-run.t say `App::karr::Foundation->new` and nothing else, and
+# every one of those runs printed
+#
+#     Wide character in warn at lib/App/karr/Foundation.pm line 188.
+#
+# on the way past. Noise in a test run that hides real warnings, and for anyone
+# using the distribution as a library the same warning with no test harness
+# around it.
+#
+# The fix is the message, not the handle. A library must not push an
+# :encoding(UTF-8) layer onto the caller's STDERR: those layers stack, so a
+# "just make sure" binmode on a handle that already carries one is a double
+# encode, and CLAUDE.md gives the two crossings for the standard handles to
+# App::karr::Encoding, called from the two scripts in F<bin/>. So the character
+# goes instead -- an em dash in "config not found -- nothing to do" carries
+# nothing a "--" does not.
+#
+# The warnings really do come out clean on an unconfigured handle. The other
+# half of #214 -- no message in the foundation subsystem carries a non-ASCII
+# character in the first place -- is scanned in t/124-source-ascii-only.t.
+
+# ---------------------------------------------------------------------------
+# Helpers
+# ---------------------------------------------------------------------------
+
+# Run $code with STDERR redirected to a file that carries NO encoding layer --
+# exactly the state an in-process caller leaves it in -- and return the raw
+# bytes that landed there. Perl's own "Wide character in warn" goes to the same
+# handle, so it is captured along with the message it complains about.
+sub stderr_bytes {
+  my ($code) = @_;
+  my $file = Path::Tiny->tempfile;
+  open my $saved, '>&', \*STDERR or die "dup STDERR: $!";
+  open STDERR, '>', "$file"      or die "reopen STDERR: $!";
+  my $ok  = eval { $code->(); 1 };
+  my $err = $@;
+  open STDERR, '>&', $saved or die "restore STDERR: $!";
+  close $saved;
+  die $err unless $ok;
+  return $file->slurp_raw;
+}
+
+# Report the offending bytes by name rather than printing mojibake back.
+sub spell {
+  my ($text) = @_;
+  ( my $shown = $text ) =~ s/([^\x20-\x7e\n])/sprintf '<%02x>', ord $1/ge;
+  return $shown;
+}
+
+sub clean_ok {
+  my ( $bytes, $expect, $name ) = @_;
+  subtest $name => sub {
+    like $bytes, $expect, 'the message came out at all';
+    unlike $bytes, qr/Wide character/,
+      'perl did not complain about a wide character' or diag spell($bytes);
+    unlike $bytes, qr/[^\x00-\x7f]/,
+      'and nothing non-ASCII reached the handle' or diag spell($bytes);
+  };
+}
+
+# Temporary directories outlive the sub that made them: Path::Tiny removes one
+# the moment its object goes out of scope, and every config here is read lazily,
+# long after the helper has returned.
+my @KEEP;
+
+sub keep_tempdir {
+  push @KEEP, tempdir( CLEANUP => 1 );
+  return $KEEP[-1];
+}
+
+# A foundation pointed at a config of our own making, so nothing on the machine
+# running the tests is read.
+sub foundation_with {
+  my ($yaml) = @_;
+  my $cfg = keep_tempdir()->child('config.yml');
+  $cfg->spew_utf8($yaml);
+  return App::karr::Foundation->new( config => "$cfg" );
+}
+
+# ---------------------------------------------------------------------------
+# The warnings, on a handle nobody configured
+# ---------------------------------------------------------------------------
+
+subtest 'a missing config warns without a wide character' => sub {
+  # The default path resolves under HOME; move it somewhere empty so the
+  # warning is about a file that really is not there.
+  local $ENV{HOME} = keep_tempdir()->stringify;
+  my $f = App::karr::Foundation->new;
+  my $bytes = stderr_bytes( sub { $f->_config_data } );
+  clean_ok( $bytes, qr/config not found/, 'config not found' );
+};
+
+subtest 'an empty config warns without a wide character' => sub {
+  my $f = foundation_with("dirs: []\n");
+  my $bytes = stderr_bytes( sub { $f->run } );
+  clean_ok( $bytes, qr/no repos found/, 'no repos found' );
+};
+
+subtest 'a bad chain limit warns without a wide character' => sub {
+  my $f = foundation_with("dirs: []\n");
+  my $limits = App::karr::Foundation::Limits->new(
+    foundation   => $f,
+    chain_limits => { concurrent => 'two' },
+  );
+  my $bytes = stderr_bytes( sub { $limits->concurrent } );
+  clean_ok( $bytes, qr/ignored/, 'a chain number that is not one' );
+};
+
+subtest 'a malformed per_agent warns without a wide character' => sub {
+  my $f = foundation_with("dirs: []\n");
+  my $limits = App::karr::Foundation::Limits->new(
+    foundation   => $f,
+    chain_limits => { per_agent => 'minimax' },
+  );
+  my $bytes = stderr_bytes( sub { $limits->per_agent } );
+  clean_ok( $bytes, qr/per_agent/, 'a per_agent that is not a mapping' );
+};
+}
 
 done_testing;

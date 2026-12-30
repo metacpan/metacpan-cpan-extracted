@@ -83,7 +83,7 @@ my $build = $class->new
     'base' => '0',
     'feature' => '0',
     'lib' => '0',
-    'perl' => 'v5.20.0',
+    'perl' => 'v5.24.0',
     'strict' => '0',
     'warnings' => '0'
   },

@@ -1,10 +1,7 @@
 package App::Shotgun::Target::FTP;
-BEGIN {
-  $App::Shotgun::Target::FTP::AUTHORITY = 'cpan:GETTY';
-}
-BEGIN {
-  $App::Shotgun::Target::FTP::VERSION = '0.001';
-}
+
+our $VERSION = '0.100';
+
 use strict;
 use warnings;
 
@@ -12,7 +9,7 @@ use warnings;
 
 #sub POE::Component::Client::SimpleFTP::DEBUG () { 1 };
 
-use MooseX::POE::SweetArgs 0.213;
+use MooseX::POE::SweetArgs 0.215;
 use POE::Component::Client::SimpleFTP 0.003;
 
 with qw(
@@ -48,6 +45,21 @@ has password => (
 	required => 1,
 );
 
+
+has timeout => (
+	isa => 'Int',
+	is => 'ro',
+	default => 120,
+);
+
+# set once the sync loop asked for the disconnect
+has _closing => (
+	isa => 'Bool',
+	is => 'rw',
+	default => 0,
+	init_arg => undef,
+);
+
 # the file we are currently transferring
 has _filefh => (
 	isa => 'Ref',
@@ -61,14 +73,37 @@ sub ftp {
 
 	$poe_kernel->post( $self->name, @args );
 
+	# every command waits for the server; once the component is gone there is nothing to wait for
+	$poe_kernel->delay( 'ftp_timeout' => $self->timeout ) if $poe_kernel->alias_resolve( $self->name );
+
 	return;
 }
+
+# the server answered and nothing further is asked of it for now
+sub _answered {
+	$poe_kernel->delay( 'ftp_timeout' );
+	return;
+}
+
+event ftp_timeout => sub {
+	my $self = shift;
+
+	if ( $self->_closing ) {
+		# a second quit, while the first is unanswered, drops the connection
+		$self->ftp( 'quit' );
+	} else {
+		$self->error( "[" . $self->name . "] timed out: no answer from the server for " . $self->timeout . " seconds" );
+	}
+
+	return;
+};
 
 # the master told us to shutdown
 event shutdown => sub {
 	my $self = shift;
 
 	# disconnect from the ftpd
+	$self->_closing( 1 );
 	$self->ftp( 'quit' );
 
 	return;
@@ -84,21 +119,31 @@ sub START {
 		remote_port => $self->port,
 		username => $self->username,
 		password => $self->password,
+		timeout => $self->timeout,
 		( $self->usetls ? ( tls_cmd => 1, tls_data => 1 ) : () ),
 	);
 
 	# now we just wait for the connection to succeed/fail
+	$poe_kernel->delay( 'ftp_timeout' => $self->timeout );
 	return;
 }
 
 event _parent => sub { return };
-event _child => sub { return };
+
+sub CHILD {
+	my( $self, $reason ) = @_[ OBJECT, ARG0 ];
+
+	# the FTP component has ended, nothing is left to wait for
+	$self->_answered if $reason eq 'lose';
+
+	return;
+}
 
 # actually transfer $file from the local dir to the remote
 event transfer => sub {
 	my $self = shift;
 
-	$self->logger->debug( "Target [" . $self->name . "] starting transfer of '" . $self->file . "'" );
+	$self->shotgun->logger->debug( "Target [" . $self->name . "] starting transfer of '" . $self->file . "'" );
 
 	# Do we need to mkdir the file's path?
 	my $dir = $self->file->dir->absolute( $self->path )->stringify;
@@ -155,6 +200,7 @@ event authenticated => sub {
 		$self->ftp( 'cd', $self->path->stringify );
 	} else {
 		# we are now ready to transfer files
+		$self->_answered;
 		$self->ready( $self );
 	}
 
@@ -167,6 +213,7 @@ event cd => sub {
 	if ( $self->state eq 'init' ) {
 		# we are now ready to transfer files
 		$self->add_known_dir( $self->path->stringify );
+		$self->_answered;
 		$self->ready( $self );
 	} elsif ( $self->state eq 'testdir' ) {
 		# we tried to cd to the full path, and it worked!
@@ -297,18 +344,18 @@ sub send_chunk {
 
 	my $buf;
 	my $retval = read( $self->_filefh, $buf, 10_240 ); # TODO is 10240 ok? I lifted it from poco-ftp code
-	if ( $retval ) {
+	if ( ! defined $retval ) {
+		# error reading file - undef, not 0, so it must not be taken for the end of the file
+		$self->error( "[" . $self->name . "] XFER error: unable to read from " . $self->file->absolute( $self->shotgun->source )->stringify . ": $!" );
+	} elsif ( $retval ) {
 		$self->ftp( 'put_data', $buf );
-	} elsif ( $retval == 0 ) {
+	} else {
 		# all done with the file
 		if ( close( $self->_filefh ) ) {
 			$self->ftp( 'put_close' );
 		} else {
 			$self->error( "[" . $self->name . "] XFER error: unable to close " . $self->file->absolute( $self->shotgun->source )->stringify . ": $!" );
 		}
-	} else {
-		# error reading file
-		$self->error( "[" . $self->name . "] XFER error: unable to read from " . $self->file->absolute( $self->shotgun->source )->stringify . ": $!" );
 	}
 
 	return;
@@ -318,6 +365,7 @@ event put => sub {
 	my( $self, $code, $reply, $path ) = @_;
 
 	# we're finally done with this transfer!
+	$self->_answered;
 	$self->xferdone( $self );
 
 	return;
@@ -327,9 +375,11 @@ no MooseX::POE::SweetArgs;
 __PACKAGE__->meta->make_immutable;
 1;
 
-
 __END__
+
 =pod
+
+=encoding UTF-8
 
 =head1 NAME
 
@@ -337,13 +387,24 @@ App::Shotgun::Target::FTP - App::Shotgun target for FTP servers
 
 =head1 VERSION
 
-version 0.001
+version 0.100
+
+=head1 SYNOPSIS
+
+	# on the command line
+	shotgun --file index.html \
+		--target FTP:hostname=ftp.example.com:username=user:password=secret:path=/htdocs
+
+	# in Perl, as a target of App::Shotgun
+	target => [ 'FTP:hostname=ftp.example.com:port=21:usetls:username=user:password=secret' ],
 
 =head1 DESCRIPTION
 
-Implements the FTP target.
+Implements the FTP target on top of L<POE::Component::Client::SimpleFTP>. Missing directories are created one level at a
+time, a directory known to exist is not asked for again. A file that cannot be read completely is an error, and so is a
+server that stays silent for longer than L</timeout>.
 
-=head1 ATTRIBUTES
+The login comes from the target, or from F<~/.netrc> when it has no C<username>. The password is never logged.
 
 =head2 port
 
@@ -369,7 +430,30 @@ The password to login to the server with.
 
 Required.
 
-=for Pod::Coverage ftp process_put send_chunk START
+=head2 timeout
+
+Seconds the server may stay silent while an answer or the flush of a block of data is awaited: connecting, the login,
+changing and creating directories and the upload. After that the run ends with an error. A server that does not answer
+the goodbye is dropped after the same time.
+
+The default is: 120
+
+=for Pod::Coverage ftp process_put send_chunk START CHILD
+
+=head1 SEE ALSO
+
+L<App::Shotgun>, L<App::Shotgun::Target>, L<App::Shotgun::Target::SFTP>
+
+=head1 SUPPORT
+
+=head2 Issues
+
+Please report bugs and feature requests at
+L<https://github.com/Getty/p5-app-shotgun/issues>.
+
+=head1 CONTRIBUTING
+
+Contributions are welcome! Please fork the repository and submit a pull request.
 
 =head1 AUTHORS
 
@@ -377,7 +461,7 @@ Required.
 
 =item *
 
-Torsten Raudssus <torsten@raudssus.de>
+Torsten Raudssus <getty@cpan.org>
 
 =item *
 
@@ -387,10 +471,9 @@ Apocalypse <APOCAL@cpan.org>
 
 =head1 COPYRIGHT AND LICENSE
 
-This software is copyright (c) 2011 by Raudssus Social Software L<http://www.raudssus.de/>.
+This software is copyright (c) 2026 by Torsten Raudssus <torsten@raudssus.de> L<https://raudssus.de/>.
 
 This is free software; you can redistribute it and/or modify it under
 the same terms as the Perl 5 programming language system itself.
 
 =cut
-

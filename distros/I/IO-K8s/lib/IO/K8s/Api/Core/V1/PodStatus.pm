@@ -1,6 +1,6 @@
 package IO::K8s::Api::Core::V1::PodStatus;
 # ABSTRACT: PodStatus represents information about the status of a pod. Status may trail the actual state of a system, especially if the node that hosts the pod cannot contact the control plane.
-our $VERSION = '1.113';
+our $VERSION = '1.114';
 use IO::K8s::Resource;
 
 k8s allocatedResources => HashRef[Quantity];
@@ -83,11 +83,11 @@ IO::K8s::Api::Core::V1::PodStatus - PodStatus represents information about the s
 
 =head1 VERSION
 
-version 1.113
+version 1.114
 
 =head2 allocatedResources
 
-AllocatedResources is the total amount of CPU and Memory resources allocated to the pod's containers by the node. It supports specifying Requests and Limits for "cpu" and "memory" resource names only. Kubelet sets this value to the pod-level resources.requests upon successful pod admission and after successfully admitting desired pod-level resource resize.
+AllocatedResources is the total requests allocated for this pod by the node. If pod-level requests are not set, this will be the total requests aggregated across containers in the pod.
 
 =head2 conditions
 
@@ -95,15 +95,15 @@ Current service state of pod. More info: https://kubernetes.io/docs/concepts/wor
 
 =head2 containerStatuses
 
-The list has one entry per container in the manifest. More info: https://kubernetes.io/docs/concepts/workloads/pods/pod-lifecycle#pod-and-container-status
+Statuses of containers in this pod. Each container in the pod should have at most one status in this list, and all statuses should be for containers in the pod. However this is not enforced. If a status for a non-existent container is present in the list, or the list has duplicate names, the behavior of various Kubernetes components is not defined and those statuses might be ignored. More info: https://kubernetes.io/docs/concepts/workloads/pods/pod-lifecycle#pod-and-container-status
 
 =head2 ephemeralContainerStatuses
 
-Status for any ephemeral containers that have run in this pod.
+Statuses for any ephemeral containers that have run in this pod. Each ephemeral container in the pod should have at most one status in this list, and all statuses should be for containers in the pod. However this is not enforced. If a status for a non-existent container is present in the list, or the list has duplicate names, the behavior of various Kubernetes components is not defined and those statuses might be ignored. More info: https://kubernetes.io/docs/concepts/workloads/pods/pod-lifecycle#pod-and-container-status
 
 =head2 extendedResourceClaimStatus
 
-Status of extended resource claims.
+Status of extended resource claim backed by DRA.
 
 =head2 hostIP
 
@@ -115,7 +115,7 @@ hostIPs holds the IP addresses allocated to the host. If this field is specified
 
 =head2 initContainerStatuses
 
-The list has one entry per init container in the manifest. The most recent successful init container will have ready = true, the most recently started container will have startTime set. More info: https://kubernetes.io/docs/concepts/workloads/pods/pod-lifecycle#pod-and-container-status
+Statuses of init containers in this pod. The most recent successful non-restartable init container will have ready = true, the most recently started container will have startTime set. Each init container in the pod should have at most one status in this list, and all statuses should be for containers in the pod. However this is not enforced. If a status for a non-existent container is present in the list, or the list has duplicate names, the behavior of various Kubernetes components is not defined and those statuses might be ignored. More info: https://kubernetes.io/docs/concepts/workloads/pods/pod-lifecycle/#pod-and-container-status
 
 =head2 message
 
@@ -123,7 +123,7 @@ A human readable message indicating details about why the pod is in this conditi
 
 =head2 nodeAllocatableResourceClaimStatuses
 
-Status of node-allocatable resources backed by DRA resource claims.
+NodeAllocatableResourceClaimStatuses contains the status of node-allocatable resources that were allocated for this pod through DRA claims. This includes resources currently reported in v1.Node C<status.allocatable> that are not extended resources (see https://kubernetes.io/docs/concepts/configuration/manage-resources-containers/#extended-resources). Examples include "cpu", "memory", "ephemeral-storage", and hugepages.
 
 =head2 nominatedNodeName
 
@@ -131,7 +131,7 @@ nominatedNodeName is set only when this pod preempts other pods on the node, but
 
 =head2 observedGeneration
 
-If set, this represents the .metadata.generation that the pod status was set based upon. This is an alpha field. Enable PodObservedGenerationTracking to be able to use this field.
+If set, this represents the .metadata.generation that the pod status was set based upon. The PodObservedGenerationTracking feature gate must be enabled to use this field.
 
 =head2 phase
 
@@ -159,7 +159,7 @@ A brief CamelCase message indicating details about why the pod is in this state.
 
 =head2 resize
 
-Status of resources resize desired for pod's containers. It is empty if no resources resize is pending. Any changes to container resources will automatically set this to "Proposed" Deprecated: Resize status is moved to two pod conditions PodResizePending and PodResizeInProgress. PodResizePending will track states where the container requests do not match pod status. PodResizeInProgress will track in-progress resizes, and populate its reason field when it is unable to complete the resize.
+Status of resources resize desired for pod's containers. It is empty if no resources resize is pending. Any changes to container resources will automatically set this to "Proposed" Deprecated: Resize status is moved to two pod conditions PodResizePending and PodResizeInProgress. PodResizePending will track states where the spec has been resized, but the Kubelet has not yet allocated the resources. PodResizeInProgress will track in-progress resizes, and should be present whenever allocated resources != acknowledged resources.
 
 =head2 resourceClaimStatuses
 
@@ -167,9 +167,7 @@ Status of resource claims.
 
 =head2 resources
 
-Resources is the total amount of CPU and Memory resources allocated to the pod's containers by the node's kubelet. It supports specifying Requests and Limits for "cpu" and "memory" resource names only. ResourceClaims are not supported.
-
-This value is only set when PodLevelResources feature gate is enabled and the total container resource requests do not exceed pod-level resource requests, or if the resource requests are equal.
+Resources represents the compute resource requests and limits that have been applied at the pod level if pod-level requests or limits are set in PodSpec.Resources
 
 =head2 startTime
 

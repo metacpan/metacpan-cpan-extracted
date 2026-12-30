@@ -14,12 +14,59 @@ use File::Temp qw(tempdir);
 # failures it must report.
 use_ok('App::FuguVM::Guest');
 
-# Memory and CPU constants
+# The memory and the processor count of the install boot
 {
-	ok(defined &App::FuguVM::Guest::MEMORY_DEFAULT, 'MEMORY_DEFAULT defined');
-	is(App::FuguVM::Guest::MEMORY_DEFAULT(), '1G', 'Default memory is 1G');
-	ok(defined &App::FuguVM::Guest::CPU_COUNT, 'CPU_COUNT defined');
-	is(App::FuguVM::Guest::CPU_COUNT(), 2, 'Default CPU count is 2');
+	is(App::FuguVM::Guest::INSTALL_MEMORY(), 2048,
+	    'the install boot has 2048 megabytes');
+	is(App::FuguVM::Guest::INSTALL_CPUS(), 2,
+	    'the install boot has 2 processors');
+}
+
+# The SSH wait of 'up' has one bound. The key setup after an install
+# waits with that bound and the root password.
+{
+	is(App::FuguVM::Guest::UP_SSH_TIMEOUT(), 300,
+	    'up waits 300 seconds for SSH');
+
+	require App::FuguVM::State;
+	my $root = tempdir(CLEANUP => 1);
+	my $state = App::FuguVM::State->new("$root/state", 'default');
+	$state->set_root_password('pw');
+	my $vm = App::FuguVM::Guest->new(
+		config => { name => 'default', arch => 'arm64' },
+		state  => $state,
+		log    => TestLog->new,
+	);
+
+	my @waits;
+	no warnings qw(redefine once);
+	local *App::FuguVM::Guest::wait_ssh = sub ($, @args) {
+		push @waits, [@args];
+		return 0;
+	};
+	is($vm->_complete_ssh_setup, App::FuguVM::Guest::EXIT_TIMEOUT(),
+	    'a guest that gives no SSH ends the key setup with a timeout');
+	is_deeply(\@waits, [ [ 300, 'pw' ] ],
+	    'and the wait took the bound of up and the root password');
+}
+
+# The memory and processor arguments. The install boot takes the two
+# fixed values: the automatic disk layout of the installer reads the
+# memory, and the installer selects the kernel by the processor count.
+# One image then serves every memory value and every cpus value. Each
+# other boot takes the two directives.
+{
+	for my $case ([1024, 1], [2048, 2], [16384, 8]) {
+		my ($memory, $cpus) = @$case;
+		my $vm = App::FuguVM::Guest->new(config =>
+		    { arch => 'arm64', memory => $memory, cpus => $cpus });
+		is_deeply([$vm->_resource_args('/cache/miniroot.img')],
+		    ['-m', 2048, '-smp', 2],
+		    "the install boot is fixed with memory $memory, cpus $cpus");
+		is_deeply([$vm->_resource_args],
+		    ['-m', $memory, '-smp', $cpus],
+		    'and an installed boot takes both directives');
+	}
 }
 
 # Exit code constants
@@ -165,11 +212,16 @@ use_ok('App::FuguVM::Guest');
 
 	my $root = tempdir(CLEANUP => 1);
 	my $state = App::FuguVM::State->new("$root/state", 'default');
-	$state->mark_installed('arm64');
+	$state->mark_installed('arm64', 'e1000e');
 
 	my $log = TestLog->new;
 	my $vm = App::FuguVM::Guest->new(
-		config => { name => 'default', arch => 'amd64' },
+		# The cache directory is private. A check that fails to
+		# stop up must not reach the cache of the operator.
+		config => {
+			name => 'default', arch => 'amd64',
+			cache_dir => "$root/cache",
+		},
 		state  => $state,
 		log    => $log,
 	);
@@ -179,6 +231,102 @@ use_ok('App::FuguVM::Guest');
 	    'and the message names the remedy');
 	is($vm->start, App::FuguVM::Guest::EXIT_ERROR(),
 	    'start stops the same way');
+}
+
+# A disk belongs to one network device model: up and start stop when
+# the state records an other one. A state with no record is from a
+# tool that knew the virtio device only.
+{
+	require App::FuguVM::State;
+
+	my $bindir = tempdir(CLEANUP => 1);
+	for my $binary (qw(qemu-system-aarch64 qemu-system-x86_64)) {
+		open my $fh, '>', "$bindir/$binary"
+		    or die "Cannot write $binary: $!";
+		print $fh "#!/bin/sh\n";
+		close $fh;
+		chmod 0755, "$bindir/$binary"
+		    or die "Cannot chmod $binary: $!";
+	}
+	local $ENV{PATH} = $bindir;
+
+	# $record is the stored model, or undef for a state that an
+	# older tool wrote
+	my $guest = sub ($arch, $record) {
+		my $root = tempdir(CLEANUP => 1);
+		my $state = App::FuguVM::State->new("$root/state", 'default');
+		$state->mark_installed($arch, $record);
+		if (!defined $record) {
+			delete $state->data->{installed_net_device};
+			$state->save;
+		}
+		return App::FuguVM::Guest->new(
+			# The cache directory is private, as above
+			config => {
+				name => 'default', arch => $arch,
+				cache_dir => "$root/cache",
+			},
+			state  => $state,
+			log    => TestLog->new,
+		);
+	};
+
+	for my $case (['arm64', undef], ['arm64', 'virtio-net-pci'],
+	    ['amd64', 'e1000e']) {
+		my ($arch, $record) = @$case;
+		my $what = "$arch disk with " . ($record // 'no record');
+		my $vm = $guest->($arch, $record);
+
+		ok(!$vm->_check_installed_disk, "the check refuses an $what");
+		my $errors = join("\n", @{ $vm->{log}{errors} });
+		like($errors, qr/network device/, 'the message names the cause');
+		like($errors, qr/fuguvm destroy/, 'and the remedy');
+		is($vm->up, App::FuguVM::Guest::EXIT_ERROR(),
+		    "up stops on an $what");
+
+		# A guest with no disk fails the start also. Only the
+		# message proves that this check stopped it.
+		$vm->{log} = TestLog->new;
+		is($vm->start, App::FuguVM::Guest::EXIT_ERROR(),
+		    'and start stops the same way');
+		like(join("\n", @{ $vm->{log}{errors} }), qr/network device/,
+		    'with the same cause');
+	}
+
+	for my $case (['arm64', 'e1000e'], ['amd64', undef],
+	    ['amd64', 'virtio-net-pci']) {
+		my ($arch, $record) = @$case;
+		my $vm = $guest->($arch, $record);
+		ok($vm->_check_installed_disk, "the check passes an $arch disk with "
+		    . ($record // 'no record'));
+		is_deeply($vm->{log}{errors} // [], [], 'with no message');
+	}
+
+	# An imported image keeps its configuration. A destroy restores
+	# the same image from the cache, so it repairs nothing.
+	my $imported = $guest->('arm64', undef);
+	$imported->{config}{install_mode} = 'import';
+	ok(!$imported->_check_installed_disk,
+	    'the check refuses an imported arm64 disk with no record');
+	my $remedy = join("\n", @{ $imported->{log}{errors} });
+	like($remedy, qr/base_disk image must configure em0/,
+	    'the message names the interface that the image must configure');
+	like($remedy, qr/removes each cached image and each mirror download/,
+	    'the message says what the cache command removes');
+	like($remedy, qr/fuguvm cache clear/,
+	    'and the cache entry that holds the old image');
+	unlike($remedy, qr/to rebuild the VM/,
+	    'and not a remedy that repairs nothing');
+
+	# A state with no installed disk has no model to compare
+	my $fresh = App::FuguVM::Guest->new(
+		config => { name => 'default', arch => 'arm64' },
+		state  => App::FuguVM::State->new(
+		    tempdir(CLEANUP => 1) . '/state', 'default'),
+		log    => TestLog->new,
+	);
+	ok($fresh->_check_installed_disk,
+	    'the check passes a guest with no installed disk');
 }
 
 # status reports the configured architecture
@@ -253,7 +401,7 @@ use_ok('App::FuguVM::Guest');
 # These are the parts of `up` that do not need a running QEMU.
 SKIP: {
 	my $has_qemu = `which qemu-img 2>/dev/null`;
-	skip 'qemu-img not installed', 14 unless $has_qemu;
+	skip 'qemu-img not installed', 16 unless $has_qemu;
 
 	require App::FuguVM::Disk;
 	require App::FuguVM::DiskCache;
@@ -266,7 +414,7 @@ SKIP: {
 	# A stand-in for a freshly installed disk
 	my $installed = "$root/installed.qcow2";
 	system('qemu-img', 'create', '-f', 'qcow2', $installed, '64M') == 0
-	    or skip 'cannot create a test disk image', 14;
+	    or skip 'cannot create a test disk image', 16;
 	my $base = $cache->store($key, $installed,
 	    { root_password => 'from-the-image' });
 	ok(defined $base, 'a base image is available to restore from');
@@ -283,6 +431,8 @@ SKIP: {
 	ok($vm->_cache_restore($cache, $key), 'restore reports a cache hit');
 	ok($state->disk_exists, 'the working disk exists after a restore');
 	ok($state->is_installed, 'the restored VM is marked installed');
+	is($state->get_installed_net_device, 'e1000e',
+	    'and the restore records the network device model');
 	is($state->get_root_password, 'from-the-image',
 	    'the root password comes from the image, not a new install');
 	is($state->data->{cached_from}, $key,
@@ -392,6 +542,242 @@ SKIP: {
 	);
 	is($loud->_root_password, 's3cret', 'the password still reads');
 	ok($log->{warned}, 'and the tool warns about the file mode');
+}
+
+# The console wait takes a console that greets only. QEMU writes the
+# telnet greeting when it accepts a client, and the listen queue of
+# the console holds one connection. A wait that takes a bare connect
+# leaves its probe in that queue, and the host then resets the telnet
+# of the installer.
+{
+	require IO::Socket::INET;
+	require POSIX;
+	my $listen = sub {
+		return IO::Socket::INET->new(
+		    LocalAddr => '127.0.0.1', LocalPort => 0,
+		    Proto => 'tcp', Listen => 1) // die "listen: $!";
+	};
+
+	my $vm = App::FuguVM::Guest->new(config => {});
+
+	# QEMU before its main loop runs: the port listens, and nothing
+	# accepts
+	my $idle = $listen->();
+	ok(!$vm->_wait_console_ready($idle->sockport, 1, $$),
+	    '_wait_console_ready refuses a port that accepts no client');
+	close $idle;
+
+	# A console: the child accepts one client, writes the start of
+	# the greeting, and holds the connection
+	my $console = $listen->();
+	my $port = $console->sockport;
+	my $pid = fork // die "fork: $!";
+	if ($pid == 0) {
+		my $client = $console->accept;
+		syswrite $client, "\xff\xfb\x01" if $client;
+		sleep 30;
+		POSIX::_exit(0);
+	}
+	ok($vm->_wait_console_ready($port, 5, $$),
+	    'it takes a console that writes the greeting');
+	kill 'TERM', $pid;
+	waitpid $pid, 0;
+
+	close $console;
+	ok(!$vm->_wait_console_ready($port, 1, $$),
+	    'and it refuses a port that nothing listens on');
+
+	# A QEMU that exits at start removes its PID file. Only the PID
+	# that the start read can tell that the process is gone, and the
+	# wait must then stop before its timeout.
+	my $gone = fork // die "fork: $!";
+	POSIX::_exit(0) if $gone == 0;
+	waitpid $gone, 0;
+
+	my $silent = $listen->();
+	my $began = time;
+	ok(!$vm->_wait_console_ready($silent->sockport, 30, $gone),
+	    'it refuses a console whose QEMU process is gone');
+	cmp_ok(time - $began, '<', 10, 'and it stops before the timeout');
+	close $silent;
+
+	# A greeting from an other process is no proof. A guest of an
+	# other project can hold the same fixed console port, and it
+	# answers the probe after this QEMU exited.
+	my $other = $listen->();
+	my $holder = fork // die "fork: $!";
+	if ($holder == 0) {
+		my $client = $other->accept;
+		syswrite $client, "\xff\xfb\x01" if $client;
+		sleep 30;
+		POSIX::_exit(0);
+	}
+	ok(!$vm->_wait_console_ready($other->sockport, 5, $gone),
+	    'it refuses a greeting when the QEMU process is gone');
+	kill 'TERM', $holder;
+	waitpid $holder, 0;
+	close $other;
+}
+
+# The start of QEMU, with no QEMU. The spawn is a stub that records the
+# command and writes the PID file, as QEMU does. The PID is the PID of
+# a child that sleeps, so the test can see a stop. The console wait is
+# a stub also, and it records its arguments.
+{
+	require App::FuguVM::State;
+	require POSIX;
+
+	my (@cmd, @waits, @children, $state);
+	my $greets = 1;
+	no warnings qw(redefine once);
+	local *App::FuguVM::Guest::_find_efi_firmware =
+	    sub ($) { return { code => '/firmware/code.fd' } };
+	local *Fugu::Process::spawn_command = sub ($, %args) {
+		@cmd = @{ $args{cmd} };
+		my $child = fork // die "fork: $!";
+		if ($child == 0) {
+			sleep 60;
+			POSIX::_exit(0);
+		}
+		push @children, $child;
+		$state->vm_pidfile->write_pid($child);
+		return { success => 1 };
+	};
+	my $exits = 0;
+	local *App::FuguVM::Guest::_wait_console_ready = sub ($, @args) {
+		push @waits, [@args[0, 2]];
+
+		# A QEMU that refuses its arguments exits in the wait
+		if ($exits) {
+			kill 'KILL', $args[2];
+			waitpid $args[2], 0;
+		}
+		return $greets;
+	};
+
+	# A guest with a state of its own
+	my $guest = sub {
+		my $root = tempdir(CLEANUP => 1);
+		$state = App::FuguVM::State->new("$root/state", 'default');
+		$state->set_runtime(
+		    accel => 'tcg', ssh_port => 2299, console_port => 4499);
+		return App::FuguVM::Guest->new(
+			config => {
+				name => 'default', arch => 'arm64',
+				memory => 16384, cpus => 8,
+				bind_address => '127.0.0.1',
+			},
+			state => $state,
+			log   => TestLog->new,
+		);
+	};
+
+	# The value of one QEMU option of the recorded command
+	my $option = sub ($name) {
+		my ($at) = grep { $cmd[$_] eq $name } 0 .. $#cmd;
+		return defined $at ? $cmd[$at + 1] : undef;
+	};
+
+	my $vm = $guest->();
+	is($vm->_start_qemu('/cache/miniroot.img'), $children[-1],
+	    'the install boot starts');
+	is_deeply([$option->('-m'), $option->('-smp')], [2048, 2],
+	    'and the boot image reaches the memory and processor arguments');
+	ok($state->data->{running}, 'a start with a greeting marks the run');
+
+	$vm = $guest->();
+	is($vm->_start_qemu, $children[-1], 'an installed boot starts');
+	is_deeply([$option->('-m'), $option->('-smp')], [16384, 8],
+	    'and it takes the memory and cpus directives');
+
+	# The greeting proves the start. A QEMU that refuses its
+	# arguments can write the PID file first, on each boot.
+	is_deeply(\@waits,
+	    [[4499, $children[0]], [4499, $children[1]]],
+	    'each boot waits for the console, with the PID of the start');
+
+	# A start with no greeting is no start. It must leave no
+	# process, no PID file, no running mark, and no port record. A
+	# QEMU that is alive there gets a forced stop, and the state
+	# records that stop.
+	$greets = 0;
+	$vm = $guest->();
+	is($vm->_start_qemu, undef,
+	    'an installed boot with no greeting is no start');
+	like(join("\n", @{ $vm->{log}{errors} }), qr/console port/,
+	    'and the message names the console port');
+	ok(!Fugu::Process->is_alive($children[-1]),
+	    'the QEMU process of that start is gone');
+	is($state->get_vm_pid, undef, 'the PID file is gone');
+	ok(!$state->data->{running}, 'the state holds no running mark');
+	is_deeply($state->get_runtime, {}, 'and the port record is gone');
+	ok($state->was_unclean_shutdown,
+	    'the forced stop of a live QEMU is an unclean shutdown');
+
+	# A QEMU that exits by itself started no machine. That exit is
+	# no unclean shutdown, and the state must not say "running".
+	$exits = 1;
+	$vm = $guest->();
+	is($vm->_start_qemu, undef, 'a QEMU that exits in the wait is no start');
+	ok(!$state->data->{running}, 'the state holds no running mark');
+	ok(!$state->was_unclean_shutdown,
+	    'and the next command reads no unclean shutdown');
+	is($state->get_vm_pid, undef, 'the PID file is gone here also');
+
+	# No live process in the PID wait is a refused start also: a
+	# QEMU can write its PID file and exit between two polls. The
+	# records of that start must go.
+	{
+		local *Fugu::Timeout::wait_until = sub { return };
+		$vm = $guest->();
+		is($vm->_start_qemu, undef,
+		    'a start with no live process is no start');
+		is($state->get_vm_pid, undef, 'its PID file is gone');
+		is_deeply($state->get_runtime, {},
+		    'and its port record is gone');
+	}
+
+	# An exit before the spawn is a failed start also. An absent
+	# firmware is one, and its port record must go.
+	{
+		local *App::FuguVM::Guest::_find_efi_firmware = sub ($) { return };
+		$vm = $guest->();
+		is($vm->_start_qemu, undef,
+		    'a start with no firmware is no start');
+		is_deeply($state->get_runtime, {},
+		    'and its port record is gone');
+	}
+
+	# The end of the install boot. The state holds the running mark
+	# of that boot, so the method must record the end: a restart
+	# that fails must not read as an unclean shutdown.
+	{
+		my $exits = 1;
+		local *App::FuguVM::Guest::_qmp_quit   = sub ($) { 1 };
+		local *App::FuguVM::Guest::_wait_exit  = sub ($, $) { $exits };
+		local *App::FuguVM::Guest::_force_stop = sub ($) { 1 };
+
+		$vm = $guest->();
+		$state->mark_running;
+		ok($vm->_stop_install_boot,
+		    'an install boot that exits on request is a clean stop');
+		ok(!$state->data->{running}, 'the running mark is gone');
+		ok(!$state->was_unclean_shutdown,
+		    'and the next command reads no unclean shutdown');
+
+		$exits = 0;
+		$vm = $guest->();
+		$state->mark_running;
+		ok(!$vm->_stop_install_boot,
+		    'an install boot that needs a forced stop is not clean');
+		ok($state->was_unclean_shutdown,
+		    'and the state records the forced stop');
+	}
+
+	for my $child (@children) {
+		kill 'TERM', $child;
+		waitpid $child, 0;
+	}
 }
 
 # The bind address and the connect address
@@ -667,6 +1053,17 @@ SKIP: {
 	like(($open->_network_args)[3],
 	    qr/hostfwd=tcp:0\.0\.0\.0:2299-:22/,
 	    'bind_address 0.0.0.0 reaches the hostfwd rule');
+
+	# The device model comes from the architecture table
+	is(($vm->_network_args)[1], 'e1000e,netdev=net0',
+	    'an arm64 guest takes the e1000e device');
+	my $amd64 = App::FuguVM::Guest->new(
+		config => { name => 'default', arch => 'amd64',
+		    bind_address => '127.0.0.1' },
+		state => $state,
+	);
+	is(($amd64->_network_args)[1], 'virtio-net-pci,netdev=net0',
+	    'an amd64 guest keeps the virtio device');
 }
 
 # The version gate

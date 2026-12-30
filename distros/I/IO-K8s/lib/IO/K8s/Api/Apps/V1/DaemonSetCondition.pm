@@ -1,6 +1,6 @@
 package IO::K8s::Api::Apps::V1::DaemonSetCondition;
 # ABSTRACT: DaemonSetCondition describes the state of a DaemonSet at a certain point.
-our $VERSION = '1.113';
+our $VERSION = '1.114';
 use IO::K8s::Resource;
 
 k8s lastTransitionTime => Time;
@@ -12,10 +12,10 @@ k8s message => Str;
 k8s reason => Str;
 
 
-k8s status => Str, 'required';
+k8s status => Str;
 
 
-k8s type => Str, 'required';
+k8s type => Str;
 
 
 1;
@@ -32,7 +32,7 @@ IO::K8s::Api::Apps::V1::DaemonSetCondition - DaemonSetCondition describes the st
 
 =head1 VERSION
 
-version 1.113
+version 1.114
 
 =head2 lastTransitionTime
 

@@ -3,14 +3,14 @@ package Database::BI::Util;
 use strict;
 use warnings;
 
-our $VERSION = '0.028.0';
+our $VERSION = '0.028.1';
 
 use Exporter qw(import);
 use Readonly;
 use POSIX ();
 use Carp qw(croak);
 
-our @EXPORT_OK = qw( urlencode parse_number iso_datetime is_iso_date date_key to_iso_date date_text_key minute_stamp iso8601_utc
+our @EXPORT_OK = qw( urlencode parse_number iso_datetime is_iso_date date_key month_label to_iso_date date_text_key minute_stamp iso8601_utc
 	parse_zone zone_wall frame_epoch local_epoch local_wall days_from_civil data_windows );
 
 # A list rather than any three capitals, or 'SKU 100' would be read as 100.
@@ -293,6 +293,24 @@ sub iso_datetime {
 # Whether a value names a point in time, by iso_datetime's reading.
 sub is_iso_date {
 	return scalar(() = iso_datetime($_[0])) ? 1 : 0;
+}
+
+# month_label($value, $name_only) -> text
+#
+# A date written YYYY-MM-DD (a time after it is ignored) as "Aug 2025", the
+# name a bar chart shows for a month bucket, or as "Aug" alone when $name_only
+# is true (a month of the year, whatever year); any other value as written.
+# The month names are the English ones, as month_name() in Calc gives.
+Readonly my @MONTH_ABBR => qw(Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec);
+sub month_label {
+	my ($value, $name_only) = @_;
+
+	return $value unless defined $value;
+	return $value unless $value =~ /\A([0-9]{4})-([0-9]{2})-[0-9]{2}(?:[T ]|\z)/;
+	my ($year, $month) = ($1, $2 + 0);
+	return $value if $month < 1 || $month > 12;
+	return $MONTH_ABBR[$month - 1] if $name_only;
+	return "$MONTH_ABBR[$month - 1] $year";
 }
 
 # date_key($value, $precision) -> comparable key | undef
@@ -584,6 +602,34 @@ A date or timestamp as a key that sorts as text in time order.
 =head4 OUTPUT
 
 The key, or undef when C<iso_datetime> does not read C<$value>.
+
+=head2 month_label
+
+The name a bar chart shows for a month bucket.
+
+    month_label('2025-08-01');   # 'Aug 2025'
+    month_label('2025-08-17');   # 'Aug 2025'
+    month_label('2025-08-17', 1);   # 'Aug'
+    month_label('Other');        # 'Other'
+
+A value that does not begin with C<YYYY-MM-DD> and a month from 01 to 12 is
+returned as written.
+
+Common pitfalls: only the first ten characters are read, so a time after the
+date is ignored and no time zone is applied.  Only ASCII digits count, so a
+date written with other digit shapes is returned as it came.  The month name
+is always English and has three letters.
+
+=head3 API SPECIFICATION
+
+=head4 INPUT
+
+    $value:     scalar, optional
+    $name_only: boolean, optional (the month's name without the year)
+
+=head4 OUTPUT
+
+The label, or C<$value> itself.
 
 =head2 to_iso_date
 

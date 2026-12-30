@@ -4,7 +4,25 @@
 
 use strict;
 use warnings;
-our $VERSION = '0.602';
+our $VERSION = '0.700';
+
+# Git Bash on Windows resolves `env perl` to the MSYS perl that ships with Git
+# for Windows, which has none of karr's modules (k327). Hand the run over to
+# the perl this script was installed for: the one beside it, else the first
+# native perl.exe on PATH. Plain perl only -- that MSYS perl is a stripped one.
+BEGIN {
+    if ( ( $^O eq 'msys' || $^O eq 'cygwin' )
+        && !eval { require App::karr::SyncGuard; 1 } )
+    {
+        ( my $here = $0 ) =~ s{/[^/]*\z}{};
+        my ($perl) = grep { -x }
+            ( map { "$here/$_/perl.exe" } '../../bin', '../bin', '.' ),
+            ( map { "$_/perl.exe" } grep { !m{\A/usr/|\A/bin\z} }
+                split /:/, $ENV{PATH} // '' );
+        exec {$perl} $perl, $0, @ARGV if $perl;
+    }
+}
+
 use App::karr::SyncGuard;
 use App::karr::Dispatch qw( dispatch );
 
@@ -30,9 +48,17 @@ use App::karr::Dispatch qw( dispatch );
 # path, whose open3/waitpid would otherwise overwrite it. flush_armed is
 # documented never to die, which is the other half of protecting that contract:
 # an exception here would abort perl's END queue and set its own exit status.
+#
+# The lasting warnings about this clone's push state (k333) come last, here,
+# for the same two reasons: they must name what is still not on the remote
+# AFTER the insurance push, and they must also follow a command that called
+# exit() itself. $? is read before it is localized: it is the exit code the
+# warnings skip a usage error on.
 END {
+    my $exit = $?;
     local $?;
     App::karr::SyncGuard->flush_armed;
+    App::karr::Dispatch::lasting_warnings($exit);
 }
 
 # Everything between program start and App::karr->new_with_cmd -- the
@@ -54,7 +80,7 @@ karr - Kanban Assignment & Responsibility Registry
 
 =head1 VERSION
 
-version 0.602
+version 0.700
 
 =head1 SYNOPSIS
 
@@ -73,9 +99,9 @@ optional helper payloads in non-protected refs outside that namespace.
 Run it from inside a Git repository. Commands discover the repository root,
 pull the current board refs, and read and write task cards directly against
 those refs -- no board files ever touch the work tree for an ordinary
-command. C<karr materialize> and C<karr import> are the two bridge commands
-that write and read a disposable, gitignored F<tasks/> plus F<config.yml>
-view instead, for kanban-md interop and for grepping the board as files.
+command. C<karr materialize DIR> and C<karr import DIR> are the two bridge
+commands that write and read a disposable F<tasks/> plus F<config.yml> view in
+a directory you name, for kanban-md interop and for grepping the board as files.
 
 The script is the best starting point when you want to understand the CLI as a
 user. For architecture notes, Docker background, and Perl-facing examples, see
@@ -235,6 +261,13 @@ tells apart several agents started in one directory.
 Explicitly pulls or pushes C<refs/karr/*> when you want to inspect or control
 sync separately.
 
+=item * L<App::karr::Cmd::Readonly>
+
+Shows whether this clone is read-only for the board -- because the remote
+denied it write access, or set by hand for a clone that is only for reading --
+and sets or clears that state. It lives in the clone's git config, never on
+the board.
+
 =back
 
 =head2 Snapshot And Recovery
@@ -264,12 +297,12 @@ already current.
 
 =item * L<App::karr::Cmd::Materialize>
 
-Writes the current C<refs/karr/*> board out as a F<tasks/> file view -- a
+Writes the current C<refs/karr/*> board into C<DIR> as a F<tasks/> file view -- a
 bridge for kanban-md interop and grepping task files, not a storage backend.
 
 =item * L<App::karr::Cmd::Import>
 
-Reads a materialized F<tasks/> file view back into C<refs/karr/*>, the
+Reads the F<tasks/> file view in C<DIR> back into C<refs/karr/*>, the
 reverse of Materialize.
 
 =back
@@ -288,6 +321,16 @@ Fetches one helper ref and prints only its payload to standard output.
 
 =back
 
+=head2 Shell Completion
+
+=over 4
+
+=item * L<App::karr::Cmd::Completion>
+
+Prints a static completion script for bash, zsh, or fish.
+
+=back
+
 =head1 EXIT CODES
 
 F<karr>'s primary callers are agents scripting the CLI, for whom C<$?> is part
@@ -300,7 +343,9 @@ F<docs/adr/0002-exit-code-contract.md>):
 that is already archived.
 
 =item * B<1> -- runtime failure: a task id was not found, the board is missing,
-a Git or sync operation failed, a destructive command was refused for want of
+a Git or sync operation failed (a push the remote denied write access
+included, and a write refused because this clone is read-only for the board:
+nothing was changed then), a destructive command was refused for want of
 C<--yes>, or a batch committed partial work but at least one item failed.
 
 =item * B<2> -- usage error: an unknown command, an unknown option, an invalid
@@ -319,6 +364,7 @@ The CLI works well through the published Docker image. A common alias is:
     alias karr='docker run --rm -it -w /work -e HOME=/home/karr \
       -v "$(pwd):/work" \
       -v "$HOME/.gitconfig:/home/karr/.gitconfig:ro" \
+      -v "$HOME/.ssh:/home/karr/.ssh:ro" \
       -v "$HOME/.claude:/home/karr/.claude" \
       -v "$HOME/.codex:/home/karr/.codex" \
       raudssus/karr:latest'
@@ -361,7 +407,7 @@ L<App::karr::Cmd::Backup>, L<App::karr::Cmd::Restore>
 
 =head2 Issues
 
-Please report bugs and feature requests on GitHub at
+Please report bugs and feature requests at
 L<https://github.com/Getty/karr/issues>.
 
 =head2 IRC

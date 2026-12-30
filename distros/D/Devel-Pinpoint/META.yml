@@ -1,0 +1,50 @@
+---
+abstract: 'Point at the value that a warning or an error is about'
+author:
+  - 'kobaken <kentafly88@gmail.com>'
+build_requires:
+  Test2::V0: '0.000147'
+configure_requires:
+  Module::Build::Tiny: '0.035'
+dynamic_config: 0
+generated_by: 'Minilla/v3.3.2, CPAN::Meta::Converter version 2.150010'
+license: perl
+meta-spec:
+  url: http://module-build.sourceforge.net/META-spec-v1.4.html
+  version: '1.4'
+name: Devel-Pinpoint
+no_index:
+  directory:
+    - t
+    - xt
+    - inc
+    - share
+    - eg
+    - examples
+    - author
+    - builder
+provides:
+  Devel::Pinpoint:
+    file: lib/Devel/Pinpoint.pm
+    version: v0.0.1
+  Devel::Pinpoint::Concatenation:
+    file: lib/Devel/Pinpoint/Concatenation.pm
+  Devel::Pinpoint::Dereference:
+    file: lib/Devel/Pinpoint/Dereference.pm
+  Devel::Pinpoint::Function:
+    file: lib/Devel/Pinpoint/Function.pm
+  Devel::Pinpoint::Source:
+    file: lib/Devel/Pinpoint/Source.pm
+  Devel::Pinpoint::Value:
+    file: lib/Devel/Pinpoint/Value.pm
+requires:
+  B::SourceMap: v0.0.7
+  perl: v5.38.0
+resources:
+  bugtracker: https://github.com/kfly8/Devel-Pinpoint/issues
+  homepage: https://github.com/kfly8/Devel-Pinpoint
+  repository: https://github.com/kfly8/Devel-Pinpoint.git
+version: v0.0.1
+x_authority: cpan:KFLY
+x_serialization_backend: 'CPAN::Meta::YAML version 0.020'
+x_static_install: 0

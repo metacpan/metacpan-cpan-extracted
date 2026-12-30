@@ -25,6 +25,8 @@ t/11.flow.t
 t/12.fixes.t
 t/13.fixes.t
 t/14.fixes.t
+t/15.fixes.t
+t/16.mutants.t
 t/lib/CaptureStd.pm
 t/lib/NoDoubleQuote.pm
 t/lib/Platform.pm

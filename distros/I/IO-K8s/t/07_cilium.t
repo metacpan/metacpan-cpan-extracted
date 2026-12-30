@@ -7,7 +7,7 @@ use Test::Exception;
 use IO::K8s;
 use IO::K8s::Cilium;
 
-# --- All Cilium CRD classes (matching upstream Cilium v1.20.1) ---
+# --- All Cilium CRD classes (matching upstream Cilium v1.20.5) ---
 
 my %v2_classes = (
     CiliumNetworkPolicy            => { plural => 'ciliumnetworkpolicies',            namespaced => 1 },
@@ -804,7 +804,7 @@ subtest 'full depth round-trip: CiliumEndpoint (status-only, no spec upstream) /
         },
     );
 
-    ok(!$cep->can('spec'), 'CiliumEndpoint has no spec attribute (upstream v1.20.1 declares none -- k107)');
+    ok(!$cep->can('spec'), 'CiliumEndpoint has no spec attribute (upstream v1.20.5 declares none -- k107)');
     isa_ok($cep->status, 'IO::K8s::Cilium::V2::EndpointStatus');
     isa_ok($cep->status->identity, 'IO::K8s::Cilium::V2::EndpointIdentity');
     isa_ok($cep->status->external_identifiers, 'IO::K8s::Cilium::V2::EndpointIdentifiers');
@@ -945,7 +945,7 @@ subtest 'full depth round-trip: CiliumEndpointSlice (no spec upstream, like Cili
         }],
     );
 
-    ok(!$ces->can('spec'), 'CiliumEndpointSlice has no spec attribute (upstream v1.20.1 declares none -- k107)');
+    ok(!$ces->can('spec'), 'CiliumEndpointSlice has no spec attribute (upstream v1.20.5 declares none -- k107)');
     isa_ok($ces->endpoints->[0], 'IO::K8s::Cilium::V2alpha1::CoreCiliumEndpoint');
     isa_ok($ces->endpoints->[0]->networking, 'IO::K8s::Cilium::V2alpha1::EndpointNetworking');
     isa_ok($ces->endpoints->[0]->networking->addressing->[0], 'IO::K8s::Cilium::V2alpha1::AddressPair');

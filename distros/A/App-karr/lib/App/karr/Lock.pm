@@ -1,7 +1,7 @@
 # ABSTRACT: Lock management via Git refs
 
 package App::karr::Lock;
-our $VERSION = '0.602';
+our $VERSION = '0.700';
 use strict;
 use warnings;
 use App::karr::Git;
@@ -226,7 +226,7 @@ App::karr::Lock - Lock management via Git refs
 
 =head1 VERSION
 
-version 0.602
+version 0.700
 
 =head1 SYNOPSIS
 
@@ -456,7 +456,7 @@ delete is not dropped out from under its new holder (#94).
 
 =head2 Issues
 
-Please report bugs and feature requests on GitHub at
+Please report bugs and feature requests at
 L<https://github.com/Getty/karr/issues>.
 
 =head2 IRC

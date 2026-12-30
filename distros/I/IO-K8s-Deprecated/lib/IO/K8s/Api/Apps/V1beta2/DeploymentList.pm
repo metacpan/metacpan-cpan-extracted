@@ -4,7 +4,7 @@ package IO::K8s::Api::Apps::V1beta2::DeploymentList;
 use strict;
 use warnings;
 
-our $VERSION = '1.112';
+our $VERSION = '1.114';
 
 die __PACKAGE__ . " has been removed. IO-K8s replaced all per-resource"
   . " *List classes with the single generic IO::K8s::List back in its 1.00"
@@ -29,7 +29,7 @@ IO::K8s::Api::Apps::V1beta2::DeploymentList - REMOVED -- superseded by the gener
 
 =head1 VERSION
 
-version 1.112
+version 1.114
 
 =head1 DESCRIPTION
 
@@ -82,7 +82,7 @@ Contributions are welcome! Please fork the repository and submit a pull request.
 
 =item *
 
-Torsten Raudssus <torsten@raudssus.de>
+Torsten Raudssus <getty@cpan.org>
 
 =item *
 

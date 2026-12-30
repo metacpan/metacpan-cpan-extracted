@@ -1,6 +1,6 @@
 package IO::K8s::Cilium::V2alpha1::BGPAdvertisement;
 # ABSTRACT: BGPAdvertisement defines which routes Cilium should advertise to BGP peers.
-our $VERSION = '1.113';
+our $VERSION = '1.114';
 use IO::K8s::Resource;
 
 k8s advertisementType => Str, { required => 'schema', enum => [qw(PodCIDR CiliumPodIPPool Service)] };
@@ -26,7 +26,7 @@ IO::K8s::Cilium::V2alpha1::BGPAdvertisement - BGPAdvertisement defines which rou
 
 =head1 VERSION
 
-version 1.113
+version 1.114
 
 =head2 advertisementType
 

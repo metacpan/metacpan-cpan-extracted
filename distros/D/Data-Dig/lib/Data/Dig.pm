@@ -3,7 +3,7 @@ package Data::Dig;
 use strict;
 use warnings;
 
-our $VERSION = '0.031';
+our $VERSION = '1.000';
 
 BEGIN {
     ## no critic (ClassHierarchies::ProhibitExplicitISA Variables::RequireLocalizedPunctuationVars)
@@ -287,19 +287,27 @@ Data::Dig - walk a chain of methods, hash keys and array indexes, stopping at th
 
     use Data::Dig qw(dig dig_m);
 
-    # undef, rather than an error, if anything along the way is undef
-    my $city = dig( $order, qw(customer address city) );
+    my $city = dig( $order, qw(customer address city) ) || 'unknown';
 
-    # dig decides by what the step is taken on
+    # instead of
+    # my $city = $order
+    #     && $order->customer
+    #     && $order->customer->address
+    #     && $order->customer->address->city
+    #     || 'unknown';
+
+    # dig decides what each step is by the object, hash or array it is taken on
     dig( $object,   'method' );    # $object->method
     dig( $hashref,  'key' );       # $hashref->{key}
     dig( $arrayref, 0 );           # $arrayref->[0]
 
-    # dig_m decides by the step alone, and never reads a hash key
+    # dig_m only calls methods and reads array indexes
     dig_m( $object,   'method' );  # $object->method
+    dig_m( $hashref,  'key' );     # $hashref->key, which dies
     dig_m( $arrayref, 0 );         # $arrayref->[0]
 
-    # One walk can mix them: $order->items->[0]->options->{color}
+    # One walk can mix them, and stops at the first undef:
+    # $order->items->[0]->options->{color}
     my $color = dig( $order, qw(items 0 options color) );
 
 =head1 DESCRIPTION
@@ -307,118 +315,79 @@ Data::Dig - walk a chain of methods, hash keys and array indexes, stopping at th
 Data::Dig provides two functions, C<dig> and C<dig_m>, that walk from a starting
 value through a list of steps, each a method call, a hash key or an array
 index, and return the last step's result. When the walk meets C<undef> on the
-way, it stops and returns nothing, where plain Perl, such as
-C<$order-E<gt>customer-E<gt>address>, would die, or autovivify a hash or array.
-
-They replace the guarded chain,
-C<$order && $order-E<gt>customer && $order-E<gt>customer-E<gt>address>, which
-calls each method again for every step after it; C<dig> and C<dig_m> call each
-once. The guarded chain also stops at any false value, such as C<0>, but
-C<dig> and C<dig_m> stop only at C<undef>; see L</Stopping>.
-
-C<dig> decides each step by the object, hash or array it is taken on, and
-C<dig_m> by the step alone. Both work on Perl 5.8.1 and later.
+way, it stops and returns nothing. A mistake in the code, such as a misspelled
+method, still dies.
 
 =head1 FUNCTIONS
 
 C<dig> and C<dig_m> each take a starting value, C<$start>, and a list of steps,
-C<@steps>. C<$start> is the first step's start, and each step's result is the
-start of the step after it. The list may be empty, and it may come from data,
-as in C<dig( $obj, @$steps )>. A step on an object can call any of its methods,
-so don't take steps from a user unchecked.
+C<@steps>, which may come from data: C<dig( $obj, @$steps )>. A step on an
+object can call any of its methods, so don't take steps from a user unchecked.
 
-The two differ in how they tell whether a step is a method call, a hash key
-or an array index. C<dig> goes by the step's start: an object gets a method
-call, a hash a key and an array an index. C<dig_m> goes by the step alone: an
-integer is an array index, and any other step is a method call.
-
-Either one also works as a method once imported into a class, since the
-invocant is then C<$start>: C<$obj-E<gt>dig(qw(a b c))>.
+Either one also works as a method once imported into a class:
+C<$obj-E<gt>dig(qw(a b c))>.
 
 Neither function is exported by default. Ask for them by name, or for both
-with C<:all>. Importing is done by L<Exporter::Tiny>, so its options work too,
-such as C<-as>, to rename C<dig> if it clashes with a sub of your own:
+with C<:all>. If a name clashes with a sub of your own, rename it with
+L<Exporter::Tiny>'s C<-as>:
 
     use Data::Dig dig => { -as => 'dig_into' };
-
-    my $city = dig_into( $order, qw(customer address city) );
 
 =head2 dig
 
     my $result = dig( $start, @steps );
 
-Returns the last step's result, or nothing if C<$start> or the result of any
-step before the last is C<undef>; see L</Stopping>.
+Returns the last step's result, or nothing if the walk meets C<undef> before
+the last step; see L</Stopping>.
 
-Whether a step is a method call, a key or an index depends on its start:
-C<$start> for the first step, and the result of the step before for the rest.
+The first step is taken on C<$start>, and each step after it on the result of
+the step before. What a step is taken on decides what it does:
 
 =over 4
 
-=item * A blessed object, or a string, which Perl takes as a class name: the
-step is a method call, C<$start-E<gt>$step>. A blessed hash is never read by
-key.
+=item * A B<blessed object>, or a B<string>, which Perl takes as a class name:
+the step is a method call. A blessed hash is never read by key.
 
-=item * An unblessed HASH reference: the step is a key, C<$start-E<gt>{$step}>,
-even when it looks like an integer.
+=item * An unblessed B<hash> reference: the step is a key, even when it looks
+like an integer.
 
-=item * An unblessed ARRAY reference: the step is an index,
-C<$start-E<gt>[$step]>, and must be an integer, which may be negative.
+=item * An unblessed B<array> reference: the step is an index, which may be
+negative. A step that isn't an integer croaks.
 
 =back
 
-A step on an array that isn't an integer croaks, where Perl would read index 0.
 Walking never autovivifies.
 
 =head2 dig_m
 
     my $result = dig_m( $start, @steps );
 
-Returns the last step's result, or nothing if C<$start> or the result of any
-step before the last is C<undef>; see L</Stopping>.
+Returns the last step's result, or nothing if the walk meets C<undef> before
+the last step; see L</Stopping>.
 
-Whether a step is an index or a method call depends on the step alone, not on
-what it is taken on. Below, C<$start> is the starting value for the first step,
-and the result of the step before for the rest.
+The step alone decides what it does, not what it is taken on:
 
 =over 4
 
-=item * An integer, which may be negative: the step is an index,
-C<$start-E<gt>[$step]>. This works on array references, array-based objects and
-objects that overload C<@{}>.
+=item * An B<integer>, which may be negative: the step is an index. It works on
+array references, array-based objects and objects that overload C<@{}>.
 
-=item * Anything else: the step is a method call, C<$start-E<gt>$step>.
+=item * B<Anything else>: the step is a method call.
 
 =back
 
-This makes C<dig_m> the stricter of the two, for walking objects, such as ORM
-rows, where meeting a plain hash is a mistake: it croaks rather than reading a
-key.
-
-=head1 METHODS
-
-=head2 backend
-
-    my $backend = Data::Dig->backend;
-
-Returns which version of C<dig> and C<dig_m> is in use: C<XS> for the XS
-version, from Data::Dig::XS, or C<PP> for the pure-Perl version. See
-L</FASTER WALKS WITH XS>.
-
-=head1 BEHAVIOR SHARED BY BOTH
+Use C<dig_m> to walk objects, such as ORM rows, where meeting a plain hash is a
+mistake: it croaks rather than reading a key.
 
 =head2 Stopping
 
-When C<dig> and C<dig_m> stop, they return nothing: an empty list in list
-context and C<undef> in scalar context. They stop when C<$start>, or the result
-of any step before the last, is C<undef>.
+When C<dig> or C<dig_m> meets C<undef> before the last step, C<$start> included,
+it stops and returns nothing: an empty list in list context and C<undef> in
+scalar context. An C<undef> from the last step is that step's result, so in list
+context it gives C<(undef)>.
 
-An C<undef> from the last step isn't a stop. It is that step's result, so a
-call in list context gets C<(undef)>, not an empty list.
-
-Only C<undef> stops them. C<0> and C<''>, which would stop the guarded chain,
-C<$x && $x-E<gt>a>, don't: the next step is taken on them, and throws, as
-C<$x-E<gt>a> would.
+Only C<undef> stops the walk. C<0> and C<''> don't, unlike with C<&&>: the next
+step is taken on them, and throws.
 
 With no steps, C<$start> is returned, or nothing if it is C<undef>.
 
@@ -439,38 +408,40 @@ C<scalar>, so a stop gives C<undef> rather than an empty list:
 
 =head2 Exceptions
 
-C<dig> and C<dig_m> throw whatever the plain Perl for a step would throw:
-C<$start-E<gt>$step>, C<$start-E<gt>{$step}> or C<$start-E<gt>[$step]>, where
-C<$start> is what the step is taken on. They don't check C<can> first, so
-C<AUTOLOAD> methods work.
+C<dig> and C<dig_m> throw what plain Perl would throw for the same step. They
+don't check C<can> first, so C<AUTOLOAD> methods work.
 
 An error from the step itself, such as a missing method or the wrong kind of
-reference, is rethrown from the caller's line, naming the function, the step's
-number, counting from 1, and the step:
+reference, is rethrown from the caller's line, naming the step and its number,
+counting from 1:
 
     # My::Customer has no address method
     dig( $order, qw(customer address city) );
 
     # dig: step 2, 'address': Can't locate object method "address" via package "My::Customer" at order.pl line 12.
 
-An error from inside the code a step runs, such as a C<die> in a method, or an
-exception object, is rethrown untouched. However, when a method written in C
-dies, its message is prefixed with the function name and step, as when the step
-itself fails.
+An error from inside the code a step runs, such as a C<die> in a method, is
+rethrown untouched, exception objects included.
+
+=head1 METHODS
+
+=head2 backend
+
+    my $backend = Data::Dig->backend;
+
+Returns which version of C<dig> and C<dig_m> is in use: C<PP> for the pure-Perl
+version, or C<XS> for L<Data::Dig::XS>.
 
 =head1 FASTER WALKS WITH XS
 
 Data::Dig is pure Perl. Installing L<Data::Dig::XS>, a separate distribution
-that needs a C compiler, makes C<dig> and C<dig_m> several times faster, with no
-change to the code that calls them.
+that needs a C compiler, makes C<dig> and C<dig_m> faster, with no change to the
+code that calls them: about 5 times as fast for a chain of plain accessors.
 
-If Data::Dig::XS doesn't load, or doesn't work with this version of Data::Dig,
-Data::Dig uses the pure-Perl version of C<dig> and C<dig_m>. To see why, set
-C<PERL_DATA_DIG_BACKEND> to C<XS>; see L</ENVIRONMENT>.
+If Data::Dig::XS can't be used, Data::Dig uses the pure-Perl version. To see
+why, set C<PERL_DATA_DIG_BACKEND> to C<XS>; see L</ENVIRONMENT>.
 
-The XS version and the pure-Perl version return the same results. They differ in
-a few ways, such as what a method sees from C<caller>; see
-L<Data::Dig::XS/CAVEATS>.
+Both versions return the same results; L</CAVEATS> covers the other differences.
 
 =head1 ENVIRONMENT
 
@@ -479,35 +450,49 @@ L<Data::Dig::XS/CAVEATS>.
 =item C<PERL_DATA_DIG_BACKEND>
 
 Choose which version of C<dig> and C<dig_m> to use: C<PP> for the pure-Perl
-version, or C<XS> for the XS version, from Data::Dig::XS. By default, Data::Dig
-uses the XS version if it can, and the pure-Perl version if not. See
-L</FASTER WALKS WITH XS>.
+version, or C<XS> for L<Data::Dig::XS>. By default, Data::Dig uses the XS version
+if it can.
 
-When the variable is explicitly set to C<XS>, C<use Data::Dig> dies if
-Data::Dig::XS can't be used, and says why. The variable is read once, as
-Data::Dig loads.
+When this is set to C<XS>, C<use Data::Dig> dies if Data::Dig::XS can't be used,
+and says why. The variable is read once, as Data::Dig loads.
 
 =back
 
 =head1 CAVEATS
 
-In a method called by C<dig> or C<dig_m>, C<caller> gives C<Data::Dig>, not the
+With the pure-Perl version:
+
+=over 4
+
+=item * In a method that a step calls, C<caller> gives C<Data::Dig>, not the
 package that called C<dig> or C<dig_m>.
 
-When a step dies, a C<$SIG{__DIE__}> handler runs twice: C<dig> and C<dig_m>
-trap all errors with an C<eval> and rethrow them.
+=item * When a step dies, a C<$SIG{__DIE__}> handler runs twice, since C<dig>
+and C<dig_m> catch every error and rethrow it.
 
-Some of this differs when L<Data::Dig::XS> is installed; see
-L<Data::Dig::XS/CAVEATS>.
+=item * When a method written in C dies, its message is prefixed with the
+function name and step, as when the step itself fails.
+
+=back
+
+The XS version differs; see L<Data::Dig::XS/CAVEATS>.
 
 =head1 SEE ALSO
 
-If you know Ruby's C<dig>, L<Data::Dig::FromRuby> lists where this one
-differs, and why.
+L<Data::Dig::Alternatives> compares C<dig> with these, and says what each does
+with a mistake in the code:
 
-L<Data::Dig::Alternatives> compares C<dig> with the C<?-E<gt>> operator of
-L<Syntax::Infix::OptionalChain> and with L<Try::Chain>, and says when to use
-each.
+=over 4
+
+=item * L<Syntax::Infix::OptionalChain>, which adds a C<?-E<gt>> operator, for
+Perl 5.38 and later.
+
+=item * L<Try::Chain>, which runs the plain chain in a block and breaks at
+C<undef>.
+
+=back
+
+L<Data::Dig::FromRuby> lists where C<dig> differs from Ruby's C<dig>, and why.
 
 =head1 SUPPORT
 

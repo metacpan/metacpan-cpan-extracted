@@ -1423,16 +1423,20 @@ static NV nv_buf_mean(const NV *restrict x, size_t n){
 	for (size_t i = 0; i < n; i++) nv_acc_add(&sc, x[i] / (NV)n);
 	return nv_acc_total(&sc);
 }
-/*sd() of the n >= 2 values x[], bit for bit, as nv_buf_mean() is mean()'s;
+/*var() of the n >= 2 values x[], bit for bit, as nv_buf_mean() is mean()'s;
 mean is nv_buf_mean(x, n).*/
-static NV nv_buf_sd(const NV *restrict x, size_t n, NV mean){
+static NV nv_buf_var(const NV *restrict x, size_t n, NV mean){
 	NV m2 = 0.0, comp = 0.0;
 	for (size_t i = 0; i < n; i++) {
 		const NV d = x[i] - mean;
 		m2 += d * d;
 		comp += d;
 	}
-	return nv_sqrt(var_from_dev(m2, comp, n));
+	return var_from_dev(m2, comp, n);
+}
+//sd() of the same values, bit for bit.
+static NV nv_buf_sd(const NV *restrict x, size_t n, NV mean){
+	return nv_sqrt(nv_buf_var(x, n, mean));
 }
 
 /*One value for mode(): count it in its slot, opening a slot (and keeping the
@@ -8839,6 +8843,7 @@ typedef struct {
 	bool *num; // the field is a number the caller held as one, not as a string: see wt_cell()
 	SV **scr;
 	size_t n; // fields filled so far in this record
+	bool label; // the first field is a row label, which tex_format leaves alone
 	SV *who; // how a croak names the table (WtFrame.who); NULL = plain "write_table"
 } WtRow;
 
@@ -8891,7 +8896,10 @@ read_table() would otherwise not see the record at all:
   read_table()'s default comment marker is '#', a marker followed by a blank
   or the end of the line is skipped, and with header => 0 any line starting
   with one is.  Quoted, the line starts with '"' instead.  csv.writer has no
-  comment character to guard, so this one is read_table()'s alone.
+  comment character to guard, so this one is read_table()'s alone.  An empty
+  first field before a separator that starts with '#' starts the line with one
+  too, and is quoted for the same reason: up to 0.3509 write_table(sep => '#')
+  wrote such a record as "##5" or "#", and read_table() skipped it.
 
 A separator of more than one byte can also be made by the field's end and the
 separator written after it.  read_table() cuts a field at the first separator
@@ -8915,7 +8923,7 @@ static bool wt_needs_quotes(const char *restrict f, STRLEN len, size_t i, size_t
 			if (f[k] != ' ' && f[k] != '\t') blank = 0;
 		if (blank) return TRUE;
 	}
-	if (i == 0 && len && f[0] == '#') return TRUE;
+	if (i == 0 && (len ? f[0] : n > 1 && sep_len ? sep[0] : '\0') == '#') return TRUE;
 	for (STRLEN k = 0; k < len; k++) {
 		const char c = f[k];
 		if (c == '"' || c == '\n' || c == '\r'
@@ -9025,6 +9033,7 @@ static void wt_row_init(pTHX_ WtRow *restrict R, size_t width) {
 	for (size_t i = 0; i < width; i++) av_push(scr_av, newSV(0));
 	R->scr = AvARRAY(scr_av); // stable: nothing is pushed after this
 	R->n = 0;
+	R->label = FALSE;
 	R->who = NULL;
 }
 
@@ -9074,6 +9083,7 @@ for the string it was printed as.*/
 static void wt_cell(pTHX_ WtRow *restrict R, SV *cell, const char *undef_val, STRLEN undef_len) {
 	if (cell && SvGMAGICAL(cell)) {
 		wt_row_own(aTHX_ R); // the FETCH below can free or rewrite the cells read before it
+		sv_hold(aTHX_ cell); // see wt_got()
 		mg_get(cell); // no restrict on cell: it is the caller's, or a proxy perl made
 	}
 	if (!cell || !SvOK(cell)) { wt_field(R, undef_val, undef_len); return; }
@@ -9106,9 +9116,17 @@ static HE *wt_fetch(pTHX_ HV *hv, SV *key) {
 
 /*A value from one of the caller's containers, with its get magic run: what
 hv_iterval(), HeVAL() and av_fetch() hand back from a tied hash or array is a
-proxy with no value until then.  NULL stays NULL.*/
+proxy with no value until then.  NULL stays NULL.
+
+A value with get magic is held to the end of the enclosing scope, since its
+own FETCH can delete it from its container.  Perl before 5.18 also clears such
+a value when nothing else holds it, and a DEBUGGING perl before 5.14 aborts
+there ("Assertion `!SvROK(sv) || !SvRV(sv)' failed" in mg_get()).*/
 static SV *wt_got(pTHX_ SV *sv) {
-	if (sv) SvGETMAGIC(sv);
+	if (sv && SvGMAGICAL(sv)) {
+		sv_hold(aTHX_ sv);
+		mg_get(sv);
+	}
 	return sv;
 }
 
@@ -9189,6 +9207,54 @@ static void wt_close_checked(pTHX_ PerlIO *fh, const char *file) {
 #ifndef W_OK
 #  define W_OK 2 // access(2)'s write test; perl.h does not define it everywhere
 #endif
+
+/*Run the rest of the call without the pragmas of the code that made it.
+
+An XSUB runs under its caller's COP, and perl's own functions look there for
+lexical pragmas.  PerlIO_open() and PerlIO_fdopen() take the layers of the
+caller's `use open`: up to 0.3509 a script that said use open qw(:std
+:encoding(UTF-8)) got an .xlsx whose bytes had been encoded as text, which
+nothing could open, and no error.  sv_2pv() writes a number with the locale's
+decimal comma under `use locale`, so 1.5 went into an .xlsx as the text "1,5".
+`use bytes` hides a string's UTF-8 flag.
+
+PL_curcop is pointed at a copy of the COP with those bits off, so messages
+still name the caller's file and line.  The caller's own COP is part of its
+optree, which threads share, and is never written.  The copy is on the heap,
+and the save stack frees it after it has put PL_curcop back, however the call
+ends.  Perl code called meanwhile (a FETCH, a __WARN__ handler) runs under its
+own COPs.
+
+Perls before 5.20 do not ask the pragma: once POSIX::setlocale() has set
+LC_NUMERIC, every number they format has its comma (5.10.1 and 5.16.3 wrote
+"1,5" with no `use locale` anywhere).  There LC_NUMERIC is put to "C" for the
+call through perl's own macros, and put back at its end.*/
+#if PERL_VERSION < 20 && defined(USE_LOCALE_NUMERIC)
+#  define WT_NUMERIC_BY_HAND
+static void wt_numeric_back(pTHX_ void *unused) {
+	PERL_UNUSED_ARG(unused);
+	SET_NUMERIC_LOCAL();
+}
+#endif
+static void wt_plain_hints(pTHX) {
+#ifdef WT_NUMERIC_BY_HAND
+	if (!PL_numeric_standard) {
+		SET_NUMERIC_STANDARD();
+		SAVEDESTRUCTOR_X(wt_numeric_back, NULL);
+	}
+#endif
+	COP *cop; // no restrict: PL_curcop is pointed at it
+	Newx(cop, 1, COP);
+	SAVEFREEPV(cop);
+	*cop = *PL_curcop;
+	cop->cop_hints &= ~(HINT_LEXICAL_IO_IN | HINT_LEXICAL_IO_OUT | HINT_LOCALE | HINT_BYTES
+#ifdef HINT_LOCALE_PARTIAL
+		| HINT_LOCALE_PARTIAL // use locale ':not_characters', perl 5.16 to 5.26
+#endif
+		);
+	SAVEVPTR(PL_curcop);
+	PL_curcop = cop;
+}
 
 /*Open the output file for write_table(); mode is "wb" or "w".  Returns NULL
 with errno set when it cannot be opened, for wt_open_failed().
@@ -9321,6 +9387,34 @@ static void wt_headers_given(pTHX_ AV *headers_av, SV *col_names_sv, bool positi
 		sv_setsv_nomg(copy, cv);
 		av_push(headers_av, copy);
 	}
+}
+
+/*headers_av without the column row_names names, which is written as the label
+column instead; a new mortal array.*/
+static AV *wt_headers_unlabeled(pTHX_ AV *headers_av, SV *row_names_sv) {
+	AV *kept = (AV*)sv_2mortal((SV*)newAV());
+	for (SSize_t i = 0; i <= av_len(headers_av); i++) {
+		SV **h = av_fetch(headers_av, i, 0);
+		if (h && *h && !sv_eq(*h, row_names_sv)) av_push(kept, newSVsv(*h));
+	}
+	return kept;
+}
+
+/*The caller's col_names as a reference to a plain array of this call's own, a
+mortal: each name is FETCHed here once, and nothing a later FETCH does to the
+caller's array changes it.  Up to 0.3509 the test for a row_names that is also
+a column of a HoH read a tied name before its FETCH, and missed it.*/
+static SV *wt_col_names_own(pTHX_ SV *col_names_sv) {
+	AV *from = (AV*)SvRV(col_names_sv); // no restrict: the caller's
+	AV *own = newAV();
+	SV *ref = sv_2mortal(newRV_noinc((SV*)own));
+	for (SSize_t i = 0; i <= av_len(from); i++) {
+		SV **c = av_fetch(from, i, 0);
+		SV *copy = newSV(0);
+		av_push(own, copy); // in the array before the FETCH, so one that dies leaks nothing
+		if (c && wt_got(aTHX_ *c)) sv_setsv_nomg(copy, *c);
+	}
+	return ref;
 }
 
 // Does col_names name at least one column?  Only an undef element does not.
@@ -9491,22 +9585,27 @@ static const char *tex_greek_macro(UV cp) {
 }
 
 /*What one ASCII byte of cell text becomes in LaTeX, or NULL to keep it as it
-is.  # _ % & gain a leading backslash.  < and > print as an upside-down ! and
+is.  # _ % & $ gain a leading backslash.  < and > print as an upside-down ! and
 ? in LaTeX's default OT1 font encoding, so they become \textless{} and
 \textgreater{}: a cell "p<0.05" came out as "p" followed by an inverted
 exclamation mark.
 
 That is the whole of the documented escaping, and the rest of LaTeX's specials
-are left alone on purpose: \ $ { } ^ ~ pass through, so that a cell can carry
-LaTeX of its own -- inline math such as $p^2$, a macro such as \textit{x},
+are left alone on purpose: \ { } ^ ~ pass through, so that a cell can carry
+LaTeX of its own -- inline math such as \(p^2\), a macro such as \textit{x},
 an \includesvg{} figure -- which escaping them would make impossible.  A cell
-that means them literally writes them escaped, as \$ or \{.*/
+that means them literally writes them escaped, as \{.
+
+$ passed through too up to 0.3509, for math written $p^2$.  A cell with one
+dollar sign, such as a price, then stopped LaTeX with "Missing $ inserted", and
+one with two was set as math without an error.*/
 static const char *tex_ascii_rep(char c) {
 	switch (c) {
 	case '#': return "\\#";
 	case '_': return "\\_";
 	case '%': return "\\%";
 	case '&': return "\\&";
+	case '$': return "\\$";
 	case '<': return "\\textless{}";
 	case '>': return "\\textgreater{}";
 	default:  return NULL;
@@ -9519,7 +9618,14 @@ textgreek macros (e.g. U+0394 Greek Delta -> \textDelta{}; the trailing {}
 keeps a following letter from being swallowed into the control word). With
 do_format set, a numeric cell is first rendered with %.4g (mirrors the
 original 'format' option), a tie rounded to even and the exponent given two
-digits everywhere by sv_set_nv_even().  The cell is len bytes and may hold a NUL, which passes
+digits everywhere by sv_set_nv_even().
+
+A $ that the cell has already escaped, as \$, is kept: the documentation up to
+0.3509 told the caller to write it so, and a second backslash would make it \\$,
+a line break and the start of math.  In \\$ the backslashes are a line break of
+the cell's own, so that $ is escaped.
+
+The cell is len bytes and may hold a NUL, which passes
 through like any other byte; what is kept is copied a run at a time.*/
 static void tex_escape_sv(pTHX_ SV *out, const char *s, STRLEN len, bool is_utf8, bool do_format){
 	sv_setpvs(out, "");
@@ -9535,12 +9641,13 @@ static void tex_escape_sv(pTHX_ SV *out, const char *s, STRLEN len, bool is_utf8
 	}
 	if (tex_is_includesvg(s, len)) { sv_catpvn(out, s, len); return; }
 	STRLEN start = 0; // the first byte not yet copied
+	bool after_bs = FALSE; // an odd number of backslashes ends just before i
 	for (STRLEN i = 0; i < len; ) {
 		const U8 c = (U8)s[i];
 		STRLEN clen = 1; // bytes of the character at i
 		const char *rep;
 		bool greek = 0;
-		if (c < 0x80) rep = tex_ascii_rep((char)c);
+		if (c < 0x80) rep = (c == '$' && after_bs) ? NULL : tex_ascii_rep((char)c);
 		else if (is_utf8) {
 /* A multi-byte character is decoded so a Greek letter can be remapped.
  utf8n_to_uvchr (not the _buf form) keeps this on 5.10.*/
@@ -9550,6 +9657,7 @@ static void tex_escape_sv(pTHX_ SV *out, const char *s, STRLEN len, bool is_utf8
 			greek = 1;
 		}
 		else rep = NULL;
+		after_bs = c == '\\' && !after_bs;
 		if (!rep) { i += clen; continue; }
 		if (i > start) sv_catpvn(out, s + start, i - start);
 		sv_catpv(out, rep);
@@ -9610,6 +9718,16 @@ static void sys_bytes_as_text(pTHX_ SV *sv) {
 	if (!sv || SvUTF8(sv) || !SvPOK(sv)) return;
 	if (is_utf8_string((const U8*)SvPVX_const(sv), SvCUR(sv))) SvUTF8_on(sv);
 }
+/*A copy of one of the caller's strings as text, by the same rule: a cell's bytes
+are read that way too, and up to 0.3509 a sheet name, a workbook's key or an
+xlsx_comment held as UTF-8 bytes was not, so "Donn\xc3\xa9es" named a sheet
+"DonnÃ©es" above cells that were right.  The caller owns the copy.*/
+static SV *wt_text_copy(pTHX_ SV *sv) {
+	SV *t = newSVpvs("");
+	sv_catsv_nomg(t, sv);
+	sys_bytes_as_text(aTHX_ t);
+	return t;
+}
 static SV *xlsx_written_by(pTHX_ SV **author) {
 	SV *path = provenance_path(aTHX);
 	SV *out = sv_2mortal(newSVpvs("written by "));
@@ -9642,6 +9760,50 @@ static SV *xlsx_written_by(pTHX_ SV **author) {
 	return out;
 }
 
+/*Join the paragraphs of an escaped cell that goes inside \textbf{}, in place.
+
+\textbf's argument may not hold a paragraph break, which is a blank line or a
+form feed to TeX: up to 0.3509 a header or a bold first cell such as
+"dose\n\nmg" stopped the document with "Paragraph ended before \text@command
+was complete".  Each break, with the blanks after it, becomes one line end,
+which TeX sets as a space.  That is also what a c, l or r column makes of a
+break outside \textbf.  A single line end is left as it is.*/
+static void tex_one_paragraph(pTHX_ SV *sv) {
+	char *s = SvPVX(sv); // our own buffer, never shared; no restrict: SvEND() reads it too
+	const STRLEN len = SvCUR(sv);
+	STRLEN to = 0; // the bytes kept so far; read after the loop
+	for (STRLEN i = 0; i < len; ) {
+		if (s[i] != '\n' && s[i] != '\r' && s[i] != '\f') { s[to++] = s[i++]; continue; }
+		size_t ends = 0; // the run's line ends, CR LF being one
+		bool feed = FALSE; // the run holds a form feed
+		STRLEN k = i; // where the run of blanks and breaks ends; read after the loop
+		STRLEN last = i; // just past its last break
+		for (; k < len && (s[k] == ' ' || s[k] == '\t' || s[k] == '\n' || s[k] == '\r' || s[k] == '\f'); k++) {
+			if (s[k] == '\f') feed = TRUE;
+			else if (s[k] == '\n' || (s[k] == '\r' && !(k + 1 < len && s[k + 1] == '\n'))) ends++;
+			else continue;
+			last = k + 1;
+		}
+		if (feed || ends > 1) { s[to++] = '\n'; i = last; }
+		else while (i < last) s[to++] = s[i++];
+	}
+	s[to] = '\0';
+	SvCUR_set(sv, to);
+}
+
+/*Would LaTeX take this escaped cell, the first of a row, for an argument of the
+\\ that ends the row before it?  \\ looks past blanks and one line end for a
+'*' and for a '[', which opens its optional length.  Up to 0.3509 a first cell
+"[0.1, 0.5]" stopped the document with "Missing number", and one starting with
+'*' lost it, when tex_bold_1st_col => 0 left the cell outside \textbf{}.*/
+static bool tex_opens_newline_arg(pTHX_ SV *sv) {
+	const char *s = SvPVX_const(sv);
+	const STRLEN len = SvCUR(sv);
+	STRLEN k = 0; // the first byte that is no blank; read after the loop
+	while (k < len && (s[k] == ' ' || s[k] == '\t' || s[k] == '\n' || s[k] == '\r')) k++;
+	return k < len && (s[k] == '[' || s[k] == '*');
+}
+
 /*Emit one header record -- bold cells joined by " & ", no row terminator.
 Factored out because 'tex_longtable_head' writes the same record twice
 (\endfirsthead and \endhead), and the two must never drift apart.*/
@@ -9654,6 +9816,7 @@ static void tex_put_header_row(pTHX_ PerlIO *fh, AV *header, size_t ncols, SV *s
 		const char *cs = cv ? SvPV(cv, head_len) : "";
 		TEX_PUTS(fh, "\\textbf{");
 		tex_escape_sv(aTHX_ scratch, cs, head_len, cv ? (SvUTF8(cv) ? 1 : 0) : 0, 0);
+		tex_one_paragraph(aTHX_ scratch);
 		PerlIO_write(fh, SvPVX(scratch), SvCUR(scratch));
 		PerlIO_putc(fh, '}');
 	}
@@ -9828,7 +9991,10 @@ static void wt_tex_begin(pTHX_ WtTex *restrict T, const WtRow *restrict R)
 
 /*One data record, rendered as it arrives; the first record is the header.
 A field is the bytes as they came out of the cell, and is told to be UTF-8 or
-read as Latin-1 the way wt_tex_begin() treats a header field.*/
+read as Latin-1 the way wt_tex_begin() treats a header field.
+
+tex_format is for the data, and leaves a row label as it is: up to 0.3509 the
+taxids 10090 and 10091 of a HoH were both labeled 1.009e+04.*/
 static void wt_tex_row(pTHX_ WtTex *restrict T, const WtRow *restrict R)
 {
 	if (!T->fh) { wt_tex_begin(aTHX_ T, R); return; }
@@ -9850,8 +10016,11 @@ static void wt_tex_row(pTHX_ WtTex *restrict T, const WtRow *restrict R)
 			cs = SvPV(T->cell, cell_len);
 			utf8 = TRUE;
 		}
-		if (bold) TEX_PUTS(fh, "\\textbf{");
-		tex_escape_sv(aTHX_ scratch, cs, cell_len, utf8, T->do_format);
+		tex_escape_sv(aTHX_ scratch, cs, cell_len, utf8, T->do_format && !(j == 0 && R->label));
+		if (bold) {
+			tex_one_paragraph(aTHX_ scratch);
+			TEX_PUTS(fh, "\\textbf{");
+		} else if (j == 0 && tex_opens_newline_arg(aTHX_ scratch)) TEX_PUTS(fh, "{}");
 		PerlIO_write(fh, SvPVX(scratch), SvCUR(scratch));
 		if (bold) PerlIO_putc(fh, '}');
 	}
@@ -11261,7 +11430,7 @@ static void wt_frame_write(pTHX_ WtFrame *restrict F, const WtOpts *restrict O, 
 		HV *data_hv = (HV*)data_ref;
 		WtRow R;
 		wt_row_init(aTHX_ &R, num_headers + 1);
-		R.who = who;
+		R.who = who; R.label = inc_rownames;
 		for (size_t i = 0; i < num_rows; i++) {
 			ENTER; SAVETMPS; // a tied row's proxies, freed a row at a time
 			R.n = 0;
@@ -11306,7 +11475,7 @@ static void wt_frame_write(pTHX_ WtFrame *restrict F, const WtOpts *restrict O, 
 			&n_unnamed, &first_unnamed);
 		WtRow R;
 		wt_row_init(aTHX_ &R, num_headers + 1);
-		R.who = who;
+		R.who = who; R.label = inc_rownames;
 // Give the single row a default numeric identifier if row names are on
 		if (inc_rownames) wt_field(&R, "1", 1);
 		for (size_t j = 0; j < num_headers; j++) {
@@ -11334,16 +11503,7 @@ static void wt_frame_write(pTHX_ WtFrame *restrict F, const WtOpts *restrict O, 
 		if (inc_rownames && rn_name) {
 			rownames_col = rn_name;
 			rownames_len = rn_name_len;
-			AV *filtered_headers = (AV*)sv_2mortal((SV*)newAV());
-			for (SSize_t i = 0; i <= av_len(headers_av); i++) {
-				SV **h_ptr = av_fetch(headers_av, i, 0);
-				if (!h_ptr || !*h_ptr) continue;
-				SV *h_sv = *h_ptr;
-				if (!sv_eq(h_sv, row_names_sv)) {
-					av_push(filtered_headers, newSVsv(h_sv));
-				}
-			}
-			headers_av = filtered_headers;
+			headers_av = wt_headers_unlabeled(aTHX_ headers_av, row_names_sv);
 		}
 		const size_t num_headers = wt_emit_header(aTHX_ S, headers_av,
 			!inc_rownames ? NULL : rownames_col ? rownames_col : "", rownames_len,
@@ -11377,7 +11537,7 @@ static void wt_frame_write(pTHX_ WtFrame *restrict F, const WtOpts *restrict O, 
 		}
 		WtRow R;
 		wt_row_init(aTHX_ &R, num_headers + 1);
-		R.who = who;
+		R.who = who; R.label = inc_rownames;
 		char rn_buf[TYPE_DIGITS(UV) + 1];
 		for (size_t i = 0; i < max_rows; i++) {
 			ENTER; SAVETMPS; // a tied column's proxies, freed a row at a time
@@ -11426,23 +11586,14 @@ static void wt_frame_write(pTHX_ WtFrame *restrict F, const WtOpts *restrict O, 
 		if (inc_rownames && rn_name) {
 			rownames_col = rn_name;
 			rownames_len = rn_name_len;
-			AV *filtered_headers = (AV*)sv_2mortal((SV*)newAV());
-			for (SSize_t i = 0; i <= av_len(headers_av); i++) {
-				SV **h_ptr = av_fetch(headers_av, i, 0);
-				if (!h_ptr || !*h_ptr) continue;
-				SV *h_sv = *h_ptr;
-				if (!sv_eq(h_sv, row_names_sv)) {
-					av_push(filtered_headers, newSVsv(h_sv));
-				}
-			}
-			headers_av = filtered_headers;
+			headers_av = wt_headers_unlabeled(aTHX_ headers_av, row_names_sv);
 		}
 		const size_t num_headers = wt_emit_header(aTHX_ S, headers_av,
 			!inc_rownames ? NULL : rownames_col ? rownames_col : "", rownames_len,
 			&n_unnamed, &first_unnamed);
 		WtRow R;
 		wt_row_init(aTHX_ &R, num_headers + 1);
-		R.who = who;
+		R.who = who; R.label = inc_rownames;
 		char rn_buf[TYPE_DIGITS(UV) + 1];
 		for (size_t i = 0; i < num_rows; i++) {
 			ENTER; SAVETMPS; // a tied row's proxies, freed a row at a time
@@ -11524,7 +11675,7 @@ static void wt_frame_write(pTHX_ WtFrame *restrict F, const WtOpts *restrict O, 
 		n_unnamed -= widest - header_width; // the widened cells, warned about as long rows instead
 		WtRow R;
 		wt_row_init(aTHX_ &R, num_headers + 1);
-		R.who = who;
+		R.who = who; R.label = inc_rownames;
 		char rn_buf[TYPE_DIGITS(UV) + 1]; // numeric row labels, printed before reuse (see HoA)
 		size_t rn = 0; // the last row label written
 		for (SSize_t r = data_start; r <= last; r++) {
@@ -11547,6 +11698,9 @@ static void wt_frame_write(pTHX_ WtFrame *restrict F, const WtOpts *restrict O, 
 	} else if (is_empty) {// no rows: the header alone
 		if (col_names_sv && SvOK(col_names_sv))
 			wt_headers_given(aTHX_ headers_av, col_names_sv, FALSE);
+/* The label column is not a data column too, as for a HoA or AoH with rows: up
+  to 0.3509 a table that happened to have none had 'gene,gene,n' for a header. */
+		if (inc_rownames && rn_name) headers_av = wt_headers_unlabeled(aTHX_ headers_av, row_names_sv);
 		const char *rn_header = !inc_rownames ? NULL : rn_name ? rn_name : "";
 		(void)wt_emit_header(aTHX_ S, headers_av, rn_header,
 			rn_header == rn_name ? rn_name_len : 0, &n_unnamed, &first_unnamed);
@@ -11627,7 +11781,9 @@ writes it, and t/tied.fetch.once.t checks that no tied value is FETCHed twice.
 Copying it first (frame_untied() with UNTIE_COLS and UNTIE_ROWS) was tried, and
 on perls up to 5.16 a FETCH that died inside the copy leaked an SV, which
 t/write_table.t catches.  So a tied value says nothing either way, and a
-workbook needs at least one sheet that is not tied for it to be recognised.*/
+workbook needs at least one sheet that is not tied for it to be recognised.
+
+What it holds is held to the end of the caller's scope.*/
 static unsigned short int wt_value_kind(pTHX_ SV *v) // 0 = not an array or hash, 1 = empty, 2 = a column or row, 3 = a frame, 4 = tied, not looked into
 {
  //not restrict: v is perl-managed, and a tied FETCH can reach it again
@@ -11635,13 +11791,14 @@ static unsigned short int wt_value_kind(pTHX_ SV *v) // 0 = not an array or hash
 	SV *c = SvRV(v);
 	if ((SvTYPE(c) == SVt_PVAV || SvTYPE(c) == SVt_PVHV) && SvRMAGICAL(c) && mg_find(c, PERL_MAGIC_tied))
 		return 4;
-	SV *first = NULL; // the first defined element; read after the loops
+	bool found = FALSE; // a defined element was seen ...
+	bool ref = FALSE; // ... and it is a reference
 	if (SvTYPE(c) == SVt_PVAV) {
-		AV *av = (AV*)c;
-		for (SSize_t i = 0; !first && i <= av_len(av); i++) {
+		AV *av = (AV*)sv_hold(aTHX_ c); // an element's FETCH can free it: up to 0.3509 that was a segfault
+		for (SSize_t i = 0; !found && i <= av_len(av); i++) {
 			SV **e = av_fetch(av, i, 0);
 			SV *ev = e ? wt_got(aTHX_ *e) : NULL;
-			if (ev && SvOK(ev)) first = ev;
+			if (ev && SvOK(ev)) { found = TRUE; ref = cBOOL(SvROK(ev)); }
 		}
 	} else if (SvTYPE(c) == SVt_PVHV) {
 		HV *hv = (HV*)c;
@@ -11649,24 +11806,25 @@ static unsigned short int wt_value_kind(pTHX_ SV *v) // 0 = not an array or hash
   one and for its reason: iterating would give every row of a HoH an iterator,
   which t/write_table.quoting.t checks it does not have. */
 		if (SvRMAGICAL((SV*)hv)) {
+			sv_hold(aTHX_ c); // as an array is
 			ITER_KEEP_BEGIN(hv);
 			hv_iterinit(hv);
-			for (HE *e; !first && (e = hv_iternext(hv)) != NULL; ) {
+			for (HE *e; !found && (e = hv_iternext(hv)) != NULL; ) {
 				SV *ev = wt_got(aTHX_ hv_iterval(hv, e));
-				if (ev && SvOK(ev)) first = ev;
+				if (ev && SvOK(ev)) { found = TRUE; ref = cBOOL(SvROK(ev)); }
 			}
 			ITER_KEEP_END;
 		} else if (HvARRAY(hv)) {
 			HE **arr = HvARRAY(hv); // no restrict: the hash's own bucket array
-			for (size_t b = 0; !first && b <= (size_t)HvMAX(hv); b++)
-				for (HE *he = arr[b]; !first && he; he = HeNEXT(he)) {
+			for (size_t b = 0; !found && b <= (size_t)HvMAX(hv); b++)
+				for (HE *he = arr[b]; !found && he; he = HeNEXT(he)) {
 					SV *ev = HeVAL(he);
-					if (ev != &PL_sv_placeholder && SvOK(ev)) first = ev;
+					if (ev != &PL_sv_placeholder && SvOK(ev)) { found = TRUE; ref = cBOOL(SvROK(ev)); }
 				}
 		}
 	} else return 0;
-	if (!first) return 1;
-	return SvROK(first) ? 3 : 2;
+	if (!found) return 1;
+	return ref ? 3 : 2;
 }
 
 /*Is the hash handed to write_table() a workbook -- a hash of data frames, one
@@ -11680,21 +11838,36 @@ or HoH of no rows it always was.
 Up to 0.34 such a hash was taken for a HoA or HoH, and refused as one: "Cannot
 write nested reference types to table".*/
 static bool wt_is_book(pTHX_ HV *hv) {
-	SV *frame_key = NULL, *other_key = NULL; // a key whose value is a frame, and one whose value is neither a frame nor empty
+	SV *frame_key = sv_newmortal(); // a key whose value is a frame; undef = none seen
+	SV *other_key = sv_newmortal(); // one whose value is neither a frame nor empty
 	ITER_KEEP_BEGIN(hv);
 	hv_iterinit(hv);
 	for (HE *e; (e = hv_iternext(hv)) != NULL; ) {
-		const unsigned short int kind = wt_value_kind(aTHX_ wt_got(aTHX_ hv_iterval(hv, e)));
-		if (kind == 3 && !frame_key) frame_key = sv_2mortal(newSVsv(hv_iterkeysv(e)));
-		else if ((kind == 0 || kind == 2) && !other_key) other_key = sv_2mortal(newSVsv(hv_iterkeysv(e)));
-		if (frame_key && other_key) break;
+/* Reading the value can run a FETCH, unless it is a plain hash or no reference
+  at all, and a FETCH can delete the entry e: up to 0.3509 its key was read from
+  freed memory then.  So the key is copied first, but only where a FETCH can
+  run: doing it for every row of a 200000-row HoH took write_table from 0.36 s
+  to 0.42 s. */
+		SV *v = hv_iterval(hv, e);
+		const bool fetches = v && (SvGMAGICAL(v) || (SvROK(v)
+			&& (SvTYPE(SvRV(v)) != SVt_PVHV || SvRMAGICAL(SvRV(v)))));
+		SV *key = NULL; // e's key, a mortal copy; NULL until it is wanted
+		if (fetches) {
+			ENTER; SAVETMPS;
+			key = hv_iterkeysv(e);
+		}
+		const unsigned short int kind = wt_value_kind(aTHX_ wt_got(aTHX_ v));
+		if (kind == 3 && !SvOK(frame_key)) sv_setsv(frame_key, key ? key : hv_iterkeysv(e));
+		else if ((kind == 0 || kind == 2) && !SvOK(other_key)) sv_setsv(other_key, key ? key : hv_iterkeysv(e));
+		if (fetches) { FREETMPS; LEAVE; }
+		if (SvOK(frame_key) && SvOK(other_key)) break;
 	}
 	ITER_KEEP_END;
-	if (frame_key && other_key)
+	if (SvOK(frame_key) && SvOK(other_key))
 		croak("write_table: the value of '%" SVf "' is a data frame, which makes 'data' a workbook "
 			"of one worksheet per key, but the value of '%" SVf "' is not a data frame\n",
 			SVfARG(frame_key), SVfARG(other_key));
-	return frame_key != NULL;
+	return cBOOL(SvOK(frame_key));
 }
 
 /*Check a worksheet name, a UTF-8 SV, as Excel::Writer::XLSX 1.15 and XlsxWriter
@@ -15672,13 +15845,14 @@ reproduce exactly -- a {plan}, the expression as nested array refs (see
 Stats::LikeR::col in LikeR.pm for the layout).  Compiling the plan once per
 filter() call replaces, for every row, one hash allocation with a cell per
 column plus a call into perl with two or three pointer dereferences and a
-comparison.  No plan (a ->match regex, an operand that is a reference) means
-the closure path below runs exactly as it always has.*/
+comparison.  No plan (an operand that is a reference, a ->match pattern that
+runs perl code) means the closure path below runs exactly as it always has.*/
 #define FLTP_NUM 0
 #define FLTP_STR 1
 #define FLTP_AND 2
 #define FLTP_OR	 3
 #define FLTP_NOT 4
+#define FLTP_MATCH 5 // ->match and ->nomatch: OP is 1 to keep a cell that matches, 0 one that does not
 /*comparison ids; the numeric (> < >= <= == !=) and string (gt lt ge le eq ne)
 tables are in the same order, so one set of names serves both*/
 #define FLTC_GT 0
@@ -15690,12 +15864,13 @@ tables are in the same order, so one set of names serves both*/
 
 typedef struct flt_node {
 	U8 kind; // FLTP_*
-	U8 op; // FLTC_*, leaves only
+	U8 op; // FLTC_*, or 1/0 for FLTP_MATCH; leaves only
 	U8 swap; // literal was on the left: 3 > col('x')
 	bool is_int; // numeric literal is an integer (IOK), so compare as integers
 	bool is_uv; // ... and that integer is a UV, held in iv's bits
 	size_t slot; // which column, leaves only
 	SV *val; // the literal; borrowed from the plan, which the caller holds
+	REGEXP *rx; // FLTP_MATCH: the pattern, borrowed likewise; no restrict: perl's
 	NV nv; // its numeric value ...
 	IV iv; // ... and its integer value when is_int
 	struct flt_node *l, *r;
@@ -15708,6 +15883,7 @@ typedef struct {
 	AV **cav; // HoA only: that column's array, or NULL when absent
 	SSize_t *pos; // AoA only: that column's 0-based position, or -1 when its name is not one
 	SV **cells; // scratch: the current row's cell for each column
+	SV *text; // scratch, mortal: a cell that holds no string of its own, for FLTP_MATCH
 	size_t nslots;
 	bool declined; // the current row met a cell only perl can compare: see flt_declines()
 } flt_prog;
@@ -15735,6 +15911,14 @@ static int flt_plan_size(pTHX_ SV *p) {
 			if (!nm || !SvOK(nm) || SvROK(nm)) return -1;
 			if (!vl || !SvOK(vl) || SvROK(vl)) return -1;
 			return 1;
+		}
+		case FLTP_MATCH: {
+			SV *op = flt_pe(aTHX_ a, 1);
+			SV *nm = flt_pe(aTHX_ a, 2);
+			SV *rx = flt_pe(aTHX_ a, 3);
+			if (av_len(a) != 3 || !op || !SvIOK(op) || SvIVX(op) < 0 || SvIVX(op) > 1) return -1;
+			if (!nm || !SvOK(nm) || SvROK(nm)) return -1;
+			return rx && SvRXOK(rx) ? 1 : -1;
 		}
 		case FLTP_AND: case FLTP_OR: {
 			if (av_len(a) != 2) return -1;
@@ -15791,6 +15975,12 @@ static flt_node *flt_build(pTHX_ flt_prog *pg, SV *p) {
 			}
 			break;
 		}
+		case FLTP_MATCH:
+			nd->op   = (U8)SvIVX(flt_pe(aTHX_ a, 1));
+			nd->slot = flt_slot(aTHX_ pg, flt_pe(aTHX_ a, 2));
+			nd->val  = flt_pe(aTHX_ a, 3);
+			nd->rx   = SvRX(nd->val);
+			break;
 		case FLTP_AND: case FLTP_OR:
 			nd->l = flt_build(aTHX_ pg, flt_pe(aTHX_ a, 1));
 			nd->r = flt_build(aTHX_ pg, flt_pe(aTHX_ a, 2));
@@ -15819,6 +16009,7 @@ static bool flt_compile(pTHX_ flt_prog *pg, SV *plan) {
 	SAVEFREEPV(pg->pos);
 	pg->cells = (SV **)safemalloc(n * sizeof(SV *));
 	SAVEFREEPV(pg->cells);
+	pg->text  = sv_newmortal();
 	(void)flt_build(aTHX_ pg, plan);
 	return 1;
 }
@@ -15929,12 +16120,36 @@ static bool flt_str(pTHX_ flt_prog *pg, SV *cell, const flt_node *nd) {
 	}
 }
 
+/*One ->match or ->nomatch; an undef or missing cell is kept by neither.
+
+The engine is asked through CALLREGEXEC(), as pp_match() asks it, rather than
+pregexec(), which is perl's own engine whatever `use re::engine::...` compiled
+the pattern.  Nothing reads $1 or $& afterwards, so no copy of the cell is kept
+(flags 0); a match elsewhere with the same qr// keeps its captures, since every
+match operator runs a copy of the regexp of its own.  A cell that holds no
+string is matched in pg->text, so that none is cached on the caller's.*/
+static bool flt_match(pTHX_ flt_prog *pg, SV *cell, const flt_node *nd) { // no restrict: perl-managed
+	if (!cell) return FALSE;
+	SvGETMAGIC(cell);
+	if (flt_declines(aTHX_ pg, cell)) return FALSE;
+	if (!SvOK(cell)) return FALSE;
+	if (!SvPOK(cell) || SvGMAGICAL(cell)) {
+		sv_setsv_nomg(pg->text, cell);
+		cell = pg->text;
+	}
+	STRLEN len;
+	char *s = SvPV_nomg(cell, len); // not const: the engine's prototype predates it, and does not write
+	const bool hit = cBOOL(CALLREGEXEC(nd->rx, s, s + len, s, 0, cell, NULL, 0));
+	return hit == (nd->op == 1);
+}
+
 static bool flt_eval(pTHX_ flt_prog *pg, const flt_node *nd) {
 	switch (nd->kind) {
 		case FLTP_AND: return flt_eval(aTHX_ pg, nd->l) && flt_eval(aTHX_ pg, nd->r);
 		case FLTP_OR:  return flt_eval(aTHX_ pg, nd->l) || flt_eval(aTHX_ pg, nd->r);
 		case FLTP_NOT: return !flt_eval(aTHX_ pg, nd->l);
 		case FLTP_NUM: return flt_num(aTHX_ pg, pg->cells[nd->slot], nd);
+		case FLTP_MATCH: return flt_match(aTHX_ pg, pg->cells[nd->slot], nd);
 		default:	   return flt_str(aTHX_ pg, pg->cells[nd->slot], nd);
 	}
 }
@@ -16044,15 +16259,10 @@ static void flt_bind_hoa(pTHX_ flt_prog *pg, HV *data) {
 	}
 }
 
-/*The 0-based position an AoA column name stands for, or -1 when it stands for
-none.  An AoA's columns are named by position, as agg(), csort() and colnames()
-name them, so col(2) and col('2') are the third column.  Only the canonical
-decimal form is a position -- "02", "2.0", "+2", "-1" and " 2" are not -- so
-each column has exactly one name, the one colnames() gives it.*/
-static SSize_t flt_aoa_pos(pTHX_ SV *name) { // no restrict: name is a perl SV
-	if (!name || !SvOK(name) || SvROK(name)) return -1;
-	STRLEN l;
-	const char *s = SvPV_const(name, l);
+/*The 0-based position that the l bytes at s write, or -1 when they write none.
+Only the canonical decimal form is a position: "02", "2.0", "+2", "-1" and " 2"
+are not.*/
+static SSize_t flt_text_pos(const char *restrict s, STRLEN l) {
 	if (l == 0 || (l > 1 && s[0] == '0')) return -1;
 	UV v = 0;
 	for (STRLEN k = 0; k < l; k++) {
@@ -16062,6 +16272,17 @@ static SSize_t flt_aoa_pos(pTHX_ SV *name) { // no restrict: name is a perl SV
 		v = v * 10 + d;
 	}
 	return (SSize_t)v;
+}
+/*The 0-based position an AoA column name stands for, or -1 when it stands for
+none.  An AoA's columns are named by position, as agg(), csort() and colnames()
+name them, so col(2) and col('2') are the third column.  flt_text_pos() takes
+one form of a number only, so each column has exactly one name, the one
+colnames() gives it.*/
+static SSize_t flt_aoa_pos(pTHX_ SV *name) { // no restrict: name is a perl SV
+	if (!name || !SvOK(name) || SvROK(name)) return -1;
+	STRLEN l;
+	const char *s = SvPV_const(name, l);
+	return flt_text_pos(s, l);
 }
 
 /*The key for position i -- "0", "1", ... -- as a shared-key SV, which carries
@@ -17248,17 +17469,29 @@ test_skip_row_with_newline), but there a '"' that does not start its field
 opens nothing (test_skiprows_infield_quote, gh-14459), where the parse of a
 row that is read would open one.  Nothing else about the line is read: only
 where each field starts, so that a quote there can be followed.  With a regex
-sep the separators are found by the regex (rx_ok and line_utf8 as the parse
-works them out), and on a line it cannot be matched against only the first
-field is looked at.*/
+sep the separators are found by the regex, which meets the line as the parse
+would show it (rx_utf8 and rx_chars, as in _parse_csv_file()), and on a line it
+cannot be matched against only the first field is looked at.  *q_line is set to
+lineno when a quote opens on this line, for the message about one that never
+closes.*/
 static const char *xlsx_find(const char *restrict p, const char *restrict end,
 	const char *restrict needle, size_t nlen); //defined with the .xlsx reader
 
 static bool S_skip_line_quoted(pTHX_ char *line, size_t len, bool open,
 	const char *restrict sep_str, size_t sep_len, REGEXP *restrict rx, SV *line_sv,
-	bool rx_ok, bool line_utf8, bool sep_ws){ //line and line_sv not restrict: line points into line_sv's buffer
+	bool rx_utf8, bool rx_chars, bool sep_ws, size_t *restrict q_line, size_t lineno){ //line and line_sv not restrict: line points into line_sv's buffer
 	size_t i = 0;
 	bool inq = open;
+	bool rx_ok = TRUE; //the regex may be matched against this line
+	bool line_utf8 = rx_utf8; //...as UTF-8
+	if (rx_utf8)
+		rx_ok = cBOOL(is_utf8_string((const U8*)line, (STRLEN)len));
+	else if (rx_chars) {
+		size_t h = 0; //the first byte >= 0x80
+		while (h < len && !((U8)line[h] & 0x80))
+			h++;
+		line_utf8 = h < len && is_utf8_string((const U8*)line + h, (STRLEN)(len - h));
+	}
 	for (;;) {
 		if (inq) {
 			for (;;) {
@@ -17280,6 +17513,7 @@ static bool S_skip_line_quoted(pTHX_ char *line, size_t len, bool open,
 			if (i < len && line[i] == '"') {
 				i++;
 				inq = TRUE;
+				*q_line = lineno;
 				continue;
 			}
 		}
@@ -17403,6 +17637,21 @@ PERL_STATIC_INLINE void S_av_push_own(pTHX_ AV *restrict av, SV *restrict sv){
 	AvARRAY(av)[++AvFILLp(av)] = sv;
 }
 
+/*Hand the callback the text of a comment line that comes before the first row,
+as a reference to a string where a row is a reference to an array: read_table
+may find that it is a commented-out header ("# id,val").*/
+static void S_emit_comment(pTHX_ SV *callback, const char *restrict line, size_t len){
+	dSP;
+	ENTER;
+	SAVETMPS;
+	PUSHMARK(SP);
+	XPUSHs(sv_2mortal(newRV_noinc(newSVpvn(line, len))));
+	PUTBACK;
+	call_user_sv(aTHX_ callback, G_DISCARD);
+	FREETMPS;
+	LEAVE;
+}
+
 /*Hand a finished row to the callback (streaming) or to @$data (slurp), and
 start a fresh one.  For a row that a quoted field ran across lines in, the
 callback is also passed S_quote_note(q_line, mid, to) after the row; q_line = 0
@@ -17519,6 +17768,11 @@ its own.  See S_cell_shared().*/
 #define CSV_SEEN_KEEP   16 //hits in a window below which the field is passed by: 1 in 16
 #define CSV_SEEN_REST   4096 //cells passed by before the field is probed again
 #define CLS_AUTO 3 //the colClasses code of a field with no class, see S_text_is_iv(); 0, 1 and 2 are at csv_plan's cls
+#define CLS_DATE 4 //'date' in a text file or an .ods: an ISO date, see S_date_text()
+#define CLS_DATE1900 5 //'date' in an .xlsx: an ISO date, or a serial number counted from 1900
+#define CLS_DATE1904 6 //the same in a workbook whose serial numbers count from 1904
+#define CLS_LAST CLS_DATE1904 //the largest code there is
+#define CLS_DATE_ROOM 32 //bytes for the longest date S_date_write() makes, the 29 of 9999-12-31T23:59:59.999999999
 typedef struct {
 	SV    *seen[CSV_SEEN_SLOTS]; //OWNED references; NULL = nothing remembered there
 	size_t rest; //cells of this field still to pass by unprobed; 0 = probing
@@ -17552,7 +17806,7 @@ typedef struct {
 	size_t  nflt; //0 = no filter, and S_fast_row() moves the cells as they are
 	SSize_t *fj; //per field: its output column; -1 = none reads it (a later field repeats its name, or drop_cols leaves it out)
 	GP *def_gp; //filter path: *_'s GP when %_ was aliased, see S_flt_restore_defhv()
-	unsigned char *cls; //colClasses, per field: 0 = character, kept as its text, 1 = numeric, 2 = integer, 3 = not declared, see S_text_is_iv(); NULL = every field is 0
+	unsigned char *cls; //colClasses, per field: 0 = character, kept as its text, 1 = numeric, 2 = integer, 3 = not declared, see S_text_is_iv(), 4 to 6 = date, see CLS_DATE; NULL = every field is 0
 	SV **fname; //with cls: each field's header name, borrowed from the plan's 'hdr'
 	HV *def_hv; //and the %_ it held then, OWNED until put back; NULL = none
 	short int mode; // 0 = aoh, 1 = hoa, 2 = hoh, 3 = aoa
@@ -17778,8 +18032,8 @@ static void S_plan_init(pTHX_ csv_plan *restrict p, HV *restrict h){
 			for (size_t f = 0; f < p->ncol; f++) {
 				SV **c = av_fetch(ca, (SSize_t)f, 0), **n = av_fetch(ha, (SSize_t)f, 0);
 				const IV code = (c && *c) ? SvIV(*c) : -1;
-				if (code < 0 || code > CLS_AUTO || !n || !*n)
-					croak("_parse_csv_file: plan 'cls' entry %" UVuf " is not 0, 1, 2 or 3", (UV)f);
+				if (code < 0 || code > CLS_LAST || !n || !*n)
+					croak("_parse_csv_file: plan 'cls' entry %" UVuf " is not 0 to %d", (UV)f, CLS_LAST);
 				p->cls[f]   = (unsigned char)code;
 				p->fname[f] = *n;
 			}
@@ -17919,13 +18173,188 @@ PERL_STATIC_INLINE bool S_text_is_iv(const char *restrict s, STRLEN n, IV *restr
 	return TRUE;
 }
 
+//The low 'width' decimal digits of v at p; returns one past them.
+static char *S_put_digits(char *p, uint32_t v, unsigned short int width){ //not restrict: the return value points into p
+	for (unsigned short int k = width; k-- > 0; v /= 10)
+		p[k] = (char)('0' + v % 10);
+	return p + width;
+}
+
+/*A date as read_table stores one: YYYY-MM-DD, and where there is a time of day
+THH:MM:SS after it, with the nfrac digits of a fraction of a second at frac, less
+their trailing zeros.  Midnight is no time of day: 2015-01-01T00:00:00, which an
+.ods holds for a cell showing 2015-01-01, is 2015-01-01.  buf has room for
+CLS_DATE_ROOM bytes, and nfrac is at most 9.  Returns the length; no NUL is
+written.*/
+static STRLEN S_date_write(char *restrict buf, uint32_t y, uint32_t m, uint32_t d,
+	uint32_t secs, const char *restrict frac, size_t nfrac){
+	char *p = S_put_digits(buf, y, 4); //not restrict: it walks buf
+	*p++ = '-';
+	p = S_put_digits(p, m, 2);
+	*p++ = '-';
+	p = S_put_digits(p, d, 2);
+	while (nfrac && frac[nfrac - 1] == '0') nfrac--;
+	if (secs || nfrac) {
+		*p++ = 'T';
+		p = S_put_digits(p, secs / 3600, 2);
+		*p++ = ':';
+		p = S_put_digits(p, secs / 60 % 60, 2);
+		*p++ = ':';
+		p = S_put_digits(p, secs % 60, 2);
+		if (nfrac) {
+			*p++ = '.';
+			Copy(frac, p, nfrac, char);
+			p += nfrac;
+		}
+	}
+	return (STRLEN)(p - buf);
+}
+
+/*An .xlsx's date, the number of days since the start of 1900, or of 1904 where
+the workbook says date1904, with the time of day as the fraction.  Returns
+S_date_write()'s length, or 0 for a number that is no date.
+
+Excel gives 1900 a February 29th it did not have, as serial 60, so 1 to 59 are
+one day later than counting back from 61, 1900-03-01, would make them, and 60
+is no date.  A number below 1 in the 1900 system is a time of day alone, and
+serial 0 of 1904 is 1904-01-01.  The last date is 9999-12-31, Excel's and this
+format's.  The time is rounded to a millisecond, as openpyxl 3.1.5's
+from_excel() rounds it: a double holds a present-day serial to about a
+microsecond, so 02:45:56.1 comes back with noise after the third decimal.*/
+static STRLEN S_date_serial(NV x, bool from1904, char *restrict buf){
+	const uint32_t lim = from1904 ? 2957004 : 2958466; //serial of 10000-01-01
+	char frac[3];
+	uint32_t day, ms;
+	if (!(x >= (from1904 ? 0 : 1) && x < (NV)lim)) //written so that a NaN is refused
+		return 0;
+	day = (uint32_t)x;
+	ms  = (uint32_t)((x - (NV)day) * 86400000 + (NV)0.5);
+	if (ms == 86400000) { //rounded up to midnight
+		ms = 0;
+		day++;
+	}
+	if (day == lim || (!from1904 && day == 60))
+		return 0;
+	if (!from1904 && day < 60)
+		day++;
+	S_put_digits(frac, ms % 1000, 3);
+	{
+/*Days to a calendar date: Howard Hinnant's civil_from_days(),
+https://howardhinnant.github.io/date_algorithms.html, for days since 0000-03-01,
+which are never negative here.  1970-01-01 is day 719468 of that count, serial
+25569 of the 1900 system and 24107 of the 1904 one.*/
+		const uint32_t z   = day + (from1904 ? 719468 - 24107 : 719468 - 25569);
+		const uint32_t era = z / 146097; //400 years
+		const uint32_t doe = z % 146097; //day of the era
+		const uint32_t yoe = (doe - doe / 1460 + doe / 36524 - doe / 146096) / 365;
+		const uint32_t doy = doe - (365 * yoe + yoe / 4 - yoe / 100); //from March 1st
+		const uint32_t mp  = (5 * doy + 2) / 153; //0 = March
+		const uint32_t m   = mp < 10 ? mp + 3 : mp - 9;
+		return S_date_write(buf, yoe + era * 400 + (m <= 2), m,
+			doy - (153 * mp + 2) / 5 + 1, ms / 1000, frac, 3);
+	}
+}
+
+//1 or 2 digits, or exactly 2 with 'two', as a number no greater than hi; FALSE = not that.  *q moves past them.
+static bool S_date_part(const char **q, const char *e, bool two, uint32_t hi, uint32_t *restrict out){ //q, e: into one text
+	const char *p = *q;
+	uint32_t v = 0;
+	unsigned short int nd = 0;
+	for (; p < e && nd < 2 && *p >= '0' && *p <= '9'; p++, nd++)
+		v = v * 10 + (uint32_t)(*p - '0');
+	if (nd < (two ? 2 : 1) || v > hi)
+		return FALSE;
+	*q   = p;
+	*out = v;
+	return TRUE;
+}
+
+/*A date written as text.  R's read.table(colClasses = "Date") goes through
+as.Date(), whose tryFormats are "%Y-%m-%d" and "%Y/%m/%d" (R 4.6.1
+src/library/base/R/dates.R), and a month or a day may have one digit there too.
+A time of day may follow, after a 'T' or one blank: HH:MM, or HH:MM:SS with up to
+nine decimals.  Blanks either side are allowed, as around a number.
+
+It is stricter than as.Date() in three ways, each of which would store a wrong
+date without a word.  A year has four digits, where R reads "11/12/2026" as
+0011-12-20; nothing may follow the date but a time, where R drops the rest; and
+a time zone is refused.  11/15/2026 is refused as R refuses it, since which part
+is the month is a guess.*/
+static STRLEN S_date_iso(const char *s, STRLEN n, char *restrict buf){ //s: may be a PV perl shares
+	static const unsigned char len[] = { 31, 29, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31 };
+	const char *e = s + n;
+	const char *frac = s;
+	size_t nfrac = 0;
+	uint32_t y = 0, m, d, hh = 0, mi = 0, ss = 0;
+	char sep;
+	while (s < e && isSPACE(*s)) s++;
+	while (e > s && isSPACE(e[-1])) e--;
+	if (e - s < 8) //2026-1-5
+		return 0;
+	for (unsigned short int k = 0; k < 4; k++, s++) {
+		if (*s < '0' || *s > '9')
+			return 0;
+		y = y * 10 + (uint32_t)(*s - '0');
+	}
+	sep = *s++;
+	if ((sep != '-' && sep != '/') || !S_date_part(&s, e, FALSE, 12, &m) || !m
+	    || s == e || *s++ != sep || !S_date_part(&s, e, FALSE, len[m - 1], &d) || !d)
+		return 0;
+	if (m == 2 && d == 29 && (y % 4 || (y % 100 == 0 && y % 400)))
+		return 0;
+	if (s < e) {
+		if (*s != 'T' && *s != ' ')
+			return 0;
+		s++;
+		if (!S_date_part(&s, e, FALSE, 23, &hh) || s == e || *s++ != ':'
+		    || !S_date_part(&s, e, TRUE, 59, &mi))
+			return 0;
+		if (s < e) {
+			if (*s++ != ':' || !S_date_part(&s, e, TRUE, 59, &ss))
+				return 0;
+			if (s < e) {
+				if (*s++ != '.')
+					return 0;
+				frac = s;
+				while (s < e && *s >= '0' && *s <= '9') s++;
+				nfrac = (size_t)(s - frac);
+				if (s != e || !nfrac || nfrac > 9)
+					return 0;
+			}
+		}
+	}
+	return S_date_write(buf, y, m, d, hh * 3600 + mi * 60 + ss, frac, nfrac);
+}
+
+static SV *S_class_text(pTHX_ const char *s, STRLEN n, unsigned char code, bool *restrict bad);
+
+/*colClasses 'date': the text of a field as the date it is, written to buf as
+S_date_write() writes one.  code is CLS_DATE, CLS_DATE1900 or CLS_DATE1904.  An
+.xlsx holds a date as a number, and only its cell format, which read_table does
+not read, tells it from any other, so in the last two a number is a serial
+number whatever the format says.  In a text file a number is no date.  Returns
+the length, or 0 for a text that is no date.*/
+static STRLEN S_date_text(pTHX_ const char *s, STRLEN n, unsigned char code, char *restrict buf){ //s: may be a PV perl shares
+	if (code != CLS_DATE) {
+		bool bad = FALSE;
+		SV *num = S_class_text(aTHX_ s, n, 1, &bad);
+		if (num) {
+			const NV x = SvNVX(num);
+			SvREFCNT_dec(num);
+			return S_date_serial(x, code == CLS_DATE1904, buf);
+		}
+	}
+	return S_date_iso(s, n, buf);
+}
+
 /*read_table's colClasses: a field's text as the number its column was declared
-to be.
+to be, or as its date.
 
 code 1 is R's "numeric" (and "double", "real"): an NV.  code 2 is "integer":
 an IV.  code 0, "character", is never asked about, and code 3, a field with no
 class, is S_text_is_iv()'s and is answered by S_class_value() and
-S_push_cell() without coming here.  Returns the new SV, or
+S_push_cell() without coming here.  codes 4 to 6, "date", are S_date_text()'s, and
+their SV is text.  Returns the new SV, or
 sets *bad and returns NULL when the text is not one.  A missing value never
 gets here: an empty field and an na_strings token are undef before it would.
 
@@ -17954,6 +18383,14 @@ static SV *S_class_text(pTHX_ const char *s, STRLEN n, unsigned char code, bool 
 	const char *const e = s + n;
 	const char *q = s;
 	bool neg = 0;
+	if (code >= CLS_DATE) {
+		char date[CLS_DATE_ROOM];
+		const STRLEN dn = S_date_text(aTHX_ s, n, code, date);
+		if (dn)
+			return newSVpvn(date, dn);
+		*bad = 1;
+		return NULL;
+	}
 	while (q < e && isSPACE(*q)) q++;
 	if (q < e && (*q == '+' || *q == '-')) {
 		neg = *q == '-';
@@ -18059,6 +18496,15 @@ static SV *S_class_value(pTHX_ SV *v, unsigned char code, bool *restrict bad){ /
 		return NULL;
 	}
 	if (!SvPOK(v) && (SvIOK(v) || SvNOK(v))) { //written back as a number
+		if (code >= CLS_DATE) {
+			char date[CLS_DATE_ROOM];
+			const STRLEN dn = code == CLS_DATE ? 0
+				: S_date_serial(SvNV_nomg(v), code == CLS_DATE1904, date);
+			if (dn)
+				return newSVpvn(date, dn);
+			*bad = 1;
+			return NULL;
+		}
 		if (code == 1)
 			return newSVnv(SvNV_nomg(v));
 		if (SvIOK(v) && !(SvIsUV(v) && SvUVX(v) > (UV)IV_MAX))
@@ -18080,7 +18526,8 @@ static void S_class_croak(pTHX_ const char *file, UV row, SV *name, UV field,
 	unsigned char code, SV *v){ //name, v: perl's
 	croak("read_table: colClasses makes column '%" SVf "' (field %" UVuf ") %s, "
 	      "but data row %" UVuf " of %s has '%" SVf "' there\n",
-	      SVfARG(name), field, code == 1 ? "numeric" : "integer", row, file, SVfARG(v));
+	      SVfARG(name), field, code == 1 ? "numeric" : code == 2 ? "integer" : "a date",
+	      row, file, SVfARG(v));
 }
 
 /*Convert *slot in place when field f has a class: the new SV replaces the old,
@@ -18346,16 +18793,27 @@ named the bad cell of a row whose real fault was its width.*/
 				if (!p->bad_f)
 					p->bad_f = f + 1;
 			}
-		} else if (code == CLS_AUTO && S_text_is_iv(s, len, &iv))
-			v = newSViv(iv);
-		else if (p->seen && f < p->n_seen && len <= (STRLEN)I32_MAX) { //f past the width: a ragged row, about to croak
-			if (p->seen[f].rest) {
-				p->seen[f].rest--;
-				v = newSVpvn(s, len);
+		} else {
+			char date[CLS_DATE_ROOM];
+			if (code >= CLS_DATE) { //not through S_class_text(), so that a repeated date shares its string below
+				const STRLEN dn = S_date_text(aTHX_ s, len, code, date);
+				if (dn) {
+					s   = date;
+					len = dn;
+				} else if (!p->bad_f) //refused, and kept as its text, as above
+					p->bad_f = f + 1;
+			}
+			if (code == CLS_AUTO && S_text_is_iv(s, len, &iv))
+				v = newSViv(iv);
+			else if (p->seen && f < p->n_seen && len <= (STRLEN)I32_MAX) { //f past the width: a ragged row, about to croak
+				if (p->seen[f].rest) {
+					p->seen[f].rest--;
+					v = newSVpvn(s, len);
+				} else
+					v = S_cell_shared(aTHX_ p, f, s, len);
 			} else
-				v = S_cell_shared(aTHX_ p, f, s, len);
-		} else
-			v = newSVpvn(s, len);
+				v = newSVpvn(s, len);
+		}
 	}
 	S_av_push_own(aTHX_ p->row, v);
 	if (built)
@@ -19110,6 +19568,15 @@ counts them; the count says how many there are past that.*/
 			for (size_t c = 0; c < x->ncol; c++) //the last column of the name, which wins
 				if (sv_eq(x->col[c], rn))
 					rn_c = (SSize_t)c;
+/*rn is bytes, as the file's names are, but col_names may have given a column its
+name as characters, whose buffer holds those bytes.*/
+			for (size_t c = 0; rn_c < 0 && c < x->ncol; c++) {
+				STRLEN cl, rl;
+				const char *cp = SvPV_const(x->col[c], cl);
+				const char *rp = SvPV_const(rn, rl);
+				if (cl == rl && memEQ(cp, rp, cl))
+					rn_c = (SSize_t)c;
+			}
 			if (rn_c < 0)
 				croak("\"%" SVf "\" isn't in the header of %s\n", SVfARG(rn), file);
 		} else if (nf < 5)
@@ -20127,7 +20594,11 @@ static void xlsx_ws_blank_rows(pTHX_ xlsx_ws *restrict w, size_t n){
 	w->held = w->row;
 	w->row  = newAV();
 	av_extend(w->row, (SSize_t)(w->width - 1));
-	for (size_t k = 0; k < n; k++)
+/*A hash of hashes leaves a blank row out (see xlsx_ws_row_end()).  Its plan is
+installed by the first of these rows when read_table was still waiting for a
+data row, under auto_row_names, and the rows after that one would reach
+S_fast_row(), which refuses a row with no name; up to 0.3509 they did.*/
+	for (size_t k = 0; k < n && !(w->plan->active && w->plan->mode == 2); k++)
 		xlsx_ws_emit(aTHX_ w); //leaves w->row an empty AV for the next one
 	SvREFCNT_dec((SV*)w->row);
 	w->row  = w->held;
@@ -25994,7 +26465,7 @@ static void c_pnorm_both(double x, double *cum, double *ccum, int i_tail, bool l
 
 //Scalar normal CDF. lower_tail / log_p as in R's pnorm(). sigma < 0 -> NaN.
 static double c_pnorm(double x, double mu, double sigma, bool lower_tail, bool log_p) {
-	double pp, cp;
+	double pp, cp = 0.0;
 #define PN_D__0 (log_p ? -NV_INF : 0.0)
 #define PN_D__1 (log_p ? 0.0 : 1.0)
 #define PN_DT_0 (lower_tail ? PN_D__0 : PN_D__1)
@@ -27945,7 +28416,8 @@ static void ip_far(pTHX_ const char *restrict kind, IV n, IV fw, IV bw, char *re
 	}
 }
 
-//fill the undef gaps of one column in place (see block header)
+/*fill the undef gaps of one column in place (see block header); xav NULL is
+the coordinates 0, 1, 2, ...*/
 static void ip_fill_column(pTHX_ AV *vals, AV *xav, const char *method,
                            SV *order_sv, const char *dir, SV *limit_sv, SV *area_sv) {
 	IV n = av_len(vals) + 1;
@@ -27957,8 +28429,8 @@ static void ip_fill_column(pTHX_ AV *vals, AV *xav, const char *method,
 	Newx(kind, n, char);  SAVEFREEPV(kind);
 	IV anchors = 0, gaps = 0;
 	for (IV i = 0; i < n; i++) {
-		SV **xp = av_fetch(xav, i, 0);
-		x[i] = (xp && *xp) ? SvNV(*xp) : 0;
+		SV **xp = xav ? av_fetch(xav, i, 0) : NULL;
+		x[i] = !xav ? (NV)i : (xp && *xp) ? SvNV(*xp) : 0;
 		SV **vp = av_fetch(vals, i, 0);
 		SV  *v  = (vp && *vp) ? *vp : NULL;
 		if (!v || !SvOK(v))            { kind[i] = 0; gaps++; } // gap
@@ -32030,10 +32502,7 @@ it: a FETCH or an overloaded conversion is perl code, and perl code may free
 the very cell being read. The copy also fetches a tied cell once. Nothing is
 borrowed past this call -- the bytes are in G->text when it returns.*/
 static bool grid_cell_sv(pTHX_ grid *restrict G, grid_cell *restrict out, SV *v, bool *restrict numeric) {
-	if (v && (SvFLAGS(v) & (SVs_GMG | SVf_ROK))) {
-		SvGETMAGIC(v);
-		v = sv_mortalcopy_flags(v, SV_NOSTEAL);
-	}
+	if (v && (SvFLAGS(v) & (SVs_GMG | SVf_ROK))) v = sv_mortalcopy_flags(wt_got(aTHX_ v), SV_NOSTEAL);
 	if (!v || !SvOK(v)) {
 		*out = G->na;
 		return 0;
@@ -32096,8 +32565,7 @@ static SV *grid_sgr(pTHX_ SV *spec) { //no restrict: perl's
 		{ "bright_cyan", 96 }, { "bright_white", 97 },
 	};
 	if (!spec) return NULL;
-	SvGETMAGIC(spec); //a tied color, or one from a tied hash, has no value before this
-	spec = sv_fetched(aTHX_ spec);
+	spec = sv_fetched(aTHX_ wt_got(aTHX_ spec)); // a tied color, or one from a tied hash, has no value before this
 	if (!SvOK(spec)) return NULL;
 	STRLEN l;
 	const char *s = SvPV_nomg(spec, l);
@@ -32393,10 +32861,7 @@ tied frame, row or column is FETCHed as the Perl FETCHed it.*/
 ref()), held until the enclosing scope is left; NULL when it is not one.*/
 static SV *view_container(pTHX_ SV *e, svtype t, const char *restrict name) { //no restrict on e: perl's
 	if (!e) return NULL;
-	if (SvGMAGICAL(e)) {
-		SvGETMAGIC(e);
-		e = sv_mortalcopy_flags(e, SV_NOSTEAL);
-	}
+	if (SvGMAGICAL(e)) e = sv_mortalcopy_flags(wt_got(aTHX_ e), SV_NOSTEAL);
 	if (!ref_named(aTHX_ e, t, name)) return NULL;
 	//an object blessed into a package named ARRAY or HASH need not be one, and the Perl's deref died on it
 	if (SvTYPE(SvRV(e)) != t) croak("Not %s reference", t == SVt_PVAV ? "an ARRAY" : "a HASH");
@@ -32539,7 +33004,7 @@ static bool view_hash_scan(pTHX_ HV *hv, bool raw, short int *restrict vt, size_
 		SV *v = he_val(aTHX_ hv, he);
 		if (w.raw) {
 			if (SvGMAGICAL(v)) return 0; //a raw walk has nothing to end
-		} else if (!SvRMAGICAL(hv)) SvGETMAGIC(v); //he_val() runs get magic only for a magical hash
+		} else if (!SvRMAGICAL(hv)) v = wt_got(aTHX_ v); // he_val() runs get magic only for a magical hash
 		if (!ref_named(aTHX_ v, SVt_PVAV, "ARRAY")) {
 			if (ref_named(aTHX_ v, SVt_PVHV, "HASH")) any_hash = 1;
 			continue;
@@ -32652,20 +33117,22 @@ static AV *view_cols_copy(pTHX_ AV *ucols) {
 	const SSize_t top = av_len(ucols);
 	for (SSize_t i = 0; i <= top; i++) {
 		SV **p = av_fetch(ucols, i, 0);
-		av_push(cols, p ? newSVsv(*p) : newSV(0));
+		SV *const c = newSV(0);
+		av_push(cols, c); // pushed first, so that a FETCH that dies frees it with the rest
+		if (p) sv_setsv_nomg(c, wt_got(aTHX_ *p));
 	}
 	return cols;
 }
-// Take the column named `lc` out of cols, in place.
-static void view_cols_drop(pTHX_ AV *cols, SV *lc) {
-	SV **c = AvARRAY(cols); //no restrict: perl's
-	SSize_t k = 0;
+/*cols without the column named `lc`, as a new mortal array. cols is not edited
+in place: a name can be an object whose string conversion dies, and up to
+0.3509 that left freed elements in cols, which crashed perl as it was freed.*/
+static AV *view_cols_drop(pTHX_ AV *cols, SV *lc) {
+	AV *kept = (AV *)sv_2mortal((SV *)newAV());
 	for (SSize_t i = 0; i <= AvFILLp(cols); i++) {
-		if (sv_eq(c[i], lc)) SvREFCNT_dec(c[i]);
-		else c[k++] = c[i];
+		SV *const c = AvARRAY(cols)[i];
+		if (!sv_eq(c, lc)) av_push(kept, SvREFCNT_inc_simple_NN(c));
 	}
-	for (SSize_t i = k; i <= AvFILLp(cols); i++) c[i] = NULL;
-	AvFILLp(cols) = k - 1;
+	return kept;
 }
 /*The label column of an AoH, a HoA or a flat hash: `row_names` when it was
 given, and otherwise the column named row_name when there is one. NULL for
@@ -32785,13 +33252,21 @@ static void fr_key_init(pTHX_ fr_key *restrict k, SV *sv) { // no restrict on sv
 	}
 }
 
+/*x, its get magic run once, and held until the enclosing FREETMPS when it has
+any: its FETCH can free the container or the entry x came from.*/
+PERL_STATIC_INLINE SV *fr_got(pTHX_ SV *x) { // no restrict: perl-managed
+	if (x && SvGMAGICAL(x)) {
+		(void)sv_2mortal(SvREFCNT_inc_simple_NN(x));
+		mg_get(x);
+	}
+	return x;
+}
+
 /*The cell under k of a row hash, or NULL when the key is not there.  A tied
 row's value has its get magic run here, once.*/
 static SV *fr_hv_cell(pTHX_ HV *row, const fr_key *restrict k) { // no restrict on row: perl-managed
 	SV **p = (SV **)hv_common_key_len(row, k->p, k->klen, HV_FETCH_JUST_SV, NULL, k->hash);
-	if (!p || !*p) return NULL;
-	SvGETMAGIC(*p);
-	return *p;
+	return p ? fr_got(aTHX_ *p) : NULL;
 }
 
 //Store val under k in a hash this file owns.
@@ -33153,8 +33628,7 @@ static SV *t1_cell(pTHX_ IV kind, SV *const *rows, AV *col, const fr_key *restri
 	if (kind == 4) c = col ? av_at(aTHX_ col, r) : NULL;
 	else if (kind != 3) return fr_hv_cell(aTHX_ (HV *)rows[r], k);
 	else c = av_at(aTHX_ (AV *)rows[r], pos);
-	if (c) SvGETMAGIC(c);
-	return c;
+	return fr_got(aTHX_ c);
 }
 
 /*The column name of the HoA hoa, held, or NULL when its value is not an
@@ -33369,24 +33843,317 @@ typedef struct {
 	short int ik; // 0 = compared as the NV, 1 = as the IV, 2 = as the UV (above IV_MAX)
 } t1_level;
 
+/*Fill a level's numeric fields from x, which looks like a number.  They are
+worked out on scratch, so that nothing is cached on x.*/
+static void t1_level_set(pTHX_ t1_level *restrict lv, SV *x, SV *scratch) { // no restrict on x, scratch: perl-managed
+	sv_setsv_flags(scratch, x, SV_NOSTEAL); // x may be mortal, and a plain copy would take its buffer
+	(void)SvIV_nomg(scratch);
+	lv->ik = SvIOK(scratch) ? (SvIsUV(scratch) ? 2 : 1) : 0;
+	lv->iv = SvIVX(scratch);
+	lv->uv = SvUVX(scratch);
+	lv->nv = SvNV_nomg(scratch);
+}
+/*Perl's `$a <=> $b` over two levels t1_level_set() has filled, neither NaN: as
+integers when both are (pp_ncmp() compares two integers exactly), and otherwise
+as NVs.*/
+static int t1_level_nv_cmp(const t1_level *x, const t1_level *y) { // no restrict: a sort can compare a level with itself
+	if (x->ik && y->ik) {
+		if (x->ik == 2 && y->ik == 2) return x->uv < y->uv ? -1 : x->uv > y->uv;
+		if (x->ik == 2 || y->ik == 2) return x->ik == 2 ? 1 : -1;
+		return x->iv < y->iv ? -1 : x->iv > y->iv;
+	}
+	return x->nv < y->nv ? -1 : x->nv > y->nv;
+}
 /*Perl's `$a <=> $b || $a cmp $b` over levels that look like numbers and are
-not NaN: as integers when both are (pp_ncmp() compares two integers exactly),
-and otherwise as NVs.  qsort() hands a comparator no context, hence dTHX.*/
+not NaN.  qsort() hands a comparator no context, hence dTHX.*/
 static int t1_level_num_cmp(const void *a, const void *b) {
 	dTHX;
 	const t1_level *x = (const t1_level *)a, *y = (const t1_level *)b;
-	int c;
-	if (x->ik && y->ik) {
-		if (x->ik == 2 && y->ik == 2) c = x->uv < y->uv ? -1 : x->uv > y->uv;
-		else if (x->ik == 2 || y->ik == 2) c = x->ik == 2 ? 1 : -1;
-		else c = x->iv < y->iv ? -1 : x->iv > y->iv;
-	} else c = x->nv < y->nv ? -1 : x->nv > y->nv;
+	const int c = t1_level_nv_cmp(x, y);
 	return c ? c : sv_cmp(x->k, y->k);
 }
 //perl's `sort` of the levels: sv_cmp().
 static int t1_level_str_cmp(const void *a, const void *b) {
 	dTHX;
 	return sv_cmp(((const t1_level *)a)->k, ((const t1_level *)b)->k);
+}
+
+/*The loops of hosmer_lemeshow(), cohen_d(), smd(), cramers_v(), eta_squared(),
+TukeyHSD(), vif(), h2aoh(), concat(), dropna(rows => ...), rename_cols(),
+interpolate(), nrow() and ncol(), which were perl up to 0.3509.  The perl still
+checks the arguments and puts the results together; the XSUBs that call these
+helpers read the cells, and give what the perl loops gave.  Changes (0.3510)
+has the times and memory before and after.*/
+
+/*sv's array when sv is what perl's `ref $x eq 'ARRAY'` accepts and an array
+can be read from it, and otherwise NULL.*/
+static AV *fr_array(pTHX_ SV *sv) { // no restrict: perl-managed
+	return ref_named(aTHX_ sv, SVt_PVAV, "ARRAY") && SvTYPE(SvRV(sv)) == SVt_PVAV ? (AV *)SvRV(sv) : NULL;
+}
+
+/*A cell ready to be read: a copy of what it FETCHed, once, when it has get
+magic, and otherwise the cell itself.  NULL, for a missing cell, stays NULL.*/
+static SV *fr_fetched(pTHX_ SV *x) { // no restrict: perl-managed
+	if (!x || !SvGMAGICAL(x)) return x;
+	return sv_mortalcopy(sv_2mortal(SvREFCNT_inc_simple_NN(x))); // its FETCH can empty the array x came from
+}
+
+/*A cell's number in *out, when the cell is defined and looks like one; FALSE
+for any other cell, and for the NULL of a missing one.  Its get magic has run,
+and nothing is cached on it.*/
+static bool fr_num_nomg(pTHX_ SV *x, SV *scratch, NV *restrict out) { // no restrict on x, scratch: perl-managed
+	if (!x) return FALSE;
+	if (sv_plain_nv(x, out)) return TRUE;
+	if (SvROK(x)) (void)sv_2mortal(SvREFCNT_inc_simple_NN(x)); // an object's code can empty the array x came from
+	if (!SvOK(x) || !fr_lln(aTHX_ x)) return FALSE;
+	*out = t1_num(aTHX_ x, scratch);
+	return TRUE;
+}
+//fr_num_nomg() of a cell whose get magic has not run, which runs it once.
+static bool fr_num(pTHX_ SV *x, SV *scratch, NV *restrict out) { // no restrict on x, scratch: perl-managed
+	return fr_num_nomg(aTHX_ fr_got(aTHX_ x), scratch, out);
+}
+
+/*qcut(): a value that can be read any number of times with one answer and
+nothing cached, a plain number or a plain undef, in *out, NaN for the undef;
+FALSE for any other.*/
+PERL_STATIC_INLINE bool qc_plain(SV *x, NV *restrict out) { // no restrict on x: perl-managed
+	if (x && sv_plain_nv(x, out)) return TRUE;
+	*out = NV_NAN;
+	return !x || !(SvGMAGICAL(x) || SvOK(x));
+}
+
+/*The numbers among a's cells, in order, into *bufp, freed when the enclosing
+scope ends; the count is returned.*/
+static size_t fr_numbers(pTHX_ AV *a, SV *scratch, NV **restrict bufp) { // no restrict on a, scratch: perl-managed
+	const SSize_t len = av_len(a) + 1;
+	NV *x;
+	size_t n = 0;
+	Newx(x, len > 0 ? len : 1, NV);
+	SAVEFREEPV(x);
+	for (SSize_t i = 0; i < len; i++)
+		if (fr_num(aTHX_ av_at(aTHX_ a, i), scratch, &x[n])) n++;
+	*bufp = x;
+	return n;
+}
+
+/*The rows of a HoH in the string order of their names, each held until the
+enclosing scope ends, into *rowsp, and the names, unless keysp is NULL, into
+*keysp; the count is returned.  Reading a row can take one out of src, so the
+names cannot be asked for again later.  src has been through frame_untied().  A
+value that is not a reference to a hash dies, naming who.*/
+static SSize_t fr_hoh_rows(pTHX_ HV *src, const char *restrict who, SV ***restrict rowsp, AV **restrict keysp) { // no restrict on src: perl-managed
+	AV *keys = fr_sorted_keys(aTHX_ src);
+	const SSize_t R = AvFILLp(keys) + 1;
+	SV **rows;
+	Newx(rows, R > 0 ? R : 1, SV *);
+	SAVEFREEPV(rows);
+	for (SSize_t i = 0; i < R; i++) {
+		HE *he = hv_fetch_ent(src, AvARRAY(keys)[i], 0, 0);
+		SV *e = he ? fr_got(aTHX_ HeVAL(he)) : NULL;
+		if (!e || !SvROK(e) || SvTYPE(SvRV(e)) != SVt_PVHV)
+			croak("%s: row '%" SVf "' is not a HASH reference", who, SVfARG(AvARRAY(keys)[i]));
+		rows[i] = sv_hold(aTHX_ SvRV(e));
+	}
+	*rowsp = rows;
+	if (keysp) *keysp = keys;
+	return R;
+}
+
+/*TukeyHSD(): which of a frame's R rows a fit used, by the names lm_read_rows()
+gives rows: fitted's keys, fitted being the fit's fitted_values.  A row with a
+missing value in any variable of the model is not among them.  hoa is the frame
+when it is a HoA, keys the names of a HoH's rows, and with neither the frame is
+an AoH, of rows.  The answer is freed when the enclosing scope ends.*/
+static bool *fr_fit_rows(pTHX_ HV *fitted, HV *hoa, AV *keys, SV *const *rows, SSize_t R) { // no restrict: perl-managed
+	AV *names = NULL;
+	bool *used;
+	Newxz(used, R > 0 ? R : 1, bool);
+	SAVEFREEPV(used);
+	for (unsigned short int k = 0; hoa && !names && k < LM_N_ROW_NAME_KEYS; k++) {
+		SV **e = hv_fetch(hoa, lm_row_name_keys[k], (I32)strlen(lm_row_name_keys[k]), 0);
+		SV *v = e ? fr_got(aTHX_ *e) : NULL;
+		if (v && SvROK(v) && SvTYPE(SvRV(v)) == SVt_PVAV) names = (AV *)sv_hold(aTHX_ SvRV(v));
+	}
+	for (SSize_t i = 0; i < R; i++) {
+		SV *nm = NULL;
+		if (keys) nm = AvARRAY(keys)[i];
+		else if (names) nm = fr_fetched(aTHX_ av_at(aTHX_ names, i));
+		else for (unsigned short int k = 0; !hoa && k < LM_N_ROW_NAME_KEYS; k++) {
+			SV **e = hv_fetch((HV *)rows[i], lm_row_name_keys[k], (I32)strlen(lm_row_name_keys[k]), 0);
+			nm = e ? fr_fetched(aTHX_ *e) : NULL;
+			if (nm && SvOK(nm)) break;
+			nm = NULL;
+		}
+		if (nm && SvOK(nm)) used[i] = cBOOL(hv_exists_ent(fitted, nm, 0));
+		else {
+			char buf[TYPE_DIGITS(UV) + 1];
+			const int l = my_snprintf(buf, sizeof buf, "%" UVuf, (UV)i + 1);
+			used[i] = cBOOL(hv_exists(fitted, buf, (I32)l));
+		}
+	}
+	return used;
+}
+
+//Add y to the sum, and 1 to the count, of the group whose label is p.
+static void fr_tally(pTHX_ HV *sum, HV *cnt, const char *restrict p, I32 klen, NV y) { // no restrict on sum, cnt: perl-managed
+	SV **s = hv_fetch(sum, p, klen, 1), **n = hv_fetch(cnt, p, klen, 1); // never NULL: both hashes are plain
+	sv_setnv(*s, SvOK(*s) ? SvNVX(*s) + y : y);
+	sv_setuv(*n, SvOK(*n) ? SvUVX(*n) + 1 : 1);
+}
+
+/*The number hv holds for a label, numbered from 0 in the order first seen.
+p and klen are the label as fr_key_text() gives it.*/
+static size_t fr_label_id(pTHX_ HV *hv, const char *restrict p, I32 klen) { // no restrict on hv: perl-managed
+	SV **e = hv_fetch(hv, p, klen, 1);
+	if (!SvOK(*e)) sv_setiv(*e, (IV)HvUSEDKEYS(hv) - 1);
+	return (size_t)SvIVX(*e);
+}
+
+/*order[k] = the number hv has for the label that perl's string sort puts k-th.*/
+static size_t *fr_label_order(pTHX_ HV *hv) { // no restrict: perl-managed
+	AV *keys = fr_sorted_keys(aTHX_ hv);
+	const SSize_t n = AvFILLp(keys) + 1;
+	size_t *order;
+	Newx(order, n > 0 ? n : 1, size_t);
+	SAVEFREEPV(order);
+	for (SSize_t i = 0; i < n; i++)
+		order[i] = (size_t)SvIVX(HeVAL(hv_fetch_ent(hv, AvARRAY(keys)[i], 0, 0)));
+	return order;
+}
+
+/*Room for nr x nc zero counts, in a mortal SV's buffer.  The (size_t *) casts
+of it are safe: the buffer is the allocator's own block, never offset, so it is
+aligned for any type, as mode_take()'s is.*/
+static SV *xt_counts(pTHX_ size_t nr, size_t nc) {
+	if (nc > ((size_t)-1) / 2 / sizeof(size_t) / nr) // the 2 leaves room for what newSV() adds
+		croak("cramers_v: a %" UVuf " x %" UVuf " table is too large", (UV)nr, (UV)nc);
+	SV *sv = sv_2mortal(newSV(nr * nc * sizeof(size_t)));
+	Zero(SvPVX(sv), nr * nc * sizeof(size_t), char);
+	return sv;
+}
+
+/*Note the keys of row in seen; a key met for the first time is also pushed on
+out, unless out is NULL.
+
+Read through the buckets when the row has no magic (view_walk()): keys() gave
+every row an iterator it kept, 120 bytes a row, and saving and restoring one
+cost more than the key lookups.  A name is looked up before it is stored, since
+all but a few are repeats.  The HeHASH of a key is reused so no key is hashed
+twice -- except for a UTF-8 key, where hv_store() may canonicalise the bytes
+first and the stored hash would then be the wrong one, and a tied entry's,
+which is no hash.*/
+static void fr_see_keys(pTHX_ HV *seen, HV *row, AV *out) { // no restrict: perl-managed
+	const bool tied = cBOOL(HV_IS_TIED(row));
+	view_walk w;
+	view_walk_begin(aTHX_ &w, row, TRUE);
+	for (HE *he; (he = view_walk_next(aTHX_ &w)) != NULL; ) {
+		STRLEN kl;
+		char *kp = HePV(he, kl);
+		const bool u8 = cBOOL(HeUTF8(he));
+		const I32 skl = u8 ? -(I32)kl : (I32)kl;
+		const U32 kh = (u8 || tied) ? 0 : HeHASH(he);
+		if (hv_common_key_len(seen, kp, skl, HV_FETCH_ISEXISTS, NULL, kh)) continue;
+		(void)hv_store(seen, kp, skl, SvREFCNT_inc_simple_NN(&PL_sv_yes), kh);
+		if (out) av_push(out, HeKLEN(he) == HEf_SVKEY ? newSVsv(HeSVKEY(he)) : newSVhek(HeKEY_hek(he))); // newSVhek() restores a WASUTF8 key's UTF-8 flag
+	}
+	view_walk_end(aTHX_ &w);
+}
+
+/*hosmer_lemeshow()'s break at step k: R's default (type 7) quantile of the
+sorted values s[0 .. n) at probability k * step, in R 4.6.1
+quantile.default()'s own arithmetic -- the 1-based index, and
+(1 - h) * x[lo] + h * x[hi] rather than x[lo] + h * (x[hi] - x[lo]) -- so that
+a break a prediction is compared against is R's to the bit.  Each product goes
+through nv_narrow(), because a compiler that fuses a product into the sum after
+it (aarch64 does by default) rounds once where R rounds twice.*/
+static NV hl_break(const NV *restrict s, size_t n, size_t k, NV step) {
+	const NV p = nv_narrow((NV)k * step);
+	const NV index = nv_narrow(1.0 + nv_narrow((NV)(n - 1) * p));
+	size_t lo = (size_t)index; // a floor: index is in [1, n]
+	if (lo > n) lo = n;
+	const NV qs = s[lo - 1];
+	if (!(index > (NV)lo) || lo >= n || s[lo] == qs) return qs;
+	const NV h = index - (NV)lo;
+	return nv_narrow((1.0 - h) * qs) + nv_narrow(h * s[lo]);
+}
+
+/*R[idx, idx], k x k and row-major, for R the correlation matrix whose
+cross-products are cross, q x q: cross[i, j] / (sd[i] * sd[j]).  idx NULL
+means every column, and k is then q.*/
+static NV *vf_corr(pTHX_ AV *cross, size_t q, const size_t *restrict idx, size_t k) { // no restrict on cross: perl-managed
+	NV *sd, *r;
+	if (k && k > ((size_t)-1) / sizeof(NV) / k) croak("vif: design too wide (%" UVuf " columns)", (UV)k);
+	Newx(sd, k ? k : 1, NV);
+	SAVEFREEPV(sd);
+	Newx(r, k ? k * k : 1, NV);
+	SAVEFREEPV(r);
+	for (size_t i = 0; i < k; i++) {
+		const size_t c = idx ? idx[i] : i;
+		SV *v = av_at(aTHX_ cross, (SSize_t)(c * q + c));
+		sd[i] = nv_sqrt(v ? SvNV(v) : 0.0);
+	}
+	for (size_t i = 0; i < k; i++) {
+		const size_t a = idx ? idx[i] : i;
+		for (size_t j = 0; j < k; j++) {
+			SV *v = av_at(aTHX_ cross, (SSize_t)(a * q + (idx ? idx[j] : j)));
+			r[i * k + j] = (v ? SvNV(v) : 0.0) / (sd[i] * sd[j]);
+		}
+	}
+	return r;
+}
+
+/*The determinant of a[s, s], for a symmetric positive definite q x q matrix a
+and the k columns s; 0 when it is not positive definite.*/
+static NV vf_chol_det(pTHX_ const NV *restrict a, size_t q, const size_t *restrict s, size_t k) {
+	NV *m, det = 1.0;
+	ENTER;
+	Newx(m, k * k, NV); // k is at least 2: a one-column term does not come here
+	SAVEFREEPV(m);
+	for (size_t i = 0; i < k; i++)
+		for (size_t j = 0; j < k; j++) m[i * k + j] = a[s[i] * q + s[j]];
+	if (!lmm_chol(m, k)) det = 0.0;
+	else
+		for (size_t i = 0; i < k; i++) det *= m[i * k + i] * m[i * k + i];
+	LEAVE;
+	return det;
+}
+
+/*One row of h2aoh()'s result, for the sort: the key, the value, and whichever
+of the two is sorted on as a number.*/
+typedef struct {
+	t1_level num; // .k is the key; the numeric fields are filled only for a numeric sort
+	SV *v; // the value, borrowed from the hash
+	unsigned short int cls; // 0 = compared, 1 = NaN, 2 = an undef value; each sorts after the one before
+} h2_row;
+//How h2aoh() orders its rows.
+#define H2_NONE 0 // the hash's own order
+#define H2_KEY 1 // by key: as numbers when every key is one, otherwise as strings
+#define H2_VALUE 2 // by value: numbers from the largest down, otherwise strings; ties by key
+typedef struct {
+	const h2_row *rows;
+	unsigned short int how; // H2_KEY or H2_VALUE
+	bool num; // what is sorted on is compared as numbers
+} h2_ctx;
+static int h2_cmp(pTHX_ void *vctx, size_t a, size_t b) { // cs_cmp_fn's signature
+	const h2_ctx *c = (const h2_ctx *)vctx;
+	const h2_row *x = &c->rows[a], *y = &c->rows[b];
+	if (x->cls != y->cls) return x->cls < y->cls ? -1 : 1;
+	int r = 0;
+	if (!x->cls) {
+		if (c->num) r = c->how == H2_VALUE ? t1_level_nv_cmp(&y->num, &x->num) : t1_level_nv_cmp(&x->num, &y->num);
+		else if (c->how == H2_VALUE) r = sv_cmp(x->v, y->v);
+	}
+	return r ? r : sv_cmp(x->num.k, y->num.k);
+}
+
+/*The position that x, one of dropna(rows => ...)'s defined entries, names, or
+-1 for none.  An entry was a hash key up to 0.3509, compared as text, so "1.0"
+is not row 1; flt_text_pos() keeps that.*/
+static SSize_t dn_row_pos(pTHX_ SV *x, SV *scratch) { // no restrict: perl-managed
+	I32 kl;
+	const char *p = fr_key_text(aTHX_ x, scratch, &kl);
+	return flt_text_pos(p, (STRLEN)(kl < 0 ? -kl : kl));
 }
 
 MODULE = Stats::LikeR  PACKAGE = Stats::LikeR
@@ -33403,10 +34170,10 @@ _interp_column_xs(vals_ref, x_ref, method, order_sv, dir, limit_sv, area_sv)
 	PPCODE:
 		if (!(SvROK(vals_ref) && SvTYPE(SvRV(vals_ref)) == SVt_PVAV))
 			croak("_interp_column_xs: values must be an array reference");
-		if (!(SvROK(x_ref) && SvTYPE(SvRV(x_ref)) == SVt_PVAV))
-			croak("_interp_column_xs: x must be an array reference");
+		if (SvOK(x_ref) && !(SvROK(x_ref) && SvTYPE(SvRV(x_ref)) == SVt_PVAV))
+			croak("_interp_column_xs: x must be an array reference, or undef for 0, 1, 2, ...");
 		ENTER; SAVETMPS;
-		ip_fill_column(aTHX_ (AV *)SvRV(vals_ref), (AV *)SvRV(x_ref),
+		ip_fill_column(aTHX_ (AV *)SvRV(vals_ref), SvOK(x_ref) ? (AV *)SvRV(x_ref) : NULL,
 		               method, order_sv, dir, limit_sv, area_sv);
 		FREETMPS; LEAVE;
 		XSRETURN_EMPTY;
@@ -33463,6 +34230,1030 @@ SV *_cols_select(df, shape, spec)
 		}
 	}
 	RETVAL = SvREFCNT_inc(retval);
+}
+  OUTPUT:
+	RETVAL
+
+ # The functions from here to _dropna_rows_xs() hold the loops of functions in
+ # LikeR.pm that were perl up to 0.3509; each is private to the one or two
+ # functions its comment names, and its arguments have been checked there
+ # unless the comment says otherwise.
+
+ # cohen_d() and smd(): the count, mean() and var() of each group's defined,
+ # numeric cells, as (n1, mean1, var1, n2, mean2, var2).  Checks the two
+ # groups itself, in the name of who.
+void
+_num_pair(x, y, who)
+	SV *x
+	SV *y
+	const char *who
+	PPCODE:
+	{
+		AV *const g[2] = { fr_array(aTHX_ x), fr_array(aTHX_ y) }; // no restrict: perl-managed, and may be one array
+		if (!g[0] || !g[1]) usage_croak(aTHX_ who, "first two arguments must be array references");
+		size_t n[2];
+		NV mean[2], var[2];
+		ENTER;
+		SAVETMPS;
+		SV *scratch = sv_newmortal();
+		NV *v[2];
+		for (unsigned short int i = 0; i < 2; i++) n[i] = fr_numbers(aTHX_ g[i], scratch, &v[i]);
+		if (n[0] < 2 || n[1] < 2) croak("%s: each group needs at least two numeric observations\n", who);
+		for (unsigned short int i = 0; i < 2; i++) {
+			mean[i] = nv_buf_mean(v[i], n[i]);
+			var[i] = nv_buf_var(v[i], n[i], mean[i]);
+		}
+		FREETMPS;
+		LEAVE;
+		XSprePUSH; // a cell's FETCH can have moved the stack
+		EXTEND(SP, 6);
+		for (unsigned short int i = 0; i < 2; i++) {
+			mPUSHu((UV)n[i]);
+			mPUSHn(mean[i]);
+			mPUSHn(var[i]);
+		}
+	}
+
+ # hosmer_lemeshow()'s groups: (statistic, groups used, \@table).  obs and pred
+ # are arrays of one length and g an integer of at least 3.  A pair with a cell
+ # that is undef or not a number is left out.  See hosmer_lemeshow() for where
+ # this comes from and how it departs from it.
+void
+_hl_groups(obs, pred, g)
+	SV *obs
+	SV *pred
+	SV *g
+	PPCODE:
+	{
+		AV *oa = fr_array(aTHX_ obs), *pa = fr_array(aTHX_ pred); // no restrict: perl-managed, and may be one array
+		if (!oa || !pa) croak("_hl_groups: observed and predicted must be array references");
+		const SSize_t len = av_len(oa) + 1;
+		NV chi = 0.0;
+		size_t used = 0; // groups that hold a row
+		AV *table = (AV *)sv_2mortal((SV *)newAV());
+		ENTER;
+		SAVETMPS;
+		SV *scratch = sv_newmortal();
+		NV *y, *p, *s, *br;
+		size_t n = 0; // complete pairs
+		Newx(y, len > 0 ? len : 1, NV);
+		SAVEFREEPV(y);
+		Newx(p, len > 0 ? len : 1, NV);
+		SAVEFREEPV(p);
+		for (SSize_t i = 0; i < len; i++) {
+			if (!fr_num(aTHX_ av_at(aTHX_ oa, i), scratch, &y[n])) continue;
+			if (!fr_num(aTHX_ av_at(aTHX_ pa, i), scratch, &p[n])) continue;
+			/*R's quantile() stops here too ("missing values and NaN's not
+			allowed"); a NaN has no place among the breaks.*/
+			if (nv_isnan(p[n])) croak("hosmer_lemeshow: the prediction at index %" IVdf " is NaN\n", (IV)i);
+			n++;
+		}
+		const NV gn = SvNV(g);
+		if ((NV)n < gn) croak("hosmer_lemeshow: not enough complete observations for g=%" SVf " groups\n", SVfARG(g));
+		const size_t ng = (size_t)gn; // gn <= n
+		Newx(s, n, NV);
+		SAVEFREEPV(s);
+		Copy(p, s, n, NV);
+		nv_sort(s, n);
+		/*seq(0, 1, 1/g) is (0:g) * (1/g) in R, not (0:g) / g; the two differ in
+		the last bit for some k, and with it which side of a tie a break lands
+		on.*/
+		const NV step = nv_narrow(1.0 / gn);
+		Newx(br, ng + 1, NV);
+		SAVEFREEPV(br);
+		for (size_t k = 0; k < ng; k++) {
+			br[k] = hl_break(s, n, k, step);
+			if (nv_isnan(br[k])) croak("hosmer_lemeshow: the predictions hold both Inf and -Inf\n"); // the break between them
+		}
+		br[ng] = s[n - 1];
+		nv_sort(br, ng + 1); // rounding can leave two breaks out of order
+		size_t nbin = 0; // bins between distinct breaks: bin k is br[k] to br[k + 1]
+		for (size_t k = 1; k <= ng; k++)
+			if (br[k] != br[nbin]) br[++nbin] = br[k];
+		if (!nbin)
+			croak("hosmer_lemeshow: every prediction is %" SVf ", so there is only one group\n",
+			      SVfARG(sv_2mortal(newSVnv(br[0]))));
+		NV *sum; // per bin: observed 1s, observed 0s, expected 1s, expected 0s
+		size_t *cnt;
+		Newxz(sum, nbin * 4, NV);
+		SAVEFREEPV(sum);
+		Newxz(cnt, nbin, size_t);
+		SAVEFREEPV(cnt);
+		for (size_t i = 0; i < n; i++) {
+			/*cut(..., include.lowest = TRUE): bin 0 is [br0, br1], bin k is
+			(br_k, br_k+1].  A binary search for the first break >= the
+			prediction, as R's .bincode() does.*/
+			size_t lo = 0, hi = nbin;
+			while (hi - lo > 1) {
+				const size_t mid = lo + (hi - lo) / 2;
+				if (p[i] > br[mid]) lo = mid;
+				else hi = mid;
+			}
+			NV *b = sum + 4 * lo;
+			b[0] += y[i];
+			b[1] += 1.0 - y[i];
+			b[2] += p[i];
+			b[3] += 1.0 - p[i];
+			cnt[lo]++;
+		}
+		for (size_t k = 0; k < nbin; k++) {
+			if (!cnt[k]) continue;
+			used++;
+			const NV *b = sum + 4 * k;
+			for (unsigned short int j = 0; j < 2; j++) { // 0 = the 1s, 1 = the 0s
+				const NV o = b[j], e = b[j + 2];
+				if (e != 0) chi += (o - e) * (o - e) / e;
+				else if (o != 0) chi += NV_INF;
+			}
+			HV *row = newHV();
+			av_push(table, newRV_noinc((SV *)row));
+			(void)hv_stores(row, "n", newSVuv((UV)cnt[k]));
+			(void)hv_stores(row, "observed", newSVnv(b[0]));
+			(void)hv_stores(row, "expected", newSVnv(b[2]));
+		}
+		FREETMPS;
+		LEAVE;
+		XSprePUSH; // a cell's FETCH can have moved the stack
+		EXTEND(SP, 3);
+		mPUSHn(chi);
+		mPUSHu((UV)used);
+		PUSHs(sv_2mortal(newRV_inc((SV *)table)));
+	}
+
+ # cramers_v(\@x, \@y): the contingency table of two parallel vectors, an array
+ # of rows, the levels of each in string order.  A pair with an undef in it is
+ # left out.
+SV *
+_xtab(x, y)
+	SV *x
+	SV *y
+  PREINIT:
+	SV *retval;
+  CODE:
+{
+	AV *xa = fr_array(aTHX_ x), *ya = fr_array(aTHX_ y); // no restrict: perl-managed, and may be one array
+	if (!xa || !ya) croak("_xtab: both arguments must be array references");
+	const SSize_t len = av_len(xa) + 1;
+	if (av_len(ya) + 1 != len) croak("cramers_v: the two vectors must have the same length\n");
+	ENTER;
+	SAVETMPS;
+	SV *scratch = sv_newmortal();
+	HV *rlev = (HV *)sv_2mortal((SV *)newHV()), *clev = (HV *)sv_2mortal((SV *)newHV()); // label => its number
+	/*The counts so far, cap[0] x cap[1], cell [r * cap[1] + c] for the labels
+	numbered r and c.  They live in a mortal SV's buffer, which grows with the
+	labels, so a croak frees them.*/
+	size_t cap[2] = { 8, 8 }; // room to begin with; each doubles when its labels run out
+	SV *cnt_sv = xt_counts(aTHX_ cap[0], cap[1]);
+	for (SSize_t i = 0; i < len; i++) {
+		SV *a = av_at(aTHX_ xa, i);
+		a = fr_fetched(aTHX_ a);
+		if (!a || !SvOK(a)) continue;
+		if (SvROK(a)) a = sv_2mortal(newSVpvf("%" SVf, SVfARG(a))); // an object's text, which reading b must not disturb
+		SV *b = av_at(aTHX_ ya, i);
+		if (b && SvGMAGICAL(b)) a = sv_mortalcopy(a); // b's FETCH can free a
+		b = fr_fetched(aTHX_ b);
+		if (!b || !SvOK(b)) continue;
+		I32 kl;
+		const char *p = fr_key_text(aTHX_ a, scratch, &kl);
+		const size_t r = fr_label_id(aTHX_ rlev, p, kl);
+		p = fr_key_text(aTHX_ b, scratch, &kl);
+		const size_t c = fr_label_id(aTHX_ clev, p, kl);
+		if (r >= cap[0] || c >= cap[1]) {
+			const size_t was[2] = { cap[0], cap[1] };
+			if (r >= cap[0]) cap[0] *= 2; // ids go up by one, so doubling is enough
+			if (c >= cap[1]) cap[1] *= 2;
+			SV *more = xt_counts(aTHX_ cap[0], cap[1]);
+			for (size_t k = 0; k < was[0]; k++)
+				Copy((size_t *)SvPVX(cnt_sv) + k * was[1], (size_t *)SvPVX(more) + k * cap[1], was[1], size_t);
+			cnt_sv = more; // the old one waits for FREETMPS; all of them together are smaller than the last
+		}
+		((size_t *)SvPVX(cnt_sv))[r * cap[1] + c]++;
+	}
+	const size_t nr = (size_t)HvUSEDKEYS(rlev), nc = (size_t)HvUSEDKEYS(clev);
+	const size_t *ro = fr_label_order(aTHX_ rlev), *co = fr_label_order(aTHX_ clev);
+	const size_t *cnt = (const size_t *)SvPVX(cnt_sv);
+	AV *out = newAV();
+	retval = sv_2mortal(newRV_noinc((SV *)out));
+	for (size_t r = 0; r < nr; r++) {
+		AV *row = newAV();
+		av_push(out, newRV_noinc((SV *)row));
+		av_extend(row, (SSize_t)nc - 1); // a row has a cell, so nc is at least 1
+		for (size_t c = 0; c < nc; c++) av_push(row, newSVuv((UV)cnt[ro[r] * cap[1] + co[c]]));
+	}
+	RETVAL = SvREFCNT_inc(retval);
+	FREETMPS;
+	LEAVE;
+}
+  OUTPUT:
+	RETVAL
+
+ # eta_squared(\@values, \@groups): (\%by, simple), %by being each group's
+ # values.  simple is true when oneway_test() takes %by: two groups or more, of
+ # two values or more, each a finite number, since it drops a NaN and may then
+ # find a group too small.  A value whose group is undef is left out.  The two
+ # arrays have one length.
+void
+_split_by(values, groups)
+	SV *values
+	SV *groups
+	PPCODE:
+	{
+		AV *va = fr_array(aTHX_ values), *ga = fr_array(aTHX_ groups); // no restrict: perl-managed, and may be one array
+		if (!va || !ga) croak("_split_by: both arguments must be array references");
+		const SSize_t len = av_len(va) + 1;
+		HV *by = (HV *)sv_2mortal((SV *)newHV());
+		bool simple = TRUE;
+		ENTER;
+		SAVETMPS;
+		SV *scratch = sv_newmortal(), *tmp = sv_newmortal();
+		for (SSize_t i = 0; i < len; i++) {
+			SV *g = av_at(aTHX_ ga, i);
+			g = fr_fetched(aTHX_ g);
+			if (!g || !SvOK(g)) continue;
+			I32 kl;
+			const char *p = fr_key_text(aTHX_ g, scratch, &kl);
+			SV **e = hv_fetch(by, p, kl, 1);
+			if (!SvROK(*e)) sv_setsv(*e, sv_2mortal(newRV_noinc((SV *)newAV())));
+			AV *a = (AV *)SvRV(*e);
+			SV *v = av_at(aTHX_ va, i);
+			SV *c = newSV(0);
+			av_push(a, c); // in the result before the FETCH, which can die
+			if (v) sv_setsv(c, v);
+			NV y;
+			if (simple && (!fr_num_nomg(aTHX_ c, tmp, &y) || !nv_isfinite(y))) simple = FALSE;
+		}
+		if (HvUSEDKEYS(by) < 2) simple = FALSE;
+		hv_iterinit(by); // this function's own, plain hash
+		for (HE *he; (he = hv_iternext(by)) != NULL; )
+			if (AvFILLp((AV *)SvRV(HeVAL(he))) < 1) simple = FALSE;
+		FREETMPS;
+		LEAVE;
+		XSprePUSH; // a cell's FETCH can have moved the stack
+		EXTEND(SP, 2);
+		PUSHs(sv_2mortal(newRV_inc((SV *)by)));
+		PUSHs(boolSV(simple));
+	}
+
+ # TukeyHSD(): (\%sum, \%count) of the finite numbers in each group, the ones
+ # aov() fits.  A group with none is in neither hash.
+ #
+ # With resp and factor, data is a frame (AoH, HoA or HoH, its rows read in the
+ # order of their sorted names) with a response and a factor column, and checks
+ # them itself.  With both undef it is the wide layout, a hash of one array per
+ # group; nothing is returned when some value of it is not an array.
+ #
+ # fitted is the fit's fitted_values, or undef.  A model of several variables
+ # leaves out a row that has the response and this factor but not some other
+ # variable, and the sums then leave it out too, by row name.  When there are
+ # more or fewer rows than the fit used and the names do not say which it left
+ # out, data is not the frame of the fit: every row counts, and a warning says
+ # so.  The same number of rows under other names is taken as the same rows, so
+ # that a fit to a HoA can be compared with its data as a HoH.
+void
+_tukey_sums(data, resp, factor, fitted)
+	SV *data
+	SV *resp
+	SV *factor
+	SV *fitted
+	PPCODE:
+	{
+		HV *sum = (HV *)sv_2mortal((SV *)newHV()), *cnt = (HV *)sv_2mortal((SV *)newHV());
+		const bool wide = !SvOK(factor);
+		HV *fsum = (HV *)sv_2mortal((SV *)newHV()), *fcnt = (HV *)sv_2mortal((SV *)newHV()); // sum and cnt over the rows the fit used
+		ENTER;
+		SAVETMPS;
+		data = frame_untied(aTHX_ data, UNTIE_ROWS | UNTIE_COLS);
+		SV *scratch = sv_newmortal(), *tmp = sv_newmortal();
+		if (!SvROK(data)) croak("TukeyHSD: data must be a reference (AoH / HoA / HoH)");
+		AV *rowsrc = fr_array(aTHX_ data); // no restrict: perl-managed
+		HV *src = NULL;
+		if (!rowsrc) {
+			if (!ref_named(aTHX_ data, SVt_PVHV, "HASH") || SvTYPE(SvRV(data)) != SVt_PVHV)
+				croak("TukeyHSD: unsupported data shape");
+			src = (HV *)SvRV(data);
+		}
+		bool any_col = FALSE, all_col = TRUE; // some, and every, value of the hash is an array
+		if (src) {
+			ITER_KEEP_BEGIN(src);
+			hv_iterinit(src);
+			for (HE *he; (he = hv_iternext(src)) != NULL; ) {
+				SV *v = fr_got(aTHX_ HeVAL(he)); // src is plain: frame_untied()
+				if (fr_array(aTHX_ v)) any_col = TRUE;
+				else all_col = FALSE;
+			}
+			ITER_KEEP_END;
+		}
+		if (wide && src && all_col) {
+			AV *keys = fr_sorted_keys(aTHX_ src);
+			for (SSize_t k = 0; k <= AvFILLp(keys); k++) {
+				SV *key = AvARRAY(keys)[k];
+				HE *he = hv_fetch_ent(src, key, 0, 0);
+				SV *v = he ? HeVAL(he) : NULL;
+				AV *a = v ? fr_array(aTHX_ v) : NULL;
+				if (!a) continue; // a cell's FETCH took the column away
+				(void)sv_hold(aTHX_ (SV *)a);
+				const SSize_t len = av_len(a) + 1;
+				NV s = 0.0, y;
+				size_t n = 0;
+				for (SSize_t i = 0; i < len; i++) {
+					if (!fr_num(aTHX_ av_at(aTHX_ a, i), tmp, &y) || !nv_isfinite(y)) continue;
+					s += y;
+					n++;
+				}
+				if (!n) continue;
+				(void)hv_store_ent(sum, key, newSVnv(s), 0);
+				(void)hv_store_ent(cnt, key, newSVuv((UV)n), 0);
+			}
+		} else if (!wide) {
+			SV **rows = NULL; // the rows of an AoH or HoH
+			AV *keys = NULL; // the names of a HoH's
+			AV *ycol = NULL, *gcol = NULL; // the two columns of a HoA; no restrict: may be one
+			fr_key yk, gk;
+			const IV kind = any_col ? 4 : 1; // t1_cell()'s: 4 = HoA, 1 = a row's hash
+			SSize_t R;
+			fr_key_init(aTHX_ &yk, resp);
+			fr_key_init(aTHX_ &gk, factor);
+			if (any_col) {
+				SV *const name[2] = { resp, factor };
+				AV *col[2];
+				for (unsigned short int j = 0; j < 2; j++) {
+					HE *he = hv_fetch_ent(src, name[j], 0, 0);
+					if (!he) croak("TukeyHSD: column '%" SVf "' not found in data", SVfARG(name[j]));
+					col[j] = fr_array(aTHX_ fr_got(aTHX_ HeVAL(he)));
+					if (!col[j]) croak("TukeyHSD: column '%" SVf "' is not an ARRAY reference", SVfARG(name[j]));
+					(void)sv_hold(aTHX_ (SV *)col[j]);
+				}
+				ycol = col[0];
+				gcol = col[1];
+				R = av_len(gcol) + 1;
+				if (av_len(ycol) + 1 != R)
+					croak("TukeyHSD: response '%" SVf "' and factor '%" SVf "' differ in length", SVfARG(resp), SVfARG(factor));
+			} else if (src) R = fr_hoh_rows(aTHX_ src, "TukeyHSD", &rows, &keys);
+			else R = fr_rows(aTHX_ rowsrc, SVt_PVHV, TRUE, "TukeyHSD", &rows);
+			HV *fv = SvROK(fitted) && SvTYPE(SvRV(fitted)) == SVt_PVHV ? (HV *)SvRV(fitted) : NULL; // no restrict: perl-managed
+			const size_t nfit = fv ? hv_nkeys(aTHX_ fv) : 0;
+			size_t nall = 0, nused = 0; // rows summed: all, and those the fit used
+			const bool *used = NULL; // NULL when the fit can have left no row out
+			if (fv && nfit < (size_t)R)
+				used = fr_fit_rows(aTHX_ fv, any_col ? src : NULL, keys, rows, R);
+			for (SSize_t i = 0; i < R; i++) {
+				/*The response first, so that nothing is borrowed from the frame
+				while its FETCH runs.*/
+				NV y;
+				if (!fr_num_nomg(aTHX_ t1_cell(aTHX_ kind, rows, ycol, &yk, 0, i), tmp, &y) || !nv_isfinite(y)) continue;
+				SV *g = t1_cell(aTHX_ kind, rows, gcol, &gk, 0, i);
+				if (!g || !SvOK(g)) continue;
+				I32 kl;
+				const char *p = fr_key_text(aTHX_ g, scratch, &kl);
+				fr_tally(aTHX_ sum, cnt, p, kl, y);
+				nall++;
+				if (!used || !used[i]) continue;
+				fr_tally(aTHX_ fsum, fcnt, p, kl, y);
+				nused++;
+			}
+			if (fv && nall != nfit) {
+				if (used && nused == nfit) {
+					sum = fsum;
+					cnt = fcnt;
+				} else
+					warn("TukeyHSD: the model was fitted to %" UVuf " rows, but %" UVuf " rows of data have both '%" SVf "' and '%" SVf
+					     "', and all of them are used; data should be the frame the model was fitted to\n",
+					     (UV)nfit, (UV)nall, SVfARG(resp), SVfARG(factor));
+			}
+		}
+		FREETMPS;
+		LEAVE;
+		XSprePUSH; // a cell's FETCH can have moved the stack
+		if (!wide || (src && all_col)) {
+			EXTEND(SP, 2);
+			PUSHs(sv_2mortal(newRV_inc((SV *)sum)));
+			PUSHs(sv_2mortal(newRV_inc((SV *)cnt)));
+		}
+	}
+
+ # vif(type => "terms"): each term's (Df, GVIF), one pair after another, or
+ # nothing when the design's correlation matrix C is not positive definite.
+ # ds is what _vif_design() returned, and terms the indices of the terms asked
+ # for.  GVIF = det(C[S, S]) * det(Cinv[S, S]) over the term's columns S, which
+ # for one column is Cinv's diagonal; see vif().
+void
+_vif_terms(cross, assign, terms)
+	SV *cross
+	SV *assign
+	SV *terms
+	PPCODE:
+	{
+		AV *xa = fr_array(aTHX_ cross), *as = fr_array(aTHX_ assign), *ta = fr_array(aTHX_ terms); // no restrict: perl-managed
+		if (!xa || !as || !ta) croak("_vif_terms: every argument must be an array reference");
+		const size_t q = (size_t)(av_len(as) + 1), nt = (size_t)(av_len(ta) + 1);
+		EXTEND(SP, (SSize_t)(2 * nt));
+		ENTER;
+		NV *c = vf_corr(aTHX_ xa, q, NULL, q);
+		NV *l, *m, *inv;
+		size_t *s;
+		Newx(l, q ? q * q : 1, NV); // C's Cholesky factor
+		SAVEFREEPV(l);
+		Copy(c, l, q * q, NV);
+		const bool pd = lmm_chol(l, q);
+		if (pd) {
+			Newxz(m, q ? q * q : 1, NV); // L^-1, so that Cinv = m' m
+			SAVEFREEPV(m);
+			Newx(inv, q ? q * q : 1, NV); // Cinv
+			SAVEFREEPV(inv);
+			Newx(s, q ? q : 1, size_t); // a term's columns
+			SAVEFREEPV(s);
+			for (size_t j = 0; j < q; j++) {
+				m[j * q + j] = 1.0 / l[j * q + j];
+				for (size_t i = j + 1; i < q; i++) {
+					NV t = 0.0;
+					for (size_t k = j; k < i; k++) t += l[i * q + k] * m[k * q + j];
+					m[i * q + j] = -t / l[i * q + i];
+				}
+			}
+			/*Cinv[i, j] = the sum over k >= j of m[k, i] m[k, j], j >= i.  Taken
+			a row k at a time, which adds the same terms in the same order and
+			reads m along its rows.*/
+			Zero(inv, q * q, NV);
+			for (size_t k = 0; k < q; k++)
+				for (size_t i = 0; i <= k; i++)
+					for (size_t j = i; j <= k; j++) inv[i * q + j] += m[k * q + i] * m[k * q + j];
+			for (size_t i = 0; i < q; i++)
+				for (size_t j = 0; j < i; j++) inv[i * q + j] = inv[j * q + i];
+			for (size_t t = 0; t < nt; t++) {
+				const UV want = SvUV(AvARRAY(ta)[t]) + 1; // assign counts the terms from 1
+				size_t ns = 0;
+				for (size_t j = 0; j < q; j++)
+					if (SvUV(AvARRAY(as)[j]) == want) s[ns++] = j;
+				const NV g = ns == 1 ? inv[s[0] * q + s[0]]
+				           : ns ? vf_chol_det(aTHX_ c, q, s, ns) * vf_chol_det(aTHX_ inv, q, s, ns)
+				           : 1.0; // no column: the empty determinants
+				mPUSHu((UV)ns);
+				mPUSHn(g);
+			}
+		}
+		LEAVE;
+	}
+
+ # vif(type => "predictor"): the determinant of R[cols, cols], R being the
+ # correlation matrix of the q x q cross-products cross, by Gaussian elimination
+ # with partial pivoting, as LAPACK's dgetrf does it for R's det(); 1 for no
+ # columns.  A Cholesky factor would do for a positive definite matrix, but this
+ # is also asked for submatrices that need not be.
+NV
+_corr_det(cross, q, cols)
+	SV *cross
+	UV q
+	SV *cols
+  CODE:
+{
+	AV *xa = fr_array(aTHX_ cross), *ca = fr_array(aTHX_ cols); // no restrict: perl-managed
+	if (!xa || !ca) croak("_corr_det: cross and cols must be array references");
+	const size_t n = (size_t)(av_len(ca) + 1);
+	size_t *idx;
+	ENTER;
+	Newx(idx, n ? n : 1, size_t);
+	SAVEFREEPV(idx);
+	for (size_t i = 0; i < n; i++) {
+		const UV c = SvUV(AvARRAY(ca)[i]);
+		if (c >= q) croak("_corr_det: column %" UVuf " of %" UVuf, c, q);
+		idx[i] = (size_t)c;
+	}
+	NV *a = vf_corr(aTHX_ xa, (size_t)q, idx, n);
+	NV det = 1.0;
+	for (size_t k = 0; k < n && det != 0; k++) {
+		size_t p = k; // the pivot row
+		for (size_t i = k + 1; i < n; i++)
+			if (nv_fabs(a[i * n + k]) > nv_fabs(a[p * n + k])) p = i;
+		if (a[p * n + k] == 0) {
+			det = 0.0;
+			break;
+		}
+		if (p != k) {
+			for (size_t j = 0; j < n; j++) {
+				const NV t = a[p * n + j];
+				a[p * n + j] = a[k * n + j];
+				a[k * n + j] = t;
+			}
+			det = -det;
+		}
+		det *= a[k * n + k];
+		for (size_t i = k + 1; i < n; i++) {
+			const NV f = a[i * n + k] / a[k * n + k];
+			for (size_t j = k + 1; j < n; j++) a[i * n + j] -= f * a[k * n + j];
+		}
+	}
+	LEAVE;
+	RETVAL = det;
+}
+  OUTPUT:
+	RETVAL
+
+ # h2aoh()'s rows, in the order how names (H2_NONE, H2_KEY or H2_VALUE).  h is
+ # an untied hash; a reference among its values dies, naming the first key in
+ # string order that holds one.
+SV *
+_h2aoh_rows(h, var_name, value_name, how)
+	SV *h
+	SV *var_name
+	SV *value_name
+	UV how
+  PREINIT:
+	SV *retval;
+  CODE:
+{
+	if (!SvROK(h) || SvTYPE(SvRV(h)) != SVt_PVHV) croak("_h2aoh_rows: not a hash reference");
+	HV *src = (HV *)SvRV(h); // no restrict: perl-managed
+	ENTER;
+	SAVETMPS;
+	fr_key vk, xk;
+	fr_key_init(aTHX_ &vk, var_name); // before the walk: a name's own "" can empty h, whose values the rows borrow
+	fr_key_init(aTHX_ &xk, value_name);
+	AV *keys = (AV *)sv_2mortal((SV *)newAV()); // owns every row's key until its row has it
+	AV *held = (AV *)sv_2mortal((SV *)newAV()); // the values of a hash whose cells run perl code
+	const size_t room = hv_nkeys(aTHX_ src);
+	h2_row *rows;
+	Newxz(rows, room ? room : 1, h2_row);
+	SAVEFREEPV(rows);
+	if (room) av_extend(keys, (SSize_t)room - 1);
+	size_t n = 0;
+	SV *bad = NULL, *bad_val = NULL; // the first key, in string order, over a reference, and its value
+	const bool magic = cBOOL(SvMAGICAL((SV *)src));
+	view_walk w;
+	view_walk_begin(aTHX_ &w, src, how != H2_NONE); // unsorted rows come in the order of keys(), which is the iterator's
+	for (HE *he; n < room && (he = view_walk_next(aTHX_ &w)) != NULL; n++) {
+		SV *k = HeKLEN(he) == HEf_SVKEY ? newSVsv(HeSVKEY(he)) : newSVhek(HeKEY_hek(he));
+		av_push(keys, k);
+		SV *v = he_val(aTHX_ src, he);
+		if (magic) {
+			v = newSVsv(v);
+			av_push(held, v);
+		}
+		if (SvROK(v) && (!bad || sv_cmp(k, bad) < 0)) {
+			bad = k;
+			bad_val = v;
+		}
+		rows[n].num.k = k;
+		rows[n].v = v;
+	}
+	view_walk_end(aTHX_ &w);
+	if (bad)
+		croak("h2aoh: the value for key '%" SVf "' is a %s reference; h2aoh takes a flat hash "
+		      "(hoa2aoh converts a hash-of-arrays, hoh2hoa a hash-of-hashes)\n",
+		      SVfARG(bad), sv_reftype(SvRV(bad_val), TRUE));
+	size_t *idx, *tmp;
+	Newx(idx, n ? n : 1, size_t);
+	SAVEFREEPV(idx);
+	for (size_t i = 0; i < n; i++) idx[i] = i;
+	if (how != H2_NONE) {
+		SV *scratch = sv_newmortal();
+		h2_ctx ctx;
+		ctx.rows = rows;
+		ctx.how = (unsigned short int)how;
+		ctx.num = TRUE;
+		for (size_t i = 0; i < n; i++) {
+			if (how == H2_VALUE && !SvOK(rows[i].v)) rows[i].cls = 2;
+			else if (ctx.num && !looks_like_number(how == H2_VALUE ? rows[i].v : rows[i].num.k)) ctx.num = FALSE;
+		}
+		for (size_t i = 0; ctx.num && i < n; i++) {
+			if (rows[i].cls) continue;
+			t1_level_set(aTHX_ &rows[i].num, how == H2_VALUE ? rows[i].v : rows[i].num.k, scratch);
+			if (nv_isnan(rows[i].num.nv)) rows[i].cls = 1;
+		}
+		Newx(tmp, n ? n : 1, size_t);
+		SAVEFREEPV(tmp);
+		cs_msort(aTHX_ idx, tmp, 0, n, h2_cmp, &ctx);
+	}
+	AV *out = newAV();
+	retval = sv_2mortal(newRV_noinc((SV *)out));
+	if (n) av_extend(out, (SSize_t)n - 1);
+	for (size_t i = 0; i < n; i++) {
+		HV *row = newHV();
+		av_push(out, newRV_noinc((SV *)row));
+		fr_hv_put(aTHX_ row, &vk, SvREFCNT_inc_simple_NN(rows[idx[i]].num.k)); // the key's own SV: keys lets go of it below
+		fr_hv_put(aTHX_ row, &xk, newSVsv(rows[idx[i]].v));
+	}
+	RETVAL = SvREFCNT_inc(retval);
+	FREETMPS;
+	LEAVE;
+}
+  OUTPUT:
+	RETVAL
+
+ # concat() of HoH frames: one hash of every frame's rows, which it shares.
+ # The first frame to use a row name keeps it, and any later row of that name
+ # gets a .N suffix, the first that is neither a row name of any frame nor
+ # already given out; a warning says that happened.  A row that is not a hash
+ # dies, naming the first in string order.
+SV *
+_concat_hoh(frames)
+	SV *frames
+  PREINIT:
+	SV *retval;
+  CODE:
+{
+	AV *fa = fr_array(aTHX_ frames); // no restrict: perl-managed
+	if (!fa) croak("_concat_hoh: frames must be an array reference");
+	ENTER;
+	SAVETMPS;
+	HV *out = newHV();
+	retval = sv_2mortal(newRV_noinc((SV *)out));
+	/*First every name in its first frame, after which out holds every name any
+	frame uses; the rows left over, name and row by turns, get their suffixes
+	then.*/
+	AV *left = (AV *)sv_2mortal((SV *)newAV());
+	for (SSize_t f = 0; f <= av_len(fa); f++) {
+		SV *fr = av_at(aTHX_ fa, f);
+		if (!fr || !SvROK(fr) || SvTYPE(SvRV(fr)) != SVt_PVHV) croak("_concat_hoh: a frame is not a hash");
+		HV *src = (HV *)SvRV(fr);
+		SV *bad = NULL; // the first name, in string order, over something else than a hash
+		if (f == 0 && !SvMAGICAL((SV *)src)) hv_ksplit(out, (IV)HvUSEDKEYS(src));
+		ITER_KEEP_BEGIN(src);
+		hv_iterinit(src);
+		for (HE *he; (he = hv_iternext(src)) != NULL; ) {
+			SV *v = he_val(aTHX_ src, he);
+			if (!ref_named(aTHX_ v, SVt_PVHV, "HASH")) {
+				SV *k = sv_2mortal(newSVsv(hv_iterkeysv(he)));
+				if (!bad || sv_cmp(k, bad) < 0) bad = k;
+			} else if (!fr_he_lookup(aTHX_ out, he)) {
+				fr_store_he(aTHX_ out, he, newRV_inc(SvRV(v)));
+			} else {
+				av_push(left, newSVsv(hv_iterkeysv(he)));
+				av_push(left, newRV_inc(SvRV(v)));
+			}
+		}
+		ITER_KEEP_END;
+		if (bad) croak("concat: HoH row '%" SVf "' is not a HASH ref\n", SVfARG(bad));
+	}
+	const SSize_t nleft = AvFILLp(left) + 1;
+	/*name => the suffix tried last for it, once that is XH_SEEK or more: every
+	lower one is taken, and stays so, and trying them all again made F frames of
+	one name F * F tries.  A name met in a few frames only is not worth an entry
+	here.*/
+	enum { XH_SEEK = 8 }; // a guess, not measured: the tries a name may repeat
+	HV *last = (HV *)sv_2mortal((SV *)newHV());
+	SV *label = sv_newmortal();
+	for (SSize_t i = 0; i < nleft; i += 2) {
+		SV *name = AvARRAY(left)[i];
+		HE *j = HvUSEDKEYS(last) ? hv_fetch_ent(last, name, 0, 0) : NULL;
+		UV sfx = j ? SvUVX(HeVAL(j)) : 0;
+		do {
+			sv_setsv(label, name);
+			sv_catpvf(label, ".%" UVuf, ++sfx);
+		} while (hv_exists_ent(out, label, 0));
+		if (j) sv_setuv(HeVAL(j), sfx);
+		else if (sfx >= XH_SEEK) (void)hv_store_ent(last, name, newSVuv(sfx), 0);
+		(void)hv_store_ent(out, label, SvREFCNT_inc_simple_NN(AvARRAY(left)[i + 1]), 0);
+	}
+	if (nleft) warn("concat: duplicate HoH row name(s) made unique with a .N suffix\n");
+	RETVAL = SvREFCNT_inc(retval);
+	FREETMPS;
+	LEAVE;
+}
+  OUTPUT:
+	RETVAL
+
+ # rename_cols() in void context: rename the keys of every row of the AoH
+ # (shape 1) or HoH (shape 2) df, by map, old name => new.  Every renamed cell
+ # is taken out of a row before the first is put back, so two names can be
+ # swapped.  A row that is not a hash is passed over.  Returns the rows it left
+ # alone, for the perl to do: those that are tied or restricted, or hold a tied
+ # cell among the renamed.
+void
+_rename_rows(df, shape, map)
+	SV *df
+	IV shape
+	SV *map
+	PPCODE:
+	{
+		if (!SvROK(df) || SvTYPE(SvRV(df)) != (shape == 1 ? SVt_PVAV : SVt_PVHV)
+		    || !SvROK(map) || SvTYPE(SvRV(map)) != SVt_PVHV)
+			croak("_rename_rows: not a frame of that shape, or no map");
+		HV *mh = (HV *)SvRV(map); // no restrict: perl-managed
+		AV *rest = (AV *)sv_2mortal((SV *)newAV());
+		ENTER;
+		SAVETMPS;
+		const size_t nm = (size_t)HvUSEDKEYS(mh);
+		AV *names = (AV *)sv_2mortal((SV *)newAV()); // copies of the names, which the keys below point into
+		fr_key *from, *to;
+		SV **cell; // the row's cells being moved, NULL for one it does not have
+		size_t n = 0; // names read from map, at most nm
+		Newx(from, nm ? nm : 1, fr_key);
+		SAVEFREEPV(from);
+		Newx(to, nm ? nm : 1, fr_key);
+		SAVEFREEPV(to);
+		Newx(cell, nm ? nm : 1, SV *);
+		SAVEFREEPV(cell);
+		ITER_KEEP_BEGIN(mh);
+		hv_iterinit(mh);
+		for (HE *he; n < nm && (he = hv_iternext(mh)) != NULL; n++) {
+			SV *o = newSVsv(hv_iterkeysv(he));
+			av_push(names, o);
+			SV *t = newSVsv(HeVAL(he));
+			av_push(names, t);
+			fr_key_init(aTHX_ &from[n], o);
+			fr_key_init(aTHX_ &to[n], t);
+		}
+		ITER_KEEP_END;
+		AV *av = shape == 1 ? (AV *)SvRV(df) : NULL;
+		HV *hv = shape == 1 ? NULL : (HV *)SvRV(df);
+		if (hv) {
+			ITER_KEEP_BEGIN(hv);
+			hv_iterinit(hv);
+		}
+		for (SSize_t i = 0; ; i++) {
+			SV *rv;
+			if (av) {
+				if (i > av_len(av)) break;
+				rv = fr_got(aTHX_ av_at(aTHX_ av, i));
+			} else {
+				HE *he = hv_iternext(hv);
+				if (!he) break;
+				rv = he_val(aTHX_ hv, he);
+				if (!SvRMAGICAL(hv)) rv = fr_got(aTHX_ rv); // he_val() runs it for a tied hash only
+			}
+			if (!rv || !ref_named(aTHX_ rv, SVt_PVHV, "HASH") || SvTYPE(SvRV(rv)) != SVt_PVHV) continue;
+			HV *row = (HV *)SvRV(rv);
+			bool plain = !SvMAGICAL((SV *)row) && !SvREADONLY((SV *)row);
+			bool any = FALSE; // the row has one of the names
+			for (size_t j = 0; plain && j < n; j++) {
+				SV **p = (SV **)hv_common_key_len(row, from[j].p, from[j].klen, HV_FETCH_JUST_SV, NULL, from[j].hash);
+				cell[j] = p ? *p : NULL;
+				if (!cell[j]) continue;
+				any = TRUE;
+				if (SvMAGICAL(cell[j])) plain = FALSE;
+			}
+			if (!plain) {
+				av_push(rest, newRV_inc((SV *)row));
+				continue;
+			}
+			if (!any) continue;
+			/*No perl code runs between here and the last store: a cell moves as
+			the SV it is, and nothing is freed, since rename_cols() has refused a
+			new name that is another column's.*/
+			for (size_t j = 0; j < n; j++) {
+				if (!cell[j]) continue;
+				SvREFCNT_inc_simple_void_NN(cell[j]);
+				(void)hv_common_key_len(row, from[j].p, from[j].klen, HV_DELETE | G_DISCARD, NULL, from[j].hash);
+			}
+			for (size_t j = 0; j < n; j++)
+				if (cell[j]) fr_hv_put(aTHX_ row, &to[j], cell[j]);
+		}
+		if (hv) ITER_KEEP_END;
+		FREETMPS;
+		LEAVE;
+		XSprePUSH; // a tied frame's FETCH can have moved the stack
+		const SSize_t nrest = AvFILLp(rest) + 1;
+		EXTEND(SP, nrest);
+		for (SSize_t i = 0; i < nrest; i++) PUSHs(sv_2mortal(SvREFCNT_inc_simple_NN(AvARRAY(rest)[i])));
+	}
+
+ # ncol() of an AoH or HoH: the number of distinct keys its rows have.  A blessed
+ # row counts, as ncol() reads frames by reftype().  An element of an AoH that is
+ # not a hash dies; ncol() has checked a HoH's.
+UV
+_n_row_keys(df)
+	SV *df
+  CODE:
+{
+	if (!SvROK(df)) croak("_n_row_keys: not a reference");
+	ENTER;
+	SAVETMPS;
+	HV *seen = (HV *)sv_2mortal((SV *)newHV());
+	if (SvTYPE(SvRV(df)) == SVt_PVAV) {
+		AV *src = (AV *)SvRV(df); // no restrict: perl-managed
+		for (SSize_t i = 0; i <= av_len(src); i++) {
+			SV *rv = av_row_at(aTHX_ src, i);
+			if (!rv) croak("ncol: AoH row %" IVdf " is not a hash ref\n", (IV)i);
+			fr_see_keys(aTHX_ seen, (HV *)SvRV(rv), NULL);
+		}
+	} else if (SvTYPE(SvRV(df)) == SVt_PVHV) {
+		HV *src = (HV *)SvRV(df); // no restrict: perl-managed
+		ITER_KEEP_BEGIN(src);
+		hv_iterinit(src);
+		for (HE *he; (he = hv_iternext(src)) != NULL; ) {
+			SV *rv = he_val(aTHX_ src, he);
+			if (!SvRMAGICAL(src)) rv = fr_got(aTHX_ rv); // he_val() runs it for a tied hash only
+			if (SvROK(rv) && SvTYPE(SvRV(rv)) == SVt_PVHV) fr_see_keys(aTHX_ seen, (HV *)SvRV(rv), NULL);
+		}
+		ITER_KEEP_END;
+	} else croak("_n_row_keys: not an array or a hash");
+	RETVAL = (UV)HvUSEDKEYS(seen);
+	FREETMPS;
+	LEAVE;
+}
+  OUTPUT:
+	RETVAL
+
+ # nrow() and ncol(): how many values of the hash df are references to a hash,
+ # and how many to an array, by reftype().
+void
+_ref_kinds(df)
+	SV *df
+	PPCODE:
+	{
+		if (!SvROK(df) || SvTYPE(SvRV(df)) != SVt_PVHV) croak("_ref_kinds: not a hash reference");
+		HV *src = (HV *)SvRV(df); // no restrict: perl-managed
+		UV nh = 0, na = 0; // hashes, arrays
+		/*Read through the buckets first; a value with get magic, which the walk
+		cannot run, starts the count again along the iterator.*/
+		bool raw = TRUE, again;
+		do {
+			again = FALSE;
+			nh = na = 0;
+			view_walk w;
+			view_walk_begin(aTHX_ &w, src, raw);
+			for (HE *he; (he = view_walk_next(aTHX_ &w)) != NULL; ) {
+				SV *v = HeVAL(he);
+				if (w.raw) {
+					if (SvGMAGICAL(v)) {
+						again = TRUE;
+						break;
+					}
+				} else {
+					v = he_val(aTHX_ src, he);
+					if (!SvRMAGICAL(src)) v = fr_got(aTHX_ v); // he_val() runs it for a tied hash only
+				}
+				if (!SvROK(v)) continue;
+				if (SvTYPE(SvRV(v)) == SVt_PVHV) nh++;
+				else if (SvTYPE(SvRV(v)) == SVt_PVAV) na++;
+			}
+			view_walk_end(aTHX_ &w);
+			raw = FALSE;
+		} while (again);
+		XSprePUSH; // a tied value's FETCH can have moved the stack
+		EXTEND(SP, 2);
+		mPUSHu(nh);
+		mPUSHu(na);
+	}
+
+ # interpolate()'s x => coordinates, checked, as a new array of numbers: every
+ # one defined, numeric and not NaN, and each above the one before.
+SV *
+_interp_coords(x)
+	SV *x
+  PREINIT:
+	SV *retval;
+  CODE:
+{
+	AV *src = fr_array(aTHX_ x); // no restrict: perl-managed
+	if (!src) croak("_interp_coords: x must be an array reference");
+	ENTER;
+	SAVETMPS;
+	SV *scratch = sv_newmortal();
+	const SSize_t n = av_len(src) + 1;
+	AV *out = newAV();
+	retval = sv_2mortal(newRV_noinc((SV *)out));
+	if (n > 0) av_extend(out, n - 1);
+	bool rising = TRUE; // reported only once every element is known to be a number
+	NV prev = 0.0; // the element before
+	for (SSize_t i = 0; i < n; i++) {
+		NV v;
+		if (!fr_num(aTHX_ av_at(aTHX_ src, i), scratch, &v))
+			croak("interpolate: 'x' coordinates must all be defined and numeric\n");
+		/*pandas raises NotImplementedError for a NaN in the index ("Interpolation
+		with NaNs in the index has not been implemented").*/
+		if (nv_isnan(v)) croak("interpolate: 'x' coordinates must not be NaN\n");
+		if (i && !(v > prev)) rising = FALSE;
+		prev = v;
+		av_push(out, newSVnv(v));
+	}
+	if (!rising) croak("interpolate: 'x' coordinates must be strictly increasing\n");
+	RETVAL = SvREFCNT_inc(retval);
+	FREETMPS;
+	LEAVE;
+}
+  OUTPUT:
+	RETVAL
+
+ # qcut()'s codes turned into their labels, in place: a code c becomes a copy of
+ # labels[c], and an undef code stays undef.
+void
+_qcut_label(codes, labels)
+	SV *codes
+	SV *labels
+  CODE:
+{
+	AV *ca = fr_array(aTHX_ codes), *la = fr_array(aTHX_ labels); // no restrict: perl-managed
+	if (!ca || !la) croak("_qcut_label: both arguments must be array references");
+	const SSize_t n = av_len(ca) + 1;
+	for (SSize_t i = 0; i < n; i++) {
+		SV *c = av_at(aTHX_ ca, i);
+		if (!c || !SvOK(c)) continue;
+		SV *l = av_at(aTHX_ la, (SSize_t)SvIV(c));
+		sv_setsv(c, l ? l : &PL_sv_undef);
+	}
+}
+
+ # dropna($df, rows => \@rows): the frame less the rows listed, by position for
+ # an AoH (shape 1) or HoA (shape 4) and by name for a HoH (shape 2); an entry
+ # that is no row of the frame is ignored.  An AoH's or HoH's rows are shared.  A
+ # HoA's columns are cut to the rows kept, copying the cells, a short or undef
+ # column reading as undef past its end.
+SV *
+_dropna_rows_xs(df, shape, rows)
+	SV *df
+	IV shape
+	SV *rows
+  PREINIT:
+	SV *retval;
+  CODE:
+{
+	AV *ra = fr_array(aTHX_ rows); // no restrict: perl-managed
+	if (!ra) croak("_dropna_rows_xs: rows must be an array reference");
+	ENTER;
+	SAVETMPS;
+	df = frame_untied(aTHX_ df, UNTIE_COLS);
+	SV *scratch = sv_newmortal();
+	const SSize_t nr = av_len(ra) + 1;
+	if (shape == 2) {
+		HV *src = (HV *)SvRV(df), *out = newHV(); // no restrict: perl-managed
+		retval = sv_2mortal(newRV_noinc((SV *)out));
+		HV *drop = (HV *)sv_2mortal((SV *)newHV());
+		for (SSize_t i = 0; i < nr; i++) {
+			SV *e = av_at(aTHX_ ra, i);
+			e = fr_fetched(aTHX_ e);
+			if (!e || !SvOK(e)) croak("dropna: 'rows' holds an undef entry (index %" IVdf ")\n", (IV)i);
+			I32 kl;
+			const char *p = fr_key_text(aTHX_ e, scratch, &kl);
+			(void)hv_store(drop, p, kl, SvREFCNT_inc_simple_NN(&PL_sv_yes), 0);
+		}
+		ITER_KEEP_BEGIN(src);
+		hv_iterinit(src);
+		for (HE *he; (he = hv_iternext(src)) != NULL; ) {
+			if (fr_he_lookup(aTHX_ drop, he)) continue;
+			SV *c = newSV(0);
+			fr_store_he(aTHX_ out, he, c);
+			sv_setsv(c, HeVAL(he)); // src is plain: frame_untied()
+		}
+		ITER_KEEP_END;
+	} else {
+		SSize_t n = 0; // rows in the frame
+		AV *asrc = shape == 1 ? (AV *)SvRV(df) : NULL; // no restrict: perl-managed
+		HV *src = shape == 1 ? NULL : (HV *)SvRV(df);
+		if (asrc) n = av_len(asrc) + 1;
+		else {
+			ITER_KEEP_BEGIN(src);
+			hv_iterinit(src);
+			for (HE *he; (he = hv_iternext(src)) != NULL; ) {
+				SV *v = fr_got(aTHX_ HeVAL(he)); // src is plain: frame_untied()
+				AV *a = fr_array(aTHX_ v);
+				if (a && av_len(a) + 1 > n) n = av_len(a) + 1;
+			}
+			ITER_KEEP_END;
+		}
+		bool *gone; // the row is listed
+		Newxz(gone, n > 0 ? n : 1, bool);
+		SAVEFREEPV(gone);
+		SSize_t nk = n; // rows kept
+		for (SSize_t i = 0; i < nr; i++) {
+			SV *e = av_at(aTHX_ ra, i);
+			e = fr_fetched(aTHX_ e);
+			if (!e || !SvOK(e)) croak("dropna: 'rows' holds an undef entry (index %" IVdf ")\n", (IV)i);
+			const SSize_t at = dn_row_pos(aTHX_ e, scratch);
+			if (at < 0 || at >= n || gone[at]) continue;
+			gone[at] = TRUE;
+			nk--;
+		}
+		if (asrc) {
+			AV *out = newAV();
+			retval = sv_2mortal(newRV_noinc((SV *)out));
+			if (nk > 0) av_extend(out, nk - 1);
+			for (SSize_t i = 0; i < n; i++) {
+				if (gone[i]) continue;
+				SV *c = newSV(0);
+				av_push(out, c);
+				SV *e = av_at(aTHX_ asrc, i);
+				if (e) sv_setsv(c, e);
+			}
+		} else {
+			HV *out = newHV();
+			retval = sv_2mortal(newRV_noinc((SV *)out));
+			ITER_KEEP_BEGIN(src);
+			hv_iterinit(src);
+			for (HE *he; (he = hv_iternext(src)) != NULL; ) {
+				SV *v = fr_got(aTHX_ HeVAL(he));
+				AV *a = fr_array(aTHX_ v);
+				if (!a && SvOK(v))
+					croak("dropna: column '%" SVf "' is not an ARRAY reference\n",
+					      SVfARG(sv_2mortal(newSVsv(hv_iterkeysv(he)))));
+				if (a) (void)sv_2mortal(SvREFCNT_inc_simple_NN((SV *)a)); // a cell's FETCH can drop it from the frame
+				AV *col = newAV();
+				fr_store_he(aTHX_ out, he, newRV_noinc((SV *)col));
+				if (nk > 0) av_extend(col, nk - 1);
+				for (SSize_t i = 0; i < n; i++) {
+					if (gone[i]) continue;
+					SV *c = newSV(0);
+					av_push(col, c);
+					SV *x = a ? av_at(aTHX_ a, i) : NULL;
+					if (x) sv_setsv(c, x);
+				}
+			}
+			ITER_KEEP_END;
+		}
+	}
+	RETVAL = SvREFCNT_inc(retval);
+	FREETMPS;
+	LEAVE;
 }
   OUTPUT:
 	RETVAL
@@ -33549,9 +35340,7 @@ _cols_rename(df, shape, map)
  # as _present_keys, but the Perl loop it replaces walked every key of every row
  # through the interpreter and cost more than the de-duplication itself on a
  # large frame.  As in _present_keys, a row that is not a plain (unblessed) hash
- # ref contributes nothing.  The HeHASH of a key is reused so no key is hashed
- # twice -- except for a UTF-8 key, where hv_store may canonicalise the bytes
- # first and the stored hash would then be the wrong one.
+ # ref contributes nothing.
 SV *
 _aoh_key_union(df)
 	SV *df
@@ -33565,26 +35354,8 @@ _aoh_key_union(df)
 	seen  = (HV *)sv_2mortal((SV *)newHV());
 	for (SSize_t i = 0; i < R; i++) {
 		SV *rv = av_row_at(aTHX_ src, i);
-		if (!rv) continue;
-		HV *row = (HV *)SvRV(rv);
-		if (SvOBJECT((SV *)row)) continue;
-		const bool tied = cBOOL(HV_IS_TIED(row)); // a tied entry's HeHASH() is no hash
-	/*Read through the buckets when the row has no magic (view_walk()):
-	keys() gave every row an iterator it kept, 120 bytes a row, and
-	saving and restoring one cost more than the key lookups.  A name is
-	looked up before it is stored, since all but a few are repeats.*/
-		view_walk w;
-		view_walk_begin(aTHX_ &w, row, TRUE);
-		for (HE *he; (he = view_walk_next(aTHX_ &w)) != NULL; ) {
-			STRLEN kl; char *kp = HePV(he, kl);
-			const bool u8 = cBOOL(HeUTF8(he));
-			const I32 skl = u8 ? -(I32)kl : (I32)kl;
-			const U32 kh = (u8 || tied) ? 0 : HeHASH(he);
-			if (hv_common_key_len(seen, kp, skl, HV_FETCH_ISEXISTS, NULL, kh)) continue;
-			(void)hv_store(seen, kp, skl, SvREFCNT_inc_simple_NN(&PL_sv_yes), kh);
-			av_push(out, HeKLEN(he) == HEf_SVKEY ? newSVsv(HeSVKEY(he)) : newSVhek(HeKEY_hek(he))); //first sighting of this name; newSVhek() restores a WASUTF8 key's UTF-8 flag
-		}
-		view_walk_end(aTHX_ &w);
+		if (!rv || SvOBJECT(SvRV(rv))) continue;
+		fr_see_keys(aTHX_ seen, (HV *)SvRV(rv), out);
 	}
 	RETVAL = newRV_inc((SV *)out);
 }
@@ -33764,7 +35535,15 @@ view(...)
 	       O_WIDTH, O_TO, O_QUIET, O_ROWNAMES, O_COLOR, O_COLORS, O_SIZE, O_COUNT }; //indices into opt_name[] and opt[]
 	SV *opt[O_COUNT]; //each option's value as given; NULL = not given. No restrict: the caller's SVs
 	if (items < 1) usage_croak(aTHX_ "view", "undefined data in first position");
-	args_get_magic(aTHX_ ax, items); //before any SvOK() or SvROK() reads an argument
+	/*Every argument is held, and then replaced by a copy of the value it has now,
+	its get magic run. An option's FETCH or overloaded conversion is perl code, and
+	it may free or change what a later option, or the frame, was given as: up to
+	0.3509 a `colors` freed that way was read after it was freed.*/
+	for (Stack_off_t i = 0; i < items; i++) (void)sv_2mortal(SvREFCNT_inc_simple_NN(ST(i)));
+	for (Stack_off_t i = 0; i < items; i++) {
+		SV *const c = sv_mortalcopy(ST(i)); // made first: a FETCH can move the stack ST() is on
+		ST(i) = c;
+	}
 	if (!SvOK(ST(0))) usage_croak(aTHX_ "view", "undefined data in first position");
 	if ((items - 1) & 1)
 		usage_croak(aTHX_ "view", "arguments after the data must be name => value pairs");
@@ -33853,10 +35632,9 @@ view(...)
 		bool aoa = 0;
 		for (SSize_t i = 0; i <= top; i++) { //an AoA or an AoH by the first defined element
 			SV **e = av_fetch(av, i, 0);
-			if (!e) continue;
-			SvGETMAGIC(*e);
-			if (!SvOK(*e)) continue;
-			aoa = ref_named(aTHX_ *e, SVt_PVAV, "ARRAY");
+			SV *const first = e ? wt_got(aTHX_ *e) : NULL; // held: its FETCH can empty the array, or move it
+			if (!first || !SvOK(first)) continue;
+			aoa = ref_named(aTHX_ first, SVt_PVAV, "ARRAY");
 			break;
 		}
 		if (aoa) {
@@ -33924,7 +35702,7 @@ view(...)
 				cols = view_sorted_keys(aTHX_ seen);
 			}
 			SV *lc = view_label_col(aTHX_ cols, row_names);
-			if (lc) view_cols_drop(aTHX_ cols, lc);
+			if (lc) cols = view_cols_drop(aTHX_ cols, lc);
 			const size_t ncol = (size_t)(AvFILLp(cols) + 1);
 			grid_alloc(aTHX_ &G, "view", show, ncol);
 			grid_head_sv(aTHX_ &G, ncol, lc ? lc : empty);
@@ -33959,7 +35737,7 @@ view(...)
 			AV *cols = ucols ? ucols : view_sorted_keys(aTHX_ hv);
 			SV *lc = view_label_col(aTHX_ cols, row_names);
 			AV *labcol = lc ? (AV *)view_container(aTHX_ view_hv_cell(aTHX_ hv, lc), SVt_PVAV, "ARRAY") : NULL;
-			if (lc) view_cols_drop(aTHX_ cols, lc);
+			if (lc) cols = view_cols_drop(aTHX_ cols, lc);
 			const size_t ncol = (size_t)(AvFILLp(cols) + 1);
 			AV **col; //each column's array, held for the call; NULL for a column that is not an array. No restrict: perl's
 			Newx(col, ncol ? ncol : 1, AV *);
@@ -33997,7 +35775,7 @@ view(...)
 				cols = view_sorted_keys(aTHX_ seen);
 			}
 			//row_names only heads the label column of a HoH, whose labels are its keys
-			if (row_names) view_cols_drop(aTHX_ cols, row_names);
+			if (row_names) cols = view_cols_drop(aTHX_ cols, row_names);
 			const size_t ncol = (size_t)(AvFILLp(cols) + 1);
 			grid_alloc(aTHX_ &G, "view", show, ncol);
 			grid_head_sv(aTHX_ &G, ncol, row_names ? row_names : sv_2mortal(newSVpvs("row_name")));
@@ -34017,7 +35795,7 @@ view(...)
 			show = n < 1 ? n : 1;
 			AV *cols = ucols ? ucols : view_sorted_keys(aTHX_ hv);
 			SV *lc = view_label_col(aTHX_ cols, row_names);
-			if (lc) view_cols_drop(aTHX_ cols, lc);
+			if (lc) cols = view_cols_drop(aTHX_ cols, lc);
 			const size_t ncol = (size_t)(AvFILLp(cols) + 1);
 			grid_alloc(aTHX_ &G, "view", show, ncol);
 			grid_head_sv(aTHX_ &G, ncol, lc ? lc : empty);
@@ -35067,9 +36845,10 @@ _pivot_combine(rrepr, rorder, buckets, ncols, plan, how, skipna, has_fill, fill,
  # AoA, 4 = HoA (not for mode 2: interpolate() hands a HoA's columns to
  # _interp_column_xs() whole).  targets: column names, positions for an AoA.
  # mode: 0 = fillna, with fill holding each target's value; 1 = ffill, -1 =
- # bfill, with limit (undef for none); 2 = interpolate, with limit, coords and
- # the method arguments _interp_column_xs() takes.  A HoH's rows are filled in
- # the order of their sorted keys, the one order a HoH has.
+ # bfill, with limit (undef for none); 2 = interpolate, with limit, coords
+ # (undef for 0, 1, 2, ...) and the method arguments _interp_column_xs() takes.
+ # A HoH's rows are filled in the order of their sorted keys, the one order a
+ # HoH has.
 SV *
 _impute_xs(df, shape, targets, mode, fill, limit, coords, method, order, dir, area)
 	SV *df
@@ -35272,7 +37051,7 @@ _impute_xs(df, shape, targets, mode, fill, limit, coords, method, order, dir, ar
 					av_push(held, SvREFCNT_inc_simple_NN(x));
 				}
 				ENTER;
-				ip_fill_column(aTHX_ vals, (AV *)SvRV(coords), SvPV_nolen(method), order,
+				ip_fill_column(aTHX_ vals, SvOK(coords) ? (AV *)SvRV(coords) : NULL, SvPV_nolen(method), order,
 				               SvPV_nolen(dir), limit, area);
 				LEAVE;
 				for (SSize_t i = 0; i < n; i++) {
@@ -35591,19 +37370,7 @@ _table_one_xs(df, shape, by, vars, types, nonpar, digits, pdig)
 	if (shape == 1 || shape == 3) {
 		R = fr_rows(aTHX_ (AV *)SvRV(df), shape == 3 ? SVt_PVAV : SVt_PVHV, TRUE, "table_one", &rows);
 	} else if (shape == 2) {
-		HV *src = (HV *)SvRV(df);
-		AV *keys = fr_sorted_keys(aTHX_ src);
-		R = AvFILLp(keys) + 1;
-		Newx(rows, R > 0 ? R : 1, SV *);
-		SAVEFREEPV(rows);
-		for (SSize_t i = 0; i < R; i++) {
-			HE *he = hv_fetch_ent(src, AvARRAY(keys)[i], 0, 0);
-			SV *e = he ? HeVAL(he) : NULL;
-			if (e) SvGETMAGIC(e);
-			if (!e || !SvROK(e) || SvTYPE(SvRV(e)) != SVt_PVHV)
-				croak("table_one: row '%" SVf "' is not a HASH reference", SVfARG(AvARRAY(keys)[i]));
-			rows[i] = sv_hold(aTHX_ SvRV(e));
-		}
+		R = fr_hoh_rows(aTHX_ (HV *)SvRV(df), "table_one", &rows, NULL);
 	} else {
 		hoa = (HV *)SvRV(df);
 		bool any_col = FALSE; //a value is an array by ref(); one blessed into ARRAY that is not one has no rows
@@ -35870,12 +37637,7 @@ _table_one_xs(df, shape, by, vars, types, nonpar, digits, pdig)
 					numeric = FALSE;
 					break;
 				}
-				SV *t = sv_mortalcopy_flags(lv[i].k, SV_NOSTEAL); //k is mortal, so a plain copy would take its buffer
-				(void)SvIV_nomg(t);
-				lv[i].ik = SvIOK(t) ? (SvIsUV(t) ? 2 : 1) : 0;
-				lv[i].iv = SvIVX(t);
-				lv[i].uv = SvUVX(t);
-				lv[i].nv = SvNV_nomg(t);
+				t1_level_set(aTHX_ &lv[i], lv[i].k, scratch);
 				if (nv_isnan(lv[i].nv)) {
 					numeric = FALSE;
 					break;
@@ -37627,7 +39389,7 @@ PPCODE:
 	ENTER; SAVETMPS;
 	flt_check_cols(aTHX_ cols, inhv, inav, in_shape);
 	/*A col() expression that describes itself is run in C; anything else
-	(a plain sub, a ->match regex) goes through filt_call as before, and so
+	(a plain sub, a pattern with perl code in it) goes through filt_call, and so
 	does any row the C test declines (flt_declines()).*/
 	flt_prog prog_buf;
 	flt_prog *prog = (plan && flt_compile(aTHX_ &prog_buf, plan)) ? &prog_buf : NULL;
@@ -39776,20 +41538,23 @@ PPCODE:
 {
 	SV *data_sv = NULL, *file_sv = NULL;
 	Stack_off_t arg_idx = 0;
+	wt_plain_hints(aTHX);
  // Mimic the Perl shift logic
 	if (arg_idx < items && SvROK(ST(arg_idx))) {
 		int type = SvTYPE(SvRV(ST(arg_idx)));
 		if (type == SVt_PVHV || type == SVt_PVAV) {
-			data_sv = ST(arg_idx);
+			data_sv = sv_mortalcopy(ST(arg_idx)); // a copy, as every option below is
 			arg_idx++;
 		}
 	}
 /* Only consume a positional file argument if it is a plain string that is
   NOT one of the named option keys. Otherwise write_table(data=>..., file=>...)
-  would grab the literal string "data" as the filename.*/
+  would grab the literal string "data" as the filename.  An object that
+  overloads "" (a File::Temp, a Path::Tiny) names a file too, as it does for
+  read_table(); up to 0.3509 only file => took one. */
 	if (arg_idx < items) {
 		SV *cand = ST(arg_idx);
-		if (SvOK(cand) && !SvROK(cand)) {
+		if (SvOK(cand) && (!SvROK(cand) || SvAMAGIC(cand))) {
 			const char *k = SvPV_nolen(cand);
 			if (!(strEQ(k, "data") || strEQ(k, "file") || strEQ(k, "col_names") ||
 				  strEQ(k, "row_names") || strEQ(k, "sep") || strEQ(k, "delim") ||
@@ -39801,7 +41566,7 @@ PPCODE:
 				  strEQ(k, "xlsx") || strEQ(k, "xlsx_sheet") ||
 				  strEQ(k, "xlsx_comment") || strEQ(k, "xlsx_freeze_rows") ||
 				  strEQ(k, "xlsx_freeze_cols") || strEQ(k, "quiet"))) {
-				file_sv = cand;
+				file_sv = sv_mortalcopy(cand);
 				arg_idx++;
 			}
 		}
@@ -39853,19 +41618,24 @@ PPCODE:
 	for (; arg_idx < items; arg_idx += 2) {
 		if (arg_idx + 1 >= items) usage_croak(aTHX_ "write_table", "odd number of arguments passed");
 		const char *key = SvPV_nolen(ST(arg_idx));
-		SV *val = ST(arg_idx + 1);
+/* A copy: the stack holds the caller's own variables, and pointers into this
+  one are used until the file is written.  Up to 0.3509 a cell whose FETCH
+  assigned to the variable passed as sep or tex_col_align had it read from
+  freed memory. */
+		SV *val = sv_mortalcopy(ST(arg_idx + 1));
 		if (strEQ(key, "data")) data_sv = val;
 		else if (strEQ(key, "col_names")) col_names_sv = val;
 		else if (strEQ(key, "file")) file_sv = val;
 		else if (strEQ(key, "row_names")) row_names_sv = val;
  // Check for either "sep" or "delim" and mark as explicitly provided
 		else if (strEQ(key, "sep") || strEQ(key, "delim")) {
-/* The separator is written as its bytes, as the cells are; see wt_cell() for
-  the get magic run once and the _nomg read after it. */
-			SvGETMAGIC(val);
 			if (!SvOK(val) || SvROK(val))
 				usage_croak(aTHX_ "write_table", "'%s' must be a string", key);
-			sep = SvPV_nomg(val, sep_len);
+/* UTF-8 when its bytes are, and Latin-1 read and encoded when not, as a cell
+  is: up to 0.3509 sep => "\xa7" put the byte A7 between UTF-8 fields.
+  read_table() reads the same string the same way (_sep_as_in()). */
+			SV *text = sv_2mortal(wt_text_copy(aTHX_ val));
+			sep = SvPVutf8(text, sep_len);
 			explicit_sep = 1;
 		}
 		else if (strEQ(key, "undef_val")) {
@@ -40009,6 +41779,7 @@ PPCODE:
 		if (!SvROK(col_names_sv) || SvTYPE(SvRV(col_names_sv)) != SVt_PVAV) {
 			usage_croak(aTHX_ "write_table", "'col_names' must be an ARRAY reference");
 		}
+		col_names_sv = wt_col_names_own(aTHX_ col_names_sv);
 	}
 /* A hash whose values are data frames is a workbook, written as one worksheet
   per key (wt_is_book()).  Only an .xlsx file holds more than one table, and a
@@ -40026,26 +41797,29 @@ PPCODE:
   intact, and read as UTF-8 from a copy: the bytes of a Latin-1 name used to go
   into workbook.xml as they were, which is not UTF-8.*/
 	AV *names = NULL; // .xlsx only
+	AV *keys = NULL; // a workbook only: the key of 'data' each name was read from, in the same order
 	AV *long_names = NULL; // those over 31 characters, warned about at the end, with the other warnings
 	if (book) {
 		HV *hv = (HV*)data_ref;
 		names = (AV*)sv_2mortal((SV*)newAV());
+		keys = (AV*)sv_2mortal((SV*)newAV());
 		ITER_KEEP_BEGIN(hv);
 		hv_iterinit(hv);
 		for (HE *e; (e = hv_iternext(hv)) != NULL; ) {
 			ENTER; SAVETMPS; // hv_iterkeysv()'s mortal copy, freed once it is copied
-			av_push(names, newSVsv(hv_iterkeysv(e)));
+			av_push(keys, newSVsv(hv_iterkeysv(e)));
 			FREETMPS; LEAVE;
 		}
 		ITER_KEEP_END;
-		const size_t n = (size_t)(av_len(names) + 1);
+		const size_t n = (size_t)(av_len(keys) + 1);
 		if (n > XLSX_MAX_SHEETS)
 			croak("write_table: 'data' has %" UVuf " keys, more than the %" UVuf " worksheets "
 				"an .xlsx file without ZIP64 can hold\n", (UV)n, (UV)XLSX_MAX_SHEETS);
-		sortsv(AvARRAY(names), n, Perl_sv_cmp);
+		sortsv(AvARRAY(keys), n, Perl_sv_cmp);
+		for (size_t i = 0; i < n; i++) av_push(names, wt_text_copy(aTHX_ AvARRAY(keys)[i]));
 	} else if (xlsx) {
 		names = (AV*)sv_2mortal((SV*)newAV());
-		av_push(names, xlsx_sheet_sv ? newSVsv(xlsx_sheet_sv) : newSVpvs("Sheet1"));
+		av_push(names, xlsx_sheet_sv ? wt_text_copy(aTHX_ xlsx_sheet_sv) : newSVpvs("Sheet1"));
 	}
 	if (names) {
 		for (SSize_t i = 0; i <= av_len(names); i++) {
@@ -40066,8 +41840,10 @@ PPCODE:
 	if (book) {
 		for (size_t i = 0; i < n_frames; i++) {
 			SV *name = AvARRAY(names)[i];
-			HE *he = hv_fetch_ent((HV*)data_ref, name, 0, 0);
-			SV *v = frame_untied(aTHX_ wt_got(aTHX_ HeVAL(he)), 0); // a key just read from the hash: it is there
+			HE *he = hv_fetch_ent((HV*)data_ref, AvARRAY(keys)[i], 0, 0); // NULL when an earlier sheet's FETCH deleted the key
+			SV *v = he ? frame_untied(aTHX_ wt_got(aTHX_ HeVAL(he)), 0) : NULL;
+			if (!v || !SvROK(v) || (SvTYPE(SvRV(v)) != SVt_PVHV && SvTYPE(SvRV(v)) != SVt_PVAV))
+				croak("write_table: sheet '%" SVf "': the data frame changed while it was being written\n", SVfARG(name));
 			/*Held: a cell's FETCH on an earlier sheet could delete this one
 			from the hash and free it before its turn.*/
 			frames[i].data_ref = SvREFCNT_inc_simple_NN(SvRV(v));
@@ -40128,10 +41904,10 @@ PPCODE:
 			AV *ca = (AV*)SvRV(xlsx_comment);
 			for (SSize_t i = 0; i <= av_len(ca); i++) {
 				SV **c = av_fetch(ca, i, 0);
-				if (c && *c && SvOK(wt_got(aTHX_ *c))) { SV_CATLIT(prov, "\n"); sv_catsv_nomg(prov, *c); }
+				if (c && *c && SvOK(wt_got(aTHX_ *c))) { SV_CATLIT(prov, "\n"); sv_catsv(prov, sv_2mortal(wt_text_copy(aTHX_ *c))); }
 			}
 		} else if (comment_kind == 1) {
-			SV_CATLIT(prov, "\n"); sv_catsv(prov, xlsx_comment);
+			SV_CATLIT(prov, "\n"); sv_catsv(prov, sv_2mortal(wt_text_copy(aTHX_ xlsx_comment)));
 		}
 		wt_xlsx_begin(aTHX_ &X, fhp, tg, file, names, prov, author);
 		S.xlsx = &X;
@@ -40250,12 +42026,14 @@ PPCODE:
 	XSRETURN_EMPTY;
 }
 
-SV* _parse_csv_file(char* file, const char* sep_str, const char* comment_str, SV* callback = &PL_sv_undef, SV* plan_sv = &PL_sv_undef, bool quote = TRUE, bool bare_comment = FALSE, SV* sep_rx = &PL_sv_undef, bool sep_ws = FALSE, SV* fh_sv = &PL_sv_undef, bool cr_eol = FALSE, SV* skip_sv = &PL_sv_undef, bool peek = FALSE)
+SV* _parse_csv_file(char* file, SV* sep_sv, SV* comment_sv, SV* callback = &PL_sv_undef, SV* plan_sv = &PL_sv_undef, bool quote = TRUE, bool bare_comment = FALSE, SV* sep_rx = &PL_sv_undef, bool sep_ws = FALSE, SV* fh_sv = &PL_sv_undef, bool cr_eol = FALSE, SV* skip_sv = &PL_sv_undef, bool offer = FALSE)
 PREINIT:
 	rowskip *sk = NULL; //read_table's skiprows, freed with the scope; NULL = none
 	UV rowix = 0; //rows begun so far: the index the next row's first line asks skiprows about
 	bool skip_q = FALSE; //the row being left out has a quoted field running on to the next line
-	SV *peeked = NULL; //peek: the first line of the first row kept, the return value
+	size_t skip_line = 0; //the line that field began on
+	bool lead = TRUE; //no row has been read yet but ones that start with the comment marker
+	bool lead_row = FALSE; //the line being read is such a row
 	PerlIO *fp; //not restrict: with fh_sv it is the caller's handle, perl-managed
 	AV *data = NULL;
 	SV *field = NULL;
@@ -40263,10 +42041,11 @@ PREINIT:
 	SV *rs_nl = NULL;
 	HV *plan_hv = NULL;
 	csv_plan *plan = NULL;
-	bool in_quotes = FALSE, post_quote = FALSE, use_cb = 0;
+	bool in_quotes = FALSE, use_cb = 0;
 	bool first_line = 1; //a byte-order mark can only be on the first line
 	bool layered = 0; //fp is the caller's handle, read through a PerlIO::via layer: see the sv_gets() below
-	size_t sep_len, comment_len;
+	const char *sep_str, *comment_str; //SVs' own strings, not restrict; a NUL in one is a character like any other
+	STRLEN sep_len, comment_len;
 	size_t lineno = 0; //physical lines read so far, for the messages
 	size_t q_line = 0; //the line the open quoted field began on
 	bool q_mid = 0; //that quote came after text in its field
@@ -40310,8 +42089,10 @@ as pandas reads sep=r"\s+": leading and trailing whitespace make no field.*/
 		ws_c    = sep_ws && !rx_utf8 && S_rx_space_is_isspace(aTHX_ rx);
 		rx_chars = !rx_utf8 && S_rx_reads_chars(aTHX_ rx);
 	}
-	sep_len = (sep_str && !rx) ? strlen(sep_str) : 0;
-	comment_len = comment_str ? strlen(comment_str) : 0;
+	sep_str = SvPV_const(sep_sv, sep_len);
+	if (rx)
+		sep_len = 0;
+	comment_str = SvPV_const(comment_sv, comment_len);
 	sep0 = sep_len ? sep_str[0] : 0;
 /*The literal scan stops at a CR, at a '"' when quoting is on, and at the first
 byte of the separator, and nowhere else.  One table lookup per byte replaces
@@ -40409,13 +42190,14 @@ may change it.*/
 		len  = SvCUR(line_sv);
 /*The line end stays in the buffer, past len, so that a line ending inside a
 quote can hand its own bytes on to the field below.*/
-		const char *eol = line + len; //the line end that was cut off: "\n", "\r\n", "\r" or none
-		if (len && line[len-1] == (cr_eol ? '\r' : '\n')) {
+		if (len && line[len-1] == (cr_eol ? '\r' : '\n'))
 			len--;
-			if (!cr_eol && len && line[len-1] == '\r')
-				len--;
-			eol = line + len;
-		}
+/*Every CR before the LF, not only one: a CR LF file written through a text-mode
+handle on Windows has CR CR LF.  Up to 0.3509 the CR left over made a blank line
+a row of one empty field and "#" CR CR LF no comment.*/
+		while (!cr_eol && len && line[len-1] == '\r')
+			len--;
+		const char *eol = line + len; //the line end that was cut off: "\n", "\r\n", "\r" or none
 /*A UTF-8 byte-order mark is not part of the first field.  Excel's "CSV UTF-8"
 export writes one, and without this the first column came back named
 "\xEF\xBB\xBFid".  pandas drops it too (tests/io/parser/test_encoding.py,
@@ -40433,31 +42215,11 @@ comment line is one too (pandas 3.0.4, tests/io/parser/test_skiprows.py,
 test_skip_row_with_newline and test_skip_rows_blank).  So a row is asked about
 at its first line, and a line inside a quoted field goes with the row it
 belongs to, kept or left out.  A row left out is not parsed, and so cannot
-fail: S_skip_line_quoted() reads only where its quoted fields run to.  peek is
-read_table's look at the first line of the first row kept, which may
-be a commented-out header that the parse below would drop as a comment; the
-read stops there, and the line is returned.*/
-		if (skip_q || (!in_quotes && (sk || peek))) {
-			if (!skip_q && !S_row_skipped(aTHX_ sk, rowix++)) {
-				if (peek) {
-					peeked = newSVpvn(line, len);
-					break;
-				}
-			} else {
-				bool rx_ok = TRUE; //the regex may be matched against this line
-				bool sk_utf8 = rx_utf8; //...as UTF-8; the parse's line_utf8, below
-				if (rx_utf8)
-					rx_ok = cBOOL(is_utf8_string((const U8*)line, (STRLEN)len));
-				else if (rx_chars) {
-					size_t h = 0; //the first byte >= 0x80
-					while (h < len && !((U8)line[h] & 0x80))
-						h++;
-					sk_utf8 = h < len && is_utf8_string((const U8*)line + h, (STRLEN)(len - h));
-				}
-				skip_q = quote && S_skip_line_quoted(aTHX_ line, len, skip_q, sep_str, sep_len,
-					rx, line_sv, rx_ok, sk_utf8, sep_ws);
-				continue;
-			}
+fail: S_skip_line_quoted() reads only where its quoted fields run to.*/
+		if (skip_q || (sk && !in_quotes && S_row_skipped(aTHX_ sk, rowix++))) {
+			skip_q = quote && S_skip_line_quoted(aTHX_ line, len, skip_q, sep_str, sep_len,
+				rx, line_sv, rx_utf8, rx_chars, sep_ws, &skip_line, lineno);
+			continue;
 		}
 /*A UTF-8 sep pattern reads the line as UTF-8, and the regex engine does not
 check what it is told is UTF-8: bytes that are not would be read past or
@@ -40485,9 +42247,11 @@ the cells are the line's own bytes, as every cell is.*/
 		bool trail = 0; //read after the loop: the line ended on a separator
 		size_t stop = 0; //regex sep: the next '"' or CR at or after i
 		bool have_stop = 0; //stop has been looked for on this line
+		bool q_on = quote; //a '"' on this line quotes
+		lead_row = FALSE;
 		if (!in_quotes) {
 			size_t k = 0;
-			while (k < len && (line[k] == ' ' || line[k] == '\t'))
+			while (k < len && (line[k] == ' ' || line[k] == '\t' || line[k] == '\r')) //a stray CR is dropped
 				k++;
 /*A line of blanks is skipped only when none of its blanks is a separator.  A
 tab-separated "\t" is a row of two empty fields, which R 4.6.1's read.table and
@@ -40507,12 +42271,27 @@ whitespace there make no field at all.*/
  (marker hugging content) is treated as content so a "#"-prefixed
  header survives to read_table for stripping.  read_table sets
  bare_comment when the file has no header to rescue (header => 0), and
- then any line starting with the marker is a comment, as in R.*/
+ then any line starting with the marker is a comment, as in R.
+ "# id,val" may be a commented-out header as well, so with offer a comment
+ line before the first row is shown to the callback.*/
 			if (comment_len && len >= comment_len
-					&& memcmp(line, comment_str, comment_len) == 0
-					&& (bare_comment || len == comment_len
-						|| line[comment_len] == 0x20 || line[comment_len] == 0x09))
-				continue;
+					&& memcmp(line, comment_str, comment_len) == 0) {
+				if (bare_comment || len == comment_len
+						|| line[comment_len] == 0x20 || line[comment_len] == 0x09) {
+					if (offer && lead && use_cb && len > comment_len)
+						S_emit_comment(aTHX_ callback, line, len);
+					continue;
+				}
+/*Before the header such a line is a comment or a commented-out header, and an
+odd number of '"' in it is prose or a VCF's Description="5" end">, not a quoted
+field that runs on to the next line, so its '"' are read as text.*/
+				if (lead) {
+					lead_row = TRUE;
+					for (size_t c = comment_len; quote && c < len; c++)
+						if (line[c] == '"')
+							q_on = !q_on;
+				}
+			}
 /*qr/\s+/ is whitespace-delimited: leading whitespace is not a separator, so
 it is stepped over rather than cut, as $line =~ s/\A\s+// would.  isSPACE()
 is that \s on a byte string, except that before 5.18 it steps over a leading
@@ -40532,6 +42311,8 @@ line cost an ASCII file read with qr/\s+/u 4%.*/
 					i0 = me;
 			}
 		}
+		if (quote) //the byte is still a stop when it is the separator's first
+			stop_at['"'] = q_on || (sep_len && sep0 == '"');
 		for (size_t i = i0; i < len; ) {
 			if (in_quotes) {
 				//a dropped field's quoted text is scanned for its end but not kept
@@ -40554,7 +42335,6 @@ line cost an ASCII file read with qr/\s+/u 4%.*/
 					i += 2;
 				} else {
 					in_quotes = 0;
-					post_quote = 1;
 					i += 1;
 				}
 				trail = 0;
@@ -40569,7 +42349,7 @@ read as an aoa, against 0.19 s for the same file with sep => ' '; this reads it
 in 0.18 s, and an aoh in 0.24 s rather than 0.41 s (best of five, one process
 each).  t/read_table.ws_sep.t pins it to the regex branch's answers.*/
 				size_t j = i; //the first byte the regex branch would stop at
-				while (j < len && !CSV_RX_SPACE((U8)line[j]) && !(line[j] == '"' && quote))
+				while (j < len && !CSV_RX_SPACE((U8)line[j]) && !(line[j] == '"' && q_on))
 					j++;
 				if (j == len) {
 					tail     = line + i; //the line's last field, pushed below
@@ -40579,21 +42359,20 @@ each).  t/read_table.ws_sep.t pins it to the regex branch's answers.*/
 				if (line[j] == '"' || line[j] == '\r') {
 					if (j > i)
 						sv_catpvn(field, line + i, j - i);
-					if (line[j] == '"' && !post_quote) {
+					if (line[j] == '"') {
 						in_quotes = 1;
 						q_line    = lineno;
 						q_mid     = !S_blank_run(SvPVX(field), SvCUR(field));
 						if (!q_mid && AvFILLp(plan->row) < 0)
 							first_q = 1;
 					}
-					i     = j + 1; //a quote after a closing quote, or a stray CR, is dropped
+					i     = j + 1; //a stray CR is dropped
 					trail = 0;
 				} else {
 					size_t me = j + 1; //one past the run of blanks
 					while (me < len && CSV_RX_SPACE((U8)line[me]))
 						me++;
 					S_push_cell(aTHX_ plan, field, line + i, j - i);
-					post_quote = 0;
 					i     = me;
 					trail = (i == len);
 				}
@@ -40608,7 +42387,7 @@ the search resumes after it.*/
 				if (!have_stop || stop < i) {
 					stop = i;
 					while (stop < len
-							&& !((line[stop] == '"' && quote) || line[stop] == '\r'))
+							&& !((line[stop] == '"' && q_on) || line[stop] == '\r'))
 						stop++;
 					have_stop = 1;
 				}
@@ -40619,20 +42398,19 @@ the search resumes after it.*/
 						      "string at %s line %" UVuf "; it must match at least "
 						      "one character\n", SVfARG(sep_rx), file, (UV)lineno);
 					S_push_cell(aTHX_ plan, field, line + i, ms - i);
-					post_quote = 0;
 					i     = me;
 					trail = (i == len);
 				} else if (stop < len) {
 					if (stop > i)
 						sv_catpvn(field, line + i, stop - i);
-					if (line[stop] == '"' && !post_quote) {
+					if (line[stop] == '"') {
 						in_quotes = 1;
 						q_line    = lineno;
 						q_mid     = !S_blank_run(SvPVX(field), SvCUR(field));
 						if (!q_mid && AvFILLp(plan->row) < 0)
 							first_q = 1;
 					}
-					i     = stop + 1; //a quote after a closing quote, or a stray CR, is dropped
+					i     = stop + 1; //a stray CR is dropped
 					trail = 0;
 				} else {
 					tail     = line + i; //the line's last field, pushed below
@@ -40644,7 +42422,7 @@ the search resumes after it.*/
 				for (;;) {
 					while (i < len && !stop_at[(unsigned char)line[i]])
 						i++;
-					if (i >= len || line[i] == '\r' || (line[i] == '"' && quote))
+					if (i >= len || line[i] == '\r' || (line[i] == '"' && q_on))
 						break;
 					if ((len - i) >= sep_len
 							&& (sep_len == 1 || memcmp(line + i, sep_str, sep_len) == 0))
@@ -40656,20 +42434,19 @@ the search resumes after it.*/
 					tail_len = i - start;
 					break;
 				}
-				if ((line[i] == '"' && quote) || line[i] == '\r') { //a '"' sep under quote => '' is a sep
+				if ((line[i] == '"' && q_on) || line[i] == '\r') { //a '"' sep under quote => '' is a sep
 					if (i > start)
 						sv_catpvn(field, line + start, i - start);
-					if (line[i] == '"' && !post_quote) {
+					if (line[i] == '"') {
 						in_quotes = 1;
 						q_line    = lineno;
 						q_mid     = !S_blank_run(SvPVX(field), SvCUR(field));
 						if (!q_mid && AvFILLp(plan->row) < 0)
 							first_q = 1;
 					}
-					i++; //a quote after a closing quote, or a stray CR, is dropped
+					i++; //a stray CR is dropped
 				} else {
 					S_push_cell(aTHX_ plan, field, line + start, i - start);
-					post_quote = 0;
 					i += sep_len;
 				}
 			}
@@ -40687,7 +42464,7 @@ file ending inside the quote gets no line end it did not have.*/
 				span_mid  = q_mid;
 			}
 		} else {
-			post_quote = 0;
+			lead = lead && lead_row;
 			if (!(sep_ws && trail)) //trailing whitespace is not a separator either
 				S_push_cell(aTHX_ plan, field, tail, tail_len);
 			if (plan->active) {
@@ -40733,36 +42510,61 @@ it would not be the function $! calls.  It is given only when the read that
 ended the loop left one in errno: the error flag can have been set by an
 earlier read, and errno is not defined to say anything after a call that did
 not fail, so up to 0.3213 a stale value could be reported as the cause.*/
-	if (peek) { //a read error, or a quote left open, is the parse's to report
-		LEAVE;
-		RETVAL = peeked ? peeked : newSV(0);
-	} else {
-		if (PerlIO_error(fp)) {
-			if (read_errno)
-				croak("Error reading file '%s': %" SVf, file,
-				      SVfARG(wt_errno_text(aTHX_ read_errno)));
-			croak("Error reading file '%s'", file);
-		}
+	if (PerlIO_error(fp)) {
+		if (read_errno)
+			croak("Error reading file '%s': %" SVf, file,
+			      SVfARG(wt_errno_text(aTHX_ read_errno)));
+		croak("Error reading file '%s'", file);
+	}
 /*R's scan() warns "EOF within quoted string" here (src/main/scan.c, R 4.6.1)
 and keeps what it read; pandas' C engine raises "EOF inside string starting at
 row N".  This keeps the row, as R does, but says where the quote opened: up to
 0.320 it said nothing, and everything after one stray '"' came back as a single
 cell.*/
-		if (in_quotes) {
-			warn("read_table: end of file inside a quoted field in %s: %" SVf "\n",
-			     file, SVfARG(S_quote_note(aTHX_ q_line, q_mid, 0)));
-			S_push_cell(aTHX_ plan, field, "", 0);
-			if (plan->active) {
-				plan->span_line = q_line;
-				plan->span_mid  = q_mid;
-				plan->span_to   = 0;
-				S_fast_row(aTHX_ plan, &plan->row);
-			} else
-				S_emit_row(aTHX_ &plan->row, use_cb, callback, data, q_line, q_mid, 0, first_q);
+	if (in_quotes) {
+		warn("read_table: end of file inside a quoted field in %s: %" SVf "\n",
+		     file, SVfARG(S_quote_note(aTHX_ q_line, q_mid, 0)));
+		S_push_cell(aTHX_ plan, field, "", 0);
+		if (plan->active) {
+			plan->span_line = q_line;
+			plan->span_mid  = q_mid;
+			plan->span_to   = 0;
+			S_fast_row(aTHX_ plan, &plan->row);
+		} else
+			S_emit_row(aTHX_ &plan->row, use_cb, callback, data, q_line, q_mid, 0, first_q);
+	}
+	if (skip_q) //a row skiprows leaves out took the rest of the file with it
+		warn("read_table: end of file inside a quoted field in %s, in a row that "
+		     "'skiprows' leaves out: %" SVf "\n",
+		     file, SVfARG(S_quote_note(aTHX_ skip_line, FALSE, 0)));
+	S_plan_report(aTHX_ plan, plan_hv);
+	LEAVE;
+	RETVAL = use_cb ? newSV(0) : newRV_inc((SV*)data);
+OUTPUT:
+	RETVAL
+
+bool _skip_line_open(SV* line_in, bool open, SV* sep_sv, SV* sep_rx = &PL_sv_undef, bool sep_ws = FALSE)
+CODE:
+/*Does a line of a row skiprows leaves out end inside a quoted field, so that the
+next line goes with it?  The parser's own answer, for _eol_is_cr() in LikeR.pm,
+which has to follow such rows before the line ends are known.*/
+	{
+		SV *line_sv = sv_2mortal(newSVpvn("", 0)); //a copy: the regex search sets its UTF-8 flag
+		STRLEN len, sep_len;
+		const char *restrict src = SvPV_const(line_in, len);
+		const char *sep_str;
+		size_t q_line = 0; //only the parse reports it
+		REGEXP *rx = NULL;
+		sv_setpvn(line_sv, src, len);
+		if (SvOK(sep_rx)) {
+			rx = SvRX(sep_rx);
+			if (!rx)
+				croak("_skip_line_open: sep_rx must be a qr// regex");
 		}
-		S_plan_report(aTHX_ plan, plan_hv);
-		LEAVE;
-		RETVAL = use_cb ? newSV(0) : newRV_inc((SV*)data);
+		sep_str = SvPV_const(sep_sv, sep_len);
+		RETVAL = S_skip_line_quoted(aTHX_ SvPVX(line_sv), (size_t)len, open, sep_str,
+			rx ? 0 : (size_t)sep_len, rx, line_sv, rx && cBOOL(RX_UTF8(rx)),
+			rx && !RX_UTF8(rx) && S_rx_reads_chars(aTHX_ rx), sep_ws, &q_line, 1);
 	}
 OUTPUT:
 	RETVAL
@@ -40790,16 +42592,16 @@ OUTPUT:
 
  # read_table's colClasses, for the rows its perl closure stores: the same
  # S_class_value() the parser uses, so the two cannot drift apart.  code is 1
- # (numeric), 2 (integer) or 3 (no class: an integer's text becomes its IV, see
- # S_text_is_iv()); row, name and field are for the message.  Returns
+ # (numeric), 2 (integer), 3 (no class: an integer's text becomes its IV, see
+ # S_text_is_iv()) or 4 to 6 (date, see CLS_DATE); row, name and field are for the message.  Returns
  # the converted value, or a copy of v when there is nothing to convert.
 SV* _cell_class(SV* v, IV code, SV* file, UV row, SV* name, UV field)
 PREINIT:
 	bool bad = 0;
 	SV *nv;
 CODE:
-	if (code < 1 || code > CLS_AUTO)
-		croak("_cell_class: code %" IVdf " is not 1 (numeric), 2 (integer) or 3 (no class)", code);
+	if (code < 1 || code > CLS_LAST)
+		croak("_cell_class: code %" IVdf " is not 1 (numeric), 2 (integer), 3 (no class) or 4 to 6 (date)", code);
 	SvGETMAGIC(v);
 	nv = S_class_value(aTHX_ v, (unsigned char)code, &bad);
 	if (bad)
@@ -42184,6 +43986,37 @@ SV *glm(...)
 					NV wtdmu = intercept_model ? swy / sw
 					         : glm_linkinv(fam, OFF ? OFF[i] : 0.0);
 					null_dev += w0 * glm_unit_dev(fam, Y[i], wtdmu, theta);
+				}
+			}
+			/*A fit nests its null model, so at the minimum its deviance is no larger.
+			One that is has not reached the minimum: a kept column that is all but
+			collinear, whose coefficient is so large that X beta is rounding error,
+			or iterations that ended too early.  R says nothing about either.
+
+			The slack is what a sound fit can miss the null model by: ten times the
+			convergence test's own epsilon * (0.1 + deviance), and for gaussian,
+			which does not iterate, that share of the null deviance and the
+			rounding of the squared response, NV_EPSILON * y'Wy.  A constant
+			response has a null deviance of 0 and needs the absolute parts.*/
+			{
+				NV slack = 10.0 * epsilon * null_dev;
+				if (fam == GLM_GAUSSIAN) {
+					for (i = 0; i < valid_n; i++)
+						slack += NV_EPSILON * (PW ? PW[i] : 1.0) * (Y[i] * Y[i] + (OFF ? OFF[i] * OFF[i] : 0.0));
+				} else {
+					slack += epsilon; // 10 * epsilon * 0.1
+				}
+				if (deviance > null_dev + slack) { // FALSE for a NaN
+					SV *digits = sv_2mortal(newSViv(4));
+					SV *dev_sv = sv_newmortal(), *null_sv = sv_newmortal();
+					sv_set_nv_even(aTHX_ dev_sv, 'g', digits, deviance);
+					sv_set_nv_even(aTHX_ null_sv, 'g', digits, null_dev);
+					warn("glm: the deviance (%s) is larger than the null deviance (%s), so this fit is "
+					     "worse than one with no predictors and its coefficients are not usable; %s",
+					     SvPV_nolen(dev_sv), SvPV_nolen(null_sv),
+					     g.converged ? "columns that are all but collinear cause this: center or rescale "
+					                   "the predictors, or drop a term"
+					                 : "the iterations did not converge");
 				}
 			}
  //AIC: family$aic(y, n, mu, wt, dev) + 2 * rank
@@ -53419,6 +55252,10 @@ PPCODE:
 	XSRETURN((I32)nret);
 }
 
+ # qcut()'s edges, and with want_codes each value's 0-based bin: (\@codes or
+ # undef, \@edges).  An undef or NaN value is missing, as NaN is to pandas: the
+ # edges are worked out without it and its code is undef.  Up to 0.3509 qcut()
+ # took the missing values out and put their codes back in perl.
 void
 _qcut_core(data_ref, probs_ref, drop_dups, want_codes)
 	SV *data_ref
@@ -53427,9 +55264,9 @@ _qcut_core(data_ref, probs_ref, drop_dups, want_codes)
 	IV want_codes
 PREINIT:
 	AV  *data_av, *probs_av, *edge_av, *code_av = NULL;
-	SV **el;
-	IV   n, m, i, j, ne, w, lo, bin, lo2, hi2, mid, k;
-	NV  *srt  = NULL, *edges = NULL, p, h, frac, v;
+	SV **el, *scratch;
+	IV   len, n, m, i, j, ne, w, lo, bin, lo2, hi2, mid, k; // len values, n of them not missing
+	NV  *vals = NULL, *srt = NULL, *edges = NULL, p, h, frac, v;
 PPCODE:
 	if (!SvROK(data_ref) || SvTYPE(SvRV(data_ref)) != SVt_PVAV)
 		croak("_qcut_core: data must be an ARRAY reference");
@@ -53438,25 +55275,46 @@ PPCODE:
 
 	data_av  = (AV *) SvRV(data_ref);
 	probs_av = (AV *) SvRV(probs_ref);
-	n = av_len(data_av)  + 1;
+	len = av_len(data_av) + 1;
 	m = av_len(probs_av) + 1;
-	if (n < 1)
+	if (len < 1)
 		croak("_qcut_core: need at least one data value");
 	if (m < 2)
 		croak("_qcut_core: need at least two probabilities (one bin)");
 
-	/*Both buffers on the save stack, and both result arrays mortal from the
-	start: SvNV() can run a tied FETCH or an overload that dies, and the
-	croaks below were each preceded by a hand-written free of only some of
-	it.  qcut() hands this the caller's own array when it has no missing
-	value, so an overloaded value whose numification dies reaches here; a
-	tied cell's FETCH has already run once, in qcut()'s scan for NA.*/
-	Newx(srt, n, NV);
+	/*The buffers on the save stack, and both result arrays mortal from the
+	start: reading a value can run a tied FETCH or an overload that dies, and
+	the croaks below were each preceded by a hand-written free of only some of
+	it.  Each value is read once, on a scratch copy unless it is a plain number,
+	so that no number is cached on the caller's.*/
+	scratch = sv_newmortal();
+	Newx(srt, len, NV);
 	SAVEFREEPV(srt);
-	for (i = 0; i < n; i++) {
-		el = av_fetch(data_av, i, 0);
-		srt[i] = (el && SvOK(*el)) ? SvNV(*el) : 0.0;
+	n = 0;
+	for (i = 0; i < len; i++) {
+		SV *x = av_at(aTHX_ data_av, i);
+		if (!qc_plain(x, &v)) {
+			/*The codes need every value again, and this one may not read the
+			same twice: from here on they are kept, NaN for a missing one, with
+			those before it, which are all plain.  A column of plain numbers is
+			read a second time instead.*/
+			if (want_codes && !vals) {
+				Newx(vals, len, NV);
+				SAVEFREEPV(vals);
+				for (k = 0; k < i; k++) (void)qc_plain(av_at(aTHX_ data_av, k), &vals[k]);
+			}
+			x = fr_fetched(aTHX_ x);
+			v = NV_NAN;
+			if (SvOK(x)) {
+				if (!fr_lln(aTHX_ x)) croak("qcut: the value at index %" IVdf ", '%" SVf "', isn't numeric\n", (IV)i, SVfARG(x));
+				sv_setsv_nomg(scratch, x);
+				v = SvNV(scratch);
+			}
+		}
+		if (vals) vals[i] = v;
+		if (!nv_isnan(v)) srt[n++] = v;
 	}
+	if (n < 1) croak("qcut: no non-missing values\n");
 	nv_sort(srt, (size_t) n); //inlined comparison; see LIKER_DEFINE_SORT
 
  //quantile cutpoints via linear interpolation (numpy/pandas default)
@@ -53508,10 +55366,14 @@ PPCODE:
 	lowest bin is inclusive on both ends*/
 	if (want_codes) {
 		code_av = (AV *)sv_2mortal((SV *)newAV());
-		av_extend(code_av, n - 1);
-		for (i = 0; i < n; i++) {
-			el = av_fetch(data_av, i, 0);
-			v  = (el && SvOK(*el)) ? SvNV(*el) : 0.0;
+		av_extend(code_av, len - 1);
+		for (i = 0; i < len; i++) {
+			if (vals) v = vals[i];
+			else (void)qc_plain(av_at(aTHX_ data_av, i), &v);
+			if (nv_isnan(v)) {
+				av_push(code_av, newSV(0));
+				continue;
+			}
 			if (v <= edges[0]) {
 				bin = 0;
 			} else if (v >= edges[ne - 1]) {
@@ -53534,6 +55396,7 @@ PPCODE:
 			av_push(code_av, newSViv(bin));
 		}
 	}
+	XSprePUSH; // a value's FETCH can have moved the stack
 	EXTEND(SP, 2);
 	if (want_codes)
 		PUSHs(sv_2mortal(newRV_inc((SV *) code_av))); //_inc: the array is mortal already

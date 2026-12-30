@@ -1,5 +1,178 @@
 Revision history for IO-K8s
 
+1.114     2026-12-29 20:30:35Z
+
+  - Requires perl 5.012. Test::Deep, which the tests use, needs it from
+    1.205 on.
+  - ExternalSecrets tracks external-secrets v2.15.0: Password prefix and suffix,
+    GithubAccessToken appIDRef and installIDRef, Conjur azure, gcp and iam
+    authentication, Barbican application credentials with authType. The
+    fields v2.15.0 no longer requires (GithubAccessToken appID and
+    installID, Barbican auth username and password, KeeperSecurity folderID)
+    are optional here as well, so a valid object using appIDRef builds.
+  - GatewayAPI tracks Gateway API v1.7.0: HTTPRoute rules[].retry (attempts,
+    backoff, codes) is a Standard-channel field now and comes as
+    HTTPRouteRetry in V1 and V1beta1, GatewayInfrastructure labels check
+    their values against the upstream pattern, and the POD follows the
+    v1.7.0 wording.
+  - AgentSandbox tracks agent-sandbox v1.0.14: failedPodPolicy (Retain or
+    Recreate) on Sandbox and SandboxTemplate, readinessGracePeriodSeconds
+    (at least 30) on SandboxWarmPool.
+  - Cilium, VolumeSnapshot and K3s track Cilium v1.20.5, external-snapshotter
+    v8.7.1 and K3s v1.37.3+k3s1. The deprecated cilium.io/v2alpha1
+    CiliumNodeConfig stays unmodelled, in favour of v2.
+  - K3s: spec of Addon, ETCDSnapshotFile, HelmChart and HelmChartConfig is
+    optional, as in the CRDs; the drift check reads their schemas from
+    k3s-io/api and k3s-io/helm-controller now.
+  - K3s: Addon, ETCDSnapshotFile and HelmChart declare their upstream
+    subresources (status on HelmChart), so to_crd writes
+    spec.versions[].subresources. The HelmChart timeout accepts any duration
+    string upstream accepts, such as 1.5h.
+  - Traefik tracks Traefik v3.8.2: the tap middleware (request and response
+    records sent to a service, whose middlewares are MiddlewareRef like those
+    of every other service), routes[].respondingTimeouts, Buffering
+    disableRequestBuffer and disableResponseBuffer, ForwardingTimeouts
+    readTimeout and writeTimeout, Mirroring streamBody, ServersTransport
+    curvePreferences and peerCertSANs, and TLSClientConfig cipherSuites,
+    curvePreferences, minVersion, maxVersion and peerCertSANs. CertManager
+    tracks cert-manager v1.21.3: CertificateACMEARIStatus certID.
+  - PrometheusOperator tracks prometheus-operator v0.96.0: extraScrapeMetrics
+    on the scraping Kinds, Prometheus retentionPercentage and
+    ruleConfigMapsMinimumCount, Alertmanager alertmanagerConfigFileSystemMode,
+    autoGomemlimit, clusterPeerName and web.corsOrigin, Telegram botToken and
+    botTokenFile, remote write googleIAM, mode, queueConfig.shardByLabels and
+    sigv4.serviceName, AlertmanagerConfig route labels, Slack
+    postUpdatesToThread and Rocket.Chat messageText. The Hetzner role and
+    OpenStack availability enums take the upstream spellings only (Hcloud,
+    Robot; Public, Admin, Internal), web clientAuthType is an enum, queue
+    sizes are at least 0. storage.emptyDir, volumeMounts and the volume claim
+    template status are Core::V1::EmptyDirVolumeSource, VolumeMount and
+    PersistentVolumeClaimStatus now; code that checks ref() or isa on those
+    values must use the core names.
+    The v1alpha1 Kinds (ScrapeConfig, AlertmanagerConfig, PrometheusAgent)
+    carry their own V1alpha1 classes for the types they share with v1
+    upstream, so isa across V1 and V1alpha1 does not hold.
+  - PrometheusOperator covers all ten upstream CRDs: ThanosRuler
+    (monitoring.coreos.com/v1), AlertmanagerConfig and PrometheusAgent
+    (monitoring.coreos.com/v1alpha1) join the resource map, typed to full
+    depth like the others, and the drift check reads all ten manifests.
+    IO::K8s::CRD::Emitter renders a pattern with an inline flag group, such
+    as the months pattern of AlertmanagerConfig, as a plain string.
+  - PrometheusOperator credential fields are Core::V1::SecretKeySelector, as
+    upstream types them, instead of Core::V1::ConfigMapKeySelector: the
+    basic-auth, sigv4, OAuth2, authorization and TLS key fields, every
+    bearerTokenSecret, tokenRef and keySecret, the receiver secrets of the
+    global Alertmanager configs, and the Prometheus additional*Configs and
+    Thanos objectStorageConfig/tracingConfig (49 fields). Only the configMap
+    half of SecretOrConfigMap stays a ConfigMapKeySelector. The wire format is
+    unchanged; code that checks ref() or isa on those values must use the new
+    class.
+  - Traefik and CertManager fields no longer carry the wrong core class that
+    merely shares their shape. Traefik: middlewares are MiddlewareRef
+    (Traefik::V1alpha1::Route, Service, LoadBalancerSpec, Mirroring,
+    MirrorService, Chain; ObjectReference on RouteTCP), TLS options and store
+    are TLSOptionRef and TLSStoreRef (ObjectReference on TLSTCP) and
+    IngressRouteSpec.parentRefs are IngressRouteRef, where all were
+    Core::V1::SecretReference. CertManager's solver pod security context uses
+    Core::V1::SeccompProfile and Core::V1::Sysctl (were AppArmorProfile and
+    HTTPHeader) and the solver pod's resources are
+    ACMEChallengeSolverHTTP01IngressPodResources (was
+    VolumeResourceRequirements). The wire format is unchanged; code that
+    checks ref() or isa on those values must use the new names.
+  - IO::K8s::AutoGen::get_or_generate takes core_prefer, rules naming which
+    core class a shape is reused as when several are wire-identical, so a
+    provider overlay can say what the CRD schema cannot (a key/name/optional
+    reference to a Secret is not a ConfigMapKeySelector).
+  - TO_JSON documents the int64 range on perls with 32-bit integers: values
+    beyond about 10**15 there go out in exponent form.
+  - Requires Carp 1.25, from which croak ends its messages with a full stop
+    as die does (perl 5.14 ships 1.20).
+  - Requires Test::More 0.98 for the tests, which use subtest without a plan
+    of its own (perl 5.10 ships 0.92).
+  - Requires perl 5.10, which the code has needed all along (use v5.10,
+    //); CPAN Testers on perl 5.8 now report NA instead of FAIL.
+  - Requires Moo 2.002002, the first release whose constructors croak: a
+    missing required argument is reported at the caller's line.
+  - Requires YAML::PP 0.023: before it to_yaml wrote equal booleans as an
+    anchor and an alias (served: &1 true / storage: *1).
+  - Requires File::Temp 0.19 for the tests, which use newdir (perl 5.10.0
+    ships 0.18).
+  - The test suite runs on perl 5.10 to 5.16 and on Windows with the temp
+    directory on another drive than the build directory.
+  - Every SYNOPSIS runs as written and does what its comments say. Among
+    others those of Types, CRD, Resource, AgentSandbox and the
+    NetworkPolicy, Loadbalanced and Routable roles died, and the Types::Net
+    cidr_contains example returned false. The provider SYNOPSES load IO::K8s.
+  - IO::K8s, Resource, Types, AutoGen, Manifest, Role::Namespaced and
+    Role::ResourceMap carry NAME, AUTHORS and COPYRIGHT once each; IO::K8s
+    had two of each, naming different copyright holders.
+  - The IO::K8s POD shows Kind disambiguation with Gateway API HTTPRoute at
+    v1 and v1beta1; its examples used a Cilium NetworkPolicy Kind that does
+    not exist.
+  - Newly documented: default_resource_map, class_prefixes, the AutoGen
+    option reuse_core_except, the IntOrStr, Quantity and Time semantics, and
+    the errors api_version, kind and resource_plural give on an argument.
+  - Corrected in the POD: List's item_class is a constructor argument, not
+    an accessor; GatewayClass is cluster-scoped; the Cilium and cert-manager
+    class and Kind counts; ExternalSecrets conditions have their own
+    classes; dead links to Net::IP::Error, IO::K8s::APIObject/save and the
+    upstream AdmissionRequest.
+  - maint/spec-drift-check.pl compares required-ness in both directions and
+    field types against the shipped classes, and its compare mode reports
+    fields that stopped being required and fields whose type changed.
+    maint/crd-drift-check.pl descends into nested spec fields and reports
+    where required-ness differs, not only missing top-level spec fields.
+  - Required-ness follows the Kubernetes v1.37.4 API verbatim. A valid
+    object builds without these fields, which upstream leaves optional:
+    * admissionregistration.k8s.io v1, v1alpha1, v1beta1: ApplyConfiguration
+      and JSONPatch expression, MutatingAdmissionPolicySpec
+      reinvocationPolicy.
+    * apps/v1: the status and type of DaemonSetCondition,
+      DeploymentCondition, ReplicaSetCondition and StatefulSetCondition;
+      ControllerRevision revision; StatefulSetSpec serviceName.
+    * resource.k8s.io v1, v1beta1, v1beta2: spec of DeviceClass,
+      ResourceClaim, ResourceClaimTemplate and ResourceClaimTemplateSpec.
+    * authentication.k8s.io/v1: TokenRequest spec, TokenRequestSpec
+      audiences, TokenRequestStatus expirationTimestamp and token.
+    * internal.apiserver.k8s.io/v1alpha1: StorageVersion spec and status.
+    * core/v1: NodeAllocatableResourceClaimStatus containers,
+      PodSchedulingGroup podGroupName.
+    * batch/v1: PodFailurePolicyOnPodConditionsPattern status.
+    * discovery.k8s.io/v1: EndpointSlice endpoints.
+    * policy/v1: PodDisruptionBudgetStatus currentHealthy, desiredHealthy,
+      disruptionsAllowed and expectedPods.
+    * rbac.authorization.k8s.io/v1: RoleRef apiGroup.
+    * scheduling.k8s.io/v1: PriorityClass value.
+    The constructor and inflate refuse a missing field which upstream
+    requires:
+    * admissionregistration.k8s.io/v1: ValidatingAdmissionPolicyBinding
+      spec; ValidatingAdmissionPolicyBindingSpec policyName and
+      validationActions.
+    * batch/v1: CronJob spec. networking.k8s.io/v1: IPAddress spec.
+    * autoscaling v1 and v2: HorizontalPodAutoscaler spec.
+    * authentication.k8s.io/v1: TokenReviewSpec token.
+    * internal.apiserver.k8s.io/v1alpha1: ServerStorageVersion apiServerID,
+      encodingVersion and decodableVersions; metadata of StorageVersion.
+    * certificates.k8s.io/v1beta1: PodCertificateRequestSpec
+      stubPKCS10Request.
+    * metadata of the core/v1 Event and of the resource.k8s.io/v1alpha3
+      ResourcePoolStatusRequest; WatchEvent object.
+  - IO::K8s::APIObject takes the import parameter metadata_required for a
+    Kind whose upstream schema requires metadata.
+  - Resource::V1beta2::DeviceTaintRuleSpec taint is a
+    Resource::V1beta2::DeviceTaint, as upstream, and no longer a
+    Resource::V1::DeviceTaint.
+  - The POD of 22 classes (the API classes of resource.k8s.io and
+    CSIPersistentVolumeSource, the providers, Role::APIObject) writes ASCII
+    only: its dashes, apostrophes and the set symbols of
+    CapacityRequestPolicy are ASCII text, so podchecker reports no
+    non-ASCII character before =encoding.
+  - The POD of 129 API classes follows the Kubernetes v1.37.4 field
+    descriptions where their wording had changed, for instance
+    ReplicaSetSpec.replicas (desired pods, linking the ReplicaSet page),
+    DeploymentStatus.terminatingReplicas (with the beta paragraph) and
+    RollingUpdateDaemonSet.maxSurge (spelled "immediately").
+
 1.113     2026-12-01 03:22:46Z
 
   - Requires JSON::MaybeXS 1.004000, the first release with the true and

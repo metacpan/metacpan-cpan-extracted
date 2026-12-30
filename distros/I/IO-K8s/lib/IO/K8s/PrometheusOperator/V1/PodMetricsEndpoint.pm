@@ -1,11 +1,11 @@
 package IO::K8s::PrometheusOperator::V1::PodMetricsEndpoint;
 # ABSTRACT: PodMetricsEndpoint defines an endpoint serving Prometheus metrics to be scraped by Prometheus.
-our $VERSION = '1.113';
+our $VERSION = '1.114';
 use IO::K8s::Resource;
 
 k8s authorization            => '+IO::K8s::PrometheusOperator::V1::SafeAuthorization';
 k8s basicAuth                => '+IO::K8s::PrometheusOperator::V1::BasicAuth';
-k8s bearerTokenSecret        => 'Core::V1::ConfigMapKeySelector';
+k8s bearerTokenSecret        => 'Core::V1::SecretKeySelector';
 k8s enableHttp2              => Bool;
 k8s filterRunning            => Bool;
 k8s followRedirects          => Bool;
@@ -68,7 +68,7 @@ IO::K8s::PrometheusOperator::V1::PodMetricsEndpoint - PodMetricsEndpoint defines
 
 =head1 VERSION
 
-version 1.113
+version 1.114
 
 =head2 authorization
 

@@ -204,7 +204,7 @@ sub _test_diff_between_two_calls {
 
                 for my $sec ( 0, 0.1 ) {
 
-                    # Diff beween Jan 1, 1980 and Mar 1, 1980 = (31 + 29 = 60 days)
+                    # Diff between Jan 1, 1980 and Mar 1, 1980 = (31 + 29 = 60 days)
                     is(
                               $sub_ref->( $sec, 0, 0, 1, 2, $year )
                             - $sub_ref->( $sec, 0, 0, 1, 0, $year ),
@@ -279,14 +279,23 @@ sub _test_negative_epochs {
                     local $@ = undef;
                     eval { $sub_ref->( 0, 0, 0, 29, 1, 1900 + $year_mod ); };
                     like(
-                        $@, qr/Day '29' out of range 1\.\.28/,
+                        $@,
+                        qr/Day '29' out of range 1\.\.28 in the date 1900-02-29/,
                         'does not accept leap day in 1900'
                     );
 
                     local $@ = undef;
                     eval { $sub_ref->( 0, 0, 0, 29, 1, 200 + $year_mod ) };
+
+                    # Only the plain subs treat a year of 200 as an offset
+                    # from 1900. The others end up with the year 200 itself.
+                    my $date
+                        = $sub =~ /modern|posix/
+                        ? '0200-02-29'
+                        : '2100-02-29';
                     like(
-                        $@, qr/Day '29' out of range 1\.\.28/,
+                        $@,
+                        qr/Day '29' out of range 1\.\.28 in the date \Q$date\E/,
                         'does not accept leap day in 2100 (year passed as 200)'
                     );
                 }
@@ -400,8 +409,8 @@ sub _test_2_digit_years {
                             timelocal_modern( 0, 0, 0, 1, 1, $pre_break )
                         )
                     )[5]
-                )
-                + 1900,
+                    )
+                    + 1900,
                 $pre_break,
                 "year $pre_break is treated as year $pre_break",
             );
@@ -412,8 +421,8 @@ sub _test_2_digit_years {
                             timelocal_modern( 0, 0, 0, 1, 1, $break )
                         )
                     )[5]
-                )
-                + 1900,
+                    )
+                    + 1900,
                 $break,
                 "year $break is treated as year $break",
             );
@@ -424,8 +433,8 @@ sub _test_2_digit_years {
                             timelocal_modern( 0, 0, 0, 1, 1, $post_break )
                         )
                     )[5]
-                )
-                + 1900,
+                    )
+                    + 1900,
                 $post_break,
                 "year $post_break is treated as year $post_break",
             );
@@ -435,16 +444,39 @@ sub _test_2_digit_years {
 
 sub _test_invalid_values {
     my %bad = (
-        'month > bounds'  => [ 1995, 13, 1,  1,  1,  1 ],
-        'day > bounds'    => [ 1995, 2,  30, 1,  1,  1 ],
-        'hour > bounds'   => [ 1995, 2,  10, 25, 1,  1 ],
-        'minute > bounds' => [ 1995, 2,  10, 1,  60, 1 ],
-        'second > bounds' => [ 1995, 2,  10, 1,  1,  60 ],
-        'month < bounds'  => [ 1995, -1, 1,  1,  1,  1 ],
-        'day < bounds'    => [ 1995, 2,  -1, 1,  1,  1 ],
-        'hour < bounds'   => [ 1995, 2,  10, -1, 1,  1 ],
-        'minute < bounds' => [ 1995, 2,  10, 1,  -1, 1 ],
-        'second < bounds' => [ 1995, 2,  10, 1,  1,  -1 ],
+        'month > bounds'  => [ 1995, 13, 1,   1,  1, 1 ],
+        'day > bounds'    => [ 1995,  2, 30,  1,  1, 1 ],
+        'hour > bounds'   => [ 1995,  2, 10, 25,  1, 1 ],
+        'minute > bounds' => [ 1995,  2, 10,  1, 60, 1 ],
+        'second > bounds' => [ 1995,  2, 10,  1,  1, 60 ],
+        'month < bounds'  => [ 1995, -1, 1,   1,  1, 1 ],
+        'day < bounds'    => [ 1995,  2, -1,  1,  1, 1 ],
+        'hour < bounds'   => [ 1995,  2, 10, -1,  1, 1 ],
+        'minute < bounds' => [ 1995,  2, 10,  1, -1, 1 ],
+        'second < bounds' => [ 1995,  2, 10,  1,  1, -1 ],
+    );
+
+    # The posix subs treat the year as an offset from 1900, so the year in the
+    # date depends on which sub we call. We fill it in below.
+    my %message = (
+        'month > bounds' => qr/Month '12' out of range 0\.\.11/,
+        'day > bounds'   =>
+            qr/Day '30' out of range 1\.\.28 in the date YEAR-02-30/,
+        'hour > bounds' =>
+            qr/Hour '25' out of range 0\.\.23 in the time 25:01:01/,
+        'minute > bounds' =>
+            qr/Minute '60' out of range 0\.\.59 in the time 01:60:01/,
+        'second > bounds' =>
+            qr/Second '60' out of range 0\.\.59 in the time 01:01:60/,
+        'month < bounds' => qr/Month '-2' out of range 0\.\.11/,
+        'day < bounds'   =>
+            qr/Day '-1' out of range 1\.\.28 in the date YEAR-02--1/,
+        'hour < bounds' =>
+            qr/Hour '-1' out of range 0\.\.23 in the time -1:01:01/,
+        'minute < bounds' =>
+            qr/Minute '-1' out of range 0\.\.59 in the time 01:-1:01/,
+        'second < bounds' =>
+            qr/Second '-1' out of range 0\.\.59 in the time 01:01:-1/,
     );
 
     for my $sub ( grep { !/nocheck/ } @local_subs, @gm_subs ) {
@@ -462,8 +494,11 @@ sub _test_invalid_values {
                             ->( $sec, $min, $hour, $mday, $mon, $year );
                     };
 
+                    my $in_date = $sub =~ /posix/ ? $year + 1900 : $year;
+                    ( my $message = $message{$key} ) =~ s/YEAR/$in_date/;
+
                     like(
-                        $@, qr/.*out of range.*/,
+                        $@, qr/$message/,
                         "$key - @{ $bad{$key} }"
                     );
                 }

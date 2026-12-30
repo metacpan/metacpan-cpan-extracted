@@ -1,6 +1,6 @@
 package IO::K8s::Api::Admissionregistration::V1beta1::ValidatingAdmissionPolicyStatus;
 # ABSTRACT: ValidatingAdmissionPolicyStatus represents the status of an admission validation policy.
-our $VERSION = '1.113';
+our $VERSION = '1.114';
 use IO::K8s::Resource;
 
 k8s conditions => ['Meta::V1::Condition'];
@@ -26,7 +26,7 @@ IO::K8s::Api::Admissionregistration::V1beta1::ValidatingAdmissionPolicyStatus - 
 
 =head1 VERSION
 
-version 1.113
+version 1.114
 
 =head2 conditions
 

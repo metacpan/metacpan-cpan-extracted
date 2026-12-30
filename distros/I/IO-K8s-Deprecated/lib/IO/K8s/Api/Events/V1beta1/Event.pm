@@ -4,7 +4,7 @@ package IO::K8s::Api::Events::V1beta1::Event;
 use strict;
 use warnings;
 
-our $VERSION = '1.112';
+our $VERSION = '1.114';
 
 die __PACKAGE__ . " has been removed. It was part of the events.k8s.io/v1beta1 API,"
   . " which Kubernetes has retired; IO-K8s shipped it only in 0.01 to"
@@ -28,7 +28,7 @@ IO::K8s::Api::Events::V1beta1::Event - REMOVED -- retired Kubernetes API version
 
 =head1 VERSION
 
-version 1.112
+version 1.114
 
 =head1 DESCRIPTION
 
@@ -75,7 +75,7 @@ Contributions are welcome! Please fork the repository and submit a pull request.
 
 =item *
 
-Torsten Raudssus <torsten@raudssus.de>
+Torsten Raudssus <getty@cpan.org>
 
 =item *
 

@@ -53,7 +53,7 @@
             "base" : "0",
             "feature" : "0",
             "lib" : "0",
-            "perl" : "v5.20.0",
+            "perl" : "v5.24.0",
             "strict" : "0",
             "warnings" : "0"
          }
@@ -92,9 +92,9 @@
          "web" : "http://github.com/dod38fr/config-model-itself"
       }
    },
-   "version" : "2.033",
+   "version" : "2.034",
    "x_generated_by_perl" : "v5.44.0",
-   "x_serialization_backend" : "Cpanel::JSON::XS version 4.80",
+   "x_serialization_backend" : "Cpanel::JSON::XS version 4.85",
    "x_spdx_expression" : "LGPL-2.1"
 }
 

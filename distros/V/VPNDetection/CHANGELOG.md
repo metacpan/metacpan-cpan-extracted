@@ -2,6 +2,15 @@
 
 What each release changed for you, newest first. Each line is a commit's summary, linked to its full description and diff. Releases before 3.3.2 are described by their release commits.
 
+## 4.3.2 - 2026-12-30
+
+### Fixes
+
+- Keep a key passed as an option name out of the error ([`fb4ea0b`](https://github.com/vpndetection-io/sdk-perl/commit/fb4ea0bb2411567776d28999aec1949372917365))
+- Keep a key passed as a format out of the error ([`fcc239f`](https://github.com/vpndetection-io/sdk-perl/commit/fcc239f7edddecd9e8d6d0b7fd2f7fae6bafa085))
+- Answer a batch holding a lone surrogate, and leave no lookup waiting ([`017f78e`](https://github.com/vpndetection-io/sdk-perl/commit/017f78e49be5f595a52a620ba98bb3a63a0d84c9))
+- Refuse a base URL whose port is not written in the digits 0 to 9 ([`8a426c0`](https://github.com/vpndetection-io/sdk-perl/commit/8a426c0c36cf163e23e2ff48de3b6b99e8047b35))
+
 ## 4.3.1 - 2026-12-29
 
 ### Fixes

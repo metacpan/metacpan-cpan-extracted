@@ -1,13 +1,17 @@
 package IO::K8s::Traefik::V1alpha1::Buffering;
 # ABSTRACT: Buffering holds the buffering middleware configuration.
-our $VERSION = '1.113';
+our $VERSION = '1.114';
 use IO::K8s::Resource;
 
-k8s maxRequestBodyBytes  => Int;
-k8s maxResponseBodyBytes => Int;
-k8s memRequestBodyBytes  => Int;
-k8s memResponseBodyBytes => Int;
-k8s retryExpression      => Str;
+k8s disableRequestBuffer  => Bool;
+k8s disableResponseBuffer => Bool;
+k8s maxRequestBodyBytes   => Int;
+k8s maxResponseBodyBytes  => Int;
+k8s memRequestBodyBytes   => Int;
+k8s memResponseBodyBytes  => Int;
+k8s retryExpression       => Str;
+
+
 
 
 
@@ -28,7 +32,20 @@ IO::K8s::Traefik::V1alpha1::Buffering - Buffering holds the buffering middleware
 
 =head1 VERSION
 
-version 1.113
+version 1.114
+
+=head2 disableRequestBuffer
+
+DisableRequestBuffer disables request body buffering, so the request body is streamed directly to the backend.
+When true, MaxRequestBodyBytes is not enforced.
+Default: false.
+
+=head2 disableResponseBuffer
+
+DisableResponseBuffer disables response body buffering, so the response is streamed directly to the client.
+This is required to forward streaming responses such as Server-Sent Events, gRPC streaming, or long-poll watch endpoints.
+When true, MaxResponseBodyBytes is not enforced.
+Default: false.
 
 =head2 maxRequestBodyBytes
 
@@ -56,7 +73,7 @@ Default: 1048576 (1Mi).
 
 RetryExpression defines the retry conditions.
 It is a logical combination of functions with operators AND (&&) and OR (||).
-More info: https://doc.traefik.io/traefik/v3.7/middlewares/http/buffering/#retryexpression
+More info: https://doc.traefik.io/traefik/v3.8/middlewares/http/buffering/#retryexpression
 
 =head1 SUPPORT
 

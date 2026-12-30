@@ -1,7 +1,7 @@
 # ABSTRACT: karr-foundation per-repo state -- lock file, JSON state, cooldown backoff
 
 package App::karr::Foundation::State;
-our $VERSION = '0.602';
+our $VERSION = '0.700';
 use Moo;
 use Path::Tiny;
 use Fcntl qw( LOCK_EX LOCK_NB LOCK_UN );
@@ -304,7 +304,7 @@ App::karr::Foundation::State - karr-foundation per-repo state -- lock file, JSON
 
 =head1 VERSION
 
-version 0.602
+version 0.700
 
 =head1 DESCRIPTION
 
@@ -326,7 +326,7 @@ class's lock methods stash and recover between acquire and release.
 
 =head2 Issues
 
-Please report bugs and feature requests on GitHub at
+Please report bugs and feature requests at
 L<https://github.com/Getty/karr/issues>.
 
 =head2 IRC

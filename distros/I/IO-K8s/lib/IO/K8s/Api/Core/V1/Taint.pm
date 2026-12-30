@@ -1,6 +1,6 @@
 package IO::K8s::Api::Core::V1::Taint;
 # ABSTRACT: The node this Taint is attached to has the "effect" on any pod that does not tolerate the Taint.
-our $VERSION = '1.113';
+our $VERSION = '1.114';
 use IO::K8s::Resource;
 
 k8s effect => Str, 'required';
@@ -29,7 +29,7 @@ IO::K8s::Api::Core::V1::Taint - The node this Taint is attached to has the "effe
 
 =head1 VERSION
 
-version 1.113
+version 1.114
 
 =head2 effect
 
@@ -41,7 +41,7 @@ Required. The taint key to be applied to a node.
 
 =head2 timeAdded
 
-TimeAdded represents the time at which the taint was added. It is only written for NoExecute taints.
+TimeAdded represents the time at which the taint was added.
 
 =head2 value
 

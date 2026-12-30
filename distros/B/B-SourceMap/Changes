@@ -1,5 +1,20 @@
 Revision history for Perl extension B-SourceMap
 
+v0.0.7 2026-12-30T01:32:31Z
+
+    - Tell where the operands of functions such as print, join and lc are, and what a pattern is matched against, with "functions"
+
+v0.0.6 2026-12-29T16:06:26Z
+
+    - Tell what is dereferenced, or has a method called on it, with "dereferences"
+
+v0.0.5 2026-12-29T13:29:50Z
+
+    - Report the operators of the main program, outside of any sub
+    - Tell where a string with variables starts, and which address the multiconcat has that perl makes of a concatenation
+    - Report each operator with its own file when a #line in a sub changes it
+    - Do not warn about a line break in the quotes of "$x{'...'}"
+
 v0.0.4 2026-12-28T07:19:44Z
 
 v0.0.3 2026-12-27T15:42:25Z

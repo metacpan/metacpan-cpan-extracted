@@ -34,12 +34,26 @@
       "runtime" : {
          "requires" : {
             "Carp" : "0",
+            "Digest::SHA" : "0",
+            "Encode" : "0",
             "Exporter" : "0",
+            "Fcntl" : "0",
+            "File::Copy" : "0",
+            "File::Path" : "0",
+            "File::Spec" : "0",
+            "File::Temp" : "0",
+            "HTTP::Tiny" : "0",
+            "JSON::PP" : "0",
+            "MIME::Base64" : "0",
             "PDL" : "2.093",
             "Scalar::Util" : "0",
-            "perl" : "5.010"
+            "parent" : "0",
+            "perl" : "5.016"
          },
          "suggests" : {
+            "Google::Auth" : "0",
+            "IO::Socket::SSL" : "0",
+            "Mozilla::CA" : "0",
             "PDL::IO::Safetensors" : "0.013",
             "PDL::ML::Engine::LibTorch" : "0.013",
             "PDL::ML::Engine::LiteRT" : "0.013",
@@ -52,7 +66,6 @@
       },
       "test" : {
          "requires" : {
-            "File::Temp" : "0",
             "Test::More" : "0.88",
             "Test::PDL" : "0"
          }
@@ -69,6 +82,6 @@
          "web" : "https://github.com/PDLPorters/PDL-ML"
       }
    },
-   "version" : "0.006",
+   "version" : "0.007",
    "x_serialization_backend" : "JSON::PP version 4.16"
 }

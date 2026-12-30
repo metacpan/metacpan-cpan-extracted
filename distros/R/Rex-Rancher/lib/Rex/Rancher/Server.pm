@@ -1,7 +1,7 @@
 # ABSTRACT: Rancher Kubernetes server (control plane) installation
 
 package Rex::Rancher::Server;
-our $VERSION = '0.004';
+our $VERSION = '0.005';
 use v5.14.4;
 use warnings;
 
@@ -11,6 +11,7 @@ use Rex::Commands::Fs;
 use Rex::Commands::Run;
 use Rex::Logger;
 use Rex::Rancher::Distribution;
+use Rex::Rancher::ExitStatus ();
 use Rex::Rancher::Options;
 use Rex::Rancher::Uninstall ();
 use Socket qw( AF_INET6 inet_pton );
@@ -28,6 +29,9 @@ use vars qw(@EXPORT);
   fetch_kubeconfig
   patch_kubeconfig_server
   get_token
+  server_datastore
+  start_server
+  stop_server
 );
 
 
@@ -50,8 +54,15 @@ sub install_server {
   my $version      = $checked->{version};
   my $kubeconfig_mode = $checked->{kubeconfig_mode};
   my $hold         = $opts{hold_running};
+  my $start        = _start_opt(\%opts);
   my $cilium       = exists $opts{cilium} ? $opts{cilium} : 1;
   my $token        = _resolve_token($dist, $opts{token});
+  # What config.yaml holds is kept for an address not given (k100).
+  my %addresses    = $dist->node_addresses(node_ip => $checked->{node_ip},
+    node_external_ip => $checked->{node_external_ip});
+  # And the cluster-init it holds, when cluster_init is not given (k126).
+  my $cluster_init = $dist->cluster_init_to_write(cluster_init => $checked->{cluster_init},
+    server => $opts{server});
   my $server       = $opts{server};
   my $tls_san      = $opts{tls_san};
   my $node_labels  = $opts{node_labels};
@@ -66,7 +77,8 @@ sub install_server {
 
   # Write config.yaml
   _write_config($dist, $token, $server, $tls_san, $node_labels, $cilium,
-    $node_name, $disable, $cluster_cidr, $kubeconfig_mode);
+    $node_name, $disable, $cluster_cidr, $kubeconfig_mode,
+    $addresses{node_ip}, $addresses{node_external_ip}, $cluster_init);
 
   # Write registries.yaml if configured
   if ($registries) {
@@ -77,10 +89,16 @@ sub install_server {
   # service starts.
   $dist->ensure_nvidia_runtime_path if $opts{nvidia_runtime_path};
 
-  # Install and start
-  _install($dist, $server, $version, $method, $hold);
+  # Install and start (start => 0: install only, k128)
+  _install($dist, $server, $version, $method, $hold, start => $start);
 
-  Rex::Logger::info("$distribution server installation complete");
+  if ($start) {
+    Rex::Logger::info("$distribution server installation complete");
+  }
+  else {
+    Rex::Logger::info("$distribution server installed, not enabled or started (start => 0): "
+      . "start_server brings it up");
+  }
 
   return 1;
 }
@@ -96,7 +114,16 @@ sub preflight_server {
     install_method => scalar Rex::Rancher::Options->resolve_install_method($opts{install_method}, $opts{version}),
     cluster_cidr   => scalar Rex::Rancher::Options->check_cluster_cidr($opts{cluster_cidr}),
     kubeconfig_mode => scalar Rex::Rancher::Options->check_kubeconfig_mode($opts{kubeconfig_mode}),
+    # k3s only, and only a first server (k126).
+    cluster_init   => scalar $dist->check_cluster_init(cluster_init => $opts{cluster_init},
+      server => $opts{server}),
+    map { ( $_ => scalar Rex::Rancher::Options->check_node_addresses($_ => $opts{$_}) ) }
+      qw( node_ip node_external_ip ),
   );
+  # node_ip_from_route: the join server's host, from server; a URL it cannot
+  # read dies here, before the host is touched (k111).
+  my $route_host = $dist->node_ip_route_host(node_ip_from_route => $opts{node_ip_from_route},
+    node_ip => $checked{node_ip}, server => $opts{server});
   # The first read of the host: Cilium state an earlier cluster left on a host
   # without RKE2/K3s would hang every image pull of this install (k71).
   Rex::Rancher::Uninstall->check_cilium_residue;
@@ -110,6 +137,20 @@ sub preflight_server {
   # would carry it and the service be restarted onto it (k67).
   $dist->check_established_cluster_cidr(cluster_cidr => $checked{cluster_cidr},
     cilium => ( exists $opts{cilium} ? $opts{cilium} : 1 ));
+  # Nor back from etcd to SQLite, which K3s cannot do (k126).
+  $dist->check_cluster_init_datastore(cluster_init => $checked{cluster_init},
+    server => $opts{server});
+  # start => 0 installs a server that stays down; the K3s install script
+  # disables the unit it replaces, so a running one would be left running,
+  # disabled (k128).
+  if (!_start_opt(\%opts) and my $state = $dist->service_running) {
+    die "Refusing install_server with start => 0: the ".$dist->service." service on this host is "
+      . "$state, and start => 0 is for a server that stays down. Run stop_server first. "
+      . "config.yaml is unchanged and nothing was installed.\n";
+  }
+  # The last read, and one that never refuses: a refused host is not asked.
+  # What it finds is this run's node_ip, as if given (k111).
+  $checked{node_ip} = $dist->node_ip_from_route($route_host) if defined $route_host;
   return \%checked;
 }
 
@@ -256,6 +297,58 @@ sub get_token {
   return $content;
 }
 
+
+sub server_datastore {
+  my (%opts) = @_;
+  return scalar Rex::Rancher::Distribution->new_for($opts{distribution})->datastore;
+}
+
+
+sub start_server {
+  my (%opts) = @_;
+  my $dist = Rex::Rancher::Distribution->new_for($opts{distribution});
+  Rex::Logger::info("Starting " . $dist->service . "...");
+  _start_service($dist, sub { 'start' });
+  return 1;
+}
+
+
+sub stop_server {
+  my (%opts) = @_;
+  my $dist    = Rex::Rancher::Distribution->new_for($opts{distribution});
+  my $service = $dist->service;
+  my $script  = $dist->killall_script;
+
+  my $found = run "command -v $script", auto_die => 0;
+  my ($path) = $? == 0 && defined $found ? $found =~ m{\A\s*(/\S+)\s*\z} : ();
+  die "No $script on this host's PATH, so $service cannot be stopped with its pods. "
+    . "Is " . $dist->label . " installed here? Nothing was stopped.\n" unless defined $path;
+
+  Rex::Logger::info("Stopping $service and its pods with $path...");
+  # auto_die => 0: the script runs on through failing commands, and
+  # k3s-killall.sh exits with its last one's status (ip6tables-restore,
+  # which fails on a host without ip6tables); whether the server is down is
+  # the service state below (k128).
+  my $out  = run $dist->_shell_quote($path) . ' 2>&1', auto_die => 0;
+  my $exit = Rex::Rancher::ExitStatus::exit_code($?);
+
+  if (my $state = $dist->service_running) {
+    die "$service is still $state after $script (exited $exit):\n" . _tail($out);
+  }
+  Rex::Logger::info("$script exited $exit, but $service is stopped:\n" . _tail($out), 'warn')
+    if $exit;
+  Rex::Logger::info("  $service is stopped");
+  return 1;
+}
+
+# The last lines of a command's output, for a message.
+sub _tail {
+  my ($out) = @_;
+  my @lines = split /\n/, $out // '';
+  @lines = @lines[ -20 .. -1 ] if @lines > 20;
+  return join '', map { '  ' . $_ . "\n" } @lines;
+}
+
 # Never rotate the token a control plane is already sealed with: the datastore
 # encryption key derives from it at bootstrap and is only re-checked at the
 # NEXT start, so a fresh token in config.yaml arms a fatal "bootstrap data
@@ -328,7 +421,8 @@ sub _generate_token {
 
 sub _build_server_config {
   my ($dist, $token, $server, $tls_san, $node_labels, $cilium,
-    $node_name, $disable, $cluster_cidr, $kubeconfig_mode) = @_;
+    $node_name, $disable, $cluster_cidr, $kubeconfig_mode,
+    $node_ip, $node_external_ip, $cluster_init) = @_;
 
   my %config = (
     'token' => $token,
@@ -344,6 +438,10 @@ sub _build_server_config {
   # a join that differs). Without it rke2 keeps its own default, unwritten.
   $config{'cluster-cidr'} = $cluster_cidr if defined $cluster_cidr;
 
+  # Embedded etcd on a first k3s server; none on rke2, whose preflight
+  # refuses a true cluster_init (check_cluster_init).
+  %config = ( %config, %{ $dist->cluster_init_config // {} } ) if $cluster_init;
+
   # Packaged components to switch off. Undef means the distribution's
   # default_disable (rke2: ingress-nginx + traefik charts, unknown chart
   # names are ignored by RKE2; k3s: traefik + servicelb). An explicit empty
@@ -355,6 +453,15 @@ sub _build_server_config {
 
   $config{server} = $server if $server;
   $config{'node-name'} = $node_name if $node_name;
+
+  # Lists of addresses (Rex::Rancher::Options), only when there are any:
+  # unwritten, the node advertises the address of its default route. A YAML
+  # list, like tls-san and node-label: node-ip and node-external-ip are
+  # StringSlice flags in k3s' pkg/cli/cmds/agent.go, which RKE2 copies as
+  # they are, and k3s' config file parser, RKE2's too, turns a list into
+  # the flag repeated (docs.k3s.io/installation/configuration).
+  $config{'node-ip'}          = $node_ip          if $node_ip;
+  $config{'node-external-ip'} = $node_external_ip if $node_external_ip;
 
   # Only when asked for: unwritten, rke2.yaml / k3s.yaml get the
   # distribution's own 0600, which the cluster admin's key in them wants. A
@@ -377,11 +484,13 @@ sub _build_server_config {
 
 sub _write_config {
   my ($dist, $token, $server, $tls_san, $node_labels, $cilium,
-    $node_name, $disable, $cluster_cidr, $kubeconfig_mode) = @_;
+    $node_name, $disable, $cluster_cidr, $kubeconfig_mode,
+    $node_ip, $node_external_ip, $cluster_init) = @_;
 
   my $config =
     _build_server_config($dist, $token, $server, $tls_san, $node_labels, $cilium,
-      $node_name, $disable, $cluster_cidr, $kubeconfig_mode);
+      $node_name, $disable, $cluster_cidr, $kubeconfig_mode,
+      $node_ip, $node_external_ip, $cluster_init);
 
   my $config_file = $dist->config_file;
   Rex::Logger::info("Writing config to $config_file");
@@ -396,14 +505,16 @@ sub _write_config {
 #
 
 sub _install {
-  my ($dist, $server, $version, $method, $hold) = @_;
+  my ($dist, $server, $version, $method, $hold, %args) = @_;
+  my $start = $args{start} // 1;
 
   # Held, k3s is restarted only for a change: its installer rewrites the
   # unit and env file on every run, so their content is compared (start_verb).
-  my $units = $hold ? $dist->installer_unit_digest : undef;
+  my $units = $hold && $start ? $dist->installer_unit_digest : undef;
   # No token on any installer line: it is already in config.yaml (written
   # before the installer runs), and anything on these lines shows up in ps.
-  $dist->install_server_package($server, $version, $method);
+  # Not started: not enabled either (K3s' script enables unless told not to).
+  $dist->install_server_package($server, $version, $method, ( $start ? () : ( skip_enable => 1 ) ));
   # The binary being there is not enough when a version is pinned: a failed
   # pinned upgrade leaves the old one in place.
   $dist->verify_installed_version($version);
@@ -411,23 +522,39 @@ sub _install {
   # containerd template again (start_verb restarts a running service whose
   # config.toml is still its output).
   $dist->_remove_bare_template_before_start;
+  return unless $start;
 
-  # Enable and start the service. --no-block: return immediately; RKE2 first
-  # start pulls many images and exceeds systemctl's default 90s activation
-  # timeout, and k3s' Type=notify unit blocks until k3s is up, forever for
-  # an HA join that cannot reach its first server. Start or restart as the
-  # distribution wants it (start_verb), then the bounded wait.
+  # Start or restart as the distribution wants it (start_verb). Asked after
+  # the enable, as always: it reads the running service's main PID.
+  _start_service($dist, sub {
+    $dist->start_verb(pinned => ( defined $version && length $version ),
+      hold => $hold, unit_digest => $units);
+  });
+}
+
+# The tail install_server and start_server share. Enable and start the
+# service. --no-block: return immediately; RKE2 first start pulls many
+# images and exceeds systemctl's default 90s activation timeout, and k3s'
+# Type=notify unit blocks until k3s is up, forever for an HA join that
+# cannot reach its first server. $verb returns the systemctl verb and is
+# called after the enable. Then the bounded wait.
+sub _start_service {
+  my ($dist, $verb) = @_;
   my $service = $dist->service;
   run "systemctl enable " . $service, auto_die => 1;
-  run "systemctl " . $dist->start_verb(pinned => ( defined $version && length $version ),
-      hold => $hold, unit_digest => $units)
-    . " --no-block " . $service, auto_die => 1;
+  run "systemctl " . $verb->() . " --no-block " . $service, auto_die => 1;
 
   $dist->wait_for_service;
 
   # Then wait until kubeconfig is written — API readiness is checked locally
   # by the caller via Rex::Rancher::K8s::wait_for_api after saving the file.
   _wait_for_kubeconfig($dist);
+}
+
+# install_server's start: given and false is 0, anything else 1.
+sub _start_opt {
+  my ($opts) = @_;
+  return exists $opts->{start} && !$opts->{start} ? 0 : 1;
 }
 
 #
@@ -469,7 +596,7 @@ Rex::Rancher::Server - Rancher Kubernetes server (control plane) installation
 
 =head1 VERSION
 
-version 0.004
+version 0.005
 
 =head1 SYNOPSIS
 
@@ -525,7 +652,7 @@ installing, configuring, and managing server nodes.
 By default the official install script at L<https://get.rke2.io> is fetched
 and run via C<curl -sfL … | sh ->; with C<install_method =E<gt> 'artifact'>
 the checksum-verified release tarball is installed instead (see
-L</install_server>). The service is started with C<--no-block> to avoid
+L<install_server|/"install_server(%opts)">). The service is started with C<--no-block> to avoid
 systemd's 90-second activation timeout (RKE2's first start pulls many
 container images), then polled with C<systemctl is-active> for up to 10
 minutes; a C<failed> or never-active service dies with its journal tail.
@@ -574,7 +701,7 @@ Before any of that, the installed binary is compared with the running one
 onto, with a warning, and a jump of more than one minor or a downgrade
 (possible only when the stable channel could not be resolved before the
 install, or moved in between) dies without a restart. See C<version> under
-L</install_server>.
+L<install_server|/"install_server(%opts)">.
 
 Nothing changed: C<systemctl start>, the service keeps running. Changes
 made by hand or left by an interrupted earlier run count as well. What
@@ -588,7 +715,7 @@ default), not in parallel. K3s is restarted on every run, as its install
 script rewrites the unit each time, except onto an unpinned new minor, and
 except with C<hold_running>: then it is restarted as RKE2 is, and also when
 the install script changed the content of its unit or env file (see
-C<hold_running> under L</install_server>).
+C<hold_running> under L<install_server|/"install_server(%opts)">).
 
 =head2 K3s installation
 
@@ -604,19 +731,20 @@ C</var/lib/rancher/k3s/agent/etc/containerd> is removed before that
 restart, as on RKE2. Then the kubeconfig wait. The token is read from
 C<config.yaml> and never passed on the command line. Traefik and
 ServiceLB are disabled by default (C<disable> in C<config.yaml>, see
-L</install_server>) to leave room for Cilium and external load balancers.
+L<install_server|/"install_server(%opts)">) to leave room for Cilium and external load balancers.
 
 =head2 Config layout
 
 Both distributions use C</etc/rancher/E<lt>distE<gt>/config.yaml> with the
 same key names (C<token>, C<tls-san>, C<node-name>, C<node-label>,
-C<disable>, C<cni>, etc.). When
+C<node-ip>, C<node-external-ip>, C<disable>, C<cni>, etc.); C<cluster-init>
+(K3s, a first server with C<cluster_init>) has no RKE2 counterpart. When
 C<cilium =E<gt> 1> (the default), the distribution's own CNI is switched off
 so that Cilium is the only one: on RKE2 C<cni: none> and
 C<disable-kube-proxy: true>, on K3s C<flannel-backend: none>,
 C<disable-network-policy: true>, C<disable-kube-proxy: true> and
 C<cluster-cidr: 10.42.0.0/16>; on both, Cilium's kube-proxy replacement takes
-over. See L</install_server>'s C<cilium>.
+over. See L<install_server|/"install_server(%opts)">'s C<cilium>.
 
 Registry mirrors are written to C<registries.yaml> in the same directory.
 Both files are C<0600 root:root>: C<config.yaml> holds the join token,
@@ -629,13 +757,16 @@ C<registries.yaml> may hold registry credentials.
 Write the cluster configuration file, optionally write C<registries.yaml>,
 install the distribution, start the service, wait until C<systemctl
 is-active> reports it active, and then wait until the kubeconfig file is
-written to disk by the server process.
+written to disk by the server process. With C<start =E<gt> 0> it stops
+after the install, the service neither enabled nor started (see
+L</start>).
 
 Returns C<1> on success. Dies if installation fails, the distribution is
 unknown, the host carries Cilium datapath state from an earlier cluster but
 no RKE2 or K3s (see below), the installed version differs from a pinned
 C<version>, a server already set up on the host would get another
-C<cluster-cidr> (see L</cluster_cidr>), or the service does not become
+C<cluster-cidr> (see L</cluster_cidr>), a K3s server on embedded etcd is
+given C<cluster_init =E<gt> 0> (see L</cluster_init>), or the service does not become
 active within 10 minutes. A service that ends up C<failed> or never gets
 active makes the C<die> message carry the last 50 lines of its journal
 (C<journalctl -u SERVICE -n 50 --no-pager>).
@@ -648,8 +779,10 @@ C<k3s> on C<PATH>, none of their server and agent units active). The vendor
 uninstall scripts leave that state until a reboot, and its socket load
 balancer makes connections to the old cluster's service addresses hang, so
 every image pull of the new install stalls on a registry mirror among them.
-Such a host dies naming what was found and asking for a reboot; see
-L<Rex::Rancher::Uninstall/check_cilium_residue>. With RKE2 or K3s on the
+Such a host dies naming what was found and asking for a reboot, or for
+clearing it without one with L<Rex::Rancher::Uninstall/check_cilium_residue>
+and C<clean> in a task of its own; C<install_server> only checks, it never
+clears that state. With RKE2 or K3s on the
 host the state is its running cluster's (a re-run, an upgrade) and is not
 checked.
 
@@ -821,9 +954,119 @@ re-run that leaves C<cluster_cidr> out against a server set up with
 another. Pass the value it runs with. A file there that cannot be read or
 parsed dies too, with its name. A server not set up yet is not checked.
 
+=item C<cluster_init>
+
+K3s only: if true, the first server of a cluster runs on embedded etcd
+instead of SQLite, K3s' datastore without it: C<cluster-init: true> (a YAML
+boolean) is written to C<config.yaml>. Embedded etcd is what
+C<k3s etcd-snapshot> and further servers joining with C<server> need.
+Default: nothing written, and a new K3s server runs on SQLite as before.
+
+A true value dies before the host is touched on RKE2, which always runs
+embedded etcd and has no such key, and together with C<server>: a joining
+server takes the datastore of the cluster it joins, so C<cluster-init> there
+is a misconfiguration. A false value is accepted on both distributions and
+writes nothing.
+
+On a re-run of a first K3s server (no C<server>), C<config.yaml> being
+written whole every time:
+
+=over
+
+=item * not given: the C<cluster-init> C<config.yaml> holds is kept, with a
+log line, so leaving the option out does not drop it. A C<config.yaml> that
+cannot be parsed keeps nothing, with a warning naming the file.
+
+=item * C<cluster_init =E<gt> 0> against a server on embedded etcd
+(L<server_datastore|/"server_datastore(%opts)">: C<etcd>) dies before
+anything is written or installed: K3s cannot go back from etcd to SQLite.
+Pass C<1> or leave it out.
+
+=item * C<cluster_init =E<gt> 1> against a server on SQLite
+(C<server/db/state.db>) is K3s' conversion to embedded etcd at the restart
+with C<cluster-init> that follows (K3s is restarted on every run, and with
+C<hold_running> for the changed C<config.yaml>): it is done, with a warning.
+There is no way back.
+
+=back
+
+A joining server keeps no C<cluster-init> and its datastore is not asked.
+
+  # The first K3s server, on embedded etcd
+  install_server(distribution => 'k3s', cluster_init => 1, tls_san => ['cp.example.com']);
+
 =item C<node_labels>
 
 Node labels applied at join time, as an arrayref of C<key=value> strings.
+
+=item C<node_ip>
+
+=item C<node_external_ip>
+
+The addresses the node advertises as its C<InternalIP> and C<ExternalIP>,
+written as C<node-ip> and C<node-external-ip> to C<config.yaml> (a YAML
+list), on RKE2 and K3s alike. An IP address, several separated by commas
+(C<'10.0.0.5,fd00::5'>), or an arrayref (C<['10.0.0.5', 'fd00::5']>): one
+address, or one IPv4 and one IPv6 address for dual-stack. Anything else (a
+hash or other reference, an empty string or list, something that is not an
+IPv4 or IPv6 address, spaces included) dies before the host is touched;
+only the syntax is checked. Default: nothing written, and RKE2 and K3s
+advertise the address of the default route.
+
+Set C<node_ip> on a multi-homed host whose default route does not point
+into the cluster network: without it the node registers with an
+C<InternalIP> the other nodes may not reach, and whatever reaches the node
+there (Cilium's tunnel between the nodes, a registry mirror behind a node
+port, NFD's worker) fails, often in one direction only. On a server the API
+server also advertises C<node_external_ip>, else C<node_ip>, as its service
+endpoint (the C<advertise-address> default of RKE2 and K3s).
+
+C<config.yaml> is written whole on every run. A re-run without C<node_ip>
+keeps the C<node-ip> the node's C<config.yaml> holds, with a log line, so a
+re-run does not move a node to another address unasked; the same for
+C<node_external_ip>. A re-run whose C<node_ip> differs from it, or that
+sets one where C<config.yaml> holds none, writes it with a warning that
+names both (see L<Rex::Rancher::Distribution/node_addresses>). The node
+advertises the new address once its service restarts: on RKE2 for the
+changed C<config.yaml> (see L</Re-runs>), on K3s at every run. On a cluster
+with Cilium that is not enough: restart the Cilium agent pod on that node
+as well, or its C<CiliumNode> keeps the old address. Rex::Rancher does not
+restart it for you. To drop a C<node-ip> again, remove it from
+C<config.yaml> by hand. Only C<config.yaml> is read: a C<node-ip> in a
+C<config.yaml.d> drop-in wins over it, as RKE2 and K3s merge them, and is
+left alone.
+
+=item C<node_ip_from_route>
+
+If true, a server that joins with C<server> and has no C<node_ip> given
+takes as its C<node_ip> the source address its host uses to reach the
+server in C<server>: the C<src> of C<ip -o route get> on the host, an
+address on one of its interfaces by construction (see
+L<Rex::Rancher::Distribution/node_ip_from_route>). For a multi-homed host
+whose default route does not point into the cluster network, without
+naming an address for each host. Default: C<0>, and nothing changes.
+
+The host in C<server> is an IPv4 address, an IPv6 address in brackets or a
+host name (C<https://10.230.30.52:9345>, C<https://[fd00::1]:9345>,
+C<https://cp.example:9345>); a C<server> of another form dies before the
+host is touched. A host name is resolved on the host, not on this machine,
+and its IPv4 address is taken, an IPv6 address only for a name without
+one. One address, of the server address's family: for dual-stack, pass
+both in C<node_ip>.
+
+The derived address counts as a given C<node_ip>: it is written to
+C<config.yaml>, and on a re-run where C<config.yaml> holds another one,
+with the warning above. When it cannot be derived (a name that does not
+resolve on the host, a route the host does not have, a route without a
+source address or with one that is no address of the server's family, a
+loopback or an unspecified one) nothing is guessed: the run has no
+C<node_ip>, a warning says why, and the C<node-ip> C<config.yaml> holds is
+kept, as above, else the node advertises the address of its default route.
+A C<node_ip> given wins: no route is asked, with a log line. A first
+server (no C<server>) joins no one, so nothing is derived, with a log line
+and without dying: the option can go to every server. The route is the
+last thing L<preflight_server|/"preflight_server(%opts)"> reads, which
+returns what it found as C<node_ip>.
 
 =item C<kubeconfig_mode>
 
@@ -838,7 +1081,7 @@ own C<0600 root:root> applies.
 That file holds the cluster admin's client certificate and key: with a mode
 others can read (C<'0644'>), every local account on the server node is
 cluster admin. Nothing in Rex::Rancher needs more than the default;
-L</get_kubeconfig> and the Cilium CLI read the file as root.
+L<get_kubeconfig|/"get_kubeconfig($distribution)"> and the Cilium CLI read the file as root.
 
 =item C<registries>
 
@@ -881,6 +1124,31 @@ Cilium version L<Rex::Rancher::Cilium> defaults to, and have since been run
 live through Rex::Rancher's k3s path (a control plane with one worker; see
 L<Rex::Rancher::Distribution::K3s>).
 
+=item C<start>
+
+If false, the service is installed but neither enabled nor started, and
+the kubeconfig is not waited for: everything else runs as with the default
+C<1>, C<config.yaml>, C<registries.yaml>, the installer, the check of a
+pinned C<version> and the removal of a bare containerd template included.
+For a server that has to stay down until something else is done first,
+such as an etcd restore (see L<Rex::Rancher::Etcd/Restore>);
+L<start_server|/"start_server(%opts)"> brings it up afterwards. On K3s the
+install script runs with C<INSTALL_K3S_SKIP_ENABLE=true> as well as
+C<INSTALL_K3S_SKIP_START>, which it always gets; RKE2's install script
+never enables its unit, so its line is the same.
+
+A host whose service (C<rke2-server> / C<k3s>) is running (C<active>,
+C<activating>, C<deactivating>, C<reloading>) is refused before anything
+is written or installed: a server that is to stay down would keep running
+on the new install, on K3s with its unit disabled, since the K3s install
+script disables the unit it replaces. Stop it first with
+L<stop_server|/"stop_server(%opts)">. A stopped service that was
+enabled before is left disabled on K3s until
+L<start_server|/"start_server(%opts)"> enables it again.
+
+L<Rex::Rancher/rancher_deploy_server> needs a running server and refuses a
+false C<start>. Default: C<1>.
+
 =item C<nvidia_runtime_path>
 
 If true, and C<nvidia-container-runtime> is on the host's C<PATH>, write
@@ -916,11 +1184,12 @@ turns it on for C<gpu =E<gt> 1, gpu_setup =E<gt> 0>.
 
   my $checked = Rex::Rancher::Server::preflight_server(%opts);
   # { version => ..., install_method => 'script', cluster_cidr => ...,
-  #   kubeconfig_mode => ... }
+  #   kubeconfig_mode => ..., node_ip => [...], node_external_ip => undef,
+  #   cluster_init => undef }
 
-Everything L</install_server> checks before it writes or installs, with the
+Everything L<install_server|/"install_server(%opts)"> checks before it writes or installs, with the
 same options and in the same order, and nothing else: it only reads the
-host. L</install_server> runs it first thing; L<Rex::Rancher/rancher_deploy_server>
+host. L<install_server|/"install_server(%opts)"> runs it first thing; L<Rex::Rancher/rancher_deploy_server>
 runs it before it prepares the node, and a caller that prepares the node
 on its own can do the same, so a refused host is left as it was. Not
 exported.
@@ -928,7 +1197,11 @@ exported.
 =over
 
 =item 1. the pure option checks: C<distribution>, C<install_method> (with
-C<version>), C<cluster_cidr>, C<kubeconfig_mode>;
+C<version>), C<cluster_cidr>, C<kubeconfig_mode>, C<node_ip>,
+C<node_external_ip>, C<cluster_init> (with the distribution and C<server>,
+L<Rex::Rancher::Distribution/check_cluster_init>), and with
+C<node_ip_from_route> the host in C<server>
+(L<Rex::Rancher::Options/join_server_host>);
 
 =item 2. Cilium datapath state an earlier cluster left on a host without
 RKE2 or K3s (L<Rex::Rancher::Uninstall/check_cilium_residue>), the first
@@ -942,14 +1215,34 @@ read of the host;
 under C<hold_running>, else C<version>;
 
 =item 5. the C<cluster-cidr> of a server already set up on the host
-(L<Rex::Rancher::Distribution/check_established_cluster_cidr>).
+(L<Rex::Rancher::Distribution/check_established_cluster_cidr>);
+
+=item 6. with C<cluster_init> given to a first K3s server, the datastore of
+a server already set up on the host: etcd with a false C<cluster_init> dies,
+SQLite with a true one warns of the conversion
+(L<Rex::Rancher::Distribution/check_cluster_init_datastore>);
+
+=item 7. with a false C<start>, the state of the service: running
+(C<active>, C<activating>, C<deactivating>, C<reloading>) dies, naming
+L<stop_server|/"stop_server(%opts)">;
+
+=item 8. with C<node_ip_from_route>, C<server> and no C<node_ip>, the route
+to the server (L<Rex::Rancher::Distribution/node_ip_from_route>), which
+never dies: what cannot be derived is left out, with a warning.
 
 =back
 
-Dies as L</install_server> would. Returns a hashref: the C<version> this run
+Dies as L<install_server|/"install_server(%opts)"> would. Returns a hashref: the C<version> this run
 installs (held, pinned, or C<undef> for the stable channel), the
-C<install_method>, the C<cluster_cidr> and the C<kubeconfig_mode> (each
-C<undef> when not given).
+C<install_method>, the C<cluster_cidr>, the C<kubeconfig_mode>,
+C<node_ip> and C<node_external_ip> as arrayrefs of addresses (each C<undef>
+when not given; C<node_ip> the derived one with C<node_ip_from_route>), so
+a caller that only runs the checks sees the C<node_ip> an install would
+write, and C<cluster_init> as given: C<1>, C<0>, or C<undef> when not given
+(the C<cluster-init> an install keeps from C<config.yaml> then is read by
+L<install_server|/"install_server(%opts)"> itself).
+L<install_server|/"install_server(%opts)"> asks the route again and writes
+what it finds then.
 
 =head2 update_registries(%opts)
 
@@ -1009,8 +1302,8 @@ a string. The file is read directly via C<cat> over SSH; no SFTP is used.
 C<$distribution> defaults to C<rke2>.
 
 Note: RKE2 and K3s both write a loopback server address
-(C<https://127.0.0.1>, see L</patch_kubeconfig_server>). The content comes
-back as the node has it; L</fetch_kubeconfig> points it at an address that
+(C<https://127.0.0.1>, see L<patch_kubeconfig_server|/"patch_kubeconfig_server($content, $server)">). The content comes
+back as the node has it; L<fetch_kubeconfig|/"fetch_kubeconfig(%opts)"> points it at an address that
 works from elsewhere and saves it, as
 L<Rex::Rancher/rancher_deploy_server> does.
 
@@ -1025,8 +1318,8 @@ Dies if the file cannot be read.
   );
 
 The server's kubeconfig for use from this machine: read from the host Rex is
-connected to (L</get_kubeconfig>, over the exec channel, no SFTP), pointed at
-C<server> (L</patch_kubeconfig_server>), passed through C<filter> if given,
+connected to (L<get_kubeconfig|/"get_kubeconfig($distribution)">, over the exec channel, no SFTP), pointed at
+C<server> (L<patch_kubeconfig_server|/"patch_kubeconfig_server($content, $server)">), passed through C<filter> if given,
 written to C<file> if given, and returned. The CA and the admin client
 certificate and key are kept.
 
@@ -1097,7 +1390,7 @@ carry, says so in C<filter>; this module keeps the CA itself:
 
 Return C<$content>, a kubeconfig as RKE2 or K3s wrote it, with its server
 URL pointed at C<$server>. Pure: no host, no connection, so it serves a
-kubeconfig read over any channel, not only through L</get_kubeconfig>.
+kubeconfig read over any channel, not only through L<get_kubeconfig|/"get_kubeconfig($distribution)">.
 
 RKE2 and K3s write C<https://127.0.0.1:PORT>, or C<https://[::1]:PORT> when
 the cluster's (first) service CIDR is IPv6; both become
@@ -1133,16 +1426,121 @@ The token is stored at:
 
 Dies if the file cannot be read (e.g. server not yet started).
 
+=head2 server_datastore(%opts)
+
+  my $datastore = server_datastore(distribution => 'k3s');
+  # 'etcd', 'sqlite' or undef
+
+Which datastore the server set up on the host runs on, read only: C<etcd>
+when C</var/lib/rancher/rke2/server/db/etcd> (K3s:
+C</var/lib/rancher/k3s/server/db/etcd>) is a directory there; on K3s
+C<sqlite> when C</var/lib/rancher/k3s/server/db/state.db> is there instead;
+otherwise C<undef>: no server set up on the host (or a K3s server on an
+external datastore). RKE2 always runs embedded etcd, so it never answers
+C<sqlite>. Asked over the exec channel (C<test>, no SFTP); nothing on the
+host changes. One value, C<undef> included, in list context too.
+
+For a caller that compares what it wants with what the host runs, for
+instance C<cluster_init> (see L<install_server|/"install_server(%opts)">):
+C<sqlite> to C<etcd> is K3s' conversion at a restart with C<cluster-init>,
+C<etcd> to C<sqlite> is not possible.
+
+Options:
+
+=over
+
+=item C<distribution>
+
+C<rke2> (default) or C<k3s>. Anything else dies before the host is read.
+
+=back
+
+See L<Rex::Rancher::Distribution/datastore>.
+
+=head2 start_server(%opts)
+
+  start_server(distribution => 'k3s');
+
+Enable and start the server's service and wait for it, as
+L<install_server|/"install_server(%opts)"> does after its installer:
+C<systemctl enable>, C<systemctl start --no-block>, the bounded wait until
+C<systemctl is-active> reports it C<active> (10 minutes), then the wait for
+the kubeconfig the server writes (5 minutes; a kubeconfig that does not
+appear only warns, as in L<install_server|/"install_server(%opts)">).
+Nothing is installed or written. For a server installed with
+C<start =E<gt> 0> or stopped with L<stop_server|/"stop_server(%opts)">, for
+instance in an etcd restore (see L<Rex::Rancher::Etcd/Restore>). A running
+service is left running: C<start> does not restart it.
+
+Returns C<1>. Dies on an unknown C<distribution> before the host is
+touched, when C<systemctl> fails, and when the service ends up C<failed> or
+does not become active, with the last 50 lines of its journal, as
+L<install_server|/"install_server(%opts)">.
+
+Options:
+
+=over
+
+=item C<distribution>
+
+C<rke2> (default) or C<k3s>.
+
+=back
+
+Not run live through Rex::Rancher yet; the offline tests fake the host.
+
+=head2 stop_server(%opts)
+
+  stop_server(distribution => 'rke2');
+
+Stop the server's service and everything it runs on the host with the
+distribution's killall script, C<rke2-killall.sh> / C<k3s-killall.sh>,
+which its installer put next to the uninstall script: it stops the server
+and agent units and kills the container shims, and with them the static
+pods. A plain C<systemctl stop rke2-server> is not enough before an etcd
+restore: the unit has C<KillMode=process> and kills only containerd and
+kubelet, so the etcd and kube-apiserver static pods keep running under
+their shims (RKE2's own roll-back procedure runs C<rke2-killall.sh> before
+its C<--cluster-reset>). The script also removes what the pods set up on
+the host (their mounts, CNI interfaces, the C<KUBE-> and C<CNI-> iptables
+rules; on RKE2 also Cilium's interfaces and C<CILIUM_> rules); the next
+start sets it up again.
+
+Then the service must be inactive (anything but C<active>, C<activating>,
+C<deactivating>, C<reloading>), else it dies naming its state. The unit
+stays enabled: a reboot starts it again. Idempotent: on a stopped server
+the script runs again and returns C<1>. A script that exits non-zero while
+the service did stop only warns with the last lines of its output: it runs
+on through failing commands to the end, and C<k3s-killall.sh> exits with
+the status of its last one, C<ip6tables-restore>, which fails on a host
+without ip6tables. The service state decides, not the exit status.
+
+Returns C<1>. Dies on an unknown C<distribution> before the host is
+touched, when the killall script is not on the host's C<PATH> (nothing is
+stopped then), and when the service is still running afterwards.
+
+Options:
+
+=over
+
+=item C<distribution>
+
+C<rke2> (default) or C<k3s>.
+
+=back
+
+Not run live through Rex::Rancher yet; the offline tests fake the host.
+
 =head1 SEE ALSO
 
 L<Rex::Rancher>, L<Rex::Rancher::Node>, L<Rex::Rancher::Agent>,
-L<Rex::Rancher::Cilium>, L<Rex::Rancher::K8s>, L<Rex>
+L<Rex::Rancher::Cilium>, L<Rex::Rancher::K8s>, L<Rex::Rancher::Etcd>, L<Rex>
 
 =head1 SUPPORT
 
 =head2 Issues
 
-Please report bugs and feature requests on GitHub at
+Please report bugs and feature requests at
 L<https://github.com/Getty/rex-rancher/issues>.
 
 =head1 CONTRIBUTING

@@ -1,5 +1,5 @@
 This archive contains the distribution Rex-LibSSH,
-version 0.007:
+version 0.008:
 
   Rex connection backend using Net::LibSSH (no SFTP required)
 

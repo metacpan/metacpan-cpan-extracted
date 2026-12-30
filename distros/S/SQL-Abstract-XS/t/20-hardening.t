@@ -356,6 +356,37 @@ subtest 'Objects are bind values and never asked for anything' => sub {
   is $SQLAXSTestCounter::CALLS, 0, 'no overloaded operator was called';
 };
 
+subtest 'Dialects' => sub {
+  my $sqlite = SQL::Abstract::XS->new(name_sep => '.', quote_char => '"', dialect => 'SQLite');
+  my $offset = sub { $sqlite->select('t', '*', undef, {offset => $_[0]}) };
+  local $SQLAXSTestCounter::CALLS = 0;
+  tie my %options, 'Tie::StdHash';
+  my %value = (limit => undef);
+  tie $value{offset}, 'SQLAXSTestCounter', 5;
+  error_like sub { $sqlite->select('t', '*', undef, \%options) }, $tied,    'tied options';
+  error_like sub { $sqlite->select('t', '*', undef, \%value) },   $magical, 'tied offset';
+  %value = (offset => 5);
+  tie $value{limit}, 'SQLAXSTestCounter', undef;
+  error_like sub { $sqlite->select('t', '*', undef, \%value) }, $magical,                        'tied limit';
+  error_like sub { $offset->([]) },                             qr/^offset must be a number at/, 'array';
+  error_like sub {
+    $offset->(sub {1});
+  }, qr/^Code, glob and other exotic references are not supported at/, 'code';
+  my $object = bless [], 'SQLAXSTestOverloaded';
+  is ref(($offset->($object))[1]), 'SQLAXSTestOverloaded', 'object';
+  is $SQLAXSTestCounter::CALLS,    0,                      'no code ran';
+
+  my $most = sub { $sqlite->where({a => {-in => [1 .. $_[0]]}}, {offset => 1}) };
+  my @most = $most->(65_534);
+  is scalar @most, 65_536, 'offset is the last possible value';
+  like $most[0], qr/ LIMIT -1 OFFSET \?\z/, 'right end';
+  error_like sub { $most->(65_535) }, qr/^More than 65535 bind values are not supported/, 'one more';
+
+  # Bytes first and characters later, so this is generated twice
+  is_deeply [$sqlite->select("t\x{e4}", '*', {"\x{442}" => 1}, {offset => 2})],
+    [qq{SELECT * FROM "t\x{e4}" WHERE "\x{442}" = ?  LIMIT -1 OFFSET ?}, 1, 2], 'only one limit';
+};
+
 subtest 'Values that are not strings' => sub {
   my $exotic = qr/^Code, glob and other exotic references are not supported at/;
   error_like sub {

@@ -13,7 +13,7 @@ use Sub::Protected;
 use Params::Validate::Strict qw(validate_strict);
 use Params::Get		();
 
-our $VERSION = '0.028.0';
+our $VERSION = '0.028.1';
 
 =head1 NAME
 
@@ -21,7 +21,7 @@ Database::BI::Model::DataSource - Table-agnostic adapter around Database::Abstra
 
 =head1 VERSION
 
-0.028.0
+0.028.1
 
 =head1 SYNOPSIS
 
@@ -264,6 +264,7 @@ header.
 
 # The most a gzipped file may hold once unzipped, so a small file cannot fill the disc.
 our $GZ_MAX_MIB = 1024;	# not Readonly: t/gzip.t lowers it with local
+Readonly my $GZ_NO_REASON => "the file is empty or is not gzip";	# the library gives none for an empty file
 
 Readonly our %MESSAGES => (
 	error_directory_required	=> 'DataSource: argument "directory" is required',
@@ -283,6 +284,9 @@ Readonly our %MESSAGES => (
 	error_no_usable_tables		=> 'No table in "%s" can be opened, because their names contain characters other than letters, digits and underscores: %s. To open one, rename it in a copy of the file, for example with sqlite3: ALTER TABLE "%s" RENAME TO %s;',
 	error_unsupported_db		=> 'DataSource: "%s" is a Berkeley DB file but the installed DB_File library cannot open it (file may use a newer Berkeley DB format)',
 	error_gz_unreadable		=> 'DataSource: "%s" is not a readable gzip file: %s',
+	error_zip_unreadable		=> 'DataSource: "%s" is not a readable zip file: %s',
+	error_zip_no_member		=> 'DataSource: "%s" holds no file this program can read',
+	error_zip_member_missing	=> 'DataSource: "%s" holds no file named "%s"',
 	error_gz_too_big		=> 'DataSource: "%s" is more than %d MiB once unzipped',
 	error_redis_invalid		=> 'DataSource: Redis URL "%s" must begin with redis://',
 	error_mariadb_unknown_server	=> 'DataSource: no MariaDB server is called "%s"; add it to mariadb_servers in the configuration',
@@ -551,6 +555,9 @@ Returns C<$self> (a blessed hashref). Croaks on invalid arguments.
   error_unsupported_db        -- .db file has BerkeleyDB magic bytes but DB_File could not open it
                                  (file likely uses a newer BDB format than the installed libdb supports)
   error_gz_unreadable         -- a .gz file could not be unzipped (not gzip, or cut short)
+  error_zip_unreadable        -- a .zip file could not be read (not a zip, or cut short)
+  error_zip_no_member         -- a .zip file holds no file of a known kind
+  error_zip_member_missing    -- a .zip file holds no file of the name asked for (zip#NAME)
   error_gz_too_big            -- a .gz file is more than $GZ_MAX_MIB MiB once unzipped
   error_fetch_failed          -- fetch_all raised an exception (wraps the underlying DBI/D::A error)
   error_url_invalid           -- URL passed to the url=> constructor path does not begin
@@ -997,8 +1004,15 @@ sub _amber_columns {
 		my $obj = tie %bdb, 'DB_File', $file, Fcntl::O_RDONLY(), 0644, do { no warnings 'once'; $DB_File::DB_HASH }
 			or return;
 		undef $obj;
-		my ($k) = each %bdb;
-		my $amber = defined($k) && substr($bdb{$k} // '', 0, 4) eq "\0ABR";
+		# Any record will do: the first one the library hands back can be
+		# a bookkeeping entry, and which one is first depends on its version.
+		my $amber = 0;
+		while (my ($k, $v) = each %bdb) {
+			if (defined $v && substr($v, 0, 4) eq "\0ABR") {
+				$amber = 1;
+				last;
+			}
+		}
 		untie %bdb;
 		return unless $amber;
 
@@ -1557,6 +1571,9 @@ sub _json_read {
 		close $fh;
 		$t // '';
 	};
+	# A byte-order mark is not JSON: some Mojolicious releases refuse it, and
+	# the key-order scan anchors on the first bracket.
+	$text =~ s/\A\xEF\xBB\xBF//;
 	return ('', undef) if $text !~ /\S/;
 
 	require Mojo::JSON;
@@ -2123,7 +2140,7 @@ sub _cache_key :Protected {
 		return defined $mtime
 			? 'bi:file:' . $self->{_file_path} . ':' . $mtime
 				# Another table or sheet of one file is other rows.
-				. (defined $self->{_internal_table} ? ':' . $self->{_internal_table} : '')
+				. (defined($self->{_internal_table} // $self->{_zip_member}) ? ':' . ($self->{_internal_table} // $self->{_zip_member}) : '')
 			: undef;
 	}
 
@@ -2157,7 +2174,7 @@ sub _unpack_gz {
 	}
 	unless (defined $gz) {
 		my $p = File::Spec->catfile($dir, "$raw_table.gz");
-		return () unless -f $p;
+		return $self->_unpack_zip($dir, $raw_table) unless -f $p;
 		$gz = $p;
 		my $known = join '|', @ext;
 		($stem, $ext) = $raw_table =~ /\A(.+)\.($known)\z/i ? ($1, lc $2) : ($raw_table, undef);
@@ -2167,15 +2184,17 @@ sub _unpack_gz {
 	require IO::Uncompress::Gunzip;
 	my $tmp  = File::Temp->newdir(CLEANUP => 1);
 	my $out  = File::Spec->catfile("$tmp", "$stem." . ($ext // 'tmp'));
-	my $in   = IO::Uncompress::Gunzip->new($gz, MultiStream => 1, Transparent => 0)
-		or croak $self->_msg('error_gz_unreadable', $gz, $IO::Uncompress::Gunzip::GunzipError);
+	my $in   = IO::Uncompress::Gunzip->new($gz, MultiStream => 1, Transparent => 0, Strict => 1)
+		or croak $self->_msg('error_gz_unreadable', $gz, $IO::Uncompress::Gunzip::GunzipError || $GZ_NO_REASON);
 	my $max  = $GZ_MAX_MIB * 1024 * 1024;
-	my ($total, $buf) = (0, '');
+	my $total = 0;
+	my $buf;	# written by each read; no initial value to be overwritten unread
 	open my $ofh, '>:raw', $out;
 	while ((my $n = $in->read($buf, 65_536)) > 0) {
 		$total += $n;
 		if ($total > $max) {
 			close $ofh;
+			close $in;	# an early exit gives the archive back too
 			croak $self->_msg('error_gz_too_big', $gz, $GZ_MAX_MIB);
 		}
 		print {$ofh} $buf;
@@ -2192,6 +2211,82 @@ sub _unpack_gz {
 	}
 	$self->{_gz_tmpdir} = $tmp;	# prevents cleanup until $self is destroyed
 	return ("$tmp", $stem, File::Spec->rel2abs($gz));
+}
+
+
+# _unpack_zip( $self, $dir, $raw_table ) -> ($dir, $stem, $zip_path) | ()
+#
+# A zip archive is read as the first file in it that has a known extension
+# (TikTok's Overview_2026-12-20_...zip holds Overview.xlsx), as
+# Database::Abstraction 0.60 does, but unpacked here so the rest of the opening
+# (column order, id column) runs on the real file.  Looked for:
+# <table>.<ext>.zip for each extension, then <table>.zip.  The member goes into
+# a folder of its own ($self->{_zip_tmpdir}, so it goes with the object) named
+# for the table, and is cut off at $GZ_MAX_MIB MiB.
+# Returns the empty list when there is no such archive.
+sub _unpack_zip {
+	my ($self, $dir, $raw_table) = @_;
+
+	my @ext = qw(csv db sql sqlite sqlite3 xml tsv psv xlsx xls json jsonl ndjson);
+	my $zip;
+	for my $e (@ext) {
+		my $p = File::Spec->catfile($dir, "$raw_table.$e.zip");
+		next unless -f $p;
+		$zip = $p;
+		last;
+	}
+	unless (defined $zip) {
+		my $p = File::Spec->catfile($dir, "$raw_table.zip");
+		return () unless -f $p;
+		$zip = $p;
+	}
+
+	require File::Temp;
+	require IO::Uncompress::Unzip;
+	my $known = join '|', @ext;
+	my $in = IO::Uncompress::Unzip->new($zip, Transparent => 0)
+		or croak $self->_msg('error_zip_unreadable', $zip, $IO::Uncompress::Unzip::UnzipError || $GZ_NO_REASON);
+	my $stem = $raw_table =~ s/\.(?:$known)\z//ir;
+	# zip#NAME asks for the member called NAME (with or without its extension)
+	# instead of the first one; the name is not a table of what it holds.
+	my $want = delete $self->{_internal_table};
+	$self->{_zip_member} = $want;
+	my $tmp  = File::Temp->newdir(CLEANUP => 1);
+	my $max  = $GZ_MAX_MIB * 1024 * 1024;
+	my $out;
+	my $status = 1;
+	while ($status > 0) {
+		my $name = $in->getHeaderInfo->{Name} // '';
+		(my $base = $name) =~ s{.*/}{};
+		my $named = !defined $want || lc $base eq lc $want || $base =~ /\A\Q$want\E\.(?:$known)\z/i;
+		if ($named && $name =~ /\.($known)\z/i && $name !~ m{/\z}) {
+			$out = File::Spec->catfile("$tmp", "$stem." . lc $1);
+			my $total = 0;
+			my $buf;
+			open my $ofh, '>:raw', $out;
+			while ((my $n = $in->read($buf, 65_536)) > 0) {
+				$total += $n;
+				if ($total > $max) {
+					close $ofh;
+					close $in;
+					croak $self->_msg('error_gz_too_big', $zip, $GZ_MAX_MIB);
+				}
+				print {$ofh} $buf;
+			}
+			close $ofh;
+			last;
+		}
+		$status = $in->nextStream;
+	}
+	my $err = $IO::Uncompress::Unzip::UnzipError;
+	close $in;
+	# Status 0 is the end of the archive, which is no error: only a failure is
+	croak $self->_msg('error_zip_unreadable', $zip, $err) if !defined $out && $status < 0;
+	croak $self->_msg('error_zip_member_missing', $zip, $want) if !defined $out && defined $want;
+	croak $self->_msg('error_zip_no_member', $zip) unless defined $out;
+
+	$self->{_zip_tmpdir} = $tmp;	# prevents cleanup until $self is destroyed
+	return ("$tmp", $stem, File::Spec->rel2abs($zip));
 }
 
 
@@ -3580,7 +3675,7 @@ sub _count_key {
 	return undef unless defined $file;
 	my @st = stat $file;
 	return undef unless @st;
-	return join "\0", $file, $self->{_table} // '', $self->{_internal_table} // '', $st[9], $st[7];
+	return join "\0", $file, $self->{_table} // '', $self->{_internal_table} // $self->{_zip_member} // '', $st[9], $st[7];
 }
 
 1;

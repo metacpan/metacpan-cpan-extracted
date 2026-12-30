@@ -1,6 +1,6 @@
 package IO::K8s::PrometheusOperator::V1::RollingUpdateStatefulSetStrategy;
 # ABSTRACT: rollingUpdate is used to communicate parameters when type is RollingUpdate.
-our $VERSION = '1.113';
+our $VERSION = '1.114';
 use IO::K8s::Resource;
 
 k8s maxUnavailable => IntOrStr;
@@ -20,7 +20,7 @@ IO::K8s::PrometheusOperator::V1::RollingUpdateStatefulSetStrategy - rollingUpdat
 
 =head1 VERSION
 
-version 1.113
+version 1.114
 
 =head2 maxUnavailable
 

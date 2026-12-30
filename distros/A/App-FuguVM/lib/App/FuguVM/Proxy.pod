@@ -27,6 +27,12 @@ L<Fugu::Proxy> holds the serve loop, the cache and the metadata.
 This file holds only what is true of an OpenBSD mirror and of a QEMU
 guest.
 
+The module needs release 0.5.7 of L<Fugu::Proxy>, and it asserts that
+version at its C<use> line. That release binds the listener to the
+loopback address only, and its readiness probe tells a refused
+connection from a live port. An older library gives a version error
+at load, and not a failure inside a method.
+
 The file has two packages. C<App::FuguVM::Proxy> inherits the supervisor
 and adds the guest URL. C<App::FuguVM::Proxy::Cache> inherits the cache and
 adds the mirror patterns and the version-scoped prune.

@@ -261,7 +261,7 @@ fu-sort - Sort sequences by size
 
 =head1 VERSION
 
-version 1.7.0
+version 1.7.1
 
 =head1 SYNOPSIS
 
@@ -272,10 +272,6 @@ version 1.7.0
 fu-sort reads FASTA/FASTQ files and sorts sequences by length in either ascending
 or descending order. It provides various output formatting options and can handle
 both FASTA and FASTQ formats.
-
-=head1 NAME
-
-fu-sort - Sort sequences by size with flexible output formatting
 
 =head1 OPTIONS
 

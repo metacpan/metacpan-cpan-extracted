@@ -4,7 +4,7 @@ package IO::K8s::Apimachinery::Pkg::Runtime::RawExtension;
 use strict;
 use warnings;
 
-our $VERSION = '1.112';
+our $VERSION = '1.114';
 
 die __PACKAGE__ . " has been removed. IO-K8s 1.x has no class for RawExtension: a"
   . " field of that type is declared Opaque and takes any value, copied"
@@ -27,7 +27,7 @@ IO::K8s::Apimachinery::Pkg::Runtime::RawExtension - REMOVED -- dropped by Kubern
 
 =head1 VERSION
 
-version 1.112
+version 1.114
 
 =head1 DESCRIPTION
 
@@ -75,7 +75,7 @@ Contributions are welcome! Please fork the repository and submit a pull request.
 
 =item *
 
-Torsten Raudssus <torsten@raudssus.de>
+Torsten Raudssus <getty@cpan.org>
 
 =item *
 

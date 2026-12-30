@@ -1,10 +1,10 @@
 ##----------------------------------------------------------------------------
 ## PO Files Manipulation - ~/lib/Text/PO/Gettext.pm
-## Version v1.0.2
+## Version v1.0.3
 ## Copyright(c) 2021-2026 DEGUEST Pte. Ltd.
 ## Author: Jacques Deguest <jack@deguest.jp>
 ## Created 2021/07/12
-## Modified 2026/12/25
+## Modified 2026/12/29
 ## All rights reserved
 ## This program is free software; you can redistribute  it  and/or  modify  it
 ## under the same terms as Perl itself.
@@ -90,7 +90,7 @@ BEGIN
         (?:\.(?<locale_encoding>[\w-]+))?
     )
     /xi;
-    our $VERSION = 'v1.0.2';
+    our $VERSION = 'v1.0.3';
 };
 
 use strict;
@@ -513,6 +513,9 @@ sub gettext
 }
 
 sub gettextf { return( shift->getTextf( @_ ) ); }
+
+# Marks a msgid for extraction, and returns it as is. This can also be called as a class method.
+sub gettext_noop { return( $_[1] ); }
 
 sub isSupportedLanguage
 {
@@ -963,7 +966,7 @@ Text::PO::Gettext - Object-oriented GNU Gettext-style implementation
 
 =head1 VERSION
 
-    v1.0.2
+    v1.0.3
 
 =head1 DESCRIPTION
 
@@ -1635,6 +1638,20 @@ This is an alias to L</getTextf>
 Like L</gettext>, but intended for printf-style formatting. It looks up C<$format> as the message id, then applies C<sprintf> to fill in C<@args>.
 
 The returned object is still a L<Text::PO::String>; formatting is performed on the underlying string.
+
+=head2 gettext_noop
+
+    my $title = $po->gettext_noop( 'Your plan is active' );
+    # or, as a class method, since no localisation data is needed:
+    my $title = Text::PO::Gettext->gettext_noop( 'Your plan is active' );
+    # and later, or in another program:
+    say $po->gettext( $title );
+
+Returns the C<msgid> provided as is, without translating it.
+
+This is used to mark a string whose translation takes place later or elsewhere, and for which L</gettext> is thus called with a variable. Without it, tools extracting the C<msgid> from the source code, such as C<po.pl> or C<xgettext>, would not find that string.
+
+With C<xgettext>, use the option C<--keyword=gettext_noop>
 
 =head2 isSupportedLanguage
 

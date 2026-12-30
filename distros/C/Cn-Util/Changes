@@ -1,5 +1,79 @@
 Revision history for Cn-Util
 
+0.0244 2026-12-29 CST (Claude Opus 5.6 and Kimi K3.1 Pro helped)
+
+ [Incompatible changes]
+
+ - No function is exported by default any more, as in Stats::LikeR. Name the functions to import, as in `use Cn::Util qw(dir execute)`, or import every one with `use Cn::Util ':all'`. Up to 0.0243 a plain `use Cn::Util` exported all ten. Code that relied on that now dies of an undefined subroutine, such as `&main::dir`, or does not compile, until one or the other is added to its `use` line; naming the functions works with earlier versions as well. `autodie`, `p` and `np`, and `Devel::Confess` still come with a plain `use Cn::Util`.
+
+ [`execute`]
+
+ - A command whose program does not exist no longer makes the rest of the calling program run twice. Perl runs a command with no shell metacharacters without a shell, and when that failed, its warning was fatal in the child process perl had forked: the child died into the caller's `eval`, or ran the caller's `END` blocks, and went on as a second copy of the program. The first copy was then given the second's exit status, usually 0, as the command's. Such a command now fails with status 32512 and the shell's message on standard error, as one with metacharacters always did.
+
+ - A shell builtin with no metacharacters, such as `cd /`, runs. It used to fail in the same way.
+
+ - The status is right when the caller ignores `SIGCHLD`. It used to be -1, so a command that had succeeded was fatal.
+
+ - Output is captured when the caller has closed `STDOUT` or `STDERR`, as a daemon does. It used to come back empty, and if a file the caller opened later had taken the descriptor, such as a log, the command wrote into that file.
+
+ - A program that calls `execute` in an `END` block keeps its exit status. A failed program used to exit 0 if that command succeeded. Perls before 5.14 still need `local $?;` in the block.
+
+ - An `execute` that fails because too few file descriptors are free no longer leaves another one open each time, which kept a program that tried again from ever recovering.
+
+ - An undefined command dies with "the command must be defined", and a failure is reported as such when the output is not Latin-1 or `STDERR` is closed.
+
+ [`dir`]
+
+ - With `cpu` above 1, a listing no longer hangs or dies when the caller ignores `SIGCHLD` or reaps children in a handler, no longer reaps the caller's own children, whose exit status was lost, no longer changes `$?`, and stops its workers when `on_match` dies.
+
+ - An `on_match` that changes its argument no longer keeps a recursive listing out of subdirectories. It is now given a copy.
+
+ - `regex => ''` matches every name on old perls too. On 5.10.1 it matched none.
+
+ - An `on_match` that is a blessed code reference is accepted.
+
+ - A dangling symbolic link whose name ends in a newline no longer ends the listing with "Unsuccessful stat".
+
+ - On Windows, the entries of `dir => 'C:'`, the current directory of that drive, are returned as `C:a.txt`. They used to be returned, and tested, as `C:/a.txt`, a file in the drive's root. This has been checked only on Linux, with perl told that it was on Windows.
+
+ [`structure`]
+
+ - Data nested about 100 levels deep, such as a linked list, no longer dies of "Deep recursion".
+
+ - A hash key, class name or header that is not Latin-1 no longer dies of "Wide character" when it is printed. It is written as UTF-8.
+
+ - An object whose class is named `0` is shown as the object it is. It used to be shown as a string, or to replace a real string at its place with `null`. One whose class name holds a newline is shown with what it holds.
+
+ - A reference that is cut off is shown even when other values share its place, as `(cycle)|HASH{1}`. The label used to be dropped then, so `$node->{kids} = [$node, {}]` showed no cycle.
+
+ [`format_commas`]
+
+ - An integer above 2**53 is printed exactly: 9007199254740993 used to come out as 9,007,199,254,740,992.00.
+
+ - `'%.0u'` no longer rounds up a value just below one half, or a whole number above 2**52: 4503599627370497 used to come out as 4,503,599,627,370,498.
+
+ [`json_file_to_ref`]
+
+ - A string with more than 32,766 escapes, such as a long text with that many line breaks, in a file that also holds `NaN` or `Infinity`, no longer dies of "Complex regular subexpression recursion limit" on perls before 5.30.
+
+ [`ref_to_json_file`]
+
+ - It no longer dies, after it has written the file, when `STDOUT` is closed or the file name is not Latin-1.
+
+ [`use Cn::Util`]
+
+ - The first `p $@` or `np $@` of a program prints the error. Loading `Data::Printer` used to empty `$@` first, so it printed an empty string.
+
+ - `autodie` reaches a script whose path holds a `"`, and a newline in the path is no longer compiled as perl.
+
+ [General]
+
+ - No function empties the caller's `$@` any more, and automatic color is off when `NO_COLOR` is 0, which is not empty.
+
+ [Tests]
+
+ - The suite has 447 tests, up from 204. About 50 of the new ones are for faults that mutation testing put into 0.0243 without any test failing. The suite now reaches every statement, branch and subroutine of the module, and `t/first-call.t` checks each function as the first call of a program.
+
 0.0243 2026-11-18 CST (Claude Opus 5.5 helped)
 
  [`ref_to_json_file`]

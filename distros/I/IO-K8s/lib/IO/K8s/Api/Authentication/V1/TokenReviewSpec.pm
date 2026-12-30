@@ -1,12 +1,12 @@
 package IO::K8s::Api::Authentication::V1::TokenReviewSpec;
 # ABSTRACT: TokenReviewSpec is a description of the token authentication request.
-our $VERSION = '1.113';
+our $VERSION = '1.114';
 use IO::K8s::Resource;
 
 k8s audiences => [Str];
 
 
-k8s token => Str;
+k8s token => Str, 'required';
 
 
 1;
@@ -23,7 +23,7 @@ IO::K8s::Api::Authentication::V1::TokenReviewSpec - TokenReviewSpec is a descrip
 
 =head1 VERSION
 
-version 1.113
+version 1.114
 
 =head2 audiences
 

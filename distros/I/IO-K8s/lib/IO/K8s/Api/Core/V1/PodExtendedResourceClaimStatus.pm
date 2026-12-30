@@ -1,6 +1,6 @@
 package IO::K8s::Api::Core::V1::PodExtendedResourceClaimStatus;
 # ABSTRACT: PodExtendedResourceClaimStatus is stored in the PodStatus for the extended resources backed by DRA. It stores the generated name for the corresponding special ResourceClaim created by the scheduler.
-our $VERSION = '1.113';
+our $VERSION = '1.114';
 use IO::K8s::Resource;
 
 k8s requestMappings => ['Core::V1::ContainerExtendedResourceRequest'], 'required';
@@ -23,11 +23,11 @@ IO::K8s::Api::Core::V1::PodExtendedResourceClaimStatus - PodExtendedResourceClai
 
 =head1 VERSION
 
-version 1.113
+version 1.114
 
 =head2 requestMappings
 
-RequestMappings identifies the mapping of extended resource requests in each container to their corresponding requests within the special ResourceClaim.
+RequestMappings identifies the mapping of <container, extended resource backed by DRA> to  device request in the generated ResourceClaim.
 
 =head2 resourceClaimName
 

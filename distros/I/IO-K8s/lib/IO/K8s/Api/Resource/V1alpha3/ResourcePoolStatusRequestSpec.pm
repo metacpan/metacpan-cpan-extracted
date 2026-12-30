@@ -1,6 +1,6 @@
 package IO::K8s::Api::Resource::V1alpha3::ResourcePoolStatusRequestSpec;
 # ABSTRACT: ResourcePoolStatusRequestSpec defines the filters for the pool status request.
-our $VERSION = '1.113';
+our $VERSION = '1.114';
 use IO::K8s::Resource;
 
 k8s defaultPartitionTypeAttribute => Str;
@@ -29,7 +29,7 @@ IO::K8s::Api::Resource::V1alpha3::ResourcePoolStatusRequestSpec - ResourcePoolSt
 
 =head1 VERSION
 
-version 1.113
+version 1.114
 
 =head2 defaultPartitionTypeAttribute
 
@@ -47,7 +47,7 @@ Driver specifies the DRA driver name to filter pools. Only pools from ResourceSl
 
 Limit optionally specifies the maximum number of pools to return in the status. If more pools match the filter criteria, the response will be truncated (i.e., len(status.pools) < status.poolCount).
 
-Default: 100. Minimum: 1. Maximum: 1000.
+Default: 100 Minimum: 1 Maximum: 1000
 
 =head2 poolName
 

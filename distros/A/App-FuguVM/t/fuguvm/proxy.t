@@ -333,4 +333,25 @@ my $MIRROR = 'cdn.openbsd.org/pub/OpenBSD';
 	    'the entry of the evicted file reads as absent');
 }
 
+# The module asserts the release of Fugu::Proxy that it needs. An older
+# library gives a version error at load, and not a failure inside a
+# method. The older library here is a stub of one line.
+{
+	my $old = tempdir(CLEANUP => 1);
+	make_path("$old/Fugu");
+	open my $stub, '>', "$old/Fugu/Proxy.pm" or die $!;
+	print $stub "package Fugu::Proxy;\nour \$VERSION = '0.5.6';\n1;\n";
+	close $stub;
+
+	open my $child, '-|', $^X, "-I$old", "-I$RealBin/../../lib", '-e',
+	    'open STDERR, ">&", \*STDOUT; require App::FuguVM::Proxy'
+	    or die "fork: $!";
+	my $error = do { local $/; <$child> };
+	close $child;
+
+	isnt($?, 0, 'an older Fugu::Proxy stops the load');
+	like($error, qr/Fugu::Proxy version v?0\.5\.7 required/,
+	    'with a version error');
+}
+
 done_testing();

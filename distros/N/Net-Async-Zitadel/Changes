@@ -1,5 +1,96 @@
 Revision history for Net-Async-Zitadel
 
+0.002     2026-12-30 06:11:22Z
+    - Requests that carry credentials (Management API, `token_f`,
+      `introspect_f`, `userinfo_f`) follow no redirect, also with an `http`
+      client that is set up to; a 3xx answer is
+      Net::Async::Zitadel::Error::API naming the target origin. Discovery and
+      JWKS follow a redirect only within the same origin, also with the
+      default client.
+    - The `issuer` of the discovery document has to match the configured one
+      (a slash at the end aside), else Net::Async::Zitadel::Error::Validation before any
+      endpoint of the document is used.
+    - Redacting secrets in error texts looks at the first 64 KiB of an answer,
+      which bounds its run time, and replaces overlapping values completely.
+    - Security: the Management client escapes every value that goes into the
+      path (ids, metadata keys, domains, role keys, grant ids), as
+      WWW::Zitadel does. A value that is exactly "." or ".." raises
+      Net::Async::Zitadel::Error::Validation before any request. Pass these
+      values unescaped and as characters, not as UTF-8 bytes; the client
+      encodes them.
+    - A request that gets no answer (refused, timeout, TLS) fails with
+      Net::Async::Zitadel::Error::Network, in the Management client as in the
+      OIDC client.
+    - `token_f`, `introspect_f` and `userinfo_f` report an unsuccessful answer
+      as Net::Async::Zitadel::Error::API, with `http_status` and
+      `api_message`, instead of Error::Network. A discovery document or JWKS
+      that cannot be fetched stays Error::Network.
+    - The OIDC client reports a successful answer whose body is not JSON as
+      Net::Async::Zitadel::Error::API.
+    - The Management client fails with Net::Async::Zitadel::Error::API for a
+      successful answer whose body is not JSON; an empty body is an empty
+      hash. An error answer that is not JSON carries the start of its body
+      in `api_message`.
+    - For a successful answer that is not JSON, message and `api_message`
+      name status, content type and length, never the body; secrets the
+      client sent (client secret, tokens, assertion, password) are replaced
+      by `[redacted]` in what an error answer says.
+    - `set_user_metadata_f` and `get_user_metadata_f` accept the key "0".
+    - Require Crypt::JWT 0.030: releases before 0.029 reject every token,
+      because they take no string for the `iss` check, and 0.029 rejects
+      every PS256, PS384 and PS512 token.
+    - Security: `verify_token_f` enforces its signature algorithm allow-list. A
+      token signed with an algorithm outside the list (default RS256, RS384,
+      RS512) is rejected even when its key is in the JWKS; widen the list for
+      an instance that signs with PS*, ES* or EdDSA.
+    - `verify_token_f` takes the allow-list as `accepted_alg` (name, arrayref or
+      Regexp, as in Crypt::JWT); `accepted_key_alg` stays as an alias.
+    - Split Net::Async::Zitadel::Error into one package per file
+      (Error/Validation.pm, Error/Network.pm, Error/API.pm); the base module
+      still loads all three, so `use Net::Async::Zitadel::Error` is unchanged
+      for callers. Mirrors the WWW::Zitadel split; clears the dzil "provide map
+      entries did not map to .pm files" warning.
+    - Management API gains 28 `_f` methods, mirroring WWW::Zitadel 0.002 (same
+      paths and payloads, Future return values, required arguments validated
+      before any request):
+      - user grants: update_user_grant_f, deactivate_user_grant_f,
+        reactivate_user_grant_f, delete_user_grant_f
+      - typed identity providers: create_jwt_idp_f, create_google_idp_f,
+        create_azuread_idp_f, create_github_idp_f,
+        create_github_enterprise_idp_f, create_gitlab_idp_f,
+        create_gitlab_self_hosted_idp_f, create_apple_idp_f (private_key sent
+        base64-encoded), create_ldap_idp_f (root_ca sent base64-encoded)
+      - project roles: update_project_role_f, remove_project_role_f
+      - applications: create_saml_app_f (metadata_xml sent base64-encoded, or
+        metadata_url), update_saml_app_f, create_api_app_f
+      - organization domains: add_org_domain_f,
+        generate_org_domain_validation_f, validate_org_domain_f,
+        set_primary_org_domain_f, list_org_domains_f, remove_org_domain_f
+      - users and organizations: lock_user_f, unlock_user_f,
+        resend_email_verification_f, reactivate_org_f
+    - MIME::Base64 is now declared as a runtime dependency.
+    - `jwks_f` survives a cancelled caller: every caller gets its own Future
+      derived from the shared fetch, so cancelling one no longer leaves a
+      cancelled Future in the in-flight slot for all later calls. Concurrent
+      `force_refresh` calls now share one request as well.
+    - `verify_token_f` fetches the JWKS again only for a token that names an
+      unknown key, and at most once per `jwks_min_age` seconds (new attribute,
+      default 60, as in WWW::Zitadel::OIDC). Any other rejection - expired
+      token, wrong issuer or audience, bad signature or algorithm - fails with
+      its original error and no longer costs a request to Zitadel.
+    - The default HTTP client now times out after 30 seconds instead of
+      waiting for ever on a server that never answers, and follows no
+      redirects of its own, so the Authorization header is never resent
+      elsewhere.
+    - IO::Async::SSL is now declared as a dependency; Net::Async::HTTP needs
+      it for every https:// request, so a fresh install failed on first use.
+    - Net::Async::Zitadel::Management compiles with every JSON::MaybeXS
+      release; it no longer needs the true() and false() functions that only
+      JSON::MaybeXS 1.004 and later provide.
+    - Perl 5.20 is now declared as the minimum version, which Future needs, so
+      an older perl declines the install instead of failing on the
+      dependencies.
+
 0.001     2026-03-14 05:01:52Z
 
   - Initial release

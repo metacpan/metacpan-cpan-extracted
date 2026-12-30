@@ -6,6 +6,6 @@ use Test2::V0;
 use Logic::Relational::MCP;
 
 ok(defined $Logic::Relational::MCP::VERSION, 'VERSION is defined');
-is($Logic::Relational::MCP::VERSION, '0.12', 'VERSION is 0.12');
+is($Logic::Relational::MCP::VERSION, '0.13', 'VERSION is 0.13');
 
 done_testing;

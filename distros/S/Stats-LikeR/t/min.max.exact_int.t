@@ -27,10 +27,13 @@ use Stats::LikeR qw(min max);
 
 # The value of x as decimal digits: an integer SV's own digits, or an NV through
 # perl's own %.0f, which rounds the same on every platform and is exact for
-# the integer-valued NVs here.
+# the integer-valued NVs here.  perl writes only values below 2**64 itself and
+# hands the rest to the C library, and the MSVCRT stops at 17 digits: it wrote
+# 2**64 as 18446744073709552000 on Strawberry 5.24 (0.3509).  So 2**64 is named.
 sub exact_str {
 	my $x = shift;
 	return "$x" if B::svref_2object(\$x)->FLAGS & B::SVf_IOK();
+	return '2**64' if $x == 18446744073709551616.0;
 	return sprintf('%.0f', $x);
 }
 sub is_iok { return B::svref_2object(\$_[0])->FLAGS & B::SVf_IOK() ? 1 : 0 }
@@ -57,7 +60,7 @@ SKIP: {
 	is(exact_str(min($p53, 9007199254740993)), '9007199254740992', 'min: 2**53 as an NV beats 9007199254740993');
 	is(exact_str(min([9007199254740993, $p53])), '9007199254740992', 'min: the same in an array, NV last');
 	is(exact_str(max($m53, -9007199254740993)), '-9007199254740992', 'max: -2**53 as an NV beats -9007199254740993');
-	is(exact_str(max(18446744073709551615, $p64)), '18446744073709551616', 'max: 2**64 as an NV beats UV_MAX');
+	is(exact_str(max(18446744073709551615, $p64)), '2**64', 'max: 2**64 as an NV beats UV_MAX');
 	# An integer that is the true extreme despite the tie.
 	is(exact_str(max($p53, 9007199254740993)), '9007199254740993', 'max: 9007199254740993 beats 2**53 as an NV');
 	is(exact_str(min(18446744073709551615, $p64)), '18446744073709551615', 'min: UV_MAX beats 2**64 as an NV');

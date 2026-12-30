@@ -1,0 +1,6 @@
+Revision history for App-SSH-Group
+
+0.03  2026-12-30
+    - First CPAN distribution of the ssh-group command.
+    - Keep up to 64 SSH sessions open and group identical output.
+    - Export results and review saved JSON Lines reports offline.

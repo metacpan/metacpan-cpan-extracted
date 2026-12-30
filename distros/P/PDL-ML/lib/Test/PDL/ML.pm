@@ -9,7 +9,7 @@ use File::Temp qw(tempdir);
 use Test::More;
 use PDL::Types ();
 
-our $VERSION = '0.006';
+our $VERSION = '0.007';
 our @EXPORT  = qw(
     is_runner_compliant
     is_estimator_compliant
@@ -32,9 +32,17 @@ sub is_runner_compliant {
 
         for my $meth (qw(
             engine_name backend_version available_devices device
-            integer_type inputs outputs run predict
+            integer_type inputs outputs run predict CLONE_SKIP
         )) {
             can_ok($eng, $meth);
+        }
+        is($class->CLONE_SKIP, 1, 'CLONE_SKIP returns 1');
+
+        if ($sample_input->ndims >= 2) {
+            my @d = $sample_input->dims;
+            if ($d[0] == $d[1]) {
+                diag("NOTE: $class sample_input is square ($d[0]x$d[1]); prefer non-square shapes to catch transposition bugs");
+            }
         }
 
         my $name = $eng->engine_name;
@@ -213,18 +221,113 @@ Backend distributions C<use Test::PDL::ML;> directly without skip guards.
 
 =head1 FUNCTIONS
 
-=head2 is_runner_compliant($class, %opts)
+All functions are exported by default. Each runs one L<Test::More/subtest>,
+returns its result, and dies if the class name is missing. Load the class
+first.
 
-Runs a L<Test::More/subtest> verifying the full C<PDL::ML> runner contract
-against C<$class>. Required options: C<model_path>, C<sample_input>. Optional:
-C<load_opts> (hashref passed to C<< $class->load >>).
+=head2 is_runner_compliant
 
-=head2 is_estimator_compliant($class, %opts)
+=for ref
 
-Runs a L<Test::More/subtest> verifying the C<PDL::ML> stateful estimator
-contract (C<engine_name>, C<backend_version>, C<new>, C<fit>, C<predict>,
-C<save>, C<load>, C<CLONE_SKIP>) against C<$class>. Required options: C<X>,
-C<y>. Optional: C<X_test>, C<new_opts>, C<tol>, C<ext>.
+Test that a class follows the C<PDL::ML> runner contract.
+
+=for usage
+
+    is_runner_compliant('PDL::ML::Engine::MyBackend',
+        model_path   => 't/data/tiny.model',
+        sample_input => float([1, 2, 3]),
+        load_opts    => { device => 'cpu' },
+    );
+
+Loads the model and checks that:
+
+=over 4
+
+=item * the methods C<engine_name>, C<backend_version>, C<available_devices>,
+C<device>, C<integer_type>, C<inputs>, C<outputs>, C<run>, C<predict>, and
+C<CLONE_SKIP> exist and return the right kind of value
+
+=item * C<run> accepts C<sample_input> as the first input and returns the first
+output
+
+=item * C<run> dies if an input is missing or unknown
+
+=item * C<predict> returns an ndarray in scalar context
+
+=back
+
+C<load_opts> is a hashref of options for C<< $class->load >>, empty by default.
+Prints a note if the first two dimensions of C<sample_input> are equal, because
+that can hide transposed dimensions. Dies without C<model_path> or
+C<sample_input>.
+
+=head2 is_estimator_compliant
+
+=for ref
+
+Test that a class follows the C<PDL::ML> estimator contract.
+
+=for usage
+
+    is_estimator_compliant('PDL::ML::MyEstimator',
+        X => $features, y => $targets);
+
+Checks the methods C<engine_name>, C<backend_version>, C<new>, C<fit>,
+C<predict>, C<save>, C<load>, and C<CLONE_SKIP>. C<predict> must die before
+C<fit>. A model that is saved and loaded again must give the same predictions.
+Dies without C<X> or C<y>. Other options:
+
+=over 4
+
+=item * C<X_test>: input for C<predict>, C<X> by default
+
+=item * C<new_opts>: hashref of options for C<< $class->new >>
+
+=item * C<tol>: largest difference allowed after loading, 1e-4 by default
+
+=item * C<ext>: file extension for the saved model, C<.model> by default
+
+=back
+
+=head2 is_ndarray_backend_compliant
+
+=for ref
+
+Test that a class follows the C<PDL::ML> ndarray backend contract.
+
+=for usage
+
+    is_ndarray_backend_compliant('My::Backend',
+        sample_pdl => sequence(float, 3, 2),
+        device     => 'cpu',
+    );
+
+Checks that the methods C<name>, C<is_available>, C<supports_device>,
+C<from_pdl>, C<to_pdl>, C<shape>, C<dtype>, C<nelem>, C<data_ptr>, and C<clone>
+exist, and that the backend is available and supports C<device>, C<cpu> by
+default.
+
+With C<sample_pdl>, it also converts that ndarray to the backend and back, and
+compares the dimensions and the number of elements. It does not compare the
+values.
+
+=head2 is_checkpoint_compatible
+
+=for ref
+
+Test that a class can save and load checkpoints.
+
+=for usage
+
+    is_checkpoint_compatible('My::Model',
+        fixture_path => 't/data/model.safetensors',
+        load_opts    => { device => 'cpu' },
+    );
+
+Checks that the methods C<save>, C<load>, and C<load_state_dict> exist. With
+C<fixture_path>, it also loads that file, passing C<load_opts> to
+C<< $class->load >>, and checks that the result is a reference. It does not
+call C<save> or C<load_state_dict>.
 
 =head1 AUTHOR
 

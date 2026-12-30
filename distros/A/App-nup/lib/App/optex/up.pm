@@ -1,6 +1,6 @@
 package App::optex::up;
 
-our $VERSION = "2.05";
+our $VERSION = "2.06";
 
 =encoding utf-8
 
@@ -40,7 +40,7 @@ Both stdout and stderr are merged and passed through the filter, so
 error messages are also displayed in the multi-column paged output.
 
 The pager command is taken from the C<NUP_PAGER> environment variable
-if set, otherwise defaults to C<less -F +Gg>.  When page mode is
+if set, otherwise defaults to C<less +Gg>.  When page mode is
 active, the C<NUP_PAGE_PAGER> environment variable is consulted
 first.
 The environment variables are named after the L<nup> command, a
@@ -48,10 +48,9 @@ wrapper for this module.  The C<PAGER> variable is not used to avoid
 an infinite loop when C<PAGER> is set to C<nup>.  Use the C<--pager>
 option to specify a different pager on the command line.
 
-The C<-F> option causes C<less> to exit immediately if the output
-fits on one screen.  C<+Gg> causes C<less> to read all input before
-displaying, which may take time for large output, but prevents empty
-trailing pages from being shown.
+C<+Gg> causes C<less> to read all input before displaying, which may
+take time for large output, but prevents empty trailing pages from
+being shown.
 The C<--file-size> option of C<less> 590 (June 2021) and later does
 the same as C<+Gg>; it is not the default because older versions,
 such as the C<less> 581 that comes with macOS, do not have it and
@@ -119,8 +118,8 @@ C<--bs> is given, and the text takes the whole width.
 Put all the pages in one row, however wide it becomes.  The screen
 shows as many panes as without this option, as many as fit or the
 number given by C<-C>, and the row goes on to the right: the panes
-are given to C<ansicolumn> by their width (C<-S>), the width of the
-screen divided by that number, in a very large output width.
+are given to C<ansicolumn> by their width (C<-S>), the same as without
+this option, in a very large output width.
 
 When the pager is C<less>, C<< -S --shift=I<N> --rscroll=- >> is
 added to it, where I<N> is the width of a pane, so that the lines are
@@ -162,7 +161,7 @@ C<NUP_LESSKEY> is set.
 
 Set the pager command, overriding the environment variables.
 Default is C<NUP_PAGE_PAGER> (page mode only), C<NUP_PAGER>, or
-C<less -F +Gg>.
+C<less +Gg>.
 
 =item B<--no-pager>
 
@@ -518,6 +517,13 @@ sub pdf_size {
     ($1, $2);
 }
 
+# The border and the width of a pane, as ansicolumn tells them with the
+# options (nothing by an older one).
+sub ask_geometry {
+    my $ask = join ' ', quote_args('ansicolumn', @_, '--ask-geometry');
+    map { /^(\w+)=(.*)/ } split ' ', qx($ask </dev/null 2>/dev/null) // '';
+}
+
 sub finalize {
     my($mod, $argv) = @_;
     $config->configure('pass_through')->deal_with($argv,
@@ -673,11 +679,11 @@ sub finalize {
     my @border       = defined $config->{'border-style'} ? "--bs=$config->{'border-style'}"
                      : $single ? ('--bs=none', '--inset=0') : '--bs=heavy-box';
 
-    # +Gg makes less read all the input first, so that -F and the
-    # percentage work.  less 590 has --file-size for this, but the
+    # +Gg makes less read all the input first, so that the
+    # percentage works.  less 590 has --file-size for this, but the
     # less 581 of macOS does not: +Gg is the default.
     my $pager        = $config->{pager} //
-        ((!$no_page && $ENV{NUP_PAGE_PAGER}) || $ENV{NUP_PAGER} || 'less -F +Gg');
+        ((!$no_page && $ENV{NUP_PAGE_PAGER}) || $ENV{NUP_PAGER} || 'less +Gg');
 
     my($less) = $pager =~ m{^\s*((?:\S*/)?less)(?:\s|$)};
     my($version, $align_shift, $align_record) =
@@ -731,7 +737,16 @@ sub finalize {
     ##        the shift at the boundaries of the panes
     ##
 
-    my $lateral_width = max(1, int($term_width / $cols));
+    # The width of a pane, with the space to the next one, is the same as
+    # without --lateral: the screen does not need the edges and the
+    # center of the border in the same way (frame has one line for two
+    # panes, and box:1 a space which the last pane has no need of).
+    my $extra = 0;
+    if ($lateral) {
+        my %ac = ask_geometry(@border, '-DBP', "-w$term_width", "-C$cols", @passthru);
+        $extra = ($ac{center} // 0) - ($ac{left} // 0) - ($ac{right} // 0);
+    }
+    my $lateral_width = max(1, int(($term_width + $extra) / $cols));
     debug 1, "paginate=" . ($no_page ? 0 : 1) . " ("
         . (!$config->{paginate} ? '--no-paginate'
            : $no_page ? '-A with one column'
@@ -755,7 +770,7 @@ sub finalize {
         # without, a count would change the shift, so the key is typed
         # as many times.  The key is ESC-) or ESC-(, because the arrow
         # keys cannot be written in the string of noaction.
-        my $n = max(1, int($screen_width / $lateral_width));
+        my $n = max(1, int(($screen_width + $extra) / $lateral_width));
         my($fwd, $back) = map { $align_shift ? "$n$_" : $_ x $n } '\e)', '\e(';
 
         # The right end: G and >.  With --align-shift, the count makes
@@ -868,8 +883,7 @@ sub finalize {
     if ($config->{geometry}) {
         exit 0 if $config->{dryrun};
         my $lines = $ansi2pdf ? $height * ($rows || 1) : $term_height;
-        my $ask = join ' ', quote_args('ansicolumn', @ac_opts, '--ask-geometry');
-        my %ac = map { /^(\w+)=(.*)/ } split ' ', qx($ask </dev/null 2>/dev/null) // '';
+        my %ac = ask_geometry(@ac_opts);
         say join ' ', 'device=' . ($ansi2pdf ? 'pdf' : 'tty'),
             "width=$term_width", "lines=$lines", "panes=$cols",
             map { defined $ac{$_} ? "$_=$ac{$_}" : () }

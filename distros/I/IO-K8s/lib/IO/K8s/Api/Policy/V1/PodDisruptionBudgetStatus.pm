@@ -1,24 +1,24 @@
 package IO::K8s::Api::Policy::V1::PodDisruptionBudgetStatus;
 # ABSTRACT: PodDisruptionBudgetStatus represents information about the status of a PodDisruptionBudget. Status may trail the actual state of a system.
-our $VERSION = '1.113';
+our $VERSION = '1.114';
 use IO::K8s::Resource;
 
 k8s conditions => ['Meta::V1::Condition'];
 
 
-k8s currentHealthy => Int, 'required';
+k8s currentHealthy => Int;
 
 
-k8s desiredHealthy => Int, 'required';
+k8s desiredHealthy => Int;
 
 
 k8s disruptedPods => HashRef[Time];
 
 
-k8s disruptionsAllowed => Int, 'required';
+k8s disruptionsAllowed => Int;
 
 
-k8s expectedPods => Int, 'required';
+k8s expectedPods => Int;
 
 
 k8s observedGeneration => Int;
@@ -38,7 +38,7 @@ IO::K8s::Api::Policy::V1::PodDisruptionBudgetStatus - PodDisruptionBudgetStatus 
 
 =head1 VERSION
 
-version 1.113
+version 1.114
 
 =head2 conditions
 

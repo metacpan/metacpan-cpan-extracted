@@ -1,11 +1,11 @@
 # ABSTRACT: Write the ref-backed board out as a tasks/ file view
 
 package App::karr::Cmd::Materialize;
-our $VERSION = '0.602';
+our $VERSION = '0.700';
 use Moo;
 use MooX::Cmd;
 use MooX::Options (
-  usage_string => 'USAGE: karr materialize [--dir PATH] [--force] [--json]',
+  usage_string => 'USAGE: karr materialize DIR [--dir PATH] [--force] [--json]',
 );
 use App::karr::Role::BoardAccess;
 use App::karr::Role::Output;
@@ -16,13 +16,18 @@ with 'App::karr::Role::BoardAccess', 'App::karr::Role::Output';
 
 option force => (
   is => 'ro',
-  doc => 'Replace git-tracked config.yml / tasks cards at the destination',
+  doc => 'Replace config.yml and cards already in DIR',
 );
 
 sub execute {
   my ($self, $args_ref, $chain_ref) = @_;
 
-  $self->check_positional_args($args_ref, 0);
+  $self->check_positional_args($args_ref, 1);
+
+  my ($dir) = $self->positional_args($args_ref);
+  die "Usage: karr materialize DIR [--force] [--json]\n"
+    . command_hint( 'materialize', '../board' ) . "\n"
+    unless defined $dir && length $dir;
 
   # Read-only: materialize reflects the current local refs into files, so it
   # syncs nothing (matching the reading commands list/show/board).
@@ -32,28 +37,9 @@ sub execute {
   die "No karr board found:\n" . command_hint('init') . "\n"
     unless $store->has_board_refs;
 
-  # Asked before materialize_to runs, so the answer is about the working tree
-  # as the project left it: with --force a tracked card the sweep is about to
-  # delete is still on disk to be found, and none of the cards we are about to
-  # write (all untracked) can be mistaken for the project's.
-  my @owned = $store->project_owned_view_paths( $self->git_root->stringify );
-
-  my $board_dir = $store->materialize_to(
-    $self->git_root->stringify,
-    force => $self->force,
-  );
-
-  # The file view we just wrote must never be committed; ensure the board-root
-  # .gitignore covers it (idempotent -- a no-op once init or a prior run added
-  # the entries). Done regardless of --json so the guard never depends on the
-  # output format.
-  #
-  # Unless the project got there first, which is the one thing that stops it:
-  # init already declines to claim paths the project tracks, and materialize
-  # appending them anyway put back the exact untrue claim init had just refused
-  # to make (tickets #89, #100). The entry would be inert -- git applies no
-  # ignore rule to a tracked file -- so all it can do is mislead.
-  my @ignored = @owned ? () : $store->ensure_gitignore( $self->git_root->stringify );
+  # DIR stays as typed: relative to the current directory, and named that way
+  # in every message.
+  my $view = $store->materialize_to( $dir, force => $self->force );
 
   my @tasks = $store->load_tasks;
 
@@ -61,13 +47,7 @@ sub execute {
   # array -- never a bare object for a one-task board.
   return $self->print_json([ map { $_->to_json_hash } @tasks ]) if $self->json;
 
-  printf STDERR "Materialized %d task(s) to %s\n", scalar @tasks, $board_dir;
-  printf STDERR "Added .gitignore entries for the file view: %s\n", join( ', ', @ignored )
-    if @ignored;
-  printf STDERR "Left .gitignore alone: git already tracks content at %s.\n"
-    . "Those paths belong to the project, not to karr's file view, so karr is not\n"
-    . "claiming them here.\n", join( ', ', @owned )
-    if @owned;
+  printf STDERR "Materialized %d task(s) to %s\n", scalar @tasks, $view;
 }
 
 1;
@@ -84,38 +64,31 @@ App::karr::Cmd::Materialize - Write the ref-backed board out as a tasks/ file vi
 
 =head1 VERSION
 
-version 0.602
+version 0.700
 
 =head1 SYNOPSIS
 
-    karr materialize
-    karr materialize --dir path/to/repo
-    karr materialize --json
-    karr materialize --force
+    karr materialize ../board
+    karr materialize ../board --force
+    karr materialize ../board --json
+    karr materialize ../board --dir path/to/repo
 
 =head1 DESCRIPTION
 
-Writes the canonical C<refs/karr/*> board out to the repository root as a
-kanban-md compatible file view: a F<config.yml> plus a F<tasks/> directory of
-Markdown cards. The view is disposable and gitignored -- regenerate it whenever
-you want to grep the board as files or hand it to kanban-md tooling. It is never
-the source of truth, and writing through it only takes effect via C<karr import>.
+Writes the canonical C<refs/karr/*> board into C<DIR> as a kanban-md compatible
+file view: a F<config.yml> plus a F<tasks/> directory of Markdown cards. C<DIR>
+is required, is relative to the current directory and is created when needed;
+C<--dir> names the board's repository and does not change what C<DIR> means. A
+directory outside the repository is the usual choice. The view is disposable:
+it is never the source of truth, and writing through it only takes effect via
+C<karr import>.
 
 The refs are read but never modified, so this command performs no remote sync.
-Stale cards from a previous materialization -- the F<tasks/> files named the way
-karr and kanban-md name them, C<NNN-slug.md> -- are removed before the current
-tasks are written. Any other file in F<tasks/> is left alone.
 
-F<tasks/> and F<config.yml> at a repository root are ordinary names for a
-project to already use, so the command refuses to run at all when it would
-overwrite or delete something Git tracks, and names every such path. Nothing is
-written on that path. Pass C<--force> once you are sure those files are yours to
-replace.
-
-For the same reason the F<.gitignore> entries for the view are only topped up
-when the project has nothing of its own at those paths -- the check C<karr init>
-makes. Git applies no ignore rule to a file it already tracks, so an entry there
-would be inert and would claim a path the project owns.
+When C<DIR> already holds a F<config.yml> or a card (F<tasks/NNN-slug.md>), the
+command names them, writes nothing and exits 1. C<--force> replaces the
+F<config.yml> and removes the old cards before writing the current ones. Any
+other file is left alone, and no F<.gitignore> is read or written.
 
 =head1 OPTIONS
 
@@ -123,8 +96,7 @@ would be inert and would claim a path the project owns.
 
 =item * C<--force>
 
-Materialize even though git-tracked files at the destination will be
-overwritten or deleted.
+Replace the F<config.yml> and cards already in C<DIR>.
 
 =item * C<--json>
 
@@ -142,7 +114,7 @@ L<App::karr::Task>
 
 =head2 Issues
 
-Please report bugs and feature requests on GitHub at
+Please report bugs and feature requests at
 L<https://github.com/Getty/karr/issues>.
 
 =head2 IRC

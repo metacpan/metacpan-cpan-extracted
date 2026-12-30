@@ -1,7 +1,7 @@
 # ABSTRACT: Role providing minimal board discovery and config access
 
 package App::karr::Role::BoardDiscovery;
-our $VERSION = '0.602';
+our $VERSION = '0.700';
 use Moo::Role;
 use MooX::Options;
 # Both loaded without importing, and every call below is qualified. A Moo::Role
@@ -18,9 +18,9 @@ use App::karr::Config;
 
 # Every command that composes this role (directly or via BoardAccess) inherits
 # the exit-code contract's option-parse half: an unknown option / bad option
-# value exits 2, not 1. See App::karr::Role::ExitCodes and ADR 0002. The four
-# board-less commands (agent-name, get-refs, set-refs, skill) compose ExitCodes
-# on their own.
+# value exits 2, not 1. See App::karr::Role::ExitCodes and ADR 0002.
+# Board-less commands that do not compose this role (get-refs, set-refs, skill)
+# compose ExitCodes on their own; agent-name composes BoardDiscovery for --dir.
 with 'App::karr::Role::ExitCodes';
 
 
@@ -89,6 +89,13 @@ sub _effective_dir {
     return undef;
 }
 
+# The repository the first board discovery of this process found (k333).
+# Process-global for the reason $App::karr::Git::WRITES is: the reader,
+# App::karr::Dispatch/lasting_warnings, runs once the command is through --
+# from bin/karr's END block when the command called exit() -- and by then the
+# command object may be gone. App::karr::Dispatch/dispatch resets it per run.
+our $DISCOVERED_ROOT;
+
 sub _build_git_root {
     my ($self) = @_;
 
@@ -100,7 +107,13 @@ sub _build_git_root {
     while (1) {
         my $git = App::karr::Git->new( dir => $start->stringify );
         my $root = $git->repo_root;
-        return $root if $root;
+        if ($root) {
+            # The clone this command works in, for the lasting warnings
+            # (App::karr::Dispatch/lasting_warnings). The first one wins: the
+            # root and a subcommand discover the same repository.
+            $DISCOVERED_ROOT //= $root->stringify;
+            return $root;
+        }
         last if $start->is_rootdir;
         $start = $start->parent;
     }
@@ -311,7 +324,7 @@ App::karr::Role::BoardDiscovery - Role providing minimal board discovery and con
 
 =head1 VERSION
 
-version 0.602
+version 0.700
 
 =head1 DESCRIPTION
 
@@ -431,7 +444,7 @@ hint: it already says the values shown are karr's own.
 
 =head2 Issues
 
-Please report bugs and feature requests on GitHub at
+Please report bugs and feature requests at
 L<https://github.com/Getty/karr/issues>.
 
 =head2 IRC

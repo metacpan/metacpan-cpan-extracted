@@ -1,6 +1,6 @@
 package IO::K8s::ExternalSecrets::V1alpha1::QuayAccessTokenSpec;
 # ABSTRACT: QuayAccessTokenSpec defines the desired state to generate a Quay access token.
-our $VERSION = '1.113';
+our $VERSION = '1.114';
 use IO::K8s::Resource;
 
 k8s robotAccount      => Str, { required => 'schema' };
@@ -24,7 +24,7 @@ IO::K8s::ExternalSecrets::V1alpha1::QuayAccessTokenSpec - QuayAccessTokenSpec de
 
 =head1 VERSION
 
-version 1.113
+version 1.114
 
 =head2 robotAccount
 

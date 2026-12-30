@@ -446,4 +446,39 @@ ok(!eval { Text::ANSI::Image::kitty::write_file("$dir/no/such/dir/x.png", "x") }
     like($rows[0] // '', qr/,o=z,/, 'rows: the data when not in cache');
 }
 
+# tmux: the sequences in the passthrough sequence of tmux, their ESCs
+# doubled, and the rows as they are
+{
+    my $plain = sub {
+	my $s = shift;
+	$s =~ s{\ePtmux;((?:[^\e]++|\e\e)*)\e\\}{ $1 =~ s/\e\e/\e/gr }ger;
+    };
+    my $count = sub { scalar(() = $_[0] =~ /$_[1]/g) };
+    for my $opt ([], [ inline => 'data' ], [ inline => 'file' ]) {
+	my $name = "tmux: @$opt";
+	unlink $tty;
+	my $img = kitty(tmux => 1, @$opt);
+	my @rows = $img->rows($a);
+	$img->flush;
+	my $s = join('', @rows) . sent();
+	my $apc = $count->($s, qr/_G/);
+	cmp_ok($apc, '>', 0, "$name: the image is sent");
+	is($count->($s, qr/\ePtmux;(?:\e\e_G[^\e]*\e\e\\)+\e\\/), 1, "$name: the sequences passed by tmux in one");
+	is($count->($plain->($s), qr/\e_G[^\e]*\e\\/), $apc, "$name: the sequence itself in it");
+	is($count->(join('', @rows), qr/$PH/), 8, "$name: the cells");
+    }
+    unlink $tty;
+    # tmux drops a sequence of more than 1 MB
+    my $big = join '', map { "\e_Gm=1;" . 'A' x 4096 . "\e\\" } 1 .. 300;
+    my @dcs = kitty(tmux => 1)->pass("x${big}y") =~ /(\ePtmux;(?:[^\e]++|\e\e)*\e\\)/g;
+    ok(@dcs == 3 && !(grep { length > 510_000 } @dcs), 'tmux: long ones in some sequences');
+    ok($plain->(kitty(tmux => 1)->pass("x${big}y")) eq "x${big}y", 'tmux: nothing lost');
+    my $img = kitty(tmux => 'file');
+    my @rows = $img->rows($a);
+    unlike($rows[0], qr/_G/, 'tmux => file: not in the rows');
+    $img->flush;
+    my($path) = $plain->(sent()) =~ /\A\e_Ga=T,U=1,i=\d+,f=100,t=f,q=2,c=4,r=2;([^\e]+)\e\\\z/;
+    is(decode_base64($path // ''), File::Spec->rel2abs($a), 'tmux => file: flush sends the path');
+}
+
 done_testing;

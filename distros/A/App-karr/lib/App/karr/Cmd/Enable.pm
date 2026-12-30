@@ -1,7 +1,7 @@
 # ABSTRACT: Re-enable automated agent runs on this board
 
 package App::karr::Cmd::Enable;
-our $VERSION = '0.602';
+our $VERSION = '0.700';
 use Moo;
 use MooX::Cmd;
 use MooX::Options (
@@ -21,14 +21,12 @@ sub execute {
   $self->sync_before;
   $self->require_board;
   $self->store->set_foundation_enabled(1);
-  $self->sync_after;
 
-  if ($self->json) {
-    $self->print_json({ foundation => { enabled => 1 } });
-    return;
-  }
-
-  print "Board enabled for automated agent runs (karr-foundation).\n";
+  # Said once the push is through (k333), as every writing command does.
+  $self->sync_after_and_report( sub {
+    return $self->print_json({ foundation => { enabled => 1 } }) if $self->json;
+    print "Board enabled$_[0] for automated agent runs (karr-foundation).\n";
+  } );
 }
 
 1;
@@ -45,7 +43,7 @@ App::karr::Cmd::Enable - Re-enable automated agent runs on this board
 
 =head1 VERSION
 
-version 0.602
+version 0.700
 
 =head1 SYNOPSIS
 
@@ -81,7 +79,7 @@ L<App::karr::Foundation>
 
 =head2 Issues
 
-Please report bugs and feature requests on GitHub at
+Please report bugs and feature requests at
 L<https://github.com/Getty/karr/issues>.
 
 =head2 IRC

@@ -168,10 +168,12 @@ subtest 'metadata adoption is not broken' => sub {
     is($obj->to_json, '{"apiVersion":"k151.example.com/v1","kind":"Same","metadata":{"name":"m"}}',
         'and it reaches the wire JSON');
 
+    # k8s is taken inside the eval: the import runs there at runtime, and
+    # perl before 5.16 sweeps the sugar when that eval ends.
     my $other = 'TestK151::Meta::Other';
-    eval "package $other; IO::K8s::APIObject->import(api_version => 'k151.example.com/v1', "
-        . "resource_plural => 'others'); 1" or die $@;
-    throws_ok { $other->can('k8s')->(metadata => { Str => 1 }) }
+    my $k8s = eval "package $other; IO::K8s::APIObject->import(api_version => 'k151.example.com/v1', "
+        . "resource_plural => 'others'); __PACKAGE__->can('k8s')" or die $@;
+    throws_ok { $k8s->(metadata => { Str => 1 }) }
         qr/field 'metadata' of \Q$other\E is already declared in \Q$other\E with a different/,
         'metadata redeclared as an opaque map is refused';
     isa_ok($other->new(metadata => { name => 'o' })->metadata,

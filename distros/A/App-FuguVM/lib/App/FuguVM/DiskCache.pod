@@ -58,8 +58,11 @@ each mode shapes the disk with different inputs:
 =item expect
 
 The OpenBSD version, the architecture, the disk size, the mode, the
-contents of the F<install.exp> script that L<App::FuguVM::Console>
-resolves, and the contents of F<share/fuguvm/cache-generation>.
+network device model of the architecture, the contents of the
+F<install.exp> script that L<App::FuguVM::Console> resolves, and the
+contents of F<share/fuguvm/cache-generation>. The installer names the
+interface file after the network device, so the model shapes the
+disk.
 
 =item autoinstall
 
@@ -77,6 +80,8 @@ script digest, and an imported entry survives a change to a shipped
 expect script. An overlay inherits the virtual size of its base, so
 the record holds no disk size either, and each host of a fleet
 derives one key.
+No install named an interface, so the record holds no network device
+model. An imported arm64 image must configure C<em0> itself.
 
 =back
 
@@ -90,9 +95,11 @@ continuous-integration cache key can hash the file too. Keep the file
 content to the bare number: the hash covers the whole content, and an
 edit to a comment changes the key.
 
-The memory settings and the port settings do not shape the disk, and
-the key intentionally excludes them. Thus a change to these settings
-hits the same entry.
+The memory settings, the processor count and the port settings do not
+shape the disk, and the key intentionally excludes them. Thus a change
+to these settings hits the same entry. The install boot of
+L<App::FuguVM::Guest> takes a fixed memory and a fixed processor
+count, because the installer reads both.
 
 =head2 Snapshots
 
@@ -273,7 +280,7 @@ The guest permits root login with a password. QEMU binds the
 forwarded SSH port and the serial console port of the guest to the
 configured C<bind_address>. The default is C<127.0.0.1>. With
 C<bind_address 0.0.0.0>, the password is not a localhost-only secret.
-See L<fuguvm(1)>.
+See L<fuguvm(7)>.
 
 =head1 SEE ALSO
 

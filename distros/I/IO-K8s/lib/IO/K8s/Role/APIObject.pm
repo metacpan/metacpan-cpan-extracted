@@ -1,6 +1,6 @@
 package IO::K8s::Role::APIObject;
 # ABSTRACT: Role for top-level Kubernetes API objects
-our $VERSION = '1.113';
+our $VERSION = '1.114';
 use Types::Standard qw( InstanceOf Maybe );
 use IO::K8s::Resource ();
 use Scalar::Util qw(blessed);
@@ -911,7 +911,7 @@ IO::K8s::Role::APIObject - Role for top-level Kubernetes API objects
 
 =head1 VERSION
 
-version 1.113
+version 1.114
 
 =head2 metadata
 
@@ -939,9 +939,11 @@ derived from the first ancestor in a known namespace.
     $deployment->api_version;  # "apps/v1"
 
 Derived identity, not a writable field: passing an argument croaks
-rather than silently rebinding. CRD classes installed via
-L<IO::K8s::APIObject/api_version> install a fixed-value method with the
-same contract -- see there for the precise error message.
+rather than silently rebinding, with the message
+C<< IO::K8s::Role::APIObject->api_version is derived from the class name and cannot be set >>.
+A CRD class that passes C<api_version> to C<use IO::K8s::APIObject>
+(see L<IO::K8s::APIObject>) gets a fixed-value method with the same
+contract; its message is C<api_version is fixed for this class and cannot be set>.
 
 =head2 kind
 
@@ -953,9 +955,11 @@ registered as C<+Widget>.
     $deployment->kind;  # "Deployment"
 
 Derived identity, not a writable field: passing an argument croaks
-rather than silently rebinding. Auto-generated CRD classes
-install a fixed-value method with the same contract -- see
-L<IO::K8s::AutoGen> for the precise error message.
+rather than silently rebinding, with the message
+C<< IO::K8s::Role::APIObject->kind is derived from the class name and cannot be set >>.
+Auto-generated CRD classes (see L<IO::K8s::AutoGen>) install a fixed-value
+method with the same contract; its message is
+C<kind is fixed for this class and cannot be set>.
 
 =head2 resource_plural
 
@@ -1002,9 +1006,11 @@ CRD classes declare their own, which always wins over the built-in table:
         resource_plural => 'staticwebsites';
 
 Derived identity, not a writable field: passing an argument croaks
-rather than silently rebinding. CRD classes installed via
-L<IO::K8s::APIObject/resource_plural> install a fixed-value method with
-the same contract -- see there for the precise error message.
+rather than silently rebinding, with the message
+C<< IO::K8s::Role::APIObject->resource_plural is derived from the class name and cannot be set >>.
+A CRD class that passes C<resource_plural> to C<use IO::K8s::APIObject>
+(see L<IO::K8s::APIObject>) gets a fixed-value method with the same
+contract; its message is C<resource_plural is fixed for this class and cannot be set>.
 
 =head2 to_crd
 
@@ -1134,7 +1140,7 @@ Returns the message string for the named condition, or C<undef>.
 Add an ownerReference pointing to another API object.
 Returns C<$self> for chaining.
 
-The owner must carry a C<metadata.uid> — the uid is assigned by the API
+The owner must carry a C<metadata.uid> - the uid is assigned by the API
 server, so only an object read back from the cluster can be referenced.
 A locally built owner (no metadata, or no uid) makes set_owner die,
 naming the owner.
@@ -1142,11 +1148,11 @@ naming the owner.
 C<< controller => 0|1 >> (default 1) marks the reference as the managing
 controller. Kubernetes allows at most one ownerReference with
 C<controller: true> per object: adding a second one dies, naming the
-existing controller reference — pass C<< controller => 0 >> for
+existing controller reference - pass C<< controller => 0 >> for
 additional, non-controlling owners.
 
 Setting the same owner twice (same uid) is an idempotent no-op, even
-when the repeated call asks for C<controller> — the existing reference
+when the repeated call asks for C<controller> - the existing reference
 is left untouched.
 
 C<blockOwnerDeletion> is never set; upstream defaults it to false.

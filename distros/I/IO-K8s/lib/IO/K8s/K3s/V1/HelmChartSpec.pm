@@ -1,6 +1,6 @@
 package IO::K8s::K3s::V1::HelmChartSpec;
 # ABSTRACT: HelmChartSpec represents the user-configurable details for installation and upgrade of a Helm chart release.
-our $VERSION = '1.113';
+our $VERSION = '1.114';
 use IO::K8s::Resource;
 
 k8s authPassCredentials   => Bool;
@@ -27,7 +27,7 @@ k8s serverSide            => Str, { enum => [qw(true false auto)] };
 k8s set                   => HashRef[IntOrStr];
 k8s takeOwnership         => Bool;
 k8s targetNamespace       => Str;
-k8s timeout               => Str, { pattern => "^([0-9]+(ns|us|\x{b5}s|ms|s|m|h)?)+\$" };
+k8s timeout               => Str;
 k8s values                => 'Apiextensions::V1::JSON';
 k8s valuesContent         => Str;
 k8s valuesSecrets         => ['+IO::K8s::K3s::V1::SecretSpec'];
@@ -76,7 +76,7 @@ IO::K8s::K3s::V1::HelmChartSpec - HelmChartSpec represents the user-configurable
 
 =head1 VERSION
 
-version 1.113
+version 1.114
 
 =head2 authPassCredentials
 

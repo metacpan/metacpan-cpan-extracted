@@ -1,7 +1,7 @@
 # ABSTRACT: Shared colour decision for the renderers that colour their output
 
 package App::karr::Role::Color;
-our $VERSION = '0.602';
+our $VERSION = '0.700';
 use Moo::Role;
 use MooX::Options;
 
@@ -45,7 +45,7 @@ App::karr::Role::Color - Shared colour decision for the renderers that colour th
 
 =head1 VERSION
 
-version 0.602
+version 0.700
 
 =head1 DESCRIPTION
 
@@ -64,7 +64,7 @@ the way C<--dir> is -- C<karr --no-color board> as well as C<karr board
 
 =head2 Issues
 
-Please report bugs and feature requests on GitHub at
+Please report bugs and feature requests at
 L<https://github.com/Getty/karr/issues>.
 
 =head2 IRC

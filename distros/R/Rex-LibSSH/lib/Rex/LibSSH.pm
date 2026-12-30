@@ -1,7 +1,7 @@
 # ABSTRACT: Rex connection backend using Net::LibSSH (no SFTP required)
 
 package Rex::LibSSH;
-our $VERSION = '0.007';
+our $VERSION = '0.008';
 use strict;
 use warnings;
 
@@ -19,7 +19,7 @@ Rex::LibSSH - Rex connection backend using Net::LibSSH (no SFTP required)
 
 =head1 VERSION
 
-version 0.007
+version 0.008
 
 =head1 SYNOPSIS
 

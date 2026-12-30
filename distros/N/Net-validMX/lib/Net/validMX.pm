@@ -147,7 +147,7 @@ BEGIN {
     require Exporter;
 
     @ISA     = qw(Exporter DynaLoader);
-    $VERSION = '2.6.1';
+    $VERSION = '2.7.0';
     $DEBUG   = 0;
     $ALLOW_IP_ADDRESS_AS_MX = 1;
     $FLAG_INTRANETS = 1;
@@ -160,16 +160,24 @@ sub version      { $VERSION; }
 
 @EXPORT_OK = qw(check_valid_mx get_output_result check_email_and_mx check_email_validity get_domain_from_email);
 
+# True for the object of a method call
+sub _is_object {
+  my ($arg) = @_;
+  return (ref $arg and UNIVERSAL::isa($arg, __PACKAGE__)) ? 1 : 0;
+}
+
 # Arguments of the public subs: either the historical positional list or
 # key => value pairs.  The named form is used when there is an even number
 # of arguments and the first one is a known key name, otherwise the
 # arguments are mapped onto the positional names.  With $trailing_pairs
 # set, the arguments after the positional ones are key => value pairs, as
-# in ($email, %params).
+# in ($email, %params).  The object of a method call is skipped.
 sub _args {
   my ($args, $positional, $named_only, $trailing_pairs) = @_;
   my %known = map { $_ => 1 } @$positional, @{$named_only || []};
   my %params;
+
+  $args = [@$args[1 .. $#$args]] if (@$args and _is_object($args->[0]));
 
   if (@$args and @$args % 2 == 0 and defined $args->[0] and not ref $args->[0] and $known{$args->[0]}) {
     %params = @$args;
@@ -202,26 +210,62 @@ sub _default_resolver {
   return $res;
 }
 
+# Number of records really present in the answer section, header->ancount is
+# the announced one and may be higher in a corrupt packet
+sub _answer_count {
+  my ($packet) = @_;
+  my @answer = $packet->answer;
+  return scalar(@answer);
+}
+
+# Send a query, any reply that does not tell if the records exist (SERVFAIL,
+# REFUSED, ...) or that is corrupt, with fewer records than announced, is a
+# resolution problem and returns undef like a timeout
+sub _lookup {
+  my ($res, $name, $type) = @_;
+  my $packet = $res->send($name, $type);
+
+  return undef unless (defined $packet);
+  return undef unless ($packet->header->rcode =~ /^(?:NOERROR|NXDOMAIN)$/);
+  return undef if (_answer_count($packet) < $packet->header->ancount);
+  return $packet;
+}
+
+# Address records of a host: A or, if there are none, AAAA
+sub _lookup_address {
+  my ($res, $name) = @_;
+  my $packet = _lookup($res, $name, 'A');
+
+  return $packet if (!defined $packet or _answer_count($packet) > 0);
+  return _lookup($res, $name, 'AAAA');
+}
+
 sub new {
   my ($class, %params) = @_;
-  my $self = bless {%params}, $class;
+  return bless {%params}, $class;
+}
 
-  $DEBUG = $self->{'debug'} if (defined $self->{'debug'} and $self->{'debug'} ne '');
-  $ALLOW_IP_ADDRESS_AS_MX = $self->{'allow_ip_address_as_mx'} if (defined $self->{'allow_ip_address_as_mx'} and $self->{'allow_ip_address_as_mx'} ne '');
-  $FLAG_INTRANETS = $self->{'flag_intranets'} if (defined $self->{'flag_intranets'} and $self->{'flag_intranets'} ne '');
-  $RESOLUTION_PROBLEM_RETURN = $self->{'resolution_problem_return'} if (defined $self->{'resolution_problem_return'} and $self->{'resolution_problem_return'} ne '');
-  $QUERY_TIMEOUT = $self->{'query_timeout'} if (defined $self->{'query_timeout'} and $self->{'query_timeout'} ne '');
+# Value of a setting: the argument of the call, the one of the object or the
+# package default
+sub _setting {
+  my ($value, $self, $name, $default) = @_;
 
-  return $self;
+  return $value if (defined $value);
+  return $self->{$name} if (defined $self and defined $self->{$name} and $self->{$name} ne '');
+  return $default;
 }
 
 sub get_debug {
-  return $DEBUG;
+  return _setting(undef, (_is_object($_[0]) ? $_[0] : undef), 'debug', $DEBUG);
 }
 
 sub set_debug {
   my %params = _args(\@_, ['debug']);
-  $DEBUG = $params{'debug'};
+  if (_is_object($_[0])) {
+    $_[0]->{'debug'} = $params{'debug'};
+  } else {
+    $DEBUG = $params{'debug'};
+  }
 }
 
 sub get_output_result {
@@ -249,7 +293,7 @@ sub check_valid_mx {
 
   #print "DEBUG: ref for \$_[0] ".ref($_[0]). "\n";
   #IN OO INSTEAD OF PROCEDURAL MODE?
-  if (uc(ref($_[0])) eq 'NET::VALIDMX') {
+  if (_is_object($_[0])) {
     $self = shift(@_);
     #foreach $ref (keys %$self) {
     #  print "DEBUG: OO MODE - $ref: $self->{$ref} \n";
@@ -265,11 +309,14 @@ sub check_valid_mx {
 
   $params{'email'} || $params{'sender'} || return (0, 'A blank email address will not be tested.');
 
+  $params{'email'} = $params{'sender'} unless ($params{'email'});
+
   #CONSTANTS / SETTABLE OPTIONS
-  $params{'debug'} = $DEBUG unless (defined $params{'debug'});
-  $params{'allow_ip_address_as_mx'} = $ALLOW_IP_ADDRESS_AS_MX unless (defined $params{'allow_ip_address_as_mx'});
-  $params{'resolution_problem_return'} = $RESOLUTION_PROBLEM_RETURN unless (defined $params{'resolution_problem_return'});
-  $params{'query_timeout'} = $QUERY_TIMEOUT unless (defined $params{'query_timeout'});
+  $params{'debug'} = _setting($params{'debug'}, $self, 'debug', $DEBUG);
+  $params{'allow_ip_address_as_mx'} = _setting($params{'allow_ip_address_as_mx'}, $self, 'allow_ip_address_as_mx', $ALLOW_IP_ADDRESS_AS_MX);
+  $params{'flag_intranets'} = _setting($params{'flag_intranets'}, $self, 'flag_intranets', $FLAG_INTRANETS);
+  $params{'resolution_problem_return'} = _setting($params{'resolution_problem_return'}, $self, 'resolution_problem_return', $RESOLUTION_PROBLEM_RETURN);
+  $params{'query_timeout'} = _setting($params{'query_timeout'}, $self, 'query_timeout', $QUERY_TIMEOUT);
   $params{'resolver'} = $self->{'resolver'} if (not defined $params{'resolver'} and defined $self);
   $params{'resolver'} = $RESOLVER unless (defined $params{'resolver'});
 
@@ -308,8 +355,8 @@ sub check_valid_mx {
       return (0, $reason);  
     }
 
-    #Perform the DNS Query - Changed to Send instead of Query method to utilize the ancount method
-    $packet = $res->send($domain,'MX');
+    #Perform the DNS Query - Changed to Send instead of Query method to get also the replies without answers
+    $packet = _lookup($res, $domain, 'MX');
 
     #Net::DNS::Resolver had an error
     if (!defined $packet) {
@@ -318,9 +365,9 @@ sub check_valid_mx {
       return($params{'resolution_problem_return'}, "Test $resolution_problem_status due to a Resolution Problem retrieving the MX Records");
     }
 
-    print "DEBUG: Number of Answers in the MX resolution packet is: ".$packet->header->ancount."\n" if $params{'debug'};
+    print "DEBUG: Number of Answers in the MX resolution packet is: "._answer_count($packet)."\n" if $params{'debug'};
     #Parse the Query
-    if ($packet->header->ancount > 0) {
+    if (_answer_count($packet) > 0) {
       if (defined ($packet->answer)) {
         @answer = $packet->answer;
 
@@ -349,7 +396,7 @@ sub check_valid_mx {
           print "DEBUG: $i - MX Answer - Type: ".$answer[$i]->type." - Exchange: ".$answer[$i]->exchange." - Length: ".length($answer[$i]->exchange)."\n" if $params{'debug'};
 
           #localhost isn't a valid MX so return false
-          if ($answer[$i]->exchange eq 'localhost') {
+          if ($answer[$i]->exchange =~ /^localhost\.?$/i) {
             $reason = 'Invalid use of Localhost as an MX record';
             print "DEBUG: Test Failed - $reason\n" if $params{'debug'};
             return (0, $reason);
@@ -366,35 +413,37 @@ sub check_valid_mx {
 
           #resolve the exchange record
           if (!_blank_exchange($answer[$i]) and $answer[$i]->exchange !~ /^\d{1,3}\.\d{1,3}\.\d{1,3}\.\d{1,3}$/) {
-            $packet = $res->send($answer[$i]->exchange, 'A'); 
+            $packet = _lookup($res, $answer[$i]->exchange, 'A');
  
             if (!defined ($packet)) {
               #THERE WAS AN ERROR TRYING TO RESOLVE THE MAIL EXCHANGE
+              next if ($params{'resolution_problem_return'} <= 0 and $i < $#answer);
               print "DEBUG: Test Passed by Default\n" if $params{'debug'};
               return ($params{'resolution_problem_return'}, 'Test '.$resolution_problem_status.' due to a Resolution Problem');
             }
-            print "DEBUG: $i - Number of Answers in the MX->A resolution packet is: ".$packet->header->ancount."\n" if $params{'debug'}; 
+            print "DEBUG: $i - Number of Answers in the MX->A resolution packet is: "._answer_count($packet)."\n" if $params{'debug'}; 
 
             #TEST TO SEE IF IT'S AN AAAA IPv6 RECORD - Thanks to Subramanian MOONESAMY sm@megawatt.resistor.net for pointing this out!
-            if (defined $packet && $packet->header->ancount < 1) {
-              $packet = $res->send($answer[$i]->exchange, 'AAAA');
+            if (defined $packet && _answer_count($packet) < 1) {
+              $packet = _lookup($res, $answer[$i]->exchange, 'AAAA');
 
               if (!defined ($packet)) {
                 #THERE WAS AN ERROR TRYING TO RESOLVE THE MAIL EXCHANGE
+                next if ($params{'resolution_problem_return'} <= 0 and $i < $#answer);
                 print "DEBUG: Test Passed by Default\n" if $params{'debug'};
                 return ($params{'resolution_problem_return'}, 'Test '.$resolution_problem_status.' due to a Resolution Problem');
               }
-              print "DEBUG: $i - Number of Answers in the MX->AAAA resolution packet is: ".$packet->header->ancount."\n" if $params{'debug'};
+              print "DEBUG: $i - Number of Answers in the MX->AAAA resolution packet is: "._answer_count($packet)."\n" if $params{'debug'};
             }
           }
 
-          if (defined $packet && $packet->header->ancount > 0) {
+          if (defined $packet && _answer_count($packet) > 0) {
             @answer2 = $packet->answer;
 
             print "DEBUG: $i - Resolution type of ".$answer[$i]->exchange.": ".$answer2[0]->type."\n" if $params{'debug'}; 
             if ($answer2[0]->type =~ /^A{1,4}/) {
               print "DEBUG: $i - A Name Address for ".$answer[$i]->exchange.": ".$answer2[0]->address."\n" if $params{'debug'};
-              ($rv, $reason) = invalid_mx($answer2[0]->address);
+              ($rv, $reason) = invalid_mx(ip => $answer2[0]->address, flag_intranets => $params{'flag_intranets'});
               if ($rv == 1 or ($rv == 2 && $i == $#answer)) {
                 if ($rv == 2) {
                   $reason .= ' - All MX Records Failed';
@@ -406,20 +455,21 @@ sub check_valid_mx {
                 return (1, '');
               }
             } elsif ($answer2[0]->type eq "CNAME") {
-              $packet = $res->send($answer2[0]->cname,'A');
+              $packet = _lookup_address($res, $answer2[0]->cname);
 
               if (!defined ($packet)) {
                 #THERE WAS AN ERROR TRYING TO RESOLVE THE CNAME FOR THE MAIL EXCHANGE
+                next if ($params{'resolution_problem_return'} <= 0 and $i < $#answer);
                 print "DEBUG: Test Passed by Default\n" if $params{'debug'};
                 return ($params{'resolution_problem_return'}, 'Test '.$resolution_problem_status.' due to a Resolution Problem');
               }
 
-              if ($packet->header->ancount > 0) {
+              if (_answer_count($packet) > 0) {
                 if (defined ($packet->answer)) {
                   @answer3 = $packet->answer; 
-                  print "DEBUG: $i - CNAME Resolution of Type: ".$answer3[0]->type." - Address: ".$answer3[0]->address."\n" if $params{'debug'};
-                  if ($answer3[0]->type eq "A") {
-                    ($rv, $reason) = invalid_mx($answer3[0]->address);
+                  if ($answer3[0]->type =~ /^A(?:AAA)?$/) {
+                    print "DEBUG: $i - CNAME Resolution of Type: ".$answer3[0]->type." - Address: ".$answer3[0]->address."\n" if $params{'debug'};
+                    ($rv, $reason) = invalid_mx(ip => $answer3[0]->address, flag_intranets => $params{'flag_intranets'});
                     if ($rv == 1 or ($rv == 2 && $i == $#answer)) {
                       if ($rv == 2) {
                         $reason .= ' - All MX Records Failed';
@@ -439,7 +489,7 @@ sub check_valid_mx {
                 }
               } else {
                 if ($params{'allow_ip_address_as_mx'} > 0 && $answer[$i]->exchange =~ /^\d{1,3}\.\d{1,3}\.\d{1,3}\.\d{1,3}$/) {
-                  ($rv, $reason) = invalid_mx($answer[$i]->exchange);
+                  ($rv, $reason) = invalid_mx(ip => $answer[$i]->exchange, flag_intranets => $params{'flag_intranets'});
                   if ($rv) {
                     return (0, $reason);
                   } else {
@@ -448,13 +498,14 @@ sub check_valid_mx {
                   }
                 }
 
-                #MX RECORD IS A CNAME WHICH DOES NOT RESOLVE
+                #MX RECORD IS A CNAME WHICH DOES NOT RESOLVE, FAIL ONLY IF IT IS THE LAST ONE
+                next if ($i < $#answer);
                 $reason = "MX Record: ".$answer2[0]->cname." does not resolve";
                 print "DEBUG: Test Failed - $reason\n" if $params{'debug'};
                 return (0, $reason);
               }
             }
-          } else { # ! $packet->header->ancount > 0
+          } else { # ! _answer_count($packet) > 0
 
             #IF THIS IS THE LAST MX RECORD AND THE EXCHANGE IS BLANK, WE FAIL IT
             if (_blank_exchange($answer[$i])) {
@@ -466,7 +517,7 @@ sub check_valid_mx {
             } else {
               #PERHAPS WE'LL ALLOW AN IP ADDRESS AS AN MX FOR CLOWNS WHO CONFIGURE DNS INCORRECTLY
               if ($params{'allow_ip_address_as_mx'} > 0 && $answer[$i]->exchange =~ /^\d{1,3}\.\d{1,3}\.\d{1,3}\.\d{1,3}$/) {
-                ($rv, $reason) = invalid_mx($answer[$i]->exchange);
+                ($rv, $reason) = invalid_mx(ip => $answer[$i]->exchange, flag_intranets => $params{'flag_intranets'});
                 if ($rv) {
                   return (0, $reason);
                 } else {
@@ -478,8 +529,6 @@ sub check_valid_mx {
 
             # Keep looping, unless this was the last answer in the MX
             # resolution packet.
-            # XXX $packet->header->ancount, in the case of corrupt packets,
-            # may differ from the actual number of records and may return unwanted failures
             if ($i == $#answer) {
 
               #MX RECORD RETURNED DOES NOT RESOLVE
@@ -498,7 +547,8 @@ sub check_valid_mx {
     print "DEBUG: Checking Implicit MX is set to $check_implicit_mx\n" if $params{'debug'};
 
     if ($check_implicit_mx > 0) {
-      ($rv, $reason) = check_implicit_mx($domain, $res, $params{'debug'}, $params{'resolution_problem_return'});
+      ($rv, $reason) = check_implicit_mx(domain => $domain, resolver => $res, debug => $params{'debug'},
+        resolution_problem_return => $params{'resolution_problem_return'}, flag_intranets => $params{'flag_intranets'});
       if (defined $rv) {
         return ($rv, $reason);
       }
@@ -521,15 +571,19 @@ sub _blank_exchange {
 }
 
 sub check_implicit_mx {
-  my %params = _args(\@_, ['domain', 'resolver', 'debug', 'resolution_problem_return'], ['query_timeout']);
+  my %params = _args(\@_, ['domain', 'resolver', 'debug', 'resolution_problem_return'], ['query_timeout', 'flag_intranets']);
+  my $self = _is_object($_[0]) ? $_[0] : undef;
   my ($SenderDomain, $res, $debug, $resolution_problem_return) = @params{'domain', 'resolver', 'debug', 'resolution_problem_return'};
 
   my ($rv, $reason, $packet, @answer, @answer2, $resolution_problem_status);
 
   #CONSTANTS/SETTABLE OPTIONS
-  $resolution_problem_return ||= $RESOLUTION_PROBLEM_RETURN;
+  $debug = _setting($debug, $self, 'debug', 0);
+  $resolution_problem_return = _setting($resolution_problem_return, $self, 'resolution_problem_return', $RESOLUTION_PROBLEM_RETURN);
+  $params{'flag_intranets'} = _setting($params{'flag_intranets'}, $self, 'flag_intranets', $FLAG_INTRANETS);
+  $res = $self->{'resolver'} if (not defined $res and defined $self);
   $res = $RESOLVER unless (defined $res);
-  $res = _default_resolver(defined $params{'query_timeout'} ? $params{'query_timeout'} : $QUERY_TIMEOUT) unless (defined $res);
+  $res = _default_resolver(_setting($params{'query_timeout'}, $self, 'query_timeout', $QUERY_TIMEOUT)) unless (defined $res);
   return ($resolution_problem_return, 'Test '.($resolution_problem_return > 0 ? 'Passed' : 'Failed').' due to a Resolution Problem') unless (defined $res);
 
   if ($resolution_problem_return > 0) {
@@ -540,19 +594,19 @@ sub check_implicit_mx {
 
   print "DEBUG: Checking for Implicit MX Records\n" if $debug;
   #NO MX RECORDS RETURNED - CHECK FOR IMPLICIT MX RECORD BY A RECORD per Jan-Pieter Cornet recommendation
-  $packet = $res->send($SenderDomain,'A');
+  $packet = _lookup_address($res, $SenderDomain);
   if (!defined ($packet)) {
     #THERE WAS AN ERROR - NO IMPLICIT A RECORD COULD BE RESOLVED
     print "DEBUG: Test Passed by Default\n" if $debug;
     return ($resolution_problem_return, 'Test '.$resolution_problem_status.' due to a Resolution Problem');
   }
 
-  print "DEBUG: Number of Answers in the Implicit A record resolution packet is: ".$packet->header->ancount."\n" if $debug;
-  if ($packet->header->ancount > 0) {
+  print "DEBUG: Number of Answers in the Implicit A record resolution packet is: "._answer_count($packet)."\n" if $debug;
+  if (_answer_count($packet) > 0) {
     @answer = $packet->answer;
-    if ($answer[0]->type eq "A") {
+    if ($answer[0]->type =~ /^A(?:AAA)?$/) {
       print "DEBUG: $SenderDomain has no MX Records - Using Implicit A Record: ".$answer[0]->address."\n" if $debug;
-      ($rv, $reason) = invalid_mx($answer[0]->address);
+      ($rv, $reason) = invalid_mx(ip => $answer[0]->address, flag_intranets => $params{'flag_intranets'});
       if ($rv) {
         print "DEBUG: Test Failed - $reason\n" if $debug;
         return (0, $reason);
@@ -563,20 +617,20 @@ sub check_implicit_mx {
     } elsif ($answer[0]->type eq "CNAME") {
       #IS THIS REALLY A NECESSARY TEST?  SHOULD WE BE TESTING FOR IMPLICIT CNAME RECORDS?
       print "DEBUG: $SenderDomain has no MX Records - Using CNAME to Check for Implicit A Record: ".$answer[0]->cname."\n" if $debug;
-      $packet = $res->send($answer[0]->cname,'A');
+      $packet = _lookup_address($res, $answer[0]->cname);
 
       if (!defined ($packet)) {
         #THERE WAS AN ERROR TRYING TO RESOLVE THE CNAME FOR THE MAIL EXCHANGE
         print "DEBUG: Test Passed by Default\n" if $debug;
-        return (1, '');
+        return ($resolution_problem_return, 'Test '.$resolution_problem_status.' due to a Resolution Problem');
       }
 
-      if ($packet->header->ancount > 0) {
+      if (_answer_count($packet) > 0) {
         if (defined ($packet->answer)) {
           @answer2 = $packet->answer;
-          if ($answer2[0]->type eq "A") {
+          if ($answer2[0]->type =~ /^A(?:AAA)?$/) {
              print "DEBUG: CNAME Resolution of Type: ".$answer2[0]->type." - Address: ".$answer2[0]->address."\n" if $debug;
-            ($rv, $reason) = invalid_mx($answer2[0]->address);
+            ($rv, $reason) = invalid_mx(ip => $answer2[0]->address, flag_intranets => $params{'flag_intranets'});
             if ($rv > 0) {
               print "DEBUG: Test Failed - $reason\n" if $debug;
               return (0, $reason);
@@ -591,6 +645,10 @@ sub check_implicit_mx {
             return (0, $reason);
           }
         }
+      } else {
+        $reason = "Implicit MX Record: ".$answer[0]->cname." does not resolve";
+        print "DEBUG: Test Failed - $reason\n" if $debug;
+        return (0, $reason);
       }
     }
   } else {
@@ -602,7 +660,7 @@ sub check_implicit_mx {
 }
 
 sub invalid_mx {
-  my %params = _args(\@_, ['ip']);
+  my %params = _args(\@_, ['ip'], ['flag_intranets']);
   my $ip = $params{'ip'};
   my ($flag_intranets);
 
@@ -613,7 +671,7 @@ sub invalid_mx {
     return (1, "Invalid use of 0/8, 255/8 or 127/8 ($ip) as an MX record");
   }
 
-  $flag_intranets = $FLAG_INTRANETS;
+  $flag_intranets = _setting($params{'flag_intranets'}, (_is_object($_[0]) ? $_[0] : undef), 'flag_intranets', $FLAG_INTRANETS);
 
   #10/8 
   if ($flag_intranets && $ip =~ /^10\./) {
@@ -629,13 +687,23 @@ sub invalid_mx {
   }
 
   #fc00::/7
-  if ($flag_intranets && $ip =~ /^fc00\:0\:/i) {
+  if ($flag_intranets && $ip =~ /^f[cd][0-9a-f]{2}:/i) {
     return (2, "Invalid use of unique local address (e.g. $ip) range for MX");
   }
 
-  #fd00::/8
-  if ($flag_intranets && $ip =~ /^fd00\:0\:/i) {
-    return (2, "Invalid use of private IP (e.g. $ip) range for MX");
+  #IPv6 unspecified :: and loopback ::1
+  if ($ip =~ /^[0:]*:0*[01]?$/) {
+    return (1, "Invalid use of an unspecified or loopback IP ($ip) as an MX record");
+  }
+
+  #IPv6 multicast ff00::/8
+  if ($ip =~ /^ff[0-9a-f]{2}:/i) {
+    return (1, "Invalid use of a Multicast IP range ($ip) as an MX record");
+  }
+
+  #IPv6 documentation 2001:db8::/32
+  if ($ip =~ /^2001:0?db8:/i) {
+    return (1, "Invalid use of a reserved IP ($ip) as an MX record");
   }
 
   #DHCP auto-discover added per Matthew van Eerde recomendation 169.254/16
@@ -644,7 +712,7 @@ sub invalid_mx {
   }
 
   #IPv6 link-local addresses fe80::/10
-  if ($ip =~ /^fe80\:0\:/i) {
+  if ($ip =~ /^fe[89ab][0-9a-f]:/i) {
     return (1, "Invalid use of a link-local IP range ($ip) as an MX record");
   }
 
@@ -658,8 +726,8 @@ sub invalid_mx {
     return (1, "Invalid use of an experimental IP ($ip) as an MX record");
   } 
 
-  #Reserved for benchmark tests of interconnect devices 192.18.0.0/15 courtesy of Mark Damrose
-  if ($ip =~ /^192\.1[89]\./) {
+  #Reserved for benchmark tests of interconnect devices 198.18.0.0/15 courtesy of Mark Damrose
+  if ($ip =~ /^198\.1[89]\./) {
     return (1, "Invalid use of a reserved IP ($ip) as an MX record");
   } 
 
@@ -683,11 +751,12 @@ sub int_to_truefalse {
   }
 }
 
-my @CHECK_VALID_MX_OPTIONS = qw(resolver debug allow_ip_address_as_mx resolution_problem_return query_timeout);
+my @CHECK_VALID_MX_OPTIONS = qw(resolver debug allow_ip_address_as_mx flag_intranets resolution_problem_return query_timeout);
 
 sub check_email_and_mx {
   my %params = _args(\@_, ['email'], \@CHECK_VALID_MX_OPTIONS);
   my $email = $params{'email'};
+  my $self = _is_object($_[0]) ? $_[0] : undef;
   my ($rv, $fail_reason, $status, $debug, %mx_options);
 
   #OPTIONS FORWARDED TO check_valid_mx
@@ -707,6 +776,7 @@ sub check_email_and_mx {
   # CHECK FOR INCOMPLETE ADDRESSES AT LARGE ISPS
   $email =~ s/\@aol\.?$/\@aol.com/i;
   $email =~ s/\@hotmail\.?$/\@hotmail.com/i;
+  $email =~ s/\@live\.?$/\@live.com/i;
   $email =~ s/\@gmail\.?$/\@gmail.com/i;
 
   print "DEBUG: e-mail address is now: $email<br>\n" if $debug;
@@ -719,11 +789,7 @@ sub check_email_and_mx {
   }
 
   # CHECK FOR VALID MX RECORD
-  if (%mx_options) {
-    ($rv, $fail_reason) = Net::validMX::check_valid_mx(email => $email, %mx_options);
-  } else {
-    ($rv, $fail_reason) = Net::validMX::check_valid_mx($email);
-  }
+  ($rv, $fail_reason) = Net::validMX::check_valid_mx((defined $self ? $self : ()), email => $email, %mx_options);
 
   if ($rv < 1) {
     return($rv, $fail_reason, $email);
@@ -762,7 +828,7 @@ sub check_email_validity {
     return 0;
   }
 
-  if ($email =~ /^(.*)@[-()\/!#$%&*+~_A-Za-z0-9\.]+\.[-()\/!#$%&*+~_A-Za-z0-9\.]+$/) {
+  if ($email =~ /^(.*)@[-()\/!#$%&*+~_A-Za-z0-9\.]+\.[-()\/!#$%&*+~_A-Za-z0-9\.]+\z/) {
  
     $local = $1;
     
@@ -849,7 +915,8 @@ sub dns_lookup {
 sub check_spf_for_domain {
   my %params = _args(\@_, ['domain'], [], 1);
   my $domain = $params{'domain'};
-  my ($dns, $query, $spf_line, @clauses, $found_spf);
+  my ($dns, $query, $spf_line, @clauses);
+  my $found_spf = 0;
 
   $dns = Net::DNS::Resolver->new;
   $query = $dns->search($domain, 'TXT');
@@ -935,6 +1002,11 @@ The named form is used when the first argument is one of the key names
 of the function and the number of arguments is even; the positional form
 is kept for backward compatibility.
 
+The functions can also be called as methods of an object returned by C<new>:
+
+	my $validmx = Net::validMX->new(resolution_problem_return => 0);
+	($rv, $reason, $sanitized_email) = $validmx->check_email_and_mx('kevin.mcgrail@peregrinehw.com');
+
 =head2 check_valid_mx
 
 To check if an email address could be valid by checking the DNS, call
@@ -945,6 +1017,13 @@ the function check_valid_mx with a single email address as the only argument:
 check_valid_mx will return a true/false integer as the first value and a descriptive text message as warranted.
 
 NOTE: In the event of a DNS resolution problem, we do NOT return a failure.  We return a success to prevent DNS outages and delays from producing too many false positives.
+A timeout and any reply other than NOERROR or NXDOMAIN, such as SERVFAIL or REFUSED, are resolution problems, and so is a corrupt reply with fewer records than its header announces.  To return a failure instead, set C<resolution_problem_return> to 0:
+
+	($rv, $reason) = Net::validMX::check_valid_mx(email => 'kevin.mcgrail@peregrinehw.com', resolution_problem_return => 0);
+
+C<sender> can be used in place of C<email> as the name of the argument.
+
+A domain without MX records is checked by its A records or, if there are none, its AAAA records; see L</check_implicit_mx>.
 
 By default a new Net::DNS::Resolver is created for every call.  To reuse a
 resolver (for example one that caches answers) pass it with the C<resolver>
@@ -963,6 +1042,11 @@ Net::DNS::Packet (or undef on errors).  It is used as is: C<query_timeout>
 is not applied to it and it should not append a default domain or a
 search list to the names it looks up.
 
+The settings passed to C<new> (C<debug>, C<allow_ip_address_as_mx>,
+C<flag_intranets>, C<resolution_problem_return>, C<query_timeout> and
+C<resolver>) apply only to the methods called on that object.  The defaults
+of the function calls are the C<$Net::validMX::*> variables.
+
 
 =head2 check_email_validity
 
@@ -973,6 +1057,7 @@ check_email_validity with a single email address as the only argument:
 	$rv = Net::validMX::check_email_validity(email => 'kevin.mcgrail@peregrinehw.com');
 
 check_email_validity will return a true/false integer where E<gt> 0 indicates that the email address looks valid.
+An address with a trailing newline is not valid, so C<chomp> any address read from a file or from user input.
 
 
 =head2 check_email_and_mx
@@ -986,7 +1071,8 @@ check_email_and_mx will return a true/false integer where E<gt> 0 indicates that
 as warranted, and a sanitized version of the email address argument.
 
 With the named form the options of check_valid_mx (C<resolver>, C<debug>,
-C<allow_ip_address_as_mx>, C<resolution_problem_return> and C<query_timeout>)
+C<allow_ip_address_as_mx>, C<flag_intranets>, C<resolution_problem_return>
+and C<query_timeout>)
 can be passed too, and they are forwarded to check_valid_mx:
 
 	($rv, $reason, $sanitized_email) = Net::validMX::check_email_and_mx(email => 'kevin.mcgrail@peregrinehw.com', resolver => $res);
@@ -1064,12 +1150,15 @@ avoids any confusion:
 
 =head2 check_implicit_mx
 
-Sub that checks the implicit MX (the A record) of a domain that has no MX records:
+Sub that checks the implicit MX (the A record or, if there is none, the AAAA record) of a domain that has no MX records:
 
 	($rv, $reason) = Net::validMX::check_implicit_mx($domain, $res, $debug, $resolution_problem_return);
 	($rv, $reason) = Net::validMX::check_implicit_mx(domain => $domain, resolver => $res);
 
 When no resolver is given, C<$Net::validMX::RESOLVER> or a new Net::DNS::Resolver is used.
+C<resolution_problem_return>, C<query_timeout> and C<flag_intranets> are accepted as named arguments too.
+
+A CNAME is followed once; the check fails if its target does not resolve or is another CNAME.
 
 =cut
 
@@ -1079,8 +1168,11 @@ Sub that checks if an IP address can not be used as a mail exchanger:
 
 	($rv, $reason) = Net::validMX::invalid_mx('10.0.0.1');
 	($rv, $reason) = Net::validMX::invalid_mx(ip => '10.0.0.1');
+	($rv, $reason) = Net::validMX::invalid_mx(ip => '10.0.0.1', flag_intranets => 0);
 
-invalid_mx returns 0 for a usable address, otherwise a value E<gt> 0 and the reason.
+invalid_mx returns 0 for a usable address, otherwise a value E<gt> 0 and the reason.  The value is 2 for private
+addresses (10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16 and fc00::/7), which are accepted when C<flag_intranets> is 0,
+and 1 for the other reserved IPv4 and IPv6 ranges.
 
 =cut
 
@@ -1108,6 +1200,8 @@ Sub that returns "True" or "False" for a return code:
 	Net::validMX::set_debug(debug => 1);
 	$debug = Net::validMX::get_debug();
 	$version = Net::validMX::version();
+
+Called as methods, set_debug and get_debug change and return the setting of the object only.
 
 =cut
 
@@ -1210,6 +1304,8 @@ kevin.mcgrail-netvalidmx@mcgrail.com
 =item v2.6.0 Released November 18, 2026. check_valid_mx can use a resolver passed by the caller.  Null MX records are detected with recent Net::DNS versions, which return '.' as their exchange.
 
 =item v2.6.1 Released November 18, 2026.  All the functions accept named arguments as well as positional ones.  check_email_and_mx forwards the check_valid_mx options.  Documentation fixes and a SEE ALSO section.
+
+=item v2.7.0 Released December 30, 2026.  Changes that can affect existing code: C<new> keeps its settings in the object and no longer changes the C<$Net::validMX::*> defaults of the function calls; SERVFAIL, REFUSED and similar DNS replies, and corrupt ones, are resolution problems and pass by default; check_email_validity rejects a trailing newline; an implicit MX that is a CNAME that does not resolve fails.
 
 =back
 

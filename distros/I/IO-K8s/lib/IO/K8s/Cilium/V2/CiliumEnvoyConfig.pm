@@ -1,6 +1,6 @@
 package IO::K8s::Cilium::V2::CiliumEnvoyConfig;
 # ABSTRACT: CiliumEnvoyConfig
-our $VERSION = '1.113';
+our $VERSION = '1.114';
 use IO::K8s::APIObject
     api_version     => 'cilium.io/v2',
     resource_plural => 'ciliumenvoyconfigs',
@@ -24,7 +24,7 @@ IO::K8s::Cilium::V2::CiliumEnvoyConfig - CiliumEnvoyConfig
 
 =head1 VERSION
 
-version 1.113
+version 1.114
 
 =head2 spec
 

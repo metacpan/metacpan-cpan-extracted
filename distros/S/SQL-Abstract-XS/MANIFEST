@@ -8,6 +8,7 @@ MANIFEST			This list of files
 MANIFEST.SKIP
 ppport.h
 README.md
+SECURITY.md
 sqlaxs.c
 sqlaxs.h
 t/00-load.t
@@ -30,6 +31,7 @@ XS.xs
 xt/bench-pg.pl
 xt/bench.pl
 xt/corpus.pl
+xt/dialects.t
 xt/differential.t
 xt/fuzz.t
 xt/guard.sh

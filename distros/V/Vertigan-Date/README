@@ -1,0 +1,225 @@
+Vertigan-Date 0.0.7
+
+INSTALLATION
+
+  cpanm Vertigan::Date
+
+or, from this directory:
+
+  perl Makefile.PL
+  make
+  make test
+  make install
+
+NAME
+    Vertigan::Date - Date parsing, arithmetic and formatting for Vertigan
+
+VERSION
+    Version 0.0.7
+
+SYNOPSIS
+      use Vertigan::Date;                 # initialise Time::Piece at startup
+
+      my $today = get_date('ymd');
+      my $later = get_date(undef, undef, undef, undef, { day => 1 });
+      my $iso   = Vertigan::Date->get('iso8601', undef, time);
+
+      use Vertigan::Date qw(:fatal);      # get_date croaks on a bad date
+
+DESCRIPTION
+    This module contains the date functions formerly provided by
+    Vertigan::String. Loading it deliberately initialises "Time::Piece" with
+    strptime() at module load time. Applications should load this module at
+    startup before calling "get_date"; the String compatibility wrapper
+    checks that this has happened and will not load it implicitly.
+
+EXPORTS
+      use Vertigan::Date;                          # get_date
+      use Vertigan::Date qw(:fatal);               # get_date, made fatal
+      use Vertigan::Date qw(iso8601_to_epoch);     # on request
+
+    ":default", ":std" and ":all" are all "get_date". ":fatal", added to any
+    import list, makes the functions imported in it croak at the caller's
+    line with the reason instead of reporting an error and returning false
+    (see "fatal_import" in Vertigan::Logging).
+
+FUNCTIONS
+  get_date
+      my $t = get_date();                         # Time::Piece for now
+      my $t = get_date({ day => -1 });             # Time::Piece for yesterday
+      say get_date('text');                       # "Mon, Jan 15th 2024 02:30 PM"
+      say get_date('text', '%Wday %mday %Month'); # Tuesday 21st October
+      say get_date('local', '%A %e %B');          # strftime format
+      say get_date('gmt', '%A %e %B GMT');        # strftime format & GMT
+      get_date('text', undef, $epoch_or_iso8601); # supply a date
+      get_date('text', { from => $epoch } );      # supply a date in options hash
+
+      # Parse a custom format for supplied date
+      get_date('text', '%mday %Month', '15/01/2024', '%d/%m/%Y')
+
+      get_date('ymd');                            # "2024-01-15"
+      get_date('cookie',{ week => 1});            # HTTP cookie expires next week
+      get_date('iso');                            # ISO8601 (or '8601 / 'iso8601')
+      get_date('syslog');                         # Oct 21 01:06:42
+      get_date('apache');                         # [21/Oct/2026:01:06:42 +0800]
+      get_date('stamp');                          # 20261021
+      get_date('stamp','*');                      # 2026*10*21
+
+      # Parse ISO 8601 with timezone
+      get_date('text', undef, '2024-06-01T09:00:00+10:00')
+
+      # Read a timestamp without an offset as UTC rather than local time
+      get_date('epoch', undef, '2024-06-01 09:00:00', { utc => 1 });
+
+      # A date with no time: midnight UTC, and the same date read back
+      get_date('epoch', undef, '2026-02-26', { utc => 1 });            # 1772064000
+      get_date('ymd', undef, '2026-02-26', { utc => 1, gmt => 1 });    # "2026-02-26"
+
+      # A date that does not exist is refused, not moved to the next month
+      get_date('ymd', undef, '2026-02-30');                            # false, reported
+
+    This is essentially an ISO8601 parser in front of Time::Piece with some
+    QOL presets for oft-used formats like cookies or timestamps plus a human
+    readable language for specifying your own dates. Download now and we'll
+    throw in ordinal suffixes (3rd, 21st) at NO EXTRA COST!!!
+
+    Input may be a Unix epoch integer (negative for dates before 1970), an
+    ISO 8601 date with an optional time and timezone offset (e.g.
+    "2024-01-15T10:30:00+10:00"), or any string paired with a "strptime"
+    format. The ISO time may follow a "T" or a space, and its seconds and
+    fractional seconds are optional; the offset may be "Z", "+hh:mm",
+    "+hhmm" or "+hh". Input without an offset (and a "strptime" format
+    without %z or %s) is read as local time, or as UTC with the "utc"
+    option. Input that cannot be parsed, including text left over after a
+    "strptime" format, reports an error and returns false. So does a date
+    that does not exist, such as "2026-02-30" or "31/04/2026": it is not
+    moved to the next month, so "get_date" can check a date typed by a
+    person (see "Impossible dates"). Optional arithmetic offsets may be
+    applied before the result is returned.
+
+   Positional parameters
+    $form
+        Output format. Case-insensitive; a leading "as_" or "_" prefix is
+        stripped. See "Output forms" below. If omitted, a raw Time::Piece
+        object is returned.
+
+    $tmpl
+        For "text": a %placeholder template string. For "gmt" and "local": a
+        "strftime" format string.
+
+    $epoch
+        Starting date/time as a Unix epoch or ISO 8601 string. Defaults to
+        now. May also be supplied via "{ from => ... }".
+
+    $format
+        A "strptime" format for parsing $epoch when it is not a plain
+        integer or ISO 8601. May also be supplied via "{ format => ... }".
+
+   Named options (trailing hashref)
+    "from"
+        Source epoch or date string.
+
+    "format"
+        "strptime" parse format.
+
+    "week", "day", "hour", "minute", "second"
+        Integer offsets applied to the epoch. May be negative.
+
+    "month", "year"
+        Integer offsets in calendar months and years, applied after the
+        others. The time of day is kept, and a day the target month lacks
+        becomes its last day: Jan 31 plus one month is Feb 29 in a leap
+        year, and Feb 29 plus one year is Feb 28.
+
+    "gmt" / "GMT"
+        Force UTC output regardless of $form.
+
+    "utc"
+        Read input that has no timezone offset as UTC instead of local time.
+        This affects parsing only; use "gmt" for UTC output. A date with no
+        time, such as "2026-02-26", is then midnight UTC, and "{ utc => 1,
+        gmt => 1 }" reads it back as the same date with "ymd" wherever the
+        program runs.
+
+   Impossible dates
+    A day the month does not have ("2026-02-30", "2026-04-31", "2026-02-29"
+    in a year that is not a leap year) reports an error and returns false,
+    with the message "get_date: cannot parse date '...'", like text that is
+    not a date at all. It applies to ISO 8601 input and to a "strptime"
+    format made of "%d %e %m %b %B %h %y %Y %H %M %S %T %F %D %R"; a format
+    with another directive, such as %z, is not checked. The date is the one
+    typed, so to validate it, call "get_date" and test the result:
+
+      my $ok = defined get_date('ymd', undef, $typed);    # false: not a date
+
+    The reason is in "last_error", which Vertigan::Logging exports on
+    request; with ":fatal" the call croaks with it instead.
+
+   Output forms
+    "text"
+        Human-readable string using %placeholder substitution. Default
+        template: "%wday, %month %mday %Y %TIME". The longest matching
+        placeholder name is used, so text may follow a placeholder directly
+        ("%Y_%M_%D", %hourh); a "%" that starts no placeholder is left as
+        is.
+
+        Available placeholders:
+
+          %sec    seconds (00-59)
+          %min    minutes (00-59)
+          %hour   hours, 24-hour (00-23)
+          %D      day of month (numeric)
+          %M      month (numeric)
+          %Y      4-digit year
+          %yr     2-digit year
+          %mday   ordinal day ("15th")
+          %wday   abbreviated weekday ("Mon")
+          %Wday   full weekday ("Monday")
+          %month  abbreviated month name ("Jan")
+          %Month  full month name ("January")
+          %TIME   12-hour time, uppercase AM/PM ("02:30 PM")
+          %time   12-hour time, lowercase am/pm ("02:30 pm")
+          %times  full 12-hour with seconds ("02:30:00 PM")
+          %time24 24-hour HH:MM ("14:30")
+
+    "gmt"
+        UTC-based Time::Piece object, or "strftime"-formatted string if
+        $tmpl is given.
+
+    "local"
+        Local-time Time::Piece object, or "strftime"-formatted string if
+        $tmpl is given.
+
+    "cookie"
+        HTTP cookie-compatible date string (RFC 7231 format, always UTC):
+        "Mon, 15 Jan 2024 00:30:00 GMT".
+
+    *anything else*
+        Treated as a Time::Piece method name called on the object with $tmpl
+        as its argument. Gives access to any method such as "ymd", "epoch",
+        "datetime", "strftime", etc. A name that is not a Time::Piece method
+        croaks.
+
+  get
+      my $iso = Vertigan::Date->get('iso8601');
+
+    "get_date" as a class method, with the same arguments and result. It
+    isn't exported.
+
+  iso8601_to_epoch
+      my $epoch = iso8601_to_epoch('2026-02-26T09:00:00+08:00');
+      my $epoch = iso8601_to_epoch('2026-02-26', 1);   # no offset: read as UTC
+
+    Takes an ISO 8601 date and an optional true value to read one without an
+    offset as UTC rather than local time; returns the epoch, or reports an
+    error and returns false. A helper for "get_date", exported on request.
+
+AUTHOR
+    Steven Vertigan. "steve@vertigan.au"
+
+LICENSE
+    This library is free software. You may distribute it under the same
+    terms as Perl itself.
+
+
+Generated by setup-cpan-build. Delete this line to keep your own version.

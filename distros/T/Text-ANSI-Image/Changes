@@ -1,5 +1,19 @@
 Revision history for Perl extension Text-ANSI-Image
 
+0.09 2026-12-30T03:42:40Z
+
+    - The kitty method takes tmux: with tmux => 1 the images are sent to
+      the terminal outside in the passthrough sequence of tmux, where
+      allow-passthrough has to be on; tmux => 'file' sends the paths of
+      the files in place of the data.  The data goes in sequences of up
+      to 500 KB, as iTerm2 waits a little at each
+
+    - probe asks with a PNG file whether the terminal reads a file by
+      its path, as iTerm2 reads nothing else
+
+    - The size of an SVG file with a very long <svg> tag is read on Perl
+      5.28 and older too
+
 0.08 2026-12-28T02:49:33Z
 
     - SVG files are shown (type svg), drawn by rsvg-convert of librsvg at

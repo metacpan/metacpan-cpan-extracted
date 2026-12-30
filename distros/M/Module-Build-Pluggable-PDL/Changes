@@ -1,4 +1,8 @@
-Changes for Module::Build::Pluggable::PDL
+0.231 2026-12-29
+- manually incorporate 0.23 changes not pushed to GitHub
+
+0.221 2026-12-29
+- update to repo under PDLPorters
 
 0.23 - Thu May 30 08:35:46 EDT 2013
     Bug fix RT#85721: Fixes typo in Module::Build required version

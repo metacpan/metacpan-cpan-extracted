@@ -31,7 +31,62 @@ use Praxo::Json ();
     }
 }
 
+{
+    package MalformedDecisionModel;
+    sub new { bless { calls => 0 }, shift }
+    sub generate {
+        my ($self) = @_;
+        $self->{calls}++;
+        return Praxo::Models::response(message => Praxo::Models::message_assistant('done'));
+    }
+}
+
 sub authorization_tests {
+    for my $case (
+        [ 'string false', { allowed => 'false' } ],
+        [ 'string true', { allowed => 'true' } ],
+        [ 'number two', { allowed => 2 } ],
+        [ 'missing allowed', {} ],
+        [ 'array allowed', { allowed => [] } ],
+        [ 'non-string reason', { allowed => 1, reason => {} } ],
+        [ 'model decision coercion', Praxo::Models::decision(allowed => 'false') ],
+    ) {
+        my ($name, $decision) = @$case;
+        my $model = MalformedDecisionModel->new;
+        my $options = Praxo::Agent::AgentOptions->new($model);
+        $options->{policy} = sub { $decision };
+        my $ok = eval {
+            Praxo::Agent::run_agent($options, Praxo::Models::session(id => 'malformed'), 'go');
+            1;
+        };
+        my $error = $@;
+        ok(!$ok, "perl $name rejected");
+        is(Praxo::Errors::error_code($error), 'POLICY_ERROR', "perl $name code");
+        is($model->{calls}, 0, "perl $name zero model calls");
+    }
+
+    {
+        my $effects = 0;
+        my $registry = Praxo::Agent::ToolRegistry->new;
+        $registry->register(Praxo::Agent::FuncTool->new('safe', '', sub { $effects++; return 'ok' }));
+        my $options = Praxo::Agent::AgentOptions->new(AuthorizationModel->new);
+        $options->{tools} = $registry;
+        $options->{allowed_tools} = ['safe'];
+        $options->{policy} = sub {
+            my ($action) = @_;
+            return { allowed => 1 } if $action->{kind} eq 'model.generate';
+            return { allowed => 'false' };
+        };
+        my $ok = eval {
+            Praxo::Agent::run_agent($options, Praxo::Models::session(id => 'malformed-tool'), 'go');
+            1;
+        };
+        my $error = $@;
+        ok(!$ok, 'perl malformed tool decision rejected');
+        is(Praxo::Errors::error_code($error), 'POLICY_ERROR', 'perl malformed tool decision code');
+        is($effects, 0, 'perl malformed tool decision zero effects');
+    }
+
     for my $mode (qw(unchanged equal nested boolean rename legacy_rename event)) {
         my ($effects, $authorizations, $unsafe_effects) = (0, 0, 0);
         my $registry = Praxo::Agent::ToolRegistry->new;

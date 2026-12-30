@@ -1,6 +1,6 @@
 package IO::K8s::Api::Apps::V1::StatefulSetSpec;
 # ABSTRACT: A StatefulSetSpec is the specification of a StatefulSet.
-our $VERSION = '1.113';
+our $VERSION = '1.114';
 use IO::K8s::Resource;
 
 k8s minReadySeconds => Int;
@@ -24,7 +24,7 @@ k8s revisionHistoryLimit => Int;
 k8s selector => 'Meta::V1::LabelSelector', 'required';
 
 
-k8s serviceName => Str, 'required';
+k8s serviceName => Str;
 
 
 k8s template => 'Core::V1::PodTemplateSpec', 'required';
@@ -50,7 +50,7 @@ IO::K8s::Api::Apps::V1::StatefulSetSpec - A StatefulSetSpec is the specification
 
 =head1 VERSION
 
-version 1.113
+version 1.114
 
 =head2 minReadySeconds
 
@@ -62,7 +62,7 @@ ordinals controls the numbering of replica indices in a StatefulSet. The default
 
 =head2 persistentVolumeClaimRetentionPolicy
 
-persistentVolumeClaimRetentionPolicy describes the lifecycle of persistent volume claims created from volumeClaimTemplates. By default, all persistent volume claims are created as needed and retained until manually deleted. This policy allows the lifecycle to be altered, for example by deleting persistent volume claims when their stateful set is deleted, or when their pod is scaled down. This requires the StatefulSetAutoDeletePVC feature gate to be enabled, which is beta.
+persistentVolumeClaimRetentionPolicy describes the lifecycle of persistent volume claims created from volumeClaimTemplates. By default, all persistent volume claims are created as needed and retained until manually deleted. This policy allows the lifecycle to be altered, for example by deleting persistent volume claims when their stateful set is deleted, or when their pod is scaled down.
 
 =head2 podManagementPolicy
 

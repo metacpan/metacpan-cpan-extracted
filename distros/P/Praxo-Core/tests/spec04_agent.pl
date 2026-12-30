@@ -8,6 +8,12 @@ use Test::More;
 use Spec04Support;
 use Praxo::Contract04::Delegation ();
 
+package Spec04CancelOnCompleteSink;
+sub new { my ($class, $hook) = @_; return bless { hook => $hook }, $class; }
+sub emit { my ($self, $event) = @_; $self->{hook}->($event); }
+
+package main;
+
 sub root_spec {
     return { tools => ['read','write'], delegable => ['read'], ceiling => ['read','write'],
         maxDepth => 2, limits => {childRuns => 3, modelCalls => 4, toolCalls => 1} };
@@ -134,14 +140,72 @@ for my $mode (qw(allow deny policy_error child_deny edited_denied empty narrowed
     my $m = Praxo::Contract04::Delegation->new(root_spec(), [], $o->{tools});
     my $a = $m->launch($m->root, {tools => ['read']})->{handle};
     my $b = $m->launch($a, {tools => ['read']})->{handle};
+    my $observed = '';
     $o->{model_middleware} = [sub { my $next = $_[0]; return sub {
         $m->cancel($a);
+        $observed = $m->task($a)->{status};
         return $next->(@_);
     }}];
     ok(!eval {$m->run_agent($a, $o, session(), 'go')}, 'running cancel prevents completion');
     is(Praxo::Errors::error_code($@), 'AGENT_CANCELLED', 'running cancellation stable code');
+    is($observed, 'running', 'running cancel keeps running status until runner exits');
     is($m->task($a)->{status}, 'cancelled', 'canceled running task stays canceled');
     is($m->task($b)->{status}, 'cancelled', 'running cancel propagates to queued descendant');
     is(scalar(@effects), 0, 'running cancellation produces no tool effect');
+}
+{
+    my @effects;
+    my $o = options([{content => 'done'}], \@effects);
+    my $root = root_spec();
+    $root->{limits} = {childRuns => 1, modelCalls => 1, toolCalls => 1};
+    my $m = Praxo::Contract04::Delegation->new($root, [], $o->{tools});
+    my $child = $m->launch($m->root, {tools => []})->{handle};
+    $m->cancel($child);
+    is($m->task($child)->{status}, 'cancelled', 'queued cancel status');
+    my $internal = Praxo::Json::parse(${ $m->{state} });
+    is(scalar(@{ $internal->{queue} }), 0, 'queued cancel releases queue entry');
+    my $called = 0;
+    ok(!defined($m->run_next(sub { $called++; return $o }, session(), 'go')),
+        'queued cancel removed from run_next queue');
+    is($called, 0, 'canceled queued task never enters run_next factory');
+    is($o->{model}{calls}, 0, 'queued cancel zero model effects');
+    is($m->launch($m->root, {tools => []})->{outcome}, 'budget-denied',
+        'queued cancel does not refund childRuns admission');
+}
+{
+    my @effects;
+    my $o = options([{content => 'late output'}], \@effects);
+    my $m = Praxo::Contract04::Delegation->new(root_spec(), [], $o->{tools});
+    my $handle = $m->launch($m->root, {tools => []})->{handle};
+    $o->{events} = Spec04CancelOnCompleteSink->new(sub {
+        my ($event) = @_;
+        $m->cancel($handle) if ($event->{type} // '') eq 'run.completed';
+    });
+    ok(!eval { $m->run_agent($handle, $o, session(), 'go') },
+        'late completion after cancel is not published');
+    is(Praxo::Errors::error_code($@), 'AGENT_CANCELLED',
+        'late completion after cancel reports canceled');
+    is($m->task($handle)->{status}, 'cancelled',
+        'late completion after cancel terminal canceled');
+}
+{
+    my @effects;
+    my $o = options([{content => 'done'}], \@effects);
+    my $m = Praxo::Contract04::Delegation->new(root_spec(), [], $o->{tools});
+    my $completedHandle = $m->launch($m->root, {tools => []})->{handle};
+    is($m->run_agent($completedHandle, $o, session(), 'go')->{output}, 'done',
+        'terminal completed run');
+    $m->cancel($completedHandle);
+    my $completed = $m->task($completedHandle);
+    is($completed->{status}, 'completed', 'cancel preserves completed status');
+    ok(!$completed->{cancelled}, 'cancel preserves completed snapshot');
+    my $failedHandle = $m->launch($m->root, {tools => []})->{handle};
+    $o->{model}{steps} = [{fail => 1}];
+    ok(!eval { $m->run_agent($failedHandle, $o, session(), 'go') },
+        'terminal failed run');
+    $m->cancel($failedHandle);
+    my $failed = $m->task($failedHandle);
+    is($failed->{status}, 'failed', 'cancel preserves failed status');
+    ok(!$failed->{cancelled}, 'cancel preserves failed snapshot');
 }
 done_testing;

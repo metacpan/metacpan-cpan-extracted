@@ -11,7 +11,7 @@ build_requires:
 configure_requires:
   ExtUtils::MakeMaker: '6.58'
 dynamic_config: 0
-generated_by: 'Dist::Zilla version 6.037, CPAN::Meta::Converter version 2.150013'
+generated_by: 'Dist::Zilla version 6.040, CPAN::Meta::Converter version 2.150015'
 license: perl
 meta-spec:
   url: http://module-build.sourceforge.net/META-spec-v1.4.html
@@ -20,7 +20,7 @@ name: Cn-Util
 provides:
   Cn::Util:
     file: lib/Cn/Util.pm
-    version: '0.0243'
+    version: '0.0244'
 recommends:
   Devel::Size: '0'
 requires:
@@ -28,6 +28,7 @@ requires:
   Data::Printer: '1.000'
   Devel::Confess: '0'
   Exporter: '0'
+  File::Spec: '0'
   File::Temp: '0'
   JSON::MaybeXS: '0'
   POSIX: '0'
@@ -41,7 +42,7 @@ resources:
   bugtracker: https://github.com/hhg7/util/issues
   homepage: https://metacpan.org/dist/Cn-Util
   repository: git://github.com/hhg7/util
-version: '0.0243'
+version: '0.0244'
 x_generated_by_perl: v5.44.0
 x_serialization_backend: 'YAML::Tiny version 1.76'
 x_spdx_expression: 'Artistic-1.0-Perl OR GPL-1.0-or-later'

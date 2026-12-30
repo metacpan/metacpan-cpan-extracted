@@ -1,17 +1,17 @@
 package IO::K8s::PrometheusOperator::V1alpha1::OpenStackSDConfig;
 # ABSTRACT: OpenStackSDConfig allow retrieving scrape targets from OpenStack Nova instances.
-our $VERSION = '1.113';
+our $VERSION = '1.114';
 use IO::K8s::Resource;
 
 k8s allTenants                  => Bool;
 k8s applicationCredentialId     => Str;
 k8s applicationCredentialName   => Str;
-k8s applicationCredentialSecret => 'Core::V1::ConfigMapKeySelector';
-k8s availability                => Str, { enum => [qw(Public public Admin admin Internal internal)] };
+k8s applicationCredentialSecret => 'Core::V1::SecretKeySelector';
+k8s availability                => Str, { enum => [qw(Public Admin Internal)] };
 k8s domainID                    => Str;
 k8s domainName                  => Str;
 k8s identityEndpoint            => Str, { pattern => qr/^https?:\/\/.+$/ };
-k8s password                    => 'Core::V1::ConfigMapKeySelector';
+k8s password                    => 'Core::V1::SecretKeySelector';
 k8s port                        => Int, { minimum => 0, maximum => 65535 };
 k8s projectID                   => Str;
 k8s projectName                 => Str;
@@ -54,7 +54,7 @@ IO::K8s::PrometheusOperator::V1alpha1::OpenStackSDConfig - OpenStackSDConfig all
 
 =head1 VERSION
 
-version 1.113
+version 1.114
 
 =head2 allTenants
 

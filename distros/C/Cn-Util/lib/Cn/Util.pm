@@ -10,10 +10,14 @@ use Devel::Confess;
 
 package Cn::Util;
 require 5.010001;
-our $VERSION = 0.0243;
+our $VERSION = 0.0244;
 require Exporter;
 our @ISA = ('Exporter');
-our @EXPORT = qw(dir execute file2string format_commas json_file_to_ref random_key random_value ref_to_json_file st structure);
+our @EXPORT_OK = qw(dir execute file2string format_commas json_file_to_ref random_key random_value ref_to_json_file st structure);
+# Nothing is exported by default, as in Stats::LikeR: a caller names what it
+# wants, or asks for ':all'.  Up to 0.0243 a plain `use Cn::Util` exported every
+# function.
+our %EXPORT_TAGS = (all => [@EXPORT_OK]);
 
 # Startup cost.  Everything other than the pragmas, Exporter and
 # Devel::Confess is loaded on first use, not at `use Cn::Util`.  Loading DDP,
@@ -30,7 +34,8 @@ our @EXPORT = qw(dir execute file2string format_commas json_file_to_ref random_k
 #     free -- it is already in memory as part of the core.
 #   - Everything else is a plain module, so `require` inside the sub that
 #     needs it works.  `require` is idempotent and a repeat call is one %INC
-#     hash lookup, so putting it in the hot sub costs nothing measurable.
+#     hash lookup, so putting it in the hot sub costs nothing measurable.  It
+#     goes through _load(), which keeps the caller's $@.
 #   - A runtime `require` does NOT run import(), so the imported short names
 #     (find, capture, decode_json, colored, blessed) are not available.  Each
 #     call site below is therefore fully qualified.  Calling a not-yet-loaded
@@ -39,8 +44,8 @@ our @EXPORT = qw(dir execute file2string format_commas json_file_to_ref random_k
 #     {}.
 
 # ---------------------------------------------------------------------------
-# `use Cn::Util` hands the calling package three things besides @EXPORT:
-# autodie, and DDP's p() and np().
+# `use Cn::Util` hands the calling package three things besides the functions it
+# names: autodie, and DDP's p() and np().
 #
 # autodie is LEXICAL, and that is the hard case.  It is Fatal underneath, and
 # Fatal::import does a bare `caller()` with no $Level support: calling
@@ -50,20 +55,13 @@ our @EXPORT = qw(dir execute file2string format_commas json_file_to_ref random_k
 # returns undef again, silently.  Verified: the naive version does nothing at
 # all.
 #
-# So the import has to be performed in a context where caller() reports the
-# caller's package and file.  A string eval carrying a #line directive does
-# exactly that, and is the same trick Import::Into uses (not depended on here
-# because it is not a core module).  $line/$file come from our own caller, so
-# autodie's scope starts at the `use Cn::Util` line, which is where a
-# hand-written `use autodie` would have started it too.
-#
-# The eval only compiles a closure, and the import runs when that closure is
-# called after the eval has returned, which is also what Import::Into does.
-# Perls up to at least 5.12 keep a string eval's own %^H in force while the
-# eval runs, and autodie 2.06 (core in 5.10.1 and 5.12.5) keeps the guard that
-# un-installs it at the end of the scope in %^H: imported inside the eval,
-# autodie was un-installed again as the eval returned, and a missing file
-# opened in the caller returned false.  t/00-load.t checks this.
+# So import() ends in a goto to autodie's import(), which replaces its own
+# frame: caller() there reports the package, file and line of the
+# `use Cn::Util`, which is where a hand-written `use autodie` would have started
+# autodie's scope too.  Up to 0.0243 the call was compiled in a string eval
+# under `#line N "file"`.  A file name cannot be quoted there, so a script
+# whose path held a `"` silently went without autodie, and one whose path held
+# a newline had the rest of its name compiled as perl.  t/00-load.t checks this.
 #
 # p() and np() are installed by _install_ddp_stubs(), below.
 #
@@ -72,15 +70,67 @@ our @EXPORT = qw(dir execute file2string format_commas json_file_to_ref random_k
 # ---------------------------------------------------------------------------
 sub import {
 	my $class = shift;
-	$class->export_to_level(1, $class, @_);   # the @EXPORT subs, one level up
+	$class->export_to_level(1, $class, @_);   # the functions named, one level up
 
-	my ($pkg, $file, $line) = caller;
+	my $pkg = caller;
 	_install_ddp_stubs($pkg);
-	require autodie;
-	my $autodie = eval qq{package $pkg;\n#line $line "$file"\nsub { autodie->import(':default') }}
-		or die "Cn::Util: could not propagate autodie to $file: $@";
-	$autodie->();
+	_load('autodie');
+	@_ = ('autodie', ':default');
+	goto &{ autodie->can('import') };
+}
+
+# require each module named.  Loading one runs evals of its own, and a
+# successful eval empties $@, so a first call made between a caller's failed
+# eval and its look at $@ lost the error.  The die is outside the block because
+# perls before 5.14 set $@ first and unwind afterwards, so a `local $@` on the
+# way out would wipe the message.
+sub _load {
+	my $error;
+	{
+		local $@;
+		for my $module (@_) {
+			(my $file = "$module.pm") =~ s{::}{/}g;
+			next if eval { require $file; 1 };
+			$error = $@;
+			last;
+		}
+	}
+	die $error if defined $error;
 	return;
+}
+
+# Run $code with SIGCHLD at its default, and return the list it returns.  A
+# caller that ignores SIGCHLD, or reaps every child in a handler, takes the
+# exit status of the child that $code waits for: up to 0.0243 execute() called a
+# command that had succeeded a failure, and dir(cpu => 2) hung.  The caller's
+# $@ is untouched unless $code dies; see _load for where the die is.
+sub _with_own_children {
+	my ($code) = @_;
+	# CLD is the same signal under its System V name; perl keeps an entry for
+	# each.  Windows has no SIGCHLD.
+	my ($name) = $^O eq 'MSWin32' ? ()
+		: grep { ($SIG{$_} // '') !~ /\A(?:DEFAULT)?\z/ } 'CHLD', 'CLD';
+	my (@result, $ok, $error);
+	{
+		local $SIG{$name} = 'DEFAULT' if defined $name;
+		local $@;
+		$ok = eval { @result = $code->(); 1 };
+		$error = $@;
+	}
+	if (defined $name) {
+		# A child of the caller's own that ended meanwhile raised no signal the
+		# caller saw.  Reap it if the caller ignores the signal, as the kernel
+		# would have, and otherwise raise the signal again for the handler.
+		if ($SIG{$name} eq 'IGNORE') {
+			local ($?, $!);
+			_load('POSIX');
+			1 while waitpid(-1, POSIX::WNOHANG()) > 0;
+		} else {
+			kill 'CHLD', $$;
+		}
+	}
+	die $error unless $ok;
+	return @result;
 }
 
 # Scripts rely on `use Cn::Util` giving them DDP's p() and np() without a
@@ -123,7 +173,7 @@ sub _load_ddp {
 	# a second call after a failed load return here at once, and the stub's
 	# goto then called the stub itself, forever.
 	return if $DDP_LOADED{$pkg};
-	require DDP;
+	_load('DDP');
 	no strict 'refs';
 	# DDP->import() exports both p() and np(), but a stub was installed only
 	# for a name the caller had no sub under, so the other -- or one the caller
@@ -141,9 +191,17 @@ sub _load_ddp {
 	};
 	# show_memsize needs Devel::Size, which is not a prerequisite; asked for
 	# without it, DDP warned "Devel::Size not found" on every first p() or np().
-	my $memsize = eval { require Devel::Size; 1 } ? 1 : 0;
-	my $ok = eval qq{package $pkg;\nDDP->import({output => 'STDOUT', array_max => 10, show_memsize => $memsize, show_dualvar => 'off'}); 1};
-	die "Cn::Util: could not load DDP into $pkg: $@" unless $ok;
+	#
+	# $@ is localized because it may be the very variable being printed: up to
+	# 0.0243 the first `p $@` of a script printed "".
+	my ($ok, $error);
+	{
+		local $@;
+		my $memsize = eval { require Devel::Size; 1 } ? 1 : 0;
+		$ok = eval qq{package $pkg;\nDDP->import({output => 'STDOUT', array_max => 10, show_memsize => $memsize, show_dualvar => 'off'}); 1};
+		$error = $@;
+	}
+	die "Cn::Util: could not load DDP into $pkg: $error" unless $ok;
 	$DDP_LOADED{$pkg} = 1;
 	return;
 }
@@ -171,14 +229,26 @@ sub dir {
 	for my $name (qw(tests dir regex cpu)) {
 		die "$name must be defined" unless defined $args{$name};
 	}
-	die "on_match must be a code reference"
-		if defined $args{on_match} && ref $args{on_match} ne 'CODE';
+	if (defined $args{on_match} && ref $args{on_match} ne 'CODE') {
+		_load('Scalar::Util');   # a blessed code reference is one too
+		die "on_match must be a code reference" if (Scalar::Util::reftype($args{on_match}) // '') ne 'CODE';
+	}
 	die "Unrecognized characters in tests: $args{tests}"
 	  if $args{tests} =~ /[^rwxoRWXOezsfdlpSbcugkTB]/;
 	die "cpu must be a positive integer, got '$args{cpu}'"
 	  unless $args{cpu} =~ /\A[1-9][0-9]*\z/;
-	my $re = eval { qr/$args{regex}/ }
-	  or die "Invalid regex '$args{regex}': $@";
+	# An empty pattern matches every name.  It is spelled (?:) because perls
+	# before 5.18 or so take an empty one, even a qr//, to mean "the last pattern
+	# that matched": on 5.10.1 regex => '' listed nothing.  The character class
+	# is what an empty qr// stringifies to, "(?^:)" or "(?-xism:)".
+	my $regex = $args{regex} =~ /\A(?:\(\?[\^a-z-]*:\))?\z/ ? '(?:)' : $args{regex};
+	my ($re, $error);
+	{
+		local $@;   # the caller's; the die is outside for the reason _load gives
+		$re = eval { qr/$regex/ };
+		$error = $@;
+	}
+	die "Invalid regex '$args{regex}': $error" unless defined $re;
 # Compile the tests once. The first test stats the path; every later test
 # reuses the stat buffer via the special '_' filehandle, so N tests cost
 # one stat(2) syscall instead of N (~2.4x faster for 4 tests).
@@ -194,10 +264,15 @@ sub dir {
 	  elsif ($fresh)    { push @parts, "-$t \$_[0]"; $fresh = 0 }
 	  else              { push @parts, "-$t _" }
 	}
-	my $tester = @parts
-	  ? (eval 'sub { ' . join(' && ', @parts) . ' }'
-		   or die "Failed to compile tests: $@")
-	  : sub { 1 };   # empty tests string now means "no filtering", not "nothing matches"
+	my $tester = sub { 1 };   # empty tests string now means "no filtering", not "nothing matches"
+	if (@parts) {
+		local $@;
+		# perl warns of a stat that fails on a name ending in a newline, and
+		# warnings are fatal here, so one dangling symlink of such a name ended
+		# the listing.  Every character of the code comes from the list above,
+		# so it always compiles.
+		$tester = eval "sub { no warnings 'newline'; " . join(' && ', @parts) . ' }';
+	}
 
 	my $target_dir = $args{dir};
 	# On Windows every "\" in dir becomes "/", so that every path dir() returns
@@ -217,15 +292,20 @@ sub dir {
 	$target_dir =~ s{/\z}{}s
 		unless $target_dir =~ ($is_win32 ? qr{\A(?:[A-Za-z]:)?/\z}s : qr{\A/\z}s);
 	# "." is left off the front of results; a root, the only $d that still
-	# ends in "/", must not become "//etc" or "C://etc".
+	# ends in "/", must not become "//etc" or "C://etc".  On Windows a bare "C:"
+	# is the current directory on that drive, so its a.txt is "C:a.txt";
+	# "C:/a.txt" would be a file in the root.
+	my $bare = $is_win32 ? qr{(?:/|\A[A-Za-z]:)\z} : qr{/\z};
 	my $join = sub {
 		my ($d, $item) = @_;
-		$d eq '.' ? $item : $d =~ m{/\z} ? "$d$item" : "$d/$item"
+		$d eq '.' ? $item : $d =~ $bare ? "$d$item" : "$d/$item"
 	};
 
 	my $cb = $args{on_match};
 	my @items;
-	my $emit = $cb // sub { push @items, $_[0] };
+	# The callback gets a copy.  $_[0] is an alias, and one that shortened its
+	# argument in place changed the path the walk was about to descend into.
+	my $emit = $cb ? sub { my $path = $_[0]; $cb->($path) } : sub { push @items, $_[0] };
 
 	if ($args{recursive}) {
 		# Walk everything strictly below $start, depth first, handing each
@@ -280,7 +360,7 @@ sub dir {
 #
 # k=1 and k=2 collapse on the skewed tree; 4 is the smallest value that does
 # not.  Re-run: edit the value below, then time
-#   perl -Ilib -MCn::Util -e 'dir(dir => $ARGV[0], recursive => 1, cpu => 8)' TREE
+#   perl -Ilib -MCn::Util=dir -e 'dir(dir => $ARGV[0], recursive => 1, cpu => 8)' TREE
 my $DIR_JOBS_PER_CPU = 4;
 
 # Hand each entry of directory $d that matches $re and $tester to $emit, and
@@ -308,7 +388,8 @@ sub _dir_level {
 # arrives rather than per file, and match order differs from the serial walk.
 sub _dir_parallel {
 	my ($root, $cpu, $re, $tester, $join, $find, $emit) = @_;
-	require Parallel::ForkManager; # not core, and only cpu > 1 needs it
+	local $?;   # waiting for the workers sets it; in an END block it is the program's exit status
+	_load('Parallel::ForkManager'); # not core, and only cpu > 1 needs it
 
 	# One subtree per job would starve the pool whenever a single directory
 	# holds most of the tree (~/perl5: one of 3 top-level dirs has 99% of the
@@ -334,19 +415,22 @@ sub _dir_parallel {
 	# closed from under the parent.  On Windows a worker is a thread of this
 	# process, and _exit would end the whole of it, so there it still calls
 	# finish().  newdir() removes the directory only in this process, by pid.
-	require POSIX;
-	require Storable;
-	require File::Temp;
+	_load('POSIX', 'Storable', 'File::Temp');
 	my $is_win32 = $^O eq 'MSWin32';
 	my $tmp = File::Temp->newdir;
 
 	my @errors;
+	my %running;   # pid => 1 for each worker not yet waited for
 	my $pm = Parallel::ForkManager->new($cpu);
-	# The default 1 s poll in wait_all_children added a flat 1.01 s to every
-	# call, measured; 0 makes it block in waitpid instead.
-	$pm->set_waitpid_blocking_sleep(0);
+	# Seconds between looks at the workers' pids.  0 would block in waitpid(-1),
+	# which also reaps, and so loses the exit status of, any other child the
+	# caller has: up to 0.0243 it did.  The default of 1 added a flat 1.01 s to
+	# every call, measured.  A guess that is short against the ~10 ms a job
+	# takes; the listing it was timed on is in the table above.
+	$pm->set_waitpid_blocking_sleep(0.002);
 	$pm->run_on_finish(sub {
 		my ($pid, $exit, undef, $signal) = @_;
+		delete $running{$pid};
 		my $file = "$tmp/$pid";
 		my $data = -e $file ? eval { Storable::retrieve($file) } : undef;
 		unlink $file if -e $file;
@@ -357,23 +441,40 @@ sub _dir_parallel {
 		push @errors, $data->{error} if defined $data->{error};
 		$emit->($_) for @{ $data->{paths} };
 	});
-	for my $job (@jobs) {
-		$pm->start and next;
-		my @found;
-		my $ok = eval { $find->($_, sub { push @found, $_[0] }) for @$job; 1 };
-		my $error = $ok ? undef : "$@";   # taken now: the eval below clears $@ as it starts
-		my $stored = eval { Storable::store({ paths => \@found, error => $error }, "$tmp/$$") };
-		my $code = $stored ? 0 : 1;   # 1 = the results could not be written
-		$pm->finish($code) if $is_win32;
-		POSIX::_exit($code);
-	}
-	$pm->wait_all_children;
+	my $run = sub {
+		for my $job (@jobs) {
+			if (my $pid = $pm->start) {
+				$running{$pid} = 1;
+				next;
+			}
+			my @found;
+			my $ok = eval { $find->($_, sub { push @found, $_[0] }) for @$job; 1 };
+			my $error = $ok ? undef : "$@";   # taken now: the eval below clears $@ as it starts
+			my $stored = eval { Storable::store({ paths => \@found, error => $error }, "$tmp/$$") };
+			my $code = $stored ? 0 : 1;   # 1 = the results could not be written
+			$pm->finish($code) if $is_win32;
+			POSIX::_exit($code);
+		}
+		$pm->wait_all_children;
+	};
+	_with_own_children(sub {
+		return if eval { $run->(); 1 };
+		# An on_match that dies, or a signal handler that does, used to leave
+		# the workers running.  KILL, because a worker still has the caller's
+		# handlers for the others; it has only read directories and written to
+		# $tmp.  On Windows a worker is a thread, and is left to finish.
+		my $error = $@;
+		kill 'KILL', keys %running unless $is_win32;
+		waitpid $_, 0 for keys %running;
+		die $error;
+	});
 	die join "\n", @errors if @errors;
 	return;
 }
 
 sub execute {
 	my ($cmd, $return, $die) = @_;
+	die 'the command must be defined' unless defined $cmd;
 	$return = 'exit' unless defined $return;
 	$die    = 1      unless defined $die;
 	# \A..\z: "$" also matches before a trailing newline, so "exit\n" passed
@@ -381,7 +482,12 @@ sub execute {
 	if ($return !~ m/\A(?:exit|stdout|stderr|all)\z/) {
 		die "you gave \$return = \"$return\", while this subroutine only accepts exit, stdout, stderr or all";
 	}
-	require Capture::Tiny; # ~7.5 ms
+	# In an END block $? is the status the program is about to exit with, and a
+	# clean-up command that succeeded there made a failed program exit 0.
+	# Elsewhere $? is left as system() leaves it.  perl has ${^GLOBAL_PHASE} from
+	# 5.14; before that the caller has to say `local $?`, as README.md does.
+	local $? if (${^GLOBAL_PHASE} // '') eq 'END';
+	_load('Capture::Tiny', 'File::Spec', 'POSIX', 'Scalar::Util'); # ~7.5 ms
 	# Capture::Tiny redirects fd 1 and fd 2 and nothing else, so the child still
 	# inherits the parent's fd 0.  A child that prompts -- rm on a
 	# write-protected file, cp -i, apt -- prompts only when fd 0 is a tty, then
@@ -406,28 +512,64 @@ sub execute {
 	# fd 0 is saved before the pipe is made: when it is free, pipe() takes it,
 	# and a dup of fd 0 made afterwards saved the pipe, which was then
 	# "restored", leaving fd 0 open on it.
-	require POSIX;
-	my $saved_fd0 = POSIX::dup(0);   # undef = fd 0 was closed
-	pipe my $eof, my $writer or die "cannot make a pipe for the command's input: $!";
+	my $saved_fd0 = _dup_high(0);   # undef = fd 0 was closed
+	# The copy is closed before dying.  With no descriptor free, one more left
+	# open at each try kept the caller from ever recovering, up to 0.0243.
+	my $give_up = sub {
+		my $error = "$_[0]: $!";   # taken now: close() may change $!
+		POSIX::close($saved_fd0) if defined $saved_fd0;
+		die $error;
+	};
+	pipe my $eof, my $writer or $give_up->("cannot make a pipe for the command's input");
 	close $writer;
 	my $eof_on_fd0 = fileno $eof == 0;   # 1 = fd 0 was free and pipe() took it
 	unless ($eof_on_fd0) {
-		defined POSIX::dup2(fileno $eof, 0) or die "cannot point fd 0 at an empty pipe: $!";
+		defined POSIX::dup2(fileno $eof, 0) or $give_up->('cannot point fd 0 at an empty pipe');
 		close $eof;
 	}
+	# Capture::Tiny reopens a STDOUT or STDERR that the caller has closed, on the
+	# lowest free descriptor, and that has to be 1 or 2 for the command to write
+	# there.  Up to 0.0243 the copy of fd 0 could sit on 1, and so nothing was
+	# captured; and in a daemon that closed STDOUT and then opened its log, the
+	# log is on 1, and the command wrote into it.  So a closed handle is opened
+	# here, on its own descriptor, once whatever holds that has been moved.
+	my @reopened;   # [ descriptor, handle, copy of what was on the descriptor or undef ]
 	# An explicit sub{} rather than capture { ... }: the prototype that makes
 	# the block form legal is not visible at compile time under a runtime
 	# require, so perl would try to parse the block as an anonymous hash.
-	# The eval is so that fd 0 is restored even when capture() dies; 0.023 left
-	# it on the null device for the rest of the program.
-	my ($stdout, $stderr, $exit);
-	my $ok = eval {
-		($stdout, $stderr, $exit) = Capture::Tiny::capture(sub {
-			system( $cmd )
-		});
-		1;
-	};
-	my $err = $@;
+	# The eval is so that every descriptor is restored even when capture() dies,
+	# or the null device cannot be opened, as in a chroot without one; 0.023 left
+	# fd 0 on the null device for the rest of the program.
+	my ($stdout, $stderr, $exit, $why, $ok, $err);
+	{
+		local $@;
+		$ok = eval {
+			for my $std ([ 1, \*STDOUT ], [ 2, \*STDERR ]) {
+				my ($fd, $handle) = @$std;
+				next if Scalar::Util::openhandle($handle);   # not fileno, which is undef or -1 for a handle that is tied or in memory
+				my $copy = _dup_high($fd);
+				if (defined $copy) {
+					_flush_all();
+					POSIX::close($fd);
+				}
+				push @reopened, [ $fd, $handle, $copy ];
+				# Every lower descriptor is in use by now, so this gets $fd.
+				open $handle, '>', File::Spec->devnull or die "cannot open the null device: $!";
+			}
+			($stdout, $stderr, $exit, $why) = _with_own_children(sub {
+				Capture::Tiny::capture(sub { _system($cmd) });
+			});
+			1;
+		};
+		$err = $@;
+	}
+	for my $std (@reopened) {
+		my ($fd, $handle, $copy) = @$std;
+		close $handle;
+		next unless defined $copy;
+		defined POSIX::dup2($copy, $fd) or die "cannot restore fd $fd: $!";
+		POSIX::close($copy);
+	}
 	if (defined $saved_fd0) {
 		defined POSIX::dup2($saved_fd0, 0) or die "cannot restore fd 0: $!";
 		POSIX::close($saved_fd0);
@@ -440,10 +582,13 @@ sub execute {
 	# Truthiness, as the documentation describes it.  `$die == 1` made 'yes' die
 	# with "isn't numeric" and made 2 mean "do not die".
 	if ($die && $exit != 0) {
+		# A closed STDERR, or text that is not Latin-1, is no reason to die of
+		# that instead of the command's failure.
+		no warnings qw(closed unopened utf8);
 		say STDERR "exit = $exit";
 		say STDERR "STDOUT = $stdout";
 		say STDERR "STDERR = $stderr";
-		die "$cmd\n failed";
+		die "$cmd\n failed" . ($exit == -1 ? " to start: $why" : '');
 	}
 	return $exit if $return eq 'exit';
 	# chomp removes whatever $/ is, and $/ is the caller's: under a caller's
@@ -458,6 +603,60 @@ sub execute {
 	return { exit => $exit, stdout => $stdout, stderr => $stderr };   # 'all', the only mode left
 }
 
+# dup($fd), on a descriptor above 2, or undef when $fd is not open.  dup() gives
+# out the lowest free one, which is 1 or 2 when STDOUT or STDERR is closed.
+sub _dup_high {
+	my ($fd) = @_;
+	my $copy = POSIX::dup($fd);
+	my @low;
+	while (defined $copy && $copy < 3) {
+		push @low, $copy;
+		$copy = POSIX::dup($fd);
+	}
+	POSIX::close($_) for @low;
+	return $copy;
+}
+
+# Write out what every handle of the program has buffered.  perl does that
+# before a fork, and so before the command runs.  By then the descriptor of a
+# log that has taken the place of STDOUT is on the null device, and what the log
+# had buffered was lost there.  Only perl's own flush reaches handles this module
+# cannot name, so this makes perl fork: for a program whose name is empty, which
+# no file has.
+sub _flush_all {
+	_with_own_children(sub {
+		no warnings 'exec';   # or the failure would be fatal in the child; see _system
+		system { '' } '';
+	});
+	return;
+}
+
+# system() for execute(): returns the wait status and, for a status of -1, why
+# the command could not be started.
+#
+# perl runs a command with no shell metacharacters itself, without a shell.
+# When that exec fails, the child it forked warns "Can't exec", and under this
+# file's FATAL warnings the warning was a die: the child unwound into the
+# caller's eval and went on as a second copy of the caller's program, whose exit
+# status the first copy was then given as the command's.  Every release up to
+# 0.0243 did that for a program that was not there.
+#
+# Such a command is given to the shell instead, the one perl itself uses, as
+# the documentation promises: `cd /` and other builtins work, and a program that
+# does not exist is status 127 and a message on standard error whether or not
+# the command has metacharacters.  ECHILD is the one -1 after which the command
+# may have run.  On Windows system() has tried cmd.exe already.
+sub _system {
+	my ($cmd) = @_;
+	no warnings 'exec';
+	my $status = system $cmd;
+	if ($status == -1 && $! != POSIX::ECHILD() && $^O ne 'MSWin32') {
+		_load('Config');
+		$status = system { $Config::Config{sh} } 'sh', '-c', $cmd;
+	}
+	return ($status, "$!");
+}
+
 sub file2string {
 	my ($file) = @_;
 	# :raw, as the documentation promises: with the default layers, Windows
@@ -470,7 +669,7 @@ sub file2string {
 	# amd64-netbsd-thread-multi).  So a directory is refused by fstat, whatever
 	# read() would do; Windows never gets here, as its open() fails.
 	if (-d $fh) {
-		require POSIX;
+		_load('POSIX');
 		$! = POSIX::EISDIR();
 		die "can't read $file: $!";
 	}
@@ -500,7 +699,10 @@ sub format_commas { # https://stackoverflow.com/questions/33442240/perl-printf-t
 	my $abs = abs $n;
 	my ($int, $cents);
 	if ($whole) {
-		$int   = int($abs + .5);
+		# Not int($abs + .5): that sum is itself rounded, so it gave 1 for
+		# 0.49999999999999994 and 4503599627370498 for 4503599627370497.
+		$int   = int $abs;
+		$int++ if $abs - $int >= .5;
 		$cents = 0;
 	} else {
 		$int = int $abs;
@@ -525,8 +727,10 @@ sub format_commas { # https://stackoverflow.com/questions/33442240/perl-printf-t
 	my $sign = ($neg && ($int || $cents)) ? '-' : '';
 	# '%.0f' rather than interpolating $int: a large magnitude stringifies in
 	# scientific notation, and the reverse/unpack grouping shredded that into
-	# "1e,+20" for 1e20.
-	my $digits = sprintf '%.0f', $int;
+	# "1e,+20" for 1e20.  Only for those, because %.0f goes through floating
+	# point, which holds no more than 53 bits in a double: 9007199254740993, an
+	# exact integer to perl, was printed as ...992.
+	my $digits = "$int" =~ /\A[0-9]+\z/ ? "$int" : sprintf '%.0f', $int;
 	return $sign . reverse(join(',', unpack('(A3)*', reverse $digits))) . ($whole ? '' : sprintf($format, $cents));
 }
 
@@ -550,9 +754,13 @@ sub json_file_to_ref {
 	# decode_json's 0.30 s (Cpanel::JSON::XS), measured 2026-11-09.  The two
 	# index() calls that rule it out took 4.5 ms there, so a file with neither
 	# word, which is most of them, is not scanned at all.
-	$json =~ s/"(?:[^"\\]++|\\.)*+"(*SKIP)(*FAIL)|(?:\A|[\[,:])\s*\K-?(?:NaN|Infinity)(?=\s*(?:[,\]}]|\z))/null/gs
+	#
+	# The escapes are matched in batches because perls before 5.30 allow a group
+	# 32766 repeats at most, and warn past that, fatally here: a string with
+	# 33,000 newlines in it died.  Two levels allow about 10**9.
+	$json =~ s/"[^"\\]*+(?:(?:\\.[^"\\]*+){1,30000}+)*+"(*SKIP)(*FAIL)|(?:\A|[\[,:])\s*\K-?(?:NaN|Infinity)(?=\s*(?:[,\]}]|\z))/null/gs
 		if index($json, 'NaN') >= 0 || index($json, 'Infinity') >= 0;
-	require JSON::MaybeXS; # ~4.3 ms
+	_load('JSON::MaybeXS'); # ~4.3 ms
 	return JSON::MaybeXS::decode_json($json);
 }
 
@@ -595,7 +803,7 @@ sub ref_to_json_file {
 	unless ($ref_json_filename eq '') {
 		die "$json_filename isn't a scalar/string";
 	}
-	require JSON::MaybeXS;
+	_load('JSON::MaybeXS');
 	# Encoded before the file is opened, because opening it empties it: up to
 	# 0.0242 a structure encode_json refused -- a cycle, a code reference --
 	# died after an existing file had already been truncated to nothing.
@@ -612,12 +820,23 @@ sub ref_to_json_file {
 	# it always was, so a log or a pipe that STDOUT went to got the escape
 	# codes too.
 	my $shown = $json_filename;
-	if (($ENV{CLICOLOR_FORCE} || -t STDOUT) && !$ENV{NO_COLOR}) {
-		require Term::ANSIColor;
+	if (_auto_color(\*STDOUT)) {
+		_load('Term::ANSIColor');
 		$shown = Term::ANSIColor::colored(['blue on_red'], $shown);
 	}
+	# The file is written by now, so neither a closed STDOUT, as in a daemon, nor
+	# a name that is not Latin-1 is fatal.
+	no warnings qw(closed unopened utf8);
 	say "Wrote $shown";
 	return $json_filename;
+}
+
+# Whether text for $fh, undef for text that is returned, is colored by default.
+# NO_COLOR counts when it is set and not empty, even to 0: https://no-color.org
+sub _auto_color {
+	my ($fh) = @_;
+	return 0 if length($ENV{NO_COLOR} // '');
+	return ($ENV{CLICOLOR_FORCE} || ($fh && -t $fh)) ? 1 : 0;
 }
 
 # ----------------------------------------------------------------------------
@@ -635,7 +854,7 @@ sub ref_to_json_file {
 #   structure() - plain sub, takes a reference: structure(\%hash), or the
 #                 return value of another call.  Use this from other code.
 #
-# Scalar::Util and Term::ANSIColor are require'd in structure(), which st()
+# Scalar::Util and Term::ANSIColor are loaded in structure(), which st()
 # also funnels through, so the per-value helpers below can call them fully
 # qualified without re-checking %INC on every node.  Scalar::Util is not loaded
 # at `use` time because it drags in List::Util's XS bootstrap (~4 ms) and only
@@ -670,8 +889,10 @@ sub _structure_kind {
 	return 'null' unless defined $v;
 	my $r = ref $v;
 	return (Scalar::Util::looks_like_number($v) ? 'number' : 'string') if $r eq '';
-	if (my $class = Scalar::Util::blessed($v)) {
-		return 'bool' if $class eq 'JSON::PP::Boolean' || $class eq 'Types::Serialiser::Boolean';
+	if (defined(my $class = Scalar::Util::blessed($v))) {   # defined: a class may be named "0"
+		# The first is what every current backend returns; the XS ones had
+		# classes of their own in old releases.
+		return 'bool' if $class =~ /\A(?:JSON::PP|Types::Serialiser|JSON::XS|Cpanel::JSON::XS)::Boolean\z/;
 		return 'Regexp' if $class eq 'Regexp';
 		my $rt = Scalar::Util::reftype($v) // '';
 		return "$class=$rt" if $rt eq 'HASH' || $rt eq 'ARRAY' || $rt eq 'SCALAR' || $rt eq 'REF';
@@ -686,6 +907,8 @@ sub _structure_kind {
 #   { kind => 'sref',  node => .. }                       # \$x and \\$x
 #   { kind => 'leaf',  types => { typename => 1, ... } }
 #   { kind => 'union', alts => { kindname => node } }
+# A hash, array or sref node also has cut => the leaf types, "(cycle)" and
+# "(shown above)", of the values at its place that were cut off, or undef.
 # $stack holds the refaddrs of the containers being described here or further
 # out, so a self-referential structure terminates instead of recursing forever.
 # $up is [ the batch of containers the values were taken from, the hash key
@@ -703,13 +926,14 @@ sub _structure_kind {
 # copies of hash values, one list per key, and the cut-off guard's $stack.
 sub _structure_describe {
 	my ($chunks, $opt, $depth, $stack, $up) = @_;
+	no warnings 'recursion';   # or data 100 levels deep would be fatal
 	my %count;   # kind => how many values are of that kind
 	for my $chunk (@{ $chunks }) {
 		# A plain scalar, the commonest value, is classified here rather than
 		# by a call to _structure_kind, which cost 0.3 s of the 1.7 s that
 		# 300,000 five-key records took.  The answers are the same.
 		$count{ !defined $_ ? 'null'
-		      : ref $_      ? _structure_kind($_)
+		      : ref $_ ne '' ? _structure_kind($_)   # not ref $_, which is false for a class named "0"
 		      : Scalar::Util::looks_like_number($_) ? 'number' : 'string' }++ for @{ $chunk };
 	}
 	my @kinds = sort keys %count;
@@ -725,19 +949,21 @@ sub _structure_describe {
 		};
 	}
 	my $k = $kinds[0] // 'null';
-	my ($class, $reftype) = $k =~ /\A(.+)=(HASH|ARRAY|SCALAR|REF)\z/;
+	my ($class, $reftype) = $k =~ /\A(.+)=(HASH|ARRAY|SCALAR|REF)\z/s;   # /s: a class name may hold a newline
 	$reftype //= $k;
 
 	if ($reftype eq 'HASH' || $reftype eq 'ARRAY' || $reftype eq 'SCALAR' || $reftype eq 'REF') {
 		my $all = @{ $chunks } == 1 ? $chunks->[0] : [ map { @{ $_ } } @{ $chunks } ];
 		# Drop anything we're already inside: its shape is an ancestor's shape.
-		# Copied only when there is something to drop.
-		my $fresh = (grep { $stack->{ Scalar::Util::refaddr($_) } } @{ $all })
-			? [ grep { !$stack->{ Scalar::Util::refaddr($_) } } @{ $all } ]
-			: $all;
-		return { kind => 'leaf', types => _structure_cut_label($all, $up, $opt) } unless @{ $fresh };
+		# Copied only when there is something to drop.  The label of what was
+		# dropped stays with the node: up to 0.0243 it was lost when anything
+		# else was left, and [$self, []] showed no cycle.
+		my @cut = grep { $stack->{ Scalar::Util::refaddr($_) } } @{ $all };
+		my $fresh = @cut ? [ grep { !$stack->{ Scalar::Util::refaddr($_) } } @{ $all } ] : $all;
+		my $cut   = @cut ? _structure_cut_label(\@cut, $up, $opt) : undef;
+		return { kind => 'leaf', types => $cut } unless @{ $fresh };
 		if ($opt->{max_depth} && $depth >= $opt->{max_depth}) {
-			return { kind => 'leaf', types => { '(...)' => 1 } };
+			return { kind => 'leaf', types => { '(...)' => 1, %{ $cut // {} } } };
 		}
 		local @{ $stack }{ map { Scalar::Util::refaddr($_) } @{ $fresh } } = (1) x @{ $fresh };
 
@@ -755,6 +981,7 @@ sub _structure_describe {
 					kind  => 'hash',
 					class => $class,
 					n     => scalar @{ $fresh },
+					cut   => $cut,
 					wide  => scalar keys %vals,
 					keys  => { '*' => {
 						node     => _structure_describe([values %vals], $opt, $depth + 1, $stack, [$fresh]),
@@ -769,13 +996,14 @@ sub _structure_describe {
 					optional => (@{ $vals{$key} } < @{ $fresh } ? 1 : 0),
 				};
 			}
-			return { kind => 'hash', class => $class, n => scalar @{ $fresh }, keys => \%out };
+			return { kind => 'hash', class => $class, cut => $cut, n => scalar @{ $fresh }, keys => \%out };
 		}
 		elsif ($reftype eq 'ARRAY') {
 			my @lens = map { scalar @{ $_ } } @{ $fresh };
 			return {
 				kind  => 'array',
 				class => $class,
+				cut   => $cut,
 				node  => ((grep { $_ } @lens) ? _structure_describe($fresh, $opt, $depth + 1, $stack, [$fresh]) : undef),
 				n     => scalar @{ $fresh },
 				lens  => \@lens,
@@ -784,6 +1012,7 @@ sub _structure_describe {
 		return { # SCALAR / REF
 			kind  => 'sref',
 			class => $class,
+			cut   => $cut,
 			node  => _structure_describe([[ map { ${ $_ } } @{ $fresh } ]], $opt, $depth + 1, $stack, [$fresh]),
 		};
 	}
@@ -818,10 +1047,14 @@ sub _structure_cut_label {
 		         : exists $p->{$key}  ? ($p->{$key})
 		         :                      ();
 		for my $kid (@held) {
-			next unless ref $kid && $cut{ Scalar::Util::refaddr($kid) };
-			$types{ $comp->{ Scalar::Util::refaddr($kid) } == $pc ? '(cycle)' : '(shown above)' } = 1;
+			next unless ref $kid ne '' && $cut{ Scalar::Util::refaddr($kid) };
+			my $kc = $comp->{ Scalar::Util::refaddr($kid) };
+			$types{ defined $pc && defined $kc && $kc == $pc ? '(cycle)' : '(shown above)' } = 1;
 		}
 	}
+	# A tied container can hand out a new reference at every fetch, so what was
+	# cut may not be found again, above or here.
+	$types{'(shown above)'} = 1 unless %types;
 	return \%types;
 }
 
@@ -830,7 +1063,7 @@ sub _structure_cut_label {
 sub _structure_kids {
 	my ($v) = @_;
 	my $rt = Scalar::Util::reftype($v);
-	return [ grep { ref $_ && _structure_kind($_) =~ /(?:\A|=)(?:HASH|ARRAY|SCALAR|REF)\z/ }
+	return [ grep { ref $_ ne '' && _structure_kind($_) =~ /(?:\A|=)(?:HASH|ARRAY|SCALAR|REF)\z/ }
 		$rt eq 'HASH' ? values %{ $v } : $rt eq 'ARRAY' ? @{ $v } : ${ $v } ];
 }
 
@@ -902,6 +1135,10 @@ sub _structure_array_desc {
 
 sub _structure_render {
 	my ($label, $node, $indent, $opt, $c, $lines) = @_;
+	no warnings 'recursion';   # as in _structure_describe
+	# "(cycle)|HASH{2}": some values here were cut off, and the rest are hashes.
+	$label = join '', $label // '', map { $c->($_, $_) . $c->('elem', '|') } sort keys %{ $node->{cut} }
+		if $node->{cut};
 	my $pad = ('    ' x $indent) . ($label // '');
 	my $class = defined $node->{class} ? $c->('class', "$node->{class}=") : '';
 
@@ -967,19 +1204,22 @@ sub structure {
 	}
 	die "output must be one of stdout, stderr, string" if $opt{output} !~ m/\A(stdout|stderr|string)\z/;
 
-	require Scalar::Util; # ~4 ms (List::Util XS bootstrap); see header note
+	_load('Scalar::Util'); # ~4 ms (List::Util XS bootstrap); see header note
 
 	my $fh = $opt{output} eq 'stderr' ? \*STDERR : \*STDOUT;
 	my $use_color = $opt{color} eq 'auto'
-		? ((($ENV{CLICOLOR_FORCE} || ($opt{output} ne 'string' && -t $fh)) && !$ENV{NO_COLOR}) ? 1 : 0)
+		? _auto_color($opt{output} eq 'string' ? undef : $fh)
 		: $opt{color};
-	require Term::ANSIColor if $use_color; # ~0.8 ms, skipped entirely when piping
+	_load('Term::ANSIColor') if $use_color; # ~0.8 ms, skipped entirely when piping
 	my $c = sub { _structure_color($_[0], $_[1], $use_color) };
 
 	my @lines;
 	push @lines, $c->('key', $opt{as}) if defined $opt{as};
 	_structure_render(undef, _structure_describe([[$ref]], { %opt, root => $ref }, 0, {}, [[]]), 0, \%opt, $c, \@lines);
 	my $out = join("\n", @lines) . "\n";
+	# perl writes a string that is not Latin-1 as UTF-8, and warns, which was
+	# fatal here for a key such as "\x{3b1}" unless $fh had an encoding layer.
+	no warnings 'utf8';
 	print {$fh} $out unless $opt{output} eq 'string';
 	return $out;
 }
@@ -1020,7 +1260,7 @@ Cn::Util - Small everyday helpers: directory listing, shell commands, JSON files
 
 =head1 Synopsis
 
- use Cn::Util;
+ use Cn::Util ':all';
  
  my @scripts = dir(dir => '.', regex => '\.pl$', recursive => 1);
  my $branch  = execute('git rev-parse --abbrev-ref HEAD', 'stdout');
@@ -1039,9 +1279,19 @@ C<Cn::Util> is a collection of the functions I reach for in nearly every script:
 
 Loading it is meant to be cheap.  Everything that is not needed to compile the caller is loaded the first time a function needs it, so a script that only calls C<format_commas> does not pay for C<JSON::MaybeXS>, C<Capture::Tiny> or C<Data::Printer>.
 
+=head2 Importing
+
+No function is exported by default.  Name the functions you want, or ask for all of them with C<:all>:
+
+ use Cn::Util qw(dir execute);   # these two
+ use Cn::Util ':all';            # every function
+ use Cn::Util;                   # none: call Cn::Util::dir(...)
+
+Before 0.0244 every function was exported by default; code that relied on that needs the names of the functions it calls, or C<':all'>, added to its C<use> line.  Naming the functions works with earlier versions too, which do not have C<:all>.
+
 =head2 What C<use Cn::Util> does
 
-Besides exporting the ten functions below, C<use Cn::Util> does three things to the file and package that loads it:
+Besides exporting the functions it is asked for, C<use Cn::Util> does three things to the file and package that loads it:
 
 =over
 
@@ -1053,11 +1303,11 @@ Besides exporting the ten functions below, C<use Cn::Util> does three things to 
 
 =back
 
-C<use Cn::Util ();> imports nothing and skips the first two; C<Devel::Confess> is still loaded.  C<use Cn::Util 'format_commas';> imports only the names given, and still does all three.
+C<use Cn::Util ();> imports nothing and skips the first two; C<Devel::Confess> is still loaded.  C<use Cn::Util;>, C<use Cn::Util 'format_commas';> and C<use Cn::Util ':all';> all do all three.
 
 =head1 Functions
 
-All functions are exported by default.
+Each is exported on request, by name or with C<:all>.
 
 =head2 dir
 
@@ -1075,19 +1325,19 @@ It takes these named arguments:
 
 =item * C<regex> (default C<.>): A pattern the base name must match, given as a string or a C<qr//>.  An invalid pattern dies, naming it.
 
-=item * C<tests> (default C<f>): One or more of perl's file tests, as letters: C<rwxoRWXOezsfdlpSbcugkTB>.  Every one must pass.  C<'d'> lists directories; C<''> applies no test at all.
+=item * C<tests> (default C<f>): One or more of perl's file tests, as letters: C<rwxoRWXOezsfdlpSbcugkTB>.  Every one must pass.  C<'d'> lists directories; C<''> applies no test at all.  C<T> and C<B> read from the file, so write C<'fT'> rather than C<'T'> where there may be a named pipe, which would keep the read waiting.
 
 =item * C<recursive> (default C<0>): C<1> descends into subdirectories, without following symbolic links.
 
 =item * C<cpu> (default C<1>): For a recursive listing, the number of worker processes (through C<Parallel::ForkManager>).  Ignored when C<recursive> is C<0>.
 
-=item * C<on_match> (no default): A code reference called with each path as it is found; C<dir> then returns an empty list, so a very large tree is never held in memory.
+=item * C<on_match> (no default): A code reference called with each path as it is found; C<dir> then returns an empty list, so a very large tree is never held in memory.  The path is a copy, which the callback may change.
 
 =back
 
 The file tests share one C<stat> per path, so asking for four of them costs no more than asking for one.  C<-l> is checked first, with C<lstat>.
 
-With C<cpu> greater than 1, C<dir> walks the tree breadth-first until one level holds four directories per worker, then shares those directories out.  The results are the same as a serial walk, in a different order.  C<on_match> still runs in the calling process, so it can change the caller's variables, but it is called once a worker's whole batch arrives rather than as each file is found.  A worker leaves without running the program's C<END> blocks or destructors, except on Windows, where it is a thread of the calling process.
+With C<cpu> greater than 1, C<dir> walks the tree breadth-first until one level holds four directories per worker, then shares those directories out.  The results are the same as a serial walk, in a different order.  C<on_match> still runs in the calling process, so it can change the caller's variables, but it is called once a worker's whole batch arrives rather than as each file is found.  A worker leaves without running the program's C<END> blocks or destructors, except on Windows, where it is a thread of the calling process.  If C<on_match> dies, the workers are stopped.  The caller's own child processes and C<$?> are left alone, and it does not matter what the caller does with C<SIGCHLD>.
 
 An unknown argument, an undefined C<tests>, C<dir>, C<regex> or C<cpu>, a letter that is not a file test, a C<cpu> that is not a positive integer, an C<on_match> that is not a code reference, and a directory that cannot be opened, whether C<dir> itself or one a recursive listing meets, all die.
 
@@ -1113,9 +1363,11 @@ Runs C<$cmd> through the shell with C<system>, capturing its standard output and
 
 =back
 
-The third argument, C<$die>, is true by default: a command that exits non-zero prints its exit status, standard output and standard error to C<STDERR> and dies.  Pass a false value, such as 0, to have the status returned instead.
+The third argument, C<$die>, is true by default: a command that exits non-zero prints its exit status, standard output and standard error to C<STDERR> and dies.  Pass a false value, such as 0, to have the status returned instead.  A program that does not exist is an ordinary failure: the shell gives it status 32512, which is 127 shifted left by 8, and says so on standard error.
 
-The command's standard input is an empty pipe.  A command that would prompt -- C<rm> on a write-protected file, C<cp -i> -- reads end-of-file and declines rather than waiting, unseen, for an answer.  The caller's C<STDIN> is not touched, so input it has already read ahead is still there afterwards, even when C<execute> dies.
+The command's standard input is an empty pipe.  A command that would prompt -- C<rm> on a write-protected file, C<cp -i> -- reads end-of-file and declines rather than waiting, unseen, for an answer.  The caller's C<STDIN> is not touched, so input it has already read ahead is still there afterwards, even when C<execute> dies.  The output is captured even if the caller has closed C<STDOUT> or C<STDERR>, and the status is the command's own whatever the caller does with C<SIGCHLD>.
+
+C<execute> leaves the command's status in C<$?>, as C<system> does, except in an C<END> block, where C<$?> is the status the program is about to exit with.  Perls before 5.14 cannot tell that they are in one, so there an C<END> block that calls C<execute> needs a C<local $?;> first.
 
 =head2 file2string
 
@@ -1131,7 +1383,7 @@ Returns the whole of a file as one string, read without any decoding layer.  A f
  format_commas(-0.5);                # '-0.50'
  format_commas(1e20);                # '100,000,000,000,000,000,000.00'
 
-Puts a comma between each group of three digits of the integer part and appends the hundredths, rounded half up.  The second argument is the C<sprintf> format the hundredths are printed with, C<'.%02d'> by default; C<'%.0u'> rounds half up to a whole number and prints no fraction.  Rounding that carries into the integer part does so (C<0.999> is C<1.00>), a negative number keeps its sign, a number that rounds to zero has none, and a large number is grouped as digits rather than printed in exponent form.  Infinity and NaN are returned as perl prints them.
+Puts a comma between each group of three digits of the integer part and appends the hundredths, rounded half up.  The second argument is the C<sprintf> format the hundredths are printed with, C<'.%02d'> by default; C<'%.0u'> rounds half up to a whole number and prints no fraction.  Rounding that carries into the integer part does so (C<0.999> is C<1.00>), a negative number keeps its sign, a number that rounds to zero has none, and a large number is grouped as digits rather than printed in exponent form.  An integer that perl holds exactly, up to 18446744073709551615 where its integers have 64 bits, is printed exactly.  Infinity and NaN are returned as perl prints them.
 
 What is rounded is the number perl holds, which is binary, not the decimal written in the source.  Most decimal fractions have no exact binary form, so a value written as exactly half a cent is stored a little above or below it, and rounds accordingly: C<1.005> is held as 1.00499999999999989... where perl's numbers are doubles, so C<format_commas(1.005)> is C<'1.00'>, and likewise C<2.675> gives C<'2.67'> and C<9.995> gives C<'9.99'>, which is also what C<sprintf('%.2f', ...)> prints.  Money that must round by its decimal digits should be kept in whole cents, or in C<Math::BigFloat>.
 
@@ -1145,7 +1397,7 @@ Reads a JSON file and returns the decoded data, through C<JSON::MaybeXS>.  Pytho
 
  ref_to_json_file($data, 'results.json');   # prints "Wrote results.json"
 
-Writes a data structure to a file as JSON, through C<JSON::MaybeXS>, prints C<Wrote> and the file name, and returns the file name.  The name is colored by the rule C<structure>'s C<< color =E<gt> 'auto' >> follows: when C<STDOUT> is a terminal, or C<CLICOLOR_FORCE> is set, and C<NO_COLOR> is not.  The file name must be a plain string; a reference dies, and so does a write that fails, such as on a full disk, before anything is printed.  A structure that cannot be encoded, such as one holding a code reference or a reference to itself, dies before the file is opened, so an existing file of that name is left as it was.
+Writes a data structure to a file as JSON, through C<JSON::MaybeXS>, prints C<Wrote> and the file name, and returns the file name.  The name is colored by the rule C<structure>'s C<< color =E<gt> 'auto' >> follows: when C<STDOUT> is a terminal, or C<CLICOLOR_FORCE> is set to anything but 0, and C<NO_COLOR> is not set or is empty.  The file name must be a plain string; a reference dies, and so does a write that fails, such as on a full disk, before anything is printed.  A structure that cannot be encoded, such as one holding a code reference or a reference to itself, dies before the file is opened, so an existing file of that name is left as it was.
 
 =head2 random_key, random_value
 
@@ -1179,7 +1431,14 @@ prints
              [*]: string
          name: string
 
-A key that only some of the merged hashes have is marked C<?>.  Values in the same place that are of different kinds are shown as a C<UNION> of each kind.  Arrays show the range of their lengths.  Blessed references show their class.  A reference to something already being described further out is not followed again.  It is shown as C<(cycle)> when it leads back to the container that holds it, so that following it would go round forever, and as C<(shown above)> when it does not, as when the same hash is both an element of an array and held by another element; a place holding both kinds shows C<(cycle)|(shown above)>.
+=for html
+<table>
+<tbody>
+<tr><td>A key that only some of the merged hashes have is marked <code>?</code>.  Values in the same place that are of different kinds are shown as a <code>UNION</code> of each kind.  Arrays show the range of their lengths.  Blessed references show their class.  A reference to something already being described further out is not followed again.  It is shown as <code>(cycle)</code> when it leads back to the container that holds it, so that following it would go round forever, and as <code>(shown above)</code> when it does not, as when the same hash is both an element of an array and held by another element; a place holding both kinds shows <code>(cycle)</td><td>(shown above)</code>.  Where other values share the place, their shape follows the label, as in <code>(cycle)</td><td>HASH{2}</code>.</td></tr>
+</tbody>
+</table>
+
+Like C<keys>, C<structure> resets the iterator of every hash it looks at, so do not call it on a hash in the middle of an C<each> loop.
 
 It takes these options after the reference:
 
@@ -1187,7 +1446,7 @@ It takes these options after the reference:
 
 =item * C<output> (default C<stdout>): C<stdout> or C<stderr> to print there; C<string> to print nothing.  The text is returned in every case.
 
-=item * C<color> (default C<auto>): C<1> or C<0>.  C<auto> colours the output when it goes to a terminal, or when C<CLICOLOR_FORCE> is set, unless C<NO_COLOR> is set.
+=item * C<color> (default C<auto>): C<1> or C<0>.  C<auto> colors the output when it goes to a terminal, or when C<CLICOLOR_FORCE> is set to anything but 0, unless C<NO_COLOR> is set and not empty.
 
 =item * C<max_depth> (default C<0>): How many levels to descend before printing C<(...)>; C<0> is no limit.
 
@@ -1230,4 +1489,4 @@ This library is free software; you can redistribute it and/or modify it under th
 
 =head1 Thanks
 
-A lot of this work used Claude AI, which was paid for by the University of Idaho's IMCI
+A lot of this work used Claude and Kimi3.1Pro, which was paid for by the University of Idaho's IMCI

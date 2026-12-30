@@ -1,6 +1,6 @@
 package IO::K8s::Cilium::V2::ENISpec;
 # ABSTRACT: ENI is the AWS ENI specific configuration.
-our $VERSION = '1.113';
+our $VERSION = '1.114';
 use IO::K8s::Resource;
 
 k8s 'availability-zone'         => Str;
@@ -44,7 +44,7 @@ IO::K8s::Cilium::V2::ENISpec - ENI is the AWS ENI specific configuration.
 
 =head1 VERSION
 
-version 1.113
+version 1.114
 
 =head2 availability-zone
 

@@ -1,0 +1,10 @@
+Revision history for Perl extension Crypt::OpenSSL::TS
+
+0.01  Tue Dec 29 14:48:01 2026
+	- original release
+0.02  Tue Dec 29 23:45:13 2026
+	- better compatibility with newer versions of gcc
+	- better compatibility with older/newer versions of OpenSSL
+	- added OpenSSL version checking (must be >= 3.0)
+	- added testing prerequisites in Makefile.PL
+	- some minor fixes & improvements in TS.xs

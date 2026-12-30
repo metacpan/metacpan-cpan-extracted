@@ -32,6 +32,12 @@ The run is a passthrough: the child writes straight to the terminal of
 the caller. An installation writes for tens of minutes, and an
 operator who waits needs to see the progress while it happens.
 
+Both install scripts stop with status 1 when the console shows
+C<device needs reset>, at any step, and each one writes one line that
+names the cause. A virtio device that the guest kernel declares dead
+does not come back, so a wait for the next prompt would last the full
+timeout.
+
 =head1 METHODS
 
 =head2 new

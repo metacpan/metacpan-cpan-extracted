@@ -18,7 +18,7 @@ configure_requires:
   ExtUtils::MakeMaker: '0'
   Module::Build: '0.30'
 dynamic_config: 0
-generated_by: 'Dist::Zilla version 6.017, CPAN::Meta::Converter version 2.150010'
+generated_by: 'Dist::Zilla version 6.037, CPAN::Meta::Converter version 2.150010'
 license: artistic_2
 meta-spec:
   url: http://module-build.sourceforge.net/META-spec-v1.4.html
@@ -27,14 +27,14 @@ name: Date-Holidays-Super
 provides:
   Date::Holidays::Super:
     file: lib/Date/Holidays/Super.pm
-    version: '0.06'
+    version: '0.07'
 requires:
   perl: '5.006'
 resources:
   bugtracker: https://github.com/jonasbn/perl-date-holidays-super/issues
   homepage: https://github.com/jonasbn/perl-date-holidays-super
   repository: https://github.com/jonasbn/perl-date-holidays-super.git
-version: '0.06'
-x_generated_by_perl: v5.32.0
-x_serialization_backend: 'YAML::Tiny version 1.73'
+version: '0.07'
+x_generated_by_perl: v5.40.2
+x_serialization_backend: 'YAML::Tiny version 1.76'
 x_spdx_expression: Artistic-2.0

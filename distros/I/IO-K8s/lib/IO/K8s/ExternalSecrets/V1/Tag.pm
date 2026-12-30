@@ -1,6 +1,6 @@
 package IO::K8s::ExternalSecrets::V1::Tag;
 # ABSTRACT: Tag is a key-value pair that can be attached to an AWS resource.
-our $VERSION = '1.113';
+our $VERSION = '1.114';
 use IO::K8s::Resource;
 
 k8s key   => Str, { required => 'schema' };
@@ -22,7 +22,7 @@ IO::K8s::ExternalSecrets::V1::Tag - Tag is a key-value pair that can be attached
 
 =head1 VERSION
 
-version 1.113
+version 1.114
 
 =head2 key
 

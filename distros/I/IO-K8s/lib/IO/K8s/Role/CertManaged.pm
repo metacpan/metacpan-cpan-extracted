@@ -1,6 +1,6 @@
 package IO::K8s::Role::CertManaged;
 # ABSTRACT: Role for cert-manager certificate and issuer management
-our $VERSION = '1.113';
+our $VERSION = '1.114';
 use Carp qw(croak);
 # Imports above `use Moo::Role` on purpose: Role::Tiny treats subs already in
 # the package as not-methods, so their names stay off every consumer. A `use`
@@ -141,17 +141,12 @@ IO::K8s::Role::CertManaged - Role for cert-manager certificate and issuer manage
 
 =head1 VERSION
 
-version 1.113
+version 1.114
 
 =head1 SYNOPSIS
 
-    package My::Certificate;
-    use IO::K8s::APIObject
-        api_version     => 'cert-manager.io/v1',
-        resource_plural => 'certificates';
-    with 'IO::K8s::Role::CertManaged';
+    use IO::K8s;
 
-    package main;
     my $k8s = IO::K8s->new(with => ['IO::K8s::CertManager']);
     my $cert = $k8s->new_object('Certificate',
         metadata => { name => 'example', namespace => 'default' },
@@ -281,13 +276,16 @@ Ingress class. Returns C<$self> for chaining.
 
     $issuer->add_dns01_solver(provider => 'cloudflare', secret => 'cf-token', key => 'api-token');
     $issuer->add_dns01_solver(provider => 'route53', region => 'us-east-1');
-    $issuer->add_dns01_solver(provider => 'acme-dns');
+    $issuer->add_dns01_solver(provider => 'acmeDNS');
 
 Appends a DNS-01 challenge solver to C<spec.acme.solvers>. The
 C<provider> option selects the underlying solver block -- C<cloudflare>
 and C<route53> get the matching cloud-specific shape; any other provider
 name is written as a bare C<< { provider => {} } >> block, leaving
-the details for the consumer to fill in. C<secret> / C<key> are
+the details for the consumer to fill in. That name is used verbatim as the
+C<dns01> key, so it must be the upstream spelling (C<acmeDNS>, C<azureDNS>,
+C<cloudDNS>, ... -- see L<IO::K8s::CertManager::V1::ACMEChallengeSolverDNS01>
+for the full list). C<secret> / C<key> are
 Cloudflare-specific (the Kubernetes Secret holding the API token and the
 key inside that Secret, defaulting to C<api-token>); C<region> is
 Route53-specific. Returns C<$self> for chaining.

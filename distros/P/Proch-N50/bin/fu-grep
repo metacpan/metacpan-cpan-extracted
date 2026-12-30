@@ -254,7 +254,7 @@ fu-grep - Extract sequences using patterns
 
 =head1 VERSION
 
-version 1.7.0
+version 1.7.1
 
 =head1 SYNOPSIS
 
@@ -277,10 +277,6 @@ based on various criteria. It can search for patterns in:
 
 The tool supports both stranded and unstranded searches, and can provide detailed
 annotations about the matches found.
-
-=head1 NAME
-
-fu-grep - Extract sequences using patterns from FASTA/FASTQ files
 
 =head1 OPTIONS
 

@@ -181,7 +181,9 @@
   var KINDS = {
     svg: { type: 'image/svg+xml', what: 'SVG image' },
     png: { type: 'image/png',     what: 'PNG image' },
-    pdf: { type: 'application/pdf', what: 'PDF document' }
+    pdf: { type: 'application/pdf', what: 'PDF document' },
+    recipe: { type: 'text/plain', what: 'Recipe' },
+    txt: { type: 'text/plain', what: 'Text file' }
   };
 
   function download(blob, filename) {

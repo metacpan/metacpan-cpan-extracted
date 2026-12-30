@@ -4,7 +4,7 @@ package Module::Build::Pluggable::Fortran;
 
 use strict;
 use warnings;
-our $VERSION = '0.27';
+our $VERSION = '0.271';
 use parent qw{Module::Build::Pluggable::Base};
 use Text::ParseWords qw(shellwords);
 

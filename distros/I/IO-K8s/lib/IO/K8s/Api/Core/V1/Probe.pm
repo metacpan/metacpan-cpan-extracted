@@ -1,6 +1,6 @@
 package IO::K8s::Api::Core::V1::Probe;
 # ABSTRACT: Probe describes a health check to be performed against a container to determine whether it is alive or ready to receive traffic.
-our $VERSION = '1.113';
+our $VERSION = '1.114';
 use IO::K8s::Resource;
 
 k8s exec => 'Core::V1::ExecAction';
@@ -47,11 +47,11 @@ IO::K8s::Api::Core::V1::Probe - Probe describes a health check to be performed a
 
 =head1 VERSION
 
-version 1.113
+version 1.114
 
 =head2 exec
 
-Exec specifies the action to take.
+Exec specifies a command to execute in the container.
 
 =head2 failureThreshold
 
@@ -59,11 +59,11 @@ Minimum consecutive failures for the probe to be considered failed after having 
 
 =head2 grpc
 
-GRPC specifies an action involving a GRPC port.
+GRPC specifies a GRPC HealthCheckRequest.
 
 =head2 httpGet
 
-HTTPGet specifies the http request to perform.
+HTTPGet specifies an HTTP GET request to perform.
 
 =head2 initialDelaySeconds
 
@@ -79,7 +79,7 @@ Minimum consecutive successes for the probe to be considered successful after ha
 
 =head2 tcpSocket
 
-TCPSocket specifies an action involving a TCP port.
+TCPSocket specifies a connection to a TCP port.
 
 =head2 terminationGracePeriodSeconds
 

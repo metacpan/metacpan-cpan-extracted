@@ -1,6 +1,6 @@
 package IO::K8s::Traefik::V1alpha1::DigestAuth;
 # ABSTRACT: DigestAuth holds the digest auth middleware configuration.
-our $VERSION = '1.113';
+our $VERSION = '1.114';
 use IO::K8s::Resource;
 
 k8s headerField  => Str;
@@ -26,12 +26,12 @@ IO::K8s::Traefik::V1alpha1::DigestAuth - DigestAuth holds the digest auth middle
 
 =head1 VERSION
 
-version 1.113
+version 1.114
 
 =head2 headerField
 
 HeaderField defines a header field to store the authenticated user.
-More info: https://doc.traefik.io/traefik/v3.7/reference/routing-configuration/http/middlewares/digestauth/#headerfield
+More info: https://doc.traefik.io/traefik/v3.8/reference/routing-configuration/http/middlewares/digestauth/#headerfield
 
 =head2 realm
 

@@ -65,11 +65,23 @@ my $MIRROR_DIR = 'cdn.openbsd.org/pub/OpenBSD';
 	'the share tree holds the shipped key');
 }
 
-# The shipped key of the default release resolves from the share tree
-{
-    my $mirror = _mirror(tempdir(CLEANUP => 1));
-    like($mirror->key_path, qr{share/fuguvm/signify/openbsd-78-base\.pub$},
-	'key_path falls back to the share tree');
+# The share tree holds the key of each supported release, and the
+# version alone selects the file. An OpenBSD host can hold the same
+# file in /etc/signify, and that directory wins over the share tree.
+for my $release ([ '7.8', '78' ], [ '7.9', '79' ], [ '8.0', '80' ]) {
+    my ($version, $short) = @$release;
+    my $file = "openbsd-$short-base.pub";
+    my $mirror = _mirror(tempdir(CLEANUP => 1), version => $version);
+
+    ok(-f "$RealBin/../../share/fuguvm/signify/$file",
+	"the share tree holds the shipped key of $version");
+    if (-f "/etc/signify/$file") {
+	is($mirror->key_path, "/etc/signify/$file",
+	    "key_path gives the host key of $version");
+    } else {
+	like($mirror->key_path, qr{share/fuguvm/signify/\Q$file\E$},
+	    "key_path falls back to the shipped key of $version");
+    }
 }
 
 # An absent key is a diagnosed miss that names the file and each

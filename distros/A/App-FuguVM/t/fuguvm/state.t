@@ -140,17 +140,23 @@ use_ok('App::FuguVM::State');
     ok(!$state->is_installed, 'Not installed initially');
     is($state->get_installed_arch, undef,
 	'a fresh state records no architecture');
+    is($state->get_installed_net_device, undef,
+	'and no network device model');
 
-    $state->mark_installed('arm64');
+    $state->mark_installed('arm64', 'e1000e');
     ok($state->is_installed, 'Installed after mark_installed');
     is($state->get_installed_arch, 'arm64',
 	'mark_installed records the architecture');
+    is($state->get_installed_net_device, 'e1000e',
+	'and the network device model');
 
     # Reload the state and make sure that the value persists
     my $state2 = App::FuguVM::State->new($tmpdir, 'test');
     ok($state2->is_installed, 'Installation state persisted');
     is($state2->get_installed_arch, 'arm64',
 	'the architecture persists across a reload');
+    is($state2->get_installed_net_device, 'e1000e',
+	'and the network device model persists with it');
 }
 
 # Test disk paths

@@ -1,5 +1,5 @@
 package Kubernetes::REST::AuthExec;
-our $VERSION = '1.114';
+our $VERSION = '1.115';
 # ABSTRACT: Bearer token from an exec credential plugin, run again before it expires
 use Moo;
 use Carp qw(carp croak);
@@ -107,6 +107,9 @@ sub _refresh {
 # output that is not JSON may well be a bare token.
 sub _decode_credential {
     my ($self, $output) = @_;
+    # A read that finds nothing may give undef instead of '' (seen on Windows,
+    # from the temporary file); either way the plugin printed nothing.
+    $output //= '';
     my $cred;
     return $cred if eval { $cred = $self->_json->decode($output); 1 };
     my ($error, $doc) = $self->_yaml_class->first_document($output);
@@ -264,7 +267,7 @@ Kubernetes::REST::AuthExec - Bearer token from an exec credential plugin, run ag
 
 =head1 VERSION
 
-version 1.114
+version 1.115
 
 =head1 SYNOPSIS
 

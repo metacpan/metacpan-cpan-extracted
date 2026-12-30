@@ -132,6 +132,87 @@ must not be loaded yet. Each operator is a hash:
     `in a quote` is an operator that is not in the source, such as the concatenation in `"a $b"`,
     or that is inside a string or a pattern.
 
+- string
+
+    ```perl
+    { line => 5, column => 16 }
+    ```
+
+    For the concatenation that makes a string such as `"$x and $y"`: where the string starts, or the
+    `<<END` of a here-document.
+
+- multiconcat
+
+    ```
+    [ 4363052136, 4363052200 ]
+    ```
+
+    For a `concat`. The optimizer of perl makes a single op, a `multiconcat`, of all of `$x . '-' . $y` or
+    `"$x and $y"`, after this module has seen the ops. It has one of these addresses of the outermost `concat`.
+
+## dereferences
+
+```perl
+my $operators    = B::SourceMap->record($path, $code);
+my $dereferences = B::SourceMap->dereferences;
+```
+
+Returns a reference to an array of what is dereferenced, or has a method called on it, in the last recording: `$user` and
+`$user->{plan}` in `$user->{plan}->name`. Each one is a hash. Those whose place is not known are left out, such as
+what is in a quote, and the `${$x}` of `@${$x}`.
+
+- op, address, file
+
+    As for an operator. The op is a `rv2hv`, `rv2av`, `rv2sv`, `rv2cv`, or one of the `method` ones.
+
+- operand
+
+    ```perl
+    { line => 5, column => 16, end_line => 5, end_column => 28 }
+    ```
+
+    Where it is, without the braces of `@{ ... }`.
+
+- innermost, level
+
+    For a `rv2hv` and a `rv2av`. The optimizer of perl makes a single op, a `multideref`, of all of `$x->{a}[0]{b}`, after
+    this module has seen the ops. Its first child is the innermost op, which has this address. The level is the number of
+    dereferences inside of this one: 0 for `$x`, and 2 for `$x->{a}[0]`. When the first child is a `rv2hv` or a `rv2av` itself,
+    as in `f()->{a}[0]`, the `multideref` starts with that one.
+
+## functions
+
+```perl
+my $operators = B::SourceMap->record($path, $code);
+my $functions = B::SourceMap->functions;
+```
+
+Returns a reference to an array of the functions of Perl that were called in the last recording, with their operands:
+`"Hello "` and `$user->{name}` in `say "Hello ", $user->{name}`. These are the ones that give a warning when an operand is not
+defined: `print`, `printf`, `say`, `sprintf`, `join`, `pack`, `die`, `warn`, `substr`, `index`, `rindex`, `lc`, `uc`,
+`lcfirst`, `ucfirst`, `fc`, `quotemeta`, `chr`, `ord`, `hex`, `oct`, `int`, `abs`, `sqrt`, `sin`, `cos`, `exp`, `log`,
+and the signs `-` and `~` in front of an operand. So is what a pattern is matched against: `$name` in `$name =~ /a/`, with
+`match`, `subst`, `trans` or `transr` as the op, and `=~` or `!~` as the text.
+
+Each one is a hash. Those whose operands are not known one by one are left out, and those about `$_` that do not name it.
+
+- op, address, file, line, column, text
+
+    As for an operator. The text is the name of the function.
+
+- operands
+
+    ```perl
+    [ { line => 5, column => 8, end_line => 5, end_column => 16, is_single => 1 }, ... ]
+    ```
+
+    Where each one is. The handle of `print $handle ...` is none of them. With `is_single`, it always is one value when the function
+    is called, and not a list such as `@names`. There is no line or column when the place is not known.
+
+- multiconcat
+
+    For a `sprintf`, as for a `concat`: the optimizer makes a `multiconcat` of `sprintf '%s-%s', $x, $y`.
+
 ## start, stop
 
 ```perl
@@ -142,6 +223,13 @@ my $operators = B::SourceMap->stop;
 
 The two halves of `record`, for when the code that loads the files is not yours to call, as in the
 `require__before` hook of ["%{^HOOK}" in perlvar](https://metacpan.org/pod/perlvar#HOOK).
+
+A module can also record the program that uses it, from the next statement on:
+
+```perl
+sub import { B::SourceMap->start($0) }
+INIT { $operators = B::SourceMap->stop }
+```
 
 # LIMITATIONS
 

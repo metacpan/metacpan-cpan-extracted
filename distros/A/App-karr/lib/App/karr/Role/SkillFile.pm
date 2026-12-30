@@ -1,7 +1,7 @@
 # ABSTRACT: The one way karr finds and writes the bundled skill directories
 
 package App::karr::Role::SkillFile;
-our $VERSION = '0.602';
+our $VERSION = '0.700';
 use Moo::Role;
 # All loaded without importing, for the reason spelled out in
 # App::karr::Role::Output: a Moo::Role composes every sub in its package into
@@ -228,7 +228,7 @@ App::karr::Role::SkillFile - The one way karr finds and writes the bundled skill
 
 =head1 VERSION
 
-version 0.602
+version 0.700
 
 =head1 DESCRIPTION
 
@@ -271,7 +271,7 @@ L<App::karr::Cmd::Skill>, L<App::karr::Cmd::Init>
 
 =head2 Issues
 
-Please report bugs and feature requests on GitHub at
+Please report bugs and feature requests at
 L<https://github.com/Getty/karr/issues>.
 
 =head2 IRC

@@ -1,14 +1,15 @@
 # ABSTRACT: Sync karr board with remote
 
 package App::karr::Cmd::Sync;
-our $VERSION = '0.602';
+our $VERSION = '0.700';
 use Moo;
 use MooX::Cmd;
 use feature 'say';
 use MooX::Options (
-    usage_string => 'USAGE: karr sync [--push] [--pull] [--prune] [--accept-foreign-board]',
+    usage_string => 'USAGE: karr sync [--push [--force]] [--pull] [--prune] [--accept-foreign-board]',
 );
 use App::karr::Role::BoardAccess;
+use App::karr::CloneState;
 
 with 'App::karr::Role::BoardAccess';
 
@@ -19,6 +20,11 @@ option prune => (
     is      => 'ro',
     default => 0,
     doc     => 'Accept a pull that deletes every remaining board ref',
+);
+option force => (
+    is      => 'ro',
+    default => 0,
+    doc     => 'With --push: overwrite the remote board, whatever it holds',
 );
 option accept_foreign_board => (
     is      => 'ro',
@@ -31,22 +37,25 @@ sub execute {
 
     my $git = $self->git;
 
-    unless ( $git->is_repo ) {
-        say "Not a git repository. Skipping sync.";
-        return;
-    }
-
-    my $email = $git->git_user_email;
-    my $name = $git->git_user_name;
-    unless ($email) {
-        say q(No git user.email configured. Run: git config --global user.email 'you@example.com');
-        return;
-    }
-
-    say "User: $name <$email>";
+    my %identity = $git->signature_identity;
+    say "User: $identity{name} <$identity{email}>";
 
     my $push_only = $self->push && !$self->pull;
     my $pull_only = $self->pull && !$self->push;
+
+    # A clone read-only by hand (App::karr::CloneState, `karr readonly on`)
+    # pulls and publishes nothing. One that learned from a denied push that it
+    # cannot write takes the full sync: this is the command that finds out
+    # whether it can again, and SyncLifecycle/sync_after lifts the state when
+    # a push lands (k333).
+    my $state   = App::karr::CloneState->for_git($git);
+    my $by_hand = $state && ( $state->read_only_mode // '' ) eq 'on';
+
+    # A forced push after a pull would overwrite whatever another clone
+    # published between the two, which is all --force can add there; the
+    # situations it exists for are the ones where the pull refuses anyway.
+    $self->usage_error('--force only applies together with --push (and without --pull)')
+        if $self->force && !$push_only;
 
     # Both halves go through App::karr::Role::SyncLifecycle, which this command
     # has composed all along (via App::karr::Role::BoardAccess) without using.
@@ -72,13 +81,23 @@ sub execute {
         );
         # sync_before is sync_pull plus a SyncGuard, and a guard left armed is
         # a push at process teardown -- exactly what --pull says not to do. So
-        # the pull-only form takes the pull without the insurance.
-        $pull_only ? $self->sync_pull(@accept) : $self->sync_before(@accept);
+        # the pull-only form takes the pull without the insurance, and so does
+        # a clone that is read-only by hand. writes => 0: the door in
+        # sync_before is for commands that write, and this one decides above.
+        $pull_only || $by_hand
+            ? $self->sync_pull(@accept)
+            : $self->sync_before( @accept, writes => 0 );
+    }
+
+    if ( $by_hand && !$pull_only ) {
+        print STDERR "Push skipped: this clone is read-only for the board "
+          . "(karr readonly on).\n";
+        $pull_only = 1;
     }
 
     unless ($pull_only) {
         print STDERR "Pushing refs/karr/ to remote...\n" unless $self->quiet;
-        $self->sync_after;
+        $self->sync_after( $self->force ? ( force => 1 ) : () );
     }
 
     # The fleet namespace, second and in the same command (#190).
@@ -133,7 +152,7 @@ App::karr::Cmd::Sync - Sync karr board with remote
 
 =head1 VERSION
 
-version 0.602
+version 0.700
 
 =head1 SYNOPSIS
 
@@ -171,9 +190,33 @@ STDERR, and C<--quiet> silencing the progress lines and the retry
 announcements but never an error. A push the remote refused ref by ref is
 I<not> retried -- the far side gave its answer -- unless the refusal was only
 contention, two pushes racing for the same ref, which the next attempt wins
-(L<App::karr::Git/push_contention>). This is the command karr points every
+(L<App::karr::Git/push_contention>). Nor is a push denied write access
+(L<App::karr::Git/push_failure>): no credentials or no accepted key are still
+missing a second later. This is the command karr points every
 failed sync at, and until #183 it was the only one that pushed once and gave
 up.
+
+No git identity is needed: the transport asks for none, and whatever commit
+karr writes on the way takes the fallback C<karr> / C<karr@localhost> for an
+unset C<user.name> or C<user.email>
+(L<App::karr::Git/signature_identity>). The C<User:> line names the identity
+in use.
+
+In a clone that is read-only for the board (L<App::karr::CloneState>) it is
+the one command that still pushes, or decides not to:
+
+=over 4
+
+=item * Read-only since a denied push (C<denied>): it pulls and tries the
+push. A push that lands -- or, with nothing to send, a remote that now accepts
+this clone's writes (L<App::karr::Git/probe_push_access>) -- lifts the state,
+and says so. A push denied again leaves it as it is and ends on the denial
+message.
+
+=item * Read-only by hand (C<karr readonly on>): it pulls only, and says in one
+line that the push was skipped.
+
+=back
 
 =head1 OPTIONS
 
@@ -185,7 +228,20 @@ Only fetches remote C<refs/karr/*>.
 
 =item * C<--push>
 
-Only pushes local C<refs/karr/*> state to the configured remote.
+Pushes local board and fleet changes to the configured remote. Each namespace
+uses its own mirror to guard the refs it sends (L<App::karr::Git/push>,
+L<App::karr::Git/push_foundation>). A stale push requires reconciliation. On
+board pull, proven activity-log appends are joined; an unsafe log merge or
+another board conflict reports it and parks any local version. Fleet conflicts
+follow the fleet reconciliation rules instead of board conflict parking.
+
+=item * C<--force>
+
+With C<--push> only: pushes every local board ref under the forced refspec,
+whatever the remote holds, and so overwrites what other clones published. It
+is the way to republish this board over a remote that is empty or presents a
+different board -- the two situations a pull refuses -- and nothing else
+should need it. Check C<git remote -v> first.
 
 =item * C<--prune>
 
@@ -217,7 +273,7 @@ L<App::karr::Cmd::Backup>, L<App::karr::Cmd::Restore>
 
 =head2 Issues
 
-Please report bugs and feature requests on GitHub at
+Please report bugs and feature requests at
 L<https://github.com/Getty/karr/issues>.
 
 =head2 IRC

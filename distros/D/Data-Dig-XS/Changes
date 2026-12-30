@@ -1,5 +1,9 @@
 Revision history for Data-Dig-XS
 
+0.900  2026-12-30
+    [Changed]
+    - The POD is shorter, and opens with how much faster the walks are (#43)
+
 0.013  2026-12-29
     [Changed]
     - The POD is clearer, and corrects which walks are no faster (#32)

@@ -232,7 +232,7 @@ fu-count - A FASTA/FASTQ sequence counter
 
 =head1 VERSION
 
-version 1.7.0
+version 1.7.1
 
 =head1 SYNOPSIS
 
@@ -246,10 +246,6 @@ Default output is the filename, tab, sequence count. Can be changed with options
 
 The table "key" is the absolute path of each input file, but the printed name can be
 changed with options.
-
-=head1 NAME
-
-fu-count - A FASTA/FASTQ sequence counter
 
 =head1 PARAMETERS
 

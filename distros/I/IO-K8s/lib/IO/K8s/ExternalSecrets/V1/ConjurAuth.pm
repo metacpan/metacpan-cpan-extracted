@@ -1,11 +1,17 @@
 package IO::K8s::ExternalSecrets::V1::ConjurAuth;
 # ABSTRACT: Defines authentication settings for connecting to Conjur.
-our $VERSION = '1.113';
+our $VERSION = '1.114';
 use IO::K8s::Resource;
 
 k8s apikey => '+IO::K8s::ExternalSecrets::V1::ConjurAPIKey';
+k8s azure  => '+IO::K8s::ExternalSecrets::V1::ConjurAzure';
 k8s cert   => '+IO::K8s::ExternalSecrets::V1::ConjurCert';
+k8s gcp    => '+IO::K8s::ExternalSecrets::V1::ConjurGCP';
+k8s iam    => '+IO::K8s::ExternalSecrets::V1::ConjurIAM';
 k8s jwt    => '+IO::K8s::ExternalSecrets::V1::ConjurJWT';
+
+
+
 
 
 
@@ -24,15 +30,27 @@ IO::K8s::ExternalSecrets::V1::ConjurAuth - Defines authentication settings for c
 
 =head1 VERSION
 
-version 1.113
+version 1.114
 
 =head2 apikey
 
 Authenticates with Conjur using an API key.
 
+=head2 azure
+
+Azure enables authentication to Conjur via the authn-azure authenticator.
+
 =head2 cert
 
 Cert enables certificate-based authentication using a client certificate and key.
+
+=head2 gcp
+
+GCP enables authentication to Conjur via the authn-gcp authenticator.
+
+=head2 iam
+
+IAM enables authentication to Conjur via the authn-iam authenticator.
 
 =head2 jwt
 

@@ -1,6 +1,6 @@
 package IO::K8s::Api::Authorization::V1::ResourceAttributes;
 # ABSTRACT: ResourceAttributes includes the authorization attributes available for resource requests to the Authorizer interface
-our $VERSION = '1.113';
+our $VERSION = '1.114';
 use IO::K8s::Resource;
 
 k8s fieldSelector => 'Authorization::V1::FieldSelectorAttributes';
@@ -44,13 +44,11 @@ IO::K8s::Api::Authorization::V1::ResourceAttributes - ResourceAttributes include
 
 =head1 VERSION
 
-version 1.113
+version 1.114
 
 =head2 fieldSelector
 
 fieldSelector describes the limitation on access based on field.  It can only limit access, not broaden it.
-
-This field  is alpha-level. To use this field, you must enable the `AuthorizeWithSelectors` feature gate (disabled by default).
 
 =head2 group
 
@@ -59,8 +57,6 @@ Group is the API Group of the Resource.  "*" means all.
 =head2 labelSelector
 
 labelSelector describes the limitation on access based on labels.  It can only limit access, not broaden it.
-
-This field  is alpha-level. To use this field, you must enable the `AuthorizeWithSelectors` feature gate (disabled by default).
 
 =head2 name
 

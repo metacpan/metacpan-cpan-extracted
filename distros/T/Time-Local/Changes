@@ -1,3 +1,24 @@
+1.36     2026-12-29
+
+- When the day is out of range for the month, the error message now includes
+  the full date, like "Day '30' out of range 1..28 in the date 2023-02-30".
+  This makes it easier to see when the wrong (0-based) month was passed. In
+  the same way, the errors for an hour, minute, or second that is out of range
+  now include the full time, like "Hour '25' out of range 0..23 in the time
+  25:01:01". Reported by @sjvudp. GH #20.
+
+- Fixed a bug where timelocal() returned the wrong epoch for some local times
+  in time zones where a DST change moves the clock back by less than an hour,
+  such as Australia/Lord_Howe, where the change is 30 minutes. When looking
+  for the earlier of two matching epochs, the code always looked back a full
+  hour, on the assumption that every DST change is one hour. In a zone with a
+  smaller change, this returned an epoch for a different local time than the
+  one that was asked for. For example, in Australia/Lord_Howe on 2025-04-06,
+  asking for 01:45:00 returned the epoch for 01:15:00. This affected both the
+  ambiguous local times that happen twice and the unambiguous times in the
+  rest of the hour after the change. Reported by Christian Hansen. Fixed by
+  Vibhor Aggarwal. GH #22 and #23.
+
 1.35     2023-04-29
 
 - This is the same as 1.34.
@@ -200,7 +221,7 @@
 
 - Reverted changes from 1.07_90 that attempted to extend range of
   allowable epoch values around edge cases. It turns out that this was
-  causing integer overflows
+  causing integer overflows.
 
 - In one error case, the module could warn and then croak. I changed
   it to simply croak with the whole message. Based on a patch by
@@ -253,7 +274,7 @@
 
 1.08    2004-04-07
 
-- Changed occurences of "UTC" to "GMT" in order to agree with POSIX,
+- Changed occurrences of "UTC" to "GMT" in order to agree with POSIX,
   which defines the epoch in terms of GMT.
 
 - Documented the behavior of timelocal() when given a local time that

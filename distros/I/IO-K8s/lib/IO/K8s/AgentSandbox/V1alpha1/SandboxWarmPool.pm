@@ -1,6 +1,6 @@
 package IO::K8s::AgentSandbox::V1alpha1::SandboxWarmPool;
 # ABSTRACT: Pre-warmed pool of sandbox instances
-our $VERSION = '1.113';
+our $VERSION = '1.114';
 use IO::K8s::APIObject
     api_version     => 'extensions.agents.x-k8s.io/v1alpha1',
     resource_plural => 'sandboxwarmpools';
@@ -35,7 +35,7 @@ IO::K8s::AgentSandbox::V1alpha1::SandboxWarmPool - Pre-warmed pool of sandbox in
 
 =head1 VERSION
 
-version 1.113
+version 1.114
 
 =head1 DESCRIPTION
 
@@ -45,9 +45,9 @@ C<extensions.agents.x-k8s.io/v1alpha1>. The C<spec> and C<status> fields are typ
 inline structs generated from the upstream AgentSandbox Go types.
 
 As of upstream AgentSandbox v0.5.4, this API version is still served but is no longer
-the storage version — C<extensions.agents.x-k8s.io/v1beta1> (see
+the storage version - C<extensions.agents.x-k8s.io/v1beta1> (see
 L<IO::K8s::AgentSandbox::V1beta1::SandboxWarmPool>) is now canonical. This C<v1alpha1>
-track has gained C<spec.updateStrategy.type> (C<Recreate> or C<OnReplenish>) — the
+track has gained C<spec.updateStrategy.type> (C<Recreate> or C<OnReplenish>) - the
 same addition made to the C<v1beta1> track.
 
 =head1 SEE ALSO

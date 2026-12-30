@@ -1,6 +1,6 @@
 package IO::K8s::PrometheusOperator::V1alpha1::ScalewaySDConfig;
 # ABSTRACT: ScalewaySDConfig configurations allow retrieving scrape targets from Scaleway instances and baremetal services.
-our $VERSION = '1.113';
+our $VERSION = '1.114';
 use IO::K8s::Resource;
 
 k8s accessKey            => Str, { required => 'schema' };
@@ -16,7 +16,7 @@ k8s proxyFromEnvironment => Bool;
 k8s proxyUrl             => Str, { pattern => qr/^(http|https|socks5):\/\/.+$/ };
 k8s refreshInterval      => Str, { pattern => qr/^(0|(([0-9]+)y)?(([0-9]+)w)?(([0-9]+)d)?(([0-9]+)h)?(([0-9]+)m)?(([0-9]+)s)?(([0-9]+)ms)?)$/ };
 k8s role                 => Str, { required => 'schema', enum => [qw(Instance Baremetal)] };
-k8s secretKey            => 'Core::V1::ConfigMapKeySelector', { required => 'schema' };
+k8s secretKey            => 'Core::V1::SecretKeySelector', { required => 'schema' };
 k8s tagsFilter           => [Str];
 k8s tlsConfig            => '+IO::K8s::PrometheusOperator::V1alpha1::SafeTLSConfig';
 k8s zone                 => Str;
@@ -52,7 +52,7 @@ IO::K8s::PrometheusOperator::V1alpha1::ScalewaySDConfig - ScalewaySDConfig confi
 
 =head1 VERSION
 
-version 1.113
+version 1.114
 
 =head2 accessKey
 

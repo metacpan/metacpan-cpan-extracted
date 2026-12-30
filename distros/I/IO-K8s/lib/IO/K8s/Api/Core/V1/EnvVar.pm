@@ -1,6 +1,6 @@
 package IO::K8s::Api::Core::V1::EnvVar;
 # ABSTRACT: EnvVar represents an environment variable present in a Container.
-our $VERSION = '1.113';
+our $VERSION = '1.114';
 use IO::K8s::Resource;
 
 k8s name => Str, 'required';
@@ -26,11 +26,11 @@ IO::K8s::Api::Core::V1::EnvVar - EnvVar represents an environment variable prese
 
 =head1 VERSION
 
-version 1.113
+version 1.114
 
 =head2 name
 
-Name of the environment variable. Must be a C_IDENTIFIER.
+Name of the environment variable. May consist of any printable ASCII characters except '='.
 
 =head2 value
 

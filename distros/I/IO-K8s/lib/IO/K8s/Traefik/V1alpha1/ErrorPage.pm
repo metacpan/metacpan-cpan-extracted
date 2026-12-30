@@ -1,6 +1,6 @@
 package IO::K8s::Traefik::V1alpha1::ErrorPage;
 # ABSTRACT: ErrorPage holds the custom error middleware configuration.
-our $VERSION = '1.113';
+our $VERSION = '1.114';
 use IO::K8s::Resource;
 
 k8s errorRequestHeaders => [Str];
@@ -28,7 +28,7 @@ IO::K8s::Traefik::V1alpha1::ErrorPage - ErrorPage holds the custom error middlew
 
 =head1 VERSION
 
-version 1.113
+version 1.114
 
 =head2 errorRequestHeaders
 
@@ -46,7 +46,7 @@ The {url} variable can be used in order to insert the escaped request URL.
 =head2 service
 
 Service defines the reference to a Kubernetes Service that will serve the error page.
-More info: https://doc.traefik.io/traefik/v3.7/reference/routing-configuration/http/middlewares/errorpages/#service
+More info: https://doc.traefik.io/traefik/v3.8/reference/routing-configuration/http/middlewares/errorpages/#service
 
 =head2 status
 

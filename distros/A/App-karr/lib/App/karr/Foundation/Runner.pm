@@ -1,7 +1,7 @@
 # ABSTRACT: karr-foundation command execution -- fork/pipe/select tee + run classification
 
 package App::karr::Foundation::Runner;
-our $VERSION = '0.602';
+our $VERSION = '0.700';
 use Moo;
 use App::karr::Error qw( clean_error user_error );
 use App::karr::Encoding qw( from_octets json_decode to_octets to_octets_for_env );
@@ -248,11 +248,17 @@ sub _run_command {
     my @ready = $sel->can_read( $max_runtime > 0 ? $max_runtime - ( time - $started ) : undef );
     last if $timed_out;
     unless (@ready) {
-      # Spurious wakeup (signal) or genuine deadline. SIGALRM would have set
-      # the flag, but the deadline could also be reached by wall clock if a
-      # signal reset the alarm — check both and end the loop either way.
+      # Spurious wakeup (signal) or genuine deadline. A deadline is a timeout
+      # whichever clock reaches it first, so it sets the flag SIGALRM would
+      # have set (k350): the can_read budget above is counted in whole
+      # seconds of time() and can run out up to a second before the alarm.
+      # Ending the loop without the flag sent the run to the reap below,
+      # which killed the agent without the TIMEOUT line.
       next unless $max_runtime > 0;
-      last if time - $started >= $max_runtime;
+      if ( time - $started >= $max_runtime ) {
+        $timed_out = 1;
+        last;
+      }
       next;
     }
     my $chunk;
@@ -308,10 +314,35 @@ sub _run_command {
   $SIG{ALRM} = 'DEFAULT' if $max_runtime > 0;
 
   my $exit_code;
+  # The child may still be alive after the loop ended on EOF — a command whose
+  # stdout is closed while it keeps running (the classic
+  # `exec >/dev/null 2>&1; sleep N`, #161). Reap it with a wait loop that checks
+  # the wall-clock deadline: if the loop ended on EOF before max_runtime
+  # expired, this blocks until the child exits on its own or until the deadline
+  # arrives. The deadline only sets $timed_out here; the shared timeout path
+  # below logs and stops the process group, just as it does for SIGALRM and the
+  # read loop's wall clock.
+  unless ($timed_out) {
+    if ( $max_runtime > 0 ) {
+      my $deadline = $started + $max_runtime;
+      while (1) {
+        my $w = waitpid( $pid, WNOHANG );
+        last if $w > 0 || $w < 0;
+        if ( time >= $deadline ) {
+          $timed_out = 1;
+          last;
+        }
+        select undef, undef, undef, 0.05;
+      }
+    } else {
+      waitpid( $pid, 0 );
+    }
+  }
+
   if ($timed_out) {
     my $elapsed = time - $started;
     # The one call that has to happen here rather than after the kill: it is the
-    # only record of why the agent was stopped, and the kill/waitpid pair below
+    # only record of why the agent was stopped, and the stop below (_stop_agent)
     # can block for as long as the child stays unkillable. So it runs
     # best-effort — a log the OS took away mid-run (#147) must not cost us the
     # SIGTERM/SIGKILL and the reap, which are all that stop a hung agent. The
@@ -323,56 +354,14 @@ sub _run_command {
         "TIMEOUT after ${elapsed}s -- sending SIGTERM to $pid (group -$pid)" );
       1;
     } or $log_err = clean_error($@);
-    # Negative pid = process group (kill(2) group semantics, #148). The shell,
-    # the agent, any grandchildren the agent backgrounded, all receive the
-    # signal. SIGTERM is catchable, so we wait up to 2s before escalating.
-    kill 'TERM', -$pid;
-    my $deadline = time + 2;
-    while ( time < $deadline ) {
-      last if kill( 0, $pid ) == 0;
-      select undef, undef, undef, 0.05;
-    }
-    kill 'KILL', -$pid;
-    waitpid( $pid, 0 );
+    $self->_stop_agent( $pid, $pid );
     warn "karr-foundation: cannot write $log_file: $log_err\n" if $log_err;
     # 128 + SIGTERM(15) = 143 — same convention as shells, distinct from a
     # clean non-zero exit, and surfaces in cooldown/last_error so an agent
     # that exceeded max_runtime triggers the backoff (#164 / #161).
     $exit_code = 128 + SIGTERM;
   } else {
-    # The child may still be alive after the loop ended on EOF — a command
-    # whose stdout is closed while it keeps running (the classic
-    # `exec >/dev/null 2>&1; sleep N`, #161). Reap it with a wait loop that
-    # checks the wall-clock deadline: if the loop ended on EOF before
-    # max_runtime expired, this blocks until the child exits on its own or
-    # until the deadline arrives and we kill it via the timed_out path. The
-    # loop uses WNOHANG to keep checking; the deadline path is identical to
-    # the SIGALRM path above.
-    my $deadline;
-    if ( $max_runtime > 0 ) {
-      $deadline = $started + $max_runtime;
-      while (1) {
-        my $w = waitpid( $pid, WNOHANG );
-        last if $w > 0 || $w < 0;
-        if ( time >= $deadline ) {
-          $timed_out = 1;
-          kill 'TERM', -$pid;
-          my $term_deadline = time + 2;
-          while ( time < $term_deadline ) {
-            last if kill( 0, $pid ) == 0;
-            select undef, undef, undef, 0.05;
-          }
-          kill 'KILL', -$pid;
-          waitpid( $pid, 0 );
-          last;
-        }
-        select undef, undef, undef, 0.05;
-      }
-    } else {
-      waitpid( $pid, 0 );
-    }
     $exit_code = _classify_exit($?);
-    $exit_code = 128 + SIGTERM if $timed_out && $exit_code == 0;
   }
 
   close $reader if defined fileno $reader;
@@ -386,6 +375,43 @@ sub _run_command {
   my $elapsed = time - $started;
   $self->foundation->_append_log( $repo, "END elapsed=${elapsed}s exit=$exit_code" );
   return ( $exit_code, $output );
+}
+
+# Stop an agent this process forked: SIGTERM to its process group, up to two
+# seconds for the group to go, SIGKILL for whatever is left, and the agent
+# reaped. The timeout path above and Foundation's shutdown handler share it.
+#
+# Negative pid = process group (kill(2) group semantics, #148): the shell, the
+# agent and any grandchildren it backgrounded all get the signal. SIGTERM is
+# catchable, hence the grace before SIGKILL.
+#
+# The grace ends early once the group is gone (k352). It used to ask
+# kill(0, $pid), but the agent is this process's own child: dead and not yet
+# reaped it is a zombie, and a zombie answers kill 0 -- so every stop cost the
+# full two seconds, however fast the agent went. waitpid with WNOHANG reaps it
+# the moment it exits. The leader alone is not the group, though: a grandchild
+# that outlives it still gets its SIGTERM grace, and kill(0, -$pgid) tells when
+# the last one is gone. A group whose members linger as zombies (a container
+# whose PID 1 reaps nothing) waits the full grace, as every stop used to.
+#
+# SIGKILL goes out only while the group still has members. That is also what
+# keeps it from hitting a stranger: a process group id stays in use as long as
+# one member lives, while a reaped, empty group's id is free for the kernel to
+# hand out again. The exit status is not read here -- a stopped run is
+# reported as 128+SIGTERM by convention -- and $pid is reaped exactly once.
+sub _stop_agent {
+  my ( $self, $pid, $pgid ) = @_;
+  kill 'TERM', -$pgid;
+  my $reaped   = !$pid;
+  my $deadline = time + 2;
+  while ( time < $deadline ) {
+    $reaped ||= waitpid( $pid, WNOHANG ) != 0;
+    return if $reaped && kill( 0, -$pgid ) == 0;
+    select undef, undef, undef, 0.05;
+  }
+  kill 'KILL', -$pgid;
+  waitpid( $pid, 0 ) unless $reaped;
+  return;
 }
 
 # Translate the raw $? from waitpid(2) into the exit code the drain sees. A
@@ -729,7 +755,7 @@ sub _match_error {
   # which is nearly all of it: index() over a whole transcript is a memory
   # scan, these patterns are not, and skipping one that cannot match costs a
   # single index instead of a full pass. A trigger that does not occur in what
-  # its own pattern matches would silently switch that pattern off, so t/152
+  # its own pattern matches would silently switch that pattern off, so t/31
   # checks the two against each other over the corpus.
   my $lc;
   for my $p ( @$patterns ) {
@@ -756,7 +782,7 @@ App::karr::Foundation::Runner - karr-foundation command execution -- fork/pipe/s
 
 =head1 VERSION
 
-version 0.602
+version 0.700
 
 =head1 DESCRIPTION
 
@@ -835,7 +861,7 @@ C<_say_verbose>) that do not belong to the Runner itself.
 
 =head2 Issues
 
-Please report bugs and feature requests on GitHub at
+Please report bugs and feature requests at
 L<https://github.com/Getty/karr/issues>.
 
 =head2 IRC

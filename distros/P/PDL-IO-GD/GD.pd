@@ -13,7 +13,7 @@ use warnings;
 #use PDL;
 use vars qw( $VERSION );
 
-$VERSION = "2.103";
+$VERSION = "2.104";
 
 #####################################
 # Start the General Interface Docs: #
@@ -122,7 +122,10 @@ EOF
 my %lu_dim_level_check = (
   RedoDimsCode => $lu_dim_check{RedoDimsCode}.$level_check{RedoDimsCode},
 );
-my $gdi_from_dims = "gdImagePtr im = gdImageCreate(\$SIZE(x), \$SIZE(y));\n";
+my $gdi_from_dims = <<'EOF';
+gdImagePtr im = gdImageCreate($SIZE(x), $SIZE(y));
+if (!im) $CROAK("Error creating gdImage\n");
+EOF
 my $gdi_to_file = <<'EOF';
 FILE *out = fopen($COMP(filename), "wb");
 if (!out) $CROAK("Error opening %s\n", $COMP(filename));
@@ -137,7 +140,10 @@ gdImagePngEx(im, out, $COMP(level));
 fclose(out);
 gdImageDestroy(im);
 EOF
-my $gdiTrue_from_dims = "gdImagePtr im = gdImageCreateTrueColor(\$SIZE(x), \$SIZE(y));\n";
+my $gdiTrue_from_dims = <<'EOF';
+gdImagePtr im = gdImageCreateTrueColor($SIZE(x), $SIZE(y));
+if (!im) $CROAK("Error creating gdImage\n");
+EOF
 my $lut_allocate = <<'EOF';
 loop(j) %{
   int tmp = gdImageColorAllocate(im, $lut(i=>0), $lut(i=>1), $lut(i=>2));
@@ -294,6 +300,7 @@ recompress_png_best(char* filename)
         FILE* file = fopen(filename, "rb");
         if (!file) croak("Error opening %s\n", filename);
         im = gdImageCreateFromPng(file);
+        if (!im) croak("Error creating gdImage from '%s'\n", filename);
         fclose(file);
         file = fopen(filename, "wb");
         if (!file) croak("Error opening %s\n", filename);

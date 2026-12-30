@@ -1,7 +1,7 @@
 # ABSTRACT: Role providing the --compact output option
 
 package App::karr::Role::CompactOutput;
-our $VERSION = '0.602';
+our $VERSION = '0.700';
 use Moo::Role;
 use MooX::Options;
 
@@ -25,7 +25,7 @@ App::karr::Role::CompactOutput - Role providing the --compact output option
 
 =head1 VERSION
 
-version 0.602
+version 0.700
 
 =head1 DESCRIPTION
 
@@ -54,7 +54,7 @@ rendering is a payload, not a layout, so it is never reshaped by C<--compact>.
 
 =head2 Issues
 
-Please report bugs and feature requests on GitHub at
+Please report bugs and feature requests at
 L<https://github.com/Getty/karr/issues>.
 
 =head2 IRC

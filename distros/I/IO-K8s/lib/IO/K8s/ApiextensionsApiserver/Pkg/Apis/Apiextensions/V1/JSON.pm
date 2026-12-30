@@ -1,6 +1,6 @@
 package IO::K8s::ApiextensionsApiserver::Pkg::Apis::Apiextensions::V1::JSON;
 # ABSTRACT: JSON represents any valid JSON value. These types are supported: bool, int64, float64, string, []interface{}, map[string]interface{} and nil.
-our $VERSION = '1.113';
+our $VERSION = '1.114';
 use v5.10;
 use Moo;
 use JSON::MaybeXS ();
@@ -56,7 +56,7 @@ IO::K8s::ApiextensionsApiserver::Pkg::Apis::Apiextensions::V1::JSON - JSON repre
 
 =head1 VERSION
 
-version 1.113
+version 1.114
 
 =head1 DESCRIPTION
 
@@ -75,7 +75,7 @@ of attributes.
     );
 
     $props->default->value;    # 'nginx'
-    $props->TO_JSON->{default} # 'nginx' — bare, not { value => 'nginx' }
+    $props->TO_JSON->{default} # 'nginx' - bare, not { value => 'nginx' }
 
 The C<spec_*> methods of L<IO::K8s::Role::SpecBuilder> walk through a field
 of this class into its value, the way the wire JSON reads: on a K3s

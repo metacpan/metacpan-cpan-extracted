@@ -12,7 +12,6 @@
 .claude/skills/rex-libssh-testing/SKILL.md
 .github/workflows/ci.yml
 .gitignore
-.worktreeinclude
 CLAUDE.md
 Changes
 LICENSE

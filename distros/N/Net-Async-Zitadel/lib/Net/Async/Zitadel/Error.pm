@@ -1,6 +1,6 @@
 package Net::Async::Zitadel::Error;
 
-# ABSTRACT: Structured exception classes for Net::Async::Zitadel
+# ABSTRACT: Structured exception base class for Net::Async::Zitadel
 
 use Moo;
 
@@ -8,7 +8,7 @@ use Moo;
 # operator stub installed by 'use overload' below.
 use overload '""' => sub { $_[0]->message }, fallback => 1;
 
-our $VERSION = '0.001';
+our $VERSION = '0.002';
 
 
 has message => (
@@ -16,27 +16,14 @@ has message => (
     required => 1,
 );
 
-package Net::Async::Zitadel::Error::Validation;
-
-use Moo;
-extends 'Net::Async::Zitadel::Error';
-use namespace::clean;
-
-package Net::Async::Zitadel::Error::Network;
-
-use Moo;
-extends 'Net::Async::Zitadel::Error';
-use namespace::clean;
-
-package Net::Async::Zitadel::Error::API;
-
-use Moo;
-extends 'Net::Async::Zitadel::Error';
-use namespace::clean;
-
-
-has http_status => ( is => 'ro' );
-has api_message => ( is => 'ro' );
+# Concrete subclasses live one-per-file (Error/Validation.pm, Error/Network.pm,
+# Error/API.pm). Load them here so `use Net::Async::Zitadel::Error` still pulls
+# in the whole family — callers only ever `use` this module, then reference
+# ::Validation / ::Network / ::API. Required at runtime, after the base class is
+# defined, so each subclass's `extends 'Net::Async::Zitadel::Error'` resolves.
+require Net::Async::Zitadel::Error::Validation;
+require Net::Async::Zitadel::Error::Network;
+require Net::Async::Zitadel::Error::API;
 
 1;
 
@@ -48,11 +35,11 @@ __END__
 
 =head1 NAME
 
-Net::Async::Zitadel::Error - Structured exception classes for Net::Async::Zitadel
+Net::Async::Zitadel::Error - Structured exception base class for Net::Async::Zitadel
 
 =head1 VERSION
 
-version 0.001
+version 0.002
 
 =head1 SYNOPSIS
 
@@ -76,21 +63,26 @@ version 0.001
 
 =head1 DESCRIPTION
 
-Three exception classes, all inheriting from C<Net::Async::Zitadel::Error>:
+C<Net::Async::Zitadel::Error> is the exception base class. Loading it also loads
+its three concrete subclasses, each of which C<extends> this class and inherits
+the stringification overload:
 
 =over 4
 
-=item C<Net::Async::Zitadel::Error::Validation>
+=item L<Net::Async::Zitadel::Error::Validation>
 
 Missing/invalid arguments, empty issuer/base_url.
 
-=item C<Net::Async::Zitadel::Error::Network>
+=item L<Net::Async::Zitadel::Error::Network>
 
-OIDC endpoint HTTP failures (discovery, JWKS, userinfo, token).
+A request that never reached a server (refused, timeout, TLS), and a discovery
+document or JWKS that cannot be fetched.
 
-=item C<Net::Async::Zitadel::Error::API>
+=item L<Net::Async::Zitadel::Error::API>
 
-Management API non-2xx responses. Carries C<http_status> and C<api_message>.
+An answer that was not successful from the Management API or from the C<token>,
+C<introspect> and C<userinfo> endpoints, and a response body that is not JSON.
+Carries C<http_status> and C<api_message>.
 
 =back
 
@@ -101,14 +93,6 @@ All classes stringify to C<message> for backward compatibility.
 Human-readable error description. The object stringifies to this value,
 so C<eval>/C<$@>/C<Future> failure string-matching patterns continue to work.
 
-=head2 http_status
-
-The HTTP status line returned by the server, e.g. C<"400 Bad Request">.
-
-=head2 api_message
-
-The C<message> field from the JSON error body, if present.
-
 =head1 SEE ALSO
 
 L<Net::Async::Zitadel>, L<Net::Async::Zitadel::OIDC>, L<Net::Async::Zitadel::Management>
@@ -117,7 +101,7 @@ L<Net::Async::Zitadel>, L<Net::Async::Zitadel::OIDC>, L<Net::Async::Zitadel::Man
 
 =head2 Issues
 
-Please report bugs and feature requests on GitHub at
+Please report bugs and feature requests at
 L<https://github.com/Getty/p5-net-async-zitadel/issues>.
 
 =head1 CONTRIBUTING
@@ -126,11 +110,11 @@ Contributions are welcome! Please fork the repository and submit a pull request.
 
 =head1 AUTHOR
 
-Torsten Raudssus <torsten@raudssus.de>
+Torsten Raudssus <getty@cpan.org>
 
 =head1 COPYRIGHT AND LICENSE
 
-This software is copyright (c) 2026 by Torsten Raudssus.
+This software is copyright (c) 2026 by Torsten Raudssus <torsten@raudssus.de> L<https://raudssus.de/>.
 
 This is free software; you can redistribute it and/or modify it under
 the same terms as the Perl 5 programming language system itself.

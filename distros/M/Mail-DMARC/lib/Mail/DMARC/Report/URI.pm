@@ -3,10 +3,14 @@ use strict;
 use warnings;
 use feature 'signatures';
 
-our $VERSION = '2.20261227';
+our $VERSION = '2.20261230';
 
 use Carp;
 use URI;
+
+# Each external destination costs a DNS query, so a domain owner must not be
+# able to list an unlimited number of them.
+my $MAX_URIS = 10;
 
 sub new($class) {
     return bless {}, $class;
@@ -20,27 +24,37 @@ sub parse( $self, $str = undef ) {
 
         #       warn "raw: $raw\n";
         my ( $u, $size_f ) = split /!/, $raw;
+        next if !defined $u;
 
         # #39: a bare address is a common slip for a mailto: URI
         $u = "mailto:$u" if $u =~ m{^[^:/@]+@[^:/@]+$};
+        next if defined $size_f && $size_f !~ /\A\d+[kmgt]?\z/i;
         my $bytes = $self->get_size_limit($size_f);
-        my $uri   = URI->new($u) or do {
-            carp "can't parse URI from $u";
-            next;
-        };
-        my $scheme = $uri->scheme or next;
-        if ( $scheme eq 'mailto' && lc substr( $u, 0, 7 ) eq 'mailto:' ) {
-            push @valids, { max_bytes => $bytes, uri => $uri };
-            next;
+
+        # RFC 9989 4.7: ignore unsupported schemes. Check before URI->new, which
+        # permanently allocates a symbol table for each unknown scheme it sees.
+        next if $u !~ /^(mailto|https?):/i;
+        my $scheme = lc $1;
+
+        my $uri = URI->new($u);
+        my $address;
+        if ( 'mailto' eq $scheme ) {
+            next if defined $uri->fragment;
+            my ( $local, $host )
+                = $uri->opaque =~ /\A([^\s\@:?]+)\@([A-Za-z0-9._-]+)(?:\?|\z)/ or next;
+            $uri = URI->new("mailto:$local\@$host");
+
+            # RFC 6068 2: decoded, it must still be the one address
+            $local =~ s/%([0-9A-Fa-f]{2})/chr hex $1/ge;
+            next if $local =~ /[^\x21-\x7E]|[\@<>,;:"()\\]/;
+            $address = "$local\@$host";
         }
-        if ( $scheme =~ /^http(s)?/x && lc substr( $u, 0, 4 ) eq 'http' ) {
-            push @valids, { max_bytes => $bytes, uri => $uri };
+        elsif ( !$uri->host ) {
             next;
         }
 
-       #       print "invalid URI scheme: $scheme in $u\n";
-       # 12.1 Discovery - URI schemes found in "rua" tag that are not implemented by
-       #                  a Mail Receiver MUST be ignored.
+        push @valids, { max_bytes => $bytes, uri => $uri, address => $address };
+        last if @valids == $MAX_URIS;
     }
     return \@valids;
 }
@@ -71,7 +85,7 @@ Mail::DMARC::Report::URI - a DMARC report URI
 
 =head1 VERSION
 
-version 2.20261227
+version 2.20261230
 
 =head1 SYNOPSIS
 
@@ -94,7 +108,8 @@ The place such URIs are specified (see Section 6.2) allows a list of
 these to be provided.  A report is to be sent to each listed URI.
 Mail Receivers MAY impose a limit on the number of URIs that receive
 reports, but MUST support at least two.  The list of URIs is
-separated by commas (ASCII 0x2C).
+separated by commas (ASCII 0x2C).  This module returns the first 10
+supported URIs and ignores the rest.
 
 Each URI can have associated with it a maximum report size that may
 be sent to it.  This is accomplished by appending an exclamation
@@ -120,12 +135,16 @@ A formal definition is provided in Section 6.3.
 
 URI is imported from RFC 3986: https://www.ietf.org/rfc/rfc3986.txt
 
-Only mailto, http, and https URIs are currently supported, examples:
+mailto, http, and https URIs are parsed, but reports are only sent to
+mailto URIs. Examples:
 
     https://www.ietf.org/rfc/rfc3986.txt
     mailto:John.Doe@example.com
 
 With an optional size limit (see SIZE LIMIT).
+
+A mailto URI must name exactly one address, which is returned as C<address>.
+Authorize and send to that, rather than parsing the URI again.
 
 =head1 SIZE LIMIT
 

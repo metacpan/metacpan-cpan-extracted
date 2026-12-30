@@ -18,13 +18,14 @@
 use v5.36;
 
 package App::FuguVM::CLI;
-our $VERSION = '0.3.1';
+our $VERSION = '0.4.0';
 
 use File::Basename;
 use File::Spec ();
 use Fugu::CLI;
 use Fugu::File;
 use Fugu::Log;
+use App::FuguVM::Arch;
 use App::FuguVM::Config;
 use App::FuguVM::Disk;
 use App::FuguVM::Console;
@@ -1134,7 +1135,8 @@ sub _snapshot_restore ( $self, $cache, $name )
 	# Reseed what the disk embodies. The next 'fuguvm up' reconciles
 	# a checkout whose SSH key differs from the saved one.
 	my $meta = $found->{meta};
-	$state->mark_installed( $vm_config->{arch} );
+	$state->mark_installed( $vm_config->{arch},
+		App::FuguVM::Arch->new( $vm_config->{arch} )->net_device );
 	$state->set_root_password( $meta->{root_password} )
 	    if defined $meta->{root_password};
 	$state->mark_ssh_key_installed( $meta->{installed_ssh_pubkey} )
@@ -1425,15 +1427,17 @@ default_vm = default
 EOF
 	return EXIT_ERROR if !$wrote_config;
 
-	# Create the default VM config
+	# Create the default VM config. The version comes from the
+	# constant of the loader, so the two cannot differ.
+	my $version = App::FuguVM::Config::DEFAULT_VERSION();
 	my $wrote_vm =
 	    Fugu::File->write( "$fuguvm_dir/vms/default.conf", <<"EOF" );
 # Default OpenBSD VM
 
-name = openbsd-default
 arch = arm64
-version = 7.8
+version = $version
 memory = 2048
+cpus = 2
 disk_size = 8G
 
 ssh_port = 2222

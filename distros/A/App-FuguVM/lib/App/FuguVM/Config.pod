@@ -26,8 +26,9 @@ directory and one in the project root. The project file wins.
 
     vm "default" {
         arch         arm64
-        version      7.8
+        version      8.0
         memory       2048
+        cpus         2
         disk_size    8G
         ssh_port     2222
         console_port 4444
@@ -65,7 +66,7 @@ C<undef> when no file declares it, or when a value does not validate.
 In the second case, C<error> reports the reason.
 
 The method applies the defaults for C<arch>, C<version>, C<memory>,
-C<disk_size>, C<ssh_port> and C<console_port>, and folds in
+C<cpus>, C<disk_size>, C<ssh_port> and C<console_port>, and folds in
 C<ssh_pubkey>, C<cache_dir>, C<verify>, C<signify_dir> and
 C<distfile_cache> from the enclosing configuration.
 
@@ -82,8 +83,20 @@ C<arch> selects the guest architecture: C<amd64> or C<arm64>. The
 default is C<arm64>. The comparison is case sensitive, so C<AMD64> is
 an unknown value. This loader is the boundary of the directive: it
 validates the value one time, and no module downstream repeats the
-check. The same rule applies to C<bind_address>, C<ssh_port>,
-C<console_port> and C<qemu_version>.
+check. The same rule applies to C<memory>, C<cpus>, C<bind_address>,
+C<ssh_port>, C<console_port> and C<qemu_version>.
+
+C<memory> is the memory of the installed guest, as QEMU reads it: a
+decimal integer of 1 or more, with an optional C<M>, C<G>, C<m> or
+C<g>. The unit of a value with no letter is the megabyte. The default
+is 2048. The loader refuses each other value, and it sets no upper
+limit. The install boot takes a fixed memory, so QEMU reads the value
+only after the install, and a bad value must not reach that point.
+
+C<cpus> is the processor count of the installed guest: a decimal
+integer of 1 or more, with no leading zero. The default is 2. The
+loader sets no upper limit, because the QEMU machine bounds the count,
+and QEMU reports a count above that limit.
 
 C<ssh_port> and C<console_port> take a decimal number from 1 to
 65535, or the word C<auto>. The defaults are 2222 and 4444. With
@@ -131,6 +144,10 @@ The loader refuses these configurations, and C<error> names the
 cause:
 
 =over 4
+
+=item * A C<name> directive in a guest declaration. The declaration
+name is the one name of a guest, and the state directory and the disk
+directory take it.
 
 =item * An absent or unreadable C<autoinstall>, C<base_disk> or
 C<root_password_file> file. The message names the resolved path.
@@ -209,7 +226,8 @@ the opposite.
 
 =head1 SEE ALSO
 
-L<Fugu::Config>, L<App::FuguVM::CLI>, L<App::FuguVM::Guest>, L<fuguvm(1)>
+L<Fugu::Config>, L<App::FuguVM::CLI>, L<App::FuguVM::Guest>, L<fuguvm(1)>,
+L<fuguvmrc(5)>
 
 =head1 AUTHOR
 

@@ -1,6 +1,6 @@
 package IO::K8s::Api::Core::V1::ContainerRestartRule;
 # ABSTRACT: ContainerRestartRule describes how a container exit is handled.
-our $VERSION = '1.113';
+our $VERSION = '1.114';
 use IO::K8s::Resource;
 
 k8s action => Str, 'required';
@@ -23,7 +23,7 @@ IO::K8s::Api::Core::V1::ContainerRestartRule - ContainerRestartRule describes ho
 
 =head1 VERSION
 
-version 1.113
+version 1.114
 
 =head2 action
 

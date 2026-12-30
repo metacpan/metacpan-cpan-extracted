@@ -1,0 +1,37 @@
+---
+abstract: 'A synchronous Perl client for the OpenRouter API'
+author:
+  - 'Telatina <telatina@cpan.org>'
+build_requires:
+  ExtUtils::MakeMaker: '0'
+  Test::More: '0.98'
+configure_requires:
+  ExtUtils::MakeMaker: '0'
+dynamic_config: 1
+generated_by: 'ExtUtils::MakeMaker version 7.70, CPAN::Meta::Converter version 2.150015'
+license: perl
+meta-spec:
+  url: http://module-build.sourceforge.net/META-spec-v1.4.html
+  version: '1.4'
+name: QIB-OpenRouter
+no_index:
+  directory:
+    - t
+    - inc
+  package:
+    - QIB::OpenRouter::_Resource
+    - QIB::OpenRouter::_Models
+    - QIB::OpenRouter::_Stream
+    - QIB::OpenRouter::Error
+provides:
+  QIB::OpenRouter:
+    file: lib/QIB/OpenRouter.pm
+    version: '0.01'
+requires:
+  HTTP::Tiny: '0.080'
+  JSON::PP: '0'
+  perl: '5.016'
+resources:
+  homepage: https://github.com/telatina/perl-qib-openrouter
+version: v0.0.2
+x_serialization_backend: 'CPAN::Meta::YAML version 0.018'

@@ -1,4 +1,5 @@
-Changes for Module::Build::Pluggable::Fortran
+0.271 2026-12-29
+- update to repo under PDLPorters
 
 0.27 - Thu Feb 21 13:56:50 EST 2019
     Switches to Text::ParseWords instead of naive split for shell

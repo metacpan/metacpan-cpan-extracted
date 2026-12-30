@@ -1,6 +1,6 @@
 package IO::K8s::ExternalSecrets::V1::AuthorizationProtocol;
 # ABSTRACT: Auth specifies a authorization protocol.
-our $VERSION = '1.113';
+our $VERSION = '1.114';
 use IO::K8s::Resource;
 
 k8s ntlm => '+IO::K8s::ExternalSecrets::V1::NTLMProtocol';
@@ -20,7 +20,7 @@ IO::K8s::ExternalSecrets::V1::AuthorizationProtocol - Auth specifies a authoriza
 
 =head1 VERSION
 
-version 1.113
+version 1.114
 
 =head2 ntlm
 

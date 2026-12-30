@@ -1,7 +1,7 @@
 # ABSTRACT: Disable automated agent runs on this board
 
 package App::karr::Cmd::Disable;
-our $VERSION = '0.602';
+our $VERSION = '0.700';
 use Moo;
 use MooX::Cmd;
 use MooX::Options (
@@ -27,22 +27,25 @@ sub execute {
   $self->sync_before;
   $self->require_board;
   $self->store->set_foundation_enabled( 0, $self->reason );
-  $self->sync_after;
 
-  my $reason = $self->store->foundation_reason;
+  # Said once the push is through (k333), as every writing command does.
+  $self->sync_after_and_report( sub {
+    my ($note) = @_;
+    my $reason = $self->store->foundation_reason;
 
-  if ($self->json) {
-    $self->print_json({
-      foundation => {
-        enabled => 0,
-        ( defined $reason ? ( reason => $reason ) : () ),
-      },
-    });
-    return;
-  }
+    if ($self->json) {
+      $self->print_json({
+        foundation => {
+          enabled => 0,
+          ( defined $reason ? ( reason => $reason ) : () ),
+        },
+      });
+      return;
+    }
 
-  print "Board disabled for automated agent runs (karr-foundation).\n";
-  printf "  Reason: %s\n", $reason if defined $reason;
+    print "Board disabled$note for automated agent runs (karr-foundation).\n";
+    printf "  Reason: %s\n", $reason if defined $reason;
+  } );
 }
 
 1;
@@ -59,7 +62,7 @@ App::karr::Cmd::Disable - Disable automated agent runs on this board
 
 =head1 VERSION
 
-version 0.602
+version 0.700
 
 =head1 SYNOPSIS
 
@@ -114,7 +117,7 @@ L<App::karr::Foundation>
 
 =head2 Issues
 
-Please report bugs and feature requests on GitHub at
+Please report bugs and feature requests at
 L<https://github.com/Getty/karr/issues>.
 
 =head2 IRC

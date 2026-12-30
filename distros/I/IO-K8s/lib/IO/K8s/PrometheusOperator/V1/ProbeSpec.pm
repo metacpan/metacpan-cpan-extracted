@@ -1,13 +1,14 @@
 package IO::K8s::PrometheusOperator::V1::ProbeSpec;
 # ABSTRACT: spec defines the specification of desired Ingress selection for target discovery by Prometheus.
-our $VERSION = '1.113';
+our $VERSION = '1.114';
 use IO::K8s::Resource;
 
 k8s authorization                  => '+IO::K8s::PrometheusOperator::V1::SafeAuthorization';
 k8s basicAuth                      => '+IO::K8s::PrometheusOperator::V1::BasicAuth';
-k8s bearerTokenSecret              => 'Core::V1::ConfigMapKeySelector';
+k8s bearerTokenSecret              => 'Core::V1::SecretKeySelector';
 k8s convertClassicHistogramsToNHCB => Bool;
 k8s enableHttp2                    => Bool;
+k8s extraScrapeMetrics             => Bool;
 k8s fallbackScrapeProtocol         => Str, { enum => [qw(PrometheusProto OpenMetricsText0.0.1 OpenMetricsText1.0.0 PrometheusText0.0.4 PrometheusText1.0.0)] };
 k8s followRedirects                => Bool;
 k8s interval                       => Str, { pattern => qr/^(0|(([0-9]+)y)?(([0-9]+)w)?(([0-9]+)d)?(([0-9]+)h)?(([0-9]+)m)?(([0-9]+)s)?(([0-9]+)ms)?)$/ };
@@ -62,6 +63,7 @@ k8s tlsConfig                      => '+IO::K8s::PrometheusOperator::V1::SafeTLS
 
 
 
+
 1;
 
 __END__
@@ -76,7 +78,7 @@ IO::K8s::PrometheusOperator::V1::ProbeSpec - spec defines the specification of d
 
 =head1 VERSION
 
-version 1.113
+version 1.114
 
 =head2 authorization
 
@@ -111,6 +113,14 @@ It requires Prometheus >= v3.0.0.
 =head2 enableHttp2
 
 enableHttp2 can be used to disable HTTP2.
+
+=head2 extraScrapeMetrics
+
+extraScrapeMetrics defines whether to store additional time series for each scrape:
+`scrape_timeout_seconds`, `scrape_sample_limit` and `scrape_body_size_bytes`.
+These metrics help monitor how close targets are to their configured limits.
+
+It requires Prometheus >= v3.10.0.
 
 =head2 fallbackScrapeProtocol
 

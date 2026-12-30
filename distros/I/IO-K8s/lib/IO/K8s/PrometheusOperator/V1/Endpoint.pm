@@ -1,12 +1,12 @@
 package IO::K8s::PrometheusOperator::V1::Endpoint;
 # ABSTRACT: Endpoint defines an endpoint serving Prometheus metrics to be scraped by Prometheus.
-our $VERSION = '1.113';
+our $VERSION = '1.114';
 use IO::K8s::Resource;
 
 k8s authorization            => '+IO::K8s::PrometheusOperator::V1::SafeAuthorization';
 k8s basicAuth                => '+IO::K8s::PrometheusOperator::V1::BasicAuth';
 k8s bearerTokenFile          => Str;
-k8s bearerTokenSecret        => 'Core::V1::ConfigMapKeySelector';
+k8s bearerTokenSecret        => 'Core::V1::SecretKeySelector';
 k8s enableHttp2              => Bool;
 k8s filterRunning            => Bool;
 k8s followRedirects          => Bool;
@@ -68,7 +68,7 @@ IO::K8s::PrometheusOperator::V1::Endpoint - Endpoint defines an endpoint serving
 
 =head1 VERSION
 
-version 1.113
+version 1.114
 
 =head2 authorization
 
@@ -219,6 +219,9 @@ targetPort defines the name or number of a container port on Pods selected
 by the Service.
 If a name, it matches against `.spec.containers[].ports[].name` of the Pods.
 If a number, it matches against `.spec.containers[].ports[].containerPort` of the Pods.
+
+Because it relies on Pod metadata, endpoints which aren't backed by Pods
+are never scraped when `targetPort` is used.
 
 =head2 tlsConfig
 

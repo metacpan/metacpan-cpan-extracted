@@ -89,6 +89,26 @@ sub max_cells { scalar @DIACRITICS }
 
 my $serial = 0;
 
+# The sequences in a string which send images, for tmux to pass them
+# to the terminal outside: in a DCS, with their ESCs doubled.  Those
+# next to each other go in one DCS, up to $DCS bytes (tmux drops one of
+# more than 1 MB): tmux sets the modes of the mouse again before each,
+# for which iTerm2 waits 1/20 second.
+my $DCS = 500_000;
+
+sub pass {
+    my($self, $s) = @_;
+    $self->{tmux} or return $s;
+    $s =~ s{((?:\e_G[^\e]*+\e\\)++)}{
+	my @dcs = ('');
+	for my $apc ($1 =~ /\e_G[^\e]*+\e\\/g) {
+	    push @dcs, '' if length($dcs[-1]) + length($apc) > $DCS;
+	    $dcs[-1] .= $apc =~ s/\e/\e\e/gr;
+	}
+	join '', map { "\ePtmux;$_\e\\" } @dcs;
+    }ger;
+}
+
 sub render {
     my($self, $file, $w, $h, $type, $cols, $rows) = @_;
     # not reduced below twice the pixels of the cells, on the screen
@@ -99,12 +119,15 @@ sub render {
     my $inline = $self->{inline} // '';
     # rows: the pixels of the cells, no more, as they are sent on every
     # row whenever it is shown
-    return $self->render_rows($file, $w, $type, $cols, $rows, $cols * $cw) if $inline eq 'rows';
+    return map { $self->pass($_) } $self->render_rows($file, $w, $type, $cols, $rows, $cols * $cw)
+	if $inline eq 'rows';
     # file: the PNG itself, which the terminal reduces, by its path, or
     # one made of another type, kept in cache
     # data: the pixels of the cells, no more, as all of it is sent again
     # whenever it is shown
-    my $by_path = $inline eq 'file' && ($type eq 'png' || $self->{cache});
+    # so with tmux => 'file', where flush sends the path
+    my $file_ok = $inline eq 'file' || !$inline && ($self->{tmux} // '') eq 'file';
+    my $by_path = $file_ok && ($type eq 'png' || $self->{cache});
     my $max = $cols * $cw * ($inline eq 'data' ? 1 : 2);
     my $png = $by_path && $type eq 'png' ? $file
 	    : $by_path ? $self->cached_png($file, $w, $type, $max)
@@ -115,11 +138,16 @@ sub render {
     if ($by_path) {
 	my $path = path64($png);
 	$send = "\e_Ga=T,U=1,i=$id,f=100,t=f,q=2,c=$cols,r=$rows;$path\e\\";
+	if (!$inline) {
+	    push @{$self->{_queue}}, [ $id, $cols, $rows, $png, $send ];
+	    $send = '';
+	}
     } elsif ($inline) {
 	$send = apc("a=T,U=1,i=$id,f=100,q=2,c=$cols,r=$rows", Text::ANSI::Image::slurp($png) // return);
     } else {
 	push @{$self->{_queue}}, [ $id, $cols, $rows, $png ];
     }
+    $send = $self->pass($send);
     my $osc = $self->{osc} ? osc($id, $cols, $rows, $file) : '';
     map {
 	($_ == 0 ? $send : '') . $osc . placeholders($id, $_, $cols);
@@ -295,11 +323,18 @@ sub flush {
 	return;
     };
     if (open my $tty, '>>:raw', $self->{tty}) {
+	my $all = '';		# for tmux: all of them together (pass)
 	for my $q (@q) {
-	    my($id, $cols, $rows, $png) = @$q;
+	    my($id, $cols, $rows, $png, $send) = @$q;
+	    if (defined $send) {
+		$all .= $send;
+		next;
+	    }
 	    my $data = Text::ANSI::Image::slurp($png) // next;
-	    print $tty apc("a=T,U=1,i=$id,f=100,q=2,c=$cols,r=$rows", $data);
+	    $data = apc("a=T,U=1,i=$id,f=100,q=2,c=$cols,r=$rows", $data);
+	    if ($self->{tmux}) { $all .= $data } else { print $tty $data }
 	}
+	print $tty $self->pass($all);
 	close $tty;
     }
     if (defined $self->{resend} and open my $re, '>>:raw', $self->{resend}) {
@@ -312,7 +347,7 @@ sub flush {
 		$t = 't';
 	    }
 	    my $path = path64($png);
-	    print $re "\e_Ga=T,U=1,i=$id,f=100,t=$t,q=2,c=$cols,r=$rows;$path\e\\";
+	    print $re $self->pass("\e_Ga=T,U=1,i=$id,f=100,t=$t,q=2,c=$cols,r=$rows;$path\e\\");
 	}
 	close $re;
     }

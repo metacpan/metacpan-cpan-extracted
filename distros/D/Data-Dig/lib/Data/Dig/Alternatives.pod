@@ -2,113 +2,124 @@
 
 Data::Dig::Alternatives - how Data::Dig compares with other ways to walk a chain in Perl
 
-=head1 DESCRIPTION
+=head1 SYNOPSIS
 
-L<Data::Dig>'s C<dig> and C<dig_m> walk from a starting value through a list
-of steps, each a method call, a hash key or an array index, and return nothing
-when they meet C<undef> on the way. Perl has other ways to do that. Each
-section below opens with the differences in short, then says when to reach for
-that tool and when for C<dig>.
+    # The same chain, four ways
 
-If you know Ruby's C<dig>, see L<Data::Dig::FromRuby>.
+    # Data::Dig
+    my $city = dig( $order, qw(customer address city) );
 
-=head1 THE ?-E<gt> OPERATOR
-
-L<Syntax::Infix::OptionalChain> adds an operator:
-
+    # Syntax::Infix::OptionalChain
     my $city = $order?->customer?->address?->city;
 
-=over 4
+    # Try::Chain
+    my $city = try_chain { $order->customer->address->city };
 
-=item * An operator, not a function. Reads like the plain chain, and mixes with
-C<-E<gt>>.
-
-=item * Perl 5.38 and later. C<dig>: 5.8.1 and later.
-
-=item * Not core. A CPAN module, using a hook that 5.38 added.
-
-=item * Each step is a name or index written in the code. C<dig>: steps may
-come from data.
-
-=item * No negative index, computed key or method arguments.
-
-=item * A blessed hash with no such method is read by key. C<dig>: dies, naming
-the method.
-
-=item * Stops on C<undef> only, as C<dig> does, and returns C<undef>.
-
-=item * Only in scope where it is loaded.
-
-=back
-
-Use C<?-E<gt>> on Perl 5.38 or later, when the chain is written out in the
-code. Use C<dig> on older Perls, when the steps come from data, for a negative
-or computed index, or when a misspelled method should die.
-
-=head1 TRY::CHAIN
-
-L<Try::Chain> runs the plain chain in a block, and breaks when it meets
-C<undef>:
-
-    my $result = try_chain { $order->customer->address->city };
-
-=over 4
-
-=item * Any Perl in the block: method arguments, code, anything. C<dig>: method
-names, keys and indexes only.
-
-=item * Built on L<Try::Tiny>, with C<catch> and C<finally>.
-
-=item * Its POD says it ignores errors from C<undef>. It doesn't say what other
-errors do, or what a break returns.
-
-=item * One helper per kind of step, C<$call_m>, C<$fetch_k> and C<$fetch_i>,
-with C<$call_em>, C<$fetch_ek> and C<$fetch_ei> to break on a missing method,
-key or index.
-
-=item * The block form autovivifies, unless you say C<no autovivification>.
-C<dig>: never.
-
-=back
-
-Use Try::Chain when a step needs arguments, or for its C<catch> and
-C<finally>. Use C<dig> when the steps are plain names, keys and indexes, or
-come from data, and when only C<undef> should stop the walk.
-
-=head1 THE GUARDED CHAIN
-
+    # The guarded chain, without a module
     my $city = $order
         && $order->customer
         && $order->customer->address
         && $order->customer->address->city;
 
+=head1 DESCRIPTION
+
+Each of these walks a chain and stops at C<undef>. They differ most in what
+happens to a mistake in the code, such as a misspelled method:
+
 =over 4
 
-=item * No module. Plain Perl.
+=item * B<dig> dies, naming the step and the method.
 
-=item * Calls each method again for every step after it. C<dig>: once.
+=item * B<?-E<gt>> reads the name as a key if the object is a blessed hash, so
+the mistake usually gives C<undef>.
 
-=item * Any false value stops it, and is returned: C<0>, C<''>. C<dig>: only
-C<undef> stops.
+=item * B<try_chain> catches the error and returns nothing. It does the same for
+a missing method, or a method call on C<undef>, inside the methods it calls.
 
-=item * Long. Repeats the chain.
+=item * B<The guarded chain> dies, as plain Perl does.
 
 =back
 
-Use the guarded chain for one or two steps, where repeating them costs
-nothing. Use C<dig> past that, or when a method is slow or has side effects.
+Use C<dig> when a mistake should be loud. The others have strengths of their own:
+C<?-E<gt>> reads the most like the plain chain, C<try_chain> takes any Perl, such
+as a method with arguments, and the guarded chain needs no module.
+
+=head1 THE ?-E<gt> OPERATOR
+
+L<Syntax::Infix::OptionalChain> adds an operator that reads like the plain chain.
+Like C<dig>, it stops only at C<undef>. It differs from C<dig> in these ways:
+
+=over 4
+
+=item * On a blessed hash, a step that isn't a method is read as a key. C<dig>
+dies, naming the method, so a misspelled one is caught.
+
+=item * It needs Perl 5.38 or later. C<dig> works on Perl 5.8.1 and later.
+
+=item * Each step is a name or an index written in the code. C<dig> also takes
+steps that come from data.
+
+=item * An index can't be negative. C<dig> takes a negative index.
+
+=item * When it stops, it returns C<undef>. C<dig> returns nothing, which is an
+empty list in list context.
+
+=back
+
+=head1 TRY::CHAIN
+
+L<Try::Chain> runs the plain chain in a block, and breaks when it meets C<undef>.
+It differs from C<dig> in these ways:
+
+=over 4
+
+=item * It catches a missing method, so a misspelled one returns nothing. C<dig>
+dies, naming the method.
+
+=item * It catches the same errors from inside the methods in the chain, which
+hides mistakes there too. C<dig> rethrows them.
+
+=item * A step can be any Perl, such as a method with arguments. C<dig> takes
+only method names, hash keys and array indexes.
+
+=item * The block can autovivify, unless it says C<no autovivification>, from
+L<autovivification>. C<dig> never does.
+
+=item * It is built on L<Try::Tiny>, so C<catch> and C<finally> work with it.
+
+=back
+
+It also has a function for each kind of step. C<$call_m>, which calls a method,
+doesn't catch a missing one:
+
+    my $city = $order->$call_m('customer')->$call_m('address')->$call_m('city');
+
+=head1 THE GUARDED CHAIN
+
+The guarded chain is plain Perl, so a misspelled method dies, as with C<dig>. It
+differs from C<dig> in these ways:
+
+=over 4
+
+=item * It repeats the chain for every step, and calls each method again for
+every step after it. C<dig> names each step once and calls each method once.
+
+=item * Any false value stops it, such as C<0> or C<''>, and is returned. C<dig>
+stops only at C<undef>.
+
+=item * With plain accessors, it is faster. C<dig> takes about 4 times as long,
+unless L<Data::Dig::XS> is installed.
+
+=back
+
+For one or two steps, it is an okay choice. In a code base that walks many
+chains, such as one with an ORM, prefer C<dig> everywhere. The style stays
+consistent, and adding a step means adding a word. It also encourages methods to
+return C<undef> when they have nothing to return, rather than C<0> or C<''>.
 
 =head1 SEE ALSO
 
 L<Data::Dig>, L<Data::Dig::FromRuby>
-
-=head1 SUPPORT
-
-Report bugs at L<https://github.com/tmhall/perl-Data-Dig/issues>.  Report security vulnerabilities as L<https://github.com/tmhall/perl-Data-Dig/security/policy> says.
-
-=head1 SOURCE
-
-L<https://github.com/tmhall/perl-Data-Dig>
 
 =head1 AUTHOR
 

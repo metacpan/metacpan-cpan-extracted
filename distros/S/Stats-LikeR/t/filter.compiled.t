@@ -67,6 +67,10 @@ my @preds = (
 	[ 'not'			 => !(col('x') > 0) ],
 	[ 'nested'		 => (!(col('n') > 3) | (col('tag') eq 'A')) & (col('x') != 0) ],
 	[ 'same column twice' => (col('x') > 0) & (col('x') < 5) ],
+	[ 'match'		 => col('tag')->match(qr/^a/i) ],
+	[ 'nomatch'		 => col('tag')->nomatch(qr/^a/) ],
+	[ 'match numbers' => col('x')->match(qr/^-?\d+\z/) ],
+	[ 'match nested' => !(col('n')->match(qr/1/)) & (col('tag')->match('') | (col('x') > 0)) ],
 	[ 'keeps nothing'	  => col('n') > 1000 ],
 	[ 'keeps everything'  => col('n') > -1 ],
 );
@@ -101,9 +105,17 @@ for my $pred (col('nope') > 0, noplan(col('nope') > 0), !(col('nope') ne 'x')) {
 {
 	my $obj = col('x') > \1;					# a reference operand: no plan
 	ok(!exists $obj->{plan}, 'reference operand carries no plan');
-	ok(!exists +(col('tag')->match(qr/^a/))->{plan}, '->match carries no plan');
-	ok(!exists +((col('x') > 0) & col('tag')->match(qr/^a/))->{plan},
-		'a combination with an unplannable part carries no plan');
+	ok(exists +(col('tag')->match(qr/^a/))->{plan}, '->match carries a plan');
+	ok(exists +((col('x') > 0) & col('tag')->nomatch(qr/^a/))->{plan}, 'and so does a combination with a ->nomatch in it');
+	# a pattern that runs perl code, or reads pos() of the cell, is the closure's
+	my $seen = 0;
+	for my $rx (qr/^a(?{ $seen++ })/, qr/^(??{ 'a' })/, qr/\Ga/) {
+		ok(!exists +(col('tag')->match($rx))->{plan}, "->match($rx) carries no plan");
+		ok(!exists +((col('x') > 0) & col('tag')->match($rx))->{plan},
+			'a combination with an unplannable part carries no plan');
+		is_deeply(filter($hoa, col('tag')->match($rx))->{n}, [ 2, 5, 6, 10 ], 'and still filters');
+	}
+	cmp_ok($seen, '>=', 4, 'the code in a pattern was run');
 	ok(exists +((col('x') > 0) & (col('tag') eq 'a'))->{plan}, 'a plannable combination has one');
 	is_deeply(filter($hoa, col('tag')->match(qr/^a/))->{n}, [ 2, 5, 6, 10 ], '->match still filters');
 }

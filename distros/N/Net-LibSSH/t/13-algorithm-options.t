@@ -28,6 +28,14 @@ use Net::LibSSH;
 # its own "no match for method ..." diagnosis; the case asks again, and only
 # if the wording never comes does it skip the one assertion about it.
 #
+# One thing in the environment can rule a case out altogether. ssh-rsa signs
+# with RSA/SHA-1, which a system crypto policy can forbid (RHEL 9 and its
+# rebuilds do by default): the server then agrees on ssh-rsa and cannot sign
+# the handshake, and the client sees nothing but the hang-up. The case asks
+# the server, built on the same libssh, why it hung up, and skips the one
+# assertion that needs the signature only where the server says it could not
+# sign.
+#
 # The "+", "-" and "^" prefixes belong to libssh, not to this module, and
 # libssh only knows them from 0.11.0 on. The cases that use them ask the
 # linked libssh whether it accepts a prefixed list and are skipped, with that
@@ -62,26 +70,31 @@ sub session_for {
     return $ssh;
 }
 
-# Returns the connect result and the error; the option calls may croak, which
-# is reported through $@ by the caller's eval.
+# Returns the connect result, the error and, where the client saw only the
+# hang-up, the server's reason for it; the option calls may croak, which is
+# reported through $@ by the caller's eval.
 sub attempt {
     my ($server_args, %opt) = @_;
-    my ($ok, $err);
+    my ($ok, $err, $server_said);
     # A server that refuses the proposal hangs up at once, and now and then
     # the client reports that hang-up ("Socket error: ...") instead of its own
     # "no match for method" diagnosis. Whether the connection works is not in
     # doubt in that case, only the wording, so ask again for the wording,
     # each time a little later: a loaded machine can keep losing it for a
-    # while.
+    # while. A server that could not sign the handshake hangs up the same
+    # way, every time; asking again changes nothing there.
     for my $try (1 .. 20) {
         my $srv = FakeSSHD->start(@$server_args);
         my $ssh = session_for($srv, %opt);
         $ok  = $ssh->connect;
         $err = $ssh->error;
+        $server_said = '';
         last if $ok || ($err // '') !~ /\ASocket error/;
+        $server_said = $srv->handshake_failure;
+        last if $server_said =~ /\ACould not sign/;
         select undef, undef, undef, 0.05 * $try;
     }
-    return ($ok, $err);
+    return ($ok, $err, $server_said);
 }
 
 # The two assertions a refused connection owes: it did not connect, and the
@@ -129,6 +142,7 @@ my @cases = (
         server => [ '--hostkey-type=rsa', '--hostkeys=ssh-rsa' ],
         opt    => { hostkeys => 'ssh-rsa' },
         no_match => qr/host key algo/,
+        signature => 'RSA/SHA-1',
     },
     {
         name   => 'MACs in both directions',
@@ -153,10 +167,15 @@ for my $case (@cases) {
         refusal_is($ok, $err, join(' ', @{ $case->{server} }), $case->{no_match},
                    '... and error() says which method found no match');
 
-        ($ok, $err) = eval { attempt($case->{server}, %{ $case->{opt} }) };
+        ($ok, $err, my $server_said) = eval { attempt($case->{server}, %{ $case->{opt} }) };
         is $@, '', 'the options are accepted';
-        ok $ok, 'connect() succeeds once the legacy algorithm is enabled explicitly'
-            or diag $err;
+        SKIP: {
+            skip 'this platform refuses ' . $case->{signature} . ' signatures (a system crypto policy):'
+               . ' the server agreed on the algorithm and then reported "' . $server_said . '"', 1
+                if $case->{signature} && !$ok && ($server_said // '') =~ /\ACould not sign/;
+            ok $ok, 'connect() succeeds once the legacy algorithm is enabled explicitly'
+                or diag $err;
+        }
     };
 }
 

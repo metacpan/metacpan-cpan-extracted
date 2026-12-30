@@ -1,6 +1,6 @@
 package IO::K8s::Cilium::V2::EndpointHealth;
 # ABSTRACT: Health is the overall endpoint & subcomponent health.
-our $VERSION = '1.113';
+our $VERSION = '1.114';
 use IO::K8s::Resource;
 
 k8s bpf           => Str;
@@ -26,7 +26,7 @@ IO::K8s::Cilium::V2::EndpointHealth - Health is the overall endpoint & subcompon
 
 =head1 VERSION
 
-version 1.113
+version 1.114
 
 =head2 bpf
 

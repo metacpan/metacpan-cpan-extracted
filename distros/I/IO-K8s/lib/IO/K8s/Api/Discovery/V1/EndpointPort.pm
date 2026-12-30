@@ -1,6 +1,6 @@
 package IO::K8s::Api::Discovery::V1::EndpointPort;
 # ABSTRACT: EndpointPort represents a Port used by an EndpointSlice
-our $VERSION = '1.113';
+our $VERSION = '1.114';
 use IO::K8s::Resource;
 
 k8s appProtocol => Str;
@@ -29,7 +29,7 @@ IO::K8s::Api::Discovery::V1::EndpointPort - EndpointPort represents a Port used 
 
 =head1 VERSION
 
-version 1.113
+version 1.114
 
 =head2 appProtocol
 
@@ -50,7 +50,7 @@ name represents the name of this port. All ports in an EndpointSlice must have a
 
 =head2 port
 
-port represents the port number of the endpoint. If this is not specified, ports are not restricted and must be interpreted in the context of the specific consumer.
+port represents the port number of the endpoint. If the EndpointSlice is derived from a Kubernetes service, this must be set to the service's target port. EndpointSlices used for other purposes may have a nil port.
 
 =head2 protocol
 

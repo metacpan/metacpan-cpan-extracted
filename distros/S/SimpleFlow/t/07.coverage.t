@@ -116,9 +116,10 @@ subtest 'wrapped command: the less common layers' => sub {
 		stdin => 'inherit', env => { KEEP => 'x', DROP => undef }, threads => 2,
 		'container_args' => ['--gpus', 'all'], 'dry_run' => 1, quiet => 1);
 	# podman is rootless and maps the caller's user already, so no --user;
-	# a variable "env" removes is not passed in, and one it sets is, by name
+	# a variable "env" sets is passed in by name, and one it removes is unset
+	# (from 0.1963; before that it was left as the image had it)
 	is($podman->{'wrapped.cmd'},
-		"podman run --rm -i -v $cwd:$cwd -w $cwd -e KEEP -e SIMPLEFLOW_THREADS --gpus all img prog",
+		"podman run --rm -i -v $cwd:$cwd -w $cwd -e KEEP --unsetenv DROP -e SIMPLEFLOW_THREADS --gpus all img prog",
 		'podman: -i for stdin, each variable by name, and container_args before the image');
 	my ($srun) = run_task(cmd => ['prog'], executor => 'slurm', 'dry_run' => 1, quiet => 1);
 	is($srun->{'wrapped.cmd'}, 'srun prog', 'slurm asks for no resources that were not given');

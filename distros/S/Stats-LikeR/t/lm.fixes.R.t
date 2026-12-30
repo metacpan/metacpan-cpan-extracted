@@ -536,15 +536,44 @@ for ([near1 => 'y ~ x*g*k'], [near2 => 'y ~ x*v*g*w']) {
 	near(anova($D{$k}, $f)->{Residuals}{'Sum Sq'}, $r->{rss}, "$k: anova() agrees", 0, 5e-3);
 }
 # glm.fit()'s rank tolerance, 1e-11, keeps a column here that is only rounding
-# noise, in R as in glm(), so the deviance is not determined to any number of
-# digits: the well-conditioned fit's times 0.976 (jd1) and 0.998 (jd2) with SSE
-# arithmetic, and jd2's times 2.07 with the x87's on i686.  What holds for any
-# least-squares fit with an intercept is the null deviance as an upper bound,
-# which is 7 times the well-conditioned fit's.  Through 0.3508 the deviances were
-# 1e30 and 7e27 times it.
-for my $k (qw(jd1 jd2)) {
-	my $g = glm(formula => 'y ~ x*g*w', data => $D{$k});
-	cmp_ok($g->{deviance}, '<=', $g->{null_deviance}, "$k: glm()'s deviance is no larger than the null deviance");
+# noise, in R as in glm(), and its coefficient is near 1e15.  The deviance then
+# has no digits to compare, and it can pass even the null deviance, which no
+# exact fit with an intercept does: jd2's is 14.07, and glm() gave 34.7 on
+# aarch64, whose compilers fuse a * b + c (0.3509's five FAILs there), and 17.8
+# with -mfma on x86-64.  R 4.6.2 on x86-64 passes it as well, on 38 of 200
+# designs made like this one, against 30 for glm().
+#
+# What does hold for a backward stable fit is that its residual is longer than
+# that of any other coefficients, the null model's here, by no more than the
+# rounding of X beta: a multiple of
+#     NV_EPSILON * sum over j of |column j| * |beta_j|.
+# LIMIT is that multiple.  The largest seen was 0.57, on 1000 such designs with
+# SSE, fused and x87 arithmetic, so 10 leaves 17 times that.  Up to 0.3508 the
+# refinement step made these residuals 1e13 times too long and more.
+use constant LIMIT => 10;
+{
+	my $eps = 1;
+	$eps /= 2 while 1 + $eps / 2 > 1;
+	for my $k (qw(jd1 jd2)) {
+		my $d = $D{$k};
+		my $g = glm(formula => 'y ~ x*g*w', data => $d);
+		my $size = 0;
+		for my $name (keys %{ $g->{coefficients} }) {
+			my $b = $g->{coefficients}{$name};
+			next if !defined $b || $b != $b; # aliased
+			my $ss = 0;
+			for my $i (0 .. $#{ $d->{y} }) {
+				my $cell = 1;
+				for my $var ($name eq 'Intercept' ? () : split /:/, $name) {
+					$cell *= $var =~ /^g(\w)\z/ ? ($d->{g}[$i] eq $1 ? 1 : 0) : $d->{$var}[$i];
+				}
+				$ss += $cell * $cell;
+			}
+			$size += sqrt($ss) * abs $b;
+		}
+		cmp_ok(sqrt $g->{deviance}, '<=', sqrt($g->{null_deviance}) + LIMIT * $eps * $size,
+			"$k: glm()'s residual is no longer than the null model's, but for rounding");
+	}
 }
 
 # ---- a column named Intercept

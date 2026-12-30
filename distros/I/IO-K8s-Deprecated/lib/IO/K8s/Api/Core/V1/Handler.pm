@@ -4,7 +4,7 @@ package IO::K8s::Api::Core::V1::Handler;
 use strict;
 use warnings;
 
-our $VERSION = '1.112';
+our $VERSION = '1.114';
 
 die __PACKAGE__ . " has been removed. Kubernetes renamed the core v1 type Handler to"
   . " LifecycleHandler; IO-K8s shipped the old name only in 0.01 to"
@@ -28,7 +28,7 @@ IO::K8s::Api::Core::V1::Handler - REMOVED -- renamed by Kubernetes, see IO::K8s:
 
 =head1 VERSION
 
-version 1.112
+version 1.114
 
 =head1 DESCRIPTION
 
@@ -75,7 +75,7 @@ Contributions are welcome! Please fork the repository and submit a pull request.
 
 =item *
 
-Torsten Raudssus <torsten@raudssus.de>
+Torsten Raudssus <getty@cpan.org>
 
 =item *
 

@@ -1,11 +1,15 @@
+#!/usr/bin/env perl
 use strict;
 use warnings;
 
 use Test::More;
 use Test::Exception;
-use JSON::MaybeXS qw(encode_json decode_json);
+use JSON::MaybeXS qw(encode_json decode_json JSON);
 use Future;
 use MIME::Base64 qw(decode_base64);
+use IO::Async::Loop;
+use IO::Socket::INET;
+use Net::Async::HTTP;
 
 use Net::Async::Zitadel::Management;
 use Net::Async::Zitadel::Error;
@@ -44,6 +48,7 @@ use Net::Async::Zitadel::Error;
     # Subclass that short-circuits _request_f to just record calls.
     package Local::Recorder;
     use Moo;
+    use JSON::MaybeXS qw(JSON);
     extends 'Net::Async::Zitadel::Management';
 
     has calls => (is => 'rw', default => sub { [] });
@@ -51,7 +56,7 @@ use Net::Async::Zitadel::Error;
     sub _request_f {
         my ($self, $method, $path, $body) = @_;
         push @{ $self->calls }, [$method, $path, $body];
-        return Future->done({ ok => JSON::MaybeXS::true });
+        return Future->done({ ok => JSON->true });
     }
 }
 
@@ -234,7 +239,7 @@ sub _recorder {
 {
     my $m = _recorder();
 
-    $m->set_password_f('u1', password => 's3cr3t!', change_required => JSON::MaybeXS::true);
+    $m->set_password_f('u1', password => 's3cr3t!', change_required => JSON->true);
     $m->request_password_reset_f('u1');
     $m->set_user_metadata_f('u1', 'dept', 'engineering');
     $m->get_user_metadata_f('u1', 'dept');
@@ -430,6 +435,235 @@ sub _recorder {
     throws_ok { $m->get_idp_f(undef) }    qr/idp_id required/, 'get_idp_f validates idp_id';
     throws_ok { $m->delete_idp_f(undef) } qr/idp_id required/, 'delete_idp_f validates idp_id';
     throws_ok { $m->update_idp_f('i1') }  qr/name required/,   'update_idp_f validates name';
+}
+
+# --- Bodies that are not JSON ---
+
+# A 2xx answer that is not JSON is an API error, an empty one is {}.
+{
+    my $get = sub {
+        my ($res) = @_;
+        Net::Async::Zitadel::Management->new(
+            base_url => 'https://zitadel.example.com',
+            token    => 'pat-token',
+            http     => Local::MockHTTP->new(Future->done($res)),
+        )->_get_f('/users/x');
+    };
+
+    my $f = $get->(Local::Response->new(
+        is_success => 1, status_line => '200 OK',
+        decoded_content => '<html>login proxy</html>',
+    ));
+    ok $f->is_failed, 'non-JSON 2xx body fails the Future';
+    my ($err) = $f->is_failed ? $f->failure : ();
+    ok ref $err && $err->isa('Net::Async::Zitadel::Error::API'),
+        'non-JSON 2xx body gives Error::API';
+    is $err && $err->http_status, '200 OK', 'non-JSON 2xx keeps http_status';
+    is $err && $err->api_message, '200 OK, Content-Type unknown, length 24',
+        'non-JSON 2xx api_message names status, type and length, not the body';
+
+    is_deeply $get->(Local::Response->new(
+        is_success => 1, status_line => '200 OK', decoded_content => '',
+    ))->get, {}, 'empty 2xx body stays {}';
+
+    $f = $get->(Local::Response->new(
+        is_success => 0, status_line => '502 Bad Gateway',
+        decoded_content => '<html>' . ('x' x 500) . '</html>',
+    ));
+    ($err) = $f->failure;
+    ok ref $err && $err->isa('Net::Async::Zitadel::Error::API'),
+        'non-JSON error gives Error::API';
+    is $err->api_message, '<html>' . ('x' x 194) . '...',
+        'non-JSON error api_message is the first 200 characters of the body';
+    like "$err", qr/502 Bad Gateway - <html>x+\.\.\.\z/,
+        'non-JSON error message carries the start of the body';
+}
+
+# The metadata key "0" is a key.
+{
+    my $m = _recorder();
+    lives_ok { $m->set_user_metadata_f('u1', '0', 'v') } 'set_user_metadata_f accepts key "0"';
+    lives_ok { $m->get_user_metadata_f('u1', '0') } 'get_user_metadata_f accepts key "0"';
+    is $m->calls->[0][1], '/users/u1/metadata/0', 'set_user_metadata_f path for key "0"';
+    is $m->calls->[1][1], '/users/u1/metadata/0', 'get_user_metadata_f path for key "0"';
+    throws_ok { $m->get_user_metadata_f('u1', '') } qr/key required/, 'empty key is rejected on get';
+    throws_ok { $m->set_user_metadata_f('u1', '', 'v') } qr/key required/, 'empty key is rejected on set';
+}
+
+# --- Path segments are escaped like in WWW::Zitadel ---
+
+{
+    my @values = (
+        [ 'a/b'               => 'a%2Fb' ],
+        [ 'a?b'               => 'a%3Fb' ],
+        [ 'a#b'               => 'a%23b' ],
+        [ '../..'             => '..%2F..' ],
+        [ '%2F'               => '%252F' ],
+        [ "\x{fc}\x{20ac}"    => '%C3%BC%E2%82%AC' ],
+        [ "\x{fc}"            => '%C3%BC' ],
+        [ 'a b:c@d'           => 'a%20b%3Ac%40d' ],
+        [ 'x-._~*'            => 'x-._~*' ],
+    );
+
+    # method => [ path with one {} per segment, arguments after the segments ]
+    my @one = (
+        [ get_user_f                      => '/users/{}' ],
+        [ update_user_f                   => '/users/{}/profile' ],
+        [ deactivate_user_f               => '/users/{}/_deactivate' ],
+        [ reactivate_user_f               => '/users/{}/_reactivate' ],
+        [ lock_user_f                     => '/users/{}/_lock' ],
+        [ unlock_user_f                   => '/users/{}/_unlock' ],
+        [ delete_user_f                   => '/users/{}' ],
+        [ get_service_user_f              => '/users/{}' ],
+        [ delete_service_user_f           => '/users/{}' ],
+        [ add_machine_key_f               => '/users/{}/keys' ],
+        [ list_machine_keys_f             => '/users/{}/keys/_search' ],
+        [ remove_machine_key_f            => '/users/{}/keys/{}' ],
+        [ set_password_f                  => '/users/{}/password', password => 'p' ],
+        [ request_password_reset_f        => '/users/{}/_reset_password' ],
+        [ resend_email_verification_f     => '/users/{}/email/_resend_verification' ],
+        [ set_user_metadata_f             => '/users/{}/metadata/{}', 'v' ],
+        [ get_user_metadata_f             => '/users/{}/metadata/{}' ],
+        [ list_user_metadata_f            => '/users/{}/metadata/_search' ],
+        [ get_project_f                   => '/projects/{}' ],
+        [ update_project_f                => '/projects/{}', name => 'n' ],
+        [ delete_project_f                => '/projects/{}' ],
+        [ list_apps_f                     => '/projects/{}/apps/_search' ],
+        [ get_app_f                       => '/projects/{}/apps/{}' ],
+        [ create_oidc_app_f               => '/projects/{}/apps/oidc', name => 'n', redirect_uris => [] ],
+        [ update_oidc_app_f               => '/projects/{}/apps/{}/oidc_config' ],
+        [ delete_app_f                    => '/projects/{}/apps/{}' ],
+        [ create_saml_app_f               => '/projects/{}/apps/saml', name => 'n', metadata_url => 'u' ],
+        [ update_saml_app_f               => '/projects/{}/apps/{}/saml_config', metadata_url => 'u' ],
+        [ create_api_app_f                => '/projects/{}/apps/api', name => 'n' ],
+        [ generate_org_domain_validation_f => '/orgs/me/domains/{}/validation/_generate', type => 't' ],
+        [ validate_org_domain_f           => '/orgs/me/domains/{}/validation/_validate' ],
+        [ set_primary_org_domain_f        => '/orgs/me/domains/{}/_set_primary' ],
+        [ remove_org_domain_f             => '/orgs/me/domains/{}' ],
+        [ add_project_role_f              => '/projects/{}/roles', role_key => 'r' ],
+        [ list_project_roles_f            => '/projects/{}/roles/_search' ],
+        [ update_project_role_f           => '/projects/{}/roles/{}', display_name => 'd' ],
+        [ remove_project_role_f           => '/projects/{}/roles/{}' ],
+        [ update_user_grant_f             => '/users/{}/grants/{}' ],
+        [ deactivate_user_grant_f         => '/users/{}/grants/{}/_deactivate' ],
+        [ reactivate_user_grant_f         => '/users/{}/grants/{}/_reactivate' ],
+        [ delete_user_grant_f             => '/users/{}/grants/{}' ],
+        [ get_idp_f                       => '/idps/{}' ],
+        [ update_idp_f                    => '/idps/{}', name => 'n' ],
+        [ delete_idp_f                    => '/idps/{}' ],
+        [ activate_idp_f                  => '/idps/{}/_activate' ],
+        [ deactivate_idp_f                => '/idps/{}/_deactivate' ],
+    );
+
+    for my $case (@one) {
+        my ($method, $template, @rest) = @$case;
+        my $segments = () = $template =~ /\{\}/g;
+        my (@got, @want);
+        for my $value (@values) {
+            my ($raw, $escaped) = @$value;
+            my $m = _recorder();
+            $m->$method(($raw) x $segments, @rest);
+            push @got, $m->calls->[0][1];
+            (my $path = $template) =~ s/\{\}/$escaped/g;
+            push @want, $path;
+        }
+        is_deeply \@got, \@want, "$method escapes its path segments";
+    }
+
+    # A segment that is exactly "." or ".." is rejected: the clients send it
+    # as it is, and escaped dots are resolved by many servers and proxies.
+    for my $case (@one) {
+        my ($method, $template, @rest) = @$case;
+        my $segments = () = $template =~ /\{\}/g;
+        my @accepted;
+        my $m = _recorder();
+        for my $dots ('.', '..') {
+            for my $position (0 .. $segments - 1) {
+                my @args = ('id') x $segments;
+                $args[$position] = $dots;
+                my $ok  = eval { $m->$method(@args, @rest); 1 };
+                my $err = $@;
+                push @accepted, "$dots at $position"
+                    if $ok
+                    || !(ref $err && $err->isa('Net::Async::Zitadel::Error::Validation'));
+            }
+        }
+        is_deeply [ \@accepted, $m->calls ], [ [], [] ], "$method rejects dot segments";
+    }
+    {
+        my $m = _recorder();
+        throws_ok { $m->create_user_grant_f(user_id => '..', project_id => 'p', role_keys => []) }
+            qr/path segment must not be "\." or "\.\."/, 'create_user_grant_f rejects a dot segment';
+        $m->get_user_f($_) for '...', '.a', 'a..';
+        is_deeply [ map { $_->[1] } @{ $m->calls } ],
+            [ '/users/...', '/users/.a', '/users/a..' ], 'other dots are ordinary characters';
+    }
+
+    # user_id comes as a named argument here.
+    my $m = _recorder();
+    $m->create_user_grant_f(user_id => 'a/b?c', project_id => 'p', role_keys => []);
+    is $m->calls->[0][1], '/users/a%2Fb%3Fc/grants', 'create_user_grant_f escapes user_id';
+
+    # The escaped form is what goes over the wire.
+    my $http = Local::MockHTTP->new(_ok({}));
+    Net::Async::Zitadel::Management->new(
+        base_url => 'https://zitadel.example.com',
+        token    => 'pat-token',
+        http     => $http,
+    )->get_user_metadata_f('u/1', "a?b#%2F\x{fc}")->get;
+    is $http->requests->[0]->uri->as_string,
+        'https://zitadel.example.com/management/v1/users/u%2F1/metadata/a%3Fb%23%252F%C3%BC',
+        'request URI keeps the escaped segments';
+}
+
+# --- No answer is a network error ---
+
+{
+    my $get = sub {
+        my ($future) = @_;
+        Net::Async::Zitadel::Management->new(
+            base_url => 'https://zitadel.example.com',
+            token    => 'pat-token',
+            http     => Local::MockHTTP->new($future),
+        )->_get_f('/users/x');
+    };
+
+    my $f = $get->(Future->fail('Connection refused', 'connect'));
+    my ($err) = $f->failure;
+    ok ref $err && $err->isa('Net::Async::Zitadel::Error::Network'),
+        'no answer gives Error::Network';
+    is "$err", 'API request failed: Connection refused', 'with the transport reason';
+
+    # An http client with fail_on_error fails the Future for an answer.
+    $f = $get->(Future->fail('404 Not Found', 'http', Local::Response->new(
+        is_success      => 0,
+        status_line     => '404 Not Found',
+        decoded_content => encode_json({ message => 'no such user' }),
+    )));
+    ($err) = $f->failure;
+    ok ref $err && $err->isa('Net::Async::Zitadel::Error::API'),
+        'a failed Future that carries the answer gives Error::API';
+    is $err && ref $err && $err->api_message, 'no such user', 'with its api_message';
+}
+
+{
+    my $socket = IO::Socket::INET->new(LocalAddr => '127.0.0.1', LocalPort => 0, Listen => 1)
+        or die "no local socket: $!";
+    my $port = $socket->sockport;
+    close $socket;
+
+    my $loop = IO::Async::Loop->new;
+    my $http = Net::Async::HTTP->new(fail_on_error => 0, timeout => 10);
+    $loop->add($http);
+    my $f = Net::Async::Zitadel::Management->new(
+        base_url => "http://127.0.0.1:$port",
+        token    => 'pat-token',
+        http     => $http,
+    )->get_user_f('u1');
+    $f->await;
+    my ($err) = $f->failure;
+    ok ref $err && $err->isa('Net::Async::Zitadel::Error::Network'),
+        'refused connection gives Error::Network';
 }
 
 done_testing;

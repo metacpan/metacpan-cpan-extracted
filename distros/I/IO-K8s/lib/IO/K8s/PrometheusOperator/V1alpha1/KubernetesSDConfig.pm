@@ -1,6 +1,6 @@
 package IO::K8s::PrometheusOperator::V1alpha1::KubernetesSDConfig;
 # ABSTRACT: KubernetesSDConfig allows retrieving scrape targets from Kubernetes' REST API.
-our $VERSION = '1.113';
+our $VERSION = '1.114';
 use IO::K8s::Resource;
 
 k8s apiServer            => Str;
@@ -48,7 +48,7 @@ IO::K8s::PrometheusOperator::V1alpha1::KubernetesSDConfig - KubernetesSDConfig a
 
 =head1 VERSION
 
-version 1.113
+version 1.114
 
 =head2 apiServer
 

@@ -1,6 +1,6 @@
 package IO::K8s::ExternalSecrets::V1::AWSProvider;
 # ABSTRACT: AWS configures this store to sync secrets using AWS Secret Manager provider
-our $VERSION = '1.113';
+our $VERSION = '1.114';
 use IO::K8s::Resource;
 
 k8s additionalRoles   => [Str];
@@ -42,7 +42,7 @@ IO::K8s::ExternalSecrets::V1::AWSProvider - AWS configures this store to sync se
 
 =head1 VERSION
 
-version 1.113
+version 1.114
 
 =head2 additionalRoles
 

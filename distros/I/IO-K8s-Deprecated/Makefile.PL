@@ -8,7 +8,7 @@ use ExtUtils::MakeMaker;
 
 my %WriteMakefileArgs = (
   "ABSTRACT" => "Registry of CPAN redirect stubs for renamed/retired IO::K8s modules",
-  "AUTHOR" => "Torsten Raudssus <torsten\@raudssus.de>, Jose Luis Martinez Torres <jlmartin\@cpan.org>",
+  "AUTHOR" => "Torsten Raudssus <getty\@cpan.org>, Jose Luis Martinez Torres <jlmartin\@cpan.org>",
   "CONFIGURE_REQUIRES" => {
     "ExtUtils::MakeMaker" => 0
   },
@@ -20,7 +20,7 @@ my %WriteMakefileArgs = (
   "TEST_REQUIRES" => {
     "Test::More" => "0.98"
   },
-  "VERSION" => "1.112",
+  "VERSION" => "1.114",
   "test" => {
     "TESTS" => "t/*.t"
   }

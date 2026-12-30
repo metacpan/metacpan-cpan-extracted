@@ -26,8 +26,8 @@ my $dir = File::Spec->catdir($tmp, 'crd');
 
 sub spew {
     my ($path, $text) = @_;
-    my (undef, $d) = File::Spec->splitpath($path);
-    make_path($d);
+    my ($vol, $d) = File::Spec->splitpath($path);
+    make_path(File::Spec->catpath($vol, $d, q{}));
     open my $fh, '>', $path or die "$path: $!";
     print {$fh} $text;
     close $fh or die "$path: $!";

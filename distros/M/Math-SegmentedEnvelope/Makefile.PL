@@ -1,31 +1,36 @@
 use strict;
 use warnings;
+use Config;
 use ExtUtils::MakeMaker;
 
 # dlopen is in libc on *BSD/macOS, needs -ldl on Linux
 my $dl_lib = '';
-if ($^O !~ /^(?:openbsd|freebsd|netbsd|darwin|dragonfly)$/) {
+if ($^O !~ /^(?:openbsd|freebsd|netbsd|darwin|dragonfly|MSWin32)$/) {
     $dl_lib = '-ldl';
 }
 
+my $module  = 'lib/Math/SegmentedEnvelope.pm';
+my $version = MM->parse_version($module);
+
+my %test_requires = ('Test::More' => '0.96');
+my $has_test_requires = eval { ExtUtils::MakeMaker->VERSION(6.64); 1 };
+
 WriteMakefile(
     NAME             => 'Math::SegmentedEnvelope',
-    VERSION_FROM     => 'lib/Math/SegmentedEnvelope.pm',
-    ABSTRACT_FROM    => 'lib/Math/SegmentedEnvelope.pm',
+    VERSION_FROM     => $module,
+    ABSTRACT_FROM    => $module,
     AUTHOR           => 'Yegor Korablev <egor@cpan.org>',
     LICENSE          => 'perl_5',
     MIN_PERL_VERSION => '5.010',
-    PREREQ_PM        => {},
+    PREREQ_PM        => $has_test_requires ? {} : \%test_requires,
     CONFIGURE_REQUIRES => {
         'ExtUtils::MakeMaker' => '0',
     },
-    TEST_REQUIRES => {
-        'Test::More' => '0',
-    },
+    $has_test_requires ? (TEST_REQUIRES => \%test_requires) : (),
     XS               => { 'SegmentedEnvelope.xs' => 'SegmentedEnvelope.c' },
     OBJECT           => 'SegmentedEnvelope$(OBJ_EXT) tinyexpr$(OBJ_EXT) morpher_jit$(OBJ_EXT)',
-    LIBS             => ["-lm $dl_lib"],
-    DEFINE           => '',
+    LIBS             => [$^O eq 'MSWin32' ? '' : "-lm $dl_lib"],
+    DEFINE           => $Config{useithreads} ? '-DMORPHER_JIT_THREADS' : '',
     INC              => '-I.',
     clean            => { FILES => 'Math-SegmentedEnvelope-* SegmentedEnvelope.c' },
     META_MERGE       => {
@@ -46,12 +51,16 @@ WriteMakefile(
         },
         provides => {
             'Math::SegmentedEnvelope' => {
-                file    => 'lib/Math/SegmentedEnvelope.pm',
-                version => '0.03',
+                file    => $module,
+                version => $version,
             },
             'Math::SegmentedEnvelope::Static' => {
-                file    => 'lib/Math/SegmentedEnvelope.pm',
-                version => '0.03',
+                file    => $module,
+                version => $version,
+            },
+            'Math::SegmentedEnvelope::Bundle' => {
+                file    => $module,
+                version => $version,
             },
         },
     },

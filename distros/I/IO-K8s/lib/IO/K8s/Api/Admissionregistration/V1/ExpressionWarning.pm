@@ -1,6 +1,6 @@
 package IO::K8s::Api::Admissionregistration::V1::ExpressionWarning;
 # ABSTRACT: ExpressionWarning is a warning information that targets a specific expression.
-our $VERSION = '1.113';
+our $VERSION = '1.114';
 use IO::K8s::Resource;
 
 k8s fieldRef => Str, 'required';
@@ -23,15 +23,15 @@ IO::K8s::Api::Admissionregistration::V1::ExpressionWarning - ExpressionWarning i
 
 =head1 VERSION
 
-version 1.113
+version 1.114
 
 =head2 fieldRef
 
-The path to the field that refers the expression. For example, the reference to the expression of the first item of validations is "spec.validations[0].expression"
+fieldRef is the path to the field that refers to the expression. For example, the reference to the expression of the first item of validations is "spec.validations[0].expression"
 
 =head2 warning
 
-The content of type checking information in a human-readable form. Each line of the warning contains the type that the expression is checked against, followed by the type check error from the compiler.
+warning contains the content of type checking information in a human-readable form. Each line of the warning contains the type that the expression is checked against, followed by the type check error from the compiler.
 
 =head1 SUPPORT
 

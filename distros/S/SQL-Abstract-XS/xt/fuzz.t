@@ -15,11 +15,12 @@ local $SIG{__WARN__} = sub { push @warnings, @_ };
 
 my @sets = (
   [],
-  [array_datatypes => 1, name_sep => '.', quote_char => '"'],
-  [name_sep => '.', quote_char => ['[', ']'], escape_char => '\\', case => 'lower', logic => 'and', cmp => 'like'],
+  [array_datatypes => 1, name_sep   => '.',        quote_char  => '"'],
+  [name_sep => '.',      quote_char => ['[', ']'], escape_char => '\\', case => 'lower', logic => 'and', cmp => 'like'],
+  [name_sep => '.',      quote_char => '"',        dialect     => 'SQLite'],
 );
 
-for my $seed (1 .. 6) {
+for my $seed (1 .. 8) {
   my $fuzz   = SQLAXSFuzz->new($seed);
   my @set    = @{$sets[$seed % @sets]};
   my $sql    = SQL::Abstract::XS->new(@set);

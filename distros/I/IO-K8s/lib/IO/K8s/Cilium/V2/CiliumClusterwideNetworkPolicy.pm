@@ -1,6 +1,6 @@
 package IO::K8s::Cilium::V2::CiliumClusterwideNetworkPolicy;
 # ABSTRACT: CiliumClusterwideNetworkPolicy is a Kubernetes third-party resource with an modified version of CiliumNetworkPolicy which is cluster scoped rather than namespace scoped.
-our $VERSION = '1.113';
+our $VERSION = '1.114';
 use IO::K8s::APIObject
     api_version     => 'cilium.io/v2',
     resource_plural => 'ciliumclusterwidenetworkpolicies',
@@ -29,7 +29,7 @@ IO::K8s::Cilium::V2::CiliumClusterwideNetworkPolicy - CiliumClusterwideNetworkPo
 
 =head1 VERSION
 
-version 1.113
+version 1.114
 
 =head2 spec
 

@@ -1,12 +1,12 @@
 package IO::K8s::PrometheusOperator::V1alpha1::SafeTLSConfig;
 # ABSTRACT: tlsConfig defines the TLS configuration to use when connecting to the OAuth2 server.
-our $VERSION = '1.113';
+our $VERSION = '1.114';
 use IO::K8s::Resource;
 
 k8s ca                 => '+IO::K8s::PrometheusOperator::V1alpha1::SecretOrConfigMap';
 k8s cert               => '+IO::K8s::PrometheusOperator::V1alpha1::SecretOrConfigMap';
 k8s insecureSkipVerify => Bool;
-k8s keySecret          => 'Core::V1::ConfigMapKeySelector';
+k8s keySecret          => 'Core::V1::SecretKeySelector';
 k8s maxVersion         => Str, { enum => [qw(TLS10 TLS11 TLS12 TLS13)] };
 k8s minVersion         => Str, { enum => [qw(TLS10 TLS11 TLS12 TLS13)] };
 k8s serverName         => Str;
@@ -32,7 +32,7 @@ IO::K8s::PrometheusOperator::V1alpha1::SafeTLSConfig - tlsConfig defines the TLS
 
 =head1 VERSION
 
-version 1.113
+version 1.114
 
 =head2 ca
 

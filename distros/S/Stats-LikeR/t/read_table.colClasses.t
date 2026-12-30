@@ -108,7 +108,7 @@ for my $shape (qw(aoh hoa hoh aoa)) {
 	eval { read_table($f, colClasses => \'numeric') };
 	is($@, Stats::LikeR::_usage_text('read_table') . "read_table: error: 'colClasses' must be a string, an ARRAY reference or a HASH reference\n", 'a scalar reference is refused');
 	eval { read_table($f, colClasses => { a => 'logical' }) };
-	is($@, Stats::LikeR::_usage_text('read_table') . "read_table: error: colClasses 'logical' is not one read_table reads: it takes 'numeric' (or 'double' or 'real'), 'integer', 'character' or undef\n",
+	is($@, Stats::LikeR::_usage_text('read_table') . "read_table: error: colClasses 'logical' is not one read_table reads: it takes 'numeric' (or 'double' or 'real'), 'integer', 'character', 'date' or undef\n",
 	   'a class R has and read_table does not is refused, by name');
 	eval { read_table($f, colClasses => [undef, 'factor']) };
 	like($@, qr/\nread_table: error: colClasses 'factor'/, 'a bad class anywhere in the list is refused');

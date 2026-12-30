@@ -1,6 +1,6 @@
 package IO::K8s::Api::Core::V1::ConfigMapKeySelector;
 # ABSTRACT: Selects a key from a ConfigMap.
-our $VERSION = '1.113';
+our $VERSION = '1.114';
 use IO::K8s::Resource;
 
 k8s key => Str, 'required';
@@ -26,11 +26,11 @@ IO::K8s::Api::Core::V1::ConfigMapKeySelector - Selects a key from a ConfigMap.
 
 =head1 VERSION
 
-version 1.113
+version 1.114
 
 =head2 key
 
-The key to select.
+The key to select from the ConfigMap's Data field. Keys in the BinaryData field are not currently propagated to container env vars.
 
 =head2 name
 

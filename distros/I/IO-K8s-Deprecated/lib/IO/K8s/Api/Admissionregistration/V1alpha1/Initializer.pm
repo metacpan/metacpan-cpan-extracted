@@ -4,7 +4,7 @@ package IO::K8s::Api::Admissionregistration::V1alpha1::Initializer;
 use strict;
 use warnings;
 
-our $VERSION = '1.112';
+our $VERSION = '1.114';
 
 die __PACKAGE__ . " has been removed. It was part of the alpha Initializers feature,"
   . " which Kubernetes removed in v1.14. Mutating admission webhooks"
@@ -29,7 +29,7 @@ IO::K8s::Api::Admissionregistration::V1alpha1::Initializer - REMOVED -- dropped 
 
 =head1 VERSION
 
-version 1.112
+version 1.114
 
 =head1 DESCRIPTION
 
@@ -78,7 +78,7 @@ Contributions are welcome! Please fork the repository and submit a pull request.
 
 =item *
 
-Torsten Raudssus <torsten@raudssus.de>
+Torsten Raudssus <getty@cpan.org>
 
 =item *
 

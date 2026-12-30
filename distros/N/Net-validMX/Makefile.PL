@@ -60,3 +60,18 @@ sub metafile {
 
   return $meta.$extra;
 }
+
+#make readme: README.md is the CI badge followed by the POD of the module
+sub postamble {
+  my $workflow = 'https://github.com/The-McGrail-Foundation/Net-validMX/actions/workflows/main.yml';
+
+  return <<"EOT";
+.PHONY : readme
+
+readme :
+	\$(NOECHO) \$(ECHO) '[![CI for Net::validMX]($workflow/badge.svg)]($workflow)' > README.md.tmp
+	\$(NOECHO) \$(ECHO) '' >> README.md.tmp
+	pod2text \$(VERSION_FROM) >> README.md.tmp
+	\$(MV) README.md.tmp README.md
+EOT
+}

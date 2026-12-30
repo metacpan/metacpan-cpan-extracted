@@ -1,3 +1,4 @@
+#!/usr/bin/env perl
 use strict;
 use warnings;
 use Test::More;
@@ -40,6 +41,16 @@ use warnings 'redefine';
 
 # The file holds the admin client certificate and key: 0600 whatever the
 # umask, including over a file an earlier version left 0644.
+# Windows keeps no POSIX file mode: stat reports 0666 for every writable
+# file, whatever chmod was given, and the file's ACL guards it there.
+sub mode_is {
+  my ( $file, $want, $name ) = @_;
+  SKIP: {
+    skip 'no POSIX file modes on Windows', 1 if $^O eq 'MSWin32';
+    is( ( stat $file )[2] & 07777, $want, $name );
+  }
+}
+
 umask 022;
 
 # Unit: the function itself.
@@ -53,7 +64,7 @@ is(Rex::Rancher::_save_kubeconfig_locally('rke2', $kc_file, tls_san => 'cp.examp
 open(my $fh, '<', $kc_file) or die $!;
 like(do { local $/; <$fh> }, qr{https://cp\.example\.com:6443}, 'written file is patched');
 close $fh;
-is(( stat $kc_file )[2] & 07777, 0600, 'written file is 0600 under umask 022');
+mode_is($kc_file, 0600, 'written file is 0600 under umask 022');
 
 {
   my $old = $dir.'/old.yaml';
@@ -62,7 +73,7 @@ is(( stat $kc_file )[2] & 07777, 0600, 'written file is 0600 under umask 022');
   close $ofh;
   chmod 0644, $old;
   Rex::Rancher::_save_kubeconfig_locally('rke2', $old, tls_san => 'cp.example.com');
-  is(( stat $old )[2] & 07777, 0600, 'an existing 0644 file ends up 0600');
+  mode_is($old, 0600, 'an existing 0644 file ends up 0600');
   open(my $rfh, '<', $old) or die $!;
   like(do { local $/; <$rfh> }, qr{\Aserver: https://cp\.example\.com:6443\n\z},
     'an existing file is replaced, not appended to');

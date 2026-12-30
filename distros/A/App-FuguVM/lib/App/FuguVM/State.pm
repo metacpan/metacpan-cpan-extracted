@@ -18,7 +18,7 @@
 use v5.36;
 
 package App::FuguVM::State;
-our $VERSION = '0.3.1';
+our $VERSION = '0.4.0';
 
 use Fugu::File;
 use Fugu::Log;
@@ -163,15 +163,17 @@ sub is_installed ($self)
 	return $self->{store}->get('installed') ? 1 : 0;
 }
 
-# $self->mark_installed($arch):
-#	Record the install mark and the architecture of the installed
-#	disk. The argument is required, so no path can forget it.
-sub mark_installed ( $self, $arch )
+# $self->mark_installed($arch, $net_device):
+#	Record the install mark, the architecture of the installed
+#	disk, and the network device model that the disk configures.
+#	Both arguments are required, so no path can forget one.
+sub mark_installed ( $self, $arch, $net_device )
 {
 	my $data = $self->{store}->data;
-	$data->{installed}      = 1;
-	$data->{installed_at}   = time;
-	$data->{installed_arch} = $arch;
+	$data->{installed}            = 1;
+	$data->{installed_at}         = time;
+	$data->{installed_arch}       = $arch;
+	$data->{installed_net_device} = $net_device;
 	$self->{store}->save;
 
 	return $self;
@@ -183,6 +185,15 @@ sub mark_installed ( $self, $arch )
 sub get_installed_arch ($self)
 {
 	return $self->{store}->get('installed_arch');
+}
+
+# $self->get_installed_net_device:
+#	Return the recorded network device model of the installed
+#	disk, or undef. A tool that knew one model only wrote no
+#	record.
+sub get_installed_net_device ($self)
+{
+	return $self->{store}->get('installed_net_device');
 }
 
 # The runtime record: the facts of one run of one guest. The record

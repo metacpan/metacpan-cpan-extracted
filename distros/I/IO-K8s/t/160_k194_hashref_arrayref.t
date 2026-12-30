@@ -26,7 +26,7 @@ my $json = JSON::MaybeXS->new(canonical => 1, convert_blessed => 1);
 sub fixture {
     my ($pkg, $base, $body) = @_;
     my $ok = eval "package $pkg; use $base" . ($base =~ /APIObject/
-        ? " api_version => 'k194.example.com/v1', resource_plural => '" . lc($pkg =~ s/\W//gr) . "s';"
+        ? " api_version => 'k194.example.com/v1', resource_plural => '" . lc(join '', $pkg =~ /\w+/g) . "s';"
         : ';') . " $body; 1";
     unless ($ok) {
         diag "fixture $pkg failed: $@";

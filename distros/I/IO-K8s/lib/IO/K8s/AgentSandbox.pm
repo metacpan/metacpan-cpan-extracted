@@ -1,10 +1,10 @@
 package IO::K8s::AgentSandbox;
 # ABSTRACT: AgentSandbox CRD resource map provider for IO::K8s
-our $VERSION = '1.113';
+our $VERSION = '1.114';
 use Moo;
 with 'IO::K8s::Role::ResourceMap';
 
-sub upstream_version { 'v1.0.0' }  # kubernetes-sigs/agent-sandbox
+sub upstream_version { 'v1.0.14' }  # kubernetes-sigs/agent-sandbox
 
 # Upstream CRD manifests for the pinned upstream_version, consumed by
 # maint/crd-drift-check.pl. Data only -- no fetching here. The canonical
@@ -61,15 +61,24 @@ IO::K8s::AgentSandbox - AgentSandbox CRD resource map provider for IO::K8s
 
 =head1 VERSION
 
-version 1.113
+version 1.114
 
 =head1 SYNOPSIS
+
+    use IO::K8s;
 
     my $k8s = IO::K8s->new(with => ['IO::K8s::AgentSandbox']);
 
     my $sandbox = $k8s->new_object('Sandbox',
         metadata => { name => 'my-sandbox', namespace => 'default' },
-        spec => { ... },
+        spec => {
+            shutdownPolicy => 'Retain',
+            podTemplate    => {
+                spec => {
+                    containers => [ { name => 'agent', image => 'agent:latest' } ],
+                },
+            },
+        },
     );
 
     print $sandbox->to_yaml;
@@ -77,7 +86,7 @@ version 1.113
 =head1 DESCRIPTION
 
 Resource map provider for L<AgentSandbox|https://github.com/kubernetes-sigs/agent-sandbox>
-Custom Resource Definitions, matching upstream AgentSandbox v1.0.0. Registers 4 short
+Custom Resource Definitions, matching upstream AgentSandbox v1.0.14. Registers 4 short
 names covering 4 CRD kinds:
 
 =over 4
@@ -99,7 +108,7 @@ C<PodMetadata>, C<PersistentVolumeClaimTemplate>, C<EmbeddedObjectMetadata> --
 C<Sandbox> and C<SandboxTemplate> both embed agent-sandbox's C<SandboxBlueprint>
 inline) is one shared class, not a copy per Kind.
 
-Each kind ships two API versions on disk — C<v1alpha1> (served through the v0.5.x
+Each kind ships two API versions on disk - C<v1alpha1> (served through the v0.5.x
 line and B<removed upstream at v1.0.0>: agent-sandbox's v1.0.0 tag ships no
 C<api/v1alpha1> directory at all, so there is no manifest left to render it from) and
 C<v1beta1> (the current, and now only, upstream-served version). The C<v1alpha1>
@@ -112,7 +121,7 @@ domain-qualified lookup (e.g. C<agents.x-k8s.io/v1alpha1/Sandbox>).
 
 AgentSandbox manages isolated, stateful, singleton workloads for AI agent runtimes.
 
-Not loaded by default — opt in via the C<with> constructor parameter of
+Not loaded by default - opt in via the C<with> constructor parameter of
 L<IO::K8s> or by calling C<< $k8s->add('IO::K8s::AgentSandbox') >> at runtime.
 
 =head2 Included CRDs (agents.x-k8s.io/v1beta1, agents.x-k8s.io/v1alpha1)

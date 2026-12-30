@@ -114,9 +114,6 @@ use Capture::Tiny qw/capture capture_merged tee_merged/;
 use Env qw/@PATH @PERL5LIB/;  # ties @PATH, @PERL5LIB
 use Config;
 
-#use feature 'signatures';
-use experimental 'signatures';
-
 BEGIN {
   unless (Cwd::abs_path(__FILE__) =~ /Data-Dumper-Interp/) {
     # Unless we are testing DDI
@@ -137,9 +134,8 @@ BEGIN {
 sub ts() { defined($start_time) ? (&Time::HiRes::time() - $start_time) : 0 }
 sub tsstr() { defined($start_time) ? sprintf("%.3f", ts()) : "" }
 
-sub bug(@args) {
-  no warnings 'experimental';
-  @_=("BUG FOUND:",@args);
+sub bug(@) {
+  @_=("BUG FOUND:",@_);
   goto &Carp::confess
 }
 
@@ -208,7 +204,7 @@ sub tdir() {
   $tdir
 }
 
-sub import :prototype(@) {
+sub import {
   my $target = caller;
 
   my %tags;
@@ -267,18 +263,20 @@ sub import :prototype(@) {
 }
 
 # Avoid turning on Test2 if not otherwise used...
-sub dprint(@args)       { print(@args)                if $debug };
-sub dprintf($fmt,@args) { printf($fmt,@args) if $debug };
+sub dprint(@)   { print(@_)               if $debug };
+sub dprintf($@) { printf($_[0],@_[1..$#_]) if $debug };
 
-sub arrays_eq($a, $b) {
-  return 0 unless @$a == @$b;
-  for(my $i=0; $i <= $#$a; $i++) {
-    return 0 unless $a->[$i] eq $b->[$i];
+sub arrays_eq($$) {
+  my ($x, $y) = @_;
+  return 0 unless @$x == @$y;
+  for(my $i=0; $i <= $#$x; $i++) {
+    return 0 unless $x->[$i] eq $y->[$i];
   }
   return 1;
 }
 
-sub hash_subset($hash, @keys) {
+sub hash_subset($@) {
+  my ($hash, @keys) = @_;
   return undef if ! defined $hash;
   return { map { exists($hash->{$_}) ? ($_ => $hash->{$_}) : () } @keys }
 }
@@ -286,7 +284,8 @@ sub hash_subset($hash, @keys) {
 # string_to_tempfile($string, args => for-mytempfile)
 # string_to_tempfile($string, pseudo_template) # see mytempfile
 #
-sub string_to_tempfile($string, @tfargs) {
+sub string_to_tempfile($@) {
+  my ($string, @tfargs) = @_;
   my ($fh, $path) = mytempfile(@tfargs);
   dprint "> Creating $path\n";
   print $fh $string;
@@ -300,7 +299,9 @@ sub string_to_tempfile($string, @tfargs) {
 #   [ values ]  # list context
 #   value       # scalar context
 #   ()          # void context
-sub call_incontext ($subref, $args=[], $wantarray = wantarray) {
+sub call_incontext ($$;$) {
+  my ($subref, $args, $wantarray) = @_;
+  $wantarray = wantarray if @_ < 3;
   if (!defined $wantarray) {
     $subref->(@$args);
     return ();
@@ -331,8 +332,8 @@ sub call_incontext ($subref, $args=[], $wantarray = wantarray) {
 #
 #
 require Carp::Always;
-sub run_perlscript(@args) {
-  my @perlargs = ("-CIOE", @args);
+sub run_perlscript(@) {
+  my @perlargs = ("-CIOE", @_);
   my @tfs; # keep in scope until no longer needed
   @perlargs = ((map{ "-I$_" } @INC), @perlargs);
   #unshift @perlargs, "-MCarp=verbose" if $Carp::Verbose;
@@ -463,7 +464,8 @@ sub _start_silent() {
   open(STDERR, ">", \$inmem_stdERR) or die "redir STDERR: $!";
   binmode(STDERR); binmode(STDERR, ":utf8");
 }
-sub silent :prototype(&) ($code) {
+sub silent(&) {
+  my $code = shift;
   my $wantarray = wantarray;
 
   _start_silent();
@@ -505,7 +507,8 @@ for (my $path=path(__FILE__);
   }
 }
 
-sub verif_no_internals_mentioned($original) { # croaks if references found
+sub verif_no_internals_mentioned($) { # croaks if references found
+  my $original = shift;
   oops "This may not be used except in a CPAN distribution tree"
     unless $testee_top_module;
   return if $Carp::Verbose;
@@ -551,10 +554,10 @@ sub verif_no_internals_mentioned($original) { # croaks if references found
   }
   1 # return true result if we don't croak
 }
-sub show_empty_string :prototype(_)($str) {$str eq "" ? "<empty string>" : $str}
+sub show_empty_string(_) {$_[0] eq "" ? "<empty string>" : $_[0]}
 
-sub show_white :prototype(_)($text) { # show whitespace which might not be noticed
-  local $_ = $text;
+sub show_white(_) { # show whitespace which might not be noticed
+  local $_ = shift;
   return "(Is undef)" unless defined;
   s/\t/<tab>/sg;
   s/( +)$/"<space>" x length($1)/seg; # only trailing spaces
@@ -566,7 +569,8 @@ sub show_white :prototype(_)($text) { # show whitespace which might not be notic
 our $showstr_maxlen = INT_MAX;
 our @quotes = ("«", "»");
 #our @quotes = ("<<", ">>");
-sub rawstr :prototype(_)($text) { # just the characters in French Quotes (truncated)
+sub rawstr(_) { # just the characters in French Quotes (truncated)
+  my $text = shift;
   # Show spaces visibly
   ##$text =~ s/ /\N{MIDDLE DOT}/gs;
   $quotes[0].(length($text)>$showstr_maxlen ? substr($text,0,$showstr_maxlen-3)."..." : $text).$quotes[1]
@@ -574,15 +578,16 @@ sub rawstr :prototype(_)($text) { # just the characters in French Quotes (trunca
 
 # Show controls as single-charcter indicators like DDI's "controlpics",
 # with the whole thing in French Quotes.  Truncate if huge.
-sub showcontrols :prototype(_)($text) {
-  local $_ = $text;
+sub showcontrols(_) {
+  local $_ = shift;
   s/\n/\N{U+2424}/sg; # a special NL glyph
   s/[\x{00}-\x{1F}]/ chr( ord($&)+0x2400 ) /aseg;
   rawstr
 }
 
 # Show controls as traditional \t \n etc. if possible
-sub showstr :prototype(_)($text) {
+sub showstr(_) {
+  my $text = shift;
   if (defined &Data::Dumper::Interp::visnew) {
     return visnew->Useqq("unicode")->vis($text);
   } else {
@@ -595,7 +600,8 @@ sub showstr :prototype(_)($text) {
 # Show the raw string in French Quotes.
 # If STDOUT is not UTF-8 encoded, also show D::D hex escapes
 # so we can still see something useful in output from non-Unicode platforms.
-sub displaystr :prototype($)($input) {
+sub displaystr($) {
+  my $input = shift;
   return "undef" if ! defined($input);
   local $_;
   state $utf8_output = grep /utf.?8/i, PerlIO::get_layers(*STDOUT, output=>1);
@@ -615,45 +621,49 @@ sub displaystr :prototype($)($input) {
 # This is only visible with using "perl -Ilib t/xxx.t"
 # not with 'prove -l' and so mostly pointless!
 
-sub t_ok($isok, $test_label="") {
+sub t_ok($;$) {
+  my ($isok, $test_label) = @_;
+  $test_label = "" if @_ < 2;
   my $lno = (caller)[2];
   $test_label .= " (line $lno)";
-  no warnings 'experimental';
   @_ = ( $isok, $test_label );
   goto &Test2::V0::ok;  # show caller's line number
 }
 sub ok_with_lineno { goto &t_ok };
 
-sub t_is($got, $exp, $test_label = $exp//"undef") {
+sub t_is($$;$) {
+  my ($got, $exp, $test_label) = @_;
+  $test_label = ($exp//"undef") if @_ < 3;
   my $lno = (caller)[2];
   $test_label .= " (line $lno)";
-  no warnings 'experimental';
   @_ = ( $got, $exp, $test_label );
   goto &Test2::V0::is;  # show caller's line number
 }
 sub is_with_lineno { goto &t_is } # FIXME why does this exist?
 
-sub t_like($got, $exp, $test_label = $exp) {
+sub t_like($$;$) {
+  my ($got, $exp, $test_label) = @_;
+  $test_label = ($exp//"undef") if @_ < 3;
   my $lno = (caller)[2];
   $test_label .= " (line $lno)";
-  no warnings 'experimental';
   @_ = ( $got, $exp, $test_label );
   goto &Test2::V0::like;  # show caller's line number
 }
 sub like_with_lineno { goto &t_like } # FIXME why???
 
-sub _mycheck_end($errmsg, $test_label, $ok_only_if_failed) {
+sub _mycheck_end($$$) {
+  my ($errmsg, $test_label, $ok_only_if_failed) = @_;
   return
     if $ok_only_if_failed && !$errmsg;
   my $lno = (caller)[2];
   &Test2::V0::diag("**********\n${errmsg}***********\n") if $errmsg;
-  no warnings 'experimental';
   @_ = ( !$errmsg, $test_label );
   goto &ok_with_lineno;
 }
 
 # Nicer alternative to mycheck() when 'expected' is a literal string, not regex
-sub mycheckeq_literal($desc, $exp, $act) {
+sub mycheckeq_literal($$$) {
+  my ($desc, $exp, $act) = @_;
   #confess "'exp' is not plain string in mycheckeq_literal" if ref($exp); #not re!
   $exp = show_white($exp); # stringifies undef
   $act = show_white($act);
@@ -669,7 +679,6 @@ sub mycheckeq_literal($desc, $exp, $act) {
       ++$vposn;
     }
   }
-  no warnings 'experimental';
   @_ = ( "\n**************************************\n"
         .($desc ? "${desc}\n" : "")
         ."Expected:\n".displaystr($exp)."\n"
@@ -682,8 +691,8 @@ sub mycheckeq_literal($desc, $exp, $act) {
   goto &Carp::confess;
   #Carp::confess(@_);
 }
-sub expect1($exp, $act) {
-  no warnings 'experimental';
+sub expect1($$) {
+  my ($exp, $act) = @_;
   @_ = ("", $exp, $act);
   goto &mycheckeq_literal;
 }
@@ -693,8 +702,8 @@ sub expect1($exp, $act) {
 # into a regex which works with all versions.
 # As of 1/1/23 the input string is expected to be what Perl v5.34 produces.
 our $bs = '\\';  # a single backslash
-sub _expstr2restr($exp) {
-  local $_ = $exp;
+sub _expstr2restr($) {
+  local $_ = shift;
   confess "bug" if ref($_);
   return $_ if $_ eq "";
   # In \Q *string* \E the *string* may not end in a backslash because
@@ -739,7 +748,8 @@ sub _expstr2restr($exp) {
 
   $_
 }
-sub expstr2re($input) {
+sub expstr2re($) {
+  my $input = shift;
   my $xdesc; # extra debug description of intermediates
   my $output;
   if ($input !~ m#qr/|"::#) {
@@ -759,7 +769,8 @@ sub expstr2re($input) {
 }
 
 # mycheck $test_desc, string_or_regex, result
-sub mycheck($desc, $expected_arg, @actual) {
+sub mycheck($$@) {
+  our ($desc, $expected_arg, @actual) = @_;
   local $_;  # preserve $1 etc. for caller
   my @expected = ref($expected_arg) eq "ARRAY" ? @$expected_arg : ($expected_arg);
   if ($@) {
@@ -786,7 +797,6 @@ sub mycheck($desc, $expected_arg, @actual) {
     }
     if (ref($expected) eq "Regexp") {
       unless ($actual =~ $expected) {
-        no warnings 'experimental';
         @_ = ( "\n**************************************\n"
               ."TESTb FAILED: ".$desc."\n"
               ."Expected (Regexp):\n".${expected}."<<end>>\n"
@@ -799,7 +809,6 @@ sub mycheck($desc, $expected_arg, @actual) {
 #say "###EXP $expected";
     } else {
       unless ($expected eq $actual) {
-        no warnings 'experimental';
         @_ = ("TESTc FAILED: $desc", $expected, $actual);
         goto &mycheckeq_literal
       }
@@ -809,7 +818,8 @@ sub mycheck($desc, $expected_arg, @actual) {
 
 # USAGE: verif_warning { code... } qr/.../  [,"optional description"]
 #                                 ^ NO COMMA!
-sub verif_warning :prototype(&$) ($code, $expected) {
+sub verif_warning(&$) {
+  my ($code, $expected) = @_;
   local $_;  # preserve $1 etc. for caller
   my $got = "";
   local $SIG{__WARN__} = sub { $got .= join("", @_); };
@@ -824,7 +834,8 @@ sub verif_warning :prototype(&$) ($code, $expected) {
   }
 }
 
-sub verif_eval_err($msg_regex = undef) {
+sub verif_eval_err(;$) {
+  my ($msg_regex) = @_;
   my @caller = caller(0);
   my $ln = $caller[2];
   my $fn = $caller[1];
@@ -844,14 +855,18 @@ sub verif_eval_err($msg_regex = undef) {
   dprint "Got expected err: $ex\n";
 }
 
-sub insert_loc_in_evalstr($orig) {
+sub insert_loc_in_evalstr($) {
+  my $orig = shift;
   my ($fn, $lno) = (caller(0))[1,2];
 #use Data::Dumper::Interp; say dvis '###insert_loc_in_evalstr $fn $lno';
   "# line $lno \"$fn\"\n".$orig
 }
 
 # Call a sub, returning ( cputime => seconds, result => ... )
-sub timed_run_hresult ($code, $wantarray=wantarray, $codeargs=[]) {
+sub timed_run_hresult($;$$) {
+  my ($code, $wantarray, $codeargs) = @_;
+  $wantarray = wantarray if @_ < 2;
+  $codeargs  = []        if @_ < 3;
 
   my $getcpu = eval {do{
     require Time::HiRes;
@@ -868,7 +883,8 @@ sub timed_run_hresult ($code, $wantarray=wantarray, $codeargs=[]) {
   return { cpusecs => $cpusecs, result => $r }; # result = [...] if wantarray
 }
 
-sub timed_run :prototype(&;$@) ($code, $maxcpusecs=undef, @codeargs) {
+sub timed_run(&;$$) {
+  my ($code, $maxcpusecs, @codeargs) = @_;
   my $hash = timed_run_hresult($code, wantarray, \@codeargs);
   confess "TOOK TOO LONG ($hash->{cpusecs} CPU seconds vs. limit of $maxcpusecs)\n"
     if $hash->{cpusecs} > $maxcpusecs;
@@ -879,7 +895,8 @@ sub timed_run :prototype(&;$@) ($code, $maxcpusecs=undef, @codeargs) {
 # Copy a file if needed to prevent any possibilty of it being modified.
 # Returns the original path if the file is read-only, otherwise the path
 # of a temp copy.
-sub tmpcopy_if_writeable($path) {
+sub tmpcopy_if_writeable($) {
+  my $path = shift;
   confess "$path : $!" unless stat($path);
   if ( (stat(_))[2] & 0222 ) {
     my ($name, $suf) = (basename($path) =~ /^(.*?)((?:\.\w{1,4})?)$/);
@@ -891,7 +908,8 @@ sub tmpcopy_if_writeable($path) {
   $path
 }
 
-sub clean_capture_output($str) {
+sub clean_capture_output($) {
+  my $str = shift;
   # For some reason I can not track down, tests on Windows in VirtualBox sometimes emit
   # this message.  I think (unproven) that this occurs because the current directory
   # is a VBox host-shared directory mounted read-only.   But nobody should be writing
@@ -900,7 +918,8 @@ sub clean_capture_output($str) {
   $str
 }
 
-sub my_capture :prototype(&) ($subref) {
+sub my_capture(&) {
+  my $subref = shift;
   my ($out, $err, @results) = &capture($subref);
   $out = clean_capture_output($out);
   $err = clean_capture_output($err);
@@ -908,12 +927,14 @@ sub my_capture :prototype(&) ($subref) {
     unless wantarray;
   return( $out, $err, @results );
 }
-sub my_capture_merged :prototype(&) ($subref) {
+sub my_capture_merged(&) {
+  my $subref = shift;
   my ($merged, @results) = &capture_merged($subref);
   $merged = clean_capture_output($merged);
   return( wantarray ? ($merged, @results) : $merged );
 }
-sub my_tee_merged :prototype(&) ($subref) {
+sub my_tee_merged(&) {
+  my $subref = shift;
   my ($merged, @results) = &tee_merged($subref);
   $merged = clean_capture_output($merged);
   return( wantarray ? ($merged, @results) : $merged );

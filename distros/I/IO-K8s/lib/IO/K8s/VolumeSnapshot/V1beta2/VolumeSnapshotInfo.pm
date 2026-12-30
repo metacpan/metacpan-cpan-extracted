@@ -1,6 +1,6 @@
 package IO::K8s::VolumeSnapshot::V1beta2::VolumeSnapshotInfo;
 # ABSTRACT: VolumeSnapshotInfo contains information for a snapshot
-our $VERSION = '1.113';
+our $VERSION = '1.114';
 use IO::K8s::Resource;
 
 k8s creationTime => Int;
@@ -32,7 +32,7 @@ IO::K8s::VolumeSnapshot::V1beta2::VolumeSnapshotInfo - VolumeSnapshotInfo contai
 
 =head1 VERSION
 
-version 1.113
+version 1.114
 
 =head2 creationTime
 

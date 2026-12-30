@@ -3,7 +3,7 @@
 # Read by maint/crd-drift-check.pl --render/--check for --provider
 # VolumeSnapshot. `names` maps the logical path below each Kind (what
 # IO::K8s::AutoGen::class_path returns, e.g. 'Spec::Source') to the upstream
-# Go type name at the pinned upstream_version (v8.6.0,
+# Go type name at the pinned upstream_version (v8.7.1,
 # github.com/kubernetes-csi/external-snapshotter):
 # client/apis/volumesnapshot/v1/types.go. Only the two struct fields whose
 # Go type name differs from the emitter's joined default need an entry --

@@ -1,3 +1,4 @@
+#!/usr/bin/env perl
 use strict;
 use warnings;
 use Test::More;
@@ -12,6 +13,9 @@ use_ok('Rex::Rancher::Distribution');
 use_ok('Rex::Rancher::Options');
 use_ok('Rex::Rancher::Checksum');
 use_ok('Rex::Rancher::Uninstall');
+use_ok('Rex::Rancher::ExitStatus');
+use_ok('Rex::Rancher::Etcd');
+use_ok('Rex::Rancher::Etcd::SnapshotError');
 use_ok('Rex::Rancher::Distribution::RKE2');
 use_ok('Rex::Rancher::Distribution::K3s');
 

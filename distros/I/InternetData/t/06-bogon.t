@@ -7,8 +7,11 @@ use Test::More;
 use InternetData 'is_bogon';
 use InternetDataTest;
 
+# A case's address may be past ASCII, and each test's name prints it.
+binmode Test::More->builder->$_, ':encoding(UTF-8)' for qw(output failure_output todo_output);
+
 my $cases = InternetDataTest::corpus()->{isBogon};
-plan tests => 2 * @$cases + 15;
+plan tests => 2 * @$cases + 19;
 
 # Membership cases, plus boundary pairs that pin the prefix WIDTH, so a mask one
 # bit too wide or too narrow fails here rather than in production.
@@ -42,3 +45,19 @@ is(eval { is_bogon(Address->new('10.0.0.1')) }, 1, 'an object that prints as a b
 is(eval { $client->is_bogon(Address->new('8.8.8.8')) }, 0, 'and one that prints as a public address is not');
 ok(!eval { is_bogon(['10.0.0.1']); 1 }, 'any other reference is refused');
 like($@, qr/\Ais_bogon: expected an IP address/, 'by name');
+
+# Some systems' inet_pton takes an octet with a leading zero, so dotted digits are read
+# by the client's own rule first. Tried here with an inet_pton that does.
+{
+    my $strict = \&InternetData::Bogon::inet_pton;
+    no warnings 'redefine';
+    local *InternetData::Bogon::inet_pton = sub {
+        my ($family, $text) = @_;
+        $text =~ s/\b0+(?=[0-9])//g if index($text, '.') >= 0;
+        return $strict->($family, $text);
+    };
+    is(is_bogon('010.0.0.1'), 0, 'a leading zero is no address, whatever the system reads');
+    is(is_bogon('::ffff:010.0.0.1'), 0, 'nor inside a mapped one');
+    is(InternetData::Bogon::wire('::ffff:010.8.8.8'), '::ffff:010.8.8.8', 'which is not sent as another address');
+    is(is_bogon('::ffff:10.0.0.1'), 1, 'and a mapped bogon still is one');
+}

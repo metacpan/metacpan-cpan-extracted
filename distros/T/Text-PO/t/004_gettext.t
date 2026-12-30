@@ -80,6 +80,8 @@ is( $po->getLocalesf( 'Unknown properties: %s', 'pouec' ), "<span lang=\"fr-FR\"
 is( $po->getText( 'Internal Server Error' ), 'Erreur interne de serveur', 'getText' );
 is( $po->getTextf( 'Unknown properties: %s', 'pouec' ), 'Propriété inconnue: pouec', 'getTextf' );
 is( $po->gettext( 'Bad Request' ), 'Mauvaise requête', 'gettext' );
+is( $po->gettext_noop( 'Bad Request' ), 'Bad Request', 'gettext_noop returns the msgid without translating it' );
+is( Text::PO::Gettext->gettext_noop( 'Bad Request' ), 'Bad Request', 'gettext_noop as a class method' );
 diag( "Supported language is ", $po->locale );
 ok( !$po->isSupportedLanguage( 'ja-JP' ), 'isSupportedLanguage' );
 # is( $po->language, 'fr_FR', 'language' );

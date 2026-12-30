@@ -11,7 +11,7 @@ package Matplotlib::Simple;
 # alone, so the keywords are matplotlib's names throughout, and an engine that
 # has no counterpart for one refuses it by name rather than leaving it out (check_engine).
 require 5.010;
-our $VERSION = 0.3348;
+our $VERSION = 0.3349;
 use Scalar::Util 'looks_like_number';
 use List::Util qw(max sum min);
 use POSIX ();
@@ -1029,6 +1029,81 @@ sub check_scatter_lengths {
 	die "$current_sub: the axes$where must all have the same number of values, but "
 	 . join( ', ', map { "\"$_\" has " . scalar @{ $set->{$_} } } @arrays );
 }
+sub scatter_arrays_to_hashes {
+	# Rewrite the arrays a scatter's "data" may be given as into the hashes
+	# every engine reads, each index becoming the key it stands for.
+	#
+	# An array of axes is a set: [ \@x, \@y ] or [ \@x, \@y, \@color ] reads
+	# as { 0 => \@x, 1 => \@y, 2 => \@color }, so x is 0, y is 1 and the
+	# color is 2, which is also their sorted order, and "keys" and "color_key"
+	# name them by index. An array whose entries are sets -- hashes, or arrays
+	# of axes -- is a hash of sets, set i named i, drawn in the order of the
+	# array unless "key_order" says otherwise; "set_options" and "tooltips"
+	# may then be arrays of one entry per set, undef for a set without one. A
+	# set given as an array of numbers is an axis, not a point: the point form
+	# needs its axes named, as { MAE => 0.41, R2 => 0.83 }.
+	#
+	# An axis named by its index has no name to label it with, so a plot whose
+	# every axis came from an array gets an empty "xlabel", "ylabel" and
+	# "cblabel" where it gave none, and not "0", "1" and "2". An "add" graph
+	# is given none of them: its label would replace the one its plot draws.
+	# The plot hash is plt's copy (copy_plot_hashes); "data" is the caller's,
+	# and is rebuilt rather than written into.
+	my ( $plot, $is_graph ) = @_;
+	return unless ( ref $plot eq 'HASH' ) && ( ref $plot->{data} eq 'ARRAY' || ref $plot->{data} eq 'HASH' );
+	my $is_axes = sub {    # an array of axes, each an array of numbers
+		my ($set) = @_;
+		return ( ref $set eq 'ARRAY' ) && ( not grep { ( ref $_ ) ne 'ARRAY' } @{$set} );
+	};
+	my $indexed = sub {
+		my ($array) = @_;
+		return { map { $_ => $array->[$_] } 0 .. $#{$array} };
+	};
+	my $holds_sets = sub {    # an array or hash whose entries are sets, not axes
+		my @entries = @_;
+		return grep { ( ref $_ eq 'HASH' ) || ( ( ref $_ eq 'ARRAY' ) && ( grep { ref } @{$_} ) ) } @entries;
+	};
+	my $data = $plot->{data};
+	my $all_indexed;    # every axis of the plot named by its index
+	if ( ref $data eq 'ARRAY' ) {
+		if ( $holds_sets->( @{$data} ) ) {
+			$plot->{key_order} = $plot->{key_order} // [ 0 .. $#{$data} ];
+			foreach my $option ( 'set_options', 'tooltips' ) {
+				next unless ref $plot->{$option} eq 'ARRAY';
+				my $list = $plot->{$option};
+				$plot->{$option} = { map { $_ => $list->[$_] } grep { defined $list->[$_] } 0 .. $#{$list} };
+			}
+			$data = $indexed->($data);
+		} else {
+			$all_indexed = 1;
+			$plot->{data} = $indexed->($data);
+		}
+	}
+	if ( ( ref $data eq 'HASH' ) && ( $holds_sets->( values %{$data} ) ) ) {
+		my @array_sets = grep { $is_axes->( $data->{$_} ) } keys %{$data};
+		$all_indexed = ( scalar @array_sets > 0 ) && ( scalar @array_sets == scalar keys %{$data} );
+		$plot->{data} = { %{$data}, map { $_ => $indexed->( $data->{$_} ) } @array_sets };
+	}
+	return if $is_graph || ( not $all_indexed );
+	foreach my $label ( 'xlabel', 'ylabel', 'cblabel' ) {
+		next if ( defined $plot->{$label} ) || ( defined $plot->{"set_$label"} );
+		$plot->{$label} = '';
+	}
+}
+sub scatter_data_arrays {
+	# scatter_arrays_to_hashes for every scatter plt will draw: the top level,
+	# each subplot, and each "add" graph, which takes its subplot's plot_type
+	# when it has none of its own.
+	my ($args) = @_;
+	my @plots = ( ref $args->{plots} eq 'ARRAY' ) ? @{ $args->{plots} } : ($args);
+	foreach my $plot ( grep { ref $_ eq 'HASH' } @plots ) {
+		scatter_arrays_to_hashes( $plot, 0 ) if ( $plot->{plot_type} // '' ) eq 'scatter';
+		next unless ref $plot->{add} eq 'ARRAY';
+		foreach my $graph ( grep { ref $_ eq 'HASH' } @{ $plot->{add} } ) {
+			scatter_arrays_to_hashes( $graph, 1 ) if ( $graph->{plot_type} // $plot->{plot_type} // '' ) eq 'scatter';
+		}
+	}
+}
 sub check_wide_runs {
 	# Validate one group's runs for "wide", naming the offending run.
 	#
@@ -1127,6 +1202,7 @@ sub normalise_p {
 			my %plot = %{$main};                      # shallow copy of the base plot
 			# the rest overlay on the same axes. A new array, not a push: the
 			# copy above shares the base plot's own "add" array with the caller.
+			check_add( $plot{add}, " of the first plot of subplot $i in \"p\"" );    # before it is read as an array
 			$plot{add} = [ @{ $plot{add} // [] }, @g ] if scalar @g;
 			push @plots, \%plot;
 		} else {
@@ -1256,12 +1332,13 @@ sub refuse_dotted_keywords {
 #   rows => 1 if "x" may be left out of a hash-of-hashes frame, whose row names
 #           are then the labels
 #   each => 1 if each column is one distribution of its own: "many" may be left
-#           out, for every column of numbers, and without "by" the columns
-#           need not be the same length, since no row is read across them
+#           out, for every column of numbers, unless "need" lists it, and
+#           without "by" the columns need not be the same length, since no row
+#           is read across them
 my %frame_roles = (
 	bar           => { take => [ 'x', 'y', 'by' ], need => ['y'],        many => 'y', rows => 1 },
 	barh          => { take => [ 'x', 'y', 'by' ], need => ['y'],        many => 'y', rows => 1 },
-	boxplot       => { take => [ 'y', 'by' ],      need => ['y'],        many => 'y' },
+	boxplot       => { take => [ 'y', 'by' ],      need => ['y'],        many => 'y', each => 1 },
 	colored_table => { take => [ 'x', 'y' ],       need => [],           many => 'y', rows => 1 },
 	hexbin        => { take => [ 'x', 'y' ],       need => [ 'x', 'y' ] },
 	hist          => { take => [ 'x', 'by' ],      need => [],           many => 'x', each => 1 },
@@ -1506,7 +1583,7 @@ sub frame_to_data {
 	my $shape = frame_shape( $df, $where );
 	my @need  = @{ $roles->{need} };
 	push @need, 'x' if ( $takes{x} ) && ( $roles->{rows} ) && ( $shape ne 'HoH' );
-	push @need, $roles->{many} if ( $roles->{each} ) && ( defined $plot->{by} );    # the one column "by" splits
+	push @need, $roles->{many} if ( $roles->{each} ) && ( defined $plot->{by} ) && ( not grep { $_ eq $roles->{many} } @need );    # the one column "by" splits
 	my @absent = grep { not defined $plot->{$_} } @need;
 	if ( scalar @absent ) {
 		die "$sub: plot_type \"$type\"$where needs " . join( ' and ', map { "\"$_\"" } @absent ) . ' to name '
@@ -1539,10 +1616,19 @@ sub frame_to_data {
 	if ( ( defined $color_key ) && ( ref $color_key ) ) {
 		die "$sub: \"color_key\"$where names one column of \"df\"";
 	}
+	# Which column a name means. "-1" and the position it counts back to are one
+	# column of an array of arrays under two names: x => -1 was drawn again among
+	# a colored_table's default columns, and x => 1, y => -1 passed the check
+	# below for a column named twice. The name given is still the key of "data".
+	my @positions = $shape eq 'AoA' ? frame_column_names( $df, $shape ) : ();
+	my $column_of = sub {
+		my ($name) = @_;
+		return ( ( scalar @positions > 0 ) && ( $name =~ m/^-\d+\z/ ) ) ? @positions + $name : $name;
+	};
 	my @used = ( map { @{ $col{$_} // [] } } ( 'x', 'y', 'by' ) );
 	push @used, $color_key if defined $color_key;
 	my %n_named;
-	my @twice = grep { $n_named{$_}++ == 1 } @used;
+	my @twice = grep { $n_named{ $column_of->($_) }++ == 1 } @used;
 	if ( scalar @twice ) {
 		# The columns become the keys of "data", so one named twice would be
 		# drawn against itself, or silently once.
@@ -1553,7 +1639,7 @@ sub frame_to_data {
 	}
 	my @default_y;
 	if ( ( $type eq 'colored_table' ) && ( not defined $col{y} ) ) {
-		my %is_x = map { $_ => 1 } @{ $col{x} // [] };
+		my %is_x = map { $column_of->($_) => 1 } @{ $col{x} // [] };
 		@default_y = grep { not $is_x{$_} } frame_column_names( $df, $shape );
 		$col{y} = \@default_y;
 		@used = ( @{ $col{x} // [] }, @default_y );
@@ -1725,7 +1811,10 @@ sub frame_to_data {
 			my ( $y_col, @rows ) = @_;
 			my @xs = @{ $cells->{$x} }[@rows];
 			if ( not grep { not looks_like_number($_) } @xs ) {    # a word is refused by plot_helper, by name
-				@rows = @rows[ sort { $xs[$a] <=> $xs[$b] || $a <=> $b } 0 .. $#rows ];
+				# A NaN has no place in the order of x, and "<=>" answers undef for
+				# one, which left the other rows out of order too; it goes last.
+				my @nan = map { is_nan($_) } @xs;
+				@rows = @rows[ sort { $nan[$a] <=> $nan[$b] || ( $nan[$a] ? 0 : $xs[$a] <=> $xs[$b] ) || $a <=> $b } 0 .. $#rows ];
 			}
 			return [ [ @{ $cells->{$x} }[@rows] ], [ @{ $cells->{$y_col} }[@rows] ] ];
 		};
@@ -1785,8 +1874,10 @@ sub frames_to_data {
 	}
 }
 sub shared_table_range {
-	# One color scale for the colored_tables that share a colorbar, as
-	# "cb_min" and "cb_max" for each that does not give its own.
+	# One color scale for the colored_tables that share a colorbar, written to
+	# each as "cb_min" and "cb_max": the lowest bottom and the highest top of
+	# any of them, where a table's own ends are those it gives or, failing
+	# that, those of its cells. shared_color_scale does the same for the rest.
 	#
 	# A table colors its cells in Perl's order of things, from the range of its
 	# own cells, so tables sharing a colorbar each spread their own range over
@@ -1809,19 +1900,24 @@ sub shared_table_range {
 		# "default_undefined" was counted in whether or not any cell was
 		# undefined.
 		my ( $row_keys, $cols, $cells ) = table_cells( $plot, $current_sub );
+		my ( $table_lo, $table_hi );
 		foreach my $k1 ( @{$row_keys} ) {
 			my @row = finite_values( map { $cells->{$k1}{$_} // $plot->{default_undefined} } @{$cols} );
 			@row = grep { $_ > 0 } @row if $log;    # a log scale starts above 0, as colored_table_helper's does
 			next if scalar @row == 0;
 			my ( $row_lo, $row_hi ) = ( min(@row), max(@row) );
-			$lo = $row_lo if ( not defined $lo ) || ( $row_lo < $lo );
-			$hi = $row_hi if ( not defined $hi ) || ( $row_hi > $hi );
+			$table_lo = $row_lo if ( not defined $table_lo ) || ( $row_lo < $table_lo );
+			$table_hi = $row_hi if ( not defined $table_hi ) || ( $row_hi > $table_hi );
 		}
+		($table_lo) = finite_values( $plot->{cb_min} ) if finite_values( $plot->{cb_min} );
+		($table_hi) = finite_values( $plot->{cb_max} ) if finite_values( $plot->{cb_max} );
+		$lo = $table_lo if ( defined $table_lo ) && ( ( not defined $lo ) || ( $table_lo < $lo ) );
+		$hi = $table_hi if ( defined $table_hi ) && ( ( not defined $hi ) || ( $table_hi > $hi ) );
 	}
-	return if not defined $lo;    # each table refuses an empty one by name
+	return if ( not defined $lo ) || ( not defined $hi );    # each table refuses an empty one by name
 	foreach my $plot ( map { $args->{plots}[$_] } @tables ) {
-		$plot->{cb_min} = $plot->{cb_min} // $lo;
-		$plot->{cb_max} = $plot->{cb_max} // $hi;
+		$plot->{cb_min} = $lo if ( not defined $plot->{cb_min} ) || finite_values( $plot->{cb_min} );
+		$plot->{cb_max} = $hi if ( not defined $plot->{cb_max} ) || finite_values( $plot->{cb_max} );
 	}
 }
 sub check_add {
@@ -2007,6 +2103,9 @@ sub refuse_subplot_choices {
 		execute     => 'the figure is one script, which is run or not',
 		fh          => 'the figure is one script, written to one file',
 		output_file => 'the figure is saved to one file',
+		show        => 'the figure is shown as a whole',
+		( map { $_ => 'it sizes the whole figure' } ( 'scale', 'scalex', 'scaley' ) ),
+		( map { $_ => 'the grid is the figure\'s' } ( 'ncol', 'ncols', 'nrow', 'nrows' ) ),
 	);
 	my @plots = ( $args, @{ ( ref $args->{plots} eq 'ARRAY' ) ? $args->{plots} : [] } );
 	foreach my $i ( 0 .. $#plots ) {
@@ -2172,6 +2271,10 @@ sub run_script {
 		# two different ways. autodie raised all three as one kind of
 		# exception naming the command, which is what this restores.
 		no warnings 'exec';
+		# A caller that ignores SIGCHLD, as a forking server does, has its
+		# children reaped by the system, and system() then returns -1 for a
+		# script that ran: the figure was drawn and reported as a failure.
+		local $SIG{CHLD} = 'DEFAULT';
 		my $status = system( @{$command} );
 		# Read here, not after capture(): capture() does its own file
 		# operations on the way out and they overwrite $!, which was
@@ -2180,8 +2283,14 @@ sub run_script {
 		$status;
 	};
 	if ($exit != 0) {
-		say STDERR "STDOUT = $stdout";
-		say STDERR "STDERR = $stderr";
+		# Encoded unless STDERR does it: capture() decodes by the layers of the
+		# caller's STDOUT, and "Wide character in say" is a death here, which
+		# hid the very traceback being printed.
+		my $encoded = grep { m/utf-?8/i } PerlIO::get_layers(*STDERR);
+		foreach my $output ( "STDOUT = $stdout", "STDERR = $stderr" ) {
+			my $wide = ( $output =~ m/[^\x00-\xff]/ ) && ( not $encoded );
+			say STDERR $wide ? Encode::encode( 'UTF-8', $output ) : $output;
+		}
 		# The three ways system() reports failure, told apart because
 		# they call for different fixes: no interpreter, a killed
 		# process, and an error in the script. "use autodie" used to raise
@@ -2426,6 +2535,8 @@ sub draw_figure {
 	# and every "df" into the "data" of its plot_type, before anything checks
 	# "data" or the keywords
 	frames_to_data( $args, $current_sub );
+	# and every scatter's arrays into the hashes the engines read
+	scatter_data_arrays($args);
 	refuse_subplot_choices( $args, $current_sub );
 	# Read as a Python bool, as every other switch is: tested for Perl truth,
 	# "show => 'False'" wrote plt.show() and let the figure go without an
@@ -2462,6 +2573,7 @@ sub draw_figure {
 		\'plot_type\'	=> \'pie\',
 		title       => \'Top Languages in Europe\',
 	},
+	],
 	ncols    => 3,
 	});';
 	if (ref $args->{output_file} ne '') {
@@ -2529,14 +2641,10 @@ sub draw_figure {
 		}
 		refuse_figure_keywords( $args, $current_sub );
 	}
-	if (($single_plot == 1) && (not defined $args->{plot_type})) {
-	  p $args;
-	  say STDERR $single_example;
-	  die "\"plot_type\" was not defined for a single plot in $current_sub";
-	}
 	if ( ( $single_plot == 0 ) && (not defined $args->{plots} )) {
-		say STDERR $multi_example;
-		die "$current_sub: single plots need \"data\" and \"plot_type\", see example above";
+		say STDERR $single_example;
+		say STDERR "or, for several subplots:\n$multi_example";
+		die "$current_sub: single plots need \"data\" and \"plot_type\", see the first example above";
 	}
 	if ( ( $single_plot == 0 ) && ( ref $args->{plots} ne 'ARRAY' ) ) {
 		p $args;
@@ -3488,7 +3596,7 @@ structure, so C<Stats::LikeR> itself is not needed:
 <tr><td>shape</td><td>example</td><td>rows are taken</td></tr>
 <tr><td>--------</td><td>-------</td><td>-------</td></tr>
 <tr><td>array of hashes</td><td><code>[ { name => 'Al', age => 30 }, ... ]</code></td><td>in array order</td></tr>
-<tr><td>hash of arrays</td><td><code>{ name => ['Al', ...], age => [30, ...] }</code></td><td>in array order; every column used must be the same length, except by <code>hist</code> and <code>violin</code> without <code>by</code></td></tr>
+<tr><td>hash of arrays</td><td><code>{ name => ['Al', ...], age => [30, ...] }</code></td><td>in array order; every column used must be the same length, except by <code>hist</code>, <code>boxplot</code> and <code>violin</code> without <code>by</code></td></tr>
 <tr><td>hash of hashes</td><td><code>{ Al => { age => 30 }, ... }</code></td><td>in the sorted order of the row names, as <code>Stats::LikeR</code>'s <code>vals</code> takes them</td></tr>
 <tr><td>array of arrays</td><td><code>[ [ 'Al', 30 ], ... ]</code></td><td>in array order; columns are 0-based positions, negative from the end</td></tr>
 </tbody>
@@ -3557,7 +3665,7 @@ out >>, as pandas' C<DataFrame.hist> does: a column holding anything but numbers
 such as names, is passed over.  The columns are in numeric order when every
 name is a number, and in string order otherwise.  Each column is one
 distribution, so without C<by> the columns of a hash of arrays need not be the
-same length.  That is the shape C<Stats::LikeR>'s C<group_by> returns, one
+same length.  Nor need those of a C<boxplot>, whose C<y> must name them.  That is the shape C<Stats::LikeR>'s C<group_by> returns, one
 column per group, and it can be drawn whole:
 
   my $mpg_by_cyl = group_by( $mtcars, 'mpg', 'cyl' );    # { 4 => [...], 6 => [...], 8 => [...] }
@@ -5842,6 +5950,39 @@ of several models:
 A set cannot mix the two: numbers for some keys and arrays for others is an
 error.
 
+B<Arrays in place of hashes.> Any hash that names axes or sets may be given as
+an array instead, and each index then does what a key would: index 0 is the
+key C<0>, index 1 the key C<1>, and so on.  A set of axes as an array reads as x,
+y and, if there is a third, the color:
+
+ scatter(
+     output_file => '/tmp/xy.svg',
+     data        => [ \@x, \@y, \@z ],    # x, y, colour
+ );
+
+and an array of sets names set I<i> C<i>, in the legend as in C<key_order>,
+C<set_options> and C<tooltips>:
+
+ scatter(
+     output_file => '/tmp/two.sets.svg',
+     data        => [ [ \@x, \@sin ], [ \@x, \@cos ] ],    # sets "0" and "1"
+     set_options => [ 'marker = "v"', 'marker = "o"' ],     # or { 0 => ..., 1 => ... }
+ );
+
+The two mix freely: C<< { Male =E<gt> [ \@mh, \@mw ], Female =E<gt> [ \@fh, \@fw ] } >>
+gives each named set its axes by position, and C<< [ { Height =E<gt> \@mh, Weight =E<gt>
+\@mw }, ... ] >> puts named axes in sets numbered from 0.  C<keys> and
+C<color_key> name an axis given by position by its index, as
+C<< keys =E<gt> [ 1, 0 ] >> or C<< color_key =E<gt> 2 >>.  An array of sets is drawn in the
+order of the array, 0, 1, 2 ... 10, unless C<key_order> says otherwise; as
+arrays, C<set_options> and C<tooltips> hold one entry per set, C<undef> for a set
+without one.
+
+An axis given by position has no name to label the plot with, so where every
+axis of a plot is given by position, C<xlabel>, C<ylabel> and C<cblabel> are
+empty unless the plot sets them.  A one-point set (form 3) needs its axes
+named: an array of numbers is always an axis, never a point.
+
 =head3 options
 
 =for html
@@ -5855,9 +5996,9 @@ error.
 <tr><td><code>key_order</code></td><td>the multi-set form only: the order the sets are drawn in, and so of the legend and of the markers each is given; sorted by name by default</td><td><code>key_order => ['catboost', 'xgboost']</code></td></tr>
 <tr><td><code>keys</code></td><td>array ref fixing the roles of the keys positionally: x, y, then color.  In either form, the single-set or the multi-set, naming only x and y of three keys leaves the third as the color</td><td><code>keys => ['Weight', 'Height', 'Age']</code></td></tr>
 <tr><td><code>logscale</code></td><td>an array of the axes to put on a log scale</td><td><code>logscale => ['x', 'y']</code></td></tr>
-<tr><td><code>set_options</code></td><td>arguments passed straight to Matplotlib's <code>ax.scatter</code>: <code>marker</code>, <code>color</code>, <code>alpha</code>, <code>s</code>, …  A **scalar** for the single-set form; a **hash keyed by set name** for the multi-set form; the other shape is refused.  Options for a set that has no data are an error.  A <code>label</code> here replaces the set's name in the legend</td><td><code>set_options => 'marker = "v", alpha = 0.4'</code></td></tr>
+<tr><td><code>set_options</code></td><td>arguments passed straight to Matplotlib's <code>ax.scatter</code>: <code>marker</code>, <code>color</code>, <code>alpha</code>, <code>s</code>, …  A **scalar** for the single-set form; a **hash keyed by set name** for the multi-set form, or an **array** of one per set when <code>data</code> is an array of sets; the other shape is refused.  Options for a set that has no data are an error.  A <code>label</code> here replaces the set's name in the legend</td><td><code>set_options => 'marker = "v", alpha = 0.4'</code></td></tr>
 <tr><td><code>show_legend</code></td><td>the multi-set form only: label each set with its name, for the legend; on by default</td><td><code>show_legend => 0</code></td></tr>
-<tr><td><code>tooltips</code></td><td>text shown when the mouse is over a point, in an SVG; see [Tooltips](#tooltips).  An **array** of one label per point for the single-set form, <code>undef</code> for a point without one; a **hash keyed by set name** of such arrays for the multi-set form</td><td><code>tooltips => ['Sample 1', undef, 'Sample 3']</code></td></tr>
+<tr><td><code>tooltips</code></td><td>text shown when the mouse is over a point, in an SVG; see [Tooltips](#tooltips).  An **array** of one label per point for the single-set form, <code>undef</code> for a point without one; a **hash keyed by set name** of such arrays for the multi-set form, or an **array** of them when <code>data</code> is an array of sets</td><td><code>tooltips => ['Sample 1', undef, 'Sample 3']</code></td></tr>
 </tbody>
 </table>
 

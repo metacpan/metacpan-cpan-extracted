@@ -33,7 +33,7 @@ for my $line (split /\n/, $go) {
     }
 }
 like($parity, qr/^- SPEC_VERSION: 0\.4\.0\r?$/m, 'parity contract matches current release');
-like($parity, qr/`perl\/v0\.21\.0`/, 'parity staged source tag');
+like($parity, qr/`perl\/v0\.22\.0`/, 'parity staged source tag');
 like($snapshot, qr/^# SPEC_VERSION 0\.4\.0\r?$/m, 'snapshot contract matches current release');
 my %seen;
 my $rows = 0;

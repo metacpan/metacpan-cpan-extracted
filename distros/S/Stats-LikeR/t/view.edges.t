@@ -18,6 +18,7 @@ use warnings FATAL => 'all';
 use Test::More;
 use Test::Exception;
 use Test::LeakTrace 'no_leaks_ok';
+use Fcntl qw(O_RDWR O_NONBLOCK);
 use Hash::Util qw(lock_keys lock_hash);
 use Stats::LikeR qw(:all);
 
@@ -112,11 +113,20 @@ sub first { (lines(plain(@_)))[0] }
 	is(first([ undef, undef ]), "# AoH: 2 rows x 0 cols\t(showing 2 rows)", 'no defined row at all: an AoH without columns');
 }
 
-# A terminal, for color => 'auto'. The master end of a Linux pseudo-terminal
-# is one; where there is none to open, this part is skipped.
+# A terminal, for color => 'auto'. The master end of a pseudo-terminal is one;
+# where there is none that can be written to, this part is skipped.
+#
+# macOS calls the master a terminal too, but a write to it sleeps until some
+# process opens the other end, which none does here: this file hung there up to
+# 0.3510 (perl 5.26.3, OS X 10.9; ptmx_write() in xnu-2422.1.72's
+# bsd/kern/tty_ptmx.c). Opened with O_NONBLOCK the write fails instead, so one
+# byte is tried first. The flag stays on, so no later write can sleep either.
 SKIP: {
 	my $pty;
-	skip 'no pseudo-terminal to open', 7 unless -c '/dev/ptmx' && open($pty, '+<', '/dev/ptmx') && -t $pty;
+	unless (-c '/dev/ptmx' && sysopen($pty, '/dev/ptmx', O_RDWR | O_NONBLOCK) && -t $pty && syswrite($pty, "\n")) {
+		close $pty if $pty && defined fileno $pty;	# here for the reason given at the other close
+		skip 'no pseudo-terminal to write to', 7;
+	}
 	my $d = [ { a => 1 } ];
 	my $file = sub {	# what a selected or named handle is given while STDOUT is a terminal
 		my @to = @_;
@@ -146,6 +156,10 @@ SKIP: {
 	is(view($d, size => 0, to => $pty), $s, "and so is one given as 'to'");
 	is(view($d, size => 0, to => $pty, return_only => 0), $s, 'return_only => 0 is no return_only');
 	is(view($d, size => 0, to => $pty, color => 0), plain($d), 'unless color => 0');
+	# Closed here, because perl warns when an implicit close fails, which is
+	# fatal above.  On Haiku closing the terminal gave "Bad file descriptor"
+	# (0.3509), after all seven had passed.
+	close $pty;
 }
 
 # The display width of a character: two columns inside these ranges, one on

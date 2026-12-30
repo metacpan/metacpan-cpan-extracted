@@ -1,6 +1,6 @@
 package IO::K8s::Api::Autoscaling::V2::MetricStatus;
 # ABSTRACT: MetricStatus describes the last-read state of a single metric.
-our $VERSION = '1.113';
+our $VERSION = '1.114';
 use IO::K8s::Resource;
 
 k8s containerResource => 'Autoscaling::V2::ContainerResourceMetricStatus';
@@ -35,11 +35,11 @@ IO::K8s::Api::Autoscaling::V2::MetricStatus - MetricStatus describes the last-re
 
 =head1 VERSION
 
-version 1.113
+version 1.114
 
 =head2 containerResource
 
-container resource refers to a resource metric (such as those specified in requests and limits) known to Kubernetes describing a single container in each pod in the current scale target (e.g. CPU or memory). Such metrics are built in to Kubernetes, and have special scaling options on top of those available to normal per-pod metrics using the "pods" source.
+containerResource refers to a resource metric (such as those specified in requests and limits) known to Kubernetes describing a single container in each pod in the current scale target (e.g. CPU or memory). Such metrics are built in to Kubernetes, and have special scaling options on top of those available to normal per-pod metrics using the "pods" source.
 
 =head2 external
 
@@ -59,7 +59,7 @@ resource refers to a resource metric (such as those specified in requests and li
 
 =head2 type
 
-type is the type of metric source.  It will be one of "ContainerResource", "External", "Object", "Pods" or "Resource", each corresponds to a matching field in the object. Note: "ContainerResource" type is available on when the feature-gate HPAContainerMetrics is enabled
+type is the type of metric source.  It will be one of "ContainerResource", "External", "Object", "Pods" or "Resource", each corresponds to a matching field in the object.
 
 =head1 SUPPORT
 

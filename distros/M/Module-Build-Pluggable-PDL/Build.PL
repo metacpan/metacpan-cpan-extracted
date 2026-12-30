@@ -1,4 +1,5 @@
 use Module::Build;
+my $repo = 'PDLPorters/Module-Build-Pluggable-PDL';
 my $build = Module::Build->new(
     module_name   => 'Module::Build::Pluggable::PDL',
     license       => 'perl',
@@ -25,9 +26,8 @@ my $build = Module::Build->new(
 
     meta_merge => {
         resources => {
-            bugtracker =>
-              'http://rt.cpan.org/NoAuth/Bugs.html?Dist=Module-Build-Pluggable-PDL',
-            repository => 'http://github.com/mvgrimes/mb-pluggable-pdl'
+            bugtracker => "https://github.com/$repo/issues",
+            repository => "http://github.com/$repo",
         }
     },
 );

@@ -1,13 +1,13 @@
 package IO::K8s::PrometheusOperator::V1::EmbeddedPersistentVolumeClaim;
 # ABSTRACT: volumeClaimTemplate defines the PVC spec to be used by the Prometheus StatefulSets.
-our $VERSION = '1.113';
+our $VERSION = '1.114';
 use IO::K8s::Resource;
 
 k8s apiVersion => Str;
 k8s kind       => Str;
 k8s metadata   => '+IO::K8s::PrometheusOperator::V1::EmbeddedObjectMetadata';
 k8s spec       => 'Core::V1::PersistentVolumeClaimSpec';
-k8s status     => '+IO::K8s::PrometheusOperator::V1::PersistentVolumeClaimStatus';
+k8s status     => 'Core::V1::PersistentVolumeClaimStatus';
 
 
 
@@ -28,7 +28,7 @@ IO::K8s::PrometheusOperator::V1::EmbeddedPersistentVolumeClaim - volumeClaimTemp
 
 =head1 VERSION
 
-version 1.113
+version 1.114
 
 =head2 apiVersion
 

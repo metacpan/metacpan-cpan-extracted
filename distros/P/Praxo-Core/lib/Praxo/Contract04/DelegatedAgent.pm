@@ -33,7 +33,7 @@ sub run {
         for my $policy (@chain) {
             my $d = $policy->(Praxo::Json::parse(Praxo::Json::stringify($action)));
             Praxo::Errors::praxo_error('AGENT_POLICY_FAILED', 'inherited policy failed')
-                unless ref($d) eq 'HASH';
+                unless Praxo::Models::valid_decision($d);
             return $d unless $d->{allowed};
         }
         return Praxo::Models::decision(allowed => 1);

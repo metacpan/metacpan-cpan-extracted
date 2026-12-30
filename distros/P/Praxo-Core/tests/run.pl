@@ -1436,6 +1436,8 @@ require "$FindBin::Bin/candidate_binding.pl";
 candidate_binding_tests();
 require "$FindBin::Bin/execution.pl";
 execution_tests();
+require "$FindBin::Bin/correlation.pl";
+correlation_tests();
 require "$FindBin::Bin/portable_config.pl";
 portable_config_tests();
 done_testing();

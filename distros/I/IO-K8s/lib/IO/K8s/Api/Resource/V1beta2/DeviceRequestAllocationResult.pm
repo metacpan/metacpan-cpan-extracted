@@ -1,6 +1,6 @@
 package IO::K8s::Api::Resource::V1beta2::DeviceRequestAllocationResult;
 # ABSTRACT: DeviceRequestAllocationResult contains the allocation result for one request.
-our $VERSION = '1.113';
+our $VERSION = '1.114';
 use IO::K8s::Resource;
 
 k8s adminAccess => Bool;
@@ -50,7 +50,7 @@ IO::K8s::Api::Resource::V1beta2::DeviceRequestAllocationResult - DeviceRequestAl
 
 =head1 VERSION
 
-version 1.113
+version 1.114
 
 =head2 adminAccess
 
@@ -66,7 +66,7 @@ BindingFailureConditions contains a copy of the BindingFailureConditions from th
 
 =head2 consumedCapacity
 
-ConsumedCapacity tracks the amount of capacity consumed per device as part of the claim request. The consumed amount may differ from the requested amount: it is rounded up to the nearest valid value based on the device’s requestPolicy if applicable (i.e., may not be less than the requested amount).  The total consumed capacity for each device must not exceed the DeviceCapacity's Value.  This field is populated only for devices that allow multiple allocations. All capacity entries are included, even if the consumed amount is zero.
+ConsumedCapacity tracks the amount of capacity consumed per device as part of the claim request. The consumed amount may differ from the requested amount: it is rounded up to the nearest valid value based on the device's requestPolicy if applicable (i.e., may not be less than the requested amount).  The total consumed capacity for each device must not exceed the DeviceCapacity's Value.  This field is populated only for devices that allow multiple allocations. All capacity entries are included, even if the consumed amount is zero.
 
 =head2 device
 

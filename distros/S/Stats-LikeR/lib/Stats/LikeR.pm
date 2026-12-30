@@ -3,7 +3,7 @@
 require 5.010001;
 use strict;
 package Stats::LikeR;
-our $VERSION = '0.3509';	# quoted: a bare version ending in 0, such as 0.320, is the number 0.32, which the dist would be named
+our $VERSION = '0.3511';	# quoted: a bare version ending in 0, such as 0.320, is the number 0.32, which the dist would be named
 require XSLoader;
 use warnings FATAL => 'all';
 use Exporter 'import';
@@ -116,6 +116,20 @@ my %HELP_ALIAS = (
 	_aoh2hoh_xs       => 'aoh2hoh',
 	_dropna_xs        => 'dropna',
 	_xtab             => 'cramers_v',
+	_num_pair         => 'cohen_d',
+	_hl_groups        => 'hosmer_lemeshow',
+	_split_by         => 'eta_squared',
+	_tukey_sums       => 'TukeyHSD',
+	_vif_terms        => 'vif',
+	_corr_det         => 'vif',
+	_h2aoh_rows       => 'h2aoh',
+	_concat_hoh       => 'concat',
+	_rename_rows      => 'rename_cols',
+	_n_row_keys       => 'ncol',
+	_ref_kinds        => 'nrow',
+	_interp_coords    => 'interpolate',
+	_qcut_label       => 'qcut',
+	_dropna_rows_xs   => 'dropna',
 	# The eight R distribution functions share one section, since what is
 	# worth saying about tails, log_p and accuracy is the same for all of
 	# them; pnorm and dnorm keep their own, older sections.
@@ -981,18 +995,16 @@ sub _rename_inplace { # VOID-context rename: mutate the source
 		$df->{$_} = $vals{$_} for keys %vals;
 		return;
 	}
-	my $one = sub {                                 # AoH / HoH row hashes
-		my ($row) = @_;
-		return unless ref $row eq 'HASH';
+	# AoH / HoH row hashes, in XS; what it hands back is the rows it leaves to
+	# perl: tied, restricted, or with a tied cell to move
+	for my $row (_rename_rows($df, $shape eq 'AoH' ? 1 : 2, $map)) {
 		my %vals;                                   # gather-then-set = swap-safe
 		for my $o (keys %$map) {
 			next unless exists $row->{$o};
 			$vals{ $map->{$o} } = delete $row->{$o};
 		}
 		$row->{$_} = $vals{$_} for keys %vals;
-	};
-	if ($shape eq 'AoH') { $one->($_) for @$df }        # no list copy: see colnames
-	else                 { $one->($_) for values %$df }
+	}
 	return;
 }
 
@@ -1254,45 +1266,22 @@ sub h2aoh {
 
 	my ($var_name, $value_name) = _kv_names('h2aoh', \%arg);
 
-	# A reference value means the caller has a nested frame in hand, not a flat
-	# hash, and one of the shape converters is the function they wanted.  Say
-	# which, rather than quietly stringifying the ref into a cell.
-	for my $k (sort keys %$h) {
-		next unless ref $h->{$k};
-		die "h2aoh: the value for key '$k' is a " . ref($h->{$k})
-		  . " reference; h2aoh takes a flat hash (hoa2aoh converts a "
-		  . "hash-of-arrays, hoh2hoa a hash-of-hashes)\n";
-	}
-
 	my $how = defined $arg{sort} ? lc $arg{sort} : 'key';
-	my @keys = keys %$h;
-	if ($how eq 'key') {
-		# numeric when every key is a number, else string -- the rule agg()
-		# already uses for its group keys
-		@keys = ( grep { !looks_like_number($_) } @keys )
-		      ? sort @keys
-		      : sort { $a <=> $b } @keys;
-	}
-	elsif ($how eq 'value') {
-		# biggest first for counts, which is what value_counts() output is for
-		# and what pandas' Series.value_counts() gives.  Non-numeric values have
-		# no such convention, so they go up in string order.  undef sorts last
-		# either way, and ties break on the key so the order is total.
-		my $numeric = !grep { !looks_like_number($_) }
-		              grep { defined } values %$h;
-		@keys = sort {
-			   ( defined $h->{$a} ? 0 : 1 ) <=> ( defined $h->{$b} ? 0 : 1 )
-			|| ( !defined $h->{$a} ? 0
-			   : $numeric          ? $h->{$b} <=> $h->{$a}
-			   :                     $h->{$a} cmp $h->{$b} )
-			|| $a cmp $b
-		} @keys;
-	}
-	elsif ($how ne 'none') {
-		_usage_error('h2aoh', "sort '$how' isn't allowed (key, value, none)");
-	}
-
-	return [ map { { $var_name => $_, $value_name => $h->{$_} } } @keys ];
+	# LikeR.xs's H2_NONE, H2_KEY and H2_VALUE.
+	#   key    numeric when every key is a number, else string -- the rule agg()
+	#          already uses for its group keys; two keys of one value ("1" and
+	#          "1.0") go in string order
+	#   value  biggest first for counts, which is what value_counts() output is
+	#          for and what pandas' Series.value_counts() gives.  Non-numeric
+	#          values have no such convention, so they go up in string order.
+	#          NaN sorts after the numbers and undef last either way, and ties
+	#          break on the key so the order is total.
+	my %code = ( none => 0, key => 1, value => 2 );
+	_usage_error('h2aoh', "sort '$how' isn't allowed (key, value, none)") unless exists $code{$how};
+	# A reference value means the caller has a nested frame in hand, not a flat
+	# hash, and one of the shape converters is the function they wanted.  The XS
+	# says which, rather than quietly stringifying the ref into a cell.
+	return _h2aoh_rows($h, $var_name, $value_name, $code{$how});
 }
 
 # The rows are read by the XSUB _df2h, which also makes every check on them;
@@ -2080,17 +2069,18 @@ sub col { Stats::LikeR::col::_new(@_) }
 	# as plain data, which filter() (XS) compiles and runs in C, so a whole
 	# frame can be tested without building a row hash or entering perl once per
 	# row.  The plan is [ KIND, OP, column, literal, swap ] for a comparison and
-	# [ KIND, left, right ] / [ KIND, operand ] for & | !.  KIND and OP are the
+	# [ KIND, left, right ] / [ KIND, operand ] for & | !.  A ->match is
+	# [ KIND, 1, column, qr// ] and a ->nomatch the same with 0.  KIND and OP are the
 	# small integers LikeR.xs knows (FLTP_*/FLTC_*); the operator ids below are
 	# positional, so the two tables must keep this order.
 	#
 	# A plan is only built for what C can reproduce exactly: the literal must be
 	# a defined non-reference (and, for a numeric test, numeric), which rules
 	# out overloaded objects and the warnings a non-numeric operand raises.
-	# Everything else -- ->match/->nomatch, an object operand, any expression
-	# with such a part in it -- carries no plan and takes the closure path, so
-	# the two paths never disagree about a row.
-	my $P_NUM = 0; my $P_STR = 1; my $P_AND = 2; my $P_OR = 3; my $P_NOT = 4;
+	# Everything else -- an object operand, a pattern that runs perl code, any
+	# expression with such a part in it -- carries no plan and takes the closure
+	# path, so the two paths never disagree about a row.
+	my $P_NUM = 0; my $P_STR = 1; my $P_AND = 2; my $P_OR = 3; my $P_NOT = 4; my $P_MATCH = 5;
 	my %NUM_ID = ('>' => 0, '<' => 1, '>=' => 2, '<=' => 3, '==' => 4, '!=' => 5);
 	my %STR_ID = ('gt' => 0, 'lt' => 1, 'ge' => 2, 'le' => 3, 'eq' => 4, 'ne' => 5);
 
@@ -2174,7 +2164,12 @@ sub col { Stats::LikeR::col::_new(@_) }
 			return 0 unless defined $c;
 			return ( ($c =~ $qr) ? 1 : 0 ) == $want ? 1 : 0;
 		};
-		return bless { code => $code, cols => [ $name ] }, __PACKAGE__;
+		# (?{ }), (??{ }) and (*{ }) see $_, @_ and the match's own variables, which
+		# only a match made by perl sets up, and \G reads pos() of the cell, which
+		# the closure's copy of it does not have
+		my ($text) = re::regexp_pattern($qr);
+		my $plan = $text =~ /\(\?\??\{|\(\*\{|\\G/ ? undef : [ $P_MATCH, $want, $name, $qr ];
+		return bless { code => $code, cols => [ $name ], ($plan ? (plan => $plan) : ()) }, __PACKAGE__;
 	}
 	sub match   { _match($_[0], $_[1], 1, 'match') }
 	sub nomatch { _match($_[0], $_[1], 0, 'nomatch') }
@@ -2279,30 +2274,11 @@ sub concat {
 		}
 		return \%out;
 	}
-	# HoH. A suffixed label must not be any frame's own row name: with every
-	# label claimed as it came, concat({ a => .. }, { a => .., 'a.1' => .. })
-	# gave the second frame's 'a' the name 'a.1' and pushed its real 'a.1'
-	# out to 'a.1.1'. Every frame's names are reserved first, so a real name
-	# keeps its row in the first frame that has it, and a suffix skips past
-	# them all.
-	my (%out, $collided, %real);
-	for my $f (@frames) { $real{$_} = 1 for keys %$f }
-	for my $f (@frames) {
-		for my $rk (sort keys %$f) {
-			die "concat: HoH row '$rk' is not a HASH ref\n"
-				unless ref $f->{$rk} eq 'HASH';
-			my $label = $rk;
-			my $j = 0;
-			while (exists $out{$label} || ($label ne $rk && $real{$label})) {
-				$collided = 1;
-				$label = $rk . '.' . (++$j);
-			}
-			$out{$label} = $f->{$rk};       # reuse the row ref
-		}
-	}
-	warn "concat: duplicate HoH row name(s) made unique with a .N suffix\n"
-		if $collided;
-	return \%out;
+	# HoH, in XS. A suffixed label must not be any frame's own row name: with
+	# every label claimed as it came, concat({ a => .. }, { a => .., 'a.1' => .. })
+	# gave the second frame's 'a' the name 'a.1' and pushed its real 'a.1' out
+	# to 'a.1.1'. So every frame's names are placed before any suffix is given.
+	return _concat_hoh(\@frames);
 }
 { no warnings 'once'; *rbind = \&concat; }  # true synonym
 #
@@ -2353,14 +2329,12 @@ sub dropna {
 	_usage_error('dropna', "'how' must be 'any' or 'all'")
 		unless $how eq 'any' or $how eq 'all';
 
+	$df = _untied($df);	# so that telling the shapes apart does not FETCH each value twice
 	my $r = ref $df;
 
 	#AoH
 	if ($r eq 'ARRAY') {
-		if ($have_rows) {						# literal index deletion
-			my %drop = map { $_ => 1 } @$sel;
-			return [ map { $df->[$_] } grep { !$drop{$_} } 0 .. $#$df ];
-		}
+		return _dropna_rows_xs($df, 1, $sel) if $have_rows;	# literal index deletion
 		my @cols = @$sel;
 		return [ @$df ] unless @cols;			# nothing to check -> keep all
 		return [] unless @$df;				# empty frame -> empty result
@@ -2385,27 +2359,22 @@ sub dropna {
 
 		#HoH
 		if ($saw_hash) {
-			if ($have_rows) {					# delete row keys
-				my %drop = map { $_ => 1 } @$sel;
-				return { map { $_ => $df->{$_} } grep { !$drop{$_} } keys %$df };
-			}
+			return _dropna_rows_xs($df, 2, $sel) if $have_rows;	# delete row keys
 			my @cols = @$sel;
 			return { %$df } unless @cols;
 			return _dropna_xs($df, 2, [ @cols ], $how eq 'all' ? 1 : 0);
 		}
 
 		#HoA (also the empty-hash fallthrough)
-		my $n = 0;
-		for my $v (values %$df) {
-			$n = @$v if ref $v eq 'ARRAY' and @$v > $n;
-		}
-		if ($have_rows) {						# delete indices
-			my %drop = map { $_ => 1 } @$sel;
-			my @keep = grep { !$drop{$_} } 0 .. $n - 1;
-			return { map { $_ => _dropna_col_copy($_, $df->{$_}, \@keep) } keys %$df };
-		}
+		return _dropna_rows_xs($df, 4, $sel) if $have_rows;	# delete indices
 		my @cols = @$sel;
-		return { map { $_ => _dropna_col_copy($_, $df->{$_}, undef, $n) } keys %$df } unless @cols;
+		unless (@cols) {						# nothing to check -> copy every column
+			my $n = 0;
+			for my $v (values %$df) {
+				$n = @$v if ref $v eq 'ARRAY' and @$v > $n;
+			}
+			return { map { $_ => _dropna_col_copy($_, $df->{$_}, $n) } keys %$df };
+		}
 		# empty frame -> empty result, as for an AoH above; up to 0.3430 {} died
 		# here with "column 'A' not found" although the README promises empty
 		return {} unless %$df;
@@ -2418,15 +2387,15 @@ sub dropna {
 	_usage_error('dropna', 'data frame must be an arrayref (AoH) or hashref (HoA/HoH)');
 }
 
-# One HoA column of dropna()'s result, the cells at @$keep.  An undef column is
-# all undef, as the XS reads it for cols => [...]; it is neither autovivified
-# in the caller's frame nor fatal.  Anything else that is not an array ref dies
-# naming the column, as the XS does.
+# One HoA column of dropna(cols => [])'s result, every cell copied.  An undef
+# column is $n cells of undef, as the XS reads it for cols => [...]; it is
+# neither autovivified in the caller's frame nor fatal.  Anything else that is
+# not an array ref dies naming the column, as the XS does.
 sub _dropna_col_copy {
-	my ($name, $col, $keep, $n) = @_; # $keep undef: every cell, an undef column $n of them
-	return [ (undef) x ($keep ? @$keep : $n) ] unless defined $col;
+	my ($name, $col, $n) = @_;
+	return [ (undef) x $n ] unless defined $col;
 	die "dropna: column '$name' is not an ARRAY reference\n" unless ref $col eq 'ARRAY';
-	return $keep ? [ @{$col}[@$keep] ] : [ @$col ];
+	return [ @$col ];
 }
 
 # drop_duplicates($df, subset => $col | \@cols, keep => 'first' | 'last' | 0)
@@ -2530,13 +2499,7 @@ sub drop_duplicates {
 # million-row HoH 17 times slower (0.12 s to 2.0 s, perl 5.44.0).
 sub _hash_frame_form {
 	my ($fn, $data) = @_;
-	my ($nh, $na) = (0, 0); # values that are HASH refs, and ARRAY refs
-	for (values %$data) {
-		my $t = reftype $_;
-		next unless defined $t;
-		if    ($t eq 'HASH')  { $nh++ }
-		elsif ($t eq 'ARRAY') { $na++ }
-	}
+	my ($nh, $na) = _ref_kinds($data); # values that are HASH refs, and ARRAY refs
 	my $n = keys %$data;
 	return 'HoH' if $nh == $n;
 	return 'HoA' if $na == $n;
@@ -2584,16 +2547,7 @@ sub ncol {
 		# required to have as many keys: [{a,b},{c,d}] was two columns and the
 		# sparse [{a},{a,b}] died. Not _aoh_key_union(), which colnames() uses:
 		# it skips a blessed row, and ncol() takes blessed rows (reftype).
-		if (defined $r0 && $r0 eq 'HASH') {
-			my %seen;
-			for my $i (0 .. $#$data) {
-				my $row = $data->[$i];
-				die "ncol: AoH row $i is not a hash ref\n"
-					unless defined(reftype $row) && reftype($row) eq 'HASH';
-				@seen{ keys %$row } = ();
-			}
-			return scalar keys %seen;
-		}
+		return _n_row_keys($data) if defined $r0 && $r0 eq 'HASH';
 
 		# AoA: columns = row length; every row an array ref of equal length
 		if (defined $r0 && $r0 eq 'ARRAY') {
@@ -2620,9 +2574,7 @@ sub ncol {
 
 	# HoH: columns = the union of the rows' keys, as for an AoH above. Every
 	# value is a hash ref, which _hash_frame_form() has checked.
-	my %seen;
-	@seen{ keys %$_ } = () for values %$data;
-	return scalar keys %seen;
+	return _n_row_keys($data);
 }
 
 sub nrow {
@@ -2696,55 +2648,22 @@ sub qcut {
 	_usage_error('qcut', 'nothing to return (set edges => 1 or codes => 1)')
 		unless $want_edges || $want_codes;
 
-	# does the column contain any NA?  undef and NaN both are, as NaN is to
-	# pandas: up to 0.3413 a NaN was binned as a number, and every edge it
-	# touched came back NaN (qcut([1, 2, 3, 4, NaN], 4) gave 1 2 3 NaN NaN).
-	# The test is written out in each loop: a closure call per element was 0.10
-	# s of the 0.173 s this took on 1e6 values (0.106 s inlined, fastest of 5
-	# fresh processes).
-	my $has_na = 0;
-	{
-		no warnings 'numeric';
-		for my $x (@$data) { if (!defined($x) || $x != $x) { $has_na = 1; last } }
-	}
-
-	my ($codes, $edges, @pos);
-	if ($want_codes && $has_na) {
-		# strip NA, remember positions, scatter codes back afterwards
-		my @vals;
-		no warnings 'numeric';
-		for my $i (0 .. $#$data) {
-			my $x = $data->[$i];
-			next if !defined($x) || $x != $x;
-			push @vals, $x + 0;
-			push @pos,  $i;
-		}
-		die "qcut: no non-missing values\n" unless @vals;
-		($codes, $edges) = _qcut_core(\@vals, $probs, $drop, 1);
-	} elsif ($has_na) {
-		# edges only: drop NA so cutpoints ignore them, positions don't matter
-		my @vals;
-		{
-			no warnings 'numeric';
-			@vals = grep { defined($_) && $_ == $_ } @$data;
-		}
-		die "qcut: no non-missing values\n" unless @vals;
-		($codes, $edges) = _qcut_core(\@vals, $probs, $drop, 0);
-	} else {
-		# no NA: hand the original arrayref straight to XS (no copy)
-		($codes, $edges) = _qcut_core($data, $probs, $drop, $want_codes);
-	}
+	# undef and NaN are both NA, as NaN is to pandas: up to 0.3413 a NaN was
+	# binned as a number, and every edge it touched came back NaN (qcut([1, 2,
+	# 3, 4, NaN], 4) gave 1 2 3 NaN NaN).  The XS leaves them out of the edges
+	# and gives each an undef code, and die at a word, which 0.3414 to 0.3509
+	# read as 0.
+	my ($codes, $edges) = _qcut_core($data, $probs, $drop, $want_codes);
 
 	# edges-only: return the flat list
 	return @$edges unless $want_codes;
 
-	# turn integer codes into requested labels, or keep the XS arrayref as-is
-	my $out;
+	# turn integer codes into requested labels, in place, or keep them as they are
 	if (defined $labels && ref $labels eq 'ARRAY') {
 		my $nbin = scalar(@$edges) - 1;
 		die "qcut: got $nbin bins but " . scalar(@$labels) . " labels\n"
 			unless @$labels == $nbin;
-		$out = [ map { $labels->[$_] } @$codes ];
+		_qcut_label($codes, $labels);
 	} elsif (defined $labels && $labels eq 'interval') {
 		# A probability vector that leaves out 0 (or 1) stretches the first (or
 		# last) bin over every value below (or above) its edge, so that bin's
@@ -2761,19 +2680,10 @@ sub qcut {
 			my $right = $b == $last ? ($hi_open ? 'Inf)'  : "$r]") : "$r]";
 			$iv[$b] = "$left, $right";
 		}
-		$out = [ map { $iv[$_] } @$codes ];
-	} else {
-		$out = $codes;			# reuse XS result; no copy
+		_qcut_label($codes, \@iv);
 	}
 
-	# scatter NA positions back in (codes path only)
-	if ($has_na) {
-		my @r = (undef) x scalar(@$data);
-		@r[@pos] = @$out;
-		$out = \@r;
-	}
-
-	return $want_edges ? ($out, $edges) : $out;
+	return $want_edges ? ($codes, $edges) : $codes;
 }
 
 # summary($data, %opts) -- R-style five-number-plus-mean summary.
@@ -2920,8 +2830,8 @@ sub summary {
 # regexes, then feed rows to read_table's callback exactly like _parse_csv_file
 # does. A workbook with more than one worksheet is read into a hash keyed by
 # sheet name (see read_table). Limitations: dates/times come back as their raw
-# serial numbers (no style-based formatting); shared-string rich-text runs are
-# concatenated.
+# serial numbers (no style-based formatting), unless colClasses says 'date';
+# shared-string rich-text runs are concatenated.
 
 # The decompressed bytes of a named archive member as a SCALAR REFERENCE, or
 # undef if the member is absent. $zip is the directory _zip_open() returns, or
@@ -3389,6 +3299,19 @@ sub _xlsx_sheets {
 	return \@sheets;
 }
 
+# True when the workbook counts its dates from 1904 and not from 1900, as Excel for
+# the Mac once did by default: <workbookPr date1904="1"/>, an xsd:boolean
+# (ECMA-376 Part 1, 18.2.28). Only colClasses => 'date' asks, so workbook.xml is
+# inflated again for it rather than its answer kept for every read.
+sub _xlsx_date1904 {
+	my ($zip) = @_;
+	my $wb = _unzip_member($zip, 'xl/workbook.xml');
+	return 0 unless defined $wb;
+	my ($at) = _xml_start_tags($$wb, 'workbookPr');
+	my $v = defined $at ? _xml_attr($at, 'date1904') : undef;
+	return defined $v && ($v eq '1' || $v eq 'true') ? 1 : 0;
+}
+
 # The key of each sheet in a workbook read whole, in sheet order: its name, or
 # for a sheet with none "SheetN", N its position -- or the next N no other
 # sheet is named, since up to 0.3213 an unnamed first sheet and a sheet called
@@ -3532,46 +3455,103 @@ sub _sniff_compression {
 # cell, not a line end: up to 0.33 any LF counted, so a CR file with one quoted
 # cell holding an LF was split on LF, and 'a,b\r1,"x\ny"\r2,z\r' came back as
 # the one row a, b1, "x\ny2", z where R 4.6.1's read.csv() and pandas 3.0.4's
-# read_csv() both read a, b over (1, "x\ny") and (2, z). Quotes are counted
-# as _parse_csv_file() counts them -- every '"' opens or closes one, a doubled
-# '""' doing both -- unless $quote is false (quote => ''). A CR that ends the
-# block may be the first half of a CRLF, so the block is extended past it. 64
-# KB is one read; reading stops at 1 MB, which bounds the cost for a file with
-# no line end in its first megabyte, and reads that one as LF, as it was read
-# before.
+# read_csv() both read a, b over (1, "x\ny") and (2, z). So the scan has to
+# tell quotes that quote from quotes that do not, as _parse_csv_file() does:
+#   - in a row that is read, every '"' opens or closes a field, a doubled '""'
+#     doing both, unless $how->{quote} is false (quote => '');
+#   - in a comment line, and in a line before the header that starts with the
+#     comment marker, a '"' is text;
+#   - in a row skiprows leaves out, only a '"' at the start of a field opens
+#     one: _skip_line_open() in LikeR.xs answers for the parser.
+# Up to 0.3509 every '"' counted, and one in a comment or a title row above the
+# table made a CR file read as LF, or an LF file with a CR in a later cell read
+# as CR: garbage, or an empty table, without a word.
+#
+# $how: quote, comment (the marker, '' = none), bare (header => 0: any line that
+# starts with the marker is a comment), skip (undef, a count, an ascending ARRAY
+# of row indices or a CODE reference), sep, sep_re and sep_ws, as read_table
+# hands them to the parser. A skip sub is asked only if a '"' turns up, and then
+# once for each row down to that one, in order.
+#
+# A CR that ends the block may be the first half of a CRLF, so the block is
+# extended past it. 64 KB is one read; reading stops at 1 MB, which bounds the
+# cost for a file with no line end in its first megabyte, and reads that one as
+# LF, as it was read before.
 sub _eol_is_cr {
-	my ($file, $codec, $quote) = @_;
+	my ($file, $codec, $how) = @_;
+	my ($skip, $mark) = ($how->{skip}, $how->{comment});
+	my %left_out = ref $skip eq 'ARRAY' ? map { $_ => 1 } @$skip : ();
+	my @out;	# per row asked about so far: does skiprows leave it out?
+	my $is_out = sub {
+		my ($row) = @_;
+		return 0 unless defined $skip;
+		while (@out <= $row) {
+			my $i = @out;
+			push @out, ref $skip eq 'ARRAY' ? $left_out{$i}
+			         : ref $skip            ? $skip->($i)
+			         :                        $i < $skip;
+		}
+		return $out[$row];
+	};
 	# not on a compressed handle: it is opened :raw already, and a bare binmode
 	# is :raw, which can pop the via layer that is doing the decompressing
 	my $fh = $codec ? _open_decompressed($file, $codec) : _open_read($file);
 	binmode $fh unless $codec;
-	my $buf = '';
-	my $eof = 0;
-	my $in_q = 0;	# the scan is inside a quoted field
-	my $cr = 0;	# a CR outside quotes has been seen
-	my $lf = 0;	# an LF outside quotes has been seen
-	my $class = $quote ? qr/["\r\n]/ : qr/[\r\n]/;
-	pos($buf) = 0;
-	while (length $buf < 1 << 20) {
-		my $at = pos($buf) // 0;	# where the scan resumes in the grown block
+	my $buf = '';	# what is read and not yet scanned: it starts at a line's start
+	my ($read, $eof) = (0, 0);
+	my $cr   = 0;	# a CR outside quotes has ended a line
+	my $lf   = 0;	# an LF outside quotes has
+	my $row  = 0;	# the index of the next row
+	my $open = '';	# the quoted field the line starts in: '' = none, 'row' = in a row that is read, 'out' = in one left out
+	my @plain;	# rows that do not start with the marker, seen since $lead was last worked out
+	my $lead = 1;	# every row read so far starts with the marker: no header yet
+	BLOCK: while (!$eof && $read < 1 << 20) {
 		my $got = read $fh, $buf, 1 << 16, length $buf;
-		if (!$got) { $eof = 1; last }
-		pos($buf) = $at;
-		while ($buf =~ /$class/g) {
-			my $c = substr($buf, pos($buf) - 1, 1);
-			if ($c eq '"')   { $in_q = !$in_q }
-			elsif ($in_q)    { next }
-			elsif ($c eq "\n") { $lf = 1; last }
-			else             { $cr = 1 }
+		if ($got) { $read += $got } else { $eof = 1 }
+		my $from = 0;	# where the line being scanned starts
+		pos($buf) = 0;
+		while ($buf =~ /[\r\n]/g) {
+			my $end   = pos($buf) - 1;
+			my $is_lf = substr($buf, $end, 1) eq "\n";
+			if (!$is_lf) {
+				last if $end + 1 == length $buf && !$eof;	# half a CRLF, perhaps
+				if (substr($buf, $end + 1, 1) eq "\n") {
+					$is_lf = 1;
+					pos($buf) = $end + 2;
+				}
+			}
+			my $next = pos $buf;
+			my $line = substr($buf, $from, $end - $from);
+			my $ix = $row;	# the index of the row this line starts, when $open is ''
+			$row++ unless $open;
+			$line =~ s/\A\xEF\xBB\xBF// if $from == 0 && $ix == 0;
+			$from = $next;
+			my $quotes = $how->{quote} ? $line =~ tr/"// : 0;
+			if ($open eq 'row') {
+				$open = '' if $quotes % 2;
+			} elsif ($open || ($quotes && $is_out->($ix))) {
+				$open = _skip_line_open($line, $open ? 1 : 0, $how->{sep}, $how->{sep_re},
+					$how->{sep_ws}) ? 'out' : '';
+			} else {
+				my $marked = length $mark && index($line, $mark) == 0;
+				if ($quotes % 2) {
+					$lead &&= !grep { !$is_out->($_) } @plain;
+					@plain = ();
+					$open  = 'row'
+						unless $marked && ($lead || $how->{bare}
+							|| substr($line, length $mark) =~ /\A[ \t]/);
+				}
+				push @plain, $ix if $lead && !$marked && $line =~ /[^ \t]/;
+			}
+			next if $open;
+			if ($is_lf) { $lf = 1; last BLOCK }
+			$cr = 1;
 		}
-		last if $lf;
-		last if $cr && substr($buf, -1) ne "\r";
-		pos($buf) = length $buf;
+		substr($buf, 0, $from) = '';
+		last if $cr && $buf !~ /\r\z/;
 	}
 	_close($fh);
-	return 0 if $lf || !$cr;
-	return 1 if $eof || substr($buf, -1) ne "\r";
-	return 0;	# 1 MB ending in a CR whose partner was not read: as before
+	return $cr && !$lf ? 1 : 0;
 }
 
 # An input handle on the decompressed text of $file, streamed through the
@@ -3625,6 +3605,28 @@ sub _as_bytes {
 	$s = "$s";
 	utf8::encode($s);
 	return $s;
+}
+
+# The bytes a literal $sep has in $file. A sep perl holds as characters is
+# encoded, as _as_bytes() says. One it holds as Latin-1 bytes, such as "\xa7", is
+# encoded too when the file is UTF-8: in such a file the byte A7 alone is only
+# ever a piece of some character, and cutting there left "a\xc2" as a field.
+# write_table() writes that sep as UTF-8 (0.3510), so this is also what reads its
+# file back. The file is taken for UTF-8 when its first 64 KB are valid UTF-8
+# and not all ASCII; one in Latin-1 is cut at the byte itself.
+sub _sep_as_in {
+	my ($file, $codec, $sep) = @_;
+	return _as_bytes($sep) if utf8::is_utf8($sep) || $sep !~ /[\x80-\xff]/;
+	return $sep if utf8::decode(my $as_is = $sep);	# UTF-8 bytes already
+	my $fh = $codec ? _open_decompressed($file, $codec) : _open_read($file);
+	binmode $fh unless $codec;	# as in _eol_is_cr()
+	read $fh, my $head, 1 << 16;
+	close $fh;
+	$head = '' unless defined $head;
+	$head =~ s/[\xc0-\xff][\x80-\xbf]*\z//;	# the last character, which the 64 KB may cut short
+	return $sep unless $head =~ /[\x80-\xff]/ && utf8::decode($head);
+	utf8::upgrade($sep);
+	return _as_bytes($sep);
 }
 
 # warn() of a message that may hold characters past Latin-1, as read_table's
@@ -3688,15 +3690,12 @@ sub read_table {
 	die "read_table: \"$file\" is $codec-compressed, which read_table cannot "
 	  . "decompress; decompress it first, or recompress it with gzip or bzip2\n"
 		if $codec =~ /\A(?:xz|lzma|zstd|lzop)\z/;
-	# quote => '' makes '"' text, so it opens no quoted field for the line-end
-	# scan either; the value itself is checked further down
-	my $cr_eol  = $is_book ? 0  : _eol_is_cr($file, $codec,
-		!(defined $input_args{quote} && !ref $input_args{quote} && $input_args{quote} eq ''));	# lines end in a bare CR
-	my $eol     = $cr_eol ? "\r" : "\n";
 	# The extension only picks the default sep, and a compressed file's is
-	# that of the text inside it: x.tsv.gz is tab-separated.
-	(my $sep_name = $file) =~ s/\.(?:gz|bgz|bz2)\z//i if $codec;
-	$sep_name = $file unless $codec;
+	# that of the text inside it: x.tsv.gz is tab-separated. So is one that
+	# something has already decompressed and left its name, as a browser may;
+	# up to 0.3509 such a file was split on commas, and an x.vcf.gz of plain
+	# text was not read as a VCF.
+	(my $sep_name = $file) =~ s/\.(?:gz|bgz|bz2)\z//i;
 	# A VCF (VCF 4.2/4.3 spec, section 1: "##" meta-information lines, then
 	# one "#CHROM POS ID REF ALT QUAL FILTER INFO [FORMAT sample...]" header
 	# line, then tab-separated data) is read with its own defaults: sep is a
@@ -3777,7 +3776,7 @@ sub read_table {
 	}
 	my $otype = $args{'output_type'} // ($explode ? 'hoh' : 'aoh');
 	_usage_error('read_table', "output_type \"$otype\" isn't allowed (aoa, aoh, hoa, hoh)")
-		unless $otype =~ m/^(?:aoa|aoh|hoa|hoh)$/;
+		unless $otype =~ m/\A(?:aoa|aoh|hoa|hoh)\z/;
 	# Only a hoh is keyed by a column. An aoa is positional, and an aoh or hoa
 	# keeps every column as data, so a row_names column would only be a column
 	# like any other. Up to 0.3213 an aoh or hoa checked the name against the
@@ -3785,13 +3784,15 @@ sub read_table {
 	_usage_error('read_table', "'row_names' has no meaning for output_type \"$otype\"; "
 	  . "the row names column is read as an ordinary column")
 		if $otype ne 'hoh' && defined $args{'row_names'};
-	# compared with the header's bytes, both here and in _vcf_explode()
-	$args{'row_names'} = $as_field->($args{'row_names'}) if defined $args{'row_names'};
 	# 'sheet' picks a worksheet, which only a workbook has; it was ignored on
 	# any other file up to 0.3213, as 'explode' is refused on a non-VCF.
 	_usage_error('read_table', "'sheet' applies only to an .xlsx or an .ods, and \"$file\" "
 	  . "is not named as one")
 		if defined $args{sheet} && !$is_book;
+	# compared with the start of a line as the file holds it
+	$args{comment} = $as_field->($args{comment} // '');
+	_usage_error('read_table', "'sep' must be a string or a qr// regex, not undef")
+		if !defined $args{sep} && !$is_book;
 	# A qr// separator is found by perl's regex engine; any other sep is
 	# a literal string, as it has always been. A regex is not looked at for a
 	# workbook, where a literal sep is not either.
@@ -3800,6 +3801,7 @@ sub read_table {
 		  . ref($args{sep}) . " reference");
 	}
 	my $sep_re = (ref $args{sep} && !$is_book) ? $args{sep} : undef;
+	$args{sep} = _sep_as_in($file, $codec, $args{sep}) unless $is_book || $sep_re;
 	# Refused before the file is read, so that qr/\s*/ fails the same way
 	# whatever the file holds. A pattern that matches nothing but an empty
 	# string -- a bare lookahead, say -- passes this, and is refused where it
@@ -3887,7 +3889,7 @@ sub read_table {
 		# an integer's text as its number, as the file's own columns are.
 		my $all_text = defined $args{colClasses} && !ref $args{colClasses}
 			&& $args{colClasses} eq 'character';
-		return _vcf_explode($raw, $mode{$otype}, $args{'row_names'}, $file,
+		return _vcf_explode($raw, $mode{$otype}, _as_bytes($args{'row_names'}), $file,
 			%na ? \%na : undef, $all_text ? 0 : 1);
 	}
 
@@ -3998,15 +4000,21 @@ sub read_table {
 # text took 72, and every other cell as its text; S_text_is_iv() in LikeR.xs
 # has the rule and what it measured. Each name is checked here, before the
 # file is opened; which field gets which class waits for the header.
+#
+# 'date', or R's spelling 'Date', stores a date as ISO text, 2026-11-15; the
+# rules are at S_date_text() in LikeR.xs. It is there for an .xlsx, which holds a
+# date as a number of days that no other class turns into one.
 #   %cls_code: 0 = character (its text), 1 = numeric (an NV), 2 = integer (an
-#   IV), 3 = no class given
-	my %cls_code = (numeric => 1, double => 1, real => 1, integer => 2, character => 0);
+#   IV), 3 = no class given, 4 = date. An .xlsx's 4 becomes 5, or 6 when the
+#   workbook counts its days from 1904, once the header is known
+	my %cls_code = (numeric => 1, double => 1, real => 1, integer => 2, character => 0,
+		date => 4, Date => 4);
 	my $cls_arg = $args{colClasses};
 	my $cls_of = sub {
 		my ($c) = @_;
 		return 3 unless defined $c;
 		_usage_error('read_table', "colClasses '$c' is not one read_table reads: it takes "
-		  . "'numeric' (or 'double' or 'real'), 'integer', 'character' or undef")
+		  . "'numeric' (or 'double' or 'real'), 'integer', 'character', 'date' or undef")
 			unless exists $cls_code{$c};
 		return $cls_code{$c};
 	};
@@ -4056,7 +4064,11 @@ sub read_table {
 	# nothing is excluded. @kept_flds: the indices of the other fields
 	my (@data, %data, @header, @uniq_header, @hoa_cols, @field_wins,
 	    %mapped_filters, @sorted_filter_flds, %seen_rownames, @excl, @kept_flds);
-	my ($data_row, $header_seen, $header_done, $provisional_hdr) = (0, 0, 0, 0);
+	my ($data_row, $header_seen, $header_done) = (0, 0, 0);
+	# the lines before the first row that may be a commented-out header, in file
+	# order: the fields of one whose marker hugs its text ("#id,val"), or a
+	# reference to the text of one whose marker does not ("# id,val")
+	my @cand;
 	# hoh: rows whose name an earlier row already had, and the first of them as
 	# [name, data row]. Counted and warned about once, after the parse.
 	my ($n_dup_rn, $first_dup_rn) = (0, undef);
@@ -4161,6 +4173,21 @@ sub read_table {
 		if (@header && $header[0] eq '') {
 			$header[0] = 'row_name';
 		}
+		# A name the caller gives is looked up as the file spells names ($as_field),
+		# but 'col_names' and 'auto_row_names' put names in the header as the
+		# caller spelled them, so those are found by what $as_field makes of
+		# them, and keep their own spelling in the table. Up to 0.3509 a name
+		# past ASCII given in 'col_names' was no column to row_names, filter or
+		# colClasses.
+		my %is_name  = map { $_ => 1 } @header;
+		my %spelling = map { $as_field->($_) => $_ } @header;
+		my $name_of  = sub {	# the header's spelling of a caller's name; undef = no column
+			my ($n) = @_;
+			my $f = $as_field->($n);
+			return $is_name{$f} ? $f : $spelling{$f};
+		};
+		$args{'row_names'} = $name_of->($args{'row_names'}) // $as_field->($args{'row_names'})
+			if defined $args{'row_names'};
 		my %seen_h;
 		@uniq_header = grep { !$seen_h{$_}++ } @header;
 		# 'keep_cols' and 'drop_cols', against the names as they now stand:
@@ -4328,16 +4355,17 @@ sub read_table {
 				if ($k eq '0') {
 					$fld = 0;
 				} else {
-					my $kb = $as_field->($k);
-					my $idx = $last_field{$kb};
+					my $name = $name_of->($k);
+					my $idx  = defined $name ? $last_field{$name} : undef;
 					if (!defined $idx && length( $args{comment} // '' )) {
 						# A commented-out header has its marker (and any
 						# following whitespace) stripped from the first
 						# column, so a key written as it appears in the file
 						# (e.g. "# PDB") won't match the clean name ("PDB").
 						# Normalize the key the same way and retry.
-						(my $nk = $kb) =~ s/^\s*\Q$args{comment}\E\s*//;
-						$idx = $last_field{$nk};
+						(my $nk = $as_field->($k)) =~ s/^\s*\Q$args{comment}\E\s*//;
+						$name = $name_of->($nk);
+						$idx  = $last_field{$name} if defined $name;
 					}
 					if (defined $idx) {
 						$fld = $idx + 1;
@@ -4360,11 +4388,15 @@ sub read_table {
 		if (defined $cls_arg) {
 			my $r = ref $cls_arg;
 			if ($r eq 'HASH') {
-				my %by = map { $as_field->($_) => $cls_of->( $cls_arg->{$_} ) } keys %$cls_arg;
+				my (%by, $absent);
+				for my $k (sort keys %$cls_arg) {
+					my $name = $name_of->($k);
+					if (defined $name) { $by{$name} = $cls_of->( $cls_arg->{$k} ) }
+					else               { $absent = 1 }
+				}
 				@cls = map { $by{$_} // 3 } @header;
-				my %have = map { $_ => 1 } @header;
 				warn "read_table: not all columns named in 'colClasses' exist\n"
-					if grep { !$have{$_} } keys %by;
+					if $absent;
 			} elsif ($r eq 'ARRAY') {
 				die "read_table: 'colClasses' has " . scalar(@$cls_arg) . " entries "
 				  . "for the " . scalar(@header) . " columns of $file\n"
@@ -4375,6 +4407,10 @@ sub read_table {
 			}
 		} else {
 			@cls = (3) x @header;
+		}
+		if ($is_xlsx && grep { $_ == $cls_code{date} } @cls) {
+			my $code = _xlsx_date1904($xlsx_zip) ? 6 : 5;
+			$_ == $cls_code{date} and $_ = $code for @cls;
 		}
 		# all 'character': nothing to convert, and the parser is told nothing
 		@cls = () unless grep { $_ } @cls;
@@ -4415,85 +4451,55 @@ sub read_table {
 		}
 	};
 
-	# _parse_csv_file() treats a line whose comment marker is followed by
-	# whitespace (e.g. "# PDB\tscore") as a comment and drops it, so a header
-	# written that way never reaches the callback and the first data row would
-	# be mistaken for the header. Recover it: read the first physical line, and
-	# if it is marker + whitespace and splits into >=2 fields, hold it as a
-	# CANDIDATE header. It is confirmed (in the callback) only if its field
-	# count matches the first line the parser delivers and that line looks
-	# like data rather than a header (see $is_data below); otherwise it was an
-	# ordinary leading comment and is discarded. A marker hugging its text ("#id,val") is
-	# delivered by the parser and held as a candidate in the same way by the
-	# callback, so it never reaches this branch.
-	if ($want_header && !$is_book && length( $args{comment} // '' )
-			&& length( $args{sep} // '' )) {
-		my $first;
-		if (defined $skip) {
-			# The first row skiprows keeps, which only the parser can find, by
-			# its own reading of rows and quotes: it is asked for that row's
-			# first line (peek) and stops there. A sub is told nothing new
-			# by the parse that follows: it gets the answers the peek got, so
-			# that the caller's sub is asked once per row, as pandas asks it.
-			my $peek_skip = $skip;
-			if (ref $skip ne 'ARRAY' && ref $skip) {
-				my ($user, %told) = ($skip);
-				$peek_skip = sub { $told{ $_[0] } = $user->( $_[0] ) ? 1 : 0 };
-				$skip      = sub { exists $told{ $_[0] } ? delete $told{ $_[0] } : $user->( $_[0] ) };
-			}
-			my $fh = $codec ? _open_decompressed($file, $codec) : undef;
-			$first = _parse_csv_file($file, $sep_re ? '' : $args{sep}, '', undef, undef,
-				$quote, 0, $sep_re, $sep_re && _sep_re_is_ws($sep_re) ? 1 : 0, $fh,
-				$cr_eol, $peek_skip, 1);
-			_close($fh) if $fh;
-		} else {
-			# $/ is the caller's, and under a `local $/;` this read the whole
-			# file; _parse_csv_file() splits on "\n" (or "\r", see _eol_is_cr)
-			# whatever $/ is, and so does this. A UTF-8 byte-order mark is dropped
-			# here as the parser drops it.
-			my $fh = $codec ? _open_decompressed($file, $codec)
-			                : _open_read($file);
-			binmode $fh unless $codec;	# the parser's bytes; see _eol_is_cr for the codec case
-			$first = do { local $/ = $eol; <$fh> };
-			_close($fh);
-			$first =~ s/\A\xEF\xBB\xBF// if defined $first;
+	# How the lines are cut, for the parser and for _eol_is_cr(), which has to
+	# know what a '"' does in each row to tell which line ends are inside one.
+	# A skip sub is asked about a row once, in order, as pandas asks it, though
+	# both of them need the answer: the parse gets those _eol_is_cr() got.
+	my $sep    = $sep_re ? '' : $args{sep};
+	my $sep_ws = $sep_re && _sep_re_is_ws($sep_re) ? 1 : 0;
+	my $cr_eol = 0;	# lines end in a bare CR
+	if (!$is_book) {
+		my $asked = $skip;
+		if (ref $skip && ref $skip ne 'ARRAY') {
+			my ($user, %told) = ($skip);
+			$asked = sub { $told{ $_[0] } = $user->( $_[0] ) ? 1 : 0 };
+			$skip  = sub { exists $told{ $_[0] } ? delete $told{ $_[0] } : $user->( $_[0] ) };
 		}
-		if (defined $first && $first =~ /^\Q$args{comment}\E\s/) {
-			if ($cr_eol) { $first =~ s/\r\z// } else { $first =~ s/\r?\n\z// }
-			# The marker and the blanks after it come off before the cut, so
-			# that neither can become a field: a tab after "#" in a
-			# tab-separated file made an empty first column of "#\tid\tval",
-			# whose three names then failed to match two-field data rows.
-			(my $body = $first) =~ s/^\Q$args{comment}\E\s*//;
-			# The rest is cut by _parse_csv_file() itself, through an in-memory
-			# handle, so it is split by exactly the rules the data will be:
-			# up to 0.3213 a perl split() ignored quoting, and # "x,y",z came
-			# out as three names. Both mismatches promoted the first data row
-			# to the header without a word. Quoting is left off for a comment
-			# with an odd number of '"', which no one-line row of quoted
-			# fields has, so that prose like 5'10" is not taken for a quoted
-			# field running to the end of the file; and a sep regex that
-			# croaks on this line leaves it as no candidate at all, since the
-			# parser drops it as a comment and would never have seen it.
-			my @cols;
-			if (length $body) {
-				my $q = $quote && !(($body =~ tr/"//) % 2);
-				my $rows = eval {
-					open my $mfh, '<', \$body
-						or die "read_table: could not read the commented-out header\n";
-					_parse_csv_file($file, $sep_re ? '' : $args{sep}, '', undef,
-						undef, $q, 0, $sep_re,
-						$sep_re && _sep_re_is_ws($sep_re) ? 1 : 0, $mfh, 0);
-				};
-				@cols = @{ $rows->[0] } if $rows && @$rows;
-			}
-			if (@cols >= 2) {
-				@header          = @cols;
-				$header_seen     = 1;
-				$provisional_hdr = 1;	# confirm against the first data row
-			}
-		}
+		$cr_eol = _eol_is_cr($file, $codec, {
+			quote => $quote, comment => $args{comment}, bare => !$want_header,
+			skip  => $asked, sep => $sep, sep_re => $sep_re, sep_ws => $sep_ws,
+		});
 	}
+
+	# The fields of a commented-out header candidate, or nothing for one that is
+	# not: a "# ..." line of fewer than two fields is prose.
+	#
+	# The marker and the blanks after it come off before the cut, so that
+	# neither can become a field: a tab after "#" in a tab-separated file made
+	# an empty first column of "#\tid\tval", whose three names then failed to
+	# match two-field data rows. The rest is cut by _parse_csv_file() itself,
+	# through an in-memory handle, so it is split by exactly the rules the data
+	# is: up to 0.3213 a perl split() ignored quoting, and # "x,y",z came out as
+	# three names. Both mismatches promoted the first data row to the header
+	# without a word. Quoting is left off for a comment with an odd number of
+	# '"', which no one-line row of quoted fields has, so that prose like 5'10"
+	# is not taken for a quoted field running to the end of the file, as the
+	# parser does for a line whose marker hugs its text; and a sep regex that
+	# croaks on this line leaves it as no candidate at all.
+	my $cand_fields = sub {
+		my ($c) = @_;
+		return $c if ref $c eq 'ARRAY';	# the parser has cut it
+		(my $body = $$c) =~ s/^\Q$args{comment}\E\s*//;
+		return unless length $body;
+		my $q = $quote && !(($body =~ tr/"//) % 2);
+		my $rows = eval {
+			open my $mfh, '<', \$body
+				or die "read_table: could not read the commented-out header\n";
+			_parse_csv_file($file, $sep, '', undef, undef, $q, 0, $sep_re, $sep_ws, $mfh, 0);
+		};
+		return unless $rows && @$rows && @{ $rows->[0] } >= 2;
+		return $rows->[0];
+	};
 
 	# $quote_note is the parser's account of a quoted field that ran this row
 	# across lines (S_quote_note() in LikeR.xs), undef for a one-line row; it
@@ -4503,6 +4509,12 @@ sub read_table {
 	my $on_line = sub {
 		my ($line_ref, $quote_note, $first_quoted) = @_;
 
+		# A comment line before the first row, "# id,val" or "# prose", which
+		# the parser drops, as a reference to its text.
+		if (ref $line_ref eq 'SCALAR') {
+			push @cand, $line_ref;
+			return;
+		}
 		# quote => '' on a file whose first line has every field in '"' keeps
 		# the quote marks in every name or value: R's write.csv() writes
 		# exactly that header, and it is read as intended only with the
@@ -4523,9 +4535,8 @@ sub read_table {
 		}
 		# A line whose marker hugs its text ("#id,val") is not dropped by the
 		# parser, since it may be a commented-out header. It is held as a
-		# CANDIDATE, as the "# id,val" form read above is, and a later one
-		# replaces it, so in a run of them it is the last -- the one next to
-		# the data -- that is tried. Up to 0.3213 the first was taken for the
+		# candidate, as the "# id,val" form above is, until the first line
+		# that is neither. Up to 0.3213 the first was taken for the
 		# header on the spot, so a VCF's 140 "##" meta lines became one
 		# column called "fileformat=VCFv4.2" and the "#CHROM" line an
 		# alignment error. Only while no real header has been taken: after
@@ -4537,20 +4548,53 @@ sub read_table {
 		# character inside quotes as text, and up to 0.3213 "#a",b came back
 		# as a column named a -- or, where the next row was text as well, not
 		# at all, that row being taken for the header in its place.
-		if ((!$header_seen || $provisional_hdr) && !$is_book && !$first_quoted
-				&& length( $args{comment} // '' )
+		if (!$header_seen && !$is_book && !$first_quoted
+				&& length $args{comment}
 				&& @$line_ref && defined $line_ref->[0]
 				&& index($line_ref->[0], $args{comment}) == 0) {
-			@header = @$line_ref;
-			$header[0] =~ s/^\Q$args{comment}\E\s*//;
-			$header_seen     = 1;
-			$provisional_hdr = 1;	# confirm against the first data row
+			my @f = @$line_ref;
+			$f[0] =~ s/^\Q$args{comment}\E\s*//;
+			push @cand, \@f;
 			return;
+		}
+
+		# The first row that is no comment confirms a commented-out header or
+		# is the header itself. The candidates are tried from the last, the one
+		# next to the data; up to 0.3509 the "# id,val" form was looked for on
+		# the file's first line alone, so a comment above it, or a blank line,
+		# lost the header and made the first data row the header. One of
+		# another width than this row is an ordinary comment.
+		if (!$header_seen && @cand) {
+			# The same width is not enough on its own. "# written by foo,
+			# v2" before "id,val" has two fields too, and up to 0.3213 that
+			# comment became the header and "id,val" the first data row,
+			# without a word. A row the same width is taken for data only
+			# when one of its fields is a number or an na_strings token, or
+			# every field is empty, which no header is; otherwise it is the
+			# file's own header, as R and pandas read it, and the comment
+			# is a comment.
+			my $is_data = (!grep { defined && length } @$line_ref)
+				|| grep {
+					defined && length
+					&& (looks_like_number($_) || ($has_na && $na_string{$_}))
+				} @$line_ref;
+			for my $c ($is_data || $want_auto_rn ? reverse @cand : ()) {
+				my $f = $cand_fields->($c) or next;
+				# Under auto_row_names a header one field short of the data is
+				# the shape being looked for, not a mismatch; refusing it here
+				# made the first data row the header (0.320 and before).
+				next unless ($is_data && @$line_ref == @$f)
+					|| ($want_auto_rn && @$line_ref == @$f + 1);
+				@header      = @$f;
+				$header_seen = 1;
+				last;
+			}
+			@cand = ();
 		}
 
 		if (!$header_seen) {
 			# HEADER CAPTURE (copy made only here; runs once). A commented
-			# line never gets here: it was taken as a candidate just above.
+			# line never gets here: it was taken as a candidate above.
 			@header      = @$line_ref;
 			$header_seen = 1;
 			unless ($want_auto_rn) {	# strict: finalize immediately
@@ -4562,46 +4606,8 @@ sub read_table {
 		}
 
 		if (!$header_done) {
-			# Confirm or reject a provisionally-captured commented-out header:
-			# it is a real header only if its field count matches the first
-			# data row. If not, the candidate was an ordinary leading comment;
-			# discard it and treat THIS delivered line as the header instead.
-			if ($provisional_hdr) {
-				$provisional_hdr = 0;
-				# Under auto_row_names a header one field short of the data is
-				# the shape being looked for, not a mismatch; refusing it here
-				# made the first data row the header (0.320 and before).
-				my $one_short = $want_auto_rn && @$line_ref == @header + 1;
-				# The same width is not enough on its own. "# written by foo,
-				# v2" before "id,val" has two fields too, and up to 0.3213 that
-				# comment became the header and "id,val" the first data row,
-				# without a word. A row the same width is taken for data only
-				# when one of its fields is a number or an na_strings token, or
-				# every field is empty, which no header is; otherwise it is the
-				# file's own header, as R and pandas read it, and the comment
-				# is a comment.
-				my $is_data = (!grep { defined && length } @$line_ref)
-					|| grep {
-						defined && length
-						&& (looks_like_number($_) || ($has_na && $na_string{$_}))
-					} @$line_ref;
-				if (!$one_short && (@$line_ref != @header || !$is_data)) {
-					# not commented: a commented line is a candidate above
-					@header = @$line_ref;
-					unless ($want_auto_rn) {
-						$finalize_header->();
-						$header_done = 1;
-						$install_plan->();
-					}
-					return;	# this line WAS the header, not data
-				}
-				# widths match and the row is data: accept the commented
-				# header, and let the auto_row_names / finalize logic below
-				# run on THIS data row.
-			}
-
-# First data row in auto_row_names mode: now the data width is
-# known, so decide whether the file carries an unlabelled leading
+# First data row in auto_row_names mode, or under a commented-out header: now
+# the data width is known, so decide whether the file carries an unlabelled leading
 # row-names column (header exactly one field short).
 			if ($want_auto_rn && @$line_ref == @header + 1) {
 				unshift @header, $auto_rn_name;
@@ -4739,10 +4745,9 @@ sub read_table {
 		}
 	} else {
 		my $fh = $codec ? _open_decompressed($file, $codec) : undef;
-		_parse_csv_file($file, $sep_re ? '' : $args{sep} // '',
-			$args{comment} // '', $on_line, $plan, $quote,
-			$want_header ? 0 : 1, $sep_re,
-			$sep_re && _sep_re_is_ws($sep_re) ? 1 : 0, $fh, $cr_eol, $skip);
+		_parse_csv_file($file, $sep, $args{comment}, $on_line, $plan, $quote,
+			$want_header ? 0 : 1, $sep_re, $sep_ws, $fh, $cr_eol, $skip,
+			$want_header);
 		_close($fh) if $fh;
 	}
 	# A hoh's repeated row names, from this closure and from the fast path
@@ -4761,9 +4766,17 @@ sub read_table {
 		   . "(later values win); the first is '$first_dup_rn->[0]', on data "
 		   . "row $first_dup_rn->[1]\n");
 	}
-	# header-only files never hit a data row. A provisional (commented-out)
-	# header was never confirmed against a data row, but with no data to
-	# contradict it we accept it; either way still validate.
+	# header-only files never hit a data row. The last commented-out header was
+	# never confirmed against a data row, but with no data to contradict it we
+	# accept it; either way still validate.
+	if (!$header_seen) {
+		for my $c (reverse @cand) {
+			my $f = $cand_fields->($c) or next;
+			@header      = @$f;
+			$header_seen = 1;
+			last;
+		}
+	}
 	$finalize_header->() if $header_seen && !$header_done;
 	# A hoa's column arrays are now made when the header is finalized rather
 	# than by the first push into them, so a file with a header and no data
@@ -4788,7 +4801,9 @@ sub read_table {
 #
 # The fitted objects here do not retain the model frame, so unlike R the
 # response values and per-level replication counts are recomputed from the
-# data.  Therefore the caller supplies the data frame and the response name:
+# data.  Therefore the caller supplies the data frame and the response name.
+# A row the fit left out, for a missing value in any variable of the model, is
+# left out here too: fitted_values has the names of the rows it used.
 #
 #   my $fit = aov({ weight => \@w, group => \@g }, 'weight ~ group');
 #   my $hsd = TukeyHSD($fit, data => $df, formula => 'weight ~ group');
@@ -4860,26 +4875,18 @@ sub TukeyHSD {
 	# long format: no stacked response column, no separate factor column.
 	if (   !defined($opt{response}) && !defined($opt{formula})
 		&& ref($data) eq 'HASH' && keys(%$data) >= 2
-		&& (!grep { ref($_) ne 'ARRAY' } values %$data)
-		&& (!grep { !grep { defined && looks_like_number($_) } @$_ } values %$data)) {
-		my $label = (defined $opt{which} && !ref $opt{which}) ? $opt{which} : 'group';
-		my (%sum, %cnt);
-		for my $lev (keys %$data) {
-			for my $yv (@{ $data->{$lev} }) {
-				next unless defined($yv) && looks_like_number($yv);
-				$sum{$lev} += $yv;
-				$cnt{$lev}++;
-			}
+		and my ($sum, $cnt) = _tukey_sums($data, undef, undef, undef)) {	# nothing, unless every value is an array
+		my @levels = sort keys %$data;                    # R orders levels alphabetically
+		if (keys %$cnt == @levels) {                      # every group holds a number
+			my $label = (defined $opt{which} && !ref $opt{which}) ? $opt{which} : 'group';
+			my @means = map { $sum->{$_} / $cnt->{$_} } @levels;
+			my @n     = map { $cnt->{$_} }              @levels;
+			return {
+				$label       => _tukey_compare(\@levels, \@means, \@n, $mse, $df, $conf, $ordered),
+				'conf_level' => $conf,
+				ordered      => $ordered,
+			};
 		}
-		my @levels = grep { $cnt{$_} } sort keys %$data;  # R orders levels alphabetically
-		die 'TukeyHSD: need at least 2 non-empty groups' unless @levels >= 2;
-		my @means = map { $sum{$_} / $cnt{$_} } @levels;
-		my @n     = map { $cnt{$_} }            @levels;
-		return {
-			$label       => _tukey_compare(\@levels, \@means, \@n, $mse, $df, $conf, $ordered),
-			'conf_level' => $conf,
-			ordered      => $ordered,
-		};
 	}
 
 	# --- LONG layout (R-style): a response column + one or more factor columns
@@ -4906,34 +4913,21 @@ sub TukeyHSD {
 	}
 	_usage_error('TukeyHSD', "'which' specified no factors") unless @factors;
 
-	my $y = _tukey_col($data, $resp);
-
 	my %out;
 	for my $f (@factors) {
-		my $g = _tukey_col($data, $f);
-		die "TukeyHSD: response '$resp' and factor '$f' differ in length"
-			unless scalar(@$y) == scalar(@$g);
-
-		my (%sum, %cnt);
-		for my $i (0 .. $#$g) {
-			my $gv = $g->[$i];
-			my $yv = $y->[$i];
-			next unless defined($gv) && defined($yv) && looks_like_number($yv);
-			$sum{$gv} += $yv;
-			$cnt{$gv}++;
-		}
+		my ($sum, $cnt) = _tukey_sums($data, $resp, $f, $fit->{fitted_values});
 
 		# canonical level order from xlevels, then any extra observed levels
 		my @levels = @{ $xl->{$f} };
 		my %seen = map { $_ => 1 } @levels;
-		push @levels, sort grep { !$seen{$_} } keys %cnt;
-		@levels = grep { $cnt{$_} } @levels;      # only levels that carry data
+		push @levels, sort grep { !$seen{$_} } keys %$cnt;
+		@levels = grep { $cnt->{$_} } @levels;    # only levels that carry data
 
 		die "TukeyHSD: factor '$f' needs at least 2 non-empty levels"
 			unless scalar(@levels) >= 2;
 
-		my @means = map { $sum{$_} / $cnt{$_} } @levels;
-		my @n     = map { $cnt{$_} }            @levels;
+		my @means = map { $sum->{$_} / $cnt->{$_} } @levels;
+		my @n     = map { $cnt->{$_} }              @levels;
 
 		$out{$f} = _tukey_compare(\@levels, \@means, \@n, $mse, $df, $conf, $ordered);
 	}
@@ -5463,40 +5457,20 @@ sub interpolate {
 		$x_col = $arg{x};
 		die "interpolate: x column '$x_col' not found\n" unless $uni{$x_col};
 	}
-	# validated coordinates of length $len; $xcolseq is the x column pulled in
-	# the same row order (only consulted when x is a column key).
+	# validated coordinates of length $len, or undef for 0 .. $len - 1; $xcolseq
+	# is the x column pulled in the same row order (only consulted when x is a
+	# column key).
 	my $mkcoords = sub {
 		my ($len, $xcolseq) = @_;
-		my @x;
-		if    ($x_is_col)            {
-			die "interpolate: x column '$x_col' length (${\ scalar @$xcolseq}) != column length ($len)\n"
-				unless scalar @$xcolseq == $len;
-			@x = @$xcolseq;
-		}
-		elsif (ref $arg{x} eq 'ARRAY') {
-			die "interpolate: 'x' arrayref length (${\ scalar @{$arg{x}}}) != column length ($len)\n"
-				unless scalar @{ $arg{x} } == $len;
-			@x = @{ $arg{x} };
-		} else                       { @x = (0 .. $len - 1); }
-		for my $v (@x) {
-			die "interpolate: 'x' coordinates must all be defined and numeric\n"
-				unless defined $v && looks_like_number($v);
-			# pandas raises NotImplementedError for a NaN in the index ("Interpolation
-			# with NaNs in the index has not been implemented"); a NaN here would
-			# slip past the increasing test below, since every comparison with it is false
-			die "interpolate: 'x' coordinates must not be NaN\n" if $v != $v;
-		}
-		if (defined $arg{x}) {
-			for my $i (1 .. $#x) {
-				die "interpolate: 'x' coordinates must be strictly increasing\n"
-					unless $x[$i] > $x[$i - 1];
-			}
-		}
+		return undef unless defined $arg{x};
+		my $x = $x_is_col ? $xcolseq : $arg{x};
+		die 'interpolate: ' . ($x_is_col ? "x column '$x_col'" : "'x' arrayref")
+		  . " length (${\ scalar @$x}) != column length ($len)\n" unless @$x == $len;
+		$x = _interp_coords($x);
 		# pandas' 'linear' ignores the index and spaces the rows equally (only
 		# 'index', 'values' and 'time' use it), as the docs say; the x given was
 		# still validated above
-		return [ 0 .. $#x ] if $method eq 'linear';
-		return \@x;
+		return $method eq 'linear' ? undef : $x;
 	};
 	# The numeric fill (every method, the dense solve, the preserve mask) is
 	# _interp_column_xs's.  A HoA's columns go to it whole; the rows of the
@@ -5508,12 +5482,13 @@ sub interpolate {
 		for my $c (keys %$df) {
 			$out{$c} = ref $df->{$c} eq 'ARRAY' ? (OLD_PERL ? _push_cells([], $df->{$c}) : [ @{ $df->{$c} } ]) : [];
 		}
+		my %coords; # column length => its coordinates, the same for every column of that length
 		for my $c (@targets) {
 			my $arr = $out{$c};
-			my $xcolseq = $x_is_col
-				? _push_cells([], ref $df->{$x_col} eq 'ARRAY' ? $df->{$x_col} : [])
-				: undef;
-			my $coords = $mkcoords->(scalar @$arr, $xcolseq);
+			my $len = @$arr;
+			$coords{$len} = $mkcoords->($len, $x_is_col && ref $df->{$x_col} eq 'ARRAY' ? $df->{$x_col} : [])
+				unless exists $coords{$len};
+			my $coords = $coords{$len};
 			_interp_column_xs($arr, $coords, $method, $order, $dir, $limit, $area);
 		}
 		return \%out;
@@ -5527,27 +5502,6 @@ sub interpolate {
 	my %shape_code = ( AoH => 1, HoH => 2, AoA => 3 );	# _impute_xs's `shape`
 	return _impute_xs($df, $shape_code{$shape}, [ @targets ], 2, undef, $limit,
 		$coords, $method, $order, $dir, $area);
-}
-
-# _tukey_col($data, $col) -- pull one column's cells, in row order, from any
-# of the three data-frame shapes (AoH arrayref, HoA/HoH hashref).
-sub _tukey_col {
-	my ($data, $col) = @_;
-	die 'TukeyHSD: data must be a reference (AoH / HoA / HoH)' unless ref $data;
-	my $r = ref $data;
-	if ($r eq 'ARRAY') {                              # AoH
-		return [ map { $_->{$col} } @$data ];
-	} elsif ($r eq 'HASH') {
-		my ($first) = values %$data;
-		if (ref($first) eq 'ARRAY') {                 # HoA
-			die "TukeyHSD: column '$col' not found in data"
-				unless exists $data->{$col};
-			return [ @{ $data->{$col} } ];
-		} else {                                      # HoH (row-name keyed)
-			return [ map { $data->{$_}{$col} } sort keys %$data ];
-		}
-	}
-	die 'TukeyHSD: unsupported data shape';
 }
 
 # table_one: a stratified descriptive "Table 1".  The perl checks the
@@ -5640,18 +5594,6 @@ sub table_one {
 # Effect sizes (Perl level; compose the XS primitives mean/var/aov).  All
 # validated numerically against R.  Each is in @EXPORT_OK.
 
-# _num_pair(\@x, \@y, $who) -> (\@xn, \@yn): defined, numeric values only.
-sub _num_pair {
-	my ($x, $y, $who) = @_;
-	_usage_error($who, 'first two arguments must be array references')
-		unless ref $x eq 'ARRAY' && ref $y eq 'ARRAY';
-	my @xn = grep { defined && looks_like_number($_) } @$x;
-	my @yn = grep { defined && looks_like_number($_) } @$y;
-	die "$who: each group needs at least two numeric observations\n"
-		if @xn < 2 || @yn < 2;
-	return (\@xn, \@yn);
-}
-
 # cohen_d(\@x, \@y, conf_level => 0.95, ci_method => 'nct')
 #
 # Cohen's d for two independent samples using the pooled standard deviation,
@@ -5683,10 +5625,7 @@ sub cohen_d {
 	my $method = defined $opt{ci_method} ? $opt{ci_method} : 'nct';
 	_usage_error('cohen_d', "ci_method must be 'nct' or 'normal'")
 		unless $method eq 'nct' || $method eq 'normal';
-	my ($xn, $yn) = _num_pair($x, $y, 'cohen_d');
-	my ($n1, $n2) = (scalar @$xn, scalar @$yn);
-	my ($m1, $m2) = (mean($xn), mean($yn));
-	my ($v1, $v2) = (var($xn),  var($yn));
+	my ($n1, $m1, $v1, $n2, $m2, $v2) = _num_pair($x, $y, 'cohen_d');
 	my $sp = sqrt((($n1 - 1) * $v1 + ($n2 - 1) * $v2) / ($n1 + $n2 - 2));
 	die "cohen_d: pooled standard deviation is zero\n" if $sp == 0;
 	my $d  = ($m1 - $m2) / $sp;
@@ -5729,32 +5668,14 @@ sub cohen_d {
 # balance table down over one constant covariate.
 sub smd {
 	my ($x, $y) = @_;
-	my ($xn, $yn) = _num_pair($x, $y, 'smd');
-	my $diff  = mean($xn) - mean($yn);
-	my $denom = sqrt((var($xn) + var($yn)) / 2);
+	my (undef, $m1, $v1, undef, $m2, $v2) = _num_pair($x, $y, 'smd');
+	my $diff  = $m1 - $m2;
+	my $denom = sqrt(($v1 + $v2) / 2);
 	if ($denom == 0) {
 		return 0 if $diff == 0;
 		return $diff > 0 ? 9**9**9 : -9**9**9;
 	}
 	return $diff / $denom;
-}
-
-# _xtab(\@a, \@b) -> (\@table, \@rowlevels, \@collevels): contingency table
-# from two parallel categorical vectors (rows = levels of a, cols = levels of b).
-sub _xtab {
-	my ($a, $b) = @_;
-	die "cramers_v: the two vectors must have the same length\n"
-		unless @$a == @$b;
-	my (%rseen, %cseen, %cell);
-	for my $i (0 .. $#$a) {
-		next unless defined $a->[$i] && defined $b->[$i];
-		my ($r, $c) = ("$a->[$i]", "$b->[$i]");
-		$rseen{$r}++; $cseen{$c}++; $cell{$r}{$c}++;
-	}
-	my @rl = sort keys %rseen;
-	my @cl = sort keys %cseen;
-	my @tab = map { my $r = $_; [ map { $cell{$r}{$_} // 0 } @cl ] } @rl;
-	return (\@tab, \@rl, \@cl);
 }
 
 # cramers_v(\@table)  or  cramers_v(\@x, \@y)
@@ -5768,7 +5689,7 @@ sub cramers_v {
 	if (ref $args[0] eq 'ARRAY' && ref $args[0][0] eq 'ARRAY') {
 		$tab = $args[0];
 	} elsif (ref $args[0] eq 'ARRAY' && ref $args[1] eq 'ARRAY') {
-		($tab) = _xtab($args[0], $args[1]);
+		$tab = _xtab($args[0], $args[1]);
 	} else {
 		_usage_error('cramers_v', 'expected a count table or two parallel vectors');
 	}
@@ -5838,23 +5759,14 @@ sub eta_squared {
 		my ($v, $g) = @args;
 		die "eta_squared: values and groups must have the same length\n"
 			unless @$v == @$g;
-		my %by;          # group label => its values; aov() drops an undef value itself
-		my $plain = 1;   # 0 = some value is undef or not a number
-		for my $i (0 .. $#$v) {
-			next unless defined $g->[$i];
-			my $x = $v->[$i];
-			$plain = 0 unless defined $x && looks_like_number($x);
-			push @{ $by{ $g->[$i] } }, $x;
-		}
 		# oneway_test(var_equal => 1) gives the table aov()'s stacked form does,
 		# from each group's sum and sum of squares rather than a design matrix:
 		# on 1e6 values in 5 groups, 0.10 s and 47 MB against 0.73 s and 326 MB.
 		# It refuses what aov() takes -- one group, a group of one value, and an
 		# undef or non-numeric value, which aov() drops -- so those go to aov().
-		my $small = grep { @$_ < 2 } values %by;   # groups of fewer than two values
-		$aov_res = $plain && keys %by >= 2 && !$small
-			? oneway_test(\%by, var_equal => 1)
-			: aov(\%by);
+		# _split_by() says which: $simple is true when oneway_test() takes %$by
+		my ($by, $simple) = _split_by($v, $g);
+		$aov_res = $simple ? oneway_test($by, var_equal => 1) : aov($by);
 	} else {
 		_usage_error('eta_squared', 'expected an aov() result or (\@values, \@groups)');
 	}
@@ -5895,49 +5807,6 @@ sub eta_squared {
 # rational approximation, good to about 1e-9, and cohen_d's normal interval
 # is now built from the XS qnorm() that every other confidence limit in the
 # distribution uses.
-
-# _quantile7(\@sorted_ascending, $p): R's default (type 7) sample quantile,
-# in R 4.6.1 quantile.default()'s own arithmetic -- the 1-based index, and
-# (1 - h) * x[lo] + h * x[hi] rather than x[lo] + h * (x[hi] - x[lo]) -- so that
-# a break hosmer_lemeshow() compares a prediction against is R's to the bit.
-sub _quantile7 {
-	my ($s, $p) = @_;
-	my $index = 1 + (@$s - 1) * $p;
-	my $lo = int $index;                      # floor: $index >= 1
-	my $qs = $s->[$lo - 1];
-	return $qs unless $index > $lo && $s->[$lo] != $qs;
-	my $h = $index - $lo;
-	return (1 - $h) * $qs + $h * $s->[$lo];
-}
-
-# _chol(\@A) -> \@L: the lower Cholesky factor of a symmetric positive definite
-# matrix given as an array of rows, or undef when it is not positive definite.
-sub _chol {
-	my ($A) = @_;
-	my $n = @$A;
-	my @L = map { [ (0) x $n ] } 1 .. $n;
-	for my $j (0 .. $n - 1) {
-		my $s = $A->[$j][$j];
-		$s -= $L[$j][$_] ** 2 for 0 .. $j - 1;
-		return undef unless $s > 0;
-		my $d = sqrt $s;
-		$L[$j][$j] = $d;
-		for my $i ($j + 1 .. $n - 1) {
-			my $t = $A->[$i][$j];
-			$t -= $L[$i][$_] * $L[$j][$_] for 0 .. $j - 1;
-			$L[$i][$j] = $t / $d;
-		}
-	}
-	return \@L;
-}
-
-# _chol_det(\@A): the determinant of a symmetric positive definite matrix.
-sub _chol_det {
-	my $L = _chol($_[0]) or return 0;
-	my $det = 1;
-	$det *= $L->[$_][$_] ** 2 for 0 .. $#$L;
-	return $det;
-}
 
 # vif($data, $formula_or_predictors [, type => 'terms' | 'predictor'])
 #
@@ -6020,41 +5889,12 @@ sub vif {
 	warn "vif: there are higher-order terms (interactions) in this model\n"
 		. "consider setting type = 'predictor'; see ?vif\n"
 		if grep { $ds->{order}[$_] > 1 } @terms;
-	my $q = @{ $ds->{names} };
-	my $x = $ds->{cross};
-	my @sd = map { sqrt $x->[$_ * $q + $_] } 0 .. $q - 1;
-	my @C;
-	for my $i (0 .. $q - 1) {
-		$C[$i][$_] = $x->[$i * $q + $_] / ($sd[$i] * $sd[$_]) for 0 .. $q - 1;
-	}
-	my $L = _chol(\@C) or die "vif: there are aliased coefficients in the model\n";
-	# Cinv = L'^-1 L^-1, from M = L^-1
-	my @M = map { [ (0) x $q ] } 1 .. $q;
-	for my $j (0 .. $q - 1) {
-		$M[$j][$j] = 1 / $L->[$j][$j];
-		for my $i ($j + 1 .. $q - 1) {
-			my $s = 0;
-			$s += $L->[$i][$_] * $M[$_][$j] for $j .. $i - 1;
-			$M[$i][$j] = -$s / $L->[$i][$i];
-		}
-	}
-	my @Cinv;
-	for my $i (0 .. $q - 1) {
-		for my $j ($i .. $q - 1) {
-			my $s = 0;
-			$s += $M[$_][$i] * $M[$_][$j] for $j .. $q - 1;
-			$Cinv[$i][$j] = $Cinv[$j][$i] = $s;
-		}
-	}
+	my @res = _vif_terms($ds->{cross}, $ds->{assign}, \@terms)	# (Df, GVIF) per term
+		or die "vif: there are aliased coefficients in the model\n";
 	my (%gvif, %df);
 	for my $t (@terms) {
-		my @S = grep { $ds->{assign}[$_] == $t + 1 } 0 .. $q - 1;
 		my $label = $ds->{term_labels}[$t];
-		$df{$label} = @S;
-		$gvif{$label} = @S == 1
-			? $Cinv[ $S[0] ][ $S[0] ]
-			: _chol_det([ map { my $i = $_; [ @{ $C[$i] }[@S] ] } @S ])
-			* _chol_det([ map { my $i = $_; [ @{ $Cinv[$i] }[@S] ] } @S ]);
+		($df{$label}, $gvif{$label}) = splice @res, 0, 2;
 	}
 	return \%gvif unless grep { $_ > 1 } values %df;
 	return { map { $_ => {
@@ -6062,28 +5902,6 @@ sub vif {
 		Df                => $df{$_},
 		'GVIF^(1/(2*Df))' => $gvif{$_} ** (1 / (2 * $df{$_})),
 	} } keys %gvif };
-}
-
-# _det_lu(\@A): the determinant of a square matrix, by Gaussian elimination with
-# partial pivoting as LAPACK's dgetrf does for R's det(); the empty matrix has
-# determinant 1.  _chol_det() would do for a positive definite matrix, but
-# _vif_predictor() also asks for submatrices that need not be.
-sub _det_lu {
-	my @a = map { [ @$_ ] } @{ $_[0] };
-	my $n = @a;
-	my $det = 1;
-	for my $k (0 .. $n - 1) {
-		my $p = $k;
-		for my $i ($k + 1 .. $n - 1) { $p = $i if abs $a[$i][$k] > abs $a[$p][$k] }
-		return 0 if $a[$p][$k] == 0;
-		if ($p != $k) { @a[$p, $k] = @a[$k, $p]; $det = -$det }
-		$det *= $a[$k][$k];
-		for my $i ($k + 1 .. $n - 1) {
-			my $f = $a[$i][$k] / $a[$k][$k];
-			$a[$i][$_] -= $f * $a[$k][$_] for $k + 1 .. $n - 1;
-		}
-	}
-	return $det;
 }
 
 # _formula_vars($text, $data): R's all.vars() of a formula's text, the names
@@ -6152,16 +5970,17 @@ sub _vif_predictor {
 	die "vif: type = 'predictor' needs a design with at least two columns besides the intercept; "
 	  . "car::vif() stops at \"supply both 'x' and 'y' or a matrix-like 'x'\"\n" if $q < 2;
 	my $x = $ds->{cross};
-	my @sd = map { sqrt $x->[$_ * $q + $_] } 0 .. $q - 1;
-	my @R;
-	for my $i (0 .. $q - 1) {
-		$R[$i][$_] = $x->[$i * $q + $_] / ($sd[$i] * $sd[$_]) for 0 .. $q - 1;
-	}
-	my $det_r = _det_lu(\@R);
+	my $det_r = _corr_det($x, $q, [ 0 .. $q - 1 ]);
 	my @label = @{ $ds->{term_labels} };
 	my @term_vars = map { [ _formula_vars($_, $data) ] } @label;
 	(my $rhs = $formula) =~ s/\A[^~]*~//;
 	my @predictors = _formula_vars($rhs, $data);
+	# a '.' is every column but the response's, as terms.formula() expands it
+	if ($rhs =~ /(?<![\w.])\.(?![\w.])/ && $formula =~ /\A([^~]+)~/) {
+		my %resp = map { $_ => 1 } _formula_vars($1, $data);
+		my %in   = map { $_ => 1 } map { @$_ } @term_vars;
+		@predictors = grep { !$resp{$_} || $in{$_} } @predictors;
+	}
 	my @all_cols = 0 .. $q - 1;
 	my (%row, $table);
 	for my $pred (@predictors) {
@@ -6180,8 +5999,7 @@ sub _vif_predictor {
 			my @out = grep { !$in{$_} } @all_cols;
 			# R[-columns, -columns] with no columns is empty, not everything
 			@out = () unless @columns;
-			$gvif = _det_lu([ map { my $i = $_; [ @{ $R[$i] }[@columns] ] } @columns ])
-			      * _det_lu([ map { my $i = $_; [ @{ $R[$i] }[@out] ] } @out ]);
+			$gvif = _corr_det($x, $q, \@columns) * _corr_det($x, $q, \@out);
 			$gvif = $det_r == 0 ? 9**9**9 / 9**9**9 : $gvif / $det_r;
 		} else {
 			@columns = @all_cols;
@@ -6243,57 +6061,7 @@ sub hosmer_lemeshow {
 	_usage_error('hosmer_lemeshow', 'g must be an integer of at least 3')
 		unless looks_like_number($g) && $g == int $g && $g >= 3;
 
-	my (@y, @p);
-	for my $i (0 .. $#$obs) {
-		next unless defined $obs->[$i] && defined $pred->[$i]
-			&& looks_like_number($obs->[$i]) && looks_like_number($pred->[$i]);
-		push @y, $obs->[$i] + 0;
-		push @p, $pred->[$i] + 0;
-	}
-	my $n = scalar @y;
-	die "hosmer_lemeshow: not enough complete observations for g=$g groups\n" if $n < $g;
-
-	my @sorted = sort { $a <=> $b } @p;
-	# seq(0, 1, 1/g) is (0:g) * (1/g) in R, not (0:g) / g; the two differ in
-	# the last bit for some k, and with it which side of a tie a break lands on.
-	my $step = 1 / $g;
-	my @br = sort { $a <=> $b }
-		( map( { _quantile7(\@sorted, $_ * $step) } 0 .. $g - 1 ), $sorted[-1] );
-	my @qq = ($br[0]);
-	for my $b (@br[1 .. $#br]) { push @qq, $b if $b != $qq[-1] }
-	die "hosmer_lemeshow: every prediction is $qq[0], so there is only one group\n"
-		if @qq < 2;
-
-	my $nbin = $#qq;
-	my (@O1, @O0, @E1, @E0, @ng);
-	$O1[$_] = $O0[$_] = $E1[$_] = $E0[$_] = $ng[$_] = 0 for 0 .. $nbin - 1;
-	for my $i (0 .. $n - 1) {
-		# cut(..., include.lowest = TRUE): bin 0 is [qq0, qq1], bin k is
-		# (qq_k, qq_k+1].  A binary search for the first break >= the
-		# prediction, as R's .bincode() does.
-		my ($lo, $hi) = (0, $nbin);
-		while ($hi - $lo > 1) {
-			my $mid = ($lo + $hi) >> 1;
-			if ($p[$i] > $qq[$mid]) { $lo = $mid } else { $hi = $mid }
-		}
-		$O1[$lo] += $y[$i];
-		$O0[$lo] += 1 - $y[$i];
-		$E1[$lo] += $p[$i];
-		$E0[$lo] += 1 - $p[$i];
-		$ng[$lo]++;
-	}
-
-	my ($chi, $used) = (0, 0);
-	my @groups;
-	for my $j (0 .. $nbin - 1) {
-		next unless $ng[$j];
-		$used++;
-		for my $oe ([ $O1[$j], $E1[$j] ], [ $O0[$j], $E0[$j] ]) {
-			my ($o, $e) = @$oe;
-			$chi += $e ? ($o - $e) ** 2 / $e : $o ? 9**9**9 : 0;
-		}
-		push @groups, { n => $ng[$j], observed => $O1[$j], expected => $E1[$j] };
-	}
+	my ($chi, $used, $table) = _hl_groups($obs, $pred, $g);
 	die "hosmer_lemeshow: the predictions allow only one group\n" if $used < 2;
 	warn "hosmer_lemeshow: the data allowed $used of the $g groups requested\n"
 		if $used < $g;
@@ -6305,7 +6073,7 @@ sub hosmer_lemeshow {
 		# df 0, where R's 1 - pchisq(chisq, 0) is 0 for any chisq > 0
 		'p_value'   => pchisq($chi, $df, lower => 0),
 		groups    => $used,
-		table     => \@groups,
+		table     => $table,
 	};
 }
 
@@ -6756,6 +6524,7 @@ sub WRITE {
 		$! = 0;
 		return -1;
 	}
+	local $\;	# see POPPED
 	return -1 if length $out && !print {$fh} $out;
 	return length $buf;
 }
@@ -6782,6 +6551,11 @@ sub POPPED {
 	# it says so in $error, which the XS also checks: up to 0.3507 the stream
 	# was then left without its end and write_table() returned as if it had
 	# written the file.
+	#
+	# print appends $\ to what it writes. Up to 0.3509 a caller that had set it,
+	# as perl -l does, got a "\n" after every piece of the stream, which no
+	# program could then decompress.
+	local $\;
 	if ($self->FINISH($out)) {
 		print {$fh} $out if length $out;
 	} else {
@@ -6862,7 +6636,7 @@ Stats::LikeR - Get basic statistical functions, like in R, but with Perl using X
 
 =head1 VERSION
 
-version 0.3509
+version 0.3511
 
 =head1 Synopsis
 
@@ -11564,7 +11338,7 @@ Combine with C<&> C<|> C<!> only. C<&&>, C<||>, C<and> and C<or> ask whether the
 
 B<< Every column a C<col()> predicate names must be in the frame. >> C<filter> checks them before it tests a row, and dies with C<filter: column 'agee' not found in data> when one is not, as R's C<< subset(df, agee E<gt> 18) >> does. Until 0.3217 a misspelt column read as C<undef> in every row, so C<< col('agee') E<gt> 18 >> kept nothing and C<< !(col('agee') E<gt> 18) >> kept everything, without a word. A HoA has a column when it has the key, even with no rows; an AoH or HoH has it when any row has it, so a column that only some rows carry is fine. An AoH or HoH with no rows names no columns and is not checked. A code reference names no columns either, so C<< sub { $_-E<gt>{agee} E<gt> 18 } >> cannot be checked and still reads C<undef>.
 
-A C<col()> expression is also the quick way to say it: C<filter> compiles the whole expression once and tests every row in C, without building a row hash or calling into Perl at all, which on a large frame is several times faster than the equivalent C<sub>. What C<col()> cannot express — a C<< -E<gt>match >> regex, an operand that is an object — is evaluated the same way a C<sub> is, one call per row. A I<cell> that is an object with overloaded operators (a C<Math::BigInt>, say) is compared by its own class, exactly as a C<sub> would compare it: C<filter> hands that row to the same per-row call, and every other row stays in C. Until 0.3217 the C test took such a cell for a non-number, so C<< col('x') E<gt> 2 >> dropped a C<Math::BigInt> 5.
+A C<col()> expression is also the quick way to say it: C<filter> compiles the whole expression once and tests every row in C, without building a row hash or calling into Perl at all, which on a large frame is several times faster than the equivalent C<sub>. That includes C<< -E<gt>match >> and C<< -E<gt>nomatch >>, which up to 0.3509 were called once per row. What C cannot do — an operand that is an object, a pattern that runs Perl code (C<(?{ })>, C<(??{ })>) or uses C<\G> — is evaluated the same way a C<sub> is, one call per row. A I<cell> that is an object with overloaded operators (a C<Math::BigInt>, say) is compared by its own class, exactly as a C<sub> would compare it: C<filter> hands that row to the same per-row call, and every other row stays in C. Until 0.3217 the C test took such a cell for a non-number, so C<< col('x') E<gt> 2 >> dropped a C<Math::BigInt> 5.
 
  > Note: C<< col('age') E<gt> 32 >> works because C<col('age')> is an object whose C<< E<gt> >> is overloaded. A B<bare string> cannot do this — C<< 'age' E<gt> 32 >> is computed by Perl to a plain boolean (the string numifies to 0) before C<filter> is ever called, so the column name is lost. Always wrap the column in C<col(...)>.
 
@@ -12309,6 +12083,14 @@ errors are right as they stand.
 </tbody>
 </table>
 
+C<glm> warns when the deviance is larger than the null deviance. Such a fit is
+worse than one with no predictors, and its coefficients are not usable. The
+usual cause is a column that is all but collinear with the others, such as an
+interaction with a date near 2.46e6 in a group of two or three rows: C<glm> keeps
+it, as R does, and its coefficient is then rounding error. Center or rescale
+the predictors, or drop a term. The other cause is a fit that stopped before it
+converged. R gives the same kind of fit in both cases, without a warning.
+
 =head2 glmer
 
 Generalized linear mixed models, C<lme4::glmer()> and C<lme4::glmer.nb()>: a
@@ -12686,11 +12468,11 @@ by default rather than left to chance.
 <tbody>
 <tr>
   <td><code>key</code></td>
-  <td>By key. Numerically when every key looks like a number, alphabetically otherwise — the rule [<code>agg</code>](#agg) uses for its group keys. This is the default.</td>
+  <td>By key. Numerically when every key looks like a number, alphabetically otherwise — the rule [<code>agg</code>](#agg) uses for its group keys. Two keys of one value, such as <code>1</code> and <code>1.0</code>, go alphabetically. This is the default.</td>
 </tr>
 <tr>
   <td><code>value</code></td>
-  <td>By value: largest first when every defined value is a number, which is the order <code>value_counts</code> output usually wants; alphabetically ascending when they are not. <code>undef</code> values sort last, and ties break on the key.</td>
+  <td>By value: largest first when every defined value is a number, which is the order <code>value_counts</code> output usually wants; alphabetically ascending when they are not. <code>NaN</code> sorts after the numbers and <code>undef</code> last, and ties break on the key.</td>
 </tr>
 <tr>
   <td><code>none</code></td>
@@ -12961,6 +12743,9 @@ a cell whose observed and expected counts are both 0, as in an empty bin, adds
 0 to the statistic where R adds 0/0 and returns C<NaN>; and the last break is
 the largest prediction, where R's C<seq(0, 1, 1/g)> falls short of 1 at some
 C<g> (49 is the first) and leaves the largest prediction out of every bin.
+
+A pair with an C<undef> or non-numeric cell is left out. A C<NaN> prediction is an
+error, as it is to R's C<quantile()>.
 
  # $fit is a binomial glm(); align observed outcomes with fitted_values
  my @obs  = map { $data{$_}{outcome} } @ids;
@@ -15712,8 +15497,8 @@ value is always included.
 =item * C<$data> — an array reference of numbers, in any order. C<qcut> sorts an
 internal copy, so your array is left untouched and codes come back in the
 order the values were given. Every defined value must be numeric: a
-non-numeric string such as C<'N/A'> is a fatal C<isn't numeric> error rather
-than a silent zero, so clean or C<undef> such cells first (see
+non-numeric string such as C<'N/A'> is a fatal C<isn't numeric> error naming its index,
+not a silent zero, so clean or C<undef> such cells first (see
 L<C<dropna>|/"dropna">, L<C<fillna>|/"fillna">). At least two I<distinct> values
 are needed to form a bin.
 
@@ -16228,8 +16013,8 @@ minimal example:
 </tr>
 <tr>
   <td><code>colClasses</code></td>
-  <td>R's: store the columns you name as numbers rather than text, which takes about a third of the memory, or as <code>character</code> to keep them text. A field that is plainly an integer is stored as one without being named. A hash by column name, a list by position, or one class for every column. See [numeric columns](#numeric-columns-colclasses)</td>
-  <td><code>colClasses =&gt; { age =&gt; 'integer', bmi =&gt; 'numeric' }</code></td>
+  <td>R's: how to store the columns you name: <code>numeric</code> (also <code>double</code>, <code>real</code>), <code>integer</code>, <code>character</code>, <code>date</code> (also <code>Date</code>), or <code>undef</code> for the default, which stores a field that is plainly an integer as one and any other as its text. A hash by column name, a list by position, or one class for every column. Each class is defined under [column classes](#column-classes-colclasses)</td>
+  <td><code>colClasses =&gt; { age =&gt; 'integer', bmi =&gt; 'numeric', seen =&gt; 'date' }</code></td>
 </tr>
 <tr>
   <td><code>drop_cols</code></td>
@@ -16304,7 +16089,9 @@ decoded. (A workbook is the exception: an C<.xlsx>'s or C<.ods>'s text comes bac
 as characters, see I<Excel (.xlsx) files> below.) Text you pass in to be compared with a field — a C<sep>, a C<comment> marker, an
 C<na_strings> token, a C<filter> key, C<row_names> or a C<sheet> name — is
 compared as UTF-8 bytes when perl holds it as characters, as it does under
-C<use utf8> or for a string you have decoded. So C<< 'na_strings' =E<gt> '—' >> under
+C<use utf8> or for a string you have decoded. A C<sep> held as Latin-1 bytes,
+such as C<"\xa7">, is encoded too when the start of the file is UTF-8, since that
+byte alone is never a character there. So C<< 'na_strings' =E<gt> '—' >> under
 C<use utf8> matches an em dash in a UTF-8 file. A C<qr//> separator holding such
 characters matches each line as UTF-8 instead, and a line that is not valid
 UTF-8 is then an error rather than misread. Lines always end at a newline whatever C<$/> is
@@ -16415,7 +16202,9 @@ and names the line where the quote opened:
 =over
 
 =item * If the file ends inside a quoted field, C<read_table> warns and keeps what it
-read, as R's C<scan()> does. pandas raises an error here instead.
+read, as R's C<scan()> does. pandas raises an error here instead. It warns as
+well when the quote was opened in a row that C<skiprows> leaves out, which
+then takes the rest of the file with it.
 
 =item * If a C<"> in the middle of a field, such as C<5'10">, opens a quoted field that
 runs past the end of its line, C<read_table> warns, once per file. R reads such
@@ -16431,6 +16220,10 @@ every name.
 
 A quoted cell that starts at the beginning of its field and holds a line break
 is ordinary CSV, and is read without a warning.
+
+A field can hold more than one quoted part, as in R: C<"q"x"y,z"> is the one
+field C<qxy,z>. pandas reads every C<"> after the first closing one as text. Up
+to 0.3509 C<read_table> dropped it, and cut the field at the separator after it.
 
 Formats that never quote, such as NCBI's taxonomy dumps, want both options:
 
@@ -16519,7 +16312,7 @@ values than its C<FORMAT> has keys is an error.
 =item * B<Values are as written.> C<0/1>, C<34,7> and C<73,0,1043> are returned as
 text: C<AD>, C<PL> and C<INFO> are not split further. A value that is an
 integer, such as a C<DP> of C<12>, is stored as that integer, as in any
-other read (see L<numeric columns|/"numeric columns (C<colClasses>)">);
+other read (see L<column classes|/"column classes (C<colClasses>)">);
 C<< colClasses =E<gt> 'character' >> keeps every value as text. C<.> is not
 missing unless you pass C<< 'na_strings' =E<gt> '.' >>, which then applies to the
 split values as well as to whole fields.
@@ -16657,59 +16450,144 @@ test a column that is not kept, C<colClasses> and field numbers counting the
 file's own fields, C<qr//> meaning every column on every perl, and the refusal of
 an exploded VCF.
 
-=head3 numeric columns (C<colClasses>)
+=head3 column classes (C<colClasses>)
 
-A field is read as its text, with one exception: a field that is an integer
-written the way perl prints one (C<42>, C<-7>, C<0>) is stored as that integer.
-On a 64-bit perl a short number held as text costs about 70 bytes, and held
-as a number about 24, so a column of ids or counts takes a third of the
-memory; a 300,000 x 6 CSV of counts read as a hoa went from 140 MB to 57 MB,
-and from 0.110 s to 0.061 s. Such a cell reads exactly as its text did: it
-prints as the bytes the file held, so C<eq>, hash keys, regexes, C<sort> and
-C<write_table> see no difference. Only what looks at a scalar's type does: a
-JSON encoder writes C<5> rather than C<"5">. Anything an integer would not
-print back as stays text: C<007>, C<+5>, C<-0>, C<5.0>, C<1e3>, C<5>, and a number
-too big for perl's integer.
-
-C<colClasses> says more, in R's spelling and R's meaning: name the columns
-that are numbers, and they are stored as numbers as the file is read; or name
-a column C<character> to keep it as text whatever it holds.
-
- my $d = read_table('cohort.csv', colClasses => { age => 'integer', bmi => 'numeric' });
- my $d = read_table('cohort.csv', colClasses => [ 'character', 'integer', 'numeric' ]);
- my $d = read_table('counts.tsv', colClasses => 'integer');
+C<colClasses> says how each column is stored, in R's spelling. These are all the
+classes there are; any other name, such as R's C<logical> or C<factor>, is an
+error before the file is read:
 
 =for html <table>
 <thead>
 <tr>
   <th>class</th>
+  <th>what it means</th>
   <th>stored as</th>
-  <th>accepts</th>
+  <th>fields it accepts</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-  <td><code>numeric</code> (also <code>double</code>, <code>real</code>)</td>
+  <td><code>numeric</code></td>
+  <td>a number that may have a fraction</td>
   <td>a floating-point number</td>
-  <td>a decimal number with an optional sign and exponent, or <code>Inf</code>, <code>Infinity</code> or <code>NaN</code> in any case, with blanks either side allowed</td>
+  <td>a decimal number with an optional sign and exponent, or <code>Inf</code>, <code>Infinity</code> or <code>NaN</code> in any case; blanks either side are allowed</td>
+</tr>
+<tr>
+  <td><code>double</code></td>
+  <td>another name for <code>numeric</code></td>
+  <td>as <code>numeric</code></td>
+  <td>as <code>numeric</code></td>
+</tr>
+<tr>
+  <td><code>real</code></td>
+  <td>another name for <code>numeric</code></td>
+  <td>as <code>numeric</code></td>
+  <td>as <code>numeric</code></td>
 </tr>
 <tr>
   <td><code>integer</code></td>
+  <td>a whole number</td>
   <td>an integer</td>
-  <td>an optional sign and digits, a leading blank allowed and nothing after them, within perl's integer range</td>
+  <td>an optional sign and digits, within perl's integer range; blanks before it are allowed, and nothing after it, so <code>4.0</code> and <code>1e3</code> are errors</td>
 </tr>
 <tr>
   <td><code>character</code></td>
-  <td>the text</td>
+  <td>text, whatever it looks like</td>
+  <td>the field's text, unchanged; a date in an <code>.xlsx</code> is a number there, so this gives <code>46341</code></td>
   <td>anything</td>
 </tr>
 <tr>
-  <td><code>undef</code>, or a column not named</td>
-  <td>the text, or the integer when the field is one as perl prints it</td>
-  <td>anything (the default)</td>
+  <td><code>date</code></td>
+  <td>a calendar date, with or without a time of day</td>
+  <td>text: <code>2026-11-15</code>, or <code>2026-11-15T13:30:00</code> with a time</td>
+  <td><code>2026-11-15</code>, <code>2026/11/15</code> and <code>2026-1-5</code>, with or without a time; in an <code>.xlsx</code>, a serial number too</td>
+</tr>
+<tr>
+  <td><code>Date</code></td>
+  <td>another name for <code>date</code>, as R spells it</td>
+  <td>as <code>date</code></td>
+  <td>as <code>date</code></td>
+</tr>
+<tr>
+  <td><code>undef</code></td>
+  <td>no class: the default, and what a column you do not name gets</td>
+  <td>an integer when the field is written as perl prints one (<code>42</code>, <code>-7</code>, <code>0</code>), otherwise the field's text</td>
+  <td>anything</td>
 </tr>
 </tbody>
 </table>
+
+The rules for a C<date> are under L<date columns|/"date columns (C<colClasses>)">. What each
+class makes of the same field:
+
+=for html <table>
+<thead>
+<tr>
+  <th>field</th>
+  <th><code>undef</code></th>
+  <th><code>character</code></th>
+  <th><code>integer</code></th>
+  <th><code>numeric</code></th>
+  <th><code>date</code></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+  <td><code>42</code></td>
+  <td>the integer 42</td>
+  <td>the text <code>42</code></td>
+  <td>42</td>
+  <td>42</td>
+  <td>error; day 42, <code>1900-02-11</code>, in an <code>.xlsx</code></td>
+</tr>
+<tr>
+  <td><code>007</code></td>
+  <td>the text <code>007</code></td>
+  <td>the text <code>007</code></td>
+  <td>7</td>
+  <td>7</td>
+  <td>error; <code>1900-01-07</code> in an <code>.xlsx</code></td>
+</tr>
+<tr>
+  <td><code>4.0</code></td>
+  <td>the text <code>4.0</code></td>
+  <td>the text <code>4.0</code></td>
+  <td>error</td>
+  <td>4</td>
+  <td>error; <code>1900-01-04</code> in an <code>.xlsx</code></td>
+</tr>
+<tr>
+  <td><code>2026/1/5</code></td>
+  <td>the text <code>2026/1/5</code></td>
+  <td>the text <code>2026/1/5</code></td>
+  <td>error</td>
+  <td>error</td>
+  <td><code>2026-01-05</code></td>
+</tr>
+<tr>
+  <td><code>TRUE</code></td>
+  <td>the text <code>TRUE</code></td>
+  <td>the text <code>TRUE</code></td>
+  <td>error</td>
+  <td>error</td>
+  <td>error</td>
+</tr>
+<tr>
+  <td>empty</td>
+  <td><code>undef</code></td>
+  <td><code>undef</code></td>
+  <td><code>undef</code></td>
+  <td><code>undef</code></td>
+  <td><code>undef</code></td>
+</tr>
+</tbody>
+</table>
+
+Classes are given by column name, by position, or as one class for every column:
+
+ my $d = read_table('cohort.csv', colClasses => { age => 'integer', bmi => 'numeric', seen => 'date' });
+ my $d = read_table('cohort.csv', colClasses => [ 'character', 'integer', undef, 'numeric' ]);
+ my $d = read_table('counts.tsv', colClasses => 'integer');
 
 =over
 
@@ -16722,7 +16600,7 @@ by its number, so C<004> becomes the row named C<4>.
 =item * An empty field and an C<na_strings> token are C<undef> in any column. C<NA> is
 missing only when C<na_strings> names it.
 
-=item * A field that is not a number of the kind declared is an error naming the
+=item * A field that is not a number, or a date, of the kind declared is an error naming the
 column, the data row and the text, rather than a silent C<0> or C<undef>.
 
 =item * A C<filter> still sees each field's text; the rows it keeps are converted.
@@ -16734,11 +16612,63 @@ have digits, where R reads C<1e> as C<1>.
 
 =back
 
+B<The default, in detail.> A field of a column with no class is read as its text,
+with one exception: a field that is an integer written the way perl prints one is
+stored as that integer. On a 64-bit perl a short number held as text costs about
+70 bytes, and held as a number about 24, so a column of ids or counts takes a
+third of the memory; a 300,000 x 6 CSV of counts read as a hoa went from 140 MB
+to 57 MB, and from 0.110 s to 0.061 s. Such a cell reads exactly as its text did:
+it prints as the bytes the file held, so C<eq>, hash keys, regexes, C<sort> and
+C<write_table> see no difference. Only what looks at a scalar's type does: a JSON
+encoder writes C<5> rather than C<"5">. Anything an integer would not print back as
+stays text: C<007>, C<+5>, C<-0>, C<5.0>, C<1e3>, C<5>, and a number too big for
+perl's integer.
+
 On a 300,000-row CSV with three of its five columns declared, the table took
 74 MB instead of 116 MB, and the read 0.095 s instead of 0.086 s. That was
 measured against every column held as text, which is what 0.3418 and earlier
 did with an undeclared column; an integer column now gets most of that saving
 without being declared, so declaring matters chiefly for decimals.
+
+=head3 date columns (C<colClasses>)
+
+An C<.xlsx> stores a date as a number, the days since the start of 1900, and only
+the cell's format says that C<46341> is to be shown as C<11/15/26>. C<read_table>
+does not read cell formats, so the number is what a column with no class holds,
+and C<character> gives that number's text. Name the column a C<date>:
+
+ my $d = read_table('requests.xlsx', colClasses => { 'Date Sent' => 'date', 'Date Decided' => 'date' });
+ # 'Date Sent' is '2026-11-15' where it was 46341
+
+A date is stored as ISO 8601 text, so C<sort> puts a column of them in order. A
+time of day follows a C<T>, to the millisecond, and is left out at midnight.
+
+=over
+
+=item * B<< In an C<.xlsx> >> every number in the column is taken as a date, whatever its
+cell's format. A workbook that counts its days from 1904, as Excel for the Mac
+once did, is read by its own setting. A cell that holds a date as text is read
+as below.
+
+=item * B<< In a text file or an C<.ods> >> a date is the year, with four digits, then the
+month and the day, separated by C<-> or C</>: the two formats R's C<as.Date>
+tries. A time may follow after a C<T> or a blank, as C<13:30> or
+C<13:30:00.25>.
+
+=item * B<Anything else is an error> that names the column, the row and the text.
+C<11/15/2026> is refused, as R refuses it, since which part is the month would
+be a guess. So are a time zone, a number in a text file, a number below 1 in a
+workbook that counts from 1900, which is a time with no date, and C<60> there,
+Excel's February 29th of 1900, a day there never was.
+
+=item * A C<filter> runs first, so in an C<.xlsx> it sees the number.
+
+=back
+
+The serial numbers agree with openpyxl's, through which pandas reads a workbook,
+except at C<60>, which openpyxl makes the 28th. R's C<read.table(colClasses =
+"Date")> drops a time of day, and whatever else follows the date, without a
+word. Tested in C<t/read_table.date.R.openpyxl.t>.
 
 =head3 missing values (C<na_strings> / C<na_values> / C<undef_val>)
 
@@ -16835,9 +16765,9 @@ A header that is itself commented out is detected and used automatically, so
  3c4d    20
 
 reads as though the header were C<PDB, score> (the comment marker and any
-following whitespace are stripped from the first column). A commented first
-line is only taken as the header when its field count matches the line after
-it, and that line looks like data: a number or an C<na_strings> token in one of
+following whitespace are stripped from the first column). A commented line
+before the first row is only taken as the header when its field count matches
+that row, and the row looks like data: a number or an C<na_strings> token in one of
 its fields, or nothing but empty fields. So
 
  # written by foo, v2
@@ -16850,16 +16780,18 @@ the comment is a comment. The rule cannot tell a commented-out header over rows
 with no numbers in them from a comment, and reads the first of those rows as
 the header.
 
-When several comment lines come before the header, it is the last of them,
-the one next to the data, that is tried as the header, and the rest are
-comments:
+When several comment lines come before the first row, the last of them that
+passes the test above, the one nearest the data, is the header, and the rest
+are comments:
 
- #written by foo
- #id,val
+ # written by foo, v2
+ # id,val
  1,2
 
-reads with the header C<id, val>. If the last one fails the test above, the
-line after the comments is the header, so R's own
+reads with the header C<id, val>, with or without the blank after the C<#>, and
+with or without blank lines between them. (Up to 0.3509 a header written
+C<# id,val> was found only on the first line of the file.) If none of them
+passes, the first row is the header, so R's own
 
  #comment
  #another
@@ -16870,7 +16802,9 @@ reads with the header C<C1, C2, C3>, as C<read.table(header = TRUE)> reads it.
 Only lines before the header are looked at this way: a line starting with the
 comment marker I<after> the header, if the marker hugs its text (C<#3,4>), is a
 data row, while one with a blank after the marker (C<# note>) is a comment
-wherever it is.
+wherever it is. A C<"> in a comment line is text. So is one in a line whose
+marker hugs its text before the header, if the line holds an odd number of
+them.
 
 A marker inside quotes is text, as R's C<read.table> reads it: a header written
 C<"#a",b> has the columns C<#a> and C<b>, and a quoted C<"#x"> or C<"# x"> is a
@@ -17009,7 +16943,8 @@ decode it, so a control character that C<write_table> wrote reads back as
 itself; a formula's cached result is left as written.
 
 Limitations: dates and times are returned as their raw Excel serial numbers
-(cell number formats are not applied); a cell that has formatting but no value is a
+(cell number formats are not applied) unless the column is named a C<date> (see
+L<date columns|/"date columns (C<colClasses>)">); a cell that has formatting but no value is a
 blank, whether it is written C<< E<lt>c s="2"/E<gt> >>, C<< E<lt>c s="2"E<gt>E<lt>/cE<gt> >> or with an empty
 C<< E<lt>vE<gt>E<lt>/vE<gt> >>, and blanks past a row's last value do not add columns (readxl and
 pandas leave them out too); and two things the format does not allow are
@@ -19336,7 +19271,7 @@ An array of arrays and a flat hash have no named column to take labels from, so 
 
 A hash of arrays has as many rows as the longest of the arrays it writes; an array that C<col_names> leaves out does not add rows.
 
-An empty C<{}> or C<[]> is a table with no rows, and is written as one: the header C<col_names> and C<row_names> give, if any, and otherwise a single empty record. C<< write_table([], 'out.csv', 'col_names' =E<gt> ['A'], 'row_names' =E<gt> 1) >> writes C<,A>, as pandas writes C<DataFrame({"A": []}).to_csv()>.
+An empty C<{}> or C<[]> is a table with no rows, and is written as one: the header C<col_names> and C<row_names> give, if any, and otherwise a single empty record. C<< write_table([], 'out.csv', 'col_names' =E<gt> ['A'], 'row_names' =E<gt> 1) >> writes C<,A>, as pandas writes C<DataFrame({"A": []}).to_csv()>. A C<row_names> that is also in C<col_names> heads the label column and is not written twice, as for a table that has rows.
 
 Delimited output is UTF-8. A string perl holds as characters is written as the
 UTF-8 of its characters, and one it holds as bytes is written as it stands when
@@ -19346,6 +19281,11 @@ and C<"café">, which are the same string to perl, are both written C<café>. Th
 is the reading the C<.xlsx> and LaTeX writers give text too. Up to 0.3425 a
 string held as bytes was written as those bytes, and C<"caf\xe9"> came out as a
 single byte E9, which Python's C<csv>, pandas and R read as C<caf\x{FFFD}>.
+A C<sep> is read by the same rule, so C<< sep =E<gt> "\xa7" >> writes the UTF-8 of C<§>.
+
+The pragmas and variables of the calling code do not change the file: not the
+layers of C<use open>, not C<use locale> (a number is written with a C<.> in every
+locale, as pandas writes it), and not C<$\> or C<$,>.
 
 A file is written to a temporary file beside it and renamed over the name once the
 table is complete, in every format, so a write that dies partway -- a cell over
@@ -19358,7 +19298,7 @@ is refused before the file is opened wherever the shape says how wide it is.
 
 Every cell of delimited output is written whole, including one holding a NUL byte, and a cell of a tied hash or array (such as C<Tie::IxHash>) is read through its C<FETCH>. A number is formatted the way perl formats it, but in a copy, so writing a table does not add a string buffer to every numeric scalar in it. Nor does finding an AoH's or a HoH's columns leave an iterator on every row hash, as walking them with C<keys> would. A row that is a restricted hash (C<Hash::Util::lock_keys>) may lack some of the columns; those cells are written empty, where they used to die with I<Attempt to access disallowed key>.
 
-A field is quoted when it holds a quote (which is doubled), a line break or the separator, as Python's C<csv.writer> quotes, and in two more places where C<read_table> would otherwise not see the record at all. With a separator of more than one character, a field is also quoted when its end and the separator written after it would spell the separator early -- C<"a:"> before C<::>, which would otherwise be written C<a:::> and read back cut at the first C<::>. A record of a single field that is empty, C<undef> or nothing but spaces and tabs is written quoted, C<""> or C<"  ">, because a blank line is skipped on reading; C<csv.writer> writes C<['']> and C<[None]> the same way. The first field of a record is quoted when it starts with C<#>, C<read_table>'s default comment character.
+A field is quoted when it holds a quote (which is doubled), a line break or the separator, as Python's C<csv.writer> quotes, and in two more places where C<read_table> would otherwise not see the record at all. With a separator of more than one character, a field is also quoted when its end and the separator written after it would spell the separator early -- C<"a:"> before C<::>, which would otherwise be written C<a:::> and read back cut at the first C<::>. A record of a single field that is empty, C<undef> or nothing but spaces and tabs is written quoted, C<""> or C<"  ">, because a blank line is skipped on reading; C<csv.writer> writes C<['']> and C<[None]> the same way. The first field of a record is quoted when it starts with C<#>, C<read_table>'s default comment character, and so is an empty first field when the separator starts with C<#>.
 
 A reference anywhere in the table is an error, in a header cell (C<col_names>, or an AoA's first row) as in a data cell. For an AoA, an C<undef> in C<col_names> is an empty header cell in its place, since an AoA's columns are positional; for every other shape, which looks its columns up by name, it is skipped.
 
@@ -19387,9 +19327,11 @@ bzip2's default levels (6 and 9, as R's C<gzfile> and C<bzfile> use).
 A gzip file's header carries no name or time, so the same table always
 makes the same bytes.
 
-=item * B<A write that fails partway leaves a truncated file>, which
-L<C<read_table>|/"read_table"> refuses, never one that looks whole. A
-compressed write also croaks if the file cannot be finished.
+=item * B<A write that fails partway leaves no new file>, and an existing one as
+it was, like any other write. A name written in place, such as a symlink,
+is left truncated, which L<C<read_table>|/"read_table"> refuses, never as a
+file that looks whole. A compressed write also croaks if the file cannot
+be finished.
 
 =item * B<Only delimited text is compressed.> A name such as C<table.tex.gz> or
 C<book.xlsx.bz2>, or C<tex>/C<xlsx> with a compressed name, is an error.
@@ -19421,12 +19363,12 @@ C<write_table> can write the output file as a LaTeX C<tabular> instead of a deli
  write_table(\@data_aoh, 'table.tex');            # .tex name selects LaTeX
  write_table(\@data_aoh, $tmp_file, 'tex' => 1);  # force LaTeX for any name
 
-The file begins with a C<< %written by E<lt>scriptE<gt> >> provenance comment: the path of the script that wrote the file, made absolute against the working directory (from C<$FindBin::RealBin> and C<$FindBin::RealScript> when C<FindBin> is loaded; C<< E<lt>cwdE<gt>/-e >> under C<perl -e>). Up to 0.3507 it was the working directory joined to the script's base name, which named a file that did not exist when the script was run from another directory. The header row is bold and the table is ruled with C<\hline>. As with every other format, C<row_names> is B<off> unless you ask for it, except for a HoH: pass C<< row_names =E<gt> 1 >> to prepend a label column of 1-based indices. A HoH writes its outer keys as that column by default, and C<< row_names =E<gt> 0 >> drops them. Cell text is LaTeX-escaped: C<#>, C<_>, C<%>, and C<&> are backslash-escaped, C<< E<lt> >> and C<< E<gt> >> become C<\textless{}> and C<\textgreater{}> (in LaTeX's default font encoding a bare C<< E<lt> >> prints as C<¡>; inside C<$...$> the two macros still print, with a LaTeX warning), and a cell consisting solely of C<\includesvg{...svg}> is passed through untouched. The other LaTeX specials — C<\>, C<$>, C<{>, C<}>, C<^> and C<~> — are left alone on purpose, so that a cell can hold LaTeX of its own: inline math such as C<$p^2$>, or a macro such as C<\textit{x}>. A cell that means one of them literally writes it escaped (C<\$>, C<\{>, C<\textasciicircum{}>). A table with no columns at all is an error, since LaTeX rejects one, and it is refused before the file is opened. The C<tex_*> options tune the output:
+The file begins with a C<< %written by E<lt>scriptE<gt> >> provenance comment: the path of the script that wrote the file, made absolute against the working directory (from C<$FindBin::RealBin> and C<$FindBin::RealScript> when C<FindBin> is loaded; C<< E<lt>cwdE<gt>/-e >> under C<perl -e>). Up to 0.3507 it was the working directory joined to the script's base name, which named a file that did not exist when the script was run from another directory. The header row is bold and the table is ruled with C<\hline>. As with every other format, C<row_names> is B<off> unless you ask for it, except for a HoH: pass C<< row_names =E<gt> 1 >> to prepend a label column of 1-based indices. A HoH writes its outer keys as that column by default, and C<< row_names =E<gt> 0 >> drops them. Cell text is LaTeX-escaped: C<#>, C<_>, C<%>, C<&> and C<$> are backslash-escaped, C<< E<lt> >> and C<< E<gt> >> become C<\textless{}> and C<\textgreater{}> (in LaTeX's default font encoding a bare C<< E<lt> >> prints as C<¡>; inside math the two macros still print, with a LaTeX warning), and a cell consisting solely of C<\includesvg{...svg}> is passed through untouched. The other LaTeX specials — C<\>, C<{>, C<}>, C<^> and C<~> — are left alone on purpose, so that a cell can hold LaTeX of its own: inline math such as C<\(p^2\)>, or a macro such as C<\textit{x}>. A cell that means one of them literally writes it escaped (C<\{>, C<\textasciicircum{}>). Up to 0.3509 C<$> was left alone too, so a price such as C<$5> stopped LaTeX; math now has to be written C<\(...\)>, because C<$p^2$> prints its dollar signs. A C<$> that the cell already escapes, as C<\$>, is not escaped again. A blank line inside a bold cell or a header becomes a single line break, because C<\textbf> cannot hold a paragraph break. With C<< tex_bold_1st_col =E<gt> 0 >>, a row whose first cell starts with C<[> or C<*> gets C<{}> in front of it, because LaTeX would read either as an argument of the C<\\> before it. A table with no columns at all is an error, since LaTeX rejects one, and it is refused before the file is opened. The C<tex_*> options tune the output:
 
  write_table(\@rows, 'table.tex',
      'tex_col_align'    => 'l',                   # 'c' (default), 'l', or 'r'
      'tex_bold_1st_col' => 0,                     # default 1: bold the first column
-     'tex_format'       => 1,                     # %.4g-format numeric cells
+     'tex_format'       => 1,                     # %.4g-format numeric cells, not row labels
      'tex_size'         => '\small',              # size directive after \begin{tabular}
      'tex_comment'      => ['run 3', 'q < 0.05'], # % comment line(s): string or array ref
  );
@@ -19529,7 +19471,7 @@ The worksheet is streamed to the file as the rows are formatted, so writing a
 workbook takes little memory beyond the data itself: a 200000 x 20 array of
 hashes needs 30 MB for a 308 MB workbook, where it used to need 1.1 GB. Like
 delimited output, a write that croaks partway (a nested reference in a late row,
-say) leaves a truncated file behind. A file that cannot seek, such as a pipe,
+say) leaves no new file, and an existing one as it was. A file that cannot seek, such as a pipe,
 still works; its worksheet is gathered in memory first. A workbook larger than
 4 GB, the most a ZIP archive holds without ZIP64, is refused.
 
@@ -19542,7 +19484,8 @@ C<docProps/core.xml>). Lines naming the login name (C<user:>), the host name
 follow it, and a C<xlsx_comment> string (or array ref of strings) is appended
 after those. A user or host name that cannot be found is left out. The login
 name is also the workbook's B<Author> and B<Last modified by> (C<dc:creator>
-and C<cp:lastModifiedBy>), which are C<Stats::LikeR> when there is none. C<xlsx_sheet> sets the worksheet name (default C<Sheet1>). As
+and C<cp:lastModifiedBy>), which are C<Stats::LikeR> when there is none. C<xlsx_sheet> sets the worksheet name (default C<Sheet1>).
+A sheet name or comment held as bytes is read as a cell is: as UTF-8 when it is valid UTF-8, and as Latin-1 when not. As
 in C<Excel::Writer::XLSX> and XlsxWriter, a name that is empty, holds any of
 C<\ * ? : / [ ]>, or starts or ends with an apostrophe is an error, and so is
 one holding a character XML cannot hold. As in openpyxl, a name longer than 31
@@ -19599,7 +19542,7 @@ C<xlsx_freeze_rows> and C<xlsx_freeze_cols> freeze that many leading rows/column
 
 C<tex> and C<xlsx> are mutually exclusive. Note: dates/times are written as their
 raw values (no cell number formats), matching the round-trip behaviour of
-C<read_table>.
+C<read_table>; an ISO date that C<< colClasses =E<gt> 'date' >> gave is written as text.
 
 =head3 Options
 
@@ -19623,7 +19566,7 @@ C<read_table>.
   <td><code>file</code> (2nd positional, or <code>file =&gt;</code>)</td>
   <td><i>required</i></td>
   <td>both</td>
-  <td>output path; written as a delimited table, or as LaTeX when <code>tex</code> is on</td>
+  <td>output path, or an object that stringifies to one (a <code>File::Temp</code>, a <code>Path::Tiny</code>); written as a delimited table, or as LaTeX when <code>tex</code> is on</td>
 </tr>
 <tr>
   <td><code>sep</code> / <code>delim</code></td>
@@ -19671,7 +19614,7 @@ C<read_table>.
   <td><code>tex_format</code></td>
   <td><code>0</code> (off)</td>
   <td>LaTeX</td>
-  <td>render numeric cells with <code>%.4g</code></td>
+  <td>render numeric cells with <code>%.4g</code>; a row label (<code>row_names</code>, or a HoH's keys) is written as it is</td>
 </tr>
 <tr>
   <td><code>tex_size</code></td>

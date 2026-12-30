@@ -1,0 +1,395 @@
+#!/usr/bin/env perl
+use 5.008;
+use strict;
+use warnings;
+use IPC::Open2;
+use IO::Select;
+use Getopt::Long qw(GetOptions);
+use Time::HiRes qw(time);
+# Perl 5.8.0 can enable UTF-8 layers automatically under a UTF-8 locale.
+binmode STDIN, ":raw" or die $!;
+binmode STDOUT, ":raw" or die $!;
+$|=1;
+my ($config,$timeout)=(undef,60);
+Getopt::Long::Configure(qw(no_auto_abbrev no_ignore_case));
+my ($help,$version,$file,$report,$numeric,$page,$group);
+my $usage=<<'USAGE';
+Usage: ssh-group [options] host [host ...]
+       ssh-group [options] -i hosts.txt
+       ssh-group --report results.jsonl [--stats] [--page N]
+
+Open one persistent SSH shell per host. Each input line runs on ALL hosts.
+Use trusted aliases or user@host. Requires known host keys and batch login.
+
+  -i, --inventory FILE  One host per line, blank lines and # comments allowed
+  -F FILE               OpenSSH configuration file
+      --timeout SEC     Time limit per command in seconds (default 60)
+      --group           Group even small live sessions (live limit 64)
+      --report FILE     Summarize saved JSON Lines without SSH
+      --stats           Show numeric statistics for a report
+      --page N          Display group page N (10 groups per page)
+  -h, --help            Show this help
+  -V, --version         Show the version
+
+Session commands: :help :hosts :status :summary :diff :failed :stats :history :export :resume :quit
+USAGE
+sub usage_error {
+    print STDERR "$_[0]\nTry 'ssh-group --help'.\n";
+    exit 2;
+}
+GetOptions('F=s'=>\$config,'timeout=i'=>\$timeout,'inventory|i=s'=>\$file,
+           'group'=>\$group,'report=s'=>\$report,'stats'=>\$numeric,'page=i'=>\$page,
+           'help|h'=>\$help,'version|V'=>\$version) or usage_error('Invalid options');
+if ($help) { print $usage; exit 0 }
+if ($version) { print "ssh-group 0.03\n"; exit 0 }
+usage_error('Timeout must be positive') unless $timeout>0;
+my @hosts=@ARGV;
+usage_error('Invalid page') if defined $page && ($page<1 || $page>10000);
+# The live shell and the offline reader share one bounded result model.
+use Encode qw(decode encode);
+use Fcntl qw(O_WRONLY O_CREAT O_EXCL);
+my (%last,@history);
+# JSON::PP entered core in 5.14. On older installations handle just the
+# flat string records written by :export, keeping the CLI a single file.
+my $json = eval { require JSON::PP; JSON::PP->new->utf8->canonical };
+my %escape = ('"'=>'"', '\\'=>'\\', '/'=>'/', b=>"\b", f=>"\f",
+              n=>"\n", r=>"\r", t=>"\t");
+
+sub quoted_field {
+    my ($line)=@_;
+    $$line =~ /\G[ \t]*"/gc or die "Expected string";
+    my $value='';
+    while (1) {
+        $$line =~ /\G([^"\\\x00-\x1f]*)/gc;
+        $value.=$1;
+        return $value if $$line =~ /\G"/gc;
+        $$line =~ /\G\\(["\\\/bfnrtu])/gc or die "Bad escape";
+        my $e=$1;
+        if ($e ne 'u') { $value.=$escape{$e}; next }
+        $$line =~ /\G([0-9a-fA-F]{4})/gc or die "Bad Unicode escape";
+        my $cp=hex $1;
+        if ($cp>=0xd800 && $cp<=0xdbff) {
+            $$line =~ /\G\\u([dD][c-fC-F][0-9a-fA-F]{2})/gc or die "Missing low surrogate";
+            $cp=0x10000+($cp-0xd800)*1024+hex($1)-0xdc00;
+        }
+        die "Unexpected low surrogate" if $cp>=0xdc00 && $cp<=0xdfff;
+        $value.=chr($cp);
+    }
+}
+
+sub read_row {
+    my ($bytes)=@_;
+    return $json->decode($bytes) if $json;
+    my $line=decode('UTF-8',$bytes,Encode::FB_CROAK());
+    $line =~ /\A[ \t]*\{/gc or die "Expected object";
+    my %row;
+    while (1) {
+        my $key=quoted_field(\$line);
+        $line =~ /\G[ \t]*:/gc or die "Expected colon";
+        $row{$key}=quoted_field(\$line);
+        last if $line =~ /\G[ \t]*\}[ \t\r\n]*\z/gc;
+        $line =~ /\G[ \t]*,/gc or die "Expected comma";
+    }
+    return \%row;
+}
+
+sub write_row {
+    my ($row)=@_;
+    return $json->encode($row) if $json;
+    my @pairs;
+    for my $key (qw(host output state)) {
+        my $v=$row->{$key};
+        $v =~ s/([\x00-\x1f"\\])/sprintf('\\u%04x',ord($1))/ge;
+        push @pairs,qq{"$key":"$v"};
+    }
+    return encode('UTF-8','{'.join(',',@pairs).'}');
+}
+
+sub preview {
+    # Escaping never shortens text except for one final newline. Longer
+    # values are necessarily truncated, so copy only a bounded prefix.
+    my $long=length($_[0])>89;
+    my $v=$long ? substr($_[0],0,89) : $_[0];
+    $v =~ s/\n\z// unless $long;
+    $v =~ s/\n/\\n/g;
+    $v =~ s/[\x00-\x1f\x7f]/?/g;
+    return '(empty)' unless length $v;
+    return $long || length($v)>88 ? substr($v,0,85).'...' : $v;
+}
+sub group_rows {
+    my %groups;
+    for my $h (sort keys %last) {
+        my ($state,$text)=@{$last{$h}};
+        push @{$groups{"$state\0$text"}},$h;
+    }
+    return sort { @$b <=> @$a || $a->[0] cmp $b->[0] } values %groups;
+}
+sub detail {
+    my ($list,$page)=@_;
+    my $start=20*(($page||1)-1);
+    my $end=$start+20;
+    $end=@$list if $end>@$list;
+    print "Matches: ",scalar(@$list),"\n";
+    for (my $i=$start;$i<$end;$i++) {
+        my $h=$list->[$i];
+        print "[$h] $last{$h}[0] ",preview($last{$h}[1]),"\n";
+    }
+    print "More results on page ",($page||1)+1,"\n" if $end<@$list;
+}
+sub summary {
+    my ($page)=@_;
+    my @groups=group_rows();
+    my $n=keys %last;
+    my %count;
+    $count{$_->[0] =~ /^exit=/ ? 'failed' : $_->[0]}++ for values %last;
+    printf "Total %d | OK %d | Failed %d | Unknown %d | Not run %d | Groups %d\n",
+        $n,(map {$count{$_}||0} qw(ok failed unknown not_run)),scalar @groups;
+    print "  HOSTS    RATIO  STATE     OUTPUT\n";
+    my $start=10*(($page||1)-1);
+    for (my $i=$start;$i<@groups && $i<$start+10;$i++) {
+        my $g=$groups[$i];
+        my ($state,$value)=@{$last{$g->[0]}};
+        printf "%7d  %6.2f%%  %-8s  %s%s\n",scalar @$g,100*@$g/$n,
+            $state,preview($value),(@$g<=3 ? ' ['.join(', ',@$g).']':'');
+    }
+    print "More groups on page ",($page||1)+1,"\n" if @groups>$start+10;
+    # Keep pagination stable, but surface a sole singleton beyond page one.
+    if (!$start && @groups>10 && @{$groups[-1]}==1 && @{$groups[-2]}>1) {
+        my $h=$groups[-1][0];
+        print "Single-host group: ",preview($last{$h}[1])," [$h] ($last{$h}[0])\n";
+    }
+    my @bad=sort grep {$last{$_}[0] ne 'ok'} keys %last;
+    if (@bad && !$start) { print "Exceptions\n"; detail(\@bad,1) }
+    return scalar @bad;
+}
+sub stats {
+    my @v=sort {$a<=>$b} map { 0+$_->[1] }
+        grep { $_->[0] eq 'ok' && $_->[1] =~ /\A\s*[+-]?(?:[0-9]{1,18}(?:\.[0-9]{1,12})?|\.[0-9]{1,12})\s*\z/ }
+        values %last;
+    my $n=@v;
+    printf "Numeric %d | Excluded %d\n",$n,scalar(keys %last)-$n;
+    return unless $n;
+    my $sum=0; $sum+=$_ for @v;
+    printf "Min %.6g | Mean %.6g | Median %.6g | P95 %.6g | Max %.6g\n",
+        $v[0],$sum/$n,($v[int(($n-1)/2)]+$v[int($n/2)])/2,$v[int((95*$n-1)/100)],$v[-1];
+}
+sub save_report {
+    my ($file)=@_;
+    sysopen(my $fh,$file,O_WRONLY|O_CREAT|O_EXCL,0600) or do { warn "Export: $!\n"; return };
+    binmode $fh, ":raw" or die $!;
+    for my $h (sort keys %last) {
+        my ($state,$value)=@{$last{$h}};
+        print $fh write_row({host=>$h,state=>$state,output=>decode('UTF-8',$value)}),"\n"
+            or do { warn "Partial export: $!\n"; return };
+    }
+    close $fh or do { warn "Partial export: $!\n"; return };
+    print "Saved ",scalar(keys %last)," records\n";
+}
+if (defined $report) {
+    usage_error('Report mode takes no SSH targets') if @hosts || defined $file || defined $config;
+    open my $fh,'<:raw',$report or usage_error("Report: $!");
+    # Reject already oversized regular files before allocating a record.
+    usage_error('Report exceeds 32 MiB or 100000 rows')
+        if -f $fh && -s $fh > 33554432;
+    my $bytes=0;
+    while (my $line=<$fh>) {
+        $bytes+=length $line;
+        usage_error('Report exceeds 32 MiB or 100000 rows') if $bytes>33554432 || keys(%last)>=100000;
+        my $r=eval { read_row($line) };
+        usage_error("Invalid report row $.") unless ref($r) eq 'HASH'
+            && !grep { !defined $r->{$_} || ref $r->{$_} } qw(host state output);
+        my ($h,$s,$v)=@$r{qw(host state output)};
+        usage_error("Invalid or duplicate record at row $.") unless
+            $h=~/\A[A-Za-z0-9_.\@-]{1,255}\z/ && !exists $last{$h}
+            && $s=~/\A(?:ok|unknown|not_run|exit=[1-9][0-9]{0,2})\z/;
+        $last{$h}=[$s,encode('UTF-8',$v)];
+    }
+    usage_error('Empty or unreadable report') unless keys(%last) && eof($fh) && close($fh);
+    my $bad=summary($page);
+    stats() if $numeric;
+    exit($bad ? 1 : 0);
+}
+usage_error('Use --report for --stats or --page') if $numeric || defined $page;
+usage_error('Live limit: 64 hosts. Use --report for large saved result sets.') if @hosts>64;
+if (defined $file) {
+    usage_error('Choose either -i or positional hosts') if @hosts;
+    open my $fh,'<:raw',$file or usage_error("Cannot open inventory: $!");
+    while (<$fh>) {
+        s/^\s+//;
+        next if /^#/;
+        s/\s+#.*//;
+        s/\s+$//;
+        push @hosts,$_ if length;
+    }
+    usage_error('Inventory read failed') unless eof($fh) && close($fh);
+}
+usage_error('Live limit: 64 hosts. Use --report for large saved result sets.') if @hosts>64;
+$group=1 if @hosts>10;
+usage_error('No hosts specified') unless @hosts;
+my (%seen,%peer);
+for (@hosts) {
+    usage_error('Invalid or duplicate alias') unless /\A(?:[A-Za-z0-9_.-]+\@)?[A-Za-z0-9][A-Za-z0-9_.-]*\z/ && !/^-/ && !$seen{$_}++;
+}
+my @ssh=('ssh','-T','-oBatchMode=yes','-oStrictHostKeyChecking=yes',
+         '-oConnectTimeout=10','-oServerAliveInterval=15','-oServerAliveCountMax=3',
+         '-oClearAllForwardings=yes','-oForwardAgent=no','-oForwardX11=no');
+push @ssh,('-F',$config) if defined $config;
+$SIG{PIPE}='IGNORE';
+$SIG{INT}=$SIG{TERM}=sub { die "\nStopped. Check remote command state before retrying.\n" };
+END {
+    my $status=$?;
+    for my $p (values %peer) {
+        close $p->{in};
+        kill 'TERM',$p->{pid};
+    }
+    waitpid($_->{pid},0) for values %peer;
+    $?=$status;
+}
+sub display {
+    my ($host,$s)=@_;
+    return unless length $s;
+    $s =~ s/[\x00-\x08\x0b-\x1f\x7f]/?/g;
+    $s =~ s/^/[$host] /mg;
+    print $s,($s=~/\n\z/ ? '' : "\n") if length $s;
+}
+sub run_all {
+    my ($command,$startup)=@_;
+    %last=map { $_=>['not_run',''] } @hosts;
+    my $sel=IO::Select->new;
+    my (%who,%buf,%pending);
+    my $marker=sprintf 'OPS_%x_%x', $$,int(rand(0x7fffffff));
+    $command =~ s/'/'"'"'/g;
+    # eval runs in the same shell. Commands never read the protocol stream.
+    my $line="eval '$command' </dev/null; command printf '\\036$marker:%s\\037\\n' \"\$?\"\n";
+    die "Input too long\n" if length($line)>4096;
+    for my $h (@hosts) {
+        my $p=$peer{$h};
+        $sel->add($p->{out});
+        $who{fileno $p->{out}}=$h;
+        $pending{$h}=1;
+    }
+    die "Session closed or unexpected output. No new command sent.\n" if $sel->can_read(0);
+    for my $h (@hosts) {
+        $last{$h}[0]='unknown';
+        print {$peer{$h}{in}} $line or die "$h: send failed; execution may be partial\n";
+    }
+    my $until=time()+$timeout;
+    my $errors=0;
+    while ($sel->count) {
+        my $left=$until - time();
+        die "Timed out: ".join(', ',sort keys %pending).". Remote state unknown.\n" if $left<=0;
+        for my $fh ($sel->can_read($left)) {
+            my $h=$who{fileno $fh};
+            my $n=sysread($fh,my $chunk,16384);
+            if (!$n) {
+                display($h,defined $buf{$h} ? $buf{$h} : '');
+                die "$h: session ended. Execution may be partial.\n";
+            }
+            $buf{$h}.=$chunk;
+            if ($buf{$h}=~s/\x1e\Q$marker\E:(\d+)\x1f\n\z//) {
+                my $code=$1;
+                $last{$h}=[$code ? "exit=$code" : "ok",$buf{$h}];
+                display($h,$buf{$h}) unless $group;
+                if ($code) { print "[$h] exit=$code\n" unless $group; $errors++ }
+                $sel->remove($fh);
+                delete $pending{$h};
+            }
+            die "$h: output exceeds 256 KiB\n" if length($buf{$h})>262144;
+        }
+    }
+    if ($startup) {
+        printf "Targets %d | Ready %d | Failed %d\n",scalar(@hosts),scalar(@hosts)-$errors,$errors;
+    } else {
+        summary() if $group;
+        push @history,sprintf("OK %d | Failed %d",scalar(@hosts)-$errors,$errors);
+        shift @history if @history>20;
+    }
+    return $errors;
+}
+print "Targets: ",join(' ',@hosts),"\n";
+for my $h (@hosts) {
+    my $pid=open2(my $out,my $in,@ssh,$h,'exec sh 2>&1');
+    binmode $out, ":raw" or die $!;
+    binmode $in, ":raw" or die $!;
+    $peer{$h}={pid=>$pid,in=>$in,out=>$out};
+}
+# Startup is part of the same per-target state model as later commands.
+my $startup_ok=eval {
+    run_all('hostname && whoami && pwd',1) and die "Startup check failed\n";
+    1;
+};
+if (!$startup_ok) {
+    my $reason=$@;
+    summary();
+    die $reason;
+}
+my $paused=0;
+while (1) {
+    print $paused ? 'PAUSED (:resume or :quit)> ' : 'ALL['.scalar(@hosts).']> ';
+    my $cmd=<STDIN>;
+    last unless defined $cmd;
+    chomp $cmd;
+    last if $cmd eq ':quit' || $cmd eq 'exit';
+    next if $cmd =~ /^\s*$/;
+    if ($cmd eq ':hosts') { print join(' ',@hosts),"\n"; next }
+    if ($cmd eq ':resume') { $paused=0; next }
+    if ($cmd eq ':status') { print scalar(@hosts)," sessions | ",($paused?'paused':'ready'),"\n"; next }
+    if ($cmd eq ':history') { print "$_\n" for @history; next }
+    if ($cmd eq ':stats') { stats(); next }
+    if ($cmd =~ /^:export (.+)$/) { save_report($1); next }
+    if ($cmd =~ /^:(summary|failed|diff)(?: ([1-9]\d{0,3}))?$/) {
+        my ($what,$num)=($1,$2||1);
+        if ($what eq 'summary') { summary($num); next }
+        my @list;
+        if ($what eq 'failed') { @list=sort grep {$last{$_}[0] ne 'ok'} keys %last }
+        else {
+            my @g=group_rows();
+            if (@g>1 && @{$g[0]}==@{$g[1]}) { print "No unique largest group\n"; next }
+            shift @g;
+            @list=map {@$_} @g;
+        }
+        detail(\@list,$num); next;
+    }
+    if ($paused || $cmd =~ /^\s*:\w/) { print $usage; next }
+    $paused=eval { run_all($cmd) };
+    if ($@) { my $reason=$@; summary(); die $reason }
+}
+exit($paused ? 1 : 0);
+
+__END__
+
+=encoding utf8
+
+=head1 NAME
+
+ssh-group - persistent multi-host SSH shell
+
+=head1 SYNOPSIS
+
+  ssh-group -i hosts.txt
+
+  perl ssh-group.pl [-F ssh_config] [--timeout 60] web01 web02
+  hostname
+  cd /tmp
+  pwd
+  :hosts
+  :quit
+
+管理端末に Unix 系 OS、Perl 5.8.0 以上の標準モジュール、OpenSSH が必要です。
+接続先は POSIX sh、hostname、whoami が使える管理対象ホストを指定してください。
+信頼する SSH 設定のホスト別名または user@host を指定します。ホスト鍵の事前登録と
+非対話認証が必要です。接続制限や同時ログイン制限を変更する機能はありません。
+
+起動時に全接続を確認し、1行ずつ全ホストへ同じ入力を送ります。確認プロンプトは
+ありません。1台でも終了コードが非ゼロなら一時停止します。状態が揃っていることを
+確認してから :resume で再開してください。:quit または Ctrl-D で終了します。
+Ctrl-C、通信断、タイムアウトでは全セッションを閉じます。処理が一部だけ実行されたり、
+リモートで継続したりする場合があります。自動再接続や再実行はありません。
+
+1回の入力は短い単一行の完結したシェルコマンドに限ります。対話端末、標準入力、
+バックグラウンド処理、exec、永続的な出力先変更、複数行の貼り付け、バイナリ出力、
+パスワード入力には非対応です。出力とエラーはまとめて接続先別に表示します。
+シェルの最終終了コードで判定するため、依存する操作は && で連結してください。
+信頼できる検証環境で、まず読み取り専用のコマンドから試してください。
+
+=cut

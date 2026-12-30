@@ -1,6 +1,6 @@
 package IO::K8s::Api::Authentication::V1::BoundObjectReference;
 # ABSTRACT: BoundObjectReference is a reference to an object that a token is bound to.
-our $VERSION = '1.113';
+our $VERSION = '1.114';
 use IO::K8s::Resource;
 
 k8s apiVersion => Str;
@@ -29,15 +29,15 @@ IO::K8s::Api::Authentication::V1::BoundObjectReference - BoundObjectReference is
 
 =head1 VERSION
 
-version 1.113
+version 1.114
 
 =head2 apiVersion
 
-API version of the referent.
+apiVersion is API version of the referent.
 
 =head2 kind
 
-Kind of the referent. Valid kinds are 'Pod' and 'Secret'.
+Kind of the referent. Valid kinds are 'Pod', 'Secret', 'Node', 'ValidatingWebhookConfiguration', and 'MutatingWebhookConfiguration'.
 
 =head2 name
 
@@ -45,7 +45,7 @@ Name of the referent.
 
 =head2 uid
 
-UID of the referent.
+uid of the referent.
 
 =head1 SUPPORT
 

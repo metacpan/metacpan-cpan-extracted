@@ -5,7 +5,7 @@ use strict;
 use warnings;
 use Carp qw(croak);
 
-our $VERSION = '0.006';
+our $VERSION = '0.007';
 
 my %BACKENDS = (
     onnx     => { class => 'PDL::ML::Engine::ONNX',     exts => [qw(.onnx)] },
@@ -202,21 +202,90 @@ and L<PDL::Demos::ML>.
 
 =head1 METHODS
 
-=head2 load($path_or_uri, %opts) / load(\@uris, %opts)
+=head2 load
 
-Loads a model, tokenizer, or weight file by extension or explicit
-C<< engine => $name >>. Supports C<file:> URIs directly and delegates
-C<hf://>, C<gs://>, C<kaggle://>, and C<http(s)://> URIs to
-L<PDL::ML::Hub> when installed. Passing an arrayref returns the list of
-corresponding loaded objects.
+=for ref
+
+Load a model, tokenizer, or weight file.
+
+=for usage
+
+    my $engine  = PDL::ML->load('model.onnx');
+    my $engine  = PDL::ML->load($path_or_uri,
+        engine => 'onnx', device => 'cuda:0');
+    my @engines = PDL::ML->load(\@paths_or_uris, %options);
+
+C<engine> names the backend to use. Without it, the file extension decides,
+ignoring case:
+
+=over 4
+
+=item * C<.onnx>: C<onnx>
+
+=item * C<.tflite>: C<litert>
+
+=item * C<.engine>, C<.plan>, C<.trt>: C<tensorrt>
+
+=item * C<.pt>, C<.pts>, C<.torchscript>: C<libtorch>
+
+=item * C<.json>: a C<PDL::ML::Token::Tokenisers> tokenizer
+
+=item * C<.model>: a C<PDL::ML::Token::SentencePiece> tokenizer
+
+=item * C<.safetensors>: a hashref of ndarrays from C<PDL::IO::Safetensors>
+
+=back
+
+C<device> is C<auto>, C<cpu>, C<cuda>, C<edgetpu>, C<npu>, or C<gpu>; all but
+the first two can have a number, as in C<cuda:1>. All options except C<engine>
+are passed to the backend's C<load> method. Tokenizers and weight files get no
+options.
+
+C<file://> URIs are opened as local files. C<hf://>, C<gs://>, C<kaggle://>,
+C<http://>, and C<https://> URIs are fetched with C<PDL::ML::Hub>.
+
+Returns what the backend returns. An arrayref returns a list with one result
+per entry; call it in list context, because scalar context gives the count.
+
+Dies if the device is not valid, the engine or extension is not known, or the
+module it needs cannot be loaded.
 
 =head2 engines
 
-Returns the sorted list of canonical names for installed runner backends.
+=for ref
 
-=head2 register_backend($name, $package, \@extensions)
+Return the names of the installed backends.
 
-Registers an additional backend class and optional file extensions.
+=for usage
+
+    my @names = PDL::ML->engines;
+
+The list is sorted. It includes backends added with L</register_backend>, and
+C<trivial>, which is part of this distribution. This loads the module of each
+backend; one that fails to load is left out.
+
+=head2 register_backend
+
+=for ref
+
+Register a backend class, with optional file extensions.
+
+=for usage
+
+    PDL::ML->register_backend('mine', 'My::Engine', ['.mine']);
+
+Extensions include the dot. A backend or extension that is already registered
+is replaced. The extensions C<.json>, C<.model>, and C<.safetensors> cannot be
+taken over: L</load> uses them for a backend only when C<engine> is given. The
+class is not loaded until it is needed. Returns 1. Dies if the name or package
+is missing, or if the extensions are not an arrayref.
+
+=head1 DESIGN DISCUSSION
+
+Architecture proposals, draft RFCs, and cross-distribution design discussions
+for the C<PDL::ML> ecosystem are hosted on GitHub Discussions:
+
+L<https://github.com/PDLPorters/PDL-ML/discussions>
 
 =head1 AUTHOR
 

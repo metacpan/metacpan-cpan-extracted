@@ -1,6 +1,6 @@
 package IO::K8s::ExternalSecrets::V1::SecretStoreProvider;
 # ABSTRACT: Used to configure the provider.
-our $VERSION = '1.113';
+our $VERSION = '1.114';
 use utf8;
 use IO::K8s::Resource;
 
@@ -106,7 +106,7 @@ IO::K8s::ExternalSecrets::V1::SecretStoreProvider - Used to configure the provid
 
 =head1 VERSION
 
-version 1.113
+version 1.114
 
 =head2 akeyless
 
@@ -208,7 +208,7 @@ Kubernetes configures this store to sync secrets using a Kubernetes cluster prov
 
 =head2 nebiusmysterybox
 
-NebiusMysterybox configures this store to sync secrets using NebiusMysterybox provider
+NebiusMysterybox configures this store to sync secrets using the Nebius SecretStash provider
 
 =head2 ngrok
 

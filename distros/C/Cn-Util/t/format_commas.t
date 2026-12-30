@@ -4,7 +4,7 @@ require 5.010001;
 use strict;
 use warnings FATAL => 'all';
 use Test::More;
-use Cn::Util;
+use Cn::Util ':all';
 
 # Default format is '.%02d' (two-decimal-ish fractional suffix).
 is( format_commas(1234567.89), '1,234,567.89', 'seven-digit number with cents' );
@@ -61,5 +61,19 @@ my $nan = -sin($inf);
 is( format_commas($inf),  "$inf",     'Inf is returned unchanged' );
 is( format_commas(-$inf), "${\-$inf}", '-Inf is returned unchanged' );
 is( format_commas($nan),  "$nan",     'NaN is returned unchanged' );
+
+# --- Integers perl holds exactly are printed exactly. ---
+# --- Up to 0.0243 they went through a double, and ...993 came out ...992. ---
+SKIP: {
+	use Config;
+	skip 'this perl has 32-bit integers', 4 if $Config{ivsize} < 8;
+	is( format_commas('9007199254740993'),     '9,007,199,254,740,993.00',      'an integer above 2**53' );
+	is( format_commas('9007199254740993', '%.0u'), '9,007,199,254,740,993',     '...in integer format' );
+	is( format_commas('18446744073709551615'), '18,446,744,073,709,551,615.00', 'the largest unsigned integer' );
+	is( format_commas('-9223372036854775807'), '-9,223,372,036,854,775,807.00', 'a large negative integer' );
+}
+# Integer format added .5, and the sum was itself rounded.
+is( format_commas(.5 - 2**-54, '%.0u'), '0', 'the last double below one half rounds down' );
+is( format_commas(2**52 + 1, '%.0u'), '4,503,599,627,370,497', 'a whole number is not rounded up' );
 
 done_testing;

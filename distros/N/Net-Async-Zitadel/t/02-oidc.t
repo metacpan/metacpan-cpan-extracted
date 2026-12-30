@@ -1,9 +1,10 @@
+#!/usr/bin/env perl
 use strict;
 use warnings;
 
 use Test::More;
 use Test::Exception;
-use JSON::MaybeXS qw(encode_json);
+use JSON::MaybeXS qw(encode_json JSON);
 use Future;
 
 use Net::Async::Zitadel::OIDC;
@@ -43,7 +44,7 @@ use Net::Async::Zitadel::Error;
     }
 
     sub GET         { $_[0]->_next('GET',         @_[1..$#_]) }
-    sub do_request  { my ($self, %args) = @_; $self->_next('do_request', %args) }
+    sub do_request  { my ($self, %args) = @_; $self->_next('do_request', request => $args{request}) }
 }
 
 sub _ok { Future->done(Local::Response->new(is_success => 1, status_line => '200 OK', decoded_content => encode_json($_[0]))) }
@@ -52,6 +53,7 @@ sub _never { Future->new }  # never resolves — simulates timeout
 
 sub _discovery {
     return {
+        issuer                 => 'https://zitadel.example.com',
         jwks_uri               => 'https://zitadel.example.com/oauth/v2/keys',
         token_endpoint         => 'https://zitadel.example.com/oauth/v2/token',
         userinfo_endpoint      => 'https://zitadel.example.com/oidc/v1/userinfo',
@@ -192,7 +194,7 @@ sub _discovery {
             my ($self, %args) = @_;
             $decode_calls++;
             push @seen_kids, $args{kid_keys}{keys}[0]{kid};
-            die "signature check failed" if $decode_calls == 1;
+            die "JWS: kid_keys lookup failed" if $decode_calls == 1;
             return { sub => 'user-1' };
         },
     );
@@ -298,7 +300,7 @@ sub _discovery {
 
 {
     my $http = Local::MockHTTP->new(
-        _ok({ token_endpoint => 'https://zitadel.example.com/oauth/v2/token' }),
+        _ok({ issuer => 'https://zitadel.example.com', token_endpoint => 'https://zitadel.example.com/oauth/v2/token' }),
     );
 
     my $oidc = Net::Async::Zitadel::OIDC->new(
@@ -390,7 +392,7 @@ sub _discovery {
 {
     my $http = Local::MockHTTP->new(
         _ok(_discovery()),
-        _ok({ active => JSON::MaybeXS::true, sub => 'user-123' }),
+        _ok({ active => JSON->true, sub => 'user-123' }),
     );
 
     my $oidc = Net::Async::Zitadel::OIDC->new(
@@ -495,5 +497,161 @@ sub _discovery {
     my $f5 = $oidc->exchange_authorization_code_f(code => 'x');
     ok $f5->is_failed, 'exchange_authorization_code_f without redirect_uri fails';
 }
+
+# --- Cancelling a JWKS caller must not poison the shared in-flight fetch ---
+
+{
+    my $pending = Future->new;
+    my $http = Local::MockHTTP->new(_ok(_discovery()), $pending);
+    my $oidc = Net::Async::Zitadel::OIDC->new(
+        issuer => 'https://zitadel.example.com',
+        http   => $http,
+    );
+    $oidc->discovery_f->get;
+
+    my $f1 = $oidc->jwks_f;
+    $f1->cancel;
+
+    my $f2 = $oidc->jwks_f;
+    ok !$f2->is_ready, 'caller after a cancelled caller gets a live pending Future';
+    is scalar(grep { $_->{method} eq 'GET' } @{ $http->calls }), 2,
+        'discovery + exactly one JWKS request';
+
+    $pending->done(Local::Response->new(
+        is_success => 1, status_line => '200 OK',
+        decoded_content => encode_json({ keys => [{ kid => 'after-cancel' }] }),
+    ));
+    is $f2->get->{keys}[0]{kid}, 'after-cancel', 'second caller receives the JWKS';
+    is $oidc->_jwks_inflight, undef, 'in-flight slot cleared after completion';
+}
+
+{
+    # Cancelling one of several coalesced callers leaves the others alone.
+    my $pending = Future->new;
+    my $http = Local::MockHTTP->new(_ok(_discovery()), $pending);
+    my $oidc = Net::Async::Zitadel::OIDC->new(
+        issuer => 'https://zitadel.example.com',
+        http   => $http,
+    );
+    $oidc->discovery_f->get;
+
+    my ($f1, $f2) = ($oidc->jwks_f, $oidc->jwks_f);
+    $f1->cancel;
+    ok !$f2->is_ready, 'surviving caller is still pending';
+    $pending->done(Local::Response->new(
+        is_success => 1, status_line => '200 OK',
+        decoded_content => encode_json({ keys => [{ kid => 'shared' }] }),
+    ));
+    is $f2->get->{keys}[0]{kid}, 'shared', 'surviving caller still gets the JWKS';
+}
+
+{
+    # Concurrent forced refreshes share one request.
+    my $pending = Future->new;
+    my $http = Local::MockHTTP->new(_ok(_discovery()), $pending);
+    my $oidc = Net::Async::Zitadel::OIDC->new(
+        issuer => 'https://zitadel.example.com',
+        http   => $http,
+    );
+    $oidc->discovery_f->get;
+
+    my @f = map { $oidc->jwks_f(force_refresh => 1) } 1 .. 3;
+    is scalar(grep { $_->{method} eq 'GET' } @{ $http->calls }), 2,
+        'three concurrent forced refreshes issue one JWKS request';
+    $pending->done(Local::Response->new(
+        is_success => 1, status_line => '200 OK',
+        decoded_content => encode_json({ keys => [{ kid => 'forced' }] }),
+    ));
+    is $_->get->{keys}[0]{kid}, 'forced', 'forced caller gets the JWKS' for @f;
+}
+
+# --- Only an unknown kid refreshes the JWKS, and only once per jwks_min_age ---
+
+sub _jwks_gets { scalar grep { $_->{method} eq 'GET' } @{ $_[0]->calls } }
+
+{
+    # An expired token is the token's own fault: no second JWKS request.
+    my $http = Local::MockHTTP->new(
+        _ok(_discovery()),
+        _ok({ keys => [{ kid => 'k1' }] }),
+    );
+    my $oidc = Local::MockOIDC->new(
+        issuer  => 'https://zitadel.example.com',
+        http    => $http,
+        decoder => sub { die "JWT: exp claim check failed\n" },
+    );
+
+    my $f = $oidc->verify_token_f('expired');
+    ok $f->is_failed, 'expired token is rejected';
+    like "" . $f->failure, qr/exp claim check failed/,
+        'rejection carries the original error';
+    is _jwks_gets($http), 2, 'no JWKS refresh (discovery + first JWKS only)';
+}
+
+{
+    # A bad signature surfaces its own error; no refresh is even attempted
+    # (the mock queue is empty, a refresh would die with a different error).
+    my $http = Local::MockHTTP->new(
+        _ok(_discovery()),
+        _ok({ keys => [{ kid => 'k1' }] }),
+    );
+    my $oidc = Local::MockOIDC->new(
+        issuer  => 'https://zitadel.example.com',
+        http    => $http,
+        decoder => sub { die "JWS: signature check failed\n" },
+    );
+    like "" . $oidc->verify_token_f('forged')->failure, qr/signature check failed/,
+        'bad signature surfaces its own error, not a JWKS error';
+}
+
+{
+    my $http = Local::MockHTTP->new(
+        _ok(_discovery()),
+        _ok({ keys => [{ kid => 'old' }] }),
+        _ok({ keys => [{ kid => 'new' }] }),
+    );
+    my $oidc = Local::MockOIDC->new(
+        issuer  => 'https://zitadel.example.com',
+        http    => $http,
+        decoder => sub {
+            my ($self, %args) = @_;
+            die "JWS: kid_keys lookup failed\n"
+                unless $args{kid_keys}{keys}[0]{kid} eq 'new';
+            return { sub => 'u' };
+        },
+    );
+
+    is_deeply $oidc->verify_token_f('t1')->get, { sub => 'u' },
+        'unknown kid: token verifies after the refresh';
+    is _jwks_gets($http), 3, 'exactly one JWKS refresh for the unknown kid';
+
+    # Second unknown kid right away: jwks_min_age has not passed.
+    $oidc->_jwks_cache({ keys => [{ kid => 'old' }] });
+    my $f = $oidc->verify_token_f('t2');
+    ok $f->is_failed, 'second unknown kid within jwks_min_age is rejected';
+    like "" . $f->failure, qr/kid_keys lookup failed/, 'with the original error';
+    is _jwks_gets($http), 3, 'and triggers no further JWKS request';
+}
+
+{
+    # jwks_min_age => 0 lifts the rate limit.
+    my $http = Local::MockHTTP->new(
+        _ok(_discovery()),
+        _ok({ keys => [{ kid => 'a' }] }),
+        _ok({ keys => [{ kid => 'b' }] }),
+        _ok({ keys => [{ kid => 'c' }] }),
+    );
+    my $oidc = Local::MockOIDC->new(
+        issuer       => 'https://zitadel.example.com',
+        http         => $http,
+        jwks_min_age => 0,
+        decoder      => sub { die "JWS: kid_keys lookup failed\n" },
+    );
+    my @results = map { $oidc->verify_token_f($_) } qw(t1 t2);
+    is _jwks_gets($http), 4, 'jwks_min_age => 0 refreshes on every unknown kid';
+}
+
+is(Net::Async::Zitadel::OIDC->new(issuer => 'https://z', http => 1)->jwks_min_age,
+    60, 'jwks_min_age defaults to 60 like WWW::Zitadel::OIDC');
 
 done_testing;

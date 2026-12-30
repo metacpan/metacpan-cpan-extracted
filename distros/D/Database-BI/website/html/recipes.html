@@ -95,7 +95,10 @@ canvas &quot;Sales at a glance&quot;
 	files and checks its formulas, and lists what <strong>Run</strong> would do,
 	changing nothing. <strong>Run</strong> carries it out and links to each
 	canvas. A mistake is listed with its line number; click the number to
-	select the line. <strong>Copy</strong> puts the recipe on the clipboard.</dd>
+	select the line. <strong>Copy</strong> puts the recipe on the clipboard.
+	<strong>Save</strong> appears once you change the recipe in the box, and
+	writes it to a file; a recipe loaded from a file is offered under that
+	file&rsquo;s name.</dd>
 	<dt>Run recipe again</dt>
 	<dd>A canvas made by a recipe keeps it, and has a <strong>Run recipe
 	again</strong> button: the same steps, with the data read afresh. The
@@ -149,7 +152,7 @@ canvas &quot;Sales at a glance&quot;
 	<thead><tr><th>Line</th><th>What it does</th></tr></thead>
 	<tbody>
 		<tr><td><code>recipe &quot;NAME&quot;</code></td><td>The first line. The name finds the canvases this recipe made before.</td></tr>
-		<tr><td><code>data SOURCE</code></td><td>The data the lines after it use: <code>table NAME</code>, <code>file &quot;PATH&quot;</code> (<code>file &quot;PATH&quot; table NAME</code> for a SQLite table; PATH may be <code>host:/dir/file</code>, a file on another computer over SFTP), <code>files &quot;PATTERN&quot;</code> (every data file it matches, stacked in name order), <code>url &quot;ADDRESS&quot;</code>, <code>mariadb SERVER/TABLE</code> or <code>spec &quot;SPEC&quot;</code>.</td></tr>
+		<tr><td><code>data SOURCE</code></td><td>The data the lines after it use: <code>table NAME</code>, <code>file &quot;PATH&quot;</code> (<code>file &quot;PATH&quot; table NAME</code> for a SQLite table, or for a file inside a zip; PATH may be <code>host:/dir/file</code>, a file on another computer over SFTP), <code>files &quot;PATTERN&quot;</code> (every data file it matches, stacked in name order), <code>url &quot;ADDRESS&quot;</code>, <code>mariadb SERVER/TABLE</code> or <code>spec &quot;SPEC&quot;</code>.</td></tr>
 		<tr><td><code>join SOURCE on A = B</code></td><td>Merges another source in, matching column A of the data with its column B (<code>on A</code> when both are called A).</td></tr>
 		<tr><td><code>stack SOURCE</code></td><td>Adds the rows of another source below.</td></tr>
 		<tr><td><code>field NAME = FORMULA</code></td><td>Saves a <a href="data.html">calculated field</a>. A long formula may go on over indented lines.</td></tr>
@@ -174,9 +177,9 @@ canvas &quot;Sales at a glance&quot;
 	<thead><tr><th>Kind</th><th>Needs</th><th>Also takes</th></tr></thead>
 	<tbody>
 		<tr><td><code>text</code></td><td>its text</td><td>size (8&ndash;96 points), font, colour, background, align, bold, italic, framed</td></tr>
-		<tr><td><code>bar</code></td><td>category</td><td>value, measure, top, horizontal</td></tr>
+		<tr><td><code>bar</code></td><td>category</td><td>value, measure, top, horizontal, labels, order, no axis title</td></tr>
 		<tr><td><code>pie</code></td><td>category</td><td>value (rows when not given), measure</td></tr>
-		<tr><td><code>line</code></td><td>x, y</td><td>series, measure</td></tr>
+		<tr><td><code>line</code></td><td>x, y</td><td>series, measure, labels, colours</td></tr>
 		<tr><td><code>scatter</code></td><td>x, y</td><td>series, size</td></tr>
 		<tr><td><code>heatmap</code></td><td>x, y</td><td>value, measure, show values</td></tr>
 		<tr><td><code>stacked</code></td><td>category, series</td><td>value, measure</td></tr>
@@ -201,6 +204,20 @@ canvas &quot;Sales at a glance&quot;
 	heatmap&rsquo;s <code>y</code> reads the same way. The functions are
 	<code>sum avg min max count count_distinct median stdev first last range</code>
 	and <code>p1</code> to <code>p100</code>.</dd>
+	<dt>labels, colours</dt>
+	<dd>For a month bucket made by <code>span(date, '1mon')</code>,
+	<code>labels month</code> writes <code>2025-08-01</code> as
+	<code>Aug 2025</code> and <code>labels month-name</code> as <code>Aug</code>.
+	The months stay in date order. A line with a <code>series</code> takes
+	<code>labels</code> too, and <code>colours #e6b800, #1f6fd0</code> gives each
+	series a colour, in the order of the series&rsquo; names (2025 before 2026).
+	To put two years on one axis, make a field for the month in a fixed year
+	and a field that names the year. Colours need HTML::D3 0.35.</dd>
+	<dt>order, no axis title</dt>
+	<dd>A bar card&rsquo;s <code>order Mon, Tue, Wed</code> puts those bars first,
+	in that order; any other bar follows as it was. Write a name that holds a
+	space in quotes. <code>no axis title</code> leaves the category column&rsquo;s
+	name off the x axis.</dd>
 	<dt>Text cards</dt>
 	<dd><code>font</code> is <code>arial</code>, <code>georgia</code>,
 	<code>times</code>, <code>verdana</code>, <code>trebuchet</code> or

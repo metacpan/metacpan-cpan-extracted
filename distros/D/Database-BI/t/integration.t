@@ -4794,4 +4794,218 @@ subtest 'A column empty in most rows is not the id' => sub {
 	};
 }
 
+# ===========================================================================
+# Workflows added in 0.028.x
+#
+# A gzipped file, a recipe that builds a canvas, the one filter reader and a
+# stack of sources, each followed through every layer: the pages, the exports,
+# a canvas card and a second app in the same process.  Failures are sabotaged
+# (a cut-short archive, an unwritable temporary folder) and must leave the next
+# request unharmed.
+# ===========================================================================
+{
+	require IO::Compress::Gzip;
+	Readonly my $GZ_ROWS      => "id,item,qty\n1,tea,5\n2,jam,7\n3,tea,2\n";
+	Readonly my $TWO_MIB_CAP  => 1;
+	Readonly my $RECIPE_NAME  => 'Integration months';
+	Readonly my $CUT_BYTES    => 12;
+
+	my $gz_write = sub {
+		my ($dir, $name, $text) = @_;
+		my $path = File::Spec->catfile($dir, $name);
+		IO::Compress::Gzip::gzip(\$text => $path) or die "gzip failed: $IO::Compress::Gzip::GzipError";
+		return $path;
+	};
+	my $app_on = sub {
+		my ($dir) = @_;
+		my $tm = Test::Mojo->new('Database::BI', { data_dir => $dir, model_dir => tempdir(CLEANUP => 1), uploads_dir => tempdir(CLEANUP => 1) });
+		$tm->app->log->level('fatal');
+		return $tm;
+	};
+
+	subtest 'a gzipped table is one table on every page, export and canvas card' => sub {
+		my $dir = tempdir(CLEANUP => 1);
+		$gz_write->($dir, 'itgzshop.csv.gz', $GZ_ROWS);
+		my $tm = $app_on->($dir);
+		my $l  = 'l=' . url_escape('table:itgzshop');
+
+		$tm->get_ok("/export?$l&format=json")->status_is(200);
+		is_deeply [ map { $_->{item} } @{ $tm->tx->res->json } ], [qw(tea jam tea)], 'JSON export holds the unzipped rows';
+		$tm->get_ok("/export?$l&format=csv")->status_is(200)->content_like(qr/^1,tea,5\r$/m, 'CSV export too');
+		$tm->get_ok("/bar?$l&cat=item&val=qty")->status_is(200)->content_like(qr/tea/, 'a bar chart reads it');
+		$tm->get_ok("/open?path=" . url_escape("$dir/itgzshop.csv.gz"))->status_is(200)
+			->content_like(qr{<td[^>]*>jam</td>}, 'opened by its path, the table page shows a row');
+
+		$tm->post_ok('/api/analyses' => json => {
+			name => 'zipped', datasets => [ { spec => 'table:itgzshop', alias => 'left' } ],
+			visuals => [ { kind => 'table', encode => {}, title => 'rows' } ],
+		})->status_is(201);
+		my $id = $tm->tx->res->json('/id');
+		$tm->get_ok("/a/$id/visual/0/csv")->status_is(200)->content_like(qr/^2,jam,7\r$/m, 'a canvas card reads it');
+		diag 'canvas id ', $id if $ENV{TEST_VERBOSE};
+	};
+
+	subtest 'two apps over different zipped files do not see each other' => sub {
+		my ($dir_a, $dir_b) = map { tempdir(CLEANUP => 1) } 1 .. 2;
+		$gz_write->($dir_a, 'itgza.csv.gz', "k,v\nalpha,1\n");
+		$gz_write->($dir_b, 'itgzb.csv.gz', "k,v\nbeta,2\n");
+		my ($ta, $tb) = ($app_on->($dir_a), $app_on->($dir_b));
+		for (1 .. 2) {
+			$ta->get_ok('/export?format=csv&l=table:itgza')->status_is(200)->content_like(qr/alpha/);
+			$tb->get_ok('/export?format=csv&l=table:itgzb')->status_is(200)->content_like(qr/beta/);
+			$ta->get_ok('/export?format=csv&l=table:itgzb');
+			cmp_ok $ta->tx->res->code, '>=', 400, 'the other app\'s table is not found here';
+		}
+	};
+
+	subtest 'a cut-short archive and a too-large one are messages, and the next file opens' => sub {
+		my $dir = tempdir(CLEANUP => 1);
+		my $good = $gz_write->($dir, 'itgzok.csv.gz', $GZ_ROWS);
+		my $cut  = $gz_write->($dir, 'itgzcut.csv.gz', $GZ_ROWS);
+		my $bytes = Mojo::File->new($cut)->slurp;
+		Mojo::File->new($cut)->spew(substr($bytes, 0, $CUT_BYTES));
+		Mojo::File->new($dir, 'itgzfake.csv.gz')->spew("not gzip at all\n");
+		my $tm = $app_on->($dir);
+		my @warned;
+		local $SIG{__WARN__} = sub { push @warned, @_ };
+
+		for my $name (qw(itgzcut itgzfake)) {
+			$tm->get_ok("/export?format=csv&l=table:$name");
+			my $code = $tm->tx->res->code;
+			ok $code >= 400 && $code < 500, "$name: refused with $code, no crash";
+			$tm->get_ok('/export?format=csv&l=table:itgzok')->status_is(200)->content_like(qr/^1,tea,5\r$/m, "$name: the next file is unaffected");
+		}
+		{
+			no warnings 'once';
+			local $Database::BI::Model::DataSource::GZ_MAX_MIB = 0 + $TWO_MIB_CAP;
+			my $big = tempdir(CLEANUP => 1);
+			$gz_write->($big, 'itgzbig.csv.gz', "id,pad\n" . join('', map { "$_," . ('x' x 200) . "\n" } 1 .. 10_000));
+			my $tb = $app_on->($big);
+			$tb->get_ok('/export?format=csv&l=table:itgzbig');
+			cmp_ok $tb->tx->res->code, '>=', 400, 'a file past the cap is refused';
+		}
+		is scalar(@warned), 0, 'nothing warned' or diag @warned;
+	};
+
+	subtest 'a temporary folder that refuses new files fails the unzip only' => sub {
+		my $dir = tempdir(CLEANUP => 1);
+		$gz_write->($dir, 'itgzperm.csv.gz', $GZ_ROWS);
+		Mojo::File->new($dir, 'itgzplain.csv')->spew($GZ_ROWS);
+		my $tmp = tempdir(CLEANUP => 1);
+		plan skip_all => 'cannot revoke create here' unless can_revoke_create($tmp);
+		my $tm = $app_on->($dir);
+		# The test client keeps a big reply in a file, so it needs its own folder.
+		local $ENV{MOJO_TMPDIR} = tempdir(CLEANUP => 1);
+		local $ENV{TMPDIR} = $tmp;
+		File::Spec->tmpdir;	# remembered, as on a server where it was fine at first
+		my $zipped = '/open?path=' . url_escape("$dir/itgzperm.csv.gz");
+		with_revoked('create', $tmp, sub {
+			$tm->get_ok($zipped)->status_is(200)->content_like(qr/Could not open/, 'the zipped file says it cannot be opened');
+			$tm->get_ok('/open?path=' . url_escape("$dir/itgzplain.csv"))->status_is(200)
+				->content_like(qr/tea/, 'a plain file needs no copy and is unaffected');
+		});
+		$tm->get_ok($zipped)->status_is(200)->content_like(qr/jam/, 'permitted again, it opens');
+	};
+
+	subtest 'the one filter reader gives the same rows on every route and card' => sub {
+		my $dir = tempdir(CLEANUP => 1);
+		Mojo::File->new($dir, 'itfilt.csv')->spew("id,billed,paid,item\n1,5,5,tea\n2,6,5,jam\n3,7,7,tea\n4,9,8,jam\n");
+		my $tm = $app_on->($dir);
+		my $l  = 'l=table:itfilt';
+		my $ids = sub {
+			my ($qs) = @_;
+			$tm->get_ok("/export?$l&format=json&$qs")->status_is(200);
+			return join ',', map { $_->{id} } @{ $tm->tx->res->json };
+		};
+		is $ids->('f=billed:differ:paid'), '2,4', 'differ keeps rows whose two cells differ';
+		is $ids->('f=item:eq:tea&f=billed:gt:5'), '3', 'two filters combine';
+		is $ids->('f=' . url_escape('id:in:[1,4]')), '1,4', 'in takes a JSON list';
+		is $ids->('f=' . url_escape('id:between:2:3')), '2,3', 'between takes two bounds';
+
+		# An unknown operator or column is refused on every route, never ignored.
+		for my $route ('/export?format=json', '/bar?cat=item&val=billed', '/pie?cat=item&val=billed') {
+			$tm->get_ok("$route&$l&f=id:nosuchop:1");
+			is $tm->tx->res->code, 400, "$route: unknown operator is 400";
+			$tm->get_ok("$route&$l&f=nosuchcol:eq:1");
+			is $tm->tx->res->code, 400, "$route: unknown column is 400";
+		}
+		# A spec with no operator filters nothing, and does not warn.
+		my @warned;
+		local $SIG{__WARN__} = sub { push @warned, @_ };
+		is $ids->('f=id'), '1,2,3,4', 'a spec with no operator filters nothing';
+		is scalar(@warned), 0, 'and does not warn' or diag @warned;
+	};
+
+	subtest 'stacked sources can name where each row came from' => sub {
+		my $dir = tempdir(CLEANUP => 1);
+		Mojo::File->new($dir, 'itstka.csv')->spew("id,v\n1,a\n");
+		$gz_write->($dir, 'itstkb.csv.gz', "id,v\n2,b\n");
+		my $tm = $app_on->($dir);
+		$tm->get_ok('/export?format=json&l=table:itstka&c=table:itstkb&srccol=origin')->status_is(200);
+		my $rows = $tm->tx->res->json;
+		is scalar(@$rows), 2, 'both sources are stacked, the zipped one too';
+		ok exists $rows->[0]{origin}, 'the source column is added';
+		isnt $rows->[0]{origin}, $rows->[1]{origin}, 'and tells the two apart';
+		$tm->get_ok('/export?format=json&l=table:itstka&c=table:itstkb&srccol=' . url_escape('bad name!'))->status_is(200);
+		ok !exists $tm->tx->res->json->[0]{'bad name!'}, 'an unsafe name is ignored';
+	};
+
+	subtest 'a recipe builds a canvas with month labels and bar order, and runs again in place' => sub {
+		my $dir = tempdir(CLEANUP => 1);
+		Mojo::File->new($dir, 'itev.csv')->spew(join '', map { "$_\n" }
+			'id,day', '1,2026-02-10', '2,2025-12-03', '3,2025-12-20', '4,2026-01-04');
+		my $tm = $app_on->($dir);
+		my $text = <<"RECIPE";
+recipe "$RECIPE_NAME"
+data table itev
+field m = span(day, '1mon')
+canvas "Months"
+    bar "By month"
+        category m
+        labels month
+RECIPE
+		# A dry run touches nothing.
+		$tm->post_ok('/api/recipes/run' => json => { recipe => $text, dry => 1 })->status_is(200);
+		my $count = sub { scalar grep { ($_->{name} // '') eq 'Months' } @{ $tm->get_ok('/api/analyses')->tx->res->json->{analyses} } };
+		is $count->(), 0, 'a dry run saves no canvas';
+
+		for my $pass (1 .. 2) {
+			$tm->post_ok('/api/recipes/run' => json => { recipe => $text })->status_is(200)->json_is('/ok' => 1, "run $pass is ok");
+			is $count->(), 1, "run $pass: still one canvas, not a copy";
+		}
+		my ($id) = map { $_->{id} } grep { ($_->{name} // '') eq 'Months' } @{ $tm->ua->get('/api/analyses')->result->json->{analyses} };
+		my $page = $tm->get_ok("/a/$id")->tx->res->body;
+		like $page, qr/Dec 2025/, 'the card names its months';
+		ok index($page, 'Dec 2025') < index($page, 'Jan 2026'), 'in date order';
+
+		# A first-time caller with nothing sensible gets a refusal, not a warning.
+		my @warned;
+		local $SIG{__WARN__} = sub { push @warned, @_ };
+		for my $body ({}, { recipe => '' }, { recipe => "recipe\n" }, { recipe => "nonsense \x00 here" }) {
+			$tm->post_ok('/api/recipes/run' => json => $body);
+			my $code = $tm->tx->res->code;
+			ok $code >= 200 && $code < 500, 'answered with ' . $code . ', no crash';
+		}
+		is scalar(@warned), 0, 'and nothing warned' or diag @warned;
+	};
+
+	subtest 'host:path on this computer is the local path, and file_roots still fences it' => sub {
+		plan skip_all => 'host:path is not read on Windows' if $^O eq 'MSWin32';
+		# The file lies outside the data directory, which file_roots always allows.
+		my $dir  = tempdir(CLEANUP => 1);
+		my $elsewhere = tempdir(CLEANUP => 1);
+		my $file = Mojo::File->new($elsewhere, 'ithost.csv')->spew($GZ_ROWS)->realpath->to_string;
+		my $tm = $app_on->($dir);
+		$tm->get_ok('/export?format=csv&l=' . url_escape("path:localhost:$file"))->status_is(200)
+			->content_like(qr/^2,jam,7\r$/m, 'localhost:path reads the same file');
+
+		my $fenced = Test::Mojo->new('Database::BI', {
+			data_dir => $dir, model_dir => tempdir(CLEANUP => 1), file_roots => [ tempdir(CLEANUP => 1) ],
+		});
+		$fenced->app->log->level('fatal');
+		$fenced->get_ok('/export?format=csv&l=' . url_escape("path:localhost:$file"));
+		cmp_ok $fenced->tx->res->code, '>=', 400, 'a fenced app refuses it as it refuses the path';
+	};
+}
+
 done_testing();

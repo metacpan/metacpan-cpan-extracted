@@ -8,8 +8,8 @@
 #
 # Claims:
 #   * an unknown import parameter croaks naming the class, the parameter and
-#     the known ones (api_version, resource_plural, subresources), at the
-#     caller's `use` line;
+#     the known ones (api_version, resource_plural, subresources,
+#     metadata_required), at the caller's `use` line;
 #   * it croaks before anything is set up: the package does not become a
 #     class and gets no k8s function;
 #   * with several unknown parameters the first in sort order is named, so
@@ -23,7 +23,7 @@ use Test::More;
 
 use IO::K8s::APIObject ();
 
-my $KNOWN = qr/\(known: api_version, resource_plural, subresources\)/;
+my $KNOWN = qr/\(known: api_version, resource_plural, subresources, metadata_required\)/;
 
 my $n = 0;
 # Compile a class with the given import parameter source, the `use` on line

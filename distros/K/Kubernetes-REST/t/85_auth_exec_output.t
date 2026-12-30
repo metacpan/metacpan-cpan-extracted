@@ -95,6 +95,20 @@ subtest 'no output at all' => sub {
     like $err, qr/did not return token/, 'the message it had';
 };
 
+subtest 'a run that reads back undef is no output either' => sub {
+    # Windows reads the plugin's stdout back from a temporary file, and there
+    # an empty one came back as undef, which was refused as 'not UTF-8'.
+    {
+        package SilentUndefAuth;
+        use Moo;
+        extends 'Kubernetes::REST::AuthExec';
+        sub _run_plugin { undef }
+    }
+    my ($err, $warnings) = caught(sub { SilentUndefAuth->new(command => $^X) });
+    like $err, qr/exec credential did not return token/, 'the message of no output';
+    is scalar(@$warnings), 0, 'no warning' or diag explain $warnings;
+};
+
 subtest 'JSON without a token keeps its message' => sub {
     my ($err) = caught(sub { auth_for(qq({"kind":"ExecCredential","status":{}})) });
     like $err, qr/exec credential did not return token/, 'unchanged';

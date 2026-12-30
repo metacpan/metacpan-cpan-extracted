@@ -255,7 +255,7 @@ fu-len - Filter FASTA/FASTQ files by sequence length
 
 =head1 VERSION
 
-version 1.7.0
+version 1.7.1
 
 =head1 SYNOPSIS
 
@@ -267,10 +267,6 @@ fu-len is a versatile tool for filtering sequences from FASTA/FASTQ files based 
 their length. It provides additional functionality for sequence reformatting and
 name manipulation. The tool can process both FASTA and FASTQ files, including
 gzipped files, and can handle input from standard input using '-' as the filename.
-
-=head1 NAME
-
-fu-len - Filter and manipulate FASTA/FASTQ files based on sequence length
 
 =head1 OPTIONS
 

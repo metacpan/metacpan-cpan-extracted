@@ -3,7 +3,7 @@ package Database::BI::Controller::Charts;
 use strict;
 use warnings;
 
-our $VERSION = '0.028.0';
+our $VERSION = '0.028.1';
 
 use Mojo::Base 'Database::BI::Controller::Dashboard', -strict, -signatures;
 
@@ -816,9 +816,13 @@ sub bar_view ($self) {
 	) unless @$agg_rows;
 
 	my @bars = map { [Database::BI::Controller::Dashboard::_decode_cell($_->{$cat_col}), $_->{value}] } @$agg_rows;
+	my $labels = $self->param('labels') // '';
+	@bars = @{ Database::BI::Controller::Dashboard::_bar_labels(\@bars, $labels) };
+	my @order = grep { defined && length } @{ $self->every_param('bar_order') };
+	@bars = @{ Database::BI::Controller::Dashboard::_bar_order(\@bars, \@order) };
 
 	my $orientation = ($orient eq 'h') ? 'horizontal' : 'vertical';
-	my $sort_bars   = ($sort eq 'value' || $sort eq 'label') ? $sort : 'none';
+	my $sort_bars   = (!@order && ($sort eq 'value' || $sort eq 'label')) ? $sort : 'none';
 
 	my ($source_url, $source_accessed) = $self->_url_attribution;
 
@@ -844,7 +848,9 @@ sub bar_view ($self) {
 		kind    => 'bar',
 		title   => $title,
 		encode  => { cat => $cat_col, value => $val_col },
-		options => { orientation => ($orient // 'v'), max_items => $max_bars },
+		options => { orientation => ($orient // 'v'), max_items => $max_bars,
+			(defined(Database::BI::Controller::Dashboard::_month_labels($labels)) ? (labels => lc $labels) : ()),
+			(@order ? (order => [@order]) : ()) },
 	);
 	my ($platform, $language) = $self->_resolve_template;
 	$self->render(
@@ -2451,7 +2457,7 @@ Database::BI::Controller::Charts - chart pages
 
 =head1 VERSION
 
-0.028.0
+0.028.1
 
 =head1 DESCRIPTION
 

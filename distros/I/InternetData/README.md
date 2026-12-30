@@ -149,7 +149,7 @@ my $client = InternetData->new(api_key => $key, cache_size => 50_000, cache_ttl 
 my $uncached = InternetData->new(api_key => $key, cache_size => 0);
 ```
 
-An answer with `cap_reached` true (none does today) is cached for 60 seconds at most, and each call it answers raises again: a busy address costs one request a minute, never one per call. The cache belongs to the client, never to the process. Two clients holding different keys are on different plans and entitled to different fields, so a shared cache would serve one of them the other's shape. Nothing else is cached: an AS or a domain answer, `my_ip`, `my_entitlement` and every database call go to the API each time.
+An answer with `cap_reached` true (none does today) is cached for 60 seconds at most, and each call it answers raises again: a busy address costs one request a minute, never one per call. Each call gets a copy of its own, so editing an answer you hold changes nothing for the next caller. The cache belongs to the client, never to the process. Two clients holding different keys are on different plans and entitled to different fields, so a shared cache would serve one of them the other's shape. Nothing else is cached: an AS or a domain answer, `my_ip`, `my_entitlement` and every database call go to the API each time.
 
 ### Private and reserved addresses
 

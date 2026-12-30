@@ -1,0 +1,16 @@
+Changes
+TS.pm
+TS.xs
+LICENSE
+Makefile.PL
+MANIFEST			This list of files
+META.json
+META.yml
+README
+README.TSA
+examples/client.pl
+examples/server.pl
+t/Testing.pm
+t/Crypt-OpenSSL-TS-query.t
+t/Crypt-OpenSSL-TS-reply.t
+t/Crypt-OpenSSL-TS-verify.t

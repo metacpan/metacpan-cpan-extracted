@@ -41,6 +41,7 @@ sub svg {
     is_deeply($size->(qq(<svg $ns width="0" height="10"/>)), [], 'info: no width');
     is_deeply($size->(qq(<html><svg $ns width="1" height="1"/></html>)), [], 'info: HTML with an SVG');
     is_deeply($size->(qq(<svgx width="1" height="1"/>)), [], 'info: another element');
+    is_deeply($size->("<svg $ns" . " " x 40000 . q(width="64" height="34"/>)), [ 64, 34, "svg" ], "info: a long tag");
     is_deeply($size->('<svg width="1" ' . 'a ' x 40000), [], 'info: a tag which does not end');
 }
 

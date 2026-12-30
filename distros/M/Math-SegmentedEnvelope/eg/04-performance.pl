@@ -1,5 +1,5 @@
 #!/usr/bin/env perl
-# Performance: static evaluator, table generation, JIT backends
+# Performance: single calls, static evaluator, bulk evaluation, morpher backends
 use strict;
 use warnings;
 use Math::SegmentedEnvelope qw(adsr);
@@ -7,28 +7,39 @@ use Time::HiRes qw(time);
 
 my $e = adsr(0.01, 0.1, 0.7, 0.3, is_morph => 1);
 
-# Method 1: at() - full method dispatch per call
+# Method 1: at() - one method call per value
 my $N = 100_000;
 my $t0 = time();
 my $sum = 0;
 for my $i (0 .. $N-1) {
     $sum += $e->at($i / $N * $e->duration);
 }
-printf "at() x %dk:     %5.0f ms\n", $N/1000, (time()-$t0)*1000;
+printf "at() x %dk: %11.0f ms\n", $N/1000, (time()-$t0)*1000;
 
-# Method 2: static() - captured state, callable as closure
+# Method 2: static() - a plain code reference, no method lookup
 my $s = $e->static;
 $t0 = time();
 $sum = 0;
 for my $i (0 .. $N-1) {
     $sum += $s->($i / $N * $e->duration);
 }
-printf "static() x %dk: %5.0f ms\n", $N/1000, (time()-$t0)*1000;
+printf "static() x %dk: %7.0f ms\n", $N/1000, (time()-$t0)*1000;
 
-# Method 3: table() - bulk generation in C, returns list
+# Method 3: at() with all times in one call
+my @times = map { $_ / $N * $e->duration } 0 .. $N-1;
+$t0 = time();
+my @values = $e->at(@times);
+printf "at(\@times) x %dk: %5.0f ms\n", $N/1000, (time()-$t0)*1000;
+
+# Method 4: table() - evenly spaced values as a list
 $t0 = time();
 my @tbl = $e->table($N);
-printf "table(%dk):      %5.0f ms\n", $N/1000, (time()-$t0)*1000;
+printf "table(%dk): %11.0f ms\n", $N/1000, (time()-$t0)*1000;
+
+# Method 5: packed_table() - the same values as a binary string
+$t0 = time();
+my $packed = $e->packed_table('f32', $N);
+printf "packed_table(%dk): %4.0f ms\n", $N/1000, (time()-$t0)*1000;
 
 # JIT morpher comparison
 print "\nMorpher backends:\n";

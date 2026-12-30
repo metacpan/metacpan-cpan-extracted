@@ -1,10 +1,10 @@
 package IO::K8s::GatewayAPI;
 # ABSTRACT: Gateway API CRD resource map provider for IO::K8s
-our $VERSION = '1.113';
+our $VERSION = '1.114';
 use Moo;
 with 'IO::K8s::Role::ResourceMap';
 
-sub upstream_version { 'v1.6.1' }  # kubernetes-sigs/gateway-api (GA/Standard channel only)
+sub upstream_version { 'v1.7.0' }  # kubernetes-sigs/gateway-api (GA/Standard channel only)
 
 # Upstream CRD manifests for the pinned upstream_version, consumed by
 # maint/crd-drift-check.pl. Data only -- no fetching here. GA/Standard
@@ -45,13 +45,13 @@ sub resource_map {
         TCPRoute         => 'GatewayAPI::V1::TCPRoute',
         UDPRoute         => 'GatewayAPI::V1::UDPRoute',
         # ReferenceGrant is served at both v1 and v1beta1 as of v1.5.0; v1beta1
-        # remains the storage version as of v1.6.1, so it keeps the short name.
+        # remains the storage version as of v1.7.0, so it keeps the short name.
         # The v1 class is reachable via its domain-qualified key below.
         'gateway.networking.k8s.io/v1/ReferenceGrant' => 'GatewayAPI::V1::ReferenceGrant',
 
         # gateway.networking.k8s.io/v1beta1 -- Gateway, GatewayClass and
         # HTTPRoute are also served here (served: true, storage: false in
-        # the upstream CRD manifest at v1.6.1): older, deprecated tracks of
+        # the upstream CRD manifest at v1.7.0): older, deprecated tracks of
         # Kinds whose storage version is v1 (D7 -- every served version gets
         # a class). Reachable only by their domain-qualified keys, since the
         # short name resolves to each Kind's storage version above.
@@ -76,9 +76,11 @@ IO::K8s::GatewayAPI - Gateway API CRD resource map provider for IO::K8s
 
 =head1 VERSION
 
-version 1.113
+version 1.114
 
 =head1 SYNOPSIS
+
+    use IO::K8s;
 
     my $k8s = IO::K8s->new(with => ['IO::K8s::GatewayAPI']);
 
@@ -106,7 +108,7 @@ Gateway, GatewayClass, HTTPRoute and ReferenceGrant.
 The Gateway API is an official Kubernetes SIG-Network project that provides
 expressive, extensible, and role-oriented interfaces for service networking.
 
-Not loaded by default — opt in via the C<with> constructor parameter of
+Not loaded by default - opt in via the C<with> constructor parameter of
 L<IO::K8s> or by calling C<< $k8s->add('IO::K8s::GatewayAPI') >> at runtime.
 
 =head2 Included CRDs (gateway.networking.k8s.io/v1)
@@ -160,8 +162,9 @@ by default.
 
 C<ReferenceGrant> (namespaced) is the storage version here, so the short name
 C<ReferenceGrant> resolves to this class -- same purpose as described above.
-C<Gateway>, C<GatewayClass> and C<HTTPRoute> (namespaced) are also served at v1beta1
-upstream but v1 is their storage version, so these three are reachable only via their
+C<Gateway> and C<HTTPRoute> (namespaced) and C<GatewayClass> (cluster-scoped) are also
+served at v1beta1 upstream but v1 is their storage version, so these three are
+reachable only via their
 domain-qualified names (C<gateway.networking.k8s.io/v1beta1/Gateway>,
 C<gateway.networking.k8s.io/v1beta1/GatewayClass>,
 C<gateway.networking.k8s.io/v1beta1/HTTPRoute>) -- again, same purpose as their v1

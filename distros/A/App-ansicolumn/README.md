@@ -94,7 +94,7 @@ Default alias options:
 
 # VERSION
 
-Version 2.01
+Version 2.02
 
 # DESCRIPTION
 
@@ -619,6 +619,15 @@ default, from the standard input.
     center blank, and `frame:-tblrc` draws nothing.
     Labels are shown only on a line which is drawn or left blank.
 
+    A number at the end of the parts, or in place of them, gives each pane
+    lines of its own and that number of spaces between the panes: the
+    center is made of the right edge, the spaces and the left edge of the
+    style.  `box:1` has a space between the boxes, `frame:0` is the same
+    as `box`, and `frame:bc1` draws the bottom line and the two lines
+    between the panes, a space apart.  The spaces are taken from the width
+    of the panes.  The number has no effect on a style without the edges,
+    as `line`.
+
     Only a line between the panes, to give the width to the text:
 
         --border=frame:c
@@ -634,6 +643,10 @@ default, from the standard input.
     A line at the top, for the names of files side by side:
 
         ansicolumn -V --no-filename --border=frame:tc --label NW=' %F ' old.txt new.txt
+
+    Boxes a space apart from each other:
+
+        --border=box:1
 
     One box around all the panes, with no line between them:
 

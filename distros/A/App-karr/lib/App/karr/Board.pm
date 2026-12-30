@@ -1,7 +1,7 @@
 # ABSTRACT: Shared board-level computations for the rendering commands
 
 package App::karr::Board;
-our $VERSION = '0.602';
+our $VERSION = '0.700';
 use Moo;
 use App::karr::Config;
 
@@ -84,7 +84,7 @@ App::karr::Board - Shared board-level computations for the rendering commands
 
 =head1 VERSION
 
-version 0.602
+version 0.700
 
 =head1 SYNOPSIS
 
@@ -150,7 +150,7 @@ ordering. Required.
 
 =head2 Issues
 
-Please report bugs and feature requests on GitHub at
+Please report bugs and feature requests at
 L<https://github.com/Getty/karr/issues>.
 
 =head2 IRC

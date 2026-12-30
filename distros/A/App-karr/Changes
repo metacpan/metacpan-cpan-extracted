@@ -1,3 +1,109 @@
+0.700     2026-12-29 06:04:55Z
+
+    - `karr materialize DIR` and `karr import DIR --yes` require the directory
+      of the file view, relative to the current one; there is no default.
+      `materialize` refuses a directory that already holds a `config.yml` or
+      cards unless `--force` is given. Import rejects the whole view before
+      writing if a card id is not a canonical positive decimal or is duplicated,
+      naming the affected files. `karr init` and `materialize` no longer touch
+      `.gitignore`, and `init --json` has no `gitignore` key.
+
+    - Standalone programs on every release for Windows x64 and macOS (arm64,
+      x86_64) besides Linux, none needing Perl. Windows has `karr.exe` for
+      shells and `karrw.exe` for agent hooks, which opens no console window,
+      and an installer that puts both on the PATH and ends a running karr on
+      update. One `karr-<version>-checksums.txt` covers all assets. The
+      Windows and macOS programs carry a CA bundle for HTTPS.
+
+    - Requires perl 5.020, Git::Native 0.007, Git::Libgit2 0.009,
+      Alien::Libgit2 0.004, MooX::Cmd 1.002, JSON::MaybeXS 1.004, Path::Tiny
+      0.065 and YAML::XS 0.67. Works with git 2.4 or newer (work trees 2.5).
+      Suggests Term::Size::Any for the long help.
+
+    - Strawberry Perl 5.30 to 5.34 on a CPU without BMI1 ends `karr sync`
+      without a message. Strawberry Perl 5.34 cannot install App::karr on any
+      CPU; `karr.exe` needs no Perl (docs/install.md).
+
+    - Two clones writing the board at the same moment no longer overwrite
+      each other. A push replaces only a ref the remote still holds as this
+      clone last saw it: `karr create` takes the next free id, `karr pick`
+      the next card, every other command fails with exit 1 and names the
+      card that changed. `karr create` never reuses an existing card's id.
+
+    - When a board push is stale, `karr sync --push` pulls other clones'
+      changes, parks conflicting cards and retries. A stale fleet push needs
+      `karr sync` to reconcile before retrying. Republishing over an empty or
+      foreign remote is `karr sync --push --force`. A pull that does not finish
+      no longer costs cards; a clone left half-pulled by 0.602 or earlier needs
+      `refs/karr-remote/` deleted once, then `karr sync`. `karr sync` needs
+      no git identity: an unset `user.name` or `user.email` is taken as
+      `karr` / `karr@localhost`. Independent appends to the same activity log
+      are merged on pull when they can be joined without loss; otherwise karr
+      warns and parks the local version if one exists.
+
+    - A push the remote refuses for lack of write access is not retried:
+      the command's writes are taken back and the clone becomes read-only
+      for the board. Writing commands are refused up front, reading commands
+      warn on STDERR only, and `karr sync` lifts the state once a push
+      lands. New `karr readonly [on|off] [--json]` shows or sets it by hand.
+      A rate limit, a bare 403 on the native transport, a ref-by-ref
+      refusal and a local permission error do not trigger it.
+
+    - Writing commands print their success line after the push and say
+      "(saved in this clone, not on the remote)" when the push failed. A
+      partly landed push records the refs that did land; a denied push names
+      the cards still only in this clone. Native-transport failures print
+      the message without the libgit2 stack trace.
+
+    - Without the git CLI (or with `KARR_NO_CLI_FALLBACK`) a push checks the
+      remote during the push, so a card another clone changed is refused as
+      stale, and a local remote this user cannot write is reported as denied.
+
+    - Remote URL userinfo (passwords, tokens, also with a raw "@") never
+      reaches output, push failure reasons or `karr.readonly*` config.
+
+    - Contended ref writes back off exponentially and keep trying for five
+      seconds.
+
+    - `karr archive` and `karr delete` default `--claim` to `KARR_CLAIM`.
+      An expired claim does not count as the owner a `require_claim` column
+      needs. The activity log records who made a write, and a write over an
+      expired claim says "the claim stays on the card".
+
+    - `claim_timeout 0` and `lock_timeout 0` mean never expire, like `0s`.
+      A blocked card is stored as `blocked: true` on every perl.
+
+    - `karr list` and `karr pick` respect string filters set to `0`;
+      `--limit 0` still means no limit.
+
+    - `karr --dir DIR agent-name` derives the claim name from the selected
+      directory.
+
+    - `karr-foundation` skips read-only boards, refuses ask, answer, plan
+      and chain on a read-only hub, reports a failed push of its refs on
+      STDERR, writes the TIMEOUT line for every run reaching `max_runtime`
+      and stops promptly on SIGTERM. Fleet pushes protect remote changes and
+      a lost claim is not executed. A board that cannot be refreshed is
+      skipped without stopping healthy boards; configured automatic ticks
+      refresh disabled boards so a remote enable can take effect.
+
+    - The shipped karr skills say the board is the exchange between agents:
+      board writes and their push need no go-ahead, handoffs use `--release`,
+      and review examples include cards handed off without a claim. Their claim
+      and storage examples match the commands. README, POD and CONTEXT.md use
+      `--release` likewise.
+
+    - The `kanban-issues-karr-coordination` skill installed by
+      `karr skill install` has valid YAML frontmatter; strict parsers accept it.
+
+    - `ex/setup.sh` and the demo agents run with the perl named by `PERL`.
+
+    - Windows: `karr` and `karr-foundation` start from Git Bash, the home
+      directory falls back to `USERPROFILE`, the git CLI fallback no longer
+      selects on pipes, output carries no CRLF, a local-path push URL is
+      honoured, `karr-foundation --status` works (a drain is refused), and
+      the test suite runs there. It also passes in a container without init.
+
 0.602     2026-09-30 05:24:57Z
 
     - `backlog` is now held back. `karr pick` and `karr-foundation` never take

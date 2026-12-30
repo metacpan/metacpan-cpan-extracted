@@ -16,7 +16,7 @@
 # OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
 
 package Fugu::Ed25519;
-our $VERSION = '0.5.7';
+our $VERSION = '0.5.8';
 
 use v5.34;
 use warnings;

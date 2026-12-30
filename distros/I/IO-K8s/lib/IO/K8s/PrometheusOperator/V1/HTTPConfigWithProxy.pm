@@ -1,11 +1,11 @@
 package IO::K8s::PrometheusOperator::V1::HTTPConfigWithProxy;
 # ABSTRACT: httpConfig defines the default HTTP configuration.
-our $VERSION = '1.113';
+our $VERSION = '1.114';
 use IO::K8s::Resource;
 
 k8s authorization        => '+IO::K8s::PrometheusOperator::V1::SafeAuthorization';
 k8s basicAuth            => '+IO::K8s::PrometheusOperator::V1::BasicAuth';
-k8s bearerTokenSecret    => 'Core::V1::ConfigMapKeySelector';
+k8s bearerTokenSecret    => 'Core::V1::SecretKeySelector';
 k8s enableHttp2          => Bool;
 k8s followRedirects      => Bool;
 k8s noProxy              => Str;
@@ -40,7 +40,7 @@ IO::K8s::PrometheusOperator::V1::HTTPConfigWithProxy - httpConfig defines the de
 
 =head1 VERSION
 
-version 1.113
+version 1.114
 
 =head2 authorization
 

@@ -1,6 +1,6 @@
 package IO::K8s::Api::Authentication::V1::UserInfo;
 # ABSTRACT: UserInfo holds the information about the user needed to implement the user.Info interface.
-our $VERSION = '1.113';
+our $VERSION = '1.114';
 use IO::K8s::Resource;
 
 k8s extra => HashRef[ArrayRef[Str]];
@@ -29,23 +29,23 @@ IO::K8s::Api::Authentication::V1::UserInfo - UserInfo holds the information abou
 
 =head1 VERSION
 
-version 1.113
+version 1.114
 
 =head2 extra
 
-Any additional information provided by the authenticator.
+extra is any additional information provided by the authenticator.
 
 =head2 groups
 
-The names of groups this user is a part of.
+groups is the names of groups this user is a part of.
 
 =head2 uid
 
-A unique value that identifies this user across time. If this user is deleted and another user by the same name is added, they will have different UIDs.
+uid is a unique value that identifies this user across time. If this user is deleted and another user by the same name is added, they will have different UIDs.
 
 =head2 username
 
-The name that uniquely identifies this user among all active users.
+username is the name that uniquely identifies this user among all active users.
 
 =head1 SUPPORT
 

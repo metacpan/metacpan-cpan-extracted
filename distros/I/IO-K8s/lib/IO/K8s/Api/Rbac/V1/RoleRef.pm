@@ -1,9 +1,9 @@
 package IO::K8s::Api::Rbac::V1::RoleRef;
 # ABSTRACT: RoleRef contains information that points to the role being used
-our $VERSION = '1.113';
+our $VERSION = '1.114';
 use IO::K8s::Resource;
 
-k8s apiGroup => Str, 'required';
+k8s apiGroup => Str;
 
 
 k8s kind => Str, 'required';
@@ -26,11 +26,11 @@ IO::K8s::Api::Rbac::V1::RoleRef - RoleRef contains information that points to th
 
 =head1 VERSION
 
-version 1.113
+version 1.114
 
 =head2 apiGroup
 
-APIGroup is the group for the resource being referenced
+apiGroup is the group for the resource being referenced
 
 =head2 kind
 

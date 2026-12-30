@@ -26,7 +26,7 @@ BEGIN {
 
 # Quoted, not the bare number: a numeric version is stringified through %g,
 # so 0.20 would become "0.2" and compare as older than "0.15" on CPAN.
-our $VERSION = '0.1962';
+our $VERSION = '0.1963';
 
 use Cwd 'getcwd';
 use Digest::MD5 'md5_hex';
@@ -40,7 +40,8 @@ use File::Spec;
 use File::Temp ();
 use List::Util qw(max min sum);
 use POSIX ();
-use Scalar::Util 'openhandle';
+use overload (); # for overload::Method, in _is_bare_ref
+use Scalar::Util qw(blessed openhandle refaddr reftype);
 use Storable ();
 use Time::HiRes;
 
@@ -63,7 +64,7 @@ our $CALLER;
 
 # Runs a closure when it goes out of scope, however the scope is left: return,
 # die, or the end of the block. task() uses it to go back to the caller's
-# directory after "dir". The package name is on its own line so that PAUSE and
+# directory after "dir", and to unplug the descriptors of _plug_closed_fds. The package name is on its own line so that PAUSE and
 # MetaProvides do not index it: it is not API.
 package # not indexed
 	SimpleFlow::Guard;
@@ -77,6 +78,18 @@ sub DESTROY {
 	return;
 }
 package SimpleFlow;
+
+# In an END block $? is what the script is about to exit with, and running a
+# command overwrites it: until 0.1963 a pipeline that had failed, and then ran
+# a task() to clean up in an END block, exited 0. Returns a guard that puts $?
+# back when the call that made it is over. Elsewhere $? is left with a child's
+# status, as system() leaves it, for a caller may read it there. perl has
+# ${^GLOBAL_PHASE} from 5.14; before that the caller has to say "local $?".
+sub _keep_exit_status {
+	return undef if (${^GLOBAL_PHASE} // '') ne 'END';
+	my $status = $?;
+	return SimpleFlow::Guard->new(sub { $? = $status });
+}
 
 # Windows portability: the legacy Windows console (cmd.exe) prints raw ANSI
 # escape sequences as garbage. Disable colouring there unless a terminal that
@@ -151,11 +164,25 @@ sub say2 { # say to both command line and log file
 # the last command started was lost, including that command's exit code,
 # duration and captured output. select() is used rather than
 # IO::Handle::autoflush so that nothing outside core is needed.
+#
+# _reselect puts back what select() returned, $previous. Under the caller's
+# "local *STDOUT = $fh", select() names $fh, not STDOUT, as the handle
+# selected, and so for STDERR. Selecting $fh by that name outlives the
+# "local", and until 0.1963 whatever the caller printed after it still went to
+# $fh.
+sub _reselect {
+	my $previous = shift;
+	no strict 'refs'; # $previous is a name, as "main::STDOUT", or else a glob
+	my $io = *{$previous}{IO};
+	my ($standard) = grep { (defined $io) && (defined *{$_}{IO}) && (refaddr($io) == refaddr(*{$_}{IO})) } \*STDOUT, \*STDERR;
+	select($standard // $previous);
+	return;
+}
 sub _autoflush {
 	my $fh = shift;
 	my $previously_selected = select $fh;
 	$| = 1;
-	select $previously_selected;
+	_reselect($previously_selected);
 	return;
 }
 
@@ -176,19 +203,30 @@ sub _autoflush {
 # of stdout and stderr first, and perls before 5.20 have no copy-on-write to
 # make that cheap: on perl-5.10.1, clipping a record holding a 100 MB stdout
 # raised peak RSS from 205 MB to 303 MB, for text that was then thrown away.
+#
+# Values inside a hash or a list, as in "env", are clipped as well; until
+# 0.1963 they were printed in full.
 sub _clipped {
 	my $r = shift;
-	my %clipped; # shallow: only the top-level fields are ever this long
+	my %clipped;
 	foreach my $key (keys %$r) {
-		my $value = \$r->{$key};
-		my $dropped = ((defined $$value) && (ref $$value eq '')) # length undef is fatal here
-			? length($$value) - $STRING_MAX_CAP
-			: 0;
-		$clipped{$key} = ($dropped > 0)
-			? substr($$value, 0, $STRING_MAX_CAP) . "(...skipping $dropped chars...)"
-			: $$value;
+		my $value = (ref $r->{$key} ne '') ? $r->{$key} : ''; # not a copy of a long text
+		if (ref $value eq 'HASH') {
+			$clipped{$key} = { map { ($_ => _clipped_text(\$value->{$_})) } keys %$value };
+		} elsif (ref $value eq 'ARRAY') {
+			$clipped{$key} = [map { _clipped_text(\$_) } @$value];
+		} else {
+			$clipped{$key} = _clipped_text(\$r->{$key});
+		}
 	}
 	return \%clipped;
+}
+sub _clipped_text {
+	my $text = shift; # a reference to it, so that it is not copied
+	return $$text if (not defined $$text) || (ref $$text ne ''); # length undef is fatal here
+	my $dropped = length($$text) - $STRING_MAX_CAP;
+	return $$text if $dropped <= 0;
+	return substr($$text, 0, $STRING_MAX_CAP) . "(...skipping $dropped chars...)";
 }
 
 # Print the result record to the terminal (unless "quiet") and to the log
@@ -206,6 +244,13 @@ sub _clipped {
 # file -- the inherited log or trace handle -- share its flock too.
 our $REPORT_LOCK; # undef = not in a worker; else the lock file's path
 
+# Copies of the caller's descriptors, kept by _capture while a command runs, to
+# be put back after it. The command must not inherit them: until 0.1963 it did,
+# and a process that it left in the background held the caller's STDOUT open,
+# so that "perl pipeline.pl | tee log" did not end until that process did. POSIX::dup's descriptors are not close-on-exec, as those
+# perl opens are, so _run_forked's child closes the ones listed here.
+our @SAVED_FDS;
+
 # In one of parallel()'s workers, the signal mask parallel()'s caller had.
 # A worker starts with the interrupts held back, so that one parallel()
 # passes on before task() has its handlers in place waits for them instead of
@@ -216,6 +261,9 @@ our $REPORT_LOCK; # undef = not in a worker; else the lock file's path
 our $WORKER_MASK; # undef = not in a worker; else a POSIX::SigSet
 sub _report {
 	my ($r, $log_fh, $quiet, $trace_fh) = @_;
+	# "print" writes the caller's $, and $\ too, and until 0.1963 it put them
+	# in the trace, whose lines were then not JSON
+	local ($,, $\);
 	my $clipped = _clipped($r);
 	my $lock;
 	if (defined $REPORT_LOCK) {
@@ -295,23 +343,28 @@ sub _json_string {
 # What "env_secret" puts in place of a value it hides.
 my $SECRET_SHOWN = '(secret)';
 
-# The names "env_secret" holds, sorted and once each, as far as they can be
-# read: this also runs on arguments not yet validated, for an error message.
+# The names "env_secret" holds in any of the hashes given, sorted and once
+# each, as far as they can be read: this also runs on arguments not yet
+# validated, for an error message. So a string counts as the one name in it,
+# and a hash as its keys: until 0.1963, env_secret => 'TOKEN' was refused with
+# TOKEN's value printed.
 sub _secret_names {
-	my $args = shift;
-	my $names = $args->{'env_secret'};
-	return () if ref $names ne 'ARRAY';
 	my %seen;
-	return sort grep { (defined $_) && (ref $_ eq '') && (not $seen{$_}++) } @$names;
+	return sort grep { (defined $_) && (ref $_ eq '') && (not $seen{$_}++) }
+		map { (ref $_ eq 'ARRAY') ? @$_ : (ref $_ eq 'HASH') ? keys %$_ : $_ } map { $_->{'env_secret'} } @_;
 }
 
 # A copy of the arguments, or of %DEFAULTS, that is safe to print: the "env"
-# values that "env_secret" names are hidden. Only "env" is copied deeply.
+# values that "env_secret" names are hidden. Only "env" is copied deeply. What
+# %DEFAULTS calls secret is hidden whatever the arguments say, and so is what
+# $given, the task's own arguments, does when it is %DEFAULTS that is printed:
+# until 0.1963 an error found before the two were combined showed the value.
 sub _shown_args {
-	my $args = shift;
+	my ($args, $given) = @_; # $given: undef = nothing more
 	my %shown = %$args;
-	my @secret = _secret_names($args);
-	if ((ref $args->{env} eq 'HASH') && (scalar @secret > 0)) {
+	my @secret = _secret_names($args, \%DEFAULTS, $given // {});
+	# reftype, not ref: an object is refused as "env", but shown with the error
+	if (((reftype($args->{env}) // '') eq 'HASH') && (scalar @secret > 0)) {
 		my %env = %{ $args->{env} };
 		foreach my $name (grep { exists $env{$_} } @secret) {
 			$env{$name} = $SECRET_SHOWN if defined $env{$name}; # undef, removing one, gives nothing away
@@ -322,9 +375,9 @@ sub _shown_args {
 }
 
 # Print the arguments to STDERR before an error, as every argument error does,
-# with the secrets hidden.
+# with the secrets hidden; the arguments are _shown_args's.
 sub _dump_args {
-	my $shown = _shown_args(shift);
+	my $shown = _shown_args(@_);
 	p $shown, output => 'STDERR';
 	return;
 }
@@ -370,13 +423,15 @@ sub _mtime {
 	my @stat = Time::HiRes::stat(shift);
 	return $stat[9];
 }
+# Of the files that exist. One that goes after the -e has no mtime, and until
+# 0.1963 comparing it was a fatal warning.
 sub _newest_mtime {
-	my @mtimes = map { -d $_ ? _tree_mtime($_) : _mtime($_) } grep { -e $_ } @_;
+	my @mtimes = grep { defined $_ } map { -d $_ ? _tree_mtime($_) : _mtime($_) } grep { -e $_ } @_;
 	return undef if scalar @mtimes == 0;
 	return max(@mtimes);
 }
 sub _oldest_mtime {
-	my @mtimes = map { -d $_ ? _tree_mtime($_) : _mtime($_) } grep { -e $_ } @_;
+	my @mtimes = grep { defined $_ } map { -d $_ ? _tree_mtime($_) : _mtime($_) } grep { -e $_ } @_;
 	return undef if scalar @mtimes == 0;
 	return min(@mtimes);
 }
@@ -386,6 +441,9 @@ sub _oldest_mtime {
 # when a file in it is rewritten.
 sub _tree_mtime {
 	my $top = shift;
+	# File::Find does not enter a symbolic link, not even the one it is given.
+	# Until 0.1963 a new file in an "input_dir" that is a link was not seen.
+	$top = _realpath($top) // $top;
 	my $newest = _mtime($top);
 	# File::Find warns, through its own category, on a directory it cannot
 	# read; under this module's FATAL warnings that would be a die
@@ -394,10 +452,19 @@ sub _tree_mtime {
 		no_chdir => 1,
 		wanted   => sub {
 			my $mtime = _mtime($File::Find::name);
-			$newest = $mtime if (defined $mtime) && ($mtime > $newest);
+			$newest = $mtime if (defined $mtime) && ((not defined $newest) || ($mtime > $newest));
 		},
 	}, $top);
 	return $newest;
+}
+
+# True for a reference that is no filename and no word of a command: as a
+# string it is "HASH(0x...)". An object that stands for a string, as
+# Path::Tiny's and File::Temp's do, is not one.
+sub _is_bare_ref {
+	my $value = shift;
+	return 0 if ref $value eq '';
+	return ((defined blessed($value)) && overload::Method($value, '""')) ? 0 : 1;
 }
 
 # Fold the "<kind>_file" (a single name) and "<kind>_files" (a name or an
@@ -445,6 +512,12 @@ sub _normalise_files {
 			. $given . '" at ' . ((scalar @bad == 1) ? 'index ' : 'indices ')
 			. join(', ', @bad) . ')';
 	}
+	my @refs = grep { _is_bare_ref($files[$_]) } 0 .. $#files;
+	if (scalar @refs > 0) {
+		_dump_args($args);
+		die "references are not filenames (found in \"$given\" at "
+			. ((scalar @refs == 1) ? 'index ' : 'indices ') . join(', ', @refs) . ')';
+	}
 	return @files;
 }
 
@@ -466,17 +539,37 @@ sub _normalise_files {
 # to one entry for each path, and to none for a path inside a directory that
 # is moved itself, which takes it along under its own name; and the longest
 # names are moved first, so that "out.failed" is out of the way before "out"
-# is moved onto it.
+# is moved onto it. Longest as absolute paths: until 0.1963 it was as written,
+# and "./././././out" went first, onto "out.failed", which was deleted for it.
+#
+# A name that ends in a separator, or in "/.", is tidied first. Until 0.1963
+# the directory "out/" was to become "out/.failed", inside itself, which no
+# system allows, so it kept its name and the next run took it as done.
+#
+# Paths are compared with the links and ".." in their directories resolved, as
+# _lock_names gives them; the last part is not, since a link that is itself an
+# output is moved, and not its target. Until 0.1963 they were not resolved, and
+# of "link/out" and "real/out", the same file, the second to be moved deleted
+# the .failed that the first had just become.
 sub _move_aside {
+	my (%path, @unique); # %path: name => the file it is, with its directory resolved
 	my %seen;
-	my @unique = grep { not $seen{_canonical($_)}++ } grep { -e $_ } @_;
-	my @dirs = map { _canonical($_) } grep { (-d $_) && (not -l $_) } @unique;
+	foreach my $file (map { m{[/\\]\.?\z} ? File::Spec->canonpath($_) : $_ } @_) {
+		next if not -e $file;
+		$path{$file} = (_lock_names($file))[0];
+		push @unique, $file if not $seen{$path{$file}}++;
+	}
+	my @dirs = map { $path{$_} } grep { (-d $_) && (not -l $_) } @unique;
 	my @movable = grep {
-		my $path = _canonical($_);
+		my $path = $path{$_};
 		not grep { _is_within($path, $_) } @dirs;
 	} @unique;
 	my @moved;
-	foreach my $file (sort { (length $b <=> length $a) || ($a cmp $b) } @movable) {
+	foreach my $file (sort { (length $path{$b} <=> length $path{$a}) || ($a cmp $b) } @movable) {
+		# gone: it was moved under another name, one that differs in case only,
+		# say, where that makes no difference. Until 0.1963 the next lines then
+		# deleted the .failed that it had become.
+		next if not -e $file;
 		my $aside = "$file.failed";
 		# a .failed left by an earlier failure is removed first, so this
 		# does not rest on rename() replacing a file on every platform, and
@@ -592,6 +685,9 @@ sub _metadata_dir {
 # two files here.
 sub _lock_outputs {
 	my ($cmd_string, @outputs) = @_;
+	# perl marks a descriptor close-on-exec only above $^F. Until 0.1963 it was
+	# the caller's, and with one raised the command inherited the locks.
+	local $^F = 2; # perl's default: the standard descriptors
 	my %mode; # path => Fcntl::LOCK_EX() for an output, LOCK_SH() for a directory above one
 	$mode{$_} = Fcntl::LOCK_EX() foreach map { _lock_names($_) } @outputs;
 	foreach my $locked (keys %mode) {
@@ -695,15 +791,19 @@ sub _ancestors {
 # writes it down a pipe that exec closes on success -- the method perl's own
 # system() uses (pp_sys.c, pp_system) -- and the command is then reported as
 # system() would report it: exit -1, with the reason.
+#
+# SIGCHLD has its default action until this returns. Under a caller's handler
+# that waits for any child, or with SIGCHLD ignored, the command was reaped
+# before its status could be read here, and from 0.19 to 0.1962 every step was
+# then recorded as one that could not be launched. system() has no such
+# trouble with a handler, which perl runs only once system() has returned; see
+# _catch_up_on_children, which task() calls to the same effect.
 sub _run_forked {
-	my ($cmd, $timeout, $foreground) = @_;
+	my ($cmd, $timeout, $foreground, $null_stdin) = @_; # $null_stdin: 1 = the command's stdin is the null device
+	my $ignores_chld = _ignored('CHLD');
+	local $SIG{CHLD} = 'DEFAULT';
 	my $timed = ($timeout > 0) ? 1 : 0;
 	my $cmd_string = (ref $cmd eq 'ARRAY') ? join(' ', @$cmd) : $cmd;
-	# The caller's own pending alarm, if any: "alarm $timeout" below would
-	# replace it and "alarm 0" cancel it, as both did until 0.19. It is put
-	# back at the end, less the time spent here.
-	my $caller_alarm = $timed ? alarm(0) : 0;
-	my $started = Time::HiRes::time();
 	my $tty = _controlling_terminal(); # undef = perl has none
 	# Only a perl in the terminal's foreground can hand it on; one in the
 	# background would take it from the job that has it.
@@ -722,10 +822,20 @@ sub _run_forked {
 	# that arrived before the handlers went to the caller's alone: the command
 	# was neither killed nor passed it, and ran on to be reported as done. A
 	# CPAN smoker (perl 5.16.3, Alpine) lost such a race in t/07.coverage.t.
-	my $held = POSIX::SigSet->new(POSIX::SIGHUP(), POSIX::SIGINT(), POSIX::SIGQUIT(), POSIX::SIGTERM(), POSIX::SIGTSTP());
+	# ALRM is among them for the caller's own alarm, whose handler may die:
+	# until 0.1963 one that did so in that window left the command running.
+	my $held = POSIX::SigSet->new(POSIX::SIGHUP(), POSIX::SIGINT(), POSIX::SIGQUIT(), POSIX::SIGTERM(), POSIX::SIGTSTP(), POSIX::SIGALRM());
 	my $caller_mask = POSIX::SigSet->new();
-	POSIX::sigprocmask(POSIX::SIG_BLOCK(), $held, $caller_mask)
-		or die "cannot block signals to run \"$cmd_string\": $!";
+	# The caller's own pending alarm, if any: "alarm $timeout" below would
+	# replace it and "alarm 0" cancel it, as both did until 0.19. It is put
+	# back at the end, less the time spent here.
+	my $caller_alarm = $timed ? alarm(0) : 0;
+	my $started = Time::HiRes::time();
+	if (not POSIX::sigprocmask(POSIX::SIG_BLOCK(), $held, $caller_mask)) {
+		my $error = $!;
+		_restore_alarm($caller_alarm, $started);
+		die "cannot block signals to run \"$cmd_string\": $error";
+	}
 	$caller_mask = $WORKER_MASK if defined $WORKER_MASK; # what parallel()'s worker found is held by parallel(), not by its caller
 	my $pid = fork();
 	if (not defined $pid) {
@@ -736,8 +846,18 @@ sub _run_forked {
 	}
 	if ($pid == 0) { # the child
 		close $exec_failed_read;
+		POSIX::close($_) foreach @SAVED_FDS;
 		setpgrp(0, 0); # lead a new process group, so that a signal reaches the whole pipeline
 		_take_terminal($tty, $$) if $foreground;
+		if ($null_stdin) {
+			my $null = POSIX::open(File::Spec->devnull, POSIX::O_RDONLY()); # 0 itself when fd 0 is closed
+			if ((not defined $null) || (($null != 0) && (not defined POSIX::dup2($null, 0)))) {
+				syswrite $exec_failed_write, ($! + 0);
+				POSIX::_exit(127); # as for a failed exec, below
+			}
+			POSIX::close($null) if $null != 0;
+		}
+		$SIG{CHLD} = 'IGNORE' if $ignores_chld; # which the command inherits, as from system()
 		# A failed exec warns "Can't exec", which "warnings FATAL" turns into
 		# a die -- and a die here unwinds into the caller's evals as a second
 		# copy of the caller's program. Until 0.18 exactly that happened.
@@ -881,6 +1001,20 @@ sub _ignored {
 	return ((defined $SIG{$name}) && ($SIG{$name} eq 'IGNORE')) ? 1 : 0;
 }
 
+# Do what the caller's own arrangement for SIGCHLD would have done while
+# _run_forked had it set aside, for any other child of the caller's that ended
+# meanwhile: call its handler, once, as perl does after a system(); or, where
+# SIGCHLD is ignored, reap those children, as the kernel does.
+sub _catch_up_on_children {
+	return if $^O eq 'MSWin32'; # it has no SIGCHLD, and nothing was set aside
+	if (_ignored('CHLD')) {
+		1 while waitpid(-1, POSIX::WNOHANG()) > 0;
+	} elsif ((defined $SIG{CHLD}) && ($SIG{CHLD} ne '') && ($SIG{CHLD} ne 'DEFAULT')) {
+		kill 'CHLD', $$;
+	}
+	return;
+}
+
 # A handle on perl's controlling terminal, or undef when it has none, as in a
 # batch job or a daemon. Marked close-on-exec, so that the command does not
 # inherit it whatever $^F is.
@@ -933,7 +1067,7 @@ sub _flush {
 	my $autoflush = $|;
 	$| = 1;
 	$| = $autoflush;
-	select $previously_selected;
+	_reselect($previously_selected);
 	return;
 }
 
@@ -986,22 +1120,10 @@ sub _slurp_into {
 sub _capture {
 	my ($stdout, $stderr, $code, $to_file) = @_;
 	$to_file //= {};
-	# A caller may have closed 0, 1 or 2. Each hole is plugged with the null
-	# device, so that the temporary files below cannot land on a standard
-	# descriptor and be closed out from under us when it is restored.
-	# POSIX::open returns the lowest free descriptor, which is $fd itself,
-	# since every lower one is already open by the time the loop reaches it.
-	my @plugs;
-	foreach my $fd (0 .. 2) {
-		my $probe = POSIX::dup($fd);
-		if (defined $probe) {
-			POSIX::close($probe);
-			next;
-		}
-		my $plug = POSIX::open(File::Spec->devnull, POSIX::O_RDWR());
-		die "cannot plug closed descriptor $fd with " . File::Spec->devnull . ": $!" if not defined $plug;
-		push @plugs, $plug;
-	}
+	# perl marks a descriptor close-on-exec only above $^F. Until 0.1963 it was
+	# the caller's, and with one raised the command inherited these files.
+	local $^F = 2; # perl's default: the standard descriptors
+	my $plugs = _plug_closed_fds(); # or the files below could land on a standard descriptor, and be closed with it
 	my %layers = (
 		1 => [PerlIO::get_layers(\*STDOUT, output => 1)],
 		2 => [PerlIO::get_layers(\*STDERR, output => 1)],
@@ -1024,11 +1146,13 @@ sub _capture {
 	_flush(\*STDOUT);
 	_flush(\*STDERR);
 	my %saved;
+	local @SAVED_FDS = @SAVED_FDS;
 	my @result;
 	my $ok = eval {
 		foreach my $fd (1, 2) {
 			$saved{$fd} = POSIX::dup($fd);
 			die "cannot save descriptor $fd: $!" if not defined $saved{$fd};
+			push @SAVED_FDS, $saved{$fd};
 			defined POSIX::dup2(fileno $file{$fd}, $fd)
 				or die "cannot redirect descriptor $fd to a capture file: $!";
 		}
@@ -1044,7 +1168,6 @@ sub _capture {
 		POSIX::dup2($saved{$fd}, $fd);
 		POSIX::close($saved{$fd});
 	}
-	POSIX::close($_) foreach @plugs;
 	die $error if not $ok;
 	_slurp_into($file{1}, $layers{1}, $stdout) if not defined $to_file->{1};
 	_slurp_into($file{2}, $layers{2}, $stderr) if not defined $to_file->{2};
@@ -1065,40 +1188,34 @@ sub _run_once {
 	# stderr, where nobody could see it, and blocked on the terminal for an
 	# answer that was never coming. With no "timeout" that hang was
 	# unbounded; with one, the record blamed the clock (timed.out => 1,
-	# signal => 9) for what was really a question. fd 0 therefore points at
-	# the null device for the duration of the run; _run_forked's child
-	# inherits fd 0 across the fork and exec just as system()'s does.
+	# signal => 9) for what was really a question. The command's fd 0 is
+	# therefore the null device, unless "stdin" is "inherit".
 	#
-	# STDIN itself is reopened rather than localised. The child inherits the
-	# descriptor, and "open local *STDIN" attaches the glob to some other fd
-	# while fd 0 goes on pointing at the terminal; reopening STDIN closes
-	# fd 0, so the new open reclaims it as the lowest free descriptor.
+	# _run_forked's child sees to that, after the fork, so that the caller's
+	# STDIN is never touched, whatever it is: closed, in memory, or on another
+	# descriptor. From 0.17 to 0.1962 STDIN was reopened here and restored
+	# afterwards, and what perl had read ahead of the caller was lost: a
+	# "while (my $line = <STDIN>) { task(...) }" fed by a pipe ended after one
+	# line. Pointing fd 0 at the null device before the fork would lose it as
+	# well: perl flushes every handle then, STDIN too, which drops what it has
+	# read ahead if fd 0 can seek, as the null device can.
 	#
-	# That holds only when STDIN is fd 0, or closed. A caller's STDIN can be
-	# an in-memory scalar, whose fileno is -1, or some other descriptor; until
-	# 0.192 such a STDIN was saved with "<&" as well, which perl 5.44.0 could
-	# not reopen, and task() died "cannot restore STDIN" after the command
-	# had run. Then the glob is not the command's stdin anyway, so it is left
-	# alone, and fd 0 itself is pointed at the null device and put back.
-	my $stdin_fd = fileno STDIN; # undef = closed, -1 = no descriptor, else the descriptor
-	my $stdin_is_fd0 = ((not defined $stdin_fd) || ($stdin_fd == 0)) ? 1 : 0; # 1 = reopen the glob
-	my ($saved_stdin, $saved_fd0); # $saved_fd0: undef = fd 0 was closed
-	if (($r->{stdin} eq 'devnull') && $stdin_is_fd0) {
-		# a caller may legitimately have closed STDIN: there is then nothing
-		# to save, and it is closed again below rather than restored
-		if (defined $stdin_fd) {
-			open $saved_stdin, '<&', \*STDIN
-				or die "cannot save STDIN before running \"$cmd_string\": $!";
-		}
-		open STDIN, '<', File::Spec->devnull
-			or die 'cannot reopen STDIN on ' . File::Spec->devnull . ": $!";
-	} elsif ($r->{stdin} eq 'devnull') {
+	# MSWin32 runs the command with system(), which flushes in the same way,
+	# so there fd 0 is an empty pipe instead: it ends at once for the command,
+	# and cannot seek. STDIN itself is not touched there either. fd 0 is open,
+	# for task() has plugged it if the caller had closed it.
+	my $saved_fd0; # undef = fd 0 was not redirected
+	if (($r->{stdin} eq 'devnull') && ($^O eq 'MSWin32')) {
 		$saved_fd0 = POSIX::dup(0);
-		my $null = POSIX::open(File::Spec->devnull, POSIX::O_RDONLY());
-		die 'cannot open ' . File::Spec->devnull . " for the command's stdin: $!" if not defined $null;
-		if ($null != 0) { # 0 itself when fd 0 was closed, as the lowest free descriptor
-			defined POSIX::dup2($null, 0) or die 'cannot point descriptor 0 at ' . File::Spec->devnull . ": $!";
-			POSIX::close($null);
+		die "cannot save descriptor 0 before running \"$cmd_string\": $!" if not defined $saved_fd0;
+		my ($read, $write) = POSIX::pipe();
+		die "cannot make an empty pipe for the stdin of \"$cmd_string\": $!" if not defined $write;
+		my $redirected = POSIX::dup2($read, 0);
+		my $error = $!;
+		POSIX::close($_) foreach $read, $write;
+		if (not defined $redirected) {
+			POSIX::close($saved_fd0);
+			die "cannot point descriptor 0 at an empty pipe: $error";
 		}
 	}
 	# "env": the command's environment is the caller's with these changes,
@@ -1131,7 +1248,8 @@ sub _run_once {
 			# The command gets the terminal's foreground only when it has the
 			# terminal as its stdin, the one case where it could need it.
 			return _run_forked($cmd, $r->{timeout},
-				(($r->{stdin} eq 'inherit') && (-t STDIN)) ? 1 : 0) if $^O ne 'MSWin32';
+				(($r->{stdin} eq 'inherit') && (-t STDIN)) ? 1 : 0,
+				($r->{stdin} eq 'devnull') ? 1 : 0) if $^O ne 'MSWin32';
 			# MSWin32: system(), which forks before it execs, and when the exec
 			# fails its child warns "Can't exec" -- which "warnings FATAL"
 			# makes a die, in the forked child, inside this eval. Until 0.18
@@ -1155,22 +1273,10 @@ sub _run_once {
 	my $run_error = $@;
 	my $t1 = Time::HiRes::time();
 	my @cpu_after = times;
-	if (($r->{stdin} eq 'devnull') && (not $stdin_is_fd0)) {
-		if (defined $saved_fd0) {
-			defined POSIX::dup2($saved_fd0, 0)
-				or die "cannot restore descriptor 0 after running \"$cmd_string\": $!";
-			POSIX::close($saved_fd0);
-		} else {
-			POSIX::close(0); # it was closed when we were called; leave it that way
-		}
-	} elsif ($r->{stdin} eq 'devnull') {
-		if (defined $saved_stdin) {
-			open STDIN, '<&', $saved_stdin
-				or die "cannot restore STDIN after running \"$cmd_string\": $!";
-			close $saved_stdin;
-		} else {
-			close STDIN; # it was closed when we were called; leave it that way
-		}
+	if (defined $saved_fd0) {
+		defined POSIX::dup2($saved_fd0, 0)
+			or die "cannot restore descriptor 0 after running \"$cmd_string\": $!";
+		POSIX::close($saved_fd0);
 	}
 	die $run_error if not $run_ok;
 	$r->{duration} = $t1 - $t0;
@@ -1216,10 +1322,50 @@ sub _run_once {
 	}
 	# Nothing ran, so nothing wrote to stderr; what a shell would have said
 	# there is the next best thing, and the one place a caller under die => 0
-	# can read it.
-	$r->{stderr} = "cannot run \"$cmd_string\": $launch_error"
-		if ($launch_error ne '') && ($r->{stderr} eq '') && ($r->{'stderr_file'} eq '');
+	# can read it. It goes to "stderr_file" when there is one; until 0.1963 it
+	# went nowhere then.
+	if (($launch_error ne '') && ($r->{'stderr_file'} ne '')) {
+		if (open my $fh, '>>', $r->{'stderr_file'}) { # if not, the failure's message still says why
+			local $\; # not the caller's
+			print {$fh} "cannot run \"$cmd_string\": $launch_error\n";
+			close $fh;
+		}
+	} elsif (($launch_error ne '') && ($r->{stderr} eq '')) {
+		$r->{stderr} = "cannot run \"$cmd_string\": $launch_error";
+	}
 	return ($interrupted, $launch_error);
+}
+
+# A caller, a daemon say, may have closed 0, 1 or 2. Each hole is plugged with
+# the null device until the guard returned goes out of scope, so that no file
+# opened meanwhile takes the place of a standard one: the command would inherit
+# it, and perl warns "Filehandle STDIN reopened as $fh only for output", which
+# is fatal here. Until 0.1963 only _capture did this, and "lock" died in a
+# script that had closed STDIN. perl's open, not POSIX::open, because that
+# warning goes by perl's own table of handles, whose slot has to be filled as
+# well, and "+<", which it does not warn of. Each gets the lowest free
+# descriptor, which is $fd itself, since every lower one is already open by
+# the time the loop reaches it.
+sub _plug_closed_fds {
+	my @plugs;
+	foreach my $fd (0 .. 2) {
+		next if not _is_closed($fd);
+		open my $plug, '+<', File::Spec->devnull
+			or die "cannot plug closed descriptor $fd with " . File::Spec->devnull . ": $!";
+		push @plugs, $plug;
+	}
+	# closed here, since perl never closes a handle in a standard one's slot on
+	# its own (sv.c, sv_clear, on PerlIO_stdin() and the other two)
+	return SimpleFlow::Guard->new(sub { close $_ foreach @plugs });
+}
+
+# True when nothing is open on descriptor $fd.
+sub _is_closed {
+	my $fd = shift;
+	my $probe = POSIX::dup($fd);
+	return 1 if not defined $probe;
+	POSIX::close($probe);
+	return 0;
 }
 
 # True when a directory holds nothing but "." and "..". One that cannot be
@@ -1230,6 +1376,23 @@ sub _is_empty_dir {
 	my @entries = grep { !/\A\.\.?\z/ } readdir $dh;
 	closedir $dh;
 	return (scalar @entries == 0) ? 1 : 0;
+}
+
+# The arguments that mount directory $dir in a container at its own path:
+# @usual, unless its name holds a colon or a comma, which the short options
+# split it at. --mount takes a CSV record, where a field with a comma or a
+# double quote is quoted: docker, podman, and singularity and apptainer from
+# 3.9 and 1.0 all read it so. On MSWin32 a colon follows a drive's letter, and
+# docker makes sense of that itself.
+sub _mount {
+	my ($dir, @usual) = @_;
+	return @usual if ($^O eq 'MSWin32') || ($dir !~ /[:,]/);
+	my @fields = ('type=bind', "source=$dir", "destination=$dir");
+	foreach my $field (grep { /[,"]/ } @fields) {
+		$field =~ s/"/""/g;
+		$field = "\"$field\"";
+	}
+	return ('--mount', join ',', @fields);
 }
 
 # The command as it is actually run, as an array ref of words, when it is to
@@ -1260,15 +1423,19 @@ sub _wrapped_cmd {
 				# maps the caller's own user already
 				(($r->{'container_engine'} eq 'docker') && ($^O ne 'MSWin32')
 					? ('--user', $> . ':' . (split ' ', $))[0]) : ()),
-				'-v', "$cwd:$cwd", '-w', $cwd,
+				_mount($cwd, '-v', "$cwd:$cwd"), '-w', $cwd,
 				# the variables "env" and "threads" set, by name: the engine
 				# copies each value from its own environment, which is the
-				# command's
-				(map { ('-e', $_) } grep { defined $r->{env}{$_} } sort keys %{ $r->{env} }),
+				# command's. One that "env" removes is named to docker too,
+				# which takes a name with no value as one to unset; until 0.1963
+				# it was left out, and one that the image sets stayed set.
+				# podman ignores such a name, and has --unsetenv, from 4.0.0.
+				(map { ('-e', $_) } grep { (defined $r->{env}{$_}) || ($r->{'container_engine'} eq 'docker') } sort keys %{ $r->{env} }),
+				(map { ('--unsetenv', $_) } grep { (not defined $r->{env}{$_}) && ($r->{'container_engine'} eq 'podman') } sort keys %{ $r->{env} }),
 				(($r->{threads} > 0) ? ('-e', 'SIMPLEFLOW_THREADS') : ()),
 				@{ $r->{'container_args'} }, $r->{container};
 		} else { # singularity and apptainer, which pass the environment through themselves
-			push @layers, $r->{'container_engine'}, 'exec', '--bind', $cwd, '--pwd', $cwd,
+			push @layers, $r->{'container_engine'}, 'exec', _mount($cwd, '--bind', $cwd), '--pwd', $cwd,
 				@{ $r->{'container_args'} }, $r->{container};
 		}
 	}
@@ -1331,10 +1498,14 @@ sub _read_signature {
 		die "\"$dir\" in " . getcwd() . ' is a symbolic link, which is not followed for the command records of "stale_cmd"; make it a directory'
 			if -l $dir;
 	}
-	sysopen(my $fh, $file, Fcntl::O_RDONLY() | $O_NOFOLLOW) or return undef; # none on record
+	sysopen(my $fh, $file, Fcntl::O_RDONLY() | $O_NOFOLLOW)
+		# '' matches no command, so that the step is run again: until 0.1963 a
+		# record that could not be read passed for none, and the step was skipped
+		or return ((-l $file) || (not -e $file)) ? undef : '';
+	local $/ = "\n"; # not the caller's, with which chomp left the newline on until 0.1963
 	my $signature = <$fh>;
 	close $fh;
-	return undef if not defined $signature;
+	return '' if not defined $signature; # an empty record; until 0.1963 it passed for none
 	chomp $signature;
 	return $signature;
 }
@@ -1420,6 +1591,11 @@ sub _why_failed {
 }
 
 sub task {
+	# Put back on return, for the evals in here clear it. Until 0.1963 it was not,
+	# and "eval { step() }; task(...); die $@ if $@" lost the error of step().
+	my $caller_error = $@;
+	my $exit_status = _keep_exit_status();
+	my $plugs = _plug_closed_fds();
 	# Devel::Confess for this call and nothing after it: see _confess_here.
 	# First, so that even the argument errors below carry a trace.
 	local $SIG{__DIE__}  = $SIG{__DIE__};
@@ -1509,7 +1685,7 @@ sub task {
 		(not grep { $_ eq $key } @defined_args) || (grep { $_ eq $key } @PER_STEP_KEYS)
 	} sort keys %DEFAULTS;
 	if (scalar @bad_defaults > 0) {
-		_dump_args(\%DEFAULTS);
+		_dump_args(\%DEFAULTS, $given);
 		die '%SimpleFlow::DEFAULTS holds ' . join(', ', map { "\"$_\"" } @bad_defaults)
 			. ', which it cannot: a default must be a key task() accepts, and not one that names a particular step ('
 			. join(', ', @PER_STEP_KEYS) . ')';
@@ -1554,6 +1730,11 @@ sub task {
 		if (scalar @undefined_words > 0) {
 			_dump_args($args);
 			die '"cmd" array ref holds undefined elements at index/indices ' . join(', ', @undefined_words);
+		}
+		my @ref_words = grep { _is_bare_ref($args->{cmd}[$_]) } 0 .. $#{ $args->{cmd} };
+		if (scalar @ref_words > 0) {
+			_dump_args($args);
+			die '"cmd" array ref holds references at index/indices ' . join(', ', @ref_words);
 		}
 	} elsif (length $args->{cmd} == 0) {
 		_dump_args($args);
@@ -1849,6 +2030,7 @@ sub task {
 		_write_signature($signature_file, $signature)
 			if $r{'stale_cmd'} && (defined $signature) && (not defined $recorded_signature) && (!$r{'dry_run'});
 		_report(\%r, $log_fh, $r{quiet}, $trace_fh);
+		$@ = $caller_error;
 		return \%r;
 	} else {
 		$r{done} = 'not yet';
@@ -1879,6 +2061,7 @@ sub task {
 		$r{'output_file.size'} = { map {$_ => -s $_} @output_files };
 		_report(\%r, $log_fh, $r{quiet}, $trace_fh);
 		say '-------------' unless $r{quiet};
+		$@ = $caller_error;
 		return \%r;
 	}
 	# A protected output is one a step made and finished with: re-running
@@ -1996,6 +2179,7 @@ sub task {
 	# failure had its own branch with its own _report, and the missing-output
 	# one fell through into the next under die => 0, logging the record twice.
 	_report(\%r, $log_fh, $r{quiet}, $trace_fh);
+	_catch_up_on_children();
 	# An interrupt that arrived while a timed command ran has been held back
 	# until now, so that the capture files are gone, STDIN is restored and the
 	# record is in the log; see _run_forked. It goes to the caller's own
@@ -2007,6 +2191,7 @@ sub task {
 	# default die => 1. An exception from a hook propagates as it is.
 	if ($r{'will.do'} ne 'FAILED') {
 		$hook{'on_success'}->(\%r) if defined $hook{'on_success'};
+		$@ = $caller_error;
 		return \%r;
 	}
 	$hook{'on_failure'}->(\%r) if defined $hook{'on_failure'};
@@ -2018,6 +2203,7 @@ sub task {
 	# die => 0 asks task not to stop the pipeline, not to keep quiet: a warning
 	# is the only signal a caller gets that did not look at will.do.
 	warn $failure;
+	$@ = $caller_error;
 	return \%r;
 }
 # Run several tasks at the same time, at most "jobs" at once, and return
@@ -2031,6 +2217,9 @@ sub task {
 # "timeout": perl's fork() on MSWin32 is an emulation with threads, and the
 # children would share one working directory and one %ENV.
 sub parallel {
+	my $caller_error = $@; # as in task()
+	my $exit_status = _keep_exit_status();
+	my $plugs = _plug_closed_fds();
 	# Devel::Confess for this call only, as in task(): see _confess_here
 	local $SIG{__DIE__}  = $SIG{__DIE__};
 	local $SIG{__WARN__} = $SIG{__WARN__};
@@ -2078,7 +2267,10 @@ sub parallel {
 				last if not $keep_going;
 			}
 		}
-		return @records if scalar @failures == 0;
+		if (scalar @failures == 0) {
+			$@ = $caller_error;
+			return @records;
+		}
 		die _parallel_failure(\@tasks, \@failures, \@c);
 	}
 	# Anything already written but still in a buffer is written now, before
@@ -2109,8 +2301,10 @@ sub parallel {
 	my @interrupts = grep { not ((defined $SIG{$_}) && ($SIG{$_} eq 'IGNORE')) } qw(HUP INT QUIT TERM);
 	my %caller_sig = map { $_ => $SIG{$_} } @interrupts;
 	my %signal_number = (HUP => POSIX::SIGHUP(), INT => POSIX::SIGINT(), QUIT => POSIX::SIGQUIT(), TERM => POSIX::SIGTERM());
-	my $held = POSIX::SigSet->new(map { $signal_number{$_} } @interrupts);
-	{
+	# with ALRM, as in _run_forked: the caller's handler for it may die
+	my $held = POSIX::SigSet->new(POSIX::SIGALRM(), map { $signal_number{$_} } @interrupts);
+	my $cannot_start; # undef, or why a task could not be started, which stops any more from starting
+	my $completed = eval {
 		local @SIG{@interrupts} = (sub {
 			my $signal = shift;
 			$interrupted //= $signal;
@@ -2118,18 +2312,29 @@ sub parallel {
 		}) x @interrupts;
 		my $next = 0;
 		while (1) {
-			while ((not defined $interrupted) && ($next <= $#tasks) && (scalar keys %running < $opt{jobs})
+			while ((not defined $interrupted) && (not defined $cannot_start) && ($next <= $#tasks) && (scalar keys %running < $opt{jobs})
 					&& ($keep_going || (scalar @failures == 0))) {
 				my $i = $next++;
-				my $result = File::Temp->new;
+				# A task that cannot be started, for want of a file or a
+				# process, is a failure like any other: those running are let
+				# finish first. Until 0.1963 parallel() died here at once, and
+				# left them running with nobody to wait for them.
+				my $result = eval { File::Temp->new };
+				if (not defined $result) {
+					$cannot_start = "cannot make a file for its record, so parallel() cannot start task $i: $@";
+					last;
+				}
 				my $caller_mask = POSIX::SigSet->new();
-				POSIX::sigprocmask(POSIX::SIG_BLOCK(), $held, $caller_mask)
-					or die "cannot block signals, so parallel() cannot start task $i: $!";
+				if (not POSIX::sigprocmask(POSIX::SIG_BLOCK(), $held, $caller_mask)) {
+					$cannot_start = "cannot block signals, so parallel() cannot start task $i: $!";
+					last;
+				}
 				my $pid = fork();
 				if (not defined $pid) {
 					my $error = $!;
 					POSIX::sigprocmask(POSIX::SIG_SETMASK(), $caller_mask);
-					die "fork() failed, so parallel() cannot start task $i: $error";
+					$cannot_start = "fork() failed, so parallel() cannot start task $i: $error";
+					last;
 				}
 				if ($pid == 0) { # the child: one task, its record to the file, and out
 					# Everything up to the _exit is in the eval. Until 0.192
@@ -2186,9 +2391,30 @@ sub parallel {
 				}
 			}
 		}
+		1;
+	};
+	# Only a handler of the caller's that died, for an alarm of its own, say,
+	# gets here. The running steps are ended, as task() ends its command then,
+	# and the exception passed on. Until 0.1963 they were left running. TERM
+	# and HUP end a step for good, where INT and QUIT may only have it tried
+	# again; if the caller ignores both, so do the steps, which then run to
+	# their end.
+	if (not $completed) {
+		my $error = $@;
+		my ($ends_step) = grep { not _ignored($_) } 'TERM', 'HUP'; # undef = neither
+		kill $ends_step, keys %running if defined $ends_step;
+		waitpid $_, 0 foreach keys %running;
+		die $error;
 	}
 	kill $interrupted, $$ if defined $interrupted; # the caller's handler is back in place
-	return @records if scalar @failures == 0;
+	if (defined $cannot_start) {
+		$cannot_start .= "\n" . _parallel_failure(\@tasks, \@failures, \@c) if scalar @failures > 0;
+		die $cannot_start;
+	}
+	if (scalar @failures == 0) {
+		$@ = $caller_error;
+		return @records;
+	}
 	die _parallel_failure(\@tasks, \@failures, \@c);
 }
 sub _parallel_failure {
@@ -2210,6 +2436,9 @@ sub _parallel_failure {
 # and nothing fetched, so that it can be mailed or archived as it is.
 # Returns how many tasks it read.
 sub report {
+	my $caller_error = $@; # as in task()
+	my $exit_status = _keep_exit_status();
+	my $plugs = _plug_closed_fds();
 	# Devel::Confess for this call only, as in task(): see _confess_here
 	local $SIG{__DIE__}  = $SIG{__DIE__};
 	local $SIG{__WARN__} = $SIG{__WARN__};
@@ -2217,6 +2446,10 @@ sub report {
 	local $Devel::Confess::OLD_SIG{__WARN__} = $Devel::Confess::OLD_SIG{__WARN__};
 	local $Devel::Confess::OPTIONS{color}    = $Devel::Confess::OPTIONS{color};
 	_confess_here();
+	# Not the caller's: the trace is read a line at a time, and the files are
+	# written as they are. Until 0.1963, under "local $/", a trace of two tasks
+	# was refused as one line with text after its JSON.
+	local ($/, $,, $\) = ("\n");
 	die 'report() takes a flat key/value list: report(trace => ..., html => ...)' if scalar(@_) % 2 != 0;
 	my %opt = @_;
 	my @accepted = (
@@ -2232,6 +2465,10 @@ sub report {
 	foreach my $key ('trace', grep { defined $opt{$_} } 'html', 'svg') {
 		die "report() needs \"$key\", a file name" if (not defined $opt{$key}) || (ref $opt{$key} ne '') || ($opt{$key} eq '');
 	}
+	# until 0.1963 the second one written, the image, replaced the page
+	die "\"html\" and \"svg\" are the same file, \"$opt{html}\"; each needs its own"
+		if (defined $opt{html}) && (defined $opt{svg})
+		&& _same_file($opt{html}, $opt{svg});
 	my $title = $opt{title} // 'SimpleFlow report';
 	# A title of UTF-8 bytes -- read from a file or the command line, say --
 	# is taken as the characters it encodes, as _json_string takes a byte
@@ -2292,8 +2529,9 @@ sub report {
 			# moved left if it must be to end inside the lane. Until 0.196 a
 			# quick task in the run's last half percent stuck out past the end.
 			# The width is rounded first, so that the two rounded add to 100.
-			my $width = sprintf '%.2f', max(0.5, 100 * ($t->{duration} // 0) / $span);
-			my $left  = sprintf '%.2f', min(100 - $width, 100 * ($t->{'start.time'} - $first) / $span);
+			# divided first: until 0.1963 100 times a huge duration was "Inf"
+			my $width = sprintf '%.2f', max(0.5, 100 * (($t->{duration} // 0) / $span));
+			my $left  = sprintf '%.2f', min(100 - $width, 100 * (($t->{'start.time'} - $first) / $span));
 			my $bar_class = $class{ $t->{_status} } // 'other';
 			$bar = qq{<div class="bar $bar_class" style="margin-left:$left%;width:$width%"></div>};
 		}
@@ -2362,6 +2600,7 @@ HTML
 	push @out, [$opt{html}, $html, 'report'] if defined $opt{html};
 	push @out, [$opt{svg}, qq{<?xml version="1.0" encoding="UTF-8"?>\n$flow}, 'diagram'] if defined $opt{svg};
 	_write_utf8(@out);
+	$@ = $caller_error;
 	return scalar @tasks;
 }
 # Write report()'s files, each given as [file, text, noun]: the text is
@@ -2634,6 +2873,21 @@ sub _resolved {
 	return $path if not defined $real;
 	return (scalar @tail > 0) ? File::Spec->catfile($real, @tail) : File::Spec->canonpath($real);
 }
+
+# Whether two names are one file, or would be once it is made.
+sub _same_file {
+	my ($one, $two) = map { _resolved(_canonical($_)) } @_;
+	return 1 if $one eq $two;
+	return 0 if lc $one ne lc $two;
+	# They differ in case only, which macOS and MSWin32 ignore as a rule and
+	# Linux does not; it is up to the filesystem, so ask it.
+	my ($volume, $dirs) = File::Spec->splitpath($one);
+	my $dir = File::Spec->catpath($volume, $dirs, '');
+	my $probe = eval { File::Temp->new(DIR => $dir, TEMPLATE => 'partial-XXXXXXXX') };
+	return 0 if not defined $probe; # nothing can be written there, which the writing will say
+	(my $other_case = $probe->filename) =~ s/partial-(?=[^\/\\]*\z)/PARTIAL-/;
+	return (-e $other_case) ? 1 : 0;
+}
 # Text for XML: _html, after replacing what XML 1.0 cannot hold even escaped,
 # the control characters other than tab, newline and return, with U+FFFD. An
 # HTML page shows them; an SVG file with one in it is not an image at all.
@@ -2660,7 +2914,11 @@ sub _bad_trace_field {
 		next if not defined $names;
 		return "its \"$field\" is not a list of names"
 			if (ref $names ne 'ARRAY') || grep { (not defined $_) || (ref $_ ne '') || ($_ eq '') } @$names;
+		return "its \"$field\" holds a NUL, which no file's name can" if grep { /\0/ } @$names;
 	}
+	# a filetest of either dies "Invalid \0 character", as it did until 0.1963
+	return 'its "dir" holds a NUL, which no file\'s name can'
+		if (defined $task->{dir}) && (ref $task->{dir} eq '') && ($task->{dir} =~ /\0/);
 	foreach my $field (@TRACE_TIMES) {
 		my $value = $task->{$field};
 		next if not defined $value;
@@ -2794,7 +3052,7 @@ SimpleFlow - easy, simple workflow manager (and logger); for keeping track of an
 
 =head1 VERSION
 
-version 0.1962
+version 0.1963
 
 =head1 DESCRIPTION
 
@@ -3083,7 +3341,7 @@ flat key/value list or a single hash reference; the only required key is C<cmd>.
   <td><code>log_fh</code></td>
   <td>open filehandle</td>
   <td><code>undef</code></td>
-  <td>If given, the full result record is also written here. Must be a real, open filehandle; <code>task</code> switches it to autoflush.</td>
+  <td>If given, the result record is also written here, with any text over 4,096 characters cut short. Must be a real, open filehandle; <code>task</code> switches it to autoflush.</td>
 </tr>
 <tr>
   <td><code>mem</code></td>
@@ -3338,7 +3596,7 @@ Hold a lock on the outputs while the step runs, so that a second copy of the pip
 
 Type: open filehandle; Default: C<undef>.
 
-If given, the full result record is also written here. Must be a real, open filehandle; C<task> switches it to autoflush.
+If given, the result record is also written here, with any text over 4,096 characters cut short. Must be a real, open filehandle; C<task> switches it to autoflush.
 
 =item C<mem>
 
@@ -3592,7 +3850,7 @@ Hold a lock on the outputs while the step runs, so that a second copy of the pip
 
 Type: open filehandle; Default: C<undef>.
 
-If given, the full result record is also written here. Must be a real, open filehandle; C<task> switches it to autoflush.
+If given, the result record is also written here, with any text over 4,096 characters cut short. Must be a real, open filehandle; C<task> switches it to autoflush.
 
 =item C<mem>
 
@@ -3705,7 +3963,9 @@ A command to run the command inside, e.g. C<['nice', '-n', '10']>.
 Any key but those naming a particular step can also be given once for the whole
 program; see L</"Defaults for a whole pipeline">.
 
-Passing an unrecognised key, an undefined or empty filename, a C<cmd> that is
+Passing an unrecognised key, an undefined or empty filename, a reference as a
+filename or as a word of a list C<cmd> (unless it is an object that stands for a
+string, as Path::Tiny's do), a C<cmd> that is
 neither a string nor an array ref, or a non-filehandle C<log_fh> causes C<task>
 to die: these are usually mistakes worth catching early. Giving both
 C<output_file> and C<output_files> (or both C<input_file> and C<input_files>), or a
@@ -3782,7 +4042,7 @@ C<0>, C<stdout> and C<stderr> are C<''>, C<duration> is C<0>).
 </tr>
 <tr>
   <td><code>stdout</code>, <code>stderr</code></td>
-  <td>Captured output, with trailing whitespace stripped; <code>''</code> for a stream sent to <code>stdout_file</code> or <code>stderr_file</code>. When the command could not be launched at all (<code>exit</code> is <code>-1</code>), <code>stderr</code> says why, e.g. <code>cannot run "x": No such file or directory</code>.</td>
+  <td>Captured output, with trailing whitespace stripped; <code>''</code> for a stream sent to <code>stdout_file</code> or <code>stderr_file</code>. When the command could not be launched at all (<code>exit</code> is <code>-1</code>), <code>stderr</code> says why, e.g. <code>cannot run "x": No such file or directory</code>; with <code>stderr_file</code>, that file does.</td>
 </tr>
 <tr>
   <td><code>conda_env</code>, <code>container</code>, <code>container_args</code>, <code>container_engine</code>, <code>die</code>, <code>dry_run</code>, <code>env</code>, <code>env_secret</code>, <code>executor</code>, <code>executor_args</code>, <code>lock</code>, <code>mem</code>, <code>note</code>, <code>overwrite</code>, <code>protect</code>, <code>quiet</code>, <code>retries</code>, <code>retry_delay</code>, <code>stale</code>, <code>stale_cmd</code>, <code>stderr_file</code>, <code>stdin</code>, <code>stdout_file</code>, <code>threads</code>, <code>timeout</code>, <code>walltime</code>, <code>wrapper</code></td>
@@ -3887,7 +4147,7 @@ C<1> if C<stale> was set and an input was newer than an output, else C<0>.
 
 =item C<stdout>, C<stderr>
 
-Captured output, with trailing whitespace stripped; C<''> for a stream sent to C<stdout_file> or C<stderr_file>. When the command could not be launched at all (C<exit> is C<-1>), C<stderr> says why, e.g. C<cannot run "x": No such file or directory>.
+Captured output, with trailing whitespace stripped; C<''> for a stream sent to C<stdout_file> or C<stderr_file>. When the command could not be launched at all (C<exit> is C<-1>), C<stderr> says why, e.g. C<cannot run "x": No such file or directory>; with C<stderr_file>, that file does.
 
 =item C<conda_env>, C<container>, C<container_args>, C<container_engine>, C<die>, C<dry_run>, C<env>, C<env_secret>, C<executor>, C<executor_args>, C<lock>, C<mem>, C<note>, C<overwrite>, C<protect>, C<quiet>, C<retries>, C<retry_delay>, C<stale>, C<stale_cmd>, C<stderr_file>, C<stdin>, C<stdout_file>, C<threads>, C<timeout>, C<walltime>, C<wrapper>
 
@@ -3991,7 +4251,7 @@ C<1> if C<stale> was set and an input was newer than an output, else C<0>.
 
 =item C<stdout>, C<stderr>
 
-Captured output, with trailing whitespace stripped; C<''> for a stream sent to C<stdout_file> or C<stderr_file>. When the command could not be launched at all (C<exit> is C<-1>), C<stderr> says why, e.g. C<cannot run "x": No such file or directory>.
+Captured output, with trailing whitespace stripped; C<''> for a stream sent to C<stdout_file> or C<stderr_file>. When the command could not be launched at all (C<exit> is C<-1>), C<stderr> says why, e.g. C<cannot run "x": No such file or directory>; with C<stderr_file>, that file does.
 
 =item C<conda_env>, C<container>, C<container_args>, C<container_engine>, C<die>, C<dry_run>, C<env>, C<env_secret>, C<executor>, C<executor_args>, C<lock>, C<mem>, C<note>, C<overwrite>, C<protect>, C<quiet>, C<retries>, C<retry_delay>, C<stale>, C<stale_cmd>, C<stderr_file>, C<stdin>, C<stdout_file>, C<threads>, C<timeout>, C<walltime>, C<wrapper>
 
@@ -4135,6 +4395,10 @@ while your script has it to give.
 If one of your own signal handlers dies while a command runs, the command's
 group is killed and waited for before the exception reaches your code.
 Before 0.192 the command was left running.
+
+A C<SIGCHLD> handler of yours is held back while a command runs, as it is under
+C<system>, and called once afterwards, so that it cannot take the command's exit
+status. A C<SIGCHLD> your script ignores stays ignored, by the command as well.
 
 An C<alarm> your script already had pending is kept: it is put back when the
 command finishes, less the time the command took, and if it fell due while the
@@ -4381,7 +4645,9 @@ for docker, with your own user and group, so that the files the command makes
 are yours. C<< container_engine =E<gt> 'singularity' >> or C<'apptainer'> runs
 C<singularity exec> with the working directory bound instead. The variables
 C<env> sets are passed into a docker or podman container by name; singularity
-and apptainer pass the whole environment through themselves.
+and apptainer pass the whole environment through themselves. An C<undef> in C<env>
+also removes a variable that a docker or podman image sets; podman has the option
+for that, C<--unsetenv>, from 4.0.0.
 
 C<conda_env> runs C<< conda run -n E<lt>nameE<gt> >>, or C<< -p E<lt>pathE<gt> >> for a path.
 
@@ -4431,8 +4697,9 @@ that is a lot of scrollback, so C<< quiet =E<gt> 1 >> suppresses it:
      quiet    => 1,
  );
 
-The log filehandle still receives the full record, and error messages still go
-to C<STDERR>: asking for less noise is not the same as asking to be kept in the
+The log filehandle still receives the record, and error messages still go to
+C<STDERR>. The log, like the terminal, shows at most 4,096 characters of any one
+field, and says how long it was; the returned record holds all of it. Asking for less noise is not the same as asking to be kept in the
 dark about a failure.
 
 =head2 Standard input
@@ -4461,12 +4728,19 @@ that really does read the data your script was given — ask for it:
 
 C<'inherit'> is the behaviour of 0.162 and earlier, and comes with its hazards:
 the command consumes input your own script can then no longer read, and a
-command that prompts will hang exactly as it used to. The caller's standard
-input is saved and restored around every run either way, including when the
-command dies, and a caller that had closed it keeps it closed. A C<STDIN> that
-is not descriptor 0, such as one opened on an in-memory scalar, is not the
-command's standard input in any case: it is left alone, and descriptor 0 is
-pointed at the null device and put back instead.
+command that prompts will hang exactly as it used to.
+
+Unless you ask for C<'inherit'>, your script's own C<STDIN> is left alone, so a
+script can read its input a line at a time and run a task for each:
+
+ while (my $sample = <STDIN>) {
+     chomp $sample;
+     task(cmd => ['process', $sample]);
+ }
+
+From 0.17 to 0.1962 that loop ended after its first line when the input came
+from a pipe. On C<MSWin32> the command's standard input is an empty pipe, and not
+the null device.
 
 =head2 Dry runs
 
@@ -4479,6 +4753,8 @@ Useful for inspecting a pipeline without executing anything expensive:
  );
 
 The command is printed (and logged) but not run; C<will.do> is C<"no: dry run">.
+A step whose outputs are already made is skipped as in a real run, and its
+C<will.do> is C<"no">.
 The record is printed and logged as for any other step.
 
 A dry run makes nothing, so a later step's input — an earlier step's output —
@@ -4517,6 +4793,17 @@ C<< will.do =E<gt> "FAILED" >>, letting you decide what to do:
  if ($t->{'will.do'} eq 'FAILED') {
      ...   # $t->{'exit'}, $t->{signal}, $t->{stderr} and $t->{'timed.out'} say why
  }
+
+=head2 Cleaning up in an END block
+
+A C<task> or C<parallel> in an C<END> block leaves your script's exit code alone, so
+a pipeline that has failed and then cleans up still exits non-zero:
+
+ END { task(cmd => ['rm', '-rf', $scratch], die => 0) }
+
+perl can tell an C<END> block from 5.14. On an older one, write
+C<END { local $?; task(...) }>, as for C<system>. Outside an C<END> block, C<$?> is
+left with a child's status, as C<system> leaves it; read the record instead.
 
 =head2 Defaults for a whole pipeline
 
@@ -4571,13 +4858,18 @@ within a line.
 When a step fails, and C<task> would die, no further step is started; those
 already running are left to finish, and then C<parallel> dies with every
 failure. C<< 'keep_going' =E<gt> 1 >> runs every step regardless, and dies at the end if
-any failed, as Snakemake's C<--keep-going> does. Under C<< die =E<gt> 0 >> a failed step
+any failed, as Snakemake's C<--keep-going> does. A step that cannot be started,
+because the system has no process to give it, stops the rest in the same way,
+with C<keep_going> as well. Under C<< die =E<gt> 0 >> a failed step
 is only a record with C<< will.do =E<gt> "FAILED" >>, and C<parallel> returns.
 
 A C<TERM>, C<HUP>, C<INT> or C<QUIT> sent to your script while C<parallel> runs is
 passed to every running step, which passes it to its command; once they have
 ended, the signal is passed on to your script. A signal your script ignores
-stays ignored, by C<parallel> and by the commands.
+stays ignored, by C<parallel> and by the commands. If a handler of your own dies
+while C<parallel> runs, as one for C<ALRM> may, the running steps are sent C<TERM>,
+or C<HUP> if your script ignores C<TERM>, and waited for before the exception
+reaches you. If it ignores both, they run to their end first.
 
 C<jobs> above 1 needs a real C<fork()>, so it is refused on C<MSWin32>, where perl
 emulates one with threads. C<< jobs =E<gt> 1 >> runs the steps one after another, and
@@ -4601,8 +4893,8 @@ reader's light or dark setting, so that it can be mailed or archived as it
 is. C<report> returns the number of tasks it read, and dies naming the line of
 the trace it could not read: one that is not strict JSON in UTF-8, nests more
 than 512 deep, or has a time that is not a number of seconds, a command or
-C<dir> that is not a string, or file and directory names that are not a list of
-strings. A C<title> may be a character string or UTF-8 bytes.
+C<dir> that is a list or an object, file and directory names that are not a list
+of strings, or a name that holds a NUL. A C<title> may be a character string or UTF-8 bytes.
 
 =head2 Flow diagrams
 
@@ -4610,6 +4902,8 @@ C<svg> writes the pipeline's flow diagram as an SVG image, like Snakemake's
 C<--dag> and Nextflow's C<-with-dag>:
 
  report(trace => 'trace.jsonl', html => 'report.html', svg => 'flow.svg');
+
+The two must be different files.
 
 Each task is a box, numbered as in the page and colored by its status, showing
 its command, clipped to 33 characters. An arrow runs from a task to each later

@@ -1,6 +1,6 @@
 package App::nup;
 
-our $VERSION = "2.05";
+our $VERSION = "2.06";
 
 1;
 =encoding utf-8
@@ -11,7 +11,7 @@ nup - n-up, multi-column paged output for commands and files
 
 =head1 VERSION
 
-Version 2.05
+Version 2.06
 
 =head1 SYNOPSIS
 
@@ -464,7 +464,7 @@ C<--hi=gnu>, C<--no-hi>.
 
 =item B<--pager>=I<COMMAND>
 
-Set the pager command. Default is C<NUP_PAGER> or C<less -F +Gg>.
+Set the pager command. Default is C<NUP_PAGER> or C<less +Gg>.
 When page mode is active, C<NUP_PAGE_PAGER> takes precedence over
 C<NUP_PAGER>.
 Viewing multiple files (or C<-V> parallel view) produces parallel
@@ -472,9 +472,14 @@ layout which has no page structure, so C<nup> disables page mode
 and C<NUP_PAGE_PAGER> is not used there.
 The C<PAGER> variable is not used to avoid an infinite loop when
 C<PAGER> is set to C<nup>.
-C<+Gg> makes C<less> read all input before displaying, so that C<-F>
-and the percentage work; see L</"LESS INTEGRATION"> for the settings
-of C<less>.
+C<+Gg> makes C<less> read all input before displaying, so that the
+percentage works; see L</"LESS INTEGRATION"> for the settings of
+C<less>.
+
+C<less> stays until C<q> is typed, also when the output fits on one
+screen.  Give it C<-F> (C<--quit-if-one-screen>) to end then:
+
+    export NUP_PAGER="less -F +Gg"
 
 Use C<--pager=> (empty) or C<--no-pager> to disable pager.
 
@@ -594,9 +599,7 @@ tells.  When the output goes to C<less> on the alternate screen, which
 is not the case with C<-X> (C<--no-init>) or C<-F>
 (C<--quit-if-one-screen>) in the pager command or in C<LESS>, C<nup>
 asks C<herdr pane layout> for the width of the pane, and makes the
-output a column wider, to the right end of the pane.  The default
-pager C<less -F +Gg> has C<-F>: set C<NUP_PAGER> to C<less> without
-it, as C<less +Gg>, for this to work.
+output a column wider, to the right end of the pane.
 
 =head1 LESS INTEGRATION
 
@@ -750,7 +753,7 @@ C<nup> is called by another command, as C<MANPAGER>:
 =item C<NUP_PAGER>
 
 The pager command, used when C<--pager> is not given.  Default:
-C<less -F +Gg>.  See C<--pager> in L</"Pager Options">.
+C<less +Gg>.  See C<--pager> in L</"Pager Options">.
 
 =item C<NUP_PAGE_PAGER>
 

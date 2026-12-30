@@ -1,6 +1,6 @@
 package IO::K8s::CertManager::V1::ACMEChallengeSolverHTTP01IngressPodTemplate;
 # ABSTRACT: Optional pod template used to configure the ACME challenge solver pods used for HTTP01 challenges.
-our $VERSION = '1.113';
+our $VERSION = '1.114';
 use IO::K8s::Resource;
 
 k8s metadata => '+IO::K8s::CertManager::V1::ACMEChallengeSolverHTTP01IngressPodObjectMeta';
@@ -22,7 +22,7 @@ IO::K8s::CertManager::V1::ACMEChallengeSolverHTTP01IngressPodTemplate - Optional
 
 =head1 VERSION
 
-version 1.113
+version 1.114
 
 =head2 metadata
 

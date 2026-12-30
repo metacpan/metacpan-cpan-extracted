@@ -1,6 +1,6 @@
 package IO::K8s::Api::Core::V1::Toleration;
 # ABSTRACT: The pod this Toleration is attached to tolerates any taint that matches the triple <key,value,effect> using the matching operator <operator>.
-our $VERSION = '1.113';
+our $VERSION = '1.114';
 use IO::K8s::Resource;
 
 k8s effect => Str;
@@ -32,7 +32,7 @@ IO::K8s::Api::Core::V1::Toleration - The pod this Toleration is attached to tole
 
 =head1 VERSION
 
-version 1.113
+version 1.114
 
 =head2 effect
 
@@ -44,7 +44,7 @@ Key is the taint key that the toleration applies to. Empty means match all taint
 
 =head2 operator
 
-Operator represents a key's relationship to the value. Valid operators are Exists and Equal. Defaults to Equal. Exists is equivalent to wildcard for value, so that a pod can tolerate all taints of a particular category.
+Operator represents a key's relationship to the value. Valid operators are Exists, Equal, Lt, and Gt. Defaults to Equal. Exists is equivalent to wildcard for value, so that a pod can tolerate all taints of a particular category. Lt and Gt perform numeric comparisons (requires feature gate TaintTolerationComparisonOperators).
 
 =head2 tolerationSeconds
 

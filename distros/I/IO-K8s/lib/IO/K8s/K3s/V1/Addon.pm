@@ -1,12 +1,13 @@
 package IO::K8s::K3s::V1::Addon;
 # ABSTRACT: Addon is used to track application of a manifest file on disk.
-our $VERSION = '1.113';
+our $VERSION = '1.114';
 use IO::K8s::APIObject
     api_version     => 'k3s.cattle.io/v1',
-    resource_plural => 'addons';
+    resource_plural => 'addons',
+    subresources    => {};
 with 'IO::K8s::Role::Namespaced';
 
-k8s spec => '+IO::K8s::K3s::V1::AddonSpec', { required => 'schema' };
+k8s spec => '+IO::K8s::K3s::V1::AddonSpec';
 
 
 1;
@@ -23,7 +24,7 @@ IO::K8s::K3s::V1::Addon - Addon is used to track application of a manifest file 
 
 =head1 VERSION
 
-version 1.113
+version 1.114
 
 =head2 spec
 

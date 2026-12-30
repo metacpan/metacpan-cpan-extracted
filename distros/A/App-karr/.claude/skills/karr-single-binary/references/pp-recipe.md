@@ -173,7 +173,7 @@ the loader and every `.so` in it, and fails on any lib outside the documented
 runtime set, naming the object that needs it. It compares names rather than
 relying on a lib being absent, so it catches this inside the very container
 that has `libthai` installed — which `verify-binary.sh` cannot. The documented
-set is `RUNTIME_LIBS` in that script (`--list` prints it); README.md names
+set is `RUNTIME_LIBS` in that script (`--list` prints it); docs/install.md names
 the same libs, and the workflow fails if it loses one.
 
 ## Two build-breakers the static scanner won't warn about

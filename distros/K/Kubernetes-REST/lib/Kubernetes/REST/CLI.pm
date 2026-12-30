@@ -1,6 +1,6 @@
 package Kubernetes::REST::CLI;
 # ABSTRACT: CLI base class for Kubernetes::REST command-line tools
-our $VERSION = '1.114';
+our $VERSION = '1.115';
 use Moo;
 use MooX::Options;
 use MooX::Cmd;
@@ -31,7 +31,7 @@ option output => (
 
 has json => (
     is => 'ro',
-    default => sub { JSON::MaybeXS->new->pretty->canonical->utf8 },
+    default => sub { JSON::MaybeXS->new(allow_nonref => 1)->pretty->canonical->utf8 },
 );
 
 
@@ -107,7 +107,7 @@ Kubernetes::REST::CLI - CLI base class for Kubernetes::REST command-line tools
 
 =head1 VERSION
 
-version 1.114
+version 1.115
 
 =head1 SYNOPSIS
 

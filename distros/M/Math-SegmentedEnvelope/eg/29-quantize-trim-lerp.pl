@@ -1,5 +1,5 @@
 #!/usr/bin/env perl
-# New XS methods: quantize, trim, lerp
+# Reshaping envelopes: quantize, trim, lerp
 use strict;
 use warnings;
 use Math::SegmentedEnvelope qw(adsr perc);

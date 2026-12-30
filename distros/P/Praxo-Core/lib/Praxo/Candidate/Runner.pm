@@ -7,6 +7,7 @@ use Praxo::Agent ();
 use Praxo::Models ();
 use Praxo::Errors ();
 use Praxo::Execution ();
+use Praxo::ExecutionCorrelation ();
 use Praxo::Json ();
 use Praxo::Candidate::Options ();
 use Praxo::Candidate::Errors ();
@@ -213,6 +214,7 @@ sub _execute {
     my ($options, $session, $prompt) = @_;
     my $max_steps = ($options->{max_steps} // 0) > 0 ? $options->{max_steps} : 8;
     my $run_id = 'run-' . time() . '-' . (++$run_sequence);
+    return Praxo::ExecutionCorrelation::_run_scope($run_id, $session->{id}, sub {
     my @messages = @{ $session->{messages} // [] };
     if (length($options->{system_prompt} // '')) {
         unshift @messages, Praxo::Models::message_text(
@@ -386,6 +388,7 @@ sub _execute {
         die $classified;
     }
     return $result;
+    });
 }
 
 sub _emit_stream {

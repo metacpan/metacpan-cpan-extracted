@@ -3,7 +3,25 @@
 # ABSTRACT: Single-shot foundation daemon for periodic karr agent execution
 use strict;
 use warnings;
-our $VERSION = '0.602';
+our $VERSION = '0.700';
+
+# Git Bash on Windows resolves `env perl` to the MSYS perl that ships with Git
+# for Windows, which has none of karr's modules (k327). Hand the run over to
+# the perl this script was installed for: the one beside it, else the first
+# native perl.exe on PATH. Plain perl only -- that MSYS perl is a stripped one.
+BEGIN {
+    if ( ( $^O eq 'msys' || $^O eq 'cygwin' )
+        && !eval { require App::karr::SyncGuard; 1 } )
+    {
+        ( my $here = $0 ) =~ s{/[^/]*\z}{};
+        my ($perl) = grep { -x }
+            ( map { "$here/$_/perl.exe" } '../../bin', '../bin', '.' ),
+            ( map { "$_/perl.exe" } grep { !m{\A/usr/|\A/bin\z} }
+                split /:/, $ENV{PATH} // '' );
+        exec {$perl} $perl, $0, @ARGV if $perl;
+    }
+}
+
 use App::karr::Foundation;
 use App::karr::Encoding qw( decode_argv enable_std_utf8 );
 use App::karr::Error qw( is_usage_error );
@@ -71,7 +89,7 @@ karr-foundation - Single-shot foundation daemon for periodic karr agent executio
 
 =head1 VERSION
 
-version 0.602
+version 0.700
 
 =head1 SYNOPSIS
 
@@ -138,7 +156,7 @@ taking its agents down with it, the usual shell convention for signal death.
 
 =head2 Issues
 
-Please report bugs and feature requests on GitHub at
+Please report bugs and feature requests at
 L<https://github.com/Getty/karr/issues>.
 
 =head2 IRC

@@ -1,7 +1,7 @@
 # ABSTRACT: Kanban Assignment & Responsibility Registry
 
 package App::karr;
-our $VERSION = '0.602';
+our $VERSION = '0.700';
 use Moo;
 use MooX::Cmd;
 use MooX::Options;
@@ -95,6 +95,7 @@ my @COMMANDS = (
   [ import    => 'Import a tasks/ file view into refs/karr/*' ],
   [ repair    => 'Migrate a 0.402-or-earlier board off double-encoded UTF-8' ],
   [ sync      => 'Sync board with remote' ],
+  [ readonly  => 'Show, set or clear whether this clone may write the board' ],
   [ 'agent-name' => 'Print the claim name for this checkout' ],
   [ skill     => 'Install/update agent skills' ],
   [ 'set-refs' => 'Store helper payloads in a Git ref' ],
@@ -253,7 +254,7 @@ App::karr - Kanban Assignment & Responsibility Registry
 
 =head1 VERSION
 
-version 0.602
+version 0.700
 
 =head1 SYNOPSIS
 
@@ -274,10 +275,10 @@ refs rather than in checked-in work tree files.
 The distribution is intended for repositories that want Git to remain the
 transport and source of truth. Ordinary commands read and write task cards
 directly against refs through L<App::karr::BoardStore>; no board file is ever
-written to the work tree for the lifetime of a command. C<karr materialize>
-and C<karr import> are the two dedicated bridge commands that write and read
-a disposable, gitignored F<tasks/> plus F<config.yml> view instead, for
-kanban-md interop and for grepping the board as files. This keeps the
+written to the work tree for the lifetime of a command. C<karr materialize DIR>
+and C<karr import DIR> are the two dedicated bridge commands that write and
+read a disposable F<tasks/> plus F<config.yml> view in a directory you name,
+for kanban-md interop and for grepping the board as files. This keeps the
 repository free of ordinary file-level merge conflicts for shared task
 state.
 
@@ -345,8 +346,15 @@ the image is used through a shell alias. The companion C<raudssus/karr:user>
 image is the fixed-user variant for environments that prefer a predictable
 non-root runtime without that auto-adjustment.
 
-See L<karr> and F<README.md> for the shell alias form and operator-focused
-examples.
+See L<karr> and F<docs/docker.md> for the shell alias form and
+operator-focused examples.
+
+=head1 STANDALONE BINARIES
+
+Each GitHub release also carries programs that need no Perl, for Linux, macOS
+and Windows. On Windows there are two: C<karr.exe> for shells and C<karrw.exe>
+for agent hooks, which opens no console window. F<docs/install.md> says how
+to install, verify and use them.
 
 =head1 PROGRAMMATIC USAGE
 
@@ -404,6 +412,17 @@ exiting C<2>: C<dashboard> and C<skill>. Both are board-less, and neither one's
 target is the result of an upward search -- see
 L<App::karr::Cmd::Dashboard> and L<App::karr::Cmd::Skill> for the details.
 
+=head1 GIT VERSION
+
+Local board operations run natively through libgit2. The C<git> command line
+is called only for remote transport (the fallback that honours ssh config and
+C<ProxyCommand>), always as C<git -C DIR ...> (git 1.8.5) and, for the guarded board push, with
+C<--atomic> (git 2.4), so the oldest git karr works with is 2.4. A remote that
+does not know C<--atomic> is retried without it. Running karr inside a linked
+work tree (C<git worktree>) needs 2.5 or newer. The test suite and F<ex/setup.sh>
+use only what git 2.4 has (no C<init -b>, no C<worktree add -q>) and skip the
+work tree tests on a git older than 2.5.
+
 =head1 DEFAULT BEHAVIOUR
 
 Running C<karr> without a subcommand shows the board summary, which makes the
@@ -430,7 +449,7 @@ static bash/zsh/fish completion scripts.
 
 =head2 Issues
 
-Please report bugs and feature requests on GitHub at
+Please report bugs and feature requests at
 L<https://github.com/Getty/karr/issues>.
 
 =head2 IRC

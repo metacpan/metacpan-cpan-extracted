@@ -1,6 +1,6 @@
 package IO::K8s::Api::Core::V1::EnvFromSource;
 # ABSTRACT: EnvFromSource represents the source of a set of ConfigMaps
-our $VERSION = '1.113';
+our $VERSION = '1.114';
 use IO::K8s::Resource;
 
 k8s configMapRef => 'Core::V1::ConfigMapEnvSource';
@@ -26,7 +26,7 @@ IO::K8s::Api::Core::V1::EnvFromSource - EnvFromSource represents the source of a
 
 =head1 VERSION
 
-version 1.113
+version 1.114
 
 =head2 configMapRef
 
@@ -34,7 +34,7 @@ The ConfigMap to select from
 
 =head2 prefix
 
-An optional identifier to prepend to each key in the ConfigMap. Must be a C_IDENTIFIER.
+Optional text to prepend to the name of each environment variable. May consist of any printable ASCII characters except '='.
 
 =head2 secretRef
 

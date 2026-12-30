@@ -1,6 +1,6 @@
 package IO::K8s::Cilium::V2::CiliumBGPClusterConfigStatus;
 # ABSTRACT: Status is a running status of the cluster configuration
-our $VERSION = '1.113';
+our $VERSION = '1.114';
 use IO::K8s::Resource;
 
 k8s conditions => ['Meta::V1::Condition'];
@@ -20,7 +20,7 @@ IO::K8s::Cilium::V2::CiliumBGPClusterConfigStatus - Status is a running status o
 
 =head1 VERSION
 
-version 1.113
+version 1.114
 
 =head2 conditions
 

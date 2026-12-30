@@ -1,7 +1,7 @@
 # ABSTRACT: Derive a claim-safe agent name from a checkout directory
 
 package App::karr::AgentName;
-our $VERSION = '0.602';
+our $VERSION = '0.700';
 use strict;
 use warnings;
 use Path::Tiny ();
@@ -61,7 +61,7 @@ App::karr::AgentName - Derive a claim-safe agent name from a checkout directory
 
 =head1 VERSION
 
-version 0.602
+version 0.700
 
 =head1 SYNOPSIS
 
@@ -133,7 +133,7 @@ L<karr>, L<App::karr>, L<App::karr::Cmd::AgentName>
 
 =head2 Issues
 
-Please report bugs and feature requests on GitHub at
+Please report bugs and feature requests at
 L<https://github.com/Getty/karr/issues>.
 
 =head2 IRC

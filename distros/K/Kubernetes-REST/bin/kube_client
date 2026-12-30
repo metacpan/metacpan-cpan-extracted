@@ -7,7 +7,7 @@ use warnings;
 
 use Kubernetes::REST::CLI;
 
-our $VERSION = '1.114';
+our $VERSION = '1.115';
 
 Kubernetes::REST::CLI->new_with_cmd;
 
@@ -23,7 +23,7 @@ kube_client - Kubernetes CLI client using Kubernetes::REST
 
 =head1 VERSION
 
-version 1.114
+version 1.115
 
 =head1 SYNOPSIS
 

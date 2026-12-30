@@ -1,6 +1,6 @@
 package IO::K8s::ExternalSecrets::V1::ConjurProvider;
 # ABSTRACT: Conjur configures this store to sync secrets using conjur provider
-our $VERSION = '1.113';
+our $VERSION = '1.114';
 use IO::K8s::Resource;
 
 k8s auth       => '+IO::K8s::ExternalSecrets::V1::ConjurAuth', { required => 'schema' };
@@ -26,7 +26,7 @@ IO::K8s::ExternalSecrets::V1::ConjurProvider - Conjur configures this store to s
 
 =head1 VERSION
 
-version 1.113
+version 1.114
 
 =head2 auth
 

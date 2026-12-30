@@ -13,7 +13,7 @@
 #
 # `names` maps the logical path below each Kind (what
 # IO::K8s::AutoGen::class_path returns) to the upstream Go type name at the
-# pinned upstream_version (v1.20.1, github.com/cilium/cilium):
+# pinned upstream_version (v1.20.5, github.com/cilium/cilium):
 #   pkg/policy/api/{rule,egress,ingress,l4,http,icmp,cidr,fqdn,groups,
 #   selector,service}.go -- the shared Rule family (Rule, EndpointSelector,
 #   IngressRule/EgressRule, IngressDenyRule/EgressDenyRule, PortRule,

@@ -1,6 +1,6 @@
 package IO::K8s::Cilium::V2::CiliumBGPClusterConfig;
 # ABSTRACT: CiliumBGPClusterConfig is the Schema for the CiliumBGPClusterConfig API
-our $VERSION = '1.113';
+our $VERSION = '1.114';
 use IO::K8s::APIObject
     api_version     => 'cilium.io/v2',
     resource_plural => 'ciliumbgpclusterconfigs',
@@ -25,7 +25,7 @@ IO::K8s::Cilium::V2::CiliumBGPClusterConfig - CiliumBGPClusterConfig is the Sche
 
 =head1 VERSION
 
-version 1.113
+version 1.114
 
 =head2 spec
 

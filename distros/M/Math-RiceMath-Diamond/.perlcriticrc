@@ -1,0 +1,11 @@
+severity = 3
+verbose = 8
+
+[Subroutines::ProhibitExcessComplexity]
+max_mccabe = 20
+
+[CodeLayout::RequireTidyCode]
+perltidyrc = perl/.perltidyrc
+
+[Miscellanea::ProhibitUnrestrictedNoCritic]
+severity = 3

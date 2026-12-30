@@ -1,6 +1,6 @@
 package IO::K8s::ExternalSecrets::V1alpha1::PasswordSpec;
 # ABSTRACT: PasswordSpec controls the behavior of the password generator.
-our $VERSION = '1.113';
+our $VERSION = '1.114';
 use IO::K8s::Resource;
 
 k8s allowRepeat      => Bool, { required => 'schema', default => 0 };
@@ -8,9 +8,13 @@ k8s digits           => Int;
 k8s encoding         => Str, { enum => [qw(base64 base64url base32 hex raw)], default => 'raw' };
 k8s length           => Int, { required => 'schema', default => 24 };
 k8s noUpper          => Bool, { required => 'schema', default => 0 };
+k8s prefix           => Str;
 k8s secretKeys       => [Str];
+k8s suffix           => Str;
 k8s symbolCharacters => Str;
 k8s symbols          => Int;
+
+
 
 
 
@@ -34,7 +38,7 @@ IO::K8s::ExternalSecrets::V1alpha1::PasswordSpec - PasswordSpec controls the beh
 
 =head1 VERSION
 
-version 1.113
+version 1.114
 
 =head2 allowRepeat
 
@@ -64,10 +68,20 @@ Defaults to 24
 
 Set NoUpper to disable uppercase characters
 
+=head2 prefix
+
+Prefix is prepended to every generated password after encoding.
+It is not counted in length or subject to the character settings.
+
 =head2 secretKeys
 
 SecretKeys defines the keys that will be populated with generated passwords.
 Defaults to "password" when not set.
+
+=head2 suffix
+
+Suffix is appended to every generated password after encoding.
+It is not counted in length or subject to the character settings.
 
 =head2 symbolCharacters
 

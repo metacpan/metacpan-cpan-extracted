@@ -1,6 +1,6 @@
 package IO::K8s::PrometheusOperator::V1alpha1::ScrapeConfigSpec;
 # ABSTRACT: spec defines the specification of ScrapeConfigSpec.
-our $VERSION = '1.113';
+our $VERSION = '1.114';
 use IO::K8s::Resource;
 
 k8s authorization                  => '+IO::K8s::PrometheusOperator::V1alpha1::SafeAuthorization';
@@ -17,6 +17,7 @@ k8s ec2SDConfigs                   => ['+IO::K8s::PrometheusOperator::V1alpha1::
 k8s enableCompression              => Bool;
 k8s enableHTTP2                    => Bool;
 k8s eurekaSDConfigs                => ['+IO::K8s::PrometheusOperator::V1alpha1::EurekaSDConfig'];
+k8s extraScrapeMetrics             => Bool;
 k8s fallbackScrapeProtocol         => Str, { enum => [qw(PrometheusProto OpenMetricsText0.0.1 OpenMetricsText1.0.0 PrometheusText0.0.4 PrometheusText1.0.0)] };
 k8s fileSDConfigs                  => ['+IO::K8s::PrometheusOperator::V1alpha1::FileSDConfig'];
 k8s gceSDConfigs                   => ['+IO::K8s::PrometheusOperator::V1alpha1::GCESDConfig'];
@@ -126,6 +127,7 @@ k8s trackTimestampsStaleness       => Bool;
 
 
 
+
 1;
 
 __END__
@@ -140,7 +142,7 @@ IO::K8s::PrometheusOperator::V1alpha1::ScrapeConfigSpec - spec defines the speci
 
 =head1 VERSION
 
-version 1.113
+version 1.114
 
 =head2 authorization
 
@@ -206,6 +208,14 @@ enableHTTP2 defines whether to enable HTTP2.
 =head2 eurekaSDConfigs
 
 eurekaSDConfigs defines a list of Eureka service discovery configurations.
+
+=head2 extraScrapeMetrics
+
+extraScrapeMetrics defines whether to store additional time series for each scrape:
+`scrape_timeout_seconds`, `scrape_sample_limit` and `scrape_body_size_bytes`.
+These metrics help monitor how close targets are to their configured limits.
+
+It requires Prometheus >= v3.10.0.
 
 =head2 fallbackScrapeProtocol
 

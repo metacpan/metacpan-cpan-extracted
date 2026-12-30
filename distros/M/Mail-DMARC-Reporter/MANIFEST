@@ -1,0 +1,24 @@
+bin/dmarc-import-history
+bin/dmarc-send-reports
+Changes
+cpanfile
+lib/Mail/DMARC/Reporter.pm
+lib/Mail/DMARC/Reporter/Installation.pod
+LICENSE
+Makefile.PL
+MANIFEST
+MANIFEST.SKIP
+README.md
+SECURITY.md
+t/edge_cases.t
+t/external.t
+t/function.t
+t/import.t
+t/integration.t
+t/lib/CleanEnv.pm
+t/lib/FakeSendmail.pm
+t/locales.t
+t/report.t
+t/unit.t
+META.yml                                 Module YAML meta-data (added by MakeMaker)
+META.json                                Module JSON meta-data (added by MakeMaker)

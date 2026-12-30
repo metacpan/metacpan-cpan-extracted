@@ -81,6 +81,8 @@ so a recipe that reads a folder of reports picks up the new ones.  The
 			        title="Stop editing, and put back what the box held before">Cancel</button>
 			<button type="button" class="btn-tool btn-recipe-copy" id="recipe-copy" disabled
 			        title="Copy the recipe in the box to the clipboard">Copy</button>
+			<button type="button" class="btn-tool btn-recipe-save" id="recipe-save" hidden
+			        title="Save the recipe in the box to a file on your computer">Save</button>
 			<button type="button" class="btn-tool btn-recipe-load" id="recipe-load"
 			        title="Put a recipe from a file on your computer in the box">Load a file&hellip;</button>
 			<input type="file" id="recipe-file" accept=".recipe,.txt,text/plain" hidden>
@@ -188,10 +190,26 @@ canvas "Sales at a glance"
 	function enableCopy() { copy.disabled = !text.value.trim(); }
 	text.addEventListener('input', enableCopy);
 
+	// Save is shown once the box holds something other than what a file,
+	// Edit or the example put there: a change to save.  The file's own name is
+	// offered again, so a loaded recipe is updated rather than copied.
+	var save = document.getElementById('recipe-save');
+	var saved = '';
+	var fileName = 'recipe.recipe';
+	function showSave() { save.hidden = !text.value.trim() || text.value === saved; }
+	text.addEventListener('input', showSave);
+	save.addEventListener('click', function () {
+		window.biSaveFile(new Blob([text.value], { type: 'text/plain;charset=utf-8' }), fileName);
+		saved = text.value;
+		showSave();
+	});
+
 	// The box keeps what was typed across a reload, as the Calc panel does not:
 	// a recipe is longer and worth keeping.
 	try { var kept = localStorage.getItem(DRAFT); if (kept && !text.value) text.value = kept; } catch (e) {}
 	enableCopy();
+	saved = text.value;	// a draft kept from last time is not a change
+	showSave();
 	text.addEventListener('input', function () {
 		try { localStorage.setItem(DRAFT, text.value); } catch (e) {}
 	});
@@ -366,6 +384,8 @@ canvas "Sales at a glance"
 		reader.addEventListener('load', function () {
 			stopEditing();
 			text.value = String(reader.result || '');
+			saved = text.value;
+			fileName = f.name || 'recipe.recipe';
 			text.dispatchEvent(new Event('input'));
 			file.value = '';
 		});
@@ -375,6 +395,7 @@ canvas "Sales at a glance"
 	document.getElementById('recipe-use-example').addEventListener('click', function () {
 		stopEditing();
 		text.value = document.getElementById('recipe-example').textContent;
+		saved = text.value;
 		text.dispatchEvent(new Event('input'));
 		text.focus();
 	});
@@ -398,6 +419,7 @@ canvas "Sales at a glance"
 				keepEditing();
 				showEditing();
 				text.value = stored;
+				saved = text.value;
 				text.dispatchEvent(new Event('input'));
 				text.focus();
 				text.setSelectionRange(0, 0);
@@ -409,4 +431,5 @@ canvas "Sales at a glance"
 	});
 })();
 </script>
+[% PROCESS "web/en/layouts/chart_export.html.tt" %]
 [%- END -%]

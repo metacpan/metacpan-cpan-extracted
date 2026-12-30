@@ -1,6 +1,6 @@
 package IO::K8s::CertManager::V1::CertificateDNSNameSelector;
 # ABSTRACT: Selector selects a set of DNSNames on the Certificate resource that should be solved using this challenge solver.
-our $VERSION = '1.113';
+our $VERSION = '1.114';
 use IO::K8s::Resource;
 
 k8s dnsNames    => [Str];
@@ -24,7 +24,7 @@ IO::K8s::CertManager::V1::CertificateDNSNameSelector - Selector selects a set of
 
 =head1 VERSION
 
-version 1.113
+version 1.114
 
 =head2 dnsNames
 

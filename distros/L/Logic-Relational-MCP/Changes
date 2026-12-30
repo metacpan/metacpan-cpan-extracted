@@ -1,5 +1,12 @@
 Revision history for Logic-Relational-MCP
 
+0.13    2026-12-29
+        - Exposed optional Logic::Relational 0.11 analytical and pagination fields in kb_query: group_by, aggregates (count, count_distinct, sum, min, max, avg), order_by, and offset
+        - Inherit Program's configured max_steps as default ceiling when max_steps is not explicitly passed to MCP->new (falling back to 50,000)
+        - Added zero-match diagnostic hint when a query passes JSON null instead of the '$_' wildcard
+        - Added targeted hint on UNKNOWN_PREDICATE when a built-in operator (=, !=, <, <=, >, >=, contains, ilike) is passed in "pred" instead of "op"
+        - Require Logic::Relational >= 0.11
+
 0.12    2026-12-08
         - Improved LLM self-correction diagnostics in kb_query:
           * Relaxed input_schema minItems/maxItems on op.args so malformed operator arity returns a specific ARITY_MISMATCH tool error instead of an opaque JSON-RPC -32602 error

@@ -1,6 +1,6 @@
 package IO::K8s::PrometheusOperator::V1::RemoteWriteSpec;
 # ABSTRACT: RemoteWriteSpec defines the configuration to write samples from Prometheus to a remote endpoint.
-our $VERSION = '1.113';
+our $VERSION = '1.114';
 use IO::K8s::Resource;
 
 k8s authorization        => '+IO::K8s::PrometheusOperator::V1::Authorization';
@@ -10,9 +10,11 @@ k8s bearerToken          => Str;
 k8s bearerTokenFile      => Str;
 k8s enableHTTP2          => Bool;
 k8s followRedirects      => Bool;
+k8s googleIAM            => '+IO::K8s::PrometheusOperator::V1::GoogleIAM';
 k8s headers              => HashRef[Str];
 k8s messageVersion       => Str, { enum => [qw(V1.0 V2.0)] };
 k8s metadataConfig       => '+IO::K8s::PrometheusOperator::V1::MetadataConfig';
+k8s mode                 => Str, { enum => [qw(None Stateless StatelessST)] };
 k8s name                 => Str;
 k8s noProxy              => Str;
 k8s oauth2               => '+IO::K8s::PrometheusOperator::V1::OAuth2';
@@ -54,6 +56,8 @@ k8s writeRelabelConfigs  => ['+IO::K8s::PrometheusOperator::V1::RelabelConfig'];
 
 
 
+
+
 1;
 
 __END__
@@ -68,7 +72,7 @@ IO::K8s::PrometheusOperator::V1::RemoteWriteSpec - RemoteWriteSpec defines the c
 
 =head1 VERSION
 
-version 1.113
+version 1.114
 
 =head2 authorization
 
@@ -76,7 +80,7 @@ authorization section for the URL.
 
 It requires Prometheus >= v2.26.0 or Thanos >= v0.24.0.
 
-Cannot be set at the same time as `sigv4`, `basicAuth`, `oauth2`, or `azureAd`.
+Cannot be set at the same time as `sigv4`, `basicAuth`, `oauth2`, `azureAd`, or `googleIAM`.
 
 =head2 azureAd
 
@@ -84,13 +88,13 @@ azureAd for the URL.
 
 It requires Prometheus >= v2.45.0 or Thanos >= v0.31.0.
 
-Cannot be set at the same time as `authorization`, `basicAuth`, `oauth2`, or `sigv4`.
+Cannot be set at the same time as `authorization`, `basicAuth`, `oauth2`, `sigv4`, or `googleIAM`.
 
 =head2 basicAuth
 
 basicAuth configuration for the URL.
 
-Cannot be set at the same time as `sigv4`, `authorization`, `oauth2`, or `azureAd`.
+Cannot be set at the same time as `sigv4`, `authorization`, `oauth2`, `azureAd`, or `googleIAM`.
 
 =head2 bearerToken
 
@@ -113,6 +117,14 @@ enableHTTP2 defines whether to enable HTTP2.
 followRedirects defines whether HTTP requests follow HTTP 3xx redirects.
 
 It requires Prometheus >= v2.26.0 or Thanos >= v0.24.0.
+
+=head2 googleIAM
+
+googleIAM defines Google Cloud IAM authentication for the URL.
+
+It requires Prometheus >= v2.55.0 or Thanos >= v0.37.0.
+
+Cannot be set at the same time as `authorization`, `basicAuth`, `oauth2`, `sigv4`, or `azureAd`.
 
 =head2 headers
 
@@ -143,6 +155,23 @@ metadataConfig defines how to send a series metadata to the remote storage.
 When the field is empty, **no metadata** is sent. But when the field is
 null, metadata is sent.
 
+=head2 mode
+
+mode defines the optional Remote Write 2.0 mode to use when writing to the endpoint.
+
+`None` corresponds to `none` (default baseline Remote Write 2.0 behavior).
+`Stateless` corresponds to `stateless` and requires enabling `metadata-wal-records`
+or `type-and-unit-labels` via `spec.enableFeatures`.
+`StatelessST` corresponds to `stateless-st` and additionally requires enabling
+`st-storage` via `spec.enableFeatures`.
+
+Setting `Stateless` or `StatelessST` requires `messageVersion` to be `V2.0`
+and cannot be combined with `sendNativeHistograms: false`.
+
+See https://prometheus.io/docs/specs/prw/remote_write_spec_2_0/#modes for details.
+
+It requires Prometheus >= v3.17.0. Currently not supported by Thanos.
+
 =head2 name
 
 name of the remote write queue, it must be unique if specified. The
@@ -164,7 +193,7 @@ oauth2 configuration for the URL.
 
 It requires Prometheus >= v2.27.0 or Thanos >= v0.24.0.
 
-Cannot be set at the same time as `sigv4`, `authorization`, `basicAuth`, or `azureAd`.
+Cannot be set at the same time as `sigv4`, `authorization`, `basicAuth`, `azureAd`, or `googleIAM`.
 
 =head2 proxyConnectHeader
 
@@ -229,7 +258,7 @@ sigv4 defines the AWS's Signature Verification 4 for the URL.
 
 It requires Prometheus >= v2.26.0 or Thanos >= v0.24.0.
 
-Cannot be set at the same time as `authorization`, `basicAuth`, `oauth2`, or `azureAd`.
+Cannot be set at the same time as `authorization`, `basicAuth`, `oauth2`, `azureAd`, or `googleIAM`.
 
 =head2 tlsConfig
 

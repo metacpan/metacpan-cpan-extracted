@@ -1,10 +1,7 @@
 package App::Shotgun::Target::SFTP;
-BEGIN {
-  $App::Shotgun::Target::SFTP::AUTHORITY = 'cpan:GETTY';
-}
-BEGIN {
-  $App::Shotgun::Target::SFTP::VERSION = '0.001';
-}
+
+our $VERSION = '0.100';
+
 use strict;
 use warnings;
 
@@ -45,6 +42,35 @@ has password => (
 	is => 'ro',
 	predicate => '_has_password',
 );
+
+
+{
+	use Moose::Util::TypeConstraints;
+
+	subtype 'App::Shotgun::Target::SFTP::SshOptions', as 'ArrayRef[Str]';
+	coerce 'App::Shotgun::Target::SFTP::SshOptions', from 'Str', via { [ split( /,/, $_ ) ] };
+
+	no Moose::Util::TypeConstraints;
+}
+
+has ssh_options => (
+	isa => 'App::Shotgun::Target::SFTP::SshOptions',
+	is => 'ro',
+	coerce => 1,
+	default => sub { [] },
+);
+
+# the -o arguments for Net::SFTP::Foreign: ssh takes the first value it sees
+# for an option, so what the user gave wins over our strict defaults
+sub _ssh_more {
+	my $self = shift;
+
+	my @defaults = ( 'StrictHostKeyChecking=yes' );
+	# BatchMode would switch off the password prompt the password login needs
+	push @defaults, 'BatchMode=yes' if ! $self->_has_password;
+
+	return [ map { ( '-o' => $_ ) } @{ $self->ssh_options }, @defaults ];
+}
 
 # the poco-generic sftp subprocess
 has sftp => (
@@ -89,6 +115,7 @@ sub START {
 			( $self->_has_password ? ( password => $self->password ) : () ),
 
 			timeout => 120,
+			more => $self->_ssh_more,
 		],
 
 #		( 'debug' => 1, 'error' => 'sftp_generic_error' ),
@@ -145,7 +172,7 @@ event transfer => sub {
 
 	$self->state( 'xfer' );
 
-	$self->logger->debug( "Target [" . $self->name . "] starting transfer of '" . $self->file . "'" );
+	$self->shotgun->logger->debug( "Target [" . $self->name . "] starting transfer of '" . $self->file . "'" );
 
 	# Do we need to mkdir the file's path?
 	my $dir = $self->file->dir->absolute( $self->path )->stringify;
@@ -192,7 +219,9 @@ event sftp_connect => sub {
 		# set our cwd so we can initiate the transfer
 		$self->sftp->setcwd( { 'event' => 'sftp_setcwd', 'data' => $self->path->stringify }, $self->path->stringify );
 	} else {
-		$self->error( "[" . $self->name . "] CONNECT error: " . $response->{'result'}[0] );
+		$self->error( "[" . $self->name . "] CONNECT error: " . $response->{'result'}[0]
+			. " ( for an unknown or changed host key, check known_hosts for " . $self->hostname . ":" . $self->port
+			. " or set ssh_options )" );
 	}
 
 	return;
@@ -333,9 +362,11 @@ no MooseX::POE::SweetArgs;
 __PACKAGE__->meta->make_immutable;
 1;
 
-
 __END__
+
 =pod
+
+=encoding UTF-8
 
 =head1 NAME
 
@@ -343,17 +374,29 @@ App::Shotgun::Target::SFTP - App::Shotgun target for SFTP servers
 
 =head1 VERSION
 
-version 0.001
+version 0.100
+
+=head1 SYNOPSIS
+
+	# on the command line, with ssh key authentication
+	shotgun --file index.html \
+		--target SFTP:hostname=sftp.example.com:username=user:path=/srv/www
+
+	# in Perl, as a target of App::Shotgun, with an own known_hosts file
+	target => [ 'SFTP:hostname=sftp.example.com:username=user:ssh_options=UserKnownHostsFile=/path/to/known_hosts' ],
 
 =head1 DESCRIPTION
 
-Implements the SFTP ( FTP via SSH ) target.
+Implements the SFTP ( FTP via SSH ) target: L<Net::SFTP::Foreign> runs in a child process driven by
+L<POE::Component::Generic>. The connection gives up after 120 seconds. Missing directories are created one level at a
+time, a directory known to exist is not asked for again.
+
+The host key is checked strictly, see L</ssh_options>. The password, when one is given, is handed to ssh through
+L<Expect> and is never logged.
 
 Note: It is recommended to have ssh certificates set up for passwordless authentication. If you supply a password, L<Net::SFTP::Foreign>
 will attempt to use L<Expect> to do the interaction, but you must have L<Expect> installed. Otherwise the connection will hang at the
 password prompt and nothing will work!
-
-=head1 ATTRIBUTES
 
 =head2 port
 
@@ -373,7 +416,34 @@ The password to login to the server with. Please see the note in L</DESCRIPTION>
 
 The default is: none ( use ssh certificates )
 
+=head2 ssh_options
+
+Options for the C<ssh> command, as C<-o> values ( an ArrayRef, or a comma separated string when given
+on the command line ). Example: C<UserKnownHostsFile=/path/to/known_hosts>.
+
+Unless given here, the connection runs with C<StrictHostKeyChecking=yes>, and with C<BatchMode=yes> when
+no L</password> is set: an unknown or changed host key ends in a connect error naming the host, instead
+of ssh waiting for an answer that never comes. Add the host key to your C<known_hosts>, or pass the
+option that fits your setup, to connect.
+
+The default is: C<StrictHostKeyChecking=yes>
+
 =for Pod::Coverage process_put START
+
+=head1 SEE ALSO
+
+L<App::Shotgun>, L<App::Shotgun::Target>, L<App::Shotgun::Target::FTP>
+
+=head1 SUPPORT
+
+=head2 Issues
+
+Please report bugs and feature requests at
+L<https://github.com/Getty/p5-app-shotgun/issues>.
+
+=head1 CONTRIBUTING
+
+Contributions are welcome! Please fork the repository and submit a pull request.
 
 =head1 AUTHORS
 
@@ -381,7 +451,7 @@ The default is: none ( use ssh certificates )
 
 =item *
 
-Torsten Raudssus <torsten@raudssus.de>
+Torsten Raudssus <getty@cpan.org>
 
 =item *
 
@@ -391,10 +461,9 @@ Apocalypse <APOCAL@cpan.org>
 
 =head1 COPYRIGHT AND LICENSE
 
-This software is copyright (c) 2011 by Raudssus Social Software L<http://www.raudssus.de/>.
+This software is copyright (c) 2026 by Torsten Raudssus <torsten@raudssus.de> L<https://raudssus.de/>.
 
 This is free software; you can redistribute it and/or modify it under
 the same terms as the Perl 5 programming language system itself.
 
 =cut
-

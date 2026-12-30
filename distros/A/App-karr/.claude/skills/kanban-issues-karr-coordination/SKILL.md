@@ -1,6 +1,6 @@
 ---
 name: kanban-issues-karr-coordination
-description: Use when reading a karr board, picking or claiming cards, creating cards, handing cards to subagents, filing on another repository's board, or configuring and syncing karr. For working one card you were handed: kanban-issues-karr-ticket.
+description: "Use when reading a karr board, picking or claiming cards, creating cards, handing cards to subagents, filing on another repository's board, or configuring and syncing karr. For working one card you were handed: kanban-issues-karr-ticket."
 ---
 
 # karr — Kanban Assignment & Responsibility Registry
@@ -23,15 +23,55 @@ leave `--claim` off: `pick`, `handoff` and `list --claimed-by` default to it,
 and `move` and `edit` know a card you hold by it. `create`, `move` and `edit`
 write it onto a card only when the card ends up in a `require_claim` column:
 filing a card, promoting it to `todo` or adding a note leaves it free.
-`archive` and `delete` ignore it — a card you hold needs `--claim NAME` there.
-An explicit `--claim NAME` still wins. Agents in separate worktrees already
+`archive` and `delete` also use it to identify the holder of a live claim.
+An explicit `--claim NAME` takes precedence. Agents in separate worktrees already
 differ by name; several agents in the **same** directory take
 `karr agent-name --unique` (`karr-8fa`).
+
+## The board is the exchange — keep it pushed
+
+Other agents, sessions and machines see a card only once it is on the remote;
+one that stays local does not exist for them. So every mutating command pulls
+first and pushes `refs/karr/*` after, and that is the point of the board, not a
+side effect: never ask before a board write, never save findings up for later.
+The push is not a publish-gate action, and a "don't push" in a plan or brief
+means commits and tags, not the board. `--local-only` is for a configured remote
+that cannot be reached, never for avoiding the push; `karr sync` publishes what
+it wrote once the remote answers again. A push that fails (credentials,
+rejected) goes at the top of your report — not into a sub-bullet, and not
+a reason to stay local for the rest of the session. Card text is as public as
+the repository: no secrets, no home-directory paths.
+
+What a failed push says, and what to do:
+
+- **`karr: write access to the remote … was denied`** — the remote will not
+  take writes from this clone (no credentials, a read-only key). Usually
+  nothing was changed: the command's change was taken back, and the clone is now
+  read-only for the board. If the message instead says part of the change
+  "could not be taken back and is still in this clone", those cards exist here
+  only: `karr sync` publishes them once the access works. A rate limit or a
+  ref the remote refuses itself (a hook) is a different failure and does not
+  make the clone read-only. Fix the access if you may (the message names how: usually a
+  push URL over SSH, `git remote set-url --push origin git@…`), then run the
+  command again. If you may not, the denial goes at the top of your report.
+- **`karr: this clone is read-only for the board … Nothing was changed.`** —
+  the same state, met by a later write; the write was refused after the pull,
+  `--local-only` included. Reads keep working. Same answer.
+- **`karr: this clone cannot write the board …`** or **`karr: changes still not
+  on the remote …`** on any command, `list` included — a warning, on STDERR
+  only. It is the cue to act, not noise: fix the access, or run `karr sync`
+  once the remote answers. A card marked `(saved in this clone, not on the
+  remote)` exists in this clone only until then.
+- **`karr readonly`** shows the state. Never run `karr readonly on` yourself:
+  that declares the clone read-only for good, which is the call of
+  the clone's maintainer. `karr readonly off` is for after the access was fixed.
 
 ## Read the board
 
 ```bash
-karr list --compact                      # open cards, one line each
+karr list --compact                      # open cards claimed by $KARR_CLAIM
+karr list --claimed-by NAME              # open cards claimed by NAME
+( unset KARR_CLAIM; karr list --compact ) # all open cards, session claim preserved
 karr board                               # per-column summary; --done shows the final column too
 karr show 12                             # one card in full, body included
 karr list --unclaimed --status todo      # todo cards no live claim holds
@@ -40,7 +80,8 @@ karr show --me                           # the card you last touched (re-orient)
 ```
 
 `list` hides the final column (`done`) and the archive unless asked for by
-name (`--status done`, `--archived`).
+name (`--status done`, `--archived`). With `KARR_CLAIM` set, `list` defaults
+to that claim; `--unclaimed` suppresses that filter and includes expired claims.
 
 ## Hand out and close cards
 
@@ -52,7 +93,7 @@ card yourself.
 karr pick --status todo --move in-progress       # most urgent free card, claimed as $KARR_CLAIM
 karr move 12 in-progress                         # or take a specific one
 karr move 12 in-progress --claim NAME            # explicit claim, wins over KARR_CLAIM
-karr list --status review                        # what workers handed back
+karr list --unclaimed --status review            # released handoffs and expired claims
 karr edit 12 --release && karr move 12 done      # close it once the work is committed
 ```
 

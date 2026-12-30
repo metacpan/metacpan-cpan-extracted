@@ -5,7 +5,7 @@ nup - n-up, multi-column paged output for commands and files
 
 # VERSION
 
-Version 2.05
+Version 2.06
 
 # SYNOPSIS
 
@@ -434,7 +434,7 @@ to `ansicolumn` as they were; give them by `--ac` now.
 
 - **--pager**=_COMMAND_
 
-    Set the pager command. Default is `NUP_PAGER` or `less -F +Gg`.
+    Set the pager command. Default is `NUP_PAGER` or `less +Gg`.
     When page mode is active, `NUP_PAGE_PAGER` takes precedence over
     `NUP_PAGER`.
     Viewing multiple files (or `-V` parallel view) produces parallel
@@ -442,9 +442,14 @@ to `ansicolumn` as they were; give them by `--ac` now.
     and `NUP_PAGE_PAGER` is not used there.
     The `PAGER` variable is not used to avoid an infinite loop when
     `PAGER` is set to `nup`.
-    `+Gg` makes `less` read all input before displaying, so that `-F`
-    and the percentage work; see ["LESS INTEGRATION"](#less-integration) for the settings
-    of `less`.
+    `+Gg` makes `less` read all input before displaying, so that the
+    percentage works; see ["LESS INTEGRATION"](#less-integration) for the settings of
+    `less`.
+
+    `less` stays until `q` is typed, also when the output fits on one
+    screen.  Give it `-F` (`--quit-if-one-screen`) to end then:
+
+        export NUP_PAGER="less -F +Gg"
 
     Use `--pager=` (empty) or `--no-pager` to disable pager.
 
@@ -558,9 +563,7 @@ tells.  When the output goes to `less` on the alternate screen, which
 is not the case with `-X` (`--no-init`) or `-F`
 (`--quit-if-one-screen`) in the pager command or in `LESS`, `nup`
 asks `herdr pane layout` for the width of the pane, and makes the
-output a column wider, to the right end of the pane.  The default
-pager `less -F +Gg` has `-F`: set `NUP_PAGER` to `less` without
-it, as `less +Gg`, for this to work.
+output a column wider, to the right end of the pane.
 
 # LESS INTEGRATION
 
@@ -704,7 +707,7 @@ The file is read by `getoptex` in its own process: the section after
 - `NUP_PAGER`
 
     The pager command, used when `--pager` is not given.  Default:
-    `less -F +Gg`.  See `--pager` in ["Pager Options"](#pager-options).
+    `less +Gg`.  See `--pager` in ["Pager Options"](#pager-options).
 
 - `NUP_PAGE_PAGER`
 

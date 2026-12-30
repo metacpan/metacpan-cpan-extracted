@@ -1,6 +1,6 @@
 package IO::K8s::Cilium::V2alpha1::CiliumBGPAdvertisement;
 # ABSTRACT: CiliumBGPAdvertisement is the Schema for the ciliumbgpadvertisements API
-our $VERSION = '1.113';
+our $VERSION = '1.114';
 use IO::K8s::APIObject
     api_version     => 'cilium.io/v2alpha1',
     resource_plural => 'ciliumbgpadvertisements',
@@ -23,7 +23,7 @@ IO::K8s::Cilium::V2alpha1::CiliumBGPAdvertisement - CiliumBGPAdvertisement is th
 
 =head1 VERSION
 
-version 1.113
+version 1.114
 
 =head2 spec
 

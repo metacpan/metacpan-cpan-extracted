@@ -1,7 +1,7 @@
 # ABSTRACT: Linux node preparation for Rancher Kubernetes distributions (RKE2/K3s)
 
 package Rex::Rancher::Node;
-our $VERSION = '0.004';
+our $VERSION = '0.005';
 use v5.14.4;
 use warnings;
 
@@ -272,7 +272,7 @@ Rex::Rancher::Node - Linux node preparation for Rancher Kubernetes distributions
 
 =head1 VERSION
 
-version 0.004
+version 0.005
 
 =head1 SYNOPSIS
 
@@ -409,7 +409,7 @@ L<Rex::Rancher>, L<Rex::Rancher::Server>, L<Rex::Rancher::Agent>, L<Rex>
 
 =head2 Issues
 
-Please report bugs and feature requests on GitHub at
+Please report bugs and feature requests at
 L<https://github.com/Getty/rex-rancher/issues>.
 
 =head1 CONTRIBUTING

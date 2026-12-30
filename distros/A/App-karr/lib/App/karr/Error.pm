@@ -1,15 +1,16 @@
 # ABSTRACT: Turn internal errors into one clean user-facing line
 
 package App::karr::Error;
-our $VERSION = '0.602';
+our $VERSION = '0.700';
 use strict;
 use warnings;
 use Scalar::Util qw( blessed );
 use Exporter qw( import );
 
 our @EXPORT_OK = qw( user_error clean_error is_usage_error command_hint
-  original_argv set_original_argv require_claim_message mandatory_claim_message
-  held_back_claim_message );
+  original_argv set_original_argv require_claim_message
+  expired_require_claim_message mandatory_claim_message
+  held_back_claim_message strip_userinfo );
 
 
 # The indentation every suggestion line carries, and the pattern that finds one
@@ -97,6 +98,28 @@ sub clean_error {
 }
 
 
+# The userinfo of every URL in a piece of text (k333): what a push failure is
+# stored and printed as, and what App::karr::Git/last_error hands out for a
+# failed pull or fetch too (k342). A token in an https URL is a secret, and a
+# push error carries URLs in free text -- the CLI's "unable to access '...'",
+# a libgit2 message, a hook's chatter -- which then goes into git config and
+# into every later "Last push:" line. The userinfo runs to the LAST "@" before
+# the host ends (a host cannot contain one, a password typed raw can), so the
+# match is greedy up to the first character that cannot be inside an
+# authority. An scp-style git@host:path has no "://" and is left alone: there
+# the user is the SSH login, part of the address, and carries no secret.
+sub strip_userinfo {
+  my ($text) = @_;
+  return $text unless defined $text;
+  $text =~ s{([A-Za-z][A-Za-z0-9+.\-]*://)[^/\s'"<>]*\@}{$1}g;
+  # An older libcurl cuts the authority at the FIRST "@" and names the rest of
+  # a raw-@ password as the host ("Could not resolve host: x@127.0.0.1", k356):
+  # no "scheme://" there, so the host of curl's own messages is cleaned too.
+  $text =~ s{((?:Could\ not\ resolve\ (?:host|proxy):|Couldn't\ resolve\ (?:host|proxy)|Failed\ to\ connect\ to)\s*['"]?)[^/\s'"<>]*\@}{$1}g;
+  return $text;
+}
+
+
 sub user_error {
   my (@parts) = @_;
   my $msg = join '', grep { defined } @parts;
@@ -161,6 +184,22 @@ sub require_claim_message {
 }
 
 
+# The same refusal for a card that does carry a claim, but one that has run
+# out (ticket k372). An expired claim is nobody's lease, so it no more
+# satisfies require_claim than an empty field does; the first words stay
+# require_claim_message's, so whatever greps for that refusal still finds it,
+# and the holder and stamp are said in the words the expired-claim warning
+# uses (App::karr::Role::ClaimTimeout/expired_claim_report). The ways out are
+# the same two: claim under one's own name.
+sub expired_require_claim_message {
+  my ( $status, $holder, $claimed_at, @hint_tokens ) = @_;
+  return "Status '$status' requires a claim; the one held by $holder has expired"
+    . ( defined $claimed_at && length $claimed_at ? " (claimed $claimed_at)" : '' )
+    . _karr_claim_unset_clause() . ":\n"
+    . _claim_ways_out(@hint_tokens);
+}
+
+
 sub mandatory_claim_message {
   my ( $command, @hint_tokens ) = @_;
   return "karr $command needs a claim"
@@ -195,7 +234,7 @@ App::karr::Error - Turn internal errors into one clean user-facing line
 
 =head1 VERSION
 
-version 0.602
+version 0.700
 
 =head1 SYNOPSIS
 
@@ -249,7 +288,7 @@ copied as it stands.
 
 The suggestion is always the B<last> thing a message prints. Agents pipe karr
 through C<tail -n>, so anything printed in front of a usage block is what gets
-cut (ticket k263).
+cut.
 
 =head2 set_original_argv
 
@@ -281,6 +320,23 @@ those trailing lines are lifted off before the reduction and appended again
 afterwards, so a message that ends in the command that would have worked keeps
 it -- and keeps it last.
 
+=head2 strip_userinfo
+
+    my $shown = strip_userinfo(q{fatal: unable to access 'https://tok@github.com/x/'});
+    # fatal: unable to access 'https://github.com/x/'
+
+C<$text> with the userinfo taken out of every C<scheme://user:password@host>
+URL in it, wherever in the text it stands -- C<https://user:p@ss@host/x>
+becomes C<https://host/x>, the userinfo running to the last C<@> before the
+host. An scp-style C<user@host:path> is left as it is. The host named in
+curl's own C<Could not resolve host:> and C<Failed to connect to> lines is
+cleaned the same way: an older libcurl cuts the URL at the first C<@> and
+reports the tail of a raw-C<@> password there. Every push reason
+karr records and every pull, fetch or push error it prints passes through
+here (L<App::karr::Git/push_failure>, L<App::karr::Git/last_error>,
+L<App::karr::CloneState>), and so does L<App::karr::Git/without_userinfo>.
+C<undef> stays C<undef>.
+
 =head2 user_error
 
     user_error("Task $id not found");
@@ -307,11 +363,23 @@ L<App::karr::Role::ExitCodes> is the generic way to emit one.
         'move', $id, 'in-progress', '--claim', 'NAME' ) );
 
 The refusal a C<require_claim> column raises when no claim is on the card and
-none was supplied (ADR 0002 / ticket k263, extended by ADR 0005). Names both
+none was supplied (ADR 0002, extended by ADR 0005). Names both
 ways to claim -- the invocation with C<--claim>, and C<export KARR_CLAIM=$(karr
 agent-name)> -- and adds "and KARR_CLAIM is unset" to the first line only when
 that variable really is empty. The first line stays a self-contained sentence
 so the C<--json> C<error> field (one line, colon stripped) reads cleanly.
+
+=head2 expired_require_claim_message
+
+    user_error( expired_require_claim_message( 'review', 'alice',
+        '2026-12-15T10:00:00Z', 'move', $id, 'review', '--claim', 'NAME' ) );
+
+The refusal a C<require_claim> column raises when the card's claim has expired
+and the caller supplied none (ticket k372). An expired claim does not satisfy
+C<require_claim>: the card would land in a column that needs an owner, held by
+a lease that already ran out. Starts with the words of
+L</require_claim_message>, names the expired holder and when it claimed, and
+ends in the same two ways to claim under one's own name. Exit 1.
 
 =head2 mandatory_claim_message
 
@@ -339,7 +407,7 @@ in one step.
 
 =head2 Issues
 
-Please report bugs and feature requests on GitHub at
+Please report bugs and feature requests at
 L<https://github.com/Getty/karr/issues>.
 
 =head2 IRC

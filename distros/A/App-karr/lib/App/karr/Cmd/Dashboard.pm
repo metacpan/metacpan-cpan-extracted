@@ -1,7 +1,7 @@
 # ABSTRACT: Multi-board overview of every karr board under a directory tree
 
 package App::karr::Cmd::Dashboard;
-our $VERSION = '0.602';
+our $VERSION = '0.700';
 use Moo;
 use MooX::Cmd;
 use MooX::Options (
@@ -524,6 +524,9 @@ sub _term_width {
   if ( defined $ENV{COLUMNS} && $ENV{COLUMNS} =~ /\A[0-9]+\z/ && $ENV{COLUMNS} > 0 ) {
     return $ENV{COLUMNS};
   }
+  # No tput under cmd.exe, and no /dev/null for the redirect to name: the
+  # shell reports the missing path on a stderr nothing here captures.
+  return 80 if $^O eq 'MSWin32';
   my $cols = eval {
     local $SIG{__WARN__} = sub { };
     my $out = `tput cols 2>/dev/null`;
@@ -547,7 +550,7 @@ App::karr::Cmd::Dashboard - Multi-board overview of every karr board under a dir
 
 =head1 VERSION
 
-version 0.602
+version 0.700
 
 =head1 SYNOPSIS
 
@@ -655,7 +658,7 @@ L<karr>, L<App::karr>, L<App::karr::Cmd::Board>, L<App::karr::Foundation::Overvi
 
 =head2 Issues
 
-Please report bugs and feature requests on GitHub at
+Please report bugs and feature requests at
 L<https://github.com/Getty/karr/issues>.
 
 =head2 IRC

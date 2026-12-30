@@ -1,11 +1,11 @@
 package IO::K8s::Api::Batch::V1::CronJob;
 # ABSTRACT: CronJob represents the configuration of a single cron job.
-our $VERSION = '1.113';
+our $VERSION = '1.114';
 use IO::K8s::APIObject;
 with 'IO::K8s::Role::Namespaced';
 
 
-k8s spec => 'Batch::V1::CronJobSpec';
+k8s spec => 'Batch::V1::CronJobSpec', 'required';
 
 
 k8s status => 'Batch::V1::CronJobStatus';
@@ -24,7 +24,7 @@ IO::K8s::Api::Batch::V1::CronJob - CronJob represents the configuration of a sin
 
 =head1 VERSION
 
-version 1.113
+version 1.114
 
 =head1 DESCRIPTION
 

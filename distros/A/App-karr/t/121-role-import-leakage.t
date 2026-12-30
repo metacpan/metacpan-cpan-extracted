@@ -1,3 +1,4 @@
+#!/usr/bin/env perl
 use strict;
 use warnings;
 use Test::More;
@@ -118,7 +119,7 @@ subtest 'the mutation roles no longer compose Time::Piece over the builtins' => 
     # ClaimTimeout kept the dependency and lost only the import: _claim_expired
     # still needs the overloaded object, because the builtin gmtime returns a
     # string there and the subtraction against the parsed stamp would be
-    # nonsense. t/72-claim-timeout.t is what proves the arithmetic still works;
+    # nonsense. t/223-terminal-claim-released.t is what proves the arithmetic still works;
     # this only proves the module is still there to do it.
     ok $INC{'Time/Piece.pm'}, 'Time::Piece is still loaded';
     is $claim{check_claim}, 'App::karr::Role::ClaimTimeout',
@@ -152,7 +153,7 @@ subtest 'the mutation roles no longer compose Time::Piece over the builtins' => 
     # git, save_task and log_task_write are TaskMutation's own, added by ticket
     # #141: it called all three on its consumer while declaring nothing, so this
     # class composed by accident rather than by contract.
-    # t/142-task-mutation-requires.t is that list's own test.
+    # t/135-dependency-check-requires.t holds that list's own test.
     sub store          { }
     sub find_task      { }
     sub json           { }

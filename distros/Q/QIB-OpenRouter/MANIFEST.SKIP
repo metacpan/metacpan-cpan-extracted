@@ -1,0 +1,17 @@
+# Exclude build artifacts, version control, and development cruft.
+\bMakefile$
+\bMakefile.old$
+\bMYMETA\.(json|yml)$
+\bMETA\.(json|yml)$
+\bMANIFEST\.bak$
+\B\.git\b
+\b_debug\b
+\bblib\b
+\bpm_to_blib\b
+\bcover_db\b
+\bnytprof\b
+\bhtmlcov\b
+\.(gz|tgz|zip)$
+~$
+\.(swp|swo|bak)$
+\B\.DS_Store\b

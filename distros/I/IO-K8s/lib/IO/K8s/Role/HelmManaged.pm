@@ -1,6 +1,6 @@
 package IO::K8s::Role::HelmManaged;
 # ABSTRACT: Role for K3s Helm chart management
-our $VERSION = '1.113';
+our $VERSION = '1.114';
 use Moo::Role;
 
 # The fluent setters below build the spec through IO::K8s::Role::SpecBuilder
@@ -57,17 +57,12 @@ IO::K8s::Role::HelmManaged - Role for K3s Helm chart management
 
 =head1 VERSION
 
-version 1.113
+version 1.114
 
 =head1 SYNOPSIS
 
-    package My::K3s::HelmChart;
-    use IO::K8s::APIObject
-        api_version     => 'helm.cattle.io/v1',
-        resource_plural => 'helmcharts';
-    with 'IO::K8s::Role::HelmManaged';
+    use IO::K8s;
 
-    package main;
     my $k8s = IO::K8s->new(with => ['IO::K8s::K3s']);
     my $chart = $k8s->new_object('HelmChart',
         metadata => { name => 'traefik', namespace => 'kube-system' },
@@ -84,11 +79,14 @@ L<IO::K8s::K3s>. Each setter writes through L<IO::K8s::Role::SpecBuilder>'s
 C<spec_*> methods, so the methods work whether the underlying C<spec>
 attribute is a plain hash or a typed object.
 
-Use this role on a custom CRD class with
-C<< api_version => 'helm.cattle.io/v1' >> or
-C<< api_version => 'k3s.cattle.io/v1' >>, or compose it on the bundled
-L<IO::K8s::K3s::V1::HelmChart> / L<IO::K8s::K3s::V1::HelmChartConfig>
-classes to add the helpers at runtime.
+The bundled L<IO::K8s::K3s::V1::HelmChart> and
+L<IO::K8s::K3s::V1::HelmChartConfig> classes already compose this role, so
+no setup is needed for them. Note that a C<HelmChartConfig> spec declares
+only C<valuesContent> of the fields these setters touch, so
+C<set_values_yaml> is the one that belongs there; C<from_repo>,
+C<set_version> and C<set_values> target the C<HelmChart> spec. A custom CRD class whose C<spec> has the same
+shape (a C<spec> field, C<repo>, C<chart>, C<version>, C<set> and
+C<valuesContent>) can compose it too.
 
 =head2 from_repo
 

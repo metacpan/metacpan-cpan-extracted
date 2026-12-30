@@ -96,6 +96,11 @@ subtest 'a user_agent holding one is sent as a lookup sends it' => sub {
     is(ref $answer, 'InternetData::Result', 'a single lookup is answered');
     my ($request) = $origin->requests;
     is($request && $request->{query}{user_agent}, "Mozilla/5.0 \x{fffd}", 'with the same agent');
+    $origin->reset;
+    $answer = settled(client()->my_ip_p(user_agent => $AGENT));
+    is(ref $answer, 'InternetData::Result', 'my_ip is answered');
+    ($request) = $origin->requests;
+    is($request && $request->{query}{user_agent}, "Mozilla/5.0 \x{fffd}", 'with it too');
 };
 
 # Two addresses can be written as one text, so its answer is kept under neither.

@@ -12,15 +12,15 @@ API is **plain functions** via `Rex::Exporter`; rke2 and k3s differ in one Moo o
 
 | Module | Exports | Owns |
 |---|---|---|
-| `Rex::Rancher` | `rancher_deploy_server`, `rancher_deploy_agent`, `rancher_scan_known_hosts` (+ re-exports of `wait_for_api`, `untaint_node`, `deploy_nvidia_device_plugin`) | the two full pipelines, connection guard, kubeconfig save/patch |
+| `Rex::Rancher` | `rancher_deploy_server`, `rancher_deploy_agent`, `rancher_scan_known_hosts` (+ re-exports of `wait_for_api`, `untaint_node`, `deploy_nvidia_device_plugin`, `deploy_amd_device_plugin`) | the two full pipelines, connection guard, kubeconfig save/patch, which device plugins step 10 deploys (`_gpu_vendor_plan`) |
 | `Rex::Rancher::Node` | `prepare_node` | hostname, tz, locale, NTP, swap off, kernel modules, sysctl |
 | `Rex::Rancher::Server` | `install_server`, `get_kubeconfig`, `fetch_kubeconfig`, `patch_kubeconfig_server`, `get_token`, `update_registries` | control-plane install, `config.yaml`, `registries.yaml` |
 | `Rex::Rancher::Agent` | `install_agent` | worker join |
 | `Rex::Rancher::Cilium` | `install_cilium`, `upgrade_cilium`, `ensure_gateway_api_crds` | Cilium CLI + Helm values |
-| `Rex::Rancher::K8s` | `wait_for_api`, `control_plane_version`, `deploy_nvidia_device_plugin`, `untaint_node` | local K8s API ops |
+| `Rex::Rancher::K8s` | `wait_for_api`, `control_plane_version`, `deploy_nvidia_device_plugin`, `untaint_node`, `deploy_amd_device_plugin`, `deploy_amd_node_labeller`, `deploy_amd_dra_driver`, `deploy_amd_metrics_exporter`, `remove_amd_device_plugin`, `remove_amd_node_labeller`, `remove_amd_dra_driver`, `remove_amd_metrics_exporter` | local K8s API ops: API wait, control-plane version, taints; the GPU objects — NVIDIA's device plugin, ROCm's device plugin, node labeller, DRA driver (`resource.k8s.io/v1` only, `_serves_dra_v1`), metrics exporter — created or updated by `_create_or_update`, removed by `_delete_if_present` (404 skipped, any other error dies); `_wait_for_gpu_resource` (`status.allocatable`, not capacity) |
 | `Rex::Rancher::Distribution` (+ `::RKE2`, `::K3s`) | — (Moo, `new_for($name, role => 'server'\|'agent')`, class loaded via `use_module`) | per-distribution paths, service, installer lines, start verb, version skew, the host steps server and agent share; `cilium_helm_defaults`, `needs_k8s_service_host`, `gateway_api_crd_chart`, `live_verified`, `unknown_distribution` |
-| `Rex::Rancher::Uninstall` | `uninstall_node` | `uninstall_cmd` (the uninstaller one-liner incl. Cilium state: ip rules IPv4 and IPv6, `/run/cilium`; GPU Operator leftovers `/usr/local/nvidia` + `/var/run/cdi/{k8s.device-plugin.nvidia.com-gpu.json,management.nvidia.com-gpu.yaml}`, never `/etc/cdi` or `/var/run/cdi` whole), `uninstall_failure`, `check_cilium_residue` / `cilium_residue` (install guard: Cilium datapath state an earlier cluster left behind) |
-| `Rex::Rancher::Options` | — | pure option checks: `resolve_install_method`, `check_cluster_cidr`, `check_kubeconfig_mode`, `check_ipam_mode` |
+| `Rex::Rancher::Uninstall` | `uninstall_node` | `uninstall_cmd` (the uninstaller one-liner incl. Cilium state: ip rules IPv4 and IPv6, `/run/cilium`; GPU Operator leftovers `/usr/local/nvidia` + `/var/run/cdi/{k8s.device-plugin.nvidia.com-gpu.json,management.nvidia.com-gpu.yaml}`; ROCm DRA driver's transient CDI specs `/var/run/cdi/k8s.gpu.amd.com-gpu_*` (`_common` + one per prepared claim; the `_` keeps that vendor's other specs out); never `/etc/cdi` or `/var/run/cdi` whole), `uninstall_failure`, `check_cilium_residue` / `cilium_residue` (install guard: Cilium datapath state an earlier cluster left behind; opt-in `clean => 1`, never passed by an install, clears it without a reboot through `cilium_residue_cleanup_cmd` — the probe's no-distribution guard inside the line, then pins, `bpftool` cgroup detach of `cil_*`, tc globals, `/run/cilium` — and probes again) |
+| `Rex::Rancher::Options` | — | pure option checks: `resolve_install_method`, `check_cluster_cidr`, `check_kubeconfig_mode`, `check_ipam_mode`, `check_node_addresses`, `join_server_host` |
 | `Rex::Rancher::Checksum` | — | `expected_sha256`, `sha256_of`, `verify_sha256` for the artifact install |
 
 The distribution just wires these steps; the domain knowledge behind each step lives in
@@ -33,17 +33,29 @@ replacement: `kubernetes-cilium-concepts`; the four things that must line up for
 
 `rancher_deploy_server` runs these steps in this order, and the order is load-bearing:
 
-1. Option checks — unknown `distribution`, missing `Rex::GPU` under `gpu => 1`, a bad
-   `cluster_cidr`, Cilium options contradicting `cilium => 0`: all die before the host is touched.
+1. Option checks — unknown `distribution`; `_check_gpu_module` when step 5 will run
+   (`gpu => 1`, `gpu_setup` not 0): `eval { require Rex::GPU }`, a version check (0.002 or
+   later; older ones write a bare containerd `config.toml.tmpl` every run) and
+   `gpu_amd_integrated` without `Rex::GPU->amd_class`, each a die with an install hint;
+   a bad `cluster_cidr`; Cilium options contradicting `cilium => 0`. All die before the
+   host is touched. GPU is an optional peer dist, not a hard dep.
 2. `_check_connection` — see "No SFTP" below.
 3. `preflight_server` — the host is asked everything `install_server` would refuse it for,
    in the same order (Cilium residue, version skew, an established server's
-   `cluster-cidr`). It only reads: a refused host keeps its packages, its swap setting,
-   its GPU driver. `install_server` asks again, after node prep and GPU setup.
+   `cluster-cidr`), then, with `node_ip_from_route` on a join, the route to the join
+   server (`$dist->node_ip_from_route`: `getent ahosts`, `ip -o route get`), last and never a
+   refusal: what it cannot derive is left out with a warning. It only reads: a refused
+   host keeps its packages, its swap setting, its GPU driver. `install_server` asks
+   again, after node prep and GPU setup.
 4. `prepare_node(%opts)` — OS prep. Swap **off** and `br_netfilter`/`overlay` loaded are
    preconditions for kubelet; skipping them yields a cluster that half-comes-up.
-5. `_gpu_setup_if_requested` — only with `gpu => 1`; `eval { require Rex::GPU }` and
-   **die with an install hint** if it is absent. GPU is an optional peer dist, not a hard dep.
+5. `_gpu_setup_if_requested` — only with `gpu => 1` and `gpu_setup` not 0: `Rex::GPU->import`,
+   then `gpu_setup(containerd_config => $distribution, reboot => …)` (the driver, for NVIDIA
+   also toolkit and containerd config; a reboot with `reboot`; `amd_integrated => 1` with
+   `gpu_amd_integrated`). What it returns (the detected GPUs) goes to `_gpu_device_plugins`,
+   which picks step 10's plugins and logs its warnings now, before the install. With
+   `gpu => 1, gpu_setup => 0` only an info line, and a warning each for an ignored `reboot`
+   or `gpu_amd_integrated`; `install_*` then default `nvidia_runtime_path` on.
 6. `install_server(%opts)` — writes `config.yaml`, runs the installer, waits for the
    service to be active, then for the kubeconfig *file* to appear. **No** API readiness yet.
 7. `_save_kubeconfig_locally` — fetch the remote kubeconfig, **rewrite
@@ -54,10 +66,15 @@ replacement: `kubernetes-cilium-concepts`; the four things that must line up for
    kubeconfig whose API never answered stops the deploy there — the server is installed,
    Cilium and the device plugin are not, a re-run picks up.
 9. `install_cilium(distribution => …)`.
-10. `deploy_nvidia_device_plugin` — only with `gpu => 1` **and** a saved kubeconfig.
+10. `deploy_nvidia_device_plugin` and/or `deploy_amd_device_plugin` — only with `gpu => 1`
+    **and** a saved kubeconfig, not with `gpu_device_plugin => 0`. AMD's when step 5's
+    `gpu_setup` set up an AMD GPU (NVIDIA's then only next to an NVIDIA GPU, and first),
+    else NVIDIA's.
 
-`rancher_deploy_agent` is the short arm: `preflight_agent` → `prepare_node` → gpu →
-`install_agent`. No kubeconfig, no Cilium, no device plugin — the worker joins an
+`rancher_deploy_agent` is the short arm: step 1's `distribution` and `Rex::GPU` checks
+(plus `server` and `token` required) → `_check_connection` → `preflight_agent` →
+`prepare_node` → step 5 (its plugin plan only logs) → `install_agent`. No kubeconfig, no
+Cilium, no device plugin — the worker joins an
 existing cluster; its preflight reads the control plane's version through the API (with
 `kubeconfig_file`), and an agent is never taken to a newer minor than the control plane.
 

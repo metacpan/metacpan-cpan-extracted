@@ -12,7 +12,7 @@ my $CREATION_NS = $Config{ivsize} >= 8 ? 1735689600000000000 : 1735689600;
 use IO::K8s;
 use IO::K8s::VolumeSnapshot;
 
-# --- All VolumeSnapshot CRD classes (matching upstream external-snapshotter v8.6.0) ---
+# --- All VolumeSnapshot CRD classes (matching upstream external-snapshotter v8.7.1) ---
 
 my %v1_classes = (
     VolumeSnapshot        => { plural => 'volumesnapshots',        namespaced => 1 },
@@ -52,7 +52,7 @@ subtest 'V1 class metadata' => sub {
 subtest 'IO::K8s::VolumeSnapshot resource_map' => sub {
     my $provider = IO::K8s::VolumeSnapshot->new;
     ok($provider->does('IO::K8s::Role::ResourceMap'), 'consumes ResourceMap role');
-    is($provider->upstream_version, 'v8.6.0', 'upstream_version pin');
+    is($provider->upstream_version, 'v8.7.1', 'upstream_version pin');
 
     my $map = $provider->resource_map;
     is(scalar keys %$map, 12, 'resource_map has 12 entries (3 VolumeSnapshot plus 9 VolumeGroupSnapshot registrations)');
@@ -64,7 +64,7 @@ subtest 'IO::K8s::VolumeSnapshot resource_map' => sub {
 
     my $sources = $provider->crd_sources;
     is($sources->{status}, 'ok', 'crd_sources status ok');
-    like($sources->{base}, qr{external-snapshotter/v8\.6\.0/client/config/crd$}, 'crd_sources base URL');
+    like($sources->{base}, qr{external-snapshotter/v8\.7\.1/client/config/crd$}, 'crd_sources base URL');
     is_deeply(
         $sources->{files},
         [

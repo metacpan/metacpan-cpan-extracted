@@ -1,6 +1,6 @@
 package IO::K8s::Api::Core::V1::PersistentVolumeClaimStatus;
 # ABSTRACT: PersistentVolumeClaimStatus is the current status of a persistent volume claim.
-our $VERSION = '1.113';
+our $VERSION = '1.114';
 use IO::K8s::Resource;
 
 k8s accessModes => [Str];
@@ -44,7 +44,7 @@ IO::K8s::Api::Core::V1::PersistentVolumeClaimStatus - PersistentVolumeClaimStatu
 
 =head1 VERSION
 
-version 1.113
+version 1.114
 
 =head2 accessModes
 
@@ -81,8 +81,6 @@ When this field is not set, it means that no resize operation is in progress for
 
 A controller that receives PVC update with previously unknown resourceName or ClaimResourceStatus should ignore the update for the purpose it was designed. For example - a controller that only is responsible for resizing capacity of the volume, should ignore PVC updates that change other valid resources associated with PVC.
 
-This is an alpha field and requires enabling RecoverVolumeExpansionFailure feature.
-
 =head2 allocatedResources
 
 allocatedResources tracks the resources allocated to a PVC including its capacity. Key names follow standard Kubernetes label syntax. Valid values are either:
@@ -95,8 +93,6 @@ Capacity reported here may be larger than the actual capacity when a volume expa
 
 A controller that receives PVC update with previously unknown resourceName should ignore the update for the purpose it was designed. For example - a controller that only is responsible for resizing capacity of the volume, should ignore PVC updates that change other valid resources associated with PVC.
 
-This is an alpha field and requires enabling RecoverVolumeExpansionFailure feature.
-
 =head2 capacity
 
 capacity represents the actual resources of the underlying volume.
@@ -107,7 +103,7 @@ conditions is the current Condition of persistent volume claim. If underlying pe
 
 =head2 currentVolumeAttributesClassName
 
-currentVolumeAttributesClassName is the current name of the VolumeAttributesClass the PVC is using. When unset, there is no VolumeAttributeClass applied to this PersistentVolumeClaim This is a beta field and requires enabling VolumeAttributesClass feature (off by default).
+currentVolumeAttributesClassName is the current name of the VolumeAttributesClass the PVC is using. When unset, there is no VolumeAttributeClass applied to this PersistentVolumeClaim
 
 =head2 healthStatus
 
@@ -115,7 +111,7 @@ healthStatus contains the latest controller-reported health information for the 
 
 =head2 modifyVolumeStatus
 
-ModifyVolumeStatus represents the status object of ControllerModifyVolume operation. When this is unset, there is no ModifyVolume operation being attempted. This is a beta field and requires enabling VolumeAttributesClass feature (off by default).
+ModifyVolumeStatus represents the status object of ControllerModifyVolume operation. When this is unset, there is no ModifyVolume operation being attempted.
 
 =head2 phase
 

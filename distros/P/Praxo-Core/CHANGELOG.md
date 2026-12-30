@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+## 0.22.0 - 2026-12-28
+
+Source tag `perl/v0.22.0`.
+
+- Add read-only execution correlation, including candidate runner visibility,
+  and strictly validate policy decisions before tool effects.
+- Defer governed cancellation settlement until runner exit and suppress late
+  canceled results; use bounded waits and close.
+- Keep SPEC `0.4.0`; the proposed `0.5.0` correlation profile is not activated.
+
 ## 0.21.0 - 2026-12-25
 
 Source tag `perl/v0.21.0`.

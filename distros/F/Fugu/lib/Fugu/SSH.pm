@@ -16,7 +16,7 @@
 # OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
 
 package Fugu::SSH;
-our $VERSION = '0.5.7';
+our $VERSION = '0.5.8';
 
 use v5.34;
 use warnings;
@@ -180,6 +180,12 @@ sub run_command ( $self, $command )
 			}
 
 			$channel->exec($command);
+
+			# The command gets an empty standard input. With
+			# no end of file, a command that reads its input
+			# waits for one, and the reads below wait for the
+			# timeout of the connection.
+			$channel->send_eof;
 
 			my $stdout = '';
 			my $stderr = '';

@@ -9,7 +9,7 @@ use Socket qw(AF_INET AF_INET6 inet_ntop inet_pton);
 use InternetData::Bogons;
 use InternetData::Result;
 
-our $VERSION = '2.6.1';
+our $VERSION = '2.6.2';
 
 # Whether an address is private, loopback, link-local, documentation, multicast
 # or otherwise not routable on the public internet, including the IPv6
@@ -36,7 +36,8 @@ sub is_bogon {
 
 # A dotted quad with no leading zeros, which some systems' inet_pton takes.
 my $OCTET = qr/(?:25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9]?[0-9])/;
-my $IPV4 = qr/\A$OCTET(?:\.$OCTET){3}\z/;
+my $QUAD = qr/$OCTET(?:\.$OCTET){3}/;
+my $IPV4 = qr/\A$QUAD\z/;
 
 # Whether text reads as an IPv4 or IPv6 address, a zone on an IPv6 one aside.
 sub is_ip {
@@ -151,6 +152,8 @@ sub _mask {
 sub _pton {
     my ($family, $ip) = @_;
     return undef if index($ip, "\0") >= 0;
+    # Dotted digits are held to $QUAD first, whatever the system's inet_pton takes.
+    return undef if $family == AF_INET ? $ip !~ $IPV4 : index($ip, '.') >= 0 && $ip !~ /:$QUAD\z/;
     my $packed = eval { inet_pton($family, $ip) };
     return undef unless defined $packed;
     return $packed;

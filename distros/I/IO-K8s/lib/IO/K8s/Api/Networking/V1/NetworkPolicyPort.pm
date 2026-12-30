@@ -1,6 +1,6 @@
 package IO::K8s::Api::Networking::V1::NetworkPolicyPort;
 # ABSTRACT: NetworkPolicyPort describes a port to allow traffic on
-our $VERSION = '1.113';
+our $VERSION = '1.114';
 use IO::K8s::Resource;
 
 k8s endPort => Int;
@@ -26,7 +26,7 @@ IO::K8s::Api::Networking::V1::NetworkPolicyPort - NetworkPolicyPort describes a 
 
 =head1 VERSION
 
-version 1.113
+version 1.114
 
 =head2 endPort
 

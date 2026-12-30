@@ -1,3 +1,4 @@
+#!/usr/bin/env perl
 use strict;
 use warnings;
 use Test::More;
@@ -19,6 +20,7 @@ use Test::More;
 # -----------------------------------------------------------------------------
 
 use JSON::MaybeXS ();
+use YAML::PP;
 use Rex::Rancher::Server;
 use Rex::Rancher::Cilium;
 use Rex::Rancher::Distribution;
@@ -128,6 +130,27 @@ subtest 'cluster_cidr (k41): written on rke2 and k3s alike' => sub {
       "$dist install_server: invalid cluster_cidr dies");
     is_deeply(\@ran, [], "$dist install_server: before the host is touched");
   }
+};
+
+subtest 'cluster_init (k126): cluster-init on a first k3s server only' => sub {
+  # ($distribution, $token, $server, $tls_san, $node_labels, $cilium, $node_name,
+  #  $disable, $cluster_cidr, $kubeconfig_mode, $node_ip, $node_external_ip, $cluster_init)
+  my @mid = (undef) x 6;
+  my $c = cfg('k3s', 'tok', undef, undef, undef, 1, @mid, 1);
+  ok(JSON::MaybeXS::is_bool($c->{'cluster-init'}) && $c->{'cluster-init'},
+    'k3s, cluster_init 1: cluster-init is a real true boolean');
+  is($c->{'flannel-backend'}, 'none', '  next to the cilium keys');
+  like(YAML::PP->new(boolean => 'JSON::PP')->dump_string($c), qr/^cluster-init: true$/m,
+    '  yaml: cluster-init: true, not 1');
+  for my $off (undef, 0) {
+    ok(!exists cfg('k3s', 'tok', undef, undef, undef, 1, @mid, $off)->{'cluster-init'},
+      'k3s, cluster_init ' . ($off // 'undef') . ': no cluster-init (SQLite, as before)');
+  }
+  ok(!exists cfg('rke2', 'tok', undef, undef, undef, 1, @mid, 1)->{'cluster-init'},
+    'rke2: never a cluster-init key (RKE2 has none; preflight refuses a true value)');
+  is_deeply(Rex::Rancher::Distribution->new_for('k3s')->cluster_init_config,
+    { 'cluster-init' => JSON::MaybeXS::JSON()->true }, 'k3s: cluster_init_config');
+  is(Rex::Rancher::Distribution->new_for('rke2')->cluster_init_config, undef, 'rke2: none');
 };
 
 done_testing;

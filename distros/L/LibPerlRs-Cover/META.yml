@@ -1,0 +1,39 @@
+---
+abstract: 'Fast code coverage that writes a Devel::Cover database'
+author:
+  - 'Kobayasi, Hiroaki (hkoba)'
+build_requires:
+  File::Temp: '0'
+  JSON::PP: '0'
+  Test::More: '0.88'
+configure_requires:
+  ExtUtils::MakeMaker: '6.64'
+dynamic_config: 1
+generated_by: 'ExtUtils::MakeMaker version 7.76, CPAN::Meta::Converter version 2.150013'
+license: perl
+meta-spec:
+  url: http://module-build.sourceforge.net/META-spec-v1.4.html
+  version: '1.4'
+name: LibPerlRs-Cover
+no_index:
+  directory:
+    - t
+    - inc
+recommends:
+  Pod::Coverage: '0.06'
+requires:
+  B: '0'
+  B::Deparse: '0'
+  Devel::Cover: '1.52'
+  XSLoader: '0'
+  perl: '5.032'
+resources:
+  bugtracker: https://github.com/hkoba/perl-LibPerlRs-Cover/issues
+  repository: https://github.com/hkoba/perl-LibPerlRs-Cover.git
+version: '0.02'
+x_external_build_requirements:
+  cargo: 'Rust toolchain (cargo >= 1.88)'
+  libclang: 'for bindgen, which libperl-sys runs at build time'
+  libperl: 'a shared libperl (useshrplib)'
+  network: 'crates.io access at build time'
+x_serialization_backend: 'CPAN::Meta::YAML version 0.022'

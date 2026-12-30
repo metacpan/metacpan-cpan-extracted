@@ -1,6 +1,6 @@
 package IO::K8s::PrometheusOperator::V1alpha1::PuppetDBSDConfig;
 # ABSTRACT: PuppetDBSDConfig configurations allow retrieving scrape targets from PuppetDB resources.
-our $VERSION = '1.113';
+our $VERSION = '1.114';
 use IO::K8s::Resource;
 
 k8s authorization        => '+IO::K8s::PrometheusOperator::V1alpha1::SafeAuthorization';
@@ -48,7 +48,7 @@ IO::K8s::PrometheusOperator::V1alpha1::PuppetDBSDConfig - PuppetDBSDConfig confi
 
 =head1 VERSION
 
-version 1.113
+version 1.114
 
 =head2 authorization
 

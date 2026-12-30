@@ -1,6 +1,9 @@
+#!/usr/bin/env perl
 use strict;
 use warnings;
 use Test::More;
+# k328: karr-foundation refuses a drain on MSWin32 -- no fork, process groups or /bin/sh there.
+BEGIN { plan skip_all => 'karr-foundation cannot run agents on MSWin32' if $^O eq 'MSWin32' }
 use lib 't/lib';
 use TestGit qw( require_git_c );
 require_git_c();
@@ -436,7 +439,7 @@ open my $fh, '>>', "$repo/hook-runs.log" or die $!;
 print {$fh} "hook\n";
 close $fh;
 PERL
-    return qq{$^X "$script"};
+    return qq{PERL5OPT=-MTestNoRepo $^X "$script"};
 }
 
 sub _runs {

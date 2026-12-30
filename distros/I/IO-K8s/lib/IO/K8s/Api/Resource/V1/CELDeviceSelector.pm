@@ -1,6 +1,6 @@
 package IO::K8s::Api::Resource::V1::CELDeviceSelector;
 # ABSTRACT: CELDeviceSelector contains a CEL expression for selecting a device.
-our $VERSION = '1.113';
+our $VERSION = '1.114';
 use IO::K8s::Resource;
 
 k8s expression => Str, 'required';
@@ -20,25 +20,20 @@ IO::K8s::Api::Resource::V1::CELDeviceSelector - CELDeviceSelector contains a CEL
 
 =head1 VERSION
 
-version 1.113
+version 1.114
 
 =head2 expression
 
 Expression is a CEL expression which evaluates a single device. It must evaluate to true when the device under consideration satisfies the desired criteria, and false when it does not. Any other result is an error and causes allocation of devices to abort.
 
 The expression's input is an object named "device", which carries the following properties:
-
-=over 4
-
-=item * driver (string): the name of the driver which defines this device.
-
-=item * attributes (map[string]object): the device's attributes, grouped by prefix (e.g. device.attributes["dra.example.com"] evaluates to an object with all of the attributes which were prefixed by "dra.example.com".
-
-=item * capacity (map[string]object): the device's capacities, grouped by prefix.
-
-=item * allowMultipleAllocations (bool): the allowMultipleAllocations property of the device (v1.34+ with the DRAConsumableCapacity feature enabled).
-
-=back
+ - driver (string): the name of the driver which defines this device.
+ - attributes (map[string]object): the device's attributes, grouped by prefix
+   (e.g. device.attributes["dra.example.com"] evaluates to an object with all
+   of the attributes which were prefixed by "dra.example.com").
+ - capacity (map[string]object): the device's capacities, grouped by prefix.
+ - allowMultipleAllocations (bool): the allowMultipleAllocations property of the device
+   (v1.34+ with the DRAConsumableCapacity feature enabled).
 
 Example: Consider a device with driver="dra.example.com", which exposes two attributes named "model" and "ext.example.com/family" and which exposes one capacity named "modules". This input to this expression would have the following fields:
 
@@ -54,6 +49,13 @@ The value type of each attribute is defined by the device definition, and users 
 If an unknown prefix is used as a lookup in either device.attributes or device.capacity, an empty map will be returned. Any reference to an unknown field will cause an evaluation error and allocation to abort.
 
 A robust expression should check for the existence of attributes before referencing them.
+
+Common errors: - "no such key": Use optional chaining (.? followed by orValue())
+  or guarding the check with has() for optional fields.
+  See CEL Optional Types for details:
+  https://pkg.go.dev/github.com/google/cel-go@v0.17.4/cel#OptionalTypes
+
+For more CEL expression syntax and examples, see: https://kubernetes.io/docs/reference/using-api/cel/
 
 For ease of use, the cel.bind() function is enabled, and can be used to simplify expressions that access multiple attributes with the same domain. For example:
 

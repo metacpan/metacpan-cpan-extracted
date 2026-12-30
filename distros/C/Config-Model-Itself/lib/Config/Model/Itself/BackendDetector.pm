@@ -7,15 +7,16 @@
 #
 #   The GNU Lesser General Public License, Version 2.1, February 1999
 #
-package Config::Model::Itself::BackendDetector 2.033;
+package Config::Model::Itself::BackendDetector 2.034;
 
 # since this package is mostly targeted for dev environments
 # let the detector detect models under development
 use lib 'lib';
-use v5.20;
+
+use v5.24;
 use Mouse;
-use feature qw/postderef signatures/;
-no warnings qw/experimental::postderef experimental::signatures/;
+use feature qw/signatures/;
+no warnings qw/experimental::signatures/;
 
 use Pod::POM ;
 use Path::Tiny;
@@ -106,7 +107,7 @@ Config::Model::Itself::BackendDetector - Detect available read/write backends us
 
 =head1 VERSION
 
-version 2.033
+version 2.034
 
 =head1 SYNOPSIS
 

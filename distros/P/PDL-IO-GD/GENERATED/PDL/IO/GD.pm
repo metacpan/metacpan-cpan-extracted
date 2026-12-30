@@ -22,6 +22,7 @@ use DynaLoader;
 
 
 
+
 #line 22 "GD.pd"
 
 use strict;
@@ -67,7 +68,7 @@ The general version just provides several image IO utility functions you can use
 ndarray variables. It's deceptively useful, however.
 
 =cut
-#line 71 "GD.pm"
+#line 72 "GD.pm"
 
 
 =head1 FUNCTIONS
@@ -83,16 +84,26 @@ ndarray variables. It's deceptively useful, however.
 
 =for sig
 
-  Signature: (img(x,y); lut(i=3,j); char* filename)
+ Signature: (img(x,y); lut(i=3,j); char* filename)
+ Types: (byte)
+
+=for usage
+
+ write_png($img, $lut, $filename); # all arguments given
+ $img->write_png($lut, $filename); # method call
 
 Writes a 2-d PDL variable out to a PNG file, using the supplied color look-up-table ndarray
 (hereafter referred to as a LUT).
 
 The LUT contains a line for each value 0-255 with a corresponding R, G, and B value.
 
+=pod
+
+Broadcasts over its inputs.
+
 =for bad
 
-write_png does not process bad values.
+C<write_png> does not process bad values.
 It will set the bad-value flag of all output ndarrays if the flag is set for any of the input ndarrays.
 
 =cut
@@ -111,13 +122,23 @@ It will set the bad-value flag of all output ndarrays if the flag is set for any
 
 =for sig
 
-  Signature: (img(x,y); lut(i=3,j); char* filename; int level)
+ Signature: (img(x,y); lut(i=3,j); char* filename; int level)
+ Types: (byte)
+
+=for usage
+
+ write_png_ex($img, $lut, $filename, $level); # all arguments given
+ $img->write_png_ex($lut, $filename, $level); # method call
 
 Same as write_png(), except you can specify the compression level (0-9) as the last argument.
 
+=pod
+
+Broadcasts over its inputs.
+
 =for bad
 
-write_png_ex does not process bad values.
+C<write_png_ex> does not process bad values.
 It will set the bad-value flag of all output ndarrays if the flag is set for any of the input ndarrays.
 
 =cut
@@ -136,15 +157,25 @@ It will set the bad-value flag of all output ndarrays if the flag is set for any
 
 =for sig
 
-  Signature: (img(x,y,z=3); char* filename)
+ Signature: (img(x,y,z=3); char* filename)
+ Types: (byte)
+
+=for usage
+
+ write_true_png($img, $filename); # all arguments given
+ $img->write_true_png($filename); # method call
 
 Writes an (x, y, z(3)) PDL variable out to a PNG file, using a true color format.
 
 This means a larger file on disk, but can contain more than 256 colors.
 
+=pod
+
+Broadcasts over its inputs.
+
 =for bad
 
-write_true_png does not process bad values.
+C<write_true_png> does not process bad values.
 It will set the bad-value flag of all output ndarrays if the flag is set for any of the input ndarrays.
 
 =cut
@@ -163,13 +194,23 @@ It will set the bad-value flag of all output ndarrays if the flag is set for any
 
 =for sig
 
-  Signature: (img(x,y,z=3); char* filename; int level)
+ Signature: (img(x,y,z=3); char* filename; int level)
+ Types: (byte)
+
+=for usage
+
+ write_true_png_ex($img, $filename, $level); # all arguments given
+ $img->write_true_png_ex($filename, $level); # method call
 
 Same as write_true_png(), except you can specify the compression level (0-9) as the last argument.
 
+=pod
+
+Broadcasts over its inputs.
+
 =for bad
 
-write_true_png_ex does not process bad values.
+C<write_true_png_ex> does not process bad values.
 It will set the bad-value flag of all output ndarrays if the flag is set for any of the input ndarrays.
 
 =cut
@@ -183,7 +224,7 @@ It will set the bad-value flag of all output ndarrays if the flag is set for any
 
 
 
-#line 233 "GD.pd"
+#line 239 "GD.pd"
 
 =head2 write_png_best
 
@@ -220,7 +261,7 @@ sub write_true_png_best
     return write_true_png_ex( $img, $filename, 9 );
 } # End of write_true_png_best()...
 
-#line 308 "GD.pd"
+#line 315 "GD.pd"
 
 =head2 load_lut( $filename )
 
@@ -231,22 +272,32 @@ Loads a color look up table from an ASCII file. returns an ndarray
 sub load_lut {
     xchg(byte(cat(rcols(shift))), 0, 1);
 }
-#line 235 "GD.pm"
+#line 276 "GD.pm"
 
 
 =head2 read_true_png
 
 =for sig
 
-  Signature: ([o] img(x=CALC(gdImageSX($COMP(im))),y=CALC(gdImageSY($COMP(im))),z=3); char* filename)
+ Signature: ([o] img(x=CALC(gdImageSX($COMP(im))),y=CALC(gdImageSY($COMP(im))),z=3); char* filename)
+ Types: (byte)
+
+=for usage
+
+ $img = read_true_png($filename);
+ read_true_png($img, $filename);  # all arguments given
 
 =for ref
 
 Reads a true colour PNG image into a (new) PDL variable.
 
+=pod
+
+Broadcasts over its inputs.
+
 =for bad
 
-read_true_png does not process bad values.
+C<read_true_png> does not process bad values.
 It will set the bad-value flag of all output ndarrays if the flag is set for any of the input ndarrays.
 
 =cut
@@ -265,15 +316,25 @@ It will set the bad-value flag of all output ndarrays if the flag is set for any
 
 =for sig
 
-  Signature: ([o] img(x=CALC(gdImageSX($COMP(im))),y=CALC(gdImageSY($COMP(im)))); char* filename)
+ Signature: ([o] img(x=CALC(gdImageSX($COMP(im))),y=CALC(gdImageSY($COMP(im)))); char* filename)
+ Types: (long)
+
+=for usage
+
+ $img = read_png($filename);
+ read_png($img, $filename);  # all arguments given
 
 =for ref
 
 Reads a (palette) PNG image into a (new) PDL variable.
 
+=pod
+
+Broadcasts over its inputs.
+
 =for bad
 
-read_png does not process bad values.
+C<read_png> does not process bad values.
 It will set the bad-value flag of all output ndarrays if the flag is set for any of the input ndarrays.
 
 =cut
@@ -322,15 +383,25 @@ It will set the bad-value flag of all output ndarrays if the flag is set for any
 
 =for sig
 
-  Signature: ([o] lut(c=3,i=256); char* filename)
+ Signature: ([o] lut(c=3,i=256); char* filename)
+ Types: (byte)
+
+=for usage
+
+ $lut = read_png_lut($filename);
+ read_png_lut($lut, $filename);  # all arguments given
 
 =for ref
 
 Reads a color LUT from an already-existing palette PNG file.
 
+=pod
+
+Broadcasts over its inputs.
+
 =for bad
 
-read_png_lut does not process bad values.
+C<read_png_lut> does not process bad values.
 It will set the bad-value flag of all output ndarrays if the flag is set for any of the input ndarrays.
 
 =cut
@@ -349,7 +420,13 @@ It will set the bad-value flag of all output ndarrays if the flag is set for any
 
 =for sig
 
-  Signature: (img(c=3,x,y,n); char* filename; int Loops; int Delay)
+ Signature: (img(c=3,x,y,n); char* filename; int Loops; int Delay)
+ Types: (byte)
+
+=for usage
+
+ write_gif_anim($img, $filename, $Loops, $Delay); # all arguments given
+ $img->write_gif_anim($filename, $Loops, $Delay); # method call
 
 =for ref
 
@@ -358,9 +435,14 @@ Writes an image cube to a file as an animated GIF.
 RGB dimension is first. y=0 is at bottom. 0 loops = infinite (default).
 Delay in 100ths of a second, default 4.
 
+=pod
+
+Broadcasts over its inputs.
+Can't use POSIX threads.
+
 =for bad
 
-write_gif_anim does not process bad values.
+C<write_gif_anim> does not process bad values.
 It will set the bad-value flag of all output ndarrays if the flag is set for any of the input ndarrays.
 
 =cut
@@ -426,7 +508,7 @@ It will set the bad-value flag of all output ndarrays if the flag is set for any
 
 
 
-#line 472 "GD.pd"
+#line 479 "GD.pd"
 
 =head1 OO INTERFACE
  
@@ -876,7 +958,7 @@ that function works and what it does.
 
 =cut
 
-#line 1397 "GD.pd"
+#line 1404 "GD.pd"
 
 =head2 write_Png
 
@@ -890,7 +972,7 @@ sub write_Png
     return _gdImagePng ( $self->{IMG_PTR}, @_ );
 } # End of write_Png()...
 
-#line 1397 "GD.pd"
+#line 1404 "GD.pd"
 
 =head2 write_PngEx
 
@@ -904,7 +986,7 @@ sub write_PngEx
     return _gdImagePngEx ( $self->{IMG_PTR}, @_ );
 } # End of write_PngEx()...
 
-#line 1397 "GD.pd"
+#line 1404 "GD.pd"
 
 =head2 write_WBMP
 
@@ -918,7 +1000,7 @@ sub write_WBMP
     return _gdImageWBMP ( $self->{IMG_PTR}, @_ );
 } # End of write_WBMP()...
 
-#line 1397 "GD.pd"
+#line 1404 "GD.pd"
 
 =head2 write_Jpeg
 
@@ -932,7 +1014,7 @@ sub write_Jpeg
     return _gdImageJpeg ( $self->{IMG_PTR}, @_ );
 } # End of write_Jpeg()...
 
-#line 1397 "GD.pd"
+#line 1404 "GD.pd"
 
 =head2 write_Gd
 
@@ -946,7 +1028,7 @@ sub write_Gd
     return _gdImageGd ( $self->{IMG_PTR}, @_ );
 } # End of write_Gd()...
 
-#line 1397 "GD.pd"
+#line 1404 "GD.pd"
 
 =head2 write_Gd2
 
@@ -960,7 +1042,7 @@ sub write_Gd2
     return _gdImageGd2 ( $self->{IMG_PTR}, @_ );
 } # End of write_Gd2()...
 
-#line 1397 "GD.pd"
+#line 1404 "GD.pd"
 
 =head2 write_Gif
 
@@ -974,7 +1056,7 @@ sub write_Gif
     return _gdImageGif ( $self->{IMG_PTR}, @_ );
 } # End of write_Gif()...
 
-#line 1509 "GD.pd"
+#line 1516 "GD.pd"
 
 =head2 get_Png_data
 
@@ -988,7 +1070,7 @@ sub get_Png_data
     return _gdImagePngPtr ( $self->{IMG_PTR}, @_ );
 } # End of get_Png_data()...
 
-#line 1509 "GD.pd"
+#line 1516 "GD.pd"
 
 =head2 get_PngEx_data
 
@@ -1002,7 +1084,7 @@ sub get_PngEx_data
     return _gdImagePngPtrEx ( $self->{IMG_PTR}, @_ );
 } # End of get_PngEx_data()...
 
-#line 1509 "GD.pd"
+#line 1516 "GD.pd"
 
 =head2 get_WBMP_data
 
@@ -1016,7 +1098,7 @@ sub get_WBMP_data
     return _gdImageWBMPPtr ( $self->{IMG_PTR}, @_ );
 } # End of get_WBMP_data()...
 
-#line 1509 "GD.pd"
+#line 1516 "GD.pd"
 
 =head2 get_Jpeg_data
 
@@ -1030,7 +1112,7 @@ sub get_Jpeg_data
     return _gdImageJpegPtr ( $self->{IMG_PTR}, @_ );
 } # End of get_Jpeg_data()...
 
-#line 1509 "GD.pd"
+#line 1516 "GD.pd"
 
 =head2 get_Gd_data
 
@@ -1044,7 +1126,7 @@ sub get_Gd_data
     return _gdImageGdPtr ( $self->{IMG_PTR}, @_ );
 } # End of get_Gd_data()...
 
-#line 1509 "GD.pd"
+#line 1516 "GD.pd"
 
 =head2 get_Gd2_data
 
@@ -1058,7 +1140,7 @@ sub get_Gd2_data
     return _gdImageGd2Ptr ( $self->{IMG_PTR}, @_ );
 } # End of get_Gd2_data()...
 
-#line 1609 "GD.pd"
+#line 1616 "GD.pd"
 
 =head2 SetPixel
 
@@ -1085,7 +1167,7 @@ sub gdImageSetPixel
     return _gdImageSetPixel ( $self->{IMG_PTR}, @_ );
 } # End of gdImageSetPixel()...
 
-#line 1609 "GD.pd"
+#line 1616 "GD.pd"
 
 =head2 GetPixel
 
@@ -1112,7 +1194,7 @@ sub gdImageGetPixel
     return _gdImageGetPixel ( $self->{IMG_PTR}, @_ );
 } # End of gdImageGetPixel()...
 
-#line 1609 "GD.pd"
+#line 1616 "GD.pd"
 
 =head2 AABlend
 
@@ -1139,7 +1221,7 @@ sub gdImageAABlend
     return _gdImageAABlend ( $self->{IMG_PTR}, @_ );
 } # End of gdImageAABlend()...
 
-#line 1609 "GD.pd"
+#line 1616 "GD.pd"
 
 =head2 Line
 
@@ -1166,7 +1248,7 @@ sub gdImageLine
     return _gdImageLine ( $self->{IMG_PTR}, @_ );
 } # End of gdImageLine()...
 
-#line 1609 "GD.pd"
+#line 1616 "GD.pd"
 
 =head2 DashedLine
 
@@ -1193,7 +1275,7 @@ sub gdImageDashedLine
     return _gdImageDashedLine ( $self->{IMG_PTR}, @_ );
 } # End of gdImageDashedLine()...
 
-#line 1609 "GD.pd"
+#line 1616 "GD.pd"
 
 =head2 Rectangle
 
@@ -1220,7 +1302,7 @@ sub gdImageRectangle
     return _gdImageRectangle ( $self->{IMG_PTR}, @_ );
 } # End of gdImageRectangle()...
 
-#line 1609 "GD.pd"
+#line 1616 "GD.pd"
 
 =head2 FilledRectangle
 
@@ -1247,7 +1329,7 @@ sub gdImageFilledRectangle
     return _gdImageFilledRectangle ( $self->{IMG_PTR}, @_ );
 } # End of gdImageFilledRectangle()...
 
-#line 1609 "GD.pd"
+#line 1616 "GD.pd"
 
 =head2 SetClip
 
@@ -1274,7 +1356,7 @@ sub gdImageSetClip
     return _gdImageSetClip ( $self->{IMG_PTR}, @_ );
 } # End of gdImageSetClip()...
 
-#line 1609 "GD.pd"
+#line 1616 "GD.pd"
 
 =head2 GetClip
 
@@ -1301,7 +1383,7 @@ sub gdImageGetClip
     return _gdImageGetClip ( $self->{IMG_PTR}, @_ );
 } # End of gdImageGetClip()...
 
-#line 1609 "GD.pd"
+#line 1616 "GD.pd"
 
 =head2 BoundsSafe
 
@@ -1328,7 +1410,7 @@ sub gdImageBoundsSafe
     return _gdImageBoundsSafe ( $self->{IMG_PTR}, @_ );
 } # End of gdImageBoundsSafe()...
 
-#line 1609 "GD.pd"
+#line 1616 "GD.pd"
 
 =head2 Char
 
@@ -1355,7 +1437,7 @@ sub gdImageChar
     return _gdImageChar ( $self->{IMG_PTR}, @_ );
 } # End of gdImageChar()...
 
-#line 1609 "GD.pd"
+#line 1616 "GD.pd"
 
 =head2 CharUp
 
@@ -1382,7 +1464,7 @@ sub gdImageCharUp
     return _gdImageCharUp ( $self->{IMG_PTR}, @_ );
 } # End of gdImageCharUp()...
 
-#line 1609 "GD.pd"
+#line 1616 "GD.pd"
 
 =head2 String
 
@@ -1409,7 +1491,7 @@ sub gdImageString
     return _gdImageString ( $self->{IMG_PTR}, @_ );
 } # End of gdImageString()...
 
-#line 1609 "GD.pd"
+#line 1616 "GD.pd"
 
 =head2 StringUp
 
@@ -1436,7 +1518,7 @@ sub gdImageStringUp
     return _gdImageStringUp ( $self->{IMG_PTR}, @_ );
 } # End of gdImageStringUp()...
 
-#line 1609 "GD.pd"
+#line 1616 "GD.pd"
 
 =head2 String16
 
@@ -1463,7 +1545,7 @@ sub gdImageString16
     return _gdImageString16 ( $self->{IMG_PTR}, @_ );
 } # End of gdImageString16()...
 
-#line 1609 "GD.pd"
+#line 1616 "GD.pd"
 
 =head2 StringUp16
 
@@ -1490,7 +1572,7 @@ sub gdImageStringUp16
     return _gdImageStringUp16 ( $self->{IMG_PTR}, @_ );
 } # End of gdImageStringUp16()...
 
-#line 1609 "GD.pd"
+#line 1616 "GD.pd"
 
 =head2 Polygon
 
@@ -1517,7 +1599,7 @@ sub gdImagePolygon
     return _gdImagePolygon ( $self->{IMG_PTR}, @_ );
 } # End of gdImagePolygon()...
 
-#line 1609 "GD.pd"
+#line 1616 "GD.pd"
 
 =head2 FilledPolygon
 
@@ -1544,7 +1626,7 @@ sub gdImageFilledPolygon
     return _gdImageFilledPolygon ( $self->{IMG_PTR}, @_ );
 } # End of gdImageFilledPolygon()...
 
-#line 1609 "GD.pd"
+#line 1616 "GD.pd"
 
 =head2 ColorAllocate
 
@@ -1571,7 +1653,7 @@ sub gdImageColorAllocate
     return _gdImageColorAllocate ( $self->{IMG_PTR}, @_ );
 } # End of gdImageColorAllocate()...
 
-#line 1609 "GD.pd"
+#line 1616 "GD.pd"
 
 =head2 ColorAllocateAlpha
 
@@ -1598,7 +1680,7 @@ sub gdImageColorAllocateAlpha
     return _gdImageColorAllocateAlpha ( $self->{IMG_PTR}, @_ );
 } # End of gdImageColorAllocateAlpha()...
 
-#line 1609 "GD.pd"
+#line 1616 "GD.pd"
 
 =head2 ColorClosest
 
@@ -1625,7 +1707,7 @@ sub gdImageColorClosest
     return _gdImageColorClosest ( $self->{IMG_PTR}, @_ );
 } # End of gdImageColorClosest()...
 
-#line 1609 "GD.pd"
+#line 1616 "GD.pd"
 
 =head2 ColorClosestAlpha
 
@@ -1652,7 +1734,7 @@ sub gdImageColorClosestAlpha
     return _gdImageColorClosestAlpha ( $self->{IMG_PTR}, @_ );
 } # End of gdImageColorClosestAlpha()...
 
-#line 1609 "GD.pd"
+#line 1616 "GD.pd"
 
 =head2 ColorClosestHWB
 
@@ -1679,7 +1761,7 @@ sub gdImageColorClosestHWB
     return _gdImageColorClosestHWB ( $self->{IMG_PTR}, @_ );
 } # End of gdImageColorClosestHWB()...
 
-#line 1609 "GD.pd"
+#line 1616 "GD.pd"
 
 =head2 ColorExact
 
@@ -1706,7 +1788,7 @@ sub gdImageColorExact
     return _gdImageColorExact ( $self->{IMG_PTR}, @_ );
 } # End of gdImageColorExact()...
 
-#line 1609 "GD.pd"
+#line 1616 "GD.pd"
 
 =head2 ColorExactAlpha
 
@@ -1733,7 +1815,7 @@ sub gdImageColorExactAlpha
     return _gdImageColorExactAlpha ( $self->{IMG_PTR}, @_ );
 } # End of gdImageColorExactAlpha()...
 
-#line 1609 "GD.pd"
+#line 1616 "GD.pd"
 
 =head2 ColorResolve
 
@@ -1760,7 +1842,7 @@ sub gdImageColorResolve
     return _gdImageColorResolve ( $self->{IMG_PTR}, @_ );
 } # End of gdImageColorResolve()...
 
-#line 1609 "GD.pd"
+#line 1616 "GD.pd"
 
 =head2 ColorResolveAlpha
 
@@ -1787,7 +1869,7 @@ sub gdImageColorResolveAlpha
     return _gdImageColorResolveAlpha ( $self->{IMG_PTR}, @_ );
 } # End of gdImageColorResolveAlpha()...
 
-#line 1609 "GD.pd"
+#line 1616 "GD.pd"
 
 =head2 ColorDeallocate
 
@@ -1814,7 +1896,7 @@ sub gdImageColorDeallocate
     return _gdImageColorDeallocate ( $self->{IMG_PTR}, @_ );
 } # End of gdImageColorDeallocate()...
 
-#line 1609 "GD.pd"
+#line 1616 "GD.pd"
 
 =head2 TrueColorToPalette
 
@@ -1841,7 +1923,7 @@ sub gdImageTrueColorToPalette
     return _gdImageTrueColorToPalette ( $self->{IMG_PTR}, @_ );
 } # End of gdImageTrueColorToPalette()...
 
-#line 1609 "GD.pd"
+#line 1616 "GD.pd"
 
 =head2 ColorTransparent
 
@@ -1868,7 +1950,7 @@ sub gdImageColorTransparent
     return _gdImageColorTransparent ( $self->{IMG_PTR}, @_ );
 } # End of gdImageColorTransparent()...
 
-#line 1609 "GD.pd"
+#line 1616 "GD.pd"
 
 =head2 FilledArc
 
@@ -1895,7 +1977,7 @@ sub gdImageFilledArc
     return _gdImageFilledArc ( $self->{IMG_PTR}, @_ );
 } # End of gdImageFilledArc()...
 
-#line 1609 "GD.pd"
+#line 1616 "GD.pd"
 
 =head2 Arc
 
@@ -1922,7 +2004,7 @@ sub gdImageArc
     return _gdImageArc ( $self->{IMG_PTR}, @_ );
 } # End of gdImageArc()...
 
-#line 1609 "GD.pd"
+#line 1616 "GD.pd"
 
 =head2 FilledEllipse
 
@@ -1949,7 +2031,7 @@ sub gdImageFilledEllipse
     return _gdImageFilledEllipse ( $self->{IMG_PTR}, @_ );
 } # End of gdImageFilledEllipse()...
 
-#line 1609 "GD.pd"
+#line 1616 "GD.pd"
 
 =head2 FillToBorder
 
@@ -1976,7 +2058,7 @@ sub gdImageFillToBorder
     return _gdImageFillToBorder ( $self->{IMG_PTR}, @_ );
 } # End of gdImageFillToBorder()...
 
-#line 1609 "GD.pd"
+#line 1616 "GD.pd"
 
 =head2 Fill
 
@@ -2003,7 +2085,7 @@ sub gdImageFill
     return _gdImageFill ( $self->{IMG_PTR}, @_ );
 } # End of gdImageFill()...
 
-#line 1609 "GD.pd"
+#line 1616 "GD.pd"
 
 =head2 CopyRotated
 
@@ -2030,7 +2112,7 @@ sub gdImageCopyRotated
     return _gdImageCopyRotated ( $self->{IMG_PTR}, @_ );
 } # End of gdImageCopyRotated()...
 
-#line 1609 "GD.pd"
+#line 1616 "GD.pd"
 
 =head2 SetBrush
 
@@ -2057,7 +2139,7 @@ sub gdImageSetBrush
     return _gdImageSetBrush ( $self->{IMG_PTR}, @_ );
 } # End of gdImageSetBrush()...
 
-#line 1609 "GD.pd"
+#line 1616 "GD.pd"
 
 =head2 SetTile
 
@@ -2084,7 +2166,7 @@ sub gdImageSetTile
     return _gdImageSetTile ( $self->{IMG_PTR}, @_ );
 } # End of gdImageSetTile()...
 
-#line 1609 "GD.pd"
+#line 1616 "GD.pd"
 
 =head2 SetAntiAliased
 
@@ -2111,7 +2193,7 @@ sub gdImageSetAntiAliased
     return _gdImageSetAntiAliased ( $self->{IMG_PTR}, @_ );
 } # End of gdImageSetAntiAliased()...
 
-#line 1609 "GD.pd"
+#line 1616 "GD.pd"
 
 =head2 SetAntiAliasedDontBlend
 
@@ -2138,7 +2220,7 @@ sub gdImageSetAntiAliasedDontBlend
     return _gdImageSetAntiAliasedDontBlend ( $self->{IMG_PTR}, @_ );
 } # End of gdImageSetAntiAliasedDontBlend()...
 
-#line 1609 "GD.pd"
+#line 1616 "GD.pd"
 
 =head2 SetStyle
 
@@ -2165,7 +2247,7 @@ sub gdImageSetStyle
     return _gdImageSetStyle ( $self->{IMG_PTR}, @_ );
 } # End of gdImageSetStyle()...
 
-#line 1609 "GD.pd"
+#line 1616 "GD.pd"
 
 =head2 SetThickness
 
@@ -2192,7 +2274,7 @@ sub gdImageSetThickness
     return _gdImageSetThickness ( $self->{IMG_PTR}, @_ );
 } # End of gdImageSetThickness()...
 
-#line 1609 "GD.pd"
+#line 1616 "GD.pd"
 
 =head2 Interlace
 
@@ -2219,7 +2301,7 @@ sub gdImageInterlace
     return _gdImageInterlace ( $self->{IMG_PTR}, @_ );
 } # End of gdImageInterlace()...
 
-#line 1609 "GD.pd"
+#line 1616 "GD.pd"
 
 =head2 AlphaBlending
 
@@ -2246,7 +2328,7 @@ sub gdImageAlphaBlending
     return _gdImageAlphaBlending ( $self->{IMG_PTR}, @_ );
 } # End of gdImageAlphaBlending()...
 
-#line 1609 "GD.pd"
+#line 1616 "GD.pd"
 
 =head2 SaveAlpha
 
@@ -2273,7 +2355,7 @@ sub gdImageSaveAlpha
     return _gdImageSaveAlpha ( $self->{IMG_PTR}, @_ );
 } # End of gdImageSaveAlpha()...
 
-#line 1609 "GD.pd"
+#line 1616 "GD.pd"
 
 =head2 TrueColor
 
@@ -2300,7 +2382,7 @@ sub gdImageTrueColor
     return _gdImageTrueColor ( $self->{IMG_PTR}, @_ );
 } # End of gdImageTrueColor()...
 
-#line 1609 "GD.pd"
+#line 1616 "GD.pd"
 
 =head2 ColorsTotal
 
@@ -2327,7 +2409,7 @@ sub gdImageColorsTotal
     return _gdImageColorsTotal ( $self->{IMG_PTR}, @_ );
 } # End of gdImageColorsTotal()...
 
-#line 1609 "GD.pd"
+#line 1616 "GD.pd"
 
 =head2 Red
 
@@ -2354,7 +2436,7 @@ sub gdImageRed
     return _gdImageRed ( $self->{IMG_PTR}, @_ );
 } # End of gdImageRed()...
 
-#line 1609 "GD.pd"
+#line 1616 "GD.pd"
 
 =head2 Green
 
@@ -2381,7 +2463,7 @@ sub gdImageGreen
     return _gdImageGreen ( $self->{IMG_PTR}, @_ );
 } # End of gdImageGreen()...
 
-#line 1609 "GD.pd"
+#line 1616 "GD.pd"
 
 =head2 Blue
 
@@ -2408,7 +2490,7 @@ sub gdImageBlue
     return _gdImageBlue ( $self->{IMG_PTR}, @_ );
 } # End of gdImageBlue()...
 
-#line 1609 "GD.pd"
+#line 1616 "GD.pd"
 
 =head2 Alpha
 
@@ -2435,7 +2517,7 @@ sub gdImageAlpha
     return _gdImageAlpha ( $self->{IMG_PTR}, @_ );
 } # End of gdImageAlpha()...
 
-#line 1609 "GD.pd"
+#line 1616 "GD.pd"
 
 =head2 GetTransparent
 
@@ -2462,7 +2544,7 @@ sub gdImageGetTransparent
     return _gdImageGetTransparent ( $self->{IMG_PTR}, @_ );
 } # End of gdImageGetTransparent()...
 
-#line 1609 "GD.pd"
+#line 1616 "GD.pd"
 
 =head2 GetInterlaced
 
@@ -2489,7 +2571,7 @@ sub gdImageGetInterlaced
     return _gdImageGetInterlaced ( $self->{IMG_PTR}, @_ );
 } # End of gdImageGetInterlaced()...
 
-#line 1609 "GD.pd"
+#line 1616 "GD.pd"
 
 =head2 SX
 
@@ -2516,7 +2598,7 @@ sub gdImageSX
     return _gdImageSX ( $self->{IMG_PTR}, @_ );
 } # End of gdImageSX()...
 
-#line 1609 "GD.pd"
+#line 1616 "GD.pd"
 
 =head2 SY
 
@@ -2543,7 +2625,7 @@ sub gdImageSY
     return _gdImageSY ( $self->{IMG_PTR}, @_ );
 } # End of gdImageSY()...
 
-#line 1711 "GD.pd"
+#line 1718 "GD.pd"
 
 =head2 ColorAllocates
 
@@ -2570,7 +2652,7 @@ sub gdImageColorAllocates
     return _gdImageColorAllocates ( @_, $self->{IMG_PTR} );
 } # End of gdImageColorAllocates()...
 
-#line 1711 "GD.pd"
+#line 1718 "GD.pd"
 
 =head2 ColorAllocateAlphas
 
@@ -2597,7 +2679,7 @@ sub gdImageColorAllocateAlphas
     return _gdImageColorAllocateAlphas ( @_, $self->{IMG_PTR} );
 } # End of gdImageColorAllocateAlphas()...
 
-#line 1711 "GD.pd"
+#line 1718 "GD.pd"
 
 =head2 SetPixels
 
@@ -2624,7 +2706,7 @@ sub gdImageSetPixels
     return _gdImageSetPixels ( @_, $self->{IMG_PTR} );
 } # End of gdImageSetPixels()...
 
-#line 1711 "GD.pd"
+#line 1718 "GD.pd"
 
 =head2 Lines
 
@@ -2651,7 +2733,7 @@ sub gdImageLines
     return _gdImageLines ( @_, $self->{IMG_PTR} );
 } # End of gdImageLines()...
 
-#line 1711 "GD.pd"
+#line 1718 "GD.pd"
 
 =head2 DashedLines
 
@@ -2678,7 +2760,7 @@ sub gdImageDashedLines
     return _gdImageDashedLines ( @_, $self->{IMG_PTR} );
 } # End of gdImageDashedLines()...
 
-#line 1711 "GD.pd"
+#line 1718 "GD.pd"
 
 =head2 Rectangles
 
@@ -2705,7 +2787,7 @@ sub gdImageRectangles
     return _gdImageRectangles ( @_, $self->{IMG_PTR} );
 } # End of gdImageRectangles()...
 
-#line 1711 "GD.pd"
+#line 1718 "GD.pd"
 
 =head2 FilledRectangles
 
@@ -2732,7 +2814,7 @@ sub gdImageFilledRectangles
     return _gdImageFilledRectangles ( @_, $self->{IMG_PTR} );
 } # End of gdImageFilledRectangles()...
 
-#line 1711 "GD.pd"
+#line 1718 "GD.pd"
 
 =head2 FilledArcs
 
@@ -2759,7 +2841,7 @@ sub gdImageFilledArcs
     return _gdImageFilledArcs ( @_, $self->{IMG_PTR} );
 } # End of gdImageFilledArcs()...
 
-#line 1711 "GD.pd"
+#line 1718 "GD.pd"
 
 =head2 Arcs
 
@@ -2786,7 +2868,7 @@ sub gdImageArcs
     return _gdImageArcs ( @_, $self->{IMG_PTR} );
 } # End of gdImageArcs()...
 
-#line 1711 "GD.pd"
+#line 1718 "GD.pd"
 
 =head2 FilledEllipses
 
@@ -2813,13 +2895,13 @@ sub gdImageFilledEllipses
     return _gdImageFilledEllipses ( @_, $self->{IMG_PTR} );
 } # End of gdImageFilledEllipses()...
 
-#line 1723 "GD.pd"
+#line 1730 "GD.pd"
 
 =head1 CLASS FUNCTIONS
 
 =cut
 
-#line 1793 "GD.pd"
+#line 1800 "GD.pd"
 
 =head2 gdImageCopy
 
@@ -2841,7 +2923,7 @@ sub gdImageCopy
     return _gdImageCopy ( $dst->{IMG_PTR}, $src->{IMG_PTR}, $dstX, $dstY, $srcX, $srcY, $w, $h );
 } # End of gdImageCopy()...
 
-#line 1793 "GD.pd"
+#line 1800 "GD.pd"
 
 =head2 gdImageCopyMerge
 
@@ -2864,7 +2946,7 @@ sub gdImageCopyMerge
     return _gdImageCopyMerge ( $dst->{IMG_PTR}, $src->{IMG_PTR}, $dstX, $dstY, $srcX, $srcY, $w, $h, $pct );
 } # End of gdImageCopyMerge()...
 
-#line 1793 "GD.pd"
+#line 1800 "GD.pd"
 
 =head2 gdImageCopyMergeGray
 
@@ -2887,7 +2969,7 @@ sub gdImageCopyMergeGray
     return _gdImageCopyMergeGray ( $dst->{IMG_PTR}, $src->{IMG_PTR}, $dstX, $dstY, $srcX, $srcY, $w, $h, $pct );
 } # End of gdImageCopyMergeGray()...
 
-#line 1793 "GD.pd"
+#line 1800 "GD.pd"
 
 =head2 gdImageCopyResized
 
@@ -2911,7 +2993,7 @@ sub gdImageCopyResized
     return _gdImageCopyResized ( $dst->{IMG_PTR}, $src->{IMG_PTR}, $dstX, $dstY, $srcX, $srcY, $dstW, $dstH, $srcW, $srcH );
 } # End of gdImageCopyResized()...
 
-#line 1793 "GD.pd"
+#line 1800 "GD.pd"
 
 =head2 gdImageCopyResampled
 
@@ -2935,7 +3017,7 @@ sub gdImageCopyResampled
     return _gdImageCopyResampled ( $dst->{IMG_PTR}, $src->{IMG_PTR}, $dstX, $dstY, $srcX, $srcY, $dstW, $dstH, $srcW, $srcH );
 } # End of gdImageCopyResampled()...
 
-#line 1793 "GD.pd"
+#line 1800 "GD.pd"
 
 =head2 gdImageCompare
 
@@ -2951,7 +3033,7 @@ sub gdImageCompare
     return _gdImageCompare ( $im1->{IMG_PTR}, $im2->{IMG_PTR} );
 } # End of gdImageCompare()...
 
-#line 1793 "GD.pd"
+#line 1800 "GD.pd"
 
 =head2 gdImagePaletteCopy
 
@@ -2967,7 +3049,7 @@ sub gdImagePaletteCopy
     return _gdImagePaletteCopy ( $dst->{IMG_PTR}, $src->{IMG_PTR} );
 } # End of gdImagePaletteCopy()...
 
-#line 1118 "GD.pd"
+#line 1125 "GD.pd"
 
 =head2 StringTTF
 
@@ -2994,7 +3076,7 @@ sub gdImageStringTTF
     return _gdImageStringTTF ( $self->{IMG_PTR}, @_ );
 } # End of gdImageStringTTF()...
 
-#line 1171 "GD.pd"
+#line 1178 "GD.pd"
 
 =head2 StringFT
 
@@ -3021,7 +3103,7 @@ sub gdImageStringFT
     return _gdImageStringFT ( $self->{IMG_PTR}, @_ );
 } # End of gdImageStringFT()...
 
-#line 1203 "GD.pd"
+#line 1210 "GD.pd"
 
 =head1 AUTHOR
 
@@ -3029,7 +3111,7 @@ Judd Taylor, Orbital Systems, Ltd.
 judd dot t at orbitalsystems dot com
 
 =cut
-#line 3033 "GD.pm"
+#line 3115 "GD.pm"
 
 # Exit with OK status
 

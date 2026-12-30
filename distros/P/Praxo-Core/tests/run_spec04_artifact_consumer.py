@@ -60,13 +60,13 @@ def main():
         for folder in ("contract-0.4.0", "portable-config"):
             shutil.copytree(REPO / "spec" / folder, stage / "spec" / folder,
                             ignore=shutil.ignore_patterns("__pycache__", "*.pyc"))
-        archive = root / "Praxo-Core-0.21.0.tar.gz"
+        archive = root / "Praxo-Core-0.22.0.tar.gz"
         with tarfile.open(archive, "w:gz") as tar:
-            tar.add(stage, arcname="Praxo-Core-0.21.0")
+            tar.add(stage, arcname="Praxo-Core-0.22.0")
         unpack = root / "unpack"
         with tarfile.open(archive) as tar:
             tar.extractall(unpack, filter="data")
-        dist = unpack / "Praxo-Core-0.21.0"
+        dist = unpack / "Praxo-Core-0.22.0"
         installed = root / "installed"
         command([PERL, "Makefile.PL", f"INSTALL_BASE={installed.as_posix()}"], dist, env)
         makefile = (dist / "Makefile").read_text()

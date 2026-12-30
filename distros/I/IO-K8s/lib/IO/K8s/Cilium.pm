@@ -1,10 +1,10 @@
 package IO::K8s::Cilium;
 # ABSTRACT: Cilium CRD resource map provider for IO::K8s
-our $VERSION = '1.113';
+our $VERSION = '1.114';
 use Moo;
 with 'IO::K8s::Role::ResourceMap';
 
-sub upstream_version { 'v1.20.1' }  # cilium/cilium
+sub upstream_version { 'v1.20.5' }  # cilium/cilium
 
 # Upstream CRD manifests for the pinned upstream_version, consumed by
 # maint/crd-drift-check.pl. Data only -- no fetching happens here. `base`
@@ -102,9 +102,11 @@ IO::K8s::Cilium - Cilium CRD resource map provider for IO::K8s
 
 =head1 VERSION
 
-version 1.113
+version 1.114
 
 =head1 SYNOPSIS
+
+    use IO::K8s;
 
     my $k8s = IO::K8s->new(with => ['IO::K8s::Cilium']);
 
@@ -119,40 +121,46 @@ version 1.113
 
 Resource map provider for L<Cilium|https://cilium.io/> Custom Resource
 Definitions. Registers 31 resource_map entries (22 short-name keys plus 9
-domain-qualified back-compat keys for v2alpha1 BGP/CIDR/LB tracks and
-CiliumExternalWorkload) covering C<cilium.io/v2> and C<cilium.io/v2alpha1>,
-matching upstream Cilium v1.20.1.
+domain-qualified back-compat keys: the seven v2alpha1 BGP/CIDR/LB tracks,
+CiliumBGPPeeringPolicy and CiliumExternalWorkload) covering C<cilium.io/v2> and C<cilium.io/v2alpha1>,
+matching upstream Cilium v1.20.5.
 
-C<cilium.io/v2> is modeled to full depth: every Kind's C<spec> (and, where
+C<cilium.io/v2> is modeled to full depth, apart from one back-compat Kind
+(see below): every Kind's C<spec> (and, where
 upstream declares one, C<status>) is a typed object graph of further
 C<IO::K8s::Cilium::V2::*> classes, one per upstream Go structure, named
 after the upstream Go types (L<IO::K8s::Cilium::V2::CiliumNetworkPolicy>'s
 C<spec> is an L<IO::K8s::Cilium::V2::Rule>, whose C<egress> is an array of
 L<IO::K8s::Cilium::V2::EgressRule>, and so on down) rather than an opaque
-hashref — 17 Kinds, 121 further classes. Embedded core types
-(C<Meta::V1::LabelSelector>, C<Core::V1::NamespaceCondition>, ...) are
-referenced, not re-modeled. C<policy/api.Rule> — the shared policy engine
+hashref - 17 Kinds, plus the opaque back-compat C<CiliumExternalWorkload>
+(removed upstream; its C<spec> and C<status> are opaque), and 123 further
+classes. Embedded core types
+(C<Meta::V1::LabelSelector>, C<Core::V1::SecretReference>, ...) are
+referenced, not re-modeled. C<policy/api.Rule> - the shared policy engine
 struct upstream embeds literally the same in both C<CiliumNetworkPolicy> and
 C<CiliumClusterwideNetworkPolicy>, at both their C<spec> (one C<Rule>) and
-C<specs> (C<Rule[]>) fields — is one shared
+C<specs> (C<Rule[]>) fields - is one shared
 L<IO::K8s::Cilium::V2::Rule|IO::K8s::Cilium::V2::Rule> class, not a copy per
 Kind. C<CiliumEndpoint> and C<CiliumIdentity> are the two Kinds with no
-C<spec> field upstream at all — C<CiliumEndpoint>'s C<status> is still fully
+C<spec> field upstream at all - C<CiliumEndpoint>'s C<status> is still fully
 typed (L<IO::K8s::Cilium::V2::EndpointStatus>), C<CiliumIdentity>'s
 C<security-labels> is a genuine free-form string map upstream (no per-key
 schema to model further).
 
 C<cilium.io/v2alpha1> is modeled to full depth the same way -- 12 Kinds
-(the five v2alpha1-only Kinds plus the seven BGP/CIDR/LoadBalancerIPPool
+(the five v2alpha1-only Kinds and the seven BGP/CIDR/LoadBalancerIPPool
 back-compat tracks, which share the very C<< kinds.<Kind> >> overlay
 entry the C<cilium.io/v2> render of the same Kind uses -- the version
 directory alone disambiguates, so a Go type is never accidentally shared
-I<across> C<v2>/C<v2alpha1>), under C<IO::K8s::Cilium::V2alpha1::*>.
+I<across> C<v2>/C<v2alpha1>), under C<IO::K8s::Cilium::V2alpha1::*>. A
+thirteenth Kind, C<CiliumBGPPeeringPolicy>, was removed upstream and is kept
+as an opaque (C<spec> and C<status> unmodeled), v2alpha1-only back-compat
+class with no C<v2> counterpart.
 C<CiliumEndpointSlice> is the third and last Kind with no C<spec> field
 upstream; its C<endpoints> is still fully typed
 (L<IO::K8s::Cilium::V2alpha1::CoreCiliumEndpoint>).
 
-B<Fixed in 1.108 (karr #108):> L<IO::K8s::Cilium::V2alpha1::AccessLogs>
+B<Fixed in 1.108:> L<IO::K8s::Cilium::V2alpha1::AccessLogs>
 (nested under C<CiliumGatewayClassConfig>'s
 C<spec.telemetry.accessLogs[]>) has a real upstream field literally named
 C<json>, which used to collide with L<IO::K8s::Role::Resource>'s own
@@ -161,7 +169,7 @@ encoder attribute is now private (C<_json_encoder>), so C<to_json>/
 C<to_yaml> work normally on C<AccessLogs> and any parent recursing into a
 populated C<accessLogs[]>.
 
-Not loaded by default — opt in via the C<with> constructor parameter of
+Not loaded by default - opt in via the C<with> constructor parameter of
 L<IO::K8s> or by calling C<< $k8s->add('IO::K8s::Cilium') >> at runtime.
 
 =head2 Included CRDs (cilium.io/v2)
@@ -277,7 +285,7 @@ C<CiliumBGPNodeConfig> split above and removed from newer Cilium releases.
 
 =item * C<cilium.io/v2/CiliumExternalWorkload> -- represented a non-Kubernetes workload
 (e.g. a VM) joined to the cluster mesh. The external-workloads feature itself was
-removed from Cilium at v1.18, ahead of this provider's pinned v1.20.1.
+removed from Cilium at v1.18, ahead of this provider's pinned v1.20.5.
 
 =back
 

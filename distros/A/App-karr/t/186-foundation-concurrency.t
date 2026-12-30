@@ -1,9 +1,35 @@
+#!/usr/bin/env perl
 use strict;
 use warnings;
 use Test::More;
+# k328: karr-foundation refuses a drain on MSWin32 -- no fork, process groups or /bin/sh there.
+BEGIN { plan skip_all => 'karr-foundation cannot run agents on MSWin32' if $^O eq 'MSWin32' }
+use lib 't/lib';
+# A t/lib helper before any App::karr module (k402): the guard and the
+# retry-pause override only reach code compiled after them.
+use TestGit ();
+
+# karr-foundation: concurrency and the per-repo lock.
+#
+# One block per former test file (k402), each in a package of its own, with its
+# header comment and ticket number. A block leaves %ENV as it found it.
+
+# =========================================================================
+# 186-foundation-concurrency.t
+# =========================================================================
+{
+    package K402::T186;
+    use Test::More;
+    local %ENV = %ENV;
+
+SKIP: {
+    skip 'git too old (need >= 2.4 for karr)', 1 if !TestGit::git_at_least( 2, 4 );
+
+use Test::More;
+# k328: karr-foundation refuses a drain on MSWin32 -- no fork, process groups or /bin/sh there.
 use lib 't/lib';
 use TestGit qw( require_git_c );
-require_git_c();
+use TestProc qw( proc_running );
 use Path::Tiny qw( tempdir );
 use POSIX ();
 
@@ -54,6 +80,14 @@ sub limits_with {
 # invocation bumps a counter under its own flock, holds for a moment, and bumps
 # it back down, keeping the running maximum per bucket. Serial execution can
 # never push a maximum above 1; that is the whole proof.
+#
+# A hold is a time, so "these two ran together" is only as sure as the machine
+# is quick: at a load of 20-50 two 0.4 s agents once missed each other (k353).
+# KARR_CONC_MEET=bucket=N makes an agent of that bucket wait, after it counted
+# itself in, until N of its bucket are live -- a meeting, not a time. A runner
+# that cannot start them together still fails, only slower: each one gives up
+# after 15 s and the peak stays below N. A cap (peak 1, never a third) needs no
+# meeting; the hold only gives a runner that breaks it the chance to show it.
 sub write_counting_agent {
   my ( $dir ) = @_;
   my $script = $dir->child('counting-agent.pl');
@@ -65,8 +99,13 @@ use Fcntl qw( :flock );
 my $file   = $ENV{KARR_CONC_FILE} or die "no KARR_CONC_FILE\n";
 my $bucket = shift @ARGV // 'any';
 my $hold   = $ENV{KARR_CONC_HOLD} // 0.4;
+my ( $meet_bucket, $meet ) = split /=/, $ENV{KARR_CONC_MEET} // '';
 
 bump( $_, 1 )  for ( $bucket, 'TOTAL' );
+if ( $meet && $meet_bucket eq $bucket ) {
+  my $give_up = time + 15;
+  select undef, undef, undef, 0.05 while bump( $bucket, 0 ) < $meet && time < $give_up;
+}
 select undef, undef, undef, $hold;
 bump( $_, -1 ) for ( $bucket, 'TOTAL' );
 exit 0;
@@ -92,6 +131,7 @@ sub bump {
   print {$w} "$_ $n{$_}[0] $n{$_}[1]\n" for sort keys %n;
   close $w;
   close $lk;
+  return $rec->[0];
 }
 PERL
   return $script;
@@ -124,7 +164,7 @@ sub build_fleet {
     my $karr = "drain: false\n";
     $karr .= defined $spec->{agent}
       ? "agent: $spec->{agent}\n"
-      : qq{command: $^X "$script" any\n};
+      : qq{command: PERL5OPT=-MTestNoRepo "$^X" "$script" any\n};
     $dir->child('.karr')->spew_utf8( $karr );
     push @dirs, $dir;
   }
@@ -136,7 +176,7 @@ sub build_fleet {
     $body .= "agents:\n";
     for my $name ( sort keys %$agents ) {
       $body .= "  $name:\n";
-      $body .= qq{    command: $^X "$script" $name\n};
+      $body .= qq{    command: PERL5OPT=-MTestNoRepo "$^X" "$script" $name\n};
       $body .= "    concurrent: $agents->{$name}\n" if $agents->{$name};
     }
   }
@@ -150,6 +190,7 @@ sub run_fleet {
   my ( $cfg, $counter, %opt ) = @_;
   local $ENV{KARR_CONC_FILE} = "$counter";
   local $ENV{KARR_CONC_HOLD} = $opt{hold} // 0.4;
+  local $ENV{KARR_CONC_MEET} = $opt{meet} // '';
   my @warned;
   my $exit = do {
     local $SIG{__WARN__} = sub { push @warned, $_[0] };
@@ -269,7 +310,8 @@ subtest 'concurrent: N runs N boards at once, and never more' => sub {
     boards     => [ map { { name => "b$_" } } 1 .. 4 ],
     concurrent => 2 );
 
-  my ( $exit, $warned ) = run_fleet( $cfg, $counter );
+  # Two agents wait for each other, so the overlap is a meeting, not a timing.
+  my ( $exit, $warned ) = run_fleet( $cfg, $counter, meet => 'any=2' );
   is $exit, 0, 'the run finished';
   is peak( $counter, 'TOTAL' ), 2,
     'two agents were live together (the runner is concurrent) and never a '
@@ -287,7 +329,8 @@ subtest 'a per-agent limit caps one agent without idling the others' => sub {
     agents     => { slow => 1, fast => 0 },
   );
 
-  my ( $exit, $warned ) = run_fleet( $cfg, $counter );
+  # The two fast agents wait for each other; the slow ones only hold.
+  my ( $exit, $warned ) = run_fleet( $cfg, $counter, meet => 'fast=2' );
   is $exit, 0, 'the run finished';
   is peak( $counter, 'slow' ), 1, 'the per-agent estimate for slow held'
     or diag "warnings: @$warned";
@@ -381,7 +424,7 @@ subtest 'a signal to the foundation takes every running agent with it' => sub {
     fail 'both boards started an agent with a backgrounded grandchild';
     return;
   }
-  is scalar( grep { kill 0, $_ } @pids ), 4,
+  is scalar( grep { proc_running($_) } @pids ), 4,
     'two boards, each with a live agent and a live grandchild';
 
   kill 'TERM', $driver;
@@ -391,7 +434,7 @@ subtest 'a signal to the foundation takes every running agent with it' => sub {
   my @alive = @pids;
   my $end   = time + 10;
   while ( time < $end ) {
-    @alive = grep { kill 0, $_ } @pids;
+    @alive = grep { proc_running($_) } @pids;
     last unless @alive;
     select undef, undef, undef, 0.05;
   }
@@ -495,5 +538,139 @@ subtest 'the fleet namespace is pulled before the chain header is read' => sub {
     . 'which it could only do if the namespace was pulled before it was read'
     or diag "warnings: @$warned";
 };
+}
+}
+
+# =========================================================================
+# 162-foundation-lock-race.t
+# =========================================================================
+{
+    package K402::T162;
+    use Test::More;
+    local %ENV = %ENV;
+
+# Ticket #162. .karr.lock was an advisory pid: _lock_held did
+# `kill(0, $pid)` and recorded whatever pid the foundation process was
+# running as. _acquire_lock spewed over the existing file's content with
+# its own pid, and _release_lock removed the file without ever comparing
+# the pid. Two ticks that overlapped -- the normal case, since a drain
+# may run for max_runtime while cron fires every few minutes -- could
+# both pass the check, both write their own pid, and the first tick to
+# finish would unlock the board for the one still running.
+#
+# The fix is to make the lock a flock(2) on an open file descriptor the
+# foundation keeps for the lifetime of the lock. The recorded pid and
+# pgid are evidence (for --status and the SIGTERM handler) rather than
+# authority. _acquire_lock opens a fd, attempts LOCK_EX|LOCK_NB; on
+# EWOULDBLOCK it returns 0 immediately, without overwriting the existing
+# file. _release_lock closes the open fd -- closing drops the flock --
+# and only then reads the recorded pid and unlinks the file if it still
+# matches $$.
+#
+# These tests pin that contract:
+#   1. two ticks that race on the same lock: only one acquires.
+#   2. _acquire_lock does not overwrite an existing lock it can't take.
+#   3. _release_lock from a tick that does not hold the lock is a no-op
+#      (the lock stays held, the file stays on disk).
+#   4. a stale .karr.lock whose recorded pid belongs to a dead process
+#      but whose fd is no longer flock'd is not held: a fresh tick can
+#      take over without manual cleanup (#163's other half).
+
+use Test::More;
+# k328: karr-foundation refuses a drain on MSWin32 -- no fork, process groups or /bin/sh there.
+use File::Temp qw( tempdir );
+use Path::Tiny qw( path );
+
+use App::karr::Foundation;
+
+subtest 'two ticks racing for the same lock: only the first wins' => sub {
+    my $dir = path( tempdir( CLEANUP => 1 ) );
+    my $f1  = App::karr::Foundation->new( _config_data => {} );
+    my $f2  = App::karr::Foundation->new( _config_data => {} );
+
+    ok $f1->_acquire_lock( $dir ), 'tick A acquires';
+    ok !$f2->_acquire_lock( $dir ),
+        'tick B is refused with 0 (EWOULDBLOCK), not silently allowed to overwrite'
+        or diag 'tick B acquired while tick A still held the lock';
+
+    ok $f1->_lock_held( $dir ), 'tick A still holds the lock';
+
+    my $meta = $f1->_read_lock_metadata( $dir );
+    ok $meta && defined $meta->{pid},
+        'the recorded pid is the acquirer, not the race-loser'
+        or diag 'lock file has no pid recorded';
+
+    $f1->_release_lock( $dir );
+
+    ok !$f1->_lock_held( $dir ), 'after tick A releases, the lock is free';
+    ok  $f2->_acquire_lock( $dir ), 'tick B can now acquire';
+    $f2->_release_lock( $dir );
+};
+
+# The pre-fix race surface: tick B overwrote tick A's pid in .karr.lock
+# *before* EWOULDBLOCK was even checked (the old code spewed first, then
+# tried the flock, then checked kill(0)). With the fix the file's recorded
+# pid is always the acquirer's -- it is never overwritten by a tick that
+# did not take the lock.
+subtest 'a refused _acquire_lock leaves the existing lock file intact' => sub {
+    my $dir = path( tempdir( CLEANUP => 1 ) );
+    my $f1  = App::karr::Foundation->new( _config_data => {} );
+    my $f2  = App::karr::Foundation->new( _config_data => {} );
+
+    ok $f1->_acquire_lock( $dir, pid => 560905 ), 'A acquires with pid 560905';
+    my $before = $f1->_read_lock_metadata( $dir );
+    is $before->{pid}, 560905, 'A recorded its pid';
+
+    ok !$f2->_acquire_lock( $dir, pid => 560906 ), 'B is refused';
+    my $after = $f1->_read_lock_metadata( $dir );
+    is $after->{pid}, 560905,
+        'B did not overwrite the file -- the recorded pid is still A\'s'
+        or diag "B's acquire wrote 560906 over A's 560905 -- old behaviour";
+};
+
+# The pid-recycling half: a foundation instance whose process restarted
+# under the same pid (systemd's Restart=always loop, a tight while loop
+# whose parent died and was replaced by init) will see kill(0, $pid)
+# return true on a lock the dead predecessor left. Without the recorded-
+# pid check in _release_lock, it would unlock the file its successor
+# already owns. The fix's check is in two places:
+#   - _release_lock: only unlinks if recorded pid == $$.
+#   - _force_release_lock (SIGTERM path): same check.
+# Below, we simulate the recycling by checking that _release_lock called
+# by a different foundation (different recorded pid, no open fd) does
+# nothing.
+subtest '_release_lock does not unlock somebody else\'s lock' => sub {
+    my $dir = path( tempdir( CLEANUP => 1 ) );
+    my $f1  = App::karr::Foundation->new( _config_data => {} );
+    my $f2  = App::karr::Foundation->new( _config_data => {} );
+
+    ok $f1->_acquire_lock( $dir ), 'A acquires';
+
+    # f2 has no fd stashed, so this call must be a no-op: it must not
+    # close A's fd, must not unlink the file, must not affect A's lock.
+    $f2->_release_lock( $dir );
+
+    ok  $f1->_lock_held( $dir ),   'A still holds the lock';
+    ok -e $dir->child('.karr.lock'), 'lock file still present';
+
+    $f1->_release_lock( $dir );
+};
+
+# _lock_held must report false on a .karr.lock nobody is flocking -- even
+# if its recorded pid is alive in some other context. The fix decoupled
+# held-ness from the recorded pid text.
+subtest '_lock_held is false on an un-flocked .karr.lock, regardless of pid text' => sub {
+    my $dir = path( tempdir( CLEANUP => 1 ) );
+    $dir->child('.karr.lock')->spew_utf8( "999999\n" );
+    my $f = App::karr::Foundation->new( _config_data => {} );
+
+    ok !$f->_lock_held( $dir ),
+        'a stale .karr.lock nobody is flocking is not held -- a fresh tick can take over'
+        or diag 'lock is reported held by a stale pid -- this is the bug #162 invariant';
+
+    ok $f->_acquire_lock( $dir ), 'a fresh tick takes over without manual cleanup';
+    $f->_release_lock( $dir );
+};
+}
 
 done_testing;

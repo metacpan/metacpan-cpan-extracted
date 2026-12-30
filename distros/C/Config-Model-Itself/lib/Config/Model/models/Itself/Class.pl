@@ -38,87 +38,99 @@ return [
         class_description =>
           "Configuration class. This class represents a node of a configuration tree.",
 
-        'element' => [
-
-            [qw/class_description license gist/] => {
-                type       => 'leaf',
-                value_type => 'string',
+        element => [
+          {
+            name => 'class_description',
+            type => 'leaf',
+            value_type => 'string',
+          },
+          {
+            alias => 'class_description',
+            name => 'license',
+          },
+          {
+            alias => 'class_description',
+            name => 'gist',
+          },
+          {
+            cargo => {
+              type => 'leaf',
+              value_type => 'uniline',
             },
-
-            [qw/author copyright/] => {
-                type  => 'list',
-                cargo => {
-                    type       => 'leaf',
-                    value_type => 'uniline',
-                }
+            name => 'author',
+            type => 'list',
+          },
+          {
+            alias => 'author',
+            name => 'copyright',
+          },
+          {
+            assert => {
+              '1_load_class' => {
+                code => 'return 1 unless defined $_;return Mouse::Util::load_class($_);',
+                msg => 'Error while loading $_ class ',
+              },
+              '2_class_inherit' => {
+                code => 'not defined $_ or $_->isa("Config::Model::Node")',
+                msg => 'class $_ must inherit Config::Model::Node',
+              },
             },
-
-            'class' => {
-                type       => 'leaf',
-                value_type => 'uniline',
-                summary    => "Override implementation of configuration node",
-                description =>
-                "Perl class name used to override the default implementation of a configuration node. "
-                ."This Perl class must inherit L<Config::Model::Node>. Use with care.",
-                assert => {
-                    "1_load_class" => {
-                        code => 'return 1 unless defined $_;'
-                        .'return Mouse::Util::load_class($_);',
-                        msg  => 'Error while loading $_ class ',
-                    },
-                   "2_class_inherit" => {
-                        code => 'not defined $_ or $_->isa("Config::Model::Node")',
-                        msg  => 'class $_ must inherit Config::Model::Node',
-                    }
+            description => 'Perl class name used to override the default implementation of a configuration node. This Perl class must inherit L<Config::Model::Node>. Use with care.',
+            name => 'class',
+            summary => 'Override implementation of configuration node',
+            type => 'leaf',
+            value_type => 'uniline',
+          },
+          {
+            cargo => {
+              config_class_name => 'Itself::Element',
+              type => 'node',
             },
-
+            index_type => 'string',
+            level => 'important',
+            name => 'element',
+            ordered => 1,
+            type => 'hash',
+          },
+          {
+            cargo => {
+              refer_to => '! class',
+              type => 'leaf',
+              value_type => 'reference',
             },
-
-            'element' => {
-                type       => 'hash',
-                level      => 'important',
-                ordered    => 1,
-                index_type => 'string',
-                cargo      => {
-                    type              => 'node',
-                    config_class_name => 'Itself::Element',
-                },
+            name => 'include',
+            type => 'list',
+          },
+          {
+            alias => 'include',
+            name => 'include_backend',
+          },
+          {
+            name => 'include_after',
+            refer_to => '- element',
+            type => 'leaf',
+            value_type => 'reference',
+          },
+          {
+            name => 'generated_by',
+            type => 'leaf',
+            value_type => 'uniline',
+          },
+          {
+            config_class_name => 'Itself::ConfigReadWrite',
+            name => 'rw_config',
+            type => 'node',
+          },
+          {
+            cargo => {
+              config_class_name => 'Itself::ConfigAccept',
+              type => 'node',
             },
-
-            [qw/include include_backend/] => {
-                type  => 'list',
-                cargo => {
-                    type       => 'leaf',
-                    value_type => 'reference',
-                    refer_to   => '! class',
-                }
-            },
-
-            'include_after' => {
-                type       => 'leaf',
-                value_type => 'reference',
-                refer_to   => '- element',
-            },
-
-            generated_by => {
-                type       => 'leaf',
-                value_type => 'uniline',
-            },
-
-            rw_config => {
-                type              => 'node',
-                config_class_name => 'Itself::ConfigReadWrite',
-            },
-
-            'accept' => {
-                type       => 'hash',
-                index_type => 'string',
-                ordered    => 1,
-                cargo      => {
-                    type              => 'node',
-                    config_class_name => 'Itself::ConfigAccept',
-                },
-            },
+            index_type => 'string',
+            name => 'accept',
+            ordered => 1,
+            type => 'hash',
+          },
         ],
         'description' => [
             element => "Specify the elements names of this configuration class.",
@@ -313,7 +325,7 @@ return [
                 },
             },
 
-            ['split_list_value','split_check_list_value'] => {
+            split_list_value => {
                 type       => 'leaf',
                 value_type => 'uniline',
                 level      => 'hidden',
@@ -323,6 +335,8 @@ return [
                     rules  => [ IniFile => { level => 'normal', } ],
                 }
             },
+
+            split_check_list_value => { alias => 'split_list_value'},
 
             assign_char => {
                 type       => 'leaf',
@@ -350,7 +364,7 @@ return [
                 }
             },
 
-            ['join_list_value', 'join_check_list_value'] => {
+            join_list_value => {
                 type       => 'leaf',
                 value_type => 'uniline',
                 level      => 'hidden',
@@ -359,6 +373,7 @@ return [
                     rules  => [ IniFile => { level => 'normal', } ],
                 }
             },
+            join_check_list_value => { alias => 'join_list_value'},
 
             'write_boolean_as' => {
                 type       => 'list',

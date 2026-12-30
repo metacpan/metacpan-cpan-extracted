@@ -18,10 +18,14 @@
 use v5.36;
 
 package App::FuguVM::Proxy;
-our $VERSION = '0.3.1';
+our $VERSION = '0.4.0';
 
 use Fugu::Log;
-use Fugu::Proxy;
+
+# Release 0.5.7 of the library binds the listener to the loopback
+# address, and its readiness probe tells a refused connection from a
+# live port. An older library must fail here, with a version error.
+use Fugu::Proxy 0.5.7;
 
 our @ISA = ('Fugu::Proxy');
 
@@ -84,7 +88,7 @@ sub guest_url ($self)
 }
 
 package App::FuguVM::Proxy::Cache;
-our $VERSION = '0.3.1';
+our $VERSION = '0.4.0';
 
 use Fugu::Log;
 use Fugu::Proxy;

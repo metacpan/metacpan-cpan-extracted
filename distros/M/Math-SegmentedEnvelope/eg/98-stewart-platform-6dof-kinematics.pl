@@ -1,7 +1,7 @@
 #!/usr/bin/env perl
 use strict;
 use warnings;
-use Math::SegmentedEnvelope qw(from_samples);
+use Math::SegmentedEnvelope qw(from_samples bundle);
 
 # ============================================================================
 # 6-DOF Stewart Platform: Parallel Kinematics & Actuator Stroke Envelopes
@@ -90,6 +90,11 @@ my $env_pitch = Math::SegmentedEnvelope->new(
 my $env_yaw = Math::SegmentedEnvelope->new(
     [[0.0, 0.0, -8.0, -8.0], [3.0, 2.0, 1.0], [1, 2, 1]], is_hold => 1);
 
+my $motion = bundle(
+    x    => $env_x,    y     => $env_y,     z   => $env_z,
+    roll => $env_roll, pitch => $env_pitch, yaw => $env_yaw,
+);
+
 # 3. Inverse Kinematics Evaluation across Time
 my $dt = 0.05;
 my @t_eval;
@@ -98,13 +103,8 @@ my @leg_lengths = ([], [], [], [], [], []);
 for (my $t = 0; $t <= $duration; $t += $dt) {
     push @t_eval, $t;
 
-    my $tx = $env_x->at($t);
-    my $ty = $env_y->at($t);
-    my $tz = $env_z->at($t);
-
-    my $phi   = $env_roll->at($t) * $deg2rad;
-    my $theta = $env_pitch->at($t) * $deg2rad;
-    my $psi   = $env_yaw->at($t) * $deg2rad;
+    my ($tx, $ty, $tz, @angles) = $motion->at($t);
+    my ($phi, $theta, $psi) = map { $_ * $deg2rad } @angles;
 
     # 3D Euler Rotation Matrix R = Rz(psi) * Ry(theta) * Rx(phi)
     my ($cp, $sp) = (cos($phi),   sin($phi));

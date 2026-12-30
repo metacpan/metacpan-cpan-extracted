@@ -1,6 +1,6 @@
 package IO::K8s::Traefik::V1alpha1::WeightedRoundRobin;
 # ABSTRACT: Weighted defines the Weighted Round Robin configuration.
-our $VERSION = '1.113';
+our $VERSION = '1.114';
 use IO::K8s::Resource;
 
 k8s services => ['+IO::K8s::Traefik::V1alpha1::Service'];
@@ -22,7 +22,7 @@ IO::K8s::Traefik::V1alpha1::WeightedRoundRobin - Weighted defines the Weighted R
 
 =head1 VERSION
 
-version 1.113
+version 1.114
 
 =head2 services
 
@@ -31,7 +31,7 @@ Services defines the list of Kubernetes Service and/or TraefikService to load-ba
 =head2 sticky
 
 Sticky defines whether sticky sessions are enabled.
-More info: https://doc.traefik.io/traefik/v3.7/reference/routing-configuration/kubernetes/crd/http/traefikservice/#stickiness-and-load-balancing
+More info: https://doc.traefik.io/traefik/v3.8/reference/routing-configuration/kubernetes/crd/http/traefikservice/#stickiness-and-load-balancing
 
 =head1 SUPPORT
 

@@ -1,10 +1,10 @@
 package IO::K8s::CertManager;
 # ABSTRACT: cert-manager CRD resource map provider for IO::K8s
-our $VERSION = '1.113';
+our $VERSION = '1.114';
 use Moo;
 with 'IO::K8s::Role::ResourceMap';
 
-sub upstream_version { 'v1.21.1' }  # cert-manager/cert-manager
+sub upstream_version { 'v1.21.3' }  # cert-manager/cert-manager
 
 # Upstream CRD manifests for the pinned upstream_version, consumed by
 # maint/crd-drift-check.pl. Data only -- no fetching here. cert-manager
@@ -49,9 +49,11 @@ IO::K8s::CertManager - cert-manager CRD resource map provider for IO::K8s
 
 =head1 VERSION
 
-version 1.113
+version 1.114
 
 =head1 SYNOPSIS
+
+    use IO::K8s;
 
     my $k8s = IO::K8s->new(with => ['IO::K8s::CertManager']);
 
@@ -71,21 +73,24 @@ version 1.113
 Resource map provider for L<cert-manager|https://cert-manager.io/> Custom
 Resource Definitions. Registers 6 CRD classes covering C<cert-manager.io/v1>
 and C<acme.cert-manager.io/v1>, modeled to full depth: C<spec> (and, where
-upstream declares one, C<status>) is a typed object graph of 71 further
+upstream declares one, C<status>) is a typed object graph of 76 further
 C<IO::K8s::CertManager::V1::*> classes, one per upstream Go structure, named
 after the upstream Go types
 (L<IO::K8s::CertManager::V1::Certificate|IO::K8s::CertManager::V1::Certificate>'s
 C<issuerRef> is an
 L<IO::K8s::CertManager::V1::IssuerReference|IO::K8s::CertManager::V1::IssuerReference>,
-and so on down) rather than an opaque hashref. Embedded core and Gateway API
-types are referenced, not re-modeled. A Go type used by more than one Kind
+and so on down) rather than an opaque hashref. Embedded core types are
+referenced, not re-modeled. Gateway API types are not referenced from
+L<IO::K8s::GatewayAPI>: the one the ACME HTTP-01 Gateway solver needs,
+C<ParentReference>, is modeled here as its own
+L<IO::K8s::CertManager::V1::ParentReference> class. A Go type used by more than one Kind
 (C<SecretKeySelector>, C<IssuerReference>, C<LocalObjectReference>,
 C<ServiceAccountRef>, the whole C<ACMEChallengeSolver> family) is one shared
 class, not a copy per Kind -- most notably C<IssuerSpec>/C<IssuerStatus>
 themselves, the literal same Go types embedded by both C<Issuer> and
 C<ClusterIssuer>, so those two Kinds share their entire spec/status tree.
 
-Not loaded by default — opt in via the C<with> constructor parameter of
+Not loaded by default - opt in via the C<with> constructor parameter of
 L<IO::K8s> or by calling C<< $k8s->add('IO::K8s::CertManager') >> at runtime.
 
 =head2 Included CRDs (cert-manager.io/v1)

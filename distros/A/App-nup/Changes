@@ -1,5 +1,14 @@
 Revision history for Perl extension App-nup
 
+2.06 2026-12-30T03:43:28Z
+
+    - The default pager is less without -F: a text which fits the screen
+      stays in less, too.  NUP_PAGER='less -F' is the way before
+
+    - With --lateral, a pane is as wide as without it for any border.
+      The width did not fit a border such as box:1 of ansicolumn 2.02,
+      with a space between the panes, and the panes went out of place
+
 2.05 2026-12-26T17:12:05Z
 
     - With rows (-C2,2), j and k (and the other keys which move by the

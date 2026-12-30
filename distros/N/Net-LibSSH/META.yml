@@ -17,13 +17,13 @@ name: Net-LibSSH
 provides:
   Net::LibSSH:
     file: lib/Net/LibSSH.pm
-    version: '0.006'
+    version: '0.007'
   Net::LibSSH::Channel:
     file: lib/Net/LibSSH/Channel.pm
-    version: '0.006'
+    version: '0.007'
   Net::LibSSH::SFTP:
     file: lib/Net/LibSSH/SFTP.pm
-    version: '0.006'
+    version: '0.007'
 requires:
   Alien::libssh: '0.004'
   perl: '5.010'
@@ -31,7 +31,7 @@ resources:
   bugtracker: https://github.com/Getty/p5-net-libssh/issues
   homepage: https://github.com/Getty/p5-net-libssh
   repository: https://github.com/Getty/p5-net-libssh.git
-version: '0.006'
+version: '0.007'
 x_Dist_Zilla:
   perl:
     version: '5.040001'
@@ -41,9 +41,12 @@ x_Dist_Zilla:
       config:
         Dist::Zilla::Plugin::GatherDir:
           exclude_filename:
+            - .ack.md
             - .karr
+            - .worktreeinclude
             - README.md
-          exclude_match: []
+          exclude_match:
+            - ^docs/superpowers/
           include_dotfiles: 1
           prefix: ''
           prune_directory: []
@@ -95,7 +98,7 @@ x_Dist_Zilla:
     -
       class: Dist::Zilla::Plugin::Author::GETTY::InstallCheck
       name: '@Author::GETTY/Author::GETTY::InstallCheck'
-      version: '0.330'
+      version: '0.331'
     -
       class: Dist::Zilla::Plugin::ConfirmRelease
       name: '@Author::GETTY/ConfirmRelease'
@@ -236,7 +239,7 @@ x_Dist_Zilla:
             -
               class: Pod::Weaver::Section::Author::GETTY::Support
               name: '@GETTY/Support'
-              version: '0.330'
+              version: '0.331'
             -
               class: Pod::Weaver::Section::GenerateSection
               name: '@GETTY/Contributing'
@@ -248,7 +251,7 @@ x_Dist_Zilla:
             -
               class: Pod::Weaver::Section::Author::GETTY::Legal
               name: '@GETTY/Legal'
-              version: '0.330'
+              version: '0.331'
             -
               class: Pod::Weaver::Plugin::Transformer
               name: '@GETTY/List'
@@ -319,7 +322,7 @@ x_Dist_Zilla:
           branch: ~
           changelog: Changes
           signed: 0
-          tag: '0.006'
+          tag: '0.007'
           tag_format: '%v'
           tag_message: v%V
         Dist::Zilla::Role::Git::Repo:
@@ -384,7 +387,7 @@ x_Dist_Zilla:
     -
       class: Dist::Zilla::Plugin::Author::GETTY::GitHubRelease
       name: '@Author::GETTY/Author::GETTY::GitHubRelease'
-      version: '0.330'
+      version: '0.331'
     -
       class: Dist::Zilla::Plugin::FinderCode
       name: ':InstallModules'

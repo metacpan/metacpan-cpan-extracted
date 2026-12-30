@@ -1,6 +1,6 @@
 package IO::K8s::Manifest;
 # ABSTRACT: Internal collector for loading .pk8s manifest files
-our $VERSION = '1.113';
+our $VERSION = '1.114';
 use v5.10;
 use strict;
 use warnings;
@@ -208,7 +208,7 @@ IO::K8s::Manifest - Internal collector for loading .pk8s manifest files
 
 =head1 VERSION
 
-version 1.113
+version 1.114
 
 =head1 DESCRIPTION
 
@@ -216,10 +216,6 @@ This is an internal class used by L<IO::K8s/load> to load C<.pk8s> manifest
 files. You should not use this class directly.
 
 See L<IO::K8s/load> for documentation on loading manifest files.
-
-=head1 NAME
-
-IO::K8s::Manifest - Internal collector for loading .pk8s manifest files
 
 =head1 SEE ALSO
 

@@ -7,16 +7,16 @@
 #
 #   The GNU Lesser General Public License, Version 2.1, February 1999
 #
-package Config::Model::Itself 2.033;
+package Config::Model::Itself 2.034;
 
 use Mouse ;
 use Mouse::Util::TypeConstraints;
 
-use v5.20;
+use v5.24;
 use strict;
 use warnings;
-use feature qw/postderef signatures/;
-no warnings qw/experimental::postderef experimental::signatures/;
+use feature qw/signatures/;
+no warnings qw/experimental::signatures/;
 
 use Config::Model 2.169;
 use IO::File ;
@@ -416,7 +416,9 @@ sub factorize_model ($model, $factorize = 'none') {
 
     move_properties_out_of_element($model, $to_factorize);
 
-    $model->{element} = factorize_element($model->{element});
+    if ($model->{element}) {
+        $model->{element} = factorize_element($model->{element});
+    }
 
     # compare elements data and remove duplicated data
     while (my ($prop, $sub) = each $to_factorize->%*) {
@@ -907,7 +909,7 @@ Config::Model::Itself - Model (or schema) editor for Config::Model
 
 =head1 VERSION
 
-version 2.033
+version 2.034
 
 =head1 SYNOPSIS
 
@@ -984,10 +986,18 @@ Use C<force_load> if you are trying to load a model containing errors.
 
 C<read_all> returns a hash ref containing ( class_name => file_name , ...)
 
-=head2 write_all
+=head2 write_all ( [ factorize => ...] )
 
 Will write back configuration model in the specified directory. The
 structure of the read directory is respected.
+
+Accept a C<factorize> parameter to factorize model elements, i.e. to
+write some model properties out of the C<element> hash. See
+L<Config::Model::Node/Declaration re-use> for details.
+
+This value can be either C<all> (default), C<none> or a comma
+separated list of C<description>, C<level>, C<status>, C<summary>,
+C<warp> properties to factorize.
 
 =head2 write_model_plugin( plugin_dir => foo, plugin_name => bar )
 

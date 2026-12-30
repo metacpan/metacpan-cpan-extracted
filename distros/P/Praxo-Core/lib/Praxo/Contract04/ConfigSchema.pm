@@ -5,7 +5,7 @@ use warnings;
 use Praxo::Json ();
 use Praxo::Contract04::StrictJson ();
 
-our $VERSION = '0.21.0';
+our $VERSION = '0.22.0';
 use constant MAX_PORTABLE_INT => 2_147_483_647;
 use constant API_VERSION => 'praxo.config/v1';
 use constant MCP_ID => qr/\A[a-z][a-z0-9-]*(\.[a-z0-9][a-z0-9-]*)*\.v[0-9]+\z/;

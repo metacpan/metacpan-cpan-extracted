@@ -3874,8 +3874,8 @@ XS(XS_Curses_mouse_trafo)
     {
     WINDOW *win = c_win ? c_sv2window(ST(0), 0) : stdscr;
     int c_mret  = c_x ? c_domove(win, ST(c_x-1), ST(c_x)) : OK;
-    int pY  = 0;
-    int pX  = 0;
+    int pY  = (int)SvIV(ST(c_arg));
+    int pX  = (int)SvIV(ST(c_arg+1));
     bool    to_screen   = (int)SvIV(ST(c_arg+2));
     bool    ret = c_mret == ERR ? false : wmouse_trafo(win, &pY, &pX, to_screen);
 

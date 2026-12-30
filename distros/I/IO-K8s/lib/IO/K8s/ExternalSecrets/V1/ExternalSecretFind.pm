@@ -1,6 +1,6 @@
 package IO::K8s::ExternalSecrets::V1::ExternalSecretFind;
 # ABSTRACT: Used to find secrets based on tags or regular expressions Note: Find does not support sourceRef.Generator or sourceRef.GeneratorRef.
-our $VERSION = '1.113';
+our $VERSION = '1.114';
 use IO::K8s::Resource;
 
 k8s conversionStrategy => Str, { enum => [qw(Default Unicode)] };
@@ -30,7 +30,7 @@ IO::K8s::ExternalSecrets::V1::ExternalSecretFind - Used to find secrets based on
 
 =head1 VERSION
 
-version 1.113
+version 1.114
 
 =head2 conversionStrategy
 

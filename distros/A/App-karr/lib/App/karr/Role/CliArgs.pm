@@ -1,7 +1,7 @@
 # ABSTRACT: Role providing option-aware CLI positional-argument parsing
 
 package App::karr::Role::CliArgs;
-our $VERSION = '0.602';
+our $VERSION = '0.700';
 use Moo::Role;
 
 
@@ -282,7 +282,7 @@ App::karr::Role::CliArgs - Role providing option-aware CLI positional-argument p
 
 =head1 VERSION
 
-version 0.602
+version 0.700
 
 =head1 DESCRIPTION
 
@@ -374,7 +374,7 @@ an alternate batch syntax.
 
 =head2 Issues
 
-Please report bugs and feature requests on GitHub at
+Please report bugs and feature requests at
 L<https://github.com/Getty/karr/issues>.
 
 =head2 IRC

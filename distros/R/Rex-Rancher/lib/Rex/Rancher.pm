@@ -5,7 +5,7 @@ package Rex::Rancher;
 use v5.14.4;
 use warnings;
 
-our $VERSION = '0.004';
+our $VERSION = '0.005';
 
 use Rex::Rancher::Node;
 use Rex::Rancher::Server;
@@ -28,10 +28,20 @@ use vars qw(@EXPORT);
   rancher_deploy_server
   rancher_deploy_agent
   rancher_scan_known_hosts
+  release_suffix
   wait_for_api
   untaint_node
   deploy_nvidia_device_plugin
+  deploy_amd_device_plugin
 );
+
+
+sub release_suffix {
+  my ( $version ) = @_;
+  return unless defined $version
+    && $version =~ /\Av?\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?\+(rke2r\d+|k3s\d+)\z/;
+  return $1 =~ /\Arke2r/ ? 'rke2' : 'k3s';
+}
 
 
 sub _check_connection {
@@ -66,6 +76,10 @@ sub rancher_deploy_server {
   my $kubeconfig_file = $opts{kubeconfig_file};
   _check_distribution($distribution);
   _check_gpu_module(%opts);
+  # The steps after install_server need a running server (k128).
+  die "rancher_deploy_server needs a running server and takes no start => 0: use "
+    . "Rex::Rancher::Server::install_server(start => 0) for a server that stays down\n"
+    if exists $opts{start} && !$opts{start};
 
   my %cilium_opts = (
     distribution => $distribution,
@@ -114,7 +128,10 @@ sub rancher_deploy_server {
   Rex::Rancher::Server::preflight_server(@install);
   prepare_node(%opts);
 
-  _gpu_setup_if_requested($distribution, %opts);
+  # What gpu_setup detected decides the device plugins of step 6; its
+  # warnings come now, before the install.
+  my $gpus    = _gpu_setup_if_requested($distribution, %opts);
+  my %plugins = _gpu_device_plugins($gpus, %opts);
 
   install_server(@install);
 
@@ -142,9 +159,9 @@ sub rancher_deploy_server {
   # cilium => 0: install_server kept Canal/Flannel, nothing to install here.
   install_cilium(%cilium_opts, $api_up ? ( kubeconfig => $local_kc ) : ()) if $cilium;
 
-  my %gpu_steps = _gpu_steps(%opts);
-  if ($gpu_steps{device_plugin} && $local_kc) {
-    deploy_nvidia_device_plugin(kubeconfig => $local_kc);
+  if ($local_kc) {
+    deploy_nvidia_device_plugin(kubeconfig => $local_kc) if $plugins{nvidia};
+    deploy_amd_device_plugin(kubeconfig => $local_kc)    if $plugins{amd};
   }
 
   Rex::Logger::info("$distribution server deployment complete");
@@ -171,7 +188,10 @@ sub rancher_deploy_agent {
   Rex::Rancher::Agent::preflight_agent(@install);
   prepare_node(%opts);
 
-  _gpu_setup_if_requested($distribution, %opts);
+  # No device plugin step on an agent: only the warning about AMD GPUs a
+  # Rex::GPU without AMD support leaves alone, as on the server.
+  my $gpus = _gpu_setup_if_requested($distribution, %opts);
+  _gpu_device_plugins($gpus, %opts);
 
   install_agent(@install);
 
@@ -325,12 +345,22 @@ sub _check_gpu_module {
     die "gpu => 1 requested but Rex::GPU could not be loaded: "
       . ( $err =~ s/\s+\z//r ) . "\n$hint";
   }
-  return if eval { Rex::GPU->VERSION($min); 1 };
-  my $have = Rex::GPU->VERSION;
-  die "gpu => 1 requested but Rex::GPU "
-    . ( defined $have ? $have : 'without a version' ) . " is installed, and "
-    . "gpu_setup needs $min or later: older versions write a bare containerd "
-    . "config.toml.tmpl on every run. $hint";
+  unless (eval { Rex::GPU->VERSION($min); 1 }) {
+    my $have = Rex::GPU->VERSION;
+    die "gpu => 1 requested but Rex::GPU "
+      . ( defined $have ? $have : 'without a version' ) . " is installed, and "
+      . "gpu_setup needs $min or later: older versions write a bare containerd "
+      . "config.toml.tmpl on every run. $hint";
+  }
+
+  # gpu_amd_integrated asks for the integrated AMD GPUs too: a Rex::GPU
+  # without AMD support sets up no AMD GPU at all, so the explicit request
+  # cannot be met (rex-gpu k1).
+  return unless $opts{gpu_amd_integrated} && !_rex_gpu_sets_up_amd();
+  die "gpu_amd_integrated requested but Rex::GPU " . Rex::GPU->VERSION
+    . " does not set up AMD GPUs (it has no Rex::GPU->amd_class): install a "
+    . "Rex-GPU that does, or leave gpu_amd_integrated off; nothing was done "
+    . "on the host\n";
 }
 
 sub _gpu_setup_if_requested {
@@ -340,6 +370,8 @@ sub _gpu_setup_if_requested {
   if ($opts{gpu} && !$steps{setup}) {
     Rex::Logger::info("gpu_setup => 0: Rex::GPU not used, driver, toolkit and containerd config are left to the host or the GPU Operator");
     Rex::Logger::info("reboot is ignored with gpu_setup => 0", "warn") if $opts{reboot};
+    Rex::Logger::info("gpu_amd_integrated is ignored with gpu_setup => 0", "warn")
+      if $opts{gpu_amd_integrated};
   }
   return unless $steps{setup};
 
@@ -347,10 +379,93 @@ sub _gpu_setup_if_requested {
   # run under the same _gpu_steps condition before the host is touched.
   Rex::GPU->import();
 
-  Rex::GPU::gpu_setup(
+  # Its return value is what it detected (Rex::GPU 0.002 on), which
+  # _gpu_device_plugins reads. amd_integrated only when asked for: without
+  # gpu_amd_integrated the call is the one every Rex::GPU knows.
+  return scalar Rex::GPU::gpu_setup(
     containerd_config => $distribution,
     reboot            => ($opts{reboot} // 0),
+    ( $opts{gpu_amd_integrated} ? ( amd_integrated => 1 ) : () ),
   );
+}
+
+# Whether the loaded Rex::GPU sets up AMD GPUs in gpu_setup (driver, then
+# its check): amd_class, next to its nvidia_class and detect_class, is the
+# sign (rex-gpu k1). Asked by feature, not by version: Rex::GPU is only
+# recommended (0.006, the first with amd_class), so an older one may be loaded.
+sub _rex_gpu_sets_up_amd { Rex::GPU->can('amd_class') ? 1 : 0 }
+
+# Pure: which device plugins step 6 deploys. device_plugin is the
+# gpu_device_plugin switch (_gpu_steps), gpus what gpu_setup returned
+# (Rex::GPU's detect hashref; anything else, or nothing when gpu_setup did
+# not run, says nothing about the host), amd_setup whether that Rex::GPU sets
+# up AMD GPUs, amd_integrated the gpu_amd_integrated option. warn and info
+# hold what the pipeline logs as warnings and as info lines.
+#
+# Every host deploys as before but one with an AMD GPU Rex::GPU set up and a
+# Rex::GPU that sets AMD GPUs up: that one gets the AMD plugin too, and no
+# NVIDIA plugin when it has no NVIDIA GPU. Set up means what gpu_setup
+# installs the driver for (rex-gpu k1): ROCm-capable (compute true) and not
+# integrated (the Radeon of a Ryzen CPU: gfx1103 on a Hetzner AX42 is
+# ROCm-capable), an integrated one only with amd_integrated.
+# Other AMD GPUs change nothing: the NVIDIA plugin is a cluster-wide
+# DaemonSet a control plane deploys for later NVIDIA workers. A Rex::GPU
+# without AMD support sets none up, so it only warns.
+sub _gpu_vendor_plan {
+  my (%args) = @_;
+  my $plugin = $args{device_plugin} ? 1 : 0;
+  my $gpus   = $args{gpus};
+  my %plan   = ( nvidia => $plugin, amd => 0, warn => [], info => [] );
+  return \%plan unless ref $gpus eq 'HASH';
+
+  my @nvidia = ref $gpus->{nvidia} eq 'ARRAY' ? @{ $gpus->{nvidia} } : ();
+  my @amd    = ref $gpus->{amd}    eq 'ARRAY' ? @{ $gpus->{amd} }    : ();
+  return \%plan unless @amd;
+
+  unless ($args{amd_setup}) {
+    my $rex_gpu = 'Rex::GPU'
+      . ( defined $args{rex_gpu_version} ? " $args{rex_gpu_version}" : '' );
+    push @{ $plan{warn} }, "$rex_gpu does not set up AMD GPUs, so this deploy "
+      . "installs no driver and no amd.com/gpu device plugin for "
+      . join(', ', map { $_->{name} // 'AMD GPU' } @amd)
+      . " and goes on as without it. For a ROCm GPU, install a Rex-GPU that "
+      . "sets up AMD GPUs (it has Rex::GPU->amd_class), or provide the driver "
+      . "on the host and run deploy_amd_device_plugin";
+    return \%plan;
+  }
+
+  # Rex::GPU warns about an integrated GPU it leaves alone, naming its own
+  # amd_integrated; the option here is gpu_amd_integrated, and an
+  # amd_integrated passed to rancher_deploy_* is ignored without a word.
+  my @left = $args{amd_integrated} ? () : grep { $_->{compute} && $_->{integrated} } @amd;
+  push @{ $plan{info} }, join(', ', map { $_->{name} // 'AMD GPU' } @left)
+    . ( @left > 1
+      ? ' are integrated, ROCm-capable AMD GPUs left alone; pass gpu_amd_integrated => 1 to set them up'
+      : ' is an integrated, ROCm-capable AMD GPU left alone; pass gpu_amd_integrated => 1 to set it up' )
+    . " (gpu_setup's amd_integrated)" if @left;
+
+  return \%plan
+    unless grep { $_->{compute} && ( !$_->{integrated} || $args{amd_integrated} ) } @amd;
+  $plan{amd}    = $plugin;
+  $plan{nvidia} = 0 unless @nvidia;
+  return \%plan;
+}
+
+# The plan for this host from what _gpu_setup_if_requested returned, its
+# warnings and info lines logged.
+sub _gpu_device_plugins {
+  my ($gpus, %opts) = @_;
+  my %steps = _gpu_steps(%opts);
+  my $plan  = _gpu_vendor_plan(
+    device_plugin   => $steps{device_plugin},
+    gpus            => $gpus,
+    amd_setup       => _rex_gpu_sets_up_amd(),
+    amd_integrated  => $opts{gpu_amd_integrated} ? 1 : 0,
+    rex_gpu_version => Rex::GPU->VERSION,
+  );
+  Rex::Logger::info($_, 'warn') for @{ $plan->{warn} };
+  Rex::Logger::info($_)         for @{ $plan->{info} };
+  return %$plan;
 }
 
 sub _save_kubeconfig_locally {
@@ -434,7 +549,7 @@ Rex::Rancher - Rancher Kubernetes (RKE2/K3s) deployment automation for Rex
 
 =head1 VERSION
 
-version 0.004
+version 0.005
 
 =head1 SYNOPSIS
 
@@ -512,7 +627,8 @@ the automatic apt services), hostname, timezone, locale, NTP, swap off,
 kernel modules (br_netfilter, overlay), sysctl for Kubernetes networking.
 
 =item 2. B<GPU setup> (C<gpu =E<gt> 1>, unless C<gpu_setup =E<gt> 0>) — NVIDIA driver via DKMS, optional
-reboot, Container Toolkit, CDI specs, containerd runtime config. Handled by
+reboot, Container Toolkit, CDI specs, containerd runtime config; the
+C<amdgpu> driver for AMD GPUs with a L<Rex::GPU> that sets them up. Handled by
 L<Rex::GPU>.
 
 =item 3. B<Cluster bring-up> — write config (with C<cilium>, the
@@ -526,10 +642,10 @@ distribution's own CNI in place) — Cilium CLI installed on the remote host,
 Cilium installed, upgraded or left alone with distribution-appropriate Helm
 values (kube-proxy replacement on both).
 
-=item 5. B<NVIDIA device plugin> (C<gpu =E<gt> 1> + C<kubeconfig_file>, unless
-C<gpu_device_plugin =E<gt> 0>) — DaemonSet
-applied via the Kubernetes API, wait for C<nvidia.com/gpu> capacity on the
-node. No C<kubectl> required anywhere.
+=item 5. B<GPU device plugin> (C<gpu =E<gt> 1> + C<kubeconfig_file>, unless
+C<gpu_device_plugin =E<gt> 0>) — NVIDIA's or ROCm's DaemonSet, or both,
+applied via the Kubernetes API, wait for C<nvidia.com/gpu> or C<amd.com/gpu>
+to become allocatable on the node. No C<kubectl> required anywhere.
 
 =back
 
@@ -562,8 +678,9 @@ For fine-grained control, use the individual modules directly:
 =head2 GPU hardware support
 
 With C<gpu =E<gt> 1> (and C<gpu_setup> not switched off), driver choice and
-hardware checks are made by L<Rex::GPU>'s C<gpu_setup>; Rex::Rancher passes only the distribution and
-C<reboot>. L<Rex::GPU> 0.002 (the oldest version accepted) behaves as follows:
+hardware checks are made by L<Rex::GPU>'s C<gpu_setup>; Rex::Rancher passes only the distribution,
+C<reboot> and, with C<gpu_amd_integrated>, C<amd_integrated>. L<Rex::GPU> 0.002 (the oldest version accepted) behaves as
+follows for NVIDIA GPUs (AMD: L</AMD GPUs> below):
 
 =over
 
@@ -635,26 +752,112 @@ unless the missing package source only shows once the package index is
 refreshed (e.g. Ubuntu, where no fitting driver package is found, or a
 driver source whose repository carries no Fabric Manager of exactly the
 driver's version): then the package sources have already been prepared
-(C<apt-get update>, repositories added or enabled). The die is not caught: L</rancher_deploy_server> and
-L</rancher_deploy_agent> abort with it. It does, however, come after
+(C<apt-get update>, repositories added or enabled). The die is not caught: L<rancher_deploy_server|/"rancher_deploy_server(%opts)"> and
+L<rancher_deploy_agent|/"rancher_deploy_agent(%opts)"> abort with it. It does, however, come after
 L<Rex::Rancher::Node/prepare_node> has already run, so base packages,
 hostname, timezone, locale, swap, kernel modules and sysctl are already
 changed; no Kubernetes distribution has been
 installed yet. See L<Rex::GPU> for the details of detection and driver
 selection.
 
+=head2 AMD GPUs
+
+L<Rex::GPU> 0.002 to 0.005 detect AMD GPUs but set none up. A L<Rex::GPU>
+that does — recognised by its C<amd_class> method, not by its version —
+installs the C<amdgpu> driver in C<gpu_setup> for every AMD GPU it reports
+as ROCm-capable (C<compute> true) and not C<integrated>, and only warns
+about the others. An integrated one — the Radeon of a Ryzen CPU (gfx1103 on
+a Hetzner AX42 is ROCm-capable) or an APU such as Ryzen AI Max (Strix Halo);
+an Instinct MI300A is not one — is set up only with C<gpu_amd_integrated>.
+No runtime and no containerd change are involved for AMD. Step 6 follows
+what C<gpu_setup> set up:
+
+=over
+
+=item * B<An AMD GPU set up that way and no NVIDIA GPU>:
+L<Rex::Rancher::K8s/deploy_amd_device_plugin> and the wait for
+C<amd.com/gpu>, and B<no> NVIDIA device plugin. A cluster that also has
+NVIDIA workers deploys that one itself with
+L<Rex::Rancher::K8s/deploy_nvidia_device_plugin>.
+
+=item * B<NVIDIA GPUs and an AMD GPU set up that way>: both plugins,
+NVIDIA's first, each with its wait.
+
+=item * B<Every other host> — no GPU, NVIDIA GPUs only, AMD GPUs that are
+not ROCm-capable, integrated ones without C<gpu_amd_integrated>, or a
+L<Rex::GPU> without AMD support — gets the NVIDIA device plugin exactly as
+before. It is a cluster-wide DaemonSet, there for later NVIDIA workers as
+well.
+
+=item * B<A L<Rex::GPU> without AMD support> on a host with an AMD GPU of
+any kind: a warning names the AMD GPUs, which get neither driver nor device
+plugin, and the deploy goes on as before — server and agent alike. With
+C<gpu_amd_integrated> it dies instead, before the host is touched.
+
+=back
+
+With L<Rex::GPU> 0.006, C<gpu_amd_integrated> on a host where a
+ROCm-capable integrated AMD GPU sits next to an AMD GPU that needs
+C<amdgpu-dkms> makes C<gpu_setup> die, unless C<amdgpu> already works on
+all of them: AMD supports the Ryzen APUs only with the inbox driver, and
+one C<amdgpu> drives every GPU of a host. The message names the ways out,
+calling the option C<amd_integrated>: leave out C<gpu_amd_integrated> (the
+other AMD GPUs get the driver, the integrated one is skipped with a
+warning), or call L<Rex::GPU::AMD/install_driver> yourself before the
+deploy with what the message names for this host: C<method =E<gt> 'inbox'>
+(the inbox driver for every GPU) where the inbox driver is supported for
+all of them, else C<gpus> with only the C<amdgpu-dkms> GPUs. Once that
+driver is active (C<install_driver> loads it with C<modprobe> where that
+is enough, else C<reboot =E<gt> 1> or a reboot by hand activates it), the
+deploy finds C<amdgpu> working on the GPUs C<gpu_setup> passes on and
+leaves it as it is: with C<gpu_amd_integrated> after
+C<method =E<gt> 'inbox'>, without it after C<gpus>.
+
+Unlike the die for a L<Rex::GPU> without AMD support above, this one comes
+after the host has been touched: in step 2, in C<gpu_setup>, before
+anything is changed for AMD (no package source prepared, no package
+installed). By then C<gpu_setup> may have installed C<pciutils> for
+detection and, on a host that also has an NVIDIA GPU, set up NVIDIA
+(driver, container toolkit, CDI, containerd config), which comes first. The
+die is not caught: L<rancher_deploy_server|/"rancher_deploy_server(%opts)">
+and L<rancher_deploy_agent|/"rancher_deploy_agent(%opts)"> abort with it.
+It does, however, come after L<Rex::Rancher::Node/prepare_node> has already
+run, so base packages, hostname, timezone, locale, swap, kernel modules and
+sysctl are already changed; no Kubernetes distribution has been installed
+yet.
+
+ROCm's device plugin runs on every amd64 node and crash-loops on one
+without the C<amdgpu> driver. For a cluster with such nodes, pass
+C<gpu_device_plugin =E<gt> 0> and deploy it with an C<affinity> (see
+L<Rex::Rancher::K8s/deploy_amd_device_plugin>). Without C<gpu_setup> nothing
+is detected and the NVIDIA plugin is deployed (see C<gpu_setup> above).
+
+=head2 release_suffix($version)
+
+  release_suffix('v1.30.4+rke2r1');  # 'rke2'
+  release_suffix('v1.30.4+k3s1');    # 'k3s'
+  release_suffix('v1.30.4');         # undef
+
+Pure: the Rancher Kubernetes distribution named by a complete Kubernetes
+release's terminal suffix. Returns C<'rke2'> for C<+rke2rN>, C<'k3s'> for
+C<+k3sN>, and C<undef> when the version has no suffix, a suffix that belongs
+to neither distribution, or is not a complete Kubernetes version. It does not
+validate version skew or the suffix revision.
+
 =head2 rancher_deploy_server(%opts)
 
 Full control plane deployment in a single call: prepare the node, optionally
 set up GPU support, install the Kubernetes distribution, wait for the API,
-install Cilium CNI, and deploy the NVIDIA device plugin.
+install Cilium CNI, and deploy the GPU device plugin.
 
 When C<gpu =E<gt> 1> is passed and L<Rex::GPU> 0.002 or later is installed, GPU detection
 and driver installation are performed automatically as step 2 before the
-cluster is brought up. After Cilium is running, the NVIDIA device plugin
+cluster is brought up. After Cilium is running, the GPU device plugin
 DaemonSet is deployed via the local Kubernetes API (no C<kubectl> required
-on the remote host) and the function waits for C<nvidia.com/gpu> resources
-to appear on the node.
+on the remote host) and the function waits for its resource
+(C<nvidia.com/gpu>, C<amd.com/gpu>) to appear on the node. Which plugin, by
+what step 2 detected: NVIDIA's as before, AMD's where L<Rex::GPU> set up an
+AMD GPU, see L</GPU hardware support>.
 
 Before step 1, right after the connection check, the host is asked
 everything L<Rex::Rancher::Server/install_server> would refuse it for, with
@@ -662,11 +865,13 @@ the same options and in the same order
 (L<Rex::Rancher::Server/preflight_server>): Cilium datapath state an earlier
 cluster left on a host without RKE2 or K3s, the version skew against the
 running server or installed binary (with C<hold_running> against the held
-version), and the C<cluster-cidr> of a server already set up there. Any of
+version), the C<cluster-cidr> of a server already set up there, and with
+C<cluster_init> on K3s its datastore. Any of
 them dies there, with nothing on the host changed: no packages, no swap or
-kernel module change, no GPU driver, no reboot. These only read the host;
-C<install_server> asks them again in step 3, on the host as node
-preparation and GPU setup left it.
+kernel module change, no GPU driver, no reboot. With C<node_ip_from_route>
+the route to the join server is read last, which never dies. These only
+read the host; C<install_server> asks them again in step 3, on the host as
+node preparation and GPU setup left it.
 
 The full pipeline for a GPU server deployment:
 
@@ -674,7 +879,7 @@ The full pipeline for a GPU server deployment:
 
 =item 1. C<prepare_node> — base packages, hostname, timezone, locale, NTP, swap off, kernel modules, sysctl
 
-=item 2. C<gpu_setup> (only with C<gpu =E<gt> 1>, unless C<gpu_setup =E<gt> 0>) — driver + toolkit + CDI + containerd config
+=item 2. C<gpu_setup> (only with C<gpu =E<gt> 1>, unless C<gpu_setup =E<gt> 0>) — NVIDIA: driver + toolkit + CDI + containerd config; AMD (a L<Rex::GPU> that sets it up): driver
 
 =item 3. C<install_server> — write config, run installer, wait for the service to be active, then for the kubeconfig file
 
@@ -686,7 +891,7 @@ save to C<kubeconfig_file>, wait for API with L<Rex::Rancher::K8s/wait_for_api>
 upgrade or leave Cilium alone according to its Helm release (read through the
 saved kubeconfig once the API answered; without one, plain C<cilium install>)
 
-=item 6. C<deploy_nvidia_device_plugin> (only with C<gpu =E<gt> 1> and C<kubeconfig_file>, unless C<gpu_device_plugin =E<gt> 0>)
+=item 6. C<deploy_nvidia_device_plugin> and/or C<deploy_amd_device_plugin> (only with C<gpu =E<gt> 1> and C<kubeconfig_file>, unless C<gpu_device_plugin =E<gt> 0>; which one: L</GPU hardware support>)
 
 =back
 
@@ -709,16 +914,26 @@ Options:
 Kubernetes distribution to install. C<rke2> (default) or C<k3s>. Anything
 else dies before the host is touched.
 
+=item C<start>
+
+Not for this function: the steps after the install need a running server,
+so a false C<start> dies before the host is touched. For a server that is
+installed but stays down (an etcd restore, see
+L<Rex::Rancher::Etcd/Restore>), call
+L<Rex::Rancher::Server/install_server> with C<start =E<gt> 0> and
+L<Rex::Rancher::Server/start_server> later.
+
 =item C<gpu>
 
 If true, detect GPUs and run the full GPU setup pipeline via L<Rex::GPU>
-before installing the Kubernetes distribution, and deploy the NVIDIA device
-plugin once the API answers. Requires L<Rex::GPU> 0.002 or later unless
+before installing the Kubernetes distribution, and deploy the GPU device
+plugin once the API answers (NVIDIA's, AMD's or both, see
+L</GPU hardware support>). Requires L<Rex::GPU> 0.002 or later unless
 C<gpu_setup =E<gt> 0>: with an older one, or none, the deploy dies before
 the host is touched, naming the installed version (0.001 writes a bare
 containerd C<config.toml.tmpl> on every run, which RKE2 and K3s render
 instead of their own containerd config). Default: C<0>; without it no GPU step runs and
-C<gpu_setup>/C<gpu_device_plugin> are ignored. Driver selection depends on the
+C<gpu_setup>/C<gpu_device_plugin>/C<gpu_amd_integrated> are ignored. Driver selection depends on the
 GPU generation, and some hardware/OS combinations make the deploy die instead
 — see L</GPU hardware support>.
 
@@ -729,6 +944,11 @@ container toolkit, CDI, containerd config). Default: C<1>. Pass C<0> when the
 NVIDIA GPU Operator (C<driver.enabled>, C<toolkit.enabled>) or the host image
 provides these; L<Rex::GPU> is then not loaded and need not be installed.
 On rke2, C<gpu_setup =E<gt> 0> also turns on C<nvidia_runtime_path>.
+Without C<gpu_setup> nothing is detected, so step 6 deploys the NVIDIA
+device plugin: an AMD host whose driver comes from elsewhere passes
+C<gpu_device_plugin =E<gt> 0> and calls
+L<Rex::Rancher::K8s/deploy_amd_device_plugin> itself (C<nvidia_runtime_path>
+does nothing there, as no C<nvidia-container-runtime> is on the host).
 
 =item C<nvidia_runtime_path>
 
@@ -741,10 +961,11 @@ for C<gpu =E<gt> 1, gpu_setup =E<gt> 0>, off otherwise. No effect on k3s.
 
 =item C<gpu_device_plugin>
 
-With C<gpu =E<gt> 1>: whether step 6 deploys the NVIDIA device plugin
-DaemonSet. Default: C<1>. Pass C<0> when the GPU Operator runs its own device
+With C<gpu =E<gt> 1>: whether step 6 deploys the GPU device plugin
+DaemonSet, NVIDIA's or AMD's or both (see L</GPU hardware support>).
+Default: C<1>. Pass C<0> when the GPU Operator runs its own device
 plugin (C<devicePlugin.enabled>) — two plugins would both advertise
-C<nvidia.com/gpu>. With C<gpu_setup =E<gt> 0> and this left on, the driver and
+C<nvidia.com/gpu> (or C<amd.com/gpu>). With C<gpu_setup =E<gt> 0> and this left on, the driver and
 the C<nvidia> runtime must already be on the host, or the plugin finds no GPU
 and the deploy ends with a warning.
 
@@ -754,7 +975,30 @@ If true, reboot the host after GPU driver installation and wait for it to
 come back before proceeding. Only meaningful when L<Rex::GPU>'s C<gpu_setup>
 runs (C<gpu =E<gt> 1> without C<gpu_setup =E<gt> 0>); otherwise it is ignored
 with a warning. Required on first deploy when C<nouveau> was previously
-loaded. Default: C<0>.
+loaded. A L<Rex::GPU> that sets up AMD GPUs reboots for them too, inbox
+driver and DKMS alike, but only when C<amdgpu> did not already work on them
+and C<modprobe amdgpu> after the install is not enough (C<amdgpu> was loaded
+before, or the GPUs are still not usable); if they are still not usable
+after the reboot, the deploy dies, and without C<reboot> it warns that the
+driver is not active yet. Default: C<0>.
+
+=item C<gpu_amd_integrated>
+
+With C<gpu =E<gt> 1>: set up integrated AMD GPUs as well, the ones
+L<Rex::GPU> reports as C<integrated> — the Radeon of a Ryzen CPU (gfx1103 on
+a Hetzner AX42) and APUs such as Ryzen AI Max (Strix Halo, gfx1151).
+L<Rex::GPU>'s C<gpu_setup> then gets C<amd_integrated =E<gt> 1> and installs
+the C<amdgpu> driver for those that are ROCm-capable, and step 6 deploys the
+AMD device plugin for them (see L</AMD GPUs>). Default: C<0>: an integrated
+AMD GPU gets neither driver nor device plugin, so a host with a Ryzen iGPU
+sees L<Rex::GPU>'s warning, plus an info line naming this option for a
+ROCm-capable one, and deploys as before; C<gpu_setup> is called without
+C<amd_integrated>. Messages from L<Rex::GPU> name this option by its
+C<gpu_setup> name, C<amd_integrated>: where one says to pass or leave out
+C<amd_integrated =E<gt> 1>, pass or leave out C<gpu_amd_integrated> — an
+C<amd_integrated> given to Rex::Rancher is ignored. Needs a L<Rex::GPU> that sets up AMD
+GPUs; with one that does not, the deploy dies before the host is touched.
+Ignored with a warning with C<gpu_setup =E<gt> 0>.
 
 =item C<hostname>
 
@@ -813,7 +1057,7 @@ from every node.
 =item C<kubeconfig_file>
 
 Local file path where the cluster kubeconfig is saved after the server is
-running. Required for the NVIDIA device plugin step to work. Optional — if
+running. Required for the device plugin step to work. Optional — if
 omitted no local kubeconfig is saved and device plugin deployment is skipped
 even when C<gpu =E<gt> 1>.
 
@@ -901,6 +1145,19 @@ or defaulted, dies before the node is prepared (see above), as
 L<Rex::Rancher::Server/install_server> does before it writes or installs
 anything.
 
+=item C<cluster_init>
+
+K3s only: if true, the first server runs on embedded etcd instead of SQLite
+(C<cluster-init: true> in C<config.yaml>), passed to
+L<Rex::Rancher::Server/install_server>. True on RKE2 (always embedded etcd)
+or together with C<server> (a joining server takes the cluster's datastore)
+dies before the node is touched. A re-run without it keeps the
+C<cluster-init> C<config.yaml> holds; C<0> against a server already on
+etcd dies before the node is prepared (K3s cannot go back to SQLite); C<1>
+against one on SQLite converts it to etcd, with a warning. Default: nothing
+written. L<Rex::Rancher::Server/server_datastore> tells which datastore a
+host runs on.
+
 =item C<ipam_mode>
 
 Cilium's IPAM mode on a fresh install, C<kubernetes> or C<cluster-pool>,
@@ -913,6 +1170,31 @@ it, with a warning naming both.
 =item C<node_labels>
 
 Node labels to apply, as an arrayref of C<key=value> strings.
+
+=item C<node_ip>, C<node_external_ip>
+
+The addresses the node advertises as its C<InternalIP> and C<ExternalIP>
+(C<node-ip> and C<node-external-ip> in C<config.yaml>, RKE2 and K3s): an IP
+address, several separated by commas, or an arrayref, one IPv4 and one IPv6
+address for dual-stack. Anything else dies before the node is prepared.
+Default: the address of the default route. Needed on a multi-homed host
+whose default route does not point into the cluster network. A re-run
+without it keeps what C<config.yaml> holds; one that changes it warns, and
+on a node that already registered the Cilium agent pod then needs a restart
+as well. See L<Rex::Rancher::Server/install_server>.
+
+=item C<node_ip_from_route>
+
+If true, a node that joins (an agent, or a server with C<server>) and has
+no C<node_ip> given takes as its C<node_ip> the source address its host
+uses to reach the host in C<server>, asked on the host (C<ip -o route get>;
+a host name is resolved there too), one address of the server address's
+family. A C<server> whose host is no IPv4 address, IPv6 address in
+brackets or host name dies before the node is prepared. What cannot be
+derived is left out with a warning, never guessed; a C<node_ip> given
+wins; a first server, which joins no one, derives nothing and does not
+die. Default: C<0>, and nothing changes. See
+L<Rex::Rancher::Server/install_server>.
 
 =item C<kubeconfig_mode>
 
@@ -984,11 +1266,15 @@ L<Rex::Rancher::Cilium/install_cilium> dies while RKE2's release exists.
 Full worker node deployment: prepare the node, optionally set up GPU
 support, install the Kubernetes agent, and join the existing cluster.
 
-The pipeline is shorter than L</rancher_deploy_server> — there is no
+The pipeline is shorter than L<rancher_deploy_server|/"rancher_deploy_server(%opts)"> — there is no
 Cilium installation or kubeconfig retrieval. GPU host setup via
-C<gpu =E<gt> 1> (and C<gpu_setup>, C<reboot>) works identically to the server
-case; there is no device plugin step, so C<gpu_device_plugin> has no effect
-here.
+C<gpu =E<gt> 1> (and C<gpu_setup>, C<reboot>, C<gpu_amd_integrated>) works
+identically to the server case, the warning about AMD GPUs a L<Rex::GPU> without AMD support leaves
+alone included; there is no device plugin step, so C<gpu_device_plugin> has
+no effect here. The worker's GPUs are advertised by the cluster-wide device
+plugin DaemonSet: the one L<rancher_deploy_server|/"rancher_deploy_server(%opts)"> deployed for its own
+GPUs, or one deployed with L<Rex::Rancher::K8s/deploy_nvidia_device_plugin>
+or L<Rex::Rancher::K8s/deploy_amd_device_plugin>.
 
 Options:
 
@@ -1008,16 +1294,16 @@ L<Rex::Rancher::Server/get_token>. Required.
 
 Override the node name registered in Kubernetes (optional).
 
-=item C<distribution>, C<version>, C<hold_running>, C<install_method>, C<node_labels>, C<registries>, C<nvidia_runtime_path>
+=item C<distribution>, C<version>, C<hold_running>, C<install_method>, C<node_labels>, C<node_ip>, C<node_external_ip>, C<node_ip_from_route>, C<registries>, C<nvidia_runtime_path>
 
-As for L</rancher_deploy_server>; passed to
+As for L<rancher_deploy_server|/"rancher_deploy_server(%opts)">; passed to
 L<Rex::Rancher::Agent/install_agent>. With C<hold_running> the agent keeps
 its own version, still checked against the control plane with
 C<kubeconfig_file>.
 
 =item C<kubeconfig_file>
 
-The cluster's kubeconfig, as L</rancher_deploy_server> saved it; read, not
+The cluster's kubeconfig, as L<rancher_deploy_server|/"rancher_deploy_server(%opts)"> saved it; read, not
 written. Passed to L<Rex::Rancher::Agent/install_agent> as C<kubeconfig>:
 the agent dies before the node is prepared (see below) when its version is
 of a newer minor than the control plane's. Without it that is not checked.
@@ -1025,18 +1311,19 @@ Optional.
 
 =item C<hostname>, C<domain>, C<timezone>, C<locale>, C<ntp>
 
-As for L</rancher_deploy_server>; passed to
+As for L<rancher_deploy_server|/"rancher_deploy_server(%opts)">; passed to
 L<Rex::Rancher::Node/prepare_node>.
 
-=item C<gpu>, C<gpu_setup>, C<reboot>
+=item C<gpu>, C<gpu_setup>, C<reboot>, C<gpu_amd_integrated>
 
-As for L</rancher_deploy_server> (step 2).
+As for L<rancher_deploy_server|/"rancher_deploy_server(%opts)"> (step 2).
 
 =back
 
 A missing C<server> or C<token>, a C<distribution> other than C<rke2> or
-C<k3s>, or C<gpu =E<gt> 1> (with C<gpu_setup>) without L<Rex::GPU> 0.002 or
-later, dies before the host is touched. As on the
+C<k3s>, C<gpu =E<gt> 1> (with C<gpu_setup>) without L<Rex::GPU> 0.002 or
+later, or C<gpu_amd_integrated> with a L<Rex::GPU> that does not set up AMD
+GPUs, dies before the host is touched. As on the
 server, an SFTP-less host needs the C<LibSSH> connection backend; without it
 the deploy dies before the first step with a hint to C<Rex::LibSSH>.
 
@@ -1049,8 +1336,9 @@ not answer dies too), then Cilium datapath state an earlier cluster left on
 a host without RKE2 or K3s, then the version skew against the running agent
 or installed binary and against the control plane (with C<hold_running>
 against the held version). Any of them dies with nothing on the host
-changed. These only read; C<install_agent> asks them again after node
-preparation and GPU setup.
+changed. With C<node_ip_from_route> the route to the server is read last,
+which never dies. These only read; C<install_agent> asks them again after
+node preparation and GPU setup.
 
 The server-only options have no effect on an agent and are ignored:
 C<tls_san>, C<disable>, C<cluster_cidr>, C<kubeconfig_mode>, C<kubeconfig_server>, C<cilium>, C<cilium_version>, C<cilium_cli_version>,
@@ -1100,14 +1388,14 @@ C<$HOME/.ssh/known_hosts>.
 
 =head1 SEE ALSO
 
-L<Rex>, L<Rex::LibSSH>, L<Rex::GPU>, L<Rex::Rancher::K8s>,
+L<Rex>, L<Rex::LibSSH>, L<Rex::GPU>, L<Rex::Rancher::K8s>, L<Rex::Rancher::Etcd>,
 L<Kubernetes::REST>, L<IO::K8s>
 
 =head1 SUPPORT
 
 =head2 Issues
 
-Please report bugs and feature requests on GitHub at
+Please report bugs and feature requests at
 L<https://github.com/Getty/rex-rancher/issues>.
 
 =head1 CONTRIBUTING

@@ -2,64 +2,58 @@
 
 Data::Dig::FromRuby - where Data::Dig differs from Ruby's dig, and why
 
+=head1 SYNOPSIS
+
+    # Ruby, on hashes and arrays
+    # color = order.dig(:items, 0, :color)
+
+    # Perl, on hashes, arrays and objects
+    my $color = dig( $order, qw(items 0 color) );
+
 =head1 DESCRIPTION
 
-L<Data::Dig>'s C<dig> takes its name from Ruby's C<dig>, which also walks
-keys and indexes and stops at the first C<nil>, as C<dig> stops at the first
-C<undef>. Where the two differ, it is on purpose:
+L<Data::Dig>'s C<dig> is named after Ruby's. Both walk hash keys and array
+indexes, and stop at the first C<undef>, or C<nil> in Ruby. Where they differ, it
+is on purpose:
 
 =over 4
 
-=item * A step can be a method call, which is what C<dig> is for. Ruby's steps
-are only keys, indexes and member names.
+=item * B<Methods:> a step can be a method call. Ruby's steps are only keys,
+indexes and member names.
 
-=item * An integer-like string, such as C<'1'>, is an array index, since Perl
-draws no line between strings and numbers and steps often come from C<qw()>.
-Ruby takes only Integers.
+=item * B<A missing method> dies, since it is a mistake in the code. Ruby's
+C<Struct#dig> and C<OpenStruct#dig> return C<nil> for a missing member.
 
-=item * A fractional index croaks, since reading index 1 for C<1.9> would hide
-a bug. Ruby truncates a Float.
-
-=item * With no steps, the start is returned, since steps may come from data
-and an empty list means "here". Ruby raises C<ArgumentError>.
-
-=item * A stop returns an empty list in list context, as a bare C<return>
-does, and the last step runs in the caller's context, so a list comes back
-whole; see L<Data::Dig/Context>. Ruby returns C<nil>.
-
-=item * An C<undef> or reference step croaks before the walk, even when the
-start is C<undef>, since a broken list of steps is a bug whatever the data
-holds. Ruby never looks at steps after a stop.
-
-=item * A missing method throws, since it is a bug rather than an absent
-value. Ruby's C<Struct#dig> and C<OpenStruct#dig> return C<nil> for a missing
-member.
-
-=item * A value that can't be dug throws Perl's own error, naming the step, so
-it reads as the plain chain's would; see L<Data::Dig/Exceptions>. Ruby raises
+=item * B<A value that can't be walked> throws the error that plain Perl would,
+naming the step; see L<Data::Dig/Exceptions>. Ruby raises
 C<TypeError: X does not have #dig method>.
 
-=item * A value's own C<dig> method is never handed the rest of the steps, as
-Ruby's is. Finding it would need a C<can> check, which breaks C<AUTOLOAD>, and
-handing over would leave the stop rule, the context and the errors to someone
-else's code. A class that wants this walk can import C<dig> as a method.
+=item * B<A numeric string>, such as C<'1'>, is an array index, since steps often
+come from C<qw()>. Ruby takes only Integers.
+
+=item * B<A fractional index> croaks. Ruby truncates it, so C<1.9> reads index 1.
+
+=item * B<An C<undef> or a reference> among the steps croaks before the walk
+starts, even when the start is C<undef>. Ruby never looks at the steps after a
+stop.
+
+=item * B<With no steps>, the start is returned, since steps may come from data.
+Ruby raises C<ArgumentError>.
+
+=item * B<A stop> returns an empty list in list context, and the last step runs
+in the caller's context; see L<Data::Dig/Context>. Ruby returns C<nil>.
+
+=item * B<A value's own C<dig> method> is not called to finish the walk, so these
+rules hold all the way. Ruby hands the rest of the steps to it.
 
 =back
 
-A key step reads a tied hash through its C<FETCH>, so a tied hash with a
-default gives that default, as Ruby's C<Hash#dig> gives a hash's default.
+A key step on a tied hash with a default gives that default, as Ruby's
+C<Hash#dig> gives a hash's default.
 
 =head1 SEE ALSO
 
 L<Data::Dig>
-
-=head1 SUPPORT
-
-Report bugs at L<https://github.com/tmhall/perl-Data-Dig/issues>.  Report security vulnerabilities as L<https://github.com/tmhall/perl-Data-Dig/security/policy> says.
-
-=head1 SOURCE
-
-L<https://github.com/tmhall/perl-Data-Dig>
 
 =head1 AUTHOR
 

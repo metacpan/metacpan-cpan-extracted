@@ -1,7 +1,7 @@
 # ABSTRACT: SHA-256 checks of downloaded release artifacts
 
 package Rex::Rancher::Checksum;
-our $VERSION = '0.004';
+our $VERSION = '0.005';
 use v5.14.4;
 use warnings;
 
@@ -47,7 +47,7 @@ Rex::Rancher::Checksum - SHA-256 checks of downloaded release artifacts
 
 =head1 VERSION
 
-version 0.004
+version 0.005
 
 =head1 SYNOPSIS
 
@@ -96,7 +96,7 @@ L<Rex::Rancher::Distribution>
 
 =head2 Issues
 
-Please report bugs and feature requests on GitHub at
+Please report bugs and feature requests at
 L<https://github.com/Getty/rex-rancher/issues>.
 
 =head1 CONTRIBUTING

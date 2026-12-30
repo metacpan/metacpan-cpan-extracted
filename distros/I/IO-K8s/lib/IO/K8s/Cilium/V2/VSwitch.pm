@@ -1,6 +1,6 @@
 package IO::K8s::Cilium::V2::VSwitch;
 # ABSTRACT: VSwitch is the vSwitch the ENI is using
-our $VERSION = '1.113';
+our $VERSION = '1.114';
 use IO::K8s::Resource;
 
 k8s cidr         => Str;
@@ -24,7 +24,7 @@ IO::K8s::Cilium::V2::VSwitch - VSwitch is the vSwitch the ENI is using
 
 =head1 VERSION
 
-version 1.113
+version 1.114
 
 =head2 cidr
 

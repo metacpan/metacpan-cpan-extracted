@@ -92,8 +92,12 @@ subtest 'route :table -- path-traversal in table name returns 404' => sub {
 	# Exploit mechanism: attacker supplies "../../etc/passwd" as :table,
 	# hoping the controller appends it to data_dir and reads /etc/passwd.
 	# Proof: TABLE_NAME_RE blocks '.' and '/' before any file lookup.
-	$t->get_ok('/view/' . url_escape($PATH_TRAV_REL))
-	  ->status_is(404);
+	# Mojolicious 9.56 refuses a climbing path itself (400), before the route;
+	# 9.55 and earlier left it to TABLE_NAME_RE (404).  Either way it is refused.
+	$t->get_ok('/view/' . url_escape($PATH_TRAV_REL));
+	ok(scalar(grep { $t->tx->res->code == $_ } 400, 404), 'a climbing table name is refused (400 or 404)')
+		or diag 'status ' . $t->tx->res->code;
+	unlike($t->tx->res->body, qr/root:/, 'and nothing of the file is returned');
 	$t->get_ok('/view/.hidden')
 	  ->status_is(404);
 };

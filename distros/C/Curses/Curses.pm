@@ -51,7 +51,7 @@ sub DESTROY { }
 
 package Curses;
 
-$VERSION = '1.46'; # Makefile.PL picks this up
+$VERSION = '1.47'; # Makefile.PL picks this up
 
 use Carp;
 require Exporter;

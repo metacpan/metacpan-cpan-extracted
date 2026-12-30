@@ -1,11 +1,11 @@
 package IO::K8s::Traefik::V1alpha1::Service;
 # ABSTRACT: Service defines an upstream HTTP service to proxy traffic to.
-our $VERSION = '1.113';
+our $VERSION = '1.114';
 use IO::K8s::Resource;
 
 k8s healthCheck        => '+IO::K8s::Traefik::V1alpha1::ServerHealthCheck';
 k8s kind               => Str, { enum => [qw(Service TraefikService)] };
-k8s middlewares        => ['Core::V1::SecretReference'];
+k8s middlewares        => ['+IO::K8s::Traefik::V1alpha1::MiddlewareRef'];
 k8s name               => Str, { required => 'schema' };
 k8s namespace          => Str;
 k8s nativeLB           => Bool;
@@ -50,7 +50,7 @@ IO::K8s::Traefik::V1alpha1::Service - Service defines an upstream HTTP service t
 
 =head1 VERSION
 
-version 1.113
+version 1.114
 
 =head2 healthCheck
 
@@ -119,7 +119,7 @@ Can only be used on a Kubernetes Service.
 =head2 sticky
 
 Sticky defines the sticky sessions configuration.
-More info: https://doc.traefik.io/traefik/v3.7/reference/routing-configuration/http/load-balancing/service/#sticky-sessions
+More info: https://doc.traefik.io/traefik/v3.8/reference/routing-configuration/http/load-balancing/service/#sticky-sessions
 
 =head2 strategy
 

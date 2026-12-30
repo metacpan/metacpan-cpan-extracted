@@ -1,6 +1,6 @@
 package IO::K8s::ExternalSecrets::V1::NebiusAuth;
-# ABSTRACT: Auth defines parameters to authenticate in MysteryBox
-our $VERSION = '1.113';
+# ABSTRACT: Auth defines parameters to authenticate in SecretStash
+our $VERSION = '1.114';
 use IO::K8s::Resource;
 
 k8s serviceAccountCredsSecretRef => '+IO::K8s::ExternalSecrets::V1::SecretKeySelector';
@@ -20,11 +20,11 @@ __END__
 
 =head1 NAME
 
-IO::K8s::ExternalSecrets::V1::NebiusAuth - Auth defines parameters to authenticate in MysteryBox
+IO::K8s::ExternalSecrets::V1::NebiusAuth - Auth defines parameters to authenticate in SecretStash
 
 =head1 VERSION
 
-version 1.113
+version 1.114
 
 =head2 serviceAccountCredsSecretRef
 
@@ -44,7 +44,7 @@ Expected JSON structure:
 
 =head2 tokenSecretRef
 
-Token authenticates with Nebius Mysterybox by presenting a token.
+Token authenticates with Nebius SecretStash by presenting a token.
 
 =head2 workloadIdentity
 

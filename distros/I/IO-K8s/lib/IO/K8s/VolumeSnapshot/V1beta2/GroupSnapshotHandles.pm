@@ -1,6 +1,6 @@
 package IO::K8s::VolumeSnapshot::V1beta2::GroupSnapshotHandles;
 # ABSTRACT: GroupSnapshotHandles identifies a pre-existing CSI group snapshot
-our $VERSION = '1.113';
+our $VERSION = '1.114';
 use IO::K8s::Resource;
 
 k8s volumeGroupSnapshotHandle => Str, { required => 'schema' };
@@ -23,7 +23,7 @@ IO::K8s::VolumeSnapshot::V1beta2::GroupSnapshotHandles - GroupSnapshotHandles id
 
 =head1 VERSION
 
-version 1.113
+version 1.114
 
 =head2 volumeGroupSnapshotHandle
 

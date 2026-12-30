@@ -1,6 +1,6 @@
 package IO::K8s::ExternalSecrets::V1alpha1::PushSecretStoreRef;
 # ABSTRACT: StoreRef specifies which SecretStore to push to.
-our $VERSION = '1.113';
+our $VERSION = '1.114';
 use IO::K8s::Resource;
 
 k8s kind          => Str, { enum => [qw(SecretStore ClusterSecretStore)], default => 'SecretStore' };
@@ -24,7 +24,7 @@ IO::K8s::ExternalSecrets::V1alpha1::PushSecretStoreRef - StoreRef specifies whic
 
 =head1 VERSION
 
-version 1.113
+version 1.114
 
 =head2 kind
 

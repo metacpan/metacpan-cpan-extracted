@@ -1,6 +1,6 @@
 package IO::K8s::AutoGen;
 # ABSTRACT: Dynamically generate IO::K8s classes from OpenAPI schema
-our $VERSION = '1.113';
+our $VERSION = '1.114';
 use v5.10;
 use strict;
 use warnings;
@@ -147,6 +147,12 @@ sub is_autogen {
 #                      class_path's key space) at which reuse is suppressed
 #                      so a provider's own named type is generated even
 #                      though its shape matches a core class (k120).
+#   core_prefer      => [ { keys => [...], field => 'x', class => '...' } ]
+#                      -- among the compatible, wire-identical core
+#                      candidates of a shape, the class a rule names wins
+#                      (first matching rule; `field` limits it to one JSON
+#                      field name). The upstream Go type name is not in a
+#                      CRD schema, so the provider overlay supplies it (k209).
 sub get_or_generate {
     my ($def_name, $schema, $all_defs, $namespace, %opts) = @_;
 
@@ -429,6 +435,11 @@ sub _generate_class {
     # Core::V1::HTTPHeader). Empty/absent -> reuse behaves exactly as before.
     my $reuse_core_except = $opts{reuse_core_except} || {};
 
+    # k209: per-shape (and optionally per-field) choice among the compatible
+    # wire-identical core candidates, see _core_class_for. Absent -> the
+    # preference order alone decides, as before.
+    my $core_prefer = _core_prefer_rules($opts{core_prefer});
+
     # Generate attributes using k8s DSL
     # Property names with special characters ($ref, x-kubernetes-*) are
     # automatically sanitized to valid Perl identifiers by _k8s(), with
@@ -437,7 +448,7 @@ sub _generate_class {
     for my $prop (sort keys %$properties) {
         next if $role_supplied{$prop};
         my $prop_schema = $properties->{$prop};
-        my $type_spec = _schema_to_type_spec($prop_schema, $all_defs, $namespace, $prop, $class, $reuse_core, $reuse_core_except);
+        my $type_spec = _schema_to_type_spec($prop_schema, $all_defs, $namespace, $prop, $class, $reuse_core, $reuse_core_except, $core_prefer);
         next unless defined $type_spec;  # Skip unsupported types
 
         my $opts = _field_options($prop_schema, $type_spec, $required{$prop});
@@ -596,7 +607,7 @@ sub _class_for_path {
 # properties still get the same reuse_core treatment when this new class's
 # own fields are, in turn, typed.
 sub _nested_class {
-    my ($parent_class, $field_name, $suffix, $schema, $all_defs, $namespace, $reuse_core, $reuse_core_except) = @_;
+    my ($parent_class, $field_name, $suffix, $schema, $all_defs, $namespace, $reuse_core, $reuse_core_except, $core_prefer) = @_;
     $reuse_core = 1 unless defined $reuse_core;
 
     my $root = $_root_of{$parent_class} // $parent_class;
@@ -624,7 +635,8 @@ sub _nested_class {
 
     my $def_name = class_to_def($parent_class) . '.' . $segment;
     _generate_class($class, $def_name, $schema, $all_defs, $namespace,
-        reuse_core => $reuse_core, reuse_core_except => $reuse_core_except);
+        reuse_core => $reuse_core, reuse_core_except => $reuse_core_except,
+        core_prefer => $core_prefer);
     return $class;
 }
 
@@ -1266,7 +1278,7 @@ sub _overrequires {
 # The class to reuse for a nested object schema, or undef. $all_defs, the
 # definitions the schema's $refs resolve against, is only read (k148).
 sub _core_class_for {
-    my ($schema, $all_defs) = @_;
+    my ($schema, $all_defs, $field_name, $core_prefer) = @_;
     return undef unless _has_properties($schema);
     my @keys = sort keys %{ $schema->{properties} };
     return undef if @keys < 2;  # a single shared key name is too common to trust
@@ -1349,9 +1361,38 @@ sub _core_class_for {
     # the preferred one only if they are wire-identical (already
     # preference-sorted by core_class_for_shape, and every filter above
     # preserves that order). A single survivor is reused outright.
-    return @candidates == 1                     ? $candidates[0]
-         : _wire_identical(\@keys, @candidates) ? $candidates[0]
-         :                                        undef;
+    return $candidates[0] if @candidates == 1;
+    return undef unless _wire_identical(\@keys, @candidates);
+
+    # k209: the overlay may know which of the wire-identical candidates the
+    # upstream Go type is (a CRD schema carries no type names). It only picks
+    # among the survivors above -- never a class that failed a filter.
+    for my $rule (@{ $core_prefer || [] }) {
+        next unless $rule->{shape} eq join(',', @keys);
+        next if defined $rule->{field} && $rule->{field} ne ($field_name // '');
+        my ($hit) = grep { $_ eq $rule->{class} } @candidates;
+        return $hit if $hit;
+    }
+    return $candidates[0];
+}
+
+# k209: normalise the core_prefer option -- an arrayref of { keys => [json
+# keys], field => json field name (optional), class => core class } -- into
+# rules carrying the same sorted-key shape string core_class_for_shape uses.
+# First matching rule wins, so a field rule goes ahead of a shape rule.
+sub _core_prefer_rules {
+    my ($rules) = @_;
+    return [] unless $rules;
+    croak "core_prefer must be an arrayref of rules" unless ref($rules) eq 'ARRAY';
+    return [ map {
+        # already normalised: the rules travel down into the nested classes
+        if (ref($_) eq 'HASH' && defined $_->{shape}) { $_ }
+        else {
+            croak "core_prefer rule needs keys (arrayref) and class"
+                unless ref($_) eq 'HASH' && ref($_->{keys}) eq 'ARRAY' && length($_->{class} // '');
+            +{ shape => join(',', sort @{ $_->{keys} }), field => $_->{field}, class => $_->{class} };
+        }
+    } @$rules ];
 }
 
 # The scalar type a $ref to one of the special apimachinery types stands for
@@ -1422,7 +1463,7 @@ my %GENERATED_MAP_VALUE_TYPE = (
 # $reuse_core (D5, default 1) turns the object / array-items /
 # additionalProperties reuse check on or off (see _core_class_for).
 sub _schema_to_type_spec {
-    my ($schema, $all_defs, $namespace, $field_name, $class, $reuse_core, $reuse_core_except) = @_;
+    my ($schema, $all_defs, $namespace, $field_name, $class, $reuse_core, $reuse_core_except, $core_prefer) = @_;
     $reuse_core = 1 unless defined $reuse_core;
     $reuse_core_except ||= {};
 
@@ -1524,11 +1565,11 @@ sub _schema_to_type_spec {
             }
             _croak_unresolved_ref($ref, "the items of $where");
         }
-        if ($may_reuse->('Item') and my $core = _core_class_for($items, $all_defs)) {
+        if ($may_reuse->('Item') and my $core = _core_class_for($items, $all_defs, $field_name, $core_prefer)) {
             return [ "+$core" ];
         }
         if (_has_properties($items)) {
-            return [ '+' . _nested_class($class, $field_name, 'Item', $items, $all_defs, $namespace, $reuse_core, $reuse_core_except) ];
+            return [ '+' . _nested_class($class, $field_name, 'Item', $items, $all_defs, $namespace, $reuse_core, $reuse_core_except, $core_prefer) ];
         }
         # Type::Tiny objects rather than the barewords: inside an arrayref
         # the DSL reads a plain string as a class name for everything except
@@ -1566,10 +1607,10 @@ sub _schema_to_type_spec {
     }
     elsif ($type eq 'object') {
         if (_has_properties($schema)) {
-            if ($may_reuse->(undef) and my $core = _core_class_for($schema, $all_defs)) {
+            if ($may_reuse->(undef) and my $core = _core_class_for($schema, $all_defs, $field_name, $core_prefer)) {
                 return "+$core";
             }
-            return '+' . _nested_class($class, $field_name, undef, $schema, $all_defs, $namespace, $reuse_core, $reuse_core_except);
+            return '+' . _nested_class($class, $field_name, undef, $schema, $all_defs, $namespace, $reuse_core, $reuse_core_except, $core_prefer);
         }
         my $addl = $schema->{additionalProperties};
         if (ref $addl eq 'HASH') {
@@ -1594,11 +1635,11 @@ sub _schema_to_type_spec {
                 }
                 _croak_unresolved_ref($ref, "the additionalProperties of $where");
             }
-            if ($may_reuse->('Value') and my $core = _core_class_for($addl, $all_defs)) {
+            if ($may_reuse->('Value') and my $core = _core_class_for($addl, $all_defs, $field_name, $core_prefer)) {
                 return { "+$core" => 1 };
             }
             if (_has_properties($addl)) {
-                return { '+' . _nested_class($class, $field_name, 'Value', $addl, $all_defs, $namespace, $reuse_core, $reuse_core_except) => 1 };
+                return { '+' . _nested_class($class, $field_name, 'Value', $addl, $all_defs, $namespace, $reuse_core, $reuse_core_except, $core_prefer) => 1 };
             }
             # A map of lists (k194): additionalProperties an array of
             # strings -- HashRef[ArrayRef[Str]] -- or of objects, a $ref'd
@@ -1621,8 +1662,8 @@ sub _schema_to_type_spec {
                     _croak_unresolved_ref($ref, "the items of the additionalProperties of $where");
                 }
                 if ($item_kind eq 'props') {
-                    my $core = $may_reuse->('Item') ? _core_class_for($items, $all_defs) : undef;
-                    my $item_class = $core // _nested_class($class, $field_name, 'Item', $items, $all_defs, $namespace, $reuse_core, $reuse_core_except);
+                    my $core = $may_reuse->('Item') ? _core_class_for($items, $all_defs, $field_name, $core_prefer) : undef;
+                    my $item_class = $core // _nested_class($class, $field_name, 'Item', $items, $all_defs, $namespace, $reuse_core, $reuse_core_except, $core_prefer);
                     return HashRef[ ArrayRef[ InstanceOf[$item_class] ] ];
                 }
             }
@@ -1944,7 +1985,7 @@ IO::K8s::AutoGen - Dynamically generate IO::K8s classes from OpenAPI schema
 
 =head1 VERSION
 
-version 1.113
+version 1.114
 
 =head1 SYNOPSIS
 
@@ -1991,7 +2032,7 @@ design) into the generated class, through the same C<k8s> option hash a
 hand-written class would use (see L<IO::K8s::Resource/k8s>): the schema's
 C<required> list becomes the field's C<< required => 'schema' >> option, so a
 generated class records which fields the schema demands -- available to
-C<to_crd> and to L<IO::K8s::Resource/_k8s_attr_info> -- without enforcing
+C<to_crd> and to the C<_k8s_attr_info> registry reader -- without enforcing
 them at construction. An OpenAPI-required field can still be absent from a
 real cluster document (a server-side default, a status object not yet
 populated), and rejecting it at C<inflate> would reject valid data; use
@@ -2094,7 +2135,9 @@ a new nested one (D5, C<reuse_core>, default on): a CRD's inline
 C<LabelSelector> or C<HTTPHeader>-shaped struct becomes the real IO::K8s
 class rather than a per-provider copy. C<get_or_generate>'s C<< reuse_core
 => 0 >> option turns this off and restores the pre-D5 behavior (every
-inline object becomes its own nested class, per D10 above).
+inline object becomes its own nested class, per D10 above); C<<
+reuse_core_except => { $path => 1 } >> keeps reuse on but suppresses it at
+the named places only.
 
 A name match alone is not enough to reuse a class -- it only decides which
 classes L</"core_class_for_shape(\@json_keys)"> lists as candidates. The reuse decision
@@ -2163,10 +2206,6 @@ apiextensions classes: the same four names under C<v1beta1> are carried
 opaquely by the v1 C<JSON> class, which keeps any value unchanged but does
 not type a schema inside it.
 
-=head1 NAME
-
-IO::K8s::AutoGen - Dynamically generate IO::K8s classes from OpenAPI schema
-
 =head1 FUNCTIONS
 
 =head2 get_or_generate($def_name, $schema, $all_defs, $namespace)
@@ -2178,6 +2217,32 @@ top-level object (C<< api_version => ..., kind => ..., resource_plural =>
 ..., is_namespaced => ... >>); the generated class then also composes
 L<IO::K8s::Role::APIObject>. C<< reuse_core => 0|1 >> (default 1) controls
 D5's core-class reuse; see above.
+
+C<< reuse_core_except => { 'Spec::Foo' => 1, ... } >> is a hashref of
+logical nested-class paths at which core-class reuse is suppressed even
+with C<reuse_core> on, so a provider's own named type is generated where
+its shape happens to match a shipped core class (a provider whose C<Argument>
+type has the shape of C<Core::V1::HTTPHeader>, say). A path is
+root-relative and C<::>-joined, the same key space L</"class_path($class)">
+reports: the property names from the top-level Kind down, with C<Item>
+appended to the last segment for array items and C<Value> for map values
+(C<Spec::SolversItem>). Only the named places are affected; every other
+nested object is reused as before. The option has no effect with C<<
+reuse_core => 0 >>, which already generates every inline object, and it is
+carried down into the nested classes the run generates. Absent or empty,
+reuse behaves exactly as without it.
+
+C<< core_prefer => [ { keys => [qw(key name optional)], field => 'configMap',
+class => $class }, ... ] >> (k209) settles which class a shape is reused as
+when several compatible candidates are wire-identical -- a CRD schema carries
+no Go type names, so C<{key,name,optional}> is C<ConfigMapKeySelector> to the
+alphabet and C<SecretKeySelector> only to upstream. Each rule names the sorted
+JSON C<keys> of the shape, optionally the one C<field> (the property name that
+holds the object, its items or its map values) it applies to, and the core
+C<class>; the first matching rule wins, so a field rule goes ahead of a shape
+rule. A rule only chooses among the candidates that passed every check above:
+it never forces an incompatible class, and a shape no rule matches keeps the
+preference order. The rules are carried down into the nested classes.
 
 When C<api_version> (or C<kind> / C<resource_plural>) is supplied, the
 generated class installs fixed-value methods for each. These are fixed
@@ -2265,7 +2330,7 @@ rather than handing back a half-typed package or silently rebuilding it.
 This failure record survives L</clear_cache()>; the only way to retry is to
 load a repaired schema into a fresh C<IO::K8s> instance, which gets its own
 AutoGen namespace and so a class name the earlier failure never touched.
-C<add_crd> in L<IO::K8s::CRD>, which calls this function, inherits the same
+C<add_crd> in L<IO::K8s/add_crd>, which calls this function, inherits the same
 contract: a CRD that fails to generate stays failed for that C<IO::K8s>
 instance.
 

@@ -1,5 +1,5 @@
 package Kubernetes::REST::LWPIO;
-our $VERSION = '1.114';
+our $VERSION = '1.115';
 # ABSTRACT: HTTP client using LWP::UserAgent
 use Moo;
 use LWP::UserAgent;
@@ -88,6 +88,7 @@ has ua => (is => 'ro', lazy => 1, default => sub {
     return LWP::UserAgent->new(
       agent => 'Kubernetes::REST Perl Client ' . ($Kubernetes::REST::VERSION // 'dev'),
       timeout => $self->timeout,
+      max_redirect => 0,
       ssl_opts => \%ssl_opts,
     );
 });
@@ -97,6 +98,10 @@ sub call {
     my ($self, $req) = @_;
 
 
+    if (my $why = $self->_authorization_refusal($req)) {
+      return Kubernetes::REST::HTTPResponse->new( status => 599, content => $why );
+    }
+
     my $http_req = HTTP::Request->new(
       $req->method,
       $req->url,
@@ -104,14 +109,22 @@ sub call {
       $req->content,
     );
 
-    my $res = $self->ua->request($http_req);
+    # Never follow a redirect with the request's credentials, with a ua passed
+    # in either.
+    my $ua = $self->ua;
+    local $ua->{max_redirect} = 0;
+    my $res = $ua->request($http_req);
 
-    return $self->_response($res, $req->method);
+    return $self->_redact_response($req, $self->_response($res, $req->method));
   }
 
 sub call_streaming {
     my ($self, $req, $data_callback) = @_;
 
+
+    if (my $why = $self->_authorization_refusal($req)) {
+      return Kubernetes::REST::HTTPResponse->new( status => 599, content => $why );
+    }
 
     my $http_req = HTTP::Request->new(
       $req->method,
@@ -124,7 +137,9 @@ sub call_streaming {
     # the transfer, and rethrow it untouched once the request is over.
     my ( $failed, $error );
     my $received = 0;
-    my $res = $self->ua->request($http_req, sub {
+    my $ua = $self->ua;
+    local $ua->{max_redirect} = 0;
+    my $res = $ua->request($http_req, sub {
       my ($chunk) = @_;
       return if $failed;
       $received += length $chunk;
@@ -136,7 +151,8 @@ sub call_streaming {
 
     die $error if $failed;
 
-    return $self->_response($res, $req->method, $received);
+    return $self->_redact_response($req,
+      $self->_response($res, $req->method, $received));
   }
 
 # charset => 'none' undoes Content-Encoding (gzip et al) but leaves the charset
@@ -220,7 +236,7 @@ Kubernetes::REST::LWPIO - HTTP client using LWP::UserAgent
 
 =head1 VERSION
 
-version 1.114
+version 1.115
 
 =head1 SYNOPSIS
 
@@ -288,6 +304,16 @@ Timeout in seconds for HTTP requests. Defaults to 310 (slightly more than the Ku
 =head2 ua
 
 The underlying L<LWP::UserAgent> instance. Access this to attach middleware such as L<LWP::ConsoleLogger> for HTTP debugging.
+
+No request follows a redirect: the one built here has C<max_redirect =E<gt> 0>,
+and one passed to the constructor has it set to 0 for the duration of each
+L</call> and L</call_streaming>, its own setting restored afterwards. A 3xx
+response is returned as it is; L<Kubernetes::REST/check_response> dies on it.
+
+C<max_redirect =E<gt> 0> also turns off the retry L<LWP::UserAgent> makes after
+a C<401> or C<407> with the credentials set through its C<credentials> method:
+the C<401> or C<407> is returned as it is. Credentials for the API server
+belong in L<Kubernetes::REST/credentials>.
 
 =head2 call
 

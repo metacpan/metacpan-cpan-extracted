@@ -1,6 +1,6 @@
 package IO::K8s::ExternalSecrets::V1::AkeylessKubernetesAuth;
 # ABSTRACT: Kubernetes authenticates with Akeyless by passing the ServiceAccount token stored in the named Secret resource.
-our $VERSION = '1.113';
+our $VERSION = '1.114';
 use IO::K8s::Resource;
 
 k8s accessID          => Str, { required => 'schema' };
@@ -26,7 +26,7 @@ IO::K8s::ExternalSecrets::V1::AkeylessKubernetesAuth - Kubernetes authenticates 
 
 =head1 VERSION
 
-version 1.113
+version 1.114
 
 =head2 accessID
 

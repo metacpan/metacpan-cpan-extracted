@@ -1,6 +1,6 @@
 package IO::K8s::GatewayAPI::V1beta1::HTTPRequestRedirectFilter;
 # ABSTRACT: RequestRedirect defines a schema for a filter that responds to the request with an HTTP redirection.
-our $VERSION = '1.113';
+our $VERSION = '1.114';
 use IO::K8s::Resource;
 
 k8s hostname   => Str, { pattern => qr/^[a-z0-9]([-a-z0-9]*[a-z0-9])?(\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*$/ };
@@ -28,7 +28,7 @@ IO::K8s::GatewayAPI::V1beta1::HTTPRequestRedirectFilter - RequestRedirect define
 
 =head1 VERSION
 
-version 1.113
+version 1.114
 
 =head2 hostname
 
@@ -99,7 +99,7 @@ Unknown values here must result in the implementation setting the
 Accepted Condition for the Route to `status: False`, with a
 Reason of `UnsupportedValue`.
 
-Support: Core
+Support: statusCode 301 and 302 are Core; all others are Extended.
 
 =head1 SUPPORT
 

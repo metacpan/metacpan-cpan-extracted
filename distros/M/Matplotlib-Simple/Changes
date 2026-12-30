@@ -1,5 +1,31 @@
 Revision history for Matplotlib-Simple
 
+0.3349 2026-12-22 CST
+
+ [New]
+
+ - `scatter` takes arrays wherever it took hashes, each index standing for a key. `data => [ \@x, \@y ]` draws x against y, and a third array, `[ \@x, \@y, \@z ]`, colors the points and gets a colorbar, as a third key does. An array of sets, `[ [ \@x, \@sin ], [ \@x, \@cos ] ]`, draws sets named "0" and "1", in the order of the array (0, 1, 2 ... 10) unless `key_order` says otherwise, and a set inside a hash may be an array too: `{ sin => [ \@x, \@y ] }`. `keys` and `color_key` name such axes by index, as `keys => [ 1, 0 ]` or `color_key => 2`. When `data` is an array of sets, `set_options` and `tooltips` may be arrays of one entry per set, `undef` for a set without one. A plot whose every axis is given by position has no name to label them with, so its `xlabel`, `ylabel` and `cblabel` are empty unless it sets them, rather than "0", "1" and "2". Until now an array died as "scatter only takes 1) hashes of arrays ...". A one-point set still needs its axes named, as `{ MAE => 0.41, R2 => 0.83 }`: an array of numbers is always an axis. All three engines draw every form.
+
+ [Fixed]
+
+ - `colored_table`s that share a colorbar are all on one color scale when only some of them give `cb_min` or `cb_max`. Each kept its own, so `cb_min => 0` on one table left the others starting at the lowest cell of any, and the one colorbar was not true of every table. The scale now runs from the lowest bottom of any of them to the highest top, as the README says and as `imshow` does, where a table's bottom and top are its `cb_min` and `cb_max` or, without them, those of its cells. A table's `cb_max => 5` is therefore no longer the top of the scale if another table's cells go up to 19: give it to every table to cut them all off there.
+
+ - `show`, `scale`, `scalex`, `scaley`, `ncol`, `ncols`, `nrow` and `nrows` in the hash of a subplot, or in an `add` graph, are refused by name. They belong to the whole figure, and were accepted there and dropped without a word. A program that has one there, `show => 0` included, drew its figure before and now dies until the keyword is moved beside `plots` or `p`, or removed.
+
+ - A `boxplot` drawn from a `df` that is a hash of arrays takes columns of different lengths, as `hist` and `violin` do. It died as "the columns of "df" must all have the same number of rows". It still needs `y`, and with `by` the columns must still be of one length.
+
+ - A negative column of a `df` that is an array of arrays is known to be the column it counts back to. A `colored_table` with `x => -1` drew its column of labels a second time as data, and counted it in the color scale; and `x => 1, y => -2` of three columns, which is one column named twice, was drawn against itself where it is now refused.
+
+ - A `plot` drawn from a `df` with a NaN in its `x` column draws the other rows in the order of x, and those with the NaN last. The NaN left the rows around it out of order, so that x values of 5, NaN, 3, 1, NaN, 2 were drawn as 1, 3, 5, NaN, NaN, 2.
+
+ - A figure is no longer reported as a failure in a program that ignores SIGCHLD, as a forking server may. The script ran and the figure was drawn, but the call died as "failed to start: No child processes", since the system had already reaped the script's process.
+
+ - A failed script's own error is shown when STDOUT encodes UTF-8, STDERR does not, and the script had printed a character above U+00FF. The call died as "Wide character in say" instead.
+
+ - An `add` that is not an array, in the first of several overlaid plots in `p`, is refused by name. It died as "Not an ARRAY reference".
+
+ - A plot given `plot_type` but no `data` is shown the example of a single plot first. It was shown only the example of several subplots, which was also missing the "]" that closes `plots`.
+
 0.3348 2026-11-29 CST
 
  [Windows]

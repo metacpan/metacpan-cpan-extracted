@@ -1,5 +1,5 @@
 package Kubernetes::REST::HTTPTinyIO;
-our $VERSION = '1.114';
+our $VERSION = '1.115';
 # ABSTRACT: HTTP client using HTTP::Tiny
 use Moo;
 use HTTP::Tiny;
@@ -86,6 +86,7 @@ has ua => (is => 'ro', lazy => 1, default => sub {
     return HTTP::Tiny->new(
       agent => 'Kubernetes::REST Perl Client ' . ($Kubernetes::REST::VERSION // 'dev'),
       timeout => $self->timeout,
+      max_redirect => 0,
       verify_SSL => $self->ssl_verify_server ? 1 : 0,
       SSL_options => \%options,
     );
@@ -96,7 +97,15 @@ sub call {
     my ($self, $req) = @_;
 
 
-    my $res = $self->ua->request(
+    if (my $why = $self->_authorization_refusal($req)) {
+      return Kubernetes::REST::HTTPResponse->new( status => 599, content => $why );
+    }
+
+    # Never follow a redirect with the request's credentials or body, with a ua
+    # passed in either.
+    my $ua = $self->ua;
+    local $ua->{max_redirect} = 0;
+    my $res = $ua->request(
       $req->method,
       $req->url,
       {
@@ -105,21 +114,27 @@ sub call {
       }
     );
 
-    return Kubernetes::REST::HTTPResponse->new(
+    return $self->_redact_response($req, Kubernetes::REST::HTTPResponse->new(
        status => $res->{ status },
        (defined $res->{ content })?( content => $res->{ content } ) : (),
        headers => $self->_headers($res->{ headers }),
-    );
+    ));
   }
 
 sub call_streaming {
     my ($self, $req, $data_callback) = @_;
 
 
+    if (my $why = $self->_authorization_refusal($req)) {
+      return Kubernetes::REST::HTTPResponse->new( status => 599, content => $why );
+    }
+
     # HTTP::Tiny turns a die in data_callback into a 599; keep the original
     # exception and rethrow it unchanged after the request.
     my ( $failed, $error );
-    my $res = $self->ua->request(
+    my $ua = $self->ua;
+    local $ua->{max_redirect} = 0;
+    my $res = $ua->request(
       $req->method,
       $req->url,
       {
@@ -136,11 +151,11 @@ sub call_streaming {
 
     die $error if $failed;
 
-    return Kubernetes::REST::HTTPResponse->new(
+    return $self->_redact_response($req, Kubernetes::REST::HTTPResponse->new(
        status => $res->{ status },
        (defined $res->{ content })?( content => $res->{ content } ) : (),
        headers => $self->_headers($res->{ headers }),
-    );
+    ));
   }
 
 # HTTP::Tiny's headers - lowercased names, a string for a header that came
@@ -171,7 +186,7 @@ Kubernetes::REST::HTTPTinyIO - HTTP client using HTTP::Tiny
 
 =head1 VERSION
 
-version 1.114
+version 1.115
 
 =head1 SYNOPSIS
 
@@ -196,7 +211,7 @@ it by design. Use L<Net::Async::Kubernetes> for those.
 
 Boolean. Whether to verify the server's SSL certificate. Defaults to true.
 
-The value drives both C<verify_SSL> of L<HTTP::Tiny> and the C<SSL_verify_mode> handed to L<IO::Socket::SSL> (C<SSL_VERIFY_PEER> or C<SSL_VERIFY_NONE>), so it covers the certificate chain and the hostname check together. Both are set explicitly; the backend does not rely on the L<HTTP::Tiny> default (on since 0.083). L<HTTP::Tiny> 0.056 or newer is recommended: older releases fall back silently to the system CA bundle when C<ssl_ca_file> is missing or unreadable, instead of dying.
+The value drives both C<verify_SSL> of L<HTTP::Tiny> and the C<SSL_verify_mode> handed to L<IO::Socket::SSL> (C<SSL_VERIFY_PEER> or C<SSL_VERIFY_NONE>), so it covers the certificate chain and the hostname check together. Both are set explicitly; the backend does not rely on the L<HTTP::Tiny> default (on since 0.083). This distribution requires L<HTTP::Tiny> 0.056 or newer: a missing or unreadable C<ssl_ca_file> then dies, where older releases fell back silently to the system CA bundle.
 
 =head2 ssl_cert_file
 
@@ -233,6 +248,11 @@ Timeout in seconds for HTTP requests. Defaults to 310 (slightly more than the Ku
 =head2 ua
 
 The underlying L<HTTP::Tiny> instance.
+
+No request follows a redirect: the one built here has C<max_redirect =E<gt> 0>,
+and one passed to the constructor has it set to 0 for the duration of each
+L</call> and L</call_streaming>, its own setting restored afterwards. A 3xx
+response is returned as it is; L<Kubernetes::REST/check_response> dies on it.
 
 =head2 call
 

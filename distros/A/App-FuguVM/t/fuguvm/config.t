@@ -13,7 +13,7 @@ use_ok('App::FuguVM::Config');
 # Test constants
 is(App::FuguVM::Config::DEFAULT_MEMORY(), 2048, 'DEFAULT_MEMORY is 2048');
 is(App::FuguVM::Config::DEFAULT_SSH_PORT(), 2222, 'DEFAULT_SSH_PORT is 2222');
-is(App::FuguVM::Config::DEFAULT_VERSION(), '7.8', 'DEFAULT_VERSION is 7.8');
+is(App::FuguVM::Config::DEFAULT_VERSION(), '8.0', 'DEFAULT_VERSION is 8.0');
 
 # Test find_project_root returns undef when not in project
 {
@@ -76,7 +76,7 @@ is(App::FuguVM::Config::DEFAULT_VERSION(), '7.8', 'DEFAULT_VERSION is 7.8');
     is($vm->{name}, 'test', 'VM name set from block name');
     is($vm->{memory}, 4096, 'VM memory parsed');
     is($vm->{ssh_port}, 3333, 'VM ssh_port parsed');
-    is($vm->{version}, '7.8', 'VM version has default');
+    is($vm->{version}, '8.0', 'VM version has default');
 }
 
 # Test VM config loading from a file of its own under vms/, the layout
@@ -87,7 +87,6 @@ is(App::FuguVM::Config::DEFAULT_VERSION(), '7.8', 'DEFAULT_VERSION is 7.8');
 
     # Create a separate VM config file
     open my $fh, '>', "$tmpdir/.fuguvm/vms/spare.conf";
-    print $fh "name spare-vm\n";
     print $fh "memory 2048\n";
     close $fh;
 
@@ -95,8 +94,31 @@ is(App::FuguVM::Config::DEFAULT_VERSION(), '7.8', 'DEFAULT_VERSION is 7.8');
     my $vm = $config->load_vm('spare');
 
     ok(defined $vm, 'VM config loaded from separate file');
-    is($vm->{name}, 'spare-vm', 'VM name parsed from file');
+    is($vm->{name}, 'spare', 'VM name set from the file name');
     is($vm->{memory}, 2048, 'VM memory parsed from file');
+}
+
+# A name directive is an error. The declaration name is the one name
+# of a guest: a second name put the disk where QEMU did not look.
+{
+    my $tmpdir = tempdir(CLEANUP => 1);
+    make_path("$tmpdir/.fuguvm/vms");
+
+    open my $fh, '>', "$tmpdir/.fuguvm/vms/spare.conf";
+    print $fh "name spare-vm\n";
+    close $fh;
+
+    open $fh, '>', "$tmpdir/.fuguvmrc";
+    print $fh qq{vm "block" {\n\tname other\n}\n};
+    close $fh;
+
+    my $config = App::FuguVM::Config->new($tmpdir);
+    for my $declared (qw(spare block)) {
+	is($config->load_vm($declared), undef,
+	    "a name directive refuses the guest '$declared'");
+	like($config->error, qr/^VM '$declared': name is not a directive/,
+	    'and the error names the cause');
+    }
 }
 
 # Test load_vm returns undef for missing VM
@@ -769,6 +791,75 @@ is(App::FuguVM::Config::DEFAULT_VERSION(), '7.8', 'DEFAULT_VERSION is 7.8');
     is($config->load_vm('fleet'), undef,
 	'an invalid console_port makes load_vm return undef');
     like($config->error, qr/console_port/, 'and error names the directive');
+}
+
+# The memory directive: the default, each accepted form, and each
+# refused value. QEMU reads a number of megabytes, and a number with
+# an M or a G in each case. A value that QEMU refuses must not reach
+# an install.
+{
+    my $tmpdir = tempdir(CLEANUP => 1);
+    my $homedir = tempdir(CLEANUP => 1);
+    local $ENV{HOME} = $homedir;
+    make_path("$tmpdir/.fuguvm/vms");
+
+    my $load = sub ($line) {
+	open my $fh, '>', "$tmpdir/.fuguvmrc" or die $!;
+	print $fh "vm \"build\" {\n$line}\n";
+	close $fh;
+	my $config = App::FuguVM::Config->new($tmpdir);
+	return ($config, $config->load_vm('build'));
+    };
+
+    my ($config, $vm) = $load->('');
+    is($vm->{memory}, 2048,
+	'a block with no memory line has 2048 megabytes');
+
+    for my $good (512, 16384, '2048M', '8G', '512m', '1g') {
+	($config, $vm) = $load->("    memory $good\n");
+	is($vm->{memory}, $good, "memory $good loads");
+    }
+
+    for my $bad (0, -1, '02048', '1.5G', 'lots', '4GB', '512k', '1T', 'G') {
+	($config, $vm) = $load->("    memory $bad\n");
+	is($vm, undef, "memory $bad makes load_vm return undef");
+	like($config->error, qr/^VM 'build': memory '\Q$bad\E'/,
+	    'and error names the directive and the value');
+    }
+}
+
+# The cpus directive: the default, an accepted value, and each refused
+# value. The loader sets no upper limit, because QEMU knows the host.
+{
+    my $tmpdir = tempdir(CLEANUP => 1);
+    my $homedir = tempdir(CLEANUP => 1);
+    local $ENV{HOME} = $homedir;
+    make_path("$tmpdir/.fuguvm/vms");
+
+    my $load = sub ($line) {
+	open my $fh, '>', "$tmpdir/.fuguvmrc" or die $!;
+	print $fh "vm \"build\" {\n$line}\n";
+	close $fh;
+	my $config = App::FuguVM::Config->new($tmpdir);
+	return ($config, $config->load_vm('build'));
+    };
+
+    is(App::FuguVM::Config::DEFAULT_CPUS(), 2, 'DEFAULT_CPUS is 2');
+
+    my ($config, $vm) = $load->('');
+    is($vm->{cpus}, 2, 'a block with no cpus line has 2 processors');
+
+    for my $good (1, 8, 128) {
+	($config, $vm) = $load->("    cpus $good\n");
+	is($vm->{cpus}, $good, "cpus $good loads");
+    }
+
+    for my $bad (0, -1, '02', '1.5', 'many', '4k') {
+	($config, $vm) = $load->("    cpus $bad\n");
+	is($vm, undef, "cpus $bad makes load_vm return undef");
+	like($config->error, qr/^VM 'build': cpus '\Q$bad\E'/,
+	    'and error names the directive and the value');
+    }
 }
 
 # The qemu_version directive: the project value, the global value,

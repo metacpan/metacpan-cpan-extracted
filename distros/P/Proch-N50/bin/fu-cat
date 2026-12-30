@@ -181,7 +181,7 @@ fu-cat - Concatenate FASTA or FASTQ files
 
 =head1 VERSION
 
-version 1.7.0
+version 1.7.1
 
 =head1 SYNOPSIS
 
@@ -199,10 +199,6 @@ quality string.
 
 If no files are provided the program will try reading from STDIN,
 otherwise add a '-' to the list of files to also read from STDIN.
-
-=head1 NAME
-
-fu-cat - concatenate FASTA or FASTQ files
 
 =head1 PARAMETERS
 

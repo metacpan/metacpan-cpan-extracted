@@ -1,3 +1,8 @@
+1.7.1	2026-12-29
+	* Fixed auN calculation when multiple sequences share the same length (inflated by count**2 instead of count)
+	* Fixed custom Nx metric (-e flag) in bin/n50 always returning undef due to wrong hash key ({Ne} vs {Nx})
+	* Fixed fu-rename verbose/debug output going to STDOUT instead of STDERR, corrupting pipeline output
+
 1.7.0	2025-02-03
 	* General code refactoring
 	* Improved has_seqfu() handling when seqfu is not installed
@@ -7,6 +12,9 @@
 
 1.6.1	2024-01-20
 	* Seqfu.pm updates
+
+1.5.8	2023-07-22
+	* POD documentation fix
 
 1.5.7	2023-01-22
 	* Minor updates on Seqfu.pm, which is a legacy module and should not be adopted for new projects

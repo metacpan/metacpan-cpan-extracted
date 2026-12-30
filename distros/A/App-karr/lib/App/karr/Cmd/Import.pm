@@ -1,15 +1,16 @@
 # ABSTRACT: Import a tasks/ file view back into the ref-backed board
 
 package App::karr::Cmd::Import;
-our $VERSION = '0.602';
+our $VERSION = '0.700';
 use Moo;
 use MooX::Cmd;
 use MooX::Options (
-  usage_string => 'USAGE: karr import --yes [--dir PATH] [--json]',
+  usage_string => 'USAGE: karr import DIR --yes [--dir PATH] [--json]',
 );
 use App::karr::Role::BoardAccess;
 use App::karr::Role::Output;
 use App::karr::Error qw( command_hint );
+use Path::Tiny qw( path );
 
 with 'App::karr::Role::BoardAccess', 'App::karr::Role::Output';
 
@@ -22,23 +23,31 @@ option yes => (
 sub execute {
   my ($self, $args_ref, $chain_ref) = @_;
 
-  $self->check_positional_args($args_ref, 0);
+  $self->check_positional_args($args_ref, 1);
+
+  my ($dir) = $self->positional_args($args_ref);
+  die "Usage: karr import DIR --yes [--json]\n"
+    . command_hint( 'import', '../board', '--yes' ) . "\n"
+    unless defined $dir && length $dir;
+
+  # A directory named -x would be read as an option in a suggested command.
+  my $arg = $dir =~ /\A-/ ? "./$dir" : $dir;
 
   # "Re-run with --yes" left the caller to reassemble the command line; the line
   # itself costs nothing and survives a `tail -n` (ticket k263).
-  die "Importing the file view replaces refs/karr/tasks/* and config from the tasks/ directory:\n"
-    . command_hint( 'import', '--yes' ) . "\n"
+  die "Importing the file view replaces refs/karr/tasks/* and config from $dir:\n"
+    . command_hint( 'import', $arg, '--yes' ) . "\n"
     unless $self->yes;
 
   # Guard against wiping every task ref when there is no view to import: a
   # missing tasks/ directory would make serialize_from delete all task refs.
   my $store     = $self->store;
-  my $board_dir = $self->git_root;
+  my $board_dir = path($dir);    # relative to the current directory
   my $tasks_dir = $board_dir->child('tasks');
   die "No materialized task view found at $board_dir (no tasks/ directory).\n"
     . "Place a tasks/ directory there before importing, or write the view first:\n"
-    . command_hint( 'materialize' ) . "\n"
-    unless $tasks_dir->exists;
+    . command_hint( 'materialize', $arg ) . "\n"
+    unless $tasks_dir->is_dir;
 
   # Ticket #50: the directory existing is not the same as there being a view.
   # serialize_from prunes every ref the view does not mention, so an empty
@@ -52,7 +61,7 @@ sub execute {
   die "No task cards found in $tasks_dir -- the file view is empty.\n"
     . "Importing it would delete every task on the board. Refresh the view, or\n"
     . "remove tasks deliberately:\n"
-    . command_hint( 'materialize' ) . "\n"
+    . command_hint( 'materialize', $arg ) . "\n"
     . command_hint( 'delete', 'ID' ) . "\n"
     unless @cards;
 
@@ -84,21 +93,22 @@ App::karr::Cmd::Import - Import a tasks/ file view back into the ref-backed boar
 
 =head1 VERSION
 
-version 0.602
+version 0.700
 
 =head1 SYNOPSIS
 
-    karr import --yes
-    karr import --yes --dir path/to/repo
-    karr import --yes --json
+    karr import ../board --yes
+    karr import ../board --yes --json
+    karr import ../board --yes --dir path/to/repo
 
 =head1 DESCRIPTION
 
-Reads the file view at the repository root -- a F<config.yml> plus a F<tasks/>
-directory of Markdown cards, as written by C<karr materialize> or by kanban-md
-tooling -- back into the canonical C<refs/karr/*> board. Original task
-timestamps are preserved verbatim, so importing an unchanged view is a no-op on
-the C<updated> field.
+Reads the file view in C<DIR> -- a F<config.yml> plus a F<tasks/> directory of
+Markdown cards, as written by C<karr materialize> or by kanban-md tooling --
+back into the canonical C<refs/karr/*> board. C<DIR> is required and relative
+to the current directory; C<--dir> names the board's repository and does not
+change what C<DIR> means. Original task timestamps are preserved verbatim, so
+importing an unchanged view is a no-op on the C<updated> field.
 
 This is the destructive inverse of C<karr materialize>: task refs are replaced
 by the file view, and task refs with no matching file are deleted. It therefore
@@ -118,11 +128,12 @@ The task id counter moves forward across the bridge and never backwards: it
 ends up at whichever is higher, one past the highest imported card or the
 view's own C<next_id> (ticket #90).
 
-Two things it will not do. An empty F<tasks/> is refused rather than read as
-"delete every task" -- deleting the whole board is what C<karr delete> is for.
-And the import is all-or-nothing: every card is parsed before any ref is
-written, so a malformed file aborts the run with each offending file named and
-the board left exactly as it was.
+Two things it will not do. A missing or empty F<tasks/> is refused rather than
+read as "delete every task" -- deleting the whole board is what C<karr delete> is for.
+Every card is parsed and its ID checked before any ref is written. A malformed
+file, an ID that is not a canonical positive decimal integer, or duplicate IDs
+aborts the import, naming the offending files without changing refs. This
+preflight guarantee does not make later ref writes a transaction.
 
 =head1 OPTIONS
 
@@ -147,7 +158,7 @@ L<App::karr::Cmd::Restore>, L<App::karr::BoardStore>
 
 =head2 Issues
 
-Please report bugs and feature requests on GitHub at
+Please report bugs and feature requests at
 L<https://github.com/Getty/karr/issues>.
 
 =head2 IRC

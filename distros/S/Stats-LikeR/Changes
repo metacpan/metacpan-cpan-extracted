@@ -1,5 +1,217 @@
 Revision history for Stats-LikeR
 
+0.3511 2026-12-29 CST
+
+ [tests: view.edges.t hung on macOS]
+
+ The test was at fault; what the functions return has not changed.
+
+ - t/view.edges.t never ended on macOS, from 0.3508 to 0.3510 (reported on
+   perl 5.26.3, OS X 10.9). It prints to the master end of a
+   pseudo-terminal, and macOS makes such a write wait until some process
+   opens the other end, which none did. The test now opens it without
+   blocking, and skips those seven subtests where it cannot be written to.
+
+0.3510 2026-12-27 CST
+
+ [read_table(): quotes, comments, names and separators]
+
+ A second mutation analysis (7,873 mutants), fuzzing, and comparisons with
+ R 4.6.2, pandas 3.0.4, openpyxl and LibreOffice found these.
+ t/read_table.second_audit.R.pandas.t is new.
+
+ - An uncompressed file named x.tsv.gz was split on commas, and one named
+   x.vcf.gz was not read as a VCF, though the documentation says the name
+   picks the separator.
+ - A '"' in a comment, or in a row that skiprows leaves out, was counted
+   when read_table looked for the file's line ends. A file with CR line
+   ends then came back as garbage or an empty table, and so could one with
+   LF line ends and a CR in a quoted cell, all without a warning.
+ - A header written "# id,val" was found only on the first line of the
+   file. Under another comment or a blank line it was lost, and the first
+   data row became the header; and a first comment as wide as the data
+   was taken for the header instead. The last comment line that fits is now
+   the header, as the documentation says.
+ - A second quoted part of a field was not read as quoted: "q"x"y,z" was
+   cut at its comma. It is now the field qxy,z, as in R.
+ - A file that ends inside a quoted field of a row skiprows leaves out is
+   now warned about. The table came back empty without a word.
+ - A sep or comment holding a NUL was cut short at the NUL.
+ - A workbook with two or more blank rows under its header died with
+   auto_row_names and output_type => 'hoh'. 0.3507 fixed this for one row.
+ - A name past ASCII given in col_names or auto_row_names was no column to
+   row_names, filter or colClasses.
+ - A comment marker past ASCII, given as characters, did not match a
+   commented-out header.
+ - A blank line in a file with CR CR LF line ends was read as a row of one
+   empty field, and "#" alone on a line was no comment.
+ - sep => undef and output_type => "aoa\n" died with perl's own
+   "uninitialized" error. Both are now refused with the usage message.
+
+ [read_table(): dates, with colClasses => 'date']
+
+ - New class 'date' (or 'Date', as R spells it). An .xlsx holds a date as a
+   number of days, so a cell showing 11/15/26 was read as 46341, and as the
+   text '46341' with colClasses => 'character'. A column named a 'date' is
+   now stored as 2026-11-15, or 2026-11-15T13:30:00 with a time of day.
+   Workbooks that count from 1904 are read by their own setting.
+ - In text files and .ods files 'date' takes 2026-11-15 and 2026/11/15, the
+   formats R's as.Date() tries, and stores the first. Anything else in the
+   column is an error, 11/15/2026 included.
+ - What is read without the new class has not changed. New test:
+   t/read_table.date.R.openpyxl.t.
+
+ [write_table(): corrupt files, tied data, LaTeX cells and names]
+
+ A second mutation analysis (3,151 C and 160 Perl mutants), fuzzing under
+ AddressSanitizer, and comparisons with pandas 3.0.4, Python's csv, openpyxl
+ and pdfTeX found these. t/write_table.second_audit.R.python.t is new.
+
+ - A script that says use open qw(:std :encoding(UTF-8)) got an .xlsx that
+   nothing could open, and no error: the pragma's layers were put on
+   write_table's own file. Other encodings changed .csv and .tex files too.
+ - With $\ set, as perl -l sets it, every .gz and .bz2 file was corrupt,
+   again without an error.
+ - Under use locale with a decimal comma, 1.5 was written "1,5", and as
+   text in an .xlsx. Before perl 5.20 setting LC_NUMERIC was enough.
+   Numbers now always have a point, as pandas writes them.
+ - perl crashed when a tied value's FETCH changed the data while
+   write_table looked for a workbook. A tied FETCH that changed the variable
+   passed as sep or tex_col_align had it read from freed memory.
+ - Before perl 5.18 a tied cell whose FETCH emptied its own row was written
+   empty. Its value is now written on every perl.
+ - A table with no rows wrote its label column twice when row_names was also
+   in col_names.
+ - tex_format rounded row labels: the taxids 10090 and 10091 were both
+   1.009e+04. Labels are now written as they are.
+ - With tex_bold_1st_col => 0, a first cell such as "[0.1, 0.5]" stopped
+   LaTeX, and one that starts with "*" lost it. {} now stands before it.
+ - A blank line in a bold LaTeX cell or a header stopped LaTeX. It is now a
+   single line break.
+ - A "$" in a LaTeX cell, header or row label is now written \$. It was left
+   alone so that a cell could hold math, and one price such as $5 stopped
+   LaTeX, while two in a row were set as math. A cell that holds math must
+   now write it \(p^2\) and not $p^2$. A cell that already says \$ is
+   written as it is. New test: t/write_table.tex.dollar.pandas.t.
+ - sep => "\xa7" was written as the byte A7 in a file that is otherwise
+   UTF-8. It is now written as UTF-8, and read_table() takes the same sep
+   to mean the UTF-8 character in a UTF-8 file. A Latin-1 file is still
+   cut at the byte.
+ - A sheet name, a workbook's key or an xlsx_comment given as UTF-8 bytes
+   was garbled, where a cell was not.
+ - With a sep that starts with "#", read_table() skipped a row whose first
+   field is empty as a comment. The empty field is now quoted.
+ - The check that row_names is not also a column missed a tied col_names.
+ - An object that stringifies to a path (File::Temp, Path::Tiny) is accepted
+   as the second argument, and not only as file => $object.
+ - The documentation said that a write which fails leaves a truncated file.
+   It has left none since the file is written under a temporary name.
+
+ [view(): crashes with tied and overloaded values]
+
+ A mutation analysis (2,527 mutants) and fuzzing under AddressSanitizer
+ found these. Plain data was never affected, and its tables have not
+ changed. t/view.audit.t is new.
+
+ - perl crashed when the first row was a tied value whose FETCH emptied the
+   array it was in, and read freed memory when the FETCH grew the array.
+ - An option whose FETCH or overloaded conversion freed the variable that
+   colors or cols was passed in had it read from freed memory: the default
+   colors, or every column, were shown without an error.
+ - perl crashed when an object in cols died in its string conversion and
+   row_names was given. The object's own error now comes through.
+
+ [speed and memory: loops moved from Perl to C]
+
+ The loops that were still Perl in these functions are now XS. The answers
+ are the ones the Perl gave, compared on 1,500 or more random inputs per
+ function, except where listed under "bugs" below. Times are the fastest of
+ three runs, one process each, on perl 5.44.0, before and after:
+
+                                             seconds         peak MB
+    cohen_d(), 2 x 1e6 values             0.192   0.012      15    16
+    smd(), 2 x 1e6                        0.191   0.012      15    15
+    hosmer_lemeshow(), 1e6                1.050   0.098     133    23
+    cramers_v(), 1e6 pairs                0.191   0.031       0     0
+    eta_squared(), 1e6                    0.139   0.049      16    17
+    TukeyHSD(), HoA of 1e6 rows           0.193   0.040      15     0
+    vif(), 150 predictors                 0.102   0.009       5     2
+    qcut() codes, 1e6                     0.139   0.103      15    15
+    qcut() interval labels, 1e6           0.230   0.180     116    79
+    the same with 10% missing             0.338   0.163     144    72
+    h2aoh(sort => 'value')                1.011   0.120      62    52
+    h2aoh(), sorted by key                0.232   0.135      49    52
+    concat() of two HoHs, 2e5 rows each   0.541   0.249      47    45
+    dropna(rows => ...), AoH of 2e5       0.055   0.006      19     2
+    dropna(rows => ...), HoA of 2e5       0.066   0.026      59    36
+    rename_cols() in void context, 2e5    0.118   0.034       0     1
+    interpolate(), 2e5 rows x 8           0.255   0.049      71    49
+    ncol() of an AoH of 2e5               0.090   0.025      29     0
+    nrow() of a HoH of 2e5                0.038   0.009       0     0
+    filter() with ->match, HoA of 2e5     0.087   0.011       4     4
+
+ - A cell read as a number, or as a label, no longer has the number or the
+   string cached on it, so the caller's data does not grow.
+ - filter() with col(...)->match or ->nomatch, alone or in a larger
+   expression, is tested in C like the comparisons. A pattern that runs
+   Perl code or uses \G still goes through Perl.
+ - New test: t/perl_loops_in_xs.t.
+
+ [bugs found while moving the loops]
+
+ - qcut() died on a tied array with no missing values, "bin edges are not
+   unique": every value was read as 0.
+ - h2aoh() put two keys that are one number, such as 1 and 1.0, in a
+   different order from run to run. They now go by their text. A NaN among
+   the values sorts after the numbers; it left the order undefined.
+ - hosmer_lemeshow() with a NaN among the predictions died with perl's own
+   "Use of uninitialized value in sort", or returned NaN on perl 5.12 and
+   earlier. It now says which prediction is NaN.
+ - dropna(rows => [undef]) died with perl's own message too. It now names
+   the entry.
+ - qcut() read a word such as 'N/A' as 0 since 0.3414, where the
+   documentation promises a fatal error. It is one again, and names the
+   value and its index.
+ - TukeyHSD() gave NaN for every comparison with a group that holds a NaN.
+   aov() leaves such a row out of its fit, and TukeyHSD() now does too, as
+   in R.
+ - TukeyHSD() on a model of two or more variables counted a row that the
+   fit had left out for a missing value in another variable, so its means,
+   differences and p-values were of other rows than its mean square. It
+   now uses the rows of the fit, as R does. When data is not the frame of
+   the fit and the rows cannot be matched, it uses them all, as before, and
+   warns. New test: t/TukeyHSD.missing.R.t.
+ - eta_squared() died when a NaN left a group with one value. It now takes
+   aov()'s answer, as it did for an undef.
+ - vif('y ~ .', type => 'predictor') listed the response y as a predictor.
+   It is now left out, as in R's car.
+
+ [glm(): a warning for a fit worse than the null model]
+
+ - glm() now warns when the deviance is larger than the null deviance. It
+   happens when a column that is all but collinear is kept, as R's
+   tolerance keeps it, and when the iterations stop early. The numbers
+   returned have not changed. R does not warn. New test:
+   t/glm.null_deviance.R.t.
+
+ [tests: the 7 FAILs of 0.3509 on CPAN Testers]
+
+ The tests were at fault in all seven; what the functions return has not
+ changed.
+
+ - t/lm.fixes.R.t 8 (five reports, aarch64 Linux) took the null deviance as
+   an upper bound on glm()'s. On a design with exactly collinear columns
+   near 2.46e6, glm.fit()'s tolerance of 1e-11 keeps a column of rounding
+   noise, in R as here, and the deviance can then be anything of that
+   size: R's own passes the null deviance on 38 of 200 such designs. The
+   test now allows for the rounding of a fit with coefficients that large.
+   aarch64 showed it because compilers there fuse a * b + c.
+ - t/min.max.exact_int.t 5 (Strawberry Perl 5.24) printed 2**64 with
+   '%.0f', which the MSVCRT cuts to 17 digits. max() was right.
+ - t/view.edges.t (Haiku) let perl close a pseudo-terminal at the end of
+   its scope, where a failed close is a warning, and warnings are fatal
+   there. The test now closes it itself.
+
 0.3509 2026-12-26 CST
 
  [fisher_test(): r x c p-values no longer depend on the C library's lgamma()]

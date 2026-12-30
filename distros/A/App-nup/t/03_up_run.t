@@ -156,6 +156,28 @@ SH
     unlike(optex('-Mup', '--lateral', '--no-lateral', '-S20', @cmd)->run->stdout,
            qr/--shift/, '--no-lateral turns it off');
 
+    # The panes on the screen are the same as without --lateral, for the
+    # borders with a line for two panes, and with a space between them
+    # (box:1, by a later ansicolumn)
+    SKIP: {
+        my $ask = sub { qx(ansicolumn --bs=$_[0] --border --ask-geometry </dev/null 2>/dev/null) // '' };
+        skip 'ansicolumn has no --ask-geometry', 1 unless $ask->('box') =~ /^top=/;
+        my @style = (qw(box frame line page-frame), $ask->('box:1') =~ /^top=/ ? 'box:1' : ());
+        for my $style (@style) {
+            for my $w (48, 50) {
+                my @o = ('-Mup', '--no-pager', "-w$w", '-C3', '-P8', "--bs=$style", '--cm=BORDER=');
+                my($plain, $row) = map {
+                    [ map { s/\e\[[\d;]*[mK]//gr } split /\n/, optex(@o, @$_, @cmd)->run->stdout ]
+                } [], ['--lateral'];
+                # a line with text: the panes and the line at the right
+                my $text = $plain->[1] =~ s/\s+\z//r;
+                # its right line is at the end of the row
+                $text =~ s/\S+\z// if $style eq 'page-frame';
+                is(substr($row->[1], 0, length $text), $text, "$style, width $w: the same panes as without --lateral");
+            }
+        }
+    }
+
     # The arrow keys, and ESC-) and ESC-( with the same actions, scroll
     # to the right and to the left, H, L, g, G, < and > go to the ends,
     # and space and b move by the panes on the screen: a count of ESC-)
@@ -307,10 +329,10 @@ SH
         local $ENV{NUP_PAGER};
         delete $ENV{NUP_PAGER};
         like(optex('-Mup', '--lateral', '-S20', @cmd)->run->stdout,
-             qr/^ARGS: -F -S --shift=@{[ $fit->(20) ]} --rscroll=-$/m,
+             qr/^ARGS: -S --shift=@{[ $fit->(20) ]} --rscroll=-$/m,
              '--lateral: no +Gg in the default pager');
         like(optex('-Mup', '-S20', @cmd)->run->stdout,
-             qr/^ARGS: -F \+Gg$/m, '+Gg stays without --lateral');
+             qr/^ARGS: \+Gg$/m, '+Gg stays without --lateral');
     }
     like(optex('-Mup', '--lateral', '-C4', @cmd)->run->stdout,
          qr/^ARGS: --file-size -S --shift=@{[ $pane->(4) ]} --rscroll=-$/m,

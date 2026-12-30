@@ -1,6 +1,6 @@
 package IO::K8s::Api::Core::V1::SecurityContext;
 # ABSTRACT: SecurityContext holds security configuration that will be applied to a container. Some fields are present in both SecurityContext and PodSecurityContext.  When both are set, the values in SecurityContext take precedence.
-our $VERSION = '1.113';
+our $VERSION = '1.114';
 use IO::K8s::Resource;
 
 k8s allowPrivilegeEscalation => Bool;
@@ -53,7 +53,7 @@ IO::K8s::Api::Core::V1::SecurityContext - SecurityContext holds security configu
 
 =head1 VERSION
 
-version 1.113
+version 1.114
 
 =head2 allowPrivilegeEscalation
 
@@ -73,7 +73,7 @@ Run container in privileged mode. Processes in privileged containers are essenti
 
 =head2 procMount
 
-procMount denotes the type of proc mount to use for the containers. The default value is Default which uses the container runtime defaults for readonly paths and masked paths. This requires the ProcMountType feature flag to be enabled. Note that this field cannot be set when spec.os.name is windows.
+procMount denotes the type of proc mount to use for the containers. The default value is Default which uses the container runtime defaults for readonly paths and masked paths. Note that this field cannot be set when spec.os.name is windows.
 
 =head2 readOnlyRootFilesystem
 

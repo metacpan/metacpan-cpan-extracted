@@ -10,8 +10,9 @@ it is and what has to stay true.
 3. Never crash, hang, leak or run code, whatever the input is.
 4. Keep working for a very long time without maintenance.
 
-There is no fifth goal. No expansion hooks, no plugins, no dialects, no options beyond the ones in the POD. Every one
-of those would cost speed or add ways to break, and the module this replaces already has them.
+There is no fifth goal. No expansion hooks, no plugins, no options beyond the ones in the POD. Every one of those would
+cost speed or add ways to break, and the module this replaces already has them. The one addition are dialects, because
+the same feature is not written the same way in every database. The first goal is about the default dialect, `Pg`.
 
 ## Layout
 
@@ -67,6 +68,24 @@ is freed with the object. There is no `DESTROY` and no `CLONE`.
 
 Everything that can be worked out once is worked out in `new`: quote strings, the rendered comparison operator, what it
 does with `undef`, and `simple`, the flag for the quoting fast path (one quote character that escapes itself).
+
+## Dialects
+
+**A dialect changes how something is written, never whether it is allowed.** It is only consulted where a database has
+another notation for the same thing. Everything else is generated as always, and the database says if it does not have
+it. Switching features off would mean to keep track of what every version of every database can do, and we do not know
+the version. Quoting stays an option of its own, so a dialect never changes anything but what is listed under
+"DIALECTS" in the POD.
+
+Dialects have the names of the DBI drivers. An unknown one is an error, so new ones can be added at any time:
+
+1. Generate all statements of `xt/corpus.pl` and give them to the real database. What it does not understand is either
+   something it has another notation for, or belongs into the table in the POD as "no".
+2. Branch on the dialect at the one place that writes the SQL in question, and only once it is known to be needed, so
+   that statements without it cost nothing.
+3. Add options with the dialect to `@dialects` in `xt/corpus.pl` and what it writes differently to `xt/dialects.t`,
+   which tests that nothing else is different.
+4. Add a column to the table under "DIALECTS" in the POD, and check every cell with the real database.
 
 ## Bind values
 
@@ -154,6 +173,8 @@ For everything SQL::Abstract::Pg accepts there are three possible answers:
 3. **Generate something else**, only when the original is plainly broken and the right answer is obvious. There are
    very few of these, and all are listed under "DIFFERENCES" in the POD.
 
+That a database does not have a feature is no reason to reject it, see "Dialects".
+
 Never generate different SQL for something that works in the original. Rejecting is always safe, because the user
 finds out immediately. Different SQL is found out in production.
 
@@ -170,6 +191,8 @@ finds out immediately. Different SQL is found out in production.
 - `xt/random.t` generates random statements (`xt/lib/SQLAXSFuzz.pm`) and compares the two modules. A failure prints the
   statement, repeat it with `perl -Mblib xt/random.t <seed> <statements>`. `TEST_SEEDS` and `TEST_STATEMENTS` run
   more.
+- `xt/dialects.t` compares the dialects with each other, for the corpus and for random statements. What is different on
+  purpose is listed there, everything else has to be identical to `Pg`, errors too.
 - `xt/upstream.t` runs the test suite of SQL::Abstract itself with a shim that compares every statement it generates.
 - `xt/parens.t` compares how parentheses around literal SQL for `IN` are removed, for every short string and random
   longer ones. The original looks for the closing parenthesis again for every pair, we match all of them in one pass.

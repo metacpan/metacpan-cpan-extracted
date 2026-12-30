@@ -1,7 +1,7 @@
 # ABSTRACT: Export the ref-backed karr board as YAML
 
 package App::karr::Cmd::Backup;
-our $VERSION = '0.602';
+our $VERSION = '0.700';
 use Moo;
 use MooX::Cmd;
 use MooX::Options (
@@ -34,7 +34,8 @@ sub execute {
 
   # Backup is read-only: take the retrying pull half of the sync lifecycle,
   # then mark the guard done so this read path never pushes on exit or on die.
-  my $guard = $self->sync_before;
+  # writes => 0: a reader, so a read-only clone is not refused (k333).
+  my $guard = $self->sync_before( writes => 0 );
   $guard->done;
 
   # The one spelling of this sentence, shared with require_board and with
@@ -75,7 +76,7 @@ App::karr::Cmd::Backup - Export the ref-backed karr board as YAML
 
 =head1 VERSION
 
-version 0.602
+version 0.700
 
 =head1 SYNOPSIS
 
@@ -107,7 +108,7 @@ L<App::karr::Cmd::Destroy>, L<App::karr::Cmd::Sync>
 
 =head2 Issues
 
-Please report bugs and feature requests on GitHub at
+Please report bugs and feature requests at
 L<https://github.com/Getty/karr/issues>.
 
 =head2 IRC

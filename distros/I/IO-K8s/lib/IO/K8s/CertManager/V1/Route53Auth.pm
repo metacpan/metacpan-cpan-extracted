@@ -1,6 +1,6 @@
 package IO::K8s::CertManager::V1::Route53Auth;
 # ABSTRACT: Auth configures how cert-manager authenticates.
-our $VERSION = '1.113';
+our $VERSION = '1.114';
 use IO::K8s::Resource;
 
 k8s kubernetes => '+IO::K8s::CertManager::V1::Route53KubernetesAuth', { required => 'schema' };
@@ -20,7 +20,7 @@ IO::K8s::CertManager::V1::Route53Auth - Auth configures how cert-manager authent
 
 =head1 VERSION
 
-version 1.113
+version 1.114
 
 =head2 kubernetes
 

@@ -109,13 +109,13 @@ sub body {
 	}
 }
 
-# ---- '<' is escaped as '>' is; \ $ { } ^ ~ stay raw LaTeX -------------
+# ---- '<' is escaped as '>' is; \ { } ^ ~ stay raw LaTeX ---------------
 {
 	my $f = texfile();
-	write_table([['p'], ['p<0.05'], ['a>b'], ['$x^2$ \textit{y} a~b']], $f,
+	write_table([['p'], ['p<0.05'], ['a>b'], ['\(x^2\) \textit{y} a~b']], $f,
 		quiet => 1, tex_bold_1st_col => 0);
 	is(body($f), "\\begin{tabular}{|c|} \\hline\n\\textbf{p} \\\\ \\hline\n"
-		. "p\\textless{}0.05\\\\\na\\textgreater{}b\\\\\n\$x^2\$ \\textit{y} a~b\\\\\n"
+		. "p\\textless{}0.05\\\\\na\\textgreater{}b\\\\\n\\(x^2\\) \\textit{y} a~b\\\\\n"
 		. "\\hline \\end{tabular}\n",
 		"'<' becomes \\textless{}; math and macros pass through");
 	$f = texfile();

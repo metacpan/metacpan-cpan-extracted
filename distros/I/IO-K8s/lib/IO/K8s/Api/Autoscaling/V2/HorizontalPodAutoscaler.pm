@@ -1,11 +1,11 @@
 package IO::K8s::Api::Autoscaling::V2::HorizontalPodAutoscaler;
 # ABSTRACT: HorizontalPodAutoscaler is the configuration for a horizontal pod autoscaler, which automatically manages the replica count of any resource implementing the scale subresource based on the metrics specified.
-our $VERSION = '1.113';
+our $VERSION = '1.114';
 use IO::K8s::APIObject;
 with 'IO::K8s::Role::Namespaced';
 
 
-k8s spec => 'Autoscaling::V2::HorizontalPodAutoscalerSpec';
+k8s spec => 'Autoscaling::V2::HorizontalPodAutoscalerSpec', 'required';
 
 
 k8s status => 'Autoscaling::V2::HorizontalPodAutoscalerStatus';
@@ -24,7 +24,7 @@ IO::K8s::Api::Autoscaling::V2::HorizontalPodAutoscaler - HorizontalPodAutoscaler
 
 =head1 VERSION
 
-version 1.113
+version 1.114
 
 =head1 DESCRIPTION
 

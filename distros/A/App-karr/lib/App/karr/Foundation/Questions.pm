@@ -1,7 +1,7 @@
 # ABSTRACT: karr-foundation question mailbox under refs/karr-foundation/questions/*
 
 package App::karr::Foundation::Questions;
-our $VERSION = '0.602';
+our $VERSION = '0.700';
 use Moo;
 use POSIX qw( strftime );
 use Try::Tiny;
@@ -389,7 +389,7 @@ App::karr::Foundation::Questions - karr-foundation question mailbox under refs/k
 
 =head1 VERSION
 
-version 0.602
+version 0.700
 
 =head1 SYNOPSIS
 
@@ -630,7 +630,7 @@ somebody their work rather than a stale record.
 
 =head2 Issues
 
-Please report bugs and feature requests on GitHub at
+Please report bugs and feature requests at
 L<https://github.com/Getty/karr/issues>.
 
 =head2 IRC

@@ -29,7 +29,8 @@ non-trivial work; use judgment on trivial tasks.
    nothing. A red test is a claim before it is a failure: say what it asserts and whether
    your fix keeps that claim or replaces it. If the claim is wrong, fix the claim and say so.
 9. **Back up before anything destructive** — Deleting, purging, overwriting, force-pushing,
-   migrating data: make it recoverable first (backup, branch, snapshot), or ask.
+   migrating data: make it recoverable first (backup, branch, snapshot), or ask — in a
+   shared working tree never by stash or branch switch (rule `git-shared-tree`).
 10. **Checkpoint, don't overrun** — After each significant step: done / verified / left.
     Never continue from a state you can't describe back. When a session grows long or
     muddy, summarize and start fresh rather than grind on.

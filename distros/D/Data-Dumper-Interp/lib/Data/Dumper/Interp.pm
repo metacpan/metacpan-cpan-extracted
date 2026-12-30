@@ -28,8 +28,8 @@ package
 package Data::Dumper::Interp;
 
 { no strict 'refs'; ${__PACKAGE__."::VER"."SION"} = 997.999; }
-our $VERSION = '8.007'; # VERSION from Dist::Zilla::Plugin::OurPkgVersion
-our $DATE = '2026-12-28'; # DATE from Dist::Zilla::Plugin::OurDate
+our $VERSION = '8.008'; # VERSION from Dist::Zilla::Plugin::OurPkgVersion
+our $DATE = '2026-12-29'; # DATE from Dist::Zilla::Plugin::OurDate
 
 # Arrgh!  Moose forcibly enables experimental feature warnings!
 # So import Moose first and then adjust warnings...

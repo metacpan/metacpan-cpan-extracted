@@ -1,7 +1,7 @@
 # ABSTRACT: Install, check, and update bundled agent skills
 
 package App::karr::Cmd::Skill;
-our $VERSION = '0.602';
+our $VERSION = '0.700';
 use Moo;
 use MooX::Cmd;
 use MooX::Options (
@@ -11,6 +11,7 @@ use App::karr::Role::Output;
 use App::karr::Role::CliArgs;
 use App::karr::Role::ExitCodes;
 use App::karr::Role::SkillFile;
+use App::karr::Home qw( require_home_dir );
 use App::karr::Error qw( user_error clean_error );
 use Path::Tiny;
 
@@ -313,7 +314,7 @@ sub _read_skill {
 # (App::karr::Role::BoardDiscovery/_build_git_root, which is why it may name
 # any directory inside that repository), while the project-local target here is
 # the current directory itself, repository or not: `karr skill` is board-less
-# and installing into a plain directory is a supported use, pinned by t/226.
+# and installing into a plain directory is a supported use, pinned by t/285.
 # Honouring --dir would have meant either refusing those installs or giving one
 # option two meanings that answer about different directories. `cd` is how you
 # install into another tree, and `karr init --claude-skill` is the command that
@@ -374,7 +375,7 @@ sub _skills_base {
   # caller would have typed rather than a realpath they may not recognize. The
   # global branch is absolute already: $HOME is.
   return $self->global
-    ? path($ENV{HOME})->child($spec->{global})
+    ? path( require_home_dir('--global') )->child($spec->{global})
     : path('.')->absolute->child($spec->{project});
 }
 
@@ -392,7 +393,7 @@ App::karr::Cmd::Skill - Install, check, and update bundled agent skills
 
 =head1 VERSION
 
-version 0.602
+version 0.700
 
 =head1 SYNOPSIS
 
@@ -549,7 +550,7 @@ L<App::karr::Cmd::Config>
 
 =head2 Issues
 
-Please report bugs and feature requests on GitHub at
+Please report bugs and feature requests at
 L<https://github.com/Getty/karr/issues>.
 
 =head2 IRC

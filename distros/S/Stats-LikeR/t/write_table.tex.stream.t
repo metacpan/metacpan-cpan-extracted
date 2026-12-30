@@ -10,7 +10,8 @@
 # here (write_table() of each input below under that build, minus its
 # "%written by" line).  A differential run of 56 table/option combinations
 # between the two builds -- every shape, every tex_* option, the empty tables --
-# found no byte different.
+# found no byte different.  One cell has changed since: "$5" is \$5 from 0.3510
+# (t/write_table.tex.dollar.pandas.t).
 #
 # What the change does alter, and what this file therefore pins on purpose:
 #  - a table with no columns is refused before the file is opened, so an
@@ -57,7 +58,7 @@ my @cases = (
 	['HoA, tex_format, tex_bold_1st_col, tex_size',
 		{ a => [1, 2.123456789, undef], b => ["50%", "\$5", "{x}"] },
 		[tex_format => 1, tex_bold_1st_col => 1, tex_size => '\small'],
-		"\\begin{tabular}{|c|c|} \\hline\n\\small\n\\textbf{a} & \\textbf{b} \\\\ \\hline\n\\textbf{1} & 50\\%\\\\\n\\textbf{2.123} & \$5\\\\\n\\textbf{} & {x}\\\\\n\\hline \\end{tabular}\n"],
+		"\\begin{tabular}{|c|c|} \\hline\n\\small\n\\textbf{a} & \\textbf{b} \\\\ \\hline\n\\textbf{1} & 50\\%\\\\\n\\textbf{2.123} & \\\$5\\\\\n\\textbf{} & {x}\\\\\n\\hline \\end{tabular}\n"],
 	['AoH, longtable with a head',
 		[{ n => 1, m => "a#b" }, { n => 2, m => undef }],
 		[tex_longtable => 1, tex_longtable_head => 'cap'],
@@ -69,7 +70,7 @@ my @cases = (
 for my $c (@cases) {
 	my $f = texfile();
 	write_table($c->[1], $f, @{ $c->[2] }, quiet => 1);
-	is(body($f), $c->[3], "byte-identical to 0.3418: $c->[0]");
+	is(body($f), $c->[3], "the frozen bytes: $c->[0]");
 }
 
 # a table with no columns is refused before the file is touched

@@ -1,6 +1,6 @@
 package IO::K8s::Types;
 # ABSTRACT: Type::Tiny type library for Kubernetes resources
-our $VERSION = '1.113';
+our $VERSION = '1.114';
 use strict;
 use warnings;
 use Type::Library -base, -declare => qw( IntOrStr Quantity Time Opaque );
@@ -117,11 +117,13 @@ IO::K8s::Types - Type::Tiny type library for Kubernetes resources
 
 =head1 VERSION
 
-version 1.113
+version 1.114
 
 =head1 SYNOPSIS
 
-    use IO::K8s::Types qw( :core :batch );
+    package My::Deployer;
+    use Moo;
+    use IO::K8s::Types qw( :core :batch ArrayRef );
 
     has pod => (
         is => 'ro',
@@ -139,9 +141,45 @@ This module provides Type::Tiny type constraints for all major Kubernetes
 resource types. Types can be imported individually or by category using
 export tags.
 
-=head1 NAME
+The library extends L<Types::Standard>, so every Types::Standard type
+(C<Str>, C<Int>, C<ArrayRef>, C<HashRef>, ...) can be imported from it by
+name, as in C<ArrayRef> above. The export tags below cover only the
+Kubernetes types; the Types::Standard names are not part of any tag and
+are imported by name.
 
-IO::K8s::Types - Type::Tiny type library for Kubernetes resources
+=head1 KUBERNETES SCALAR TYPES
+
+=head2 IntOrStr
+
+A C<Str> constraint for fields Kubernetes declares as C<int-or-string>
+(ports, C<maxUnavailable>). A Perl number or string is accepted; on
+serialization an integer-looking value (all digits, so C<8080> and C<'8080'>)
+goes out as a JSON number, anything else (C<'25%'>, C<'http'>) as the string
+it is.
+
+=head2 Quantity
+
+A C<Str> constraint for Kubernetes resource quantities (C<500m>, C<2Gi>,
+C<1.5>, C<1e3>). The value is an optionally signed decimal number followed
+by at most one suffix: a binary suffix (C<Ki Mi Gi Ti Pi Ei>), a decimal
+suffix (C<n u m k M G T P E>) or a decimal exponent (C<e3>, C<E-2>). Since
+1.108 the C<n> and C<u> suffixes are accepted. Anything else is refused
+with C<Value '...' is not a valid Kubernetes Quantity>. Quantity values
+always serialize as JSON strings (since 1.109), so C<< cpu => 1 >> is
+written as C<"1">.
+
+=head2 Time
+
+A C<Str> constraint for RFC3339 timestamps
+(C<2026-01-31T12:30:00Z>, C<2026-01-31T12:30:00.123+01:00>): date and time
+separated by C<T>, optional fractional seconds, and a C<Z> or C<+hh:mm> /
+C<-hh:mm> offset. Anything else is refused with C<Value '...' is not a valid
+RFC3339 timestamp>. Time values always serialize as JSON strings (since
+1.109).
+
+=head2 Opaque
+
+The free map; see C<:k8s_maps> below.
 
 =head1 EXPORT TAGS
 
@@ -158,19 +196,20 @@ map with typed values is C<HashRef[...]>.
 
 =item :core
 
-Pod, PodSpec, Container, Service, ConfigMap, Secret, Namespace, Node, etc.
+Pod, PodSpec, PodStatus, Container, Service, ServiceSpec, ConfigMap, Secret,
+Namespace, Node, PersistentVolume, PersistentVolumeClaim
 
 =item :apps
 
-Deployment, ReplicaSet, StatefulSet, DaemonSet
+Deployment, DeploymentSpec, ReplicaSet, StatefulSet, DaemonSet
 
 =item :batch
 
-Job, JobSpec, CronJob
+Job, JobSpec, JobStatus, CronJob, CronJobSpec
 
 =item :networking
 
-Ingress, NetworkPolicy
+Ingress, IngressSpec, NetworkPolicy
 
 =item :rbac
 
@@ -182,7 +221,7 @@ ObjectMeta, LabelSelector, Status
 
 =item :all
 
-All types
+Every type of the tags above
 
 =back
 

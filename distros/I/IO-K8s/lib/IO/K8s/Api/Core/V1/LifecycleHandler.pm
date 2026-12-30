@@ -1,6 +1,6 @@
 package IO::K8s::Api::Core::V1::LifecycleHandler;
 # ABSTRACT: LifecycleHandler defines a specific action that should be taken in a lifecycle hook. One and only one of the fields, except TCPSocket must be specified.
-our $VERSION = '1.113';
+our $VERSION = '1.114';
 use IO::K8s::Resource;
 
 k8s exec => 'Core::V1::ExecAction';
@@ -29,23 +29,23 @@ IO::K8s::Api::Core::V1::LifecycleHandler - LifecycleHandler defines a specific a
 
 =head1 VERSION
 
-version 1.113
+version 1.114
 
 =head2 exec
 
-Exec specifies the action to take.
+Exec specifies a command to execute in the container.
 
 =head2 httpGet
 
-HTTPGet specifies the http request to perform.
+HTTPGet specifies an HTTP GET request to perform.
 
 =head2 sleep
 
-Sleep represents the duration that the container should sleep before being terminated.
+Sleep represents a duration that the container should sleep.
 
 =head2 tcpSocket
 
-Deprecated. TCPSocket is NOT supported as a LifecycleHandler and kept for the backward compatibility. There are no validation of this field and lifecycle hooks will fail in runtime when tcp handler is specified.
+Deprecated. TCPSocket is NOT supported as a LifecycleHandler and kept for backward compatibility. There is no validation of this field and lifecycle hooks will fail at runtime when it is specified.
 
 =head1 SUPPORT
 

@@ -79,6 +79,38 @@ the parser has read ahead, to know that the expression is complete.
   the condition, as in `return CORE::length($x) ? 1 : 2`: the height of `return` is not known there.
 - Nor is it known with a here-document in between, as nothing can be written behind its last line.
 
+## What is dereferenced
+
+`$x->{a}`, `$x->name` and `@{ $x }` also have an operand, but what is around it is not an operator with a height of its own. The
+lexer reads the name in `->name` and in `{name}` together with the sign before it, and calls no hook in between, so the sign seems
+to be one higher than it is. The number of parts that the parser has just read tells the form, and from there the sign is looked
+for: the last `->`, or the bracket at the end when none is in front of it, as in `$x->{a}{b}`. The operand starts as the one of an
+operator does. After a sigil it is a block, or a name.
+
+The optimizer makes a single `multideref` of `$x->{a}[0]{b}`. All that it keeps of the ops before is the one that runs first, as its
+child. So each dereference comes with the address of this op, and with the number of the ones inside of it.
+
+## The operands of a function
+
+`say A, B` is a list for the parser: `say` is at some height, the list is one above it, and the commas of this list are one above the
+list. A comma that belongs to one of the operands, as in `say join(',', $x), 1`, is in brackets or higher. So the operands are what is
+between the commas of the right height. A handle, and the parentheses of `say(...)`, make the list one higher each.
+
+The number of the operands has to be the one of the ops. Otherwise there is no answer.
+
+What is in front of a `=~` starts as the operand of an operator does. But the lexer makes the op of `/PATTERN/` itself, when the `=~` is on
+top of the stack.
+
+## When the ops are read
+
+The ops of a sub or a file are looked at when perl makes its last op, `leavesub` or `leaveeval`: all of them are there,
+and the optimizer has not changed any. The main program has no such op. The optimizer has a hook, but by then
+`$x . '-' . $y` is a `multiconcat`. Before that, perl goes through all of the statements, which leaves the last one in
+`PL_curcop`, and makes an `enter`. This is when `B::SourceMap` looks at it.
+
+The `multiconcat` takes the place of the outermost `concat`, or of the `stringify` or the `sassign` directly around it. Which one
+depends on the version of perl, so all of them are reported.
+
 ## A last check
 
 The text at the place is compared with the token. They differ when a `#line` lies.
@@ -95,6 +127,8 @@ Each one was a real defect of an earlier version. The tests keep them away.
   `PL_parser->yychar` tells whether it did.
 - When the lexer makes an op itself, `bufptr` still is before the token, but the line number is not.
 - After a quote of several lines the line number goes back to the first one.
+- With a line break in the quotes of `"$x{'...'}"` perl itself loses count of the lines, up to the end of the file. The last
+  check rejects all the places after that.
 - Ops that are not in the source are made late: `unstack`, `enter`, the `$_ =` of `while (<$fh>)`, and the
   `and` that ends a `foreach`.
 - Perl checks every op but the ones between statements (`nextstate`). A new op often has the address of one
@@ -107,6 +141,9 @@ Each one was a real defect of an earlier version. The tests keep them away.
   that op is what changed. This does not depend on how the place was found.
 - It also puts parentheses around each condition, which must not change any op, and another operator in front of
   these, which must get all of the condition as its operand.
+- `author/verify-dereferences.pl` puts parentheses around all that is dereferenced, and compares what `B::Deparse` makes of both.
+- `author/verify-functions.pl` puts a variable of its own in the place of each operand, and looks in the ops for this variable: it has to
+  be the same operand of the same function.
 - `t/03_property.t` makes expressions at random, together with the places of their operators.
 - `t/02_same_optree.t` compares the ops with and without the hooks.
 - `t/04_again.t` lets Perl reuse the memory of many ops.
@@ -114,7 +151,7 @@ Each one was a real defect of an earlier version. The tests keep them away.
 
 ## Not done yet
 
-- Prefix operators (`!`, `++`), function calls and assignments.
+- Prefix operators such as `!` and `++`, calls of subs, and assignments.
 - An interface in C, for tools that want the place of an op while perl compiles.
 - `(0)x3`, where the lexer calls no hook for the `x`.
 - `$x < $y < $z`: the second op does not hold its left operand.

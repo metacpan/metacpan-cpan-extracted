@@ -4,7 +4,7 @@ use strict;
 use warnings;
 use overload '""' => sub { $_[0]->{message} }, fallback => 1;
 
-our $VERSION = '0.21.0';
+our $VERSION = '0.22.0';
 
 sub new {
     my ($class, $code, $message) = @_;

@@ -1,6 +1,6 @@
 package IO::K8s::PrometheusOperator::V1::ThanosSpec;
 # ABSTRACT: thanos defines the configuration of the optional Thanos sidecar.
-our $VERSION = '1.113';
+our $VERSION = '1.114';
 use IO::K8s::Resource;
 
 k8s additionalArgs          => ['+IO::K8s::PrometheusOperator::V1::Argument'];
@@ -16,16 +16,16 @@ k8s listenLocal             => Bool;
 k8s logFormat               => Str, { enum => ['','logfmt','json'] };
 k8s logLevel                => Str, { enum => ['','debug','info','warn','error'] };
 k8s minTime                 => Str;
-k8s objectStorageConfig     => 'Core::V1::ConfigMapKeySelector';
+k8s objectStorageConfig     => 'Core::V1::SecretKeySelector';
 k8s objectStorageConfigFile => Str;
 k8s readyTimeout            => Str, { pattern => qr/^(0|(([0-9]+)y)?(([0-9]+)w)?(([0-9]+)d)?(([0-9]+)h)?(([0-9]+)m)?(([0-9]+)s)?(([0-9]+)ms)?)$/ };
 k8s resources               => 'Core::V1::ResourceRequirements';
 k8s sha                     => Str;
 k8s tag                     => Str;
-k8s tracingConfig           => 'Core::V1::ConfigMapKeySelector';
+k8s tracingConfig           => 'Core::V1::SecretKeySelector';
 k8s tracingConfigFile       => Str;
 k8s version                 => Str;
-k8s volumeMounts            => ['+IO::K8s::PrometheusOperator::V1::VolumeMount'];
+k8s volumeMounts            => ['Core::V1::VolumeMount'];
 
 
 
@@ -64,7 +64,7 @@ IO::K8s::PrometheusOperator::V1::ThanosSpec - thanos defines the configuration o
 
 =head1 VERSION
 
-version 1.113
+version 1.114
 
 =head2 additionalArgs
 

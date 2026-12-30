@@ -1,14 +1,18 @@
 package IO::K8s::ExternalSecrets::V1alpha1::GithubAccessTokenSpec;
 # ABSTRACT: GithubAccessTokenSpec defines the desired state to generate a GitHub access token.
-our $VERSION = '1.113';
+our $VERSION = '1.114';
 use IO::K8s::Resource;
 
-k8s appID        => Str, { required => 'schema' };
+k8s appID        => Str;
+k8s appIDRef     => '+IO::K8s::ExternalSecrets::V1::SecretKeySelector';
 k8s auth         => '+IO::K8s::ExternalSecrets::V1alpha1::GithubAuth', { required => 'schema' };
-k8s installID    => Str, { required => 'schema' };
+k8s installID    => Str;
+k8s installIDRef => '+IO::K8s::ExternalSecrets::V1::SecretKeySelector';
 k8s permissions  => HashRef[Str];
 k8s repositories => [Str];
 k8s url          => Str;
+
+
 
 
 
@@ -30,11 +34,15 @@ IO::K8s::ExternalSecrets::V1alpha1::GithubAccessTokenSpec - GithubAccessTokenSpe
 
 =head1 VERSION
 
-version 1.113
+version 1.114
 
 =head2 appID
 
-No description in the upstream schema.
+AppID is the GitHub App ID. Exactly one of AppID or AppIDRef must be set.
+
+=head2 appIDRef
+
+AppIDRef references a secret key containing the GitHub App ID. Exactly one of AppID or AppIDRef must be set.
 
 =head2 auth
 
@@ -42,7 +50,12 @@ Auth configures how ESO authenticates with a Github instance.
 
 =head2 installID
 
-No description in the upstream schema.
+InstallID is the GitHub App installation ID. Exactly one of InstallID or InstallIDRef must be set.
+
+=head2 installIDRef
+
+InstallIDRef references a secret key containing the GitHub App installation ID. Exactly one of InstallID or
+InstallIDRef must be set.
 
 =head2 permissions
 

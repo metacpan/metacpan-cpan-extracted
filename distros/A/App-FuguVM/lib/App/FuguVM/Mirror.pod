@@ -63,11 +63,15 @@ distribution both work.
 =back
 
 The share tree holds one key file for each release that the tool
-supports. Today that is the default release, 7.8. A guest of an older
-release needs F</etc/signify/> or the C<signify_dir> directive. A key
-in a repository is a trust anchor, so a human adds each file, and the
-commit that adds one states the comparison against F</etc/signify/>
-on a real OpenBSD host of that release.
+supports. Today those are 7.8, 7.9 and 8.0. A guest of an other
+release needs F</etc/signify/> or the C<signify_dir> directive.
+
+A key in a repository is a trust anchor. A signature chain from a key
+that the tree holds already must prove each new file. The base set of
+one release holds the key of the next release, and signify(1) verifies
+that set under its own key. The commit that adds a key states the
+chain, and the comparison against F</etc/signify/> on a real OpenBSD
+host of that release.
 
 The verifier takes one key. The release directory of a numbered
 release carries one signature, under the base key of that release. A
@@ -237,7 +241,7 @@ C<signify-openbsd> on Linux and C<signify-osx> on Darwin.
 =head1 SEE ALSO
 
 L<Fugu::Curl>, L<Fugu::Signify>, L<App::FuguVM::Proxy>,
-L<App::FuguVM::Miniroot>, L<fuguvm(1)>
+L<App::FuguVM::Miniroot>, L<fuguvm(1)>, L<fuguvm(7)>
 
 =head1 AUTHOR
 

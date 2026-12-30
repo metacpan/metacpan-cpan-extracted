@@ -22,6 +22,8 @@ t/Pastes.csv
 t/Penicillin.csv
 t/PetersenCL.csv
 t/SchoolingReturns.csv
+t/TukeyHSD.missing.R.R
+t/TukeyHSD.missing.R.t
 t/TukeyHSD.twoway.R.R
 t/TukeyHSD.twoway.R.t
 t/_parse_csv.t
@@ -210,6 +212,8 @@ t/friedman_mcnemar_prop_cmh.R.R
 t/friedman_mcnemar_prop_cmh.R.t
 t/friedman_test.t
 t/get.magic.args.t
+t/glm.null_deviance.R.R
+t/glm.null_deviance.R.t
 t/glm.t
 t/glm_absorb.R.R
 t/glm_absorb.R.t
@@ -350,6 +354,7 @@ t/p_adjust.R.t
 t/p_adjust.frames.t
 t/parse_read.t
 t/pbinom.huge_size.R.t
+t/perl_loops_in_xs.t
 t/pf_pt_tails.R.R
 t/pf_pt_tails.R.mpmath.t
 t/pf_pt_tails.mpmath.py
@@ -417,6 +422,8 @@ t/read_table.compressed.R.t
 t/read_table.compressed.stream.t
 t/read_table.cr_eol.R.pandas.t
 t/read_table.cr_eol.pandas.py
+t/read_table.date.R.openpyxl.t
+t/read_table.date.openpyxl.py
 t/read_table.drop_cols.t
 t/read_table.fast_path.t
 t/read_table.filter.t
@@ -436,6 +443,7 @@ t/read_table.quoted_comment.R
 t/read_table.quoted_comment.R.t
 t/read_table.regex_sep.t
 t/read_table.regressions.t
+t/read_table.second_audit.R.pandas.t
 t/read_table.sep_unicode.pl
 t/read_table.sep_unicode.t
 t/read_table.shared_cells.t
@@ -544,6 +552,7 @@ t/var_test.ci.R.R
 t/var_test.ci.R.t
 t/var_test.ci.mpmath.py
 t/view.aoa.t
+t/view.audit.t
 t/view.edges.t
 t/view.size.python.py
 t/view.size.t
@@ -570,8 +579,10 @@ t/write_table.oracle.R.python.py
 t/write_table.oracle.R.python.t
 t/write_table.provenance.t
 t/write_table.quoting.t
+t/write_table.second_audit.R.python.t
 t/write_table.t
 t/write_table.tex.comment.t
+t/write_table.tex.dollar.pandas.t
 t/write_table.tex.escape.t
 t/write_table.tex.rownames.t
 t/write_table.tex.stream.t

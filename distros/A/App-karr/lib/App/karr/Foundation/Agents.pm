@@ -1,7 +1,7 @@
 # ABSTRACT: karr-foundation agent definitions, invocation contract and availability
 
 package App::karr::Foundation::Agents;
-our $VERSION = '0.602';
+our $VERSION = '0.700';
 use Moo;
 use Path::Tiny;
 use Fcntl qw( LOCK_EX );
@@ -442,7 +442,7 @@ App::karr::Foundation::Agents - karr-foundation agent definitions, invocation co
 
 =head1 VERSION
 
-version 0.602
+version 0.700
 
 =head1 DESCRIPTION
 
@@ -608,7 +608,7 @@ out of it.
 
 =head2 Issues
 
-Please report bugs and feature requests on GitHub at
+Please report bugs and feature requests at
 L<https://github.com/Getty/karr/issues>.
 
 =head2 IRC

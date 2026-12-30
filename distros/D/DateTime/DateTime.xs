@@ -68,11 +68,13 @@ _real_is_leap_year(IV y) {
 }
 
 
+static void dt_croak_out_of_range(pTHX_ SV* sv, IV max, const char* name);
+
 /* This turns an SV into an IV, and croaks unless it is between -max and max.
    We cannot let the XS typemap do the conversion and check the IV afterwards.
    Perl turns a number that is too big for an IV into some other IV, such as
-   -1, and that would pass the check. max must be small enough that max as an
-   NV is still well inside the range of an IV. */
+   -1, and that would pass the check. max must be far enough below IV_MAX that
+   turning a value up to max into an NV cannot round it up past IV_MAX. */
 static IV
 dt_iv_in_range(pTHX_ SV* sv, IV max, const char* name) {
     IV iv;
@@ -86,12 +88,18 @@ dt_iv_in_range(pTHX_ SV* sv, IV max, const char* name) {
     if (SvOK(sv)) {
         NV nv = SvNV_nomg(sv);
 
-        /* This is written so that NaN fails the check. Turning max into an
-           NV may round it up a little, so this check alone is not exact.
-           All it has to do is tell us that the value fits in an IV. */
-        if (!(nv >= -(NV)max && nv <= (NV)max)) {
-            croak("%s %" SVf " is out of the range that DateTime supports",
-                  name, SVfARG(sv));
+        /* This is written so that NaN fails the check. All it has to do is
+           tell us that the value fits in an IV. The check against max comes
+           later, using integers.
+
+           We do not compare the NV to max here. An NV cannot hold every large
+           integer exactly, and on 32-bit x86 the compiler can keep (NV)max
+           in an 80-bit x87 register, where it is not rounded, while nv has
+           been rounded to 64 bits. A value equal to max then looks like it
+           is bigger than max. The limits we use are powers of two, which are
+           exact at any precision. */
+        if (!(nv >= (NV)IV_MIN && nv < -(NV)IV_MIN)) {
+            dt_croak_out_of_range(aTHX_ sv, max, name);
         }
     }
 
@@ -100,11 +108,31 @@ dt_iv_in_range(pTHX_ SV* sv, IV max, const char* name) {
     iv = SvIV_nomg(sv);
 
     if (iv > max || iv < -max) {
-        croak("%s %" SVf " is out of the range that DateTime supports",
-              name, SVfARG(sv));
+        dt_croak_out_of_range(aTHX_ sv, max, name);
     }
 
     return iv;
+}
+
+/* The message includes the range so that the caller can see what the limits
+   are. They depend on the size of an IV, so they are not the same on every
+   perl. */
+static void
+dt_croak_out_of_range(pTHX_ SV* sv, IV max, const char* name) {
+    SV* msg = sv_2mortal(newSVpvf("%s ", name));
+
+    /* We build the message in pieces and do not pass the value and the
+       range to one format. At least Perl 5.22 and 5.24 have a bug where
+       formatting an SV whose numeric value is infinity or NaN makes the
+       integers after it in the same format print as garbage, such as
+       0.000000. */
+    sv_catsv_nomg(msg, sv);
+    sv_catpvf(msg,
+              " is out of the range that DateTime supports (%" IVdf " to %"
+              IVdf ")",
+              -max, max);
+
+    croak("%" SVf, SVfARG(msg));
 }
 
 
@@ -222,7 +250,12 @@ _ymd2rd(self, y_sv, m_sv, d_sv)
            This means we accept a few months outside of the supported years.
            The math is still safe for those, and DateTime->new rejects them. */
         if (y > MAX_YEAR + 1 || y < -MAX_YEAR - 1) {
-            croak("Year %" IVdf " is out of the range that DateTime supports", y);
+            /* The message gives the range of years we support, and not the
+               wider range that this check allows, because the wider range
+               is a detail of how this function is used. */
+            croak("Year %" IVdf " is out of the range that DateTime supports (%"
+                  IVdf " to %" IVdf ")",
+                  y, (IV)-MAX_YEAR, (IV)MAX_YEAR);
         }
 
         if (y < 0) {

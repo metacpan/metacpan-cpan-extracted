@@ -1,6 +1,6 @@
 package IO::K8s::Traefik::V1alpha1::MiddlewareTCPSpec;
 # ABSTRACT: MiddlewareTCPSpec defines the desired state of a MiddlewareTCP.
-our $VERSION = '1.113';
+our $VERSION = '1.114';
 use IO::K8s::Resource;
 
 k8s inFlightConn => '+IO::K8s::Traefik::V1alpha1::TCPInFlightConn';
@@ -24,7 +24,7 @@ IO::K8s::Traefik::V1alpha1::MiddlewareTCPSpec - MiddlewareTCPSpec defines the de
 
 =head1 VERSION
 
-version 1.113
+version 1.114
 
 =head2 inFlightConn
 
@@ -34,13 +34,13 @@ InFlightConn defines the InFlightConn middleware configuration.
 
 IPAllowList defines the IPAllowList middleware configuration.
 This middleware accepts/refuses connections based on the client IP.
-More info: https://doc.traefik.io/traefik/v3.7/reference/routing-configuration/tcp/middlewares/ipallowlist/
+More info: https://doc.traefik.io/traefik/v3.8/reference/routing-configuration/tcp/middlewares/ipallowlist/
 
 =head2 ipWhiteList
 
 IPWhiteList defines the IPWhiteList middleware configuration.
 This middleware accepts/refuses connections based on the client IP.
-More info: https://doc.traefik.io/traefik/v3.7/reference/routing-configuration/tcp/middlewares/ipwhitelist/
+More info: https://doc.traefik.io/traefik/v3.8/reference/routing-configuration/tcp/middlewares/ipwhitelist/
 
 Deprecated: please use IPAllowList instead.
 

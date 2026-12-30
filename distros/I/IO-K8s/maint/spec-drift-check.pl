@@ -95,7 +95,12 @@ Common options:
 Coverage mode reports missing Kinds/types/fields, extra fields, stale
 classes, and TypeMeta drift (a shipped class must emit apiVersion/kind
 exactly when its upstream definition carries
-x-kubernetes-group-version-kind).
+x-kubernetes-group-version-kind), plus REQUIRED DIFFERS (the upstream
+`required` list against the registry, both directions) and TYPE DIFFERS
+(the upstream property shape against the registry's type flags).
+
+Compare mode also reports fields that stopped being required and fields
+whose type changed between the two specs.
 
 This is a report only -- it never creates karr tickets or edits lib/.
 USAGE
@@ -266,6 +271,80 @@ sub has_gvk { return exists $_[0]->{'x-kubernetes-group-version-kind'} }
 
 sub _strip_ref { my ($ref) = @_; $ref =~ s{^#/definitions/}{}; return $ref }
 
+# The apimachinery definitions the registry spells as a scalar kind or as the
+# free map; compare mode has no exceptions file to ask, so it uses this.
+my %BUILTIN_SCALAR_DEFS = (
+    'io.k8s.apimachinery.pkg.api.resource.Quantity'      => 'quantity',
+    'io.k8s.apimachinery.pkg.apis.meta.v1.Time'          => 'time',
+    'io.k8s.apimachinery.pkg.apis.meta.v1.MicroTime'     => 'time',
+    'io.k8s.apimachinery.pkg.util.intstr.IntOrString'    => 'int_or_string',
+    'io.k8s.apimachinery.pkg.apis.meta.v1.FieldsV1'      => 'opaque',
+    'io.k8s.apimachinery.pkg.runtime.RawExtension'       => 'opaque',
+);
+
+# A comparable shape for an upstream property schema: str, int, num, bool,
+# time, quantity, int_or_string, opaque, "obj:<def key>", "array:<shape>",
+# "hash:<shape>". $scalar maps a definition key to its scalar kind.
+sub schema_shape {
+    my ($prop, $scalar) = @_;
+    if (my $ref = $prop->{'$ref'}) {
+        my $key = _strip_ref($ref);
+        return $scalar->{$key} // "obj:$key";
+    }
+    my $type = $prop->{type} // '';
+    return 'int_or_string' if $prop->{'x-kubernetes-int-or-string'};
+    if ($type eq 'array') {
+        return 'array:' . schema_shape($prop->{items} // {}, $scalar);
+    }
+    if ($type eq 'object') {
+        my $ap = $prop->{additionalProperties};
+        return 'hash:' . schema_shape($ap, $scalar) if ref $ap eq 'HASH';
+        return 'opaque';
+    }
+    if ($type eq 'string') {
+        return 'time' if ($prop->{format} // '') =~ /^date-time$/;
+        return 'str';
+    }
+    return 'int'  if $type eq 'integer';
+    return 'num'  if $type eq 'number';
+    return 'bool' if $type eq 'boolean';
+    return 'opaque';
+}
+
+# The same shape for a registry entry (the flags k8s() records).
+my %REGISTRY_SCALAR_FLAG = (
+    is_str => 'str', is_int => 'int', is_num => 'num', is_bool => 'bool',
+    is_time => 'time', is_quantity => 'quantity', is_int_or_string => 'int_or_string',
+);
+sub registry_shape {
+    my ($info) = @_;
+    return "obj:$info->{class}"         if $info->{is_object};
+    return "array:obj:$info->{class}"   if $info->{is_array_of_objects};
+    return "hash:obj:$info->{class}"    if $info->{is_hash_of_objects};
+    return 'opaque'                     if $info->{is_hash_opaque};
+    return 'array:opaque'               if $info->{is_array_of_hash};
+    return 'array:array:opaque'         if $info->{is_array_of_array};
+    return 'hash:array:str'             if $info->{is_hash_of_str_arrays};
+    for my $flag (sort keys %$info) {
+        return $REGISTRY_SCALAR_FLAG{$flag} if $REGISTRY_SCALAR_FLAG{$flag};
+        if ($flag =~ /^is_array_of_(\w+)$/ && $REGISTRY_SCALAR_FLAG{"is_$1"}) {
+            return 'array:' . $REGISTRY_SCALAR_FLAG{"is_$1"};
+        }
+        if ($flag =~ /^is_hash_of_(\w+?)(?:_lenient)?$/ && $REGISTRY_SCALAR_FLAG{"is_$1"}) {
+            return 'hash:' . $REGISTRY_SCALAR_FLAG{"is_$1"};
+        }
+    }
+    return 'unknown';
+}
+
+# Map an upstream shape ("obj:<def key>" inside) to the registry's spelling
+# ("obj:<perl class>"), so the two can be compared as strings.
+sub shape_to_perl {
+    my ($shape) = @_;
+    $shape =~ s{obj:(io\.k8s\.[\w.\-]+)}{'obj:' . (defkey_to_perl_class($1) // $1)}e;
+    return $shape;
+}
+
 # The definition key a property's schema points at, if any: a direct $ref,
 # an array of $ref, or a map (additionalProperties) of $ref. Scalar/array-
 # of-scalar/inline-object properties return undef -- they never reference
@@ -320,6 +399,8 @@ sub load_exceptions {
     $data->{ignore_missing_fields}  //= [];
     $data->{ignore_extra_fields}     //= [];
     $data->{ignore_typemeta}        //= [];
+    $data->{ignore_required}        //= [];
+    $data->{ignore_type}            //= [];
     $data->{non_dispatchable_kinds} //= [];
     return $data;
 }
@@ -367,6 +448,7 @@ sub run_coverage_mode {
 
     my (@missing_kind, @missing_type, @field_tier2, @field_tier3, @extra_fields, @perl_only);
     my (@typemeta_missing, @typemeta_extra);
+    my (@required_perl_optional, @required_perl_extra, @type_mismatch);
 
     # Definitions upstream tags with a GVK purely as a codegen convenience
     # (DeleteOptions, Status, WatchEvent, the API discovery types) but that
@@ -376,6 +458,12 @@ sub run_coverage_mode {
         grep { ref $_ eq 'HASH' && defined $_->{key} }
         @{ $exceptions->{non_dispatchable_kinds} };
     my @suppressed;    # [category, subject, context, reason]
+
+    # Definition key -> scalar kind, for comparing property shapes.
+    my %shape_scalar = (
+        ( map { my $t = $exceptions->{scalar_types}{$_}; $t =~ s/^IntOrStr$/int_or_string/; ($_ => lc $t) } keys %{ $exceptions->{scalar_types} } ),
+        ( map { ($_ => 'opaque') } @{ $exceptions->{opaque_types} } ),
+    );
 
     # Pass 1: classes missing entirely.
     my %mapped_class;    # def key -> perl class, for every non-scalarish definition
@@ -449,6 +537,34 @@ sub run_coverage_mode {
             push @extra_fields, [$pc, $key, $fname];
         }
 
+        # Required-ness and type, field by field, for every property both
+        # sides know. Required-ness is the upstream `required` list verbatim
+        # (the registry records 1 for both enforced and 'schema' fields).
+        for my $pname (sort grep { $attr_json_keys{$_} } @prop_names) {
+            my ($aname) = grep { ($attrs->{$_}{json_key} // $_) eq $pname } keys %$attrs;
+            my $info    = $attrs->{$aname};
+            my $up_req  = $required->{$pname} ? 1 : 0;
+            my $pl_req  = $info->{required}   ? 1 : 0;
+            if ($up_req != $pl_req) {
+                my ($ignored, $reason) = field_ignored($pc, $pname, $exceptions->{ignore_required});
+                if ($ignored) {
+                    push @suppressed, ['ignore_required', "$pc.$pname", $key, $reason];
+                } else {
+                    push @{ $up_req ? \@required_perl_optional : \@required_perl_extra }, [$pc, $key, $pname];
+                }
+            }
+            my $up_shape = shape_to_perl(schema_shape($props->{$pname}, \%shape_scalar));
+            my $pl_shape = registry_shape($info);
+            if ($up_shape ne $pl_shape) {
+                my ($ignored, $reason) = field_ignored($pc, $pname, $exceptions->{ignore_type});
+                if ($ignored) {
+                    push @suppressed, ['ignore_type', "$pc.$pname", $key, $reason];
+                } else {
+                    push @type_mismatch, [$pc, $key, $pname, $up_shape, $pl_shape];
+                }
+            }
+        }
+
         # TypeMeta cross-check (karr #50). apiVersion/kind are not registry
         # attributes -- Role::Resource::TO_JSON writes them iff the class
         # composes IO::K8s::Role::APIObject (`_is_resource` is true) -- so
@@ -501,6 +617,9 @@ sub run_coverage_mode {
         field_tier2  => \@field_tier2,
         field_tier3  => \@field_tier3,
         extra_fields => \@extra_fields,
+        required_perl_optional => \@required_perl_optional,
+        required_perl_extra    => \@required_perl_extra,
+        type_mismatch          => \@type_mismatch,
         typemeta_missing => \@typemeta_missing,
         typemeta_extra   => \@typemeta_extra,
         perl_only    => \@perl_only,
@@ -521,6 +640,8 @@ sub render_coverage_report {
     push @out, sprintf("  Tier 2  MISSING TYPE    %4d  new type unshipped (standalone, or behind a missing field)", scalar @{ $r->{missing_type} } + scalar @{ $r->{field_tier2} });
     push @out, sprintf("  Tier 3  MISSING FIELD   %4d  field missing on a shipped class, target type already shipped", scalar @{ $r->{field_tier3} });
     push @out, sprintf("  Info    EXTRA FIELD     %4d  Perl declares a field the current spec no longer has", scalar @{ $r->{extra_fields} });
+    push @out, sprintf("  Info    REQUIRED DIFFERS %3d  upstream required, Perl optional (%d) / Perl required, upstream optional (%d)", scalar @{ $r->{required_perl_optional} } + scalar @{ $r->{required_perl_extra} }, scalar @{ $r->{required_perl_optional} }, scalar @{ $r->{required_perl_extra} });
+    push @out, sprintf("  Info    TYPE DIFFERS    %4d  field type disagrees with the spec", scalar @{ $r->{type_mismatch} });
     push @out, sprintf("  Info    TYPEMETA DRIFT  %4d  shipped class disagrees with the spec about emitting apiVersion/kind", scalar @{ $r->{typemeta_missing} } + scalar @{ $r->{typemeta_extra} });
     push @out, sprintf("  Info    STALE/PERL-ONLY %4d  shipped class, no matching definition key in this spec", scalar @{ $r->{perl_only} });
     my %supp_by_cat;
@@ -564,6 +685,23 @@ sub render_coverage_report {
         push @out, "  $pc.$fname  ($key)";
     }
     push @out, "  (none)" unless @{ $r->{extra_fields} };
+    push @out, "";
+
+    push @out, "--- Info: REQUIRED DIFFERS (upstream `required` list vs. registry) ---";
+    for my $e (@{ $r->{required_perl_optional} }) {
+        push @out, "  [perl-optional] $e->[0].$e->[2]  ($e->[1])  upstream required";
+    }
+    for my $e (@{ $r->{required_perl_extra} }) {
+        push @out, "  [perl-required] $e->[0].$e->[2]  ($e->[1])  upstream optional";
+    }
+    push @out, "  (none)" unless @{ $r->{required_perl_optional} } || @{ $r->{required_perl_extra} };
+    push @out, "";
+
+    push @out, "--- Info: TYPE DIFFERS (upstream shape vs. registry) ---";
+    for my $e (@{ $r->{type_mismatch} }) {
+        push @out, "  $e->[0].$e->[2]  ($e->[1])  upstream $e->[3], Perl $e->[4]";
+    }
+    push @out, "  (none)" unless @{ $r->{type_mismatch} };
     push @out, "";
 
     push @out, "--- Info: TYPEMETA DRIFT (x-kubernetes-group-version-kind vs. shipped class) ---";
@@ -611,7 +749,8 @@ sub run_compare_mode {
     my $defsB = $specB->{definitions} // {};
 
     my (@new_kind, @new_type, @removed_kind, @removed_type,
-        @new_required_field, @new_optional_field, @removed_field, @description_change);
+        @new_required_field, @new_optional_field, @removed_field, @description_change,
+        @now_optional_field, @type_change);
 
     for my $key (sort keys %$defsB) {
         next if exists $defsA->{$key};
@@ -644,8 +783,17 @@ sub run_compare_mode {
             next unless exists $propsA->{$pname};
             if ($reqB->{$pname} && !$reqA->{$pname}) {
                 push @new_required_field, [$key, "$pname (was optional)"];
+            }
+            elsif ($reqA->{$pname} && !$reqB->{$pname}) {
+                push @now_optional_field, [$key, "$pname (was required)"];
+            }
+            my $shapeA = schema_shape($propsA->{$pname}, \%BUILTIN_SCALAR_DEFS);
+            my $shapeB = schema_shape($propsB->{$pname}, \%BUILTIN_SCALAR_DEFS);
+            if ($shapeA ne $shapeB) {
+                push @type_change, [$key, "$pname ($shapeA -> $shapeB)"];
                 next;
             }
+            next if ($reqB->{$pname} && !$reqA->{$pname}) || ($reqA->{$pname} && !$reqB->{$pname});
             my $da = $propsA->{$pname}{description} // '';
             my $db = $propsB->{$pname}{description} // '';
             push @description_change, [$key, $pname] if $da ne $db;
@@ -663,6 +811,8 @@ sub run_compare_mode {
         new_required_field  => \@new_required_field,
         removed_field       => \@removed_field,
         new_optional_field  => \@new_optional_field,
+        now_optional_field  => \@now_optional_field,
+        type_change         => \@type_change,
         description_change  => \@description_change,
     };
 }
@@ -688,6 +838,8 @@ sub render_compare_report {
         ['NEW TYPE (new non-Kind definition)'      => $r->{new_type},          'class'],
         ['REMOVED TYPE (non-Kind definition gone)' => $r->{removed_type},      'class'],
         ['NEW REQUIRED FIELD'                      => $r->{new_required_field}, 'field'],
+        ['NOW OPTIONAL FIELD (was required)'       => $r->{now_optional_field}, 'field'],
+        ['TYPE CHANGE'                             => $r->{type_change},        'field'],
         ['REMOVED FIELD'                           => $r->{removed_field},      'field'],
         ['NEW OPTIONAL FIELD'                      => $r->{new_optional_field}, 'field'],
         ['DESCRIPTION CHANGE ONLY'                 => $r->{description_change}, 'field'],

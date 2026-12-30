@@ -5,7 +5,7 @@ use warnings;
 
 use Carp ();
 
-our $VERSION = '4.3.1';
+our $VERSION = '4.3.2';
 
 our @FLAGS = qw(
     is_vpn is_hosting is_relay is_tor is_cdn is_bot is_resproxy is_dcproxy is_mobproxy
@@ -202,8 +202,8 @@ carries it, so there it is C<undef>.
 C<ispproxy> carries C<provider> (an empty string where unattributed, and the likely
 one below C<high> confidence), C<provider_name>, C<first_seen>, C<last_seen> and
 C<confidence>: how sure we are that the address is an ISP proxy, C<high> where we're
-sure, C<medium> where it likely is, and C<low> where it may be, on evidence too weak
-to block it on alone. A value the API adds later is handed back as served. It has no
+sure, C<medium> where it likely is, and C<low> where we're less sure than that. A
+value the API adds later is handed back as served. It has no
 C<hits>, C<hits_days_pct> or C<providers_num>. C<pubproxy> carries C<entry>, C<exit>, C<protocols> (an array
 reference), C<num_ports>, C<num_proxies>, C<last_seen> and C<last_usable>.
 C<num_ports> is 0 when the address is only an exit and C<num_proxies> 0 when it

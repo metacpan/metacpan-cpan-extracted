@@ -1,17 +1,17 @@
 package IO::K8s::PrometheusOperator::V1::AlertmanagerGlobalConfig;
 # ABSTRACT: global defines the global parameters of the Alertmanager configuration.
-our $VERSION = '1.113';
+our $VERSION = '1.114';
 use IO::K8s::Resource;
 
 k8s httpConfig     => '+IO::K8s::PrometheusOperator::V1::HTTPConfigWithProxy';
 k8s jira           => '+IO::K8s::PrometheusOperator::V1::GlobalJiraConfig';
 k8s mattermost     => '+IO::K8s::PrometheusOperator::V1::GlobalMattermostConfig';
-k8s opsGenieApiKey => 'Core::V1::ConfigMapKeySelector';
-k8s opsGenieApiUrl => 'Core::V1::ConfigMapKeySelector';
+k8s opsGenieApiKey => 'Core::V1::SecretKeySelector';
+k8s opsGenieApiUrl => 'Core::V1::SecretKeySelector';
 k8s pagerdutyUrl   => Str, { pattern => qr/^(http|https):\/\/.+$/ };
 k8s resolveTimeout => Str, { pattern => qr/^(0|(([0-9]+)y)?(([0-9]+)w)?(([0-9]+)d)?(([0-9]+)h)?(([0-9]+)m)?(([0-9]+)s)?(([0-9]+)ms)?)$/ };
 k8s rocketChat     => '+IO::K8s::PrometheusOperator::V1::GlobalRocketChatConfig';
-k8s slackApiUrl    => 'Core::V1::ConfigMapKeySelector';
+k8s slackApiUrl    => 'Core::V1::SecretKeySelector';
 k8s smtp           => '+IO::K8s::PrometheusOperator::V1::GlobalSMTPConfig';
 k8s telegram       => '+IO::K8s::PrometheusOperator::V1::GlobalTelegramConfig';
 k8s victorops      => '+IO::K8s::PrometheusOperator::V1::GlobalVictorOpsConfig';
@@ -46,7 +46,7 @@ IO::K8s::PrometheusOperator::V1::AlertmanagerGlobalConfig - global defines the g
 
 =head1 VERSION
 
-version 1.113
+version 1.114
 
 =head2 httpConfig
 

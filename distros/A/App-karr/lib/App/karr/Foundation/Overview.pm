@@ -1,7 +1,7 @@
 # ABSTRACT: karr-foundation read-only overview -- multi-board status dashboard
 
 package App::karr::Foundation::Overview;
-our $VERSION = '0.602';
+our $VERSION = '0.700';
 use Moo;
 use Time::Piece;
 use Try::Tiny;
@@ -38,8 +38,14 @@ sub _print_overview {
     # the 'agent' flag, because that agent will never run here.
     my $disabled = $self->foundation->_board_disabled($repo);
 
+    # This clone's own write access to the board (k333): git config, so no
+    # network. Next to the disable flag and with the same effect on the agent
+    # flag, because foundation runs nothing on a board it cannot write.
+    my $read_only = $self->foundation->_board_read_only($repo);
+
     my @flags;
     push @flags, 'disabled' if $disabled;
+    push @flags, "read-only: $read_only->{mode}" if $read_only;
     push @flags, 'agent-running' if $self->foundation->_lock_held($repo);
     if ( $self->foundation->_cooldown_active($repo) ) {
       my $until = $self->foundation->_state_get( $repo, 'cooldown_until' ) // 0;
@@ -57,7 +63,7 @@ sub _print_overview {
     # currently available says so here too, because from the outside that board
     # and a board in cooldown are doing the same nothing.
     my ( $agent_error, $waiting );
-    unless ( $disabled ) {
+    unless ( $disabled || $read_only ) {
       my ( $cmd, $agent, $wait );
       try { ( $cmd, $agent, $wait ) = $self->foundation->_resolve_agent( $repo, $karr ) }
       catch { $agent_error = "$_"; chomp $agent_error };
@@ -94,6 +100,8 @@ sub _print_overview {
     }
     printf "  disabled:    %s\n", $disabled->{reason} // 'no reason given'
       if $disabled;
+    printf "  read-only:   %s\n", _denied_line($read_only)
+      if $read_only && $read_only->{mode} eq 'denied';
     printf "  agent-error: %s\n", $agent_error if defined $agent_error;
     printf "  waiting:     %s\n", $waiting          if defined $waiting;
     printf "  in-progress: %s\n", join( ', ', map { "#$_" } @in_progress ) if @in_progress;
@@ -182,6 +190,18 @@ sub _print_questions {
   return;
 }
 
+# What a denied read-only state says about itself, in the words of the refusal
+# every karr write in that clone prints (App::karr::CloneState/refusal_message):
+# which remote and push URL, when, and why.
+sub _denied_line {
+  my ( $ro ) = @_;
+  my $url = defined $ro->{push_url} && length $ro->{push_url}
+    ? " ($ro->{push_url})" : '';
+  return "write access to '" . ( $ro->{remote} // 'origin' ) . "'$url was "
+       . 'denied on ' . ( $ro->{since} // 'an unknown time' )
+       . ' (' . ( $ro->{reason} // 'write access denied' ) . ')';
+}
+
 # ok / failing since X / next attempt at Y -- the three states karr keeps, said
 # in the order somebody reads them in.
 sub _availability_line {
@@ -229,7 +249,7 @@ App::karr::Foundation::Overview - karr-foundation read-only overview -- multi-bo
 
 =head1 VERSION
 
-version 0.602
+version 0.700
 
 =head1 DESCRIPTION
 
@@ -243,6 +263,14 @@ suppressed, because no agent runs there. A board in cooldown carries the
 remaining wait and the error that caused it (C<cooldown 240s (rate limit)>),
 since a parked board is a board doing nothing. A weak back-reference to the
 owning foundation supplies the board data and state helpers.
+
+A board whose clone here is read-only for it (L<App::karr::CloneState>) is
+marked C<read-only: denied> -- a push was denied write access -- or
+C<read-only: on> -- set by hand with C<karr readonly on>. Its C<agent> flag is
+suppressed as a disabled board's is, because foundation runs nothing there.
+C<denied> also gets a C<read-only:> line saying which remote and push URL
+denied it, when and why, since that is a state somebody has to fix. Both come
+from the clone's git config: no network.
 
 Where the local config defines named agents (L<App::karr::Foundation::Agents>)
 the boards are followed by one C<Agents> block: per agent C<ok>, or C<failing
@@ -262,7 +290,7 @@ registry, and question mailbox this dashboard reads.
 
 =head2 Issues
 
-Please report bugs and feature requests on GitHub at
+Please report bugs and feature requests at
 L<https://github.com/Getty/karr/issues>.
 
 =head2 IRC

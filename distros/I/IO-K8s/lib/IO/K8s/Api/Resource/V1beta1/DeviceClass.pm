@@ -1,10 +1,10 @@
 package IO::K8s::Api::Resource::V1beta1::DeviceClass;
 # ABSTRACT: DeviceClass is a vendor- or admin-provided resource that contains device configuration and selectors. It can be referenced in the device requests of a claim to apply these presets. Cluster scoped.  This is an alpha type and requires enabling the DynamicResourceAllocation feature gate.
-our $VERSION = '1.113';
+our $VERSION = '1.114';
 use IO::K8s::APIObject;
 
 
-k8s spec => 'Resource::V1beta1::DeviceClassSpec', 'required';
+k8s spec => 'Resource::V1beta1::DeviceClassSpec';
 
 
 1;
@@ -21,7 +21,7 @@ IO::K8s::Api::Resource::V1beta1::DeviceClass - DeviceClass is a vendor- or admin
 
 =head1 VERSION
 
-version 1.113
+version 1.114
 
 =head1 DESCRIPTION
 

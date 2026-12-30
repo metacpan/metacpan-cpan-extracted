@@ -31,7 +31,7 @@ my %WriteMakefileArgs = (
     "Test::More" => 0,
     "autodie" => 0
   },
-  "VERSION" => "0.3348",
+  "VERSION" => "0.3349",
   "test" => {
     "TESTS" => "t/*.t"
   }

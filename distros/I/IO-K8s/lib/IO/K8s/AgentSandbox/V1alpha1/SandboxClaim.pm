@@ -1,6 +1,6 @@
 package IO::K8s::AgentSandbox::V1alpha1::SandboxClaim;
 # ABSTRACT: Request for sandbox allocation
-our $VERSION = '1.113';
+our $VERSION = '1.114';
 use IO::K8s::APIObject
     api_version     => 'extensions.agents.x-k8s.io/v1alpha1',
     resource_plural => 'sandboxclaims';
@@ -44,7 +44,7 @@ IO::K8s::AgentSandbox::V1alpha1::SandboxClaim - Request for sandbox allocation
 
 =head1 VERSION
 
-version 1.113
+version 1.114
 
 =head1 DESCRIPTION
 
@@ -55,7 +55,7 @@ The C<spec> and C<status> fields are typed inline structs generated from the ups
 AgentSandbox Go types.
 
 As of upstream AgentSandbox v0.5.4, this API version is still served but is no longer
-the storage version — C<extensions.agents.x-k8s.io/v1beta1> (see
+the storage version - C<extensions.agents.x-k8s.io/v1beta1> (see
 L<IO::K8s::AgentSandbox::V1beta1::SandboxClaim>) is now canonical and drops
 C<spec.sandboxTemplateRef> in favor of a required C<spec.warmPoolRef>. This C<v1alpha1>
 track has gained C<spec.additionalPodMetadata>, C<spec.env>,

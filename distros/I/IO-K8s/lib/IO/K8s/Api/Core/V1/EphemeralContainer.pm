@@ -1,6 +1,6 @@
 package IO::K8s::Api::Core::V1::EphemeralContainer;
 # ABSTRACT: An EphemeralContainer is a temporary container that you may add to an existing Pod for user-initiated activities such as debugging. Ephemeral containers have no resource or scheduling guarantees, and they will not be restarted when they exit or when a Pod is removed or restarted. The kubelet may evict a Pod if an ephemeral container causes the Pod to exceed its resource allocation. To add an ephemeral container, use the ephemeralcontainers subresource of an existing Pod. Ephemeral containers may not be removed or restarted.
-our $VERSION = '1.113';
+our $VERSION = '1.114';
 use IO::K8s::Resource;
 
 k8s args => [Str];
@@ -95,7 +95,7 @@ IO::K8s::Api::Core::V1::EphemeralContainer - An EphemeralContainer is a temporar
 
 =head1 VERSION
 
-version 1.113
+version 1.114
 
 =head2 args
 
@@ -111,7 +111,7 @@ List of environment variables to set in the container. Cannot be updated.
 
 =head2 envFrom
 
-List of sources to populate environment variables in the container. The keys defined within a source must be a C_IDENTIFIER. All invalid keys will be reported as an event when the container is starting. When a key exists in multiple sources, the value associated with the last source will take precedence. Values defined by an Env with a duplicate key will take precedence. Cannot be updated.
+List of sources to populate environment variables in the container. The keys defined within a source may consist of any printable ASCII characters except '='. When a key exists in multiple sources, the value associated with the last source will take precedence. Values defined by an Env with a duplicate key will take precedence. Cannot be updated.
 
 =head2 image
 
@@ -151,11 +151,11 @@ Resources are not allowed for ephemeral containers. Ephemeral containers use spa
 
 =head2 restartPolicy
 
-Restart policy for the container to manage the restart behavior of each container within a pod. This may only be set for init containers. You cannot set this field on ephemeral containers.
+Restart policy for the container to manage the restart behavior of each container within a pod. You cannot set this field on ephemeral containers.
 
 =head2 restartPolicyRules
 
-Represents a list of rules to be checked to determine if the container should be restarted on exit. The rules are evaluated in order. Once a rule matches a container exit condition, the remaining rules are ignored. If no rule matches the container exit condition, the Container-level restart policy determines the whether the container is restarted or not. Constraints on the rules: - At most 20 rules are allowed. - Rules can have the same action. - Identical rules are not forbidden in validations. When rules are specified, container MUST set RestartPolicy explicitly even it if matches the Pod's RestartPolicy.
+Represents a list of rules to be checked to determine if the container should be restarted on exit. You cannot set this field on ephemeral containers.
 
 =head2 securityContext
 

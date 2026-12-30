@@ -1,6 +1,6 @@
 package IO::K8s::Api::Apps::V1::DeploymentStatus;
 # ABSTRACT: DeploymentStatus is the most recently observed status of the Deployment.
-our $VERSION = '1.113';
+our $VERSION = '1.114';
 use IO::K8s::Resource;
 
 k8s availableReplicas => Int;
@@ -44,11 +44,11 @@ IO::K8s::Api::Apps::V1::DeploymentStatus - DeploymentStatus is the most recently
 
 =head1 VERSION
 
-version 1.113
+version 1.114
 
 =head2 availableReplicas
 
-Total number of available pods (ready for at least minReadySeconds) targeted by this deployment.
+Total number of available non-terminating pods (ready for at least minReadySeconds) targeted by this deployment.
 
 =head2 collisionCount
 
@@ -64,17 +64,17 @@ The generation observed by the deployment controller.
 
 =head2 readyReplicas
 
-readyReplicas is the number of pods targeted by this Deployment with a Ready Condition.
+Total number of non-terminating pods targeted by this Deployment with a Ready Condition.
 
 =head2 replicas
 
-Total number of non-terminated pods targeted by this deployment (their labels match the selector).
+Total number of non-terminating pods targeted by this deployment (their labels match the selector).
 
 =head2 terminatingReplicas
 
 Total number of terminating pods targeted by this deployment. Terminating pods have a non-null .metadata.deletionTimestamp and have not yet reached the Failed or Succeeded .status.phase.
 
-This is a beta field. It is only populated by servers that enable the DeploymentReplicaSetTerminatingReplicas feature gate.
+This is a beta field and requires enabling DeploymentReplicaSetTerminatingReplicas feature (enabled by default).
 
 =head2 unavailableReplicas
 
@@ -82,7 +82,7 @@ Total number of unavailable pods targeted by this deployment. This is the total 
 
 =head2 updatedReplicas
 
-Total number of non-terminated pods targeted by this deployment that have the desired template spec.
+Total number of non-terminating pods targeted by this deployment that have the desired template spec.
 
 =head1 SUPPORT
 

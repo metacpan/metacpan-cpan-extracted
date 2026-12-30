@@ -4,7 +4,7 @@ Time::Local - Efficiently compute time from local and GMT time
 
 # VERSION
 
-version 1.35
+version 1.36
 
 # SYNOPSIS
 
@@ -227,10 +227,11 @@ Dave Rolsky <autarch@urth.org>
 - J. Nick Koston <nick@cpanel.net>
 - Tom Wyant <wyant@cpan.org>
 - Unknown <unknown@example.com>
+- Vibhor Aggarwal <108814060+vibhor-aggr@users.noreply.github.com>
 
 # COPYRIGHT AND LICENSE
 
-This software is copyright (c) 1997 - 2023 by Graham Barr & Dave Rolsky.
+This software is copyright (c) 1997 - 2026 by Graham Barr & Dave Rolsky.
 
 This is free software; you can redistribute it and/or modify it under
 the same terms as the Perl 5 programming language system itself.

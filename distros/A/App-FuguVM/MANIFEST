@@ -36,6 +36,8 @@ lib/App/FuguVM/Remote.pod
 lib/App/FuguVM/State.pm
 lib/App/FuguVM/State.pod
 man/fuguvm/fuguvm.1
+man/fuguvm/fuguvm.7
+man/fuguvm/fuguvmrc.5
 share/fuguvm/cache-generation
 share/fuguvm/expect/autoinstall.exp
 share/fuguvm/expect/command.exp
@@ -43,6 +45,8 @@ share/fuguvm/expect/install.exp
 share/fuguvm/expect/login.exp
 share/fuguvm/fuguvm.conf.sample
 share/fuguvm/signify/openbsd-78-base.pub
+share/fuguvm/signify/openbsd-79-base.pub
+share/fuguvm/signify/openbsd-80-base.pub
 share/fuguvm/vms/default.conf.sample
 share/fuguvm/vms/minimal.conf.sample
 t/fuguvm/arch.t

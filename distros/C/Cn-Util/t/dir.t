@@ -8,7 +8,7 @@ use Test::More;
 use Test::Exception;
 use File::Temp qw(tempdir);
 use File::Spec;
-use Cn::Util;
+use Cn::Util ':all';
 
 # dir() reports paths with "/" on Windows, whichever separator it was given.
 sub fwd {
@@ -55,6 +55,15 @@ ok( (grep { /sub.d\.txt$/ } @rtxt), 'recursion descends into sub/' );
 # --- empty tests string => no file-type filtering ---
 my @notest = dir(dir => $root, regex => 'emptydir', tests => '');
 ok( (grep { /emptydir$/ } @notest), 'empty tests string disables filtering' );
+
+# --- several tests: each has to pass ---
+open my $empty_fh, '>', File::Spec->catfile($root, 'sub', 'empty.txt');
+close $empty_fh;
+is_deeply( [map { (File::Spec->splitpath($_))[2] } sort(dir(dir => File::Spec->catdir($root, 'sub'), tests => 'fs'))],
+	['d.txt', 'e.log'], 'tests => fs leaves out an empty file' );
+is_deeply( [map { (File::Spec->splitpath($_))[2] } dir(dir => File::Spec->catdir($root, 'sub'), tests => 'fz')],
+	['empty.txt'], '...and tests => fz finds only that' );
+unlink File::Spec->catfile($root, 'sub', 'empty.txt');
 
 # --- on_match callback streams results and returns empty list ---
 my @collected;
@@ -237,6 +246,11 @@ throws_ok { dir(dir => $root, regex => '(') }
 	qr/Invalid regex/, 'rejects an uncompilable regex';
 throws_ok { dir(dir => $root, tests => undef) }
 	qr/tests must be defined/, 'rejects tests => undef with its own message';
+{
+	my $n = 0;
+	dir(dir => $root, regex => 'txt', on_match => bless(sub { $n++ }, 'Local::Callback'));
+	is( $n, 2, 'an on_match that is a blessed code reference is called' );
+}
 throws_ok { dir(dir => $root, on_match => 1) }
 	qr/on_match must be a code reference/, 'rejects an on_match that is not code';
 # The alternation is historical: Util.pm, which this module was before it was
@@ -253,6 +267,209 @@ throws_ok { dir(dir => File::Spec->catdir($root, 'no', 'such', 'dir'), regex => 
 for my $cpu (1, 2) {
 	throws_ok { dir(dir => File::Spec->catfile($root, 'a.txt'), recursive => 1, cpu => $cpu) }
 		qr/\ACannot open directory /, "a dir that is a file is fatal recursively (cpu => $cpu)";
+}
+
+# --- 0.0244 ---
+# on_match is given a copy.  Up to 0.0243 it was given the walk's own variable,
+# so a callback that shortened its argument in place kept the walk out of the
+# directories so renamed.
+for my $cpu (1, 2) {
+	my @got;
+	my @want = map { substr $_, 1 + length $wide } dir(dir => $wide, recursive => 1, tests => '', cpu => $cpu);
+	dir(dir => $wide, recursive => 1, tests => '', cpu => $cpu,
+		on_match => sub { $_[0] = substr $_[0], 1 + length $wide; push @got, $_[0] });
+	is_deeply( [sort @got], [sort @want], "an on_match that changes its argument does not disturb the walk (cpu => $cpu)" );
+}
+
+# -l needs lstat and the other tests need stat, whatever order they are given in.
+SKIP: {
+	my $links = tempdir( CLEANUP => 1 );
+	open my $fh, '>', "$links/file";
+	close $fh;
+	mkdir "$links/sub";
+	skip 'symlink() is not available here', 3 unless eval { symlink "$links/file", "$links/to_file" };
+	symlink "$links/sub", "$links/to_sub";
+	is_deeply( [dir(dir => $links, tests => $_)], ["$links/to_file"], "tests => $_ finds a link to a file" ) for 'lf', 'fl';
+	is_deeply( [dir(dir => $links, tests => 'ld')], ["$links/to_sub"], 'tests => ld finds a link to a directory' );
+}
+
+{
+	my $old = File::Spec->rel2abs('.');
+	chdir $root;
+	my @got = sort(dir(dir => './', regex => 'txt'));
+	chdir $old;
+	is_deeply( \@got, ['a.txt', 'b.txt'], 'dir => "./" is the same as "."' );
+}
+
+# An empty pattern matches everything.  Perl 5.10.1 takes it to mean the last
+# pattern that matched, so there it listed nothing.
+is_deeply( [sort(dir(dir => $wide, recursive => 1, regex => ''))], [sort(dir(dir => $wide, recursive => 1))],
+	q{regex => '' matches every name} );
+is_deeply( [sort(dir(dir => $wide, recursive => 1, regex => qr//))], [sort(dir(dir => $wide, recursive => 1))],
+	'...and so does qr//' );
+
+is_deeply( [dir(dir => $wide, cpu => 2)], [], 'cpu does not make a listing recursive' );
+
+# The caller's $@ and $? are left alone.
+{
+	eval { die "the caller's\n" };
+	$? = 7 << 8;
+	my @found = dir(dir => $wide, recursive => 1, cpu => 2);
+	like( $@, qr/\Athe caller's/, 'dir leaves $@ alone' );
+	is( $?, 7 << 8, '...and $?' );
+	$? = 0;   # or it would be this test's exit status
+}
+
+SKIP: {
+	skip 'a newline is not allowed in a Windows file name', 3 if $^O eq 'MSWin32';
+	my $odd = tempdir( CLEANUP => 1 );
+	open my $fh, '>', "$odd/.\n" or die "$odd: $!";
+	close $fh;
+	is_deeply( [dir(dir => $odd, regex => '(?s:.)')], ["$odd/.\n"], 'a file named "." and a newline is not taken for "."' );
+	skip 'symlink() is not available here', 2 unless eval { symlink 'nowhere', "$odd/gone\n" };
+	# perl warns when stat fails on such a name, and the warning was fatal.
+	is_deeply( [eval { dir(dir => $odd, regex => 'gone') }], [], 'a dangling link whose name ends in a newline is passed over' );
+	is( $@, '', '...without dying' );
+}
+
+# "C:" is the current directory of drive C, so its a.txt is C:a.txt.  Up to
+# 0.0243 it was reported as C:/a.txt, a file in the root.  This makes dir()
+# believe it is on Windows, with a directory of that name to read.
+SKIP: {
+	skip 'needs a directory that can be named "C:"', 2 if $^O =~ /\A(?:MSWin32|cygwin|msys|dos|os2)\z/;
+	my $old = File::Spec->rel2abs('.');
+	my $tmp = tempdir( CLEANUP => 1 );
+	chdir $tmp;
+	mkdir 'C:';
+	open my $fh, '>', 'C:/a.txt';
+	close $fh;
+	my ($bare, $root_of) = do { local $^O = 'MSWin32'; map { dir(dir => $_, tests => '') } 'C:', 'C:\\' };
+	chdir $old;
+	is( $bare, 'C:a.txt', 'the entries of "C:" are drive-relative on Windows' );
+	is( $root_of, 'C:/a.txt', '...and those of "C:\\" are in the root' );
+}
+
+# What follows forks, signals or waits for workers, which are threads on
+# Windows.
+SKIP: {
+	skip 'a worker on Windows is a thread', 19 if $^O eq 'MSWin32';
+	my $all = 36;   # files under $wide
+
+	# Up to 0.0243 the first two hung.  The alarm turns a hang into a failure;
+	# 60 s is a guess, against the 0.1 s they take.
+	local $SIG{ALRM} = sub { die "hung\n" };
+	for my $case ([ 'ignored' => 'IGNORE' ], [ 'handled by a reaper' => sub { 1 while waitpid(-1, 1) > 0 } ]) {
+		my ($how, $handler) = @$case;   # 1 in the reaper is WNOHANG everywhere
+		local $SIG{CHLD} = $handler;
+		alarm 60;
+		is( eval { scalar(my @x = dir(dir => $wide, recursive => 1, cpu => 2)) }, $all, "cpu => 2 works with SIGCHLD $how" );
+		alarm 0;
+		is( $SIG{CHLD}, $handler, '...and puts the handler back' );
+	}
+
+	# It also reaped every child the caller had.
+	{
+		my $pid = fork;
+		if (!$pid) { require POSIX; POSIX::_exit(7) }
+		select undef, undef, undef, .1;   # long enough to have ended, though the test holds either way
+		my @x = dir(dir => $wide, recursive => 1, cpu => 2);
+		is( waitpid($pid, 0), $pid, 'a child of the caller\'s own is left for the caller to wait for' );
+		is( $? >> 8, 7, '...with its exit status' );
+		$? = 0;
+	}
+
+	# An on_match that dies left the workers running.
+	ok( !eval { dir(dir => $wide, recursive => 1, cpu => 2, on_match => sub { die "stop\n" }); 1 }, 'an on_match that dies ends the listing' );
+	like( $@, qr/\Astop/, '...with its own error' );
+	is( waitpid(-1, 1), -1, '...and leaves no worker behind' );
+
+	# A failed program that listed files in an END block exited 0.
+	{
+		my $script = File::Spec->catfile(tempdir( CLEANUP => 1 ), 'end.pl');
+		open my $fh, '>', $script;
+		print $fh "use Cn::Util ':all';\nEND { my \@x = dir(dir => \$ARGV[0], recursive => 1, cpu => 2) }\nexit 3;\n";
+		close $fh;
+		my $status = do { no autodie; system $^X, (map { "-I$_" } grep { !ref } @INC), $script, $wide };
+		is( $status, 3 << 8, 'dir in an END block leaves the exit status alone' );
+	}
+
+	# As if on Windows, where a worker leaves through finish(), and so runs END
+	# blocks, and is left to end by itself when on_match dies.  The workers are
+	# processes all the same, so this shows only that the listing comes out right.
+	{
+		my $tmp    = tempdir( CLEANUP => 1 );
+		my $script = File::Spec->catfile($tmp, 'win.pl');
+		open my $fh, '>', $script;
+		print $fh <<'END';
+use Cn::Util ':all';
+use Capture::Tiny; use File::Temp; use Parallel::ForkManager; use POSIX; use Storable;
+my ($wide, $file) = @ARGV;
+my $parent = $$;
+END { if ($$ != $parent) { open my $fh, '>>', "$file.end"; print $fh "$$\n" } }
+$^O = 'MSWin32';
+my @x = dir(dir => $wide, recursive => 1, cpu => 2);
+my $died = !eval { dir(dir => $wide, recursive => 1, cpu => 2, on_match => sub { die "stop\n" }); 1 };
+open my $fh, '>', $file;
+print $fh scalar(@x), ' ', $died ? $@ =~ /\A(\w+)/ : 'lived', ' ', waitpid(-1, 1);
+END
+		close $fh;
+		{ no autodie; system $^X, (map { "-I$_" } grep { !ref } @INC), $script, $wide, "$tmp/out" }
+		is( file2string("$tmp/out"), "$all stop -1", 'a listing whose workers leave through finish() is complete, and leaves none behind' );
+		ok( -s "$tmp/out.end", '...and those workers run END blocks' );
+	}
+
+	# A tree with no level wide enough to share out is walked without workers.
+	{
+		no warnings qw(once redefine);
+		local *Parallel::ForkManager::start = sub { die "forked\n" };
+		is_deeply( [sort(eval { dir(dir => $root, recursive => 1, cpu => 2) })], [sort(dir(dir => $root, recursive => 1))],
+			'cpu => 2 walks a small tree without forking' );
+	}
+
+	# The faults below are Kimi K3.1 Pro's (cnutil.kimi3.1pro.check.py mutants,
+	# 2026-12-29); the suite of 0.0243 did not notice them.
+	require Storable;
+	no warnings 'redefine';
+	# Called once before a reference to it is taken: an old Storable loads it by
+	# AUTOLOAD, which looks it up by name, and would find the replacements below.
+	Storable::store([], File::Spec->catfile($root, 'stored'));
+	unlink File::Spec->catfile($root, 'stored');
+	my $store = \&Storable::store;
+	{
+		local *Storable::store = sub { die "disk full\n" };
+		ok( !eval { dir(dir => $wide, recursive => 1, cpu => 2); 1 }, 'a worker that cannot store its results is fatal' );
+		like( $@, qr/worker \d+ died \(exit 1, signal 0\)/, '...and says so with its exit status' );
+	}
+	{
+		# The first worker to finish hands in its results, and on_match dies of
+		# them.  The other would sleep for 30 s, a guess that is long against
+		# the 0.1 s the listing takes, and must be stopped rather than awaited.
+		my $first = File::Spec->catdir(tempdir( CLEANUP => 1 ), 'first');
+		local *Storable::store = sub {
+			sleep 30 unless eval { mkdir $first };   # autodie's, which throws; only one process can make it
+			$store->(@_);
+		};
+		my $start = time;
+		alarm 60;   # as above
+		ok( !eval { dir(dir => $wide, recursive => 1, cpu => 2, on_match => sub { die "stop\n" }); 1 }, 'on_match dies while a worker is busy' );
+		alarm 0;
+		cmp_ok( time - $start, '<', 20, '...and the worker is not waited for' );
+	}
+	{
+		local *Storable::store = sub { 1 };
+		ok( !eval { dir(dir => $wide, recursive => 1, cpu => 2); 1 }, 'a worker that leaves no results is fatal' );
+	}
+	{
+		local *Storable::store = sub { my $r = $store->(@_); kill 'KILL', $$; $r };
+		ok( !eval { dir(dir => $wide, recursive => 1, cpu => 2); 1 }, 'a worker that is killed is fatal, though it left results' );
+	}
+}
+{
+	my ($newdir, $tmp) = \&File::Temp::newdir;
+	no warnings 'redefine';
+	local *File::Temp::newdir = sub { my $d = $newdir->(@_); $tmp = "$d"; $d };
+	my @x = dir(dir => $wide, recursive => 1, cpu => 2);
+	ok( defined $tmp && !-d $tmp, 'the directory the workers wrote to is removed' );
 }
 
 done_testing;

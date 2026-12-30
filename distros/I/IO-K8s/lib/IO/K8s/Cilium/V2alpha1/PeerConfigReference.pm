@@ -1,6 +1,6 @@
 package IO::K8s::Cilium::V2alpha1::PeerConfigReference;
 # ABSTRACT: PeerConfigRef is a reference to a peer configuration resource.
-our $VERSION = '1.113';
+our $VERSION = '1.114';
 use IO::K8s::Resource;
 
 k8s group => Str, { default => 'cilium.io' };
@@ -24,7 +24,7 @@ IO::K8s::Cilium::V2alpha1::PeerConfigReference - PeerConfigRef is a reference to
 
 =head1 VERSION
 
-version 1.113
+version 1.114
 
 =head2 group
 

@@ -1,13 +1,13 @@
 package IO::K8s::Api::Apiserverinternal::V1alpha1::StorageVersion;
 # ABSTRACT: Storage version of a specific resource.
-our $VERSION = '1.113';
-use IO::K8s::APIObject;
+our $VERSION = '1.114';
+use IO::K8s::APIObject metadata_required => 1;
 
 
-k8s spec => 'Apiserverinternal::V1alpha1::StorageVersionSpec', 'required';
+k8s spec => 'Apiserverinternal::V1alpha1::StorageVersionSpec';
 
 
-k8s status => 'Apiserverinternal::V1alpha1::StorageVersionStatus', 'required';
+k8s status => 'Apiserverinternal::V1alpha1::StorageVersionStatus';
 
 1;
 
@@ -23,7 +23,7 @@ IO::K8s::Api::Apiserverinternal::V1alpha1::StorageVersion - Storage version of a
 
 =head1 VERSION
 
-version 1.113
+version 1.114
 
 =head1 DESCRIPTION
 
@@ -38,7 +38,7 @@ Spec is an empty spec. It is here to comply with Kubernetes API style.
 
 =head2 status
 
-API server instances report the version they can decode and the version they encode objects to when persisting objects in the backend.
+status on the version the API server instance can decode from and encode objects to when persisting objects in the backend.
 
 =head1 SEE ALSO
 

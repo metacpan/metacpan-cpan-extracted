@@ -1,7 +1,7 @@
 # ABSTRACT: Rancher Kubernetes agent (worker node) installation
 
 package Rex::Rancher::Agent;
-our $VERSION = '0.004';
+our $VERSION = '0.005';
 use v5.14.4;
 use warnings;
 
@@ -44,7 +44,10 @@ sub install_agent {
 
   Rex::Logger::info("Installing $distribution agent to join $server");
 
-  _write_config($dist, %opts);
+  # What config.yaml holds is kept for an address not given (k100).
+  my %addresses = $dist->node_addresses(node_ip => $checked->{node_ip},
+    node_external_ip => $checked->{node_external_ip});
+  _write_config($dist, %opts, %addresses);
   _write_registries($dist, %opts);
   # Before the installer and the first start, as on the server.
   $dist->ensure_nvidia_runtime_path if $opts{nvidia_runtime_path};
@@ -68,6 +71,11 @@ sub preflight_agent {
     install_method => Rex::Rancher::Options->resolve_install_method($opts{install_method}, $opts{version}),
   );
   my $dist = Rex::Rancher::Distribution->new_for($opts{distribution}, role => 'agent');
+  $checked{$_} = Rex::Rancher::Options->check_node_addresses($_ => $opts{$_})
+    for qw( node_ip node_external_ip );
+  # node_ip_from_route: the server's host, before the host is touched (k111).
+  my $route_host = $dist->node_ip_route_host(node_ip_from_route => $opts{node_ip_from_route},
+    node_ip => $checked{node_ip}, server => $opts{server});
 
   # An agent never goes to a newer minor than the control plane, nor skips
   # or goes back a minor itself.
@@ -82,6 +90,9 @@ sub preflight_agent {
     ? $dist->held_version(version => $opts{version}) : $opts{version};
   $dist->check_version_skew(version => $checked{version},
     server_version => $checked{server_version});
+  # The last read, never a refusal; what it finds is this run's node_ip, as
+  # if given, as on the server (k111).
+  $checked{node_ip} = $dist->node_ip_from_route($route_host) if defined $route_host;
   return \%checked;
 }
 
@@ -101,8 +112,9 @@ sub _control_plane_version {
   return $version;
 }
 
-# Same keys on rke2 and k3s agents; node-label as in the server's
-# config.yaml (Rex::Rancher::Server).
+# Same keys on rke2 and k3s agents; node-label, node-ip and node-external-ip
+# as in the server's config.yaml (Rex::Rancher::Server). node_ip and
+# node_external_ip come as lists (Rex::Rancher::Options).
 sub _build_agent_config {
   my (%opts) = @_;
 
@@ -111,6 +123,8 @@ sub _build_agent_config {
     token  => $opts{token},
   );
   $config{'node-name'} = $opts{node_name} if $opts{node_name};
+  $config{'node-ip'}   = $opts{node_ip}   if $opts{node_ip};
+  $config{'node-external-ip'} = $opts{node_external_ip} if $opts{node_external_ip};
 
   if (my $node_labels = $opts{node_labels}) {
     my @labels = ref $node_labels eq 'ARRAY' ? @{$node_labels} : ($node_labels);
@@ -199,7 +213,7 @@ Rex::Rancher::Agent - Rancher Kubernetes agent (worker node) installation
 
 =head1 VERSION
 
-version 0.004
+version 0.005
 
 =head1 SYNOPSIS
 
@@ -237,8 +251,8 @@ node for either RKE2 or K3s. It handles:
 
 =over
 
-=item * Writing C<config.yaml> with the server URL, token, and optional node name
-and node labels
+=item * Writing C<config.yaml> with the server URL, token, and optional node name,
+node labels and node addresses
 
 =item * Writing C<registries.yaml> for private registry mirrors (optional)
 
@@ -290,8 +304,11 @@ Dies before anything is written or installed if the host carries Cilium
 datapath state from an earlier cluster (the pins in C</sys/fs/bpf/cilium>,
 the C</run/cilium/cgroupv2> mount or the C<cilium_host> device) but neither
 RKE2 nor K3s: until a reboot, that state makes every image pull of the new
-agent stall. The message names what was found and asks for a reboot. With
-RKE2 or K3s on the host it is not checked. Same check as
+agent stall. The message names what was found and asks for a reboot, or
+for clearing it without one with
+L<Rex::Rancher::Uninstall/check_cilium_residue> and C<clean> in a task of
+its own; C<install_agent> only checks. With RKE2 or K3s on the host it is
+not checked. Same check as
 L<Rex::Rancher::Server/install_server>'s, see
 L<Rex::Rancher::Uninstall/check_cilium_residue>. It comes after the
 C<kubeconfig> check (below) and before the version skew rules, which die
@@ -386,6 +403,33 @@ L<Rex::Rancher::Server/install_server>'s C<node_labels>; like there, labels
 are only read when the agent registers, not on a re-run against a node that
 already joined.
 
+=item C<node_ip>
+
+=item C<node_external_ip>
+
+The address the node advertises as its C<InternalIP> / C<ExternalIP>,
+written as C<node-ip> / C<node-external-ip> to C<config.yaml>; for a
+multi-homed host whose default route does not point into the cluster
+network. An IP address, several separated by commas, or an arrayref (one
+IPv4 and one IPv6 address for dual-stack); anything else dies before the
+host is touched. A re-run without it keeps what C<config.yaml> holds; one
+that changes it warns, and the Cilium agent pod on the node then needs a
+restart as well. Same as L<Rex::Rancher::Server/install_server>'s
+C<node_ip> and C<node_external_ip>, which has the details.
+
+=item C<node_ip_from_route>
+
+If true and no C<node_ip> is given, the agent's C<node_ip> is the source
+address its host uses to reach the host in C<server> (an IPv4 address, an
+IPv6 address in brackets or a host name, resolved on the host; any other
+form dies before the host is touched): the C<src> of C<ip -o route get> on
+the host, one address of the server address's family, written as a given
+C<node_ip> would be. What cannot be derived is left out with a warning,
+never guessed, and C<config.yaml>'s C<node-ip> is kept as without
+C<node_ip>; a C<node_ip> given wins. Default: C<0>, and nothing changes.
+Same as L<Rex::Rancher::Server/install_server>'s C<node_ip_from_route>,
+which has the details.
+
 =item C<registries>
 
 Private registry mirror configuration hashref. Same structure as
@@ -426,7 +470,9 @@ is left as it was. Not exported.
 =over
 
 =item 1. the pure option checks: C<install_method> (with C<version>),
-C<distribution>;
+C<distribution>, C<node_ip>, C<node_external_ip>, and with
+C<node_ip_from_route> the host in C<server>
+(L<Rex::Rancher::Options/join_server_host>);
 
 =item 2. with C<kubeconfig>, the control plane's version through the API
 (from this machine, no host involved); an API that does not answer dies;
@@ -441,14 +487,22 @@ read of the host;
 =item 5. the version skew against the running agent or installed binary,
 and against the control plane's version from item 2
 (L<Rex::Rancher::Distribution/check_version_skew>), with the held version
-under C<hold_running>, else C<version>.
+under C<hold_running>, else C<version>;
+
+=item 6. with C<node_ip_from_route> and no C<node_ip>, the route to the
+server (L<Rex::Rancher::Distribution/node_ip_from_route>), which never
+dies: what cannot be derived is left out, with a warning.
 
 =back
 
 Dies as L</install_agent> would. Returns a hashref: the C<version> this run
 installs (held, pinned, or C<undef> for the stable channel), the
-C<install_method> and the control plane's C<server_version> (C<undef>
-without C<kubeconfig>).
+C<install_method>, the control plane's C<server_version> (C<undef>
+without C<kubeconfig>), and C<node_ip> and C<node_external_ip> as arrayrefs
+of addresses (each C<undef> when not given; C<node_ip> the derived one
+with C<node_ip_from_route>), so a caller that only runs the checks sees the
+C<node_ip> an install would write. L</install_agent> asks the route again
+and writes what it finds then.
 
 =head1 SEE ALSO
 
@@ -458,7 +512,7 @@ L<Rex::Rancher>, L<Rex::Rancher::Server>, L<Rex::Rancher::Node>, L<Rex>
 
 =head2 Issues
 
-Please report bugs and feature requests on GitHub at
+Please report bugs and feature requests at
 L<https://github.com/Getty/rex-rancher/issues>.
 
 =head1 CONTRIBUTING

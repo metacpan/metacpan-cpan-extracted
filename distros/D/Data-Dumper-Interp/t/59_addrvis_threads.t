@@ -7,8 +7,6 @@ use t_TestCommon ':silent', # Test2::V0 etc.
                   qw/bug displaystr timed_run
                      mycheckeq_literal mycheck @quotes
                      $debug/;
-#use feature qw/signatures/;
-use experimental qw/signatures/;
 
 use t_DDITestUtil qw/test_addrvis test_addrvis_result parse_addrvis_result
                      get_addrvis_ndigits set_addrvis_ndigits
@@ -47,14 +45,16 @@ my $shared_cloned_var = shared_clone $href;
 like(dvis('dvis: $ref_to_unshared $ref_to_shared $shared_cloned_var $href'),
      "dvis: ref_to_unshared=\\111 ref_to_shared=\\222 shared_cloned_var={zort => 12345} href={zort => 12345}");
 
-sub count_digits($str) {
+sub count_digits($) {
+  my $str = shift;
   my (undef, $dec, $hex, $shared_dec, $shared_hex) = parse_addrvis_result($str);
   oops "expecting shared mark in '$str'\n" unless defined $shared_dec;
   oops "Unequal digit counts in '$str'\n" unless length($dec) == length($hex); # WRONG??
   return get_addrvis_NDIG_USES_HEX() ? length($hex) : length($dec);
 }
 
-sub lower_n_hexdigits($str, $ndig) {
+sub lower_n_hexdigits($$) {
+  my ($str, $ndig) = @_;
   my (undef, $dec, $hex, $shared_dec, $shared_hex) = parse_addrvis_result($str);
   oops unless length($hex) >= $ndig;
   return substr($hex,-$ndig,$ndig)

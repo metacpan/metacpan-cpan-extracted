@@ -10,12 +10,11 @@ BEGIN {
 
 use Math::SegmentedEnvelope qw(adsr perc spline);
 
-# Generate envelope as PDL vector via table()
+# Generate envelope as PDL vector
 my $e = adsr(0.01, 0.1, 0.7, 0.3, morpher_formula => 'smoothstep');
 my $n = 4096;
 
-my @raw = $e->table($n);
-my $sig = pdl(\@raw);
+my $sig = $e->to_pdl($n);
 
 printf "Envelope PDL: %s, %d elements\n", ref($sig), $sig->nelem;
 printf "  min=%.4f max=%.4f mean=%.4f\n",
@@ -56,8 +55,7 @@ my $times  = pdl([0, 0.2, 0.5, 0.8, 1.0]);
 my $values = pdl([0, 0.8, 0.3, 0.9, 0]);
 
 my $spl = spline($times->unpdl, $values->unpdl, resolution => 16);
-my @spl_raw = $spl->table(512);
-my $spl_sig = pdl(\@spl_raw);
+my $spl_sig = $spl->to_pdl(512);
 
 printf "\nSpline PDL: nelem=%d min=%.3f max=%.3f\n",
     $spl_sig->nelem, $spl_sig->min, $spl_sig->max;
@@ -65,8 +63,8 @@ printf "\nSpline PDL: nelem=%d min=%.3f max=%.3f\n",
 # Envelope math with PDL (add two envelope signals)
 my $e1 = perc(0.01, 0.3, peak => 0.6);
 my $e2 = perc(0.05, 0.5, peak => 0.4);
-my $s1 = pdl([$e1->table(1024)]);
-my $s2 = pdl([$e2->table(1024)]);
+my $s1 = $e1->to_pdl(1024);
+my $s2 = $e2->to_pdl(1024);
 
 my $sum  = $s1 + $s2;       # additive
 my $prod = $s1 * $s2;       # ring mod

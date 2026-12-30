@@ -1,7 +1,7 @@
 # ABSTRACT: Show and break task pick locks
 
 package App::karr::Cmd::Unlock;
-our $VERSION = '0.602';
+our $VERSION = '0.700';
 use Moo;
 use MooX::Cmd;
 use MooX::Options (
@@ -26,8 +26,11 @@ sub execute {
 
   # Pull first: a lock pushed by a command that died before it could release
   # one is on the remote, and this is the command for exactly that mess. The
-  # guard is disarmed on the reporting path below, which writes nothing.
-  my $guard = $self->sync_before;
+  # guard is disarmed on the reporting path below, which writes nothing -- and
+  # which a read-only clone is therefore not refused (k333).
+  my @pos = $self->positional_args($args_ref);
+  my $guard = $self->sync_before(
+    writes => ( $self->all || defined $pos[0] ) ? 1 : 0 );
 
   my $ec = $self->store->effective_config;
   my $lock = App::karr::Lock->new(
@@ -36,7 +39,6 @@ sub execute {
                                  App::karr::Lock->DEFAULT_TTL),
   );
 
-  my @pos = $self->positional_args($args_ref);
   my @held = $lock->locks;
 
   # No target: report only. Clearing a lock is destructive to whoever holds it,
@@ -55,22 +57,56 @@ sub execute {
     ? grep { !$seen{$_}++ } map { $_->{task_id} } @held
     : $self->parse_ids($pos[0]);
 
-  my @results;
+  # Which address held a lock is noted before it is broken: only the pre-#93
+  # one inside refs/karr/* is a board change, and a denied push takes that
+  # back (k340). The current one is this clone's own, never published, and
+  # stays broken whatever the push does -- which the denial is told, so it
+  # does not say "Nothing was changed".
+  my $git = $self->git;
+  my @broke;
   for my $id (@ids) {
-    my ($ok, $owner) = $lock->break_lock($id);
-    push @results, {
-      id      => 0 + $id,
-      broken  => $ok ? \1 : \0,
-      ( $ok ? ( owner => $owner ) : () ),
-    };
-    next if $self->json;
-    if ($ok) { printf "Broke lock on task %d (was held by %s)\n", $id, $owner }
-    else     { printf "Task %d is not locked\n", $id }
+    my $current = $git->ref_exists( $lock->ref_name($id) );
+    my $legacy  = $git->ref_exists( $lock->legacy_ref_name($id) );
+    my ( $ok, $owner ) = $lock->break_lock($id);
+    push @broke, { id => 0 + $id, ok => $ok, owner => $owner,
+                   current => $current, legacy => $legacy };
   }
+  my $kept_here = grep { $_->{ok} && $_->{current} } @broke;
 
-  $self->sync_after;
+  # Said once the push is decided, as every writing command does (k333), and
+  # from what is gone from this clone then: not through sync_after_and_report,
+  # which says nothing once the journal is taken back -- here that is the
+  # pre-#93 lock alone. No "saved in this clone" note: a lock is this clone's
+  # own.
+  my $pushed = eval { $self->sync_after( kept_here => $kept_here ); 1 };
+  my $err    = $@;
+  $self->_say_broken( $lock, @broke );
+  die $err unless $pushed;
+}
 
-  $self->print_json_results(@results);
+sub _say_broken {
+  my ( $self, $lock, @broke ) = @_;
+  my ( @results, @said );
+  for my $one (@broke) {
+    unless ( $one->{ok} ) {
+      push @results, { id => $one->{id}, broken => \0 };
+      push @said, sprintf( "Task %d is not locked", $one->{id} );
+      next;
+    }
+    my $back = $one->{legacy}
+      && $self->git->ref_exists( $lock->legacy_ref_name( $one->{id} ) );
+    my $gone = $one->{current} || !$back;
+    push @results, { id => $one->{id}, broken => $gone ? \1 : \0,
+                     ( $gone ? ( owner => $one->{owner} ) : () ) };
+    # A pre-#93 lock alone, put back: nothing of it is broken, and the denial
+    # says that the command's change was taken back.
+    next unless $gone;
+    push @said, sprintf( "Broke lock on task %d (was held by %s)", $one->{id}, $one->{owner} )
+      . ( $back ? '; the stray copy an older karr pushed was put back' : '' );
+  }
+  return $self->print_json_results(@results) if $self->json;
+  print "$_\n" for @said;
+  return;
 }
 
 sub _report {
@@ -124,7 +160,7 @@ App::karr::Cmd::Unlock - Show and break task pick locks
 
 =head1 VERSION
 
-version 0.602
+version 0.700
 
 =head1 SYNOPSIS
 
@@ -171,6 +207,16 @@ C<[stray: pushed by an older karr, safe to break]>, and breaking a lock clears
 the old address along with the current one. That is how a board that was
 published with locks in it gets clean again.
 
+Clearing the old address is a board change, and a board change goes out with
+the push. When the remote denies this clone write access, the command's board
+change is taken back (L<App::karr::Role::SyncLifecycle/sync_after>) and the old
+address holds its lock again; the current one stays broken, since it was never
+going to be published. The output follows what is gone afterwards: a task whose
+current lock was broken is reported broken, with C<the stray copy an older karr
+pushed was put back> when it had one; a task that held the old lock alone is
+not reported at all, and the denial says that the command's change was taken
+back.
+
 Breaking a lock is safe by construction: it is not what makes a pick exclusive.
 The claim is written under a compare-and-swap on the card itself
 (L<App::karr::Cmd::Pick/EXCLUSIVITY>), so an agent whose lock is broken out from
@@ -200,7 +246,7 @@ L<App::karr::Cmd::Config>
 
 =head2 Issues
 
-Please report bugs and feature requests on GitHub at
+Please report bugs and feature requests at
 L<https://github.com/Getty/karr/issues>.
 
 =head2 IRC

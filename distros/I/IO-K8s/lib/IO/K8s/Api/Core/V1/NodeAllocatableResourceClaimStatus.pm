@@ -1,9 +1,9 @@
 package IO::K8s::Api::Core::V1::NodeAllocatableResourceClaimStatus;
 # ABSTRACT: NodeAllocatableResourceClaimStatus tracks the status of node-allocatable resources allocated to a ResourceClaim for a Pod.
-our $VERSION = '1.113';
+our $VERSION = '1.114';
 use IO::K8s::Resource;
 
-k8s containers => [Str], 'required';
+k8s containers => [Str];
 
 
 k8s mapping => ['Core::V1::NodeAllocatableMappedResources'];
@@ -32,11 +32,11 @@ IO::K8s::Api::Core::V1::NodeAllocatableResourceClaimStatus - NodeAllocatableReso
 
 =head1 VERSION
 
-version 1.113
+version 1.114
 
 =head2 containers
 
-Containers lists the names of the containers in the Pod that use this ResourceClaim to consume node-allocatable resources.
+Containers lists the names of all containers in this pod that reference the claim.
 
 =head2 mapping
 
@@ -48,7 +48,7 @@ Overhead contains allocations through devices mapped in the device spec's `nodeA
 
 =head2 resourceClaimName
 
-ResourceClaimName is the name of the ResourceClaim that was generated for the Pod to track allocation of node-allocatable resources.
+ResourceClaimName is the resource claim referenced by the pod that resulted in this node allocatable resource allocation.
 
 =head2 resources
 

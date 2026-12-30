@@ -1,7 +1,7 @@
 # ABSTRACT: Atomically find and claim the next available task
 
 package App::karr::Cmd::Pick;
-our $VERSION = '0.602';
+our $VERSION = '0.700';
 use Moo;
 use MooX::Cmd;
 use MooX::Options (
@@ -13,6 +13,7 @@ use App::karr::Role::CompactOutput;
 use App::karr::Role::DependencyCheck;
 use App::karr::Role::PickRules;
 use App::karr::Role::ClaimDefault;
+use App::karr::Role::ReapplyOnStale;
 use App::karr::Task;
 use App::karr::Config;
 use App::karr::Lock;
@@ -23,6 +24,11 @@ with 'App::karr::Role::BoardAccess', 'App::karr::Role::Output',
      'App::karr::Role::CompactOutput', 'App::karr::Role::ClaimTimeout',
      'App::karr::Role::DependencyCheck', 'App::karr::Role::PickRules',
      'App::karr::Role::ClaimDefault';
+
+# A pick whose push finds that another clone published in the meantime runs
+# again on the board as it is now: when that clone claimed the same card, this
+# one moves on to the next candidate instead of taking it over (k322).
+with 'App::karr::Role::ReapplyOnStale';
 
 
 option claim => (
@@ -166,7 +172,15 @@ sub execute {
     detail  => $picked->status,
   );
 
-  $self->sync_after;
+  # Said once the push is through (k333): a denied push or a stale one takes
+  # the pick back (the stale one picks again, ReapplyOnStale), and a push that
+  # failed keeps it in this clone and says so.
+  $self->sync_after_and_report(
+    sub { $self->_report_pick( $picked, $claim, $_[0] ) } );
+}
+
+sub _report_pick {
+  my ($self, $picked, $claim, $note) = @_;
 
   my %dependency = $self->dependency_report( $picked->id );
 
@@ -175,7 +189,8 @@ sub execute {
     return;
   }
 
-  printf "Picked task %d: %s (claimed by %s)\n", $picked->id, $picked->title, $claim;
+  printf "Picked task %d%s: %s (claimed by %s)\n", $picked->id, $note,
+    $picked->title, $claim;
 
   # Everything below is the detail block, and --compact is the instruction not
   # to print it. Until #251 this command composed App::karr::Role::Output, took
@@ -240,16 +255,14 @@ sub _nothing_picked {
 # ranking and the re-read under the lock have to ask the identical question, or
 # moving the test inside the lock buys nothing (#86).
 #
-# Truthiness decides whether a filter applies, which is what `if ($self->status)`
-# meant here before: an unset option leaves the key out, and leaving it out is
-# not the same as passing an empty list -- no `statuses` means "anything but a
-# terminal status", `statuses => []` would mean nothing qualifies at all.
+# A nonempty string enables a filter, including the literal "0". An unset or
+# empty option leaves the key out; an empty list would match no candidates.
 sub _pick_filter {
   my ($self, $timeout) = @_;
   return (
     timeout => $timeout,
-    ( $self->status ? ( statuses => [ split /,/, $self->status ] ) : () ),
-    ( $self->tags   ? ( tags     => [ split /,/, $self->tags   ] ) : () ),
+    ( defined $self->status && length $self->status ? ( statuses => [ split /,/, $self->status ] ) : () ),
+    ( defined $self->tags   && length $self->tags   ? ( tags     => [ split /,/, $self->tags   ] ) : () ),
   );
 }
 
@@ -295,7 +308,7 @@ sub _claim_under_lock {
     # anything (ticket #123).
     $self->check_dependencies( $task, $self->move // $task->status );
 
-    if ($self->move) {
+    if (defined $self->move) {
       my $old_status = $task->status;
       $task->status($self->move);
       # Same lifecycle rules as every other status change (ticket #68); the
@@ -328,7 +341,7 @@ App::karr::Cmd::Pick - Atomically find and claim the next available task
 
 =head1 VERSION
 
-version 0.602
+version 0.700
 
 =head1 SYNOPSIS
 
@@ -464,7 +477,7 @@ L<App::karr::Cmd::AgentName>, L<App::karr::Cmd::Unlock>
 
 =head2 Issues
 
-Please report bugs and feature requests on GitHub at
+Please report bugs and feature requests at
 L<https://github.com/Getty/karr/issues>.
 
 =head2 IRC

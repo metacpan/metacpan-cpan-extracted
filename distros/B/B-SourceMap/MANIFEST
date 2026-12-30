@@ -21,6 +21,10 @@ t/05_threads.t
 t/06_examples.t
 t/07_ranges.t
 t/08_class.t
+t/09_main_program.t
+t/10_strings.t
+t/11_dereferences.t
+t/12_functions.t
 t/lib/Compiled.pm
 META.yml
 MANIFEST

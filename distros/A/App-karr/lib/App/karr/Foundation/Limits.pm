@@ -1,7 +1,7 @@
 # ABSTRACT: karr-foundation concurrency limits -- machine ceiling, per-agent estimates, chain header
 
 package App::karr::Foundation::Limits;
-our $VERSION = '0.602';
+our $VERSION = '0.700';
 use Moo;
 use Try::Tiny;
 use App::karr::Error qw( user_error clean_error );
@@ -132,7 +132,7 @@ App::karr::Foundation::Limits - karr-foundation concurrency limits -- machine ce
 
 =head1 VERSION
 
-version 0.602
+version 0.700
 
 =head1 DESCRIPTION
 
@@ -220,7 +220,7 @@ L</concurrent>.
 
 =head2 Issues
 
-Please report bugs and feature requests on GitHub at
+Please report bugs and feature requests at
 L<https://github.com/Getty/karr/issues>.
 
 =head2 IRC

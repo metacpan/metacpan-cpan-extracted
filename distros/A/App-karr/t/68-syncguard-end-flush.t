@@ -1,9 +1,11 @@
+#!/usr/bin/env perl
 use strict;
 use warnings;
 use Test::More;
 use lib 't/lib';
 use TestGit qw( require_git_c );
 require_git_c();
+use TestKarr qw( run_karr );
 use File::Temp qw( tempdir );
 use Cwd qw( abs_path getcwd );
 use IPC::Open3 qw( open3 );
@@ -38,6 +40,8 @@ use App::karr::Role::SyncLifecycle;
 my $ROOT = abs_path('.');
 my $BIN  = "$ROOT/bin/karr";
 
+# The commands under test are real processes: what they pin is bin/karr's END
+# block. Only the board setup goes in-process (k402).
 sub _run_karr {
     my ( $cwd, @argv ) = @_;
     my $old = getcwd();
@@ -76,11 +80,11 @@ sub _board_repo {
 
     # init first: a write command in a repository without a board is refused
     # (#62), so `create` alone no longer conjures one.
-    is _run_karr( $repo, 'init', '--name', 'Flush Board' )->{exit}, 0,
+    is run_karr( $repo, 'init', '--name', 'Flush Board' )->{exit}, 0,
         'setup: karr init exits 0';
 
     for my $title (@tasks) {
-        is _run_karr( $repo, 'create', $title )->{exit}, 0,
+        is run_karr( $repo, 'create', $title )->{exit}, 0,
             "setup: karr create '$title' exits 0";
     }
 
@@ -97,10 +101,26 @@ sub _remote_task {
     return scalar `git --git-dir='$bare' cat-file -p '$oid:data' 2>/dev/null`;
 }
 
-subtest 'a command that dies after writing refs pushes them before exit' => sub {
-    my $bare;
-    my $repo = _board_repo( \$bare, 'task one' );
+# One board for the three scenes, in this order (k402): the first changes
+# nothing, the second writes and publishes, the last breaks the push URL.
+my $bare;
+my $repo = _board_repo( \$bare, 'task one' );
 
+subtest 'a command that dies before writing anything pushes nothing' => sub {
+    # require_claim is checked before the first save_task, so this dies with
+    # $App::karr::Git::WRITES still at 0. The flush must be a complete no-op:
+    # no push, no retry chatter, no sync advice.
+    my $r = _run_karr( $repo, 'move', '1', 'in-progress' );
+
+    is $r->{exit}, 1, 'exits 1';
+    like $r->{stderr}, qr/requires a claim/, 'the validation error surfaces';
+    unlike $r->{stderr}, qr/Push (?:skipped|retry|failed)/,
+        'an unwritten board produces no push output at all';
+    like _remote_task( $bare, 1 ), qr/^status: backlog$/m,
+        'the remote is untouched';
+};
+
+subtest 'a command that dies after writing refs pushes them before exit' => sub {
     like _remote_task( $bare, 1 ), qr/^status: backlog$/m,
         'setup: the remote starts with task 1 in backlog';
 
@@ -123,27 +143,7 @@ subtest 'a command that dies after writing refs pushes them before exit' => sub 
     unlike $r->{stderr}, qr/Push failed/, 'and it did not fail';
 };
 
-subtest 'a command that dies before writing anything pushes nothing' => sub {
-    my $bare;
-    my $repo = _board_repo( \$bare, 'task one' );
-
-    # require_claim is checked before the first save_task, so this dies with
-    # $App::karr::Git::WRITES still at 0. The flush must be a complete no-op:
-    # no push, no retry chatter, no sync advice.
-    my $r = _run_karr( $repo, 'move', '1', 'in-progress' );
-
-    is $r->{exit}, 1, 'exits 1';
-    like $r->{stderr}, qr/requires a claim/, 'the validation error surfaces';
-    unlike $r->{stderr}, qr/Push (?:skipped|retry|failed)/,
-        'an unwritten board produces no push output at all';
-    like _remote_task( $bare, 1 ), qr/^status: backlog$/m,
-        'the remote is untouched';
-};
-
 subtest 'a failing insurance push warns and leaves the exit code alone' => sub {
-    my $bare;
-    my $repo = _board_repo( \$bare, 'task one' );
-
     # Fetch stays healthy, push cannot work: sync_before succeeds and arms the
     # guard, the body writes and dies, and the END flush then fails. A die
     # escaping END would abort perl's END queue and replace the contract's 1.
@@ -151,7 +151,8 @@ subtest 'a failing insurance push warns and leaves the exit code alone' => sub {
         '/nonexistent/karr-bogus.git' ) == 0
         or die 'git remote set-url --push failed';
 
-    my $r = _run_karr( $repo, 'move', '1,999', 'in-progress', '--claim', 'flush-agent' );
+    # Task 1 is in-progress by now, so the write before the die is a move on.
+    my $r = _run_karr( $repo, 'move', '1,999', 'review', '--claim', 'flush-agent' );
 
     is $r->{exit}, 1, 'still exit 1 -- a failed flush does not rewrite the exit code';
     like $r->{stderr}, qr/Task 999 not found/, 'the original error is preserved';

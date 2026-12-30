@@ -1,13 +1,15 @@
 package IO::K8s::GatewayAPI::V1beta1::HTTPRouteRule;
 # ABSTRACT: HTTPRouteRule defines semantics for matching an HTTP request based on conditions (matches), processing it (filters), and forwarding the request to an API object (backendRefs).
-our $VERSION = '1.113';
+our $VERSION = '1.114';
 use IO::K8s::Resource;
 
 k8s backendRefs => ['+IO::K8s::GatewayAPI::V1beta1::HTTPBackendRef'];
 k8s filters     => ['+IO::K8s::GatewayAPI::V1beta1::HTTPRouteFilter'];
 k8s matches     => ['+IO::K8s::GatewayAPI::V1beta1::HTTPRouteMatch'], { default => [{'path' => {'type' => 'PathPrefix','value' => '/'}}] };
 k8s name        => Str, { pattern => qr/^[a-z0-9]([-a-z0-9]*[a-z0-9])?(\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*$/ };
+k8s retry       => '+IO::K8s::GatewayAPI::V1beta1::HTTPRouteRetry';
 k8s timeouts    => '+IO::K8s::GatewayAPI::V1beta1::HTTPRouteTimeouts';
+
 
 
 
@@ -28,7 +30,7 @@ IO::K8s::GatewayAPI::V1beta1::HTTPRouteRule - HTTPRouteRule defines semantics fo
 
 =head1 VERSION
 
-version 1.113
+version 1.114
 
 =head2 backendRefs
 
@@ -169,6 +171,17 @@ parent a request is coming from, a HTTP 404 status code MUST be returned.
 =head2 name
 
 Name is the name of the route rule. This name MUST be unique within a Route if it is set.
+
+Support: Extended
+
+=head2 retry
+
+Retry defines the configuration for when to retry an HTTP request.
+
+A request is retried when attempts is greater than 0 and the backend did
+not process it. This is the case when the connection could not be
+established, or when the backend explicitly rejected the request, either
+before processing it or with one of the configured status codes.
 
 Support: Extended
 

@@ -1,6 +1,6 @@
 package IO::K8s::Traefik::V1alpha1::ServiceTCP;
 # ABSTRACT: ServiceTCP defines an upstream TCP service to proxy traffic to.
-our $VERSION = '1.113';
+our $VERSION = '1.114';
 use IO::K8s::Resource;
 
 k8s name             => Str, { required => 'schema' };
@@ -38,7 +38,7 @@ IO::K8s::Traefik::V1alpha1::ServiceTCP - ServiceTCP defines an upstream TCP serv
 
 =head1 VERSION
 
-version 1.113
+version 1.114
 
 =head2 name
 
@@ -70,7 +70,7 @@ This can be a reference to a named port.
 =head2 proxyProtocol
 
 ProxyProtocol defines the PROXY protocol configuration.
-More info: https://doc.traefik.io/traefik/v3.7/reference/routing-configuration/tcp/service/#proxy-protocol
+More info: https://doc.traefik.io/traefik/v3.8/reference/routing-configuration/tcp/service/#proxy-protocol
 
 Deprecated: ProxyProtocol will not be supported in future APIVersions, please use ServersTransport to configure ProxyProtocol instead.
 

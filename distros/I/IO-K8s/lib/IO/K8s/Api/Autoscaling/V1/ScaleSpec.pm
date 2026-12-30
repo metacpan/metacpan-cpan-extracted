@@ -1,6 +1,6 @@
 package IO::K8s::Api::Autoscaling::V1::ScaleSpec;
 # ABSTRACT: ScaleSpec describes the attributes of a scale subresource.
-our $VERSION = '1.113';
+our $VERSION = '1.114';
 use IO::K8s::Resource;
 
 k8s replicas => Int;
@@ -20,7 +20,7 @@ IO::K8s::Api::Autoscaling::V1::ScaleSpec - ScaleSpec describes the attributes of
 
 =head1 VERSION
 
-version 1.113
+version 1.114
 
 =head2 replicas
 

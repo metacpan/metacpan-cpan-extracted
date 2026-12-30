@@ -1,7 +1,7 @@
 # ABSTRACT: Migrate an old board off double-encoded UTF-8 and off impossible start stamps
 
 package App::karr::Cmd::Repair;
-our $VERSION = '0.602';
+our $VERSION = '0.700';
 use Moo;
 use MooX::Cmd;
 use MooX::Options (
@@ -39,8 +39,9 @@ sub execute {
 
   # A dry run still pulls (a legacy board may only exist on the remote), but it
   # must not push, so its guard is closed immediately. --yes takes the full
-  # lifecycle: pull, rewrite, push, with SyncGuard insurance on a crash.
-  my $guard = $self->sync_before;
+  # lifecycle: pull, rewrite, push, with SyncGuard insurance on a crash. Only
+  # --yes writes, so only --yes is refused in a read-only clone (k333).
+  my $guard = $self->sync_before( writes => $self->yes ? 1 : 0 );
   $guard->done unless $self->yes;
 
   # Same sentence as everywhere else, with the way out spelled as the command
@@ -406,7 +407,7 @@ App::karr::Cmd::Repair - Migrate an old board off double-encoded UTF-8 and off i
 
 =head1 VERSION
 
-version 0.602
+version 0.700
 
 =head1 SYNOPSIS
 
@@ -540,7 +541,7 @@ L<App::karr::Cmd::Import>, L<App::karr::Cmd::Metrics>, L<App::karr::Task>
 
 =head2 Issues
 
-Please report bugs and feature requests on GitHub at
+Please report bugs and feature requests at
 L<https://github.com/Getty/karr/issues>.
 
 =head2 IRC

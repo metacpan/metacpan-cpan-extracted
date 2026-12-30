@@ -1,6 +1,6 @@
 package IO::K8s::Api::Apps::V1::ReplicaSetSpec;
 # ABSTRACT: ReplicaSetSpec is the specification of a ReplicaSet.
-our $VERSION = '1.113';
+our $VERSION = '1.114';
 use IO::K8s::Resource;
 
 k8s minReadySeconds => Int;
@@ -29,7 +29,7 @@ IO::K8s::Api::Apps::V1::ReplicaSetSpec - ReplicaSetSpec is the specification of 
 
 =head1 VERSION
 
-version 1.113
+version 1.114
 
 =head2 minReadySeconds
 
@@ -37,7 +37,7 @@ Minimum number of seconds for which a newly created pod should be ready without 
 
 =head2 replicas
 
-Replicas is the number of desired replicas. This is a pointer to distinguish between explicit zero and unspecified. Defaults to 1. More info: https://kubernetes.io/docs/concepts/workloads/controllers/replicationcontroller/#what-is-a-replicationcontroller
+Replicas is the number of desired pods. This is a pointer to distinguish between explicit zero and unspecified. Defaults to 1. More info: https://kubernetes.io/docs/concepts/workloads/controllers/replicaset
 
 =head2 selector
 
@@ -45,7 +45,7 @@ Selector is a label query over pods that should match the replica count. Label k
 
 =head2 template
 
-Template is the object that describes the pod that will be created if insufficient replicas are detected. More info: https://kubernetes.io/docs/concepts/workloads/controllers/replicationcontroller#pod-template
+Template is the object that describes the pod that will be created if insufficient replicas are detected. More info: https://kubernetes.io/docs/concepts/workloads/controllers/replicaset/#pod-template
 
 =head1 SUPPORT
 

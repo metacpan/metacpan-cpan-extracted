@@ -1,0 +1,57 @@
+# K3s CRD emitter overlay (D5/D6, k95 conventions, k142, k217).
+#
+# Read by maint/crd-drift-check.pl --render/--check for --provider K3s.
+# `names` maps the logical path below each Kind (what
+# IO::K8s::AutoGen::class_path returns, e.g. 'Spec::S3') to the class name
+# the shipped classes carry. K3s ships no CRD Go types the way the other
+# providers do (k3s registers these CRDs at runtime from generated manifests
+# in k3s-io/api and k3s-io/helm-controller, see IO::K8s::K3s::crd_sources),
+# so the names are the ones lib already ships, not upstream Go names:
+#
+#   * ETCDSnapshotFile's spec tree is ETCDSnapshotSpec / ETCDSnapshotS3 and its
+#     status tree ETCDSnapshotStatus / ETCDSnapshotError, not the emitter's
+#     joined default (ETCDSnapshotFileSpec, ...).
+#   * HelmChart and HelmChartConfig share ONE class for a Secret entry of
+#     valuesSecrets (SecretSpec), and HelmChart's status conditions are
+#     HelmChartCondition.
+#   * HelmChart's authSecret, dockerRegistrySecret and repoCAConfigMap are
+#     {name}-only objects that lib types as Core::V1::LocalObjectReference.
+#     The emitter's core reuse does not fold a single-key {name} on its own
+#     (it needs two keys), so each path is named at the absolute core package:
+#     the emitter then references that class and writes no per-provider copy,
+#     as PrometheusOperator does for its ImagePullSecretsItem.
+#
+# `with` is copied from the shipped classes: HelmChart and HelmChartConfig
+# are namespaced and carry the HelmManaged role (the Helm controller's
+# ownership labels), which a CRD manifest cannot express, so it is named
+# here as the explicit override. Addon (namespaced upstream, no mixin
+# beyond Namespaced) and ETCDSnapshotFile (cluster-scoped) use the
+# emitter's own default.
+base: IO::K8s::K3s
+kinds:
+  Addon: {}
+  ETCDSnapshotFile:
+    extra: []
+    names:
+      Spec: ETCDSnapshotSpec
+      Spec::S3: ETCDSnapshotS3
+      Status: ETCDSnapshotStatus
+      Status::Error: ETCDSnapshotError
+  HelmChart:
+    extra: []
+    names:
+      Spec::AuthSecret: IO::K8s::Api::Core::V1::LocalObjectReference
+      Spec::DockerRegistrySecret: IO::K8s::Api::Core::V1::LocalObjectReference
+      Spec::RepoCAConfigMap: IO::K8s::Api::Core::V1::LocalObjectReference
+      Spec::ValuesSecretsItem: SecretSpec
+      Status::ConditionsItem: HelmChartCondition
+    with:
+    - IO::K8s::Role::Namespaced
+    - IO::K8s::Role::HelmManaged
+  HelmChartConfig:
+    extra: []
+    names:
+      Spec::ValuesSecretsItem: SecretSpec
+    with:
+    - IO::K8s::Role::Namespaced
+    - IO::K8s::Role::HelmManaged

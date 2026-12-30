@@ -30,6 +30,9 @@
 # reachable via their domain-qualified resource_map keys; satisfied,
 # removed. See lib/IO/K8s/GatewayAPI.pm.)
 ignore_missing_kinds:
+  - provider: Cilium
+    gvk: cilium.io/v2alpha1/CiliumNodeConfig
+    reason: "k217: added at v1.20.5 as a deprecated extra version of the v2 CRD with the same schema as cilium.io/v2/CiliumNodeConfig; v2 is the modelled track, no v2alpha1 class"
   - provider: GatewayAPI
     gvk: gateway.networking.k8s.io/v1alpha2/TCPRoute
     reason: "k95: served: false at v1.6.1 (graduated to v1); nothing upstream serves to model"
@@ -208,6 +211,15 @@ ignore_unrendered:
   - provider: AgentSandbox
     path: IO/K8s/AgentSandbox/V1beta1/PodTemplate.pm
     reason: "k156: podTemplate now reuses Core::V1::PodTemplateSpec; this per-provider copy is unreferenced. Kept shipped rather than removed (removal would need IO::K8s::Deprecated stubs -- deferred)"
+  - provider: PrometheusOperator
+    path: IO/K8s/PrometheusOperator/V1/EmptyDirVolumeSource.pm
+    reason: "k213: since v0.96.0 storage.emptyDir (mode) has the shape of Core::V1::EmptyDirVolumeSource and reuses it; this per-provider copy is unreferenced. Kept shipped rather than removed (removal would need IO::K8s::Deprecated stubs -- deferred)"
+  - provider: PrometheusOperator
+    path: IO/K8s/PrometheusOperator/V1/PersistentVolumeClaimStatus.pm
+    reason: "k213: since v0.96.0 the volumeClaimTemplate status (healthStatus) has the shape of Core::V1::PersistentVolumeClaimStatus and reuses it; this per-provider copy is unreferenced. Kept shipped rather than removed (removal would need IO::K8s::Deprecated stubs -- deferred)"
+  - provider: PrometheusOperator
+    path: IO/K8s/PrometheusOperator/V1/VolumeMount.pm
+    reason: "k213: since v0.96.0 volumeMounts (bindMountOptions) have the shape of Core::V1::VolumeMount and reuse it; this per-provider copy is unreferenced. Kept shipped rather than removed (removal would need IO::K8s::Deprecated stubs -- deferred)"
   - provider: PrometheusOperator
     path: IO/K8s/PrometheusOperator/V1/PersistentVolumeClaimTemplate.pm
     reason: "k156: storage.ephemeral.volumeClaimTemplate (Prometheus + PrometheusAgent, via the shared EphemeralVolumeSource) now reuses Core::V1::PersistentVolumeClaimTemplate; this per-provider copy is unreferenced. Kept shipped rather than removed (removal would need IO::K8s::Deprecated stubs -- deferred)"
@@ -415,6 +427,27 @@ ignore_cosmetic_differs:
   - provider: PrometheusOperator
     path: IO/K8s/PrometheusOperator/V1/WorkloadBindingCondition.pm
     reason: "k139: cosmetic differ -- k8s declarations identical to the emitter render (the WorkloadBinding condition variant, type enum [Accepted]) after whitespace normalisation; diff is hand-authored POD prose only"
+  - provider: PrometheusOperator
+    path: IO/K8s/PrometheusOperator/V1/Authorization.pm
+    reason: "k212: cosmetic differ -- k8s declarations identical to the emitter render after whitespace normalisation; diff is the contextual # ABSTRACT (the render takes the field description of the last Kind that embeds the shared type, ThanosRuler since the three Kinds were added)"
+  - provider: PrometheusOperator
+    path: IO/K8s/PrometheusOperator/V1/BasicAuth.pm
+    reason: "k212: cosmetic differ -- k8s declarations identical to the emitter render after whitespace normalisation; diff is the contextual # ABSTRACT only"
+  - provider: PrometheusOperator
+    path: IO/K8s/PrometheusOperator/V1/GRPCServerTLSConfig.pm
+    reason: "k212: cosmetic differ -- k8s declarations identical to the emitter render after whitespace normalisation; diff is the contextual # ABSTRACT only (Prometheus Thanos sidecar versus ThanosRuler wording)"
+  - provider: PrometheusOperator
+    path: IO/K8s/PrometheusOperator/V1/OAuth2.pm
+    reason: "k212: cosmetic differ -- k8s declarations identical to the emitter render after whitespace normalisation; diff is the contextual # ABSTRACT only"
+  - provider: PrometheusOperator
+    path: IO/K8s/PrometheusOperator/V1/Sigv4.pm
+    reason: "k212: cosmetic differ -- k8s declarations identical to the emitter render after whitespace normalisation; diff is the contextual # ABSTRACT only"
+  - provider: PrometheusOperator
+    path: IO/K8s/PrometheusOperator/V1/StorageSpec.pm
+    reason: "k212: cosmetic differ -- k8s declarations identical to the emitter render after whitespace normalisation; diff is the contextual # ABSTRACT only"
+  - provider: PrometheusOperator
+    path: IO/K8s/PrometheusOperator/V1/TLSConfig.pm
+    reason: "k212: cosmetic differ -- k8s declarations identical to the emitter render after whitespace normalisation; diff is the contextual # ABSTRACT only"
   - provider: ExternalSecrets
     path: IO/K8s/ExternalSecrets/V1/SecretKeySelector.pm
     reason: "k132: cosmetic differ -- k8s declarations identical to the emitter render after whitespace normalisation; diff is the # ABSTRACT summary and POD prose only"
@@ -439,6 +472,24 @@ ignore_cosmetic_differs:
   - provider: ExternalSecrets
     path: IO/K8s/ExternalSecrets/V1alpha1/WebhookSpec.pm
     reason: "k132: cosmetic differ -- k8s declarations identical to the emitter render after whitespace normalisation; diff is the # ABSTRACT summary and POD prose only"
+  - provider: K3s
+    path: IO/K8s/K3s/V1/AddonSpec.pm
+    reason: "k217: cosmetic differ -- k8s declarations identical to the emitter render after whitespace normalisation; diff is the # ABSTRACT summary and POD prose only"
+  - provider: K3s
+    path: IO/K8s/K3s/V1/ETCDSnapshotError.pm
+    reason: "k217: cosmetic differ -- k8s declarations identical to the emitter render after whitespace normalisation; diff is the # ABSTRACT summary and POD prose only"
+  - provider: K3s
+    path: IO/K8s/K3s/V1/ETCDSnapshotS3.pm
+    reason: "k217: cosmetic differ -- k8s declarations identical to the emitter render after whitespace normalisation; diff is the # ABSTRACT summary and POD prose only"
+  - provider: K3s
+    path: IO/K8s/K3s/V1/ETCDSnapshotSpec.pm
+    reason: "k217: cosmetic differ -- k8s declarations identical to the emitter render after whitespace normalisation; diff is the # ABSTRACT summary and POD prose only"
+  - provider: K3s
+    path: IO/K8s/K3s/V1/ETCDSnapshotStatus.pm
+    reason: "k217: cosmetic differ -- k8s declarations identical to the emitter render after whitespace normalisation; diff is the # ABSTRACT summary and POD prose only"
+  - provider: K3s
+    path: IO/K8s/K3s/V1/HelmChartConfig.pm
+    reason: "k217: cosmetic differ -- k8s declarations identical to the emitter render after whitespace normalisation; diff is the # ABSTRACT summary and POD prose only"
 
 # --check's ACCEPTED DIVERGENCE status (k133, Weg 1): a DIFFERS whose k8s
 # declarations GENUINELY differ from the emitter render and which the
@@ -467,12 +518,21 @@ ignore_cosmetic_differs:
 # reference-site divergences here, rather than drop the class (Deprecated) or
 # teach AutoGen a forced-struct hook.
 accept_structural_divergence:
+  - provider: Cilium
+    path: IO/K8s/Cilium/V2/IPAMStatus.pm
+    reason: "k217: emitter artefact -- upstream puts the release-ips/release-ipv6s enum (marked-for-release, ready-for-release, do-not-release, released) on the map VALUES (additionalProperties); the render attaches it to the HashRef[Str] itself, where it constrains nothing. lib keeps the plain map of strings"
   - provider: ExternalSecrets
     path: IO/K8s/ExternalSecrets/V1alpha1/UUID.pm
     reason: "k133 Weg 1 / k55 / k120: typed-empty UUIDSpec deliberately kept as a superset -- lib types spec as +IO::K8s::ExternalSecrets::V1alpha1::UUIDSpec, the emitter renders the opaque map (Opaque; { Str => 1 } before k191)"
   - provider: ExternalSecrets
     path: IO/K8s/ExternalSecrets/V1alpha1/ClusterGeneratorGenerator.pm
     reason: "k133 Weg 1 / k55 / k120: typed-empty UUIDSpec deliberately kept as a superset -- lib types uuidSpec as +IO::K8s::ExternalSecrets::V1alpha1::UUIDSpec, the emitter renders the opaque map (Opaque; { Str => 1 } before k191)"
+  - provider: K3s
+    path: IO/K8s/K3s/V1/HelmChartConfigSpec.pm
+    reason: "k217: emitter artefact -- spec.values is a typeless field with x-kubernetes-preserve-unknown-fields (structured Helm values, any JSON); the render types it Str with preserve_unknown, lib types it Apiextensions::V1::JSON so a nested map round-trips. lib keeps the JSON type"
+  - provider: K3s
+    path: IO/K8s/K3s/V1/HelmChartSpec.pm
+    reason: "k217: spec.values: same emitter artefact as HelmChartConfigSpec -- typeless preserve-unknown field, lib keeps Apiextensions::V1::JSON"
   # CertManager (k135/k139) / PrometheusOperator (k137): the provider-owned
   # condition classes and the status classes that reference them. k136 stopped
   # reuse_core (D5) rendering Meta::V1::Condition here (it over-requires vs

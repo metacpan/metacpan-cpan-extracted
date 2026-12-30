@@ -1,6 +1,6 @@
 package IO::K8s::Api::Certificates::V1beta1::PodCertificateRequestSpec;
 # ABSTRACT: PodCertificateRequestSpec describes the certificate request. All fields are immutable after creation.
-our $VERSION = '1.113';
+our $VERSION = '1.114';
 use IO::K8s::Resource;
 
 k8s maxExpirationSeconds => Int;
@@ -33,7 +33,7 @@ k8s serviceAccountUID => Str, 'required';
 k8s signerName => Str, 'required';
 
 
-k8s stubPKCS10Request => Str;
+k8s stubPKCS10Request => Str, 'required';
 
 
 k8s unverifiedUserAnnotations => HashRef[Str];
@@ -53,15 +53,15 @@ IO::K8s::Api::Certificates::V1beta1::PodCertificateRequestSpec - PodCertificateR
 
 =head1 VERSION
 
-version 1.113
+version 1.114
 
 =head2 maxExpirationSeconds
 
 maxExpirationSeconds is the maximum lifetime permitted for the certificate.
 
-If omitted, kube-apiserver will set it to 86400(24 hours). kube-apiserver will reject values shorter than 3600 (1 hour). The maximum allowable value is 7862400 (91 days).
+If omitted, kube-apiserver will set it to 86400(24 hours). kube-apiserver will reject values shorter than 3600 (1 hour).  The maximum allowable value is 7862400 (91 days).
 
-The signer implementation is then free to issue a certificate with any lifetime C<shorter> than MaxExpirationSeconds, but no shorter than 3600 seconds (1 hour). This constraint is enforced by kube-apiserver. C<kubernetes.io> signers will never issue certificates with a lifetime longer than 24 hours.
+The signer implementation is then free to issue a certificate with any lifetime *shorter* than MaxExpirationSeconds, but no shorter than 3600 seconds (1 hour).  This constraint is enforced by kube-apiserver. C<kubernetes.io> signers will never issue certificates with a lifetime longer than 24 hours.
 
 =head2 nodeName
 

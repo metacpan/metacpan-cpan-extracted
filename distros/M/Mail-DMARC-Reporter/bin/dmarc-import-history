@@ -1,0 +1,128 @@
+#!/usr/bin/env perl
+
+use strict;
+use warnings;
+
+use FindBin qw($Bin);
+use Getopt::Long qw(GetOptions);
+use Pod::Usage qw(pod2usage);
+use lib grep { -d } map { "$Bin/../$_" } qw(lib lib/perl5);
+
+use Mail::DMARC::Reporter;
+
+my ($history, $db, $help);
+GetOptions(
+	'history=s' => \$history,
+	'db=s' => \$db,
+	'help|h' => \$help,
+) or pod2usage(-exitval => 2, -verbose => 0);
+pod2usage(-exitval => 0, -verbose => 1) if($help);
+
+$ENV{'DMARC_HISTORY'} //= '';
+$ENV{'DMARC_DB'} //= '';
+$history = $ENV{'DMARC_HISTORY'} if(!defined($history) || $history eq '');
+$db = $ENV{'DMARC_DB'} if(!defined($db) || $db eq '');
+
+pod2usage(
+	-exitval => 2, -verbose => 0,
+	-message => "Need --history FILE and --db FILE\n",
+) unless(defined($history) && length($history) && defined($db) && length($db));
+
+my $reporter = eval { Mail::DMARC::Reporter->new(db => $db) };
+if(!$reporter) {
+	my $error = $@ || 'Cannot open database';
+	$error =~ s/\s+\z//;
+	print STDERR "$0: $error\n";
+	exit(1);
+}
+
+my $count = eval { $reporter->import_history($history) };
+if($@) {
+	my $error = $@;
+	$error =~ s/\s+\z//;
+	print STDERR "$0: $error\n";
+	exit(1);
+}
+
+my $noun = ($count == 1) ? 'message' : 'messages';
+print "Imported $count $noun from $history\n";
+exit(0);
+
+=pod
+
+=head1 NAME
+
+dmarc-import-history - import OpenDMARC history into SQLite for DMARC reports
+
+=head1 SYNOPSIS
+
+	dmarc-import-history --history FILE --db FILE
+
+	dmarc-import-history --help
+
+=head1 DESCRIPTION
+
+Reads new records from the OpenDMARC flat history file and stores them in the
+SQLite database used by C<dmarc-send-reports>.  The history file and database
+are created and maintained by the site; this program reads the history file
+and writes only to the database.
+
+Only lines added since the last import are read.  The file is read under a
+shared lock.  A trailing line without a newline, and a final record without its
+C<action> line, are left for the next run.  The count of imported message
+records is printed on standard output.
+
+=head1 OPTIONS
+
+=over 4
+
+=item B<--history> FILE
+
+The OpenDMARC C<HistoryFile>.  Default C<DMARC_HISTORY>.  Required.  It must be a
+regular file or F</dev/null>.
+
+=item B<--db> FILE
+
+The SQLite database file.  Default C<DMARC_DB>.  Required.
+
+=item B<--help> (C<-h>)
+
+Print this documentation and exit 0.
+
+=back
+
+=head1 ENVIRONMENT
+
+=over 4
+
+=item C<DMARC_HISTORY>
+
+Default for C<--history>.
+
+=item C<DMARC_DB>
+
+Default for C<--db>.
+
+=back
+
+=head1 EXIT STATUS
+
+C<0> when the history file was read and its new records were stored, including
+when there were no new records.  C<1> when the database or history file could
+not be opened or updated.  C<2> when the options were not usable.
+
+=head1 SEE ALSO
+
+C<dmarc-send-reports>, L<Mail::DMARC::Reporter>.
+
+=head1 AUTHOR
+
+Nigel Horne, C<< <njh at nigelhorne.com> >>
+
+=head1 LICENCE
+
+Copyright 2026 Nigel Horne.
+
+GNU General Public License, version 2, as in the F<LICENSE> file.
+
+=cut

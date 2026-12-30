@@ -1,35 +1,155 @@
 #!/usr/bin/env perl
 # PODNAME: shotgun
-# ABSTRACT: mass upload of files via SCP/FTP/...
+# ABSTRACT: mass upload of files via FTP and SFTP
+
+our $VERSION = '0.100';
+
+use strict;
+use warnings;
 
 binmode STDOUT, ":utf8";
 
 use App::Shotgun;
-App::Shotgun->new_with_options->shot;
 
+my $shotgun = App::Shotgun->new_with_options;
+$shotgun->shot;
 
+exit( $shotgun->success ? 0 : 1 );
+
+__END__
 
 =pod
 
+=encoding UTF-8
+
 =head1 NAME
 
-shotgun - mass upload of files via SCP/FTP/...
+shotgun - mass upload of files via FTP and SFTP
 
 =head1 VERSION
 
-version 0.001
+version 0.100
 
-=head1 SYNPOSIS
+=head1 SYNOPSIS
 
   shotgun --filelist a_filelist.txt \
 	--target FTP:hostname=localhost:username=testftp:password=test
-  shotgun --file first_file.txt --file second_file.txt \
+  shotgun --source /path/to/site --file first_file.txt --file second_file.txt \
 	--target FTP:hostname=localhost:username=testftp:password=test \
-	--target FTP:hostname=remote.server.com:username=testftp:password=test
+	--target SFTP:hostname=remote.server.com:username=testftp:path=/srv/www
 
-=head2 DESCRIPTION
+=head1 DESCRIPTION
 
-TODO
+C<shotgun> sends every file of a file list to every target, on every run. It
+compares nothing - no size, no timestamp, no checksum - and that is the point.
+
+The file list comes from C<--filelist>, from one or more C<--file> options or,
+with C<--filerecursive>, from the C<--source> directory. The targets are given
+as C<--target> options. Each file is uploaded to the first target, then to the
+second one and so on; only when all targets have the file the next file
+follows. With C<--parallel> all targets receive the same file at the same
+time. Missing directories on a target are created one level at a time.
+
+The first error stops the run: all targets are shut down, the error is printed
+and C<shotgun> exits with an exit code above 0. A run without files or without
+targets stops before anything is connected.
+
+A file name is relative to C<--source> and to the path of the target: a name
+that is absolute or has a C<..> part is refused before anything is connected,
+and so are control characters (line ends among them) in a file name or in the
+path of a target. A backslash counts as a separator there, and a part of only
+dots and spaces with two or more dots counts as C<..>.
+SFTP targets check the host key strictly, see L<App::Shotgun::Target::SFTP>.
+FTP targets give up on a server that stays silent for 120 seconds, or for as
+long as their C<timeout> key says.
+
+=head1 OPTIONS
+
+=head2 --filelist
+
+Path to a text file listing the files to upload, one per line (LF or CRLF line
+ends), relative to C<--source>. An alternative to C<--file>.
+
+=head2 --file
+
+A file to upload, relative to C<--source>. Can be given several times. An
+alternative to C<--filelist>; if both are given, the C<--file> options win.
+A symlink named here or in the file list is followed wherever it points.
+
+=head2 --target
+
+A target as C<type:key=value:key=value...>. The type is C<FTP> or C<SFTP>; the
+keys are the attributes of the transport, e.g. C<hostname>, C<username>,
+C<password>, C<path> and C<port>. Can be given several times. A target without
+a C<username> takes its login from F<~/.netrc>.
+
+Example: C<FTP:hostname=ftp.example.com:username=user:password=pass:path=/htdocs>
+
+A colon cannot be part of a value. Refused without showing the value: a value
+other than C<password> that contains C<password=> (a mistyped separator), a
+C<hostname> with a space, C<=>, C<;> or a control character, and a C<username>
+or C<password> with a control character.
+
+=head2 --source
+
+The local directory the files are relative to. The default is the current
+working directory.
+
+=head2 --filerecursive
+
+Take the file list from the C<--source> directory, recursively, instead of
+from C<--filelist> or C<--file>. A symlink that stays inside C<--source> is
+followed and uploaded under its own name, also inside a linked directory; a
+symlink loop is left out. A directory link that would be followed more than 1000
+times (cross linked directories) stops the run, as does a symlink that leads out
+of C<--source> or cannot be resolved, before anything is connected.
+
+=head2 --parallel
+
+Upload each file to all targets at the same time instead of one target after
+the other.
+
+=head2 --transferlog
+
+Append one line per successful transfer to this file.
+
+=head2 --help
+
+Print the usage and exit.
+
+=head1 EXIT STATUS
+
+=over
+
+=item C<0>
+
+Every file reached every target.
+
+=item C<1>
+
+The run failed: a target could not connect, log in or take a file. The first
+error is printed.
+
+=item Other
+
+The options were wrong, e.g. no target or no file given.
+
+=back
+
+=head1 SEE ALSO
+
+L<App::Shotgun>, L<App::Shotgun::Target::FTP>, L<App::Shotgun::Target::SFTP>
+
+=head1 SUPPORT
+
+=head2 Issues
+
+Please report bugs and feature requests at
+L<https://github.com/Getty/p5-app-shotgun/issues>.
+
+=head1 CONTRIBUTING
+
+Contributions are welcome! Please fork the repository and submit a pull request.
 
 =head1 AUTHORS
 
@@ -37,7 +157,7 @@ TODO
 
 =item *
 
-Torsten Raudssus <torsten@raudssus.de>
+Torsten Raudssus <getty@cpan.org>
 
 =item *
 
@@ -47,13 +167,9 @@ Apocalypse <APOCAL@cpan.org>
 
 =head1 COPYRIGHT AND LICENSE
 
-This software is copyright (c) 2011 by Raudssus Social Software L<http://www.raudssus.de/>.
+This software is copyright (c) 2026 by Torsten Raudssus <torsten@raudssus.de> L<https://raudssus.de/>.
 
 This is free software; you can redistribute it and/or modify it under
 the same terms as the Perl 5 programming language system itself.
 
 =cut
-
-
-__END__
-

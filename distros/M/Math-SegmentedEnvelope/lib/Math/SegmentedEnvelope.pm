@@ -3,7 +3,7 @@ package Math::SegmentedEnvelope;
 use strict;
 use warnings;
 
-our $VERSION = '0.03';
+our $VERSION = '0.04';
 
 require XSLoader;
 XSLoader::load('Math::SegmentedEnvelope', $VERSION);
@@ -34,9 +34,13 @@ use overload
 *integral = \&area;
 
 use Exporter 'import';
-our @EXPORT_OK = qw(env adsr asr perc concat morpher_formulas spline from_samples);
+our @EXPORT_OK = qw(env adsr asr perc concat morpher_formulas spline from_samples bundle);
+
+sub CLONE_SKIP { 1 }
 
 sub env { __PACKAGE__->new(@_) }
+
+sub bundle { Math::SegmentedEnvelope::Bundle->new(@_) }
 
 sub adsr {
     my $class = __PACKAGE__;
@@ -157,14 +161,18 @@ sub concat {
     $class->new([[@levels], [@durs], [@curves]], %opts);
 }
 
-sub _options {
+sub _flags {
     my ($self) = @_;
-    my %opts = (
-        is_morph     => $self->is_morph ? 1 : 0,
+    return (
         is_hold      => $self->is_hold ? 1 : 0,
         is_fold_over => $self->is_fold_over ? 1 : 0,
         is_wrap_neg  => $self->is_wrap_neg ? 1 : 0,
     );
+}
+
+sub _options {
+    my ($self) = @_;
+    my %opts = ($self->_flags, is_morph => $self->is_morph ? 1 : 0);
     my $formula = $self->morpher_formula;
     $opts{morpher_formula} = $formula if defined $formula;
     my $cv = $self->morpher;
@@ -273,6 +281,73 @@ sub loop {
     $class->concat(@copies);
 }
 
+sub release_at {
+    my ($self, $t, %opts) = @_;
+    die "release_at: time is required\n" unless defined $t;
+    $t = 0 if $t < 0;
+    my $release = $opts{release} // 1;
+    my $pieces  = $opts{segments} // 32;
+    die "release_at: release must be between 1 and the number of segments\n"
+        if $release < 1 || $release > $self->segments;
+
+    my $class = ref $self;
+    my %conf  = %{$self->_options};
+    my $held  = $self->segments - $release;
+    my ($levels, $durs, $curves) = @{$self->def};
+
+    my $held_time = 0;
+    $held_time += $_ for @$durs[0 .. $held - 1];
+    if ($t >= $held_time) {
+        my $extra = $t - $held_time;
+        if ($held && $levels->[$held - 1] == $levels->[$held]) {
+            $durs->[$held - 1] += $extra;
+        }
+        elsif ($extra > 0) {
+            splice @$levels, $held, 0, $levels->[$held];
+            splice @$durs,   $held, 0, $extra;
+            splice @$curves, $held, 0, 1;
+        }
+        return $class->new([$levels, $durs, $curves], %conf);
+    }
+
+    my $level = $self->at($t);
+    my $tail  = $class->new([
+        [$level, @$levels[$held + 1 .. $#$levels]],
+        [@$durs[$held .. $#$durs]],
+        [@$curves[$held .. $#$curves]],
+    ], %conf);
+
+    # The start of a curve is a curve of the same kind only when it is flat, or rises
+    # as a plain positive power; anything else is cut into straight pieces first.
+    my ($cut, $start) = _locate($t, $durs);
+    if ($levels->[$cut] != $levels->[$cut + 1] && ($self->is_morph || $curves->[$cut] < 0)) {
+        my $flat = $self->_flatten($pieces, $self->is_morph ? (0, $#$durs) : ($cut, $cut));
+        ($levels, $durs, $curves) = @{$flat->def};
+        ($cut, $start) = _locate($t, $durs);
+        if ($self->is_morph) {
+            $tail = $tail->_flatten($pieces, 0, $release - 1);
+            %conf = $self->_flags;
+        }
+    }
+
+    my ($tail_levels, $tail_durs, $tail_curves) = @{$tail->def};
+    return $class->new([
+        [@$levels[0 .. $cut], @$tail_levels],
+        [@$durs[0 .. $cut - 1], $t - $start, @$tail_durs],
+        [@$curves[0 .. $cut], @$tail_curves],
+    ], %conf);
+}
+
+# Index and start time of the segment that contains $t
+sub _locate {
+    my ($t, $durs) = @_;
+    my ($i, $start) = (0, 0);
+    while ($i < $#$durs && $t > $start + $durs->[$i]) {
+        $start += $durs->[$i++];
+    }
+    return ($i, $start);
+}
+
 sub map_levels {
     my ($self, $fn) = @_;
 
@@ -294,32 +369,24 @@ sub multiply {
 
 sub min_value {
     my ($self, $samples) = @_;
-    $samples //= 1024;
-    my @tbl = $self->table($samples);
-    my $min = $tbl[0];
-    for (@tbl) { $min = $_ if $_ < $min }
-    return $min;
+    return ($self->_extremes($samples // 1024))[0];
 }
 
 sub max_value {
     my ($self, $samples) = @_;
-    $samples //= 1024;
-    my @tbl = $self->table($samples);
-    my $max = $tbl[0];
-    for (@tbl) { $max = $_ if $_ > $max }
-    return $max;
+    return ($self->_extremes($samples // 1024))[1];
+}
+
+# $n evenly spaced values from the start through the end point; table() stops one step short
+sub _span {
+    my ($self, $n) = @_;
+    return $self->table($n, 1, 0, $self->duration * $n / ($n - 1));
 }
 
 sub to_hash {
     my ($self) = @_;
     my $def = $self->def;
-    my %h = (
-        def => $def,
-        is_morph     => $self->is_morph ? 1 : 0,
-        is_hold      => $self->is_hold ? 1 : 0,
-        is_fold_over => $self->is_fold_over ? 1 : 0,
-        is_wrap_neg  => $self->is_wrap_neg ? 1 : 0,
-    );
+    my %h = (def => $def, $self->_flags, is_morph => $self->is_morph ? 1 : 0);
     my $formula = $self->morpher_formula;
     $h{morpher_formula} = $formula if defined $formula;
     return \%h;
@@ -366,7 +433,7 @@ sub to_svg {
     my $samples = $opts{samples} // ($w - 2 * $pad);
     $samples = 2 if $samples < 2;
 
-    my @vals = $self->table($samples);
+    my @vals = $self->_span($samples);
     my ($min, $max) = ($vals[0], $vals[0]);
     for (@vals) { $min = $_ if $_ < $min; $max = $_ if $_ > $max }
     my $range = $max - $min || 1;
@@ -398,12 +465,33 @@ sub to_supercollider {
     my @durs   = @{$def->[1]};
     my @curves = @{$def->[2]};
 
-    # SuperCollider Env format: Env([levels], [times], [curves])
     my $l = join(', ', map { sprintf '%.4g', $_ } @levels);
     my $t = join(', ', map { sprintf '%.4g', $_ } @durs);
-    my $c = join(', ', map { sprintf '%.4g', $_ } @curves);
+    my $c = join(', ', map { _sc_curve($_) } @curves);
 
     return "var $varname = Env([$l], [$t], [$c]);\n";
+}
+
+# SuperCollider bends segments exponentially; pick the curvature with the same midpoint
+sub _sc_curve {
+    my ($curve) = @_;
+    return '\step' if $curve == 0;
+    my $c = 2 * log(2**abs($curve) - 1);
+    return sprintf '%.4g', $curve < 0 ? 0 - $c : $c;
+}
+
+sub to_css {
+    my ($self, %opts) = @_;
+    my $line = $self->_flatten($opts{samples} // 512, 0, $self->segments - 1)->simplify($opts{tolerance} // 0.001);
+    my ($levels, $durs) = @{$line->def};
+    my $total = $line->duration || 1;
+    my $t = 0;
+    my @stops = sprintf '%.6g 0%%', $levels->[0];
+    for my $i (0 .. $#$durs) {
+        $t += $durs->[$i];
+        push @stops, sprintf '%.6g %.6g%%', $levels->[$i + 1], 100 * $t / $total;
+    }
+    return 'linear(' . join(', ', @stops) . ')';
 }
 
 sub to_csound {
@@ -429,7 +517,7 @@ sub to_glsl {
     my $samples = $opts{samples} // 64;
     $samples = 2 if $samples < 2;
 
-    my @vals = $self->table($samples);
+    my @vals = $self->_span($samples);
     my $dur = $self->duration;
 
     my $code = "float ${name}(float t) {\n";
@@ -464,7 +552,7 @@ sub to_pdl {
     require PDL::Core;
     my $p = PDL::Core::zeroes(PDL::Core::double(), $samples);
     my $ref = $p->get_dataref;
-    $$ref = $self->_raw_table($samples);
+    $$ref = $self->packed_table('f64', $samples);
     $p->upd_data;
     return $p;
 }
@@ -504,8 +592,8 @@ sub _combine {
     push @durs, $seg_dur for 1 .. $segments;
     push @curves, 1 for 1 .. $segments;
 
-    my %combined_opts = (%{$self->_options}, %opts);
-    ref($self)->new([[@levels], [@durs], [@curves]], %combined_opts);
+    # the samples already carry the morph
+    ref($self)->new([[@levels], [@durs], [@curves]], $self->_flags, %opts);
 }
 
 sub blend {
@@ -516,10 +604,54 @@ sub blend {
 
 package Math::SegmentedEnvelope::Static;
 
-use overload '&{}' => sub {
-    my $self = shift;
-    return sub { $self->call(@_) };
-}, fallback => 1;
+our $VERSION = $Math::SegmentedEnvelope::VERSION;
+
+sub CLONE_SKIP { 1 }
+
+package Math::SegmentedEnvelope::Bundle;
+
+our $VERSION = $Math::SegmentedEnvelope::VERSION;
+
+sub CLONE_SKIP { 1 }
+
+sub new {
+    my ($class, @pairs) = @_;
+    die "bundle: expected name => envelope pairs\n" if !@pairs || @pairs % 2;
+    my (@names, @envelopes, %index);
+    while (my ($name, $envelope) = splice @pairs, 0, 2) {
+        die "bundle: '$name' is not an envelope\n" unless eval { $envelope->isa('Math::SegmentedEnvelope') };
+        die "bundle: duplicate name '$name'\n" if exists $index{$name};
+        $index{$name} = @names;
+        push @names, $name;
+        push @envelopes, $envelope;
+    }
+    return bless {names => \@names, envelopes => \@envelopes, index => \%index}, $class;
+}
+
+sub names { @{$_[0]{names}} }
+
+sub envelope {
+    my ($self, $name) = @_;
+    my $i = $self->{index}{$name};
+    return defined $i ? $self->{envelopes}[$i] : undef;
+}
+
+sub duration {
+    my ($self) = @_;
+    my $longest = 0;
+    for my $envelope (@{$self->{envelopes}}) {
+        my $duration = $envelope->duration;
+        $longest = $duration if $duration > $longest;
+    }
+    return $longest;
+}
+
+sub at_hash {
+    my ($self, $t) = @_;
+    my %row;
+    @row{$self->names} = $self->at($t);
+    return \%row;
+}
 
 1;
 
@@ -531,7 +663,7 @@ Math::SegmentedEnvelope - create/manage/evaluate segmented (curved) envelope
 
 =head1 SYNOPSIS
 
-    use Math::SegmentedEnvelope qw(env adsr perc asr concat);
+    use Math::SegmentedEnvelope qw(env adsr perc asr concat bundle);
 
     # Create with explicit definition: [levels, durations, curves]
     my $e = env(
@@ -543,21 +675,30 @@ Math::SegmentedEnvelope - create/manage/evaluate segmented (curved) envelope
         is_morph => 1,
     );
 
-    # Evaluate at time t
-    my $value = $e->at(0.5);
+    # Evaluate at one or many times
+    my $value  = $e->at(0.5);
+    my @values = $e->at(0.1, 0.2, 0.3);
 
-    # Static evaluator for tight loops (captures state, avoids method dispatch)
+    # Frozen copy as a plain code reference, the fastest way to evaluate one by one
     my $s = $e->static;
     my $value = $s->(0.5);
 
-    # Generate 1024-sample lookup table
-    my @table = $e->table(1024);
+    # Generate 1024 samples as a list, or as packed 32-bit floats
+    my @table  = $e->table(1024);
+    my $buffer = $e->packed_table('f32', 1024);
 
     # Standard envelope constructors
     my $note   = adsr(0.01, 0.1, 0.7, 0.3);
     my $kick   = perc(0.001, 0.2);
     my $pad    = asr(0.5, 2.0, 1.0);
     my $chain  = concat($kick, $pad);
+
+    # Let go of a held note after 1.7 seconds
+    my $played = $note->release_at(1.7);
+
+    # Evaluate several envelopes together
+    my $pose = bundle(x => $e, y => $note);
+    my ($x, $y) = $pose->at(0.5);
 
 =head1 DESCRIPTION
 
@@ -631,7 +772,8 @@ C<t> in [0,1], must return a value in [0,1]. Has Perl callback overhead.
 
 A morpher specified as a math expression or predefined name. Compiled to native
 code via JIT (TCC or x86-64) or evaluated via tinyexpr -- much faster than a
-Perl callback. Automatically enables C<is_morph>. See L</morpher_formula>.
+Perl callback. Enables C<is_morph> unless C<is_morph> is given explicitly. See
+L</morpher_formula>.
 
 =item border_level => $scalar | [$start, $end]
 
@@ -641,28 +783,38 @@ Default border levels for random envelope generation.
 
 =head1 EVALUATION METHODS
 
-=head2 at($t)
+=head2 at
 
-Evaluate envelope at time C<$t>. Returns the interpolated value.
-Maintains internal state for optimized sequential access.
+    my $value  = $e->at($t);
+    my @values = $e->at(@times);
+
+Evaluate the envelope at each of the given times and return the values in the
+same order.
+
+Passing many times in one call is several times faster than calling C<at> for
+each. Ascending times are found quickest. For evenly spaced times use L</table>.
 
 =head2 static
 
-Returns a L<Math::SegmentedEnvelope::Static> object that captures the current
-envelope state. Callable as a code reference for performance-critical loops:
+Returns a copy of the envelope as a plain code reference, blessed into
+L</Math::SegmentedEnvelope::Static>. Later changes to the envelope do not affect
+it. Calling it is faster than calling L</at> when values are needed one at a
+time:
 
     my $s = $e->static;
-    for my $i (0 .. 999) {
-        push @samples, $s->($i / 1000 * $e->duration);
-    }
+    my $value  = $s->(0.5);
+    my @values = $s->(0.1, 0.2, 0.3);
 
-=head2 table($size, $cycles, $from, $to)
+=head2 table
 
-Generate a lookup table as a list of C<$size> values.
+    my @values = $e->table($size, $cycles, $from, $to);
+
+Generate a lookup table as a list of C<$size> evenly spaced values, starting at
+C<$from> and stopping one step short of C<$to>, so that the table can be looped.
 
 =over 4
 
-=item * C<$size> - Number of samples (required)
+=item * C<$size> - Number of samples (default: 1024)
 
 =item * C<$cycles> - Number of envelope cycles to fit (default: 1)
 
@@ -673,7 +825,26 @@ Generate a lookup table as a list of C<$size> values.
 =back
 
     my @lfo = $e->table(1024, 4);       # 4 cycles in 1024 samples
-    my @seg = $e->table(256, 1, 0, 0.5); # first half only
+    my @seg = $e->table(256, 1, 0, 0.5); # first 0.5 seconds only
+
+=head2 packed_table($format, $size, $cycles, $from, $to)
+
+The same samples as L</table>, packed into a string in native byte order. Use it
+to hand samples to OpenGL, audio devices, files or shared memory without
+building a Perl list. C<$format> is one of:
+
+=over 4
+
+=item * C<f32> - 32-bit float
+
+=item * C<f64> - 64-bit float
+
+=item * C<s16> - signed 16-bit integer: levels from -1 to 1 are scaled to
+-32767..32767 and anything outside is clipped
+
+=back
+
+    my $vertices = $e->packed_table('f32', 512);
 
 =head2 segment_at($t)
 
@@ -685,7 +856,7 @@ events on segment boundaries.
 =head2 area, integral
 
 Returns the definite integral (total area under the envelope curve) as a scalar number.
-Uses trapezoidal integration across segment breakpoints.
+Exact for plain curves, numerical when a morpher is active.
 
     my $total = $e->area;
     my $total = $e->integral;
@@ -753,7 +924,9 @@ string with variable C<t>. Pass C<undef> to reset to the default sine morpher.
     $env->morpher_formula(undef);  # reset to default
 
 Supported operators: C<+ - * / ^ %>. Functions: C<abs acos asin atan atan2
-ceil cos cosh exp floor ln log log10 pow sin sinh sqrt tan tanh>.
+ceil cos cosh exp fac floor ln log log10 ncr npr pow sin sinh sqrt tan tanh>.
+Constants: C<pi e>. C<log> is base 10, like C<log10>; use C<ln> for the natural
+logarithm.
 
 Setting a formula automatically enables C<is_morph>. The expression is
 JIT-compiled to native code if possible (via TCC or a built-in x86-64
@@ -785,12 +958,13 @@ Normalize durations so they sum to 1.0. Returns C<$self>.
 
 =head2 clean
 
-Reset internal cached state. Call this after modifying segment data via
-setters if you plan to evaluate at non-sequential time values.
+Reset internal cached state. The setters already do this when it is needed.
 
 =head1 TRANSFORMATION METHODS
 
-All transformations return a new envelope, leaving the original unchanged.
+Transformations leave the original unchanged and return a new envelope, except
+when there is nothing to do: C<loop(1)>, C<delay(0)> and C<concat> of a single
+envelope return that envelope itself.
 
 =head2 scale($factor)
 
@@ -843,7 +1017,8 @@ Prepend a hold at the initial level for C<$time> seconds.
 
 =head2 add($other, %opts)
 
-Add two envelopes sample-by-sample. Returns a resampled envelope.
+Add two envelopes sample-by-sample. Returns a resampled envelope with
+straight segments and no morpher.
 
     my $sum = $e1->add($e2, segments => 32);
 
@@ -876,14 +1051,14 @@ Apply a function to every level. Durations and curves are preserved.
 
 =head2 quantize($steps)
 
-Snap all levels to C<$steps> discrete values. Returns a new envelope.
-Implemented in XS.
+Snap all levels to C<$steps> discrete values. Returns a new envelope with the
+same curves and morpher.
 
     my $lofi = $e->quantize(4);   # levels snapped to 0, 0.25, 0.5, 0.75, 1.0
 
 =head2 trim($from, $to, %opts)
 
-Extract a time slice as a new envelope by resampling. Implemented in XS.
+Extract a time slice as a new envelope by resampling.
 
     my $attack_only = $e->trim(0, 0.2);
     my $hires = $e->trim(0.1, 0.5, segments => 64);
@@ -892,7 +1067,7 @@ Extract a time slice as a new envelope by resampling. Implemented in XS.
 
 Interpolate between two envelopes with the same segment count. Unlike
 C<blend>, this interpolates levels, durations, and curves directly without
-resampling -- much cheaper. Implemented in XS.
+resampling -- much cheaper. Flags and morpher are taken from the invocant.
 
     my $mid = $bright->lerp($soft, 0.5);
 
@@ -900,40 +1075,78 @@ Croaks if segment counts differ (use C<blend> for that case).
 
 =head2 resample($n)
 
-Re-approximate the envelope with exactly C<$n> segments by sampling.
-Useful for simplifying high-segment-count results from C<blend> or C<spline>.
-Implemented in XS.
+Re-approximate the envelope with exactly C<$n> evenly spaced straight segments.
+Curves and the morpher are baked into the levels. To drop only the segments that
+do not matter, use L</simplify>.
 
     my $simple = $complex->resample(8);
 
+=head2 simplify
+
+    my $small = $e->simplify($tolerance);
+
+Merge runs of straight segments as long as no breakpoint moves by more than
+C<$tolerance> (default 0.001). Suits envelopes with many segments, such as those
+made by C<from_samples> or C<add>. Curved and zero-length segments are kept as
+they are, and so is every segment while a morpher is active; C<resample> first to
+simplify those.
+
+    my $recorded = from_samples(\@values, 2.0)->simplify(0.01);
+
+=head2 release_at
+
+    my $played = $e->release_at($t, %opts);
+
+The envelope of a note let go at time C<$t>: the envelope up to C<$t>, followed by
+its release starting from the level reached. If C<$t> is past the held part, the
+level before the release is sustained until then.
+
+    my $note = adsr(0.01, 0.1, 0.7, 0.3);
+    my $long = $note->release_at(2.5);     # sustains, 2.8 s in total
+    my $stab = $note->release_at(0.005);   # let go during the attack
+
+Options:
+
+=over 4
+
+=item * C<release> - Number of segments at the end that form the release
+(default: 1)
+
+=item * C<segments> - Number of straight pieces that replace a curve which cannot
+be cut exactly (default: 32). This happens when C<$t> falls inside a segment with a
+negative curve, or inside any sloped segment while a morpher is active. In the
+latter case all curves are replaced and the result has no morpher.
+
+=back
+
 =head2 clamp($lo, $hi)
 
-Clamp all levels to C<[$lo, $hi]>. Implemented in XS.
+Clamp all levels to C<[$lo, $hi]>, keeping curves and morpher. An overshooting
+morpher (C<back_*>, C<elastic_*>) can still leave the range between levels.
 
     my $safe = $e->clamp(0, 1);
 
 =head2 smooth($passes)
 
-Apply moving-average smoothing to levels. Endpoints are preserved.
+Apply moving-average smoothing to levels. Endpoints, curves and morpher are
+preserved.
 C<$passes> defaults to 1; higher values produce smoother results.
-Implemented in XS.
 
     my $soft = $noisy->smooth(3);
 
 =head2 derivative
 
 Returns a new envelope of the rate of change (slope) at each segment
-boundary. Implemented in XS.
+boundary.
 
     my $slope = $e->derivative;
 
 =head2 integrate
 
-Returns the cumulative integral (area under the curve) via trapezoidal
-rule on the breakpoint levels. Starts at 0. Implemented in XS.
+Returns the cumulative integral (area under the curve). Starts at 0 and ends at
+L<area|/"area, integral">; each level is the area up to that breakpoint.
 
-Note: the trapezoidal approximation is exact for linear segments (curve=1)
-but approximate for curved segments. For better accuracy on curved envelopes,
+Values between breakpoints are interpolated linearly. For a finer result,
 C<resample> to more segments first: C<< $e->resample(64)->integrate >>.
 
     my $area = $e->integrate;
@@ -941,8 +1154,7 @@ C<resample> to more segments first: C<< $e->resample(64)->integrate >>.
 =head2 from_samples(\@values, $duration)
 
 Create an envelope from raw sample data (the inverse of C<table>).
-Each value becomes a level; segments are evenly spaced across C<$duration>.
-Implemented in XS. Works as class method or exported function.
+Each value becomes a level; segments are evenly spaced across C<$duration>. Works as class method or exported function.
 
     my $e = Math::SegmentedEnvelope->from_samples([0, 0.5, 1, 0.5, 0], 1.0);
 
@@ -955,17 +1167,34 @@ C<stroke> (color), C<fill> (color), C<samples> (width - 2*padding).
 
     my $svg = $e->to_svg(width => 600, height => 200);
 
+=head2 to_css(%opts)
+
+Returns a CSS C<linear()> easing function that follows the envelope, morpher
+included, for use in transitions and animations.
+
+    my $css = env([[0, 1], [1], [1]], morpher_formula => 'bounce_out')->to_css;
+    print ".box { transition: transform 0.6s $css }\n";
+
+Options: C<samples> (512) is the number of points tried per curved segment,
+C<tolerance> (0.001) is how far the levels may be off after dropping the points
+that are not needed. Raise C<tolerance> for shorter output.
+
 =head2 to_supercollider(%opts)
 
 Returns a SuperCollider C<Env()> definition string.
 Option: C<name> (variable name, default: C<"env">).
 
-    print $e->to_supercollider(name => 'ampEnv');
-    # var ampEnv = Env([0, 1, 0.7, 0], [0.1, 0.3, 0.5], [2, -2, 1]);
+    print env([[0, 1, 0.7, 0], [0.1, 0.3, 0.5], [2, -2, 1]])->to_supercollider(name => 'ampEnv');
+    # var ampEnv = Env([0, 1, 0.7, 0], [0.1, 0.3, 0.5], [2.197, -2.197, 0]);
+
+Curves are converted to SuperCollider's curvature values, which bend slightly
+differently: segments agree at both ends and in the middle. The morpher is not
+exported; C<resample> first to bake it in.
 
 =head2 to_csound
 
-Returns a Csound C<linseg> statement string.
+Returns a Csound C<linseg> statement string. Segments become straight lines;
+C<resample> first to keep the shape of curves and the morpher.
 
     print $e->to_csound;
     # linseg 0, 0.1, 1, 0.3, 0.7, 0.5, 0
@@ -988,7 +1217,7 @@ Returns the breakpoint levels as a L<PDL> piddle (N+1 elements). No sampling
 =head2 to_pdl($samples)
 
 Returns C<$samples> (default 1024) evenly-sampled envelope values as a PDL
-piddle. Uses C<_raw_table> internally to avoid Perl-level array intermediary.
+piddle, without building a Perl list. Requires PDL (loaded on demand).
 
     my $sig = $e->to_pdl(4096);
 
@@ -1016,17 +1245,18 @@ from the first envelope.
 
 =head2 min_value($samples)
 
-Returns the minimum value of the envelope, estimated by sampling C<$samples>
-points (default 1024).
+Returns the minimum value of the envelope. Exact for plain curves; estimated by
+sampling about C<$samples> points (default 1024) when a morpher is active.
 
 =head2 max_value($samples)
 
-Returns the maximum value, estimated by sampling.
+Returns the maximum value, in the same way as L<min_value|/min_value($samples)>.
 
 =head2 to_hash
 
 Serialize the envelope to a hash reference containing C<def>, flags, and
-C<morpher_formula>. Suitable for JSON encoding.
+C<morpher_formula>. Suitable for JSON encoding. A Perl C<morpher> callback is not
+included.
 
     my $h = $e->to_hash;
     # { def => [...], is_morph => 1, morpher_formula => 'smoothstep', ... }
@@ -1049,6 +1279,10 @@ C<STORABLE_freeze> and C<STORABLE_thaw> hooks:
     my $cloned = dclone($e);
 
 For JSON or custom storage, use L</to_hash> and L</from_hash>.
+
+A Perl C<morpher> callback cannot be serialized and is dropped: the restored
+envelope falls back to the default morpher until you set the callback again.
+Use C<morpher_formula> for envelopes that need to be stored.
 
 =head2 STORABLE_freeze
 
@@ -1092,7 +1326,7 @@ Returns predefined morpher names. See L</ACCESSOR METHODS>.
 
 Create a smooth Catmull-Rom spline envelope through control points. Each
 control point is a (time, value) pair. The spline passes exactly through
-all control points. Implemented in XS.
+all control points.
 
     use Math::SegmentedEnvelope 'spline';
 
@@ -1100,28 +1334,34 @@ all control points. Implemented in XS.
         [0, 0.3, 0.7, 1.0],    # times
         [0, 1.0, 0.2, 0.8],    # values
         resolution => 16,        # segments per span (default: 8)
-        tension    => 0.0,       # 0=Catmull-Rom, 1=linear (default: 0)
+        tension    => 0.0,       # 0=Catmull-Rom, 1=flat at each point (default: 0)
     );
 
 Also works as a class method: C<< Math::SegmentedEnvelope->spline(...) >>.
 Accepts standard envelope options (C<is_morph>, C<morpher_formula>, etc.).
 
+=head2 from_samples(\@values, $duration)
+
+Create an envelope from sampled values. See L</TRANSFORMATION METHODS>.
+
+=head2 bundle($name => $envelope, ...)
+
+Group envelopes to evaluate them together. See
+L</Math::SegmentedEnvelope::Bundle>.
+
 =head1 EXAMPLES
+
+More than 120 example scripts, from audio synthesis to OpenGL, are in the F<eg>
+directory of the distribution.
 
 =head2 Audio note envelope
 
     use Math::SegmentedEnvelope qw(adsr);
 
-    my $env = adsr(0.01, 0.1, 0.7, 0.3, is_morph => 1);
-    my $s = $env->static;
-
-    # Generate amplitude envelope for 44100 Hz audio
-    my $sr = 44100;
-    my $dur = $env->duration;
-    for my $i (0 .. int($dur * $sr) - 1) {
-        my $amp = $s->($i / $sr);
-        # ... apply $amp to audio sample ...
-    }
+    # A key held for 1.5 seconds, as amplitudes for 44100 Hz audio
+    my $sr   = 44100;
+    my $env  = adsr(0.01, 0.1, 0.7, 0.3)->release_at(1.5);
+    my @amps = $env->table(int($env->duration * $sr));
 
 =head2 LFO wavetable
 
@@ -1141,6 +1381,19 @@ Accepts standard envelope options (C<is_morph>, C<morpher_formula>, etc.).
     my $down = $up->reverse;
     my $pingpong = concat($up, $down);
 
+=head2 Animating several properties
+
+    use Math::SegmentedEnvelope qw(env bundle);
+
+    my $pose = bundle(
+        x       => env([[0, 300], [0.5], [1]], morpher_formula => 'back_out', is_hold => 1),
+        opacity => env([[0, 1], [0.2], [1]], is_hold => 1),
+    );
+    for my $frame (0 .. 30) {
+        my ($x, $opacity) = $pose->at($frame / 60);
+        # ... draw the frame ...
+    }
+
 =head2 Custom morpher formula
 
     my $e = env(
@@ -1152,11 +1405,57 @@ Accepts standard envelope options (C<is_morph>, C<morpher_formula>, etc.).
 
 =head1 Math::SegmentedEnvelope::Static
 
-Returned by L</static>. Overloads C<&{}> so it can be called as a code reference.
+The code reference returned by L</static>.
 
     my $s = $e->static;
-    my $val = $s->(0.5);          # via overload
-    my $val = $s->call(0.5);      # explicit method
+    my $value = $s->(0.5);
+    my $value = $s->call(0.5);    # the same as a method
+
+=head1 Math::SegmentedEnvelope::Bundle
+
+Several named envelopes evaluated together: the coordinates of a path, the
+channels of a color, the parameters of a voice. Made by L<bundle|/bundle($name =E<gt> $envelope, ...)>
+or C<< Math::SegmentedEnvelope::Bundle->new(...) >>.
+
+    my $path = bundle(x => $ex, y => $ey, z => $ez);
+
+    my ($x, $y, $z) = $path->at(0.5);
+    my $vertices    = $path->packed_table('f32', 256);    # x y z x y z ...
+
+A bundle refers to the envelopes it was given, so later changes to them show up
+in it. Each keeps its own duration and flags: set C<is_hold> on those that should
+stay at their last level while longer ones go on.
+
+=over 4
+
+=item at(@times)
+
+Values of all envelopes, in the order they were given, for each time in turn.
+
+=item at_hash($t)
+
+The values at one time as a hash reference keyed by name.
+
+=item table($size, $cycles, $from, $to)
+
+=item packed_table($format, $size, $cycles, $from, $to)
+
+Like L</table> and L</packed_table($format, $size, $cycles, $from, $to)>, with
+C<$size> rows of one value per envelope. C<$to> defaults to the longest duration.
+
+=item duration
+
+The longest duration.
+
+=item names
+
+The names, in order.
+
+=item envelope($name)
+
+The envelope with that name, or C<undef>.
+
+=back
 
 =head1 OPERATOR OVERLOADING
 
@@ -1193,6 +1492,12 @@ C<Math::SegmentedEnvelope> overloads the following operators:
     print "$e\n";  # Math::SegmentedEnvelope(segments=4, duration=1.2s)
 
 =back
+
+=head1 THREADS
+
+Envelopes, static evaluators and bundles are not copied into new threads. Create the ones
+a thread needs inside that thread, and do not return them from it, share them or
+put them in a L<Thread::Queue>: pass L<to_hash|/to_hash> data instead.
 
 =head1 AUTHOR
 

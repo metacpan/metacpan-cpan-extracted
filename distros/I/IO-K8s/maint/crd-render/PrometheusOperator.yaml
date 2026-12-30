@@ -1,7 +1,7 @@
 # PrometheusOperator CRD emitter overlay (D5/D6, k95 conventions, k120).
 #
 # Read by maint/crd-drift-check.pl --render/--check for --provider
-# PrometheusOperator, at the pinned upstream_version (v0.93.1,
+# PrometheusOperator, at the pinned upstream_version (v0.96.0,
 # github.com/prometheus-operator/prometheus-operator). `names` maps the
 # logical path below each Kind (what IO::K8s::AutoGen::class_path returns,
 # e.g. Spec::ClusterTLS) to the bare upstream Go type name -- which is the
@@ -38,7 +38,21 @@
 # shared type, and lib's hand-written explanatory comments), the same
 # lib-rewrite follow-up VolumeSnapshot's own overlay left behind -- not a
 # name, field or type this overlay could touch without editing lib.
+#
+# `core_prefer` (k211) settles which wire-identical core class a shape is
+# reused as where the CRD schema cannot say. {key,name,optional} matches
+# ConfigMapKeySelector and SecretKeySelector alike, and the alphabet picked the
+# former; upstream types every credential field (basic auth, sigv4, OAuth2,
+# bearer tokens, receiver secrets, ...) as corev1.SecretKeySelector, and only
+# the `configMap` half of SecretOrConfigMap as a ConfigMapKeySelector. The
+# field rule comes first (first match wins).
 base: IO::K8s::PrometheusOperator
+core_prefer:
+- keys: [key, name, optional]
+  field: configMap
+  class: IO::K8s::Api::Core::V1::ConfigMapKeySelector
+- keys: [key, name, optional]
+  class: IO::K8s::Api::Core::V1::SecretKeySelector
 kinds:
   Alertmanager:
     extra: []
@@ -77,6 +91,7 @@ kinds:
       Spec::AlertmanagerConfiguration::Global::Webex: GlobalWebexConfig
       Spec::AlertmanagerConfiguration::Global::Wechat: GlobalWeChatConfig
       Spec::AlertmanagerConfiguration::TemplatesItem: SecretOrConfigMap
+      Spec::AutoGomemlimit: AutoGomemlimitSpec
       Spec::ClusterTLS: ClusterTLSConfig
       Spec::ClusterTLS::Client: SafeTLSConfig
       Spec::ClusterTLS::Client::Ca: SecretOrConfigMap
@@ -104,6 +119,212 @@ kinds:
       Spec::Web::TlsConfig::Client_ca: SecretOrConfigMap
       Status: AlertmanagerStatus
       Status::ConditionsItem: Condition
+  AlertmanagerConfig:
+    extra: []
+    with:
+    - IO::K8s::Role::Namespaced
+    names:
+      Spec: AlertmanagerConfigSpec
+      Spec::InhibitRulesItem: InhibitRule
+      Spec::InhibitRulesItem::SourceMatchItem: Matcher
+      Spec::InhibitRulesItem::TargetMatchItem: Matcher
+      Spec::MuteTimeIntervalsItem: MuteTimeInterval
+      Spec::MuteTimeIntervalsItem::TimeIntervalsItem: TimeInterval
+      Spec::MuteTimeIntervalsItem::TimeIntervalsItem::DaysOfMonthItem: DayOfMonthRange
+      Spec::MuteTimeIntervalsItem::TimeIntervalsItem::TimesItem: TimeRange
+      Spec::ReceiversItem: Receiver
+      Spec::ReceiversItem::DiscordConfigsItem: DiscordConfig
+      Spec::ReceiversItem::DiscordConfigsItem::HttpConfig: HTTPConfig
+      Spec::ReceiversItem::DiscordConfigsItem::HttpConfig::Authorization: SafeAuthorization
+      Spec::ReceiversItem::DiscordConfigsItem::HttpConfig::BasicAuth: BasicAuth
+      Spec::ReceiversItem::DiscordConfigsItem::HttpConfig::Oauth2: OAuth2
+      Spec::ReceiversItem::DiscordConfigsItem::HttpConfig::Oauth2::ClientId: SecretOrConfigMap
+      Spec::ReceiversItem::DiscordConfigsItem::HttpConfig::Oauth2::TlsConfig: SafeTLSConfig
+      Spec::ReceiversItem::DiscordConfigsItem::HttpConfig::Oauth2::TlsConfig::Ca: SecretOrConfigMap
+      Spec::ReceiversItem::DiscordConfigsItem::HttpConfig::Oauth2::TlsConfig::Cert: SecretOrConfigMap
+      Spec::ReceiversItem::DiscordConfigsItem::HttpConfig::TlsConfig: SafeTLSConfig
+      Spec::ReceiversItem::DiscordConfigsItem::HttpConfig::TlsConfig::Ca: SecretOrConfigMap
+      Spec::ReceiversItem::DiscordConfigsItem::HttpConfig::TlsConfig::Cert: SecretOrConfigMap
+      Spec::ReceiversItem::EmailConfigsItem: EmailConfig
+      Spec::ReceiversItem::EmailConfigsItem::HeadersItem: KeyValue
+      Spec::ReceiversItem::EmailConfigsItem::Threading: EmailThreadingConfig
+      Spec::ReceiversItem::EmailConfigsItem::TlsConfig: SafeTLSConfig
+      Spec::ReceiversItem::EmailConfigsItem::TlsConfig::Ca: SecretOrConfigMap
+      Spec::ReceiversItem::EmailConfigsItem::TlsConfig::Cert: SecretOrConfigMap
+      Spec::ReceiversItem::MsteamsConfigsItem: MSTeamsConfig
+      Spec::ReceiversItem::MsteamsConfigsItem::HttpConfig: HTTPConfig
+      Spec::ReceiversItem::MsteamsConfigsItem::HttpConfig::Authorization: SafeAuthorization
+      Spec::ReceiversItem::MsteamsConfigsItem::HttpConfig::BasicAuth: BasicAuth
+      Spec::ReceiversItem::MsteamsConfigsItem::HttpConfig::Oauth2: OAuth2
+      Spec::ReceiversItem::MsteamsConfigsItem::HttpConfig::Oauth2::ClientId: SecretOrConfigMap
+      Spec::ReceiversItem::MsteamsConfigsItem::HttpConfig::Oauth2::TlsConfig: SafeTLSConfig
+      Spec::ReceiversItem::MsteamsConfigsItem::HttpConfig::Oauth2::TlsConfig::Ca: SecretOrConfigMap
+      Spec::ReceiversItem::MsteamsConfigsItem::HttpConfig::Oauth2::TlsConfig::Cert: SecretOrConfigMap
+      Spec::ReceiversItem::MsteamsConfigsItem::HttpConfig::TlsConfig: SafeTLSConfig
+      Spec::ReceiversItem::MsteamsConfigsItem::HttpConfig::TlsConfig::Ca: SecretOrConfigMap
+      Spec::ReceiversItem::MsteamsConfigsItem::HttpConfig::TlsConfig::Cert: SecretOrConfigMap
+      Spec::ReceiversItem::Msteamsv2ConfigsItem: MSTeamsV2Config
+      Spec::ReceiversItem::Msteamsv2ConfigsItem::HttpConfig: HTTPConfig
+      Spec::ReceiversItem::Msteamsv2ConfigsItem::HttpConfig::Authorization: SafeAuthorization
+      Spec::ReceiversItem::Msteamsv2ConfigsItem::HttpConfig::BasicAuth: BasicAuth
+      Spec::ReceiversItem::Msteamsv2ConfigsItem::HttpConfig::Oauth2: OAuth2
+      Spec::ReceiversItem::Msteamsv2ConfigsItem::HttpConfig::Oauth2::ClientId: SecretOrConfigMap
+      Spec::ReceiversItem::Msteamsv2ConfigsItem::HttpConfig::Oauth2::TlsConfig: SafeTLSConfig
+      Spec::ReceiversItem::Msteamsv2ConfigsItem::HttpConfig::Oauth2::TlsConfig::Ca: SecretOrConfigMap
+      Spec::ReceiversItem::Msteamsv2ConfigsItem::HttpConfig::Oauth2::TlsConfig::Cert: SecretOrConfigMap
+      Spec::ReceiversItem::Msteamsv2ConfigsItem::HttpConfig::TlsConfig: SafeTLSConfig
+      Spec::ReceiversItem::Msteamsv2ConfigsItem::HttpConfig::TlsConfig::Ca: SecretOrConfigMap
+      Spec::ReceiversItem::Msteamsv2ConfigsItem::HttpConfig::TlsConfig::Cert: SecretOrConfigMap
+      Spec::ReceiversItem::OpsgenieConfigsItem: OpsGenieConfig
+      Spec::ReceiversItem::OpsgenieConfigsItem::DetailsItem: KeyValue
+      Spec::ReceiversItem::OpsgenieConfigsItem::HttpConfig: HTTPConfig
+      Spec::ReceiversItem::OpsgenieConfigsItem::HttpConfig::Authorization: SafeAuthorization
+      Spec::ReceiversItem::OpsgenieConfigsItem::HttpConfig::BasicAuth: BasicAuth
+      Spec::ReceiversItem::OpsgenieConfigsItem::HttpConfig::Oauth2: OAuth2
+      Spec::ReceiversItem::OpsgenieConfigsItem::HttpConfig::Oauth2::ClientId: SecretOrConfigMap
+      Spec::ReceiversItem::OpsgenieConfigsItem::HttpConfig::Oauth2::TlsConfig: SafeTLSConfig
+      Spec::ReceiversItem::OpsgenieConfigsItem::HttpConfig::Oauth2::TlsConfig::Ca: SecretOrConfigMap
+      Spec::ReceiversItem::OpsgenieConfigsItem::HttpConfig::Oauth2::TlsConfig::Cert: SecretOrConfigMap
+      Spec::ReceiversItem::OpsgenieConfigsItem::HttpConfig::TlsConfig: SafeTLSConfig
+      Spec::ReceiversItem::OpsgenieConfigsItem::HttpConfig::TlsConfig::Ca: SecretOrConfigMap
+      Spec::ReceiversItem::OpsgenieConfigsItem::HttpConfig::TlsConfig::Cert: SecretOrConfigMap
+      Spec::ReceiversItem::OpsgenieConfigsItem::RespondersItem: OpsGenieConfigResponder
+      Spec::ReceiversItem::PagerdutyConfigsItem: PagerDutyConfig
+      Spec::ReceiversItem::PagerdutyConfigsItem::DetailsItem: KeyValue
+      Spec::ReceiversItem::PagerdutyConfigsItem::HttpConfig: HTTPConfig
+      Spec::ReceiversItem::PagerdutyConfigsItem::HttpConfig::Authorization: SafeAuthorization
+      Spec::ReceiversItem::PagerdutyConfigsItem::HttpConfig::BasicAuth: BasicAuth
+      Spec::ReceiversItem::PagerdutyConfigsItem::HttpConfig::Oauth2: OAuth2
+      Spec::ReceiversItem::PagerdutyConfigsItem::HttpConfig::Oauth2::ClientId: SecretOrConfigMap
+      Spec::ReceiversItem::PagerdutyConfigsItem::HttpConfig::Oauth2::TlsConfig: SafeTLSConfig
+      Spec::ReceiversItem::PagerdutyConfigsItem::HttpConfig::Oauth2::TlsConfig::Ca: SecretOrConfigMap
+      Spec::ReceiversItem::PagerdutyConfigsItem::HttpConfig::Oauth2::TlsConfig::Cert: SecretOrConfigMap
+      Spec::ReceiversItem::PagerdutyConfigsItem::HttpConfig::TlsConfig: SafeTLSConfig
+      Spec::ReceiversItem::PagerdutyConfigsItem::HttpConfig::TlsConfig::Ca: SecretOrConfigMap
+      Spec::ReceiversItem::PagerdutyConfigsItem::HttpConfig::TlsConfig::Cert: SecretOrConfigMap
+      Spec::ReceiversItem::PagerdutyConfigsItem::PagerDutyImageConfigsItem: PagerDutyImageConfig
+      Spec::ReceiversItem::PagerdutyConfigsItem::PagerDutyLinkConfigsItem: PagerDutyLinkConfig
+      Spec::ReceiversItem::PushoverConfigsItem: PushoverConfig
+      Spec::ReceiversItem::PushoverConfigsItem::HttpConfig: HTTPConfig
+      Spec::ReceiversItem::PushoverConfigsItem::HttpConfig::Authorization: SafeAuthorization
+      Spec::ReceiversItem::PushoverConfigsItem::HttpConfig::BasicAuth: BasicAuth
+      Spec::ReceiversItem::PushoverConfigsItem::HttpConfig::Oauth2: OAuth2
+      Spec::ReceiversItem::PushoverConfigsItem::HttpConfig::Oauth2::ClientId: SecretOrConfigMap
+      Spec::ReceiversItem::PushoverConfigsItem::HttpConfig::Oauth2::TlsConfig: SafeTLSConfig
+      Spec::ReceiversItem::PushoverConfigsItem::HttpConfig::Oauth2::TlsConfig::Ca: SecretOrConfigMap
+      Spec::ReceiversItem::PushoverConfigsItem::HttpConfig::Oauth2::TlsConfig::Cert: SecretOrConfigMap
+      Spec::ReceiversItem::PushoverConfigsItem::HttpConfig::TlsConfig: SafeTLSConfig
+      Spec::ReceiversItem::PushoverConfigsItem::HttpConfig::TlsConfig::Ca: SecretOrConfigMap
+      Spec::ReceiversItem::PushoverConfigsItem::HttpConfig::TlsConfig::Cert: SecretOrConfigMap
+      Spec::ReceiversItem::RocketchatConfigsItem: RocketChatConfig
+      Spec::ReceiversItem::RocketchatConfigsItem::ActionsItem: RocketChatActionConfig
+      Spec::ReceiversItem::RocketchatConfigsItem::FieldsItem: RocketChatFieldConfig
+      Spec::ReceiversItem::RocketchatConfigsItem::HttpConfig: HTTPConfig
+      Spec::ReceiversItem::RocketchatConfigsItem::HttpConfig::Authorization: SafeAuthorization
+      Spec::ReceiversItem::RocketchatConfigsItem::HttpConfig::BasicAuth: BasicAuth
+      Spec::ReceiversItem::RocketchatConfigsItem::HttpConfig::Oauth2: OAuth2
+      Spec::ReceiversItem::RocketchatConfigsItem::HttpConfig::Oauth2::ClientId: SecretOrConfigMap
+      Spec::ReceiversItem::RocketchatConfigsItem::HttpConfig::Oauth2::TlsConfig: SafeTLSConfig
+      Spec::ReceiversItem::RocketchatConfigsItem::HttpConfig::Oauth2::TlsConfig::Ca: SecretOrConfigMap
+      Spec::ReceiversItem::RocketchatConfigsItem::HttpConfig::Oauth2::TlsConfig::Cert: SecretOrConfigMap
+      Spec::ReceiversItem::RocketchatConfigsItem::HttpConfig::TlsConfig: SafeTLSConfig
+      Spec::ReceiversItem::RocketchatConfigsItem::HttpConfig::TlsConfig::Ca: SecretOrConfigMap
+      Spec::ReceiversItem::RocketchatConfigsItem::HttpConfig::TlsConfig::Cert: SecretOrConfigMap
+      Spec::ReceiversItem::SlackConfigsItem: SlackConfig
+      Spec::ReceiversItem::SlackConfigsItem::ActionsItem: SlackAction
+      Spec::ReceiversItem::SlackConfigsItem::ActionsItem::Confirm: SlackConfirmationField
+      Spec::ReceiversItem::SlackConfigsItem::FieldsItem: SlackField
+      Spec::ReceiversItem::SlackConfigsItem::HttpConfig: HTTPConfig
+      Spec::ReceiversItem::SlackConfigsItem::HttpConfig::Authorization: SafeAuthorization
+      Spec::ReceiversItem::SlackConfigsItem::HttpConfig::BasicAuth: BasicAuth
+      Spec::ReceiversItem::SlackConfigsItem::HttpConfig::Oauth2: OAuth2
+      Spec::ReceiversItem::SlackConfigsItem::HttpConfig::Oauth2::ClientId: SecretOrConfigMap
+      Spec::ReceiversItem::SlackConfigsItem::HttpConfig::Oauth2::TlsConfig: SafeTLSConfig
+      Spec::ReceiversItem::SlackConfigsItem::HttpConfig::Oauth2::TlsConfig::Ca: SecretOrConfigMap
+      Spec::ReceiversItem::SlackConfigsItem::HttpConfig::Oauth2::TlsConfig::Cert: SecretOrConfigMap
+      Spec::ReceiversItem::SlackConfigsItem::HttpConfig::TlsConfig: SafeTLSConfig
+      Spec::ReceiversItem::SlackConfigsItem::HttpConfig::TlsConfig::Ca: SecretOrConfigMap
+      Spec::ReceiversItem::SlackConfigsItem::HttpConfig::TlsConfig::Cert: SecretOrConfigMap
+      Spec::ReceiversItem::SnsConfigsItem: SNSConfig
+      Spec::ReceiversItem::SnsConfigsItem::HttpConfig: HTTPConfig
+      Spec::ReceiversItem::SnsConfigsItem::HttpConfig::Authorization: SafeAuthorization
+      Spec::ReceiversItem::SnsConfigsItem::HttpConfig::BasicAuth: BasicAuth
+      Spec::ReceiversItem::SnsConfigsItem::HttpConfig::Oauth2: OAuth2
+      Spec::ReceiversItem::SnsConfigsItem::HttpConfig::Oauth2::ClientId: SecretOrConfigMap
+      Spec::ReceiversItem::SnsConfigsItem::HttpConfig::Oauth2::TlsConfig: SafeTLSConfig
+      Spec::ReceiversItem::SnsConfigsItem::HttpConfig::Oauth2::TlsConfig::Ca: SecretOrConfigMap
+      Spec::ReceiversItem::SnsConfigsItem::HttpConfig::Oauth2::TlsConfig::Cert: SecretOrConfigMap
+      Spec::ReceiversItem::SnsConfigsItem::HttpConfig::TlsConfig: SafeTLSConfig
+      Spec::ReceiversItem::SnsConfigsItem::HttpConfig::TlsConfig::Ca: SecretOrConfigMap
+      Spec::ReceiversItem::SnsConfigsItem::HttpConfig::TlsConfig::Cert: SecretOrConfigMap
+      Spec::ReceiversItem::SnsConfigsItem::Sigv4: Sigv4
+      Spec::ReceiversItem::TelegramConfigsItem: TelegramConfig
+      Spec::ReceiversItem::TelegramConfigsItem::HttpConfig: HTTPConfig
+      Spec::ReceiversItem::TelegramConfigsItem::HttpConfig::Authorization: SafeAuthorization
+      Spec::ReceiversItem::TelegramConfigsItem::HttpConfig::BasicAuth: BasicAuth
+      Spec::ReceiversItem::TelegramConfigsItem::HttpConfig::Oauth2: OAuth2
+      Spec::ReceiversItem::TelegramConfigsItem::HttpConfig::Oauth2::ClientId: SecretOrConfigMap
+      Spec::ReceiversItem::TelegramConfigsItem::HttpConfig::Oauth2::TlsConfig: SafeTLSConfig
+      Spec::ReceiversItem::TelegramConfigsItem::HttpConfig::Oauth2::TlsConfig::Ca: SecretOrConfigMap
+      Spec::ReceiversItem::TelegramConfigsItem::HttpConfig::Oauth2::TlsConfig::Cert: SecretOrConfigMap
+      Spec::ReceiversItem::TelegramConfigsItem::HttpConfig::TlsConfig: SafeTLSConfig
+      Spec::ReceiversItem::TelegramConfigsItem::HttpConfig::TlsConfig::Ca: SecretOrConfigMap
+      Spec::ReceiversItem::TelegramConfigsItem::HttpConfig::TlsConfig::Cert: SecretOrConfigMap
+      Spec::ReceiversItem::VictoropsConfigsItem: VictorOpsConfig
+      Spec::ReceiversItem::VictoropsConfigsItem::CustomFieldsItem: KeyValue
+      Spec::ReceiversItem::VictoropsConfigsItem::HttpConfig: HTTPConfig
+      Spec::ReceiversItem::VictoropsConfigsItem::HttpConfig::Authorization: SafeAuthorization
+      Spec::ReceiversItem::VictoropsConfigsItem::HttpConfig::BasicAuth: BasicAuth
+      Spec::ReceiversItem::VictoropsConfigsItem::HttpConfig::Oauth2: OAuth2
+      Spec::ReceiversItem::VictoropsConfigsItem::HttpConfig::Oauth2::ClientId: SecretOrConfigMap
+      Spec::ReceiversItem::VictoropsConfigsItem::HttpConfig::Oauth2::TlsConfig: SafeTLSConfig
+      Spec::ReceiversItem::VictoropsConfigsItem::HttpConfig::Oauth2::TlsConfig::Ca: SecretOrConfigMap
+      Spec::ReceiversItem::VictoropsConfigsItem::HttpConfig::Oauth2::TlsConfig::Cert: SecretOrConfigMap
+      Spec::ReceiversItem::VictoropsConfigsItem::HttpConfig::TlsConfig: SafeTLSConfig
+      Spec::ReceiversItem::VictoropsConfigsItem::HttpConfig::TlsConfig::Ca: SecretOrConfigMap
+      Spec::ReceiversItem::VictoropsConfigsItem::HttpConfig::TlsConfig::Cert: SecretOrConfigMap
+      Spec::ReceiversItem::WebexConfigsItem: WebexConfig
+      Spec::ReceiversItem::WebexConfigsItem::HttpConfig: HTTPConfig
+      Spec::ReceiversItem::WebexConfigsItem::HttpConfig::Authorization: SafeAuthorization
+      Spec::ReceiversItem::WebexConfigsItem::HttpConfig::BasicAuth: BasicAuth
+      Spec::ReceiversItem::WebexConfigsItem::HttpConfig::Oauth2: OAuth2
+      Spec::ReceiversItem::WebexConfigsItem::HttpConfig::Oauth2::ClientId: SecretOrConfigMap
+      Spec::ReceiversItem::WebexConfigsItem::HttpConfig::Oauth2::TlsConfig: SafeTLSConfig
+      Spec::ReceiversItem::WebexConfigsItem::HttpConfig::Oauth2::TlsConfig::Ca: SecretOrConfigMap
+      Spec::ReceiversItem::WebexConfigsItem::HttpConfig::Oauth2::TlsConfig::Cert: SecretOrConfigMap
+      Spec::ReceiversItem::WebexConfigsItem::HttpConfig::TlsConfig: SafeTLSConfig
+      Spec::ReceiversItem::WebexConfigsItem::HttpConfig::TlsConfig::Ca: SecretOrConfigMap
+      Spec::ReceiversItem::WebexConfigsItem::HttpConfig::TlsConfig::Cert: SecretOrConfigMap
+      Spec::ReceiversItem::WebhookConfigsItem: WebhookConfig
+      Spec::ReceiversItem::WebhookConfigsItem::HttpConfig: HTTPConfig
+      Spec::ReceiversItem::WebhookConfigsItem::HttpConfig::Authorization: SafeAuthorization
+      Spec::ReceiversItem::WebhookConfigsItem::HttpConfig::BasicAuth: BasicAuth
+      Spec::ReceiversItem::WebhookConfigsItem::HttpConfig::Oauth2: OAuth2
+      Spec::ReceiversItem::WebhookConfigsItem::HttpConfig::Oauth2::ClientId: SecretOrConfigMap
+      Spec::ReceiversItem::WebhookConfigsItem::HttpConfig::Oauth2::TlsConfig: SafeTLSConfig
+      Spec::ReceiversItem::WebhookConfigsItem::HttpConfig::Oauth2::TlsConfig::Ca: SecretOrConfigMap
+      Spec::ReceiversItem::WebhookConfigsItem::HttpConfig::Oauth2::TlsConfig::Cert: SecretOrConfigMap
+      Spec::ReceiversItem::WebhookConfigsItem::HttpConfig::TlsConfig: SafeTLSConfig
+      Spec::ReceiversItem::WebhookConfigsItem::HttpConfig::TlsConfig::Ca: SecretOrConfigMap
+      Spec::ReceiversItem::WebhookConfigsItem::HttpConfig::TlsConfig::Cert: SecretOrConfigMap
+      Spec::ReceiversItem::WechatConfigsItem: WeChatConfig
+      Spec::ReceiversItem::WechatConfigsItem::HttpConfig: HTTPConfig
+      Spec::ReceiversItem::WechatConfigsItem::HttpConfig::Authorization: SafeAuthorization
+      Spec::ReceiversItem::WechatConfigsItem::HttpConfig::BasicAuth: BasicAuth
+      Spec::ReceiversItem::WechatConfigsItem::HttpConfig::Oauth2: OAuth2
+      Spec::ReceiversItem::WechatConfigsItem::HttpConfig::Oauth2::ClientId: SecretOrConfigMap
+      Spec::ReceiversItem::WechatConfigsItem::HttpConfig::Oauth2::TlsConfig: SafeTLSConfig
+      Spec::ReceiversItem::WechatConfigsItem::HttpConfig::Oauth2::TlsConfig::Ca: SecretOrConfigMap
+      Spec::ReceiversItem::WechatConfigsItem::HttpConfig::Oauth2::TlsConfig::Cert: SecretOrConfigMap
+      Spec::ReceiversItem::WechatConfigsItem::HttpConfig::TlsConfig: SafeTLSConfig
+      Spec::ReceiversItem::WechatConfigsItem::HttpConfig::TlsConfig::Ca: SecretOrConfigMap
+      Spec::ReceiversItem::WechatConfigsItem::HttpConfig::TlsConfig::Cert: SecretOrConfigMap
+      Spec::Route: Route
+      Spec::Route::LabelsItem: KeyValue
+      Spec::Route::MatchersItem: Matcher
+      Status: ConfigResourceStatus
+      Status::BindingsItem: WorkloadBinding
+      Status::BindingsItem::ConditionsItem: '+IO::K8s::PrometheusOperator::V1::WorkloadBindingCondition'
   PodMonitor:
     extra: []
     with:
@@ -210,6 +431,7 @@ kinds:
       Spec::RemoteWriteItem::AzureAd::Sdk: AzureSDK
       Spec::RemoteWriteItem::AzureAd::WorkloadIdentity: AzureWorkloadIdentity
       Spec::RemoteWriteItem::BasicAuth: BasicAuth
+      Spec::RemoteWriteItem::GoogleIAM: GoogleIAM
       Spec::RemoteWriteItem::MetadataConfig: MetadataConfig
       Spec::RemoteWriteItem::Oauth2: OAuth2
       Spec::RemoteWriteItem::Oauth2::ClientId: SecretOrConfigMap
@@ -249,6 +471,84 @@ kinds:
       Spec::Thanos::GrpcServerTlsConfig::Ca: SecretOrConfigMap
       Spec::Thanos::GrpcServerTlsConfig::Cert: SecretOrConfigMap
       Spec::Thanos::VolumeMountsItem: VolumeMount
+      Spec::TopologySpreadConstraintsItem: TopologySpreadConstraint
+      Spec::TracingConfig: TracingConfig
+      Spec::TracingConfig::TlsConfig: TLSConfig
+      Spec::TracingConfig::TlsConfig::Ca: SecretOrConfigMap
+      Spec::TracingConfig::TlsConfig::Cert: SecretOrConfigMap
+      Spec::Tsdb: TSDBSpec
+      Spec::Tsdb::ChunkEncoding: ChunkEncodingSpec
+      Spec::UpdateStrategy: StatefulSetUpdateStrategy
+      Spec::UpdateStrategy::RollingUpdate: RollingUpdateStatefulSetStrategy
+      Spec::VolumeMountsItem: VolumeMount
+      Spec::Web: PrometheusWebSpec
+      Spec::Web::HttpConfig: WebHTTPConfig
+      Spec::Web::HttpConfig::Headers: WebHTTPHeaders
+      Spec::Web::TlsConfig: WebTLSConfig
+      Spec::Web::TlsConfig::Cert: SecretOrConfigMap
+      Spec::Web::TlsConfig::Client_ca: SecretOrConfigMap
+      Status: PrometheusStatus
+      Status::ConditionsItem: Condition
+      Status::ShardStatusesItem: ShardStatus
+  PrometheusAgent:
+    extra: []
+    with:
+    - IO::K8s::Role::Namespaced
+    no_reuse_core:
+    - Spec::AdditionalArgsItem
+    - Spec::ExcludedFromEnforcementItem
+    names:
+      Spec: PrometheusAgentSpec
+      Spec::AdditionalArgsItem: Argument
+      Spec::ApiserverConfig: APIServerConfig
+      Spec::ApiserverConfig::Authorization: Authorization
+      Spec::ApiserverConfig::BasicAuth: BasicAuth
+      Spec::ApiserverConfig::TlsConfig: TLSConfig
+      Spec::ApiserverConfig::TlsConfig::Ca: SecretOrConfigMap
+      Spec::ApiserverConfig::TlsConfig::Cert: SecretOrConfigMap
+      Spec::ArbitraryFSAccessThroughSMs: ArbitraryFSAccessThroughSMsConfig
+      Spec::ExcludedFromEnforcementItem: ObjectReference
+      Spec::ImagePullSecretsItem: IO::K8s::Api::Core::V1::LocalObjectReference
+      Spec::Otlp: OTLPConfig
+      Spec::PodMetadata: EmbeddedObjectMetadata
+      Spec::RemoteWriteItem: RemoteWriteSpec
+      Spec::RemoteWriteItem::Authorization: Authorization
+      Spec::RemoteWriteItem::AzureAd: AzureAD
+      Spec::RemoteWriteItem::AzureAd::ManagedIdentity: ManagedIdentity
+      Spec::RemoteWriteItem::AzureAd::Oauth: AzureOAuth
+      Spec::RemoteWriteItem::AzureAd::Sdk: AzureSDK
+      Spec::RemoteWriteItem::AzureAd::WorkloadIdentity: AzureWorkloadIdentity
+      Spec::RemoteWriteItem::BasicAuth: BasicAuth
+      Spec::RemoteWriteItem::GoogleIAM: GoogleIAM
+      Spec::RemoteWriteItem::MetadataConfig: MetadataConfig
+      Spec::RemoteWriteItem::Oauth2: OAuth2
+      Spec::RemoteWriteItem::Oauth2::ClientId: SecretOrConfigMap
+      Spec::RemoteWriteItem::Oauth2::TlsConfig: SafeTLSConfig
+      Spec::RemoteWriteItem::Oauth2::TlsConfig::Ca: SecretOrConfigMap
+      Spec::RemoteWriteItem::Oauth2::TlsConfig::Cert: SecretOrConfigMap
+      Spec::RemoteWriteItem::QueueConfig: QueueConfig
+      Spec::RemoteWriteItem::Sigv4: Sigv4
+      Spec::RemoteWriteItem::TlsConfig: TLSConfig
+      Spec::RemoteWriteItem::TlsConfig::Ca: SecretOrConfigMap
+      Spec::RemoteWriteItem::TlsConfig::Cert: SecretOrConfigMap
+      Spec::RemoteWriteItem::WriteRelabelConfigsItem: RelabelConfig
+      Spec::Runtime: RuntimeConfig
+      Spec::ScrapeClassesItem: ScrapeClass
+      Spec::ScrapeClassesItem::AttachMetadata: AttachMetadata
+      Spec::ScrapeClassesItem::Authorization: Authorization
+      Spec::ScrapeClassesItem::MetricRelabelingsItem: RelabelConfig
+      Spec::ScrapeClassesItem::RelabelingsItem: RelabelConfig
+      Spec::ScrapeClassesItem::TlsConfig: TLSConfig
+      Spec::ScrapeClassesItem::TlsConfig::Ca: SecretOrConfigMap
+      Spec::ScrapeClassesItem::TlsConfig::Cert: SecretOrConfigMap
+      Spec::ShardingStrategy: ShardingStrategy
+      Spec::ShardingStrategy::Topology: TopologyShardingStrategy
+      Spec::Storage: StorageSpec
+      Spec::Storage::EmptyDir: EmptyDirVolumeSource
+      Spec::Storage::Ephemeral: EphemeralVolumeSource
+      Spec::Storage::VolumeClaimTemplate: EmbeddedPersistentVolumeClaim
+      Spec::Storage::VolumeClaimTemplate::Metadata: EmbeddedObjectMetadata
+      Spec::Storage::VolumeClaimTemplate::Status: PersistentVolumeClaimStatus
       Spec::TopologySpreadConstraintsItem: TopologySpreadConstraint
       Spec::TracingConfig: TracingConfig
       Spec::TracingConfig::TlsConfig: TLSConfig
@@ -509,3 +809,58 @@ kinds:
       Status: ConfigResourceStatus
       Status::BindingsItem: WorkloadBinding
       Status::BindingsItem::ConditionsItem: '+IO::K8s::PrometheusOperator::V1::WorkloadBindingCondition'
+  ThanosRuler:
+    extra: []
+    with:
+    - IO::K8s::Role::Namespaced
+    no_reuse_core:
+    - Spec::AdditionalArgsItem
+    - Spec::ExcludedFromEnforcementItem
+    names:
+      Spec: ThanosRulerSpec
+      Spec::AdditionalArgsItem: Argument
+      Spec::ExcludedFromEnforcementItem: ObjectReference
+      Spec::GrpcServerTlsConfig: GRPCServerTLSConfig
+      Spec::GrpcServerTlsConfig::Ca: SecretOrConfigMap
+      Spec::GrpcServerTlsConfig::Cert: SecretOrConfigMap
+      Spec::ImagePullSecretsItem: IO::K8s::Api::Core::V1::LocalObjectReference
+      Spec::PodMetadata: EmbeddedObjectMetadata
+      Spec::PrometheusRulesExcludedFromEnforceItem: PrometheusRuleExcludeConfig
+      Spec::RemoteWriteItem: RemoteWriteSpec
+      Spec::RemoteWriteItem::Authorization: Authorization
+      Spec::RemoteWriteItem::AzureAd: AzureAD
+      Spec::RemoteWriteItem::AzureAd::ManagedIdentity: ManagedIdentity
+      Spec::RemoteWriteItem::AzureAd::Oauth: AzureOAuth
+      Spec::RemoteWriteItem::AzureAd::Sdk: AzureSDK
+      Spec::RemoteWriteItem::AzureAd::WorkloadIdentity: AzureWorkloadIdentity
+      Spec::RemoteWriteItem::BasicAuth: BasicAuth
+      Spec::RemoteWriteItem::GoogleIAM: GoogleIAM
+      Spec::RemoteWriteItem::MetadataConfig: MetadataConfig
+      Spec::RemoteWriteItem::Oauth2: OAuth2
+      Spec::RemoteWriteItem::Oauth2::ClientId: SecretOrConfigMap
+      Spec::RemoteWriteItem::Oauth2::TlsConfig: SafeTLSConfig
+      Spec::RemoteWriteItem::Oauth2::TlsConfig::Ca: SecretOrConfigMap
+      Spec::RemoteWriteItem::Oauth2::TlsConfig::Cert: SecretOrConfigMap
+      Spec::RemoteWriteItem::QueueConfig: QueueConfig
+      Spec::RemoteWriteItem::Sigv4: Sigv4
+      Spec::RemoteWriteItem::TlsConfig: TLSConfig
+      Spec::RemoteWriteItem::TlsConfig::Ca: SecretOrConfigMap
+      Spec::RemoteWriteItem::TlsConfig::Cert: SecretOrConfigMap
+      Spec::RemoteWriteItem::WriteRelabelConfigsItem: RelabelConfig
+      Spec::Storage: StorageSpec
+      Spec::Storage::EmptyDir: EmptyDirVolumeSource
+      Spec::Storage::Ephemeral: EphemeralVolumeSource
+      Spec::Storage::VolumeClaimTemplate: EmbeddedPersistentVolumeClaim
+      Spec::Storage::VolumeClaimTemplate::Metadata: EmbeddedObjectMetadata
+      Spec::Storage::VolumeClaimTemplate::Status: PersistentVolumeClaimStatus
+      Spec::UpdateStrategy: StatefulSetUpdateStrategy
+      Spec::UpdateStrategy::RollingUpdate: RollingUpdateStatefulSetStrategy
+      Spec::VolumeMountsItem: VolumeMount
+      Spec::Web: ThanosRulerWebSpec
+      Spec::Web::HttpConfig: WebHTTPConfig
+      Spec::Web::HttpConfig::Headers: WebHTTPHeaders
+      Spec::Web::TlsConfig: WebTLSConfig
+      Spec::Web::TlsConfig::Cert: SecretOrConfigMap
+      Spec::Web::TlsConfig::Client_ca: SecretOrConfigMap
+      Status: ThanosRulerStatus
+      Status::ConditionsItem: Condition

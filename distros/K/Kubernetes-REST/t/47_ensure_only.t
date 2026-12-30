@@ -907,7 +907,7 @@ subtest "k86: an empty namespaces entry croaks before anything is applied" => su
         my $api = mock_api();
         my $io  = $api->io;
         mock_rbac_cluster($io);
-        my $shown = join ', ', map { defined ? "'$_'" : 'undef' } @$namespaces;
+        my $shown = join ', ', map { defined $_ ? "'$_'" : 'undef' } @$namespaces;
 
         my @applied = eval {
             $api->ensure_only(

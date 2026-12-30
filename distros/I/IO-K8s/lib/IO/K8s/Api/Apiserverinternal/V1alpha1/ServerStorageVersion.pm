@@ -1,15 +1,15 @@
 package IO::K8s::Api::Apiserverinternal::V1alpha1::ServerStorageVersion;
 # ABSTRACT: An API server instance reports the version it can decode and the version it encodes objects to when persisting objects in the backend.
-our $VERSION = '1.113';
+our $VERSION = '1.114';
 use IO::K8s::Resource;
 
-k8s apiServerID => Str;
+k8s apiServerID => Str, 'required';
 
 
-k8s decodableVersions => [Str];
+k8s decodableVersions => [Str], 'required';
 
 
-k8s encodingVersion => Str;
+k8s encodingVersion => Str, 'required';
 
 
 k8s servedVersions => [Str];
@@ -29,23 +29,23 @@ IO::K8s::Api::Apiserverinternal::V1alpha1::ServerStorageVersion - An API server 
 
 =head1 VERSION
 
-version 1.113
+version 1.114
 
 =head2 apiServerID
 
-The ID of the reporting API server.
+apiServerID is the ID of the reporting API server.
 
 =head2 decodableVersions
 
-The API server can decode objects encoded in these versions. The encodingVersion must be included in the decodableVersions.
+decodableVersions are the encoding versions the API server can handle to decode. The API server can decode objects encoded in these versions. The encodingVersion must be included in the decodableVersions.
 
 =head2 encodingVersion
 
-The API server encodes the object to this version when persisting it in the backend (e.g., etcd).
+encodingVersion the API server encodes the object to when persisting it in the backend (e.g., etcd).
 
 =head2 servedVersions
 
-The API server can serve these versions. DecodableVersions must include all ServedVersions.
+servedVersions lists all versions the API server can serve. DecodableVersions must include all ServedVersions.
 
 =head1 SUPPORT
 

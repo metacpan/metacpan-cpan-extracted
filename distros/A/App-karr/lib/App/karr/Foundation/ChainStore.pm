@@ -1,7 +1,7 @@
 # ABSTRACT: karr-foundation chain and run-log storage under refs/karr-foundation/*
 
 package App::karr::Foundation::ChainStore;
-our $VERSION = '0.602';
+our $VERSION = '0.700';
 use Moo;
 use POSIX qw( strftime );
 use Digest::MD5 qw( md5_hex );
@@ -358,10 +358,13 @@ sub update_step {
 
 
 sub mark_stale {
-  my ( $self, $id, $reason ) = @_;
+  my ( $self, $id, $reason, %opt ) = @_;
   return $self->update_step( $id, sub {
     my ( $step ) = @_;
-    return undef if ( $step->{state} // 'pending' ) eq 'stale';
+    # The ready list can predate a pull. Check on every CAS attempt: the
+    # same id may already be finished or belong to a replacement chain.
+    return undef unless ( $step->{state} // 'pending' ) eq 'pending';
+    return undef if exists $opt{chain} && ( $step->{chain} // '' ) ne ( $opt{chain} // '' );
     $step->{state}    = 'stale';
     $step->{stale_at} = _now();
     if ( defined $reason && length $reason ) { $step->{stale_reason} = $reason }
@@ -623,7 +626,7 @@ App::karr::Foundation::ChainStore - karr-foundation chain and run-log storage un
 
 =head1 VERSION
 
-version 0.602
+version 0.700
 
 =head1 SYNOPSIS
 
@@ -822,11 +825,12 @@ see that and decline.
 
 =head2 mark_stale
 
-    $store->mark_stale( $id, 'ticket 41 is no longer todo' );
+    $store->mark_stale( $id, 'ticket 41 is no longer todo', chain => $chain );
 
-Marks a step stale: its precheck no longer holds, so it must not be executed.
-Records the reason and when. Returns the updated step, or C<undef> when the
-step is gone or was already stale.
+Marks a pending step stale: its precheck no longer holds, so it must not be
+executed. Records the reason and when. The optional C<chain> restricts the
+update to a step in that chain. Returns the updated step, or C<undef> if the
+step is gone, no longer pending, or does not match the requested chain.
 
 Calling the planner afterwards is the runner's move, not this store's -- what
 is stored here is the fact, so that the next tick, on another machine, sees the
@@ -960,7 +964,7 @@ the remote until the sync of this namespace (#190) says otherwise.
 
 =head2 Issues
 
-Please report bugs and feature requests on GitHub at
+Please report bugs and feature requests at
 L<https://github.com/Getty/karr/issues>.
 
 =head2 IRC

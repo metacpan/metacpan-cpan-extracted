@@ -317,6 +317,72 @@ package Test::SSH2 {
 	return (-1, 'KNOWN_HOSTS',
 	    $self->{error_string} // 'the file holds no key for the host');
     }
+
+    sub channel
+    {
+	my $self = shift;
+	push @{ $self->{calls} }, 'channel';
+	return $self->{channel};
+    }
+}
+
+# A stand-in channel that behaves like a remote `cat; echo done`. The
+# command ends only after the end of file on its standard input, so
+# the channel gives its output only after send_eof. It records every
+# call in order. The read method writes into the variable of the
+# caller, so it reads @_ and takes no signature.
+package Test::Channel {
+
+    sub new
+    {
+	my ($class) = @_;
+	return bless { calls => [], sent_eof => 0, output => "done\n" },
+	    $class;
+    }
+
+    sub exec
+    {
+	my $self = shift;
+	push @{ $self->{calls} }, 'exec';
+	return 1;
+    }
+
+    sub send_eof
+    {
+	my $self = shift;
+	push @{ $self->{calls} }, 'send_eof';
+	$self->{sent_eof} = 1;
+	return 1;
+    }
+
+    sub eof
+    {
+	my $self = shift;
+	return $self->{sent_eof} && $self->{output} eq '';
+    }
+
+    sub read
+    {
+	my $self = shift;
+	push @{ $self->{calls} }, 'read';
+
+	# The third argument selects the error stream, which is empty
+	return 0 if $_[2] || !$self->{sent_eof};
+
+	$_[0] = $self->{output};
+	$self->{output} = '';
+	return length $_[0];
+    }
+
+    sub wait_closed { return 1 }
+
+    sub exit_status
+    {
+	my $self = shift;
+	return $self->{sent_eof} ? 0 : undef;
+    }
+
+    sub close { return 1 }
 }
 
 SKIP: {
@@ -421,6 +487,34 @@ SKIP: {
 	'an old Net::SSH2 dies in the strict mode');
     like($@, qr/needs Net::SSH2 0\.60 or later/,
 	'and the message names the version');
+}
+
+# run_command gives the remote command an empty standard input, per
+# LIB-SSH-3. A command that reads its input must get the end of file
+# after the exec and before the first read. Without it, the command
+# waits for one, and the caller waits for the timeout of the
+# connection. No test here reaches a live channel, so the stand-in
+# holds the call order, and FuguVM proves the path against a guest.
+{
+    local $ENV{SSH_AUTH_SOCK};
+    delete $ENV{SSH_AUTH_SOCK};
+
+    my $channel = Test::Channel->new;
+    my $standin = Test::SSH2->new(channel => $channel);
+    no warnings 'redefine';
+    local *Net::SSH2::new = sub { return $standin };
+
+    my $ssh = Fugu::SSH->new(host => 'guest', password => 'secret');
+    my $result = $ssh->run_command('cat; echo done');
+
+    is_deeply(
+	[ @{ $channel->{calls} }[ 0 .. 2 ] ],
+	[ 'exec', 'send_eof', 'read' ],
+	'the end of file follows the exec and precedes the first read');
+    is($result->{stdout}, "done\n",
+	'a command that reads its input ends');
+    is($result->{exit_code}, 0, 'with its exit status');
+    is($standin->{calls}[-1], 'disconnect', 'and the connection closes');
 }
 
 # interactive maps a raw wait status to a 0-255 exit code through

@@ -87,6 +87,7 @@ sub t_grp_f { th( { map { ( $_ => [ @{ $groups{$_} } ] ) } keys %groups } ) }
 sub t_cnt   { th( { map { ( $_ => th( $counts{$_} ) ) } keys %counts } ) }
 
 my $fit = lm( 'formula' => 'x ~ y', 'data' => \%hoa );
+my $aov = aov( \%hoa, 'x ~ g' );
 my $wt  = 0;
 my @cases = (
 	[ 'csort HoA',           sub { csort( t_hoa(), 'x' ) } ],
@@ -124,6 +125,20 @@ my @cases = (
 	[ 'filter HoA',          sub { filter( t_hoa(), col('x') > 2 ) } ],
 	[ 'filter HoH',          sub { filter( t_hoh(), col('x') > 2 ) } ],
 	[ 'filter AoH',          sub { filter( t_aoh(), col('x') > 2 ) } ],
+	[ 'filter ->match HoA',  sub { filter( t_hoa(), col('g')->match(qr/^a/) ) } ],
+	[ 'filter ->match AoH',  sub { filter( t_aoh(), col('g')->nomatch(qr/^a/) ) } ],
+	[ 'cohen_d',             sub { cohen_d( ta( 1, 2, 4 ), ta( 3, '5', undef, 8 ) ) } ],
+	[ 'smd',                 sub { smd( ta( 1, 2, 4 ), ta( 3, '5', undef, 8 ) ) } ],
+	[ 'hosmer_lemeshow',     sub { hosmer_lemeshow( ta( 0, 0, 1, 0, 1, 1 ), ta( .1, .2, '.3', .4, .6, .8 ), 'g' => 3 ) } ],
+	[ 'eta_squared',         sub { eta_squared( ta( 1, 2, 3, 5 ), ta(qw(a a b b)) ) } ],
+	[ 'qcut',                sub { scalar qcut( ta( 1 .. 5, undef, '7' ), 3, 'codes' => 1 ) } ],
+	[ 'TukeyHSD HoA',        sub { TukeyHSD( $aov, 'data' => t_hoa(), 'response' => 'x' ) } ],
+	[ 'TukeyHSD AoH',        sub { TukeyHSD( $aov, 'data' => t_aoh(), 'response' => 'x' ) } ],
+	[ 'TukeyHSD HoH',        sub { TukeyHSD( $aov, 'data' => t_hoh(), 'response' => 'x' ) } ],
+	[ 'dropna rows HoA',     sub { dropna( t_hoa(), 'rows' => ta( 1, 3 ) ) } ],
+	[ 'dropna rows AoH',     sub { dropna( t_aoh(), 'rows' => ta( 1, 3 ) ) } ],
+	[ 'dropna rows HoH',     sub { dropna( t_hoh(), 'rows' => ta('r2') ) } ],
+	[ 'interpolate x',       sub { interpolate( { 'a' => [ 1, undef, 3 ], 'b' => [ undef, 2, 3 ] }, 'x' => ta( 1, 2, 4 ), 'method' => 'index' ) } ],
 	[ 'cfilter HoA',         sub { cfilter( t_hoa(), 'keep' => ['x'] ) } ],
 	[ 'transpose',           sub { transpose( t_hoh() ) } ],
 	[ 'vals HoA',            sub { vals( t_hoa(), 'x' ) } ],

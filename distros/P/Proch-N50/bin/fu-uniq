@@ -234,7 +234,7 @@ fu-uniq - Dereplicate sequences and generate abundance information
 
 =head1 VERSION
 
-version 1.7.0
+version 1.7.1
 
 =head1 SYNOPSIS
 
@@ -253,10 +253,6 @@ Key features:
 - Flexible sequence naming options
 - Handles both FASTA and FASTQ inputs
 - Processes gzipped files automatically
-
-=head1 NAME
-
-fu-uniq - Dereplicate sequences and generate abundance information
 
 =head1 OPTIONS
 

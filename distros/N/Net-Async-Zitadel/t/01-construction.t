@@ -1,11 +1,58 @@
+#!/usr/bin/env perl
 use strict;
 use warnings;
 use Test::More;
 use Test::Exception;
 
+use Net::Async::Zitadel;
 use Net::Async::Zitadel::OIDC;
 use Net::Async::Zitadel::Management;
 use Net::Async::Zitadel::Error;
+
+# Facade constructor. Net::Async::Zitadel is a Moo class that extends the
+# non-Moo IO::Async::Notifier; regression for karr #2, where the documented
+# new(issuer => ..., token => ...) died with "Unrecognised configuration keys".
+# Offline: http/oidc/management are lazy, so construction makes no network call.
+{
+    my $z;
+    lives_ok {
+        $z = Net::Async::Zitadel->new(
+            issuer => 'https://zitadel.example.com',
+            token  => 'pat',
+        );
+    } 'facade new(issuer, token) does not die';
+    ok $z && $z->isa('IO::Async::Notifier'), 'facade isa IO::Async::Notifier';
+    is $z->issuer, 'https://zitadel.example.com', 'facade issuer set';
+    is $z->token,  'pat', 'facade token set';
+    isa_ok $z->oidc,       'Net::Async::Zitadel::OIDC';
+    isa_ok $z->management, 'Net::Async::Zitadel::Management';
+
+    # empty issuer still rejected by BUILD
+    throws_ok { Net::Async::Zitadel->new(issuer => '') }
+        qr/issuer must not be empty/, 'facade rejects empty issuer';
+
+    # token is optional; management then dies asking for a token
+    my $z2 = Net::Async::Zitadel->new(issuer => 'https://zitadel.example.com');
+    throws_ok { $z2->management }
+        qr/requires a token/, 'facade management dies without token';
+}
+
+# The default HTTP client must not wait for ever on a silent server, and must
+# not follow a redirect (it would resend the Authorization header). Net::Async::HTTP
+# has no accessors for these, so the settings are read from the object itself.
+{
+    my $http = Net::Async::Zitadel->new(issuer => 'https://zitadel.example.com')->http;
+    isa_ok $http, 'Net::Async::HTTP';
+    is $http->{timeout},       30, 'default http client has a 30s timeout';
+    is $http->{max_redirects},  0, 'default http client follows no redirects';
+    ok defined $http->{fail_on_error} && !$http->{fail_on_error},
+        'default http client hands back non-2xx responses (fail_on_error off)';
+
+    my $mine = bless {}, 'Local::FakeHTTP';
+    is(Net::Async::Zitadel->new(
+        issuer => 'https://zitadel.example.com', http => $mine,
+    )->http, $mine, 'an injected http client is used untouched');
+}
 
 # OIDC requires issuer
 throws_ok { Net::Async::Zitadel::OIDC->new(http => bless {}, 'Local::FakeHTTP') }

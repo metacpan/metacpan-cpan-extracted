@@ -1,7 +1,7 @@
 # ABSTRACT: Modify an existing task
 
 package App::karr::Cmd::Edit;
-our $VERSION = '0.602';
+our $VERSION = '0.700';
 use Moo;
 use MooX::Cmd;
 use MooX::Options (
@@ -213,7 +213,7 @@ sub execute {
   # `updated` was stamped (App::karr::BoardStore/save_task_cas), an `edit` entry
   # was appended to the activity log, and stdout said "Updated task N" about a
   # card nothing had touched -- the same false signal `karr move` gave on a
-  # same-status move, and the effect t/153-falsy-option-values.t already names
+  # same-status move, and the effect t/273-edit-class-estimate-clear-due.t already names
   # as the bug for a value the length guards below discard (#231).
   #
   # A usage error (exit 2), where the same-status move is a success (exit 0),
@@ -317,6 +317,11 @@ sub execute {
   # die from inside this loop and take the rest of the batch with it (ticket
   # #61). The option-value checks above stay outside it, because they condemn
   # the whole invocation rather than one id.
+  #
+  # What it did is said once the push is through, not per id as it goes
+  # (k333): a denied push takes every edit of the batch back, and an
+  # "Updated task" line above that denial was false.
+  my @said;
   my ($results, $failed) = $self->run_batch(\@ids, sub {
     my ($id) = @_;
 
@@ -445,7 +450,6 @@ sub execute {
       }
     });
 
-    printf "Updated task %d: %s\n", $task->id, $task->title unless $self->json;
     # --status goes through apply_status_change, so an edit that takes a card
     # up gets the same dependency warning `karr move` does, for free and by
     # construction -- the #55 point again (ticket #123). An edit that changes
@@ -454,14 +458,21 @@ sub execute {
     # purpose records nothing and adds no key here either: it is not an override
     # that went unnoticed, it is the one command whose whole job is saying so
     # (App::karr::Role::ClaimTimeout/expired_claim_report, #177).
-    return { id => $task->id, title => $task->title,
-             $self->expired_claim_report( $task->id ),
-             $self->dependency_report( $task->id ) };
+    # On STDERR both follow the outcome line, once the push is through (k333).
+    my $tid     = $task->id;
+    my $reports = sub {
+      ( $self->expired_claim_report( $tid, $task ),
+        $self->dependency_report($tid) ) };
+    push @said, [ "Updated task $tid", ': ' . $task->title, $reports ]
+      unless $self->json;
+    return { id => $tid, title => $task->title,
+             ( $self->json ? $reports->() : () ) };
   });
 
-  $self->sync_after;
-
-  $self->print_json_results(@$results);
+  $self->sync_after_and_report( sub {
+    $self->print_outcome( $_[0], @said );
+    $self->print_json_results(@$results);
+  } );
 
   $self->report_batch_failure($failed, scalar @ids);
 }
@@ -480,7 +491,7 @@ App::karr::Cmd::Edit - Modify an existing task
 
 =head1 VERSION
 
-version 0.602
+version 0.700
 
 =head1 SYNOPSIS
 
@@ -598,7 +609,7 @@ L<App::karr::Cmd::Needs>, L<App::karr::CrossBoard>
 
 =head2 Issues
 
-Please report bugs and feature requests on GitHub at
+Please report bugs and feature requests at
 L<https://github.com/Getty/karr/issues>.
 
 =head2 IRC

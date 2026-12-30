@@ -1,6 +1,6 @@
 package IO::K8s::Api::Core::V1::ServiceSpec;
 # ABSTRACT: ServiceSpec describes the attributes that a user creates on a service.
-our $VERSION = '1.113';
+our $VERSION = '1.114';
 use IO::K8s::Resource;
 
 k8s allocateLoadBalancerNodePorts => Bool;
@@ -77,7 +77,7 @@ IO::K8s::Api::Core::V1::ServiceSpec - ServiceSpec describes the attributes that 
 
 =head1 VERSION
 
-version 1.113
+version 1.114
 
 =head2 allocateLoadBalancerNodePorts
 
@@ -157,7 +157,7 @@ sessionAffinityConfig contains the configurations of session affinity.
 
 =head2 trafficDistribution
 
-TrafficDistribution offers a way to express preferences for how traffic is distributed to Service endpoints. Implementations can use this field as a hint, but are not required to guarantee strict adherence. If the field is not set, the implementation will apply its default routing strategy. If set to "PreferClose", implementations should prioritize endpoints that are topologically close (e.g., same zone). This is an alpha field and requires enabling ServiceTrafficDistribution feature.
+TrafficDistribution offers a way to express preferences for how traffic is distributed to Service endpoints. Implementations can use this field as a hint, but are not required to guarantee strict adherence. If the field is not set, the implementation will apply its default routing strategy. If set to "PreferClose", implementations should prioritize endpoints that are in the same zone.
 
 =head2 type
 

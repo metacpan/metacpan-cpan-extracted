@@ -11,7 +11,17 @@ use namespace::clean;
 
 extends 'IO::Async::Notifier';
 
-our $VERSION = '0.001';
+our $VERSION = '0.002';
+
+# IO::Async::Notifier is a non-Moo parent: its new() hands every constructor
+# key to configure(), which croaks on keys it does not recognise. Strip our
+# own attributes here so only genuine notifier params reach the parent. Moo
+# still sets the attributes from the original args, and BUILD validates them.
+sub FOREIGNBUILDARGS {
+    my ($class, %args) = @_;
+    delete @args{qw(issuer token http)};
+    return %args;
+}
 
 has issuer => (
     is       => 'ro',
@@ -34,8 +44,16 @@ has http => (
     is      => 'lazy',
     builder => sub {
         my $self = shift;
+        # Net::Async::HTTP has no default timeout, so a server that never
+        # answers would leave every Future pending. Redirects are off: none
+        # is expected from Zitadel, and a followed one would resend the
+        # Authorization header. fail_on_error stays off because the clients
+        # turn non-2xx responses into typed errors themselves.
         my $http = Net::Async::HTTP->new(
-            user_agent => 'Net-Async-Zitadel/' . ($self->VERSION // '0'),
+            user_agent     => 'Net-Async-Zitadel/' . ($self->VERSION // '0'),
+            timeout        => 30,
+            max_redirects  => 0,
+            fail_on_error  => 0,
         );
         $self->add_child($http);
         return $http;
@@ -82,7 +100,7 @@ Net::Async::Zitadel - Async Perl client for Zitadel identity management (IO::Asy
 
 =head1 VERSION
 
-version 0.001
+version 0.002
 
 =head1 SYNOPSIS
 
@@ -133,7 +151,13 @@ L</management>.
 
 =head2 http
 
-Lazy-built L<Net::Async::HTTP> instance, added as a child notifier.
+Lazy-built L<Net::Async::HTTP> instance, added as a child notifier. The
+default client is built with C<timeout =E<gt> 30> (seconds per request),
+C<max_redirects =E<gt> 0> (the client follows no redirect of its own, so the
+C<Authorization> header is not resent; L<Net::Async::Zitadel::OIDC> follows
+one within the same origin for discovery and JWKS) and
+C<fail_on_error =E<gt> 0> (non-2xx responses reach the clients, which raise
+typed errors). Pass your own C<http> to change any of this.
 
 =head2 oidc
 
@@ -153,7 +177,7 @@ L<IO::Async>, L<Future>
 
 =head2 Issues
 
-Please report bugs and feature requests on GitHub at
+Please report bugs and feature requests at
 L<https://github.com/Getty/p5-net-async-zitadel/issues>.
 
 =head1 CONTRIBUTING
@@ -162,11 +186,11 @@ Contributions are welcome! Please fork the repository and submit a pull request.
 
 =head1 AUTHOR
 
-Torsten Raudssus <torsten@raudssus.de>
+Torsten Raudssus <getty@cpan.org>
 
 =head1 COPYRIGHT AND LICENSE
 
-This software is copyright (c) 2026 by Torsten Raudssus.
+This software is copyright (c) 2026 by Torsten Raudssus <torsten@raudssus.de> L<https://raudssus.de/>.
 
 This is free software; you can redistribute it and/or modify it under
 the same terms as the Perl 5 programming language system itself.

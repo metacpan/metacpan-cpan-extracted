@@ -1,6 +1,6 @@
 package IO::K8s::ExternalSecrets::V1::BarbicanProviderUsernameRef;
-# ABSTRACT: BarbicanProviderUsernameRef defines a reference to a secret containing username for the Barbican provider.
-our $VERSION = '1.113';
+# ABSTRACT: Username / Password authentication fields.
+our $VERSION = '1.114';
 use IO::K8s::Resource;
 
 k8s secretRef => '+IO::K8s::ExternalSecrets::V1::SecretKeySelector';
@@ -18,11 +18,11 @@ __END__
 
 =head1 NAME
 
-IO::K8s::ExternalSecrets::V1::BarbicanProviderUsernameRef - BarbicanProviderUsernameRef defines a reference to a secret containing username for the Barbican provider.
+IO::K8s::ExternalSecrets::V1::BarbicanProviderUsernameRef - Username / Password authentication fields.
 
 =head1 VERSION
 
-version 1.113
+version 1.114
 
 =head2 secretRef
 

@@ -1,6 +1,6 @@
 package IO::K8s::APIObject;
 # ABSTRACT: Base class for top-level Kubernetes API objects
-our $VERSION = '1.113';
+our $VERSION = '1.114';
 use v5.10;
 use strict;
 use warnings;
@@ -9,10 +9,11 @@ use Import::Into;
 use Package::Stash;
 use Moo::Role ();
 use Carp qw( croak );
+use Types::Standard ();
 
 
 # The import parameters a class may pass (see import below).
-my @KNOWN_PARAMS = qw( api_version resource_plural subresources );
+my @KNOWN_PARAMS = qw( api_version resource_plural subresources metadata_required );
 my %KNOWN_PARAM  = map { $_ => 1 } @KNOWN_PARAMS;
 
 sub import {
@@ -89,7 +90,26 @@ sub import {
     # _inflate_struct inflates metadata as ObjectMeta. Adopted, not declared:
     # the role already created the attribute, and the public k8s refuses to
     # register over an attribute it did not create itself (k144).
-    IO::K8s::Resource->_k8s_adopt($caller, 'metadata', 'Meta::V1::ObjectMeta');
+    # metadata_required: the few Kinds whose upstream schema lists metadata
+    # as required. The role's attribute is optional, so the class declares
+    # its own, required and without the Maybe, and the registry says the
+    # same (nearest wins, as for any redeclared field).
+    my $metadata_required = $params{metadata_required} ? 'required' : undef;
+    IO::K8s::Resource->_k8s_adopt($caller, 'metadata', 'Meta::V1::ObjectMeta', $metadata_required);
+    if ($metadata_required) {
+        my $meta = 'IO::K8s::Apimachinery::Pkg::Apis::Meta::V1::ObjectMeta';
+        my $has  = $caller->can('has')
+            or croak $caller.': no has to make metadata required with';
+        # The role's accessor is a method composed into this package; Moo
+        # will not put an attribute's accessor over it.
+        Package::Stash->new($caller)->remove_symbol('&metadata');
+        $has->(metadata => (
+            is       => 'rw',
+            isa      => Types::Standard::InstanceOf([$meta]),
+            coerce   => IO::K8s::Resource::_object_coercer($meta),
+            required => 1,
+        ));
+    }
 }
 
 # The subresources a CRD version may serve (k158), the shape of
@@ -170,13 +190,14 @@ IO::K8s::APIObject - Base class for top-level Kubernetes API objects
 
 =head1 VERSION
 
-version 1.113
+version 1.114
 
 =head1 SYNOPSIS
 
     # Built-in API object (api_version/kind derived from class name):
     package IO::K8s::Api::Core::V1::Pod;
     use IO::K8s::APIObject;
+    with 'IO::K8s::Role::Namespaced';
 
     k8s spec => 'Core::V1::PodSpec';
     k8s status => 'Core::V1::PodStatus';
@@ -226,12 +247,12 @@ For Custom Resource Definitions (CRDs), pass C<api_version> and
 optionally C<resource_plural> as import parameters. These are installed
 as class methods before the role is composed, avoiding redefinition warnings.
 
-C<api_version>, C<resource_plural> and C<subresources> (below) are the only
-import parameters. Any other name -- a typo such as C<subresource> or
+C<api_version>, C<resource_plural>, C<subresources> (below) and
+C<metadata_required> are the only import parameters. Any other name -- a typo such as C<subresource> or
 C<resource_plurals> -- croaks at the C<use> line before anything is set up,
 naming the class, the parameter and the known ones:
 
-    My::StaticWebSite: unknown import parameter 'subresource' for IO::K8s::APIObject (known: api_version, resource_plural, subresources)
+    My::StaticWebSite: unknown import parameter 'subresource' for IO::K8s::APIObject (known: api_version, resource_plural, subresources, metadata_required)
 
 The same goes for an odd number of import arguments, and for an
 C<api_version> or C<resource_plural> given as C<undef>, as an empty string
@@ -257,6 +278,11 @@ C<spec.versions[].subresources>:
                 labelSelectorPath  => '.status.selector'
             }
         };
+
+C<metadata_required> is a true value for a Kind whose upstream schema lists
+C<metadata> as required (core/v1 C<Event>, for one): the class then refuses
+to be built without it, and the attribute registry records it as required.
+Without it C<metadata> stays optional.
 
 C<subresources> becomes a fixed identity class method like C<api_version>:
 it returns a fresh copy of the declaration on every call, and passing an

@@ -1,7 +1,7 @@
 # ABSTRACT: karr-foundation chain executor -- picks a ready step, runs it, writes its state back
 
 package App::karr::Foundation::Executor;
-our $VERSION = '0.602';
+our $VERSION = '0.700';
 use Moo;
 use POSIX qw( strftime );
 use Sys::Hostname ();
@@ -54,6 +54,18 @@ sub run {
   # already worked through.
   return 1 unless $self->_pull;
 
+  # A hub this clone cannot write (k333) gets nothing written: every step
+  # writes the hub and pushes it, and none of that could ever be published.
+  # After the pull, as every writing karr command refuses after its own.
+  my $f = $self->foundation;
+  if ( defined( my $refusal = $f->_read_only_hub_refusal ) ) {
+    warn "$refusal\n";
+    return 1;
+  }
+  # From here on the tick's writes are journalled, so that a denied push can
+  # take them back (_push).
+  $f->_start_hub_journal;
+
   my $header = $store->header;
   my $chain  = $header->{id};
   unless ( defined $chain ) {
@@ -67,24 +79,32 @@ sub run {
     host => Sys::Hostname::hostname(), pid => $$ );
 
   my ( %seen, %tally, @planner );
-  while ( 1 ) {
+  ROUND: while ( 1 ) {
     my @ready = grep { !$seen{ $self->_key($_) } } $store->ready_steps;
     last unless @ready;
     for my $step ( @ready ) {
+      # A push the hub denied (k333) made this clone read-only for it: what
+      # the tick wrote was taken back, and nothing more is written.
+      last ROUND if $self->_hub_denied;
       $seen{ $self->_key($step) } = 1;
       my $verdict = $self->_do_step( $run, $step );
       $tally{ $verdict->{state} }++;
       push @planner, [ $step->{id}, $verdict->{planner} ] if $verdict->{planner};
     }
+    last if $self->_hub_denied;
     # A fresh view before the next round, for the same reason as the first
     # pull: the steps this round unblocked are ready for every machine, not
     # only for this one.
     last unless $self->_pull;
   }
 
-  $store->log_run( $run, event => 'end', chain => $chain,
-    map { ( $_ => $tally{$_} ) } sort keys %tally );
-  $self->_push;
+  my $denied = $self->_hub_denied;
+  unless ( $denied ) {
+    $store->log_run( $run, event => 'end', chain => $chain,
+      map { ( $_ => $tally{$_} ) } sort keys %tally );
+    $self->_push;
+    $denied = $self->_hub_denied;
+  }
 
   # The one place the three chain-side deviations meet (#210). A kind: plan
   # step, an escalate_to_ai question and a step gone stale each record that the
@@ -98,7 +118,7 @@ sub run {
     for @planner;
 
   $self->_report( $chain, \%tally, \@planner );
-  return 0;
+  return $denied ? 1 : 0;
 }
 
 # One step is identified by the chain it belongs to as well as by its id: a
@@ -234,6 +254,18 @@ sub _do_step {
     return { state => 'skipped' };
   }
 
+  # A board this clone is read-only for (k333) is, for this machine, one it
+  # cannot act on: the step's karr writes would be refused there. The state is
+  # this clone's and not the board's, so the step is left exactly as for a
+  # repository this machine does not have -- nothing pulled, claimed or logged
+  # -- for a machine whose clone can write it.
+  if ( my $ro = $self->foundation->_board_read_only( $repo ) ) {
+    $self->foundation->_say_verbose( $self->_describe($step)
+      . ": this clone is read-only for the board ($ro->{mode}) -- left for a "
+      . 'machine that can write it' );
+    return { state => 'skipped' };
+  }
+
   # The board, before the facts are measured off it. Without this the precheck
   # would be evaluated against whatever this clone last happened to fetch,
   # which is the same mistake the fleet-namespace pull above exists to avoid.
@@ -275,9 +307,8 @@ sub _do_step {
 # The claim and the publication of it, shared by every kind that writes a step
 # back. A method rather than the inline block it started as because the
 # ordering it implements -- compare-and-swap, then publish, then work -- is what
-# actually keeps one step to one machine (see L</Pull before reading, push
-# before working>), and a second copy of it would be a second place to get it
-# wrong. Returns true when this tick owns the step; a decline has already been
+# coordinates a step claim (see L</Pull before reading, push before working>),
+# and a second copy of it would be a second place to get it wrong. Returns true when this tick owns the step; a decline has already been
 # said out loud. %entry is whatever the kind wants in the run log beside the
 # claim: a repo, a ticket, or for a question nothing at all.
 sub _claim {
@@ -292,6 +323,9 @@ sub _claim {
     $current->{state}    = 'running';
     $current->{started}  = _now();
     $current->{attempts} = ( $current->{attempts} // 0 ) + 1;
+    # Two clones can share a git identity and claim in the same second.
+    # Put the run on the step itself, not just in a separate log ref (k390).
+    $current->{result}   = { run => $run };
     return $current;
   } );
   unless ( $claimed ) {
@@ -303,21 +337,53 @@ sub _claim {
   $store->log_run( $run, event => 'step', step => "$id",
     kind => ( $step->{kind} // '' ), state => 'running', %entry );
 
-  return 1 if $self->_push;
+  my $git = $store->git;
+  my $ref = $store->STEP_ROOT . $id;
+  # A failed refresh after a stale push stops the tick, but must still
+  # pass through the same guarded claim rollback before the error escapes.
+  my $error;
+  my $ok = try { $self->_push } catch { $error = $_; 0 };
+  my $updated = $git->push_updated($ref);
+  unless ( defined $error ) {
+    # A non-atomic push can publish the step but not the log, or vice versa.
+    return 0 if !$ok && ( $self->_hub_denied
+      || ( ( $git->push_failure || {} )->{class} // '' ) eq 'denied' );
+    my $published = $updated || ( $ok && !$git->has_remote );
+    if ( !$published && !$git->push_sent($ref) ) {
+      # Another process in this clone may have published our claim before
+      # we even logged it. If this push omitted the step (not a sent ref
+      # returned as '='), confirm that the exact step survives a fresh pull
+      # and agrees with the mirror, even if the log was refused.
+      my ( $oid ) = $git->read_ref_with_oid($ref);
+      $published = defined $oid && $self->_pull && !$git->unpublished_refs->{$ref}
+        && ( ( $git->read_ref_with_oid($ref) )[0] // '' ) eq $oid;
+    }
+    return 1 if $published && $self->_owns_claim( $store->step($id), $step, $run );
+  }
 
-  # Nobody else ever saw this claim, so taking it back costs nothing and
-  # leaving it would park the step as `running` on a machine that is not
-  # running it.
-  $store->update_step( $id, sub {
-    my ( $current ) = @_;
-    return undef unless ( $current->{state} // '' ) eq 'running';
-    $current->{state} = 'pending';
-    delete $current->{started};
-    return $current;
-  } );
-  $self->_say( $self->_describe($step)
-    . ": claim could not be published -- left for the next tick" );
+  # Never rewrite a winner that the stale pull just brought in, nor a
+  # published claim. Only our own still-unpublished write can be undone.
+  if ( !$ok && !$updated && $git->unpublished_refs->{$ref} ) {
+    $store->update_step( $id, sub {
+      my ( $current ) = @_;
+      return undef unless $self->_owns_claim( $current, $step, $run );
+      $current->{state} = 'pending';
+      delete $current->{started};
+      delete $current->{result};
+      $current->{result} = $step->{result} if exists $step->{result};
+      return $current;
+    } );
+  }
+  user_error($error) if defined $error;
+  $self->_say( $self->_describe($step) . ': claim not won -- not executing' );
   return 0;
+}
+
+sub _owns_claim {
+  my ( $self, $current, $step, $run ) = @_;
+  return $current && ( $current->{state} // '' ) eq 'running'
+    && ( $current->{chain} // '' ) eq ( $step->{chain} // '' )
+    && ref $current->{result} eq 'HASH' && ( $current->{result}{run} // '' ) eq $run;
 }
 
 # ---------------------------------------------------------------------------
@@ -570,7 +636,7 @@ sub _finish {
 
   $store->update_step( $id, sub {
     my ( $current ) = @_;
-    return undef unless ( $current->{state} // '' ) eq 'running';
+    return undef unless $self->_owns_claim( $current, $step, $run );
     $current->{state}    = $state;
     $current->{finished} = _now();
     $current->{result}   = {
@@ -613,7 +679,7 @@ sub _requeue {
 
   $store->update_step( $id, sub {
     my ( $current ) = @_;
-    return undef if ( $current->{state} // 'pending' ) eq 'pending';
+    return undef unless $self->_owns_claim( $current, $step, $run );
     $current->{state} = 'pending';
     delete $current->{started};
     $current->{result} = { at => _now(), run => $run, detail => $detail };
@@ -633,7 +699,8 @@ sub _requeue {
 sub _stale {
   my ( $self, $run, $step, $reason, $summary ) = @_;
   my $store = $self->store;
-  $store->mark_stale( $step->{id}, $reason );
+  return { state => 'declined' }
+    unless $store->mark_stale( $step->{id}, $reason, chain => $step->{chain} );
   $store->log_run( $run, event => 'step', step => "$step->{id}",
     state => 'stale', detail => $reason );
   $store->log_run( $run, event => 'planner', step => "$step->{id}",
@@ -783,17 +850,32 @@ sub _pull {
   return $ok ? 1 : 0;
 }
 
-# The fleet namespace, out.
+# The fleet namespace, out. A push the hub denied write access (k333) took back
+# what the tick wrote since its last push that landed and made the hub clone
+# read-only: the denial is said once here, and the tick stops writing
+# (_hub_denied).
 sub _push {
   my ( $self ) = @_;
-  my $ok = try {
-    $self->store->git->push_foundation;
-  } catch {
-    warn 'karr-foundation: push of refs/karr-foundation/ failed: '
-       . clean_error($_) . "\n";
-    0;
-  };
+  my $git = $self->store->git;
+  my ( $ok, $error ) = $self->foundation->_push_hub( $git );
+  warn "$error\n" if defined $error;
+  # The tick may push again, even if only to close its log. Reconcile
+  # first, or stop: never send the same losing claim again.
+  if ( @{ $git->push_stale } ) {
+    user_error( 'Cannot refresh the hub after a stale push; stopping this tick.' )
+      unless $self->_pull;
+  }
   return $ok ? 1 : 0;
+}
+
+# True once this hub clone is read-only for its board -- within a tick only
+# after a push the hub denied, because a hub that was read-only before was
+# refused at the start of the tick. Read back from the clone state rather than
+# kept, so that there is one answer and it is the one every later karr command
+# in that clone gets too.
+sub _hub_denied {
+  my ( $self ) = @_;
+  return defined $self->foundation->_read_only_hub_refusal ? 1 : 0;
 }
 
 # The step's own board, so its precheck is measured against the fleet's view of
@@ -802,13 +884,7 @@ sub _push {
 # half of the trade: the alternative is a precheck decided on stale refs.
 sub _pull_board {
   my ( $self, $repo ) = @_;
-  return try {
-    $self->foundation->_sync_pull( $repo );
-    1;
-  } catch {
-    warn "karr-foundation: pull error in $repo: " . clean_error($_) . "\n";
-    0;
-  };
+  return $self->foundation->_refresh_board( $repo );
 }
 
 1;
@@ -825,7 +901,7 @@ App::karr::Foundation::Executor - karr-foundation chain executor -- picks a read
 
 =head1 VERSION
 
-version 0.602
+version 0.700
 
 =head1 SYNOPSIS
 
@@ -866,22 +942,31 @@ them, and ticket mode stays a unit that can be tested on its own.
 The compare-and-swap on a step (L<App::karr::Foundation::ChainStore/update_step>)
 is the B<second> line of defence, not the first. Two machines that never
 exchange refs would each read C<pending> out of their own clone and each win
-their own local CAS, so the ordering is what actually keeps one step to one
-machine:
+their own local CAS. The ordering combines that local CAS with a guarded
+remote push before a step may run:
 
 =over 4
 
-=item * B<pull first>, and refuse the tick when the pull fails. Everywhere else
-in F<karr-foundation> a failed fetch is a warning, because the fallback is this
-machine's own view and that is the safe direction. Here the fallback is running
-a step somebody else is already running, so the tick stops instead.
+=item * B<pull first>, and refuse the chain tick when the fleet pull fails. A
+step's target board is also refreshed before its facts are measured; a failed
+pull or a reconciliation exception skips that board and leaves the step pending.
+An ordinary board tick likewise skips a board it cannot refresh rather than
+running against a stale view.
 
 =item * B<push the claim before the work starts.> The window that matters is
 the length of the step, not the length of the write: a claim published after a
 half-hour agent run would have left the step readable as C<pending> for that
-half hour. A claim that cannot be published is rolled back to C<pending>
-locally -- no other machine ever saw it -- and the step is left for the next
-tick.
+half hour. With a remote, a successful push alone is not proof of ownership:
+the step ref must actually have been updated and still belong to this run. If
+the guarded push omitted the step ref, another process in the same clone may
+already have published this run's claim. A fresh pull must confirm the same
+step OID, mirror agreement, chain and run ownership, even if a different ref,
+such as the log, was rejected. A denied push never permits that confirmation.
+A sent ref reported as already up to date is not this omitted-ref case. A stale
+push is reconciled, not treated as a win; if that refresh fails and stops the
+tick, the executor first rolls back its own still-unpublished claim, provided
+the step was not updated. Without a remote the local claim is used. A
+non-atomic push can publish the step even if another ref failed.
 
 =item * B<push the result, and the run log with it.> That push is best-effort:
 the work has already happened, the state is written locally, and the next tick
@@ -1021,7 +1106,29 @@ which of those it was.
 untouched and unclaimed. The chain is shared and the machines are not, so this
 is the ordinary case in a fleet, not a broken plan.
 
+=item * A step naming a repository whose clone here is B<read-only for its
+board> (L<App::karr::CloneState>: a push was denied write access, or
+C<karr readonly on>) is treated the same way: left untouched and unclaimed,
+for a machine whose clone can write it. That state belongs to this clone, not
+to the board, so another machine may well be able to run the step. A clone
+that becomes read-only during the step's own run hands back a skipped board,
+and the step is requeued.
+
 =back
+
+=head2 A hub this clone cannot write
+
+The executor writes the hub on every step, so a hub clone that is read-only
+for its board writes nothing at all: after the pull the tick refuses, with the
+refusal on STDERR and exit C<1>, before the run log is opened. A push of
+C<refs/karr-foundation/*> that the remote denies write access -- the first,
+in a clone that did not know yet -- takes back what the tick wrote since its
+last push that landed (L<App::karr::Git/take_back_journal>), puts the hub
+clone into C<denied> (L<App::karr::CloneState/denied_push>), warns with the
+denial message, and ends the tick with exit C<1>: no further step is claimed,
+and the run's closing entry is not written. The claim that push carried is
+taken back with it, so the step is C<pending> again, exactly as for a claim
+that could not be published for any other reason.
 
 =head2 A question step resolves a question, it does not ask one
 
@@ -1121,9 +1228,11 @@ the fleet's plan -- the same argument the question mailbox makes.
 
 One tick of the VM: pull the fleet namespace, take every step the chain says is
 ready, and work through them. Returns a process exit code -- C<1> only when the
-tick refused to start (the fleet namespace could not be pulled), C<0> otherwise,
-including when steps failed. A failed step is a statement about the plan, not
-about F<karr-foundation>.
+tick refused to start (the fleet namespace could not be pulled, or the hub
+clone is read-only for its board) or was ended by a push the hub denied write
+access (L</A hub this clone cannot write>), C<0> otherwise, including when
+steps failed. A failed step is a statement about the plan, not about
+F<karr-foundation>.
 
 Steps that become ready B<because> of this tick's own work are picked up in a
 further round, each round preceded by a fresh pull, so a linear chain does not
@@ -1173,7 +1282,7 @@ cannot place takes the fact away rather than defaulting it.
 
 =head2 Issues
 
-Please report bugs and feature requests on GitHub at
+Please report bugs and feature requests at
 L<https://github.com/Getty/karr/issues>.
 
 =head2 IRC

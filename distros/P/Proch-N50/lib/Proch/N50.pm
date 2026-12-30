@@ -11,7 +11,7 @@ use FASTX::Reader;
 use File::Basename;
 use Exporter qw(import);
 
-our $VERSION = '1.7.0';
+our $VERSION = '1.7.1';
 our @EXPORT = qw(getStats getN50 jsonStats);
 
 # Configuration
@@ -105,7 +105,7 @@ sub _calculateMetrics {
         my $count = $sizes->{$length};            # Number of sequences of this length
         my $total_length = $length * $count;     # Total length contributed by these sequences
         $progressive_sum += $total_length;       # Add to cumulative sum
-        $auN += $total_length * ($total_length / $total_size);  # auN calculation
+        $auN += $count * $length * ($length / $total_size);  # auN: sum(l_i^2)/L
 
         # Check thresholds for N50, N75, N90
         if (!$n50 && $progressive_sum >= ($total_size * 0.5)) {
@@ -159,7 +159,7 @@ Proch::N50 - Calculate N50 and related statistics for FASTA/FASTQ files with min
 
 =head1 VERSION
 
-version 1.7.0
+version 1.7.1
 
 =head1 SYNOPSIS
 

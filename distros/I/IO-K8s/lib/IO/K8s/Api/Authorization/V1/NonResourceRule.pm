@@ -1,6 +1,6 @@
 package IO::K8s::Api::Authorization::V1::NonResourceRule;
 # ABSTRACT: NonResourceRule holds information that describes a rule for the non-resource
-our $VERSION = '1.113';
+our $VERSION = '1.114';
 use IO::K8s::Resource;
 
 k8s nonResourceURLs => [Str];
@@ -23,7 +23,7 @@ IO::K8s::Api::Authorization::V1::NonResourceRule - NonResourceRule holds informa
 
 =head1 VERSION
 
-version 1.113
+version 1.114
 
 =head2 nonResourceURLs
 
@@ -31,7 +31,7 @@ NonResourceURLs is a set of partial urls that a user should have access to.  *s 
 
 =head2 verbs
 
-Verb is a list of kubernetes non-resource API verbs, like: get, post, put, delete, patch, head, options.  "*" means all.
+verbs is a list of kubernetes non-resource API verbs, like: get, post, put, delete, patch, head, options.  "*" means all.
 
 =head1 SUPPORT
 

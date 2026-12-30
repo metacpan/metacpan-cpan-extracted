@@ -1,13 +1,17 @@
 package IO::K8s::Traefik::V1alpha1::ForwardingTimeouts;
 # ABSTRACT: ForwardingTimeouts defines the timeouts for requests forwarded to the backend servers.
-our $VERSION = '1.113';
+our $VERSION = '1.114';
 use IO::K8s::Resource;
 
 k8s dialTimeout           => IntOrStr, { pattern => "^([0-9]+(ns|us|\x{b5}s|ms|s|m|h)?)+\$" };
 k8s idleConnTimeout       => IntOrStr, { pattern => "^([0-9]+(ns|us|\x{b5}s|ms|s|m|h)?)+\$" };
 k8s pingTimeout           => IntOrStr, { pattern => "^([0-9]+(ns|us|\x{b5}s|ms|s|m|h)?)+\$" };
 k8s readIdleTimeout       => IntOrStr, { pattern => "^([0-9]+(ns|us|\x{b5}s|ms|s|m|h)?)+\$" };
+k8s readTimeout           => IntOrStr, { pattern => "^([0-9]+(ns|us|\x{b5}s|ms|s|m|h)?)+\$" };
 k8s responseHeaderTimeout => IntOrStr, { pattern => "^([0-9]+(ns|us|\x{b5}s|ms|s|m|h)?)+\$" };
+k8s writeTimeout          => IntOrStr, { pattern => "^([0-9]+(ns|us|\x{b5}s|ms|s|m|h)?)+\$" };
+
+
 
 
 
@@ -28,7 +32,7 @@ IO::K8s::Traefik::V1alpha1::ForwardingTimeouts - ForwardingTimeouts defines the 
 
 =head1 VERSION
 
-version 1.113
+version 1.114
 
 =head2 dialTimeout
 
@@ -46,9 +50,17 @@ PingTimeout is the timeout after which the HTTP/2 connection will be closed if a
 
 ReadIdleTimeout is the timeout after which a health check using ping frame will be carried out if no frame is received on the HTTP/2 connection.
 
+=head2 readTimeout
+
+ReadTimeout is the timeout for reading a response from the proxied server. The timeout between two successive read operations. The connection is closed if nothing is transmitted within this time.
+
 =head2 responseHeaderTimeout
 
 ResponseHeaderTimeout is the amount of time to wait for a server's response headers after fully writing the request (including its body, if any).
+
+=head2 writeTimeout
+
+WriteTimeout is the timeout for transmitting a request to the proxied server. The timeout between two successive write operations. The connection is closed if nothing is transmitted within this time.
 
 =head1 SUPPORT
 

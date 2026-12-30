@@ -39,6 +39,14 @@
 ^pipeline\.pl$
 ^example/
 
+# A debugging kit sent to the GNU/Hurd tester for the 0.1962 hang in
+# t/06.pipeline.t, and its tarball. Nothing that ships refers to them.
+^hurd-debug
+
 # Author-only: a script that charts the CPAN Testers reports for a release,
 # and the charts it writes. Nothing that ships refers to them.
 ^cpantesters\.
+
+# Author-only: the script that has Kimi review the module and runs mutants of
+# it on trillian, and its reports. Nothing that ships refers to them.
+^simpleflow\.kimi3\.1pro\.

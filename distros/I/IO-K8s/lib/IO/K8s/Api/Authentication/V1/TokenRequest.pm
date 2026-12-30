@@ -1,11 +1,11 @@
 package IO::K8s::Api::Authentication::V1::TokenRequest;
 # ABSTRACT: TokenRequest requests a token for a given service account.
-our $VERSION = '1.113';
+our $VERSION = '1.114';
 use IO::K8s::APIObject;
 with 'IO::K8s::Role::Namespaced';
 
 
-k8s spec => 'Authentication::V1::TokenRequestSpec', 'required';
+k8s spec => 'Authentication::V1::TokenRequestSpec';
 
 
 k8s status => 'Authentication::V1::TokenRequestStatus';
@@ -24,7 +24,7 @@ IO::K8s::Api::Authentication::V1::TokenRequest - TokenRequest requests a token f
 
 =head1 VERSION
 
-version 1.113
+version 1.114
 
 =head1 DESCRIPTION
 

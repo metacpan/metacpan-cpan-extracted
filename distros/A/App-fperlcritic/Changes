@@ -1,5 +1,11 @@
 Revision history for App-fperlcritic
 
+0.005 2026-12-29 TEODESIAN
+    - Run MCE in a process group of its own, so that a time limit or a closed pipe that stops a check no longer sends SIGINT to the program that started it
+
+0.004 2026-12-29 TEODESIAN
+    - Require Sereal, so that the workers of MCE never pass a violation through Storable, whose thaw of Readonly data failed and left the workers running
+
 0.003 2026-12-27 TEODESIAN
     - The collectors of Perl::Critic::Distribution 0.008 and later run in child processes at the same time, and the worker reads the cache of the distribution once in its parent
 

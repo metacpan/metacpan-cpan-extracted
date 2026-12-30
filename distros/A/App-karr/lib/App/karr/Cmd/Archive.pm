@@ -1,7 +1,7 @@
 # ABSTRACT: Archive a task (soft-delete)
 
 package App::karr::Cmd::Archive;
-our $VERSION = '0.602';
+our $VERSION = '0.700';
 use Moo;
 use MooX::Cmd;
 use MooX::Options (
@@ -10,15 +10,16 @@ use MooX::Options (
 use App::karr::Role::BoardAccess;
 use App::karr::Role::Output;
 use App::karr::Role::TaskMutation;
+use App::karr::Role::ClaimDefault;
 use App::karr::Task;
 
 with 'App::karr::Role::BoardAccess', 'App::karr::Role::Output',
-     'App::karr::Role::TaskMutation';
+     'App::karr::Role::TaskMutation', 'App::karr::Role::ClaimDefault';
 
 option claim => (
   is => 'ro',
   format => 's',
-  doc => 'Archive a task claimed by this agent',
+  doc => 'Archive a task claimed by this agent (defaults to KARR_CLAIM)',
 );
 
 
@@ -44,7 +45,10 @@ sub execute {
 
   # This loop was already the shape ADR 0002 asks for -- warn on a bad id, keep
   # going, report failure at the end -- and is now the shared one, so move, edit
-  # and delete behave the same way (ticket #61).
+  # and delete behave the same way (ticket #61). What it did is said once the
+  # push is through, not per id as it goes (k333): a denied push takes every
+  # archive of the batch back.
+  my @said;
   my ($results, $failed) = $self->run_batch(\@ids, sub {
     my ($id) = @_;
 
@@ -61,7 +65,8 @@ sub execute {
     die $self->task_not_found($id) unless $found;
 
     if ($found->status eq 'archived') {
-      printf "Task %d is already archived: %s\n", $found->id, $found->title
+      push @said, sprintf( "Task %d is already archived: %s",
+        $found->id, $found->title )
         unless $self->json;
       return {
         id     => $found->id,
@@ -82,8 +87,10 @@ sub execute {
       # it is the same rule, from the same place, applied under the same guard
       # (ticket #97). The claimant is the caller's --claim, the key the refusal
       # message now offers (ticket #269), exactly as kanban-md's archive takes
-      # one.
-      $self->check_claim($task, $self->claim);
+      # one. --claim falls back to KARR_CLAIM like move's check does (k373):
+      # `move ID archived` let the holder through on the environment, so this
+      # door asking for the name again was the odd one out.
+      $self->check_claim($task, $self->resolved_claim);
 
       # apply_status_change is where `archived` is validated against the board's
       # configured statuses and where the terminal-status stamps are maintained,
@@ -92,24 +99,29 @@ sub execute {
       $old_status = $self->apply_status_change($task, 'archived', undef);
     });
 
-    printf "Archived task %d: %s\n", $task->id, $task->title unless $self->json;
-    # The claimant passed above is the caller's --claim, so a claimed card
-    # reaches here either because the claim expired (reported below, #177) or
-    # because the caller named the holder. The claim itself is not re-stamped:
+    # The claimant passed above is the caller's --claim or KARR_CLAIM, so a
+    # claimed card reaches here either because the claim expired (reported
+    # below, #177) or because the caller named the holder. The claim itself is not re-stamped:
     # the name on an archived card is provenance, and kanban-md's Archive
-    # leaves it the same way.
+    # leaves it the same way. On STDERR the report follows the outcome line,
+    # once the push is through (k333).
+    my $tid     = $task->id;
+    my $reports = sub { $self->expired_claim_report( $tid, $task ) };
+    push @said, [ "Archived task $tid", ': ' . $task->title, $reports ]
+      unless $self->json;
     return {
-      id         => $task->id,
+      id         => $tid,
       title      => $task->title,
       status     => 'archived',
       old_status => $old_status,
-      $self->expired_claim_report( $task->id ),
+      ( $self->json ? $reports->() : () ),
     };
   });
 
-  $self->sync_after;
-
-  $self->print_json_results(@$results);
+  $self->sync_after_and_report( sub {
+    $self->print_outcome( $_[0], @said );
+    $self->print_json_results(@$results);
+  } );
 
   $self->report_batch_failure($failed, scalar @ids);
 }
@@ -128,7 +140,7 @@ App::karr::Cmd::Archive - Archive a task (soft-delete)
 
 =head1 VERSION
 
-version 0.602
+version 0.700
 
 =head1 SYNOPSIS
 
@@ -146,8 +158,11 @@ the default C<karr list> output.
 
 A task with a live claim is not archived, whoever holds it -- unless C<--claim>
 names the holder, which is how the holder (or an agent acting for it) archives
-its own card. The claim is not re-stamped by the archive: the name on an
-archived card is provenance, and kanban-md's Archive leaves it the same way.
+its own card. C<--claim> defaults to C<KARR_CLAIM> (ADR 0005), so a holder
+working under C<KARR_CLAIM> archives its card without naming itself again, as
+C<< karr move ID archived >> already did; an explicit C<--claim> wins. The
+claim is not re-stamped by the archive: the name on an archived card is
+provenance, and kanban-md's Archive leaves it the same way.
 Release the claim with C<< karr edit ID --release >> or wait for C<claim_timeout>
 to expire it. Re-archiving an already-archived task changes nothing and is
 therefore allowed whatever its claim says.
@@ -161,7 +176,7 @@ L<App::karr::Cmd::Delete>, L<App::karr::Cmd::Board>
 
 =head2 Issues
 
-Please report bugs and feature requests on GitHub at
+Please report bugs and feature requests at
 L<https://github.com/Getty/karr/issues>.
 
 =head2 IRC

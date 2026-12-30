@@ -36,6 +36,12 @@ USE
     of the function and the number of arguments is even; the positional form
     is kept for backward compatibility.
 
+    The functions can also be called as methods of an object returned by
+    "new":
+
+            my $validmx = Net::validMX->new(resolution_problem_return => 0);
+            ($rv, $reason, $sanitized_email) = $validmx->check_email_and_mx('kevin.mcgrail@peregrinehw.com');
+
   check_valid_mx
     To check if an email address could be valid by checking the DNS, call
     the function check_valid_mx with a single email address as the only
@@ -48,7 +54,18 @@ USE
 
     NOTE: In the event of a DNS resolution problem, we do NOT return a
     failure. We return a success to prevent DNS outages and delays from
-    producing too many false positives.
+    producing too many false positives. A timeout and any reply other than
+    NOERROR or NXDOMAIN, such as SERVFAIL or REFUSED, are resolution
+    problems, and so is a corrupt reply with fewer records than its header
+    announces. To return a failure instead, set "resolution_problem_return"
+    to 0:
+
+            ($rv, $reason) = Net::validMX::check_valid_mx(email => 'kevin.mcgrail@peregrinehw.com', resolution_problem_return => 0);
+
+    "sender" can be used in place of "email" as the name of the argument.
+
+    A domain without MX records is checked by its A records or, if there are
+    none, its AAAA records; see "check_implicit_mx".
 
     By default a new Net::DNS::Resolver is created for every call. To reuse
     a resolver (for example one that caches answers) pass it with the
@@ -67,6 +84,11 @@ USE
     is not applied to it and it should not append a default domain or a
     search list to the names it looks up.
 
+    The settings passed to "new" ("debug", "allow_ip_address_as_mx",
+    "flag_intranets", "resolution_problem_return", "query_timeout" and
+    "resolver") apply only to the methods called on that object. The
+    defaults of the function calls are the "$Net::validMX::*" variables.
+
   check_email_validity
     To check if an email address is formatted correctly, call the function
     check_email_validity with a single email address as the only argument:
@@ -75,7 +97,9 @@ USE
             $rv = Net::validMX::check_email_validity(email => 'kevin.mcgrail@peregrinehw.com');
 
     check_email_validity will return a true/false integer where > 0
-    indicates that the email address looks valid.
+    indicates that the email address looks valid. An address with a trailing
+    newline is not valid, so "chomp" any address read from a file or from
+    user input.
 
   check_email_and_mx
     To check if an email address is formatted correctly, sanitize the email
@@ -90,8 +114,8 @@ USE
     warranted, and a sanitized version of the email address argument.
 
     With the named form the options of check_valid_mx ("resolver", "debug",
-    "allow_ip_address_as_mx", "resolution_problem_return" and
-    "query_timeout") can be passed too, and they are forwarded to
+    "allow_ip_address_as_mx", "flag_intranets", "resolution_problem_return"
+    and "query_timeout") can be passed too, and they are forwarded to
     check_valid_mx:
 
             ($rv, $reason, $sanitized_email) = Net::validMX::check_email_and_mx(email => 'kevin.mcgrail@peregrinehw.com', resolver => $res);
@@ -154,23 +178,30 @@ USE
             print Net::validMX::get_output_result(email => $sanitized_email, rv => $rv, reason => $reason);
 
   check_implicit_mx
-    Sub that checks the implicit MX (the A record) of a domain that has no
-    MX records:
+    Sub that checks the implicit MX (the A record or, if there is none, the
+    AAAA record) of a domain that has no MX records:
 
             ($rv, $reason) = Net::validMX::check_implicit_mx($domain, $res, $debug, $resolution_problem_return);
             ($rv, $reason) = Net::validMX::check_implicit_mx(domain => $domain, resolver => $res);
 
     When no resolver is given, $Net::validMX::RESOLVER or a new
-    Net::DNS::Resolver is used.
+    Net::DNS::Resolver is used. "resolution_problem_return", "query_timeout"
+    and "flag_intranets" are accepted as named arguments too.
+
+    A CNAME is followed once; the check fails if its target does not resolve
+    or is another CNAME.
 
   invalid_mx
     Sub that checks if an IP address can not be used as a mail exchanger:
 
             ($rv, $reason) = Net::validMX::invalid_mx('10.0.0.1');
             ($rv, $reason) = Net::validMX::invalid_mx(ip => '10.0.0.1');
+            ($rv, $reason) = Net::validMX::invalid_mx(ip => '10.0.0.1', flag_intranets => 0);
 
     invalid_mx returns 0 for a usable address, otherwise a value > 0 and the
-    reason.
+    reason. The value is 2 for private addresses (10.0.0.0/8, 172.16.0.0/12,
+    192.168.0.0/16 and fc00::/7), which are accepted when "flag_intranets"
+    is 0, and 1 for the other reserved IPv4 and IPv6 ranges.
 
   dns_lookup
     Sub that returns the answer records of a DNS query:
@@ -189,6 +220,9 @@ USE
             Net::validMX::set_debug(debug => 1);
             $debug = Net::validMX::get_debug();
             $version = Net::validMX::version();
+
+    Called as methods, set_debug and get_debug change and return the setting
+    of the object only.
 
   EXAMPLE
         The distribution contains an example program to demonstrate working
@@ -291,6 +325,12 @@ UPDATE HISTORY
     v2.6.1 Released November 18, 2026. All the functions accept named
     arguments as well as positional ones. check_email_and_mx forwards the
     check_valid_mx options. Documentation fixes and a SEE ALSO section.
+    v2.7.0 Released December 30, 2026. Changes that can affect existing
+    code: "new" keeps its settings in the object and no longer changes the
+    "$Net::validMX::*" defaults of the function calls; SERVFAIL, REFUSED and
+    similar DNS replies, and corrupt ones, are resolution problems and pass
+    by default; check_email_validity rejects a trailing newline; an implicit
+    MX that is a CNAME that does not resolve fails.
 
 HOMEPAGE
     Releases can be found at http://www.mcgrail.com/downloads/Net-validMX

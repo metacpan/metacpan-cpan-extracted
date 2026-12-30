@@ -1,7 +1,7 @@
 # ABSTRACT: RKE2: paths, services and installer of the default distribution
 
 package Rex::Rancher::Distribution::RKE2;
-our $VERSION = '0.004';
+our $VERSION = '0.005';
 use v5.14.4;
 use Moo;
 use JSON::MaybeXS;
@@ -20,6 +20,12 @@ sub channel_url          { 'https://update.rke2.io/v1-release/channels/stable' }
 sub kubeconfig           { '/etc/rancher/rke2/rke2.yaml' }
 sub token_file           { '/var/lib/rancher/rke2/server/node-token' }
 sub server_token         { '/var/lib/rancher/rke2/server/token' }
+sub data_dir             { '/var/lib/rancher/rke2' }
+sub etcd_dir             { '/var/lib/rancher/rke2/server/db/etcd' }
+# etcd-snapshot's default without etcd-snapshot-dir (${data-dir}/server/db/snapshots).
+sub default_etcd_snapshot_dir { '/var/lib/rancher/rke2/server/db/snapshots' }
+# Always embedded etcd: no SQLite, no cluster-init.
+sub sqlite_db            { undef }
 sub binary               { 'rke2' }
 sub release_url          { 'https://github.com/rancher/rke2/releases/download' }
 sub artifact_dir         { '/tmp/rke2-artifacts' }
@@ -35,6 +41,12 @@ sub installer_unit_files { () }
 
 # The install script puts it next to rke2, for server and agent alike.
 sub uninstall_scripts    { ( 'rke2-uninstall.sh' ) }
+
+# Next to it, from the tarball's bin/ or the RPM. rke2-server.service has
+# KillMode=process and its ExecStopPost kills only containerd and kubelet:
+# the etcd and kube-apiserver static pods outlive a plain systemctl stop
+# under their shims. This script stops the units and kills those too.
+sub killall_script       { 'rke2-killall.sh' }
 
 # Every rke2 node serves the API on 127.0.0.1:6443.
 sub needs_k8s_service_host { 0 }
@@ -72,6 +84,9 @@ sub cilium_config {
   };
 }
 
+# None: RKE2 always runs embedded etcd and has no cluster-init (k126).
+sub cluster_init_config { undef }
+
 # Pods take the node podCIDRs the cluster cuts from its cluster-cidr.
 sub default_ipam_mode { 'kubernetes' }
 
@@ -93,8 +108,10 @@ sub cilium_helm_defaults {
   };
 }
 
+# skip_enable is accepted and changes nothing: get.rke2.io never enables the
+# unit (only daemon-reload), and the RPM's %systemd_post follows the preset.
 sub script_install_cmd {
-  my ( $self, $server, $version ) = @_;
+  my ( $self, $server, $version, %args ) = @_;
   # No server here: an HA join takes it from config.yaml.
   my @env;
   push @env, 'INSTALL_RKE2_TYPE=agent' if $self->is_agent;
@@ -104,7 +121,7 @@ sub script_install_cmd {
 }
 
 sub artifact_install_cmds {
-  my ( $self, $spec, $server, $version ) = @_;
+  my ( $self, $spec, $server, $version, %args ) = @_;
   my @env = ("INSTALL_RKE2_ARTIFACT_PATH=$spec->{dir}");
   push @env, 'INSTALL_RKE2_TYPE=agent' if $self->is_agent;
   push @env, "INSTALL_RKE2_VERSION=$version";
@@ -112,11 +129,11 @@ sub artifact_install_cmds {
 }
 
 sub run_server_install_script {
-  my ( $self, $server, $version ) = @_;
+  my ( $self, $server, $version, %args ) = @_;
   # auto_die => 0: the script emits GPG key import info on STDERR which can
   # cause a non-zero exit on some distros (Rocky 10). Success is confirmed
   # after install_server_package by `command -v rke2` instead.
-  Rex::Commands::Run::run($self->script_install_cmd($server, $version), auto_die => 0);
+  Rex::Commands::Run::run($self->script_install_cmd($server, $version, %args), auto_die => 0);
 }
 
 # After either install method: the binary has to be there (the script's exit
@@ -143,7 +160,7 @@ Rex::Rancher::Distribution::RKE2 - RKE2: paths, services and installer of the de
 
 =head1 VERSION
 
-version 0.004
+version 0.005
 
 =head1 SYNOPSIS
 
@@ -170,7 +187,9 @@ C<command -v rke2> after either install method decides instead. With
 C<cilium> the server config gets C<cni: none> and C<disable-kube-proxy:
 true>. Both units set no C<PATH>, so a host-installed NVIDIA runtime needs
 the C<PATH=> line L<Rex::Rancher::Distribution/ensure_nvidia_runtime_path>
-writes to C</etc/default/rke2-server> or C</etc/default/rke2-agent>.
+writes to C</etc/default/rke2-server> or C</etc/default/rke2-agent>. A
+server always runs embedded etcd (C<server/db/etcd>): there is no
+C<cluster-init>, and a true C<cluster_init> dies.
 
 The methods are those documented in L<Rex::Rancher::Distribution>.
 
@@ -182,7 +201,7 @@ L<Rex::Rancher::Distribution>, L<Rex::Rancher::Distribution::K3s>
 
 =head2 Issues
 
-Please report bugs and feature requests on GitHub at
+Please report bugs and feature requests at
 L<https://github.com/Getty/rex-rancher/issues>.
 
 =head1 CONTRIBUTING

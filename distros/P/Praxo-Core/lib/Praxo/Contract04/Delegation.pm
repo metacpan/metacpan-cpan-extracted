@@ -198,9 +198,15 @@ sub cancel {
         }
         for my $id (keys %cancel) {
             my $n = $s->{nodes}{$id};
+            next unless $n;
+            next if $n->{status} =~ /\A(?:completed|failed)\z/;
             $n->{cancelled} = 1;
-            $n->{status} = 'cancelled' unless $n->{status} =~ /\A(?:completed|failed)\z/;
+            $n->{status} = 'cancelled' if $n->{status} eq 'queued';
         }
+        $s->{queue} = [grep {
+            my $n = $s->{nodes}{$_};
+            $n && !$n->{cancelled}
+        } @{ $s->{queue} }];
         for my $r (keys %{ $s->{reservations} }) {
             delete $s->{reservations}{$r} if $cancel{ $s->{reservations}{$r}{key} };
         }
@@ -235,7 +241,7 @@ sub _policy_reason {
         my $decision = eval {
             $policy->(Praxo::Json::parse(Praxo::Json::stringify($action)));
         };
-        return 'policy-error' if $@ || ref($decision) ne 'HASH';
+        return 'policy-error' if $@ || !Praxo::Models::valid_decision($decision);
         return 'policy-denied' unless $decision->{allowed};
     }
     return '';
@@ -284,10 +290,23 @@ sub run_agent {
             \@policies);
         1;
     } or $error = $@;
-    $self->_txn(sub {
+    my $cancelled = $self->_txn(sub {
         my $n = $_[0]{nodes}{$key};
-        $n->{status} = $error ? 'failed' : 'completed' unless $n->{cancelled};
+        return 0 unless $n;
+        return 0 if $n->{status} =~ /\A(?:completed|failed)\z/;
+        if ($n->{cancelled}) {
+            $n->{status} = 'cancelled';
+            return 1;
+        }
+        $n->{status} = $error ? 'failed' : 'completed';
+        return 0;
     });
+    if ($cancelled) {
+        if ($error && Praxo::Errors::error_code($error) eq 'AGENT_CANCELLED') {
+            die $error;
+        }
+        Praxo::Errors::praxo_error('AGENT_CANCELLED', 'delegated run canceled');
+    }
     die $error if $error;
     return $result;
 }

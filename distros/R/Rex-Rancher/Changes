@@ -1,5 +1,189 @@
 Revision history for Rex-Rancher
 
+0.005     2026-12-30 04:28:14Z
+  - save_etcd_snapshot that fails once the save command was sent dies with a
+    Rex::Rancher::Etcd::SnapshotError: it stringifies to the error text, and
+    new_files is an arrayref of the NAME-* files that are new in the
+    snapshot directory, undef only when it could not be listed. paths is what
+    of them is attributed to this save, undef (paths_known false) when that
+    cannot be told: the listing failed, the connection died during the save,
+    the server gave only an "etcd-snapshot error ID" (another running save
+    looks the same), or the command exited 0 with no new file. Both are what
+    one listing showed: check before deleting. Nothing is deleted.
+  - A symlinked etcd snapshot directory is listed.
+  - Exit codes are read on every connection type: on local, OpenSSH and
+    Net::SSH2 connections uninstall_node dies on a failed uninstall, a Cilium
+    probe that did not run is reported instead of taken for a clean host,
+    reset_etcd_cluster recognises a timeout, delete_etcd_snapshot and
+    stop_server warn about a command that failed, and error messages name the
+    exit code.
+  - The tests of the uninstall and Cilium cleanup lines run where /bin/sh
+    has no builtin printf (OpenBSD).
+  - Etcd restore, step by step (Rex::Rancher::Etcd, "Restore" in its POD
+    gives the order across servers): upload_etcd_snapshot puts a snapshot
+    from a filehandle or code ref into the snapshot directory over the exec
+    channel (base64 chunks into a 0600 temporary file, checked against the
+    host's sha256sum and an optional sha256, then renamed; an existing file
+    is refused); reset_etcd_cluster runs the distribution's
+    server --cluster-reset --cluster-reset-restore-path (S3 off, bounded by
+    a timeout) on a stopped server and requires its success line;
+    wipe_etcd_db moves server/db of a stopped server aside to
+    server/db.before-reset-UNIXTS, or removes it with backup => 0, and
+    refuses a server/db that is not an etcd member's (K3s on SQLite, no
+    etcd/ in it). None of them starts the service.
+  - New start_server and stop_server in Rex::Rancher::Server. start_server
+    enables and starts the service and waits for it and the kubeconfig, as
+    install_server does. stop_server runs rke2-killall.sh / k3s-killall.sh,
+    which also stops the etcd and kube-apiserver static pods a plain
+    systemctl stop leaves running, and dies unless the service is inactive
+    afterwards.
+  - New option start for install_server: start => 0 installs without
+    enabling or starting the service (K3s: INSTALL_K3S_SKIP_ENABLE) and
+    without the kubeconfig wait, and refuses a host whose service is
+    running. rancher_deploy_server dies on start => 0 before the host is
+    touched.
+  - New Rex::Rancher::Etcd: save_etcd_snapshot takes an etcd snapshot on an
+    RKE2 or K3s server with the distribution's own etcd-snapshot, always
+    locally (S3 off for that save), and returns the path of the file it
+    wrote; fetch_etcd_snapshot streams that file to a filehandle or code ref
+    without SFTP or a temporary file and checks it against the host's
+    sha256sum (on a die, discard what was received); delete_etcd_snapshot
+    removes it on the host. K3s on SQLite and a host without a server on
+    etcd are refused, a path outside the snapshot directory or a symlink is
+    never read or deleted. etcd-snapshot-dir from config.yaml is honoured.
+  - New option cluster_init for install_server and rancher_deploy_server:
+    the first K3s server runs on embedded etcd instead of SQLite. Dies
+    before the host is touched on RKE2 or together with server. A re-run
+    without it keeps the cluster-init config.yaml holds; cluster_init => 0
+    against a server on etcd dies, cluster_init => 1 against SQLite
+    converts it with a warning. preflight_server returns cluster_init.
+  - New server_datastore in Rex::Rancher::Server: read-only, 'etcd',
+    'sqlite' (K3s) or undef for the server set up on the host.
+  - New release_suffix names the RKE2/K3s distribution a complete Kubernetes
+    version's release suffix belongs to, or none.
+  - Requires IO::K8s 1.114 and Kubernetes::REST 1.115. Recommends
+    Rex::LibSSH 0.008.
+  - New options node_ip and node_external_ip for install_server,
+    install_agent, rancher_deploy_server and rancher_deploy_agent, written
+    as node-ip / node-external-ip (a YAML list) to config.yaml on RKE2 and
+    K3s, for multi-homed hosts whose default route does not lead into the
+    cluster network. An invalid value dies before the host is touched; a
+    re-run without them keeps what config.yaml holds, one that changes them
+    warns (restart the Cilium agent pod on that node by hand).
+  - With gpu => 1 and a Rex::GPU that sets up AMD GPUs (Rex::GPU->amd_class),
+    rancher_deploy_server deploys ROCm's k8s-device-plugin 1.31.0.11 and waits
+    for amd.com/gpu where gpu_setup set up an AMD GPU: instead of the NVIDIA
+    plugin on a host without an NVIDIA GPU, next to it on a mixed host. With
+    a Rex::GPU that does not, server and agent warn about the AMD GPUs left
+    without driver and plugin, and otherwise deploy as before.
+  - New option gpu_amd_integrated for rancher_deploy_server and
+    rancher_deploy_agent: integrated AMD GPUs (a Ryzen's Radeon, Strix Halo)
+    are set up too, passed to gpu_setup as amd_integrated; without it they
+    are left alone as before. With a Rex::GPU that does not set up AMD GPUs
+    it dies before the host is touched.
+  - New deploy_amd_device_plugin in Rex::Rancher::K8s, re-exported by
+    Rex::Rancher: unprivileged plugin DaemonSet, an optional affinity for
+    clusters with amd64 nodes without an AMD GPU, resource_naming single
+    (default) or mixed, passed as -resource_naming_strategy (the plugin's
+    start command is spelled out, the image has no entrypoint), and
+    wait => 0 to skip the wait for amd.com/gpu (mixed: any amd.com/
+    resource). The node labeller comes with node_labeller => 1, or on
+    nodes of its own with the new deploy_amd_node_labeller.
+  - The AMD device plugin and node labeller pods run in the host's network
+    (hostNetwork, dnsPolicy Default), so on a freshly joined node
+    amd.com/gpu and the GPU labels do not wait for the CNI's cold start
+    (with Cilium, minutes after its agent is Ready). Neither opens a port.
+  - New remove_amd_device_plugin and remove_amd_node_labeller in
+    Rex::Rancher::K8s: delete exactly what the deploys create; an object
+    that is not there is logged, any other API error dies.
+  - New deploy_amd_dra_driver and remove_amd_dra_driver in Rex::Rancher::K8s
+    (not re-exported by Rex::Rancher): ROCm's DRA driver for AMD GPUs,
+    k8s-gpu-dra-driver v1.0.1, as its Helm chart deploys it with the default
+    values, in kube-system and on amd64 nodes, with an affinity option. Needs
+    Kubernetes 1.34 or later (DeviceClass in resource.k8s.io/v1) and dies on
+    an older cluster before creating anything. Its GPUs show as
+    ResourceSlices of driver gpu.amd.com, not as amd.com/gpu; a node runs
+    either this or the device plugin. Its admission policy matches
+    ResourceSlices in resource.k8s.io/v1 and v1beta1 (the chart names only
+    v1beta1), so the plugin of a node may change only that node's
+    ResourceSlices, also on a cluster that serves only v1 (Kubernetes 1.36).
+  - New deploy_amd_metrics_exporter and remove_amd_metrics_exporter in
+    Rex::Rancher::K8s (not re-exported by Rex::Rancher): ROCm's
+    device-metrics-exporter v1.5.3 as its Helm chart deploys it with the
+    default values, in kube-system and on amdgpu nodes of your choosing
+    (affinity option; amd64 only), metrics at /metrics on port 5000 with
+    the prefix amd_. Runs next to the device plugin or the DRA driver.
+    Upstream supports Instinct and Radeon AI, not APUs or consumer Radeons.
+    No ServiceMonitor.
+  - deploy_amd_dra_driver and deploy_amd_metrics_exporter take an optional
+    init_image: the image of the init container that waits for the amdgpu
+    driver, as a full reference (a mirror's, or one pinned by digest).
+    Default as upstream's charts write it: docker.io/busybox:1.36 for the
+    DRA driver, busybox:1.36 for the exporter. Anything but a non-empty
+    string without whitespace dies before the cluster is touched.
+  - While an agent (or joining server) waits for its service, the journal
+    is read along: once it has shown nothing but "Failed to validate
+    connection to cluster" for 120 s (rke2 and k3s alike) -- the node cannot
+    reach its server address -- the wait stops instead of running out the
+    full 600 s and dies with that reason and a journal excerpt; an agent's
+    message also names the server address it joins via. Any other journal
+    line starts the count over; wait_for_service takes unreachable_after to
+    change the threshold, 0 to turn it off.
+  - deploy_nvidia_device_plugin and deploy_amd_device_plugin wait for the
+    GPU resource in the node's status.allocatable, not status.capacity: the
+    kubelet keeps capacity after a device plugin is gone and only drops
+    allocatable to 0, so on a redeploy the old plugin's count does not end
+    the wait before the new plugin pod runs. The log line while waiting
+    reads "No allocatable GPU yet".
+  - uninstall_node also removes the CDI specs ROCm's DRA driver
+    (deploy_amd_dra_driver) leaves in /var/run/cdi, k8s.gpu.amd.com-gpu_*:
+    its _common spec and one for each claim it prepared. The driver removes
+    a claim's spec only when the kubelet unprepares the claim, which no
+    longer happens once RKE2/K3s is gone, and never removes _common; left
+    alone they stay until the next reboot. No other file in /var/run/cdi
+    goes, nothing in /etc/cdi.
+  - The documentation's links to functions point at their full headings, so
+    podchecker and pod2html resolve them as MetaCPAN does.
+  - Recommends Rex::GPU 0.006, the first that sets up AMD GPUs
+    (Rex::GPU->amd_class).
+  - deploy_nvidia_device_plugin and deploy_amd_device_plugin report the
+    plugin ready only once its GPU resource is allocatable on a node; when
+    the wait runs out they warn as before and end saying the DaemonSet is
+    applied but the resource did not appear (still no die).
+  - uninstall_cmd, and with it uninstall_node, is one /bin/sh -c '...'
+    command: the uninstall runs under /bin/sh whatever root's login shell is,
+    so a CDI spec or bpffs pin pattern that matches nothing on the host
+    reaches rm as it is, also when root's shell is zsh. A caller that sends
+    the line through its own channel passes it on as it is; the line now
+    carries single quotes, so one that wraps it in '...' itself has to drop
+    that.
+  - check_cilium_residue in Rex::Rancher::Uninstall takes clean => 1: a host
+    carrying Cilium datapath state from an earlier cluster is cleared
+    without a reboot -- the pins in /sys/fs/bpf/cilium, Cilium's programs
+    still on the cgroups below /sys/fs/cgroup (detached with bpftool where
+    it is installed), its maps in /sys/fs/bpf/tc/globals, the
+    /run/cilium/cgroupv2 mount and /run/cilium -- and checked again;
+    whatever is still there dies naming it and asks for the reboot. A clean
+    host, or one with RKE2 or K3s on it, is left as it is. The new
+    cilium_residue_cleanup_cmd is the same line for a caller with its own
+    channel. Without clean the check refuses such a host as before, and its
+    message now names this call next to the reboot.
+  - New option node_ip_from_route => 1 for rancher_deploy_agent,
+    rancher_deploy_server, install_agent, install_server, preflight_agent and
+    preflight_server: a joining node without node_ip takes as its node-ip
+    the source address its host uses to reach the join server. It is read on
+    the host with ip -o route get, a host name is resolved there, and the
+    result is one address, of the server's family, IPv4 first for a name.
+    What cannot be derived is left out with a warning, a given node_ip wins,
+    and a first server derives nothing. preflight_server and preflight_agent
+    return the derived address as node_ip.
+  - The test suite passes without the recommended Rex::LibSSH:
+    t/eg-lan-rexfile.t loads eg/lan.Rexfile with a stand-in for it.
+  - The tests pass on Windows: t/secret-files.t stands in for the SSH
+    connection it simulates, so Rex joins the remote paths with slashes, and
+    the file-mode checks of t/kubeconfig-fetch.t and t/kubeconfig-save.t
+    skip there, where no POSIX file modes exist.
+
 0.004     2026-10-21 22:35:28Z
   - Requires IO::K8s 1.111 and Kubernetes::REST 1.110; recommends Rex::GPU
     0.004 and Rex::LibSSH 0.005.

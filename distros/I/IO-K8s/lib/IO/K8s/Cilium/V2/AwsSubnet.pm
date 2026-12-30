@@ -1,6 +1,6 @@
 package IO::K8s::Cilium::V2::AwsSubnet;
 # ABSTRACT: Subnet is the subnet the ENI is associated with
-our $VERSION = '1.113';
+our $VERSION = '1.114';
 use IO::K8s::Resource;
 
 k8s cidr => Str;
@@ -22,7 +22,7 @@ IO::K8s::Cilium::V2::AwsSubnet - Subnet is the subnet the ENI is associated with
 
 =head1 VERSION
 
-version 1.113
+version 1.114
 
 =head2 cidr
 

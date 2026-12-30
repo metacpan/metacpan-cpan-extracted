@@ -114,6 +114,19 @@ sub stderr_text {
     return do { local (@ARGV, $/) = "$self->{dir}/stderr"; <> } // '';
 }
 
+# Why the server gave up on the handshake, in libssh's words, or "" if it
+# has not said so within $secs. A client can see the hang-up before the
+# server has written the line, so this waits for it.
+sub handshake_failure {
+    my ($self, $secs) = @_;
+    my $end = time + ($secs // 10);
+    for (;;) {
+        return $1 if $self->stderr_text =~ /^server: handshake failed: (.*)$/m;
+        return '' if time > $end;
+        select undef, undef, undef, 0.05;
+    }
+}
+
 sub DESTROY {
     my ($self) = @_;
     if ($self->{pid}) {

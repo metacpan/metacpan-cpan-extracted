@@ -1,13 +1,13 @@
 package IO::K8s::CertManager::V1::ACMEChallengeSolverHTTP01IngressPodSpec;
 # ABSTRACT: PodSpec defines overrides for the HTTP01 challenge solver pod.
-our $VERSION = '1.113';
+our $VERSION = '1.114';
 use IO::K8s::Resource;
 
 k8s affinity           => 'Core::V1::Affinity';
 k8s imagePullSecrets   => ['+IO::K8s::CertManager::V1::LocalObjectReference'];
 k8s nodeSelector       => HashRef[Str];
 k8s priorityClassName  => Str;
-k8s resources          => 'Core::V1::VolumeResourceRequirements';
+k8s resources          => '+IO::K8s::CertManager::V1::ACMEChallengeSolverHTTP01IngressPodResources';
 k8s securityContext    => '+IO::K8s::CertManager::V1::ACMEChallengeSolverHTTP01IngressPodSecurityContext';
 k8s serviceAccountName => Str;
 k8s tolerations        => ['Core::V1::Toleration'];
@@ -34,7 +34,7 @@ IO::K8s::CertManager::V1::ACMEChallengeSolverHTTP01IngressPodSpec - PodSpec defi
 
 =head1 VERSION
 
-version 1.113
+version 1.114
 
 =head2 affinity
 

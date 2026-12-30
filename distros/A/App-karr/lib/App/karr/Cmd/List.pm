@@ -1,7 +1,7 @@
 # ABSTRACT: List tasks with filtering and sorting
 
 package App::karr::Cmd::List;
-our $VERSION = '0.602';
+our $VERSION = '0.700';
 use Moo;
 use MooX::Cmd;
 use MooX::Options (
@@ -202,7 +202,7 @@ sub execute {
   # `karr board`'s footer prints, computed by the same helper (ticket #275).
   # The gate is the default filter itself: --status and --archived replace it,
   # so nothing was hidden by it, and the hint would be a lie.
-  if ( !$self->status && !$self->archived ) {
+  if ( !defined $self->status && !$self->archived ) {
     my $final_status = $board->final_status;
     my $hidden = defined $final_status ? $board->hidden_done_count( \@all_tasks ) : 0;
     if ($hidden) {
@@ -285,9 +285,8 @@ sub _validate_options {
   # Both orders reach this line. `--unclaimed --claimed-by NAME` did not until
   # #256 -- a bare boolean in front of a dashed option ate its name, so that
   # spelling died as `Unknown option: claimed-by` before the check could speak.
-  # `defined`, like the --class check below and unlike the truthy guard the
-  # filter itself uses: a value the caller typed is a value the caller typed
-  # (#153, #239, #244), even when it is empty.
+  # The explicit option is checked even when it contains a false-valued string
+  # (#153, #239, #244).
   $self->usage_error('cannot use --unclaimed and --claimed-by together')
     if $self->unclaimed && defined $self->claimed_by;
 
@@ -365,7 +364,7 @@ sub _filter {
   my $wanted;
   if ($self->archived) {
     $wanted = { App::karr::Config->ARCHIVED_STATUS => 1 };
-  } elsif ($self->status) {
+  } elsif (defined $self->status) {
     $wanted = { map { $_ => 1 } split /,/, $self->status };
   }
 
@@ -378,14 +377,14 @@ sub _filter {
   } else {
     @filtered = grep { !$self->store->is_terminal_status($_->status) } @filtered;
   }
-  if ($self->priority) {
+  if (defined $self->priority) {
     my %priorities = map { $_ => 1 } split /,/, $self->priority;
     @filtered = grep { $priorities{$_->priority} } @filtered;
   }
-  if ($self->assignee) {
+  if (defined $self->assignee && length $self->assignee) {
     @filtered = grep { $_->has_assignee && $_->assignee eq $self->assignee } @filtered;
   }
-  if ($self->tag) {
+  if (defined $self->tag && length $self->tag) {
     @filtered = grep {
       my $t = $_;
       grep { $_ eq $self->tag } @{$t->tags};
@@ -436,7 +435,7 @@ sub _filter {
   } elsif ($self->not_blocked) {
     @filtered = grep { !$_->has_blocked } @filtered;
   }
-  if ($self->search) {
+  if (defined $self->search && length $self->search) {
     my $q = lc($self->search);
     @filtered = grep {
       index(lc($_->title), $q) >= 0
@@ -564,7 +563,7 @@ App::karr::Cmd::List - List tasks with filtering and sorting
 
 =head1 VERSION
 
-version 0.602
+version 0.700
 
 =head1 SYNOPSIS
 
@@ -621,7 +620,7 @@ status". C<--status> additionally accepts C<archived>, which is a real status
 karr hardcodes even on a board that does not configure a column for it. When the
 rejected value is C<blocked> or C<not-blocked> -- filter flags, not statuses --
 the message also names C<karr list --blocked>/C<--not-blocked>, the trap an
-agent reaching for C<--status> falls into (ticket k290).
+agent reaching for C<--status> falls into.
 
 =item * C<--archived>
 
@@ -632,6 +631,8 @@ the same name -- while the remaining filters still narrow the result.
 =item * C<--assignee>, C<--tag>, C<--claimed-by>
 
 Limit the result set to a specific assignee, tag, or claim owner.
+C<--claimed-by> defaults to C<KARR_CLAIM> (ADR 0005), so with it exported a
+bare C<karr list> shows your own cards.
 
 =item * C<-s>, C<--search>
 
@@ -670,7 +671,7 @@ and nothing else, matching kanban-md's C<IsUnclaimed>, so it is not "what pick
 would take": blocked cards and cards held back in C<backlog> are unpickable
 but not claimed, and they are still listed. C<--blocked --unclaimed> is
 therefore a real query rather than an empty one, and what C<karr pick> would
-take is C<--unclaimed --not-blocked> minus the C<backlog> column (ticket k309).
+take is C<--unclaimed --not-blocked> minus the C<backlog> column.
 On a board with C<claim_timeout: 0s> no claim ever expires, so there
 C<--unclaimed> means C<claimed_by> empty and nothing more.
 
@@ -757,7 +758,7 @@ L<App::karr::Cmd::Create>, L<App::karr::Cmd::Pick>
 
 =head2 Issues
 
-Please report bugs and feature requests on GitHub at
+Please report bugs and feature requests at
 L<https://github.com/Getty/karr/issues>.
 
 =head2 IRC

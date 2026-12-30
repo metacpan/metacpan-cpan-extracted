@@ -39,6 +39,7 @@ t/19-proxy.t
 t/20-batch-bytes.t
 t/21-base-url-login.t
 t/22-lone-surrogate.t
+t/23-cached-copies.t
 t/lib/InternetDataTest.pm
 t/lib/InternetDataTest/Origin.pm
 testdata/bogons.json

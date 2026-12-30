@@ -1,0 +1,17 @@
+Changes
+LICENSE
+MANIFEST
+Makefile.PL
+README
+lib/Vertigan/Encode.pm
+t/00-load.t
+t/encode-core.t
+t/encode-csv.t
+t/encode-data.t
+t/encode-errors.t
+t/encode-object.t
+t/encode-safe.t
+t/encode-schemes.t
+t/encode-unicode.t
+META.yml                                 Module YAML meta-data (added by MakeMaker)
+META.json                                Module JSON meta-data (added by MakeMaker)

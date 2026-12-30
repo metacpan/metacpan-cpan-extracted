@@ -1,7 +1,7 @@
 # ABSTRACT: karr-foundation ticket selection -- the one card a ticket-mode run is about
 
 package App::karr::Foundation::Picker;
-our $VERSION = '0.602';
+our $VERSION = '0.700';
 use Moo;
 use App::karr::Role::PickRules;
 
@@ -51,7 +51,7 @@ App::karr::Foundation::Picker - karr-foundation ticket selection -- the one card
 
 =head1 VERSION
 
-version 0.602
+version 0.700
 
 =head1 DESCRIPTION
 
@@ -134,7 +134,7 @@ the one-agent-per-repository rule is what keeps it from mattering within a run.
 
 =head2 Issues
 
-Please report bugs and feature requests on GitHub at
+Please report bugs and feature requests at
 L<https://github.com/Getty/karr/issues>.
 
 =head2 IRC

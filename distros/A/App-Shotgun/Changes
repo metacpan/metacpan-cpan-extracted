@@ -1,4 +1,63 @@
 Revision history for App-Shotgun
 
+0.100     2026-12-30 06:15:20Z
+    - Requires Moose 2.0604, MooseX::POE::SweetArgs 0.215 and Log::Dispatch 2.36;
+      with older ones shotgun or its targets fail to load, or errors are not
+      reported
+    - shotgun exits with a code above 0 when a run fails, as documented, and
+      prints the first error
+    - SFTP targets check the host key strictly: an unknown or changed host key
+      ends the run within seconds with an error naming the host, instead of
+      the connection stalling
+    - Add the SFTP target option ssh_options ( -o values for ssh ) to set
+      known_hosts or relax the host key check where it is wanted
+    - Target types are checked against the known transports (FTP, SFTP) and
+      loaded without a string eval, so a crafted target string can no longer
+      run code
+    - FTP upload: a file that cannot be read completely is now reported as an
+      error instead of being closed as a successful, truncated upload
+    - Read the login of a target without username from ~/.netrc, so no
+      credentials have to be given on the command line
+    - Upload to all targets at the same time with --parallel instead of one
+      target after the other
+    - Build the file list from the source directory, including all
+      subdirectories, with --filerecursive; the list is in name order, so the
+      upload order is the same on every run. Symlinks inside the source
+      directory are followed, also inside a linked directory, and loops are left
+      out; a directory link followed more than 1000 times stops the run; with
+      --filerecursive a symlink that leads out of the source directory, or
+      cannot be resolved, is refused, while one named with --file or in a
+      --filelist is followed
+    - File names that are absolute or contain '..' are refused before anything
+      is connected, so a file name no longer reaches outside the source directory
+      or the path of a target; a backslash counts as a separator, and a part of
+      dots and spaces with two or more dots as '..'
+    - File names and target paths with control characters are refused before
+      anything is connected, so no name can carry commands to a server
+    - A --filelist with CRLF line ends is read without the carriage return
+    - FTP targets give up on a server that stays silent for 120 seconds (target
+      attribute timeout) instead of waiting forever
+    - The password of a target no longer shows up in the error for a target
+      that cannot be set up, or for targets of the wrong type given from Perl
+    - A target is refused without showing the value when a value other than
+      the password contains 'password=' (a mistyped separator), when its hostname
+      contains a space, '=', ';' or a control character, or when its username or
+      password contains a control character
+    - shotgun no longer offers --files and --logger; use --file or --filelist
+    - Log every successful transfer to a file with --transferlog
+    - A run without files is refused before anything is connected, and blank
+      lines of a file list are no longer taken for files
+    - FTP and SFTP targets log their debug messages through the logger of the
+      App::Shotgun object, so a logger given by the caller is respected
+    - Complete documentation of every module and of the shotgun command line,
+      an updated README and an example script with placeholder hosts and
+      without credentials
+    - POE, whose kernel App::Shotgun runs, is a direct prerequisite
+    - Makefile.PL says "OS unsupported" on native Windows, where IO::Tty,
+      needed by Expect, does not build; App::Shotgun runs on Unix-like
+      systems, Cygwin included
+    - Declare perl 5.26 as the minimum: POE needs IO::Pipely, which needs the
+      Symbol of perl 5.26
+
 0.001     2011-05-17 05:11:32 Europe/Berlin
-	- First release
+    - First release

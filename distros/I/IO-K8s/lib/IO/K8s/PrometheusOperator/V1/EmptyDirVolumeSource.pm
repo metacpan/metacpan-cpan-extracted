@@ -1,6 +1,6 @@
 package IO::K8s::PrometheusOperator::V1::EmptyDirVolumeSource;
 # ABSTRACT: emptyDir to be used by the StatefulSet.
-our $VERSION = '1.113';
+our $VERSION = '1.114';
 use IO::K8s::Resource;
 
 k8s medium    => Str;
@@ -22,7 +22,7 @@ IO::K8s::PrometheusOperator::V1::EmptyDirVolumeSource - emptyDir to be used by t
 
 =head1 VERSION
 
-version 1.113
+version 1.114
 
 =head2 medium
 

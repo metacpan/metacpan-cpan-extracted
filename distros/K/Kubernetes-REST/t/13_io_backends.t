@@ -425,7 +425,8 @@ my %backend = (
     HTTPTinyIO => sub { Kubernetes::REST::HTTPTinyIO->new(timeout => 10) },
 );
 
-package Test::CallbackError {
+{
+    package Test::CallbackError;
     sub new { bless { msg => $_[1] }, $_[0] }
     sub msg { $_[0]{msg} }
 }

@@ -3,7 +3,7 @@
 # Read by maint/crd-drift-check.pl --render/--check for --provider CertManager.
 # `names` maps the logical path below each Kind (what
 # IO::K8s::AutoGen::class_path returns, e.g. "Spec::Solver::Dns01::Route53")
-# to the upstream Go type name at the pinned upstream_version (v1.21.1):
+# to the upstream Go type name at the pinned upstream_version (v1.21.3):
 #   pkg/apis/certmanager/v1/types_certificate.go, types_certificaterequest.go,
 #   types_issuer.go (github.com/cert-manager/cert-manager -- IssuerSpec is
 #   the literal same Go type embedded by both Issuer and ClusterIssuer, so
@@ -26,7 +26,23 @@
 # (shared between the Ingress and GatewayHTTPRoute solvers, which embed the
 # literal same Go struct). `with`/`extra` are copied verbatim from the
 # opaque roots this overlay replaces.
+#
+# `core_prefer` (k209) settles which wire-identical core class a shape is
+# reused as where the CRD schema alone cannot say: the pod security context's
+# seccompProfile is Core::V1::SeccompProfile and its sysctls are
+# Core::V1::Sysctl, not the alphabetically-first AppArmorProfile / HTTPHeader
+# of the same shape. The solver pod's `resources` is cert-manager's own
+# ACMEChallengeSolverHTTP01IngressPodResources ({limits,requests}, not
+# Core::V1::VolumeResourceRequirements), so those paths sit under
+# `no_reuse_core` and get their Go name through `names`.
 base: IO::K8s::CertManager
+core_prefer:
+- keys: [localhostProfile, type]
+  field: seccompProfile
+  class: IO::K8s::Api::Core::V1::SeccompProfile
+- keys: [name, value]
+  field: sysctls
+  class: IO::K8s::Api::Core::V1::Sysctl
 kinds:
   Certificate:
     extra: []
@@ -65,6 +81,9 @@ kinds:
     - IO::K8s::Role::Namespaced
   Challenge:
     extra: []
+    no_reuse_core:
+    - Spec::Solver::Http01::GatewayHTTPRoute::PodTemplate::Spec::Resources
+    - Spec::Solver::Http01::Ingress::PodTemplate::Spec::Resources
     names:
       Spec::IssuerRef: IssuerReference
       Spec::Solver: ACMEChallengeSolver
@@ -100,6 +119,7 @@ kinds:
       Spec::Solver::Http01::GatewayHTTPRoute::PodTemplate: ACMEChallengeSolverHTTP01IngressPodTemplate
       Spec::Solver::Http01::GatewayHTTPRoute::PodTemplate::Metadata: ACMEChallengeSolverHTTP01IngressPodObjectMeta
       Spec::Solver::Http01::GatewayHTTPRoute::PodTemplate::Spec: ACMEChallengeSolverHTTP01IngressPodSpec
+      Spec::Solver::Http01::GatewayHTTPRoute::PodTemplate::Spec::Resources: ACMEChallengeSolverHTTP01IngressPodResources
       Spec::Solver::Http01::GatewayHTTPRoute::PodTemplate::Spec::ImagePullSecretsItem: LocalObjectReference
       Spec::Solver::Http01::GatewayHTTPRoute::PodTemplate::Spec::SecurityContext: ACMEChallengeSolverHTTP01IngressPodSecurityContext
       Spec::Solver::Http01::Ingress: ACMEChallengeSolverHTTP01Ingress
@@ -108,14 +128,17 @@ kinds:
       Spec::Solver::Http01::Ingress::PodTemplate: ACMEChallengeSolverHTTP01IngressPodTemplate
       Spec::Solver::Http01::Ingress::PodTemplate::Metadata: ACMEChallengeSolverHTTP01IngressPodObjectMeta
       Spec::Solver::Http01::Ingress::PodTemplate::Spec: ACMEChallengeSolverHTTP01IngressPodSpec
-      Spec::Solver::Http01::Ingress::PodTemplate::Spec::ImagePullSecretsItem: LocalObjectReference
       Spec::Solver::Http01::Ingress::PodTemplate::Spec::Resources: ACMEChallengeSolverHTTP01IngressPodResources
+      Spec::Solver::Http01::Ingress::PodTemplate::Spec::ImagePullSecretsItem: LocalObjectReference
       Spec::Solver::Http01::Ingress::PodTemplate::Spec::SecurityContext: ACMEChallengeSolverHTTP01IngressPodSecurityContext
       Spec::Solver::Selector: CertificateDNSNameSelector
     with:
     - IO::K8s::Role::Namespaced
   ClusterIssuer:
     extra: []
+    no_reuse_core:
+    - Spec::Acme::SolversItem::Http01::GatewayHTTPRoute::PodTemplate::Spec::Resources
+    - Spec::Acme::SolversItem::Http01::Ingress::PodTemplate::Spec::Resources
     names:
       Spec: IssuerSpec
       Spec::Acme: ACMEIssuer
@@ -155,6 +178,7 @@ kinds:
       Spec::Acme::SolversItem::Http01::GatewayHTTPRoute::PodTemplate: ACMEChallengeSolverHTTP01IngressPodTemplate
       Spec::Acme::SolversItem::Http01::GatewayHTTPRoute::PodTemplate::Metadata: ACMEChallengeSolverHTTP01IngressPodObjectMeta
       Spec::Acme::SolversItem::Http01::GatewayHTTPRoute::PodTemplate::Spec: ACMEChallengeSolverHTTP01IngressPodSpec
+      Spec::Acme::SolversItem::Http01::GatewayHTTPRoute::PodTemplate::Spec::Resources: ACMEChallengeSolverHTTP01IngressPodResources
       Spec::Acme::SolversItem::Http01::GatewayHTTPRoute::PodTemplate::Spec::ImagePullSecretsItem: LocalObjectReference
       Spec::Acme::SolversItem::Http01::GatewayHTTPRoute::PodTemplate::Spec::SecurityContext: ACMEChallengeSolverHTTP01IngressPodSecurityContext
       Spec::Acme::SolversItem::Http01::Ingress: ACMEChallengeSolverHTTP01Ingress
@@ -163,8 +187,8 @@ kinds:
       Spec::Acme::SolversItem::Http01::Ingress::PodTemplate: ACMEChallengeSolverHTTP01IngressPodTemplate
       Spec::Acme::SolversItem::Http01::Ingress::PodTemplate::Metadata: ACMEChallengeSolverHTTP01IngressPodObjectMeta
       Spec::Acme::SolversItem::Http01::Ingress::PodTemplate::Spec: ACMEChallengeSolverHTTP01IngressPodSpec
-      Spec::Acme::SolversItem::Http01::Ingress::PodTemplate::Spec::ImagePullSecretsItem: LocalObjectReference
       Spec::Acme::SolversItem::Http01::Ingress::PodTemplate::Spec::Resources: ACMEChallengeSolverHTTP01IngressPodResources
+      Spec::Acme::SolversItem::Http01::Ingress::PodTemplate::Spec::ImagePullSecretsItem: LocalObjectReference
       Spec::Acme::SolversItem::Http01::Ingress::PodTemplate::Spec::SecurityContext: ACMEChallengeSolverHTTP01IngressPodSecurityContext
       Spec::Acme::SolversItem::Selector: CertificateDNSNameSelector
       Spec::Ca: CAIssuer
@@ -198,6 +222,9 @@ kinds:
     - IO::K8s::Role::CertManaged
   Issuer:
     extra: []
+    no_reuse_core:
+    - Spec::Acme::SolversItem::Http01::GatewayHTTPRoute::PodTemplate::Spec::Resources
+    - Spec::Acme::SolversItem::Http01::Ingress::PodTemplate::Spec::Resources
     names:
       Spec: IssuerSpec
       Spec::Acme: ACMEIssuer
@@ -237,6 +264,7 @@ kinds:
       Spec::Acme::SolversItem::Http01::GatewayHTTPRoute::PodTemplate: ACMEChallengeSolverHTTP01IngressPodTemplate
       Spec::Acme::SolversItem::Http01::GatewayHTTPRoute::PodTemplate::Metadata: ACMEChallengeSolverHTTP01IngressPodObjectMeta
       Spec::Acme::SolversItem::Http01::GatewayHTTPRoute::PodTemplate::Spec: ACMEChallengeSolverHTTP01IngressPodSpec
+      Spec::Acme::SolversItem::Http01::GatewayHTTPRoute::PodTemplate::Spec::Resources: ACMEChallengeSolverHTTP01IngressPodResources
       Spec::Acme::SolversItem::Http01::GatewayHTTPRoute::PodTemplate::Spec::ImagePullSecretsItem: LocalObjectReference
       Spec::Acme::SolversItem::Http01::GatewayHTTPRoute::PodTemplate::Spec::SecurityContext: ACMEChallengeSolverHTTP01IngressPodSecurityContext
       Spec::Acme::SolversItem::Http01::Ingress: ACMEChallengeSolverHTTP01Ingress
@@ -245,8 +273,8 @@ kinds:
       Spec::Acme::SolversItem::Http01::Ingress::PodTemplate: ACMEChallengeSolverHTTP01IngressPodTemplate
       Spec::Acme::SolversItem::Http01::Ingress::PodTemplate::Metadata: ACMEChallengeSolverHTTP01IngressPodObjectMeta
       Spec::Acme::SolversItem::Http01::Ingress::PodTemplate::Spec: ACMEChallengeSolverHTTP01IngressPodSpec
-      Spec::Acme::SolversItem::Http01::Ingress::PodTemplate::Spec::ImagePullSecretsItem: LocalObjectReference
       Spec::Acme::SolversItem::Http01::Ingress::PodTemplate::Spec::Resources: ACMEChallengeSolverHTTP01IngressPodResources
+      Spec::Acme::SolversItem::Http01::Ingress::PodTemplate::Spec::ImagePullSecretsItem: LocalObjectReference
       Spec::Acme::SolversItem::Http01::Ingress::PodTemplate::Spec::SecurityContext: ACMEChallengeSolverHTTP01IngressPodSecurityContext
       Spec::Acme::SolversItem::Selector: CertificateDNSNameSelector
       Spec::Ca: CAIssuer

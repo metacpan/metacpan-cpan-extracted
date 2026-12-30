@@ -6,8 +6,6 @@ use t_TestCommon ':silent', # Test2::V0 etc.
                   qw/bug displaystr timed_run
                      mycheckeq_literal mycheck @quotes
                      $debug/;
-#use feature qw/signatures/;
-use experimental qw/signatures/;
 
 use t_DDITestUtil qw/test_addrvis
                      get_addrvis_ndigits get_addrvis_seen get_addrvis_dec_abbrs
@@ -24,7 +22,7 @@ my $addrvis_re = qr/[A-Za-z][:\w]*\<\d+:[\da-fA-F]+\>/;
 
 # How is addrvis() implemented today?
 my $hexordec = get_addrvis_NDIG_USES_HEX ? "hex" : "dec";  # maxdigits applies to...
-sub fmtra($s) { get_addrvis_NDIG_USES_HEX ? sprintf("0x%x",$s) : $s }
+sub fmtra($) { get_addrvis_NDIG_USES_HEX ? sprintf("0x%x",$_[0]) : $_[0] }
 
 ##################################################
 # Check addrvis() auto-increasing number of digits
@@ -38,7 +36,8 @@ sub fmtra($s) { get_addrvis_NDIG_USES_HEX ? sprintf("0x%x",$s) : $s }
     }
   }
 
-  sub maxoff($ndigits) {
+  sub maxoff($) {
+    my $ndigits = shift;
     my $base = get_addrvis_NDIG_USES_HEX ? 16 : 10;
     ($base ** $ndigits) - 1;
   }
@@ -98,7 +97,7 @@ my $sref = \42;
 my $bigint = Math::BigInt->new("1234567890987654321234567890987654321");
 my $complicated = [ 42, $aref, $aref, $href, $href, $sref, $sref, $bigint ];
 
-sub refaddress_part($value) { addrvis(refaddr $value) }
+sub refaddress_part($) { addrvis(refaddr $_[0]) }
 my $aref_ra;
 my $href_ra;
 my $sref_ra;
@@ -183,7 +182,8 @@ fail("Unexpected ndigits change") if reget_addrvis;
 #
 ### rvis, rvisq ###
 #
-sub check_rvis($item) {
+sub check_rvis($) {
+  my $item = shift;
   my $addr = refaddr($item);
   my $abbr_addr = addrvis($addr);
   my ($exp, $desc);

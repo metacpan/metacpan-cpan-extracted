@@ -1,7 +1,7 @@
 # ABSTRACT: Shared claim timeout logic
 
 package App::karr::Role::ClaimTimeout;
-our $VERSION = '0.602';
+our $VERSION = '0.700';
 use Moo::Role;
 # Loaded without importing, and every call below is qualified. A Moo::Role
 # composes every sub in its package into its consumers, imported ones included,
@@ -26,6 +26,10 @@ use App::karr::Config;
 # this role. The refusal message is built with command_hint and original_argv,
 # both called qualified below.
 use App::karr::Error ();
+# Without importing, for the same reason: the `kept` flag of the
+# expired_claim pair is a JSON boolean, and an imported true/false would turn
+# into methods on every consumer.
+use JSON::MaybeXS ();
 
 # What this role calls on its consumer, said out loud (ticket #144; the rule is
 # ticket #128's, and this is the last of the three mutation-path roles to get
@@ -63,7 +67,7 @@ use App::karr::Error ();
 #
 # $self->claim appears once more below, in the =method check_claim synopsis. It
 # is an example of what a command passes in, not a call this role makes, and no
-# consumer is asked for it. t/147-claim-timeout-requires.t reads the calls out
+# consumer is asked for it. t/135-dependency-check-requires.t reads the calls out
 # of this source with the POD stripped for exactly that reason.
 requires qw( store json quiet );
 
@@ -79,12 +83,14 @@ requires qw( store json quiet );
 # (ticket #78). Anything unparseable -- including "7d", which Go rejects as
 # well -- falls back. An explicit zero is not a failure and is honoured: `0s`
 # is how a board says "locks never expire" (see App::karr::Cmd::Unlock), and
-# swapping it for the default would silently turn that off. A bare `0` with no
-# unit is caught by the falsy guard above and keeps its historical fallback.
+# swapping it for the default would silently turn that off. That holds for
+# every spelling `karr config set` accepts -- `0s`, a bare `0`, and the YAML
+# integer 0 a hand-edited config carries -- so "absent" is asked as defined
+# and non-empty, never as truth: the string "0" is false in Perl.
 sub _parse_timeout {
     my ($self, $timeout_str, $fallback) = @_;
     $fallback //= 3600;
-    return $fallback unless $timeout_str;
+    return $fallback unless defined $timeout_str && length $timeout_str;
     my $secs = App::karr::Config->parse_duration($timeout_str);
     return $fallback unless defined $secs && $secs >= 0;
     return $secs;
@@ -161,7 +167,7 @@ sub _parse_claim_stamp {
 # differs -- App::karr::Lock is a plain class in the storage layer, judges the
 # age of a Git commit rather than a parsed RFC3339 stamp, brings its own TTL
 # fallback, and puts the guard ahead of a ref read this role has no
-# counterpart for. t/232-claim-timeout-zero-never-expires.t pins both answers
+# counterpart for. t/371-expired-claim-log-actor.t pins both answers
 # in one file so a change to either side alone goes red.
 #
 # A negative timeout cannot arrive from a board -- _parse_timeout sends it to
@@ -233,10 +239,11 @@ has _expired_claims => (
 # Four deliberate differences from kanban-md:
 #
 #   * an expired claim is not cleared here. kanban-md's CheckClaim blanks
-#     ClaimedBy as a side effect of asking the question; in karr that would
-#     change what the require_claim check in
-#     L<App::karr::Role::TaskMutation/apply_status_change> sees a few lines
-#     later, turning an allowed move into a refused one. Expired claims are
+#     ClaimedBy as a side effect of asking the question; in karr the card
+#     keeps it until a command writes a name of its own (k371), and the
+#     require_claim check in L<App::karr::Role::TaskMutation/apply_status_change>
+#     asks claim_held itself rather than reading a cleared field, so an
+#     expired claim does not satisfy it either way (k372). Expired claims are
 #     reaped where they always were, by `karr pick`.
 #
 #   * the refusal names the way out, in the shape ticket k263 settled on: the
@@ -382,18 +389,39 @@ sub _claim_refusal_hint {
 # The pair is a structure rather than the sentence DependencyCheck ships,
 # because the caller this exists for is karr-foundation, which attributes stalls
 # per claim name and must not have to parse that name out of English.
+#
+# Stepping over an expired claim and taking it over are two outcomes, and the
+# line used to call both a takeover (k371). The claim changes hands only when
+# the command writes a name of its own -- handoff always, move/edit with
+# --claim or a KARR_CLAIM the column takes. Without one, nothing replaces the
+# expired claim: `edit -a note`, `move ID done` and `archive` leave it on the
+# card, and so does an edit under KARR_CLAIM in a column that takes no claim
+# from the environment (ADR 0005). The sentence stays the one sentence #177
+# settled on, so whatever greps for it still finds it; what follows it says
+# which outcome this was. The card written is what answers that, so the caller
+# passes it; delete has none left to pass and keeps the bare sentence.
 sub expired_claim_report {
-    my ( $self, $id ) = @_;
+    my ( $self, $id, $task ) = @_;
 
     my $expired = $self->_expired_claims->{$id};
     return () unless $expired;
 
+    my $kept = $task
+      ? ( $task->has_claimed_by && $task->claimed_by eq $expired->{held_by} )
+      : undef;
+
     printf STDERR
-      "Warning: task %s: overriding the expired claim held by %s (claimed %s)\n",
-      $id, $expired->{held_by}, $expired->{claimed_at}
+      "Warning: task %s: overriding the expired claim held by %s (claimed %s)%s\n",
+      $id, $expired->{held_by}, $expired->{claimed_at},
+      ( $kept ? '; the claim stays on the card' : '' )
       unless $self->json || $self->quiet;
 
-    return ( expired_claim => $expired );
+    return ( expired_claim => {
+      %$expired,
+      ( defined $kept
+        ? ( kept => $kept ? JSON::MaybeXS::true() : JSON::MaybeXS::false() )
+        : () ),
+    } );
 }
 
 
@@ -411,7 +439,7 @@ App::karr::Role::ClaimTimeout - Shared claim timeout logic
 
 =head1 VERSION
 
-version 0.602
+version 0.700
 
 =head1 DESCRIPTION
 
@@ -462,7 +490,7 @@ C<pick> come to disagree about who holds a card (tickets #59, #198).
 It is the claim half of C<pickable> and not the whole of it, so "not held" is
 not "free to pick": C<pickable> also refuses a blocked card and a card held
 back in C<backlog>, neither of which holds a claim, and C<list --unclaimed>
-lists both (ticket k309).
+lists both.
 
 It is B<not> L</check_claim> with the dying left out. That method answers a
 different question -- may I<this caller> write this card -- and its extra
@@ -481,7 +509,7 @@ message naming the holder and both ways out: C<< karr edit ID --release >>,
 and -- where the caller's own argv was recorded
 (L<App::karr::Error/original_argv>) -- the caller's own command line with
 C<--claim HOLDER> added, so the last line is the invocation that would have
-worked (the shape ticket k263 settled on). Five cases, checked in order:
+worked (the shape the other claim refusals share). Five cases, checked in order:
 
 =over 4
 
@@ -524,12 +552,22 @@ against a stale read can pass or fail against bytes that are no longer there.
 
 =head2 expired_claim_report
 
-    return { id => $task->id, ..., $self->expired_claim_report( $task->id ) };
+    return { id => $task->id, ...,
+             $self->expired_claim_report( $task->id, $task ) };
 
 Emits whatever L</check_claim> recorded about an expired claim it let the caller
 step over, and returns it as the C<< expired_claim => { held_by => ...,
 claimed_at => ... } >> pair for the command's C<--json> payload -- or the empty
 list when no claim was overridden, so the key is absent rather than null.
+
+C<$task> is the card as written. When it is passed, the line says whether the
+claim changed hands: a card that still carries the expired holder's name gets
+C<; the claim stays on the card> after the sentence, and the pair gains
+C<kept>, true or false. The claim changes hands only when the command writes a
+claim name of its own; a step-over without one -- C<edit -a note> or C<move ID
+done> with no C<--claim> and no applicable C<KARR_CLAIM>, C<archive> -- leaves
+the expired claim where it was (ticket k371). Without C<$task> (C<delete>,
+whose card is gone) the sentence stands alone and C<kept> is absent.
 
 The takeover itself is allowed and stays allowed: an expired claim not blocking
 anybody is what C<claim_timeout> is for. What this adds is the trace it left
@@ -548,7 +586,7 @@ something that did not happen.
 
 =head2 Issues
 
-Please report bugs and feature requests on GitHub at
+Please report bugs and feature requests at
 L<https://github.com/Getty/karr/issues>.
 
 =head2 IRC

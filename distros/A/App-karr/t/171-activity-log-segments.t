@@ -1,9 +1,15 @@
+#!/usr/bin/env perl
 use strict;
 use warnings;
 use Test::More;
 use lib 't/lib';
-use TestGit qw( require_git_c );
+use TestGit qw( require_git_c git_at_least );
 require_git_c();
+unless ( git_at_least( 2, 6 ) ) {
+    my $raw = `git --version 2>/dev/null` || q{git ?};
+    chomp $raw;
+    plan skip_all => "$raw has no cat-file --batch-all-objects (needs git 2.6)";
+}
 use File::Temp qw( tempdir );
 use YAML::XS qw( Dump );
 

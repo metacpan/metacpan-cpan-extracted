@@ -97,7 +97,7 @@ sub read_ref { undef }
 # App::karr::Cmd::Context's activity section builds its own identity (to
 # exclude the invoking agent's entries) via
 # App::karr::ActivityLog->identity, which calls this. Every MockStore-driven
-# `karr context` run reaches it -- t/07, t/108 and t/123 all exercise it with
+# `karr context` run reaches it -- t/108 and t/90 both exercise it with
 # the default section set -- so this was silently answered by AUTOLOAD's
 # scalar `1` until now, not merely a theoretical gap.
 sub git_user_email { 'mockstore@example.com' }

@@ -485,6 +485,7 @@ sub parse_crds {
                     doc             => $doc,
                     root_schema     => $schema,
                     has_spec_schema => ($spec_props ? 1 : 0),
+                    spec_schema     => $spec_schema,
                     spec_props      => { map { $_ => 1 } keys %{ $spec_props // {} } },
                 };
             }
@@ -637,6 +638,7 @@ sub load_exceptions {
     $data->{ignore_missing_fields} //= [];
     $data->{ignore_extra_fields}   //= [];
     $data->{ignore_unrendered}     //= [];
+    $data->{ignore_required_differs} //= [];
     $data->{ignore_cosmetic_differs} //= [];
     $data->{accept_structural_divergence} //= [];
     return $data;
@@ -727,6 +729,87 @@ sub accept_divergence_excepted {
 # Per-provider drift
 # ---------------------------------------------------------------------------
 
+# The class a nested shipped field leads into, for the walk below -- only a
+# class this provider owns, or an inline struct. A shipped core class
+# (reuse_core) is a boundary: the CRD embeds a pruned copy of it, so a
+# difference there is not this provider's drift.
+sub nested_shipped_class {
+    my ($info, $provider) = @_;
+    my $inner = $info->{class} or return undef;
+    return undef unless $info->{is_object} || $info->{is_array_of_objects} || $info->{is_hash_of_objects};
+    return $inner if $info->{is_inline_struct};
+    return index($inner, "IO::K8s::$provider\::") == 0 ? $inner : undef;
+}
+
+# The object schema one level down: a property that is itself an object, the
+# items of an array of objects, or the values of a map of objects. Anything
+# else (scalar, free-form object) has no fields to compare.
+sub nested_upstream_schema {
+    my ($prop) = @_;
+    return undef unless ref $prop eq 'HASH';
+    my ($suffix, $schema) = ('', $prop);
+    if (($prop->{type} // '') eq 'array' && ref $prop->{items} eq 'HASH') {
+        ($suffix, $schema) = ('[]', $prop->{items});
+    }
+    elsif (ref $prop->{additionalProperties} eq 'HASH') {
+        ($suffix, $schema) = ('{}', $prop->{additionalProperties});
+    }
+    return undef unless ref $schema->{properties} eq 'HASH';
+    return ($schema, $suffix);
+}
+
+# Field-by-field walk of one upstream object schema against its shipped
+# class, recursing into nested objects. A path is relative to spec and
+# dotted ("remoteWrite[].googleIAM"); a top-level field keeps its bare name,
+# so the exceptions written against spec.<field> keep matching. Appends to
+# the missing/extra/required_differs buckets of $result.
+sub walk_spec_fields {
+    my ($provider, $gvk, $class, $schema, $prefix, $exceptions, $result) = @_;
+    my $attrs = $IO::K8s::Resource::_attr_registry{$class} // {};
+    my %by_json = map { ($attrs->{$_}{json_key} // $_) => $attrs->{$_} } keys %$attrs;
+    my $props    = $schema->{properties} // {};
+    my %required = map { $_ => 1 } @{ $schema->{required} // [] };
+
+    for my $f (sort keys %$props) {
+        my $path = length $prefix ? "$prefix.$f" : $f;
+        my $info = $by_json{$f};
+        if (!$info) {
+            my ($ign, $reason) = field_excepted($provider, $gvk, $path, $exceptions->{ignore_missing_fields});
+            if ($ign) {
+                push @{ $result->{suppressed} }, ['ignore_missing_fields', "$gvk.$path", $reason];
+            } else {
+                push @{ $result->{missing_field} }, [$gvk, $class, $path];
+            }
+            next;
+        }
+        my ($up_req, $pl_req) = ($required{$f} ? 1 : 0, $info->{required} ? 1 : 0);
+        if ($up_req != $pl_req) {
+            my ($ign, $reason) = field_excepted($provider, $gvk, $path, $exceptions->{ignore_required_differs});
+            if ($ign) {
+                push @{ $result->{suppressed} }, ['ignore_required_differs', "$gvk.$path", $reason];
+            } else {
+                push @{ $result->{required_differs} }, [$gvk, $class, $path, $up_req ? 'upstream required, Perl optional' : 'Perl required, upstream optional'];
+            }
+        }
+        my ($sub_schema, $suffix) = nested_upstream_schema($props->{$f});
+        my $sub_class = nested_shipped_class($info, $provider);
+        if ($sub_schema && $sub_class) {
+            walk_spec_fields($provider, $gvk, $sub_class, $sub_schema, "$path$suffix", $exceptions, $result);
+        }
+    }
+    for my $f (sort keys %by_json) {
+        next if exists $props->{$f};
+        my $path = length $prefix ? "$prefix.$f" : $f;
+        my ($ign, $reason) = field_excepted($provider, $gvk, $path, $exceptions->{ignore_extra_fields});
+        if ($ign) {
+            push @{ $result->{suppressed} }, ['ignore_extra_fields', "$gvk.$path", $reason];
+        } else {
+            push @{ $result->{extra_field} }, [$gvk, $class, $path];
+        }
+    }
+    return;
+}
+
 sub check_provider {
     my ($opt, $provider, $exceptions) = @_;
     my $pkg = "IO::K8s::$provider";
@@ -749,6 +832,7 @@ sub check_provider {
         missing_kind  => [],
         missing_field => [],
         extra_field   => [],
+        required_differs => [],
         opaque_spec   => [],
         stale_gvk     => [],
         suppressed    => [],
@@ -809,24 +893,8 @@ sub check_provider {
             next;
         }
 
-        for my $f (sort keys %{ $u->{spec_props} }) {
-            next if $shipped_fields->{$f};
-            my ($ign, $reason) = field_excepted($provider, $gvk, $f, $exceptions->{ignore_missing_fields});
-            if ($ign) {
-                push @{ $result->{suppressed} }, ['ignore_missing_fields', "$gvk.$f", $reason];
-                next;
-            }
-            push @{ $result->{missing_field} }, [$gvk, $class, $f];
-        }
-        for my $f (sort keys %$shipped_fields) {
-            next if $u->{spec_props}{$f};
-            my ($ign, $reason) = field_excepted($provider, $gvk, $f, $exceptions->{ignore_extra_fields});
-            if ($ign) {
-                push @{ $result->{suppressed} }, ['ignore_extra_fields', "$gvk.$f", $reason];
-                next;
-            }
-            push @{ $result->{extra_field} }, [$gvk, $class, $f];
-        }
+        my $spec_class = $IO::K8s::Resource::_attr_registry{$class}{spec}{class};
+        walk_spec_fields($provider, $gvk, $spec_class, $u->{spec_schema}, '', $exceptions, $result);
     }
     $result->{_upstream} = $upstream;
     return $result;
@@ -857,6 +925,7 @@ sub render_provider {
     push @out, sprintf('  Tier 1  MISSING KIND    %4d  upstream GVK, no shipped class', scalar @{ $r->{missing_kind} });
     push @out, sprintf('  Tier 3  MISSING FIELD   %4d  upstream spec field a modeled class lacks', scalar @{ $r->{missing_field} });
     push @out, sprintf('  Info    EXTRA FIELD     %4d  modeled class declares a spec field upstream lacks', scalar @{ $r->{extra_field} });
+    push @out, sprintf('  Info    REQUIRED DIFFERS%4d  modeled field whose required-ness disagrees with upstream', scalar @{ $r->{required_differs} });
     push @out, sprintf('  Info    OPAQUE SPEC     %4d  GVK whose spec is not modeled field-by-field', scalar @{ $r->{opaque_spec} });
     push @out, sprintf('  Info    STALE/PERL-ONLY %4d  shipped GVK, no matching upstream CRD', scalar @{ $r->{stale_gvk} });
     my %supp;
@@ -872,7 +941,7 @@ sub render_provider {
     push @out, '  (none)' unless @{ $r->{missing_kind} };
     push @out, '';
 
-    push @out, '--- Tier 3: MISSING FIELD (upstream spec.<field>, class lacks it) ---';
+    push @out, '--- Tier 3: MISSING FIELD (upstream spec.<path>, class lacks it; nested paths dotted) ---';
     push @out, "  $_->[0]  spec.$_->[2]  ($_->[1])" for @{ $r->{missing_field} };
     push @out, '  (none)' unless @{ $r->{missing_field} };
     push @out, '';
@@ -880,6 +949,11 @@ sub render_provider {
     push @out, '--- Info: EXTRA FIELD (class has spec.<field>, upstream lacks it) ---';
     push @out, "  $_->[0]  spec.$_->[2]  ($_->[1])" for @{ $r->{extra_field} };
     push @out, '  (none)' unless @{ $r->{extra_field} };
+    push @out, '';
+
+    push @out, '--- Info: REQUIRED DIFFERS (spec.<field> required-ness vs. upstream) ---';
+    push @out, "  $_->[0]  spec.$_->[2]  ($_->[1])  $_->[3]" for @{ $r->{required_differs} };
+    push @out, '  (none)' unless @{ $r->{required_differs} };
     push @out, '';
 
     push @out, '--- Info: OPAQUE SPEC (spec not modeled field-by-field) ---';
@@ -948,11 +1022,15 @@ sub load_overlay {
     my $path = defined $opt->{overlay}
         ? $opt->{overlay}
         : File::Spec->catfile($DIST_ROOT, 'maint', 'crd-render', "$provider.yaml");
+    $opt->{_core_prefer} = [];    # never carry one provider's rules into the next
     return {} unless -f $path;
     require YAML::PP;
     my $data = YAML::PP->new->load_file($path);
     die "crd-drift-check: overlay file $path must be a YAML map\n" unless ref $data eq 'HASH';
     $data->{kinds} //= {};
+    # k209: provider-wide `core_prefer` rules (see IO::K8s::AutoGen), read by
+    # render_gvk for every Kind of the provider.
+    $opt->{_core_prefer} = $data->{core_prefer} // [];
     return $data;
 }
 
@@ -977,7 +1055,8 @@ sub render_gvk {
     # Core::V1::HTTPHeader.
     my %reuse_core_except = map { $_ => 1 } @{ $overlay->{no_reuse_core} // [] };
     my $classes = IO::K8s::CRD->generate($u->{doc}, $ns, reuse_core => 1,
-        reuse_core_except => \%reuse_core_except);
+        reuse_core_except => \%reuse_core_except,
+        core_prefer => $opt->{_core_prefer} // []);
     my $root = $classes->{"$u->{group}/$u->{version}"} or return {};
 
     # A --names key is written relative to the Kind (the Kind's own
@@ -1041,14 +1120,18 @@ sub suggest_for {
 }
 
 # --render's own GVK set: every served GVK the manifests describe, not only
-# a reported gap.
+# a reported gap -- except a GVK ignore_missing_kinds records as deliberately
+# not shipped (a deprecated extra version with the schema of the modelled
+# one, say): rendering it would only report a MISSING IN LIB nobody can fix.
 sub render_for {
-    my ($opt, $provider, $upstream) = @_;
+    my ($opt, $provider, $upstream, $exceptions) = @_;
     my $overlay = load_overlay($opt, $provider);
     my %files;
     my %functional;
     my %origins;
     for my $gvk (sort keys %$upstream) {
+        next if $exceptions
+            && (gvk_excepted($provider, $gvk, $exceptions->{ignore_missing_kinds}))[0];
         my $u = $upstream->{$gvk};
         my $kind_overlay = $overlay->{kinds}{$u->{kind}} // {};
         my $rendered = render_gvk($opt, $provider, $u, $kind_overlay);
@@ -1342,7 +1425,7 @@ my %rendered_by_provider;
 if ($opt->{render} || $opt->{render_dir} || $opt->{check}) {
     for my $r (@results) {
         my $upstream = $upstream_by_provider{ $r->{provider} } or next;
-        $rendered_by_provider{ $r->{provider} } = render_for($opt, $r->{provider}, $upstream);
+        $rendered_by_provider{ $r->{provider} } = render_for($opt, $r->{provider}, $upstream, $exceptions);
     }
 }
 

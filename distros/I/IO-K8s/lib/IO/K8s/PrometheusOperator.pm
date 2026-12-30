@@ -1,10 +1,10 @@
 package IO::K8s::PrometheusOperator;
 # ABSTRACT: Prometheus Operator CRD resource map provider for IO::K8s
-our $VERSION = '1.113';
+our $VERSION = '1.114';
 use Moo;
 with 'IO::K8s::Role::ResourceMap';
 
-sub upstream_version { 'v0.93.1' }  # prometheus-operator/prometheus-operator
+sub upstream_version { 'v0.96.0' }  # prometheus-operator/prometheus-operator
 
 # Upstream CRD manifests for the pinned upstream_version, consumed by
 # maint/crd-drift-check.pl. Data only -- no fetching happens here. `base`
@@ -16,13 +16,16 @@ sub crd_sources {
         status => 'ok',
         base   => "https://raw.githubusercontent.com/prometheus-operator/prometheus-operator/$v/example/prometheus-operator-crd",
         files  => [
+            'monitoring.coreos.com_alertmanagerconfigs.yaml',
             'monitoring.coreos.com_alertmanagers.yaml',
             'monitoring.coreos.com_podmonitors.yaml',
             'monitoring.coreos.com_probes.yaml',
+            'monitoring.coreos.com_prometheusagents.yaml',
             'monitoring.coreos.com_prometheuses.yaml',
             'monitoring.coreos.com_prometheusrules.yaml',
             'monitoring.coreos.com_scrapeconfigs.yaml',
             'monitoring.coreos.com_servicemonitors.yaml',
+            'monitoring.coreos.com_thanosrulers.yaml',
         ],
     };
 }
@@ -36,8 +39,11 @@ sub resource_map {
         PodMonitor     => 'PrometheusOperator::V1::PodMonitor',
         Probe          => 'PrometheusOperator::V1::Probe',
         PrometheusRule => 'PrometheusOperator::V1::PrometheusRule',
+        ThanosRuler    => 'PrometheusOperator::V1::ThanosRuler',
         # monitoring.coreos.com/v1alpha1
-        ScrapeConfig   => 'PrometheusOperator::V1alpha1::ScrapeConfig',
+        AlertmanagerConfig => 'PrometheusOperator::V1alpha1::AlertmanagerConfig',
+        PrometheusAgent    => 'PrometheusOperator::V1alpha1::PrometheusAgent',
+        ScrapeConfig       => 'PrometheusOperator::V1alpha1::ScrapeConfig',
     };
 }
 
@@ -55,9 +61,11 @@ IO::K8s::PrometheusOperator - Prometheus Operator CRD resource map provider for 
 
 =head1 VERSION
 
-version 1.113
+version 1.114
 
 =head1 SYNOPSIS
+
+    use IO::K8s;
 
     my $k8s = IO::K8s->new(with => ['IO::K8s::PrometheusOperator']);
 
@@ -74,11 +82,12 @@ version 1.113
 =head1 DESCRIPTION
 
 Resource map provider for L<Prometheus Operator|https://prometheus-operator.dev/>
-Custom Resource Definitions. Registers 7 resource_map entries covering
+Custom Resource Definitions. Registers 10 resource_map entries covering
 C<monitoring.coreos.com/v1> (C<Alertmanager>, C<Prometheus>,
-C<ServiceMonitor>, C<PodMonitor>, C<Probe>, C<PrometheusRule>) and
-C<monitoring.coreos.com/v1alpha1> (C<ScrapeConfig>), matching upstream
-prometheus-operator v0.93.1. All seven Kinds are namespaced.
+C<ServiceMonitor>, C<PodMonitor>, C<Probe>, C<PrometheusRule>,
+C<ThanosRuler>) and C<monitoring.coreos.com/v1alpha1>
+(C<AlertmanagerConfig>, C<PrometheusAgent>, C<ScrapeConfig>), matching
+upstream prometheus-operator v0.96.0. All ten Kinds are namespaced.
 
 Every Kind is modeled to full depth: each Kind's C<spec> (and, where
 upstream declares one, C<status>) is a typed object graph of further
@@ -108,16 +117,24 @@ C<RelabelConfig>) again across its many service-discovery blocks
 (C<KubernetesSDConfig>, C<ConsulSDConfig>, C<DockerSDConfig>, ...); those
 get their own C<IO::K8s::PrometheusOperator::V1alpha1::*> copies rather
 than reaching across into C<::V1::*>, matching Cilium's own rule that a Go
-type is never shared I<across> version directories.
+type is never shared I<across> version directories. C<AlertmanagerConfig>
+(its C<HTTPConfig> chain) and C<PrometheusAgent> (the fields it shares with
+C<Prometheus>, such as C<RemoteWriteSpec>, C<StorageSpec> and
+C<PrometheusStatus>) follow the same rule.
+Because of that, the v1alpha1 Kinds (C<ScrapeConfig>, C<AlertmanagerConfig>,
+C<PrometheusAgent>) carry their own C<V1alpha1> classes for the types they
+share with C<v1> upstream: an object of such a class is not an C<isa> of the
+C<V1> class of the same Go type, and the other way round.
 
 Three upstream types -- C<Argument> (C<additionalArgs>, on C<Alertmanager>,
 C<Prometheus> and C<Prometheus>'s embedded C<Thanos> sidecar spec),
 C<ObjectReference> (C<Prometheus>'s C<excludedFromEnforcement>) and
 C<HostPort> (Alertmanager's C<alertmanagerConfiguration.global.smtp.smartHost>)
 -- coincidentally share a JSON key set with an unrelated shipped class
-(C<Core::V1::HTTPHeader>, C<GatewayAPI>'s C<ParentReference> by way of
-L<IO::K8s::Api::Networking::V1::ParentReference>, and
-C<Core::V1::TCPSocketAction> respectively) and were hand-written instead of
+(C<Core::V1::HTTPHeader>, the core C<networking.k8s.io> C<ParentReference>
+L<IO::K8s::Api::Networking::V1::ParentReference> -- C<group>, C<name>,
+C<namespace>, C<resource>, unrelated to Gateway API's own C<ParentReference> --
+and C<Core::V1::TCPSocketAction> respectively) and were hand-written instead of
 left on L<IO::K8s::AutoGen>'s structural reuse match, which does not compare
 required-ness or the actual upstream type identity -- see L<IO::K8s::PrometheusOperator::V1::Argument>,
 L<IO::K8s::PrometheusOperator::V1::ObjectReference> and
@@ -129,11 +146,12 @@ runtime.
 
 =head2 Included CRDs (monitoring.coreos.com/v1)
 
-Alertmanager, Prometheus, ServiceMonitor, PodMonitor, Probe, PrometheusRule
+Alertmanager, Prometheus, ServiceMonitor, PodMonitor, Probe, PrometheusRule,
+ThanosRuler
 
 =head2 Included CRDs (monitoring.coreos.com/v1alpha1)
 
-ScrapeConfig
+AlertmanagerConfig, PrometheusAgent, ScrapeConfig
 
 =head1 SEE ALSO
 

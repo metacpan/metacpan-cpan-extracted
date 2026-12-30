@@ -1,7 +1,7 @@
 /*
 * ----------------------------------------------------------------------------
 * PO Files Manipulation - Text-PO/share/gettext.js
-* Version v1.1.4
+* Version v1.1.5
 * Copyright(c) 2021-2026 DEGUEST Pte. Ltd.
 * Author: Jacques Deguest <jack@deguest.jp>
 * Created 2021/06/29
@@ -2690,6 +2690,22 @@ function printf() {
         },
 
         /**
+         * Marks a string for extraction by po.pl or xgettext, and returns it as is, without translating it.
+         * This is for the strings translated later or elsewhere, for which gettext() is thus called with a variable.
+         *
+         * @example
+         *     var title = po.gettext_noop('Some text');
+         *     po.gettext(title);
+         *
+         * @param  {String} msgid  String to be marked
+         * @return {String} The string provided
+         */
+        gettext_noop: function(msgid)
+        {
+            return( msgid );
+        },
+
+        /**
          * Translates a string using a specific domain
          *
          * @example
@@ -4810,6 +4826,13 @@ Provided with a C<msgid> represented by a string, and this return a localised ve
 
     po.gettextf( "Hello %s", "John" );
     # With locale of fr_FR, this would return "Bonjour John"
+
+=head2 gettext_noop
+
+    var title = po.gettext_noop( "Some text" );
+    po.gettext( title );
+
+Returns the string provided as is, without translating it. It marks a string translated later or elsewhere, so that C<po.pl> or C<xgettext> can extract it.
 
 =head2 addItem
 

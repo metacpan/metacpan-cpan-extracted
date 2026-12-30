@@ -1,0 +1,91 @@
+#!perl
+use v5.24;
+use warnings;
+use Perl::Standalone::Native::CLI ();
+
+Perl::Standalone::Native::CLI::run(@ARGV);
+
+__END__
+
+=head1 NAME
+
+perl-standalone-native - Package C functions in Perl modules
+
+=head1 SYNOPSIS
+
+  perl-standalone-native --module My::App::Images reverse.c
+
+  perl-standalone-native --module My::App::Images \
+    --image darwin_arm64=out/mac/reverse.dylib \
+    --image linux_amd64=out/linux/reverse.so \
+    --image windows_amd64=out/windows/reverse.dll
+
+=head1 DESCRIPTION
+
+Generate one module per target for L<Perl::Standalone::Native>, such as
+C<lib/My/App/Images/linux_amd64.pm>. Ship the modules for the platforms
+you support. The recipient needs an image for their platform and any
+libraries it depends on. They can call your function without a compiler
+or the original C source.
+
+  use v5.24;
+  use Perl::Standalone::Native;
+
+  my $lib = Perl::Standalone::Native->load('My::App::Images');
+  say $lib->function('reverse')->('hello');  # olleh
+
+Pass one C source file to compile in C11 mode for the host only.
+The compiler defaults to C<cc> on FreeBSD, Linux and macOS and C<gcc>
+on Windows. Set C<CC> to another compiler executable if needed. For custom
+flags, multiple source files or cross-compilation, build each library
+separately and use C<--image>.
+
+Some Windows installers supply only the extensionless Perl script.
+If its directory is on C<PATH>, run C<perl -S perl-standalone-native>.
+
+The command checks the binary format and architecture without loading
+the library. It cannot verify the exported functions or their types.
+Only package trusted code that follows the byte-buffer calling convention
+in L<Perl::Standalone::Native>.
+
+=head1 OPTIONS
+
+=over 4
+
+=item B<--module> I<NAME>
+
+Required. This is the package prefix passed to C<< Perl::Standalone::Native->load >>.
+Each target module defines an C<image()> function returning a hash reference
+with C<target> and C<data> for C<< Perl::Standalone::Native->load_image >>.
+
+=item B<--output-dir> I<DIR>
+
+Write the modules under this directory. The default is C<lib>. Existing
+modules for other targets are preserved.
+
+=item B<--image> I<TARGET=FILE>
+
+Package a prebuilt library. Repeat once per target in the same invocation.
+This option cannot be combined with a C source file.
+
+  darwin_amd64   Mach-O dylib or bundle (x86_64)
+  darwin_arm64   Mach-O dylib or bundle (arm64)
+  freebsd_amd64  ELF64 shared object (x86_64)
+  freebsd_arm64  ELF64 shared object (aarch64)
+  linux_amd64    ELF64 shared object (x86_64)
+  linux_arm      ELF32 shared object (ARMv7 hard-float)
+  linux_arm64    ELF64 shared object (aarch64)
+  linux_i686     ELF32 shared object (i686)
+  windows_amd64  PE32+ DLL (x86_64)
+
+Supply a single architecture per file. A filename extension is optional.
+Match the library to the Perl process. For example, a 32-bit i686 Perl
+on a 64-bit Linux host needs a C<linux_i686> image.
+
+=item B<--help>, B<-h>
+
+Show a short usage message.
+
+=back
+
+=cut

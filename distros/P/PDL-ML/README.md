@@ -34,13 +34,15 @@ order:
          Alien::Arrow Alien::DuckDB Alien::FAISS Alien::MLPack Alien::XGBoost \
          Alien::SentencePiece Alien::libggml
    ```
-3. **I/O, preprocessing, tokenization, vector search, and serving:**
+3. **I/O, preprocessing, tokenization, vector search, serving, and agents:**
    ```bash
    cpanm PDL::IO::Safetensors PDL::IO::GGUF PDL::IO::ONNX PDL::IO::Protobuf \
          PDL::IO::Arrow PDL::IO::DuckDB \
-         PDL::ML::Hub PDL::ML::Preprocess PDL::ML::Metrics PDL::ML::Quantize \
+         PDL::ML::NDArray PDL::ML::Dataset PDL::ML::Hub PDL::ML::Preprocess \
+         PDL::ML::Metrics PDL::ML::Quantize PDL::ML::Transformers PDL::ML::Vision \
          PDL::ML::Token::SentencePiece PDL::ML::Token::Tokenisers \
-         PDL::ML::Vector::FAISS PDL::ML::RAG PDL::ML::Serve PDL::ML::Gateway
+         PDL::ML::Vector::FAISS PDL::ML::RAG PDL::ML::Serve PDL::ML::Gateway \
+         PDL::ML::MCP PDL::ML::A2A PDL::ML::Agent
    ```
 4. **Inference & estimator engines matching your host accelerator:**
    ```bash
@@ -81,6 +83,16 @@ is_runner_compliant(
 
 done_testing();
 ```
+
+## Design Discussion & RFCs
+
+Architecture proposals, draft RFCs, and cross-distribution design discussions
+for the `PDL::ML` ecosystem are hosted on GitHub Discussions:
+
+- [PDLPorters/PDL-ML Discussions](https://github.com/PDLPorters/PDL-ML/discussions) (see **Draft RFCs** for active proposals)
+
+Cross-platform benchmark scripts live in [`maint/benchmarks/`](maint/benchmarks/),
+and contributor conventions are documented in [`skills/pdl-ecosystem/`](skills/pdl-ecosystem/).
 
 ## License
 

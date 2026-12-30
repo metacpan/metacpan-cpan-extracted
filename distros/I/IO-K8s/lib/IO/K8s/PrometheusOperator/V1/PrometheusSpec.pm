@@ -1,13 +1,13 @@
 package IO::K8s::PrometheusOperator::V1::PrometheusSpec;
 # ABSTRACT: spec defines the specification of the desired behavior of the Prometheus cluster.
-our $VERSION = '1.113';
+our $VERSION = '1.114';
 use utf8;
 use IO::K8s::Resource;
 
-k8s additionalAlertManagerConfigs        => 'Core::V1::ConfigMapKeySelector';
-k8s additionalAlertRelabelConfigs        => 'Core::V1::ConfigMapKeySelector';
+k8s additionalAlertManagerConfigs        => 'Core::V1::SecretKeySelector';
+k8s additionalAlertRelabelConfigs        => 'Core::V1::SecretKeySelector';
 k8s additionalArgs                       => ['+IO::K8s::PrometheusOperator::V1::Argument'];
-k8s additionalScrapeConfigs              => 'Core::V1::ConfigMapKeySelector';
+k8s additionalScrapeConfigs              => 'Core::V1::SecretKeySelector';
 k8s affinity                             => 'Core::V1::Affinity';
 k8s alerting                             => '+IO::K8s::PrometheusOperator::V1::AlertingSpec';
 k8s allowOverlappingBlocks               => Bool;
@@ -40,6 +40,7 @@ k8s excludedFromEnforcement              => ['+IO::K8s::PrometheusOperator::V1::
 k8s exemplars                            => '+IO::K8s::PrometheusOperator::V1::Exemplars';
 k8s externalLabels                       => HashRef[Str];
 k8s externalUrl                          => Str;
+k8s extraScrapeMetrics                   => Bool;
 k8s hostAliases                          => ['Core::V1::HostAlias'];
 k8s hostNetwork                          => Bool;
 k8s hostUsers                            => Bool;
@@ -86,8 +87,10 @@ k8s replicaExternalLabelName             => Str;
 k8s replicas                             => Int;
 k8s resources                            => 'Core::V1::ResourceRequirements';
 k8s retention                            => Str, { pattern => qr/^(0|(([0-9]+)y)?(([0-9]+)w)?(([0-9]+)d)?(([0-9]+)h)?(([0-9]+)m)?(([0-9]+)s)?(([0-9]+)ms)?)$/ };
+k8s retentionPercentage                  => Quantity;
 k8s retentionSize                        => Str, { pattern => qr/(^0|([0-9]*[.])?[0-9]+((K|M|G|T|E|P)i?)?B)$/ };
 k8s routePrefix                          => Str;
+k8s ruleConfigMapsMinimumCount           => Int, { minimum => 0 };
 k8s ruleNamespaceSelector                => 'Meta::V1::LabelSelector';
 k8s ruleQueryOffset                      => Str, { pattern => qr/^(0|(([0-9]+)y)?(([0-9]+)w)?(([0-9]+)d)?(([0-9]+)h)?(([0-9]+)m)?(([0-9]+)s)?(([0-9]+)ms)?)$/ };
 k8s ruleSelector                         => 'Meta::V1::LabelSelector';
@@ -126,10 +129,13 @@ k8s tracingConfig                        => '+IO::K8s::PrometheusOperator::V1::T
 k8s tsdb                                 => '+IO::K8s::PrometheusOperator::V1::TSDBSpec';
 k8s updateStrategy                       => '+IO::K8s::PrometheusOperator::V1::StatefulSetUpdateStrategy';
 k8s version                              => Str;
-k8s volumeMounts                         => ['+IO::K8s::PrometheusOperator::V1::VolumeMount'];
+k8s volumeMounts                         => ['Core::V1::VolumeMount'];
 k8s volumes                              => ['Core::V1::Volume'];
 k8s walCompression                       => Bool;
 k8s web                                  => '+IO::K8s::PrometheusOperator::V1::PrometheusWebSpec';
+
+
+
 
 
 
@@ -272,7 +278,7 @@ IO::K8s::PrometheusOperator::V1::PrometheusSpec - spec defines the specification
 
 =head1 VERSION
 
-version 1.113
+version 1.114
 
 =head2 additionalAlertManagerConfigs
 
@@ -428,9 +434,9 @@ disableCompaction when true, the Prometheus compaction is disabled.
 
 When `spec.thanos.objectStorageConfig` or `spec.thanos.objectStorageConfigFile` are defined, the operator's
 default handling depends on the Prometheus and Thanos sidecar versions:
-  - With Prometheus < v3.9.0 or a Thanos sidecar < v0.41.0, block compaction is disabled to avoid race
+  - With Prometheus < v3.9.0 or a Thanos sidecar < v0.42.0, block compaction is disabled to avoid race
     conditions during block uploads (as the Thanos documentation recommends).
-  - With Prometheus >= v3.9.0 and a Thanos sidecar >= v0.41.0, local compaction is kept enabled and coordinated
+  - With Prometheus >= v3.9.0 and a Thanos sidecar >= v0.42.0, local compaction is kept enabled and coordinated
     with the sidecar through the shipper meta file (`--storage.tsdb.delay-compact-file.path`), so blocks are only
     compacted after they have been uploaded.
 Setting this field to true always disables local compaction regardless of the versions.
@@ -643,6 +649,14 @@ Labels defined by `spec.replicaExternalLabelName` and
 externalUrl defines the external URL under which the Prometheus service is externally
 available. This is necessary to generate correct URLs (for instance if
 Prometheus is accessible behind an Ingress resource).
+
+=head2 extraScrapeMetrics
+
+extraScrapeMetrics defines whether to store additional time series for each scrape:
+`scrape_timeout_seconds`, `scrape_sample_limit` and `scrape_body_size_bytes`.
+These metrics help monitor how close targets are to their configured limits.
+
+It requires Prometheus >= v2.32.0.
 
 =head2 hostAliases
 
@@ -982,7 +996,18 @@ resources defines the resources requests and limits of the 'prometheus' containe
 
 retention defines how long to retain the Prometheus data.
 
-Default: "24h" if `spec.retention` and `spec.retentionSize` are empty.
+Default: "24h" if `spec.retention`, `spec.retentionSize` and
+`spec.retentionPercentage` are empty.
+
+=head2 retentionPercentage
+
+retentionPercentage defines the maximum percentage of the data volume's
+capacity used by the Prometheus data.
+
+The value is a number between 0 and 100. If set to 0, percentage-based
+retention is disabled.
+
+It requires Prometheus >= v3.11.0 and is ignored by older versions.
 
 =head2 retentionSize
 
@@ -996,6 +1021,18 @@ This is useful when using `spec.externalURL`, and a proxy is rewriting
 HTTP routes of a request, and the actual ExternalURL is still true, but
 the server serves requests under a different route prefix. For example
 for use with `kubectl proxy`.
+
+=head2 ruleConfigMapsMinimumCount
+
+ruleConfigMapsMinimumCount defines the minimum number of rule ConfigMap volumes
+mounted in each Prometheus Pod. Unused volumes reference ConfigMaps that do
+not exist and are mounted with optional: true.
+Reserving volumes avoids a Pod rollout when the number of generated rule
+ConfigMaps changes within this minimum. ConfigMaps that are no longer needed
+are still deleted.
+All generated rule ConfigMaps are mounted even if their count exceeds this
+value. Changing the number of mounted volumes triggers a Pod rollout.
+Defaults to 3. Set to 0 to mount only the generated rule ConfigMaps.
 
 =head2 ruleNamespaceSelector
 

@@ -1,7 +1,7 @@
 # ABSTRACT: Single-shot foundation daemon -- periodic agent execution across karr boards
 
 package App::karr::Foundation;
-our $VERSION = '0.602';
+our $VERSION = '0.700';
 use Moo;
 use MooX::Options (
   usage_string => 'USAGE: karr-foundation [ask QUESTION | answer ID ANSWER | chain | plan] [options]',
@@ -12,6 +12,7 @@ use MooX::Options (
   protect_argv => 0,
 );
 use App::karr::Error qw( user_error clean_error );
+use App::karr::Home qw( require_home_dir );
 use App::karr::Encoding qw( from_octets yaml_load );
 use App::karr::Role::ExitCodes;
 use Path::Tiny;
@@ -22,6 +23,7 @@ use Time::Piece;
 use Digest::MD5 qw( md5_hex );
 use Try::Tiny;
 use App::karr::Git;
+use App::karr::CloneState;
 use App::karr::BoardStore;
 use App::karr::ActivityLog;
 use App::karr::Foundation::Runner;
@@ -187,7 +189,8 @@ sub _build_config_path {
   my ( $self ) = @_;
   return defined $self->config
     ? path( $self->config )
-    : path( $ENV{HOME} )->child( '.config', 'karr-foundation', 'config.yml' );
+    : path( require_home_dir('the default fleet config') )
+        ->child( '.config', 'karr-foundation', 'config.yml' );
 }
 
 has _config_data => (
@@ -226,7 +229,7 @@ sub _build_config_data {
 has _runner => (
   is      => 'lazy',
   handles => [qw(
-    _run_command _error_patterns _match_error
+    _run_command _stop_agent _error_patterns _match_error
     _run_result _result_error _result_summary _result_line
   )],
 );
@@ -427,6 +430,16 @@ sub run {
     user_error("Unknown command: '$command' (expected: answer, ask, chain, plan)");
   }
 
+  # Everything from here on starts and supervises agents with fork, process
+  # groups, alarm and /bin/sh (App::karr::Foundation::Runner). None of that
+  # exists on MSWin32, and a drain that gets halfway is worse than one that
+  # says no. The mailbox commands above are ref operations and stay available,
+  # and so does --status: the overview only reads (k328).
+  user_error('karr-foundation cannot run agents on Windows: it needs fork, '
+      . 'process groups and /bin/sh. The ask, answer, chain and plan commands '
+      . 'and --status work there.')
+    if $^O eq 'MSWin32' && !$self->status;
+
   my @repos = $self->_discover_repos;
   unless ( @repos ) {
     warn "karr-foundation: no repos found -- check config\n";
@@ -443,17 +456,21 @@ sub run {
   # board has an agent configured, the default action is the overview — a human
   # can use foundation purely to see what is happening across boards. A board
   # disabled in its own karr state never counts as an agent board here either,
-  # so a config of nothing but disabled boards falls back to the overview.
+  # so a config of nothing but disabled boards falls back to the overview --
+  # and neither does a board this clone is read-only for (k333), which the
+  # overview then marks.
   # _plan_repos answers that per board, and the answer is kept: the concurrent
   # runner needs the agent name out of the same resolution to bucket its
   # per-agent limits, and resolving twice would be two chances to disagree.
   my @plan = $self->_plan_repos( @repos );
+  return 0 unless @plan;  # Every board failed its refresh and was reported.
   unless ( grep { $_->{runs_agent} } @plan ) {
     print "No agent will run on any board. Showing overview "
         . "(set 'command:', 'agent:' or 'claude: true' in a .karr file to "
-        . "enable agents; a board disabled with 'karr disable' never runs "
-        . "one).\n\n";
-    $self->_print_overview( \@repos );
+        . "enable agents; a board disabled with 'karr disable', or one this "
+        . "clone is read-only for, never runs one).\n\n";
+    # The overview resolves agents too: never feed it a partially pulled board.
+    $self->_print_overview( [ map { $_->{repo} } @plan ] );
     # And still the one call the tick may make (#210): a fleet whose boards
     # are routed by an assignment that does not exist yet reaches exactly this
     # branch -- no board resolves an agent, because nothing has said which one
@@ -488,7 +505,7 @@ sub run {
     $self->_run_concurrent( \@plan, $concurrent );
   }
   else {
-    $self->_run_serially( map { $_->{repo} } @plan );
+    $self->_run_serially( @plan );
   }
 
   # The judgement layer, last and once (#210). Last, because a planner called
@@ -529,9 +546,29 @@ sub _mailbox {
 # question because the network is down. `chain` is the one command that
 # refuses instead, because the fallback there is running a step another
 # machine is already running.
+#
+# A push the remote denied write access is not a transport failure and not a
+# warning (k333): what was written can never be published, so it is taken back
+# (_begin_hub_write journalled it), the hub clone becomes read-only, and the
+# command ends on the denial (exit 1) instead of reporting a question asked or
+# a chain written that nobody else will ever see.
 sub _namespace_sync {
   my ( $self, $verb ) = @_;
   my $git = $self->_hub_git or return;
+  if ( $verb eq 'push' ) {
+    my ( undef, $error ) = $self->_push_hub( $git );
+    if ( defined $error ) {
+      # A losing plan must not leave new steps to leak out on the next
+      # sync. The journal excludes any refs the remote did accept (k390).
+      if ( @{ $git->push_stale } ) {
+        my $took = $git->take_back_journal;
+        $error .= "\nCould not take back: " . join( ', ', @{ $took->{left} } )
+          if @{ $took->{left} };
+      }
+      user_error( $error );
+    }
+    return;
+  }
   my $method = "${verb}_foundation";
   try {
     $git->$method;
@@ -540,6 +577,95 @@ sub _namespace_sync {
        . clean_error($_) . "\n";
   };
   return;
+}
+
+# The door every write to the hub's refs/karr-foundation/* passes, after the
+# pull and before the first ref write (k333) -- the same place karr's own
+# writing commands are refused (App::karr::Role::SyncLifecycle/sync_before). A
+# hub clone that is read-only writes nothing that could never be published:
+# the command refuses, exit 1. Otherwise what follows is journalled, so that a
+# push denied write access can take it back.
+sub _begin_hub_write {
+  my ( $self ) = @_;
+  my $git = $self->_hub_git or return;
+  my $refusal = $self->_read_only_hub_refusal;
+  user_error( $refusal ) if defined $refusal;
+  $self->_start_hub_journal;
+  return;
+}
+
+# The refusal for a hub clone that is read-only, or undef when it may write.
+# The executor raises it as a warning, the mailbox commands as an error.
+sub _read_only_hub_refusal {
+  my ( $self ) = @_;
+  my $git = $self->_hub_git or return undef;
+  my $text = try {
+    my $state = App::karr::CloneState->for_git( $git );
+    $state ? $state->refusal_message : undef;
+  } catch { undef };
+  return undef unless defined $text;
+  return 'karr-foundation: the hub ' . $git->dir . " is read-only in this "
+       . "clone, so nothing is written to its refs/karr-foundation/.\n" . $text;
+}
+
+# Records the hub's own refs/karr-foundation/* writes from here on, and forgets
+# what was recorded so far -- called after the pull (whose writes are the
+# remote's, and untracked anyway) and after every push that landed, so the
+# journal holds exactly what a denied push would leave unpublished.
+sub _start_hub_journal {
+  my ( $self ) = @_;
+  my $git = $self->_hub_git or return;
+  $git->start_journal( root => App::karr::Git->FOUNDATION_ROOT );
+  return;
+}
+
+# Pushes the hub's refs/karr-foundation/*. Returns ( $ok, $error ): $ok as
+# push_foundation answers, and on a stale push a request to reconcile rather
+# than reporting a successful write. On a denial, the denial message follows
+# after the journalled writes were taken back and the hub clone
+# learned it is read-only (App::karr::CloneState/denied_push). A push that
+# landed tells the clone state so -- which forgets an earlier failure and, when
+# the push really sent something, drops a state recorded for an older push URL
+# (App::karr::CloneState/note_push_landed) -- and starts the journal afresh,
+# because what it held is published now. Any other
+# failure is a warning on STDERR (never a die, never an exit code): the refs are
+# written locally, App::karr::CloneState/failed_push names what is saved here
+# and not on the remote, and a later `karr sync` publishes them.
+sub _push_hub {
+  my ( $self, $git ) = @_;
+  my $died;
+  my $ok = try {
+    $git->push_foundation;
+  } catch {
+    $died = 1;
+    warn 'karr-foundation: push of refs/karr-foundation/ failed: '
+       . clean_error($_) . "\n";
+    0;
+  };
+  if ( $ok ) {
+    try {
+      my $state = App::karr::CloneState->for_git( $git );
+      $state->note_push_landed( sent => $git->push_sent ) if $state;
+    };
+    $git->start_journal( root => App::karr::Git->FOUNDATION_ROOT );
+    return ( 1 );
+  }
+  my $failure = $git->push_failure;
+  if ( @{ $git->push_stale } ) {
+    return ( 0, 'karr-foundation: stale push: ' . $git->last_error
+      . ".\nRun 'karr sync' in the hub to reconcile before trying again." );
+  }
+  unless ( $failure && ( $failure->{class} // '' ) eq 'denied' ) {
+    my $saved = try { App::karr::CloneState->failed_push( $git ) } catch { undef };
+    my $retry = ( $failure && ( $failure->{class} // '' ) eq 'unreachable' )
+      ? "Run 'karr sync' to retry once the remote can be reached."
+      : "Run 'karr sync' to retry.";
+    my $head = $died ? '' : "karr-foundation: push of refs/karr-foundation/ failed.\n";
+    warn $head . ( defined $saved ? "$saved\n" : '' ) . "$retry\n";
+    return ( 0 );
+  }
+  return ( 0, 'karr-foundation: the hub ' . $git->dir . " could not be pushed.\n"
+    . App::karr::CloneState->denied_push( $git, take_back => 1 ) );
 }
 
 # --options a,b, the same comma-separated spelling `karr create --tags` uses,
@@ -562,6 +688,7 @@ sub _run_ask {
 
   my $mailbox = $self->_mailbox;
   $self->_namespace_sync('pull');
+  $self->_begin_hub_write;
 
   my $id = $mailbox->ask(
     question => $argv[0],
@@ -666,6 +793,7 @@ sub _run_plan {
     return 0;
   }
 
+  $self->_begin_hub_write;
   my $chain_id = $store->write_chain( $steps, %header, force => $force );
   $self->_namespace_sync('push');
 
@@ -757,6 +885,7 @@ sub _run_answer {
 
   my $mailbox = $self->_mailbox;
   $self->_namespace_sync('pull');
+  $self->_begin_hub_write;
 
   my $a = $mailbox->settle( $argv[0], $argv[1],
     ( defined $self->note ? ( note => $self->note ) : () ),
@@ -767,6 +896,24 @@ sub _run_answer {
   printf "Answered question #%s: %s\n", $a->{id}, $a->{answer};
   printf "  %s\n", $a->{question};
   return 0;
+}
+
+# Does this board opt in to execution locally, apart from its shared disable
+# flag? Check only the sources of _resolve_agent: even route() can request a
+# coordinator run, and a disabled board must not do that. A non-empty assignment
+# (including WAIT) counts just as it does for an enabled board.
+sub _has_run_config {
+  my ( $self, $repo, $karr ) = @_;
+  my $cfg = $self->_config_data;
+  for my $value ( $self->command, $cfg->{default_command}, $karr->{command},
+                  $karr->{agent} // $cfg->{default_agent} ) {
+    return 1 if defined $value && length $value;
+  }
+  return 1 if ( exists $karr->{claude} ? $karr->{claude} : $cfg->{claude} );
+
+  my $key = try { $repo->realpath } catch { "$repo" };
+  my $chain = $self->_coordinator->assignment->{repos}{$key};
+  return $chain && @$chain;
 }
 
 # What each discovered repo is going to do this tick, decided once in the
@@ -781,9 +928,26 @@ sub _plan_repos {
   my @plan;
   for my $repo ( @repos ) {
     my %p = ( repo => $repo );
-    push( @plan, \%p ), next if $self->_board_disabled( $repo );
+    my $disabled = $self->_board_disabled( $repo );
+    # A board this clone is read-only for (k333) runs no agent either, and,
+    # unlike a board in cooldown, the state does not end by itself.
+    push( @plan, \%p ), next if $self->_board_read_only( $repo );
+
+    # Learn a remote enable before even a fleet of only disabled boards would
+    # fall back to the overview. A failed pull may already have changed the
+    # flag: omit the board altogether rather than let either runner retry it.
+    my $karr;
+    if ( $disabled ) {
+      push( @plan, \%p ), next if $self->dry_run;
+      $karr = $self->_load_karr( $repo );
+      push( @plan, \%p ), next unless $self->_has_run_config( $repo, $karr );
+      next unless $self->_refresh_board( $repo );
+      $p{refreshed} = 1;
+      push( @plan, \%p ), next if $self->_board_disabled( $repo );
+    }
     try {
-      my ( $cmd, $inv, $wait ) = $self->_resolve_agent( $repo, $self->_load_karr( $repo ) );
+      $karr //= $self->_load_karr( $repo );
+      my ( $cmd, $inv, $wait ) = $self->_resolve_agent( $repo, $karr );
       if ( defined $wait ) {
         # An agent board whose assignment says wait (#210). It counts as an
         # agent board -- it is one, and the overview fallback is for a config
@@ -812,10 +976,11 @@ sub _plan_repos {
 }
 
 sub _run_serially {
-  my ( $self, @repos ) = @_;
-  for my $repo ( @repos ) {
+  my ( $self, @plan ) = @_;
+  for my $item ( @plan ) {
+    my $repo = $item->{repo};
     try {
-      $self->_process_repo( $repo );
+      $self->_process_repo( $repo, refreshed => $item->{refreshed} );
     } catch {
       warn "karr-foundation: error in $repo: $_\n";
     };
@@ -849,7 +1014,7 @@ sub _run_concurrent {
   my @queue;
   for my $item ( @$plan ) {
     push( @queue, $item ), next if $item->{fork};
-    $self->_run_serially( $item->{repo} );
+    $self->_run_serially( $item );
   }
 
   my $live = $self->_live_children;
@@ -927,7 +1092,7 @@ sub _spawn_repo {
   $self->_live_agent( undef );
 
   my $ok = try {
-    $self->_process_repo( $repo );
+    $self->_process_repo( $repo, refreshed => $item->{refreshed} );
     1;
   } catch {
     warn "karr-foundation: error in $repo: $_\n";
@@ -979,18 +1144,9 @@ sub _handle_shutdown_signal {
     # pgid is the agent's own pid because Runner calls setpgrp(0,0) in the
     # child right after fork, so kill 'TERM', -$pgid signals the whole group
     # — including any grandchildren the agent itself forked (#148).
-    kill 'TERM', -$agent->{pgid};
-    # Give the group a moment to die. SIGTERM is catchable; a hung child
-    # needs SIGKILL. Two seconds matches the timeout path in Runner.
-    my $end = time + 2;
-    while ( time < $end ) {
-      last if kill( 0, $agent->{pid} ) == 0;
-      select undef, undef, undef, 0.05;
-    }
-    kill 'KILL', -$agent->{pgid};
-    # Reap without blocking — the SIGKILL will deliver but the actual wait
-    # is best-effort because we are already on the way out.
-    waitpid $agent->{pid}, 0 if $agent->{pid};
+    # SIGTERM first, SIGKILL after a grace that ends as soon as the group is
+    # gone, the agent reaped: the same stop as Runner's timeout path (k352).
+    $self->_stop_agent( $agent->{pid}, $agent->{pgid} );
   }
   if ( $agent && $agent->{repo} ) {
     # Force-release the lock: we may have lost the fd through a process
@@ -1118,9 +1274,12 @@ sub _is_karr_board_root {
 # { outcome => 'skipped', reason => ... } for a repo this tick did not take up
 # at all -- a shape the serial and concurrent runners ignore and the chain
 # executor (#202) reads: a step whose board was locked, disabled, in cooldown or
-# on a failing agent is a step to try again, not a step that failed.
+# on a failing agent is a step to try again, not a step that failed. A drain
+# whose clone became read-only for the board during a run (k333) hands back
+# the same shape, for the same reason.
 #
-# %opt is the chain's half of the contract, and only the chain passes it:
+# `refreshed` means the planner already pulled this board for the tick.
+# The remaining options belong to the chain:
 # `ticket` names the card this run is about (which forces ticket mode -- the
 # plan has already decided what this run is, whatever the .karr file's `mode`
 # says, and a chain step that named a card is by construction work to do, so it
@@ -1146,6 +1305,16 @@ sub _process_repo {
   # deliberately absolute: --force does not override it.
   return { outcome => 'skipped', reason => 'the board is disabled' }
     if $self->_skip_disabled( $repo );
+
+  # A clone that cannot write the board (k333) is skipped just as whole, right
+  # behind the disable flag and before anything else: an agent started here
+  # would be refused at its first board write, and so would every auto-block.
+  # Clone state in git config, so asked once and before the pull -- no pull
+  # can change it, and a board foundation will not act on costs no network.
+  if ( my $ro = $self->_skip_read_only( $repo ) ) {
+    return { outcome => 'skipped',
+      reason => "this clone is read-only for the board ($ro->{mode})" };
+  }
 
   my $karr = $self->_load_karr( $repo );
 
@@ -1201,26 +1370,10 @@ sub _process_repo {
       reason => "agent '$agent->{name}' is failing, next attempt in ${wait}s" };
   }
 
-  # Pull latest refs. A pull that refuses -- the wholesale-wipe guard, the
-  # board-identity guard, and (since #154) the unapplied-refs guard all die
-  # rather than return false -- must not abort the drain loop. The other
-  # per-repo step that can die (_drain_repo below) is wrapped in its own
-  # try and turned into a structured error result; the pull sits at the same
-  # level and is isolated the same way, so a refusal from one board warns
-  # and is skipped here while the rest of run() continues to the next.
-  # The pull happens before the lock is taken, so "release whatever it
-  # holds" is a no-op today; the wrap is for the structural isolation
-  # (clean separation, karr-shaped error message) and is forward-compatible
-  # with any future caller that takes the lock before pulling.
-  my $pull_ok = try {
-    $self->_sync_pull( $repo );
-    1;
-  } catch {
-    warn "karr-foundation: pull error in $repo: $_\n";
-    0;
-  };
+  # A board re-enabled during planning was already pulled for this tick.
+  my $refreshed = delete $opt{refreshed};
   return { outcome => 'skipped', reason => 'the board could not be pulled' }
-    unless $pull_ok;
+    unless $refreshed || $self->_refresh_board( $repo );
 
   # The pull may have just brought the disable flag in from another machine —
   # re-check before committing to a drain, so a board disabled elsewhere is
@@ -1377,6 +1530,10 @@ sub _run_on_drained {
   # believe this run -- so neither does the hook.
   my $outcome = $result->{outcome} // '';
   return if $outcome eq 'common-error' || $outcome eq 'error';
+  # Nor does a drain that ended unjudged because this clone became read-only
+  # for the board during it (k333): the board it left is the one the denial
+  # took the run's writes back from, and a skipped board runs no hook.
+  return if $outcome eq 'skipped';
   return if $self->_has_actionable_tasks( $repo );
 
   my $hash   = $self->_ref_hash( $repo ) // '';
@@ -1459,13 +1616,30 @@ sub _run_on_drained {
 # Sync
 # ---------------------------------------------------------------------------
 
+# A dry run and a .karr directory outside git have nothing to fetch. Git's
+# own pull likewise succeeds for a local repository with no remote.
 sub _sync_pull {
   my ( $self, $repo ) = @_;
   $self->_say_verbose("sync --pull $repo");
-  return if $self->dry_run;
+  return 1 if $self->dry_run;
   my $git = App::karr::Git->new( dir => "$repo" );
-  return unless $git->is_repo;
-  $git->pull;
+  return 1 unless $git->is_repo;
+  return 1 if $git->pull;
+  warn "karr-foundation: pull failed in $repo: "
+    . clean_error( $git->last_error // 'could not fetch the board' ) . "\n";
+  return 0;
+}
+
+# A transport failure returns false; reconciliation refusals throw. Both
+# skip just this board, whether planning, draining or checking a chain step.
+sub _refresh_board {
+  my ( $self, $repo ) = @_;
+  return try {
+    $self->_sync_pull( $repo );
+  } catch {
+    warn "karr-foundation: pull error in $repo: " . clean_error($_) . "\n";
+    0;
+  };
 }
 
 # The fleet's own namespace, refs/karr-foundation/*, from the hub repository
@@ -1536,6 +1710,44 @@ sub _skip_disabled {
   $self->_say_verbose(
     "skip $repo -- board disabled" . ( defined $reason ? ": $reason" : '' ) );
   return 1;
+}
+
+# ---------------------------------------------------------------------------
+# Read-only clone (k333: App::karr::CloneState, in the clone's git config)
+# ---------------------------------------------------------------------------
+
+# Whether this clone may write its board. Clone state, not board state: it
+# lives in the repository's own git config and says nothing about any other
+# clone of the same board, which is why a chain step on such a board is left
+# for another machine rather than requeued for everyone. Returns the
+# CloneState read_only record -- { mode => 'denied' | 'on', remote, push_url,
+# since, reason } -- while a mode applies, and undef when this clone may write
+# (or its git config cannot be read: the agent's own karr would still refuse
+# itself, which is the safe direction). No network.
+sub _board_read_only {
+  my ( $self, $repo ) = @_;
+  my $git = App::karr::Git->new( dir => "$repo" );
+  return undef unless $git->is_repo;
+  return $self->_clone_read_only( $git );
+}
+
+sub _clone_read_only {
+  my ( $self, $git ) = @_;
+  my $ro = try {
+    my $state = App::karr::CloneState->for_git( $git );
+    $state ? $state->read_only : undef;
+  } catch { undef };
+  return $ro && $ro->{applies} ? $ro : undef;
+}
+
+# Skip predicate for _process_repo, the read-only twin of _skip_disabled: the
+# record (and a verbose note) when this clone is read-only for the board.
+sub _skip_read_only {
+  my ( $self, $repo ) = @_;
+  my $ro = $self->_board_read_only( $repo ) or return undef;
+  $self->_say_verbose(
+    "skip $repo -- this clone is read-only for the board ($ro->{mode})" );
+  return $ro;
 }
 
 # ---------------------------------------------------------------------------
@@ -1795,6 +2007,25 @@ sub _drain_repo {
       $self->_append_log( $repo, $self->_result_line( $report, $ended ) );
     }
 
+    # The run's own karr writes may have met a remote that denies this clone
+    # write access (k333): that write was taken back, the clone learned it is
+    # read-only, and every further board write would be refused -- the next
+    # iteration's agent's and the auto-block's alike. So nothing this run left
+    # is judged (a card that did not move because its move was taken back is
+    # not a stall, and counting it would auto-block it), and the drain ends
+    # skipped, the shape a chain step reads as "try again".
+    if ( my $ro = $self->_board_read_only( $repo ) ) {
+      $self->_append_log( $repo, "READ-ONLY $ro->{mode} -- this clone is now "
+        . 'read-only for the board; the run is not judged' );
+      return {
+        outcome => 'skipped',
+        reason  => "this clone is read-only for the board ($ro->{mode})",
+        exit    => $last_exit,
+        ticket  => $ticket,
+        report  => $last_report,
+      };
+    }
+
     # Common error we can observe (bad exit, timeout, a report that says so, or
     # a known output pattern): don't penalize any task — leave the board
     # untouched and back off. What the run *did* is asked before what it
@@ -2011,11 +2242,22 @@ sub _select_ticket {
 # somebody's card and pushes it, the board may have changed since the snapshot
 # the caller decided on, and any future caller inherits the guarantee instead
 # of having to remember it (#158).
+#
+# The read-only state (k333) is asked here too, for the same reason: a block
+# this clone could never publish is not written at all. And the push is
+# journalled, so that a push denied write access -- the first one, in a clone
+# that did not know yet -- takes the block back and teaches the clone, as every
+# karr command's denied push does (App::karr::CloneState/denied_push).
 sub _autoblock_task {
   my ( $self, $repo, $id, $reason, $claims ) = @_;
   return if $self->dry_run;
   my $git = App::karr::Git->new( dir => "$repo" );
   return unless $git->is_repo;
+  if ( my $ro = $self->_clone_read_only( $git ) ) {
+    $self->_append_log( $repo, "AUTOBLOCK-SKIP task#$id: this clone is "
+      . "read-only for the board ($ro->{mode})" );
+    return 0;
+  }
   my $store = App::karr::BoardStore->new( git => $git );
   my $task  = $store->find_task( $id ) or return;
   unless ( $self->_agent_holds(
@@ -2026,8 +2268,22 @@ sub _autoblock_task {
     return 0;
   }
   $task->block( $reason );
+  $git->start_journal;
   $store->save_task( $task );
-  $git->push;   # best-effort propagate to remote
+  # Best-effort propagate to remote -- except a denial, which leaves nothing.
+  if ( $git->push ) {
+    try {
+      my $state = App::karr::CloneState->for_git( $git );
+      $state->note_push_landed( sent => $git->push_sent ) if $state;
+    };
+  }
+  elsif ( ( ( $git->push_failure || {} )->{class} // '' ) eq 'denied' ) {
+    warn "karr-foundation: the auto-block of task#$id in $repo was taken back.\n"
+       . App::karr::CloneState->denied_push( $git, take_back => 1 ) . "\n";
+    $self->_append_log( $repo, "AUTOBLOCK-SKIP task#$id: write access denied, "
+      . 'the block was taken back; this clone is now read-only for the board' );
+    return 0;
+  }
   $self->_append_log( $repo, "AUTOBLOCK task#$id: $reason" );
   return 1;
 }
@@ -2188,7 +2444,7 @@ App::karr::Foundation - Single-shot foundation daemon -- periodic agent executio
 
 =head1 VERSION
 
-version 0.602
+version 0.700
 
 =head1 SYNOPSIS
 
@@ -2248,7 +2504,7 @@ B<Config file:> C<~/.config/karr-foundation/config.yml> (or C<--config>).
     - /path/to/repo2
 
   scan:
-    - /path/to/parent-dir   # finds all direct subdirs that have a .karr file
+    - /path/to/parent-dir   # direct subdirs with a .karr file or a karr board
 
   concurrent: 4             # boards that may have an agent at once (default: 1)
   hub: /path/to/hub-repo    # the repository carrying refs/karr-foundation/*
@@ -2673,6 +2929,34 @@ repository whose backlog is parked (an abandoned project kept for reference)
 that a globally configured C<default_command> would otherwise drain. C<--status>
 shows such a board with a C<disabled> flag and its reason.
 
+B<Read-only clone.> A clone whose remote denied it write access, or that was
+set read-only by hand with C<karr readonly on>, is read-only for its board
+(L<App::karr::CloneState>): every karr command that writes the board is
+refused there. Foundation writes nothing to such a board either, and runs
+nothing on it. Unlike the disable flag this is a fact about B<this clone>,
+kept in its git config, so it is checked locally and costs no network. The
+board is skipped whole, at the same point the disable flag is checked: no
+pull, no drain, no agent run, no auto-block, no C<on_drained> hook, no lock
+and no cooldown bookkeeping. C<--force> does not override it. A chain step on
+such a board is left for a machine that can write it, as one on a repository
+this machine does not have is: nothing is claimed and nothing is logged.
+C<--status> marks the board C<read-only: denied> or C<read-only: on>.
+
+The state can also be learned in the middle of a drain: the agent's own karr
+write meets the denial, takes itself back and puts the clone into C<denied>.
+The drain then ends without judging that run -- a card that did not move
+because its move was taken back is no stall -- and returns C<skipped>, which
+a chain step reads as "try again", not as a failure. An auto-block whose push
+is denied is taken back the same way, and the clone learns C<denied>.
+
+The hub follows the same rule. In a hub clone that is read-only, C<ask>,
+C<answer>, C<plan> and C<chain> write nothing: they pull, then refuse with
+exit 1 (C<plan --dry-run> and C<chain --dry-run> write nothing anyway and
+still work). A push of C<refs/karr-foundation/*> that is denied takes back
+what the command wrote since its pull or its last push that landed, puts the
+hub clone into C<denied> and ends on the denial message (exit 1); C<chain>
+stops its tick there.
+
 B<The domain hook.> When a board has drained, C<on_drained> runs a configured
 command in it. B<karr does not know what that command does, and must not.> In
 the fleet this design came from it starts a release gate that builds a
@@ -2734,13 +3018,19 @@ C<--force> is documented to override, and unlike the cooldown and the agent
 availability the cap is not time-bounded and does not end by itself -- so it
 needs a way out, and the operator is it.
 
-B<Coordinator and overview.> Agent execution is opt-in -- a board runs an agent
-only via C<command>, a named C<agent> or C<< claude: true >>. When B<no> board
-has an agent configured, the default action is a read-only B<overview> of every
-board (status counts, in-progress/blocked tasks, lock and cooldown state, which
-agent a board uses and whether it currently works); a human can use foundation
-purely to coordinate their own work. C<--status> forces the overview regardless
-of configuration.
+B<Coordinator and overview.> Agent execution is opt-in per board. Its local
+configuration can come from C<--command>, C<default_command>, the F<.karr>
+C<command> or C<agent>, C<default_agent>, effective C<< claude: true >>, or a
+nonempty assignment chain for that repository, including C<WAIT>. C<--force>
+alone is not an opt-in. Command resolution follows the precedence above.
+
+On a regular tick, a locally disabled board with that opt-in is refreshed once
+before deciding whether to show the overview; if remotely enabled, it can run
+in that tick without a second refresh. A failed pull or reconciliation exception
+skips that board. C<--status>, C<--dry-run>, a board with no local opt-in and a
+read-only clone do not perform this refresh. If no board will run, the default
+action is an overview; C<--status> forces the read-only overview regardless of
+configuration.
 
 B<Live output.> When run interactively (TTY) or with C<--verbose>, the agent's
 output is streamed to the terminal in real time as foundation reads it; it is
@@ -2872,13 +3162,12 @@ C<warn>ed and skipped, never propagated, so one broken board cannot stop the
 rest of the run.
 
 With C<--status> it prints L<App::karr::Foundation::Overview>'s read-only
-overview and returns without touching any board. Without it, C<run> first
-checks whether B<any> repo has an agent configured at all (per repo,
-C<_agent_command>, excluding boards disabled via C<karr disable>); if none
-do, it falls back to the same overview instead of doing nothing, since
-agent execution is opt-in and a config with no agents configured is a
-legitimate way to use foundation purely as a status board. Otherwise it calls
+overview and returns without refreshing any board. A regular tick plans each
+repo, refreshing locally disabled boards with local opt-in as described under
+Coordinator and overview; a failed refresh skips that repo. If no repo will run
+an agent, it falls back to the overview, since agent execution is opt-in. Otherwise it calls
 C<_process_repo> for each repo, which is what applies the disable flag, the
+read-only state, the
 lock, the cooldown, the change/actionability check, and finally the drain loop
 described under "Drain semantics" above.
 
@@ -2894,7 +3183,7 @@ have run serially.
 
 =head2 Issues
 
-Please report bugs and feature requests on GitHub at
+Please report bugs and feature requests at
 L<https://github.com/Getty/karr/issues>.
 
 =head2 IRC

@@ -1,4 +1,4 @@
-package App::fperlcritic::Worker 0.003;
+package App::fperlcritic::Worker 0.005;
 
 # ABSTRACT: Run the policies of one check in parallel, from a queue
 
@@ -13,7 +13,6 @@ use re '/aa';
 
 use Cpanel::JSON::XS ();
 use IO::Pipe         ();
-use MCE              ();
 use MCE::Util        ();
 use POSIX            ();
 use Scalar::Util     ();
@@ -22,7 +21,8 @@ use Time::HiRes      ();
 use Perl::Critic::Document  ();
 use Perl::Critic::Violation ();
 
-use App::fperlcritic::Index ();
+use App::fperlcritic::Index    ();
+use App::fperlcritic::Isolated ();    # loads MCE, and keeps the signal handlers of this process
 
 
 # A worker for the policies of one Perl::Critic.
@@ -123,24 +123,30 @@ sub critique {
         my %saving;
         foreach my $at ( 0 .. $#$queue ) { $saving{$at} = -( $self->{cost}{ ref $queue->[$at] } // 0 ) }
         my @order = sort { $saving{$a} <=> $saving{$b} || $a <=> $b } 0 .. $#$queue;
-        my @suppressed;
-        MCE->new(
-            max_workers => $self->{jobs},
-            chunk_size  => 1,
-            input_data  => \@order,
-            posix_exit  => 1,
-            user_func   => sub {
-                my ( undef, $chunk ) = @_;
-                my @found = _critique( $queue->[ $chunk->[0] ], $doc );
-                MCE->gather( found => @found ) if @found;
-            },
-            user_end => sub { MCE->gather( suppressed => $doc->suppressed_violations ) },
-            gather   => sub {
-                my ( $kind, @found ) = @_;
-                push @{ $kind eq 'found' ? \@violations : \@suppressed }, @found;
-            },
-        )->run;
-        foreach my $violation (@suppressed) { $doc->add_suppressed_violation($violation) }
+        my ( $found, $suppressed ) = App::fperlcritic::Isolated::run(
+            sub {
+                my ( @found, @suppressed );
+                MCE->new(
+                    max_workers => $self->{jobs},
+                    chunk_size  => 1,
+                    input_data  => \@order,
+                    posix_exit  => 1,
+                    user_func   => sub {
+                        my ( undef, $chunk ) = @_;
+                        my @of_policy = _critique( $queue->[ $chunk->[0] ], $doc );
+                        MCE->gather( found => @of_policy ) if @of_policy;
+                    },
+                    user_end => sub { MCE->gather( suppressed => $doc->suppressed_violations ) },
+                    gather   => sub {
+                        my ( $kind, @gathered ) = @_;
+                        push @{ $kind eq 'found' ? \@found : \@suppressed }, @gathered;
+                    },
+                )->run;
+                return ( \@found, \@suppressed );
+            }
+        );
+        push @violations, @$found;
+        foreach my $violation (@$suppressed) { $doc->add_suppressed_violation($violation) }
     }
     foreach my $policy (@$last) { push @violations, _critique( $policy, $doc ) }
     return $self->_finish( $doc, \@violations );
@@ -224,7 +230,7 @@ App::fperlcritic::Worker - Run the policies of one check in parallel, from a que
 
 =head1 VERSION
 
-version 0.003
+version 0.005
 
 =head1 SYNOPSIS
 
@@ -246,7 +252,9 @@ A check runs each policy over one document, one policy after another.  This
 module runs them in parallel, in workers that L<MCE> forks after the document
 is parsed, so that each worker shares the document with the others.  The
 policies wait in one queue, the most expensive first, and each worker takes
-the next one when it is free.
+the next one when it is free.  MCE runs in a process group of its own, as
+L<App::fperlcritic::Isolated> says, so that a signal to the process that
+calls C<critique> stops no other process.
 
 L<Perl::Critic::Policy::Miscellanea::ProhibitUselessNoCritic> reads which
 violations each annotation suppressed, which each worker records in its own

@@ -1,6 +1,6 @@
 package IO::K8s::Api::Admissionregistration::V1beta1::ParamKind;
 # ABSTRACT: ParamKind is a tuple of Group Kind and Version.
-our $VERSION = '1.113';
+our $VERSION = '1.114';
 use IO::K8s::Resource;
 
 k8s apiVersion => Str;
@@ -23,11 +23,11 @@ IO::K8s::Api::Admissionregistration::V1beta1::ParamKind - ParamKind is a tuple o
 
 =head1 VERSION
 
-version 1.113
+version 1.114
 
 =head2 apiVersion
 
-APIVersion is the API group version the resources belong to. In format of "group/version". Required.
+apiVersion is the API group version the resources belong to. In format of "group/version". Required.
 
 =head2 kind
 

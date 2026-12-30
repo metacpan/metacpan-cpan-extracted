@@ -32,14 +32,15 @@ my %WriteMakefileArgs = (
     "POSIX" => 0,
     "Scalar::Util" => 0,
     "Storable" => 0,
-    "Time::HiRes" => 0
+    "Time::HiRes" => 0,
+    "overload" => 0
   },
   "TEST_REQUIRES" => {
     "JSON::PP" => 0,
     "Test::Exception" => 0,
     "Test::More" => "0.96"
   },
-  "VERSION" => "0.1962",
+  "VERSION" => "0.1963",
   "test" => {
     "TESTS" => "t/*.t"
   }
@@ -65,7 +66,8 @@ my %FallbackPrereqs = (
   "Storable" => 0,
   "Test::Exception" => 0,
   "Test::More" => "0.96",
-  "Time::HiRes" => 0
+  "Time::HiRes" => 0,
+  "overload" => 0
 );
 
 

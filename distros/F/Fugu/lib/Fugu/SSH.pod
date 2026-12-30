@@ -92,6 +92,10 @@ C<run_command($command)> runs one command and returns a hash reference
 with C<stdout>, C<stderr> and C<exit_code>. A connection that fails
 reports exit code 1 and a message in C<stderr>.
 
+The remote command gets no terminal and an empty standard input. The
+method sends the end of file immediately after it starts the command,
+so a command that reads its input, such as C<cat> or C<sh -s>, ends.
+
 =head2 write_file
 
 C<write_file($remote_path, $content, $mode)> writes a file over SFTP.

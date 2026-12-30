@@ -86,4 +86,17 @@ subtest 'a port past 65535' => sub {
     is(refusal('http://127.0.0.1:65535'), '', '65535 is taken');
 };
 
+# Mojo::URL takes any script's digits for a port, and Perl compares such a string as 0.
+# No connection can be made to one, so every call failed as a timeout.
+subtest 'a port in digits other than 0-9' => sub {
+    my $arabic_indic = join '', map { chr(0x660 + $_) } split //, $port;
+    my @warnings;
+    local $SIG{__WARN__} = sub { push @warnings, @_ };
+    for my $case (['Arabic-Indic', $arabic_indic], ['fullwidth', "\x{ff14}\x{ff14}\x{ff13}"]) {
+        my ($label, $digits) = @$case;
+        is(refusal("http://127.0.0.1:$digits"), $URL, "$label: refused");
+    }
+    is_deeply(\@warnings, [], 'and without a warning');
+};
+
 done_testing();

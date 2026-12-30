@@ -224,8 +224,8 @@ directive the tool checks nothing, and it does not run the binary.
 =head1 ARCHITECTURE
 
 The C<arch> value of the configuration selects the QEMU binary, the
-machine type, the firmware, and the TCG CPU model, through
-L<App::FuguVM::Arch>. C<up> and C<start> exit with code 3 when the
+machine type, the firmware, the TCG CPU model, and the network device
+model, through L<App::FuguVM::Arch>. C<up> and C<start> exit with code 3 when the
 QEMU binary of the architecture is not on C<PATH>.
 
 An arm64 guest boots its firmware code file with C<-bios>. An amd64
@@ -242,10 +242,55 @@ OpenBSD host included, uses TCG software emulation. C<host> CPU
 passthrough pairs with hardware acceleration, and the TCG model of
 the architecture pairs with TCG.
 
+The install boot has 2048 megabytes of memory and two processors
+always. The automatic disk layout of the installer reads the memory:
+on a large disk it gives more space to swap and to F</var> when the
+memory is larger. The installer selects the kernel by the processor
+count. The two fixed values therefore make one installed disk for
+every C<memory> value and every C<cpus> value. Each boot of the
+installed guest takes the C<memory> value and the C<cpus> value of the
+configuration.
+
+A live process does not prove a start. QEMU can write its PID file,
+then refuse an argument and exit: a processor count above the limit of
+the QEMU machine is one example. QEMU writes the greeting of the serial
+console after the machine starts. Each boot therefore waits for that
+greeting, and it stops the wait when the QEMU process is gone. A
+greeting is the proof only while that process is alive, because an
+other QEMU can hold the same fixed port. C<up> and C<start> then stop
+with an error, and the tool prints the QEMU log.
+
+A start with no greeting is no start, and it leaves no QEMU process,
+no PID file, and no port record. A start with no live process in the
+wait for the PID file ends the same way. The state takes its running
+mark after the greeting only, so a QEMU that exits by itself is no
+unclean shutdown. A QEMU that is alive at the end of the wait gets a
+forced stop. The state records that stop as unclean, so the next
+C<up> checks the disk.
+
+The end of the install boot gets its record also: a clean stop when
+QEMU exits on request, and an unclean stop after a forced stop. A
+restart that fails after an install is then no unclean shutdown.
+
 A disk belongs to one architecture for its whole life. C<up> and
 C<start> stop with an error when the state records an other
 architecture for the existing disk, and the message names
 C<fuguvm destroy>.
+
+A disk belongs to one network device model also, because the installer
+names the interface file after the device. The install, the cache
+restore, and the snapshot restore each record the model in the state.
+C<up> and C<start> stop with the same remedy when the record is not
+the model of the architecture. A state with no record is from a tool
+that knew C<virtio-net-pci> only, so an arm64 disk of that tool stops
+here, and an amd64 disk passes.
+
+A destroy does not repair an imported disk, because the tool restores
+the same C<base_disk> image from the cache. The message of the import
+mode therefore names the interface that the image must configure, and
+it names C<fuguvm cache clear>. No command removes one entry, so that
+command removes the write-once entry of the old image with each other
+cached image and each mirror download, and the message says so.
 
 =head1 SHUTDOWN
 

@@ -3,6 +3,8 @@ package Praxo::Models;
 use strict;
 use warnings;
 use Exporter 'import';
+use B ();
+use JSON::PP ();
 
 our @EXPORT_OK = qw(
     SYSTEM USER ASSISTANT TOOL stream_kinds
@@ -202,9 +204,23 @@ sub action {
 sub decision {
     my (%args) = @_;
     return {
-        allowed => $args{allowed} ? 1 : 0,
+        allowed => exists $args{allowed} ? $args{allowed} : 0,
         reason => $args{reason} // '',
     };
+}
+
+sub valid_decision {
+    my ($decision) = @_;
+    return 0 unless ref($decision) eq 'HASH' && exists $decision->{allowed};
+    my $allowed = $decision->{allowed};
+    if (!JSON::PP::is_bool($allowed)) {
+        return 0 if !defined($allowed) || ref($allowed);
+        my $flags = B::svref_2object(\$allowed)->FLAGS;
+        return 0 unless ($flags & B::SVp_IOK()) && ($allowed == 0 || $allowed == 1);
+    }
+    return 0 if exists $decision->{reason}
+        && defined($decision->{reason}) && ref($decision->{reason});
+    return 1;
 }
 
 1;

@@ -1,12 +1,12 @@
 package IO::K8s::Traefik::V1alpha1::Mirroring;
 # ABSTRACT: Mirroring defines the Mirroring service configuration.
-our $VERSION = '1.113';
+our $VERSION = '1.114';
 use IO::K8s::Resource;
 
 k8s healthCheck        => '+IO::K8s::Traefik::V1alpha1::ServerHealthCheck';
 k8s kind               => Str, { enum => [qw(Service TraefikService)] };
 k8s maxBodySize        => Int;
-k8s middlewares        => ['Core::V1::SecretReference'];
+k8s middlewares        => ['+IO::K8s::Traefik::V1alpha1::MiddlewareRef'];
 k8s mirrorBody         => Bool;
 k8s mirrors            => ['+IO::K8s::Traefik::V1alpha1::MirrorService'];
 k8s name               => Str, { required => 'schema' };
@@ -21,7 +21,9 @@ k8s scheme             => Str;
 k8s serversTransport   => Str;
 k8s sticky             => '+IO::K8s::Traefik::V1alpha1::Sticky';
 k8s strategy           => Str, { enum => [qw(wrr p2c hrw leasttime RoundRobin)] };
+k8s streamBody         => Bool;
 k8s weight             => Int, { minimum => 0 };
+
 
 
 
@@ -56,7 +58,7 @@ IO::K8s::Traefik::V1alpha1::Mirroring - Mirroring defines the Mirroring service 
 
 =head1 VERSION
 
-version 1.113
+version 1.114
 
 =head2 healthCheck
 
@@ -140,13 +142,21 @@ Can only be used on a Kubernetes Service.
 =head2 sticky
 
 Sticky defines the sticky sessions configuration.
-More info: https://doc.traefik.io/traefik/v3.7/reference/routing-configuration/http/load-balancing/service/#sticky-sessions
+More info: https://doc.traefik.io/traefik/v3.8/reference/routing-configuration/http/load-balancing/service/#sticky-sessions
 
 =head2 strategy
 
 Strategy defines the load balancing strategy between the servers.
 Supported values are: wrr (Weighed round-robin), p2c (Power of two choices), hrw (Highest Random Weight), and leasttime (Least-Time).
 RoundRobin value is deprecated and supported for backward compatibility.
+
+=head2 streamBody
+
+StreamBody defines whether the request body is streamed to the mirrors while the main service reads it,
+instead of being buffered in memory before reaching the main service.
+A mirror reading the body too slowly is aborted, so that it never slows the main request down.
+It has no effect when MirrorBody is false, and cannot be used with MaxBodySize.
+Default value is false.
 
 =head2 weight
 

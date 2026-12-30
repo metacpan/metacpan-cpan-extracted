@@ -7,7 +7,7 @@ use overload
     '0+' => sub { $_[0]->{value} },
     fallback => 1;
 
-our $VERSION = '0.21.0';
+our $VERSION = '0.22.0';
 
 sub new {
     my ($class, $kind, $raw, $value) = @_;

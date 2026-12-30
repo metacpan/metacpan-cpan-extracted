@@ -1,7 +1,7 @@
 # ABSTRACT: Warn when a card is taken up while its dependencies are unfinished
 
 package App::karr::Role::DependencyCheck;
-our $VERSION = '0.602';
+our $VERSION = '0.700';
 use Moo::Role;
 use App::karr::CrossBoard;
 
@@ -124,7 +124,7 @@ App::karr::Role::DependencyCheck - Warn when a card is taken up while its depend
 
 =head1 VERSION
 
-version 0.602
+version 0.700
 
 =head1 DESCRIPTION
 
@@ -215,7 +215,7 @@ something that did not happen.
 
 =head2 Issues
 
-Please report bugs and feature requests on GitHub at
+Please report bugs and feature requests at
 L<https://github.com/Getty/karr/issues>.
 
 =head2 IRC

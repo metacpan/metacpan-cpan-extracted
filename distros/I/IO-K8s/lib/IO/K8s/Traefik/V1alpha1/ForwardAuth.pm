@@ -1,6 +1,6 @@
 package IO::K8s::Traefik::V1alpha1::ForwardAuth;
 # ABSTRACT: ForwardAuth holds the forward auth middleware configuration.
-our $VERSION = '1.113';
+our $VERSION = '1.114';
 use IO::K8s::Resource;
 
 k8s addAuthCookiesToResponse => [Str];
@@ -46,7 +46,7 @@ IO::K8s::Traefik::V1alpha1::ForwardAuth - ForwardAuth holds the forward auth mid
 
 =head1 VERSION
 
-version 1.113
+version 1.114
 
 =head2 addAuthCookiesToResponse
 
@@ -68,7 +68,7 @@ AuthResponseHeaders defines the list of headers to copy from the authentication 
 =head2 authResponseHeadersRegex
 
 AuthResponseHeadersRegex defines the regex to match headers to copy from the authentication server response and set on forwarded request, after stripping all headers that match the regex.
-More info: https://doc.traefik.io/traefik/v3.7/reference/routing-configuration/http/middlewares/forwardauth/#authresponseheadersregex
+More info: https://doc.traefik.io/traefik/v3.8/reference/routing-configuration/http/middlewares/forwardauth/#authresponseheadersregex
 
 =head2 authSigninURL
 
@@ -81,7 +81,7 @@ ForwardBody defines whether to send the request body to the authentication serve
 =head2 headerField
 
 HeaderField defines a header field to store the authenticated user.
-More info: https://doc.traefik.io/traefik/v3.7/reference/routing-configuration/http/middlewares/forwardauth/#headerfield
+More info: https://doc.traefik.io/traefik/v3.8/reference/routing-configuration/http/middlewares/forwardauth/#headerfield
 
 =head2 maxBodySize
 

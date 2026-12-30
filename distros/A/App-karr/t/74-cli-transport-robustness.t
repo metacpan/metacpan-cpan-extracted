@@ -1,6 +1,9 @@
+#!/usr/bin/env perl
 use strict;
 use warnings;
 use Test::More;
+# k328: the stand-in git is a script found through a POSIX PATH and killed by a signal.
+BEGIN { plan skip_all => 'needs a POSIX shell for the stand-in git' if $^O eq 'MSWin32' }
 use lib 't/lib';
 use TestGit qw( require_git_c );
 require_git_c();
@@ -135,13 +138,13 @@ FAKE
 
     my ( $rv, $hung ) = without_hanging( 20, sub {
         local $ENV{PATH}                   = "$bin:$ENV{PATH}";
-        local $ENV{KARR_TRANSPORT_TIMEOUT} = 2;
+        local $ENV{KARR_TRANSPORT_TIMEOUT} = 1;
         $git->_cli_transport( 'fetch', 'origin', ['+refs/karr/*:refs/karr/*'] );
     } );
 
     ok !$hung, 'the timeout fires well before the test-level hang-breaker';
     ok !$rv,   'a timed-out transport is a failed transport';
-    like $git->last_error, qr/timed out after 2s/,
+    like $git->last_error, qr/timed out after 1s/,
         'last_error says the transport was killed on a timeout';
 };
 

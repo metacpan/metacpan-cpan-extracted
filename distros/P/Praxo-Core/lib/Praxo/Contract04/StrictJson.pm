@@ -8,7 +8,7 @@ use Scalar::Util qw(blessed);
 use Praxo::Contract04::JsonNumber ();
 use Praxo::Contract04::JsonParseError ();
 
-our $VERSION = '0.21.0';
+our $VERSION = '0.22.0';
 use constant MAX_BYTES => (1 << 20);
 use constant MAX_DEPTH => 64;
 

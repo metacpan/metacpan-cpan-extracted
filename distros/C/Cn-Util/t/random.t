@@ -6,7 +6,7 @@ require 5.010001;
 use strict;
 use warnings FATAL => 'all';
 use Test::More;
-use Cn::Util;
+use Cn::Util ':all';
 
 my %h = ( a => 1, b => 2, c => 3 );
 
@@ -24,6 +24,17 @@ for my $sub ([random_key => \&random_key], [random_value => \&random_value]) {
 	my $n = 0;
 	while (my ($k) = each %five) { $n++ }
 	is( $n, 5, "an each() loop after $sub->[0] sees all 5 pairs" );
+}
+
+# An iterator the caller has left at the end, or part of the way, is reset first
+# (a fault Kimi K3.1 Pro proposed, and the suite of 0.0243 did not notice).
+{
+	my %two = ( a => 1, b => 2 );
+	my $first = random_key(\%two);
+	each %two;
+	is( random_key(\%two), $first, 'random_key starts over from the middle of an each()' );
+	each %two for 1 .. 2;
+	is( random_value(\%two), $two{$first}, 'random_value starts over from the end of one' );
 }
 
 # Single-element hash: the answer is deterministic.

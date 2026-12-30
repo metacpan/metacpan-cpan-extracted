@@ -1,6 +1,6 @@
 package IO::K8s::Api::Resource::V1::ExactDeviceRequest;
 # ABSTRACT: ExactDeviceRequest is a request for one or more identical devices.
-our $VERSION = '1.113';
+our $VERSION = '1.114';
 use IO::K8s::Resource;
 
 k8s adminAccess => Bool;
@@ -41,7 +41,7 @@ IO::K8s::Api::Resource::V1::ExactDeviceRequest - ExactDeviceRequest is a request
 
 =head1 VERSION
 
-version 1.113
+version 1.114
 
 =head2 adminAccess
 

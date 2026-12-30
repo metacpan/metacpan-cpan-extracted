@@ -1,9 +1,32 @@
+#!/usr/bin/env perl
 use strict;
 use warnings;
 use Test::More;
 use lib 't/lib';
+use Cwd ();
+use lib Cwd::abs_path('lib');
 use TestGit qw( require_git_c );
+# First, so that its exit override is in place before any App::karr module
+# compiles.
+use TestKarr ();
 require_git_c();
+
+# What the board footer and `list --status` say about blocked cards.
+#
+# One block per former test file (k402), each in a package of its own, with its
+# header comment and ticket number. A block leaves %ENV (HOME included) and the
+# pending-write count as it found them.
+
+# =========================================================================
+# 295-board-blocked-terminal-footer.t
+# =========================================================================
+{
+    package K402::T295;
+    use Test::More;
+    local %ENV = %ENV;
+    local $App::karr::Git::WRITES = 0;
+
+use Test::More;
 use TestKarr qw( run_karr );
 use File::Temp qw( tempdir );
 
@@ -55,8 +78,10 @@ sub _setup_repo {
     return $repo;
 }
 
+# Every subtest only reads, so they share one board (k402).
+my $repo = _setup_repo();
+
 subtest 'karr board footer: terminal blocked card is broken out, not counted active' => sub {
-    my $repo = _setup_repo();
     my $rv   = run_karr( $repo, 'board' );
     is( $rv->{exit}, 0, 'karr board exits 0' ) or diag $rv->{stderr};
 
@@ -74,7 +99,6 @@ subtest 'karr board footer: terminal blocked card is broken out, not counted act
 };
 
 subtest 'karr board --done: done card visible, annotation suppressed, still not active' => sub {
-    my $repo = _setup_repo();
     my $rv   = run_karr( $repo, 'board', '--done' );
     is( $rv->{exit}, 0, 'karr board --done exits 0' ) or diag $rv->{stderr};
 
@@ -87,7 +111,6 @@ subtest 'karr board --done: done card visible, annotation suppressed, still not 
 };
 
 subtest 'karr list --blocked (default) does not register the terminal card' => sub {
-    my $repo = _setup_repo();
     my $rv   = run_karr( $repo, 'list', '--blocked' );
     is( $rv->{exit}, 0, 'karr list --blocked exits 0' ) or diag $rv->{stderr};
 
@@ -97,20 +120,18 @@ subtest 'karr list --blocked (default) does not register the terminal card' => s
 };
 
 subtest 'block_reason survives on the terminal card and is reachable with --status done' => sub {
-    my $repo = _setup_repo();
     my $rv   = run_karr( $repo, 'list', '--blocked', '--status', 'done' );
     is( $rv->{exit}, 0, 'karr list --blocked --status done exits 0' ) or diag $rv->{stderr};
     like( $rv->{stdout}, qr/Done blocked/,
         'the done+blocked card is still reachable (provenance kept, #223/#224)' );
 };
 
-# End-to-end companion to t/229 (which drives Cmd::Context directly): `karr
+# End-to-end companion to t/108 (which drives Cmd::Context directly): `karr
 # context` applies the same terminal-blocked exclusion through the real
 # dispatch path, so its default briefing does not count or list a done+blocked
 # card as an active blocker (ticket #295, deliberately diverging from kanban-md
 # -- see docs/adr/0006).
 subtest 'karr context excludes the terminal blocked card from the blocked surfaces' => sub {
-    my $repo = _setup_repo();
     my $rv   = run_karr( $repo, 'context' );
     is( $rv->{exit}, 0, 'karr context exits 0' ) or diag $rv->{stderr};
 
@@ -125,7 +146,6 @@ subtest 'karr context excludes the terminal blocked card from the blocked surfac
 };
 
 subtest 'karr context --json and --compact agree: one active blocker' => sub {
-    my $repo = _setup_repo();
     my $json = run_karr( $repo, 'context', '--json' );
     is( $json->{exit}, 0, 'karr context --json exits 0' ) or diag $json->{stderr};
     like( $json->{stdout}, qr/"blocked":1\b/, 'json summary blocked is 1' );
@@ -138,5 +158,88 @@ subtest 'karr context --json and --compact agree: one active blocker' => sub {
     is( $compact->{exit}, 0, 'karr context --compact exits 0' ) or diag $compact->{stderr};
     like( $compact->{stdout}, qr/^blocked=1$/m, 'compact blocked count is 1' );
 };
+}
+
+# =========================================================================
+# 290-list-status-blocked-hint.t
+# =========================================================================
+{
+    package K402::T290;
+    use Test::More;
+    local %ENV = %ENV;
+    local $App::karr::Git::WRITES = 0;
+
+use Test::More;
+use TestKarr qw( run_karr );
+use File::Temp qw( tempdir );
+
+# Regression tests for ticket k290 -- `list --status blocked` is correctly
+# rejected (blocked is a filter flag, not a status), but agents type it
+# reproducibly reaching for `list --blocked`. The rejection now names the flag
+# that was meant for `blocked`/`not-blocked`; every other invalid value keeps
+# the plain `(valid: ...)` message. Exit code stays 2 either way (ADR 0002).
+
+sub _git_repo {
+    my $repo = tempdir( CLEANUP => 1 );
+    system( 'git', 'init', '-q', $repo ) == 0 or die 'git init failed';
+    system( 'git', '-C', $repo, 'config', 'user.email', 'test@example.com' );
+    system( 'git', '-C', $repo, 'config', 'user.name',  'Test User' );
+    return $repo;
+}
+
+sub _board {
+    my $repo = _git_repo();
+    is( run_karr( $repo, 'init', '--name', 'Blocked Hint' )->{exit},
+        0, 'setup: karr init succeeds' );
+    is( run_karr( $repo, 'create', '--title', 'A task' )->{exit},
+        0, 'setup: karr create' );
+    return $repo;
+}
+
+# A rejected call writes nothing, so the four share one board (k402).
+my $repo = _board();
+
+subtest 'list --status blocked keeps exit 2 and hints at --blocked' => sub {
+    my $rv = run_karr( $repo, 'list', '--status', 'blocked' );
+    is( $rv->{exit}, 2, 'list --status blocked is still a usage error (2)' )
+        or diag "stderr: $rv->{stderr}\nstdout: $rv->{stdout}";
+    like( $rv->{stderr}, qr/invalid status "blocked"/,
+        'the rejection still names the offending value' );
+    like( $rv->{stderr}, qr/karr list --blocked\b/,
+        'the message points at the --blocked filter' );
+    unlike( $rv->{stderr}, qr/karr list --not-blocked/,
+        'the blocked hint does not name --not-blocked' );
+};
+
+subtest 'list --status not-blocked hints at --not-blocked' => sub {
+    my $rv = run_karr( $repo, 'list', '--status', 'not-blocked' );
+    is( $rv->{exit}, 2, 'list --status not-blocked is still a usage error (2)' )
+        or diag "stderr: $rv->{stderr}\nstdout: $rv->{stdout}";
+    like( $rv->{stderr}, qr/invalid status "not-blocked"/,
+        'the rejection names the offending value' );
+    like( $rv->{stderr}, qr/karr list --not-blocked\b/,
+        'the message points at the --not-blocked filter' );
+};
+
+subtest 'blocked buried in a comma list still gets the hint' => sub {
+    my $rv = run_karr( $repo, 'list', '--status', 'todo,blocked' );
+    is( $rv->{exit}, 2, 'list --status todo,blocked is a usage error (2)' )
+        or diag "stderr: $rv->{stderr}\nstdout: $rv->{stdout}";
+    like( $rv->{stderr}, qr/karr list --blocked\b/,
+        'a blocked element anywhere in the list triggers the hint' );
+};
+
+subtest 'a genuinely-nonsense status gets no filter-flag hint' => sub {
+    my $rv = run_karr( $repo, 'list', '--status', 'wibble' );
+    is( $rv->{exit}, 2, 'list --status wibble is still a usage error (2)' )
+        or diag "stderr: $rv->{stderr}\nstdout: $rv->{stdout}";
+    like( $rv->{stderr}, qr/invalid status "wibble"/,
+        'the rejection names the offending value' );
+    unlike( $rv->{stderr}, qr/karr list --/,
+        'no filter-flag hint is appended for an unrelated typo' );
+    unlike( $rv->{stderr}, qr/filter flag/,
+        'no filter-flag prose is appended for an unrelated typo' );
+};
+}
 
 done_testing;

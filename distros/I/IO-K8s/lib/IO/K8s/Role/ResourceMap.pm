@@ -1,6 +1,6 @@
 package IO::K8s::Role::ResourceMap;
 # ABSTRACT: Role for packages that provide a Kubernetes resource map
-our $VERSION = '1.113';
+our $VERSION = '1.114';
 use Moo::Role;
 
 requires 'resource_map';
@@ -19,7 +19,7 @@ IO::K8s::Role::ResourceMap - Role for packages that provide a Kubernetes resourc
 
 =head1 VERSION
 
-version 1.113
+version 1.114
 
 =head1 SYNOPSIS
 
@@ -30,7 +30,8 @@ version 1.113
     sub resource_map {
         return {
             CiliumNetworkPolicy => '+IO::K8s::Cilium::V2::CiliumNetworkPolicy',
-            NetworkPolicy       => '+IO::K8s::Cilium::V2::NetworkPolicy',
+            CiliumClusterwideNetworkPolicy =>
+                '+IO::K8s::Cilium::V2::CiliumClusterwideNetworkPolicy',
         };
     }
 
@@ -46,10 +47,6 @@ their resources into an IO::K8s instance.
 The C<resource_map> method must return a hashref mapping kind names (like
 C<CiliumNetworkPolicy>) to class paths. Class paths without a C<+> prefix
 are relative to C<IO::K8s::>. Class paths with a C<+> prefix are used as-is.
-
-=head1 NAME
-
-IO::K8s::Role::ResourceMap - Role for packages that provide a Kubernetes resource map
 
 =head1 REQUIRED METHODS
 

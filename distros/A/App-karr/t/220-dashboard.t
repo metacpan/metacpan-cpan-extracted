@@ -1,3 +1,19 @@
+#!/usr/bin/env perl
+# Merged (k402) from the files named at each block; every block has its own
+# package, and what it sets in the environment ends with it.
+use strict;
+use warnings;
+use Test::More;
+use lib 't/lib';
+use TestGit qw( require_git_c );
+use TestKarr ();    # its exit override has to precede any App::karr module
+require_git_c();
+
+##############################################################################
+# t/220-dashboard.t
+{
+package P_220_dashboard;
+
 use strict;
 use warnings;
 use Test::More;
@@ -70,7 +86,7 @@ sub _task {
 }
 
 # Runs Dashboard->new(%opt)->execute([$start], []) with STDOUT captured to a
-# string, the same in-process render() pattern t/37-board-render.t uses for
+# string, the same in-process render() pattern the board-render block of t/98-terminal-status-config.t uses for
 # App::karr::Cmd::Board -- faster than shelling out to bin/karr, and this
 # rig's STDOUT (a scalar-ref filehandle) is never a tty either way, so it
 # already exercises the "no colour" path the real NO_COLOR env var exercises
@@ -402,5 +418,400 @@ subtest 'a single over-wide entry is truncated, not allowed to overhang' => sub 
   cmp_ok _max_line_width($out), '<=', 30, 'the over-wide entry is brought inside the width';
   like $out, qr/\.\./, '...and the cut is marked, so it cannot read as a real shorter name';
 };
+}
+
+##############################################################################
+# t/225-dashboard-root-dir.t
+{
+package P_225_dashboard_root_dir;
+
+use strict;
+use warnings;
+use Test::More;
+use lib 't/lib';
+use TestGit qw( require_git_c );
+require_git_c();
+use TestKarr qw( run_karr );
+use File::Temp qw( tempdir );
+use Path::Tiny qw( path );
+use YAML::XS qw( Dump );
+
+use App::karr::Git;
+use App::karr::BoardStore;
+use App::karr::Task;
+
+# Ticket #225: `karr --help` advertises --dir as THE root option ("USAGE: karr
+# [--dir PATH] <command>"), and every board command honours it in that
+# position. `karr dashboard` did not: --dir is declared on
+# App::karr::Role::BoardDiscovery, dashboard composes neither that role nor
+# BoardAccess, and MooX::Cmd leaves the parsed value sitting on the root
+# instance in the command chain. So the option was accepted, discarded without
+# a word, and the scan ran on the current directory -- printing a list of
+# repositories with counts behind them, which always looks plausible. Measured
+# before the fix, from a directory holding a board called "alpha", with --dir
+# pointing at a wholly separate tree holding "beta":
+#
+#   karr --dir THERE dashboard --compact
+#   -> alpha  backlog:1,...        (exit 0)
+#
+# The other placement was already loud and right: `karr dashboard --dir THERE`
+# is rejected by MooX::Options as an unknown option, exit 2.
+#
+# Resolution: refuse the root form too, and say where the scan root goes. The
+# two paths are not the same path -- --dir seeds the walk UPWARD to one
+# repository's root (BoardDiscovery::_build_git_root), dashboard's positional
+# PATH is the root of a walk DOWNWARD through a tree of repositories
+# (Dashboard::_find_repos, bounded by --depth) -- so adopting one as the other
+# would have made the same argument mean a different directory per command.
+#
+# Everything here runs against throwaway repositories under File::Temp; the
+# developer's own board is never touched.
+
+# In-process runner (t/lib/TestKarr.pm): same ($cwd, @argv) signature and
+# { exit, stdout, stderr } return as the open3 helper this file used to carry,
+# dispatched through the shared App::karr::Dispatch path. KARR_TEST_SUBPROC=1
+# restores the old open3 path.
+sub _run_karr { return run_karr(@_) }
+
+# A Git repository with an initialized karr board and one backlog task per id.
+sub _board_repo {
+    my ( $dir, $name, @ids ) = @_;
+    $dir->mkpath;
+    system( 'git', 'init', '-q', "$dir" ) == 0 or BAIL_OUT('git init failed');
+    system( 'git', '-C', "$dir", 'config', 'user.email', 'test@example.com' ) == 0
+        or BAIL_OUT('git config failed');
+    system( 'git', '-C', "$dir", 'config', 'user.name', 'Test User' ) == 0
+        or BAIL_OUT('git config failed');
+
+    my $git = App::karr::Git->new( dir => "$dir" );
+    $git->write_ref( 'refs/karr/config', Dump( { version => 1, board => { name => $name } } ) );
+    my $store = App::karr::BoardStore->new( git => $git );
+    $store->save_task(
+        App::karr::Task->new(
+            id     => $_,
+            title  => "Task $_ on $name",
+            status => 'backlog',
+            class  => 'standard',
+        )
+    ) for @ids;
+    return $store;
+}
+
+# Two trees that cannot be mistaken for one another: the command runs from
+# HERE, and --dir points at THERE. "alpha" appearing in the output means the
+# current directory was described; "beta" means the tree named by --dir was.
+my $tmp   = path( tempdir( CLEANUP => 1 ) );
+my $here  = $tmp->child('here');
+my $there = $tmp->child('there');
+_board_repo( $here->child('alpha'), 'Alpha', 1 );
+_board_repo( $there->child('beta'), 'Beta', 1, 2 );
+
+subtest 'the root form is refused, and says where the scan root goes' => sub {
+    my $r = _run_karr( "$here", '--dir', "$there", 'dashboard', '--compact' );
+
+    is $r->{exit}, 2, 'exit 2 -- a usage error, not a successful answer (ADR 0002)';
+    like $r->{stderr}, qr/--dir/, 'the message names the option that was refused';
+    like $r->{stderr}, qr/karr dashboard PATH/,
+        'and points at the positional scan root instead';
+
+    # The heart of #225: the old behaviour was not a wrong exit code, it was a
+    # plausible-looking answer to a question nobody asked.
+    unlike $r->{stdout}, qr/alpha/, 'the current directory is NOT described instead';
+    is $r->{stdout}, '', 'nothing at all on stdout';
+};
+
+subtest 'a positional PATH alongside --dir does not rescue it' => sub {
+    # The precedence question the ticket raised, answered by not having one:
+    # --dir is never adopted here, so there is nothing for a positional to win
+    # against. Documented in Cmd/Dashboard.pm's SEARCH section.
+    my $r = _run_karr( "$here", '--dir', "$there", 'dashboard', "$there", '--compact' );
+    is $r->{exit}, 2, 'still a usage error';
+    like $r->{stderr}, qr/karr dashboard PATH/, 'same message';
+    is $r->{stdout}, '', 'and no board list';
+};
+
+subtest 'the documented way to scan another tree still works' => sub {
+    my $r = _run_karr( "$here", 'dashboard', "$there", '--compact' );
+    is $r->{exit}, 0, 'positional PATH succeeds';
+    like $r->{stdout}, qr/^beta\t/m, 'and describes the tree it was given';
+    unlike $r->{stdout}, qr/alpha/, 'not the current directory';
+};
+
+subtest 'without --dir the current directory is described as before' => sub {
+    my $r = _run_karr( "$here", 'dashboard', '--compact' );
+    is $r->{exit}, 0, 'no false rejection when no --dir was given anywhere';
+    like $r->{stdout}, qr/^alpha\t/m, 'the current directory is the default scan root';
+};
+
+subtest 'the subcommand placement stays the loud unknown option it was' => sub {
+    my $r = _run_karr( "$here", 'dashboard', '--dir', "$there", '--compact' );
+    is $r->{exit}, 2, 'exit 2';
+    like $r->{stderr}, qr/Unknown option: dir/, 'rejected by MooX::Options itself';
+    is $r->{stdout}, '', 'no board list';
+};
+
+subtest '--dir keeps its meaning for the board commands' => sub {
+    # The refusal above is dashboard's alone: nothing here narrows the root
+    # option for the commands that do discover a board from it.
+    my $r = _run_karr( "$here", '--dir', "$there/beta", 'list', '--compact' );
+    is $r->{exit}, 0, 'karr --dir PATH list still succeeds';
+    like $r->{stdout}, qr/Task 1 on Beta/, 'and reads the board under that path';
+};
+}
+
+##############################################################################
+# t/282-no-color-flag.t
+{
+package P_282_no_color_flag;
+
+use strict;
+use warnings;
+use Test::More;
+use lib 't/lib';
+use TestGit qw( require_git_c );
+require_git_c();
+use TestKarr qw( run_karr );
+use File::Temp qw( tempdir );
+use Path::Tiny qw( path );
+use YAML::XS qw( Dump );
+
+use App::karr;
+use App::karr::Git;
+use App::karr::BoardStore;
+use App::karr::Task;
+use App::karr::Cmd::Board;
+use App::karr::Cmd::Dashboard;
+
+# Ticket #282: a root --no-color flag that disables colour for the one call,
+# beside the NO_COLOR variable. The renderers' colour test (-t STDOUT &&
+# !$ENV{NO_COLOR}) moved into App::karr::Role::Color, and the flag is declared
+# there so it works in both placements: `karr --no-color board` and
+# `karr board --no-color`.
+#
+# The acceptance criterion is byte-identity: output under --no-color must be
+# byte-identical to output under NO_COLOR=1. That only means something where
+# colour would otherwise be on, i.e. on a real terminal, so the renderer-level
+# tests drive STDOUT through an IO::Pty (skipped when the module is not
+# installed -- it is not a cpanfile dependency).
+
+my $HAS_PTY = eval { require IO::Pty; 1 };
+
+# Positive colour controls must not inherit the invoking environment.
+local $ENV{NO_COLOR};
+delete $ENV{NO_COLOR};
+
+# ---------------------------------------------------------------------------
+# Fixtures (always throwaway repos under File::Temp)
+# ---------------------------------------------------------------------------
+
+sub _git_repo {
+  my ($dir) = @_;
+  system( 'git', 'init', '-q', "$dir" ) == 0 or die 'git init failed';
+  system( 'git', '-C', "$dir", 'config', 'user.email', 'test@example.com' ) == 0
+    or die 'git config email failed';
+  system( 'git', '-C', "$dir", 'config', 'user.name', 'Test User' ) == 0
+    or die 'git config name failed';
+  return $dir;
+}
+
+my $repo  = _git_repo( tempdir( CLEANUP => 1 ) );
+my $git   = App::karr::Git->new( dir => $repo );
+$git->write_ref( 'refs/karr/config', Dump( { version => 1, board => { name => 'My Board' } } ) );
+my $store = App::karr::BoardStore->new( git => $git );
+$store->save_task( App::karr::Task->new(
+  id => 1, title => 'Write docs', status => 'todo', priority => 'high', class => 'standard',
+) );
+$store->save_task( App::karr::Task->new(
+  id => 2, title => 'Review PRs', status => 'in-progress', class => 'standard',
+) );
+
+my $tree  = tempdir( CLEANUP => 1 );
+my $alpha = path($tree)->child('alpha');
+$alpha->mkpath;
+_git_repo($alpha);
+my $git2 = App::karr::Git->new( dir => "$alpha" );
+$git2->write_ref( 'refs/karr/config', Dump( { version => 1, board => { name => 'Alpha' } } ) );
+my $store2 = App::karr::BoardStore->new( git => $git2 );
+$store2->save_task( App::karr::Task->new( id => 1, title => 'One', status => 'todo', class => 'standard' ) );
+$store2->save_task( App::karr::Task->new( id => 2, title => 'Two', status => 'backlog', class => 'standard' ) );
+
+# ---------------------------------------------------------------------------
+# STDOUT redirection helpers
+# ---------------------------------------------------------------------------
+
+# Runs $code with STDOUT on a pty slave and returns everything written to the
+# master. The slave is closed before reading so the master sees EOF; the read
+# is non-blocking with a deadline so a hung writer cannot hang the test.
+sub _on_pty {
+  my ($code) = @_;
+  my $pty = IO::Pty->new or die "IO::Pty->new: $!";
+  my $slave = $pty->slave;
+  {
+    local *STDOUT;
+    open STDOUT, '>&', $slave or die "dup to pty: $!";
+    binmode STDOUT, ':encoding(UTF-8)';    # what bin/karr's enable_std_utf8 does
+    $code->();
+  }
+  close $slave;
+  $pty->blocking(0);
+  my $data = '';
+  my $deadline = time + 5;
+  while ( time < $deadline ) {
+    my $n = sysread( $pty, my $chunk, 4096 );
+    if ( defined $n && $n > 0 ) { $data .= $chunk; next }
+    last if defined $n && $n == 0;    # EOF
+    # A master whose slave is closed answers EIO, not EOF, on Linux once the
+    # buffered output is read: without this every render waited out the
+    # deadline (k402).
+    last if !defined $n && $!{EIO};
+    select undef, undef, undef, 0.05;
+  }
+  return $data;
+}
+
+sub _on_scalar {
+  my ($code) = @_;
+  my $buf = '';
+  {
+    local *STDOUT;
+    open STDOUT, '>', \$buf or die $!;
+    $code->();
+  }
+  return $buf;
+}
+
+sub _render_board {
+  my ( $store, %opt ) = @_;
+  my $tty          = delete $opt{tty};
+  my $no_color_env = delete $opt{no_color_env};
+  my $cmd = App::karr::Cmd::Board->new( store => $store, %opt );
+  my $run = sub { $cmd->execute( [], [] ) };
+  if ($no_color_env) {
+    local $ENV{NO_COLOR} = 1;
+    return $tty ? _on_pty($run) : _on_scalar($run);
+  }
+  return $tty ? _on_pty($run) : _on_scalar($run);
+}
+
+sub _render_dashboard {
+  my ( $start, %opt ) = @_;
+  my $tty          = delete $opt{tty};
+  my $no_color_env = delete $opt{no_color_env};
+  local $ENV{COLUMNS} = delete $opt{columns} // 80;
+  my $cmd = App::karr::Cmd::Dashboard->new(%opt);
+  my $run = sub { $cmd->execute( [ "$start" ], [] ) };
+  if ($no_color_env) {
+    local $ENV{NO_COLOR} = 1;
+    return $tty ? _on_pty($run) : _on_scalar($run);
+  }
+  return $tty ? _on_pty($run) : _on_scalar($run);
+}
+
+# ---------------------------------------------------------------------------
+# The shared decision (App::karr::Role::Color)
+# ---------------------------------------------------------------------------
+
+subtest '_want_color: not a tty -> no colour' => sub {
+  my $cmd  = App::karr::Cmd::Board->new( store => $store );
+  my $want;
+  _on_scalar( sub { $want = $cmd->_want_color } );
+  is( $want, 0, 'not a tty -> no colour' );
+};
+
+subtest '_effective_color: root --no-color reaches the command via the chain' => sub {
+  my $root  = App::karr->new( color => 0 );
+  my $board = App::karr::Cmd::Board->new( store => $store, command_chain => [$root] );
+  is( $board->_effective_color, 0, 'root --no-color disables colour' );
+
+  my $root2  = App::karr->new;
+  my $board2 = App::karr::Cmd::Board->new( store => $store, command_chain => [$root2] );
+  is( $board2->_effective_color, 1, 'no flag anywhere -> colour allowed' );
+};
+
+SKIP: {
+  skip 'IO::Pty not available (not a cpanfile dependency)', 3 unless $HAS_PTY;
+
+  subtest '_want_color: tty cases' => sub {
+    my $cmd = App::karr::Cmd::Board->new( store => $store );
+    my $want;
+    _on_pty( sub { $want = $cmd->_want_color } );
+    is( $want, 1, 'tty, no NO_COLOR, no flag -> colour' );
+
+    {
+      local $ENV{NO_COLOR} = 1;
+      _on_pty( sub { $want = $cmd->_want_color } );
+      is( $want, 0, 'tty + NO_COLOR -> no colour' );
+    }
+
+    my $no_color = App::karr::Cmd::Board->new( store => $store, color => 0 );
+    _on_pty( sub { $want = $no_color->_want_color } );
+    is( $want, 0, 'tty + --no-color -> no colour' );
+  };
+
+  subtest 'board: --no-color output is byte-identical to NO_COLOR=1 output' => sub {
+    my $colored = _render_board( $store, tty => 1 );
+    my $flag    = _render_board( $store, tty => 1, color => 0 );
+    my $env     = _render_board( $store, tty => 1, no_color_env => 1 );
+
+    like( $colored, qr/\x1b\[/, 'coloured render really carries ANSI escapes' );
+    isnt( $flag, $colored, '--no-color output differs from the coloured one' );
+    is( $flag, $env, '--no-color output is byte-identical to NO_COLOR=1 output' );
+  };
+
+  subtest 'dashboard: --no-color output is byte-identical to NO_COLOR=1 output' => sub {
+    my $colored = _render_dashboard( $tree, tty => 1 );
+    my $flag    = _render_dashboard( $tree, tty => 1, color => 0 );
+    my $env     = _render_dashboard( $tree, tty => 1, no_color_env => 1 );
+
+    like( $colored, qr/\x1b\[/, 'coloured render really carries ANSI escapes' );
+    isnt( $flag, $colored, '--no-color output differs from the coloured one' );
+    is( $flag, $env, '--no-color output is byte-identical to NO_COLOR=1 output' );
+  };
+}
+
+# ---------------------------------------------------------------------------
+# CLI level: the flag is accepted in both placements and changes nothing
+# where there is no tty (the run_karr capture is never a terminal, so both
+# placements must match the NO_COLOR=1 run byte for byte).
+# ---------------------------------------------------------------------------
+
+subtest 'CLI: --no-color in both placements matches NO_COLOR=1' => sub {
+  my $flag_cmd  = run_karr( $repo, 'board', '--no-color' );
+  my $flag_root = run_karr( $repo, '--no-color', 'board' );
+  my $env;
+  {
+    local $ENV{NO_COLOR} = 1;
+    $env = run_karr( $repo, 'board' );
+  }
+
+  is( $flag_cmd->{exit}, 0, 'karr board --no-color exits 0' ) or diag $flag_cmd->{stderr};
+  is( $flag_root->{exit}, 0, 'karr --no-color board exits 0' ) or diag $flag_root->{stderr};
+  is( $flag_cmd->{stdout}, $env->{stdout},
+    'karr board --no-color output is byte-identical to NO_COLOR=1' );
+  is( $flag_root->{stdout}, $env->{stdout},
+    'karr --no-color board output is byte-identical to NO_COLOR=1' );
+};
+
+subtest 'CLI: dashboard --no-color matches NO_COLOR=1' => sub {
+  my $flag = run_karr( $tree, 'dashboard', '--no-color' );
+  my $env;
+  {
+    local $ENV{NO_COLOR} = 1;
+    $env = run_karr( $tree, 'dashboard' );
+  }
+
+  is( $flag->{exit}, 0, 'karr dashboard --no-color exits 0' ) or diag $flag->{stderr};
+  is( $flag->{stdout}, $env->{stdout},
+    'karr dashboard --no-color output is byte-identical to NO_COLOR=1' );
+};
+
+subtest 'karr --help lists --no-color under OPTIONS' => sub {
+  my $rv = run_karr( $repo, '--help' );
+  is( $rv->{exit}, 0, 'karr --help exits 0' ) or diag $rv->{stderr};
+  ( my $plain = $rv->{stdout} ) =~ s/\x1b\[[0-9;]*m//g;
+  like( $plain, qr/^  --no-color\s+Disable colour output for this invocation$/m,
+    'help lists --no-color under OPTIONS' );
+};
+}
 
 done_testing;

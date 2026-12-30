@@ -1,6 +1,6 @@
 package IO::K8s::Traefik::V1alpha1::IngressRouteUDPSpec;
 # ABSTRACT: IngressRouteUDPSpec defines the desired state of a IngressRouteUDP.
-our $VERSION = '1.113';
+our $VERSION = '1.114';
 use IO::K8s::Resource;
 
 k8s entryPoints      => [Str];
@@ -24,13 +24,13 @@ IO::K8s::Traefik::V1alpha1::IngressRouteUDPSpec - IngressRouteUDPSpec defines th
 
 =head1 VERSION
 
-version 1.113
+version 1.114
 
 =head2 entryPoints
 
 EntryPoints defines the list of entry point names to bind to.
 Entry points have to be configured in the static configuration.
-More info: https://doc.traefik.io/traefik/v3.7/reference/install-configuration/entrypoints/
+More info: https://doc.traefik.io/traefik/v3.8/reference/install-configuration/entrypoints/
 Default: all.
 
 =head2 ingressClassName

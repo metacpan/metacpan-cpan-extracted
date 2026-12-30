@@ -1,6 +1,6 @@
 package IO::K8s::PrometheusOperator::V1::PersistentVolumeClaimStatus;
 # ABSTRACT: status is deprecated: this field is never set.
-our $VERSION = '1.113';
+our $VERSION = '1.114';
 use IO::K8s::Resource;
 
 k8s accessModes                      => [Str];
@@ -34,7 +34,7 @@ IO::K8s::PrometheusOperator::V1::PersistentVolumeClaimStatus - status is depreca
 
 =head1 VERSION
 
-version 1.113
+version 1.114
 
 =head2 accessModes
 

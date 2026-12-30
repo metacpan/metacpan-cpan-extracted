@@ -1,0 +1,21 @@
+[package]
+name = "libperl-rs-cover"
+version = "0.0.1"
+edition = "2024"
+description = "Fast code coverage for Perl that writes a Devel::Cover database (the native half of LibPerlRs::Cover)"
+license = "Artistic-1.0-Perl OR GPL-1.0-or-later"
+publish = false
+
+[lib]
+crate-type = ["cdylib"]
+
+[dependencies]
+libperl-rs = "0.4.11"
+
+[build-dependencies]
+libperl-config = "0.3.3"
+
+[profile.release]
+debug = true
+
+[workspace]

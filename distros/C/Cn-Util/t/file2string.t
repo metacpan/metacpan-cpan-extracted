@@ -23,7 +23,7 @@ BEGIN {
 		return "\0netbsd-dirent-bytes";
 	};
 }
-use Cn::Util;
+use Cn::Util ':all';
 
 my ($fh, $path) = tempfile( UNLINK => 1 );
 print $fh "line1\nline2\nno-final-newline-either";
@@ -58,5 +58,34 @@ my $adir = tempdir(CLEANUP => 1);
 throws_ok { file2string($adir) }
 	qr/can't read \Q$adir\E/, 'a directory is fatal, and named';
 is( $dir_reads, 0, 'a directory is refused before it is read' );
+SKIP: {
+	skip 'open() refuses a directory on Windows, for a reason of its own', 1 if $^O eq 'MSWin32';
+	require POSIX;
+	my $why = do { local $! = POSIX::EISDIR(); "$!" };
+	$! = 0;
+	throws_ok { file2string($adir) } qr/: \Q$why\E/, '...and the message says that it is one';
+}
+
+# The two below are faults that Kimi K3.1 Pro proposed and the suite of 0.0243
+# did not notice (cnutil.kimi3.1pro.check.py mutants, 2026-12-29).
+{
+	my $old = File::Spec->rel2abs('.');
+	my $tmp = tempdir(CLEANUP => 1);
+	chdir $tmp;
+	for my $name (' x', 'x') {
+		open my $xfh, '>', $name;
+		print $xfh "[$name]";
+		close $xfh;
+	}
+	my $got = file2string(' x');
+	chdir $old;
+	is( $got, '[ x]', 'a leading space is part of the file name' );
+}
+SKIP: {
+	# An absolute path, against the rule for t/: address 0 of this process is
+	# never mapped, so reading its memory from the start is a read that fails.
+	skip '/proc/self/mem is Linux-only', 1 unless $^O eq 'linux' && -r '/proc/self/mem';
+	throws_ok { file2string('/proc/self/mem') } qr/can't read/, 'a read that fails is fatal';
+}
 
 done_testing;

@@ -20,8 +20,8 @@ Steps to release:
     $ make dist
     $ mv Curses-1.33.tar.gz /tmp/
 
-  - Upload via pause.perl.org.  Use "upload a file to CPAN" link.  You have to
-    login to make that link appear.  PAUSE gives you various options for
+  - Upload via pause.perl.org.  Login to make "upload a file to CPAN" link
+    appear on the left, then use that.  PAUSE gives you various options for
     uploading, tells you how to follow the progress of the uploading and
     indexing, and sends you emails about it.
 

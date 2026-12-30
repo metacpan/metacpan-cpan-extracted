@@ -1,0 +1,30 @@
+Crypto-OpenSSL-TS
+=================
+
+TS stands for Time Stamping (RFC3161);
+this is an XS-wrapper around OpenSSL's TS functions, used to handle all TS
+related operations: build a query, reply to a query and verify the reply.
+
+INSTALLATION
+
+To install this module type the following:
+
+   perl Makefile.PL
+   make
+   make test
+   make install
+
+DEPENDENCIES
+
+This module requires OpenSSL; tested on several versions starting
+from OpenSSL 1.0 with Perl 5.10.0.
+
+COPYRIGHT AND LICENCE
+
+Copyright 2026 R.Scussat.
+
+Crypt::OpenSSL::TS is free software; you may redistribute it
+and/or modify it under the terms of GNU GPLv3 (or later version) or Artistic License.
+
+The full text of the license can be found in the
+LICENSE file included with this module.

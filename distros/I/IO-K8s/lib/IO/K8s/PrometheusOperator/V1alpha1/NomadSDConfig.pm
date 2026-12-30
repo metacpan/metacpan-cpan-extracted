@@ -1,6 +1,6 @@
 package IO::K8s::PrometheusOperator::V1alpha1::NomadSDConfig;
 # ABSTRACT: NomadSDConfig configurations allow retrieving scrape targets from Nomad's Service API.
-our $VERSION = '1.113';
+our $VERSION = '1.114';
 use IO::K8s::Resource;
 
 k8s allowStale           => Bool;
@@ -50,7 +50,7 @@ IO::K8s::PrometheusOperator::V1alpha1::NomadSDConfig - NomadSDConfig configurati
 
 =head1 VERSION
 
-version 1.113
+version 1.114
 
 =head2 allowStale
 

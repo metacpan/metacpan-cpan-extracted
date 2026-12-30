@@ -1,5 +1,16 @@
 Revision history for Perl extension App-ansicolumn
 
+2.02 2026-12-30T03:42:40Z
+
+    - A number at the end of a part of the border style is the gap
+      between the panes: --bs box:1, frame:bc1 (with the parts to draw)
+      and frame::bc1 (with the parts drawn as blanks) put a space
+      between the panes, which have their own borders on both sides.
+      The styles without the lines at the sides are not changed
+
+    - The border styles are made from a few pictures and rules, not
+      listed one by one; what is drawn is not changed
+
 2.01 2026-12-24T07:54:56Z
 
     - ansicolumn -t -w: a table with many columns, which overflowed a

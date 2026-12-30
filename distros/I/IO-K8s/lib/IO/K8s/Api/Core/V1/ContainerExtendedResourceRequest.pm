@@ -1,6 +1,6 @@
 package IO::K8s::Api::Core::V1::ContainerExtendedResourceRequest;
 # ABSTRACT: ContainerExtendedResourceRequest has the mapping of container name, extended resource name to the device request name.
-our $VERSION = '1.113';
+our $VERSION = '1.114';
 use IO::K8s::Resource;
 
 k8s containerName => Str, 'required';
@@ -26,11 +26,11 @@ IO::K8s::Api::Core::V1::ContainerExtendedResourceRequest - ContainerExtendedReso
 
 =head1 VERSION
 
-version 1.113
+version 1.114
 
 =head2 containerName
 
-The name of the container requesting resources, referring to a container in the pod's containers or initContainers list.
+The name of the container requesting resources.
 
 =head2 requestName
 

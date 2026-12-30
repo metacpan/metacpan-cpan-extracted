@@ -92,8 +92,12 @@ points at it (`depends_on`, `parent`) and every cross-board link the card
 itself carries (`needs:`, `escalated-from:`), offering `karr archive` as the
 way to keep it readable. It then proceeds: karr warns about dependencies, it
 does not block on them. `--json` carries the same sentences as
-`dependent_warnings` and `cross_board_warnings`. A card with a live claim is
-not deleted: release it or wait for `claim_timeout`.
+`dependent_warnings` and `cross_board_warnings`. The holder may delete a card
+with a live claim using `KARR_CLAIM` or `--claim NAME`; an explicit `--claim`
+takes precedence. Another caller must wait for expiry or have the holder release
+it. Claim authorization does not skip confirmation: `--yes` does. Piped `y`
+or `n` is accepted; at EOF on non-terminal standard input, delete refuses and
+asks for `--yes`. EOF on a terminal skips the card.
 
 ## archive
 
@@ -102,4 +106,7 @@ karr archive 12                # soft-delete: status archived, out of list and b
 karr archive 12 --claim NAME
 ```
 
-Idempotent. Archived cards are read with `karr list --archived` only.
+Idempotent. A live claim permits its holder (`KARR_CLAIM` or explicit
+`--claim NAME`) to archive; another caller must wait for expiry or have the
+holder release it. Explicit `--claim` takes precedence. Archived cards can be
+listed with `karr list --archived`.

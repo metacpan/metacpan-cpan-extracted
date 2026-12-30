@@ -1,6 +1,6 @@
 package IO::K8s::Role::Resource;
 # ABSTRACT: Role providing Kubernetes resource instance behavior
-our $VERSION = '1.113';
+our $VERSION = '1.114';
 use v5.10;
 use Moo ();
 use mro ();
@@ -662,7 +662,7 @@ IO::K8s::Role::Resource - Role providing Kubernetes resource instance behavior
 
 =head1 VERSION
 
-version 1.113
+version 1.114
 
 =head1 UNKNOWN FIELDS
 
@@ -731,6 +731,15 @@ C<nullable> and present, which C<< has_<accessor> >> tells: that one is
 written as an explicit JSON C<null> (see
 L<IO::K8s::Resource/Field options>).
 
+An C<Int> field goes out through C<int()>, so it needs a perl whose
+integers hold its value. On a perl with 32-bit integers (C<ivsize> 4, as
+on i686 builds without 64-bit integer support) an int64 value beyond about
+10**15 -- in practice a nanosecond timestamp such as C<creationTime> in a
+VolumeSnapshotContent status -- becomes a floating-point number and is
+written in exponent form, which the API server refuses for an int64
+field. Objects carrying such values round-trip on a perl with 64-bit
+integers.
+
 This is the entry point L</to_json> builds on, and the inverse of
 L</FROM_HASH>.
 
@@ -760,8 +769,8 @@ over the same canonical struct.
 
 Returns the YAML document for the object as a character string (not encoded
 bytes), suitable for C<kubectl apply -f> once written out as UTF-8;
-L<IO::K8s::APIObject/save> does that encoding. Thin wrapper over L</TO_YAML>; provided so the role offers both
-C<TO_JSON> and L<IO::K8s::APIObject/save> a single canonical entry
+L<IO::K8s::Role::APIObject/save> does that encoding. Thin wrapper over L</TO_YAML>; provided so the role offers both
+C<TO_JSON> and C<TO_YAML> a single canonical entry
 point.
 
 =head2 FROM_HASH
@@ -801,7 +810,7 @@ always been byte-oriented.
 
     my $diff = IO::K8s::Api::Core::V1::Pod->compare_to_schema($swagger_def);
 
-Drift detector used by L<maint/spec-drift-check.pl> and other coverage
+Drift detector used by C<maint/spec-drift-check.pl> and other coverage
 checks. Compares this class's declared attributes against an OpenAPI
 schema hashref (one entry from a C<swagger.json>) and returns a hashref:
 

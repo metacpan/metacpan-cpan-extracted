@@ -6,7 +6,7 @@
 # The three status classes reused shared condition types
 # (Meta::V1::Condition, Core::V1::NamespaceCondition) whose `message` was
 # marked required -- correct for the real apimachinery metav1.Condition, but
-# WRONG for cert-manager, whose own CRD schema (v1.21.1) requires only
+# WRONG for cert-manager, whose own CRD schema (v1.21.3) requires only
 # `type` and `status` on conditions[]. The fix gives cert-manager its own
 # condition classes (IssuerCondition / CertificateCondition /
 # CertificateRequestCondition) with message/reason/lastTransitionTime

@@ -1,6 +1,6 @@
 package IO::K8s::Api::Authorization::V1::SubjectAccessReviewSpec;
 # ABSTRACT: SubjectAccessReviewSpec is a description of the access request.  Exactly one of ResourceAuthorizationAttributes and NonResourceAuthorizationAttributes must be set
-our $VERSION = '1.113';
+our $VERSION = '1.114';
 use IO::K8s::Resource;
 
 k8s extra => HashRef[ArrayRef[Str]];
@@ -35,7 +35,7 @@ IO::K8s::Api::Authorization::V1::SubjectAccessReviewSpec - SubjectAccessReviewSp
 
 =head1 VERSION
 
-version 1.113
+version 1.114
 
 =head2 extra
 
@@ -51,11 +51,11 @@ NonResourceAttributes describes information for a non-resource access request
 
 =head2 resourceAttributes
 
-ResourceAuthorizationAttributes describes information for a resource access request
+resourceAttributes describes information for a resource access request
 
 =head2 uid
 
-UID information about the requesting user.
+uid information about the requesting user.
 
 =head2 user
 

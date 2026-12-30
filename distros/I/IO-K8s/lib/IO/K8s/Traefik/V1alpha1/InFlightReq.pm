@@ -1,6 +1,6 @@
 package IO::K8s::Traefik::V1alpha1::InFlightReq;
 # ABSTRACT: InFlightReq holds the in-flight request middleware configuration.
-our $VERSION = '1.113';
+our $VERSION = '1.114';
 use IO::K8s::Resource;
 
 k8s amount          => Int, { minimum => 0 };
@@ -22,7 +22,7 @@ IO::K8s::Traefik::V1alpha1::InFlightReq - InFlightReq holds the in-flight reques
 
 =head1 VERSION
 
-version 1.113
+version 1.114
 
 =head2 amount
 
@@ -34,7 +34,7 @@ The middleware responds with HTTP 429 Too Many Requests if there are already amo
 SourceCriterion defines what criterion is used to group requests as originating from a common source.
 If several strategies are defined at the same time, an error will be raised.
 If none are set, the default is to use the requestHost.
-More info: https://doc.traefik.io/traefik/v3.7/middlewares/http/inflightreq/#sourcecriterion
+More info: https://doc.traefik.io/traefik/v3.8/middlewares/http/inflightreq/#sourcecriterion
 
 =head1 SUPPORT
 

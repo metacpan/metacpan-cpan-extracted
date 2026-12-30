@@ -13,7 +13,7 @@ Text::ANSI::Image - images as lines of text for the terminal
 
 # VERSION
 
-Version 0.08
+Version 0.09
 
 # DESCRIPTION
 
@@ -158,6 +158,24 @@ them.
         path then.  Each is named by the path, the size and the time of the
         image and by its cells, and is made only when it is not there.  They
         are not removed; the terminal reads them whenever the rows are shown.
+
+    - **tmux** => `1` | `file`
+
+        The rows are shown in **tmux** (`kitty` only): the sequences which
+        send the images are put in the passthrough sequence of tmux
+        (`ESC P tmux; ... ESC \`), which gives them to the terminal outside.
+        `allow-passthrough` of tmux (3.3 or later) has to be on for the pane.
+        The rows themselves are text to tmux, which draws them again when the
+        window is shown again or its panes change; the terminal outside has to
+        take colors of 24 bits (`RGB` of `terminal-features`), as the color
+        is the id of the image.  tmux shows all on one screen of the terminal,
+        so the images sent by **flush** are seen in a pager as well.  `less`
+        (716) does not pass on the sequences of **inline** in this form.
+
+        With `file`, **flush** sends the path of a PNG in place of its data,
+        and that of the PNG in **cache** for the other types: the data of many
+        images takes long to go through tmux.  The terminal outside has to
+        read the files.
 
 - **rows**(_FILE_, _OPTIONS_)
 

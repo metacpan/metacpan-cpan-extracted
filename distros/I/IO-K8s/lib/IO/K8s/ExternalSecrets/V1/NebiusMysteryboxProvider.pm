@@ -1,6 +1,6 @@
 package IO::K8s::ExternalSecrets::V1::NebiusMysteryboxProvider;
-# ABSTRACT: NebiusMysterybox configures this store to sync secrets using NebiusMysterybox provider
-our $VERSION = '1.113';
+# ABSTRACT: NebiusMysterybox configures this store to sync secrets using the Nebius SecretStash provider
+our $VERSION = '1.114';
 use IO::K8s::Resource;
 
 k8s apiDomain  => Str, { required => 'schema' };
@@ -20,23 +20,23 @@ __END__
 
 =head1 NAME
 
-IO::K8s::ExternalSecrets::V1::NebiusMysteryboxProvider - NebiusMysterybox configures this store to sync secrets using NebiusMysterybox provider
+IO::K8s::ExternalSecrets::V1::NebiusMysteryboxProvider - NebiusMysterybox configures this store to sync secrets using the Nebius SecretStash provider
 
 =head1 VERSION
 
-version 1.113
+version 1.114
 
 =head2 apiDomain
 
-NebiusMysterybox API endpoint
+Nebius SecretStash API endpoint
 
 =head2 auth
 
-Auth defines parameters to authenticate in MysteryBox
+Auth defines parameters to authenticate in SecretStash
 
 =head2 caProvider
 
-The provider for the CA bundle to use to validate NebiusMysterybox server certificate.
+The provider for the CA bundle to use to validate Nebius SecretStash server certificate.
 
 =head1 SUPPORT
 

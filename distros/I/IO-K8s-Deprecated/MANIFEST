@@ -3,8 +3,8 @@
 .claude/settings.json
 .claude/skilletor.json
 .claude/skills/io-k8s-deprecated/SKILL.md
+.github/workflows/ci.yml
 .gitignore
-.worktreeinclude
 CLAUDE.md
 Changes
 LICENSE

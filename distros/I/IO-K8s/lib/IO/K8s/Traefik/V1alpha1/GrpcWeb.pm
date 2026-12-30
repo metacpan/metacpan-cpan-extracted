@@ -1,6 +1,6 @@
 package IO::K8s::Traefik::V1alpha1::GrpcWeb;
 # ABSTRACT: GrpcWeb holds the gRPC web middleware configuration.
-our $VERSION = '1.113';
+our $VERSION = '1.114';
 use IO::K8s::Resource;
 
 k8s allowOrigins => [Str];
@@ -20,7 +20,7 @@ IO::K8s::Traefik::V1alpha1::GrpcWeb - GrpcWeb holds the gRPC web middleware conf
 
 =head1 VERSION
 
-version 1.113
+version 1.114
 
 =head2 allowOrigins
 

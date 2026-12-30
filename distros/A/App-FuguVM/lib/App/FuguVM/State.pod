@@ -92,16 +92,18 @@ hash reference when the guest never ran. The stop verbs call
 C<clear_runtime> beside C<clear_vm_pid>, so the record dies with the
 run. C<destroy> needs no call, because it empties the whole store.
 
-=head2 is_installed, mark_installed, get_installed_arch
+=head2 is_installed, mark_installed, get_installed_arch, get_installed_net_device
 
 Whether OpenBSD is installed on the disk. An installed system boots
 its own disk and never attaches the miniroot again.
 
-C<mark_installed> takes the architecture of the installed disk. The
-argument is required, so no path can forget it. C<get_installed_arch>
-returns the recorded architecture, or C<undef>. L<App::FuguVM::Guest>
-compares it with the configured value before it boots an existing
-disk.
+C<mark_installed> takes the architecture of the installed disk, and
+the network device model that the disk configures. Both arguments are
+required, so no path can forget one. C<get_installed_arch> and
+C<get_installed_net_device> return the recorded values, or C<undef>.
+L<App::FuguVM::Guest> compares each one with the configured
+architecture before it boots an existing disk. A state from a tool
+that knew one device model only holds no model.
 
 =head2 set_root_password, get_root_password
 

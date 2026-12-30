@@ -1,10 +1,10 @@
 package IO::K8s::Api::Admissionregistration::V1::ValidatingAdmissionPolicyBinding;
 # ABSTRACT: ValidatingAdmissionPolicyBinding binds the ValidatingAdmissionPolicy with paramerized resources. ValidatingAdmissionPolicyBinding and parameter CRDs together define how cluster administrators configure policies for clusters.
-our $VERSION = '1.113';
+our $VERSION = '1.114';
 use IO::K8s::APIObject;
 
 
-k8s spec => 'Admissionregistration::V1::ValidatingAdmissionPolicyBindingSpec';
+k8s spec => 'Admissionregistration::V1::ValidatingAdmissionPolicyBindingSpec', 'required';
 
 1;
 
@@ -20,7 +20,7 @@ IO::K8s::Api::Admissionregistration::V1::ValidatingAdmissionPolicyBinding - Vali
 
 =head1 VERSION
 
-version 1.113
+version 1.114
 
 =head1 DESCRIPTION
 
@@ -35,7 +35,7 @@ C<metadata>, C<api_version()>, and C<kind()>.
 
 =head2 spec
 
-Specification of the desired behavior of the ValidatingAdmissionPolicyBinding.
+spec defines the desired behavior of the ValidatingAdmissionPolicyBinding.
 
 =head1 SEE ALSO
 

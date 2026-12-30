@@ -1,6 +1,6 @@
 package IO::K8s::Api::Scheduling::V1::PriorityClass;
 # ABSTRACT: PriorityClass defines mapping from a priority class name to the priority integer value. The value can be any valid integer.
-our $VERSION = '1.113';
+our $VERSION = '1.114';
 use IO::K8s::APIObject;
 
 
@@ -13,7 +13,7 @@ k8s globalDefault => Bool;
 k8s preemptionPolicy => Str;
 
 
-k8s value => Int, 'required';
+k8s value => Int;
 
 1;
 
@@ -29,7 +29,7 @@ IO::K8s::Api::Scheduling::V1::PriorityClass - PriorityClass defines mapping from
 
 =head1 VERSION
 
-version 1.113
+version 1.114
 
 =head1 DESCRIPTION
 

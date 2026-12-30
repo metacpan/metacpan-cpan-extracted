@@ -1,17 +1,17 @@
 package IO::K8s::PrometheusOperator::V1::WebTLSConfig;
 # ABSTRACT: tlsConfig defines the TLS parameters for HTTPS.
-our $VERSION = '1.113';
+our $VERSION = '1.114';
 use IO::K8s::Resource;
 
 k8s cert                     => '+IO::K8s::PrometheusOperator::V1::SecretOrConfigMap';
 k8s certFile                 => Str;
 k8s cipherSuites             => [Str];
-k8s clientAuthType           => Str;
+k8s clientAuthType           => Str, { enum => [qw(NoClientCert RequestClientCert RequireAnyClientCert VerifyClientCertIfGiven RequireAndVerifyClientCert)] };
 k8s clientCAFile             => Str;
 k8s client_ca                => '+IO::K8s::PrometheusOperator::V1::SecretOrConfigMap';
 k8s curvePreferences         => [Str];
 k8s keyFile                  => Str;
-k8s keySecret                => 'Core::V1::ConfigMapKeySelector';
+k8s keySecret                => 'Core::V1::SecretKeySelector';
 k8s maxVersion               => Str;
 k8s minVersion               => Str;
 k8s preferServerCipherSuites => Bool;
@@ -42,7 +42,7 @@ IO::K8s::PrometheusOperator::V1::WebTLSConfig - tlsConfig defines the TLS parame
 
 =head1 VERSION
 
-version 1.113
+version 1.114
 
 =head2 cert
 

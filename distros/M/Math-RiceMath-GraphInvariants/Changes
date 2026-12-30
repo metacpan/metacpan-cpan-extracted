@@ -1,5 +1,8 @@
 Revision history for Math-RiceMath-GraphInvariants
 
+v0.2.0
+    - Release 0.2.0. No Perl function changed.
+
 v0.1.2  2026-12-14
     - Build a standalone CPAN distribution.
     - Include the test fixtures, licence text, and package metadata.

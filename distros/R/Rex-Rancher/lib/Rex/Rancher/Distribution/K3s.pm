@@ -1,7 +1,7 @@
 # ABSTRACT: K3s: paths, services and installer
 
 package Rex::Rancher::Distribution::K3s;
-our $VERSION = '0.004';
+our $VERSION = '0.005';
 use v5.14.4;
 use Moo;
 use JSON::MaybeXS;
@@ -18,6 +18,12 @@ sub channel_url          { 'https://update.k3s.io/v1-release/channels/stable' }
 sub kubeconfig           { '/etc/rancher/k3s/k3s.yaml' }
 sub token_file           { '/var/lib/rancher/k3s/server/node-token' }
 sub server_token         { '/var/lib/rancher/k3s/server/token' }
+sub data_dir             { '/var/lib/rancher/k3s' }
+sub etcd_dir             { '/var/lib/rancher/k3s/server/db/etcd' }
+# etcd-snapshot's default without etcd-snapshot-dir (${data-dir}/server/db/snapshots).
+sub default_etcd_snapshot_dir { '/var/lib/rancher/k3s/server/db/snapshots' }
+# kine's SQLite, K3s' datastore without cluster-init.
+sub sqlite_db            { '/var/lib/rancher/k3s/server/db/state.db' }
 sub binary               { 'k3s' }
 sub release_url          { 'https://github.com/k3s-io/k3s/releases/download' }
 sub artifact_dir         { '/tmp/k3s-artifacts' }
@@ -46,6 +52,10 @@ sub installer_unit_files {
 # Named after the service the install script set up: k3s-uninstall.sh on a
 # server, k3s-agent-uninstall.sh on an agent (a worker has only the latter).
 sub uninstall_scripts    { qw( k3s-uninstall.sh k3s-agent-uninstall.sh ) }
+
+# Next to them (get.k3s.io: ${BIN_DIR}/k3s-killall.sh): stops every k3s*
+# unit and the container shims, which outlive a plain systemctl stop.
+sub killall_script       { 'k3s-killall.sh' }
 
 # k3s agents serve the API on 127.0.0.1:6444, not 6443: Cilium's kube-proxy
 # replacement needs the control plane's address.
@@ -86,6 +96,10 @@ sub cilium_config {
   };
 }
 
+# Embedded etcd instead of SQLite, on a first server only (k126): a joining
+# server takes the datastore of the cluster it joins.
+sub cluster_init_config { { 'cluster-init' => JSON()->true } }
+
 # Cilium cuts the node ranges from its own pool, as kubernetes-ocp k178.
 sub default_ipam_mode { 'cluster-pool' }
 
@@ -112,11 +126,15 @@ sub cilium_helm_defaults {
 # No --write-kubeconfig-mode either: k3s.yaml holds the cluster admin's key
 # and stays at k3s' own 0600, as rke2.yaml does; another mode is the server's
 # kubeconfig_mode, written to config.yaml on both distributions.
+# skip_enable: INSTALL_K3S_SKIP_ENABLE as well, for install_server(start =>
+# 0) (k128): without it the script enables the unit itself
+# (service_enable_and_start), so the server would come up at the next boot.
 sub script_install_cmd {
-  my ( $self, $server, $version ) = @_;
+  my ( $self, $server, $version, %args ) = @_;
   my @env;
   push @env, "K3S_URL=$server"              if $server;
   push @env, "INSTALL_K3S_VERSION=$version" if $version;
+  push @env, 'INSTALL_K3S_SKIP_ENABLE=true' if $args{skip_enable};
   push @env, 'INSTALL_K3S_SKIP_START=true';
   my $env_str = join('', map { "$_ " } @env);
   return "curl -sfL " . $self->install_url . " | ${env_str}sh -s - " . $self->role;
@@ -127,7 +145,7 @@ sub script_install_cmd {
 # SKIP_DOWNLOAD=binary skips only the binary; the SELinux RPM on RHEL-likes is
 # still fetched, as with curl | sh. BIN_DIR pinned to where we put the binary.
 sub artifact_install_cmds {
-  my ( $self, $spec, $server, $version ) = @_;
+  my ( $self, $spec, $server, $version, %args ) = @_;
   my $role = $self->role;
   my $place = "install -m 0755 -o root -g root '$spec->{dir}/$spec->{asset}' /usr/local/bin/.k3s.rex-new"
     . " && mv -f /usr/local/bin/.k3s.rex-new /usr/local/bin/k3s";
@@ -135,13 +153,14 @@ sub artifact_install_cmds {
   push @env, "K3S_URL=$server" if $server;
   push @env, 'INSTALL_K3S_SKIP_DOWNLOAD=binary', 'INSTALL_K3S_BIN_DIR=/usr/local/bin',
     "INSTALL_K3S_VERSION=$version";
+  push @env, 'INSTALL_K3S_SKIP_ENABLE=true' if $args{skip_enable};
   push @env, 'INSTALL_K3S_SKIP_START=true';
   return ( $place, join(' ', @env) . " sh $spec->{script} $role" );
 }
 
 sub run_server_install_script {
-  my ( $self, $server, $version ) = @_;
-  Rex::Commands::Run::run($self->script_install_cmd($server, $version), auto_die => 1);
+  my ( $self, $server, $version, %args ) = @_;
+  Rex::Commands::Run::run($self->script_install_cmd($server, $version, %args), auto_die => 1);
 }
 
 1;
@@ -158,7 +177,7 @@ Rex::Rancher::Distribution::K3s - K3s: paths, services and installer
 
 =head1 VERSION
 
-version 0.004
+version 0.005
 
 =head1 SYNOPSIS
 
@@ -189,7 +208,11 @@ running k3s is not restarted onto an unpinned new minor.
 With C<cilium> the server config gets C<flannel-backend: none>,
 C<disable-network-policy: true>, C<disable-kube-proxy: true> and
 C<cluster-cidr: 10.42.0.0/16> (K3s' own default, also Cilium's pool). K3s
-needs no C<PATH> line for a host NVIDIA runtime.
+needs no C<PATH> line for a host NVIDIA runtime. With C<cluster_init> a
+first server gets C<cluster-init: true> and runs on embedded etcd
+(C<server/db/etcd>) instead of SQLite (C<server/db/state.db>); see
+L<Rex::Rancher::Distribution/datastore>. The C<cluster-init> key and the
+datastore detection have not been run live through Rex::Rancher.
 
 The K3s path has been run live through Rex::Rancher in kubernetes-ocp:
 k3s v1.36.4+k3s1 on Debian 13, a fresh control plane with a joined worker,
@@ -206,7 +229,7 @@ L<Rex::Rancher::Distribution>, L<Rex::Rancher::Distribution::RKE2>
 
 =head2 Issues
 
-Please report bugs and feature requests on GitHub at
+Please report bugs and feature requests at
 L<https://github.com/Getty/rex-rancher/issues>.
 
 =head1 CONTRIBUTING

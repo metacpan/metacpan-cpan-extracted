@@ -1,3 +1,4 @@
+#!/usr/bin/env perl
 use strict;
 use warnings;
 use Test::More;
@@ -109,6 +110,57 @@ subtest 'k3s installer command' => sub {
     'HA join: URL and version');
   unlike($ha, qr/--disable/, 'disable lives in config.yaml, not on the command line');
   unlike($ha, qr/kubeconfig-mode/, 'no kubeconfig mode: k3s.yaml stays 0600 (t/kubeconfig-mode.t)');
+};
+
+# cluster_init (k126): the pure part, before anything reaches the host. RKE2
+# always runs embedded etcd and has no cluster-init; a joining server takes
+# the datastore of the cluster it joins. A false value is accepted on both.
+subtest 'cluster_init: the pure check' => sub {
+  my $check = sub { my ( $d, %o ) = @_; scalar dist($d)->check_cluster_init(%o) };
+  is($check->('k3s', cluster_init => 1),     1,     'k3s, true: 1');
+  is($check->('k3s', cluster_init => 'yes'), 1,     'k3s, any true value: 1');
+  is($check->('k3s', cluster_init => 0),     0,     'k3s, false: 0');
+  is($check->('k3s', cluster_init => ''),    0,     'k3s, empty string: 0');
+  is($check->('k3s'),                        undef, 'k3s, not given: undef');
+  is($check->('k3s', cluster_init => 0, server => 'https://cp1:6443'), 0, 'k3s join, false: accepted');
+  is($check->('rke2', cluster_init => 0),    0,     'rke2, false: accepted');
+  is($check->('rke2'),                       undef, 'rke2, not given: undef');
+
+  ok(!eval { $check->('rke2', cluster_init => 1); 1 }, 'rke2, true: dies');
+  is($@, "cluster_init is a K3s option: RKE2 always runs embedded etcd and has no "
+    . "cluster-init. Leave cluster_init out on rke2.\n", '  says why');
+  ok(!eval { $check->('k3s', cluster_init => 1, server => 'https://cp1:6443'); 1 },
+    'k3s, true with server: dies');
+  is($@, "cluster_init is for the first K3s server only: a server that joins with server "
+    . "takes the datastore of the cluster it joins. Leave cluster_init out with server.\n",
+    '  says why');
+};
+
+subtest 'cluster_init: install_server and preflight_server refuse before the host is touched' => sub {
+  my @ran;
+  no warnings 'redefine';
+  local *Rex::Rancher::Server::run  = sub { push @ran, $_[0]; '' };
+  local *Rex::Rancher::Server::file = sub { push @ran, "file $_[0]" };
+  local *Rex::Commands::Run::run    = sub { push @ran, $_[0]; '' };
+  local *Rex::Commands::File::file  = sub { push @ran, "file $_[0]" };
+  use warnings 'redefine';
+  my @refused = (
+    [ rke2 => ( cluster_init => 1 ) ],
+    [ rke2 => ( cluster_init => 1, server => 'https://cp1:9345' ) ],
+    [ k3s  => ( cluster_init => 1, server => 'https://cp1:6443' ) ],
+  );
+  for my $case (@refused) {
+    my ( $d, %o ) = @{$case};
+    my $name = "$d " . join(' ', map { "$_=$o{$_}" } sort keys %o);
+    for my $fn (qw( install_server preflight_server )) {
+      @ran = ();
+      no strict 'refs';
+      ok(!eval { &{"Rex::Rancher::Server::$fn"}(distribution => $d, token => 't', %o); 1 },
+        "$fn, $name: dies");
+      like($@, qr/^cluster_init is /, '  with the cluster_init message');
+      is_deeply(\@ran, [], '  before any command ran on the host');
+    }
+  }
 };
 
 done_testing;

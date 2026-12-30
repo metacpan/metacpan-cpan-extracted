@@ -1,7 +1,7 @@
 # ABSTRACT: The character/octet boundary for karr
 
 package App::karr::Encoding;
-our $VERSION = '0.602';
+our $VERSION = '0.700';
 use strict;
 use warnings;
 use Exporter qw( import );
@@ -64,6 +64,14 @@ sub decode_argv {
 
 
 sub enable_std_utf8 {
+  # MSWin32 opens the standard handles in text mode, where every "\n" leaves
+  # as CRLF: `karr skill show > SKILL.md`, `karr get-refs ... > file` and
+  # `karr backup > file` would then not be the bytes karr holds. Drop that
+  # layer first, as git does for its own output (k328).
+  if ( $^O eq 'MSWin32' ) {
+    binmode STDOUT, ':raw';
+    binmode STDERR, ':raw';
+  }
   binmode STDOUT, ':encoding(UTF-8)';
   binmode STDERR, ':encoding(UTF-8)';
   # After the binmode, and on both handles: see above (#249). The layer takes
@@ -149,7 +157,7 @@ App::karr::Encoding - The character/octet boundary for karr
 
 =head1 VERSION
 
-version 0.602
+version 0.700
 
 =head1 SYNOPSIS
 
@@ -388,7 +396,7 @@ forever.
 
 =head2 Issues
 
-Please report bugs and feature requests on GitHub at
+Please report bugs and feature requests at
 L<https://github.com/Getty/karr/issues>.
 
 =head2 IRC

@@ -1,6 +1,6 @@
 package IO::K8s::ExternalSecrets::V1::BeyondTrustProviderSecretRef;
 # ABSTRACT: ClientSecret is the API OAuth Client Secret.
-our $VERSION = '1.113';
+our $VERSION = '1.114';
 use IO::K8s::Resource;
 
 k8s secretRef => '+IO::K8s::ExternalSecrets::V1::SecretKeySelector';
@@ -22,7 +22,7 @@ IO::K8s::ExternalSecrets::V1::BeyondTrustProviderSecretRef - ClientSecret is the
 
 =head1 VERSION
 
-version 1.113
+version 1.114
 
 =head2 secretRef
 

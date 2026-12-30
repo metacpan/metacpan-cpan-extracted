@@ -1,6 +1,6 @@
 ---
 name: getty-git-commit-style
-description: Use when writing or amending a commit message or a Changes/CHANGELOG entry in a Getty repository, stamping a release's version line, or committing across several repos.
+description: Use when committing in a Getty repository — writing or amending a commit message or a Changes/CHANGELOG entry, stamping a release's version line, or committing across several repos.
 ---
 
 # Commit Message Style
@@ -8,7 +8,7 @@ description: Use when writing or amending a commit message or a Changes/CHANGELO
 ## Format
 
 ```
-<summary line — imperative, max ~72 chars>
+<summary line — imperative or "<component>: <what>", no type prefix, max ~72 chars>
 
 <body — one line per change, no filler>
 
@@ -17,7 +17,17 @@ Co-Authored-By: Claude <Model> <noreply@anthropic.com>
 
 ## Rules
 
-- **Summary line**: imperative mood ("Add", "Fix", "Rename", "Remove"), describe the primary intent
+- **Summary line**: describe the primary intent, in one of two forms:
+  - imperative mood ("Add", "Fix", "Rename", "Remove"):
+    `Rename _dbic_connect_attributes to _dbio_connect_attributes`
+  - `<component>: <what>`, the component saying *where* the change lies — a file, a
+    directory, a command, an area:
+    `README.md: rework for first-time readers, with current limits stated`
+- **No type prefix**: what stands before the colon names a place, never the kind of change —
+  no Conventional Commits type (`feat:`, `fix:`, `docs:`, `chore(scope):`). A place whose
+  name is also a type word (docs, test, tests, ci, build, chore) is written as its path:
+  `docs/plan.md:`, `t/hooks.t:`, `.github/workflows/ci.yml:`, never bare `docs:`
+- **No `--signoff`**: commit without `-s`; the message carries no `Signed-off-by:` line, only the co-author trailer below
 - **Body**: list every discrete change on its own line, no bullets needed, no prose explanations
 - **Completeness**: every file-level change must be mentioned — don't silently lump things together
 - **Brevity**: state what changed, not why it's important or how it works — the diff shows that
@@ -51,17 +61,7 @@ Clean up cpanfile, remove deps already in DBIO core.
 Add CLAUDE.md and README.md.
 ```
 
-Bad (too vague):
-```
-Update driver code and documentation
-```
-
-Bad (too verbose):
-```
-This commit updates the Sybase driver distribution to use the new
-[DBIO] Dist::Zilla plugin bundle instead of the previous [Author::GETTY]
-bundle. Additionally, it fixes an issue where...
-```
+Bad (too vague): `Update driver code and documentation`
 
 ## Changelog entries
 
@@ -124,20 +124,29 @@ hosting platform resolves against *its* issue 254: a dead link today, someone el
 bug once the repo has that many.
 
 Aim for one to three lines per entry, and let the count of entries fall out of the
-work rather than the detail per entry. For scale: a mature Getty distribution carries
-320 releases in a 348-line `Changes` — a whole history shorter than a single unreleased
-section that was allowed to accrete.
+work rather than the detail per entry: a mature Getty distribution carries 320 releases
+in a 348-line `Changes`.
 
 ## Multi-repo commits
 
 When committing across multiple repos in a workspace, each repo gets its own
-commit with its own message. Don't reference other repos in the message.
+commit with its own message, and that message describes this repo's change.
 
-## HEREDOC usage
+- **A card on another repo's board** is named in that board's notation:
+  `agent-developer k3`, never `#3`.
+- **Beyond that, a product repo's message names no other repo.**
+- **A hub repo names its family's commits** (`agent-bun-runtime 5ef1201`,
+  `Getty/skills 9c5ed41`): recording the state across repos is its job (Getty's
+  private hub skill).
 
-Always pass commit messages via HEREDOC to preserve formatting:
+## Committing
+
+Stage the change by name and read what is staged before writing the message (rule
+`git-shared-tree`); pass the message via HEREDOC so its lines survive the shell:
 
 ```bash
+git add lib/Foo.pm t/foo.t      # by name, never -A, . or -u
+git diff --cached               # the whole staged diff: every file-level change named?
 git commit -m "$(cat <<'EOF'
 Summary line
 

@@ -18,7 +18,6 @@
       "getty-git-commit-style@getty",
       "getty-git-usage@getty",
       "getty-perl-core@getty",
-      "getty-perl-release-author-getty@karr",
       "kanban-issues-karr-coordination@karr",
       "kanban-issues-karr-ticket@karr",
       "kubernetes-cilium-concepts@getty",
@@ -27,6 +26,9 @@
       "perl-io-k8s-kubernetes-classes@io-k8s-p5",
       "perl-release-dist-ini@getty",
       "rex@getty"
+    ],
+    "bundles": [
+      "getty-cpan-dist@getty"
     ]
   },
   "targets": [

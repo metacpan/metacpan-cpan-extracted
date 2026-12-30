@@ -32,6 +32,7 @@ my %WriteMakefileArgs = (
     "Data::Printer" => "1.000",
     "Devel::Confess" => 0,
     "Exporter" => 0,
+    "File::Spec" => 0,
     "File::Temp" => 0,
     "JSON::MaybeXS" => 0,
     "POSIX" => 0,
@@ -48,7 +49,7 @@ my %WriteMakefileArgs = (
     "Test::Exception" => 0,
     "Test::More" => "0.88"
   },
-  "VERSION" => "0.0243",
+  "VERSION" => "0.0244",
   "test" => {
     "TESTS" => "t/*.t"
   }

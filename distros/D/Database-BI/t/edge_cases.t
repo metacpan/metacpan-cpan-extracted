@@ -3044,4 +3044,295 @@ subtest 'GET /map -- many rows at one place: capped, escaped, linked' => sub {
 	};
 }
 
+# ===========================================================================
+# Filter, date readers, gzip and host:path (0.028.x)
+#
+# Hostile inputs planned:
+#   Filter     : undef, '', '0', refs, typeglobs, objects of another class, no
+#                operator, NUL and invalid UTF-8, colon floods (regression: a
+#                between value of 100,000 colons took seconds, every colon was
+#                tried as the split), JSON of the wrong shape or depth, rows
+#                lacking the column, rows holding undef, input left unchanged,
+#                $_ and context.
+#   Util dates : undef, refs, trailing newline, non-ASCII digits, dates that
+#                cannot exist, years far outside any calendar in use, megabyte
+#                strings of one repeated character.
+#   gzip       : an empty file, text named .gz, an archive cut short, a folder
+#                or dangling link named .gz, one that may not be read, the
+#                library answering undef, a size cap, a failed write.
+#   host:path  : newline and NUL, a double slash, an option-looking host, a
+#                very long host, a missing colon, non-string arguments.
+# ===========================================================================
+{
+	require Database::BI::Filter;
+	require Database::BI::Util;
+	require Database::BI::Model::DataSource;
+	require IO::Compress::Gzip;
+	require IO::Uncompress::Gunzip;
+	use Hash::Util ();
+	use Test::Permissions qw(skip_unless_can_revoke with_revoked);
+
+	Readonly my $F       => 'Database::BI::Filter';
+	Readonly my $U       => 'Database::BI::Util';
+	Readonly my $DS      => 'Database::BI::Model::DataSource';
+	Readonly my $FLOOD   => 250_000;	# about the longest value a request line may hold
+	Readonly my $NEST    => 5_000;
+	Readonly my $SPEED_S => 1;
+	Readonly my $CUT_AT  => 12;
+	Readonly my $NO_REASON_RE => qr/not a readable gzip file: \S/;
+
+	my $fast = sub {
+		my ($name, $code) = @_;
+		return within_budget($name, $code, $SPEED_S);
+	};
+
+	subtest 'Filter->parse: whatever it is given, an object or undef and no warning' => sub {
+		my @warned;
+		local $SIG{__WARN__} = sub { push @warned, @_ };
+		for my $case (
+			[ undef, undef ], [ '', undef ], [ '0', undef ], [ 'col', undef ], [ ':eq:x', undef ],
+			[ 'col:', undef ], [ [], undef ], [ {}, undef ], [ \'a:eq:b', undef ], [ \*STDOUT, undef ],
+			[ bless({}, 'Not::A::Filter'), undef ],
+			[ "a\0b:eq:c", 1 ], [ "a:eq:\xff\xfe", 1 ], [ "a:eq:\x{263a}", 1 ], [ 'a:eq:', 1 ], [ '0:eq:0', 1 ],
+			[ 'a:eq:b:c:d', 1 ],
+		) {
+			my ($in, $want) = @$case;
+			my $got = $F->parse($in);
+			my $label = defined $in ? (ref $in || 'string ' . join '', map { sprintf '%02x', ord } split //, substr($in, 0, 6)) : 'undef';
+			is defined($got) ? 1 : undef, $want, "parse of $label";
+		}
+		is $F->parse('a:eq:b:c:d')->value, 'b:c:d', 'a value keeps its own colons';
+		my $f = $F->parse('a:eq:b');
+		is $F->parse($f), $f, 'a Filter given back is the same object';
+		returns_is($F->parse('a:eq:b')->column, { type => 'string' }, 'a column is a string');
+		is scalar(() = $F->parse_all(undef, 'x', 'a:eq:b', [], 'c:ne:d')), 2, 'parse_all drops what is no filter';
+		is scalar(@warned), 0, 'and nothing warned' or diag @warned;
+	};
+
+	subtest 'Filter: an unknown operator is known() false and matches by keeping everything' => sub {
+		my @rows = ({ a => 1 }, { a => 2 });
+		for my $op ('', 'EQ', 'eq ', "eq\n", 'like', '0', "eq\0") {
+			my $f = $F->parse("a:$op:1") or next;
+			ok !$f->known, "operator '" . ($op =~ s/\W/?/gr) . "' is not known";
+			is scalar(@{ $f->apply(\@rows) }), 2, 'and filters nothing (the route refuses it first)';
+		}
+	};
+
+	subtest 'Filter->between_bounds: regression, a flood of colons is read in linear time' => sub {
+		my @r = $fast->("$FLOOD colons", sub { Database::BI::Filter::between_bounds(':' x $FLOOD) });
+		is scalar(@r), 0, 'nothing but colons has no bounds';
+		@r = $fast->('text and colons', sub { Database::BI::Filter::between_bounds('a' . ':' x $FLOOD) });
+		is_deeply \@r, ['a', ':' x ($FLOOD - 1)], 'the first colon splits text';
+		@r = $fast->('repeated dates', sub { Database::BI::Filter::between_bounds('2026-01-01' . ':2026-01-01' x ($FLOOD / 11)) });
+		ok scalar(@r) <= 2, 'a run of dates finished, in time';
+		is_deeply [ Database::BI::Filter::between_bounds('2026-01-01:2026-12-31') ], [ '2026-01-01', '2026-12-31' ], 'two dates';
+		is_deeply [ Database::BI::Filter::between_bounds('2026-01-01T10:30:00:2026-01-02T11:45:59') ], [ '2026-01-01T10:30:00', '2026-01-02T11:45:59' ], 'two times, six colons';
+		is_deeply [ Database::BI::Filter::between_bounds('2026-01-01T10:30:00+01:00:2026-01-02T11:45:59-05:00') ], [ '2026-01-01T10:30:00+01:00', '2026-01-02T11:45:59-05:00' ], 'two times with offsets, the most colons a bound has';
+		is_deeply [ Database::BI::Filter::between_bounds('a:b') ], [ 'a', 'b' ], 'plain text';
+		is scalar(() = Database::BI::Filter::between_bounds(undef)), 0, 'undef';
+		is scalar(() = Database::BI::Filter::between_bounds('')), 0, 'empty';
+		is scalar(() = Database::BI::Filter::between_bounds(':b')), 0, 'no lower bound';
+		is scalar(() = Database::BI::Filter::between_bounds('a:')), 0, 'no upper bound';
+	};
+
+	subtest 'Filter->in_values: JSON of the wrong shape is no list' => sub {
+		for my $bad (undef, '', 'x', '{"a":1}', '"s"', '5', 'null', '[', '[1,', "[\xff]", "\0") {
+			is scalar(() = Database::BI::Filter::in_values($bad)), 0, 'no values from ' . (defined $bad ? "'" . ($bad =~ s/[^\x20-\x7e]/?/gr) . "'" : 'undef');
+		}
+		is_deeply [ Database::BI::Filter::in_values('[null,[1],{"a":1},"x",2]') ], [ '', 'x', 2 ], 'nulls are empty, nested values are dropped';
+		my @deep = $fast->('deep nesting', sub { Database::BI::Filter::in_values(('[' x $NEST) . (']' x $NEST)) });
+		is scalar(@deep), 0, 'a list nested thousands deep is refused, not recursed into';
+		my @wide = $fast->('a wide list', sub { Database::BI::Filter::in_values('[' . join(',', 1 .. 100_000) . ']') });
+		is scalar(@wide), 100_000, 'a long list is read whole';
+	};
+
+	subtest 'Filter->apply and matches: rows that lack or blank the column' => sub {
+		my @rows = ({ a => 'x' }, { a => undef }, { a => '' }, { b => 1 });
+		my @before = map { { %$_ } } @rows;
+		for my $spec (qw(a:eq:x a:ne:x a:contains:x a:starts:x a:empty: a:notempty: a:lt:5 a:ge:5 a:differ:b a:in:["x"] a:between:1:5)) {
+			my $f = $F->parse($spec);
+			my @got;
+			my $ok = eval { @got = @{ $f->apply(\@rows) }; 1 };
+			ok $ok, "$spec: no crash on missing or undef cells" or diag $@;
+			is scalar(@{ $f->apply([]) }), 0, "$spec: no rows in, none out";
+		}
+		is_deeply \@rows, \@before, 'the rows were not changed';
+		is scalar(@{ $F->parse('a:empty:')->apply(\@rows) }), 3, 'empty keeps undef, blank and missing';
+		is scalar(@{ $F->parse('a:lt:abc')->apply(\@rows) }), 0, 'an order against a word matches nothing';
+		is scalar(@{ $F->parse('a:lt:')->apply(\@rows) }), 0, 'an order against nothing matches nothing';
+
+		# A locked row (a SQL backend's) croaks on a key it lacks: differ must not touch one.
+		my $locked = { a => 'x' };
+		Hash::Util::lock_keys(%{$locked});
+		lives_ok { $F->parse('a:differ:nope')->matches($locked) } 'differ on a locked row, against a column it lacks';
+
+		local $_ = 'kept';
+		$F->parse('a:eq:x')->apply(\@rows);
+		is $_, 'kept', '$_ is left as it was';
+		my @list = $F->parse('a:eq:x')->apply(\@rows);
+		is scalar(@list), 1, 'in list context apply gives one array reference';
+		is ref $list[0], 'ARRAY', 'and it is a new array';
+		isnt $list[0], \@rows, 'not the caller\'s';
+	};
+
+	subtest 'Filter->criterion: only what SQL LIKE and a number can say' => sub {
+		is $F->parse('a:eq:50%')->criterion, undef, 'a percent is not pushed down';
+		is $F->parse('a:eq:a_b')->criterion, undef, 'nor an underscore';
+		is $F->parse('a:eq:2026-01-01')->criterion, undef, 'nor a date';
+		is $F->parse('a:gt:abc')->criterion, undef, 'an order against a word is Perl\'s';
+		is $F->parse('a:in:[1]')->criterion, undef, 'in is never pushed';
+		is $F->parse('a:differ:b')->criterion, undef, 'nor differ';
+		is_deeply $F->parse('a:gt:5')->criterion, { '>' => 5 }, 'a number is';
+		is $F->parse('a:gt:1e999')->criterion ? 1 : 0, 1, 'an oversized number is still passed, as a number';
+	};
+
+	subtest 'Util date readers: no value is a date by accident' => sub {
+		my @warned;
+		local $SIG{__WARN__} = sub { push @warned, @_ };
+		for my $v (undef, '', ' ', "\n", [], {}, \*STDOUT, "2026-01-01\n", " 2026-01-01", "2026-1-1", "2026-01-01x",
+			"\x{663}\x{660}26-01-01", "2026-01-01\0", "1/1/20260", "1/1/\x{663}\x{660}26", "32-Jan-2026x", "15-Foo-2026", "\xff\xfe") {
+			my $label = ref $v || (defined $v ? join('', map { sprintf '%02x', ord } split //, substr($v, 0, 4)) : 'undef');
+			is scalar(() = $U->can('iso_datetime')->($v)), 0, "iso_datetime reads nothing from $label";
+			is $U->can('is_iso_date')->($v), 0, "is_iso_date: no for $label";
+			is $U->can('date_text_key')->($v, 1), undef, "date_text_key: undef for $label";
+			is $U->can('to_iso_date')->($v), undef, "to_iso_date: undef for $label" unless defined $v && !ref $v && $v =~ /\A(?:\d|[A-Za-z])/ && $v =~ /\A32-/;
+		}
+		is $U->can('month_label')->("2026-05-01\n"), "2026-05-01\n", 'a date with a newline after it is not a month label';
+		is $U->can('month_label')->(undef), undef, 'undef stays undef';
+		is $U->can('month_label')->('2026-05-01', 1), 'May', 'the name alone';
+		is $U->can('month_label')->(('0' x $FLOOD) . '-05-01'), ('0' x $FLOOD) . '-05-01', 'a long run of digits is left alone';
+		is scalar(@warned), 0, 'nothing warned' or diag @warned;
+	};
+
+	subtest 'Util: dates that cannot exist, and years far outside the calendar' => sub {
+		is $U->can('date_text_key')->('15-Foo-2026'), undef, 'an unknown month name';
+		is $U->can('to_iso_date')->('15-Foo-2026'), undef, 'is not a date';
+		is $U->can('to_iso_date')->('1/2/2026'), '2026-01-02', 'M/D/YYYY is read';
+		is $U->can('to_iso_date')->('15-jan-2026'), '2026-01-15', 'and a month name in any case';
+		is $U->can('days_from_civil')->(1970, 1, 1), 0, 'the epoch day';
+		is $U->can('days_from_civil')->(1969, 12, 31), -1, 'the day before';
+		is $U->can('days_from_civil')->(2000, 3, 1) - $U->can('days_from_civil')->(2000, 2, 28), 2, '2000 was a leap year';
+		is $U->can('days_from_civil')->(1900, 3, 1) - $U->can('days_from_civil')->(1900, 2, 28), 1, '1900 was not';
+		for my $y (0, -1, 1e6, -1e6, 1e12) {
+			my $d = $U->can('days_from_civil')->($y, 6, 15);
+			ok defined $d && $d == $d && abs($d) < 'inf', "year $y gives a finite day number";
+		}
+		cmp_ok $U->can('days_from_civil')->(1e12, 1, 1), '>', $U->can('days_from_civil')->(1e11, 1, 1), 'and they keep their order';
+		my $nums = [ map { $U->can('parse_number')->($_) } ('1,' x $FLOOD, '(' x $FLOOD, "\x{663}", '1e99999', '-', '.', '--5') ];
+		ok !defined $_ || $_ == $_, 'a number or undef, never NaN' for @$nums;
+	};
+
+	subtest 'Util: a megabyte of one repeated character is read in time' => sub {
+		my $big = 1_000_000;
+		for my $ch ('0', '-', ':', ' ', 'T', '/', '9') {
+			$fast->("iso_datetime of $big x '$ch'", sub { $U->can('iso_datetime')->($ch x $big) });
+			$fast->("to_iso_date of $big x '$ch'", sub { $U->can('to_iso_date')->($ch x $big) });
+			$fast->("date_text_key of $big x '$ch'", sub { $U->can('date_text_key')->($ch x $big, 1) });
+			$fast->("parse_number of $big x '$ch'", sub { $U->can('parse_number')->($ch x $big) });
+		}
+		$fast->('a time with a million digits of fraction', sub { $U->can('iso_datetime')->('2026-01-01T10:00:00.' . '9' x $big) });
+	};
+
+	subtest 'DataSource::split_remote and host_path: only a clean host:/path is split' => sub {
+		my $split = $DS->can('split_remote');
+		my $host  = $DS->can('host_path');
+		for my $bad (undef, '', 0, [], {}, \*STDIN, 'noslash', 'h:', 'h:rel/path', 'h://double', 'h:/a' . "\n" . 'b', "h:/a\0b",
+			"\n:/x", ':/x', '-h:/x', '.h:/x', "h\n:/x", 'a b:/x', 'h:/x' . "\n") {
+			is scalar(() = $split->($bad)), 0, 'no split of ' . (ref $bad || (defined $bad ? $bad =~ s/[^\x20-\x7e]/?/gr : 'undef'));
+		}
+		# On Windows host:path is never split (a drive letter is not a host), so the
+		# positive cases run elsewhere only.
+		my $windows = $^O eq 'MSWin32' || $^O eq 'cygwin';
+		SKIP: {
+			skip 'host:path is not read on Windows', 3 if $windows;
+			is_deeply [ $split->('a:/x') ], [ 'a', '/x' ], 'host:/path';
+			is_deeply [ $split->('user@h.example:/x y/z') ], [ 'user@h.example', '/x y/z' ], 'user@host, a space in the path';
+			my @long = $fast->('a very long host', sub { $split->(('a' x $FLOOD) . ':/x') });
+			is scalar(@long), 2, 'a long host is split, in time';
+		}
+		$fast->('a very long non-host', sub { $split->(('a' x $FLOOD) . '::/x') });
+		$fast->('a very long path', sub { $split->('h:/' . ('a' x $FLOOD)) });
+		is $host->(undef), undef, 'host_path of undef is undef';
+		is $host->('/no/colon'), '/no/colon', 'a plain path is as it was';
+		SKIP: {
+			skip 'host:path is not read on Windows', 4 if $windows;
+			is $host->('h.example:/x'), '/../h.example/x', 'another computer is the /../host/ form';
+			is $host->('localhost:/x'), '/x', 'this computer is the plain path, so every local check applies';
+			is $host->('LOCALHOST:/x'), '/x', 'in any case';
+			is $host->('someone@127.0.0.1:/x'), '/x', 'with a user and a loopback address';
+		}
+		my $real = tempdir(CLEANUP => 1);
+		is $host->($real), $real, 'a folder that exists is never split';
+	};
+
+	subtest 'gzip: files that are not what their name says' => sub {
+		my $dir = tempdir(CLEANUP => 1);
+		my $good = "id,v\n1,a\n2,b\n";
+		IO::Compress::Gzip::gzip(\$good => "$dir/egood.csv.gz");
+		open my $z, '>', "$dir/eempty.csv.gz" or BAIL_OUT $!; close $z;
+		Mojo::File->new($dir, 'etext.csv.gz')->spew("id,v\n1,a\n");
+		Mojo::File->new($dir, 'ewhite.csv.gz')->spew(" \n\t\n");
+		my $bytes = Mojo::File->new("$dir/egood.csv.gz")->slurp;
+		Mojo::File->new($dir, 'ecut.csv.gz')->spew(substr($bytes, 0, $CUT_AT));
+		Mojo::File->new($dir, 'eflip.csv.gz')->spew(substr($bytes, 0, -8) . "\xff\xff\xff\xff" . substr($bytes, -4));
+		mkdir "$dir/efolder.csv.gz" or BAIL_OUT $!;
+		my $opened = sub { my ($t) = @_; my $s = $DS->new(directory => $dir, table => $t); return scalar @{ $s->fetch_all } };
+
+		is $opened->('egood'), 2, 'the good one opens';
+		for my $t (qw(eempty etext ewhite ecut eflip)) {
+			throws_ok { $opened->($t) } qr/\ADataSource: ".*\Q$t\E\.csv\.gz" is not a readable gzip file: \S/, "$t: a message naming the file and giving a reason";
+			is $opened->('egood'), 2, "$t: the good one still opens afterwards";
+		}
+		dies_ok { $opened->('efolder') } 'a folder named .gz is not read as a file';
+		SKIP: {
+			skip 'no symlinks here', 2 unless eval { symlink("$dir/nothing", "$dir/edangle.csv.gz") };
+			dies_ok { $opened->('edangle') } 'a dangling link named .gz is refused';
+			is $opened->('egood'), 2, 'and the next file opens';
+		}
+	};
+
+	subtest 'gzip: the library answering with nothing, and a size cap, are messages' => sub {
+		my $dir = tempdir(CLEANUP => 1);
+		my $text = "id,pad\n" . join('', map { "$_," . ('x' x 100) . "\n" } 1 .. 20_000);
+		IO::Compress::Gzip::gzip(\$text => "$dir/ebig.csv.gz");
+		{
+			no warnings 'once';
+			local $Database::BI::Model::DataSource::GZ_MAX_MIB = 1;
+			throws_ok { $DS->new(directory => $dir, table => 'ebig')->fetch_all } qr/more than 1 MiB once unzipped/, 'past the cap: an explicit size message';
+		}
+		IO::Compress::Gzip::gzip(\"id\n1\n" => "$dir/emock.csv.gz");
+		for my $answer (undef, 0, '') {
+			my $guard = Test::Mockingbird::mock_scoped('IO::Uncompress::Gunzip::new', sub { $IO::Uncompress::Gunzip::GunzipError = ''; return $answer });
+			throws_ok { $DS->new(directory => $dir, table => 'emock')->fetch_all } $NO_REASON_RE,
+				'the library gives nothing and no reason: the message still gives one';
+		}
+		lives_ok { $DS->new(directory => $dir, table => 'emock')->fetch_all } 'with the library back it opens';
+	};
+
+	subtest 'gzip: an archive the account may not read' => sub {
+		my $dir = tempdir(CLEANUP => 1);
+		IO::Compress::Gzip::gzip(\"id\n1\n" => "$dir/enoread.csv.gz");
+		SKIP: {
+			skip_unless_can_revoke('read', 3, $dir);
+			with_revoked('read', "$dir/enoread.csv.gz", sub {
+				dies_ok { $DS->new(directory => $dir, table => 'enoread')->fetch_all } 'an unreadable archive is an error, not an empty table';
+				my $err = $@; $err =~ s/\n.*//s;
+				diag "reason: $err" if $ENV{TEST_VERBOSE};
+				unlike $err, qr/\A\s*\z/, 'with a reason';
+			});
+			lives_ok { $DS->new(directory => $dir, table => 'enoread')->fetch_all } 'readable again, it opens';
+		}
+	};
+
+	subtest 'gzip: a write that fails part way is a clean error and leaves no folder behind' => sub {
+		my $dir = tempdir(CLEANUP => 1);
+		my $text = "id\n" . join('', map { "$_\n" } 1 .. 50_000);
+		IO::Compress::Gzip::gzip(\$text => "$dir/efull.csv.gz");
+		# The copy is made in a temporary folder: no room to make it.
+		my $guard = Test::Mockingbird::mock_scoped('File::Temp::newdir', sub { die "ENOSPC: no space left on device\n" });
+		dies_ok { $DS->new(directory => $dir, table => 'efull')->fetch_all } 'no room for the copy is an error';
+		like $@, qr/ENOSPC|no space/, 'and says why';
+	};
+}
+
 done_testing();

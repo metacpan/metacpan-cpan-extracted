@@ -9,13 +9,13 @@
 #
 # ABSTRACT: Work on the configuration model of an application
 
-package App::Cme::Command::meta 2.033;
+package App::Cme::Command::meta 2.034;
 
 use strict ;
 use warnings ;
-use v5.20;
-use feature qw/postderef signatures/;
-no warnings qw/experimental::postderef experimental::signatures/;
+use v5.24;
+use feature qw/signatures/;
+no warnings qw/experimental::signatures/;
 
 use App::Cme -command ;
 
@@ -441,7 +441,7 @@ App::Cme::Command::meta - Work on the configuration model of an application
 
 =head1 VERSION
 
-version 2.033
+version 2.034
 
 =head1 SYNOPSIS
 

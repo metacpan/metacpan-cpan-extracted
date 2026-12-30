@@ -1,8 +1,8 @@
 # SeqFu Documentation
 
 ## Core Modules
-- [Proch::N50](N50.pm.md) - N50 calculation module
-- [Proch::SeqFu](Seqfu.pm.md) - Main SeqFu functionality
+- [N50](N50.pm.md) - N50 calculation module
+- [SeqFu](Seqfu.pm.md) - Main SeqFu functionality
 
 ## Command Line Tools
 
@@ -12,7 +12,6 @@
 - [fu-count](fu-count.md) - Count sequences
 
 ### Sequence Manipulation
-- [fu-cat](fu-cat.md) - Concatenate sequence files and operate filters
 - [fu-rename](fu-rename.md) - Rename sequences
 - [fu-sort](fu-sort.md) - Sort sequences
 - [fu-uniq](fu-uniq.md) - Remove duplicate sequences
@@ -23,7 +22,6 @@
 - [fu-hash](fu-hash.md) - Generate sequence hashes
 - [fu-grep](fu-grep.md) - Search sequences by pattern
 
-
-
-### Dev tools
-- [fu-say](fu-say.md) - Testing (dev)
+### Utilities
+- [fu-cat](fu-cat.md) - Concatenate sequence files
+- [fu-say](fu-say.md) - Print sequences

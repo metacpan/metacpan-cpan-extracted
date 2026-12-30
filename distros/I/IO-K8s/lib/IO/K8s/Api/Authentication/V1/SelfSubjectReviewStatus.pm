@@ -1,6 +1,6 @@
 package IO::K8s::Api::Authentication::V1::SelfSubjectReviewStatus;
 # ABSTRACT: SelfSubjectReviewStatus is filled by the kube-apiserver and sent back to a user.
-our $VERSION = '1.113';
+our $VERSION = '1.114';
 use IO::K8s::Resource;
 
 k8s userInfo => 'Authentication::V1::UserInfo';
@@ -20,11 +20,11 @@ IO::K8s::Api::Authentication::V1::SelfSubjectReviewStatus - SelfSubjectReviewSta
 
 =head1 VERSION
 
-version 1.113
+version 1.114
 
 =head2 userInfo
 
-User attributes of the user making this request.
+userInfo is a set of attributes belonging to the user making this request.
 
 =head1 SUPPORT
 

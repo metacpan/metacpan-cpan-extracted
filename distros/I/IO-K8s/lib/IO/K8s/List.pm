@@ -1,6 +1,6 @@
 package IO::K8s::List;
 # ABSTRACT: Generic list container for Kubernetes API responses
-our $VERSION = '1.113';
+our $VERSION = '1.114';
 use v5.10;
 use Moo;
 with 'IO::K8s::Role::Resource';
@@ -286,7 +286,7 @@ IO::K8s::List - Generic list container for Kubernetes API responses
 
 =head1 VERSION
 
-version 1.113
+version 1.114
 
 =head1 SYNOPSIS
 
@@ -320,7 +320,9 @@ Contains pagination info like C<continue> and C<resourceVersion>.
 
 =head2 item_class
 
-Optional. The class of items in the list. If not provided, derived from
+Optional constructor argument; there is no C<item_class> accessor (the
+value is kept internally as C<_item_class>). The class of items in the
+list. If not provided, derived from
 the first item. Used for empty lists where the type can't be inferred, or
 to override the item type L</FROM_STRUCT> would otherwise derive.
 

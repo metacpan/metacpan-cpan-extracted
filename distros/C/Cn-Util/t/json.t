@@ -10,7 +10,7 @@ use Test::Exception;
 use Capture::Tiny 'capture';
 use File::Temp qw(tempfile tempdir);
 use File::Spec;
-use Cn::Util;
+use Cn::Util ':all';
 
 my $dir = tempdir( CLEANUP => 1 );
 
@@ -76,9 +76,9 @@ ok( exists $ref->{'k:NaN,'} && !defined $ref->{'k:NaN,'},
 # null it becomes, too, so the test skips there.
 SKIP: {
 	require JSON::MaybeXS;
-	skip 'this JSON backend refuses a top-level scalar', 2
+	skip 'this JSON backend refuses a top-level scalar', 3
 		unless eval { JSON::MaybeXS::decode_json('null'); 1 };
-	for my $text ("NaN", " -Infinity\n") {
+	for my $text ("NaN", "Infinity", " -Infinity\n") {
 		my $top = File::Spec->catfile($dir, 'top.json');
 		open my $tfh, '>', $top or die $!;
 		print $tfh $text;
@@ -105,6 +105,43 @@ SKIP: {
 	is_deeply( json_file_to_ref($keep), { kept => 1 }, 'the file still decodes to what it held' );
 }
 
+# Perls before 5.30 allow a group 32766 repeats, and warned past that, fatally,
+# at a string with more escapes than that in a file that has a bare NaN.
+{
+	my $long = File::Spec->catfile($dir, 'long.json');
+	open my $lfh, '>', $long or die $!;
+	print $lfh '{"s": "', '\n' x 100_000, ', NaN]", "v": NaN, "t": "a\tb: NaN,"}';
+	close $lfh;
+	my $got = eval { json_file_to_ref($long) };
+	is( $@, '', 'a string of 100,000 escapes is read' );
+	is( length $got->{s}, 100_006, '...whole, with the NaN in it' );
+	ok( exists $got->{v} && !defined $got->{v}, '...and the bare NaN after it is undef' );
+	is( $got->{t}, "a\tb: NaN,", 'an escape other than \" does not end the string either' );
+}
+
+# The caller's $@ survives, and neither a name that is not Latin-1 nor a closed
+# STDOUT is fatal once the file is written.
+{
+	eval { die "the caller's\n" };
+	my $name = File::Spec->catfile($dir, 'at.json');
+	capture { ref_to_json_file($data, $name) };
+	json_file_to_ref($name);
+	like( $@, qr/\Athe caller's/, 'the JSON functions leave $@ alone' );
+
+	open my $stdout, '>&', \*STDOUT;
+	close STDOUT;
+	my $got = eval { ref_to_json_file($data, $name) };
+	my $error = $@;
+	open STDOUT, '>&', $stdout;
+	is( $got, $name, 'ref_to_json_file works with STDOUT closed' ) or diag $error;
+	SKIP: {
+		my $wide = File::Spec->catfile($dir, "\x{3b1}.json");
+		skip 'the file system refuses such a name', 1 unless eval { open my $fh, '>', $wide; close $fh; 1 };
+		capture { $got = eval { ref_to_json_file($data, $wide) } };
+		is( $got, $wide, 'ref_to_json_file reports a name that is not Latin-1' );
+	}
+}
+
 # --- error handling ---
 throws_ok { json_file_to_ref(File::Spec->catfile($dir, 'missing.json')) }
 	qr/doesn't exist/, 'missing file is rejected';
@@ -115,6 +152,23 @@ throws_ok { json_file_to_ref($empty) } qr/0 size/, 'zero-size file is rejected';
 
 throws_ok { ref_to_json_file($data, [] ) }
 	qr/isn't a scalar/, 'ref_to_json_file rejects a non-scalar filename';
+
+throws_ok { ref_to_json_file($data, File::Spec->catfile($dir, 'missing', 'x.json')) }
+	qr/can't write .*missing/, 'a file in a directory that does not exist is an error';
+
+{
+	my $locked = File::Spec->catfile($dir, 'locked.json');
+	open my $lock, '>', $locked;
+	print $lock '{}';
+	close $lock;
+	chmod 0, $locked;
+	SKIP: {
+		# In an eval: this file has autodie, from `use Cn::Util`.
+		skip 'chmod 0 does not stop this user reading a file', 1 if eval { open my $probe, '<', $locked; 1 };
+		throws_ok { json_file_to_ref($locked) } qr/can't read .*locked/, 'a file that cannot be read is an error';
+	}
+	chmod 0644, $locked;   # or Windows cannot remove it
+}
 
 SKIP: {
 	# An absolute path, against the rule for t/: /dev/full, whose every write

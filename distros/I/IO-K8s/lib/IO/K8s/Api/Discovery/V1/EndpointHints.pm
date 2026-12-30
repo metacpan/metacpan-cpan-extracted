@@ -1,6 +1,6 @@
 package IO::K8s::Api::Discovery::V1::EndpointHints;
 # ABSTRACT: EndpointHints provides hints describing how an endpoint should be consumed.
-our $VERSION = '1.113';
+our $VERSION = '1.114';
 use IO::K8s::Resource;
 
 k8s forNodes => ['Discovery::V1::ForNode'];
@@ -23,7 +23,7 @@ IO::K8s::Api::Discovery::V1::EndpointHints - EndpointHints provides hints descri
 
 =head1 VERSION
 
-version 1.113
+version 1.114
 
 =head2 forNodes
 
@@ -31,7 +31,7 @@ forNodes indicates the node(s) this endpoint should be consumed by when using to
 
 =head2 forZones
 
-forZones indicates the zone(s) this endpoint should be consumed by to enable topology aware routing.
+forZones indicates the zone(s) this endpoint should be consumed by when using topology aware routing. May contain a maximum of 8 entries.
 
 =head1 SUPPORT
 

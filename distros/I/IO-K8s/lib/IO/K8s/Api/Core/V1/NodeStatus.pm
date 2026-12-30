@@ -1,6 +1,6 @@
 package IO::K8s::Api::Core::V1::NodeStatus;
 # ABSTRACT: NodeStatus is information about the current status of a node.
-our $VERSION = '1.113';
+our $VERSION = '1.114';
 use IO::K8s::Resource;
 
 k8s addresses => ['Core::V1::NodeAddress'];
@@ -59,11 +59,11 @@ IO::K8s::Api::Core::V1::NodeStatus - NodeStatus is information about the current
 
 =head1 VERSION
 
-version 1.113
+version 1.114
 
 =head2 addresses
 
-List of addresses reachable to the node. Queried from cloud provider, if available. More info: https://kubernetes.io/docs/concepts/nodes/node/#addresses Note: This field is declared as mergeable, but the merge key is not sufficiently unique, which can cause data corruption when it is merged. Callers should instead use a full-replacement patch. See https://pr.k8s.io/79391 for an example. Consumers should assume that addresses can change during the lifetime of a Node. However, there are some exceptions where this may not be possible, such as Pods that inherit a Node's address in its own status or consumers of the downward API (status.hostIP).
+List of addresses reachable to the node. Queried from cloud provider, if available. More info: https://kubernetes.io/docs/reference/node/node-status/#addresses Note: This field is declared as mergeable, but the merge key is not sufficiently unique, which can cause data corruption when it is merged. Callers should instead use a full-replacement patch. See https://pr.k8s.io/79391 for an example. Consumers should assume that addresses can change during the lifetime of a Node. However, there are some exceptions where this may not be possible, such as Pods that inherit a Node's address in its own status or consumers of the downward API (status.hostIP).
 
 =head2 allocatable
 
@@ -75,7 +75,7 @@ Capacity represents the total resources of a node. More info: https://kubernetes
 
 =head2 conditions
 
-Conditions is an array of current observed node conditions. More info: https://kubernetes.io/docs/concepts/nodes/node/#condition
+Conditions is an array of current observed node conditions. More info: https://kubernetes.io/docs/reference/node/node-status/#condition
 
 =head2 config
 
@@ -87,7 +87,7 @@ Endpoints of daemons running on the Node.
 
 =head2 declaredFeatures
 
-DeclaredFeatures is the list of feature names that a Node has declared support for. This field is populated by the kubelet and reflects the features it is capable of, regardless of whether the corresponding feature gates are enabled on the API server.
+DeclaredFeatures represents the features related to feature gates that are declared by the node.
 
 =head2 features
 
@@ -99,7 +99,7 @@ List of container images on this node
 
 =head2 nodeInfo
 
-Set of ids/uuids to uniquely identify the node. More info: https://kubernetes.io/docs/concepts/nodes/node/#info
+Set of ids/uuids to uniquely identify the node. More info: https://kubernetes.io/docs/reference/node/node-status/#info
 
 =head2 phase
 

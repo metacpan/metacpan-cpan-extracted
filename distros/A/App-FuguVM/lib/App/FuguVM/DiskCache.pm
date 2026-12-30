@@ -28,7 +28,7 @@ use v5.36;
 # media that produced it. Neither is a cache of the other.
 
 package App::FuguVM::DiskCache;
-our $VERSION = '0.3.1';
+our $VERSION = '0.4.0';
 
 use Digest::SHA ();
 use Fcntl       qw(:flock);
@@ -37,6 +37,7 @@ use Fugu::File;
 use Fugu::Log;
 use Fugu::Proxy;
 use Fugu::Timeout;
+use App::FuguVM::Arch;
 use App::FuguVM::Console;
 use App::FuguVM::Disk;
 
@@ -90,15 +91,17 @@ sub base_path ( $self, $key )
 #	Derive the cache key for a VM configuration:
 #	<version>-<arch>-<hash8>. The hash covers each input that
 #	shapes an installed disk, and it covers nothing else. Thus
-#	memory and port changes keep hitting the same entry. The
-#	record follows the install mode, because each mode shapes the
-#	disk with different inputs:
+#	memory, processor and port changes keep hitting the same
+#	entry. The record follows the install mode, because each mode
+#	shapes the disk with different inputs:
 #
-#	expect       version, arch, disk_size, the digest of
-#	             install.exp, the digest of the generation file
-#	autoinstall  version, arch, disk_size, the digest of
-#	             autoinstall.exp, the digest of the response file,
-#	             the digest of the generation file
+#	expect       version, arch, disk_size, the network device
+#	             model, the digest of install.exp, the digest of
+#	             the generation file
+#	autoinstall  version, arch, disk_size, the network device
+#	             model, the digest of autoinstall.exp, the digest
+#	             of the response file, the digest of the
+#	             generation file
 #	import       version, arch, the digest of the generation file
 #
 #	An import runs no script, and its overlay inherits the virtual
@@ -108,7 +111,8 @@ sub base_path ( $self, $key )
 #	read. Then the caller has no key and thus no caching.
 sub key ( $self, $vm_config )
 {
-	if ( !defined $vm_config->{arch} ) {
+	my $table = App::FuguVM::Arch->new( $vm_config->{arch} );
+	if ( !defined $table ) {
 		warn "Cannot derive a cache key without an architecture\n";
 		return;
 	}
@@ -122,6 +126,12 @@ sub key ( $self, $vm_config )
 	push @inputs, 'disk_size=' . ( $vm_config->{disk_size} // '' )
 	    if $mode ne 'import';
 	push @inputs, "install_mode=$mode";
+
+	# The installer names the interface file after the network
+	# device, so the model shapes an installed disk. An import runs
+	# no install, so the model does not shape an imported entry.
+	push @inputs, 'net_device=' . $table->net_device
+	    if $mode ne 'import';
 
 	# The verify switch shapes an installed disk: the installer of
 	# the expect mode reads it, and every install boots a miniroot

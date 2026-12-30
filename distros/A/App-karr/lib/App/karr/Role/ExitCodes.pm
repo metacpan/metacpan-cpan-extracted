@@ -1,7 +1,7 @@
 # ABSTRACT: Normalize MooX::Options option-parse errors to exit code 2 (ADR 0002)
 
 package App::karr::Role::ExitCodes;
-our $VERSION = '0.602';
+our $VERSION = '0.700';
 use Moo::Role;
 # Both loaded without importing, and every call below is qualified: a Moo::Role
 # composes every sub in its package into its consumers, imported ones included
@@ -451,7 +451,7 @@ App::karr::Role::ExitCodes - Normalize MooX::Options option-parse errors to exit
 
 =head1 VERSION
 
-version 0.602
+version 0.700
 
 =head1 DESCRIPTION
 
@@ -493,7 +493,7 @@ An option-parse error used to read like this, and the first line was the answer:
 
 karr's primary callers are agents, which read it through C<tail -n> because the
 output is long -- so the line that says what went wrong is exactly the line that
-gets cut, and the four-call reproduction in ticket k263 is what that costs. The
+gets cut, and several calls spent re-running it is what that costs. The
 same error now ends where it is read:
 
     USAGE: karr move ID[,ID,...] STATUS [--claim NAME] [--next|--prev]
@@ -533,7 +533,7 @@ above and must not be re-checked here.
 
 =head2 Issues
 
-Please report bugs and feature requests on GitHub at
+Please report bugs and feature requests at
 L<https://github.com/Getty/karr/issues>.
 
 =head2 IRC

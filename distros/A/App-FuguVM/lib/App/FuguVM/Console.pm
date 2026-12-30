@@ -18,7 +18,7 @@
 use v5.36;
 
 package App::FuguVM::Console;
-our $VERSION = '0.3.1';
+our $VERSION = '0.4.0';
 
 use Fugu::File;
 use Fugu::Log;
@@ -156,10 +156,12 @@ sub attach ($self)
 		return 1;
 	}
 	if ( $pid == 0 ) {
-		exec( 'telnet', $self->{host}, $self->{port} );
 
-		# The exec failed. Exit like an absent command.
-		POSIX::_exit(1);
+		# The exec returns only when it fails. Exit like an absent
+		# command. The one statement keeps Perl silent: Perl warns
+		# when a statement follows an exec.
+		exec( 'telnet', $self->{host}, $self->{port} )
+		    or POSIX::_exit(1);
 	}
 
 	# The handler ends the child, restores the terminal, resets

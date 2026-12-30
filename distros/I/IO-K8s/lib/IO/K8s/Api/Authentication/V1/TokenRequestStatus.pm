@@ -1,12 +1,12 @@
 package IO::K8s::Api::Authentication::V1::TokenRequestStatus;
 # ABSTRACT: TokenRequestStatus is the result of a token request.
-our $VERSION = '1.113';
+our $VERSION = '1.114';
 use IO::K8s::Resource;
 
-k8s expirationTimestamp => Time, 'required';
+k8s expirationTimestamp => Time;
 
 
-k8s token => Str, 'required';
+k8s token => Str;
 
 
 1;
@@ -23,7 +23,7 @@ IO::K8s::Api::Authentication::V1::TokenRequestStatus - TokenRequestStatus is the
 
 =head1 VERSION
 
-version 1.113
+version 1.114
 
 =head2 expirationTimestamp
 

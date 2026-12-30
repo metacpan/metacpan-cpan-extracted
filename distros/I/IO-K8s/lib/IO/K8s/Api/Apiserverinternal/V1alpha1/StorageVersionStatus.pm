@@ -1,6 +1,6 @@
 package IO::K8s::Api::Apiserverinternal::V1alpha1::StorageVersionStatus;
 # ABSTRACT: API server instances report the versions they can decode and the version they encode objects to when persisting objects in the backend.
-our $VERSION = '1.113';
+our $VERSION = '1.114';
 use IO::K8s::Resource;
 
 k8s commonEncodingVersion => Str;
@@ -26,19 +26,19 @@ IO::K8s::Api::Apiserverinternal::V1alpha1::StorageVersionStatus - API server ins
 
 =head1 VERSION
 
-version 1.113
+version 1.114
 
 =head2 commonEncodingVersion
 
-If all API server instances agree on the same encoding storage version, then this field is set to that version. Otherwise this field is left empty. API servers should finish updating its storageVersionStatus entry before serving write operations, so that this field will be in sync with the reality.
+commonEncodingVersion is set to an encoding storage version if all API server instances share that same version. If they don't share one storage version, this field is left empty. API servers should finish updating its storageVersionStatus entry before serving write operations, so that this field will be in sync with the reality.
 
 =head2 conditions
 
-The latest available observations of the storageVersion's state.
+conditions lists the latest available observations of the storageVersion's state.
 
 =head2 storageVersions
 
-The reported versions per API server instance.
+storageVersions lists the reported versions per API server instance.
 
 =head1 SUPPORT
 

@@ -1,7 +1,7 @@
 # ABSTRACT: Show full details of a task
 
 package App::karr::Cmd::Show;
-our $VERSION = '0.602';
+our $VERSION = '0.700';
 use Moo;
 use MooX::Cmd;
 use MooX::Options (
@@ -114,7 +114,7 @@ sub _my_recent_ids {
 # raise through App::karr::Role::TaskMutation/task_not_found (ticket k264).
 # Show is read-only and composes no mutation role, so the line is inlined.
 # The single-id path dies with it (the hint is the very last line, pinned by
-# t/264); the batch path warns it per missing id and reports the failure at
+# t/43-cli-extra-args.t); the batch path warns it per missing id and reports the failure at
 # the end.
 sub _not_found {
   my ($self, $id) = @_;
@@ -254,7 +254,7 @@ App::karr::Cmd::Show - Show full details of a task
 
 =head1 VERSION
 
-version 0.602
+version 0.700
 
 =head1 SYNOPSIS
 
@@ -307,7 +307,7 @@ L<App::karr::Cmd::Needs>
 
 =head2 Issues
 
-Please report bugs and feature requests on GitHub at
+Please report bugs and feature requests at
 L<https://github.com/Getty/karr/issues>.
 
 =head2 IRC

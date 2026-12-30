@@ -1,4 +1,4 @@
-package App::fperlcritic 0.003;
+package App::fperlcritic 0.005;
 
 # ABSTRACT: Check Perl with Perl::Critic, faster, and with the same results
 
@@ -34,7 +34,7 @@ App::fperlcritic - Check Perl with Perl::Critic, faster, and with the same resul
 
 =head1 VERSION
 
-version 0.003
+version 0.005
 
 =head1 SYNOPSIS
 

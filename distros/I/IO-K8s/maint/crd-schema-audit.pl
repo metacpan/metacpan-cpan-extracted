@@ -283,9 +283,14 @@ sub audit_provider {
                 push @findings, ["$where.$key", 'REQUIRED INVENTED', 'the class requires it, the CRD does not'];
             }
 
-            # a constraint on an array applies to its items
+            # a constraint on an array applies to its items, one on a
+            # scalar-valued hash (HashRef[...]) to its values
             my $c = (($p->{type} // '') eq 'array' && ref $p->{items} eq 'HASH')
-                  ? $p->{items} : $p;
+                  ? $p->{items}
+                  : (($p->{type} // '') eq 'object' && !$i->{class}
+                     && ref $p->{additionalProperties} eq 'HASH')
+                  ? $p->{additionalProperties}
+                  : $p;
             for my $k (@COMPARABLE) {
                 my $crd_has   = exists $c->{$k};
                 my $class_has = exists $o->{$k};

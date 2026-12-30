@@ -1,6 +1,6 @@
 package IO::K8s::PrometheusOperator::V1::AzureAD;
 # ABSTRACT: azureAd for the URL.
-our $VERSION = '1.113';
+our $VERSION = '1.114';
 use IO::K8s::Resource;
 
 k8s cloud            => Str, { enum => [qw(AzureChina AzureGovernment AzurePublic)] };
@@ -30,7 +30,7 @@ IO::K8s::PrometheusOperator::V1::AzureAD - azureAd for the URL.
 
 =head1 VERSION
 
-version 1.113
+version 1.114
 
 =head2 cloud
 

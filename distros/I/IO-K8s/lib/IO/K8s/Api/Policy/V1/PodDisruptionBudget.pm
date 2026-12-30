@@ -1,6 +1,6 @@
 package IO::K8s::Api::Policy::V1::PodDisruptionBudget;
 # ABSTRACT: PodDisruptionBudget is an object to define the max disruption that can be caused to a collection of pods
-our $VERSION = '1.113';
+our $VERSION = '1.114';
 use IO::K8s::APIObject;
 with 'IO::K8s::Role::Namespaced';
 
@@ -24,7 +24,7 @@ IO::K8s::Api::Policy::V1::PodDisruptionBudget - PodDisruptionBudget is an object
 
 =head1 VERSION
 
-version 1.113
+version 1.114
 
 =head1 DESCRIPTION
 
@@ -35,11 +35,11 @@ C<metadata>, C<api_version()>, and C<kind()>.
 
 =head2 spec
 
-Specification of the desired behavior of the PodDisruptionBudget.
+spec is the specification of the desired behavior of the PodDisruptionBudget.
 
 =head2 status
 
-Most recently observed status of the PodDisruptionBudget.
+status is the most recently observed status of the PodDisruptionBudget.
 
 =head1 SEE ALSO
 

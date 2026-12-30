@@ -7,11 +7,30 @@ README.md
 bin/pdl-ml-profile
 lib/PDL/Demos/ML.pm
 lib/PDL/ML.pm
+lib/PDL/ML/Cloud/BigQueryML.pm
+lib/PDL/ML/Cloud/GCP.pm
+lib/PDL/ML/Cloud/Pretrained.pm
+lib/PDL/ML/Cloud/VertexAI.pm
 lib/PDL/ML/Engine/Trivial.pm
+lib/PDL/ML/Explain.pm
+lib/PDL/ML/Guard.pm
+lib/PDL/ML/Monitor.pm
 lib/PDL/ML/Profile.pm
+lib/PDL/ML/Registry.pm
+lib/PDL/ML/Tune.pm
 lib/Test/PDL/ML.pm
 t/01-ml.t
 t/02-trivial-compliance.t
 t/03-profile.t
+t/04-monitor.t
+t/05-explain.t
+t/06-registry.t
+t/07-tune.t
+t/08-guard.t
+t/09-cloud-vertexai.t
+t/10-cloud-bigqueryml.t
+t/11-cloud-pretrained.t
+t/pdldoc.t
+xt/cloud-gcp-live.t
 META.yml                                 Module YAML meta-data (added by MakeMaker)
 META.json                                Module JSON meta-data (added by MakeMaker)

@@ -1,6 +1,6 @@
 package IO::K8s::ExternalSecrets::V1::ClusterExternalSecretStatusCondition;
 # ABSTRACT: ClusterExternalSecretStatusCondition defines the observed state of a ClusterExternalSecret resource.
-our $VERSION = '1.113';
+our $VERSION = '1.114';
 use IO::K8s::Resource;
 
 k8s message => Str;
@@ -24,7 +24,7 @@ IO::K8s::ExternalSecrets::V1::ClusterExternalSecretStatusCondition - ClusterExte
 
 =head1 VERSION
 
-version 1.113
+version 1.114
 
 =head2 message
 

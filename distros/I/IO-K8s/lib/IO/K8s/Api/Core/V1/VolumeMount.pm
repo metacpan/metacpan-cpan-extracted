@@ -1,6 +1,6 @@
 package IO::K8s::Api::Core::V1::VolumeMount;
 # ABSTRACT: VolumeMount describes a mounting of a Volume within a container.
-our $VERSION = '1.113';
+our $VERSION = '1.114';
 use IO::K8s::Resource;
 
 k8s bindMountOptions => [Str];
@@ -41,7 +41,7 @@ IO::K8s::Api::Core::V1::VolumeMount - VolumeMount describes a mounting of a Volu
 
 =head1 VERSION
 
-version 1.113
+version 1.114
 
 =head2 bindMountOptions
 
@@ -49,7 +49,7 @@ bindMountOptions is the list of additional bind mount options to apply when moun
 
 =head2 mountPath
 
-Path within the container at which the volume should be mounted.  Must not contain ':'.
+Path within the container at which the volume should be mounted.
 
 =head2 mountPropagation
 

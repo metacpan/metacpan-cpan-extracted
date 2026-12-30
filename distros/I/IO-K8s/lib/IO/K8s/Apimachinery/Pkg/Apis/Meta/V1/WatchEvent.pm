@@ -1,9 +1,9 @@
 package IO::K8s::Apimachinery::Pkg::Apis::Meta::V1::WatchEvent;
 # ABSTRACT: Event represents a single event to a watched resource.
-our $VERSION = '1.113';
+our $VERSION = '1.114';
 use IO::K8s::Resource;
 
-k8s object => Opaque;
+k8s object => Opaque, 'required';
 
 
 k8s type => Str, 'required';
@@ -22,7 +22,7 @@ IO::K8s::Apimachinery::Pkg::Apis::Meta::V1::WatchEvent - Event represents a sing
 
 =head1 VERSION
 
-version 1.113
+version 1.114
 
 =head2 object
 

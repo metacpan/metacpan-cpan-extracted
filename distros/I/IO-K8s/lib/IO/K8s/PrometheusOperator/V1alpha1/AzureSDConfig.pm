@@ -1,13 +1,13 @@
 package IO::K8s::PrometheusOperator::V1alpha1::AzureSDConfig;
 # ABSTRACT: AzureSDConfig allow retrieving scrape targets from Azure VMs.
-our $VERSION = '1.113';
+our $VERSION = '1.114';
 use IO::K8s::Resource;
 
 k8s authenticationMethod => Str, { enum => [qw(OAuth ManagedIdentity SDK WorkloadIdentity)] };
 k8s authorization        => '+IO::K8s::PrometheusOperator::V1alpha1::SafeAuthorization';
 k8s basicAuth            => '+IO::K8s::PrometheusOperator::V1alpha1::BasicAuth';
 k8s clientID             => Str;
-k8s clientSecret         => 'Core::V1::ConfigMapKeySelector';
+k8s clientSecret         => 'Core::V1::SecretKeySelector';
 k8s enableHTTP2          => Bool;
 k8s environment          => Str;
 k8s followRedirects      => Bool;
@@ -56,7 +56,7 @@ IO::K8s::PrometheusOperator::V1alpha1::AzureSDConfig - AzureSDConfig allow retri
 
 =head1 VERSION
 
-version 1.113
+version 1.114
 
 =head2 authenticationMethod
 

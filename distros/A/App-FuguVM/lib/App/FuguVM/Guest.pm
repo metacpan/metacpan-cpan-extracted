@@ -24,7 +24,7 @@ use v5.36;
 # the hypervisor says and not what a sleep guessed.
 
 package App::FuguVM::Guest;
-our $VERSION = '0.3.1';
+our $VERSION = '0.4.0';
 
 use App::FuguVM::Arch;
 use App::FuguVM::Autoinstall;
@@ -53,8 +53,17 @@ use constant {
 	EXIT_TIMEOUT       => 7,
 	EXIT_EXPECT_FAILED => 9,
 
-	MEMORY_DEFAULT => '1G',
-	CPU_COUNT      => 2,
+	# The memory of the install boot, in megabytes, and its processor
+	# count. The automatic disk layout of the installer reads the
+	# memory, and the installer selects the kernel by the processor
+	# count. Two fixed values therefore make one installed disk for
+	# every memory value and every cpus value.
+	INSTALL_MEMORY => 2048,
+	INSTALL_CPUS   => 2,
+
+	# The network device model of a disk whose state holds no
+	# record. Each tool that wrote no record knew this model only.
+	LEGACY_NET_DEVICE => 'virtio-net-pci',
 
 	# The port lock closes the window between the probe and the
 	# record of both ports. A probe is quick, so a long wait means
@@ -63,6 +72,11 @@ use constant {
 
 	# The bound on one 'qemu --version' run.
 	QEMU_VERSION_TIMEOUT => 10,
+
+	# The bound on the SSH wait of 'up', in seconds. The first boot
+	# of an arm64 guest under TCG on a CI runner took from 62 to
+	# more than 120 seconds before SSH answered.
+	UP_SSH_TIMEOUT => 300,
 };
 
 sub new ( $class, %args )
@@ -89,7 +103,7 @@ sub up ($self)
 	# any other work starts.
 	return EXIT_CONFIG_ERROR if !$self->_require_qemu;
 
-	return EXIT_ERROR if !$self->_check_installed_arch;
+	return EXIT_ERROR if !$self->_check_installed_disk;
 
 	# Check if the VM already runs
 	if ( $self->_is_running ) {
@@ -334,7 +348,8 @@ sub up ($self)
 			}
 		}
 
-		$state->mark_installed( $config->{arch} );
+		$state->mark_installed( $config->{arch},
+			$self->_arch->net_device );
 		$log->info("Installation complete");
 
 		# Stop the VM gracefully through QMP. The image cache
@@ -342,18 +357,7 @@ sub up ($self)
 		# pristine, and without the per-checkout SSH key. Thus the
 		# capture must know that QEMU is really gone. It must not
 		# assume it.
-		$log->info("Stopping installation VM...");
-		$self->_qmp_quit;
-		my $clean_exit = $self->_wait_exit(30);
-
-		if ( !$clean_exit ) {
-			$log->warning(
-"Installation VM did not exit on request, force stopping"
-			);
-			$self->_force_stop;
-			$self->_wait_exit(10);
-		}
-		$state->clear_vm_pid;
+		my $clean_exit = $self->_stop_install_boot;
 
 		# The runtime record stays: the restart below uses the
 		# same ports, and a sibling that resolves ports in this
@@ -411,7 +415,7 @@ sub up ($self)
 
 	# Wait for SSH. An installed VM uses key-based authentication.
 	$log->info("Waiting for SSH...");
-	if ( !$self->wait_ssh(120) ) {
+	if ( !$self->wait_ssh(UP_SSH_TIMEOUT) ) {
 		$log->error("Timeout waiting for SSH");
 		return EXIT_TIMEOUT;
 	}
@@ -497,7 +501,7 @@ sub _cache_restore ( $self, $cache, $key )
 	# that the installer would have written comes from the metadata
 	# of the base. The later SSH key install authenticates with the
 	# root password. That password is baked into the image.
-	$state->mark_installed( $config->{arch} );
+	$state->mark_installed( $config->{arch}, $self->_arch->net_device );
 	my $password = $hit->{meta}{root_password};
 	$state->set_root_password($password) if defined $password;
 	$state->data->{cached_from} = $key;
@@ -788,7 +792,7 @@ sub start ($self)
 
 	return EXIT_CONFIG_ERROR if !$self->_require_qemu;
 
-	return EXIT_ERROR if !$self->_check_installed_arch;
+	return EXIT_ERROR if !$self->_check_installed_disk;
 
 	if ( $self->_is_running ) {
 		$log->error("VM '$config->{name}' is already running");
@@ -1059,7 +1063,7 @@ sub _complete_ssh_setup ($self)
 
 	# Wait for SSH with password authentication
 	$log->info("Waiting for SSH...");
-	if ( !$self->wait_ssh( 120, $root_password ) ) {
+	if ( !$self->wait_ssh( UP_SSH_TIMEOUT, $root_password ) ) {
 		$log->error("Timeout waiting for SSH");
 		return EXIT_TIMEOUT;
 	}
@@ -1318,8 +1322,64 @@ sub _wait_exit ( $self, $timeout )
 	return Fugu::Process->wait_exit( $pid, $timeout );
 }
 
-# QEMU startup
+# $self->_stop_install_boot:
+#	Stop the QEMU of the install boot through QMP, and force the
+#	stop when QEMU does not exit on request. Return true when QEMU
+#	exited on request.
+#
+#	The method records how the boot ended. The state holds the
+#	running mark of the install boot, and a restart that fails
+#	would leave that mark with no process. The next 'up' would then
+#	read an unclean shutdown of a guest that stopped on request.
+sub _stop_install_boot ($self)
+{
+	my $log   = $self->{log};
+	my $state = $self->{state};
+
+	$log->info("Stopping installation VM...");
+	$self->_qmp_quit;
+	my $clean_exit = $self->_wait_exit(30);
+
+	if ( !$clean_exit ) {
+		$log->warning(
+"Installation VM did not exit on request, force stopping"
+		);
+		$self->_force_stop;
+		$self->_wait_exit(10);
+	}
+	$state->clear_vm_pid;
+
+	if ($clean_exit) {
+		$state->mark_clean_shutdown;
+	}
+	else {
+		$state->mark_unclean_shutdown;
+	}
+
+	return $clean_exit;
+}
+
+# $self->_start_qemu($boot_image):
+#	Start QEMU, and return its PID, or undef. A start that fails
+#	on any path leaves no PID file and no port record: this is the
+#	one place that clears them, so no exit of _spawn_qemu can keep
+#	one. _taken_ports counts each port record, so a record of a
+#	failed start would hold its ports until a stop.
 sub _start_qemu ( $self, $boot_image = undef )
+{
+	my $pid = $self->_spawn_qemu($boot_image);
+	return $pid if defined $pid;
+
+	$self->{state}->clear_vm_pid;
+	$self->{state}->clear_runtime;
+
+	return;
+}
+
+# $self->_spawn_qemu($boot_image):
+#	Build the QEMU command, spawn it, and prove the start. Return
+#	the PID, or undef. _start_qemu is the only caller.
+sub _spawn_qemu ( $self, $boot_image = undef )
 {
 	my $config = $self->{config};
 	my $state  = $self->{state};
@@ -1332,9 +1392,8 @@ sub _start_qemu ( $self, $boot_image = undef )
 	push @cmd, '-M', $arch->machine;
 	push @cmd, $self->_accel_args;
 
-	# Memory and CPU
-	push @cmd, '-m',   $config->{memory} // MEMORY_DEFAULT;
-	push @cmd, '-smp', CPU_COUNT;
+	# Memory and processors
+	push @cmd, $self->_resource_args($boot_image);
 
 	# EFI firmware of the architecture. Both machines boot through
 	# EFI, so a start without a firmware file cannot work. Fail
@@ -1398,31 +1457,65 @@ sub _start_qemu ( $self, $boot_image = undef )
 			return;
 		} );
 
+	# No live process in the wait is no start. A QEMU that refuses
+	# an argument can write its PID file and exit between two
+	# polls, so this path is a refused start also.
 	unless ( defined $pid ) {
 		$self->_dump_qemu_log($log_file);
 		return;
 	}
 
-	# Arm the crash detection: was_unclean_shutdown reports true
-	# when the state says running and the process is gone.
-	$state->mark_running;
-
-	# Make sure that QEMU accepts console connections before the
-	# installer tries to attach. A QEMU that exited at startup, for
-	# example with a bad accelerator or missing firmware, leaves the
-	# port closed. This check fails fast with the QEMU log, not with
-	# a long telnet timeout later.
-	if ( defined $boot_image
-		&& !$self->_wait_console_ready( $console_port, 30 ) )
-	{
+	# Make sure that QEMU serves the console, on each boot. A live
+	# PID does not prove the start: a QEMU that refuses an argument
+	# can write its PID file first, and it removes the file when it
+	# exits. One example is a processor count above the limit of
+	# the machine. QEMU writes the console greeting after the
+	# machine starts, so the greeting proves the start. This check
+	# fails fast with the QEMU log, and not with a long telnet or
+	# SSH timeout later.
+	#
+	# A start with no greeting is no start. It must leave no QEMU
+	# process and no record of a run. QEMU can be alive there: a
+	# console that stays silent to the end of the wait is one
+	# example.
+	if ( !$self->_wait_console_ready( $console_port, 30, $pid ) ) {
 		$self->{log}
-		    ->error( 'QEMU console port %d not listening after start',
+		    ->error( 'QEMU does not serve console port %d after start',
 			$console_port );
 		$self->_dump_qemu_log($log_file);
+
+		# The stop of a QEMU that is alive is a forced stop, and
+		# its guest can have run. Record it as _stop_unclean does,
+		# so the next 'up' checks the disk. A QEMU that is gone
+		# started no machine, so its exit is no unclean shutdown.
+		$state->mark_unclean_shutdown
+		    if Fugu::Process->is_alive($pid);
+		Fugu::Process->terminate( $pid, grace_period => 5 );
 		return;
 	}
 
+	# Arm the crash detection after the greeting only:
+	# was_unclean_shutdown reports true when the state says running
+	# and the process is gone. A start that failed is no run.
+	$state->mark_running;
+
 	return $pid;
+}
+
+# $self->_resource_args($boot_image):
+#	Return the QEMU memory and processor arguments. The install
+#	boot takes INSTALL_MEMORY and INSTALL_CPUS, and each other boot
+#	takes the memory and cpus directives. The configuration loader
+#	is the boundary of both directives, and it applies each
+#	default.
+sub _resource_args ( $self, $boot_image = undef )
+{
+	my $config = $self->{config};
+
+	return ( '-m', INSTALL_MEMORY, '-smp', INSTALL_CPUS )
+	    if defined $boot_image;
+
+	return ( '-m', $config->{memory}, '-smp', $config->{cpus} );
 }
 
 # $self->_media_args($boot_image):
@@ -1449,12 +1542,16 @@ sub _media_args ( $self, $boot_image = undef )
 #	accessors serve a running guest only, and QEMU does not run
 #	yet. The forwarded port binds to the configured host address,
 #	and the default is loopback.
+#	The device model comes from the architecture table.
 sub _network_args ($self)
 {
 	my $bind_address = $self->bind_address;
 	my $ssh_port     = $self->{state}->get_runtime->{ssh_port};
 
-	return ( '-device', 'virtio-net-pci,netdev=net0', '-netdev',
+	return (
+		'-device',
+		$self->_arch->net_device . ',netdev=net0',
+		'-netdev',
 		"user,id=net0,hostfwd=tcp:$bind_address:" . "$ssh_port-:22",
 	);
 }
@@ -1471,39 +1568,96 @@ sub _serial_args ($self)
 		"tcp:$bind_address:$console_port,server,telnet,nowait" );
 }
 
-# $self->_wait_console_ready($port, $timeout):
-#	Poll the console TCP port until it accepts a connection. Thus
-#	the telnet of the installer attaches to a live console. QEMU
-#	binds the port at startup, before the guest boots. Thus the
-#	poll is quick when QEMU is healthy, and bounded when it is not.
-sub _wait_console_ready ( $self, $port, $timeout )
+# $self->_wait_console_ready($port, $timeout, $pid):
+#	Wait until QEMU serves the console TCP port. Thus the telnet of
+#	the installer attaches to a live console. QEMU binds the port
+#	at startup, before the guest boots. Thus the wait is quick when
+#	QEMU is healthy, and bounded when it is not.
+#
+#	$pid is the QEMU process that the start read from the PID
+#	file. The wait stops when that process is gone. The PID file
+#	cannot tell: QEMU removes it at exit.
+#
+#	The probe holds one connection and reads the telnet greeting,
+#	which QEMU writes when it accepts a client. A connect alone
+#	proves less than that, and it harms: the listen queue of the
+#	console holds one connection. A probe that closes before QEMU
+#	accepts it stays in that queue, and the host then resets the
+#	telnet of the installer. After the greeting the queue is free.
+sub _wait_console_ready ( $self, $port, $timeout, $pid )
 {
+	require IO::Select;
 	require IO::Socket::INET;
 
+	my $sock;
 	my $ready = Fugu::Timeout::wait_until(
 		$timeout, 0.2,
 		sub {
-			my $sock = IO::Socket::INET->new(
-				PeerAddr => $self->connect_address,
-				PeerPort => $port,
-				Proto    => 'tcp',
-				Timeout  => 2,
-			);
+			$sock //= $self->_console_socket($port);
 			if ( defined $sock ) {
-				$sock->close;
-				return 'ready';
+				my $greeted = _console_greets($sock);
+
+				# A greeting is the proof only while the
+				# process is alive. An other QEMU can hold
+				# the same fixed port, and it answers the
+				# probe after this one exited.
+				if ($greeted) {
+					return Fugu::Process->is_alive($pid)
+					    ? 'ready'
+					    : 'gone';
+				}
+
+				# An end of file is a connection that QEMU
+				# dropped. Take a new one at the next call.
+				if ( defined $greeted ) {
+					$sock->close;
+					undef $sock;
+				}
 			}
 
 			# Stop the wait early if QEMU already exited
-			my $qemu_pid = $self->{state}->get_vm_pid;
-			return 'gone'
-			    if defined $qemu_pid
-			    && !Fugu::Process->is_alive($qemu_pid);
+			return 'gone' if !Fugu::Process->is_alive($pid);
 
 			return;
 		} );
 
+	$sock->close if defined $sock;
+
 	return defined $ready && $ready eq 'ready' ? 1 : 0;
+}
+
+# $self->_console_socket($port):
+#	Return a connection to the console port, or undef. Only a
+#	socket with a peer is a connection: a timed connect can return
+#	a socket for a refused connection, as App::FuguVM::Autoinstall
+#	explains.
+sub _console_socket ( $self, $port )
+{
+	my $sock = IO::Socket::INET->new(
+		PeerAddr => $self->connect_address,
+		PeerPort => $port,
+		Proto    => 'tcp',
+		Timeout  => 2,
+	) or return;
+
+	return $sock if defined $sock->connected;
+
+	$sock->close;
+
+	return;
+}
+
+# _console_greets($sock):
+#	Return 1 when the console wrote a byte, 0 at the end of file,
+#	and undef when nothing arrived yet. The wait is short, because
+#	the caller polls.
+sub _console_greets ($sock)
+{
+	return if !IO::Select->new($sock)->can_read(0.2);
+
+	my $read = sysread( $sock, my $byte, 1 );
+
+	return $read ? 1 : 0;
 }
 
 # $self->_dump_qemu_log($log_file):
@@ -1804,23 +1958,56 @@ sub _lock_ports ($self)
 	return;
 }
 
-# $self->_check_installed_arch:
-#	Report if the configured architecture matches the installed
-#	disk, once for up and start. A disk belongs to one
-#	architecture, so a changed directive must not start the wrong
-#	QEMU on an existing disk. An absent record cannot prove a
-#	difference, so the check passes.
-sub _check_installed_arch ($self)
+# $self->_check_installed_disk:
+#	Report if the configured architecture and its network device
+#	model match the installed disk, once for up and start. A disk
+#	belongs to one architecture, so a changed directive must not
+#	start the wrong QEMU on an existing disk. An absent
+#	architecture record cannot prove a difference, so that part
+#	passes.
+#
+#	A disk belongs to one network device model also: the installer
+#	names the interface file after the device. An installed disk
+#	with no record holds LEGACY_NET_DEVICE.
+sub _check_installed_disk ($self)
 {
 	my $config = $self->{config};
+	my $state  = $self->{state};
+	my $log    = $self->{log};
 
-	my $installed = $self->{state}->get_installed_arch;
-	return 1 if !defined $installed || $installed eq $config->{arch};
-
-	$self->{log}->error(
+	my $installed = $state->get_installed_arch;
+	if ( defined $installed && $installed ne $config->{arch} ) {
+		$log->error(
 "The disk of '$config->{name}' holds an $installed installation, not $config->{arch}"
+		);
+		$log->error("Run 'fuguvm destroy' to rebuild the VM.");
+		return 0;
+	}
+
+	return 1 if !$state->is_installed;
+
+	my $device  = $self->_arch->net_device;
+	my $on_disk = $state->get_installed_net_device // LEGACY_NET_DEVICE;
+	return 1 if $on_disk eq $device;
+
+	$log->error(
+"The disk of '$config->{name}' configures the $on_disk network device, and an $config->{arch} guest now takes $device"
 	);
-	$self->{log}->error("Run 'fuguvm destroy' to rebuild the VM.");
+
+	# A destroy restores the same imported image from the cache, so
+	# it repairs nothing. The image itself must change, and its
+	# cache entry must go, because an entry is write-once.
+	if ( ( $config->{install_mode} // '' ) eq 'import' ) {
+		$log->error( 'The base_disk image must configure %s.',
+			$self->_arch->net_interface );
+		$log->error(  "Correct the image. Then run 'fuguvm destroy',"
+			    . " 'fuguvm cache clear', and 'fuguvm up'." );
+		$log->error(  "'fuguvm cache clear' removes each cached image"
+			    . ' and each mirror download.' );
+		return 0;
+	}
+
+	$log->error("Run 'fuguvm destroy' to rebuild the VM.");
 
 	return 0;
 }

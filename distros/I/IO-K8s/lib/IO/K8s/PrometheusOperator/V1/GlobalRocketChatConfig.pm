@@ -1,11 +1,11 @@
 package IO::K8s::PrometheusOperator::V1::GlobalRocketChatConfig;
 # ABSTRACT: rocketChat defines the default configuration for Rocket Chat.
-our $VERSION = '1.113';
+our $VERSION = '1.114';
 use IO::K8s::Resource;
 
 k8s apiURL  => Str, { pattern => qr/^(http|https):\/\/.+$/ };
-k8s token   => 'Core::V1::ConfigMapKeySelector';
-k8s tokenID => 'Core::V1::ConfigMapKeySelector';
+k8s token   => 'Core::V1::SecretKeySelector';
+k8s tokenID => 'Core::V1::SecretKeySelector';
 
 
 
@@ -24,7 +24,7 @@ IO::K8s::PrometheusOperator::V1::GlobalRocketChatConfig - rocketChat defines the
 
 =head1 VERSION
 
-version 1.113
+version 1.114
 
 =head2 apiURL
 

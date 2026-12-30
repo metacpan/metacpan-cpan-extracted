@@ -2,7 +2,7 @@
 use strict;
 use warnings;
 
-
+use 5.012;
 
 use ExtUtils::MakeMaker;
 
@@ -14,28 +14,29 @@ my %WriteMakefileArgs = (
   },
   "DISTNAME" => "IO-K8s",
   "LICENSE" => "apache",
+  "MIN_PERL_VERSION" => "5.012",
   "NAME" => "IO::K8s",
   "PREREQ_PM" => {
+    "Carp" => "1.25",
     "Import::Into" => 0,
     "JSON::MaybeXS" => "1.004000",
     "Module::Runtime" => 0,
-    "Moo" => "2.000000",
+    "Moo" => "2.002002",
     "Net::IP" => 0,
     "Package::Stash" => 0,
-    "Scalar::Util" => 0,
     "Sub::Util" => "1.40",
     "Type::Tiny" => "2.000000",
-    "Types::Standard" => 0,
-    "YAML::PP" => 0,
+    "YAML::PP" => "0.023",
     "namespace::clean" => 0
   },
   "TEST_REQUIRES" => {
+    "File::Temp" => "0.19",
     "Path::Tiny" => 0,
     "Test::Deep" => 0,
     "Test::Exception" => 0,
-    "Test::More" => 0
+    "Test::More" => "0.98"
   },
-  "VERSION" => "1.113",
+  "VERSION" => "1.114",
   "test" => {
     "TESTS" => "t/*.t"
   }
@@ -43,21 +44,21 @@ my %WriteMakefileArgs = (
 
 
 my %FallbackPrereqs = (
+  "Carp" => "1.25",
+  "File::Temp" => "0.19",
   "Import::Into" => 0,
   "JSON::MaybeXS" => "1.004000",
   "Module::Runtime" => 0,
-  "Moo" => "2.000000",
+  "Moo" => "2.002002",
   "Net::IP" => 0,
   "Package::Stash" => 0,
   "Path::Tiny" => 0,
-  "Scalar::Util" => 0,
   "Sub::Util" => "1.40",
   "Test::Deep" => 0,
   "Test::Exception" => 0,
-  "Test::More" => 0,
+  "Test::More" => "0.98",
   "Type::Tiny" => "2.000000",
-  "Types::Standard" => 0,
-  "YAML::PP" => 0,
+  "YAML::PP" => "0.023",
   "namespace::clean" => 0
 );
 

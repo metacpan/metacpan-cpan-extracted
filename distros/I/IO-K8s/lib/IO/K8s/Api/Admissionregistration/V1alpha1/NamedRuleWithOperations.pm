@@ -1,6 +1,6 @@
 package IO::K8s::Api::Admissionregistration::V1alpha1::NamedRuleWithOperations;
 # ABSTRACT: NamedRuleWithOperations is a tuple of Operations and Resources with ResourceNames.
-our $VERSION = '1.113';
+our $VERSION = '1.114';
 use IO::K8s::Resource;
 
 k8s apiGroups => [Str];
@@ -35,15 +35,15 @@ IO::K8s::Api::Admissionregistration::V1alpha1::NamedRuleWithOperations - NamedRu
 
 =head1 VERSION
 
-version 1.113
+version 1.114
 
 =head2 apiGroups
 
-APIGroups is the API groups the resources belong to. '*' is all groups. If '*' is present, the length of the slice must be one. Required.
+apiGroups is the API groups the resources belong to. '*' is all groups. If '*' is present, the length of the slice must be one. Required.
 
 =head2 apiVersions
 
-APIVersions is the API versions the resources belong to. '*' is all versions. If '*' is present, the length of the slice must be one. Required.
+apiVersions is the API versions the resources belong to. '*' is all versions. If '*' is present, the length of the slice must be one. Required.
 
 =head2 operations
 

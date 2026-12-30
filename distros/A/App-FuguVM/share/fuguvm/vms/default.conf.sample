@@ -6,8 +6,9 @@
 
 vm "default" {
 	arch         arm64
-	version      7.8
+	version      8.0
 	memory       2048
+	cpus         2
 	disk_size    8G
 	ssh_port     2222
 	console_port 4444
@@ -20,7 +21,8 @@ vm "default" {
 # Example: dedicated integration test VM
 #
 # vm "openhap-test" {
-#     version      7.8
+#     version      8.0
 #     memory       4096
+#     cpus         4
 #     provision    scripts/provision.sh
 # }

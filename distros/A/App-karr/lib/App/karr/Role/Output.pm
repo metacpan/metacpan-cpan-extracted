@@ -1,7 +1,7 @@
 # ABSTRACT: Role providing common output format options
 
 package App::karr::Role::Output;
-our $VERSION = '0.602';
+our $VERSION = '0.700';
 use Moo::Role;
 use MooX::Options;
 # Loaded without importing: a Moo::Role composes every sub in this package into
@@ -45,7 +45,7 @@ App::karr::Role::Output - Role providing common output format options
 
 =head1 VERSION
 
-version 0.602
+version 0.700
 
 =head1 DESCRIPTION
 
@@ -82,7 +82,7 @@ C<move>, C<edit>, C<delete>, and C<archive> commands.
 
 =head2 Issues
 
-Please report bugs and feature requests on GitHub at
+Please report bugs and feature requests at
 L<https://github.com/Getty/karr/issues>.
 
 =head2 IRC

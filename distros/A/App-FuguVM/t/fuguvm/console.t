@@ -67,4 +67,13 @@ use_ok('App::FuguVM::Console');
 	'and it requires six arguments');
 }
 
+# The module compiles without a warning, because a command must stay
+# silent on success. Perl 5.44 warns when a statement follows an exec.
+{
+    my $module = $INC{'App/FuguVM/Console.pm'};
+    my $output = `$^X -I"$RealBin/../../lib" -c "$module" 2>&1`;
+    is($output, "$module syntax OK\n",
+	'the module compiles without a warning');
+}
+
 done_testing();

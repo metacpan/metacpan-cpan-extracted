@@ -1,6 +1,6 @@
 package IO::K8s::GatewayAPI::V1::HTTPRouteSpec;
 # ABSTRACT: Spec defines the desired state of HTTPRoute.
-our $VERSION = '1.113';
+our $VERSION = '1.114';
 use IO::K8s::Resource;
 
 k8s hostnames  => [Str], { pattern => qr/^(\*\.)?[a-z0-9]([-a-z0-9]*[a-z0-9])?(\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*$/ };
@@ -24,7 +24,7 @@ IO::K8s::GatewayAPI::V1::HTTPRouteSpec - Spec defines the desired state of HTTPR
 
 =head1 VERSION
 
-version 1.113
+version 1.114
 
 =head2 hostnames
 
@@ -77,8 +77,16 @@ be given to rules from the HTTPRoute with the largest number of:
 * Characters in a matching non-wildcard hostname.
 * Characters in a matching hostname.
 
-If ties exist across multiple Routes, the matching precedence rules for
-HTTPRouteMatches takes over.
+When multiple HTTPRoutes attach to the same Listener and yield identical
+Listener/Route intersected hostnames, implementations SHOULD evaluate
+precedence using the original hostnames configured on the Route, not the
+calculated Listener/Route hostname intersection.
+
+Resolving Route precedence using original Route hostname specificity is an
+Extended feature. Implementations that support this behavior SHOULD claim
+support for the `GatewayRouteHostnameIntersectionPrecedence` feature.
+Implementations that do not support this feature MAY evaluate precedence
+using the calculated Listener/Route hostname intersection.
 
 Support: Core
 

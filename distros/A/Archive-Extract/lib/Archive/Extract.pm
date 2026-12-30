@@ -44,11 +44,16 @@ use constant LZMA           => 'lzma';
 use constant XZ             => 'xz';
 use constant TXZ            => 'txz';
 
+### Special character handling in archive names
+use constant SPECIAL_CHARS  => qw[< > | & ; $ `];
+use constant QUOTE          => do { ON_WIN32 ? q["] : q['] };
+use constant SCRE           => do { my $x = join '', SPECIAL_CHARS; qr/([$x])/ };
+
 use vars qw[$VERSION $PREFER_BIN $PROGRAMS $WARN $DEBUG
             $_ALLOW_BIN $_ALLOW_PURE_PERL $_ALLOW_TAR_ITER
          ];
 
-$VERSION            = '0.90';
+$VERSION            = '0.94';
 $PREFER_BIN         = 0;
 $WARN               = 1;
 $DEBUG              = 0;
@@ -656,7 +661,6 @@ sub have_old_bunzip2 {
         push @ExtraTarFlags, '--force-local' if `$cmd --version` =~ /gnu tar/i;
     }
 
-
     ### use /bin/tar to extract ###
     sub _untar_bin {
         my $self = shift;
@@ -690,6 +694,9 @@ sub have_old_bunzip2 {
         ### GNU tar can't handled VMS filespecs, but VMSTAR can handle Unix filespecs.
         my $archive = $self->archive;
         $archive = VMS::Filespec::unixify($archive) if ON_VMS;
+
+        ### Quote archive if it contains special characters
+        $archive = QUOTE . $archive . QUOTE if $archive =~ SCRE;
 
         ### XXX solaris tar and bsdtar are having different outputs
         ### depending whether you run with -x or -t
@@ -971,7 +978,10 @@ sub _gunzip_bin {
         return $self->_error(loc("Could not open '%1' for writing: %2",
                             $self->_gunzip_to, $! ));
 
-    my $cmd = [ $self->bin_gzip, '-c', '-d', '-f', $self->archive ];
+    my $cmd = [
+        $self->bin_gzip, '-c', '-d', '-f',
+        ( $self->archive =~ SCRE ? QUOTE . $self->archive . QUOTE : $self->archive ),
+    ];
 
     my $buffer;
     unless( scalar run( command => $cmd,
@@ -1046,7 +1056,10 @@ sub _uncompress_bin {
         return $self->_error(loc("Could not open '%1' for writing: %2",
                             $self->_gunzip_to, $! ));
 
-    my $cmd = [ $self->bin_uncompress, '-c', $self->archive ];
+    my $cmd = [
+        $self->bin_uncompress, '-c',
+        ( $self->archive =~ SCRE ? QUOTE . $self->archive . QUOTE : $self->archive ),
+    ];
 
     my $buffer;
     unless( scalar run( command => $cmd,
@@ -1090,12 +1103,15 @@ sub _unzip_bin {
         return METHOD_NA;
     }
 
+    my $archive = $self->archive;
+    $archive = QUOTE . $archive . QUOTE if $archive =~ SCRE;
+
     ### first, get the files.. it must be 2 different commands with 'unzip' :(
     {   ### on VMS, capital letter options have to be quoted. This is
         ### reported by John Malmberg on P5P Tue 21 Aug 2007 05:05:11
         ### Subject: [patch@31735]Archive Extract fix on VMS.
         my $opt = ON_VMS ? '"-Z1"' : '-Z1';
-        my $cmd = [ $self->bin_unzip, $opt, $self->archive ];
+        my $cmd = [ $self->bin_unzip, $opt, $archive ];
 
         my $buffer = '';
         unless( scalar run( command => $cmd,
@@ -1120,7 +1136,7 @@ sub _unzip_bin {
     }
 
     ### now, extract the archive ###
-    {   my $cmd = [ $self->bin_unzip, '-qq', '-o', $self->archive ];
+    {   my $cmd = [ $self->bin_unzip, '-qq', '-o', $archive ];
 
         my $buffer;
         unless( scalar run( command => $cmd,
@@ -1266,7 +1282,10 @@ sub _bunzip2_bin {
                                  '.bz2'));
     }
 
-    my $cmd = [ $self->bin_bunzip2, '-cd', $self->archive ];
+    my $cmd = [
+        $self->bin_bunzip2, '-cd',
+        ( $self->archive =~ SCRE ? QUOTE . $self->archive . QUOTE : $self->archive ),
+    ];
 
     my $buffer;
     unless( scalar run( command => $cmd,
@@ -1367,7 +1386,10 @@ sub _unxz_bin {
         return $self->_error(loc("Could not open '%1' for writing: %2",
                             $self->_gunzip_to, $! ));
 
-    my $cmd = [ $self->bin_unxz, '-c', '-d', '-f', $self->archive ];
+    my $cmd = [
+        $self->bin_unxz, '-c', '-d', '-f',
+        ( $self->archive =~ SCRE ? QUOTE . $self->archive . QUOTE : $self->archive ),
+    ];
 
     my $buffer;
     unless( scalar run( command => $cmd,
@@ -1437,7 +1459,10 @@ sub _unlzma_bin {
         return $self->_error(loc("Could not open '%1' for writing: %2",
                             $self->_gunzip_to, $! ));
 
-    my $cmd = [ $self->bin_unlzma, '-c', $self->archive ];
+    my $cmd = [
+        $self->bin_unlzma, '-c',
+        ( $self->archive =~ SCRE ? QUOTE . $self->archive . QUOTE : $self->archive ),
+    ];
 
     my $buffer;
     unless( scalar run( command => $cmd,

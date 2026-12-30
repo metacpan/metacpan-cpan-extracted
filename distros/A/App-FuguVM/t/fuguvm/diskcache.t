@@ -9,10 +9,9 @@ use Fugu::TestLog;
 use File::Path qw(make_path);
 use File::Temp qw(tempdir);
 
-BEGIN {
-	eval { require JSON::XS; 1 }
-	    or plan skip_all => 'JSON::XS not available';
-}
+# JSON::PP is core Perl, and App::FuguVM::Disk decodes with it. Thus
+# no assertion of this file needs an optional module.
+use JSON::PP ();
 
 use_ok('App::FuguVM::DiskCache');
 
@@ -62,9 +61,10 @@ my %CONFIG = (
 
 	is( $cache->key( \%CONFIG ), $key, 'key is stable across calls' );
 
-	my %same = ( %CONFIG, memory => 8192, ssh_port => 3333 );
+	my %same =
+	    ( %CONFIG, memory => 8192, cpus => 8, ssh_port => 3333 );
 	is( $cache->key( \%same ), $key,
-		'memory and ports do not shape the disk, so the key holds' );
+		'memory, cpus and ports do not shape the disk, so the key holds' );
 
 	my %bound = ( %CONFIG, bind_address => '0.0.0.0' );
 	is( $cache->key( \%bound ), $key,
@@ -82,6 +82,26 @@ my %CONFIG = (
 	isnt( $cache->key( \%unproven ), $key, 'verify rotates the key' );
 	is( $cache->key( { %CONFIG, verify => 1 } ),
 		$key, 'and an explicit verify yes reads as the default' );
+}
+
+# The network device model shapes an installed disk: the installer
+# names the interface file after it. An import runs no install, so the
+# model does not shape an imported entry.
+{
+	my $tmp   = tempdir( CLEANUP => 1 );
+	my $cache = App::FuguVM::DiskCache->new($tmp);
+
+	my %import     = ( %CONFIG, install_mode => 'import' );
+	my $key        = $cache->key( \%CONFIG );
+	my $import_key = $cache->key( \%import );
+
+	no warnings qw(redefine once);
+	local *App::FuguVM::Arch::net_device = sub ($) { 'other-device' };
+
+	isnt( $cache->key( \%CONFIG ),
+		$key, 'the network device model rotates an install key' );
+	is( $cache->key( \%import ), $import_key,
+		'and it does not rotate an import key' );
 }
 
 # The record of each install mode. A configuration without an
@@ -368,7 +388,7 @@ SKIP: {
 
 	# The base is a real, self-standing qcow2
 	my $out = qx{qemu-img info --output=json "$base" 2>/dev/null};
-	my $info = eval { JSON::XS::decode_json($out) };
+	my $info = eval { JSON::PP::decode_json($out) };
 	is( $info->{format}, 'qcow2', 'the base is a qcow2 image' );
 	ok( !defined $info->{'backing-filename'},
 		'the base stands alone: no backing file of its own' );
@@ -594,7 +614,7 @@ done_testing();
 sub _backing ($path)
 {
 	my $out = qx{qemu-img info --output=json "$path" 2>/dev/null};
-	my $info = eval { JSON::XS::decode_json($out) };
+	my $info = eval { JSON::PP::decode_json($out) };
 	return $info->{'full-backing-filename'} // $info->{'backing-filename'};
 }
 

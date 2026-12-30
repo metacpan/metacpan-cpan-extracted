@@ -1,20 +1,23 @@
 package IO::K8s::PrometheusOperator::V1::AlertmanagerSpec;
 # ABSTRACT: spec defines the specification of the desired behavior of the Alertmanager cluster.
-our $VERSION = '1.113';
+our $VERSION = '1.114';
 use IO::K8s::Resource;
 
 k8s additionalArgs                       => ['+IO::K8s::PrometheusOperator::V1::Argument'];
 k8s additionalPeers                      => [Str];
 k8s affinity                             => 'Core::V1::Affinity';
+k8s alertmanagerConfigFileSystemMode     => Str, { enum => [qw(AllowAll FromAlertmanagerConfigMatcherStrategy DenyAll)] };
 k8s alertmanagerConfigMatcherStrategy    => '+IO::K8s::PrometheusOperator::V1::AlertmanagerConfigMatcherStrategy';
 k8s alertmanagerConfigNamespaceSelector  => 'Meta::V1::LabelSelector';
 k8s alertmanagerConfigSelector           => 'Meta::V1::LabelSelector';
 k8s alertmanagerConfiguration            => '+IO::K8s::PrometheusOperator::V1::AlertmanagerConfiguration';
+k8s autoGomemlimit                       => '+IO::K8s::PrometheusOperator::V1::AutoGomemlimitSpec';
 k8s automountServiceAccountToken         => Bool;
 k8s baseImage                            => Str;
 k8s clusterAdvertiseAddress              => Str;
 k8s clusterGossipInterval                => Str, { pattern => qr/^(0|(([0-9]+)h)?(([0-9]+)m)?(([0-9]+)s)?(([0-9]+)ms)?)$/ };
 k8s clusterLabel                         => Str;
+k8s clusterPeerName                      => Str;
 k8s clusterPeerTimeout                   => Str, { pattern => qr/^(0|(([0-9]+)h)?(([0-9]+)m)?(([0-9]+)s)?(([0-9]+)ms)?)$/ };
 k8s clusterPushpullInterval              => Str, { pattern => qr/^(0|(([0-9]+)h)?(([0-9]+)m)?(([0-9]+)s)?(([0-9]+)ms)?)$/ };
 k8s clusterTLS                           => '+IO::K8s::PrometheusOperator::V1::ClusterTLSConfig';
@@ -63,9 +66,12 @@ k8s tolerations                          => ['Core::V1::Toleration'];
 k8s topologySpreadConstraints            => ['Core::V1::TopologySpreadConstraint'];
 k8s updateStrategy                       => '+IO::K8s::PrometheusOperator::V1::StatefulSetUpdateStrategy';
 k8s version                              => Str;
-k8s volumeMounts                         => ['+IO::K8s::PrometheusOperator::V1::VolumeMount'];
+k8s volumeMounts                         => ['Core::V1::VolumeMount'];
 k8s volumes                              => ['Core::V1::Volume'];
 k8s web                                  => '+IO::K8s::PrometheusOperator::V1::AlertmanagerWebSpec';
+
+
+
 
 
 
@@ -144,7 +150,7 @@ IO::K8s::PrometheusOperator::V1::AlertmanagerSpec - spec defines the specificati
 
 =head1 VERSION
 
-version 1.113
+version 1.114
 
 =head2 additionalArgs
 
@@ -161,6 +167,26 @@ additionalPeers allows injecting a set of additional Alertmanagers to peer with 
 =head2 affinity
 
 affinity defines the pod's scheduling constraints.
+
+=head2 alertmanagerConfigFileSystemMode
+
+alertmanagerConfigFileSystemMode defines how the operator handles
+AlertmanagerConfig resources which have references to the Alertmanager
+container's filesystem (as opposed to secret key references). Users
+controlling the receiver's service may create an AlertmanagerConfig
+resource with a reference to a container's file (for instance using
+`botTokenFile` for the Telegram receiver) and exfiltrate sensitive
+content from files located in the Alertmanager container.
+
+Supported values are:
+- "DenyAll" denies any AlertmanagerConfig resource referencing files from the container's filesystem, non-compliant resources are rejected.
+- "FromAlertmanagerConfigMatcherStrategy" uses the `alertmanagerConfigNamespaceSelector` field to make a decision
+  - When `alertmanagerConfigNamespaceSelector` is "None", it is equivalent to "AllowAll"
+  - When `alertmanagerConfigNamespaceSelector` is "OnNamespaceExceptForAlertmanagerNamespace", it is equivalent to "AllowAll" for the AlertmanagerConfig resources located in the Alertmanager's namespace and "DenyAll" for all other resources.
+  - When `alertmanagerConfigNamespaceSelector` is "OnNamespace", it is equivalent to "AllowAll" for the main AlertmanagerConfig resource (defined in `.spec.alertmanagerConfig.name`) and "DenyAll" for all other resources.
+- "AllowAll" allows any AlertmanagerConfig resource to reference files from the container's filesystem (use with caution).
+
+By default, the operator uses the "FromAlertmanagerConfigMatcherStrategy" mode.
 
 =head2 alertmanagerConfigMatcherStrategy
 
@@ -184,6 +210,13 @@ If defined, it takes precedence over the `configSecret` field.
 
 This is an *experimental feature*, it may change in any upcoming release
 in a breaking way.
+
+=head2 autoGomemlimit
+
+autoGomemlimit defines the automatic GOMEMLIMIT command line flags when
+starting Alertmanager.
+
+It requires Alertmanager >= v0.35.0.
 
 =head2 automountServiceAccountToken
 
@@ -209,6 +242,20 @@ clusterGossipInterval defines the interval between gossip attempts.
 
 clusterLabel defines the identifier that uniquely identifies the Alertmanager cluster.
 You should only set it when the Alertmanager cluster includes Alertmanager instances which are external to this Alertmanager resource. In practice, the addresses of the external instances are provided via the `.spec.additionalPeers` field.
+
+=head2 clusterPeerName
+
+clusterPeerName defines the name that this Alertmanager instance uses to
+advertise itself to other cluster peers (the `--cluster.peer-name` flag,
+available since Alertmanager v0.30.0).
+
+If not set, the operator defaults to the pod's name (`$(POD_NAME)`),
+which is injected via the Kubernetes downward API. Setting this field
+lets you override that default with either a literal value or a string
+referencing environment variables that are already available in the
+Alertmanager container (for example `$(POD_NAME).$(NAMESPACE)`).
+
+/ It requires Alertmanager >= 0.30.0.
 
 =head2 clusterPeerTimeout
 

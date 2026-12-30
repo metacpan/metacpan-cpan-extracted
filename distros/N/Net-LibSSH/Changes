@@ -1,5 +1,14 @@
 Revision history for Net-LibSSH
 
+0.007     2026-12-29 22:15:44Z
+  - The "Legacy algorithms" POD says that on RHEL 9 and its rebuilds the
+    default crypto policy refuses the RSA/SHA-1 host key signature that
+    ssh-rsa needs, so connect() returns 0, and how to allow it
+    (update-crypto-policies --set DEFAULT:SHA1)
+  - t/12 waits for the answer of the shell dialog on slow machines
+  - t/13 skips the ssh-rsa host key assertion where the system cannot
+    verify RSA/SHA-1 signatures
+
 0.006     2026-12-01 17:45:34Z
   - Builds on Windows with Strawberry Perl: LibSSH.xs takes libssh's sftp.h
     with perl's uid_t and gid_t, and stat() reads the ids as the unsigned

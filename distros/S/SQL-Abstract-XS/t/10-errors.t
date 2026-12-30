@@ -62,6 +62,14 @@ subtest 'Option values' => sub {
   error_like sub { $class->new(logic      => 'xor') },   qr/^Option "logic" must be "and" or "or" at/,        'logic';
   error_like sub { $class->new(bindtype   => 'rows') }, qr/^Option "bindtype" must be "normal" or "columns" at/,
     'bindtype';
+  my $dialect = qr/^Option "dialect" must be "Pg" or "SQLite" at/;
+  error_like sub { $class->new(dialect => $_->[0]) }, $dialect, "dialect: $_->[1]"
+    for ['sqlite', 'lower case'], ['mysql', 'other database'], ['SQLite ', 'space'], ['SQL', 'start of a name'],
+    ["SQLite\0", 'NUL'], ["\x{263a}", 'character string'], ["\x{e4}", 'byte string'], ['x' x 100_000, 'long'];
+  error_like sub { $class->new(dialect => []) },   qr/^dialect must be a string, not a reference at/, 'dialect: array';
+  error_like sub { $class->new({dialect => {}}) }, qr/^dialect must be a string, not a reference at/, 'dialect: hash';
+  error_like sub { $class->new(dialect => bless [], 'Foo') }, qr/^dialect must be a string, not a reference at/,
+    'dialect: object';
   error_like sub { $class->new(array_datatypes => 0) }, qr/^Option "array_datatypes" cannot be turned off, arrays/,
     'array_datatypes';
   error_like sub { $class->new({array_datatypes => ''}) }, qr/^Option "array_datatypes" cannot be turned off/, 'empty';
@@ -77,8 +85,11 @@ subtest 'Options that are not set' => sub {
   is_deeply [$class->new(@false)->select('a.b', '*', {c => [1, 2], d => {-in => []}})],
     ['SELECT * FROM a.b WHERE ( ( c = ? OR c = ? ) AND 0=1 )', 1, 2], 'false values are defaults';
   is_deeply [$class->new({@false})->select('a.b')], ['SELECT * FROM a.b'], 'in a hash too';
-  is scalar $class->new(quote_char => '"', quote_char => '`')->select('t'),   'SELECT * FROM `t`', 'the last one wins';
-  is scalar $class->new(quote_char => '"', quote_char => undef)->select('t'), 'SELECT * FROM t',   'even if not set';
+  is scalar $class->new(quote_char => '"', quote_char => '`')->select('t'), 'SELECT * FROM `t`', 'the last one wins';
+  is scalar $class->new(dialect => $_->[0])->select('t', '*', undef, {offset => 1}), 'SELECT * FROM t  OFFSET ?',
+    "default dialect: $_->[1]"
+    for [undef, 'undef'], ['', 'empty string'], [0, 'zero'], ['Pg', 'Pg'];
+  is scalar $class->new(quote_char => '"', quote_char => undef)->select('t'), 'SELECT * FROM t', 'even if not set';
 };
 
 subtest 'Classes and objects' => sub {

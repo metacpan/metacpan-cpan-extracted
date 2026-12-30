@@ -1,6 +1,6 @@
 package IO::K8s::AgentSandbox::V1alpha1::SandboxTemplate;
 # ABSTRACT: Reusable sandbox configuration template
-our $VERSION = '1.113';
+our $VERSION = '1.114';
 use IO::K8s::APIObject
     api_version     => 'extensions.agents.x-k8s.io/v1alpha1',
     resource_plural => 'sandboxtemplates';
@@ -29,7 +29,7 @@ IO::K8s::AgentSandbox::V1alpha1::SandboxTemplate - Reusable sandbox configuratio
 
 =head1 VERSION
 
-version 1.113
+version 1.114
 
 =head1 DESCRIPTION
 
@@ -40,7 +40,7 @@ struct generated from the upstream AgentSandbox Go types. There is no C<status> 
 for this kind.
 
 As of upstream AgentSandbox v0.5.4, this API version is still served but is no longer
-the storage version — C<extensions.agents.x-k8s.io/v1beta1> (see
+the storage version - C<extensions.agents.x-k8s.io/v1beta1> (see
 L<IO::K8s::AgentSandbox::V1beta1::SandboxTemplate>) is now canonical. This C<v1alpha1>
 track carries C<spec.envVarsInjectionPolicy>, C<spec.service>, and
 C<spec.volumeClaimTemplates>. It does B<not> carry C<spec.volumeClaimTemplatesPolicy>,

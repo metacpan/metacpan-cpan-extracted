@@ -1,10 +1,10 @@
 package IO::K8s::Traefik;
 # ABSTRACT: Traefik CRD resource map provider for IO::K8s
-our $VERSION = '1.113';
+our $VERSION = '1.114';
 use Moo;
 with 'IO::K8s::Role::ResourceMap';
 
-sub upstream_version { 'v3.7.12' }  # traefik/traefik (CRD set stable across all v3.x)
+sub upstream_version { 'v3.8.2' }  # traefik/traefik (CRD set stable across all v3.x)
 
 # Upstream CRD manifests for the pinned upstream_version, consumed by
 # maint/crd-drift-check.pl. Data only -- no fetching here. The per-Kind
@@ -60,9 +60,11 @@ IO::K8s::Traefik - Traefik CRD resource map provider for IO::K8s
 
 =head1 VERSION
 
-version 1.113
+version 1.114
 
 =head1 SYNOPSIS
+
+    use IO::K8s;
 
     my $k8s = IO::K8s->new(with => ['IO::K8s::Traefik']);
 
@@ -81,18 +83,24 @@ version 1.113
 Resource map provider for L<Traefik|https://traefik.io/> Custom Resource
 Definitions. Registers 10 CRD classes for C<traefik.io/v1alpha1>, modeled to
 full depth: C<spec> (and, where upstream declares one, C<status>) is a typed
-object graph of 76 further C<IO::K8s::Traefik::V1alpha1::*> classes, one per
+object graph of 86 further C<IO::K8s::Traefik::V1alpha1::*> classes, one per
 upstream Go structure, named after the upstream Go types
 (L<IO::K8s::Traefik::V1alpha1::Middleware|IO::K8s::Traefik::V1alpha1::Middleware>'s
 C<rateLimit> is an C<IO::K8s::Traefik::V1alpha1::RateLimit>, and so on down)
 rather than an opaque hashref. Embedded core types are referenced, not
-re-modeled — a route's C<middlewares>/C<parentRefs> are
-L<Core::V1::SecretReference|IO::K8s::Api::Core::V1::SecretReference>. A Go
-type used by more than one Kind (C<Service>, C<Sticky>, C<Cookie>,
+re-modeled. The references a route carries are Traefik's own types, not a
+core reference: C<middlewares> are
+L<MiddlewareRef|IO::K8s::Traefik::V1alpha1::MiddlewareRef>, C<tls.options> a
+L<TLSOptionRef|IO::K8s::Traefik::V1alpha1::TLSOptionRef>, C<tls.store> a
+L<TLSStoreRef|IO::K8s::Traefik::V1alpha1::TLSStoreRef> and C<parentRefs>
+L<IngressRouteRef|IO::K8s::Traefik::V1alpha1::IngressRouteRef> (the TCP
+route's are
+L<ObjectReference|IO::K8s::Traefik::V1alpha1::ObjectReference>). A Go type
+used by more than one Kind (C<Service>, C<Sticky>, C<Cookie>,
 C<ServerHealthCheck>, C<IPStrategy>, ...) is one shared class, not a copy per
 Kind.
 
-Not loaded by default — opt in via the C<with> constructor parameter of
+Not loaded by default - opt in via the C<with> constructor parameter of
 L<IO::K8s> or by calling C<< $k8s->add('IO::K8s::Traefik') >> at runtime.
 
 =head2 Included CRDs (traefik.io/v1alpha1)

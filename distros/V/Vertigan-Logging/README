@@ -1,0 +1,342 @@
+Vertigan-Logging 0.0.7
+
+INSTALLATION
+
+  cpanm Vertigan::Logging
+
+or, from this directory:
+
+  perl Makefile.PL
+  make
+  make test
+  make install
+
+NAME
+    Vertigan::Logging - Levelled reporting and error handling for the
+    Vertigan libraries.
+
+VERSION
+    Version 0.0.7
+
+SYNOPSIS
+      use Vertigan::Logging qw(:default last_error);
+
+      error("write_file: can't replace $file: $!");   # an operation failed
+      warning("file2hash: ignored 3 malformed lines"); # worked, with a caveat
+      info("Imported 1,204 records");                  # normal progress
+      debug("checkMod: id is primary key");            # tracing, hidden by default
+      emit($msg, { level => 'warning' });              # the general form
+
+      log_defaults(to => 'syslog', ident => 'myapp');  # all output to syslog
+      emit_threshold('debug');                         # show debug messages too
+      log_defaults(error => ['carp', \&alert_ops]);    # carp, then a hook
+
+      my $why = last_error();                          # newest error message
+
+DESCRIPTION
+    Vertigan::Logging reports messages at four levels, lowest first:
+    "debug", "info", "warning" and "error". A message goes to the outputs
+    set for its level when the level is at or above the threshold; by
+    default errors and warnings carp, info goes to STDOUT and debug is
+    hidden. Libraries report with the level functions and never change
+    settings; applications choose the outputs once with "log_defaults".
+
+    The convention for library code: a programming mistake croaks, an
+    operation that fails reports with "error" and returns false, an
+    operation that works with a caveat reports with "warning", and tracing
+    uses "debug". Whether a failure is fatal is the caller's choice: check
+    the return value, or import a module's ":fatal" tag (see
+    "fatal_import").
+
+    Settings are process-wide. Modules are loaded when they are first
+    needed: Vertigan::String for a message with a character above U+02FF,
+    Sys::Syslog for syslog on Unix, and on Windows Win32::EventLog for the
+    Event Log and Win32::Sound for the "Beep" option, neither of which comes
+    with Perl. A program that calls "chroot" and logs to syslog should say
+    "use Sys::Syslog;" itself, as it can't be loaded later.
+
+EXPORTS
+      use Vertigan::Logging;                  # error warning info debug emit
+                                              #   emit_threshold log_defaults
+      use Vertigan::Logging qw(:mini);        # emit emit_threshold log_defaults
+      use Vertigan::Logging qw(:mini error);  # the same, and error
+      use Vertigan::Logging qw(:levels);      # error warning info debug
+      use Vertigan::Logging qw(:all);         # everything, with last_error
+                                              #   and prepend
+      use Vertigan::Logging qw(:emoji);       # the defaults, and prepend('emoji')
+      use Vertigan::Logging qw(:html);        # the defaults, and prepend('html')
+      use Vertigan::Logging qw(:label);       # the defaults, and prepend('label')
+      use Vertigan::Logging qw(:mini :emoji); # emit emit_threshold log_defaults,
+                                              #   and prepend('emoji')
+
+    "last_error" and "prepend" are never exported by default; name them to
+    import them. ":emoji", ":html" and ":label" (or ":labels") import
+    nothing themselves: each makes the "prepend" setting it is named after,
+    for the whole program, and any other tags or names are imported as
+    usual. ":default" is the plain default list.
+
+FUNCTIONS
+  error, warning, info, debug
+      error("read_file: can't open $file: $!");       # an operation failed
+      return error("get_dir: $dir is not readable");  # report, return false
+      warning("hash2file: kept the old mode on $file");
+      info("Loaded 42 templates");
+      debug("lock_file: got the lock after 3 tries");
+      error("Upload failed", { title => 'Upload' });  # options for the outputs
+      error($part1, $part2);                          # parts joined by spaces
+      error(\@parts);                                 # the same, from an array
+
+    Each reports a message at its own level; message parts and the options
+    hashref work as for "emit", and a "level" option is ignored. They return
+    nothing: an empty list in list context and "undef" in scalar context, so
+    "return error(...)" reports and returns false in one statement in a
+    function that returns a list. A function that returns a single value
+    should write "error(...); return undef;", so a failure keeps its place
+    in a list or hash it is used in.
+
+   NB
+    The "syslog" output and "Beep" can change $!, so use it in the message,
+    or copy it first, rather than after the call.
+
+  emit
+      emit($message);                           # info level
+      emit($message, { level => 'warning' });   # any level; abbreviations work
+      emit($message, { as => 'w' });            # short form of level
+      emit($part1, $part2, \%options);          # parts joined by spaces
+      emit(\@parts, \%options);                 # parts from an array ref
+      emit($message, { to => 'syslog' });       # outputs for this call only
+      emit($message, { Beep => 2 });            # ring the bell for 2 seconds
+      my @kept = emit('errors');                # kept error entries
+      my $last = emit('warnings');              # newest kept warning
+      emit({ clear => 'error' });               # forget the errors
+      my $old = emit({ threshold => 'warn' });  # as emit_threshold('warn')
+      emit({ prepend => { error => 'E: ' } });  # as prepend(error => 'E: ')
+      emit({ prepend => 'emoji' });             # as prepend('emoji')
+
+    Takes message parts and an optional trailing options hashref, reports
+    the joined message at the level named by "level" or "as" (default
+    "info"), and returns nothing. A level can be abbreviated and is in any
+    case, so "e", "warn" and "DEBUG" all work; anything else croaks. The
+    message is output when its level is at or above the threshold, and kept
+    when "keep" is set (see "log_defaults"). With no message, or an empty
+    array ref, it warns and reports an empty message; an undefined part
+    counts as an empty one. Every per-call option is listed under "OPTIONS".
+
+    A single argument of exactly 'errors', 'warnings', 'info' or 'debug'
+    returns that level's kept entries instead of reporting: all of them in
+    list context, the newest in scalar context. Each entry reads
+    "YYYY-MM-DDTHH:MM:SS message", in local time. "clear" empties one
+    level's kept entries before anything else and, with no message, does
+    nothing more. For "error" it also resets "last_error". A name that is
+    not a level croaks.
+
+    "threshold" sets the threshold as "emit_threshold" does and, with no
+    message, returns the one it replaced. "prepend", or "prefix", sets the
+    text that messages of each level start with, taking a hashref or a name
+    as "prepend" does.
+
+   NB
+    "threshold" and "prepend" are process-wide and stay set after the call,
+    even one that also has a message, so like "log_defaults" they belong to
+    the application, not to library code.
+
+    A message reported while another is going to its outputs, by a hook or
+    by a warn, die or signal handler, is printed to STDERR and goes to no
+    other output, so a handler that logs can't recurse. It is not printed if
+    its level is below the threshold or "silent". An error reported in this
+    way doesn't replace "last_error" once the first message is done.
+
+  emit_threshold
+      emit_threshold('debug');               # show every level
+      emit_threshold('warn');                # warnings and errors only
+      my $old = emit_threshold('error');     # set it, keeping the old one
+      emit_threshold($old);                  # put it back
+      my $now = emit_threshold();            # read it without changing it
+
+    Sets the threshold, the lowest level that is output, as
+    "log_defaults(level => $level)" does, and returns the threshold it
+    replaced. With no argument it changes nothing and returns the current
+    one. The level is "error", "warning", "info" or "debug", or an
+    abbreviation as for "emit"; the default is "info". Anything else croaks.
+
+   NB
+    Like "log_defaults", this changes a process-wide setting that belongs to
+    the application, not to library code.
+
+  prepend
+      prepend(error => 'E: ', warning => 'W: '); # by level; others unchanged
+      prepend(error => undef);                   # nothing before errors
+      prepend(\%text_by_level);                  # hashref form
+      prepend('label');                          # 'error: ', 'info: ' and so on
+      prepend('emoji');                          # a face for each level
+      prepend('html');                           # the same, as HTML entities
+      prepend('off');                            # nothing; also silent, none
+      my %was = prepend();                       # read the settings
+      prepend(%was);                             # put them back
+
+    Sets the text that messages of each level start with, on the outputs
+    that "OUTPUTS" lists, and returns the text for every level in list
+    context. The text is used exactly as given, with no space or colon
+    added. 'label' (or 'labels') uses each level's name, a colon and a
+    space. 'emoji' uses U+1F600 (grinning) for info, U+1F622 (crying) for
+    errors, U+1F61F (worried) for warnings and U+1F60C (relieved) for debug,
+    and 'html' the same faces as entities, such as "&#x1F600;". By default
+    nothing is prepended.
+
+    Levels are named as for "emit". An unknown level or name, text that is a
+    reference, or an odd-sized list croaks, and nothing is changed. Not
+    exported by default.
+
+   NB
+    'html' does not escape the message: do that before reporting it if it
+    can hold text from outside. Like "log_defaults", this changes a
+    process-wide setting that belongs to the application, not to library
+    code.
+
+  log_defaults
+      log_defaults(level => 'warning');            # threshold: warnings, errors
+      log_defaults(to => 'syslog');                # one output for every level
+      log_defaults(error => 'croak');              # one level's outputs
+      log_defaults(warning => ['carp', 'syslog']); # several outputs, in order
+      log_defaults(info => sub { my ($level, $msg, $opts) = @_; ... });
+      log_defaults(keep => 50);                    # keep 50 entries per level
+      log_defaults(ident => 'myapp', facility => 'local3');   # syslog settings
+      log_defaults({ level => 'debug' });          # hashref form
+      my %current = log_defaults();                # read the settings
+
+    Merges settings into the process-wide settings and returns them all in
+    list context. "level" sets the threshold; "to" sets the outputs of every
+    level; "error", "warning" (or "warn"), "info" and "debug" set one
+    level's outputs: a name from "OUTPUTS", a code ref, or an array ref of
+    them. "keep" is how many entries each level keeps, the oldest dropped
+    first. "ident", "facility", "title", "source" and "Beep" set those
+    "OPTIONS" for every message. These names can be in any case. Any other
+    key is stored as it is and passed to hooks, so a misspelt one has no
+    effect. The defaults are "level" "info", "keep" 0, "carp" for errors and
+    warnings, "stdout" for info and "stderr" for debug.
+
+    An unknown level or output, a reference that is not a code ref, a "keep"
+    that is not a whole number, a "Beep" that is not a number, or an
+    odd-sized list croaks, and nothing is changed. "verbose" is accepted for
+    compatibility and sets the threshold: 0 is "error", 1 is "info" and 2 is
+    "debug"; anything else croaks.
+
+   NB
+    The settings are shared by every module in the process. Library code
+    must not change them; they belong to the application.
+
+  last_error
+      my $why = last_error();                         # newest error, or undef
+      write_file($f, @lines) or die last_error(), "\n";
+
+    Returns the message of the newest error-level report, without a
+    timestamp, whatever "keep" is set to; "undef" before the first error.
+    The message is as reported, control characters included. Not exported by
+    default.
+
+   NB
+    The error stays until the next one. In a process that serves many
+    requests, call "emit({ clear => 'error' })" at the start of each, so
+    that one can't see an error from the one before.
+
+OUTPUTS
+      carp     # warn "message at FILE line N." from the caller's view
+      stderr   # "message" to STDERR; older name warn
+      stdout   # "message" to STDOUT, as say does; older names say, print, debug
+      syslog   # syslog on Unix, the Event Log on Windows
+      croak    # croak "message" (fatal)
+      die      # die "message" without file and line (fatal)
+      http     # a Content-type header and minimal HTML page to STDOUT
+      silent   # no output
+      \&hook   # called as $hook->($level, $message, \%opts)
+
+    A level's setting is one of these or an array ref of them, run in order;
+    a fatal output ends the list, and so does a hook that dies, which
+    reaches the caller. "carp", "stderr", "stdout", "croak" and "die" send
+    the message in Unicode Normalization Form C, as "encode('nf', ...)" from
+    Vertigan::String gives it, or as it is if that can't be loaded, after
+    whatever "prepend" has set for its level. They and "syslog" send it as
+    one line: a line ending at the end is removed, and control characters,
+    except tabs, are shown as "\n", "\e", "\x07" and so on, so text from
+    outside can't add a line to a log. "http" and hooks get the message as
+    reported. Only the text outputs put anything before it.
+
+    "carp" and "croak" report where a library function was called from, not
+    a line inside the library, and never add a backtrace. "syslog" records
+    the level as the priority. It uses "ident" (default: the basename of $0)
+    and "facility" (default "user"; also "mail", "daemon", "auth", "syslog",
+    "lpr", "news", "uucp", "cron", "authpriv", "ftp" and "local0"-"local7",
+    anything else being logged as "user"), at priority "err", "warning",
+    "info" or "debug". "http" heads the page with "title" (default "Error")
+    and HTML-escapes title and message. A hook's options hashref holds every
+    setting and option, with "level" set to the message's level and "source"
+    to the reporting package, so one hook can route by module.
+
+    NB: On Unix, "syslog" shares the process's single Sys::Syslog session
+    with the script, reopening it only when the ident or facility changes; a
+    script that calls "openlog" itself also sets them for this module's
+    later messages, and a different ident or facility here replaces the
+    script's. If a message can't be sent to syslog or the Event Log, it is
+    printed to STDERR with the reason, and the program carries on.
+
+OPTIONS
+      level     => 'warning'     # message level (emit only); abbreviations work
+      as        => 'w'           # short form of level
+      to        => 'stderr'      # outputs for this call: name, code ref or list
+      error     => 'croak'       # outputs for this call, for that level only
+      clear     => 'error'       # forget one level's entries first
+      threshold => 'debug'       # emit only: set the threshold, from now on
+      prepend   => 'labels'      # emit only: set what messages start with
+      ident     => 'myapp'       # syslog identity
+      facility  => 'local3'      # syslog facility
+      title     => 'Upload'      # http page heading
+      Beep      => 2             # ring the bell for 2 seconds
+      source    => 'My::Module'  # reporting package passed to hooks
+
+    Per-call options are merged over the settings from "log_defaults" for
+    one call. "Beep" (any case) rings after the outputs, or before a fatal
+    one, and blocks until done. Zero means no bell; any other value is made
+    positive and truncated to whole seconds, with a minimum of one, and
+    anything but a number croaks. On Unix one "\a" a second goes to
+    /dev/tty, or to STDOUT without one; on Windows a 1000 Hz tone plays.
+
+FOR MODULE AUTHORS
+  fatal_import
+      package Vertigan::File;
+      use Vertigan::Logging ();
+      our @EXPORT = qw(read_file write_file);
+      *import = Vertigan::Logging::fatal_import(qw(read_file write_file));
+
+      # in a caller:
+      use Vertigan::File qw(:fatal);              # the defaults, made fatal
+      use Vertigan::File qw(write_file :fatal);   # just write_file
+      write_file($conf, @lines);                  # croaks with the reason
+
+    Takes the names of the functions a ":fatal" import covers and returns an
+    "import" sub for the module. The sub exports through Exporter as usual,
+    reading the module's @EXPORT, @EXPORT_OK and %EXPORT_TAGS. With
+    ":fatal", each covered function the caller imports is replaced in the
+    caller's package by a wrapper: a call that reports an error croaks at
+    the caller's line with "last_error", as one line (see "OUTPUTS"), and
+    that error is not also sent to the outputs. The wrapper has the
+    function's prototype.
+
+   NB
+    Cover only functions that report an error whenever they fail; a
+    predicate whose false result is an answer does not belong on the list.
+    Any error reported during the call counts, one from a callback that the
+    caller passed in included, and only the last is seen. Calls by full
+    name, such as Vertigan::File::write_file(...), are not covered. The
+    package that calls "fatal_import" is noted in
+    %Vertigan::Logging::FATAL_IMPORT, so Vertigan's ":Fatals" knows which
+    modules take ":fatal".
+
+AUTHOR
+    Steven Vertigan, <steve@vertigan.au>
+
+LICENSE
+    This library is free software. You may distribute it under the same
+    terms as Perl itself.
+
+
+Generated by setup-cpan-build. Delete this line to keep your own version.

@@ -7,11 +7,27 @@ plan tests => 12;
 
 use Net::validMX;
 
+# Offline resolver: no name exists.  Some local resolvers (e.g. systemd-resolved)
+# answer with an error instead of NXDOMAIN for names without dots
+package NXDomainResolver;
+
+sub new { return bless {}, shift; }
+
+sub send {
+  my ($self, $name, $type) = @_;
+  my $pkt = Net::DNS::Packet->new($name, $type);
+  $pkt->header->qr(1);
+  $pkt->header->rcode('NXDOMAIN');
+  return $pkt;
+}
+
+package main;
+
 sub test {
-  my ($email) = @_;
+  my ($email, %options) = @_;
   my ($rv, $reason);
 
-  ($rv, $reason) = Net::validMX::check_valid_mx($email);
+  ($rv, $reason) = Net::validMX::check_valid_mx(email => $email, %options);
   print Net::validMX::get_output_result($email, $rv, $reason);
  
   return $rv;
@@ -31,7 +47,7 @@ is( test('postmaster@[127.0.0.1]'), 0 , 'Test for Explicit IP instead of domain 
 
 is( test('test@test4.peregrinehw.com'), 0 , 'Test for a host that is configured with an MX of . & priority 10 which will be considered a pass due eNom.com (name-services.com) false positives - Should Fail if it\'s the only MX');
 
-is( test('nofrom@www'), 0, 'Test for non-FQDN');
+is( test('nofrom@www', resolver => NXDomainResolver->new), 0, 'Test for non-FQDN');
 
 is( test('test@test3.peregrinehw.com'), 0, 'Test for a host that is configured with an MX of . & priority 0 which is an \'I don\'t do email\' Notification - Should Fail');
 

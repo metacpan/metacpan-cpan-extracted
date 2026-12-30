@@ -3,7 +3,7 @@ package Database::BI::Alert;
 use strict;
 use warnings;
 
-our $VERSION = '0.028.0';
+our $VERSION = '0.028.1';
 
 use Carp qw(croak);
 use Exporter qw(import);

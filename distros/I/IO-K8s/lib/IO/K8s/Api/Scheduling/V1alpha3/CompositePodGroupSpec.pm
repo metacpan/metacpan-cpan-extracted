@@ -1,6 +1,6 @@
 package IO::K8s::Api::Scheduling::V1alpha3::CompositePodGroupSpec;
 # ABSTRACT: CompositePodGroupSpec defines the desired state of CompositePodGroup.
-our $VERSION = '1.113';
+our $VERSION = '1.114';
 use IO::K8s::Resource;
 
 k8s disruptionMode => 'Scheduling::V1alpha3::CompositeDisruptionMode';
@@ -41,7 +41,7 @@ IO::K8s::Api::Scheduling::V1alpha3::CompositePodGroupSpec - CompositePodGroupSpe
 
 =head1 VERSION
 
-version 1.113
+version 1.114
 
 =head2 disruptionMode
 

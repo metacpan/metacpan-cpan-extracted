@@ -7,6 +7,7 @@
 #
 # xt/differential.t compares all of it with SQL::Abstract::Pg, with all sets of options, and xt/pin.pl writes the
 # results to t/ as literal SQL: with the first set of options (the one of Mojo::Pg), unless the file is listed below.
+# xt/dialects.t compares the dialects with each other.
 use strict;
 use warnings;
 
@@ -33,7 +34,13 @@ my @options = (
   [array_datatypes => 1,   name_sep   => '.', quote_char => '"', bindtype => 'columns', case => 'lower'],
   [{array_datatypes => 1, name_sep => '.', quote_char => '"'}],
 );
-my %sets = ('08-options' => \@options, '09-quoting' => \@quoting);
+
+# SQL::Abstract::Pg has no dialects, so these are compared with our own Pg dialect in xt/dialects.t
+my @dialects = (
+  [name_sep => '.', quote_char => '"', dialect => 'SQLite'],
+  [name_sep => '.', quote_char => '"', dialect => 'SQLite', case => 'lower'],
+);
+my %sets = ('08-options' => [@options, @dialects], '09-quoting' => \@quoting);
 
 my (@sections, $cases);
 for my $line (split /\n/, do { local $/; <DATA> }) {
@@ -47,7 +54,7 @@ for my $line (split /\n/, do { local $/; <DATA> }) {
 }
 close DATA;
 
-{sections => \@sections, sets => [@quoting, @options], sets_for => \%sets};
+{sections => \@sections, sets => [@quoting, @options], dialects => \@dialects, sets_for => \%sets};
 
 __DATA__
 [01-select]
@@ -749,6 +756,13 @@ delete('t', [a => 1, b => {-in => [1, 2]}])
 where({a => 1, b => [1, 2]}, {-desc => 'a'})
 values({a => 1, b => [1, 2]})
 values({c => \['?', [c => 1]]})
+O {offset => 5}
+O {limit => undef, offset => 0}
+O {limit => 0, offset => 5}
+O {order_by => 'a', offset => 5, for => 'update'}
+O {offset => [1]} ## strict
+where({a => 1}, {offset => 5})
+insert('t', {a => 1}, {on_conflict => undef})
 
 [09-quoting]
 W {'a"b' => 1}

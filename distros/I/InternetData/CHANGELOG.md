@@ -2,6 +2,17 @@
 
 What each release changed for you, newest first. Each line is a commit's summary, linked to its full description and diff. Releases before 1.6.1 are described by their release commits.
 
+## 2.6.2 - 2026-12-30
+
+### Fixes
+
+- Refuse a base URL with an @ anywhere past its host ([`3ea132f`](https://github.com/internetdata/sdk-perl/commit/3ea132fa325b9f39716c9a4d447943af1e0dfb6f))
+- Refuse a base URL whose port is no number from 1 to 65535 ([`e82f467`](https://github.com/internetdata/sdk-perl/commit/e82f467ee3ed94c6d4314ab703cdd634c55d10c1))
+- Send a base URL's login that isn't ASCII as its UTF-8 bytes ([`a154784`](https://github.com/internetdata/sdk-perl/commit/a1547848f15ee67a98ef7256ae0730f092d05365))
+- Give each call its own copy of a cached answer ([`f00ce89`](https://github.com/internetdata/sdk-perl/commit/f00ce899a8a1bf21e16b9e5e7bb17836326d86bc))
+- Take an address with a leading zero as none on every system ([`ed646e1`](https://github.com/internetdata/sdk-perl/commit/ed646e1ceaaccbebe61dba3280d476dcdd269e1f))
+- Take the published spec of 2026-12-29: new words for a low ISP proxy confidence ([`d3c4733`](https://github.com/internetdata/sdk-perl/commit/d3c4733b047e43a88f42e4e8c086d281a315a4dc))
+
 ## 2.6.1 - 2026-12-29
 
 ### Fixes

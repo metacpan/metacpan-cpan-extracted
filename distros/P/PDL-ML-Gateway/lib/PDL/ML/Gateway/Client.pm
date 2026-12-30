@@ -11,7 +11,7 @@ use HTTP::Tiny;
 use JSON::PP ();
 use List::Util qw(min);
 
-our $VERSION = '0.016';
+our $VERSION = '0.017';
 
 my @CACHE_KEY_FIELDS = qw(
   provider
@@ -123,7 +123,7 @@ sub send_request {
   if ($self->{transport}) {
     $res = $self->{transport}->($method, $url, $headers, $body);
   } else {
-    my $http = HTTP::Tiny->new(timeout => $self->{timeout});
+    my $http = HTTP::Tiny->new(timeout => $self->{timeout}, verify_SSL => 1);
     $res = $http->request($method, $url, { headers => $headers, content => $body });
   }
   if (ref($res) eq 'HASH') {
@@ -534,63 +534,226 @@ C<PDL::ML::Gateway::Client> provides a pure-Perl, platform-agnostic client for
 OpenAI-compatible servers (C<PDL::ML::Serve>, C<llama-server>, OpenAI),
 local Ollama instances (C<provider =E<gt> 'ollama'>), and native Gemini
 endpoints (C<provider =E<gt> 'gemini'>). When backed by a L<PDL::ML::Gateway>
-router, C<chat()> and C<embed()> try healthy nodes in priority order and
-automatically escalate on failure.
+router, C<chat()> and C<embed()> try the healthy nodes that serve the requested
+model in priority order, and move to the next one when a request fails. The
+client does not use the router's virtual models, budget, or
+C<escalation_model>.
 
 =head1 METHODS
 
-=head2 new(%args)
+=head2 new
 
-Constructs a client. Supported options: C<gateway>, C<url>, C<provider>,
-C<api_key>, C<headers>, C<timeout>, C<transport>, C<retry_config>
-(defaults to C<{ max_retries =E<gt> 0, base_delay =E<gt> 5, max_delay =E<gt> 60, retry_on =E<gt> [429, 503], jitter =E<gt> 0 }>),
-C<sleep_cb>, C<enable_cache>, C<cache_dir>, and C<schema_validator>.
+=for ref
 
-=head2 retry_config()
+Create a client for a gateway or for one server.
 
-Returns the retry configuration hashref.
+=for usage
 
-=head2 send_request($method, $url, $headers, $body)
+    my $client = PDL::ML::Gateway::Client->new(gateway => $gw);
+    my $client = PDL::ML::Gateway::Client->new(
+      url => 'http://127.0.0.1:11434', provider => 'ollama');
 
-Overridable transport entry point returning a hashref
-C<{ status, headers, content, success }>. Delegates to C<transport> if provided,
-otherwise uses L<HTTP::Tiny>.
+Give either C<gateway> or C<url>. Requests die if both are missing.
 
-=head2 is_retryable($res_or_err)
+=over 4
 
-Overridable predicate returning true when an HTTP response status is listed in
-C<retry_config-E<gt>{retry_on}>.
+=item gateway
 
-=head2 prompt_cache_key($model, $prompt, $opts)
+A L<PDL::ML::Gateway> whose nodes are used. C<url>, C<provider>, C<api_key>, and
+C<headers> then come from each node.
 
-Returns a deterministic SHA-256 hex digest over canonical JSON of the
-response-shaping request fields (excluding credentials and callbacks).
+=item url, provider, api_key, headers
 
-=head2 read_cache($key) / write_cache($key, $payload)
+The server's base URL, its API (C<openai>, the default, C<ollama>, or
+C<gemini>), its key, and a hash reference of extra request headers.
 
-Overridable cache hooks. When C<cache_dir> or C<enable_cache> is set, provides
-built-in file-backed or in-memory caching. C<read_cache> returns C<undef> on a
-cache miss.
+=item timeout
 
-=head2 extract_json($text)
+Timeout in seconds for L<HTTP::Tiny>. Default 120.
 
-Strips markdown code fences (including C<```json> and unlabeled fences) or
-surrounding prose and decodes the JSON payload safely from Perl character
-strings.
+=item transport
 
-=head2 validate_response($data)
+Code reference to use in place of HTTP::Tiny. See L</send_request>.
 
-Overridable response validator. Invokes C<schema_validator> if configured and
-croaks on failure. Always runs before C<write_cache>.
+=item retry_config
 
-=head2 chat(%args)
+Hash reference. C<max_retries> (default 0) is the number of retries for each
+node, and C<retry_on> (default C<[429, 503]>) lists the HTTP statuses to retry.
+The delay starts at C<base_delay> (5) seconds and doubles each time, up to
+C<max_delay> (60). A numeric C<Retry-After> header replaces it, up to the same
+limit. If C<jitter> (0) is true, the delay is a random time up to that value.
 
-Sends a chat request. Supports C<structured =E<gt> 1> to extract and validate
-JSON into C<$reply-E<gt>{data}>.
+=item sleep_cb
 
-=head2 embed(%args)
+Code reference called with the delay in seconds. The default is C<sleep>, which
+ignores fractions.
 
-Sends an embedding request, returning a L<PDL> float ndarray by default.
+=item enable_cache, cache_dir
+
+Cache chat replies in memory, or as files in a directory. C<cache_dir> is
+enough to turn on the file cache, and is used if both are set.
+
+=item schema_validator
+
+Code reference. See L</validate_response>.
+
+=back
+
+=head2 retry_config
+
+=for ref
+
+Return the retry settings, with defaults filled in.
+
+=for usage
+
+    my $config = $client->retry_config;
+
+This is the hash reference that the client uses, so changes to it take effect.
+
+=head2 send_request
+
+=for ref
+
+Send one HTTP request.
+
+=for usage
+
+    my $res = $client->send_request($method, $url, $headers, $body);
+
+Returns a hash reference with C<status>, C<headers>, C<content>, and C<success>.
+Calls C<transport> with the same arguments if it is set, and otherwise uses
+L<HTTP::Tiny> with certificate checks on. It does not retry. Subclasses can
+override it.
+
+=head2 is_retryable
+
+=for ref
+
+Test whether a failed request should be sent again.
+
+=for usage
+
+    my $retry = $client->is_retryable($res);
+
+Returns 1 if the C<status> of the response is in C<retry_on>, and otherwise 0.
+An error string from a C<transport> that died gives 0, so it is not retried.
+Subclasses can override it.
+
+=head2 prompt_cache_key
+
+=for ref
+
+Compute the cache key for a request.
+
+=for usage
+
+    my $key = $client->prompt_cache_key($model, $prompt, \%options);
+
+Returns a SHA-256 hex digest of the model, the prompt, and these options if they
+are defined: C<provider>, C<messages>, C<system>, C<temperature>, C<max_tokens>,
+C<response_format>, C<structured>, C<think>, and C<num_gpu>. Other options,
+including C<dtype>, and the server's URL do not affect the key.
+
+=head2 read_cache
+
+=for ref
+
+Fetch a reply from the cache.
+
+=for usage
+
+    my $reply = $client->read_cache($key);
+
+Returns C<undef> if there is no entry, the file cannot be read or decoded, or
+caching is off. Entries do not expire. Subclasses can override it.
+
+=head2 write_cache
+
+=for ref
+
+Store a reply in the cache.
+
+=for usage
+
+    $client->write_cache($key, $reply);
+
+Returns 1 if the reply was stored, and nothing if caching is off or the key is
+empty. The file cache writes F<$key.json> and creates C<cache_dir> if needed. It
+dies if it cannot write. Subclasses can override it.
+
+=head2 extract_json
+
+=for ref
+
+Decode the JSON in a model's reply.
+
+=for usage
+
+    my $data = $client->extract_json($text);
+
+Uses the first Markdown code fence, labelled C<json> or not, if there is one. If
+that text is not JSON, tries the part from the first brace or bracket to the
+last matching kind. C<$text> is a character string, not UTF-8 bytes. Dies if it
+is undefined or no JSON can be decoded.
+
+=head2 validate_response
+
+=for ref
+
+Check data with the C<schema_validator>.
+
+=for usage
+
+    $client->validate_response($data);
+
+Calls the validator with C<$data>. Returns 1 if the result is true or there is
+no validator, and dies if the result is false or the validator dies. L</chat>
+calls this before it caches a reply, but not for replies from the cache.
+Subclasses can override it.
+
+=head2 chat
+
+=for ref
+
+Send a chat request and return the reply.
+
+=for usage
+
+    my $reply = $client->chat(model => $model, prompt => 'Hello');
+    my $reply = $client->chat(model => $model, messages => \@messages,
+      temperature => 0, max_tokens => 200, structured => 1);
+    print $reply->{content};
+
+C<model> is required, and so is C<messages> or C<prompt>. C<messages> is used if
+both are given. C<dtype> limits the gateway nodes. C<think> and C<num_gpu> are
+only sent to Ollama. Other options are not sent.
+
+Returns a hash reference with C<content>, C<role>, C<model>, C<node> (its name),
+C<provider>, and C<raw>, the decoded response. With C<structured>, C<data> holds
+the JSON from the content, and the validator checks that. Without it, the
+validator gets the whole reply.
+
+Dies if no node is available or all of them fail. It also dies, without trying
+another node, if a successful response is not JSON or fails extraction or
+validation.
+
+=head2 embed
+
+=for ref
+
+Compute embedding vectors for text.
+
+=for usage
+
+    my $vector  = $client->embed(model => $model, input => 'some text');
+    my $vectors = $client->embed(model => $model, input => \@texts);
+
+Returns a C<float> ndarray of dimension (size) for a string, or (size, texts)
+for an array reference. With C<< as_pdl => 0 >>, returns array references
+instead. C<dtype> limits the gateway nodes. The C<gemini> provider embeds only
+the first text of an array. Results are not cached. Dies if C<model> or
+C<input> is missing, no node is available, or all of them fail.
 
 =head1 COPYRIGHT AND LICENSE
 

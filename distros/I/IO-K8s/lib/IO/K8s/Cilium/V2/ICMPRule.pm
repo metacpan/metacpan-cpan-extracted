@@ -1,6 +1,6 @@
 package IO::K8s::Cilium::V2::ICMPRule;
 # ABSTRACT: ICMPRule is a list of ICMP fields.
-our $VERSION = '1.113';
+our $VERSION = '1.114';
 use IO::K8s::Resource;
 
 k8s fields => ['+IO::K8s::Cilium::V2::ICMPField'];
@@ -20,7 +20,7 @@ IO::K8s::Cilium::V2::ICMPRule - ICMPRule is a list of ICMP fields.
 
 =head1 VERSION
 
-version 1.113
+version 1.114
 
 =head2 fields
 

@@ -245,9 +245,10 @@ subtest "Read MasterModel from saved Perl files" => sub {
     # copy test model written by "load test model in Config::Model::Itself"
     dircopy($write_dirs{wr_itself_1}->stringify,$wr_model->stringify) || die "cannot copy model data:$!" ;
 
+    my $model_dir = $wr_model->child("models");
     my $model4 = Config::Model->new(
         legacy => 'warn',
-        model_dir => $wr_model->child("models")->relative($wr_lib)->stringify,
+        model_dir => $model_dir->relative($wr_lib)->stringify,
     ) ;
 
     my $inst4 = $model4->instance (
@@ -262,6 +263,10 @@ subtest "Read MasterModel from saved Perl files" => sub {
 
     my @elt4 = $root4->get_element_names() ;
     eq_or_diff(\@elt4, \@master_model_elts,"Check number of elements of root4") ;
+
+    file_contents_unlike  $model_dir->child("MasterModel/X_base_class.pl"),
+        qr/=> undef/,  "no undef element list, must have no element at all";
+
 };
 
 # require Tk::ObjScanner; Tk::ObjScanner::scan_object($meta_model) ;

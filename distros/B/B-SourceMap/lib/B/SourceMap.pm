@@ -1,7 +1,7 @@
 package B::SourceMap;
 use v5.38;
 
-our $VERSION = "v0.0.4";
+our $VERSION = "v0.0.7";
 
 use XSLoader;
 XSLoader::load(__PACKAGE__, $VERSION);
@@ -20,11 +20,25 @@ sub start ($class, @paths) {
     return;
 }
 
-sub stop ($class) {
-    my $found = _stop();
+# Of the last recording: what is not looked at yet, with the lines of the files as they were then
+my (@recorded, @recorded_functions, %recorded_lines);
+my ($dereferences, $functions);
 
+sub stop ($class) {
+    my ($found, $recorded, $called) = _stop();
     my %lines;
+    $lines{ $_->{file} } //= _read_lines($_->{file}) for @$recorded, @$called;
+    undef $dereferences;
+    undef $functions;
+    @recorded           = @$recorded;
+    @recorded_functions = @$called;
+    %recorded_lines     = %lines;
+
     for my $operator (@$found) {
+        if (my $place = delete $operator->{string}) {
+            my $string = _start_of_string($place, $lines{ $operator->{file} } //= _read_lines($operator->{file}));
+            $operator->{string} = $string if $string;
+        }
         next if $operator->{unknown} || !defined $operator->{line};
         my $lines = $lines{ $operator->{file} } //= _read_lines($operator->{file});
         if (_is_there($operator, $lines)) {
@@ -36,6 +50,59 @@ sub stop ($class) {
         $operator->{unknown} = 'other text';
     }
     return $found;
+}
+
+# To find the places takes time, and not every caller needs them
+sub dereferences ($class) {
+    return $dereferences //= do {
+        my @found;
+        for my $dereference (splice @recorded) {
+            $dereference->{operand} = _dereferenced((delete $dereference->@{ qw(operand end) }), $recorded_lines{ $dereference->{file} }) or next;
+            push @found, $dereference;
+        }
+        \@found;
+    };
+}
+
+sub functions ($class) {
+    return $functions //= do {
+        my @found;
+        for my $function (splice @recorded_functions) {
+            my $lines   = $recorded_lines{ $function->{file} };
+            my $singles = delete $function->{singles};
+            # A "#line" may claim a place that is not the real one
+            next if !_is_there($function, $lines);
+            my @ranges;
+            for my $index (0 .. $#$singles) {
+                my $places  = $function->{operands}[$index];
+                my $is_sure = pop @$places;
+                my $range   = @$places && _trimmed($places, $is_sure, $lines) || {};
+                $range->{is_single} = 1 if $singles->[$index];
+                push @ranges, $range;
+            }
+            # Without any, it is about $_
+            next if !grep { $_->{line} } @ranges;
+            $function->{operands} = \@ranges;
+            push @found, $function;
+        }
+        \@found;
+    };
+}
+
+my ($BEFORE_SIGN, $IN_BLOCK, $AS_NAME) = (1 .. 3);
+
+sub _dereferenced ($places, $end, $lines) {
+    # A "#line" may claim a place that is not the real one
+    my $sign = $lines->[ $places->[8] - 1 ] // return;
+    return if length $sign < $places->[9];
+    $sign = substr $sign, $places->[9];
+    if ($end == $AS_NAME) {
+        my ($line, $column) = @$places;
+        return if $sign !~ /\A(\$+(?:::)?[\w\x80-\xff]+(?:(?:(?:::)+|')[\w\x80-\xff]+)*(?:::)*)/a;
+        return { line => $line, column => $column, end_line => $line, end_column => $column + length $1 };
+    }
+    return if $sign !~ ($end == $IN_BLOCK ? qr/\A\}/ : qr/\A(?:->|[\[{(])/);
+    return _trimmed($places, $end == $IN_BLOCK, $lines);
 }
 
 sub _read_lines ($path) {
@@ -94,10 +161,27 @@ sub _start_of ($at, $lines) {
     for (; $line <= $at->{end_line}; $line++, $column = 0) {
         my $rest = $lines->[ $line - 1 ] // return;
         $in_pod = 1 if !$column && $rest =~ /\A=[a-zA-Z]/;
-        return ($line, $column + length $1) if !$in_pod && substr($rest, $column) =~ /\A(\s*)[^\s#]/;
+        # Not substr: the line is too short when perl has lost count, after a line break in the quotes of "$x{'...'}"
+        pos($rest) = $column;
+        return ($line, $column + length $1) if !$in_pod && $rest =~ /\G(\s*)[^\s#]/;
         $in_pod = 0 if $in_pod && $rest =~ /\A=cut\b/;
     }
     return;
+}
+
+# The place of the quote, or of the << of a here-document. The lexer may be in front of the space before it, or already
+# behind the qq or the <<.
+sub _start_of_string ($place, $lines) {
+    my ($line, $column, $is_here_document) = @$place;
+    return if $line > @$lines;
+    my $first  = $line;
+    my $before = substr $lines->[ $line - 1 ], 0, $column;
+    $before = $lines->[ --$first - 1 ] . $before while $first > 1 && $before !~ /\S/;
+    return { line => $first, column => $-[0] } if $before =~ ($is_here_document ? qr/<<~?\s*\z/ : qr/(?<![\$\@%&*:])\bqq\s*\z/);
+
+    ($line, $column) = _start_of({ line => $line, column => $column, end_line => scalar @$lines }, $lines) or return;
+    return if substr($lines->[ $line - 1 ], $column) !~ ($is_here_document ? qr/\A<</ : qr/\A(?:"|qq\b)/);
+    return { line => $line, column => $column };
 }
 
 # The place after the last character
@@ -267,6 +351,83 @@ Set when the place is not known, to the reason. There is no line, column or text
 C<in a quote> is an operator that is not in the source, such as the concatenation in C<"a $b">,
 or that is inside a string or a pattern.
 
+=item string
+
+    { line => 5, column => 16 }
+
+For the concatenation that makes a string such as C<"$x and $y">: where the string starts, or the
+C<<< <<END >>> of a here-document.
+
+=item multiconcat
+
+    [ 4363052136, 4363052200 ]
+
+For a C<concat>. The optimizer of perl makes a single op, a C<multiconcat>, of all of C<$x . '-' . $y> or
+C<"$x and $y">, after this module has seen the ops. It has one of these addresses of the outermost C<concat>.
+
+=back
+
+=head2 dereferences
+
+    my $operators    = B::SourceMap->record($path, $code);
+    my $dereferences = B::SourceMap->dereferences;
+
+Returns a reference to an array of what is dereferenced, or has a method called on it, in the last recording: C<$user> and
+C<< $user->{plan} >> in C<< $user->{plan}->name >>. Each one is a hash. Those whose place is not known are left out, such as
+what is in a quote, and the C<${$x}> of C<@${$x}>.
+
+=over 4
+
+=item op, address, file
+
+As for an operator. The op is a C<rv2hv>, C<rv2av>, C<rv2sv>, C<rv2cv>, or one of the C<method> ones.
+
+=item operand
+
+    { line => 5, column => 16, end_line => 5, end_column => 28 }
+
+Where it is, without the braces of C<@{ ... }>.
+
+=item innermost, level
+
+For a C<rv2hv> and a C<rv2av>. The optimizer of perl makes a single op, a C<multideref>, of all of C<< $x->{a}[0]{b} >>, after
+this module has seen the ops. Its first child is the innermost op, which has this address. The level is the number of
+dereferences inside of this one: 0 for C<$x>, and 2 for C<< $x->{a}[0] >>. When the first child is a C<rv2hv> or a C<rv2av> itself,
+as in C<< f()->{a}[0] >>, the C<multideref> starts with that one.
+
+=back
+
+=head2 functions
+
+    my $operators = B::SourceMap->record($path, $code);
+    my $functions = B::SourceMap->functions;
+
+Returns a reference to an array of the functions of Perl that were called in the last recording, with their operands:
+C<"Hello "> and C<< $user->{name} >> in C<< say "Hello ", $user->{name} >>. These are the ones that give a warning when an operand is not
+defined: C<print>, C<printf>, C<say>, C<sprintf>, C<join>, C<pack>, C<die>, C<warn>, C<substr>, C<index>, C<rindex>, C<lc>, C<uc>,
+C<lcfirst>, C<ucfirst>, C<fc>, C<quotemeta>, C<chr>, C<ord>, C<hex>, C<oct>, C<int>, C<abs>, C<sqrt>, C<sin>, C<cos>, C<exp>, C<log>,
+and the signs C<-> and C<~> in front of an operand. So is what a pattern is matched against: C<$name> in C<$name =~ /a/>, with
+C<match>, C<subst>, C<trans> or C<transr> as the op, and C<=~> or C<!~> as the text.
+
+Each one is a hash. Those whose operands are not known one by one are left out, and those about C<$_> that do not name it.
+
+=over 4
+
+=item op, address, file, line, column, text
+
+As for an operator. The text is the name of the function.
+
+=item operands
+
+    [ { line => 5, column => 8, end_line => 5, end_column => 16, is_single => 1 }, ... ]
+
+Where each one is. The handle of C<print $handle ...> is none of them. With C<is_single>, it always is one value when the function
+is called, and not a list such as C<@names>. There is no line or column when the place is not known.
+
+=item multiconcat
+
+For a C<sprintf>, as for a C<concat>: the optimizer makes a C<multiconcat> of C<sprintf '%s-%s', $x, $y>.
+
 =back
 
 =head2 start, stop
@@ -277,6 +438,11 @@ or that is inside a string or a pattern.
 
 The two halves of C<record>, for when the code that loads the files is not yours to call, as in the
 C<require__before> hook of L<perlvar/%{^HOOK}>.
+
+A module can also record the program that uses it, from the next statement on:
+
+    sub import { B::SourceMap->start($0) }
+    INIT { $operators = B::SourceMap->stop }
 
 =head1 LIMITATIONS
 

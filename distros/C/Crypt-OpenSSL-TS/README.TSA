@@ -1,0 +1,147 @@
+TSA CERTS CHAIN QUICK START
+===========================
+
+This file contains a quick guide to build the certs chain required for a
+simple demo TSA; it includes a Root CA, an Intermediate CA and a TSA Signing
+certs (like the one required by the examples/server.pl example program).
+For this purpose we will use OpenSSL utilities, from Linux command line (but
+may work under Windows(tm) too, with proper adjustments).
+
+- 0. OpenSSL setup
+
+First at all we need to create a dedicated dir where to put all files:
+
+	mkdir ./tsa
+
+then populate it with some basic files:
+
+	echo -n > ./tsa/index.txt
+
+	echo "00" > ./tsa/serial
+	echo "00" > ./tsa/tsaserial
+
+	cat > ./tsa/tsa.cnf <<CNF
+	[ ca ]
+	default_ca  = TSA_CA
+
+	[ TSA_CA ]
+	dir = ./tsa 
+	new_certs_dir = $dir
+	database = $dir/index.txt
+	serial = $dir/serial
+	policy = tsa_ca_policy
+
+	[ tsa_ca_policy ]
+	countryName = match
+	stateOrProvinceName = match
+	organizationName = match
+	organizationalUnitName = optional
+	commonName = supplied
+	emailAddress = optional
+
+	[ v3_intermediate_ca ]
+	basicConstraints = critical, CA:true
+	keyUsage = critical, keyCertSign, cRLSign
+	subjectKeyIdentifier = hash
+	authorityKeyIdentifier = keyid:always,issuer
+		
+	[ v3_timestamping ]
+	basicConstraints = critical, CA:false
+	keyUsage = critical, nonRepudiation
+	extendedKeyUsage = critical, timeStamping
+
+	[ tsa ]
+	default_tsa = testing_tsa
+
+	[ testing_tsa ]
+	crypto_device = builtin
+	dir = t/testing
+	serial = $dir/tsaserial
+	signer_digest = sha256
+	default_policy = 1.2.3.4.1
+	other_policies  = 1.2.3.4.5.6, 1.2.3.4.5.7
+	digests = sha1, sha256, sha384, sha512
+	accuracy = secs:1, millisecs:500, microsecs:100
+	clock_precision_digits = 0
+	ordering = yes
+	tsa_name = yes
+	ess_cert_id_chain = no
+	ess_cert_id_alg = sha1
+	CNF
+
+- 1. RootCA
+
+Now we will create a new CA cert and the related private key:
+
+	openssl req -x509 -newkey rsa:2048 -sha256 \
+		-addext basicConstraints=critical,CA:TRUE \
+		-keyout ./tsa/cakey.pem -aes128 -out ./tsa/cacert.pem \
+		-subj "/C=IT/ST=RM/O=Nowhere Inc./OU=testing dept./CN=Root CA"
+
+when asked please provide an adeguate passphrase (we call it ca_pass) to
+protect the private key.
+
+- 2. IntermediateCA
+
+Here are the steps to create the Intermediate CA cert and its private key
+file:
+
+	openssl genrsa -out ./tsa/int_key.pem -aes128 2048
+	openssl req -new -sha256 \
+		-key ./tsa/int_key.pem -out ./tsa/int_csr.pem \
+		-subj "C=IT/ST=RM/O=Nowhere Inc./OU=testing dept./CN=Timestamping CA"
+
+when asked please provide an adeguate passphrase (we call it int_pass) to
+protect the private key.
+Now we will sign the cert using the RootCA we created at step 1:
+
+	openssl ca -notext -md sha256 \
+		-config ./tsa/tsa.cnf -extensions v3_intermediate_ca \
+		-keyfile ./tsa/cakey.pem -cert ./tsa/cacert.pem \
+		-in ./tsa/int_csr.pem -out ./tsa/int_cert.pem
+
+please insert the ca_pass we specified at step 1, when prompted to do so.
+
+- 3. TSA Signing
+
+Finally, we create the TSA Signing cert and its private key:
+
+	openssl genrsa -out ./tsa/sig_key.pem -aes128 2048
+	openssl req -new -sha256 \
+		-key ./tsa/sig_key -out ./tsa/sig_csr.pem \
+		-subj "/C=IT/ST=RM/O=Nowhere Inc./OU=testing dept./CN=TSA Signing"
+
+when asked please provide an adeguate passphrase (we call it sig_pass) to
+protect the private key.
+Now we will sign the cert using the IntermediateCA we created at step 2:
+
+	openssl ca -notext -md sha256 \
+		-config ./tsa/tsa.cnf -extensions v3_timestamping \
+		-keyfile ./tsa/cakey.pem -cert ./tsa/cacert.pem \
+		-in ./tsa/sig_csr.pem -out ./tsa/sig_cert.pem
+
+please insert the ca_pass we specified at step 1, when prompted to do so.
+
+- 4. Chain bundles files
+
+As a conclusion we build the chain bundles files:
+
+	cat ./tsa/int_cert.pem ./tsa/cacert.pem > ./tsa/chain.pem
+	cat ./tsa/sig_cert.pem ./tsa/int_cert.pem > ./tsa/untrusted.pem
+
+- 5. Enjoy
+
+A lot of files! What we really need for our TSA:
+
+	./tsa/cacert.pem		the RootCA cert, needed for verification
+	./tsa/untrusted.pem		the untrusted certs chain bundle, needed for 
+							verification (optional)
+	./tsa/chain.pem			the TSA chain bundle, needed for signing 
+	./tsa/sig_cert.pem		the signing cert, needed for signing
+	./tsa/sig_key.pem		the signing key, needed for signing
+	./tsa/tsaserial			the serial file, needed for signing
+
+and the passphrase sig_pass we defined at step 3: it will be required from
+the TSA to sign the queries.
+
+<end of file>

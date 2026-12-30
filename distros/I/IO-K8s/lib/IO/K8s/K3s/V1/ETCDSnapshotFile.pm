@@ -1,11 +1,12 @@
 package IO::K8s::K3s::V1::ETCDSnapshotFile;
 # ABSTRACT: ETCDSnapshot tracks a point-in-time snapshot of the etcd datastore.
-our $VERSION = '1.113';
+our $VERSION = '1.114';
 use IO::K8s::APIObject
     api_version     => 'k3s.cattle.io/v1',
-    resource_plural => 'etcdsnapshotfiles';
+    resource_plural => 'etcdsnapshotfiles',
+    subresources    => {};
 
-k8s spec   => '+IO::K8s::K3s::V1::ETCDSnapshotSpec', { required => 'schema' };
+k8s spec   => '+IO::K8s::K3s::V1::ETCDSnapshotSpec';
 k8s status => '+IO::K8s::K3s::V1::ETCDSnapshotStatus';
 
 
@@ -24,7 +25,7 @@ IO::K8s::K3s::V1::ETCDSnapshotFile - ETCDSnapshot tracks a point-in-time snapsho
 
 =head1 VERSION
 
-version 1.113
+version 1.114
 
 =head2 spec
 

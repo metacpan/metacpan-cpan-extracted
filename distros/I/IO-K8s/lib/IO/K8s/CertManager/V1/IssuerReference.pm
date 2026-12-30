@@ -1,6 +1,6 @@
 package IO::K8s::CertManager::V1::IssuerReference;
 # ABSTRACT: Reference to the issuer responsible for issuing the certificate.
-our $VERSION = '1.113';
+our $VERSION = '1.114';
 use IO::K8s::Resource;
 
 k8s group => Str;
@@ -24,7 +24,7 @@ IO::K8s::CertManager::V1::IssuerReference - Reference to the issuer responsible 
 
 =head1 VERSION
 
-version 1.113
+version 1.114
 
 =head2 group
 

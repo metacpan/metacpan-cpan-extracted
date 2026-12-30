@@ -1,7 +1,7 @@
 # ABSTRACT: The one definition of which card karr pick may hand out, and in what order
 
 package App::karr::Role::PickRules;
-our $VERSION = '0.602';
+our $VERSION = '0.700';
 use Moo::Role;
 use App::karr::Config;
 
@@ -172,7 +172,7 @@ App::karr::Role::PickRules - The one definition of which card karr pick may hand
 
 =head1 VERSION
 
-version 0.602
+version 0.700
 
 =head1 DESCRIPTION
 
@@ -237,7 +237,7 @@ only that half. The blocked test and the held-back test deliberately stayed
 here and are not part of it: a blocked card and a card in C<backlog> are
 unpickable, not claimed, so C<list --unclaimed> still lists them. Without
 filters, what this method lets C<karr pick> take is C<list --unclaimed
---not-blocked> minus the cards in C<backlog> (ticket k309).
+--not-blocked> minus the cards in C<backlog>.
 
 =head2 pick_rank
 
@@ -295,7 +295,7 @@ happen on top before a pick is binding.
 
 =head2 Issues
 
-Please report bugs and feature requests on GitHub at
+Please report bugs and feature requests at
 L<https://github.com/Getty/karr/issues>.
 
 =head2 IRC

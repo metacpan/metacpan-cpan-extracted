@@ -1,30 +1,31 @@
 package IO::K8s::K3s;
 # ABSTRACT: K3s CRD resource map provider for IO::K8s
-our $VERSION = '1.113';
+our $VERSION = '1.114';
 use Moo;
 with 'IO::K8s::Role::ResourceMap';
 
-sub upstream_version { 'v1.36.4+k3s1' }
+sub upstream_version { 'v1.37.3+k3s1' }
 
-# Source status for maint/crd-drift-check.pl. Data only -- no fetching here.
-# k3s-io/k3s does not publish machine-readable openAPIV3Schema CRDs for these
-# Kinds: helm.cattle.io (HelmChart/HelmChartConfig) and k3s.cattle.io
-# (Addon/ETCDSnapshotFile) are registered at runtime as wrangler-generated
-# CRDs, largely with x-kubernetes-preserve-unknown-fields rather than a
-# field-level schema. The helm-controller repo carries schema CRDs for
-# HelmChart/HelmChartConfig only, but on a branch that cannot be pinned to
-# this k3s release tag, and Addon/ETCDSnapshotFile have no published schema
-# at all. Rather than fake a source, this provider is reported as unresolved
-# so the other five providers are not blocked (k82).
+# Upstream CRD manifests, consumed by maint/crd-drift-check.pl. Data only --
+# no fetching happens here. k3s itself registers these CRDs at runtime, but
+# the schema lives in two repositories it vendors: k3s-io/api carries
+# k3s.cattle.io (Addon, ETCDSnapshotFile) and k3s-io/helm-controller carries
+# helm.cattle.io (HelmChart, HelmChartConfig), both as generated manifests
+# under pkg/crds/yaml/generated. The tags below are the versions the pinned
+# k3s release vendors (go.mod of k3s v1.37.3+k3s1); `base` + each `files`
+# entry is the raw manifest URL, so both repositories hang off one base.
 sub crd_sources {
+    my $api  = 'v0.2.1';    # github.com/k3s-io/api
+    my $helm = 'v0.17.11';  # github.com/k3s-io/helm-controller
     return {
-        status => 'unresolved',
-        note   => 'k3s-io/k3s ships these CRDs as wrangler-generated, largely schemaless '
-                . '(x-kubernetes-preserve-unknown-fields) manifests with no machine-readable '
-                . 'openAPIV3Schema to diff; helm-controller carries schema for HelmChart/'
-                . 'HelmChartConfig only, on an unpinnable branch.',
-        base   => undef,
-        files  => [],
+        status => 'ok',
+        base   => 'https://raw.githubusercontent.com/k3s-io',
+        files  => [
+            "helm-controller/$helm/pkg/crds/yaml/generated/helm.cattle.io_helmcharts.yaml",
+            "helm-controller/$helm/pkg/crds/yaml/generated/helm.cattle.io_helmchartconfigs.yaml",
+            "api/$api/pkg/crds/yaml/generated/k3s.cattle.io_addons.yaml",
+            "api/$api/pkg/crds/yaml/generated/k3s.cattle.io_etcdsnapshotfiles.yaml",
+        ],
     };
 }
 
@@ -51,9 +52,11 @@ IO::K8s::K3s - K3s CRD resource map provider for IO::K8s
 
 =head1 VERSION
 
-version 1.113
+version 1.114
 
 =head1 SYNOPSIS
+
+    use IO::K8s;
 
     my $k8s = IO::K8s->new(with => ['IO::K8s::K3s']);
 
@@ -69,18 +72,18 @@ version 1.113
 Resource map provider for L<K3s|https://k3s.io/> Custom Resource Definitions.
 Registers 4 CRD classes covering C<helm.cattle.io/v1> and C<k3s.cattle.io/v1>.
 
-Not loaded by default — opt in via the C<with> constructor parameter of
+Not loaded by default - opt in via the C<with> constructor parameter of
 L<IO::K8s> or by calling C<< $k8s->add('IO::K8s::K3s') >> at runtime.
 
 =head2 Included CRDs (helm.cattle.io/v1)
 
-HelmChart, HelmChartConfig — namespace-scoped.
+HelmChart, HelmChartConfig - namespace-scoped.
 
 =head2 Included CRDs (k3s.cattle.io/v1)
 
-Addon — namespace-scoped.
+Addon - namespace-scoped.
 
-ETCDSnapshotFile — cluster-scoped.
+ETCDSnapshotFile - cluster-scoped.
 
 =head1 SEE ALSO
 

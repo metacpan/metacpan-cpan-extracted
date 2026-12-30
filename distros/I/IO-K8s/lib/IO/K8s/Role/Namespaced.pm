@@ -1,5 +1,5 @@
 package IO::K8s::Role::Namespaced;
-our $VERSION = '1.113';
+our $VERSION = '1.114';
 # ABSTRACT: Role for Kubernetes resources that live in a namespace
 use Moo::Role;
 
@@ -17,7 +17,7 @@ IO::K8s::Role::Namespaced - Role for Kubernetes resources that live in a namespa
 
 =head1 VERSION
 
-version 1.113
+version 1.114
 
 =head1 SYNOPSIS
 
@@ -36,10 +36,6 @@ You can check if a resource is namespaced:
     if ($class->does('IO::K8s::Role::Namespaced')) {
         print "This resource is namespace-scoped\n";
     }
-
-=head1 NAME
-
-IO::K8s::Role::Namespaced - Role for Kubernetes resources that live in a namespace
 
 =head1 SEE ALSO
 

@@ -17,10 +17,12 @@ use Test::NoTabs;
 my @files = (
     'lib/App/fperlcritic.pm',
     'lib/App/fperlcritic/Index.pm',
+    'lib/App/fperlcritic/Isolated.pm',
     'lib/App/fperlcritic/Runner.pm',
     'lib/App/fperlcritic/Worker.pm',
     't/00-compile.t',
     't/App-fperlcritic-Index.t',
+    't/App-fperlcritic-Isolated.t',
     't/App-fperlcritic-Runner.t',
     't/App-fperlcritic-Worker.t',
     't/App-fperlcritic.t',

@@ -1,3 +1,4 @@
+#!/usr/bin/env perl
 use strict;
 use warnings;
 use Test::More;
@@ -29,6 +30,7 @@ my @PER_DISTRIBUTION = qw(
   asset_name cilium_config script_install_cmd artifact_install_cmds
   run_server_install_script cilium_helm_defaults needs_k8s_service_host
   gateway_api_crd_chart live_verified default_ipam_mode
+  data_dir killall_script
 );
 
 is_deeply( [ sort keys %{ $D->distribution_classes } ], [qw( k3s rke2 )], 'rke2 and k3s' );

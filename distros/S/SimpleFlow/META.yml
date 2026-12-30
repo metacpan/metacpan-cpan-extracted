@@ -18,7 +18,7 @@ name: SimpleFlow
 provides:
   SimpleFlow:
     file: lib/SimpleFlow.pm
-    version: '0.1962'
+    version: '0.1963'
 requires:
   Cwd: '0'
   Data::Printer: '0'
@@ -36,12 +36,13 @@ requires:
   Scalar::Util: '0'
   Storable: '0'
   Time::HiRes: '0'
+  overload: '0'
   perl: '5.010'
 resources:
   bugtracker: https://github.com/hhg7/SimpleFlow/issues
   homepage: https://metacpan.org/dist/SimpleFlow
   repository: git://github.com/hhg7/SimpleFlow
-version: '0.1962'
+version: '0.1963'
 x_generated_by_perl: v5.44.0
 x_serialization_backend: 'YAML::Tiny version 1.76'
 x_spdx_expression: 'Artistic-1.0-Perl OR GPL-1.0-or-later'

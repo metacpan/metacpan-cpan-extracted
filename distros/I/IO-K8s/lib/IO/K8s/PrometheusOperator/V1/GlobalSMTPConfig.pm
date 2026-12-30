@@ -1,11 +1,11 @@
 package IO::K8s::PrometheusOperator::V1::GlobalSMTPConfig;
 # ABSTRACT: smtp defines global SMTP parameters.
-our $VERSION = '1.113';
+our $VERSION = '1.114';
 use IO::K8s::Resource;
 
 k8s authIdentity     => Str;
-k8s authPassword     => 'Core::V1::ConfigMapKeySelector';
-k8s authSecret       => 'Core::V1::ConfigMapKeySelector';
+k8s authPassword     => 'Core::V1::SecretKeySelector';
+k8s authSecret       => 'Core::V1::SecretKeySelector';
 k8s authUsername     => Str;
 k8s forceImplicitTLS => Bool;
 k8s from             => Str;
@@ -38,7 +38,7 @@ IO::K8s::PrometheusOperator::V1::GlobalSMTPConfig - smtp defines global SMTP par
 
 =head1 VERSION
 
-version 1.113
+version 1.114
 
 =head2 authIdentity
 

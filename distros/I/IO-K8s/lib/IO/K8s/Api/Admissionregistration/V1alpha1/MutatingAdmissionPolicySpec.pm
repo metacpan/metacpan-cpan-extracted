@@ -1,6 +1,6 @@
 package IO::K8s::Api::Admissionregistration::V1alpha1::MutatingAdmissionPolicySpec;
 # ABSTRACT: MutatingAdmissionPolicySpec is the specification of the desired behavior of the admission policy.
-our $VERSION = '1.113';
+our $VERSION = '1.114';
 use IO::K8s::Resource;
 
 k8s failurePolicy => Str;
@@ -18,7 +18,7 @@ k8s mutations => ['Admissionregistration::V1alpha1::Mutation'];
 k8s paramKind => 'Admissionregistration::V1alpha1::ParamKind';
 
 
-k8s reinvocationPolicy => Str, 'required';
+k8s reinvocationPolicy => Str;
 
 
 k8s variables => ['Admissionregistration::V1alpha1::Variable'];
@@ -38,7 +38,7 @@ IO::K8s::Api::Admissionregistration::V1alpha1::MutatingAdmissionPolicySpec - Mut
 
 =head1 VERSION
 
-version 1.113
+version 1.114
 
 =head2 failurePolicy
 

@@ -2489,6 +2489,7 @@ subtest 'Geocode.models_with_cache -- does not mutate the caller hashref' => sub
 		message_ok(Recipe => 'error_font', $first->(qq{${C}text "T"\n    font comic}), [undef]);
 		message_ok(Recipe => 'error_align', $first->(qq{${C}text "T"\n    align middle}));
 		message_ok(Recipe => 'error_bounds', $first->("${C}map\n    place region\n    bounds planet"), [undef]);
+		message_ok(Recipe => 'error_labels', $first->("${C}bar\n    category month\n    labels week"), [undef]);
 		message_ok(Recipe => 'error_where', $first->("${C}table\n    where amount ~ 3"), [undef]);
 		message_ok(Recipe => 'error_where_colon', $first->(qq{${C}table\n    where "a:b" is 1}));
 		message_ok(Recipe => 'error_measure', $first->("${C}bar\n    category region\n    value mean of amount"), ['mean', undef]);
@@ -3016,6 +3017,16 @@ subtest 'Geocode.models_with_cache -- does not mutate the caller hashref' => sub
 			local $Database::BI::Model::DataSource::GZ_MAX_MIB = 1;
 			message_ok(DataSource => 'error_gz_too_big', $err->(directory => $bigdir, table => 'huge'), [$bigfile, 1]);
 		}
+
+		# A zip archive that is not a zip, and one with nothing in it to read.
+		my $notzip = unit_csv('notzip.zip', "plain text, not a zip\n");
+		message_ok(DataSource => 'error_zip_unreadable', $err->(directory => $dir_of->($notzip), table => 'notzip'), [$notzip, undef]);
+		require IO::Compress::Zip;
+		my $emptyzip = File::Spec->catfile(tempdir(CLEANUP => 1), 'bare.zip');
+		my $readme   = 'nothing to read';
+		IO::Compress::Zip::zip(\$readme => $emptyzip, Name => 'readme.txt') or die 'zip failed';
+		message_ok(DataSource => 'error_zip_no_member', $err->(directory => $dir_of->($emptyzip), table => 'bare'), [$emptyzip]);
+		message_ok(DataSource => 'error_zip_member_missing', $err->(directory => $dir_of->($emptyzip), table => 'bare', internal_table => 'Wanted.csv'), [$emptyzip, 'Wanted.csv']);
 
 		# The backend is what fails here, and only a mock can make it fail on demand.
 		mock('Database::Abstraction::new' => sub { require Carp; Carp::croak('backend down') });
@@ -3903,8 +3914,10 @@ subtest 'Geocode.models_with_cache -- does not mutate the caller hashref' => sub
 		$tm->post_ok("/export?l=$SPEC&dir=" . $e->($outdir) . '&filename=x.csv')->status_is(500);
 		message_ok(Dashboard => 'error_write_failed', $tm->tx->res->json->{error}, [undef]);
 		restore_all();
-		SKIP: {
-			skip 'no symlinks here', 2 unless eval { symlink("$outdir/elsewhere.csv", "$outdir/link.csv") };
+		# A folder in the file's place is refused too, and every platform can make one
+		# (a symlink needs privileges Windows testers lack).
+		{
+			mkdir("$outdir/link.csv") or die "mkdir: $!";
 			$tm->post_ok("/export?l=$SPEC&dir=" . $e->($outdir) . '&filename=link.csv')->status_is(403);
 			# Named as the app joins it (Mojo::File, so with \ on Windows).
 			message_ok(Dashboard => 'error_export_not_file', $tm->tx->res->json->{error},

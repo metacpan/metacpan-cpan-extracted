@@ -3,7 +3,7 @@
 # Read by maint/crd-drift-check.pl --render/--check for --provider
 # GatewayAPI. `names` maps the logical path below each Kind (what
 # IO::K8s::AutoGen::class_path returns) to the upstream Go type name at the
-# pinned upstream_version (v1.6.1): apis/v1/*.go (sigs.k8s.io/gateway-api --
+# pinned upstream_version (v1.7.0): apis/v1/*.go (sigs.k8s.io/gateway-api --
 # gateway_types.go, gatewayclass_types.go, httproute_types.go,
 # grpcroute_types.go, tcproute_types.go, tlsroute_types.go,
 # udproute_types.go, backendtlspolicy_types.go, listenerset_types.go,
@@ -22,7 +22,7 @@
 # BackendTLSPolicy's shared PolicyStatus/PolicyAncestorStatus from
 # policy_types.go, ...) maps to the same bare name at every occurrence -- one
 # shared class, per D6. v1alpha2/v1alpha3 tracks in the same manifests are
-# NOT served (`served: false`) at v1.6.1 -- upstream graduated them to v1 --
+# NOT served (`served: false`) at v1.7.0 -- upstream graduated them to v1 --
 # so IO::K8s::CRD->generate (served_versions) never builds classes for them
 # and there is nothing to name here; see maint/crd-drift-exceptions.yaml.
 # `with`/`extra` are copied verbatim from the opaque roots this overlay
@@ -142,6 +142,7 @@ kinds:
       Spec::RulesItem::MatchesItem::HeadersItem: HTTPHeaderMatch
       Spec::RulesItem::MatchesItem::Path: HTTPPathMatch
       Spec::RulesItem::MatchesItem::QueryParamsItem: HTTPQueryParamMatch
+      Spec::RulesItem::Retry: HTTPRouteRetry
       Spec::RulesItem::Timeouts: HTTPRouteTimeouts
       Status::ParentsItem: RouteParentStatus
       Status::ParentsItem::ParentRef: ParentReference

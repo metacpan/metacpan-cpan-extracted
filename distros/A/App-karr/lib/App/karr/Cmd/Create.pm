@@ -1,7 +1,7 @@
 # ABSTRACT: Create a new task
 
 package App::karr::Cmd::Create;
-our $VERSION = '0.602';
+our $VERSION = '0.700';
 use Moo;
 use MooX::Cmd;
 use MooX::Options (
@@ -11,11 +11,15 @@ use App::karr::Role::BoardAccess;
 use App::karr::Role::DependencyArgs;
 use App::karr::Role::Output;
 use App::karr::Role::ClaimDefault;
+use App::karr::Role::ReapplyOnStale;
 use App::karr::Task;
 use App::karr::Config;
 use App::karr::CrossBoard;
 use App::karr::Error qw( user_error require_claim_message held_back_claim_message );
 use Time::Piece;
+
+# How many ids `create` asks for before it gives up on finding a free one.
+use constant CREATE_ATTEMPTS => 8;
 
 # The set-time half only (ticket #137). A card that does not exist yet cannot be
 # taken up, so create never has a dependency warning to emit and must not
@@ -23,6 +27,11 @@ use Time::Piece;
 # create does not take (ticket #137).
 with 'App::karr::Role::BoardAccess', 'App::karr::Role::DependencyArgs',
      'App::karr::Role::Output', 'App::karr::Role::ClaimDefault';
+
+# A create whose push finds that another clone published in the meantime runs
+# again on the board as it is now -- most often because that clone took the
+# same id, and the card here simply gets the next one (k322).
+with 'App::karr::Role::ReapplyOnStale';
 
 
 option title => (
@@ -210,7 +219,6 @@ sub execute {
     if defined $self->escalated_from && length $self->escalated_from;
 
   my %task_args = (
-    id       => $self->allocate_next_id,
     title    => $title,
     status   => $status,
     priority => $self->priority // $defaults->{priority}  // 'medium',
@@ -251,19 +259,34 @@ sub execute {
     $task_args{claimed_at} = gmtime->datetime . 'Z';
   }
 
-  my $task = App::karr::Task->new(%task_args);
-  $self->save_task($task);
-
-  $self->sync_after;
+  # The id is allocated last and the ref written create-only (k321). The
+  # allocator already steps past every existing card, so a taken id here means
+  # something outside it put a card there in between -- and the answer to that
+  # is another id, never a write over the card. Bounded, because an id space
+  # that stays taken this many times in a row is not a race.
+  my $task;
+  for ( 1 .. CREATE_ATTEMPTS ) {
+    my $candidate =
+      App::karr::Task->new( %task_args, id => $self->allocate_next_id );
+    next unless $self->create_task($candidate);
+    $task = $candidate;
+    last;
+  }
+  die "karr: could not find a free task id after " . CREATE_ATTEMPTS
+    . " attempts; nothing was created\n"
+    unless $task;
 
   # --json emits the card in the same shape `karr show --json` uses and nothing
   # else on stdout, so a caller can pipe the new id into the next step (ticket
   # #268). Sync progress already goes to STDERR, so the JSON stream stays clean.
-  if ($self->json) {
-    $self->print_json( $task->to_json_hash );
-  } else {
-    printf "Created task %d: %s\n", $task->id, $task->title;
-  }
+  # Printed only once the push decided about the card (k333): a push that did
+  # not land leaves it in this clone and the caller still gets its number, a
+  # denied or stale one took it back and leaves none (BoardAccess).
+  $self->sync_after_and_report( sub {
+    my ($note) = @_;
+    return $self->print_json( $task->to_json_hash ) if $self->json;
+    printf "Created task %d%s: %s\n", $task->id, $note, $task->title;
+  } );
 }
 
 1;
@@ -280,7 +303,7 @@ App::karr::Cmd::Create - Create a new task
 
 =head1 VERSION
 
-version 0.602
+version 0.700
 
 =head1 SYNOPSIS
 
@@ -366,6 +389,27 @@ new id into the next step.
 
 =back
 
+=head1 WHEN THE PUSH FAILS
+
+The card is written to this clone first and pushed after. When the push does
+not land -- the remote cannot be reached, rejects the card, or keeps changing
+underneath it -- the card stays in this clone, and C<create> still prints its
+number before it ends with exit C<1> and the push failure on STDERR:
+
+    Created task 12 (saved in this clone, not on the remote): Fix login bug
+
+With C<--json> the card is printed as usual: it exists, in this clone, and the
+exit code says that it is not on the remote. C<karr sync> publishes it once
+the remote takes it, and until then every karr command in this clone says
+that it is still not on the remote (L<App::karr::CloneState/warning_lines>).
+
+A push the remote I<denied> leaves no card to number: the card is taken back
+and the clone becomes read-only for the board (L<App::karr::Cmd::Readonly>).
+Nor does a push that found another clone had changed what this create wrote
+in the meantime, most often by taking the same id: the card is taken back and
+C<create> runs again on top of that board, printing the card that lands
+(L<App::karr::Role::ReapplyOnStale>).
+
 =head1 SEE ALSO
 
 L<karr>, L<App::karr>, L<App::karr::Cmd::List>, L<App::karr::Cmd::Show>,
@@ -375,7 +419,7 @@ L<App::karr::Cmd::Edit>, L<App::karr::Cmd::Move>
 
 =head2 Issues
 
-Please report bugs and feature requests on GitHub at
+Please report bugs and feature requests at
 L<https://github.com/Getty/karr/issues>.
 
 =head2 IRC

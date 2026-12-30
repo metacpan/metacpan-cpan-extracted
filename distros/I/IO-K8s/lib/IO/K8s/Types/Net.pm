@@ -1,6 +1,6 @@
 package IO::K8s::Types::Net;
 # ABSTRACT: Type::Tiny constraints for IP addresses and CIDR notation
-our $VERSION = '1.113';
+our $VERSION = '1.114';
 use v5.10;
 use Type::Library -base, -declare => qw( IPv4 IPv6 IPAddress CIDR NetIP );
 use Type::Utils -all;
@@ -71,7 +71,7 @@ IO::K8s::Types::Net - Type::Tiny constraints for IP addresses and CIDR notation
 
 =head1 VERSION
 
-version 1.113
+version 1.114
 
 =head1 SYNOPSIS
 
@@ -80,7 +80,7 @@ version 1.113
 
     IPAddress->check('10.0.0.1');       # type constraints
     my $ip = parse_ip('10.0.0.1');      # helper constructor
-    cidr_contains('10.0.0.0/8', $ip);  # CIDR containment test
+    cidr_contains('10.0.0.0/8', '10.1.2.3');  # CIDR containment test (strings)
     is_rfc1918('192.168.1.1');          # RFC 1918 private-use test
 
 =head1 DESCRIPTION
@@ -88,9 +88,10 @@ version 1.113
 This module is a L<Type::Library> bundling L<Net::IP>-backed type
 constraints and helpers for working with IPv4/IPv6 addresses and CIDR
 ranges. It is the source of truth for IP / CIDR validation across
-IO::K8s -- both the L<IO::K8s::Role::CertManaged> fluent builders and
-the L<IO::K8s::Role::NetworkPolicy> CIDR checks run through these
-constraints.
+IO::K8s -- the L<IO::K8s::Role::CertManaged> fluent builders run through
+these constraints. L<IO::K8s::Role::NetworkPolicy> imports only
+C<cidr_contains> from here; its CIDR checks for rule sources and
+destinations are its own.
 
 Five Type::Tiny types are declared:
 
@@ -122,8 +123,7 @@ RFC 1918 private-use ranges.
 
 =back
 
-Each type and each function is documented under its own L<=func> block
-below.
+Each type and each function is documented under its own heading below.
 
 =head2 IPv4
 
@@ -186,8 +186,8 @@ C<< '$_' is not valid CIDR notation >>.
 A L<Type::Tiny> constraint accepting only L<Net::IP> instances. Comes with
 a coercion: any plain string is run through C<< Net::IP->new($_) >>, so
 attributes declared C<NetIP> can be constructed from a string. The
-coercion does no validation -- L<Net::IP::Error> will tell you whether
-the result is usable.
+coercion does no validation of its own: a string C<< Net::IP->new >> cannot
+parse comes out as C<undef>, which the C<NetIP> check then refuses.
 
 =head2 parse_ip
 

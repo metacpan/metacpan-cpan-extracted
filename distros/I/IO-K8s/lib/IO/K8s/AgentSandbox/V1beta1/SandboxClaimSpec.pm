@@ -1,6 +1,6 @@
 package IO::K8s::AgentSandbox::V1beta1::SandboxClaimSpec;
 # ABSTRACT: SandboxClaimSpec
-our $VERSION = '1.113';
+our $VERSION = '1.114';
 use IO::K8s::Resource;
 
 k8s additionalPodMetadata => '+IO::K8s::AgentSandbox::V1beta1::PodMetadata';
@@ -28,7 +28,7 @@ IO::K8s::AgentSandbox::V1beta1::SandboxClaimSpec - SandboxClaimSpec
 
 =head1 VERSION
 
-version 1.113
+version 1.114
 
 =head2 additionalPodMetadata
 

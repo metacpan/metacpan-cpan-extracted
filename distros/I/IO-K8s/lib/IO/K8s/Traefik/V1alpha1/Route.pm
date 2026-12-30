@@ -1,15 +1,17 @@
 package IO::K8s::Traefik::V1alpha1::Route;
 # ABSTRACT: Route holds the HTTP route configuration.
-our $VERSION = '1.113';
+our $VERSION = '1.114';
 use IO::K8s::Resource;
 
-k8s kind          => Str, { enum => [qw(Rule)] };
-k8s match         => Str, { required => 'schema' };
-k8s middlewares   => ['Core::V1::SecretReference'];
-k8s observability => '+IO::K8s::Traefik::V1alpha1::RouterObservabilityConfig';
-k8s priority      => Int, { maximum => '9223372036854775000' };
-k8s services      => ['+IO::K8s::Traefik::V1alpha1::Service'];
-k8s syntax        => Str;
+k8s kind               => Str, { enum => [qw(Rule)] };
+k8s match              => Str, { required => 'schema' };
+k8s middlewares        => ['+IO::K8s::Traefik::V1alpha1::MiddlewareRef'];
+k8s observability      => '+IO::K8s::Traefik::V1alpha1::RouterObservabilityConfig';
+k8s priority           => Int, { maximum => '9223372036854775000' };
+k8s respondingTimeouts => '+IO::K8s::Traefik::V1alpha1::RouterRespondingTimeouts';
+k8s services           => ['+IO::K8s::Traefik::V1alpha1::Service'];
+k8s syntax             => Str;
+
 
 
 
@@ -32,7 +34,7 @@ IO::K8s::Traefik::V1alpha1::Route - Route holds the HTTP route configuration.
 
 =head1 VERSION
 
-version 1.113
+version 1.114
 
 =head2 kind
 
@@ -43,22 +45,26 @@ If not defined, defaults to Rule.
 =head2 match
 
 Match defines the router's rule.
-More info: https://doc.traefik.io/traefik/v3.7/reference/routing-configuration/http/routing/rules-and-priority/
+More info: https://doc.traefik.io/traefik/v3.8/reference/routing-configuration/http/routing/rules-and-priority/
 
 =head2 middlewares
 
 Middlewares defines the list of references to Middleware resources.
-More info: https://doc.traefik.io/traefik/v3.7/reference/routing-configuration/kubernetes/crd/http/middleware/
+More info: https://doc.traefik.io/traefik/v3.8/reference/routing-configuration/kubernetes/crd/http/middleware/
 
 =head2 observability
 
 Observability defines the observability configuration for a router.
-More info: https://doc.traefik.io/traefik/v3.7/reference/routing-configuration/http/routing/observability/
+More info: https://doc.traefik.io/traefik/v3.8/reference/routing-configuration/http/routing/observability/
 
 =head2 priority
 
 Priority defines the router's priority.
-More info: https://doc.traefik.io/traefik/v3.7/reference/routing-configuration/http/routing/rules-and-priority/#priority
+More info: https://doc.traefik.io/traefik/v3.8/reference/routing-configuration/http/routing/rules-and-priority/#priority
+
+=head2 respondingTimeouts
+
+RespondingTimeouts defines the timeouts for responding to client requests.
 
 =head2 services
 
@@ -68,7 +74,7 @@ It can contain any combination of TraefikService and/or reference to a Kubernete
 =head2 syntax
 
 Syntax defines the router's rule syntax.
-More info: https://doc.traefik.io/traefik/v3.7/reference/routing-configuration/http/routing/rules-and-priority/#rulesyntax
+More info: https://doc.traefik.io/traefik/v3.8/reference/routing-configuration/http/routing/rules-and-priority/#rulesyntax
 
 Deprecated: Please do not use this field and rewrite the router rules to use the v3 syntax.
 

@@ -1,9 +1,8 @@
 # SQL::Abstract::XS
 
-Very experimental and very fast SQL generation for Perl. It generates what
-[SQL::Abstract::Pg](https://metacpan.org/pod/SQL::Abstract::Pg) generates, the module behind
-[Mojo::Pg](https://metacpan.org/pod/Mojo::Pg) and [Mojo::SQLite](https://metacpan.org/pod/Mojo::SQLite), about 250
-times faster.
+Very fast SQL generation for Perl. It generates what [SQL::Abstract::Pg](https://metacpan.org/pod/SQL::Abstract::Pg)
+generates, the module behind [Mojo::Pg](https://metacpan.org/pod/Mojo::Pg) and
+[Mojo::SQLite](https://metacpan.org/pod/Mojo::SQLite), about 250 times faster.
 
 ```perl
 use SQL::Abstract::XS;
@@ -20,6 +19,13 @@ With Mojo::Pg:
 ```perl
 my $pg = Mojo::Pg->new('postgresql://postgres@/test');
 $pg->abstract(SQL::Abstract::XS->new(array_datatypes => 1, name_sep => '.', quote_char => '"'));
+```
+
+And with Mojo::SQLite, where the dialect takes care of what SQLite writes differently:
+
+```perl
+my $sqlite = Mojo::SQLite->new('sqlite:test.db');
+$sqlite->abstract(SQL::Abstract::XS->new(dialect => 'SQLite', name_sep => '.', quote_char => '"'));
 ```
 
 ## How fast

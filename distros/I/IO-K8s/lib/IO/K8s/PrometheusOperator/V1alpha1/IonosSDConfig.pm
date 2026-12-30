@@ -1,6 +1,6 @@
 package IO::K8s::PrometheusOperator::V1alpha1::IonosSDConfig;
 # ABSTRACT: IonosSDConfig configurations allow retrieving scrape targets from IONOS resources.
-our $VERSION = '1.113';
+our $VERSION = '1.114';
 use IO::K8s::Resource;
 
 k8s authorization        => '+IO::K8s::PrometheusOperator::V1alpha1::SafeAuthorization', { required => 'schema' };
@@ -42,7 +42,7 @@ IO::K8s::PrometheusOperator::V1alpha1::IonosSDConfig - IonosSDConfig configurati
 
 =head1 VERSION
 
-version 1.113
+version 1.114
 
 =head2 authorization
 

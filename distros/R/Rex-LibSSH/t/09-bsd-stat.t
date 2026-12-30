@@ -9,17 +9,24 @@ use TestSSHD;
 # Rex::Interface::Fs::LibSSH::stat asked the target with GNU `stat -c`. BSD
 # stat (FreeBSD, macOS, OpenBSD) has no -c, so stat -- and with it Rex's own
 # stat, mkdir (which stats the directory) and chmod/chown checks -- failed
-# with "Can't stat ..." on files that exist. The target here gets a `stat`
-# at the front of the login PATH that behaves like BSD stat: -c is an
-# illegal option, -f takes a format with %Mp%Lp %z %u %g %a %m (%Mp%Lp is
-# the full permission bits including setuid/setgid/sticky, as GNU %a; %Lp
-# alone is only the user/group/other part).
+# with "Can't stat ..." on files that exist. On a BSD host the target runs
+# the host's own BSD stat. Elsewhere the target gets a `stat` at the front of
+# the login PATH that behaves like BSD stat: -c is an illegal option, -f
+# takes a format with %Mp%Lp %z %u %g %a %m (%Mp%Lp is the full permission
+# bits including setuid/setgid/sticky, as GNU %a; %Lp alone is only the
+# user/group/other part).
 
 my $bin = tempdir( CLEANUP => 1 );
 my $real = -x '/usr/bin/stat' ? '/usr/bin/stat' : -x '/bin/stat' ? '/bin/stat' : undef;
-plan skip_all => 'no GNU/BusyBox stat to build the BSD stand-in from' unless $real;
+plan skip_all => 'no stat on this host' unless $real;
 
-{
+my $gnu = system("$real -c %a / >/dev/null 2>&1") == 0;
+my $bsd = !$gnu
+    && system("$real -f '%Mp%Lp %z %u %g %a %m' / >/dev/null 2>&1") == 0;
+plan skip_all => 'the stat on this host is neither GNU/BusyBox nor BSD stat'
+    unless $gnu || $bsd;
+
+if ($gnu) {
     open my $fh, '>', "$bin/stat" or die "cannot write $bin/stat: $!";
     print $fh <<"SH";
 #!/bin/sh
@@ -47,7 +54,7 @@ SH
     chmod 0755, "$bin/stat";
 }
 
-my $srv = TestSSHD->start( config => "SetEnv PATH=$bin:$ENV{PATH}" );
+my $srv = TestSSHD->start( $gnu ? ( config => "SetEnv PATH=$bin:$ENV{PATH}" ) : () );
 plan skip_all => 'sshd or ssh-keygen not available' unless $srv;
 
 use Rex -feature => ['1.4'];

@@ -1,3 +1,4 @@
+#!/usr/bin/env perl
 use strict;
 use warnings;
 use Test::More;
@@ -6,6 +7,7 @@ use Cwd qw( abs_path );
 use File::Basename qw( dirname );
 use File::Find ();
 use Module::Metadata ();
+use version ();
 
 # THE CLAIM THIS TEST MAKES (stated up front, so that a future change has to
 # say whether it keeps this claim or replaces it):
@@ -40,23 +42,30 @@ use Module::Metadata ();
 #
 # An installed tree needs three precautions a checkout does not:
 #
-#   * What IO-K8s ships is what its .packlist lists, never what happens to
-#     lie in the tree. An installer does not delete files a newer release no
-#     longer brings, so an upgraded site_perl keeps the classes of every older
-#     IO-K8s (InitializerConfigurationList and friends) although the current
-#     one does not ship them. Only the files listed in the .packlist of the
-#     installed IO-K8s (auto/IO/K8s/.packlist in @INC) count; an installed
-#     IO::K8s without a .packlist that lists its IO/K8s.pm has no reliable
-#     list of files, and the test skips.
+#   * What IO-K8s ships is what the installed release brought, never what
+#     happens to lie in the tree. An installer does not delete files a newer
+#     release no longer brings, so an upgraded site_perl keeps the classes of
+#     every older IO-K8s (InitializerConfigurationList and friends) although
+#     the current one does not ship them. Nor does it prune the .packlist:
+#     ExtUtils::Install reads the old one and writes it back with the new
+#     files added, so after an upgrade from IO-K8s 1.100 it still lists the
+#     *List classes 1.105 dropped. A file counts only when the .packlist of
+#     the installed IO-K8s (auto/IO/K8s/.packlist in @INC) lists it AND it
+#     carries that IO::K8s's $VERSION -- every IO-K8s release stamps its
+#     version into every module, so a file an older release left behind
+#     carries the older one. An installed IO::K8s without a .packlist that
+#     lists its IO/K8s.pm has no reliable list of files, and the test skips.
 #
 #   * It is shared with an installed copy of THIS distribution, whose stubs
 #     sit in the very same directories. They are not IO-K8s shipping the name
-#     -- and they are not in IO-K8s's .packlist, so they never enter the
-#     comparison. A stub that did overwrite a file IO-K8s ships still sits in
-#     that .packlist and is reported as the collision it is. Every tombstone
-#     must still die the way $TOMBSTONE_RE expects -- unconditionally, at the
-#     top level, "die __PACKAGE__ ..." at the start of a line -- which is
-#     asserted below.
+#     -- and a stub at a path IO-K8s never shipped is not in IO-K8s's
+#     .packlist, so it never enters the comparison. A stub that overwrote a
+#     file the .packlist lists shows nothing of IO-K8s any more: the file
+#     may be one the installed IO-K8s ships, or one an older IO-K8s left.
+#     The tree cannot tell, so that one comparison is skipped and says so.
+#     Every tombstone must still die the way $TOMBSTONE_RE expects --
+#     unconditionally, at the top level, "die __PACKAGE__ ..." at the start
+#     of a line -- which is asserted below.
 #
 #   * It may be OLD. An IO-K8s from before the removals still ships the
 #     tombstoned names, by design -- that is the very release the takeover is
@@ -76,24 +85,26 @@ my $CHECKOUT     = 'io-k8s-p5';
 my $ROOT    = abs_path(dirname(__FILE__).'/..');
 my $LIB_DIR = $ROOT.'/lib';
 
-# What one module file declares in its CODE. POD and everything after
-# __END__/__DATA__ are skipped: a "package My::App;" in a SYNOPSIS is an
-# example, not a shipped name.
+# What one module file declares in its CODE, and its first $VERSION. POD and
+# everything after __END__/__DATA__ are skipped: a "package My::App;" in a
+# SYNOPSIS is an example, not a shipped name.
 sub scan_file {
   my ( $file ) = @_;
   open my $fh, '<', $file or BAIL_OUT('cannot read '.$file.': '.$!);
-  my ( @packages, $in_pod, $tombstone );
+  my ( @packages, $in_pod, $tombstone, $version );
   while (my $line = <$fh>) {
     last if $line =~ /^__(?:END|DATA)__\s*$/;
     if ($line =~ /^=cut\b/)    { $in_pod = 0; next }
     if ($line =~ /^=[a-zA-Z]/) { $in_pod = 1; next }
     next if $in_pod;
     $tombstone = 1 if $line =~ $TOMBSTONE_RE;
+    $version = $1
+      if !defined $version && $line =~ /^\s*our\s+\$VERSION\s*=\s*['"]([^'"]+)['"]/;
     push @packages, $1
       while $line =~ /(?:^|[;{}])\s*package\s+([A-Za-z_][\w:]*)\s*(?=[;{]|v?[0-9])/g;
   }
   close $fh;
-  return { packages => \@packages, tombstone => $tombstone };
+  return { packages => \@packages, tombstone => $tombstone, version => $version };
 }
 
 sub scan_module {
@@ -152,6 +163,34 @@ sub io_k8s_version {
   return eval { Module::Metadata->new_from_file($lib.'/IO/K8s.pm')->version('IO::K8s') };
 }
 
+# Whether a scanned file carries $version -- the mark of the IO-K8s release
+# that wrote it.
+sub carries_version {
+  my ( $module, $version ) = @_;
+  return unless defined $module->{version};
+  return eval { version->parse($module->{version}) == $version };
+}
+
+# Where each package and each relative path of @modules lives.
+sub index_modules {
+  my ( @modules ) = @_;
+  my ( %package, %path );
+  for my $module (@modules) {
+    $path{ $module->{rel} } = $module->{file};
+    $package{$_} //= $module->{file} for @{ $module->{packages} };
+  }
+  return ( \%package, \%path );
+}
+
+# The files of %$index that $module's path or packages land on.
+sub hits {
+  my ( $module, $package, $path ) = @_;
+  my %hit;
+  $hit{ $path->{ $module->{rel} } } = 1 if $path->{ $module->{rel} };
+  $hit{ $package->{$_} } = 1 for grep { $package->{$_} } @{ $module->{packages} };
+  return sort keys %hit;
+}
+
 sub find_io_k8s {
   if (defined $ENV{IO_K8S_LIB} && length $ENV{IO_K8S_LIB}) {
     ( my $lib = $ENV{IO_K8S_LIB} ) =~ s{/+\z}{};
@@ -203,33 +242,37 @@ if ($installed) {
     if $main_version < $own_version;
 }
 
-my @main;
+my ( @main, @overwritten, $left_over );
 if ($installed) {
   my @listed = packlist_files($main_lib);
   plan skip_all => 'the installed IO::K8s in '.$main_lib.' has no .packlist'
     .' listing its files (auto/IO/K8s/.packlist): files lying in the tree are'
     .' not evidence that IO-K8s ships them'
     unless @listed;
-  @main = sort { $a->{rel} cmp $b->{rel} }
-    map { scan_module(abs_path($main_lib), $_) } @listed;
+  for my $module ( map { scan_module(abs_path($main_lib), $_) } @listed ) {
+    if ($module->{tombstone}) { push @overwritten, $module }
+    elsif (carries_version($module, $main_version)) { push @main, $module }
+    else { $left_over++ }
+  }
+  @main = sort { $a->{rel} cmp $b->{rel} } @main;
 }
 else {
   @main = scan_tree($main_lib);
 }
 
-my ( %main_package, %main_path );
-for my $module (@main) {
-  $main_path{ $module->{rel} } = $module->{file};
-  $main_package{$_} //= $module->{file} for @{ $module->{packages} };
-}
+my ( $main_package, $main_path ) = index_modules(@main);
+my ( $overwritten_package, $overwritten_path ) = index_modules(@overwritten);
 
 BAIL_OUT('scan of '.$main_lib.' did not find package IO::K8s -- guard is inoperative')
-  unless $main_package{'IO::K8s'};
+  unless $main_package->{'IO::K8s'};
 
 my $main_label = 'IO-K8s '.( defined $main_version ? $main_version : '(no version)' )
   .' ('.$source.': '.$main_lib.')';
 note('comparing '.scalar(@own).' modules against '.$main_label.', '
-  .scalar(keys %main_package).' packages');
+  .scalar(keys %$main_package).' packages');
+note('of the files its .packlist lists, '.( $left_over || 0 ).' are left over from'
+  .' an older IO-K8s and '.scalar(@overwritten).' overwritten by a tombstone')
+  if $installed;
 
 my @unmarked = map { $_->{rel} }
   grep { !$_->{tombstone} && $_->{rel} ne $MAIN_MODULE } @own;
@@ -238,16 +281,23 @@ is_deeply(\@unmarked, [],
   or diag('expected a line starting with: die __PACKAGE__');
 
 for my $module (@own) {
-  my %hit;
-  $hit{ $main_path{ $module->{rel} } } = 1 if $main_path{ $module->{rel} };
-  $hit{ $main_package{$_} } = 1
-    for grep { $main_package{$_} } @{ $module->{packages} };
-
+  my @hit  = hits($module, $main_package, $main_path);
   my $name = join(', ', @{ $module->{packages} }) || $module->{rel};
-  ok(!%hit, $name.' is not shipped by IO-K8s')
+
+  my ( $overwritten ) = hits($module, $overwritten_package, $overwritten_path);
+  if ($overwritten && !@hit) {
+    SKIP: {
+      skip($name.': a tombstone overwrote '.$overwritten.', which the IO-K8s'
+        .' .packlist lists -- whether IO-K8s '.$main_version.' ships it or an'
+        .' older one left it, the tree cannot tell', 1);
+    }
+    next;
+  }
+
+  ok(!@hit, $name.' is not shipped by IO-K8s')
     or diag($name." is shipped by BOTH distributions.\n"
       .'  here:    lib/'.$module->{rel}."\n"
-      .join('', map { '  IO-K8s:  '.$_."\n" } sort keys %hit)
+      .join('', map { '  IO-K8s:  '.$_."\n" } @hit)
       .'  against: '.$main_label."\n"
       ."Whichever is installed last overwrites the other. A name IO-K8s ships\n"
       ."is not an orphan: remove the tombstone here (the file, its line in\n"

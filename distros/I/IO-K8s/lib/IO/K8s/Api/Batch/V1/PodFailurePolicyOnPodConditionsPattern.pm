@@ -1,9 +1,9 @@
 package IO::K8s::Api::Batch::V1::PodFailurePolicyOnPodConditionsPattern;
 # ABSTRACT: PodFailurePolicyOnPodConditionsPattern describes a pattern for matching an actual pod condition type.
-our $VERSION = '1.113';
+our $VERSION = '1.114';
 use IO::K8s::Resource;
 
-k8s status => Str, 'required';
+k8s status => Str;
 
 
 k8s type => Str, 'required';
@@ -23,7 +23,7 @@ IO::K8s::Api::Batch::V1::PodFailurePolicyOnPodConditionsPattern - PodFailurePoli
 
 =head1 VERSION
 
-version 1.113
+version 1.114
 
 =head2 status
 

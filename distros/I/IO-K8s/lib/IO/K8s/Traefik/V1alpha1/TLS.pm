@@ -1,13 +1,13 @@
 package IO::K8s::Traefik::V1alpha1::TLS;
 # ABSTRACT: TLS defines the TLS configuration.
-our $VERSION = '1.113';
+our $VERSION = '1.114';
 use IO::K8s::Resource;
 
 k8s certResolver => Str;
 k8s domains      => ['+IO::K8s::Traefik::V1alpha1::Domain'];
-k8s options      => 'Core::V1::SecretReference';
+k8s options      => '+IO::K8s::Traefik::V1alpha1::TLSOptionRef';
 k8s secretName   => Str;
-k8s store        => 'Core::V1::SecretReference';
+k8s store        => '+IO::K8s::Traefik::V1alpha1::TLSStoreRef';
 
 
 
@@ -28,24 +28,24 @@ IO::K8s::Traefik::V1alpha1::TLS - TLS defines the TLS configuration.
 
 =head1 VERSION
 
-version 1.113
+version 1.114
 
 =head2 certResolver
 
 CertResolver defines the name of the certificate resolver to use.
 Cert resolvers have to be configured in the static configuration.
-More info: https://doc.traefik.io/traefik/v3.7/reference/install-configuration/tls/certificate-resolvers/acme/
+More info: https://doc.traefik.io/traefik/v3.8/reference/install-configuration/tls/certificate-resolvers/acme/
 
 =head2 domains
 
 Domains defines the list of domains that will be used to issue certificates.
-More info: https://doc.traefik.io/traefik/v3.7/reference/routing-configuration/http/tls/tls-certificates/#domains
+More info: https://doc.traefik.io/traefik/v3.8/reference/routing-configuration/http/tls/tls-certificates/#domains
 
 =head2 options
 
 Options defines the reference to a TLSOption, that specifies the parameters of the TLS connection.
 If not defined, the `default` TLSOption is used.
-More info: https://doc.traefik.io/traefik/v3.7/reference/routing-configuration/http/tls/tls-options/
+More info: https://doc.traefik.io/traefik/v3.8/reference/routing-configuration/http/tls/tls-options/
 
 =head2 secretName
 

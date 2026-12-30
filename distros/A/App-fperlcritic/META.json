@@ -62,6 +62,8 @@
             "Perl::Critic::Document" : "0",
             "Perl::Critic::Violation" : "0",
             "Scalar::Util" : "0",
+            "Sereal::Decoder" : "3.015",
+            "Sereal::Encoder" : "3.015",
             "Time::HiRes" : "0",
             "autovivification" : "0",
             "perl" : "5.014",
@@ -78,6 +80,7 @@
             "IO::Handle" : "0",
             "IPC::Open3" : "0",
             "Perl::Critic" : "0",
+            "Symbol" : "0",
             "Test2::Plugin::NoWarnings" : "0",
             "Test2::V1" : "0",
             "Test::MockModule" : "0",
@@ -88,19 +91,23 @@
    "provides" : {
       "App::fperlcritic" : {
          "file" : "lib/App/fperlcritic.pm",
-         "version" : "0.003"
+         "version" : "0.005"
       },
       "App::fperlcritic::Index" : {
          "file" : "lib/App/fperlcritic/Index.pm",
-         "version" : "0.003"
+         "version" : "0.005"
+      },
+      "App::fperlcritic::Isolated" : {
+         "file" : "lib/App/fperlcritic/Isolated.pm",
+         "version" : "0.005"
       },
       "App::fperlcritic::Runner" : {
          "file" : "lib/App/fperlcritic/Runner.pm",
-         "version" : "0.003"
+         "version" : "0.005"
       },
       "App::fperlcritic::Worker" : {
          "file" : "lib/App/fperlcritic/Worker.pm",
-         "version" : "0.003"
+         "version" : "0.005"
       }
    },
    "release_status" : "stable",
@@ -115,7 +122,7 @@
          "web" : "https://github.com/Troglodyne-Internet-Widgets/app-fperlcritic"
       }
    },
-   "version" : "0.003",
+   "version" : "0.005",
    "x_contributors" : [
       "troglodyne-robot <trogbot@troglodyne.net>"
    ],

@@ -1,4 +1,5 @@
 use Module::Build;
+my $repo = 'PDLPorters/Module-Build-Pluggable-Fortran';
 my $build = Module::Build->new(
     module_name   => 'Module::Build::Pluggable::Fortran',
     license       => 'perl',
@@ -24,9 +25,8 @@ my $build = Module::Build->new(
 
     meta_merge => {
         resources => {
-            bugtracker =>
-              'https://github.com/mvgrimes/mb-pluggable-fortran/issues',
-            repository => 'http://github.com/mvgrimes/mb-pluggable-fortran'
+            bugtracker => "https://github.com/$repo/issues",
+            repository => "http://github.com/$repo",
         }
     },
 );

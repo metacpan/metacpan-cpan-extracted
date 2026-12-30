@@ -1,5 +1,49 @@
 Revision history for Database-BI
 
+0.028.1	Tue Dec 29 09:05:38 AM EST 2026
+	[ Enhancements ]
+	- A bar chart of months can say "Aug 2025" instead of "2025-08-01": add
+	  labels=month to /bar, or "labels month" under a bar card in a recipe.
+	  The bars stay in date order.  "labels month-name" writes just "Aug".
+	- A recipe's line card with a series can say labels month or month-name
+	  and colours #e6b800, #1f6fd0, one colour for each series, so this year
+	  and last year can be two colours on one Jan to Dec axis, whichever
+	  year has the earlier months.  The colours need HTML::D3 0.35; with an
+	  older copy the scheme's are used.
+	- A recipe's bar card can say "no axis title" to leave the column name
+	  off the x axis.
+	- A recipe's bar card can say "order Mon, Tue, Wed" to put its bars in
+	  that order (and /bar takes bar_order=), so days need no number first.
+	- The Recipes page has a Save button, shown once the recipe in the box
+	  has been changed, which saves it to a file (a loaded file keeps its name).
+	- A zip archive opens as it comes, read as the first file in it that has a
+	  known extension (TikTok's downloaded Overview zip holds an .xlsx).  A
+	  zip of several files is read one at a time: path:FILE.zip#NAME, or in a
+	  recipe  data file "FILE.zip" table "NAME".
+	- The tutorial and the website's Cookbook have a walkthrough for analysing
+	  TikTok data, and for YouTube data, each with a recipe.
+
+	[ Bug fixes ]
+	- The names under a bar chart's bars (video titles, say) no longer run into
+	  each other: when they do not fit they are drawn at 45 degrees.  Needs
+	  HTML::D3 0.36.
+	- A canvas that merges tables with a column in common now names it after the
+	  right-hand table, as the Merge page does, instead of leaving it out.
+	- A gzipped file whose checksum does not match is refused, not read as if
+	  it were whole; an empty .gz file now says why it cannot be read.
+	- A Between filter with a very long value (a hundred thousand colons)
+	  no longer takes seconds to read.
+	- An AmberDB table is recognised by any of its records, not the first one
+	  the Berkeley DB library returns, so one with a single field is not shown
+	  as entry, value on some systems.
+	- A JSON file that starts with a byte-order mark opens on every Mojolicious
+	  release, not only those that skip the mark themselves.
+
+	[ Other ]
+	- Tests no longer need a symlink (a Windows tester without the privilege
+	  failed t/transition.t and t/unit.t).
+	  Fixes https://www.cpantesters.org/cpan/report/98b9fdea-fd65-11f1-b84d-f4c6040086a3
+
 0.028.0 Mon Dec 21 11:54:51 AM EST 2026
 	[ Enhancements ]
 	- Any card on a canvas can be removed, with the Remove button in its header,

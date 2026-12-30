@@ -19,6 +19,18 @@ my $max_year = do {
     $max_int / 400;
 };
 
+# The error messages give the range that the value is not in. This has the range for each kind of
+# value, quoted for use in a regex.
+my %range = do {
+    use integer;
+    my %max = (
+        Year  => $max_year,
+        Month => $max_int / 16,
+        Day   => $max_int / 32,
+    );
+    map { $_ => quotemeta("(-$max{$_} to $max{$_})") } keys %max;
+};
+
 ## no critic (Subroutines::ProtectPrivateSubs)
 
 # These call the conversion functions directly so that they run on any perl, whatever its integer
@@ -72,7 +84,7 @@ for my $test (
     my ( $what, @ymd ) = @{$test};
     like(
         exception { DateTime->_ymd2rd(@ymd) },
-        qr/\A$what -?\d+ is out of the range that DateTime supports/,
+        qr/\A$what -?\d+ is out of the range that DateTime supports $range{$what} at /,
         "_ymd2rd dies for @ymd"
     );
 }
@@ -91,7 +103,7 @@ for my $test (
     my ( $what, @ymd ) = @{$test};
     like(
         exception { DateTime->_ymd2rd(@ymd) },
-        qr/\A$what \S+ is out of the range that DateTime supports/,
+        qr/\A$what \S+ is out of the range that DateTime supports $range{$what} at /,
         "_ymd2rd dies for @ymd"
     );
 }
@@ -99,7 +111,7 @@ for my $test (
 {
     like(
         exception { DateTime->new( year => 1e30 ) },
-        qr/Year 1e\+0*30 is out of the range that DateTime supports/,
+        qr/Year 1e\+0*30 is out of the range that DateTime supports $range{Year} at /,
         'new dies for a year that is too big for an integer'
     );
 
@@ -108,7 +120,7 @@ for my $test (
     for my $unit (qw( years months )) {
         like(
             exception { $dt->add( $unit => 1e30 ) },
-            qr/Month \S+ is out of the range that DateTime supports/,
+            qr/Month \S+ is out of the range that DateTime supports $range{Month} at /,
             "adding $unit that are too big for an integer dies"
         );
         is( $dt->iso8601, $before, 'the datetime is unchanged after that' );
@@ -188,12 +200,12 @@ SKIP:
 
     like(
         exception { DateTime->new( year => $max_year + 1 ) },
-        qr/Year \d+ is out of the range that DateTime supports/,
+        qr/Year \d+ is out of the range that DateTime supports $range{Year} at /,
         'new dies for a year past the largest we support'
     );
     like(
         exception { DateTime->new( year => -$max_year - 1 ) },
-        qr/Year -\d+ is out of the range that DateTime supports/,
+        qr/Year -\d+ is out of the range that DateTime supports $range{Year} at /,
         'new dies for a year before the smallest we support'
     );
 
@@ -201,7 +213,7 @@ SKIP:
     my $before = $dt->iso8601;
     like(
         exception { $dt->add( years => $max_year ) },
-        qr/Year \d+ is out of the range that DateTime supports/,
+        qr/Year \d+ is out of the range that DateTime supports $range{Year} at /,
         'adding years that go past the largest year we support dies'
     );
     is( $dt->iso8601, $before, 'the datetime is unchanged after that' );

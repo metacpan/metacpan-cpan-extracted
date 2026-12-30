@@ -623,7 +623,7 @@ structure, so `Stats::LikeR` itself is not needed:
 | shape | example | rows are taken |
 | -------- | ------- | ------- |
 | array of hashes | `[ { name => 'Al', age => 30 }, ... ]` | in array order |
-| hash of arrays | `{ name => ['Al', ...], age => [30, ...] }` | in array order; every column used must be the same length, except by `hist` and `violin` without `by` |
+| hash of arrays | `{ name => ['Al', ...], age => [30, ...] }` | in array order; every column used must be the same length, except by `hist`, `boxplot` and `violin` without `by` |
 | hash of hashes | `{ Al => { age => 30 }, ... }` | in the sorted order of the row names, as `Stats::LikeR`'s `vals` takes them |
 | array of arrays | `[ [ 'Al', 30 ], ... ]` | in array order; columns are 0-based positions, negative from the end |
 
@@ -677,7 +677,7 @@ Things `df` does for you:
   such as names, is passed over.  The columns are in numeric order when every
   name is a number, and in string order otherwise.  Each column is one
   distribution, so without `by` the columns of a hash of arrays need not be the
-  same length.  That is the shape `Stats::LikeR`'s `group_by` returns, one
+  same length.  Nor need those of a `boxplot`, whose `y` must name them.  That is the shape `Stats::LikeR`'s `group_by` returns, one
   column per group, and it can be drawn whole:
 
       my $mpg_by_cyl = group_by( $mtcars, 'mpg', 'cyl' );    # { 4 => [...], 6 => [...], 8 => [...] }
@@ -2783,6 +2783,39 @@ of several models:
 A set cannot mix the two: numbers for some keys and arrays for others is an
 error.
 
+**Arrays in place of hashes.** Any hash that names axes or sets may be given as
+an array instead, and each index then does what a key would: index 0 is the
+key `0`, index 1 the key `1`, and so on.  A set of axes as an array reads as x,
+y and, if there is a third, the color:
+
+    scatter(
+    	output_file => '/tmp/xy.svg',
+    	data        => [ \@x, \@y, \@z ],    # x, y, colour
+    );
+
+and an array of sets names set *i* `i`, in the legend as in `key_order`,
+`set_options` and `tooltips`:
+
+    scatter(
+    	output_file => '/tmp/two.sets.svg',
+    	data        => [ [ \@x, \@sin ], [ \@x, \@cos ] ],    # sets "0" and "1"
+    	set_options => [ 'marker = "v"', 'marker = "o"' ],     # or { 0 => ..., 1 => ... }
+    );
+
+The two mix freely: `{ Male => [ \@mh, \@mw ], Female => [ \@fh, \@fw ] }`
+gives each named set its axes by position, and `[ { Height => \@mh, Weight =>
+\@mw }, ... ]` puts named axes in sets numbered from 0.  `keys` and
+`color_key` name an axis given by position by its index, as
+`keys => [ 1, 0 ]` or `color_key => 2`.  An array of sets is drawn in the
+order of the array, 0, 1, 2 ... 10, unless `key_order` says otherwise; as
+arrays, `set_options` and `tooltips` hold one entry per set, `undef` for a set
+without one.
+
+An axis given by position has no name to label the plot with, so where every
+axis of a plot is given by position, `xlabel`, `ylabel` and `cblabel` are
+empty unless the plot sets them.  A one-point set (form 3) needs its axes
+named: an array of numbers is always an axis, never a point.
+
 ### options
 
 | Option | Description | Example |
@@ -2793,9 +2826,9 @@ error.
 |`key_order`| the multi-set form only: the order the sets are drawn in, and so of the legend and of the markers each is given; sorted by name by default | `key_order => ['catboost', 'xgboost']` |
 |`keys`| array ref fixing the roles of the keys positionally: x, y, then color.  In either form, the single-set or the multi-set, naming only x and y of three keys leaves the third as the color | `keys => ['Weight', 'Height', 'Age']` |
 |`logscale`| an array of the axes to put on a log scale | `logscale => ['x', 'y']` |
-|`set_options`| arguments passed straight to Matplotlib's `ax.scatter`: `marker`, `color`, `alpha`, `s`, …  A **scalar** for the single-set form; a **hash keyed by set name** for the multi-set form; the other shape is refused.  Options for a set that has no data are an error.  A `label` here replaces the set's name in the legend | `set_options => 'marker = "v", alpha = 0.4'` |
+|`set_options`| arguments passed straight to Matplotlib's `ax.scatter`: `marker`, `color`, `alpha`, `s`, …  A **scalar** for the single-set form; a **hash keyed by set name** for the multi-set form, or an **array** of one per set when `data` is an array of sets; the other shape is refused.  Options for a set that has no data are an error.  A `label` here replaces the set's name in the legend | `set_options => 'marker = "v", alpha = 0.4'` |
 |`show_legend`| the multi-set form only: label each set with its name, for the legend; on by default | `show_legend => 0` |
-|`tooltips`| text shown when the mouse is over a point, in an SVG; see [Tooltips](#tooltips).  An **array** of one label per point for the single-set form, `undef` for a point without one; a **hash keyed by set name** of such arrays for the multi-set form | `tooltips => ['Sample 1', undef, 'Sample 3']` |
+|`tooltips`| text shown when the mouse is over a point, in an SVG; see [Tooltips](#tooltips).  An **array** of one label per point for the single-set form, `undef` for a point without one; a **hash keyed by set name** of such arrays for the multi-set form, or an **array** of them when `data` is an array of sets | `tooltips => ['Sample 1', undef, 'Sample 3']` |
 
 ### Tooltips
 

@@ -1,6 +1,6 @@
 package IO::K8s::ExternalSecrets::V1::NebiusCAProvider;
-# ABSTRACT: The provider for the CA bundle to use to validate NebiusMysterybox server certificate.
-our $VERSION = '1.113';
+# ABSTRACT: The provider for the CA bundle to use to validate Nebius SecretStash server certificate.
+our $VERSION = '1.114';
 use IO::K8s::Resource;
 
 k8s certSecretRef => '+IO::K8s::ExternalSecrets::V1::SecretKeySelector';
@@ -16,11 +16,11 @@ __END__
 
 =head1 NAME
 
-IO::K8s::ExternalSecrets::V1::NebiusCAProvider - The provider for the CA bundle to use to validate NebiusMysterybox server certificate.
+IO::K8s::ExternalSecrets::V1::NebiusCAProvider - The provider for the CA bundle to use to validate Nebius SecretStash server certificate.
 
 =head1 VERSION
 
-version 1.113
+version 1.114
 
 =head2 certSecretRef
 

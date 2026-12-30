@@ -1,14 +1,16 @@
 package IO::K8s::AgentSandbox::V1beta1::SandboxSpec;
 # ABSTRACT: SandboxSpec
-our $VERSION = '1.113';
+our $VERSION = '1.114';
 use IO::K8s::Resource;
 
+k8s failedPodPolicy      => Str, { enum => [qw(Retain Recreate)], default => 'Retain' };
 k8s operatingMode        => Str, { enum => [qw(Running Suspended)], default => 'Running' };
 k8s podTemplate          => 'Core::V1::PodTemplateSpec', { required => 'schema' };
 k8s service              => Bool;
 k8s shutdownPolicy       => Str, { enum => [qw(Delete Retain)], default => 'Retain' };
 k8s shutdownTime         => Time;
 k8s volumeClaimTemplates => ['Core::V1::PersistentVolumeClaimTemplate'];
+
 
 
 
@@ -30,7 +32,11 @@ IO::K8s::AgentSandbox::V1beta1::SandboxSpec - SandboxSpec
 
 =head1 VERSION
 
-version 1.113
+version 1.114
+
+=head2 failedPodPolicy
+
+No description in the upstream schema.
 
 =head2 operatingMode
 

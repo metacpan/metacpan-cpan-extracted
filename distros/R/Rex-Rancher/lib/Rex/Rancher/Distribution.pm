@@ -1,15 +1,17 @@
 # ABSTRACT: What RKE2 and K3s differ in, and the host steps they share
 
 package Rex::Rancher::Distribution;
-our $VERSION = '0.004';
+our $VERSION = '0.005';
 use v5.14.4;
 use Moo;
 use Module::Runtime qw( use_module );
+use Rex::Rancher::ExitStatus ();
 use Rex::Commands::File ();
 use Rex::Commands::Run ();
 use Rex::Logger ();
 use Rex::Rancher::Checksum;
 use Rex::Rancher::Options;
+use Socket qw( AF_INET AF_INET6 inet_pton );
 use YAML::PP;
 use YAML::PP::Common qw( PRESERVE_ORDER );
 use namespace::autoclean;
@@ -69,6 +71,22 @@ sub unknown_distribution {
 sub service {
   my ( $self ) = @_;
   return $self->is_agent ? $self->agent_service : $self->server_service;
+}
+
+
+sub service_state {
+  my ( $self ) = @_;
+  my $state = Rex::Commands::Run::run('systemctl is-active '.$self->service.' 2>/dev/null',
+    auto_die => 0);
+  $state = '' unless defined $state;
+  $state =~ s/\A\s+|\s+\z//g;
+  return $state;
+}
+
+sub service_running {
+  my ( $self ) = @_;
+  my $state = $self->service_state;
+  return ( grep { $state eq $_ } qw( active activating deactivating reloading refreshing ) ) ? $state : '';
 }
 
 
@@ -195,7 +213,7 @@ sub fetch_artifacts {
 
 
 sub install_server_package {
-  my ( $self, $server, $version, $method ) = @_;
+  my ( $self, $server, $version, $method, %args ) = @_;
 
   if (($method // 'script') eq 'artifact') {
     my $spec = $self->fetch_artifacts($version);
@@ -205,11 +223,11 @@ sub install_server_package {
     # Rex::Rancher::Distribution::RKE2 swallows is the RPM method's), so a
     # non-zero exit here is a real failure.
     Rex::Commands::Run::run($_, auto_die => 1)
-      for $self->artifact_install_cmds($spec, $server, $version);
+      for $self->artifact_install_cmds($spec, $server, $version, %args);
   }
   else {
     Rex::Logger::info("Installing " . $self->label . " via install script...");
-    $self->run_server_install_script($server, $version);
+    $self->run_server_install_script($server, $version, %args);
   }
 }
 
@@ -558,8 +576,11 @@ sub check_established_cluster_cidr {
 
 # config.yaml if there, then the drop-ins k3s' configfilearg (RKE2 uses it
 # too) takes: no directories, .yaml/.yml in any case, in os.ReadDir order.
+# $unknown turns what went wrong into the die message (default: the
+# cluster-cidr's).
 sub _server_config_files {
-  my ( $self ) = @_;
+  my ( $self, $unknown ) = @_;
+  $unknown //= sub { $self->_cluster_cidr_unknown(@_) };
   my $config  = $self->config_file;
   my $dropins = $config.'.d';
   my @files;
@@ -569,16 +590,17 @@ sub _server_config_files {
   return @files unless $? == 0;
   my $out = Rex::Commands::Run::run('find '.$self->_shell_quote($dropins)
     .' -mindepth 1 -maxdepth 1 ! -type d', auto_die => 0);
-  die $self->_cluster_cidr_unknown("Could not list $dropins (find exited ".($? >> 8).")")
+  die $unknown->("Could not list $dropins (find exited ".Rex::Rancher::ExitStatus::exit_code($?).")")
     unless $? == 0;
   push @files, sort grep { /\.ya?ml\z/i } split /\n/, $out // '';
   return @files;
 }
 
 sub _read_server_config {
-  my ( $self, $file ) = @_;
+  my ( $self, $file, $unknown ) = @_;
+  $unknown //= sub { $self->_cluster_cidr_unknown(@_) };
   my $content = Rex::Commands::Run::run('cat '.$self->_shell_quote($file), auto_die => 0);
-  die $self->_cluster_cidr_unknown("Could not read $file (cat exited ".($? >> 8).")")
+  die $unknown->("Could not read $file (cat exited ".Rex::Rancher::ExitStatus::exit_code($?).")")
     unless $? == 0;
   # Repeated keys are allowed, the last one wins, as in the distributions.
   # Never the parser's message: it quotes the line, which may be the token's.
@@ -589,11 +611,11 @@ sub _read_server_config {
     1;
   }) {
     my ($line) = ($@ // '') =~ /^Line\s*:\s*(\d+)/m;
-    die $self->_cluster_cidr_unknown("Could not parse $file as YAML"
+    die $unknown->("Could not parse $file as YAML"
       . ( defined $line ? " (line $line)" : '' ));
   }
   my $config = $docs[0] // {};
-  die $self->_cluster_cidr_unknown("$file is not a YAML mapping") unless ref $config eq 'HASH';
+  die $unknown->("$file is not a YAML mapping") unless ref $config eq 'HASH';
   return $config;
 }
 
@@ -608,6 +630,283 @@ sub _shell_quote {
   my ( $self, $word ) = @_;
   $word =~ s/'/'\\''/g;
   return "'$word'";
+}
+
+#
+# The datastore (k126, kubernetes-ocp k490): K3s runs on SQLite unless its
+# first server starts with cluster-init, then on embedded etcd; RKE2 always
+# on etcd. SQLite -> etcd is K3s' documented conversion (restart with
+# cluster-init), etcd -> SQLite does not exist. config.yaml is written whole
+# on every run, so a re-run without cluster_init keeps the cluster-init it
+# holds, as node_ip keeps node-ip (k100).
+#
+
+
+sub datastore {
+  my ( $self ) = @_;
+  Rex::Commands::Run::run('test -d '.$self->_shell_quote($self->etcd_dir), auto_die => 0);
+  return 'etcd' if $? == 0;
+  my $sqlite = $self->sqlite_db;
+  Rex::Commands::Run::run('test -e '.$self->_shell_quote($sqlite), auto_die => 0)
+    if defined $sqlite;
+  return defined $sqlite && $? == 0 ? 'sqlite' : undef;
+}
+
+
+sub server_db_dir { $_[0]->data_dir.'/server/db' }
+
+
+sub etcd_snapshot_dir {
+  my ( $self ) = @_;
+  my $unknown = sub {
+    "$_[0], so the etcd snapshot directory of the ".$self->name." server on this host is "
+      . "unknown. Nothing was changed.\n";
+  };
+  my ( $dir, $from );
+  for my $file ($self->_server_config_files($unknown)) {
+    my $config = $self->_read_server_config($file, $unknown);
+    next unless exists $config->{'etcd-snapshot-dir'};
+    my $value = $config->{'etcd-snapshot-dir'};
+    die $unknown->("$file: etcd-snapshot-dir is not a string") if !defined $value || ref $value;
+    ( $dir, $from ) = ( $value, $file );
+  }
+  # An empty value is the distribution's default, as in RKE2/K3s.
+  return $self->default_etcd_snapshot_dir unless defined $dir && length $dir;
+  ( my $clean = $dir ) =~ s{/+}{/}g;
+  $clean =~ s{(?<=.)/\z}{};
+  die $unknown->("$from: etcd-snapshot-dir $dir is not an absolute path without . or ..")
+    unless $clean =~ m{\A/} && $clean !~ m{(?:\A|/)\.\.?(?:/|\z)};
+  return $clean;
+}
+
+
+sub check_cluster_init {
+  my ( $self, %args ) = @_;
+  return unless defined $args{cluster_init};
+  return 0 unless $args{cluster_init};
+  die "cluster_init is a K3s option: ".$self->label." always runs embedded etcd and has no "
+    . "cluster-init. Leave cluster_init out on ".$self->name.".\n"
+    unless $self->cluster_init_config;
+  die "cluster_init is for the first ".$self->label." server only: a server that joins with "
+    . "server takes the datastore of the cluster it joins. Leave cluster_init out with server.\n"
+    if $args{server};
+  return 1;
+}
+
+
+sub check_cluster_init_datastore {
+  my ( $self, %args ) = @_;
+  my $given = $args{cluster_init};
+  # A joining server's datastore is the cluster's it joins, not cluster_init's.
+  return if !defined $given || $args{server} || !$self->cluster_init_config;
+  my $datastore = $self->datastore // return;
+  my $name = $self->name;
+  die "Refusing to install $name with cluster_init => 0: the $name server on this host runs "
+    . "on embedded etcd (".$self->etcd_dir."), and ".$self->label." cannot go back from etcd "
+    . "to SQLite. Pass cluster_init => 1 or leave it out. config.yaml is unchanged and "
+    . "nothing was installed.\n" if $datastore eq 'etcd' && !$given;
+  Rex::Logger::info("cluster_init on the $name server on this host, which runs on SQLite ("
+    . $self->sqlite_db."): ".$self->label." converts its datastore to embedded etcd when it "
+    . "restarts with cluster-init, and cannot go back to SQLite afterwards", 'warn')
+    if $datastore eq 'sqlite' && $given;
+  return $datastore;
+}
+
+
+sub cluster_init_to_write {
+  my ( $self, %args ) = @_;
+  return $args{cluster_init} ? 1 : 0 if defined $args{cluster_init};
+  return 0 if $args{server} || !$self->cluster_init_config;
+  my $file    = $self->config_file;
+  my $content = Rex::Commands::Run::run('cat '.$self->_shell_quote($file).' 2>/dev/null',
+    auto_die => 0);
+  return 0 unless $? == 0;
+  my $lost = 'so a cluster-init in it is not kept: pass cluster_init to keep it';
+  # Never the parser's message: it quotes the line, which may be the token's.
+  # boolean => 'perl': a YAML true is 1, whatever YAML::PP's default.
+  my @docs;
+  unless (eval {
+    @docs = YAML::PP->new(duplicate_keys => 1, boolean => 'perl')->load_string($content // '');
+    1;
+  }) {
+    my ($line) = ($@ // '') =~ /^Line\s*:\s*(\d+)/m;
+    Rex::Logger::info("Could not parse $file as YAML"
+      . ( defined $line ? " (line $line)" : '' ) . ", $lost", 'warn');
+    return 0;
+  }
+  my $config = $docs[0] // {};
+  unless (ref $config eq 'HASH') {
+    Rex::Logger::info("$file is not a YAML mapping, $lost", 'warn');
+    return 0;
+  }
+  my $value = $config->{'cluster-init'};
+  return 0 unless defined $value && !ref $value && $value =~ /\A(?:1|t|true)\z/i;
+  Rex::Logger::info("Keeping cluster-init from $file (cluster_init not given)");
+  return 1;
+}
+
+#
+# Node addresses: config.yaml is written whole on every run, so a node_ip
+# left out of a re-run would drop the node-ip the node was set up with, and
+# the node would come back on the address of its default route -- on a
+# multi-homed host one the other nodes may not reach (k100). A re-run keeps
+# it, as it keeps the node's hostname (Rex::Rancher::Node) and the cluster
+# token (Rex::Rancher::Server).
+#
+
+
+sub node_addresses {
+  my ( $self, %given ) = @_;
+  my $file       = $self->config_file;
+  my $configured = $self->_configured_node_addresses;
+  my %write;
+  for my $opt (qw( node_ip node_external_ip )) {
+    ( my $key = $opt ) =~ tr/_/-/;
+    my $was = $configured ? $configured->{$key} : undef;
+    my $now = $given{$opt};
+    unless ($now) {
+      Rex::Logger::info("Keeping $key ".join(',', @{$was})." from $file ($opt not given)")
+        if $was;
+      $write{$opt} = $was;
+      next;
+    }
+    $write{$opt} = $now;
+    # A fresh node, or a config.yaml that could not be read (warned there).
+    next unless $configured;
+    my $to = join(',', @{$now});
+    next if $was && join(',', @{$was}) eq $to;
+    Rex::Logger::info("$key changes from ".( $was ? join(',', @{$was}) : 'none' )
+      . " to $to in $file: a node that already registered takes it when "
+      . $self->service." restarts. With Cilium, restart its agent pod on this "
+      . "node then as well, or its CiliumNode keeps the old address", 'warn');
+  }
+  return %write;
+}
+
+# node-ip and node-external-ip in config.yaml, each as a list: {} for a
+# config.yaml without them, nothing when there is none or it cannot be read
+# as a mapping (with a warning).
+sub _configured_node_addresses {
+  my ( $self ) = @_;
+  my $file    = $self->config_file;
+  my $content = Rex::Commands::Run::run('cat '.$self->_shell_quote($file).' 2>/dev/null',
+    auto_die => 0);
+  return unless $? == 0;
+  my $lost = 'a node-ip or node-external-ip in it is not kept: pass node_ip or '
+    . 'node_external_ip to keep one';
+  # Repeated keys are allowed, the last one wins, as in the distributions.
+  # Never the parser's message: it quotes the line, which may be the token's.
+  my @docs;
+  unless (eval { @docs = YAML::PP->new(duplicate_keys => 1)->load_string($content // ''); 1 }) {
+    my ($line) = ($@ // '') =~ /^Line\s*:\s*(\d+)/m;
+    Rex::Logger::info("Could not parse $file as YAML"
+      . ( defined $line ? " (line $line)" : '' ) . ", so $lost", 'warn');
+    return;
+  }
+  my $config = $docs[0] // {};
+  unless (ref $config eq 'HASH') {
+    Rex::Logger::info("$file is not a YAML mapping, so $lost", 'warn');
+    return;
+  }
+  my %addr;
+  for my $key (qw( node-ip node-external-ip )) {
+    my $value = $config->{$key} // next;
+    my @ip = ref $value eq 'ARRAY' ? @{$value} : ref $value ? (undef) : split /,/, $value;
+    if (grep { !defined || ref } @ip) {
+      Rex::Logger::info("$file: $key is neither a string nor a list of strings, "
+        . "so it is not kept", 'warn');
+      next;
+    }
+    $addr{$key} = \@ip if @ip;
+  }
+  return \%addr;
+}
+
+#
+# node_ip_from_route (k111, kubernetes-ocp k254): for a join, the node-ip is
+# the source address the host uses to reach the join server -- on a local
+# interface by construction, and on a single-homed host what RKE2 and K3s
+# pick anyway. Only the host can tell (a NAT or port-forward address the
+# caller reached it by is not on the host), so it is asked there; whatever
+# cannot be answered leaves node-ip out with a warning, never a guess.
+#
+
+
+sub node_ip_route_host {
+  my ( $self, %opts ) = @_;
+  return unless $opts{node_ip_from_route};
+  if ( $opts{node_ip} ) {
+    Rex::Logger::info('node_ip '.join(',', @{ $opts{node_ip} })
+      . ' is given, so node_ip_from_route asks no route');
+    return;
+  }
+  unless ( $opts{server} ) {
+    Rex::Logger::info('node_ip_from_route: no server to join, so no route to one; '
+      . $self->_node_ip_not_derived);
+    return;
+  }
+  return Rex::Rancher::Options->join_server_host($opts{server});
+}
+
+
+sub node_ip_from_route {
+  my ( $self, $host ) = @_;
+  # Plain lines, no /bin/sh -c as for uninstall_cmd (k114): nothing in them
+  # that zsh runs otherwise than sh (no pattern, no expansion), and the
+  # operand passed join_server_host or inet_pton and is quoted all the same.
+  my $not  = $self->_node_ip_not_derived;
+  my $addr = $host;
+  unless ( defined inet_pton( AF_INET, $host ) || defined inet_pton( AF_INET6, $host ) ) {
+    # IPv4 first, whatever the host's gai.conf sorts first: the clusters this
+    # builds are IPv4 (cluster_cidr takes one IPv4 CIDR), and every host
+    # picks the same family.
+    my $out   = Rex::Commands::Run::run('getent ahosts '.$self->_shell_quote($host), auto_die => 0);
+    my @found = $? == 0 ? ( map { /\A(\S+)/ ? $1 : () } split /\n/, $out // '' ) : ();
+    ($addr) = ( ( grep { defined inet_pton( AF_INET, $_ ) } @found ),
+      ( grep { defined inet_pton( AF_INET6, $_ ) } @found ) );
+    unless ( defined $addr ) {
+      Rex::Logger::info("node_ip_from_route: $host does not resolve to an IPv4 or IPv6 "
+        . "address on the host (getent ahosts), so $not", 'warn');
+      return;
+    }
+  }
+  my $family = defined inet_pton( AF_INET, $addr ) ? AF_INET : AF_INET6;
+  my $out    = Rex::Commands::Run::run('ip -o route get '.$self->_shell_quote($addr).' 2>&1',
+    auto_die => 0);
+  my $failed = $? != 0;
+  my ($said) = split /\n/, $out // '';
+  ( $said //= '' ) =~ s/\A\s+|\s+\z//g;
+  if ($failed) {
+    Rex::Logger::info("node_ip_from_route: ip -o route get $addr failed on the host"
+      . ( length $said ? " ($said)" : '' ) . ", so $not", 'warn');
+    return;
+  }
+  my ($src) = ( $out // '' ) =~ /(?:\A|\s)src\s+(\S+)/;
+  unless ( defined $src ) {
+    Rex::Logger::info("node_ip_from_route: the route to $addr names no source address"
+      . ( length $said ? " ($said)" : '' ) . ", so $not", 'warn');
+    return;
+  }
+  my $packed = inet_pton( $family, $src );
+  # Socket 1.94 (the one perl 5.14 ships) returns 16 bytes for AF_INET too,
+  # the last 12 uninitialised: only the address itself is looked at.
+  $packed = substr( $packed, 0, $family == AF_INET ? 4 : 16 ) if defined $packed;
+  unless ( defined $packed && $packed =~ /[^\0]/
+    && ( $family == AF_INET ? $packed !~ /\A\x7f/ : $packed ne ( "\0" x 15 ) . "\1" ) ) {
+    Rex::Logger::info("node_ip_from_route: the route to $addr has the source address $src, "
+      . 'not an ' . ( $family == AF_INET ? 'IPv4' : 'IPv6' ) . ' address a node can '
+      . "advertise, so $not", 'warn');
+    return;
+  }
+  Rex::Logger::info("node_ip_from_route: node-ip $src, the source address of the route to "
+    . $addr . ( $addr eq $host ? '' : " ($host)" ));
+  return Rex::Rancher::Options->check_node_addresses(node_ip => $src);
+}
+
+sub _node_ip_not_derived {
+  my ( $self ) = @_;
+  return 'node-ip is not derived: a node-ip in '.$self->config_file.' is kept, else '
+    . $self->name.' advertises the address of its default route. Pass node_ip to set one';
 }
 
 #
@@ -882,12 +1181,16 @@ sub is_bare_template_output {
 }
 
 
+# A server that is only just coming up answers the same way for a while.
+use constant UNREACHABLE_AFTER => 120;
+
 sub wait_for_service {
   my ( $self, %args ) = @_;
   my $service  = $self->service;
   my $attempts = $args{attempts} // 60;
   my $interval = $args{interval} // 10;
   my $hint     = $args{hint};
+  my $limit    = $args{unreachable_after} // UNREACHABLE_AFTER;
 
   Rex::Logger::info("Waiting for $service to become active...");
 
@@ -902,12 +1205,39 @@ sub wait_for_service {
     }
     die $self->_service_failure("is failed", $hint) if $state eq 'failed';
     Rex::Logger::info("  $service is " . ($state || 'unknown') . " ($i/$attempts)");
+    if ($limit > 0) {
+      my $recent = Rex::Commands::Run::run(
+        "journalctl -u $service -n 200 --no-pager -o short-unix", auto_die => 0);
+      my $span = $self->join_failure_span($recent);
+      die $self->_service_failure(
+        "cannot reach its server: the journal shows only 'Failed to validate "
+          . "connection to cluster' for ${span}s (last state: " . ($state || 'unknown') . ")",
+        $hint) if $span >= $limit;
+    }
     sleep $interval if $i < $attempts;
   }
 
   die $self->_service_failure(
     "did not become active within " . ($attempts * $interval) . "s (last state: "
       . ($state || 'unknown') . ")", $hint);
+}
+
+
+sub join_failure_span {
+  my ( $self, $journal ) = @_;
+  return 0 unless defined $journal;
+  my ( $first, $last );
+  for my $line ( split /\n/, $journal ) {
+    next unless $line =~ /\S/ && $line !~ /^-- /;    # "-- No entries --"
+    if ( $line =~ /^(\d+)(?:\.\d+)?\s.*Failed to validate connection to cluster/ ) {
+      $first //= $1;
+      $last = $1;
+    }
+    else {
+      ( $first, $last ) = ();
+    }
+  }
+  return defined $first ? $last - $first : 0;
 }
 
 sub _service_failure {
@@ -1033,7 +1363,7 @@ Rex::Rancher::Distribution - What RKE2 and K3s differ in, and the host steps the
 
 =head1 VERSION
 
-version 0.004
+version 0.005
 
 =head1 SYNOPSIS
 
@@ -1053,7 +1383,8 @@ Everything L<Rex::Rancher::Server>, L<Rex::Rancher::Agent> and
 L<Rex::Rancher::Cilium> need to know about RKE2 versus K3s lives in one
 object: paths, service names, install script and release artifacts, and the
 host steps both distributions share (artifact download and checksum, version
-check, service start and wait, secret files, the NVIDIA runtime C<PATH>).
+check, service start and wait, secret files, the NVIDIA runtime C<PATH>,
+the node addresses a re-run keeps).
 L<Rex::Rancher::Distribution::RKE2> and L<Rex::Rancher::Distribution::K3s>
 implement the distribution-specific methods; a change to one wants the
 other in the same edit. Use L</new_for> to get one: it loads the class.
@@ -1146,6 +1477,37 @@ The node join token the server writes (C<server/node-token>).
 
 The token the control plane is sealed with (C<server/token>).
 
+=head2 data_dir
+
+The distribution's data directory, C</var/lib/rancher/rke2> /
+C</var/lib/rancher/k3s> (C<data-dir> in C<config.yaml> is not followed, as
+nowhere in this distribution). See L</server_db_dir>.
+
+=head2 etcd_dir
+
+The data directory of the server's embedded etcd:
+C</var/lib/rancher/rke2/server/db/etcd> /
+C</var/lib/rancher/k3s/server/db/etcd>. See L</datastore>.
+
+=head2 default_etcd_snapshot_dir
+
+Where C<etcd-snapshot save> writes its file when no C<etcd-snapshot-dir> is
+configured: C</var/lib/rancher/rke2/server/db/snapshots> /
+C</var/lib/rancher/k3s/server/db/snapshots>. See L</etcd_snapshot_dir>.
+
+=head2 sqlite_db
+
+The SQLite database of a K3s server without embedded etcd,
+C</var/lib/rancher/k3s/server/db/state.db>; C<undef> on RKE2, which always
+runs etcd. See L</datastore>.
+
+=head2 cluster_init_config
+
+The C<config.yaml> keys that start a first server on embedded etcd, as a
+new hashref with a real boolean: C<{ 'cluster-init' =E<gt> true }> on K3s;
+C<undef> on RKE2, which always runs embedded etcd and has no such key. See
+L</check_cluster_init>.
+
 =head2 default_disable
 
 A new arrayref of the packaged components switched off when C<disable> is
@@ -1168,6 +1530,14 @@ either L</role>: C<rke2-uninstall.sh> (RKE2, server and agent) /
 C<k3s-uninstall.sh> and C<k3s-agent-uninstall.sh> (K3s names it after the
 service it set up). L<Rex::Rancher::Uninstall/uninstall_node> runs every one
 that is there.
+
+=head2 killall_script
+
+The script the distribution's installer puts on C<PATH> next to its
+uninstall script, which stops the server and agent units and kills every
+process they leave behind, the container shims and with them the static
+pods (etcd, kube-apiserver): C<rke2-killall.sh> / C<k3s-killall.sh>.
+L<Rex::Rancher::Server/stop_server> runs it.
 
 =head2 release_url
 
@@ -1266,28 +1636,47 @@ L<Rex::Rancher::Server/install_server> warns.
 
 =head2 script_install_cmd
 
-  $dist->script_install_cmd($server, $version)
+  $dist->script_install_cmd($server, $version, %args)
 
 The C<curl | sh> install line for the L</role>. C<$server> (join URL) and
-C<$version> may be C<undef>. The token is never on it.
+C<$version> may be C<undef>. The token is never on it. With
+C<skip_enable =E<gt> 1> in C<%args> the installer leaves the unit disabled:
+K3s gets C<INSTALL_K3S_SKIP_ENABLE=true>; RKE2's line is the same, its
+installer never enables the unit.
 
 =head2 artifact_install_cmds
 
-  $dist->artifact_install_cmds($spec, $server, $version)
+  $dist->artifact_install_cmds($spec, $server, $version, %args)
 
 The command lines that install from a verified L</fetch_artifacts> spec, in
-order, for the L</role>. Each has to succeed.
+order, for the L</role>. Each has to succeed. C<skip_enable> as for
+L</script_install_cmd>.
 
 =head2 run_server_install_script
 
-  $dist->run_server_install_script($server, $version)
+  $dist->run_server_install_script($server, $version, %args)
 
-Run L</script_install_cmd> for a server, with the exit-status handling the
+Run L</script_install_cmd> (with C<%args>) for a server, with the exit-status handling the
 distribution's install script needs.
 
 =head2 service
 
 The unit of the L</role>: L</server_service> or L</agent_service>.
+
+=head2 service_state
+
+  my $state = $dist->service_state;   # 'active', 'inactive', 'failed', ...
+
+What C<systemctl is-active> prints for the L</service>, without the
+newline; an empty string when it prints nothing. Reads the host.
+
+=head2 service_running
+
+  if ( my $state = $dist->service_running ) { die "... is $state" }
+
+The L</service_state> when it is one in which the service runs or is on its
+way up or down: C<active>, C<activating>, C<deactivating>, C<reloading> or
+C<refreshing>; else an empty string. Reads the host once.
 
 =head2 config_file
 
@@ -1372,11 +1761,12 @@ L</artifact_spec>.
 
 =head2 install_server_package
 
-  $dist->install_server_package($server, $version, $method);
+  $dist->install_server_package($server, $version, $method, %args);
 
 Put the distribution onto a server host with C<$method> (C<script> or
 C<artifact>). Installing only: the version check and the service start
-are the caller's.
+are the caller's. C<%args> goes to the install lines (C<skip_enable>, see
+L</script_install_cmd>).
 
 =head2 parse_version_output
 
@@ -1552,6 +1942,156 @@ true, else L</builtin_cluster_cidr> -- compared as strings, trimmed. The
 message names both and says to pass the established one. Returns that,
 or nothing when no server is set up.
 
+=head2 datastore
+
+  my $datastore = $dist->datastore;   # 'etcd', 'sqlite' or undef
+
+The datastore of the server set up on the host: C<etcd> when L</etcd_dir>
+is a directory there, else C<sqlite> when the distribution has a
+L</sqlite_db> (K3s) and it is there, else C<undef>: no server set up on the
+host, or a K3s server on an external datastore (C<datastore-endpoint>).
+Reads the host over the exec channel (C<test>, no SFTP) and changes nothing.
+Always one value, C<undef> included, in list context too.
+L<Rex::Rancher::Server/server_datastore> is the exported form.
+
+=head2 server_db_dir
+
+C<server/db> in L</data_dir>: the server's datastore directory, holding
+etcd's data (L</etcd_dir>), the default snapshot directory, K3s' SQLite
+database and the C<reset-flag> of a cluster reset.
+
+=head2 etcd_snapshot_dir
+
+  my $dir = $dist->etcd_snapshot_dir;
+
+The directory C<etcd-snapshot save> writes to on the host:
+C<etcd-snapshot-dir> as L</config_file> and its C<config.yaml.d> drop-ins
+set it (merged as for L</established_cluster_cidr>: the last one wins),
+else L</default_etcd_snapshot_dir>. Repeated and trailing slashes are
+dropped. Read over the exec channel (C<cat>, no SFTP); nothing on the host
+changes. A file that cannot be read or parsed, or is not a YAML mapping,
+and an C<etcd-snapshot-dir> that is not an absolute path or holds a C<.> or
+C<..> component, die naming the file, never its content (C<config.yaml>
+holds the join token). A C<data-dir> in C<config.yaml> is not followed, as
+nowhere in this distribution.
+
+=head2 check_cluster_init
+
+  my $cluster_init = $dist->check_cluster_init(cluster_init => $value, server => $server);
+
+Pure, before anything touches the host: C<1> for a true C<cluster_init>,
+C<0> for a false one, nothing when it is not given. A true value dies on a
+distribution without L</cluster_init_config> (RKE2: it always runs embedded
+etcd) and together with C<server>: a joining server takes the datastore of
+the cluster it joins. A false value is accepted everywhere.
+
+=head2 check_cluster_init_datastore
+
+  $dist->check_cluster_init_datastore(cluster_init => $checked, server => $server);
+
+Before anything is written, for a first server (no C<server>) on a
+distribution with L</cluster_init_config> (K3s) and a C<cluster_init> given
+(as L</check_cluster_init> returns it): the L</datastore> of the server set
+up on the host decides. On C<etcd>, a false C<cluster_init> dies: K3s cannot
+go back from etcd to SQLite. On C<sqlite>, a true one is K3s' conversion to
+embedded etcd at its next start, which this run's restart is, and gets a
+warning. Returns the datastore read, or nothing when nothing was asked
+(RKE2, a joining server, C<cluster_init> not given) or no server is set up.
+
+=head2 cluster_init_to_write
+
+  my $cluster_init = $dist->cluster_init_to_write(cluster_init => $checked, server => $server);
+
+Whether this run writes L</cluster_init_config> to L</config_file>: C<1>
+or C<0>. A C<cluster_init> given (as L</check_cluster_init> returns it)
+decides. Not given, on a first server (no C<server>) of a distribution with
+L</cluster_init_config>, the C<cluster-init> L</config_file> holds is kept,
+with a log line, so a re-run that leaves the option out does not drop it
+(the values K3s reads as true: C<true>, C<1>, C<t>, in any case). Reads
+L</config_file> over the exec channel (C<cat>, no SFTP); a file that is not
+there keeps nothing, one that cannot be parsed or is not a YAML mapping
+keeps nothing with a warning that names the file, never its content (it
+holds the join token). A joining server and RKE2 keep nothing.
+
+=head2 node_addresses
+
+  my %write = $dist->node_addresses(node_ip => $ips, node_external_ip => $ext);
+  # ( node_ip => [ '10.230.30.50' ], node_external_ip => undef )
+
+The C<node_ip> and C<node_external_ip> this run writes to L</config_file>,
+server and agent alike: each an arrayref of addresses, as
+L<Rex::Rancher::Options/check_node_addresses> returns them, or C<undef> for
+none. Reads L</config_file> over the exec channel (C<cat>, no SFTP); for
+each of the two:
+
+=over
+
+=item * not given: the C<node-ip> / C<node-external-ip> L</config_file>
+holds (a list, or a string of addresses separated by commas), kept with a
+log line. C<undef> when it holds none or is not there.
+
+=item * given: the given one. When L</config_file> is there and holds
+another value or none, a warning names both: a node that already
+registered takes the new address when its service restarts, and on a
+cluster with Cilium the Cilium agent pod on that node has to be restarted
+as well, or its C<CiliumNode> keeps the old address.
+
+=back
+
+Only L</config_file> is read, the file this run rewrites; a value in a
+C<config.yaml.d> drop-in wins over it, in RKE2 and K3s alike, and is left
+as it is. A L</config_file> that cannot be parsed or is not a YAML mapping
+keeps neither, a value there that is neither a string nor a list of
+strings is not kept; each with a warning that names the file, never its
+content (it holds the join token).
+
+=head2 node_ip_route_host
+
+  my $host = $dist->node_ip_route_host(node_ip_from_route => 1,
+    node_ip => $ips, server => 'https://10.230.30.52:9345');
+  # '10.230.30.52'
+
+The host C<node_ip_from_route> asks the route to, server and agent alike,
+from the options alone (no host is read): C<undef> when
+C<node_ip_from_route> is off; when C<node_ip> (as
+L<Rex::Rancher::Options/check_node_addresses> returns it) is given, which
+wins, with a log line; and without C<server>, a first server, which joins
+no one, with a log line that no C<node-ip> is derived. Otherwise the host
+of C<server> (L<Rex::Rancher::Options/join_server_host>), which dies for a
+URL it cannot read. For L</node_ip_from_route>.
+
+=head2 node_ip_from_route
+
+  my $ips = $dist->node_ip_from_route('10.230.30.52');
+  # [ '10.230.30.50' ]
+
+The C<node-ip> C<node_ip_from_route> derives for a node joining at
+C<$host> (from L</node_ip_route_host>): the source address the host uses to
+reach it, as an arrayref of one address the way
+L<Rex::Rancher::Options/check_node_addresses> returns one, or C<undef>.
+Only reads the host, over the exec channel, with two plain commands: no
+pattern, no expansion, the operand in single quotes, so that root's login
+shell runs them alike, C<sh>, C<bash>, C<dash> or C<zsh>:
+
+=over
+
+=item * a host name is resolved there, not on this machine: C<getent ahosts
+'NAME'>, the host's own resolver and F</etc/hosts>. Its first IPv4 address
+is taken, and only for a name without one its first IPv6 address;
+
+=item * C<ip -o route get 'ADDRESS' 2E<gt>&1>, and the C<src> it names.
+
+=back
+
+One family, the server address's: the C<src> has to be an address of that
+family. Dual-stack stays explicit: C<node_ip> with one IPv4 and one IPv6
+address. A name that does not resolve there, a route the host does not
+have (C<ip> fails, "Network is unreachable" for example), a route without
+C<src>, or a C<src> of the other family, a loopback or an unspecified
+address: C<undef>, with a warning naming what failed and that the
+C<node-ip> in L</config_file> is kept, else the address of the default
+route advertised. The address found is logged.
+
 =head2 start_verb
 
   $dist->start_verb(pinned => defined $version);
@@ -1620,7 +2160,7 @@ C<config.toml> is still that template's output (the same check
 L</start_verb> makes), one C<systemctl restart> so it renders its own
 containerd config again. A service that hangs in C<activating> or ended
 C<failed> is restarted the same way: containerd 2.x exits on that bare
-config, so such a node never gets to C<active> (k91). A service stopped on
+config, so such a node never gets to C<active>. A service stopped on
 purpose (C<inactive>) is not started: its next start renders a fresh one. Returns a hash with C<removed> and
 C<restarted> (each C<1> or C<0>); dies when the removal or the restart fails.
 
@@ -1685,13 +2225,30 @@ have C<[plugins...]> sections.
 =head2 wait_for_service
 
   $dist->wait_for_service;
-  $dist->wait_for_service(hint => 'It joins the cluster via ...');
+  $dist->wait_for_service(hint => 'It joins the cluster via ...',
+    unreachable_after => 120);
 
 Poll C<systemctl is-active> for the L</service> until it is C<active>
 (C<attempts>, default 60, every C<interval> seconds, default 10). C<failed>
 dies at once, any other state is polled until the timeout, which dies too.
 Either die message carries the reason, then C<hint> if given, then the last
 50 lines of the unit's journal.
+
+While the unit is not active the journal is read along: when its trailing
+lines, for at least C<unreachable_after> seconds (default 120), are nothing
+but C<Failed to validate connection to cluster> (see L</join_failure_span>)
+-- the agent or joining server cannot reach its server address -- it dies at
+once with that reason instead of waiting out the timeout. Any other journal
+line in between starts the count over; C<0> turns the early exit off.
+
+=head2 join_failure_span
+
+  my $seconds = $dist->join_failure_span($journal);
+
+Pure: C<$journal> is C<journalctl -o short-unix> output. How many seconds
+(first to last timestamp) it ends in an unbroken run of C<Failed to validate
+connection to cluster> lines (rke2 and k3s alike); C<0> when it does not end
+in one or the run is a single line. Any other line ends the run.
 
 =head2 runtime_path_line
 
@@ -1750,7 +2307,7 @@ L<Rex::Rancher::Checksum>
 
 =head2 Issues
 
-Please report bugs and feature requests on GitHub at
+Please report bugs and feature requests at
 L<https://github.com/Getty/rex-rancher/issues>.
 
 =head1 CONTRIBUTING

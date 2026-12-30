@@ -48,9 +48,11 @@ sub nothing_set_up {
     ok(!$class->can('k8s'), $label.': and got no k8s function');
 }
 
+# The first line of an error is matched up to its newline, not with $ under
+# /m: perl before 5.18 misses /\Afoo$/m when more lines follow.
 subtest 'an odd number of import arguments croaks, and warns nothing' => sub {
     my ($class, $err, $warnings) = declare(q{'api_version'});
-    like($err, qr/\A\Q$class\E: odd number of import arguments for IO::K8s::APIObject \(1\); expected name => value pairs at k182\.pm line 42\.$/m,
+    like($err, qr/\A\Q$class\E: odd number of import arguments for IO::K8s::APIObject \(1\); expected name => value pairs at k182\.pm line 42\.\n/,
         'a lone name: class, module and count, at the use line');
     is_deeply($warnings, [], 'no "Odd number of elements" warning');
     nothing_set_up('a lone name', $class);
@@ -73,7 +75,7 @@ subtest 'api_version and resource_plural must be non-empty strings' => sub {
     for my $case (@cases) {
         my ($params, $param, $got) = @$case;
         my ($class, $err, $warnings) = declare($params);
-        like($err, qr/\A\Q$class\E: import parameter '$param' for IO::K8s::APIObject must be a non-empty string, got \Q$got\E at k182\.pm line 42\.$/m,
+        like($err, qr/\A\Q$class\E: import parameter '$param' for IO::K8s::APIObject must be a non-empty string, got \Q$got\E at k182\.pm line 42\.\n/,
             "$param => $got: class, parameter and value, at the use line");
         is_deeply($warnings, [], "$param => $got: no warning");
         nothing_set_up("$param => $got", $class);

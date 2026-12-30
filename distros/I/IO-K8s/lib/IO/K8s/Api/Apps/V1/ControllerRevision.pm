@@ -1,6 +1,6 @@
 package IO::K8s::Api::Apps::V1::ControllerRevision;
 # ABSTRACT: ControllerRevision implements an immutable snapshot of state data.
-our $VERSION = '1.113';
+our $VERSION = '1.114';
 use IO::K8s::APIObject;
 with 'IO::K8s::Role::Namespaced';
 
@@ -8,7 +8,7 @@ with 'IO::K8s::Role::Namespaced';
 k8s data => Opaque, 'required';
 
 
-k8s revision => Int, 'required';
+k8s revision => Int;
 
 1;
 
@@ -24,7 +24,7 @@ IO::K8s::Api::Apps::V1::ControllerRevision - ControllerRevision implements an im
 
 =head1 VERSION
 
-version 1.113
+version 1.114
 
 =head1 DESCRIPTION
 
