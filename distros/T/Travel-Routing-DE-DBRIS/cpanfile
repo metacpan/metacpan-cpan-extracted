@@ -8,7 +8,7 @@ requires 'JSON';
 requires 'List::Util';
 requires 'LWP::UserAgent';
 requires 'LWP::Protocol::https';
-requires 'Travel::Status::DE::DBRIS', '0.40';
+requires 'Travel::Status::DE::DBRIS', '0.42';
 requires 'UUID';
 
 suggests 'Cache::File';

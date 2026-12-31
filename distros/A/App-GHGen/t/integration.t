@@ -590,6 +590,9 @@ subtest 'Analyzer::get_cache_suggestion: correct cache path per ecosystem' => su
 };
 
 # ---------------------------------------------------------------------------
+# On Windows run3 croaks when a child exits 255, as a die can, unless
+# return_if_system_error is set; so set it wherever the child must fail.
+#
 # Subtest 16: Test::Without::Module -- YAML::XS absence causes load error in Fixer
 # Fixer has a hard `use YAML::XS` dependency.  Blocking it in a child process
 # must produce a non-zero exit and a recognizable "Can't locate" error.
@@ -599,7 +602,7 @@ subtest 'Test::Without::Module: YAML::XS absence causes load error for Fixer' =>
 		require App::GHGen::Fixer;
 	);
 	my ($out, $err);
-	run3([$^X, '-Ilib', '-e', $script], \undef, \$out, \$err);
+	run3([$^X, '-Ilib', '-e', $script], \undef, \$out, \$err, { return_if_system_error => 1 });
 	my $exit = $? >> 8;
 
 	cmp_ok($exit, '!=', 0, 'Child process exits non-zero when YAML::XS is blocked');
@@ -616,7 +619,7 @@ subtest 'Test::Without::Module: Path::Tiny absence causes load error for Analyze
 		require App::GHGen::Analyzer;
 	);
 	my ($out, $err);
-	run3([$^X, '-Ilib', '-e', $script], \undef, \$out, \$err);
+	run3([$^X, '-Ilib', '-e', $script], \undef, \$out, \$err, { return_if_system_error => 1 });
 	my $exit = $? >> 8;
 
 	cmp_ok($exit, '!=', 0, 'Child process exits non-zero when Path::Tiny is blocked');

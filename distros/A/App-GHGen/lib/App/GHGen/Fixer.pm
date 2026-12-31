@@ -16,7 +16,7 @@ our @EXPORT_OK = qw(
 	%ACTION_UPDATES
 );
 
-our $VERSION = '0.14';
+our $VERSION = '0.15';
 
 Readonly my $DEFAULT_TIMEOUT_MINUTES => 60;
 
@@ -58,6 +58,9 @@ our %ACTION_UPDATES = (
 App::GHGen::Fixer - Auto-fix workflow issues
 
 =head1 SYNOPSIS
+
+=for test_synopsis
+my ($workflow, @issues);
 
     use App::GHGen::Fixer qw(apply_fixes);
 
@@ -451,7 +454,7 @@ sub add_concurrency($workflow) {
 
 	$workflow->{concurrency} = {
 		group => '${{ github.workflow }}-${{ github.ref }}',
-		'cancel-in-progress' => 'true',
+		'cancel-in-progress' => !!1,	# a YAML boolean, not a string
 	};
 	return 1;
 }
@@ -537,6 +540,52 @@ sub get_latest_version($action) {
 
 	return $versions{$action} // 'v4';  # Default fallback
 }
+
+=head1 INTERNAL FUNCTIONS
+
+Not exported; described for maintainers.
+
+=head2 add_caching
+
+Add a cache step to each job that needs one.
+
+=head2 detect_and_create_cache_step
+
+The cache step suited to these steps, or C<undef>.
+
+=head2 fix_unpinned_actions
+
+Replace C<@master> and C<@main> with a version.
+
+=head2 add_permissions
+
+Add read-only C<contents> permission if none is set.
+
+=head2 update_actions
+
+Upgrade the actions listed in C<%ACTION_UPDATES>.
+
+=head2 add_concurrency
+
+Add a concurrency group that cancels superseded runs.
+
+=head2 add_trigger_filters
+
+Limit an unfiltered C<push> trigger to the main branches.
+
+=head2 add_missing_timeout
+
+Give each job without one a C<timeout-minutes>.
+
+=head2 update_runners
+
+Replace retired runner labels.
+
+=head2 get_latest_version
+
+The version to pin an action to; C<v4> if it is not known.
+
+=cut
 
 =head1 AUTHOR
 

@@ -41,7 +41,7 @@
       },
       "test" : {
          "requires" : {
-            "PDL::ML" : "0.002",
+            "PDL::ML" : "0.006",
             "Test::More" : "0.88"
          }
       }
@@ -57,6 +57,6 @@
          "web" : "https://github.com/PDLPorters/PDL-ML-Engine-MLPack"
       }
    },
-   "version" : "0.018",
+   "version" : "0.019",
    "x_serialization_backend" : "JSON::PP version 4.16"
 }

@@ -1,11 +1,10 @@
 use strict;
 use warnings;
 
-# What could go wrong only in C. Except for a last or next out of a method, the
-# walks here do what Data::Dig's own walk does; Data::Dig's tests have the rest
-# of the behavior
+# What could go wrong only in C. The walks here do what Data::Dig's own walk does;
+# Data::Dig's tests have the rest of the behavior
 
-use Test::More tests => 10;
+use Test::More tests => 9;
 
 use FindBin ();
 
@@ -52,34 +51,6 @@ subtest 'a number as a hash key' => sub {
     is( Data::Dig::XS::dig( { -7 => ['minus seven'] }, -7, 0 ), 'minus seven', 'a negative integer' );
 };
 
-subtest 'a method that leaves by last or next' => sub {
-    my @cases = (
-        { steps => [qw(leave_by_last)],        expected_error => 'Label not found for "last ITEM"' },
-        { steps => [qw(leave_by_last itself)], expected_error => 'Label not found for "last ITEM"' },
-        { steps => [qw(itself leave_by_next)], expected_error => 'Label not found for "next ITEM"' },
-    );
-
-    plan tests => @function_names * @cases;
-
-    for my $function_name (@function_names) {
-        my $function = Data::Dig::XS->can($function_name);
-
-        for my $case (@cases) {
-            my $steps = $case->{steps};
-
-            my $error = eval {
-                ITEM: for my $only_once (1)
-                {
-                    $function->( Local::Item->new, @$steps );
-                }
-                1;
-            } ? 'left the loop' : $@;
-
-            like( $error, qr/\A \Q$case->{expected_error}\E/x, "$function_name(\$item, qw(@$steps)) dies" );
-        }
-    }
-};
-
 subtest 'a method that returns a long list' => sub {
     plan tests => 2 * @function_names;
 
@@ -117,7 +88,9 @@ subtest 'a method that is a constant' => sub {
 subtest 'a long walk' => sub {
     plan tests => 3;
 
-    my $step_count = 5_000;
+    # Not thousands: Perl frees nested data by recursion, and can run out of C
+    # stack, above all on Windows (#50)
+    my $step_count = 100;
 
     my $data = 'the end';
     for ( 1 .. $step_count ) {
@@ -142,9 +115,9 @@ subtest 'a deeply nested walk' => sub {
         my $function = Data::Dig::XS->can($function_name);
 
         # Each call walks from inside a method of the one before it
-        my $item = Local::Item->new( levels_left => 500, function => $function );
+        my $item = Local::Item->new( levels_left => 100, function => $function );
 
-        is( $function->( $item, qw(itself nested_walk) ), 'the bottom', "$function_name, 500 deep" );
+        is( $function->( $item, qw(itself nested_walk) ), 'the bottom', "$function_name, 100 deep" );
     }
 };
 

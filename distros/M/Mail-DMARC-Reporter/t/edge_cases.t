@@ -310,7 +310,8 @@ subtest 'send_reports arguments' => sub {
 
 # Hostile: values that are legal but awkward, and a sendmail that is not one
 subtest 'sendmail paths' => sub {
-	foreach my $program ("$dir/none; touch $dir/pwned", '0', $dir, File::Spec->devnull()) {
+	# An empty file that is not executable must not reach a shell either
+	foreach my $program ("$dir/none; touch $dir/pwned", '0', $dir, File::Spec->devnull(), write_file('')) {
 		my $reporter = loaded();
 		local $SIG{'__WARN__'} = sub { };
 		my $failed = send_day($reporter, 'sendmail' => $program)->{'failed'};
@@ -318,6 +319,12 @@ subtest 'sendmail paths' => sub {
 		is(scalar($reporter->pending_reports()), 1, 'and kept for later');
 	}
 	ok(!-e "$dir/pwned", 'no shell ran');
+
+	# What Haiku does to /dev/null must not happen wherever it can be told
+	foreach my $program ($dir, $WINDOWS ? () : File::Spec->devnull()) {
+		like(send_day(loaded(), 'sendmail' => $program)->{'failed'}[0]{'error'},
+			qr/\ACannot run \Q$program\E: not an executable file\z/, 'refused without being run');
+	}
 };
 
 # Hostile: invalid UTF-8, markup, control characters and SQL from senders

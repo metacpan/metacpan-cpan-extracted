@@ -140,7 +140,7 @@ $_ = "now is the time for all good men to come to.";
 @words = /(\w+)/g;
 print join(':',@words) eq "now:is:the:time:for:all:good:men:to:come:to"
     ? "ok 44\n"
-    : "not ok 44 #TODO /g [GH #2]\n";
+    : "not ok 44 /g [GH #2]\n";
 
 @words = ();
 while (/\w+/g) {
@@ -148,7 +148,7 @@ while (/\w+/g) {
 }
 print join(':',@words) eq "now:is:the:time:for:all:good:men:to:come:to"
     ? "ok 45\n"
-    : "not ok 45 #TODO /g\n";
+    : "not ok 45 /g\n";
 
 @words = ();
 pos = 0;
@@ -157,13 +157,13 @@ while (/to/g) {
 }
 print join(':',@words) eq "to:to"
     ? "ok 46\n"
-    : "not ok 46 #TODO `@words' /g\n";
+    : "not ok 46 `@words' /g\n";
 
 pos $_ = 0;
 @words = /to/g;
 print join(':',@words) eq "to:to"
     ? "ok 47\n"
-    : "not ok 47 #TODO `@words' /g\n";
+    : "not ok 47 `@words' /g\n";
 
 $_ = "abcdefghi";
 
@@ -205,21 +205,21 @@ $_="abcfooabcbar";
 $x=/abc/g;
 print $` eq "" ? "ok 52\n" : "not ok 52\n" if $x;
 $x=/abc/g;
-print $` eq "abcfoo" ? "ok 53\n" : "not ok 53 #TODO /abc/g\n" if $x;
+print $` eq "abcfoo" ? "ok 53\n" : "not ok 53 /abc/g\n" if $x;
 $x=/abc/g;
 print $x == 0 ? "ok 54\n" : "not ok 54\n";
 pos = 0;
 $x=/ABC/gi;
 print $` eq "" ? "ok 55\n" : "not ok 55\n" if $x;
 $x=/ABC/gi;
-print $` eq "abcfoo" ? "ok 56\n" : "not ok 56 #TODO /ABC/gi\n" if $x;
+print $` eq "abcfoo" ? "ok 56\n" : "not ok 56 /ABC/gi\n" if $x;
 $x=/ABC/gi;
 print $x == 0 ? "ok 57\n" : "not ok 57\n";
 pos = 0;
 $x=/abc/g;
 print $' eq "fooabcbar" ? "ok 58\n" : "not ok 58\n" if $x;
 $x=/abc/g;
-print $' eq "bar" ? "ok 59\n" : "not ok 59 #TODO /g\n" if $x;
+print $' eq "bar" ? "ok 59\n" : "not ok 59 /g\n" if $x;
 $_ .= '';
 @x=/abc/g;
 print scalar @x == 2 ? "ok 60\n" : "not ok 60\n";

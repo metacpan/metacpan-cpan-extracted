@@ -1,4 +1,4 @@
-package Perl::Standalone::Native v0.2.0;
+package Perl::Standalone::Native v0.2.1;
 use v5.24;
 use warnings;
 use experimental qw(lexical_subs signatures);
@@ -27,11 +27,6 @@ sub target () {
         unless $ptrsize == 8 || ($^O eq 'linux' && $ptrsize == 4);
     die "$error: unsupported uvsize $Config{uvsize}"
         unless $Config{uvsize} == 8 || ($ptrsize == 4 && $Config{uvsize} == 4);
-
-    # The XSUB reuses its incoming stack mark and arguments for _collect.
-    # We have not verified that handoff on a reference-counted argument
-    # stack. Skip builds that explicitly enable it in the compiler flags.
-    die "$error: -DPERL_RC_STACK is enabled" if $Config{ccflags} =~ /-DPERL_RC_STACK\b/;
 
     # The bridge declares Perl's STRLEN as size_t for sv_2pv_flags and
     # sv_setpvn. All supported targets have pointer-sized lengths.
@@ -370,8 +365,8 @@ The bundled images support FreeBSD, Linux and macOS on amd64 and arm64,
 32-bit Linux on i686 and ARMv7 hard-float (armhf), and 64-bit Strawberry
 Perl on Windows amd64. On 32-bit Linux the loader checks C<Config>
 for an i686 or hard-float ARM Perl. The loader checks dynamic
-loading support, byte order and integer and pointer widths. Taint mode
-and builds advertising C<-DPERL_RC_STACK> are unsupported. The Windows
+loading support, byte order and integer and pointer widths. Builds with
+C<-DPERL_RC_STACK> are supported. Taint mode is unsupported. The Windows
 bridge expects a Perl executable that imports C<RunPerl> from a Perl
 DLL. Do not call it during global destruction.
 

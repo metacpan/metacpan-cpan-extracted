@@ -1,8 +1,69 @@
+Sun Dec 27 19:20:20 2026  Rob Lauer  <rclauer@gmail.com>
+
+	[1.4.0]:
+	* VERSION: bump
+
+	[code]:
+	* deps.mk: generated
+	* lib/Amazon/S3/Lite/Lifecycle.pm.in: new
+	* lib/Amazon/S3/Lite.pm.in
+	- with Amazon::S3::Lite::Lifecycle, pod
+
+	[tests]:
+	* t/05-bucket-lifecycle.t: new
+
+Wed Dec 23 14:06:47 2026  Rob Lauer  <rclauer@gmail.com>
+
+	[1.3.4]:
+	* VERSION: bump
+	* project.mk: modified
+
+	[build system]:
+	* .gitignore
+	* .includes/bash-completion.mk
+	* .includes/git.mk
+	* .includes/help.mk
+	* .includes/local.mk
+	* .includes/perl.mk
+	* .includes/update.mk
+	* .includes/version.mk
+	* Makefile
+
+	[code]:
+	* requires: -Role::Tiny::With
+	* deps.mk: generated
+	* lib/Amazon/S3/Lite.pm.in
+	(create_bucket)
+	- support tags at bucket creation
+	- omit LocationConstraint in us-east-1
+	(_tag_set): new
+	- generate escaped XML for bucket tags
+	(get_bucket_tagging, _parse_bucket_tagging): new
+	- distinguish missing tag set from missing bucket
+	(put_bucket_tagging, delete_bucket_tagging): new
+	- replace or remove bucket tags
+	(_bucket_owner_headers): new
+	(delete_bucket, list_objects_v2)
+	- support expected bucket owner
+	(list_object_versions, _parse_list_object_versions): new
+	- list versions and delete markers with pagination markers
+	- normalize absent owner metadata and next markers
+	(_croak_on_error)
+	- handle incomplete XML error details without warnings
+	- add POD for tagging and version listing
+
+	[tests]:
+	* test-requires: +XML::Twig
+	* t/04-bucket-tagging.t: new
+	- test bucket tags, owner validation and version listings
+
 Tue Sep 15 15:16:15 2026  Rob Lauer  <rclauer@gmail.com>
 
 	[1.3.3]:
 	* VERSION: bump
 	* Makefile: updated by CPAN::Maker::Bootstrapper
+	* release-notes.md: updated
+	* release-notes/release-notes-1.3.3.md: new
 	* .includes/perl.mk: likewise
 	* deps.mk: generated
 	* lib/Amazon/S3/Lite.pm.in

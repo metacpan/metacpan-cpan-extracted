@@ -55,7 +55,17 @@ subtest 'retry cond' => sub {
             $i++;
         }, sub { 1 };
         is $i, 10;
-        ok !$x;
+        is $x, undef;
+    };
+
+    subtest 'fail bad die in list context' => sub {
+        my $i;
+        my @x = retry 10, 0, sub {
+            $i++;
+            return ('a', 'b');
+        }, sub { 1 };
+        is $i, 10;
+        is_deeply \@x, [];
     };
 
     subtest 'dead and retry' => sub {

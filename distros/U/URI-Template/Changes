@@ -1,5 +1,10 @@
 Revision history for Perl extension URI::Template
 
+0.26 2026-12-30
+ - Treat empty lists and hashes as undefined for all operators, per RFC 6570
+   section 2.3. A variable's default value, if any, is now used for them
+   (GH #13)
+
 0.25 2026-12-23
  - SECURITY: values are no longer NFKC-normalized before percent-encoding,
    which could turn a checked value into "..", another name or a reserved

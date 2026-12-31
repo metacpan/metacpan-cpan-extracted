@@ -136,8 +136,8 @@ commit with its own message, and that message describes this repo's change.
   `agent-developer k3`, never `#3`.
 - **Beyond that, a product repo's message names no other repo.**
 - **A hub repo names its family's commits** (`agent-bun-runtime 5ef1201`,
-  `Getty/skills 9c5ed41`): recording the state across repos is its job (skill
-  `getty-developer-hub`).
+  `Getty/skills 9c5ed41`): recording the state across repos is its job (Getty's
+  private hub skill).
 
 ## Committing
 

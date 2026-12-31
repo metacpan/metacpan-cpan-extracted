@@ -3,7 +3,7 @@
 use 5.022;
 use strict;
 use warnings;
-use Math::DifferenceSet::Planar 0.009;
+use Math::DifferenceSet::Planar::IO;
 
 $| = 1;
 
@@ -31,19 +31,17 @@ while (@ARGV) {
 }
 die $USAGE if !@deltas;
 
+my $io = Math::DifferenceSet::Planar::IO->new;
 while (<<>>) {
-    s/^\s+//;
-    my @e = split /\s+/;
-    next if !@e;
+    next if !/\S/ || /^\s*\#/;
+    my $ds = $io->parse($_);
+    if (!$ds) {
+        die "strange input: ", $io->error, "\n";
+    }
 
-    die "integer numbers separated by whitespace expected\n"
-        if grep { !/^(?:0|[1-9][0-9]*)\z/ } @e;
-
-    my $s = Math::DifferenceSet::Planar->from_elements(@e);
     my @r = ();
-
     foreach my $delta (@deltas) {
-        my ($e1, $e2) = $s->find_delta($delta);
+        my ($e1, $e2) = $ds->find_delta($delta);
         push @r, ($e1, $e2);
     }
 
@@ -89,7 +87,7 @@ Martin Becker, E<lt>becker-cpan-mp I<at> cozap.comE<gt>
 
 =head1 COPYRIGHT AND LICENSE
 
-Copyright (c) 2020-2025 by Martin Becker, Blaubeuren.
+Copyright (c) 2020-2026 by Martin Becker, Neuental.
 
 This library is free software; you can distribute it and/or modify it
 under the terms of the Artistic License 2.0 (see the LICENSE file).

@@ -30,7 +30,7 @@ find(
 is( [ sort @actual ], [ sort @listed ], 'MANIFEST matches distribution files' );
 my $version = MM->parse_version("$dist/lib/Math/RiceMath/Roots.pm");
 ok( version::is_strict($version), 'strict CPAN version' );
-is( $version, 'v0.1.2', 'distribution version' );
+is( $version, 'v0.2.0', 'distribution version' );
 if ( -f "$dist/../Cargo.toml" ) {
     open my $cargo, '<', "$dist/../Cargo.toml" or croak $!;
     my ($native) = map { /\Aversion \s* = \s* "([^"]+)"/x ? $1 : () } <$cargo>;

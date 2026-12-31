@@ -8,9 +8,11 @@ examples/A333852.pl
 examples/A353077.pl
 examples/A373514.pl
 examples/A383574.pl
+examples/A401165.pl
 examples/numlist_deltas
 examples/numlist_sort
 examples/pds_canonize
+examples/pds_conjugates
 examples/pds_databases
 examples/pds_enumerate
 examples/pds_find_any_ref
@@ -18,6 +20,7 @@ examples/pds_find_delta
 examples/pds_find_lex_ref
 examples/pds_find_space
 examples/pds_find_std_ref
+examples/pds_format
 examples/pds_from_lambda
 examples/pds_identify
 examples/pds_info
@@ -41,6 +44,7 @@ lib/Math/DifferenceSet/Planar.pm
 lib/Math/DifferenceSet/Planar/Computation.pod
 lib/Math/DifferenceSet/Planar/Data.pm
 lib/Math/DifferenceSet/Planar/Examples.pod
+lib/Math/DifferenceSet/Planar/IO.pm
 lib/Math/DifferenceSet/Planar/Schema.pm
 lib/Math/DifferenceSet/Planar/Schema/Result/DatabaseVersion.pm
 lib/Math/DifferenceSet/Planar/Schema/Result/DifferenceSet.pm
@@ -54,6 +58,8 @@ t/04_limitations.t
 t/05_operators.t
 t/06_bigset.t
 t/07_principals.t
+t/08_io.t
+t/09_examples.t
 t/90_pod.t
 t/91_pod_cover_cp.t
 t/95_versions.t

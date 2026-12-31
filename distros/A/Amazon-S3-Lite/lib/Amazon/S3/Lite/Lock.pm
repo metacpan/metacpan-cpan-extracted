@@ -24,7 +24,7 @@ use Data::Dumper;
 use English qw(-no_match_vars);
 use JSON qw(encode_json decode_json);
 
-our $VERSION = '1.3.3';
+our $VERSION = '1.4.0';
 
 ########################################################################
 sub new {

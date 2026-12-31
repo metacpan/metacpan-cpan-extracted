@@ -9,7 +9,8 @@ use Data::Compare;
 use English qw(-no_match_vars);
 
 use App::FargateStack::Constants;
-use App::FargateStack::Builder::Utils qw(choose log_die);
+use App::FargateStack::Builder::Utils qw(log_die);
+use CLI::Simple::Utils qw(choose);
 use Text::Diff;
 use JSON;
 
@@ -85,7 +86,7 @@ sub create_policy {
   $iam->check_result(
     message => 'ERROR: could not get role policy: [%s] for role [%s]',
     params  => [ $policy_name, $role_name ],
-    regexp  => qr/cannot\sbe\sfound/xsmi
+    regexp  => qr/\bNoSuchEntity\b/xsmi
   );
 
   $self->log_trace(
@@ -106,7 +107,24 @@ sub create_policy {
   };
 
   if ( !$role_policy ) {
-    $self->log_info( 'iam: policy: [%s] ... not required...skipping', $policy_name );
+    if ( !$policy ) {
+      $self->log_info( 'iam: policy: [%s] ... not required...skipping', $policy_name );
+      return;
+    }
+
+    $self->log_warn( 'iam: policy: [%s] no longer required and will be deleted...%s', $policy_name, $dryrun );
+    $self->inc_required_resources( 'iam:policy' => [$policy_name] );
+
+    return
+      if $dryrun;
+
+    $iam->delete_role_policy( $role_name, $policy_name );
+    $iam->check_result(
+      message => 'ERROR: could not delete role policy [%s]',
+      params  => [$policy_name],
+      regexp  => qr/\bNoSuchEntity\b/xsmi
+    );
+
     return;
   }
 
@@ -152,13 +170,22 @@ sub create_policy {
   if ( $policy_exists == -1 ) {
     $self->log_warn( 'iam: deleting policy [%s] for role [%s]...', $policy_name, $role_name );
     $iam->delete_role_policy( $role_name, $policy_name );
+    $iam->check_result(
+      message => 'ERROR: could not delete role policy [%s]',
+      params  => [$policy_name],
+      regexp  => qr/\bNoSuchEntity\b/xsmi
+    );
   }
 
   $self->log_trace( sub { return Dumper( [ 'iam:policy' => $role_policy ] ); } );
 
   $self->log_warn( 'iam: creating policy [%s] for role [%s]...', $policy_name, $role_name );
 
-  $iam->put_role_policy( $role_name, $policy_name, $role_policy );
+  $iam->put_role_policy(
+    role_name   => $role_name,
+    policy_name => $policy_name,
+    policy      => $role_policy
+  );
 
   $iam->check_result(
     { message => "ERROR: could not create policy %s for %s\n%s",
@@ -166,7 +193,26 @@ sub create_policy {
     }
   );
 
+  $self->save_policy( $policy_name, $role_policy );
+
   return;
+}
+
+########################################################################
+sub save_policy {
+########################################################################
+  my ( $self, $policy_name, $policy ) = @_;
+
+  my $filename = sprintf 'policy-%s.json', $policy_name;
+
+  open my $fh, '>', $filename
+    or croak "ERROR: could not save $filename\n$OS_ERROR";
+
+  print {$fh} JSON->new->pretty->encode($policy);
+
+  close $fh;
+
+  return $filename;
 }
 
 ########################################################################
@@ -185,12 +231,10 @@ sub create_fargate_policy {
 
   push @statement, $self->add_ecr_policy();
 
-  push @statement, $self->add_efs_policy();  # force rebuild of policy
-
   push @statement, $self->add_log_group_policy();
 
-  if ( my $secrets = $self->get_secrets ) {
-    push @statement, $self->add_secrets_policy($secrets);
+  if ( my $statement = $self->add_secrets_policy( $self->get_secrets ) ) {
+    push @statement, $statement;
   }
 
   return $role_policy;
@@ -211,15 +255,15 @@ sub create_fargate_task_policy {
   };
 
   if ( $config->{bucket} ) {
-    push @statement, $self->add_bucket_policy;
+    push @statement, @{ $self->add_bucket_policy };
   }
 
   if ( $config->{queue} ) {
     push @statement, $self->add_queue_policy();
   }
 
-  if ( my $secrets = $self->get_secrets ) {
-    push @statement, $self->add_secrets_policy($secrets);
+  if ( my $statement = $self->add_secrets_policy( $self->get_secrets ) ) {
+    push @statement, $statement;
   }
 
   return @statement ? $role_task_policy : $EMPTY;
@@ -279,12 +323,20 @@ sub create_role {
     return { Role => { Arn => $role_config->{arn} } }
       if $role_config->{arn};
 
-    return $iam->role_exists($role_name);
+    my $result = $iam->role_exists($role_name);
+
+    $iam->check_result(
+      message => 'ERROR: could not inspect role [%s]',
+      params  => [$role_name],
+      regexp  => qr/\bNoSuchEntity\b/xsmi
+    );
+
+    return $result;
   };
 
   $self->log_trace( sub { return Dumper( [ role => $role ] ) } );
 
-  if ( $role->{Role}->{Arn} ) {
+  if ( $role && $role->{Role}->{Arn} ) {
     $self->log_info( 'iam: role: [%s] exists...%s', $role_name, $self->get_cache || 'skipping' );
 
     $self->inc_existing_resources( 'iam:role' => [ $role->{Role}->{Arn} ] );

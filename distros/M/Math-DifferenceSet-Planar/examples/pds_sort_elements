@@ -3,30 +3,28 @@
 use 5.022;
 use strict;
 use warnings;
-use Math::DifferenceSet::Planar;
+use Math::DifferenceSet::Planar::IO;
 
 $| = 1;
 
-my $method = 'elements_sorted';
+my $fmt = '%e';
 while (@ARGV && $ARGV[0] =~ /^-(.+)\z/s) {
     my $opt = $1;
     shift @ARGV;
-    last                       if '-' eq $opt;
-    $method = 'elements', next if 'c' eq $opt;
+    last              if '-' eq $opt;
+    $fmt = '%d', next if 'c' eq $opt;
     die "usage: pds_sort_elements [-c] [file]...\n";
 }
 
+my $io = Math::DifferenceSet::Planar::IO->new;
 while (<<>>) {
-    s/^\s+//;
-    my @e = split /\s+/;
-    next if !@e;
+    next if !/\S/ || /^\s*\#/;
+    my $ds = $io->parse($_);
+    if (!$ds) {
+        die "strange input: ", $io->error, "\n";
+    }
 
-    die "integer numbers separated by whitespace expected\n"
-        if grep { !/^(?:0|[1-9][0-9]*)\z/ } @e;
-
-    my $s = Math::DifferenceSet::Planar->from_elements(@e);
-    my @e2 = $s->$method;
-    print "@e2\n";
+    print $io->format($ds, "$fmt\n");
 }
 
 __END__
@@ -56,7 +54,7 @@ Martin Becker, E<lt>becker-cpan-mp I<at> cozap.comE<gt>
 
 =head1 COPYRIGHT AND LICENSE
 
-Copyright (c) 2019-2025 by Martin Becker, Blaubeuren.
+Copyright (c) 2019-2026 by Martin Becker, Neuental.
 
 This library is free software; you can distribute it and/or modify it
 under the terms of the Artistic License 2.0 (see the LICENSE file).

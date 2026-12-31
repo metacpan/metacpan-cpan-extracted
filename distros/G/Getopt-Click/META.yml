@@ -1,0 +1,32 @@
+---
+abstract: 'Attach command line options to Perl routines'
+author:
+  - 'Philippe Marguinaud <pmarguinaud@hotmail.com>'
+build_requires:
+  ExtUtils::MakeMaker: '0'
+  Test::More: '0.88'
+configure_requires:
+  ExtUtils::MakeMaker: '6.64'
+dynamic_config: 1
+generated_by: 'ExtUtils::MakeMaker version 7.70, CPAN::Meta::Converter version 2.150010'
+license: perl
+meta-spec:
+  url: http://module-build.sourceforge.net/META-spec-v1.4.html
+  version: '1.4'
+name: Getopt-Click
+no_index:
+  directory:
+    - t
+    - inc
+requires:
+  Carp: '0'
+  Exporter: '0'
+  File::Basename: '0'
+  Getopt::Long: '0'
+  perl: '5.010'
+resources:
+  bugtracker: https://github.com/pmarguinaud/Getopt-Click/issues
+  homepage: https://github.com/pmarguinaud/Getopt-Click
+  repository: https://github.com/pmarguinaud/Getopt-Click.git
+version: '0.01'
+x_serialization_backend: 'CPAN::Meta::YAML version 0.018'

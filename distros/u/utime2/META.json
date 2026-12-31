@@ -1,12 +1,12 @@
 {
-   "abstract" : "unknown",
+   "abstract" : "Set the access and modification times of a file, with fractions of a second",
    "author" : [
-      "MARGUINAUD Philippe <marguina@localdomain>"
+      "Philippe Marguinaud <pmarguinaud@hotmail.com>"
    ],
    "dynamic_config" : 1,
-   "generated_by" : "ExtUtils::MakeMaker version 7.64, CPAN::Meta::Converter version 2.143240",
+   "generated_by" : "ExtUtils::MakeMaker version 7.70, CPAN::Meta::Converter version 2.150010",
    "license" : [
-      "unknown"
+      "perl_5"
    ],
    "meta-spec" : {
       "url" : "http://search.cpan.org/perldoc?CPAN::Meta::Spec",
@@ -27,13 +27,38 @@
       },
       "configure" : {
          "requires" : {
-            "ExtUtils::MakeMaker" : "0"
+            "ExtUtils::MakeMaker" : "6.64"
          }
       },
       "runtime" : {
-         "requires" : {}
+         "requires" : {
+            "Exporter" : "0",
+            "XSLoader" : "0",
+            "perl" : "5.016003"
+         }
+      },
+      "test" : {
+         "requires" : {
+            "Errno" : "0",
+            "File::Temp" : "0",
+            "POSIX" : "0",
+            "Test::More" : "0.88",
+            "Time::HiRes" : "0"
+         }
       }
    },
    "release_status" : "stable",
-   "version" : "0.01"
+   "resources" : {
+      "bugtracker" : {
+         "web" : "https://github.com/pmarguinaud/utime2/issues"
+      },
+      "homepage" : "https://github.com/pmarguinaud/utime2",
+      "repository" : {
+         "type" : "git",
+         "url" : "https://github.com/pmarguinaud/utime2.git",
+         "web" : "https://github.com/pmarguinaud/utime2"
+      }
+   },
+   "version" : "0.02",
+   "x_serialization_backend" : "JSON::PP version 4.16"
 }

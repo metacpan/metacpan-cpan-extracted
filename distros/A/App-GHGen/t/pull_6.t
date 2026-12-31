@@ -61,8 +61,8 @@ jobs:
   test:
     runs-on: ubuntu-latest
     steps:
-  - uses: actions/checkout@v6
-  - run: npm test
+      - uses: actions/checkout@v6
+      - run: npm test
 END_YAML
 
 	my $lib = path(__FILE__)->parent->parent->child('lib')->absolute->stringify;
@@ -71,25 +71,28 @@ END_YAML
 	my $orig = Path::Tiny->cwd;
 	chdir $tmpdir;
 
+	# return_if_system_error: on Windows run3 otherwise croaks if the child
+	# exits 255, leaving the cwd inside the directory to be removed
 	my ($stdout, $stderr);
-	run3([ perl => "-I$lib", $bin, 'analyze', '--estimate' ],
-		  \undef, \$stdout, \$stderr );
+	run3([ $^X, "-I$lib", $bin, 'analyze', '--estimate' ],
+		  \undef, \$stdout, \$stderr, { return_if_system_error => 1 });
+	my $status = $?;
 
 	chdir $orig;
+
+	is($status >> 8, 1, 'analyze --estimate exits 1: it found issues') or diag $stderr;
 
 	# Regardless of whether savings were non-zero, the literal variable
 	# reference must never appear
 	unlike($stdout, qr/\$savings->\{cost\}/,
 			'output does not contain the uninterpolated variable "$savings->{cost}"' );
 
-	# If the savings block was printed, verify it shows a real dollar amount.
+	# The savings block must show a real dollar amount.
 	# Strip ANSI colour codes before matching so the regex stays simple.
 	(my $plain = $stdout) =~ s/\e\[[0-9;]*m//g;
 
-	if ($plain =~ /Cost savings:/) {
-		like($plain, qr/Cost savings:.*\$\d+\.\d{2}\/month/,
-			  'Cost savings line contains a real dollar amount' );
-	}
+	like($plain, qr/Cost savings:.*\$\d+\.\d{2}\/month/,
+		'Cost savings line contains a real dollar amount');
 };
 
 done_testing();

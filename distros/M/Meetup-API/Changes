@@ -1,3 +1,10 @@
+0.04 2026-12-31
+    * Bump Text::JSCalendar prerequisite to 0.13
+      This one has changed behaviour, the "url" property is not generated
+      anymore but generated as "attach"ment. This needed a test adjustment.
+      Fixes issue GH #4.
+      Thanks to Andreas Koenig for reporting this!
+
 0.03 2026-04-14
     * Fix code breaking due to internals change of Net::CalDAVTalk 0.14
       This one is on me, since the module reaches deep into the implementation

@@ -4,6 +4,7 @@ use 5.022;
 use strict;
 use warnings;
 use Math::DifferenceSet::Planar 1.000;
+use Math::DifferenceSet::Planar::IO;
 
 $| = 1;
 
@@ -21,21 +22,15 @@ while (@ARGV && $ARGV[0] =~ /^-(.+)/s) {
 
 Math::DifferenceSet::Planar->set_database($db) if defined $db;
 
+my $io = Math::DifferenceSet::Planar::IO->new;
 while (<<>>) {
-    s/^\s+//;
-    my @e = split /\s+/;
-    next if !@e;
+    next if !/\S/ || /^\s*\#/;
+    my $ds = $io->parse($_);
+    if (!$ds) {
+        die "strange input: ", $io->error, "\n";
+    }
 
-    die "integer numbers separated by whitespace expected\n"
-        if grep { !/^(?:0|[1-9][0-9]*)\z/ } @e;
-
-    my $s = Math::DifferenceSet::Planar->from_elements(@e);
-
-    my $order  = $s->order;
-    my $lambda = $s->lambda || '?';
-    my $theta  = $s->theta;
-
-    print "$order $lambda $theta\n";
+    print $io->format($ds, "%R\n");
 }
 
 __END__
@@ -70,7 +65,7 @@ Martin Becker, E<lt>becker-cpan-mp I<at> cozap.comE<gt>
 
 =head1 COPYRIGHT AND LICENSE
 
-Copyright (c) 2022-2025 by Martin Becker, Blaubeuren.
+Copyright (c) 2022-2026 by Martin Becker, Neuental.
 
 This library is free software; you can distribute it and/or modify it
 under the terms of the Artistic License 2.0 (see the LICENSE file).

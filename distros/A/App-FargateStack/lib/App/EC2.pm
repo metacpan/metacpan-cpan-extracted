@@ -3,29 +3,45 @@ package App::EC2;
 use strict;
 use warnings;
 
+use App::EC2::VPC ();
 use App::FargateStack::Constants;
+use Amazon::API::EC2;
 use Carp;
 use Data::Dumper;
-use File::Temp qw(tempfile);
 use List::Util qw(any none uniq);
-use JSON;
-use Text::ASCIITable::EasyTable;
+
+use parent qw(App::Command);
 
 use Role::Tiny::With;
 with 'App::AWS';
-
-use parent 'App::Command';
+with 'App::AWS::Native';
+with 'App::EC2::VPC';
 
 __PACKAGE__->follow_best_practice;
 __PACKAGE__->mk_accessors(
   qw(
-    profile
-    region
+    ecr_only
     security_group_name
     subnets
     vpc_id
+    workloads
   )
 );
+
+########################################################################
+sub _api_class { return 'Amazon::API::EC2'; }
+########################################################################
+
+########################################################################
+sub _validate_response {
+########################################################################
+  my ( $self, $operation, $response ) = @_;
+
+  croak sprintf 'EC2 %s returned false', $operation
+    if exists $response->{Return} && !$response->{Return};
+
+  return;
+}
 
 ########################################################################
 sub new {
@@ -34,90 +50,82 @@ sub new {
 
   my $self = $class->SUPER::new(@args);
 
+  # Regional preflight checks do not select a deployment VPC.
+  return $self
+    if $self->get('skip_discovery');
+
+  # A stack that doesn't have a VPC yet
   if ( !$self->get_vpc_id ) {
-    my @eligible_vpcs = $self->find_eligible_vpcs;
-    $self->get_logger->info( sprintf 'eligible VPCS: [%s]', join q{,}, @eligible_vpcs );
+    my $vpc = $self->select_vpc( workloads => $self->get_workloads, ecr_only => $self->get_ecr_only );
 
-    croak 'ERROR: could not find a Fargate-compatible VPC'
-      if !@eligible_vpcs;
+    $self->set_vpc_id( $vpc->{vpc_id} );
+    $self->_log_selection($vpc);
 
-    croak sprintf "ERROR: found more than one Fargate-compatible VPC:\n%s", join "\n  - ", q{}, @eligible_vpcs
-      if @eligible_vpcs > 1;
+    # These subnets have no route to the internet, but they have endpoints
+    if ( !$self->get_subnets && !@{ $vpc->{nat} } && ( $self->get_ecr_only // $TRUE ) && @{ $vpc->{private} } ) {
+      $self->set_subnets( { private => $vpc->{private}, @{ $vpc->{public} } ? ( public => $vpc->{public} ) : () } );
 
-    $self->get_logger->warn( sprintf 'WARNING: no vpc_id set in config, using compatible VPC: [%s]', $eligible_vpcs[0] );
-
-    $self->set_vpc_id( $eligible_vpcs[0] );
+      return $self;
+    }
   }
 
   my $subnets = $self->get_subnets;
   my $vpc_id  = $self->get_vpc_id;
 
-  # if the caller did not send any subnets, find all usable public and
-  # private subnets
-  if ( !$subnets ) {
-    my $result = $self->describe_subnets( $vpc_id, 'Subnets' );
+  my $discovered = $self->categorize_subnets;
 
-    croak sprintf "ERROR: there are no subnets in %s\n", $vpc_id
-      if !@{$result};
+  if ( !$subnets || !any { @{ $_ // [] } } values %{$subnets} ) {
+    croak sprintf 'ERROR: there are no subnets in %s', $vpc_id
+      if !keys %{$discovered};
 
-    $subnets = $self->categorize_subnets;  # find private, public subnets
-    $self->set_subnets($subnets);
+    $self->set_subnets($discovered);
+
+    return $self;
   }
-  else {
-    my $usable_subnets = $self->categorize_subnets;
 
-    my @all_subnets = map { @{ $usable_subnets->{$_} || [] } } qw(public private);
+  # Explicit selections may include endpoint-only subnets.
+  my %nat_subnets = map { $_ => 1 } @{ $discovered->{private} // [] };
 
-    $self->get_logger->debug(
-      sub {
-        return Dumper(
-          [ all_subnets    => \@all_subnets,
-            usable_subnets => $usable_subnets,
-            subnets        => $subnets,
-          ]
-        );
-      }
-    );
-
-    my $warning = <<'END_OF_WARNING';
-WARNING: %s is not in the list of subnets with a route to the internet.
-
-Tasks in private subnets require either:
-- A NAT gateway (for general internet access), or
-- Properly configured VPC endpoints for ECR, S3, STS, Logs, etc.
-
-Without one of these, your task may fail to start or access required services.
+  my $warning = <<'END_OF_WARNING';
+WARNING: subnet [%s] has no detected IPv4 default route through a NAT gateway.
+Tasks may require VPC endpoints or other private connectivity for ECR, S3,
+SQS, CloudWatch Logs, Secrets Manager and other application dependencies.
+Run check-permissions to assess network readiness.
 END_OF_WARNING
 
-    foreach my $type (qw(public private)) {
-      foreach my $id ( @{ $subnets->{$type} || [] } ) {
-        next if any { $_ eq $id } @all_subnets;
-        $self->get_logger->warn( sprintf $warning, $id );
-      }
-    }
+  foreach my $id ( @{ $subnets->{private} // [] } ) {
+    next if $nat_subnets{$id};
+
+    $self->get_logger->warn( sprintf $warning, $id );
   }
 
   return $self;
 }
 
 ########################################################################
-sub find_eligible_vpcs {
+sub _log_selection {
 ########################################################################
-  my ($self) = @_;
+  my ( $self, $vpc ) = @_;
 
-  my $result = $self->describe_internet_gateways('InternetGateways[].Attachments[]');
+  my $label   = App::EC2::VPC::vpc_label($vpc);
+  my @private = App::EC2::VPC::private_subnets( $vpc, ecr_only => $self->get_ecr_only );
 
-  my @vpcs_with_igw = map { $_->{VpcId} } @{ $result || [] };
-  my @vpcs_with_natgw;
+  if ( !@private ) {
+    $self->get_logger->warn( sprintf 'init-ec2: using VPC %s. It has only public subnets, which is enough for one-shot tasks.',
+      $label );
 
-  my $query = 'NatGateways[?State==`available`][{VpcId: VpcId}][].VpcId';
-
-  foreach my $vpc_id (@vpcs_with_igw) {
-    my $gateways = $self->describe_nat_gateways( vpc_id => $vpc_id, query => $query );
-    push @vpcs_with_natgw, @{$gateways};
+    return;
   }
 
-  return uniq @vpcs_with_natgw, @vpcs_with_igw;
+  $self->get_logger->info(
+    sprintf 'init-ec2: using VPC %s, private subnets with %s: %d, public subnets: %d',
+    $label,
+    @{ $vpc->{nat} } ? 'a NAT gateway' : 'VPC endpoints',
+    scalar @private,
+    scalar @{ $vpc->{public} }
+  );
+
+  return;
 }
 
 ########################################################################
@@ -125,7 +133,7 @@ sub describe_internet_gateways {
 ########################################################################
   my ( $self, $query ) = @_;
 
-  return $self->command( 'describe-internet-gateways' => [ $query ? ( '--query' => $query ) : () ] );
+  return $self->_request( 'DescribeInternetGateways', {}, $query );
 }
 
 ########################################################################
@@ -133,38 +141,43 @@ sub find_security_group_name {
 ########################################################################
   my ( $self, $group_id ) = @_;
 
-  my $query = 'SecurityGroups[].GroupName';
+  croak 'group ID is required'
+    if !$group_id;
 
-  return $self->command(
-    'describe-security-groups' => [
-      '--group-ids' => $group_id,
-      '--output'    => 'text',
-      '--query'     => $query,
-    ]
-  );
+  my $groups = $self->_request( 'DescribeSecurityGroups', { GroupIds => [$group_id] }, 'SecurityGroups' );
+  $self->check_result( message => 'ERROR: could not describe security group: [%s]', $group_id );
+
+  my ($group) = @{ $groups // [] };
+
+  return $group ? $group->{GroupName} : undef;
 }
 
 ########################################################################
 sub is_sg_authorized {
 ########################################################################
-  my ( $self, $group_id, $source_group ) = @_;
+  my ( $self, $group_id, $source_group, $port ) = @_;
 
-  croak "usage: is_sg_authorized(group-id, source-group-id)\n"
+  croak "usage: is_sg_authorized(group-id, source-group-id)"
     if !$group_id || !$source_group;
 
-  my $query = sprintf 'SecurityGroups[].IpPermissions[].UserIdGroupPairs[?GroupId==`%s`][]', $source_group;
+  my $groups = $self->_request( 'DescribeSecurityGroups', { GroupIds => [$group_id] }, 'SecurityGroups' );
+  $self->check_result( message => 'ERROR: could not describe security group: [%s]', $group_id );
 
-  my $result = $self->command(
-    'describe-security-groups' => [
-      '--group-ids' => $group_id,
-      '--query'     => $query
-    ]
-  );
+  my @permissions = map { @{ $_->{IpPermissions} // [] } } @{ $groups // [] };
 
-  croak sprintf "could not describe-security-groups for [%s]\n%s", $group_id, $self->get_error
-    if !$result;
+  if ( defined $port ) {
+    @permissions = grep {
+           ( $_->{IpProtocol} // q{} ) eq 'tcp'
+        && defined $_->{FromPort}
+        && defined $_->{ToPort}
+        && $_->{FromPort} <= $port
+        && $_->{ToPort} >= $port
+    } @permissions;
+  }
 
-  return @{$result} ? $TRUE : $FALSE;
+  my @pairs = map { @{ $_->{UserIdGroupPairs} // [] } } @permissions;
+
+  return ( any { ( $_->{GroupId} // q{} ) eq $source_group } @pairs ) ? $TRUE : $FALSE;
 }
 
 ########################################################################
@@ -172,20 +185,15 @@ sub describe_nat_gateways {
 ########################################################################
   my ( $self, %args ) = @_;
 
-  my ( $vpc_id, $query, $output ) = @args{qw(vpc_id query output)};
+  my ( $vpc_id, $query, $state ) = @args{qw(vpc_id query state)};
 
-  my $filters = $vpc_id ? sprintf 'Name=vpc-id,Values=%s', $vpc_id : $EMPTY;
-
-  my $result = $self->command(
-    'describe-nat-gateways' => [
-      $filters ? ( '--filter' => $filters ) : (),
-      $query   ? ( '--query'  => $query )   : (),
-      $output  ? ( '--output' => $output )  : (),
-    ]
+  my @filters = (
+    $vpc_id ? ( { Name => 'vpc-id', Values => [$vpc_id] } ) : (),
+    $state  ? ( { Name => 'state',  Values => [$state] } )  : (),
   );
 
-  croak sprintf "could not describe NAT gateway\n%s", $self->get_error
-    if !$result;
+  my $result = $self->_request( 'DescribeNatGateways', { @filters ? ( Filter => \@filters ) : () }, $query );
+  $self->check_result( message => 'ERROR: could not describe NAT gateways' );
 
   return $result;
 }
@@ -197,21 +205,9 @@ sub describe_vpc_nat_gateways {
 
   $vpc_id //= $self->get_vpc_id;
 
-  my $filters = sprintf 'Name=vpc-id,Values=%s', $vpc_id;
+  my $gateways = $self->describe_nat_gateways( vpc_id => $vpc_id, query => 'NatGateways' );
 
-  my $query = 'NatGateways[*].{Id:NatGatewayId, SubnetId:SubnetId, State:State}';
-
-  my $result = $self->command(
-    'describe-nat-gateways' => [
-      '--filter' => $filters,
-      '--query'  => $query
-    ]
-  );
-
-  croak sprintf "could not describe NAT gateway for VPC: [%s]\n%s", $vpc_id, $self->get_error
-    if !$result;
-
-  return $result;
+  return [ map { { Id => $_->{NatGatewayId}, SubnetId => $_->{SubnetId}, State => $_->{State} } } @{ $gateways // [] } ];
 }
 
 ########################################################################
@@ -219,18 +215,15 @@ sub describe_subnet {
 ########################################################################
   my ( $self, $subnets, $query ) = @_;
 
-  croak "usage: describe_subnet(subnet-id)\n"
+  croak "usage: describe_subnet(subnet-id)"
     if !$subnets;
 
-  my @subnets = ref $subnets ? @{$subnets} : ($subnets);
+  my $ids = ref $subnets ? $subnets : [$subnets];
 
-  return $self->command(
-    'describe-subnets' => [
-      '--subnet-id' => @subnets,
-      $query ? ( '--query' => $query ) : ()
-    ]
-  );
+  croak 'subnet IDs are required'
+    if !@{$ids};
 
+  return $self->_request( 'DescribeSubnets', { SubnetIds => $ids }, $query );
 }
 
 ########################################################################
@@ -240,13 +233,10 @@ sub describe_security_group_rules {
 
   my ( $group_id, $query, $filters ) = @args{qw(group_id query filters)};
 
-  if ($group_id) {
-    $filters = sprintf 'Name=group-id,Values=%s', $group_id;
-  }
+  $filters = [ { Name => 'group-id', Values => [$group_id] } ]
+    if $group_id;
 
-  return $self->command(
-    'describe-security-group-rules' => [ $filters ? ( '--filters' => $filters ) : (), $query ? ( '--query' => $query ) : (), ]
-  );
+  return $self->_request( 'DescribeSecurityGroupRules', { $filters ? ( Filters => $filters ) : () }, $query );
 }
 
 ########################################################################
@@ -256,18 +246,19 @@ sub describe_subnets {
 
   my $params = ref $args[0] ? $args[0] : { vpc_id => $args[0], query => $args[1] };
 
-  $params->{vpc_id} //= $self->get_vpc_id;
-
   my ( $vpc_id, $subnet_ids, $query ) = @{$params}{qw(vpc_id subnets query)};
 
-  my @subnets = $subnet_ids ? @{$subnet_ids} : ();
+  $vpc_id //= $self->get_vpc_id;
 
-  return $self->command(
-    'describe-subnets' => [
-      $vpc_id  ? ( '--filters', 'Name=vpc-id,Values=' . $vpc_id ) : (),
-      $query   ? ( '--query' => $query )                          : (),
-      @subnets ? ( '--subnet-ids' => @subnets )                   : (),
-    ]
+  croak 'subnet IDs are required'
+    if defined $subnet_ids && !@{$subnet_ids};
+
+  return $self->_request(
+    'DescribeSubnets',
+    { $vpc_id                       ? ( Filters   => [ { Name => 'vpc-id', Values => [$vpc_id] } ] ) : (),
+      $subnet_ids && @{$subnet_ids} ? ( SubnetIds => $subnet_ids )                                   : (),
+    },
+    $query
   );
 }
 
@@ -305,20 +296,22 @@ sub describe_route_tables {
 ########################################################################
   my ( $self, %args ) = @_;
 
-  my ( $query, $route_table_id ) = @args{qw(query route_table_id)};
+  my ( $query, $route_table_id, $vpc_id ) = @args{qw(query route_table_id vpc_id)};
+  $vpc_id //= $self->get_vpc_id;
 
-  my $vpc_id = $self->get_vpc_id;
+  croak 'no vpc_id'
+    if !$vpc_id;
 
-  my $result = $self->command(
-    'describe-route-tables' => [
-      '--filters' => 'Name=vpc-id,Values=' . $vpc_id,
-      $query          ? ( '--query'           => $query )                             : (),
-      $route_table_id ? ( '--route-table-ids' => ( split /\s/xsm, $route_table_id ) ) : ()
-    ]
+  my $ids = ref $route_table_id ? $route_table_id : [ split /\s+/xsm, $route_table_id // q{} ];
+
+  my $result = $self->_request(
+    'DescribeRouteTables',
+    { Filters => [ { Name => 'vpc-id', Values => [$vpc_id] } ],
+      @{$ids} ? ( RouteTableIds => $ids ) : (),
+    },
+    $query
   );
-
-  croak sprintf "unable to describe-route-tables for [%s]\n%s", $route_table_id, $self->get_error
-    if !$result;
+  $self->check_result( message => 'ERROR: could not describe route tables for [%s]', $vpc_id );
 
   return $result;
 }
@@ -328,11 +321,15 @@ sub list_route_table_associations {
 ########################################################################
   my ($self) = @_;
 
-  my $vpc_id = $self->get_vpc_id;
+  my $tables = $self->describe_route_tables( query => 'RouteTables' );
 
-  my $query = 'RouteTables[].{RouteTableId:RouteTableId, Associations:Associations[].SubnetId}';
-
-  return $self->describe_route_tables( query => $query );
+  return [
+    map {
+      { RouteTableId => $_->{RouteTableId},
+        Associations => [ map { $_->{SubnetId} } grep { defined $_->{SubnetId} } @{ $_->{Associations} // [] } ]
+      }
+    } @{ $tables // [] }
+  ];
 }
 
 ########################################################################
@@ -342,33 +339,22 @@ sub categorize_subnets {
 
   $vpc_id //= $self->get_vpc_id;
 
-  my $result = $self->describe_route_tables( query => 'RouteTables' );
+  my $result = $self->describe_route_tables( vpc_id => $vpc_id, query => 'RouteTables' );
+
+  my $inventory = $self->describe_subnets( $vpc_id, 'Subnets' );
+  $self->check_result( message => 'ERROR: could not describe subnets in [%s]', $vpc_id );
+
+  my $routes = App::EC2::VPC::subnet_routes($result);
 
   my %subnets;
 
-  my @route_tables = @{$result};
+  foreach my $id ( sort map { $_->{SubnetId} } @{ $inventory // [] } ) {
+    my $route = $routes->{$id} // $routes->{main};
 
-  foreach my $r (@route_tables) {
-    my $has_igw = any {
-           exists $_->{DestinationCidrBlock}
-        && $_->{DestinationCidrBlock} eq '0.0.0.0/0'
-        && exists $_->{GatewayId}
-        && $_->{GatewayId} =~ /^igw/xsm
-    } @{ $r->{Routes} };
+    croak sprintf 'ERROR: no effective route table found for subnet [%s]', $id
+      if !$route;
 
-    my $has_nat = any {
-           exists $_->{DestinationCidrBlock}
-        && $_->{DestinationCidrBlock} eq '0.0.0.0/0'
-        && exists $_->{NatGatewayId}
-        && $_->{NatGatewayId}
-    } @{ $r->{Routes} };
-
-    my $type = $has_igw ? 'public' : $has_nat ? 'private' : 'isolated';
-
-    foreach my $a ( @{ $r->{Associations} } ) {
-      next if !$a->{SubnetId};
-      push @{ $subnets{$type} }, $a->{SubnetId};
-    }
+    push @{ $subnets{ $route->{type} } }, $id;
   }
 
   return \%subnets;
@@ -381,52 +367,45 @@ sub describe_security_groups {
 
   my $vpc_id = $self->get_vpc_id;
 
-  croak "no vpc_id\n"
+  croak 'no vpc_id'
     if !$vpc_id;
 
-  push @filters, 'Name=vpc-id,Values=' . $vpc_id;
+  push @filters, { Name => 'vpc-id', Values => [$vpc_id] };
 
-  return $self->command(
-    'describe-security-groups' => [ $query ? ( '--query' => $query ) : (), map { ( '--filters' => $_ ) } @filters, ] );
+  return $self->_request( 'DescribeSecurityGroups', { Filters => \@filters }, $query );
 }
 
 ########################################################################
 sub describe_security_group {
 ########################################################################
-  my ( $self, $security_group, $query, $filters ) = @_;
+  my ( $self, $security_group ) = @_;
 
-  my $result = $self->command(
-    'describe-security-groups' => [
+  croak 'security group name is required'
+    if !$security_group;
 
-      '--filters', 'Name=vpc-id,Values=' . $self->get_vpc_id,
-      '--query' => sprintf( q{SecurityGroups[?GroupName == '%s']}, $security_group ),
-      $query   ? ( '--query'   => $query ) : (),
-      $filters ? ( '--filters' => $query ) : ()
-    ]
-  );
+  my $groups = $self->describe_security_groups( 'SecurityGroups', { Name => 'group-name', Values => [$security_group] } );
 
-  return
-    if !$result;
+  my ($group) = grep { ( $_->{GroupName} // q{} ) eq $security_group } @{ $groups // [] };
 
-  return $result->[0];
+  return $group;
 }
 
 ########################################################################
 sub create_security_group {
 ########################################################################
-  my ( $self, $security_group_name, $description ) = @_;
+  my ( $self, $security_group_name, $description, $tags ) = @_;
 
-  croak "usage: create_security_group(name, description)\n"
+  croak "usage: create_security_group(name, description)"
     if !$security_group_name || !$description;
 
-  return $self->command(
-    'create-security-group' => [
-      '--group-name'  => $security_group_name,
-      '--description' => $description,
-      '--vpc-id'      => $self->get_vpc_id,
-      '--query'       => 'GroupId',
-      '--output'      => 'text',
-    ]
+  return $self->_request(
+    'CreateSecurityGroup',
+    { GroupName   => $security_group_name,
+      Description => $description,
+      VpcId       => $self->get_vpc_id,
+      $tags ? ( TagSpecifications => [ { ResourceType => 'security-group', Tags => $tags } ] ) : (),
+    },
+    'GroupId'
   );
 }
 
@@ -435,20 +414,7 @@ sub revoke_security_group_ingress {
 ########################################################################
   my ( $self, %args ) = @_;
 
-  my ( $group_id, $port, $protocol, $source_group ) = @args{qw(group_id port protocol source_group)};
-
-  $protocol //= 'tcp';
-  $port     //= '80';
-
-  return $self->command(
-    'revoke-security-group-ingress' => [
-      '--group-id'     => $group_id,
-      '--port'         => $port,
-      '--protocol'     => $protocol,
-      '--source-group' => $source_group,
-    ]
-  );
-
+  return $self->_security_group_ingress( 'RevokeSecurityGroupIngress', %args );
 }
 
 ########################################################################
@@ -456,20 +422,38 @@ sub authorize_security_group_ingress {
 ########################################################################
   my ( $self, %args ) = @_;
 
+  return $self->_security_group_ingress( 'AuthorizeSecurityGroupIngress', %args );
+}
+
+########################################################################
+sub _security_group_ingress {
+########################################################################
+  my ( $self, $operation, %args ) = @_;
+
   my ( $group_id, $port, $protocol, $source_group, $cidr ) = @args{qw(group_id port protocol source_group cidr)};
 
-  $protocol //= 'tcp';
-  $port     //= '80';
+  croak 'group_id and a source_group or cidr are required'
+    if !$group_id || ( !$source_group && !$cidr );
 
-  return $self->command(
-    'authorize-security-group-ingress' => [
-      '--group-id' => $group_id,
-      '--port'     => $port,
-      '--protocol' => $protocol,
-      $cidr         ? ( '--cidr'         => $cidr )         : (),
-      $source_group ? ( '--source-group' => $source_group ) : (),
-    ]
-  );
+  $protocol //= 'tcp';
+  $port     //= 80;
+
+  my ( $from, $to ) = $port =~ /\A(-?\d+)(?:-(-?\d+))?\z/xsm;
+
+  croak 'invalid port or port range'
+    if !defined $from;
+
+  $to //= $from;
+
+  my $permission = {
+    IpProtocol => $protocol,
+    FromPort   => 0 + $from,
+    ToPort     => 0 + $to,
+    $source_group ? ( UserIdGroupPairs => [ { GroupId => $source_group } ] ) : (),
+    $cidr         ? ( IpRanges         => [ { CidrIp  => $cidr } ] )         : (),
+  };
+
+  return $self->_request( $operation, { GroupId => $group_id, IpPermissions => [$permission] } );
 }
 
 ########################################################################
@@ -480,7 +464,10 @@ sub validate_subnets {
   # flatten private, public subnets
   my @all_subnets = map { @{ $subnets->{$_} // [] } } keys %{$subnets};
 
-  my @valid_subnets = map { $_->{SubnetId} } @{ $self->describe_subnets()->{Subnets} };
+  my $result = $self->describe_subnets( undef, 'Subnets' );
+  $self->check_result( message => 'ERROR: could not describe subnets' );
+
+  my @valid_subnets = map { $_->{SubnetId} } @{ $result // [] };
 
   foreach my $s (@all_subnets) {
     croak sprintf "ERROR: The subnet [%s] does not exist in vpc: [%s]\nvalid subnets: \n\t%s\n", $s,
@@ -496,7 +483,10 @@ sub delete_security_group {
 ########################################################################
   my ( $self, $security_group_id ) = @_;
 
-  return $self->command( 'delete-security-group' => [ '--group-id' => $security_group_id ] );
+  croak 'security group ID is required'
+    if !$security_group_id;
+
+  return $self->_request( 'DeleteSecurityGroup', { GroupId => $security_group_id } );
 }
 
 ########################################################################
@@ -504,12 +494,28 @@ sub describe_network_interfaces {
 ########################################################################
   my ( $self, $eni_list, $query ) = @_;
 
-  return $self->command(
-    'describe-network-interfaces' => [
-      '--network-interface-ids' => ( ref $eni_list ? @{$eni_list} : $eni_list ),
-      $query ? ( '--query' => $query ) : ()
-    ]
-  );
+  my $ids = ref $eni_list ? $eni_list : [$eni_list];
+
+  croak 'network interface IDs are required'
+    if !$eni_list || !@{$ids};
+
+  return $self->_request( 'DescribeNetworkInterfaces', { NetworkInterfaceIds => $ids }, $query );
+}
+
+########################################################################
+sub describe_vpcs {
+########################################################################
+  my ( $self, $query ) = @_;
+
+  return $self->_request( 'DescribeVpcs', {}, $query );
+}
+
+########################################################################
+sub describe_vpc_endpoints {
+########################################################################
+  my ( $self, $query ) = @_;
+
+  return $self->_request( 'DescribeVpcEndpoints', {}, $query );
 }
 
 1;

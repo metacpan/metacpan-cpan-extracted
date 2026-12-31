@@ -9,16 +9,20 @@ lib/PDL/ML/Engine/LibTorch.pm
 lib/PDL/ML/Engine/LibTorch/AdamW.pm
 lib/PDL/ML/Engine/LibTorch/LoRA.pm
 lib/PDL/ML/Engine/LibTorch/Tensor.pm
+lib/PDL/ML/Engine/LibTorch/Trainer.pm
 lib/PDL/ML/NDArray/Backend/LibTorch.pm
 libtorch_bridge.cc
 libtorch_bridge.h
 t/01-tensor-autograd-lora.t
 t/02-compliance.t
 t/03-load-run.t
+t/04-ndarray-backend-parity.t
 t/data/affine.pt
 t/data/half.pt
 t/data/identity.pt
 t/data/make_models.py
 t/data/positive.pt
+t/pdldoc.t
+t/trainer.t
 META.yml                                 Module YAML meta-data (added by MakeMaker)
 META.json                                Module JSON meta-data (added by MakeMaker)

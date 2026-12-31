@@ -49,7 +49,7 @@ my %WriteMakefileArgs = (
     "Test::Exception" => 0,
     "Test::More" => "0.88"
   },
-  "VERSION" => "0.0244",
+  "VERSION" => "0.0245",
   "test" => {
     "TESTS" => "t/*.t"
   }

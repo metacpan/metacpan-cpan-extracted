@@ -36,7 +36,7 @@ use SNMP::Info::Layer3::Aruba;
 
 our @ISA = qw/SNMP::Info::Layer3::Aruba/;
 our ($VERSION, %MIBS, %GLOBALS, %FUNCS, %MUNGE);
-$VERSION = '3.986000';
+$VERSION = '3.986001';
 
 %MIBS = (%SNMP::Info::Layer3::Aruba::MIBS,
     'AI-AP-MIB' => 'aiWlanESSID');
@@ -557,9 +557,9 @@ SNMP::Info::Layer3::ArubaInstant - SNMP Interface to Aruba Instant access points
 
 =head1 DESCRIPTION
 
-Support for Aruba Instant 8.x wireless networks using C<AI-AP-MIB>.
-Inherits physical interface and system information from
-L<SNMP::Info::Layer3::Aruba>. ArubaOS 10 is not validated by this class.
+Support for Aruba Instant 8.x wireless networks and AOS-10 access points using
+C<AI-AP-MIB>. Inherits physical interface and system information from
+L<SNMP::Info::Layer3::Aruba>.
 
 =head2 Required MIBs
 

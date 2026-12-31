@@ -7,7 +7,7 @@ use Carp qw( croak );
 use parent qw( FFI::Platypus::TypeParser );
 
 # ABSTRACT: FFI Type Parser Version Zero
-our $VERSION = '2.17'; # VERSION
+our $VERSION = '2.20'; # VERSION
 
 
 our @CARP_NOT = qw( FFI::Platypus FFI::Platypus::TypeParser );
@@ -171,7 +171,7 @@ FFI::Platypus::TypeParser::Version0 - FFI Type Parser Version Zero
 
 =head1 VERSION
 
-version 2.17
+version 2.20
 
 =head1 SYNOPSIS
 
@@ -237,7 +237,7 @@ The API C<1.00> type parser.
 
 =head1 AUTHOR
 
-Author: Graham Ollis E<lt>plicease@cpan.orgE<gt>
+Author: Graham Ollis E<lt>notread@plicease.invalidE<gt>
 
 Contributors:
 
@@ -283,7 +283,7 @@ Lukas Mai (MAUKE)
 
 =head1 COPYRIGHT AND LICENSE
 
-This software is copyright (c) 2015-2022 by Graham Ollis.
+This software is copyright (c) 2015-2026 by Graham Ollis.
 
 This is free software; you can redistribute it and/or modify it under
 the same terms as the Perl 5 programming language system itself.

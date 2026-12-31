@@ -5,28 +5,36 @@ use warnings;
 use Math::DifferenceSet::Planar 0.016;
 use Math::DifferenceSet::Planar::Data;
 use Math::BigInt try => 'GMP';
-use Math::Prime::Util qw(logint euler_phi);
+use Math::Prime::Util qw(logint euler_phi gcd);
 
 $| = 1;
 
 my $USAGE =
-    "usage: pds_iterate_properties [-v] [-h] [-D database] [min [max]]\n";
+    "usage: pds_iterate_properties [-h] [-v] [-x] [-D database] [min [max]]\n";
 
-my $head    = 0;
-my $verbose = 0;
+my $head     = 0;
+my $verbose  = 0;
+my $extended = 0;
 my $db      = undef;
 while (@ARGV && $ARGV[0] =~ /^-(.+)/s) {
     my $opt = $1;
     shift @ARGV;
-    last                          if '-' eq $opt;
-    $head    = 1,            next if 'h' eq $opt;
-    $verbose = 1,            next if 'v' eq $opt;
-    $db      = shift(@ARGV), next if 'D' eq $opt && @ARGV;
-    $db      = $1,           next if $opt =~ /^D(.+)/s;
+    last                     if '-' eq $opt;
+    if ($opt =~ /^[hvx]+\z/) {
+        $head     = 1        if $opt =~ /h/;
+        $verbose  = 1        if $opt =~ /v/;
+        $extended = 1        if $opt =~ /x/;
+        next;
+    }
+    $db = shift(@ARGV), next if 'D' eq $opt && @ARGV;
+    $db = $1,           next if $opt =~ /^D(.+)/s;
     die $USAGE;
 }
 die $USAGE if 2 < @ARGV || grep {!/^(?:0|[1-9][0-9]*)\z/} @ARGV;
 my @minmax = @ARGV;
+
+my $HEAD_SHORT = "order\tp\tn\tmodulus\t#planes\t#sets";
+my $HEAD_LONG  = "$HEAD_SHORT\t#mult\t#princ\t#suppl\t#deriv\t#fill";
 
 my $data = Math::DifferenceSet::Planar::Data->new(defined($db)? $db: ());
 if ($verbose) {
@@ -35,16 +43,37 @@ if ($verbose) {
         'database: ', $data->path, "\n";
 }
 
-my $it = $data->iterate_properties(@minmax[0, 1], qw(order base));
-print "order\tp\tn\tmodulus\t#planes\t#sets\n" if $head;
+my $it = $extended?
+    $data->iterate(@minmax):
+    $data->iterate_properties(@minmax[0, 1], qw(order base));
+
+print $extended? $HEAD_LONG: $HEAD_SHORT, "\n" if $head;
 while (my $ds = $it->()) {
     my $o = Math::BigInt->new($ds->order);
-    my $m = ($o + 1) * $o + 1;
+    my $a = $o + 1;
+    my $m = $a * $o + 1;
     my $b = $ds->base;
     my $e = logint($o, $b);
-    my $n = euler_phi($m) / (3 * $e);
+    my $q = $e * 3;
+    my $n = euler_phi($m) / $q;
     my $c = $m * $n;
-    print "$o\t$b\t$e\t$m\t$n\t$c\n";
+    my $x = q[];
+    if ($extended) {
+        my $f = $a % 3;
+        my ($p, $s) = (0, 0);
+        my $me = $ds->main_elements;
+        foreach my $u (@{$me}) {
+            if (gcd($u, $m) == 1) {
+                ++$p;
+            }
+            else {
+                ++$s;
+            }
+        }
+        my $d = $a - $p - $s - $f;
+        $x = "\t$q\t$p\t$s\t$d\t$f";
+    }
+    print "$o\t$b\t$e\t$m\t$n\t$c$x\n";
 }
 
 __END__
@@ -81,7 +110,7 @@ Martin Becker, E<lt>becker-cpan-mp I<at> cozap.comE<gt>
 
 =head1 COPYRIGHT AND LICENSE
 
-Copyright (c) 2019-2025 by Martin Becker, Blaubeuren.
+Copyright (c) 2019-2026 by Martin Becker, Neuental.
 
 This library is free software; you can distribute it and/or modify it
 under the terms of the Artistic License 2.0 (see the LICENSE file).

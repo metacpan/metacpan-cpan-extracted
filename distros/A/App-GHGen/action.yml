@@ -37,6 +37,10 @@ outputs:
     description: 'Number of issues found'
     value: ${{ steps.analyze.outputs.issues }}
   
+  invalid-files:
+    description: 'Number of workflow files that could not be analyzed'
+    value: ${{ steps.analyze.outputs.invalid }}
+  
   fixes-applied:
     description: 'Number of fixes applied'
     value: ${{ steps.analyze.outputs.fixes }}
@@ -49,7 +53,7 @@ runs:
   using: 'composite'
   steps:
     - name: Setup Perl
-      uses: shogo82148/actions-setup-perl@v1.44.5
+      uses: shogo82148/actions-setup-perl@v1.44.6
       with:
         perl-version: ${{ inputs.perl-version }}
     
@@ -71,26 +75,38 @@ runs:
       id: analyze
       shell: bash
       env:
-        AUTO_FIX: ${{ inputs.auto-fix }}
+        AUTO_FIX: ${{ inputs.auto-fix == 'true' || inputs.mode == 'auto-fix' || inputs.mode == 'pr' }}
+        # The counts below are read from the output, so it must be plain text
+        ANSI_COLORS_DISABLED: '1'
       run: |
         echo "Running GHGen analysis..."
         
-        # Run analysis and capture output
+        # Run analysis and capture output.  "shell: bash" implies -e, so catch a
+        # non-zero exit here, or the step dies before showing the output
+        exit_code=0
         if [ "$AUTO_FIX" = "true" ]; then
-          output=$(ghgen analyze --fix 2>&1)
-          exit_code=$?
+          output=$(ghgen analyze --fix 2>&1) || exit_code=$?
         else
-          output=$(ghgen analyze 2>&1)
-          exit_code=$?
+          output=$(ghgen analyze 2>&1) || exit_code=$?
         fi
         
         echo "$output"
         
+        # Finding issues is not a failure, but not reaching the summary is
+        if ! grep -q "Total issues found:" <<< "$output"; then
+          echo "::error::ghgen analyze failed (exit status $exit_code)"
+          exit 1
+        fi
+        
         # Extract metrics
         issues=$(echo "$output" | grep "Total issues found:" | awk '{print $NF}')
-        fixes=$(echo "$output" | grep "Fixes applied:" | awk '{print $NF}')
+        # There is no "Fixes applied:" line without --fix
+        fixes=$(echo "$output" | grep "Fixes applied:" | awk '{print $NF}' || true)
+        
+        invalid=$(echo "$output" | grep "Invalid files:" | awk '{print $NF}' || true)
         
         echo "issues=${issues:-0}" >> $GITHUB_OUTPUT
+        echo "invalid=${invalid:-0}" >> $GITHUB_OUTPUT
         echo "fixes=${fixes:-0}" >> $GITHUB_OUTPUT
         
         # Save full output for commenting
@@ -125,7 +141,7 @@ runs:
         Run `ghgen analyze --fix` locally to automatically apply these fixes, or enable auto-fix mode in this action:
         
         ```yaml
-        - uses: nigelhorne/App-GHGen@v13
+        - uses: nigelhorne/App-GHGen@v15
           with:
             auto-fix: true
         ```
@@ -136,7 +152,7 @@ runs:
         cat /tmp/comment.md
     
     - name: Comment on PR
-      if: github.event_name == 'pull_request' && inputs.mode == 'comment' && steps.analyze.outputs.issues > 0
+      if: github.event_name == 'pull_request' && inputs.mode == 'comment' && (steps.analyze.outputs.issues > 0 || steps.analyze.outputs.invalid > 0)
       id: comment
       uses: actions/github-script@v9.0.0
       with:
@@ -156,8 +172,8 @@ runs:
           return data.html_url;
     
     - name: Create PR with fixes
-      if: inputs.create-pr == 'true' && steps.analyze.outputs.fixes > 0
-      uses: peter-evans/create-pull-request@v8.1.3
+      if: (inputs.create-pr == 'true' || inputs.mode == 'pr') && steps.analyze.outputs.fixes > 0
+      uses: peter-evans/create-pull-request@v8.1.5
       with:
         token: ${{ inputs.github-token }}
         commit-message: 'chore: optimize GitHub Actions workflows'

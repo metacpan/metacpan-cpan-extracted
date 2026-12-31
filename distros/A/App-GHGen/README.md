@@ -4,7 +4,7 @@ App::GHGen - GitHub Actions workflow generator, analyzer, and optimizer
 
 ## Version
 
-Version 0.14
+Version 0.15
 
 ## Synopsis
 
@@ -164,7 +164,7 @@ ghgen generate --type=python --versions=3.12,3.13
 
 - perl 5.36, 5.38, 5.40, 5.42
 - node 18.x, 20.x, 22.x
-- python 3.9, 3.10, 3.11, 3.12
+- Python 3.9, 3.10, 3.11, 3.12
 - ruby 3.1, 3.2, 3.3
 - java 11, 17, 21
 - php 8.1, 8.2, 8.3
@@ -366,9 +366,13 @@ Auto-fix can:
 The auto-fix feature is safe:
 
 - Only fixes well-understood issues
-- Preserves YAML structure and comments
+- Leaves settings that are not part of an issue as they were
 - Changes are easily reviewable with `git diff`
 - Can be reverted if needed
+
+**Warning:** `--fix` rewrites each file that it changes.  Comments are lost,
+and keys and layout are reordered.  Commit your work first, and review the
+result before committing it.
 
 ### Cost Estimation
 
@@ -420,6 +424,18 @@ The cost estimator considers:
 - Parallel vs sequential job execution
 - GitHub Actions pricing ($0.008/minute for private repos, 2000 free minutes/month)
 
+### Invalid Files
+
+A file that is not valid YAML, or is not shaped like a workflow, is
+reported and left unchanged.  The other files are still analyzed, and the
+summary counts the invalid ones.
+
+### Exit Status
+
+`ghgen analyze` exits 1 if it finds any issue or invalid file, and 0
+otherwise.  `ghgen analyze --fix` exits 0 when it runs to completion,
+even if some issues or invalid files remain.
+
 ## Github Action Integration
 
 Use GHGen as a GitHub Action to analyze workflows automatically.
@@ -446,7 +462,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v6
-      - uses: nigelhorne/App-GHGen@v1
+      - uses: nigelhorne/App-GHGen@v15
         with:
           github-token: ${{ secrets.GITHUB_TOKEN }}
           mode: comment
@@ -492,7 +508,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v6
-      - uses: nigelhorne/App-GHGen@v1
+      - uses: nigelhorne/App-GHGen@v15
         with:
           github-token: ${{ secrets.GITHUB_TOKEN }}
           auto-fix: true
@@ -522,7 +538,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v6
-      - uses: nigelhorne/App-GHGen@v1
+      - uses: nigelhorne/App-GHGen@v15
         id: check
       - name: Fail if issues found
         if: steps.check.outputs.issues-found > 0
@@ -846,7 +862,8 @@ Generate a new GitHub Actions workflow.
 
 - `--type=TYPE, -t TYPE`
 
-    Specify project type: perl, node, python, rust, go, ruby, docker, static.
+    Specify project type: `perl`, `node`, `python`, `rust`, `go`, `ruby`,
+    `docker`, `static`.
 
 - `--customize, -c`
 
@@ -1186,7 +1203,7 @@ interface lives in the submodules, each documented in its own POD:
 #### Formal Specification
 
 ```
-VERSION : seq CHAR           (the release version, e.g. "0.14")
+VERSION : seq CHAR           (the release version, e.g. "0.15")
 
 ∀ m ∈ { App::GHGen::* } • m.VERSION = App::GHGen.VERSION
 ```

@@ -1,0 +1,17 @@
+rt-click-to-copy {
+    cursor: copy;
+    text-decoration: underline dotted;
+    text-underline-offset: 0.2em;
+    border-radius: 0.2em;
+}
+
+rt-click-to-copy:hover {
+    background-color: var(--bs-warning-bg-subtle, #fff3cd);
+    color: var(--bs-warning-text-emphasis, #664d03);
+}
+
+@media print {
+    rt-click-to-copy {
+        text-decoration: inherit;
+    }
+}

@@ -82,6 +82,6 @@
          "web" : "https://github.com/PDLPorters/PDL-ML"
       }
    },
-   "version" : "0.007",
+   "version" : "0.008",
    "x_serialization_backend" : "JSON::PP version 4.16"
 }

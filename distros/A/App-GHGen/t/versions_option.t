@@ -30,7 +30,9 @@ sub generate(@args) {
 	my $file = "$dir/out.yml";
 	my ($out, $err);
 	run3([ $^X, "-I$lib", $bin, 'generate', "--output=$file", @args ],
-		\undef, \$out, \$err);
+		\undef, \$out, \$err,
+		# Windows: without this, run3 croaks if the child exits 255
+		{ return_if_system_error => 1 });
 	my $status = $? >> 8;
 	my $yaml = path($file)->exists ? path($file)->slurp_utf8 : '';
 	diag "stderr: $err" if $ENV{TEST_VERBOSE} && $err;

@@ -1,0 +1,14 @@
+ppport.h
+MANIFEST
+MoreFunctions.xs
+Changes
+lib/XML/LibXML/MoreFunctions.pm
+lib/XML/LibXML/MoreFunctions/Regexp.pm
+Makefile.PL
+t/MoreFunctions.t
+t/regexp.t
+t/strings.t
+t/values.t
+README
+META.yml                                 Module YAML meta-data (added by MakeMaker)
+META.json                                Module JSON meta-data (added by MakeMaker)

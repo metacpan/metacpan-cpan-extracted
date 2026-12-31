@@ -3,22 +3,21 @@ package App::Events;
 use strict;
 use warnings;
 
+use Amazon::API::EventBridge;
 use App::FargateStack::Constants;
 use Carp;
-use Data::Dumper;
 use English qw(-no_match_vars);
-use File::Temp qw(tempfile);
 use JSON;
 use List::Util qw(none any);
-use Scalar::Util qw(reftype);
 
 use Role::Tiny::With;
 with 'App::AWS';
+with 'App::AWS::Native';
 
 use parent qw(App::Command);
 
 __PACKAGE__->follow_best_practice();
-__PACKAGE__->mk_accessors(qw(profile region event_bus_name unlink));
+__PACKAGE__->mk_accessors(qw(event_bus_name unlink));
 
 use Readonly;
 
@@ -39,16 +38,28 @@ sub new {
 }
 
 ########################################################################
+sub _api_class { return 'Amazon::API::EventBridge'; }
+########################################################################
+
+########################################################################
+sub _validate_response {
+########################################################################
+  my ( $self, $operation, $response ) = @_;
+
+  if ( $operation eq 'PutTargets' || $operation eq 'RemoveTargets' ) {
+    croak sprintf '%s failed: %s', $operation, encode_json( $response->{FailedEntries} // [] )
+      if $response->{FailedEntryCount};
+  }
+
+  return;
+}
+
+########################################################################
 sub describe_rule {
 ########################################################################
   my ( $self, $rule_name, $query ) = @_;
 
-  return $self->command(
-    'describe-rule' => [
-      '--name' => $rule_name,
-      $query ? ( '--query' => $query ) : ()
-    ]
-  );
+  return $self->_request( 'DescribeRule', { Name => $rule_name, EventBusName => $self->get_event_bus_name }, $query );
 }
 
 ########################################################################
@@ -56,14 +67,7 @@ sub remove_targets {
 ########################################################################
   my ( $self, $rule_name, $id ) = @_;
 
-  return $self->command(
-    'remove-targets' => [
-      '--rule'           => $rule_name,
-      '--ids'            => $id,
-      '--event-bus-name' => $self->get_event_bus_name,
-    ]
-  );
-  return;
+  return $self->_request( 'RemoveTargets', { Rule => $rule_name, Ids => [$id], EventBusName => $self->get_event_bus_name }, );
 }
 
 ########################################################################
@@ -71,15 +75,15 @@ sub list_targets_by_rule {
 ########################################################################
   my ( $self, $rule_name, $query ) = @_;
 
-  return $self->command(
-    'list-targets-by-rule' => [
-      '--rule'           => $rule_name,
-      '--event-bus-name' => $self->get_event_bus_name,
-      $query ? ( '--query' => $query ) : (),
-    ]
-  );
+  return $self->_request( 'ListTargetsByRule', { Rule => $rule_name, EventBusName => $self->get_event_bus_name }, $query, );
+}
 
-  return;
+########################################################################
+sub list_event_buses {
+########################################################################
+  my ($self) = @_;
+
+  return $self->_request( 'ListEventBuses', {}, 'EventBuses' );
 }
 
 ########################################################################
@@ -91,27 +95,19 @@ sub rule_exists {
 ########################################################################
   my ( $self, $rule_name, $schedule ) = @_;
 
-  my $event_bus_name = $self->get_event_bus_name;
+  my $rules = $self->_request( 'ListRules', { NamePrefix => $rule_name, EventBusName => $self->get_event_bus_name }, 'Rules', );
 
-  my $result = $self->command(
-    'list-rules' => [
-      '--query' => sprintf "Rules[?Name == `%s` && EventBusName == `%s`]",
-      $rule_name, $event_bus_name
-    ]
-  );
+  $self->check_result( message => 'ERROR: could not list rules for [%s]', $rule_name );
 
-  $self->check_result(
-    message => 'ERROR: could not execute list-rules for: %s',
-    params  => [$rule_name],
-    regexp  => qr/does\s+not\s+exists/xsmi
-  );
-
-  my ($rule) = @{ $result || [] };
+  my ($rule) = grep { $_->{Name} eq $rule_name } @{ $rules // [] };
 
   return $FALSE
-    if !$rule || !$schedule;
+    if !$rule;
 
-  return $schedule ? $schedule eq $rule->{ScheduleExpression} ? 1 : -1 : 0;
+  return 1
+    if !defined $schedule;
+
+  return $schedule eq ( $rule->{ScheduleExpression} // q{} ) ? 1 : -1;
 }
 
 ########################################################################
@@ -119,12 +115,7 @@ sub enable_rule {
 ########################################################################
   my ( $self, $rule_name ) = @_;
 
-  return $self->command(
-    'enable-rule' => [
-      '--name'           => $rule_name,
-      '--event-bus-name' => $self->get_event_bus_name,
-    ]
-  );
+  return $self->_request( 'EnableRule', { Name => $rule_name, EventBusName => $self->get_event_bus_name } );
 }
 
 ########################################################################
@@ -132,12 +123,7 @@ sub disable_rule {
 ########################################################################
   my ( $self, $rule_name ) = @_;
 
-  return $self->command(
-    'disable-rule' => [
-      '--name'           => $rule_name,
-      '--event-bus-name' => $self->get_event_bus_name,
-    ]
-  );
+  return $self->_request( 'DisableRule', { Name => $rule_name, EventBusName => $self->get_event_bus_name } );
 }
 
 ########################################################################
@@ -145,13 +131,7 @@ sub delete_rule {
 ########################################################################
   my ( $self, $rule_name ) = @_;
 
-  return $self->command(
-    'delete-rule' => [
-      '--name'           => $rule_name,
-      '--event-bus-name' => $self->get_event_bus_name
-    ]
-  );
-
+  return $self->_request( 'DeleteRule', { Name => $rule_name, EventBusName => $self->get_event_bus_name } );
 }
 
 ########################################################################
@@ -161,115 +141,98 @@ sub put_rule {
 
   my ( $rule_name, $schedule, $state, $event_pattern ) = @args{qw(rule_name schedule state event_pattern)};
 
-  return $self->command(
-    'put-rule' => [
-      '--name'           => $rule_name,
-      '--event-bus-name' => $self->get_event_bus_name,
-      $schedule      ? ( '--schedule'      => $schedule )                       : (),
-      $event_pattern ? ( '--event-pattern' => $event_pattern )                  : (),
-      $state         ? ( '--state'         => $state ? 'ENABLED' : 'DISABLED' ) : (),
-    ]
-  );
+  $event_pattern = encode_json($event_pattern)
+    if ref $event_pattern;
 
+  return $self->_request(
+    'PutRule',
+    { Name         => $rule_name,
+      EventBusName => $self->get_event_bus_name,
+      defined $schedule      ? ( ScheduleExpression => $schedule )                       : (),
+      defined $event_pattern ? ( EventPattern       => $event_pattern )                  : (),
+      defined $state         ? ( State              => $state ? 'ENABLED' : 'DISABLED' ) : (),
+    },
+  );
 }
 
 ########################################################################
 sub target_exists {
 ########################################################################
-  my ( $self, $rule_name ) = @_;
+  my ( $self, $rule_name, $id ) = @_;
 
-  my $result = $self->command(
-    'list-targets-by-rule' => [
-      '--event-bus-name' => $self->get_event_bus_name,
-      '--rule'           => $rule_name,
-      '--query'          => 'Targets',
-    ]
-  );
+  my $targets = $self->list_targets_by_rule( $rule_name, 'Targets' );
 
   $self->check_result(
     message => 'ERROR: could not list targets for %s',
     params  => [$rule_name],
-    regexp  => qr/does\s+not\s+exist/xsmi
+    regexp  => qr/\bResourceNotFoundException\b/xsm,
   );
 
-  return reftype($result) ? $result->[0] : $result;
+  $targets //= [];
+
+  return $targets->[0]
+    if !defined $id;
+
+  my ($target) = grep { $_->{Id} eq $id } @{$targets};
+
+  return $target;
 }
 
 ########################################################################
 sub put_targets {
 ########################################################################
-  my ( $self, $rule, $target ) = @_;
+  my ( $self, $rule, $targets ) = @_;
 
-  my ( $fh, $tmpfile ) = tempfile(
-    'rule-XXXXX',
-    UNLINK => $self->get_unlink,
-    SUFFIX => '.json'
-  );
-
-  my $json = JSON->new->pretty->encode($target);
-
-  print {$fh} $json;
-
-  close $fh;
-
-  return $self->command(
-    'put-targets' => [
-      '--rule'           => $rule,
-      '--targets'        => "file://$tmpfile",
-      '--event-bus-name' => $self->get_event_bus_name
-    ]
-  );
+  return $self->_request( 'PutTargets', { Rule => $rule, Targets => $targets, EventBusName => $self->get_event_bus_name }, );
 }
 
+########################################################################
+# Returns the expression to use, which may be a corrected form of the
+# expression supplied, or false if it is not valid for an EventBridge
+# rule. One-time at() expressions require EventBridge Scheduler.
 ########################################################################
 sub validate_schedule {
 ########################################################################
   my ( $self, $schedule ) = @_;
 
-  my ( $type, $args ) = ( $schedule =~ /^(cron|at|rate)[(]([^)].+)[)]$/xsm );
+  my ( $type, $args ) = ( ( $schedule // q{} ) =~ /\A(cron|rate)[(]([^)]+)[)]\z/xsm );
 
   return $FALSE
-    if !$type || !$args;
+    if !$type;
 
   my %validators = (
     rate => sub {
       my ($args) = @_;
 
-      my ( $value, $unit ) = split /\s+/xsm, $args;
+      my ( $value, $unit ) = $args =~ /\A\s*(\d+)\s+(minute|hour|day)s?\s*\z/xsm;
 
       return $FALSE
-        if !$value || !$unit;
+        if !$value || $value < 1;
 
-      return $TRUE
-        if $unit eq 'minutes'
-        && $value > 0
-        && $value <= 59;
-
-      return $TRUE
-        if $unit eq 'hours'
-        && $value > 0
-        && $value <= 59;
-
-      return $TRUE
-        if $unit eq 'days' && $value > 0;
-
-      return $FALSE;
+      # AWS requires a singular unit for 1 and a plural unit otherwise.
+      return sprintf 'rate(%d %s%s)', $value, $unit, $value == 1 ? q{} : q{s};
     },
     cron => sub {
       my ($args) = @_;
 
-      my @cron = split /\s+/xsm, $args;
+      my @cron = split q{ }, $args;
 
       return $FALSE
         if 6 != @cron;
 
       my ( $min, $hour, $dom, $month, $dow, $year ) = @cron;
 
-      # AWS stupid cron format - both dom and dow cannot be '*', but
-      # allow in our config
-      if ( $dow eq q{*} && $dom eq q{*} ) {
+      # AWS requires a '?' in exactly one of dom and dow, but allow the
+      # conventional '*' in our config
+      if ( $dom ne q{?} && $dow eq q{*} ) {
         $dow = q{?};
       }
+      elsif ( $dow ne q{?} && $dom eq q{*} ) {
+        $dom = q{?};
+      }
+
+      return $FALSE
+        if 1 != grep { $_ eq q{?} } ( $dom, $dow );
 
       if ( _validate_min($min)
         && _validate_hour($hour)
@@ -281,45 +244,6 @@ sub validate_schedule {
       }
 
       return $FALSE;
-    },
-    at => sub {
-      my ($args) = @_;
-
-      my ( $this_month, $today, $this_year ) = (localtime)[ 3, 4, 5 ];
-      $this_month++;
-      $this_year += 1900;
-
-      my ( $year, $month, $day, $hour, $min, $sec ) = ( $args =~ /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2}):(\d{2})$/xsm );
-
-      return $FALSE
-        if $year < $this_year;
-
-      return $FALSE
-        if $month < 1 || $month > 12;
-
-      return $FALSE
-        if $day < 1 || $day > 31;
-
-      return $FALSE
-        if $hour < 0 || $hour > 23;
-
-      return $FALSE
-        if $min < 0 || $min > 59;
-
-      return $FALSE
-        if $sec < 0 || $sec > 59;
-
-      return $FALSE
-        if $year == $this_year && $month < $this_month;
-
-      return $FALSE
-        if $year == $this_year && $month == $this_month && $day < $today;
-
-      # let's not get carried away with checking hour,
-      # min, seconds in the past...if someone does
-      # that it should blow up in there face...
-
-      return $TRUE;
     },
   );
 

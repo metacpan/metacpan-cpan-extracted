@@ -12,7 +12,10 @@ Please be aware that this module is still in development and will be changing ra
 specification is getting regular updates which we will implement. Breaking changes are very likely. The protocol
 revision currently implemented is `2026-07-28`.
 
-  * Tool calling, prompts and resources
+  * Tool calling, prompts, resources and resource templates
+  * Argument completion for prompts and resource templates
+  * Agent Skills, and user interfaces for tools with MCP Apps (experimental)
+  * Extension API for custom protocol methods (experimental)
   * Streamable HTTP and Stdio transports
   * Stateless protocol, with no handshake and no session to keep alive
   * Routing header validation, so gateways and servers can never disagree about what was called
@@ -21,15 +24,15 @@ revision currently implemented is `2026-07-28`.
   * Cancellation as a first-class signal, so long-running tools can stop early
   * Multi-round tool requests with integrity-protected request state
   * Cache hints for discovery, list and read results
-  * Notifications for list changes (tools, prompts, resources)
+  * Notifications for list changes (tools, prompts, resources) and resource updates
   * OAuth scopes for tools, prompts and resources
   * Scalable with pre-forking web server and async tools using promises
-  * HTTP client for testing
+  * Blocking and non-blocking client for testing, with HTTP, stdio and in-memory transports
   * Can be embedded in Mojolicious web apps
 
-Not supported yet: pagination, resource templates, completion, tasks, MCP Apps, and resource subscriptions. The
-roots, sampling and logging client features are deprecated in this revision and are not implemented. New OAuth
-clients should use client ID metadata documents, since dynamic client registration is deprecated as well.
+Not supported yet: pagination in the server, and tasks. The roots, sampling and logging client features are
+deprecated in this revision and are not implemented. New OAuth clients should use client ID metadata documents, since
+dynamic client registration is deprecated as well.
 
 ## Installation
 
@@ -67,7 +70,8 @@ app->start;
 ```
 
 Authentication can be added by the web application, just like for any other route. OAuth scopes can be enforced per
-tool, prompt and resource.
+tool, prompt and resource, and clients are told which ones are missing. Everything can also be hidden or changed for
+each caller.
 
 ## Notifications
 

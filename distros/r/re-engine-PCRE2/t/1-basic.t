@@ -13,7 +13,8 @@ ok("Hello, world" =~ /(?<=Hello|Hi), (world)/);
 is($1, 'world');
 
 no re::engine::PCRE2;
-ok(!eval '"Hello, world" =~ /(?<=Moose|Mo), (world)/'); # undef or ''
+# core: an error before 5.30, experimental with a default warning before 5.36
+ok(!eval 'no warnings; "Hello, world" =~ /(?<=Moose|Mo), (world)/'); # undef or ''
 
 if (fork) {
     ok(1);

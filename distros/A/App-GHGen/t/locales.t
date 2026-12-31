@@ -28,7 +28,8 @@ sub run_in_locale($locale, @command) {
 	local $ENV{LANG}   = $locale;
 	delete local $ENV{LANGUAGE};	# GNU gettext prefers LANGUAGE over LC_ALL
 	my ($out, $err);
-	run3(\@command, \undef, \$out, \$err);
+	# Windows: without this, run3 croaks if the child exits 255
+	run3(\@command, \undef, \$out, \$err, { return_if_system_error => 1 });
 	return ($out, $err, $? >> 8);
 }
 

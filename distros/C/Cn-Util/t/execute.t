@@ -184,9 +184,19 @@ SKIP: {
 		my $count = File::Spec->catfile(tempdir( CLEANUP => 1 ), 'count.txt');
 		local $ENV{CN_UTIL_COUNT} = $count;
 		local $SIG{CHLD} = 'IGNORE';
+		# POSIX leaves it to the system whether ignoring SIGCHLD makes the kernel
+		# reap children.  The Hurd and Cygwin do not, and system() has the status
+		# there (CPAN Testers reports 3a45fb48-03d6-11f2-8c61-bcd7f3233ead and
+		# 3088f3c6-03d6-11f2-8c61-bcd7f3233ead).
+		my $child = fork;
+		if (!$child) { POSIX::_exit(0) }
+		my $reaped = waitpid($child, 0) == -1;
 		my ($status, $why) = Cn::Util::_system(perl_cmd('open F, q{>>}, delete @ENV{CN_UTIL_COUNT}; print F q{x}'));
-		is( $status, -1, 'the status of a command that the kernel reaped is lost' );
-		is( $why, do { local $! = POSIX::ECHILD(); "$!" }, '...for that reason' );
+		SKIP: {
+			skip 'the kernel does not reap the children of a program that ignores SIGCHLD', 2 unless $reaped;
+			is( $status, -1, 'the status of a command that the kernel reaped is lost' );
+			is( $why, do { local $! = POSIX::ECHILD(); "$!" }, '...for that reason' );
+		}
 		is( file2string($count), 'x', '...and the command is not run again' );
 	}
 	# As if on Windows, where the shell has been tried by the time system() gives up.
@@ -284,7 +294,7 @@ END
 # What execute does when the system refuses it something.  In programs of their
 # own, because each is left with its standard handles in disorder.
 SKIP: {
-	skip 'not tried on Windows', 7 if $^O eq 'MSWin32';
+	skip 'not tried on Windows', 8 if $^O eq 'MSWin32';
 	my $tail = <<'END';
 my $r = eval { execute(qq{$perl -e 1}) };
 my ($why) = $@ =~ /\A(.*?):/;
@@ -342,13 +352,25 @@ END
 	is( $after, "first\n1", '...and leaves STDIN and a log on fd 1 as they were when there is no null device' );
 
 	# With every descriptor in use.  The limit of 64 is a guess; a perl
-	# that runs one command needs about 10.
-	my (undef, $out) = script($open . <<'END', 'sh', '-c', 'ulimit -n 64 && exec "$@"', 'sh');
+	# that runs one command needs about 10.  A limit that lets 64 more be opened
+	# is not enforced, as on the Hurd and Cygwin (CPAN Testers reports
+	# 3a45fb48-03d6-11f2-8c61-bcd7f3233ead and 3088f3c6-03d6-11f2-8c61-bcd7f3233ead).
+	# DragonFly 6.4.2 gives out a descriptor past the limit, and closing that one
+	# makes none free (b897332e-03d4-11f2-a4cb-9a4f138f3ecf), so whether one is
+	# free is asked of dup().  With only fd 0 free, its pipe() succeeds in the
+	# same way, and execute dies at the next step instead, in Capture::Tiny.
+	my $starved = $open . <<'END';
 require POSIX;
 execute(qq{$perl -e 1});   # so that every module is loaded
 my @held;
 while (@held < 64 && defined(my $fd = POSIX::dup(0))) { push @held, $fd }
-POSIX::close(pop @held);   # one is free, and has to be after each failure
+if (@held == 64) { print $log 'no limit'; exit }
+while (@held) {   # until one is free, as it has to be after each failure
+	POSIX::close(pop @held);
+	defined(my $fd = POSIX::dup(0)) or next;
+	POSIX::close($fd);
+	last;
+}
 my @left;
 my $why;
 for (1 .. 2) {
@@ -359,19 +381,29 @@ for (1 .. 2) {
 	POSIX::close($fd) if defined $fd;
 }
 {
-	my $stdin = POSIX::dup(0);   # takes the last one
+	my $stdin = POSIX::dup(0);
 	push @held, $stdin;
+	while (defined(my $fd = POSIX::dup(0))) { push @held, $fd }   # DragonFly has one more
+	my $reason = $^O eq 'dragonfly' ? qr/./ : qr/\A\Q$why:/;
 	POSIX::close(0);             # so fd 0 is the one that is free
-	$why .= ' twice' if !eval { execute(qq{$perl -e 1}); 1 } && $@ =~ /\A\Q$why:/ && !defined POSIX::dup(0);
+	$why .= ' twice' if !eval { execute(qq{$perl -e 1}); 1 } && $@ =~ $reason && !defined POSIX::dup(0);
 	POSIX::dup2($stdin, 0);
 }
 POSIX::close($_) for @held;
 print $log "$why, @left free, then ", execute(qq{$perl -e 1});
 END
-	SKIP: {
-		skip 'this shell cannot limit the number of descriptors', 1 if $out eq '';
-		is( $out, "cannot make a pipe for the command's input twice, 1 1 free, then 0",
-			'execute dies when too few descriptors are free, leaves none open, and works again once some are' );
+	# In a UTF-8 locale too, because perl 5.44 on FreeBSD opens a file to make
+	# "$!" into text there.
+	my $out;
+	for my $locale (undef, 'C.UTF-8') {
+		local $ENV{LC_ALL} = $locale if defined $locale;
+		(undef, $out) = script($starved, 'sh', '-c', 'ulimit -n 64 && exec "$@"', 'sh');
+		SKIP: {
+			skip 'the number of descriptors cannot be limited here', 1 if $out eq '' || $out eq 'no limit';
+			is( $out, "cannot make a pipe for the command's input twice, 1 1 free, then 0",
+				'execute dies when too few descriptors are free, leaves none open, and works again once some are'
+				. (defined $locale ? " (LC_ALL=$locale)" : '') );
+		}
 	}
 
 	# An fd 0 that could not be saved cannot be put back.  It is closed, rather than left on the command's empty pipe.

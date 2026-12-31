@@ -45,7 +45,7 @@
             "IO::Compress::Gzip" : "0",
             "MIME::Base64" : "0",
             "Net::DNS" : "0",
-            "Object::Configure" : "0",
+            "Object::Configure" : "0.28",
             "Params::Get" : "0",
             "Pod::Usage" : "0",
             "Scalar::Util" : "0",
@@ -76,7 +76,7 @@
    "provides" : {
       "Mail::DMARC::Reporter" : {
          "file" : "lib/Mail/DMARC/Reporter.pm",
-         "version" : "0.001.0"
+         "version" : "0.001.1"
       }
    },
    "release_status" : "stable",
@@ -92,6 +92,6 @@
          "web" : "https://github.com/nigelhorne/Mail-DMARC-Reporter"
       }
    },
-   "version" : "0.001.0",
+   "version" : "0.001.1",
    "x_serialization_backend" : "JSON::PP version 4.19"
 }

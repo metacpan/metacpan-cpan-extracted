@@ -6,7 +6,6 @@ use File::Spec::Functions;
 use FASTX::Reader;
 use FASTX::ReaderPaired;
 use FASTX::Seq;
-use Data::Dumper;
 # TEST: Parse a regular file as interleaved (error)
 
 my $seq = FASTX::Seq->new(
@@ -31,5 +30,20 @@ ok($copy->{qual} eq 'II:IIIIA981!!!!', "Quality = ". $copy->{qual});
 ok($copy->len() == 15, "Sequence length = ". $copy->len());
 ok($copy->offset() == 32, "Quality offset = ". $copy->offset());
 
-say Dumper $copy;
+
+# copy() preserves all scalar attributes (offset, line_len, default_quality)
+is($copy->offset,          32,  'copy: offset preserved');
+is($copy->line_len,        80,  'copy: line_len preserved');
+
+# Mutating the copy does not affect the original
+$copy->name('mutated');
+ok($seq->name ne 'mutated', 'copy: mutating copy name leaves original intact');
+
+# copy() on a FASTA record (no qual)
+my $fasta = FASTX::Seq->new('ACGT', 'fa1');
+my $fasta_copy = $fasta->copy();
+ok($fasta_copy->is_fasta,       'copy: FASTA record copied correctly');
+is($fasta_copy->seq, 'ACGT',    'copy: FASTA seq preserved');
+ok(!defined $fasta_copy->qual,  'copy: FASTA has no qual after copy');
+
 done_testing();

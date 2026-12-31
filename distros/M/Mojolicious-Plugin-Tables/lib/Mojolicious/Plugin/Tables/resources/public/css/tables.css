@@ -1,4 +1,12 @@
 
+html, body {
+  background-color: #000000;
+  color: #ffffff;
+  margin: 0;
+  padding: 0;
+  min-height: 100vh;
+}
+
 body.ui-widget { font-size: 12px }
 
 .left    { float: left }
@@ -56,8 +64,10 @@ div.tables-notice p        { margin: .3em 0 }
 
 .ui-selectmenu-button { vertical-align: middle }
 
+/*
 table.dataTable td a       { text-decoration: none }
 table.dataTable td a:hover { text-decoration: underline }
+*/
 
 div#tablesbuts { padding: 8px }
 table#sources-table     { border-collapse: collapse; margin: 8px 0 }

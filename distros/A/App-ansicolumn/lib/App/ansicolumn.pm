@@ -1,6 +1,6 @@
 package App::ansicolumn;
 
-our $VERSION = "2.02";
+our $VERSION = "2.04";
 
 use v5.14;
 use warnings;
@@ -44,6 +44,9 @@ our $PANE_OSC = "\e]7772;\e\\";
 #
 # need=N: the line needs N lines in the pane, itself included, as .ne
 # of roff does.  Other keys are ignored.
+#
+# file=NAME: at the start of the text, or of a part of it divided at a
+# form feed, the name of the file it comes from (see file_name).
 our $LINE_OSC = qr/^\e\]2674;([^\a\e]*+)(?:\e\\|\a)/;
 
 sub ansicolumn {
@@ -157,6 +160,8 @@ use Getopt::EX::Hashed 1.0701; {
     has _total_panes  => ;
     has _cell_fold    => ;	# cells wrapped by the table mode, by width
     has _total_pages  => ;
+    has _files_above  => ;	# files before this one, one after another
+    has _files_below  => ;
 
     Getopt::EX::Hashed->configure( DEFAULT => [] );
 
@@ -443,6 +448,7 @@ sub parallel_out {
 	}
     }
     $obj->set_contents($_) for @files;
+    return $obj->parallel_pages(@files) if defined $obj->page;
     # the files are not laid out in panes: no group is kept in one
     if ($obj->intact) {
 	$_->replace(sub { $_[0] =~ s/^$GROUP_MARK//r }) for @files;
@@ -457,18 +463,7 @@ sub parallel_out {
 	my @data = map { [ $_->lines ] } @rows;
 	my $max_length = max map { int @$_ } @data;
 	my @span = map { $_->span // $obj->span } @rows;
-	if ($obj->filename) {
-	    my $w = $obj->span + $obj->border_width('center');
-	    my $format = join '', (
-		(map {
-		    my $w = $_ + $obj->border_width('center');
-		    "%-${w}.${w}s";
-		} @span[0..$#span-1]),
-		"%s\n");
-	    ansi_printf $format, map {
-		ansi_sprintf $obj->filename_format, $_->name;
-	    } @rows;
-	}
+	$obj->print_names(\@span, @rows) if $obj->filename;
 	$column_out->({ span => \@span, names => [ map $_->name, @rows ] },
 	    map {
 		push @$_, (($obj->fillup_str) x ($max_length - @$_));
@@ -478,14 +473,73 @@ sub parallel_out {
     return $obj;
 }
 
+# --filename: the names of the files above their columns
+sub print_names {
+    my($obj, $span, @files) = @_;
+    my $format = join '', (
+	(map {
+	    my $w = $_ + $obj->border_width('center');
+	    "%-${w}.${w}s";
+	} @$span[0..$#$span-1]),
+	"%s\n");
+    ansi_printf $format, map {
+	ansi_sprintf $obj->filename_format, $_->name;
+    } @files;
+}
+
+#
+# -V with -P: each file is a column of pages, which go on below.  The
+# files which do not fit the width are below, after the last page of
+# those before.
+#
+sub parallel_pages {
+    my $obj = shift;
+    my @files = @_;
+    my $height = $obj->set_vertical([])->effective_height;
+    # a column is filled up to the end of its last page
+    local $obj->{fillup} = 'pane'
+	if defined $obj->fillup && $obj->fillup eq 'page';
+    my $column_out = $obj->_column_out;
+    my $shown = 0;
+    while (my @row = splice @files, 0, $obj->pane) {
+	my @pages = map {
+	    $obj->set_layout(\my @data, $_->parts);
+	    my @page;
+	    push @page, [ splice @data, 0, $height ] while @data;
+	    push @page, [] if not @page;	# an empty file has its place
+	    \@page;
+	} @row;
+	local $obj->{_files_above} = $shown;
+	local $obj->{_files_below} = @files;
+	my %opt = (
+	    span  => [ map { $_->span // $obj->span } @row ],
+	    names => [ map $_->name, @row ],
+	    pages => [ map { int @$_ } @pages ],
+	);
+	$obj->print_names($opt{span}, @row) if $obj->filename;
+	for my $p (0 .. max(map { $#$_ } @pages)) {
+	    $obj->current_page = $p;
+	    my @data = map { $_->[$p] // [] } @pages;
+	    my $lines = max map { int @$_ } @data;
+	    push @$_, ($obj->fillup_str) x ($lines - @$_) for @data;
+	    $column_out->(\%opt, @data);
+	}
+	$shown += @row;
+    }
+    return $obj;
+}
+
 sub nup_out {
     my $obj = shift;
     my @files = @_;
     my $max_length = max map { $_->width } @files;
     $obj->set_horizontal($max_length);
-    for my $file (@files) {
-	next if $file->is_empty;
+    @files = grep { !$_->is_empty } @files;
+    for my $i (keys @files) {
+	my $file = $files[$i];
 	my $page = clone($obj)->set_contents($file);
+	$page->{_files_above} = $i;
+	$page->{_files_below} = $#files - $i;
 	my @data;
 	$page->set_vertical([ $file->lines ])
 	    ->set_layout(\@data, $file->parts);
@@ -498,11 +552,12 @@ sub read_files {
     my $obj = shift;
     # The content is divided at formfeeds where a formfeed is a break.
     # It is not with --no-pagebreak, and in the table and the parallel
-    # view, where the panes are not filled: the formfeeds are left in
-    # the text there.  --pages divides it in any case, and makes a
-    # file of every part.
+    # view without pages, where the panes are not filled: the formfeeds
+    # are left in the text there.  --pages divides it in any case, and
+    # makes a file of every part.
     my $divide = $obj->pages ||
-	($obj->pagebreak && !$obj->parallel && !$obj->table);
+	($obj->pagebreak && !$obj->table &&
+	 (!$obj->parallel || defined $obj->page));
     my @files;
     # When IO::Factotum is loaded (--factotum=NAME), the files
     # are opened by it, and those which a converter takes are read
@@ -526,10 +581,35 @@ sub read_files {
 	    formfeed => $divide,
 	    keep_ls  => $obj->table,
 	);
-	push @files, map { $obj->prepare($_) }
+	push @files, map { $obj->prepare(file_name($_)) }
 	    $obj->pages ? $doc->pages : $doc;
     }
     @files;
+}
+
+#
+# Take the name of the file from the sequence at the start of a
+# document, in place of that of the command line, and the sequence out
+# of every part.  The value is percent-encoded UTF-8; a control
+# character is not taken, as the name goes to the terminal.
+#
+sub file_name {
+    my $doc = shift;
+    my $name;
+    for my $part ($doc->parts) {
+	@$part && $part->[0] =~ /^\e\]2674;file=/ or next;
+	$part->[0] =~ s/$LINE_OSC//;
+	$name //= $1 =~ s/^file=//r =~ s/;.*//sr;
+	@$part = () if @$part == 1 && $part->[0] eq '';	# nothing but it
+    }
+    if (defined $name) {
+	utf8::encode($name);
+	$name =~ s/%([0-9A-Fa-f]{2})/chr hex $1/ge;
+	utf8::decode($name);
+	$name =~ s/[\x00-\x1f\x7f-\x9f]//g;
+	$doc->name($name);
+    }
+    $doc;
 }
 
 #
@@ -807,7 +887,8 @@ sub _marks {
 
 # What a label has besides the numbers of the pane and the page: the
 # numbers of all the panes and pages, and the marks.  $p is the page
-# (from 1), $i the pane in the row (from 0) of $npanes panes; a label
+# (from 1), $i the pane in the row (from 0) of $npanes panes.  The pages
+# of the files before and after this one are above and below.  A label
 # of the page has no pane, and no mark for the left and the right.
 sub _label_more {
     my($obj, $p, $i, $npanes) = @_;
@@ -816,11 +897,12 @@ sub _label_more {
     [ $obj->{_total_panes} // 0, $pages,
       (!defined $i      ? '' : $i > 0           ? $mark->{LEFT}  : $mark->{LEFT_END}),
       (!defined $i      ? '' : $i < $npanes - 1 ? $mark->{RIGHT} : $mark->{RIGHT_END}),
-      ($p > 1      ? $mark->{UP}   : $mark->{UP_END}),
-      ($p < $pages ? $mark->{DOWN} : $mark->{DOWN_END}) ];
+      ($p > 1      || $obj->{_files_above} ? $mark->{UP}   : $mark->{UP_END}),
+      ($p < $pages || $obj->{_files_below} ? $mark->{DOWN} : $mark->{DOWN_END}) ];
 }
 
-# Overlay labels onto a border line string.
+# Place labels on a border line, for _overlay: return a list of [ position,
+# width, string ].
 # $fs/$fe: fill region start/end.
 # $ml/$mr: border margin accessible via @0.
 # $n/$p: pane number / page number for sprintf expansion.
@@ -828,11 +910,36 @@ sub _label_more {
 # $more: the numbers of all the panes and pages (%N, %P), and the
 # marks for the left, right, up and down (%L, %R, %U, %D), each empty
 # where there is nothing in that direction.
-sub _overlay_labels {
-    my($obj, $str, $fs, $fe, $ml, $mr, $n, $p, $file, $more, $left, $center, $right) = @_;
+# $room: the columns a label with a name can take, if less than the line.
+sub _place_labels {
+    my($obj, $fs, $fe, $ml, $mr, $n, $p, $file, $more, $left, $center, $right, $room) = @_;
     use File::Basename qw(basename);
-    use Text::ANSI::Fold::Util qw(ansi_substr);
     my $base = defined $file ? basename($file) : '';
+    # a label with the names given
+    my $text = sub {
+	my($fmt, @name) = @_;
+	$fmt =~ /%/ ? sprintf($fmt, $n, $p, @name, @$more) : $fmt;
+    };
+    # A name for which a label does not fit is shortened, so that it does
+    # not go over the others or the next pane: a name at its end, and a
+    # path at its start.
+    my @fmt = grep { defined && $_ ne '' } map { $_ ? $_->[1] : () } $left, $center, $right;
+    if (my @named = grep { /%[34]\$/ } @fmt) {
+	my $over = sub {
+	    sum(map { ansi_width($text->($_, @_)) } @fmt) - ($room // $fe - $fs);
+	};
+	for ([ \$base, 3, sub { "$_[0]\x{2026}" } ], [ \$file, 4, sub { "\x{2026}$_[0]" } ]) {
+	    my($name, $num, $mark) = @$_;
+	    grep { /%$num\$/ } @named and $over->($base, $file // '') > 0 or next;
+	    my $s = $$name // '';
+	    while ($s ne '') {
+		$s = $num == 3 ? substr($s, 0, -1) : substr($s, 1);
+		$$name = $mark->($s);
+		last if $over->($base, $file // '') <= 0;
+	    }
+	}
+    }
+    my @place;
     for my $item (
 	[ $left,   sub { $fs - $ml + ($_[0] // $ml) } ],
 	[ $right,  sub { $fe + $mr - ($_[0] // $mr) - $_[1] } ],
@@ -842,9 +949,9 @@ sub _overlay_labels {
 	next unless $spec;
 	my $fmt = $spec->[1];
 	next unless defined $fmt && $fmt ne '';
-	my $text = $fmt =~ /%/ ? sprintf($fmt, $n, $p, $base, $file // '', @$more) : $fmt;
-	next if $spec->[2] and $text !~ /\S/;
-	my $lw = ansi_width($text);
+	my $label = $text->($fmt, $base, $file // '');
+	next if $spec->[2] and $label !~ /\S/;
+	my $lw = ansi_width($label);
 	my $pos = $pos_fn->($spec->[0], $lw);
 	# A label in the middle grows to the left first, when its number
 	# gets a digit more, then to the right, and so on.  It is placed
@@ -855,10 +962,34 @@ sub _overlay_labels {
 	    $pos = $pos_fn->($spec->[0], $narrow) - int(($lw - $narrow + 1) / 2)
 		if $lw > $narrow;
 	}
-	my $label = $obj->color('BORDER_LABEL', $text);
-	$str = ansi_substr($str, $pos, $lw, $label);
+	push @place, [ $pos, $lw, $obj->color('BORDER_LABEL', $label) ];
     }
-    $str;
+    @place;
+}
+
+# Overlay the labels placed by _place_labels onto a line.  The line is
+# divided once for all of them, because it may have thousands of panes.
+# When some are over others, they are put one by one, the later over
+# the earlier.
+sub _overlay {
+    my($str, @place) = @_;
+    use Text::ANSI::Fold::Util qw(ansi_substr);
+    my($end, @width, @text) = (0);
+    for (sort { $a->[0] <=> $b->[0] } @place) {
+	my($pos, $width, $text) = @$_;
+	if ($pos < $end or $width <= 0) {
+	    $str = ansi_substr($str, @$_) for @place;
+	    return $str;
+	}
+	push @width, $pos - $end, $width;
+	push @text, $text;
+	$end = $pos + $width;
+    }
+    @text or return $str;
+    state $fold = Text::ANSI::Fold->configure;
+    my @part = $fold->text($str)->chops(width => [ @width, -1 ]);
+    $part[$_ * 2 + 1] = $text[$_] for keys @text;
+    join '', map { $_ // '' } @part;
 }
 
 sub _column_out {
@@ -887,8 +1018,8 @@ sub _column_out {
 		    for my $i (0 .. $obj->panes - 1) {
 			my($fs, $fe) = ($fp, $fp + $span);
 			push @$pane_list, sub {
-			    my($line, $n0, $p, $name, $npanes) = @_;
-			    $obj->_overlay_labels($line, $fs, $fe, $bw_l, $bw_r,
+			    my($n0, $p, $name, $npanes) = @_;
+			    $obj->_place_labels($fs, $fe, $bw_l, $bw_r,
 				$n0 + $i + 1, $p, $name,
 				$obj->_label_more($p, $i, $npanes), @g);
 			};
@@ -900,11 +1031,21 @@ sub _column_out {
 		my @g = map { $pbl->{$_} } @keys;
 		if (grep { $_ } @g) {
 		    push @$page_list, sub {
-			my($line, $n0, $p, $name) = @_;
+			my($line, $n0, $p, $name, $npanes) = @_;
 			my $w = ansi_width($line);
-			$obj->_overlay_labels($line, 1, $w - 1, 1, 1,
+			# with labels on the panes, a name is in the
+			# first pane, and not over its other labels
+			my $room;
+			if ($bl and my @other = grep { $_ } map { $bl->{$_} } @keys[1,2]) {
+			    my $more = $obj->_label_more($p, 0, $npanes);
+			    $room = $span - sum map {
+				ansi_width(sprintf $_->[1], $n0 + 1, $p,
+					   basename($name // ''), $name // '', @$more)
+			    } @other;
+			}
+			_overlay($line, $obj->_place_labels(1, $w - 1, 1, 1,
 			    $n0 + 1, $p, $name,
-			    $obj->_label_more($p), @g);
+			    $obj->_label_more($p), @g, $room));
 		    };
 		}
 	    }
@@ -924,7 +1065,7 @@ sub _column_out {
     }
 
     my $print_border = sub {
-	my($side, $pos, $span, $npanes, $n0, $p, $names,
+	my($side, $pos, $span, $npanes, $n0, $p, $names, $pages,
 	   $pane_labels, $page_labels) = @_;
 	return unless $bd{$side};
 	my $bd = $border{$pos};
@@ -935,11 +1076,25 @@ sub _column_out {
 	    $bd->{right};
 	if (@$pane_labels) {
 	    my $i = 0;
+	    my @place;
 	    for (@{$pane_labels}[0 .. $npanes - 1]) {
-		$line = $_->($line, $n0, $p, $names->[$i++] // '', $npanes);
+		# the panes of a column of pages are numbered in it, and
+		# the ones below its last page have no label
+		my $total = $pages ? $pages->[$i] : undef;
+		if (!$pages) {
+		    push @place, $_->($n0, $p, $names->[$i] // '', $npanes);
+		}
+		elsif ($p <= $total) {
+		    local @$obj{qw(_total_panes _total_pages)} = ($total) x 2;
+		    push @place, $_->($p - $i - 1, $p, $names->[$i] // '', $npanes);
+		}
+		$i++;
 	    }
+	    $line = _overlay($line, @place);
 	}
-	$line = $_->($line, $n0, $p, $names->[0] // '') for @$page_labels;
+	local @$obj{qw(_total_panes _total_pages)} = (max @$pages) x 2 if $pages;
+	$line = $_->($line, $pages ? $p - 1 : $n0, $p, $names->[0] // '', $npanes)
+	    for @$page_labels;
 	print $line, "\n";
     };
 
@@ -953,7 +1108,7 @@ sub _column_out {
 	    ? ($page * ($obj->panes // 1), $page + 1) : ();
 	my $names = $opt->{names} // [];
 
-	$print_border->('top', 0, \@span, $npanes, $n0, $p, $names,
+	$print_border->('top', 0, \@span, $npanes, $n0, $p, $names, $opt->{pages},
 			 \@pane_top, \@page_top);
 
 	# content rows
@@ -976,7 +1131,7 @@ sub _column_out {
 	    print      "\n";
 	}
 
-	$print_border->('bottom', 2, \@span, $npanes, $n0, $p, $names,
+	$print_border->('bottom', 2, \@span, $npanes, $n0, $p, $names, $opt->{pages},
 			 \@pane_bottom, \@page_bottom);
 	$obj;
     };

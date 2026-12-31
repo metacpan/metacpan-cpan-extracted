@@ -1,4 +1,4 @@
-# Copyright (c) 2019-2025 Martin Becker, Blaubeuren.
+# Copyright (c) 2019-2026 Martin Becker, Neuental.
 # This package is free software; you can distribute it and/or modify it
 # under the terms of the Artistic License 2.0 (see LICENSE file).
 
@@ -184,15 +184,15 @@ my $dsg = $ds->gap_canonize;
 pds_ok($dsg, $g9{"@el"}, 'gap canonization');
 
 foreach my $q (7, 8, 9) {
-    my $ds = Math::DifferenceSet::Planar->new($q);
-    my @el = $ds->canonize->elements;
-    my $dz = $ds->zeta_canonize;
-    pds_ok($dz, $z789{"@el"}, "zeta/$q");
+    my $dd = Math::DifferenceSet::Planar->new($q);
+    my @ee = $dd->canonize->elements;
+    my $dz = $dd->zeta_canonize;
+    pds_ok($dz, $z789{"@ee"}, "zeta/$q");
     my $dzz = $dz->zeta_canonize;
-    pds_ok($dzz, $z789{"@el"}, "+zeta/$q");
+    pds_ok($dzz, $z789{"@ee"}, "+zeta/$q");
     if (1 == $q % 3) {
         my $dzt = $dz->translate(19)->zeta_canonize;
-        pds_ok($dzt, $z789{"@el"}, "zeta+/$q");
+        pds_ok($dzt, $z789{"@ee"}, "zeta+/$q");
     }
 }
 
@@ -507,9 +507,9 @@ SKIP: {
 my $sit = Math::DifferenceSet::Planar->iterate_available_sets(10, 20);
 my $isa = 1;
 my @ords = ();
-while (my $ds = $sit->()) {
-    $isa &&= $ds->isa('Math::DifferenceSet::Planar');
-    push @ords, $ds->order;
+while (my $d = $sit->()) {
+    $isa &&= $d->isa('Math::DifferenceSet::Planar');
+    push @ords, $d->order;
     last if @ords >= 6;
 }
 ok($isa);
@@ -518,9 +518,9 @@ is("@ords", '11 13 16 17 19');
 $sit = Math::DifferenceSet::Planar->iterate_available_sets(20, 10);
 $isa = 1;
 @ords = ();
-while (my $ds = $sit->()) {
-    $isa &&= $ds->isa('Math::DifferenceSet::Planar');
-    push @ords, $ds->order;
+while (my $d = $sit->()) {
+    $isa &&= $d->isa('Math::DifferenceSet::Planar');
+    push @ords, $d->order;
     last if @ords >= 6;
 }
 ok($isa);
@@ -529,9 +529,9 @@ is("@ords", '19 17 16 13 11');
 $sit = Math::DifferenceSet::Planar->iterate_available_sets(10);
 $isa = 1;
 @ords = ();
-while (my $ds = $sit->()) {
-    $isa &&= $ds->isa('Math::DifferenceSet::Planar');
-    push @ords, $ds->order;
+while (my $d = $sit->()) {
+    $isa &&= $d->isa('Math::DifferenceSet::Planar');
+    push @ords, $d->order;
     last if @ords >= 5;
 }
 ok($isa);
@@ -540,9 +540,9 @@ is("@ords", '11 13 16 17 19');
 $sit = Math::DifferenceSet::Planar->iterate_available_sets(undef, 7);
 $isa = 1;
 @ords = ();
-while (my $ds = $sit->()) {
-    $isa &&= $ds->isa('Math::DifferenceSet::Planar');
-    push @ords, $ds->order;
+while (my $d = $sit->()) {
+    $isa &&= $d->isa('Math::DifferenceSet::Planar');
+    push @ords, $d->order;
     last if @ords >= 6;
 }
 ok($isa);
@@ -551,9 +551,9 @@ is("@ords", '2 3 4 5 7');
 $sit = Math::DifferenceSet::Planar->iterate_available_sets;
 $isa = 1;
 @ords = ();
-while (my $ds = $sit->()) {
-    $isa &&= $ds->isa('Math::DifferenceSet::Planar');
-    push @ords, $ds->order;
+while (my $d = $sit->()) {
+    $isa &&= $d->isa('Math::DifferenceSet::Planar');
+    push @ords, $d->order;
     last if @ords >= 5;
 }
 ok($isa);
@@ -707,17 +707,17 @@ pds_ok($ds_h, '7 8 11 0 2', 'zeta zero theta nonzero from_elements');
 MEMO_TEST: {
     local $Math::DifferenceSet::Planar::_MAX_MEMO_COUNT = 1;
     # calling from_elements with an order not yet encountered
-    my $ds = Math::DifferenceSet::Planar->from_elements(
+    my $d = Math::DifferenceSet::Planar->from_elements(
         0, 1, 3, 9
     );
-    pds_ok($ds, '0 1 3 9');
+    pds_ok($d, '0 1 3 9');
 }
 
 $c2 = eval { Math::DifferenceSet::Planar->set_database('NONEXISTENT.FILE') };
 is($c2, undef);
 like($@, qr/^bad database: file does not exist:/);
 
-my $tmpdb = File::Spec->catfile(File::Spec->rel2abs("t"), 'tmp.db');
+my $tmpdb = File::Spec->catfile(File::Spec->rel2abs('t'), 'tmp.db');
 SKIP: {
     if (open my $fh, '>', $tmpdb) {
         close $fh;

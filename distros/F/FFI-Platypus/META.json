@@ -1,7 +1,7 @@
 {
    "abstract" : "Write Perl bindings to non-Perl libraries with FFI. No XS required.",
    "author" : [
-      "Graham Ollis <plicease@cpan.org>"
+      "Graham Ollis <notread@plicease.invalid>"
    ],
    "dynamic_config" : 1,
    "generated_by" : "Dist::Zilla version 6.037, CPAN::Meta::Converter version 2.150015",
@@ -171,9 +171,9 @@
       "x_IRC" : "irc://irc.perl.org/#native",
       "x_twitter" : "https://fosstodon.org/@PerlFFI"
    },
-   "version" : "2.17",
+   "version" : "2.20",
    "x_contributors" : [
-      "Graham Ollis <plicease@cpan.org>",
+      "Graham Ollis <notread@plicease.invalid>",
       "Bakkiaraj Murugesan (bakkiaraj)",
       "Dylan Cali (calid)",
       "pipcet",

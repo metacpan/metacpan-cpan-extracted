@@ -1,6 +1,6 @@
 package Text::ANSI::Image;
 
-our $VERSION = "0.09";
+our $VERSION = "0.10";
 
 use v5.16;
 use warnings;
@@ -118,10 +118,10 @@ sub terminal {
 	    $cell = $r[2] && $r[3];
 	} elsif (my @t = tty_size()) {
 	    @r = (@t[0, 1], 0, 0);
-	    $self->{_screen} = [ @t[2, 3] ];
+	    $self->{_screen} = $t[2] && $t[3] ? [ @t[2, 3] ] : [ env_cellsize('TERM_SCREEN_CELL') ];
 	}
 	if (@r and not $cell) {
-	    my @cell = env_cellsize();
+	    my @cell = env_cellsize('TERM_CELLSIZE');
 	    @r[2, 3] = @cell if @cell;
 	}
 	\@r;
@@ -130,7 +130,8 @@ sub terminal {
 }
 
 # The pixels of the screen in a cell, as the tty tells (twice as many
-# on a Retina display), or an empty list: for the resolution of the
+# on a Retina display), or TERM_SCREEN_CELL when it does not, as in a
+# container, or an empty list: for the resolution of the
 # image sent, not for its size
 sub screen_cell {
     my $self = shift;
@@ -565,13 +566,15 @@ sub probe_replies {
     %r;
 }
 
-# The size of a cell in TERM_CELLSIZE, WxH; a wrong one is warned of
+# The size of a cell in the environment variable NAME, WxH; a wrong one
+# is warned of
 sub env_cellsize {
-    my $env = $ENV{TERM_CELLSIZE} // return;
+    my $name = shift;
+    my $env = $ENV{$name} // return;
     $env eq '' and return;
     my @cell = $env =~ /\A(\d+(?:\.\d+)?)x(\d+(?:\.\d+)?)\z/;
     if (not @cell or not $cell[0] > 0 && $cell[1] > 0) {
-	carp "Text::ANSI::Image: WxH expected for TERM_CELLSIZE, not '$env'";
+	carp "Text::ANSI::Image: WxH expected for $name, not '$env'";
 	return;
     }
     @cell;
@@ -606,7 +609,7 @@ Text::ANSI::Image - images as lines of text for the terminal
 
 =head1 VERSION
 
-Version 0.09
+Version 0.10
 
 =head1 DESCRIPTION
 
@@ -896,6 +899,13 @@ terminal draws it in the cells, so that it grows with the font, as
 an image of a web page does when the page is zoomed, and it is drawn
 finer when the screen has more pixels than the image needs, as on a
 Retina display.  A larger size makes images smaller.
+
+=item B<TERM_SCREEN_CELL>=I<W>B<x>I<H>
+
+The pixels of the screen in a cell, for a terminal which does not tell
+them, as in a container of B<docker>.  When the terminal tells them,
+it is not used.  It decides how finely an image is drawn, not how many
+cells it takes.
 
 =back
 

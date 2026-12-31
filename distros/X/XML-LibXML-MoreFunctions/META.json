@@ -1,0 +1,59 @@
+{
+   "abstract" : "More XPath functions for XML::LibXML",
+   "author" : [
+      "Philippe Marguinaud <PHILOU@cpan.org>"
+   ],
+   "dynamic_config" : 1,
+   "generated_by" : "ExtUtils::MakeMaker version 7.70, CPAN::Meta::Converter version 2.150010",
+   "license" : [
+      "perl_5"
+   ],
+   "meta-spec" : {
+      "url" : "http://search.cpan.org/perldoc?CPAN::Meta::Spec",
+      "version" : 2
+   },
+   "name" : "XML-LibXML-MoreFunctions",
+   "no_index" : {
+      "directory" : [
+         "t",
+         "inc"
+      ]
+   },
+   "prereqs" : {
+      "build" : {
+         "requires" : {
+            "ExtUtils::MakeMaker" : "0"
+         }
+      },
+      "configure" : {
+         "requires" : {
+            "ExtUtils::MakeMaker" : "6.64"
+         }
+      },
+      "runtime" : {
+         "requires" : {
+            "XML::LibXML" : "0",
+            "perl" : "5.030000"
+         }
+      },
+      "test" : {
+         "requires" : {
+            "Test::More" : "0.88"
+         }
+      }
+   },
+   "release_status" : "stable",
+   "resources" : {
+      "bugtracker" : {
+         "web" : "https://github.com/pmarguinaud/libxml2-morefunctions-perl/issues"
+      },
+      "homepage" : "https://github.com/pmarguinaud/libxml2-morefunctions-perl",
+      "repository" : {
+         "type" : "git",
+         "url" : "https://github.com/pmarguinaud/libxml2-morefunctions-perl.git",
+         "web" : "https://github.com/pmarguinaud/libxml2-morefunctions-perl"
+      }
+   },
+   "version" : "0.03",
+   "x_serialization_backend" : "JSON::PP version 4.16"
+}

@@ -3,15 +3,15 @@ use Mojo::Base 'MCP::Primitive', -signatures;
 
 use Carp qw(croak);
 use JSON::Schema::Tiny;
-use Mojo::JSON   qw(false to_json true);
-use Mojo::Util   qw(b64_encode);
-use Scalar::Util qw(blessed);
+use List::Util qw(sum0);
+use Mojo::JSON qw(false to_json true);
+use Mojo::Util qw(b64_encode);
 
-use constant DIALECTS => {
-  'http://json-schema.org/draft-07/schema#'      => 'draft7',
-  'https://json-schema.org/draft/2019-09/schema' => 'draft2019-09',
-  'https://json-schema.org/draft/2020-12/schema' => 'draft2020-12'
-};
+use constant DIALECTS => (
+  'http://json-schema.org/draft-07/schema#',
+  'https://json-schema.org/draft/2019-09/schema',
+  'https://json-schema.org/draft/2020-12/schema'
+);
 
 has annotations      => sub { {} };
 has code             => sub { die 'Tool code not implemented' };
@@ -21,69 +21,87 @@ has max_schema_depth => 50;
 has name             => 'tool';
 has 'output_schema';
 
-sub audio_result ($self, $audio, $options = {}, $is_error = 0) {
-  return {
-    content => [{type => 'audio', data => b64_encode($audio, ''), mimeType => $options->{mime_type} // 'audio/wav'}],
-    isError => $is_error ? true : false
+sub audio_result ($self, $audio, $options = {}) {
+  my $mime_type = $self->_options($options)->{mime_type} // 'audio/wav';
+  return _result({type => 'audio', data => b64_encode($audio, ''), mimeType => $mime_type}, $options);
+}
+
+sub call ($self, $args, $context) { return $self->_call($context, $args) }
+
+sub entry ($self) {
+  my $info = {name => $self->name, description => $self->description, inputSchema => $self->input_schema};
+  if (my $output_schema = $self->output_schema) { $info->{outputSchema} = $output_schema }
+  return $self->_entry($info, annotations => $self->annotations);
+}
+
+sub header_params ($self) { return _header_params($self->input_schema) }
+
+sub image_result ($self, $image, $options = {}) {
+  my $mime_type = $self->_options($options)->{mime_type} // 'image/png';
+  return _result({type => 'image', data => b64_encode($image, ''), mimeType => $mime_type}, $options);
+}
+
+sub resource_link_result ($self, $uri, $options = {}) {
+  $self->_options($options);
+  my $content = {
+    type        => 'resource_link',
+    uri         => $uri,
+    name        => $options->{name}        // '',
+    description => $options->{description} // '',
+    mimeType    => $options->{mime_type}   // 'text/plain'
   };
+  return _result($content, $options);
 }
 
-sub call ($self, $args, $context) {
-  local $self->{context} = $context;
-  my $result = $self->code->($self, $args);
-  return $result->then(sub { $self->_type_check($_[0]) }) if blessed($result) && $result->isa('Mojo::Promise');
-  return $self->_type_check($result);
+sub resource_result ($self, $uri, $data, $options = {}) {
+  my $binary    = $self->_options($options)->{binary};
+  my $mime_type = $options->{mime_type} // ($binary ? 'application/octet-stream' : 'text/plain');
+  my %content   = $binary ? (blob => b64_encode($data, '')) : (text => $self->_text($data));
+  return _result({type => 'resource', resource => {uri => $uri, mimeType => $mime_type, %content}}, $options);
 }
 
-sub header_params ($self) { return $self->{header_params} //= _header_params($self->input_schema) }
-
-sub image_result ($self, $image, $options = {}, $is_error = 0) {
-  return {
-    content => [{
-      type        => 'image',
-      data        => b64_encode($image, ''),
-      mimeType    => $options->{mime_type}   // 'image/png',
-      annotations => $options->{annotations} // {}
-    }],
-    isError => $is_error ? true : false
-  };
+sub structured_result ($self, $data, $options = {}) {
+  return $self->text_result('Structured content does not match the output schema', {is_error => 1})
+    unless $self->_options($options)->{is_error} || $self->validate_output($data);
+  return {%{$self->text_result(to_json($data), $options)}, structuredContent => $data};
 }
 
-sub resource_link_result ($self, $uri, $options = {}, $is_error = 0) {
-  return {
-    content => [{
-      type        => 'resource_link',
-      uri         => $uri,
-      name        => $options->{name}        // '',
-      description => $options->{description} // '',
-      mimeType    => $options->{mime_type}   // 'text/plain',
-      annotations => $options->{annotations} // {}
-    }],
-    isError => $is_error ? true : false
-  };
+sub text_result ($self, $text, $options = {}) {
+  $self->_options($options);
+  return _result({type => 'text', text => $self->_text($text)}, $options);
 }
 
-sub structured_result ($self, $data, $is_error = 0) {
-  return $self->text_result('Structured content does not match the output schema', 1) if $self->validate_output($data);
-  my $result = $self->text_result(to_json($data), $is_error);
-  $result->{structuredContent} = $data;
-  return $result;
-}
+sub validate_header_params ($self) {
+  my $params = $self->header_params;
+  return 0 if @$params != _count_headers($self->input_schema);
 
-sub text_result ($self, $text, $is_error = 0) {
-  return {content => [{type => 'text', text => "$text"}], isError => $is_error ? true : false};
+  my %seen;
+  for my $param (@$params) {
+    return 0 unless $param->{name} =~ /^[!#\$%&'*+\-.^_`|~0-9A-Za-z]+\z/;
+    return 0 unless $param->{type} =~ /^(?:boolean|integer|string)\z/;
+    return 0 if $seen{lc $param->{name}}++;
+  }
+
+  return 1;
 }
 
 sub validate_input ($self, $args) {
-  my $schema    = $self->input_schema;
-  my $validator = $self->{input_validator} //= $self->_validator($schema);
-  return $validator->evaluate($args, $schema) ? 0 : 1;
+  my $schema = $self->input_schema;
+  return $self->_validator($schema)->evaluate($args, $schema) ? 1 : 0;
 }
 
 sub validate_output ($self, $data) {
-  return 0 unless my $schema = $self->output_schema;
-  my $validator = $self->{output_validator} //= $self->_validator($schema);
-  return $validator->evaluate($data, $schema) ? 0 : 1;
+  return 1 unless my $schema = $self->output_schema;
+  return $self->_validator($schema)->evaluate($data, $schema) ? 1 : 0;
+}
+
+sub _count_headers ($schema) {
+  return sum0 map { _count_headers($_) } @$schema if ref $schema eq 'ARRAY';
+  return 0 unless ref $schema eq 'HASH';
+
+  # A reference is the schema of a property that happens to have the same name
+  my $header = $schema->{'x-mcp-header'};
+  return (defined $header && !ref $header ? 1 : 0) + sum0 map { _count_headers($_) } values %$schema;
 }
 
 sub _header_params ($schema, $path = []) {
@@ -93,7 +111,7 @@ sub _header_params ($schema, $path = []) {
   for my $key (sort keys %$properties) {
     next unless ref(my $property = $properties->{$key}) eq 'HASH';
     my @next = (@$path, $key);
-    push @params, {name => $property->{'x-mcp-header'}, path => \@next, type => $property->{type} // ''}
+    push @params, {name => $property->{'x-mcp-header'}, path => \@next, type => _header_type($property->{type})}
       if defined $property->{'x-mcp-header'};
     push @params, @{_header_params($property, \@next)};
   }
@@ -101,15 +119,25 @@ sub _header_params ($schema, $path = []) {
   return \@params;
 }
 
+sub _header_type ($type) {
+  my @types = grep { $_ ne 'null' } ref $type eq 'ARRAY' ? @$type : $type // ();
+  return @types == 1 ? $types[0] : '';
+}
+
+sub _result ($content, $options) {
+  $content->{annotations} = $options->{annotations} if $options->{annotations};
+  return {content => [$content], isError => $options->{is_error} ? true : false};
+}
+
 sub _type_check ($self, $result) {
-  return $result if ref $result eq 'HASH' && (exists $result->{content} || exists $result->{resultType});
-  return $self->text_result($result);
+  return $result if ref $result eq 'HASH' && (ref $result->{content} eq 'ARRAY' || exists $result->{resultType});
+  return $self->output_schema ? $self->structured_result($result) : $self->text_result($result);
 }
 
 sub _validator ($self, $schema) {
   my %options = (boolean_result => 1, max_depth => $self->max_schema_depth);
   if (my $dialect = ref $schema eq 'HASH' ? $schema->{'$schema'} : undef) {
-    croak qq{Unsupported JSON Schema dialect "$dialect"} unless DIALECTS->{$dialect};
+    croak qq{Unsupported JSON Schema dialect "$dialect"} unless grep { $_ eq $dialect } DIALECTS;
   }
   else { $options{specification_version} = 'draft2020-12' }
   return JSON::Schema::Tiny->new(%options);
@@ -151,7 +179,12 @@ Optional annotations for the tool which provide additional metadata about the to
   my $code = $tool->code;
   $tool    = $tool->code(sub { ... });
 
-Tool code.
+Tool code. Everything that is not already a result, such as one from L</"text_result">, is turned into one. That is
+structured content if there is an L</"output_schema">, and text otherwise, with hash and array references encoded as
+JSON.
+
+If the code throws an exception, it is reported to L<MCP::Server/"log">, and the model is only told that the tool
+failed. L<MCP::Exception> objects are answered with a JSON-RPC error instead.
 
 =head2 description
 
@@ -200,13 +233,25 @@ L<MCP::Tool> inherits all methods from L<MCP::Primitive> and implements the foll
 
 =head2 audio_result
 
-  my $result = $tool->audio_result($bytes, $options, $is_error);
+  my $result = $tool->audio_result($bytes, $options);
 
-Returns an audio result in the expected format, optionally marking it as an error.
+Returns an audio result in the expected format.
 
 These options are currently available:
 
 =over 2
+
+=item annotations
+
+  annotations => {audience => ['user']}
+
+Annotations for the audio.
+
+=item is_error
+
+  is_error => 1
+
+Mark the result as an error.
 
 =item mime_type
 
@@ -222,20 +267,26 @@ Specifies the MIME type of the audio, defaults to C<audio/wav>.
 
 Calls the tool with the given arguments and context, returning a result. The result can be a promise or a direct value.
 
+=head2 entry
+
+  my $entry = $tool->entry;
+
+The entry for this tool in the C<tools/list> result.
+
 =head2 header_params
 
   my $params = $tool->header_params;
 
 All properties of L</"input_schema"> annotated with C<x-mcp-header>, as an array reference of hash references with
-C<name>, C<path> and C<type> keys. Only properties reachable from the schema root through a chain of C<properties>
-keys are considered, since the protocol forbids C<x-mcp-header> anywhere else. The result is cached after the first
-call.
+C<name>, C<path> and C<type> keys, where C<null> is left out of nullable types. Only properties reachable from the
+schema root through a chain of C<properties> keys are considered, since the protocol forbids C<x-mcp-header> anywhere
+else. The result is cached after the first call.
 
 =head2 image_result
 
-  my $result = $tool->image_result($bytes, $options, $is_error);
+  my $result = $tool->image_result($bytes, $options);
 
-Returns an image result in the expected format, optionally marking it as an error.
+Returns an image result in the expected format.
 
 These options are currently available:
 
@@ -247,6 +298,12 @@ These options are currently available:
 
 Annotations for the image.
 
+=item is_error
+
+  is_error => 1
+
+Mark the result as an error.
+
 =item mime_type
 
   mime_type => 'image/png'
@@ -257,9 +314,9 @@ Specifies the MIME type of the image, defaults to C<image/png>.
 
 =head2 resource_link_result
 
-  my $result = $tool->resource_link_result($uri, $options, $is_error);
+  my $result = $tool->resource_link_result($uri, $options);
 
-Returns a resource link result in the expected format, optionally marking it as an error.
+Returns a resource link result in the expected format.
 
 These options are currently available:
 
@@ -277,6 +334,12 @@ Annotations for the resource link.
 
 Description of the resource.
 
+=item is_error
+
+  is_error => 1
+
+Mark the result as an error.
+
 =item mime_type
 
   mime_type => 'text/x-perl'
@@ -291,24 +354,89 @@ Name of the resource.
 
 =back
 
+=head2 resource_result
+
+  my $result = $tool->resource_result($uri, $text, $options);
+  my $result = $tool->resource_result($uri, $bytes, {binary => 1});
+
+Returns a result with the content of a resource in the expected format.
+
+These options are currently available:
+
+=over 2
+
+=item annotations
+
+  annotations => {audience => ['user']}
+
+Annotations for the resource.
+
+=item binary
+
+  binary => 1
+
+The content is bytes instead of text.
+
+=item is_error
+
+  is_error => 1
+
+Mark the result as an error.
+
+=item mime_type
+
+  mime_type => 'text/html'
+
+Specifies the MIME type of the resource, defaults to C<text/plain>, or C<application/octet-stream> for bytes.
+
+=back
+
 =head2 structured_result
 
-  my $result = $tool->structured_result({foo => 'bar'}, $is_error);
+  my $result = $tool->structured_result({foo => 'bar'});
+  my $result = $tool->structured_result({foo => 'bar'}, $options);
 
-Returns a structured result in the format of L</"output_schema">, optionally marking it as an error. Data that does
-not match L</"output_schema"> is turned into an error result instead.
+Returns a structured result in the format of L</"output_schema">, with the same options as L</"text_result">. Data that
+does not match L</"output_schema"> is turned into an error result instead, unless it is already marked as an error.
 
 =head2 text_result
 
-  my $result = $tool->text_result('Some text', $is_error);
+  my $result = $tool->text_result('Some text');
+  my $result = $tool->text_result('Not found', {is_error => 1});
 
-Returns a text result in the expected format, optionally marking it as an error.
+Returns a text result in the expected format. Hash and array references are encoded as JSON.
+
+These options are currently available:
+
+=over 2
+
+=item annotations
+
+  annotations => {audience => ['user']}
+
+Annotations for the text.
+
+=item is_error
+
+  is_error => 1
+
+Mark the result as an error.
+
+=back
+
+=head2 validate_header_params
+
+  my $bool = $tool->validate_header_params;
+
+Validates the C<x-mcp-header> annotations in L</"input_schema">. Returns true if they are valid. Names have to be
+unique and valid in HTTP headers, and only properties of type C<boolean>, C<integer>, or C<string> that are listed in
+L</"header_params"> may be annotated.
 
 =head2 validate_input
 
   my $bool = $tool->validate_input($args);
 
-Validates the input arguments against L</"input_schema">. Returns true if validation failed. References are only
+Validates the input arguments against L</"input_schema">. Returns true if they are valid. References are only
 resolved as JSON pointers into the schema itself, so a C<$ref> to a remote schema is never fetched over the network
 and simply fails validation.
 
@@ -316,8 +444,8 @@ and simply fails validation.
 
   my $bool = $tool->validate_output($data);
 
-Validates structured content against L</"output_schema">. Returns true if validation failed, and false if the tool
-has no output schema.
+Validates structured content against L</"output_schema">. Returns true if it is valid, or if the tool has no
+output schema.
 
 =head1 SEE ALSO
 

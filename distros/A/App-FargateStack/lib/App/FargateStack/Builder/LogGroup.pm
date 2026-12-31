@@ -25,22 +25,28 @@ sub build_log_group {
 
   my $log_group = $logs->log_group_exists( $config->{log_group}->{name} );
 
+  $logs->check_result( message => 'ERROR: could not inspect log group: [%s]', $config->{log_group}->{name} );
+
   if ($log_group) {
     my ( $arn, $name, $retention_days ) = @{$log_group}{qw(logGroupArn logGroupName retentionInDays)};
 
+    $arn //= $log_group->{arn};
+    $arn =~ s/:\*\z//xsm;
+
     $config->{log_group}->{name} = $name;  # just in case
-    $config->{log_group}->{arn}  = $arn;
+    $config->{log_group}->{arn} = $arn;
 
     $self->log_info( 'logs: [%s] exists...%s', $name, 'skipping' );
 
     $self->inc_existing_resources( log_group => $arn );
 
     if ( exists $config->{log_group}->{retention_days} && $config->{log_group}->{retention_days} ) {
-      if ( $retention_days != $config->{log_group}->{retention_days} ) {
+      if ( ( $retention_days // 0 ) != $config->{log_group}->{retention_days} ) {
         $self->log_warn( 'logs: [%s] retention policy has changed...will be updated...%s', $name, $dryrun );
         $self->inc_required_resources( logs => sprintf 'update retention days to %s', $config->{log_group}->{retention_days} );
         if ( !$dryrun ) {
           $logs->put_retention_policy( $name, $config->{log_group}->{retention_days} );
+          $logs->check_result( message => 'ERROR: could not set retention policy for: [%s]', $name );
         }
       }
     }
@@ -52,6 +58,7 @@ sub build_log_group {
         $self->inc_required_resources( logs => sprintf 'delete retention policy' );
         if ( !$dryrun ) {
           $logs->delete_retention_policy($name);
+          $logs->check_result( message => 'ERROR: could not delete retention policy for: [%s]', $name );
         }
       }
     }
@@ -78,8 +85,11 @@ sub build_log_group {
   my $result = $logs->create_log_group($log_group_name);
   $logs->check_result( message => 'ERROR: could not create group: [%s]', $log_group_name );
 
-  $config->{log_group}->{arn}  = $result->{logGroupArn};
-  $config->{log_group}->{name} = ( split /:/xsm, $result->{logGroupArn} )[-1];
+  my $arn = $result->{logGroupArn} // $result->{arn};
+  $arn =~ s/:\*\z//xsm;
+
+  $config->{log_group}->{arn}  = $arn;
+  $config->{log_group}->{name} = $result->{logGroupName};
 
   my $retention_days = $config->{log_group}->{retention_days} //= $DEFAULT_LOG_RETENTION_DAYS;
   $config->{log_group}->{retention_days} = $retention_days;

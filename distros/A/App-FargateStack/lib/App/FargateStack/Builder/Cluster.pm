@@ -6,8 +6,10 @@ use warnings;
 use Carp;
 use Data::Dumper;
 use English qw(-no_match_vars);
+use List::Util qw(any);
 
 use App::FargateStack::Constants;
+use App::FargateStack::Ownership qw(owner_tag);
 
 use Role::Tiny;
 
@@ -42,6 +44,10 @@ sub build_fargate_cluster {
     $self->inc_existing_resources( cluster => [$cluster_arn] );
     $cluster->{arn} = $cluster_arn;
 
+    # A cluster with another name may not have been created by this stack.
+    $self->tag_cluster($cluster_arn)
+      if !$dryrun && $cluster_name eq $self->create_default('cluster-name');
+
     return;
   }
 
@@ -65,7 +71,40 @@ sub build_fargate_cluster {
 
   $cluster->{arn} = $result->{cluster}->{clusterArn};
 
+  $self->tag_cluster( $cluster->{arn} );
+
   return $TRUE;
+}
+
+########################################################################
+# Identify the stack that owns the cluster. The stack works without the
+# tag, so not being allowed to add it is only a warning.
+########################################################################
+sub tag_cluster {
+########################################################################
+  my ( $self, $cluster_arn ) = @_;
+
+  my $ecs = $self->fetch_ecs;
+
+  my $tags = $ecs->list_tags($cluster_arn);
+
+  if ( !$ecs->get_error ) {
+    return
+      if any { ( $_->{key} // q{} ) eq 'CreatedBy' } @{ $tags // [] };
+
+    my $owner = owner_tag( $self->get_config );
+
+    $ecs->tag_resource( $cluster_arn, CreatedBy => $owner );
+
+    if ( !$ecs->get_error ) {
+      $self->log_info( 'cluster: tagged with CreatedBy=%s', $owner );
+      return $TRUE;
+    }
+  }
+
+  $self->log_warn( "cluster: could not tag cluster, continuing without the tag\n%s", $ecs->get_error );
+
+  return;
 }
 
 ########################################################################

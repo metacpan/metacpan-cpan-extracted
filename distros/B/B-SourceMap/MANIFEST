@@ -1,8 +1,9 @@
-Build.PL
 Changes
 LICENSE
 META.json
+Makefile.PL
 README.md
+SourceMap.xs
 cpanfile
 docs/design.md
 eg/lib/Price.pm
@@ -10,7 +11,6 @@ eg/mutants.pl
 eg/operators.pl
 eg/with-b.pl
 lib/B/SourceMap.pm
-lib/B/SourceMap.xs
 minil.toml
 t/00_compile.t
 t/01_places.t

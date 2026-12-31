@@ -296,6 +296,7 @@ t/ffi_platypus_closure_thread.t
 t/ffi_platypus_constant.t
 t/ffi_platypus_custom_keepers.t
 t/ffi_platypus_dl.t
+t/ffi_platypus_dl_threads.t
 t/ffi_platypus_function.t
 t/ffi_platypus_function_wrapper.t
 t/ffi_platypus_global_destruction.t
@@ -337,8 +338,10 @@ t/gh323.t
 t/lib/Test/Cleanup.pm
 t/lib/Test/FauxAttach.pm
 t/lib/Test/Platypus.pm
+t/lib/Test/Subprocess.pm
 t/lib/Test/TempStack.pm
 t/memory.t
+t/test_subprocess.t
 t/threads.t
 t/threads_clone.t
 t/type_complex_double.t

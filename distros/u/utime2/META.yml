@@ -1,14 +1,19 @@
 ---
-abstract: unknown
+abstract: 'Set the access and modification times of a file, with fractions of a second'
 author:
-  - 'MARGUINAUD Philippe <marguina@localdomain>'
+  - 'Philippe Marguinaud <pmarguinaud@hotmail.com>'
 build_requires:
+  Errno: '0'
   ExtUtils::MakeMaker: '0'
+  File::Temp: '0'
+  POSIX: '0'
+  Test::More: '0.88'
+  Time::HiRes: '0'
 configure_requires:
-  ExtUtils::MakeMaker: '0'
+  ExtUtils::MakeMaker: '6.64'
 dynamic_config: 1
-generated_by: 'ExtUtils::MakeMaker version 7.64, CPAN::Meta::Converter version 2.143240'
-license: unknown
+generated_by: 'ExtUtils::MakeMaker version 7.70, CPAN::Meta::Converter version 2.150010'
+license: perl
 meta-spec:
   url: http://module-build.sourceforge.net/META-spec-v1.4.html
   version: '1.4'
@@ -17,5 +22,13 @@ no_index:
   directory:
     - t
     - inc
-requires: {}
-version: '0.01'
+requires:
+  Exporter: '0'
+  XSLoader: '0'
+  perl: '5.016003'
+resources:
+  bugtracker: https://github.com/pmarguinaud/utime2/issues
+  homepage: https://github.com/pmarguinaud/utime2
+  repository: https://github.com/pmarguinaud/utime2.git
+version: '0.02'
+x_serialization_backend: 'CPAN::Meta::YAML version 0.018'

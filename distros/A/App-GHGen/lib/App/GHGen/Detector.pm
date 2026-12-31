@@ -12,7 +12,7 @@ our @EXPORT_OK = qw(
 	get_project_indicators
 );
 
-our $VERSION = '0.14';
+our $VERSION = '0.15';
 
 =encoding utf-8
 
@@ -36,7 +36,8 @@ Detect the project type by examining indicator files in the current directory.
 =head3 Purpose
 
 Score the current working directory against ten known project types
-(perl, node, python, rust, go, ruby, php, java, cpp, docker) and return
+(C<perl>, C<node>, C<python>, C<rust>, C<go>, C<ruby>, C<php>, C<java>,
+C<cpp>, C<docker>) and return
 the highest-scoring type.
 
 =head3 Arguments

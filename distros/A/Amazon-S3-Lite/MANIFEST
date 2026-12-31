@@ -2,6 +2,7 @@ ChangeLog
 lib/Amazon/S3/Lite.pm
 lib/Amazon/S3/Lite/Constants.pm
 lib/Amazon/S3/Lite/Credentials.pm
+lib/Amazon/S3/Lite/Lifecycle.pm
 lib/Amazon/S3/Lite/Lock.pm
 lib/Amazon/S3/Lite/Lock/Guard.pm
 lib/Amazon/S3/Lite/Logger.pm
@@ -14,5 +15,7 @@ t/00-amazon-s3-lite.t
 t/01-s3-lite.t
 t/02-put-bucket-website.t
 t/03-lock.t
+t/04-bucket-tagging.t
+t/05-bucket-lifecycle.t
 META.yml                                 Module YAML meta-data (added by MakeMaker)
 META.json                                Module JSON meta-data (added by MakeMaker)

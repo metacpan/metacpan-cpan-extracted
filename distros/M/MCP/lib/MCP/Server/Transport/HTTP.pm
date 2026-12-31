@@ -1,32 +1,39 @@
 package MCP::Server::Transport::HTTP;
 use Mojo::Base 'MCP::Server::Transport', -signatures;
 
-use Crypt::Misc    qw(random_v4uuid);
 use List::Util     qw(first);
 use MCP::Constants qw(HEADER_MISMATCH META_PROTOCOL_VERSION);
+use MCP::Headers   qw(decode_header name_header param_headers param_matches);
+use MCP::Exception;
 use MCP::Server::Context;
-use MCP::Server::Legacy qw(legacy_request);
-use MCP::Server::Subscription;
+use MCP::Server::Legacy qw(is_legacy legacy_request);
 use Mojo::IOLoop;
 use Mojo::JSON   qw(to_json);
-use Mojo::Util   qw(b64_decode decode dumper);
-use Scalar::Util qw(blessed looks_like_number weaken);
+use Mojo::Util   qw(dumper);
+use Scalar::Util qw(blessed);
 
 use constant DEBUG => $ENV{MCP_DEBUG} || 0;
 
-use constant NAMES => {'prompts/get' => 'name', 'resources/read' => 'uri', 'tools/call' => 'name'};
+use constant LOCAL_ORIGIN => qr!^https?://(?:localhost|127\.0\.0\.1|\[::1\])(?::\d+)?\z!;
 
 has 'auth';
-has heartbeat => 30;
+has challenge_scopes => sub { [] };
+has heartbeat        => 30;
 has 'metadata_url';
 has 'origins';
-has streaming     => 0;
-has subscriptions => sub { {} };
+has streaming => 0;
+
+sub can_notify ($self) { $self->streaming ? 1 : 0 }
+
+sub handle_error ($self, $err, $context) {
+  my $c = $context->controller;
+  $c->stash('mcp.status' => $err->status) if defined $err->status;
+  return unless my $scopes = $err->scopes;
+  my $challenge = $self->_challenge_header(error => 'insufficient_scope', scope => join(' ', @$scopes));
+  $c->res->headers->header('WWW-Authenticate' => $challenge);
+}
 
 sub handle_request ($self, $c) {
-  my $server = $self->server;
-  $server->log($c->app->log) unless $server->{log};
-
   return $c->render(json => {error => 'Origin not allowed'}, status => 403) unless $self->_check_origin($c);
 
   if (my $auth = $self->auth) {
@@ -38,24 +45,37 @@ sub handle_request ($self, $c) {
   return $c->render(json => {error => 'Method not allowed'}, status => 405);
 }
 
-sub notifications ($self) { $self->streaming ? 1 : 0 }
+sub prepare_request ($self, $request, $context) {
+  my $c = $context->controller;
 
-sub notify_all ($self, $method, $params = {}) {
-  return undef unless $self->streaming;
-  for my $subscription (values %{$self->subscriptions}) {
-    next unless $subscription->wants($method);
-    _write($subscription->stream, $subscription->notification($method, $params));
-  }
-  return 1;
+  # Legacy
+  my $version = _header($c, 'MCP-Protocol-Version');
+  if (my $legacy = legacy_request($version, $request)) { return $context->protocol_version($legacy) }
+
+  _mismatch('Missing MCP-Protocol-Version header') unless defined $version;
+  my $expected = (($request->{params} // {})->{_meta} // {})->{+META_PROTOCOL_VERSION};
+  _mismatch('MCP-Protocol-Version header does not match the request body')
+    if defined $expected && $expected ne $version;
+
+  my $method = _header($c, 'Mcp-Method');
+  _mismatch('Missing Mcp-Method header')                         unless defined $method;
+  _mismatch('Mcp-Method header does not match the request body') unless $method eq $request->{method};
+
+  return                                                       unless defined(my $name = name_header($request));
+  _mismatch('Mcp-Name header does not match the request body') unless _value($c, 'Mcp-Name') eq $name;
 }
 
-sub _arg_value ($args, $path) {
-  my $value = $args;
-  for my $key (@$path) {
-    return undef unless ref $value eq 'HASH';
-    $value = $value->{$key};
+sub validate_tool_call ($self, $tool, $args, $context) {
+  return if is_legacy($context->protocol_version);
+
+  my $c = $context->controller;
+  for my $param (@{param_headers($tool, $args)}) {
+    my $name = $param->{name};
+    if (defined $param->{value}) {
+      _mismatch("$name header does not match the request body") unless param_matches($param, _value($c, $name));
+    }
+    elsif (defined _header($c, $name)) { _mismatch("Unexpected $name header") }
   }
-  return $value;
 }
 
 sub _challenge_header ($self, %extra) {
@@ -66,68 +86,21 @@ sub _challenge_header ($self, %extra) {
   return 'Bearer' . (@parts ? ' ' . join(', ', @parts) : '');
 }
 
-sub _check_headers ($self, $c, $data) {
-  my $headers = $c->req->headers;
-  my $params  = $data->{params} // {};
-
-  my $version = $headers->header('MCP-Protocol-Version');
-  return 'Missing MCP-Protocol-Version header' unless defined $version;
-  my $expected = ($params->{_meta} // {})->{+META_PROTOCOL_VERSION};
-  return 'MCP-Protocol-Version header does not match the request body' if defined $expected && $expected ne $version;
-
-  my $method = $data->{method} // '';
-  my $sent   = $headers->header('Mcp-Method');
-  return 'Missing Mcp-Method header'                         unless defined $sent;
-  return 'Mcp-Method header does not match the request body' unless $sent eq $method;
-
-  if (my $key = NAMES->{$method}) {
-    my $name = $headers->header('Mcp-Name');
-    return 'Missing Mcp-Name header'                         unless defined $name;
-    return 'Invalid Mcp-Name header'                         unless defined($name = _decode_header($name));
-    return 'Mcp-Name header does not match the request body' unless $name eq ($params->{$key} // '');
-  }
-
-  return $method eq 'tools/call' ? $self->_check_params($c, $params) : undef;
-}
-
 sub _check_origin ($self, $c) {
   return 1 unless defined(my $origin = $c->req->headers->origin);
-  return 1 unless my $origins = $self->origins;
+  return $origin =~ LOCAL_ORIGIN unless my $origins = $self->origins;
   return $origins->($c, $origin) ? 1 : 0 if ref $origins eq 'CODE';
   return first { $_ eq $origin } @$origins;
-}
-
-sub _check_params ($self, $c, $params) {
-  return undef unless my $tool = first { $_->name eq ($params->{name} // '') } @{$self->server->tools};
-  my $args    = $params->{arguments} // {};
-  my $headers = $c->req->headers;
-
-  for my $param (@{$tool->header_params}) {
-    my $name   = "Mcp-Param-$param->{name}";
-    my $value  = _arg_value($args, $param->{path});
-    my $header = $headers->header($name);
-
-    if (!defined $value) {
-      return "Unexpected $name header" if defined $header;
-      next;
-    }
-    return "Missing $name header"                         unless defined $header;
-    return "Invalid $name header"                         unless defined($header = _decode_header($header));
-    return "$name header does not match the request body" unless _match_value($param->{type}, $header, $value);
-  }
-
-  return undef;
-}
-
-sub _decode_header ($value) {
-  return decode('UTF-8', b64_decode($1)) if $value =~ /^=\?base64\?(.*)\?=$/s;
-  return $value =~ /^[\t\x20-\x7e]*\z/ ? $value : undef;
 }
 
 sub _finish ($c, $context, $response) {
   return undef if $context->is_cancelled;
   $context->stream(undef);
-  return _write($c, $response)->finish;
+
+  # The status can only be changed as long as nothing has been sent
+  my $status = _status($c);
+  return $c->render(json => $response, status => $status) if $status != 200 && !$c->stash->{'mcp.stream'};
+  return _write(_open_stream($c), $response)->finish;
 }
 
 sub _handle ($self, $data, $context) {
@@ -138,81 +111,66 @@ sub _handle ($self, $data, $context) {
 }
 
 sub _handle_post ($self, $c) {
-  my $data = $c->req->json;
-  return $c->render(json => {error => 'Invalid JSON'}, status => 400) unless ref $data eq 'HASH';
+  my $info = $c->stash('mcp.auth') // {};
 
-  # Legacy
-  my $legacy = legacy_request($c->req->headers->header('MCP-Protocol-Version'), $data);
-
-  if (!$legacy && defined(my $id = $data->{id})) {
-    if (my $message = $self->_check_headers($c, $data)) {
-      my $error = {code => HEADER_MISMATCH, message => $message};
-      return $c->render(json => {jsonrpc => '2.0', id => $id, error => $error}, status => 400);
-    }
-  }
-
-  return $self->_handle_request($c, $data, $legacy);
-}
-
-sub _handle_request ($self, $c, $data, $legacy = undef) {
-  my $info    = $c->stash('mcp.auth') // {};
+  # A response with the right status is only possible as long as there is no stream
+  my @queue;
   my $context = MCP::Server::Context->new(
     controller => $c,
-    legacy     => $legacy,
     principal  => $info->{principal},
     scopes     => $self->_scopes($c),
+    stream     => sub ($notification) { push @queue, $notification },
     transport  => $self
   );
-  return $c->render(data => '', status => 202) unless defined(my $result = $self->_handle($data, $context));
+  return $c->render(data => '', status => 202) unless defined(my $result = $self->_handle($c->req->json, $context));
 
   # Subscription
   return $self->_handle_subscription($c, $result) if blessed($result) && $result->isa('MCP::Server::Subscription');
 
   # Async
   if (blessed($result) && $result->isa('Mojo::Promise')) {
-    _stream($c, $context);
+    $self->_stream($c, $context, \@queue);
     return $result->then(sub { _finish($c, $context, $_[0]) });
   }
 
-  # Insufficient scope
-  if (my $needed = $context->insufficient_scope) {
-    $c->res->headers->header(
-      'WWW-Authenticate' => $self->_challenge_header(error => 'insufficient_scope', scope => join(' ', @$needed)));
-  }
-
   # Sync
-  my $status = $context->status // 200;
-  return $c->render(json => $result, status => $status) if $status != 200 || !@{$context->buffer};
-  _stream($c, $context);
+  my $status = _status($c);
+  return $c->render(json => $result, status => $status) if $status != 200 || !@queue;
+  $self->_stream($c, $context, \@queue);
   return _finish($c, $context, $result);
 }
 
 sub _handle_subscription ($self, $c, $subscription) {
-  my $id = random_v4uuid;
-  $self->subscriptions->{$id} = $subscription->stream($c);
-  _write(_open_stream($c), $subscription->acknowledgement);
+  my $server = $self->server;
+  _open_stream($c);
+  $server->add_subscription($subscription->stream(sub ($message) {
+    _write($c, $message);
+  }));
 
   my $heartbeat_id;
   if (my $interval = $self->heartbeat) {
     $heartbeat_id = Mojo::IOLoop->recurring($interval => sub { $c->write_sse({comment => 'keepalive'}) });
   }
 
-  weaken(my $self_weak = $self);
   return $c->on(
     finish => sub {
-      Mojo::IOLoop->remove($heartbeat_id)     if $heartbeat_id;
-      delete $self_weak->subscriptions->{$id} if $self_weak;
+      Mojo::IOLoop->remove($heartbeat_id) if $heartbeat_id;
+      $server->remove_subscription($subscription->stream(undef));
     }
   );
 }
 
-sub _match_value ($type, $header, $value) {
-  return looks_like_number($header) && looks_like_number($value) && $header == $value if $type eq 'integer';
-  return $header eq ($value ? 'true' : 'false')                                       if $type eq 'boolean';
-  return $header eq "$value";
+sub _header ($c, $name) {
+
+  # Trailing whitespace is not part of the value, leading whitespace has already been removed by the parser
+  my $value = $c->req->headers->header($name);
+  return defined $value ? $value =~ s/[ \t]+\z//r : undef;
 }
 
+sub _mismatch ($message) { MCP::Exception->throw_error(HEADER_MISMATCH, $message, status => 400) }
+
 sub _open_stream ($c) {
+  return $c if $c->stash->{'mcp.stream'}++;
   $c->inactivity_timeout(0);
   $c->res->headers->header('X-Accel-Buffering' => 'no');
   return $c->write_sse;
@@ -223,17 +181,38 @@ sub _scopes ($self, $c) {
   return ($c->stash('mcp.auth') // {})->{scopes} // [];
 }
 
-sub _stream ($c, $context) {
-  _open_stream($c);
-  $c->on(finish => sub { $context->stream(undef)->cancel if $context->stream });
-  return $context->stream(sub ($notification) {
-    _write($c, $notification);
-  })->flush;
+sub _status ($c) { return $c->stash('mcp.status') // 200 }
+
+sub _stream ($self, $c, $context, $queue) {
+  $c->render_later;
+  $c->inactivity_timeout(0);
+
+  # Open the stream only when there is something to send, so errors can still have the right status
+  my $id;
+  if (my $interval = $self->heartbeat) {
+    $id = Mojo::IOLoop->recurring($interval => sub { _open_stream($c)->write_sse({comment => 'keepalive'}) });
+  }
+  $c->on(
+    finish => sub {
+      Mojo::IOLoop->remove($id)       if $id;
+      $context->stream(undef)->cancel if $context->stream;
+    }
+  );
+  my $stream = sub ($notification) { _write(_open_stream($c), $notification) };
+  $context->stream($stream);
+  $stream->($_) for @$queue;
 }
 
 sub _unauthorized ($self, $c) {
-  $c->res->headers->header('WWW-Authenticate' => $self->_challenge_header);
+  my $scopes = $self->challenge_scopes;
+  $c->res->headers->header(
+    'WWW-Authenticate' => $self->_challenge_header(@$scopes ? (scope => join(' ', @$scopes)) : ()));
   return $c->render(json => {error => 'Unauthorized'}, status => 401);
+}
+
+sub _value ($c, $name) {
+  _mismatch("Missing $name header") unless defined(my $header = _header($c, $name));
+  return decode_header($header) // _mismatch("Invalid $name header");
 }
 
 sub _write ($c, $message) { return $c->write_sse({text => to_json($message)}) }
@@ -286,14 +265,25 @@ available to handlers as L<MCP::Server::Context/"scopes"> and L<MCP::Server::Con
 is left to the application, so this is where you verify an OAuth 2.0 access token; when not set, requests are not
 authenticated.
 
+Scopes are compared by name. If one of your scopes includes another, return both of them.
+
+=head2 challenge_scopes
+
+  my $scopes = $http->challenge_scopes;
+  $http      = $http->challenge_scopes(['mcp:read']);
+
+OAuth scopes a client should request to get started, as an array reference, sent as the C<scope> parameter of the
+C<WWW-Authenticate> challenge with C<401> responses. Everything else can be requested later, when a primitive needs it.
+This is only a hint for clients, use L<MCP::Primitive/"scopes"> to require scopes. Defaults to no scopes.
+
 =head2 heartbeat
 
   my $seconds = $http->heartbeat;
   $http       = $http->heartbeat(30);
 
-Interval in seconds at which a keep-alive comment is sent on each open subscription stream. Defaults to C<30>; set
-to C<0> to disable. Useful when running behind reverse proxies that close idle connections. Only used when
-L</"streaming"> is enabled.
+Interval in seconds at which a keep-alive comment is sent on subscription streams, and while waiting for asynchronous
+results. Defaults to C<30>; set to C<0> to disable. Useful when running behind reverse proxies that close idle
+connections.
 
 =head2 metadata_url
 
@@ -302,7 +292,7 @@ L</"streaming"> is enabled.
 
 URL of the OAuth 2.0 Protected Resource Metadata document. When set, it is included as the C<resource_metadata>
 parameter of the C<WWW-Authenticate> challenge sent with C<401> and C<403> responses, so clients can discover the
-authorization server. Use an absolute URL so remote clients can fetch it. See L<MCP::Server/"oauth_metadata">.
+authorization server. Use an absolute URL so remote clients can fetch it. See L<MCP/"Authentication and scopes">.
 
 =head2 origins
 
@@ -312,8 +302,12 @@ authorization server. Use an absolute URL so remote clients can fetch it. See L<
 
 Origins allowed to make browser requests, as an array reference of exact matches or a callback returning true for
 an acceptable origin. Requests carrying an C<Origin> header that is not allowed are rejected with status C<403>,
-which protects against DNS rebinding attacks on servers bound to localhost. Defaults to C<undef>, which accepts
-every origin.
+which protects against DNS rebinding attacks on servers bound to localhost. Defaults to C<undef>, which accepts only
+C<localhost>, C<127.0.0.1> and C<[::1]>, with any port. Requests without an C<Origin> header do not come from a web page
+on another site, and are always accepted.
+
+  # Accept every origin (only for public servers that would answer anybody anyway)
+  $http->origins(sub ($c, $origin) {1});
 
 =head2 streaming
 
@@ -325,17 +319,23 @@ ask for. Defaults to false. When enabled, the transport tracks every open stream
 advertises the C<listChanged> capabilities in C<server/discover>. Progress and log notifications do not depend on
 this, since they are delivered on the response stream of the request they belong to.
 
-=head2 subscriptions
-
-  my $subscriptions = $http->subscriptions;
-  $http             = $http->subscriptions({});
-
-Per-process registry of active L<MCP::Server::Subscription> objects. Only used when L</"streaming"> is enabled.
-
 =head1 METHODS
 
 L<MCP::Server::Transport::HTTP> inherits all methods from L<MCP::Server::Transport> and implements the following new
 ones.
+
+=head2 can_notify
+
+  my $bool = $http->can_notify;
+
+Returns true if L</"streaming"> is enabled.
+
+=head2 handle_error
+
+  $http->handle_error($err, $context);
+
+Use the HTTP status of an L<MCP::Exception> object for the response, and challenge the client if it is missing scopes,
+see L<MCP::Server::Transport/"handle_error">.
 
 =head2 handle_request
 
@@ -343,19 +343,17 @@ ones.
 
 Handles an incoming HTTP request.
 
-=head2 notifications
+=head2 prepare_request
 
-  my $bool = $http->notifications;
+  $http->prepare_request($request, $context);
 
-True when L</"streaming"> is enabled, false otherwise.
+Throws an L<MCP::Exception> if the routing headers of the request do not match the JSON-RPC body.
 
-=head2 notify_all
+=head2 validate_tool_call
 
-  my $bool = $http->notify_all($method);
-  my $bool = $http->notify_all($method, {foo => 'bar'});
+  $http->validate_tool_call($tool, $args, $context);
 
-Send a JSON-RPC notification to every subscription that asked for it. Returns true on success, or C<undef> when
-L</"streaming"> is disabled.
+Throws an L<MCP::Exception> if the C<Mcp-Param-*> headers of the request do not match the arguments.
 
 =head1 SEE ALSO
 

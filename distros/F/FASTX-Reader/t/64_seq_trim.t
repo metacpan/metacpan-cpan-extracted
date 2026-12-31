@@ -130,4 +130,83 @@ my $QUAL = 'BAI8,,!!';
     ok($@ ne '', 'trim_until(3.5): non-integer argument raises error');
 }
 
+
+# -----------------------------------------------------------------------
+# FASTA (no quality): trim_after and trim_until must confess
+# -----------------------------------------------------------------------
+
+{
+    my $r = FASTX::Seq->new('ACGT', 'seq1');
+    eval { $r->trim_after(20) };
+    ok($@ ne '', 'trim_after on FASTA (no qual) confesses');
+}
+
+{
+    my $r = FASTX::Seq->new('ACGT', 'seq1');
+    eval { $r->trim_until(20) };
+    ok($@ ne '', 'trim_until on FASTA (no qual) confesses');
+}
+
+# -----------------------------------------------------------------------
+# Return value is $self (in-place, supports chaining)
+# -----------------------------------------------------------------------
+
+{
+    my $r   = FASTX::Seq->new('ACGT', 'seq1', undef, 'IIII');
+    my $ret = $r->trim_after(5);
+    is(ref($ret), 'FASTX::Seq', 'trim_after: returns a FASTX::Seq object');
+    is($ret, $r,                'trim_after: returns the same object (in-place)');
+}
+
+{
+    my $r   = FASTX::Seq->new('ACGT', 'seq1', undef, 'IIII');
+    my $ret = $r->trim_until(5);
+    is(ref($ret), 'FASTX::Seq', 'trim_until: returns a FASTX::Seq object');
+    is($ret, $r,                'trim_until: returns the same object (in-place)');
+}
+
+# -----------------------------------------------------------------------
+# Single-base sequences
+# -----------------------------------------------------------------------
+
+{
+    my $r = FASTX::Seq->new('A', 'seq1', undef, 'I');  # Q=40
+    $r->trim_after(5);
+    is($r->seq,  'A', 'trim_after(5) single base Q=40: nothing trimmed');
+    is($r->qual, 'I', 'trim_after(5) single base Q=40: qual intact');
+}
+
+{
+    my $r = FASTX::Seq->new('A', 'seq1', undef, '!');  # Q=0
+    $r->trim_after(0);
+    is($r->seq,  '', 'trim_after(0) single base Q=0: empty result');
+    is($r->qual, '', 'trim_after(0) single base Q=0: qual empty');
+}
+
+{
+    my $r = FASTX::Seq->new('A', 'seq1', undef, 'I');  # Q=40
+    $r->trim_until(40);
+    is($r->seq,  'A', 'trim_until(40) single base Q=40: seq intact');
+    is($r->qual, 'I', 'trim_until(40) single base Q=40: qual intact');
+}
+
+{
+    my $r = FASTX::Seq->new('A', 'seq1', undef, '!');  # Q=0
+    $r->trim_until(1);
+    is($r->seq,  '', 'trim_until(1) single base Q=0: empty result');
+    is($r->qual, '', 'trim_until(1) single base Q=0: qual empty');
+}
+
+# -----------------------------------------------------------------------
+# trim_until: only last base is high-quality
+# -----------------------------------------------------------------------
+
+{
+    my $r = FASTX::Seq->new('NNNA', 'seq1', undef, '!!!I');  # Q=0,0,0,40
+    $r->trim_until(40);
+    is($r->seq,  'A',   'trim_until(40) with leading Ns only last base survives');
+    is($r->qual, 'I',   'trim_until(40) with leading Ns qual matches');
+    is(length($r->seq), length($r->qual), 'trim_until: seq/qual length match');
+}
+
 done_testing();

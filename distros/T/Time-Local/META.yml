@@ -6,6 +6,7 @@ build_requires:
   ExtUtils::MakeMaker: '0'
   File::Spec: '0'
   POSIX: '0'
+  Scalar::Util: '0'
   Test::More: '0.96'
   warnings: '0'
 configure_requires:
@@ -20,7 +21,7 @@ name: Time-Local
 provides:
   Time::Local:
     file: lib/Time/Local.pm
-    version: '1.36'
+    version: '1.37'
 requires:
   Carp: '0'
   Exporter: '0'
@@ -32,7 +33,7 @@ resources:
   bugtracker: https://github.com/houseabsolute/Time-Local/issues
   homepage: https://metacpan.org/release/Time-Local
   repository: git://github.com/houseabsolute/Time-Local.git
-version: '1.36'
+version: '1.37'
 x_Dist_Zilla:
   perl:
     version: '5.042000'
@@ -642,7 +643,7 @@ x_Dist_Zilla:
           branch: ~
           changelog: Changes
           signed: 0
-          tag: v1.36
+          tag: v1.37
           tag_format: v%V
           tag_message: v%V
         Dist::Zilla::Role::Git::Repo:

@@ -4,7 +4,8 @@ use strict;
 use warnings;
 use Carp qw(croak);
 use overload q{""} => 'message', fallback => 1;
-my @classes = qw(UnknownError InvalidInput Unstable NoValue NullPointer Panic UnknownError);
+my @classes
+    = qw(UnknownError InvalidInput Unstable NoValue NullPointer Panic UnknownError BadStdDev BadCorrelation Unavailable);
 
 sub throw {
     my ( $class, $detail ) = @_;
@@ -40,7 +41,10 @@ for my $name (
     *{$name} = sub { return $_[0]->{$name}; };
 }
 
-for my $class (qw(InvalidInput Unstable NoValue NullPointer Panic UnknownError LibraryNotFound)) {
+for my $class (
+    qw(InvalidInput Unstable NoValue NullPointer Panic UnknownError BadStdDev BadCorrelation Unavailable LibraryNotFound)
+    )
+{
     no strict 'refs';    ## no critic (TestingAndDebugging::ProhibitNoStrict) -- C kinds determine the exception subclasses.
     @{ __PACKAGE__ . "::${class}::ISA" } = (__PACKAGE__);
 }

@@ -7,7 +7,7 @@ use parent qw( Exporter );
 our @EXPORT_OK = qw( plugin_data );
 
 # ABSTRACT: Platform and local customizations of FFI::Build
-our $VERSION = '2.17'; # VERSION
+our $VERSION = '2.20'; # VERSION
 
 
 sub plugin_data
@@ -39,7 +39,7 @@ FFI::Build::PluginData - Platform and local customizations of FFI::Build
 
 =head1 VERSION
 
-version 2.17
+version 2.20
 
 =head1 SYNOPSIS
 
@@ -61,7 +61,7 @@ This class is experimental, but may do something useful in the future.
 
 =head1 AUTHOR
 
-Author: Graham Ollis E<lt>plicease@cpan.orgE<gt>
+Author: Graham Ollis E<lt>notread@plicease.invalidE<gt>
 
 Contributors:
 
@@ -107,7 +107,7 @@ Lukas Mai (MAUKE)
 
 =head1 COPYRIGHT AND LICENSE
 
-This software is copyright (c) 2015-2022 by Graham Ollis.
+This software is copyright (c) 2015-2026 by Graham Ollis.
 
 This is free software; you can redistribute it and/or modify it under
 the same terms as the Perl 5 programming language system itself.

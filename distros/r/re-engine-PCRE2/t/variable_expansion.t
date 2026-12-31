@@ -1,7 +1,7 @@
 use strict;
 use warnings;
 
-use Test::More tests => 4;
+use Test::More tests => 6;
 
 use re::engine::PCRE2;
 
@@ -21,3 +21,6 @@ ok("foobar" =~ /$re1/, "singlepattern stays in PCRE2 #26");
 
 my $re2 = qr/bar/; # fails in concat_pat of foreign plugin patterns
 ok("foobar" =~ /$re1$re2/, "multipattern fallback to core #26");
+ok("foobaz" !~ /$re1$re2/, "multipattern is not empty");
+my $re3 = qr/BAR/i;
+ok("fooBar" =~ /$re1$re3/ && "FOObar" !~ /$re1$re3/, "multipattern keeps the flags");

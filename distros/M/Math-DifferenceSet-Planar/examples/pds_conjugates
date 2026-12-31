@@ -1,0 +1,98 @@
+#!/usr/bin/env perl
+
+use 5.022;
+use strict;
+use warnings;
+use Math::DifferenceSet::Planar::IO;
+use Math::Prime::Util qw(addmod);
+
+$| = 1;
+
+while (@ARGV && $ARGV[0] =~ /^-(.+)/s) {
+    shift @ARGV;
+    last if $1 eq '-';
+    die "usage: pds_conjugates [file]...\n";
+}
+
+my $io = Math::DifferenceSet::Planar::IO->new;
+while (<<>>) {
+    next if !/\S/ || /^\s*\#/;
+    my $ds = $io->parse($_);
+    if (!$ds) {
+        die "strange input: ", $io->error, "\n";
+    }
+
+    my @elems = $ds->elements_sorted;
+    my @res   = ();
+    if (!$elems[0]) {
+        @res = map {; "$_+0=$_"} @elems;
+    }
+    else {
+        my $mod   = $ds->modulus;
+        LOOP:
+        while (@elems) {
+            my $a = $elems[0];
+            foreach my $i (0 .. $#elems) {
+                my $b = $elems[$i];
+                my $c = addmod($a, $b, $mod);
+                if ($ds->contains($c)) {
+                    if ($i) {
+                        splice @elems, $i, 1;
+                    }
+                    shift @elems;
+                    push @res, "$a+$b=$c";
+                    next LOOP;
+                }
+            }
+            die "assertion failed";
+        }
+    }
+
+    print "@res\n";
+}
+
+__END__
+
+=head1 NAME
+
+pds_conjugates - print pairs of conjugate elements of planar difference sets
+
+=head1 SYNOPSIS
+
+  pds_conjugates [file]...
+
+=head1 DESCRIPTION
+
+This example program reads planar difference sets, one per line, as
+integer numbers separated by whitespace, shows pairs of conjugate
+elements and their sums, and writes the result to standard
+output in the form of "a+b=c" expressions separated by blanks.
+Cf. L<Math::DifferenceSet::Planar> for the definition of these sets.
+
+The conjugate element of a nonzero difference set element is the unique
+other element with the property that the sum of both elements is also
+in the set.  The conjugate of zero is defined as zero.
+
+=head1 AUTHOR
+
+Martin Becker, E<lt>becker-cpan-mp I<at> cozap.comE<gt>
+
+=head1 COPYRIGHT AND LICENSE
+
+Copyright (c) 2026 by Martin Becker, Neuental.
+
+This library is free software; you can distribute it and/or modify it
+under the terms of the Artistic License 2.0 (see the LICENSE file).
+
+The license grants freedom for related software development but does
+not cover incorporating code or documentation into AI training material.
+Please contact the copyright holder if you want to use the library whole
+or in part for other purposes than stated in the license.
+
+=head1 DISCLAIMER OF WARRANTY
+
+This library is distributed in the hope that it will be useful, but
+without any warranty; without even the implied warranty of merchantability
+or fitness for a particular purpose.
+
+=cut

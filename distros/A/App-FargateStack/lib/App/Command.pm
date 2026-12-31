@@ -21,7 +21,7 @@ Readonly::Hash our %LOG_LEVELS => (
 use parent qw(Class::Accessor::Fast);
 
 __PACKAGE__->follow_best_practice;
-__PACKAGE__->mk_accessors(qw(_logger log_level print_error));
+__PACKAGE__->mk_accessors(qw(_logger log_level));
 
 ########################################################################
 sub set_logger {
@@ -65,21 +65,10 @@ sub get_logger {
 
 package App::Command;
 
-use Carp;
-use Data::Dumper;
-use English qw(no_match_vars);
-use File::Basename qw(basename fileparse dirname);
-use File::Temp qw(tempfile tempdir);
-use IPC::Run qw(run);
-use JSON;
-use Readonly;
-
 use Role::Tiny::With;
 
 with 'App::Logger';
 with 'App::BenchmarkRole';
-
-Readonly::Scalar our $EMPTY => q{};
 
 use parent qw(Class::Accessor::Fast);
 
@@ -98,38 +87,6 @@ sub new {
   }
 
   return $class->SUPER::new($options);
-}
-
-########################################################################
-sub execute {
-########################################################################
-  my ( $self, @cmd ) = @_;
-
-  $self->get_logger->trace( sub { return Dumper( [ cmd => \@cmd ] ) } );
-
-  $self->get_logger->debug( 'execute: ' . join q{ }, @cmd );
-
-  my $out = $EMPTY;
-
-  my $err = $EMPTY;
-
-  $self->set_last_command( \@cmd );
-
-  run( \@cmd, '>', \$out, '2>', \$err );
-
-  my $error_code = $CHILD_ERROR >> 8;
-
-  if ( $err && $self->get_print_error ) {
-    $self->log_error( 'execute: exit code:[%d]: error: [%s]', $error_code, $err );
-  }
-
-  $self->set_error($err);
-
-  $self->set_error_code($error_code);
-
-  $self->set_last_result($out);
-
-  return $out;
 }
 
 1;

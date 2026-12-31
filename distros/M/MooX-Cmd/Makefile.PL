@@ -26,18 +26,16 @@ my %WriteMakefileArgs = (
     "Moo" => "0.009013",
     "Package::Stash" => "0.33",
     "Params::Util" => "0.37",
-    "Regexp::Common" => "2011121001",
     "Scalar::Util" => 0,
     "Test::More" => "0.98",
     "parent" => 0
   },
   "TEST_REQUIRES" => {
     "FindBin" => 0,
-    "MooX::ConfigFromFile" => "0.008",
     "Test::More" => "0.98",
     "Text::Abbrev" => 0
   },
-  "VERSION" => "1.002",
+  "VERSION" => "1.003",
   "test" => {
     "TESTS" => "t/*.t"
   }
@@ -53,10 +51,8 @@ my %FallbackPrereqs = (
   "Module::Pluggable" => "4.8",
   "Module::Runtime" => 0,
   "Moo" => "0.009013",
-  "MooX::ConfigFromFile" => "0.008",
   "Package::Stash" => "0.33",
   "Params::Util" => "0.37",
-  "Regexp::Common" => "2011121001",
   "Scalar::Util" => 0,
   "Test::More" => "0.98",
   "Text::Abbrev" => 0,

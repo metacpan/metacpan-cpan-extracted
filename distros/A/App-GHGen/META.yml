@@ -29,41 +29,42 @@ no_index:
 provides:
   App::GHGen:
     file: lib/App/GHGen.pm
-    version: '0.14'
+    version: '0.15'
   App::GHGen::Analyzer:
     file: lib/App/GHGen/Analyzer.pm
-    version: '0.14'
+    version: '0.15'
   App::GHGen::CostEstimator:
     file: lib/App/GHGen/CostEstimator.pm
-    version: '0.14'
+    version: '0.15'
   App::GHGen::Detector:
     file: lib/App/GHGen/Detector.pm
-    version: '0.14'
+    version: '0.15'
   App::GHGen::Fixer:
     file: lib/App/GHGen/Fixer.pm
-    version: '0.14'
+    version: '0.15'
   App::GHGen::Generator:
     file: lib/App/GHGen/Generator.pm
-    version: '0.14'
+    version: '0.15'
   App::GHGen::Interactive:
     file: lib/App/GHGen/Interactive.pm
-    version: '0.14'
+    version: '0.15'
   App::GHGen::PerlCustomizer:
     file: lib/App/GHGen/PerlCustomizer.pm
-    version: '0.14'
+    version: '0.15'
   App::GHGen::Reporter:
     file: lib/App/GHGen/Reporter.pm
-    version: '0.14'
+    version: '0.15'
 requires:
   Getopt::Long: '0'
+  List::Util: '0'
   Path::Tiny: '0'
   Readonly: '0'
   Term::ANSIColor: '0'
-  YAML::XS: '0'
+  YAML::XS: '0.89'
   perl: '5.036'
 resources:
   bugtracker: https://rt.cpan.org/Public/Dist/Display.html?Name=App-GHGen
   homepage: https://metacpan.org/pod/App::GHGen
   repository: git://github.com/nigelhorne/App-GHGen.git
-version: '0.14'
+version: '0.15'
 x_serialization_backend: 'CPAN::Meta::YAML version 0.022'

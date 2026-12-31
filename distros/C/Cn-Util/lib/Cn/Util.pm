@@ -10,7 +10,7 @@ use Devel::Confess;
 
 package Cn::Util;
 require 5.010001;
-our $VERSION = 0.0244;
+our $VERSION = 0.0245;
 require Exporter;
 our @ISA = ('Exporter');
 our @EXPORT_OK = qw(dir execute file2string format_commas json_file_to_ref random_key random_value ref_to_json_file st structure);
@@ -514,11 +514,15 @@ sub execute {
 	# "restored", leaving fd 0 open on it.
 	my $saved_fd0 = _dup_high(0);   # undef = fd 0 was closed
 	# The copy is closed before dying.  With no descriptor free, one more left
-	# open at each try kept the caller from ever recovering, up to 0.0243.
+	# open at each try kept the caller from ever recovering, up to 0.0243.  It is
+	# closed before $! is read, too, even as a number: perl 5.44 on FreeBSD opens
+	# the locale's file to make the text of $!, and dies when no descriptor is
+	# free, so in 0.0244 the copy stayed open there (CPAN Testers report
+	# ab4ac7ee-03d4-11f2-a4cb-9a4f138f3ecf).  A close() that succeeds leaves errno
+	# as it was on every system tried: Linux and FreeBSD 15.1.
 	my $give_up = sub {
-		my $error = "$_[0]: $!";   # taken now: close() may change $!
 		POSIX::close($saved_fd0) if defined $saved_fd0;
-		die $error;
+		die "$_[0]: $!";
 	};
 	pipe my $eof, my $writer or $give_up->("cannot make a pipe for the command's input");
 	close $writer;

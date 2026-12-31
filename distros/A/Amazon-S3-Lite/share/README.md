@@ -7,25 +7,34 @@
   * [new](#new)
   * [Credential resolution order](#credential-resolution-order)
 * [METHODS](#methods)
-  * [list\_objects\_v2](#list\objects\v2)
-  * [list\_all\_objects\_v2](#list\all\objects\v2)
-  * [get\_object](#get\object)
-  * [head\_object](#head\object)
-  * [put\_object](#put\object)
-  * [copy\_object](#copy\object)
-  * [delete\_object](#delete\object)
-  * [list\_buckets](#list\buckets)
-  * [create\_bucket](#create\bucket)
-  * [delete\_bucket](#delete\bucket)
-  * [put\_public\_access\_block](#put\public\access\block)
-  * [put\_bucket\_website](#put\bucket\website)
-  * [get\_bucket\_website](#get\bucket\website)
-  * [delete\_bucket\_website](#delete\bucket\website)
-  * [put\_bucket\_policy](#put\bucket\policy)
-  * [get\_bucket\_policy](#get\bucket\policy)
-  * [put\_bucket\_notification\_configuration](#put\bucket\notification\configuration)
-  * [get\_bucket\_notification\_configuration](#get\bucket\notification\configuration)
-  * [remove\_bucket\_notification\_configuration](#remove\bucket\notification\configuration)
+  * [list\_objects\_v2](#list_objects_v2)
+  * [list\_object\_versions](#list_object_versions)
+  * [list\_all\_objects\_v2](#list_all_objects_v2)
+  * [get\_object](#get_object)
+  * [head\_object](#head_object)
+  * [put\_object](#put_object)
+  * [copy\_object](#copy_object)
+  * [delete\_object](#delete_object)
+  * [list\_buckets](#list_buckets)
+  * [create\_bucket](#create_bucket)
+  * [delete\_bucket](#delete_bucket)
+  * [get\_bucket\_tagging](#get_bucket_tagging)
+  * [put\_bucket\_tagging](#put_bucket_tagging)
+  * [delete\_bucket\_tagging](#delete_bucket_tagging)
+  * [put\_public\_access\_block](#put_public_access_block)
+  * [put\_bucket\_website](#put_bucket_website)
+  * [get\_bucket\_website](#get_bucket_website)
+  * [delete\_bucket\_website](#delete_bucket_website)
+  * [put\_bucket\_policy](#put_bucket_policy)
+  * [get\_bucket\_policy](#get_bucket_policy)
+  * [put\_bucket\_lifecycle\_rule](#put_bucket_lifecycle_rule)
+  * [delete\_bucket\_lifecycle\_rule](#delete_bucket_lifecycle_rule)
+  * [get\_bucket\_lifecycle\_configuration](#get_bucket_lifecycle_configuration)
+  * [put\_bucket\_lifecycle\_configuration](#put_bucket_lifecycle_configuration)
+  * [delete\_bucket\_lifecycle\_configuration](#delete_bucket_lifecycle_configuration)
+  * [put\_bucket\_notification\_configuration](#put_bucket_notification_configuration)
+  * [get\_bucket\_notification\_configuration](#get_bucket_notification_configuration)
+  * [remove\_bucket\_notification\_configuration](#remove_bucket_notification_configuration)
 * [ERROR HANDLING](#error-handling)
 * [DEPENDENCIES](#dependencies)
 * [LAMBDA USAGE NOTES](#lambda-usage-notes)
@@ -277,6 +286,11 @@ Options:
 
     Return only keys lexicographically after this value.
 
+- expected\_bucket\_owner
+
+    The 12-digit account ID that must own the bucket. S3 rejects requests
+    when the owner does not match.
+
 Returns a hashref:
 
     {
@@ -297,6 +311,57 @@ Returns a hashref:
       ],
       common_prefixes        => [],            # populated when delimiter is set
     }
+
+## list\_object\_versions
+
+    my $result = $s3->list_object_versions($bucket, max_keys => 1,
+      expected_bucket_owner => '123456789012',
+    );
+
+Lists object versions and delete markers in a general purpose bucket.
+Unlike ["list\_objects\_v2"](#list_objects_v2), this includes historical versions and
+delete markers that are not visible in an ordinary object listing.
+An unversioned object has the version ID `null`.
+
+Accepts the `prefix`, `delimiter`, `max_keys` and
+`expected_bucket_owner` options of `list_objects_v2`. Use
+`key_marker` and `version_id_marker` to resume a truncated listing.
+
+Returns a hashref on success, or `undef` for a missing bucket:
+
+    {
+      bucket                 => 'my-bucket',
+      prefix                 => '',
+      is_truncated           => 0,
+      next_key_marker        => undef,
+      next_version_id_marker => undef,
+      versions               => [
+        {
+          key           => 'logs/old.txt',
+          version_id    => 'abc123',
+          is_latest     => 0,
+          size          => 42,
+          etag          => 'abc...',
+          storage_class => 'STANDARD',
+          last_modified => '2026-01-01T00:00:00.000Z',
+        },
+      ],
+      delete_markers         => [
+        {
+          key           => 'logs/old.txt',
+          version_id    => 'def456',
+          is_latest     => 1,
+          last_modified => '2026-01-02T00:00:00.000Z',
+        },
+      ],
+      common_prefixes        => [],
+    }
+
+Entries include `owner_id` and `owner_name` when returned by S3.
+Use both next marker values when present to request the next page.
+This method does not automatically paginate or remove objects, versions
+or delete markers. An empty, non-truncated result with no common prefixes
+and no filtering options indicates that no versions or markers were found.
 
 ## list\_all\_objects\_v2
 
@@ -522,16 +587,28 @@ Creates a new S3 bucket. Options:
 
     The region in which to create the bucket. Defaults to the region the
     object was constructed with. **Note:** `us-east-1` is S3's implicit
-    default - the `CreateBucketConfiguration` body is intentionally
-    omitted for that region as including it causes a `InvalidLocationConstraint`
-    error. For all other regions the `LocationConstraint` element is
-    sent automatically.
+    default - the `LocationConstraint` element is omitted in that region.
+    Without tags, the entire configuration body is omitted for
+    `us-east-1`. Other regions require the `LocationConstraint` element.
 
 - acl
 
     Canned ACL string, e.g. `private` (the S3 default), `public-read`.
 
-Returns true on success. Croaks on failure.
+- tags
+
+    Optional hashref of tag names and values, included in the
+    CreateBucketConfiguration request. Supported for general purpose
+    buckets and requires the `s3:TagResource` permission in addition
+    to `s3:CreateBucket`.
+
+        $s3->create_bucket($bucket,
+          tags => { CreatedBy => 'my-application', Environment => 'dev' },
+        );
+
+Returns true on success. Croaks on failure. Do not use this method
+as an existence check. In `us-east-1`, S3 can return success when
+a bucket already exists in the caller's account.
 
 ## delete\_bucket
 
@@ -539,14 +616,54 @@ Returns true on success. Croaks on failure.
     $s3->delete_bucket($bucket, region => 'us-west-2');
 
 Deletes an empty bucket. Returns a true value on success. S3 refuses
-to delete a bucket that still contains objects, so callers must empty
-the bucket first (for example by iterating ["list\_all\_objects\_v2"](#list_all_objects_v2) and
-calling ["delete\_object"](#delete_object) on each key).
+to delete a bucket containing objects, historical versions or delete
+markers. This method never deletes any of those entries. See
+["list\_object\_versions"](#list_object_versions) to inspect the bucket before deletion.
 
 - region
 
     Override the region the delete is signed against. Defaults to the
     region the object was constructed with.
+
+- expected\_bucket\_owner
+
+    The 12-digit AWS account ID that must own the bucket. S3 rejects
+    requests when the owner does not match.
+
+## get\_bucket\_tagging
+
+    my $tags = $s3->get_bucket_tagging($bucket,
+      expected_bucket_owner => '123456789012',
+    );
+
+Returns the bucket's tag set as a hashref of names and values.
+Returns an empty hashref for `NoSuchTagSet` and `undef` for
+`NoSuchBucket`. Other errors, including access denied, croak.
+
+## put\_bucket\_tagging
+
+    $s3->put_bucket_tagging($bucket, {
+      CreatedBy   => 'my-application',
+      Environment => 'dev',
+    }, expected_bucket_owner => '123456789012');
+
+Replaces the entire bucket tag set. This is not a merge operation.
+Returns true on success and croaks on failure. Use
+["delete\_bucket\_tagging"](#delete_bucket_tagging) to remove the tag set.
+
+## delete\_bucket\_tagging
+
+    $s3->delete_bucket_tagging($bucket,
+      expected_bucket_owner => '123456789012',
+    );
+
+Removes all tags from the bucket, not the bucket itself.
+Returns true on success and croaks on failure.
+
+All three tagging methods support the optional `expected_bucket_owner`
+account ID. These methods use the general purpose bucket tagging APIs;
+`put_bucket_tagging` and `delete_bucket_tagging` do not support buckets
+with attribute-based access control (ABAC) enabled.
 
 ## put\_public\_access\_block
 
@@ -643,6 +760,68 @@ string instead.
 
     When true, return the policy as its raw JSON string rather than a
     decoded hashref.
+
+## put\_bucket\_lifecycle\_rule
+
+    # delete mail after 30 days
+    $s3->put_bucket_lifecycle_rule(
+      $bucket,
+      { ID         => 'expire-mail',
+        Status     => 'Enabled',
+        Filter     => { Prefix => 'incoming/' },
+        Expiration => { Days   => 30 },
+      }
+    );
+
+Adds a lifecycle rule to the bucket, or replaces the rule that has the
+same `ID`. The bucket's other rules are kept. Returns a true value on
+success.
+
+A rule is the same data structure that AWS documents for
+`aws s3api put-bucket-lifecycle-configuration`, so everything that AWS
+supports can be used: `Expiration`, `Transitions`,
+`NoncurrentVersionExpiration`, `NoncurrentVersionTransitions`,
+`AbortIncompleteMultipartUpload`, and filters by prefix, tag or size.
+
+A rule must have a `Filter`, so that you can't expire a whole bucket by
+leaving it out. To do that on purpose use `{ Prefix => q{} }`.
+
+_AWS can only replace all of the rules at once, so this reads them and
+writes them back. Don't change a bucket's rules from two places at the
+same time._
+
+## delete\_bucket\_lifecycle\_rule
+
+    $s3->delete_bucket_lifecycle_rule($bucket, $id);
+
+Deletes one rule and keeps the others. Returns false if the bucket has no
+such rule.
+
+## get\_bucket\_lifecycle\_configuration
+
+    my $configuration = $s3->get_bucket_lifecycle_configuration($bucket);
+
+    foreach my $rule ( @{ $configuration->{Rules} } ) {
+      print $rule->{ID};
+    }
+
+Returns the bucket's lifecycle configuration, or `undef` if it has none.
+It has the same structure as the output of
+`aws s3api get-bucket-lifecycle-configuration`.
+
+## put\_bucket\_lifecycle\_configuration
+
+    $s3->put_bucket_lifecycle_configuration($bucket, { Rules => \@rules });
+
+Replaces **all** of the bucket's lifecycle rules. To change one rule use
+["put\_bucket\_lifecycle\_rule"](#put_bucket_lifecycle_rule). Returns a true value on success.
+
+## delete\_bucket\_lifecycle\_configuration
+
+    $s3->delete_bucket_lifecycle_configuration($bucket);
+
+Deletes all of the bucket's lifecycle rules. Returns a true value on
+success.
 
 ## put\_bucket\_notification\_configuration
 

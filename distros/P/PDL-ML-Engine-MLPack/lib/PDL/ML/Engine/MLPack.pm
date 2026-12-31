@@ -10,7 +10,7 @@ use PDL::Core;
 use PDL::Types;
 use PDL::Slices;
 
-our $VERSION = '0.018';
+our $VERSION = '0.019';
 
 our @EXPORT_OK = qw(
     mlpack_version
@@ -114,6 +114,10 @@ machine learning library backed by Armadillo) via C99 XS and a C++17 bridge.
 
 =head1 FUNCTIONS
 
+Nothing is exported by default. Feature matrices have the dimensions (features,
+samples), so each row of a printed matrix is one sample. All inputs are converted
+to C<double>.
+
 =head2 mlpack_version
 
 =for ref
@@ -128,23 +132,123 @@ Return the linked C<mlpack> version string.
 
 =for ref
 
-Fit an OLS or Ridge (C<lambda>) linear regression model on a 2D PDL feature
-matrix and 1D response vector, returning C<($params, $predictions)>.
+Fit a linear regression, and predict the samples that it was fitted to.
 
 =for usage
 
     ($params, $preds) = linear_regression($X, $y, lambda => 0.0);
 
+C<$y> has one value for each sample. C<lambda> is the strength of the ridge (L2)
+penalty. It is 0 by default, which gives ordinary least squares.
+
+Returns two C<double> ndarrays: the intercept followed by one coefficient for
+each feature, and one prediction for each sample. Dies if the dimensions do not
+match. To predict other samples, use L</new> and L</fit>.
+
 =head2 kmeans
 
 =for ref
 
-Run K-Means clustering with C<$k> clusters on a 2D PDL matrix, returning
-C<($assignments, $centroids)>.
+Divide samples into clusters with the k-means algorithm.
 
 =for usage
 
     ($assignments, $centroids) = kmeans($X, $k);
+
+C<$k> is the number of clusters, 2 by default. Returns the cluster of each sample,
+counted from 0, as a C<longlong> ndarray, and the centres of the clusters as a
+C<double> ndarray of dimensions (features, clusters). Dies if there are fewer
+samples than clusters.
+
+=head1 METHODS
+
+These are for an object that keeps a fitted model. Linear regression is the only
+algorithm that has one.
+
+=head2 new
+
+=for ref
+
+Create a linear regression model that is not fitted yet.
+
+=for usage
+
+    my $model = PDL::ML::Engine::MLPack->new(lambda => 0.1);
+
+C<lambda> is as for L</linear_regression>. C<algorithm> may be given, but dies for
+anything except C<linear_regression>.
+
+=head2 fit
+
+=for ref
+
+Fit the model to samples.
+
+=for usage
+
+    $model->fit($X, $y);
+
+C<$X> has the dimensions (features, samples), and C<$y> has one value for each
+sample. Replaces an earlier fit. Returns the object. Dies if the dimensions do
+not match.
+
+=head2 predict
+
+=for ref
+
+Predict the values of samples with a fitted model.
+
+=for usage
+
+    my $predictions = $model->predict($X);
+
+Returns a C<double> ndarray with one value for each sample. Dies if the model is
+not fitted, or was fitted to a different number of features.
+
+=head2 save
+
+=for ref
+
+Write a fitted model to a file.
+
+=for usage
+
+    $model->save($path);
+
+Returns 1. Dies if the model is not fitted or the file cannot be opened. The
+format is binary, and differs between mlpack 4 and earlier versions.
+
+=head2 load
+
+=for ref
+
+Read a model that L</save> wrote.
+
+=for usage
+
+    my $model = PDL::ML::Engine::MLPack->load($path);
+
+Returns a fitted object. Dies if the file cannot be read.
+
+=head2 engine_name
+
+=for ref
+
+Return the name of this engine, C<mlpack>.
+
+=for usage
+
+    my $name = PDL::ML::Engine::MLPack->engine_name;
+
+=head2 backend_version
+
+=for ref
+
+Return the version of mlpack, as L</mlpack_version> does.
+
+=for usage
+
+    my $version = PDL::ML::Engine::MLPack->backend_version;
 
 =head1 TUTORIAL
 

@@ -58,6 +58,13 @@ sub last_context {
     return $self->{_last_context};
 }
 
+# The package that caller says called it
+sub calling_package {
+    my $calling_package = caller;
+
+    return $calling_package;
+}
+
 sub nothing {
     return;
 }

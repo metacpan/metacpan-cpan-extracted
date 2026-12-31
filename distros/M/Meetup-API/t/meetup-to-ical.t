@@ -57,7 +57,7 @@ is $entry->property('dtstart')->[0]->value, '20171107T190000', "The event starts
     or diag $entry->as_string;
 is $entry->property('summary')->[0]->value, 'Frankfurt Perlmongers Social Meeting', "The event has the correct summary"
     or diag $entry->as_string;
-is $entry->property('url')->[0]->value, 'https://www.meetup.com/Perl-User-Groups-Rhein-Main/events/244460782/', "The event has the correct URL"
+is $entry->property('attach')->[0]->value, 'https://www.meetup.com/Perl-User-Groups-Rhein-Main/events/244460782/', "The event has the correct URL"
     or diag $entry->as_string;
 
 done_testing();

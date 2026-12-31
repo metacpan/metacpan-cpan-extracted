@@ -26,7 +26,7 @@ sub release {
 
   $self->{released} = 1;
 
-  # DELETE If-Match:<our etag> â never clobber a lock that was stolen
+  # DELETE If-Match:<our etag> — never clobber a lock that was stolen
   # from us after our TTL lapsed.
   my $ok = eval {
     my $etag = sprintf '"%s"', $self->{etag};

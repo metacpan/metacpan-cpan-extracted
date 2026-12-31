@@ -22,8 +22,9 @@ no_index:
 requires:
   Alien::LibTorch: '0.003'
   PDL: '2.093'
+  PDL::ML: '0.008'
 resources:
   bugtracker: https://github.com/PDLPorters/PDL-ML-Engine-LibTorch/issues
   repository: https://github.com/PDLPorters/PDL-ML-Engine-LibTorch.git
-version: '0.017'
+version: '0.018'
 x_serialization_backend: 'CPAN::Meta::YAML version 0.018'

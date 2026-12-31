@@ -29,6 +29,10 @@ besides command line parameters are marked [P].
 
 [P] Generate terms of OEIS A383574.
 
+=item A401165.pl
+
+[P] Generate terms of OEIS A401165.
+
 =item numlist_deltas
 
 [F] Convert lists of numbers to lists of differences and vice versa.
@@ -69,6 +73,10 @@ difference sets.
 =item pds_find_std_ref
 
 [F] Find standard reference sets from arbitrary planar difference sets.
+
+=item pds_format
+
+[F] Formatted output of planar difference sets.
 
 =item pds_from_lambda
 
@@ -209,7 +217,7 @@ Martin Becker, E<lt>becker-cpan-mp I<at> cozap.comE<gt>
 
 =head1 COPYRIGHT AND LICENSE
 
-Copyright (c) 2022-2025 by Martin Becker, Blaubeuren.
+Copyright (c) 2022-2026 by Martin Becker, Neuental.
 
 This library is free software; you can distribute it and/or modify it
 under the terms of the Artistic License 2.0 (see the LICENSE file).

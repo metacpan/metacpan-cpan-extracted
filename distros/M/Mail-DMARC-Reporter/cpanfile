@@ -15,7 +15,7 @@ requires 'Getopt::Long';
 requires 'IO::Compress::Gzip';
 requires 'MIME::Base64';
 requires 'Net::DNS';
-requires 'Object::Configure';
+requires 'Object::Configure', '0.28';
 requires 'Params::Get';
 requires 'Pod::Usage';
 requires 'Scalar::Util';

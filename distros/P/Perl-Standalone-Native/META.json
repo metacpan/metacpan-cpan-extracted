@@ -28,7 +28,7 @@
    "provides" : {
       "Perl::Standalone::Native" : {
          "file" : "lib/Perl/Standalone/Native.pm",
-         "version" : "v0.2.0"
+         "version" : "v0.2.1"
       },
       "Perl::Standalone::Native::Bridge::darwin_amd64" : {
          "file" : "lib/Perl/Standalone/Native/Bridge/darwin_amd64.pm"
@@ -82,7 +82,7 @@
          "web" : "https://github.com/skaji/perl-standalone-native"
       }
    },
-   "version" : "v0.2.0",
+   "version" : "v0.2.1",
    "x_contributors" : [
       "github-actions[bot] <41898282+github-actions[bot]@users.noreply.github.com>"
    ],

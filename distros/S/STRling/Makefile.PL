@@ -21,6 +21,13 @@ WriteMakefile(
         'FFI::Platypus' => '2.10',
         'JSON::PP'      => '4.00',
     },
+    META_MERGE => {
+        resources => {
+            homepage   => 'https://strling-lang.github.io/',
+            repository => 'https://github.com/strling-lang/strling',
+            bugtracker => 'https://github.com/strling-lang/strling/issues',
+        },
+    },
     dist  => { COMPRESS => 'gzip -9f', SUFFIX => 'gz', },
     clean => { FILES => 'STRling-*' },
 );

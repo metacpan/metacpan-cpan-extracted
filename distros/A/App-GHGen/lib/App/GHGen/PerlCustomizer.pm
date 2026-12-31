@@ -14,7 +14,7 @@ our @EXPORT_OK = qw(
 	generate_custom_perl_workflow
 );
 
-our $VERSION = '0.14';
+our $VERSION = '0.15';
 
 Readonly my $DEFAULT_TIMEOUT_MINUTES => 60;
 
@@ -393,12 +393,19 @@ sub generate_custom_perl_workflow($opts = {}) {
 	# libperl540.a from two different builds.  Any XS module compiled against that
 	# libperl540.a (key 0x12c00080) mismatches the running perl.exe (needs
 	# 0x12d00080), so no XS-using test can pass on the default distribution.
-	# Strawberry Perl is a separate build, so use it for that one combination.
-	if ((grep { $_ eq '5.40' } @perl_versions) && (grep { $_ eq 'windows-latest' } @os)) {
-		$yaml .= "          # The default Windows 5.40 build cannot load XS modules (\"loadable library\n";
-		$yaml .= "          # and perl binaries are mismatched\"), so use Strawberry Perl there.\n";
+	# Strawberry Perl is a separate build, so use it for that combination.
+	# The shogo82148 5.42.3 Windows build is also broken: an XS module built in
+	# the job (DBI 1.656) crashes on load with an access violation (exit code
+	# 0xC0000005), so every Makefile.PL that requires DBI dies silently and cpanm
+	# reports "No MYMETA file is found after configure".
+	if ((grep { $_ eq 'windows-latest' } @os) && (my @bad = grep { $_ eq '5.40' || $_ eq '5.42' } @perl_versions)) {
+		my $cond = join(' || ', map { "matrix.perl == '$_'" } @bad);
+		$cond = "($cond)" if @bad > 1;
+		$yaml .= "          # The default Windows " . join(' and ', @bad) . " builds cannot load XS modules (\"loadable\n";
+		$yaml .= "          # library and perl binaries are mismatched\", or a crash on load), so use\n";
+		$yaml .= "          # Strawberry Perl there.\n";
 		$yaml .= "          # https://github.com/shogo82148/actions-setup-perl/issues/2310\n";
-		$yaml .= "          distribution: \${{ (runner.os == 'Windows' && matrix.perl == '5.40') && 'strawberry' || 'default' }}\n";
+		$yaml .= "          distribution: \${{ (runner.os == 'Windows' && $cond) && 'strawberry' || 'default' }}\n";
 	}
 	$yaml .= "\n";
 
@@ -585,7 +592,13 @@ UNUSED_CODE
       - name: Show cpanm build log on failure (Windows)
         if: runner.os == 'Windows' && failure()
         shell: pwsh
-        run: Get-Content "$env:USERPROFILE\.cpanm\work\*\build.log" -Tail 100
+        run: |
+          # "Get-Content work\*\build.log -Tail" only showed the last
+          # distribution built, hiding why an earlier "Configure failed"
+          # (no MYMETA) happened.  Show the cpanm log as well.
+          $ErrorActionPreference = 'Continue'
+          Get-Content "$env:USERPROFILE\.cpanm\build.log" -Tail 400
+          Get-Content "$env:USERPROFILE\.cpanm\work\*\build.log" -Tail 100
 
       - name: Show cpanm build log on failure (non-Windows)
         if: runner.os != 'Windows' && failure()
@@ -625,7 +638,7 @@ sub _normalize_version($version) {
 
 =head1 LIMITATIONS
 
-=head2 Windows + Perl 5.40 uses Strawberry Perl
+=head2 Windows + Perl 5.40 and 5.42 use Strawberry Perl
 
 The shogo82148 C<perl-5.40.4-thr-win32-x64.zip> distribution ships a
 C<perl.exe> and a C<libperl540.a> from two different builds.  Any XS module
@@ -635,10 +648,16 @@ with "loadable library and perl binaries are mismatched".  Recompiling them
 does not help: the compilation itself links against the broken
 C<libperl540.a>.
 
+The shogo82148 Perl 5.42.3 Windows build fails differently: an XS module built
+in the job, such as DBI 1.656, crashes when loaded (exit code C<0xC0000005>),
+so every C<Makefile.PL> that requires DBI dies silently and cpanm reports
+C<No MYMETA file is found after configure>.
+
 The generated workflow therefore sets C<distribution: strawberry> in the
-C<Setup Perl> step for C<{os: windows-latest, perl: '5.40'}> only, and the
-default distribution everywhere else.  The setting is only emitted when both
-C<windows-latest> and C<5.40> are present in the matrix, so workflows that
+C<Setup Perl> step for C<{os: windows-latest, perl: '5.40'}> and
+C<{os: windows-latest, perl: '5.42'}> only, and the default distribution
+everywhere else.  The setting is only emitted when C<windows-latest> and at
+least one of those versions are present in the matrix, so workflows that
 restrict their OS or Perl lists are unaffected.  (Earlier releases excluded
 that combination from the matrix instead.)
 

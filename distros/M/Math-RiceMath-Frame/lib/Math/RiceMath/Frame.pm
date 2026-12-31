@@ -3,13 +3,14 @@ package Math::RiceMath::Frame;
 use 5.020;
 use strict;
 use warnings;
-our $VERSION = 'v0.1.2';
+our $VERSION = 'v0.2.0';
 use Carp           qw(croak);
 use Cwd            qw(abs_path);
 use File::Basename qw(dirname);
 use File::Spec;
 use Exporter 'import';
 use Math::RiceMath::Frame::FFI;
+use Math::RiceMath::Frame::UncertainTable;
 our @EXPORT_OK;
 my $repository_root = dirname( abs_path(__FILE__) );
 $repository_root = dirname($repository_root) for 1 .. 4;
@@ -133,6 +134,11 @@ my @functions = (
     [ 'section_deflection_point',         'd e i p a l x',                            2 ],
     [ 'section_deflection_couple',        'd e i m a l x',                            2 ],
     [ 'section_deflection_linear',        'd e i load l x',                           2 ],
+    [ 'frame3d_rotation',                 'start end up',                             9 ],
+    [ 'frame3d_local_stiffness',          'e g area iy iz j l',                       144 ],
+    [ 'frame3d_global_stiffness',         'e g area iy iz j start end up',            144 ],
+    [ 'frame3d_amplify_p_delta_af',       'first_order p p_cr',                       1 ],
+    [ 'frame3d_combine',                  'cases factors',                            0 ],
 );
 
 for my $row (@functions) {
@@ -144,8 +150,33 @@ for my $row (@functions) {
         Math::RiceMath::Frame::FFI::arguments( $name, $args );
         my $call;
         no strict 'refs';    ## no critic (TestingAndDebugging::ProhibitNoStrict) -- Install table entries by public name.
+        my $measured = !$single && exists $Math::RiceMath::Frame::UncertainTable::TABLE{$base};
+        my $uncertain;
         *{$name} = sub {
+            if ($measured) {
+                for my $arg (@_) {
+                    next if !ref $arg;
+                    $uncertain //= Math::RiceMath::Frame::FFI::uncertain_binding($base);
+                    return $uncertain->(@_);
+                }
+            }
             $call //= Math::RiceMath::Frame::FFI::binding( $name, $cname, $args, $length, $single );
+            return $call->(@_);
+        };
+    }
+}
+
+# Inclined supports and banded storage take arrays with lengths, not fixed records.
+for my $base (
+    qw(inclined_rotation inclined_restrain inclined_restore half_bandwidth band_from_dense band_ldlt_solve)
+    )
+{
+    for my $name ( $base, "${base}_f32" ) {
+        push @EXPORT_OK, $name;
+        my $call;
+        no strict 'refs';    ## no critic (TestingAndDebugging::ProhibitNoStrict) -- Install entries by public name.
+        *{$name} = sub {
+            $call //= Math::RiceMath::Frame::FFI::skew_band_binding($name);
             return $call->(@_);
         };
     }
@@ -163,7 +194,7 @@ Math::RiceMath::Frame - Calculate plane frame and truss movements and forces
 
 =head1 VERSION
 
-Version v0.1.2.
+Version v0.2.0.
 
 =head1 SYNOPSIS
 
@@ -527,6 +558,94 @@ Call: C<section_deflection_linear( $d, $e, $i, $load, $l, $x )>. Tells you how f
 =head2 section_deflection_linear_f32
 
 Single-precision version of L</section_deflection_linear>. Use the same inputs, limits and return shape. The same errors apply. Example: C<section_deflection_linear_f32( [ 0, 0, 0, 0, -0.01, -0.004 ], 200000.0, 0.0001, [ 0, -12, 0, 4 ], 4.0, 2.0 )>.
+
+=head2 frame3d_rotation
+
+Call: C<frame3d_rotation( $start, $end, $up )>. Gives the local axes of a space member as a flat 3 by 3 matrix, one axis per row. C<$start>, C<$end> and C<$up> are array references of 3 numbers. The ends must differ and C<$up> must not lie along the member. B<Errors:> C<InvalidInput> for inputs outside these limits; C<NoValue> for a result that is not finite. Example: C<frame3d_rotation( [0,0,0], [2,3,6], [0,0,1] )>.
+
+=head2 frame3d_rotation_f32
+
+Single-precision version of L</frame3d_rotation>. Use the same inputs, limits and return shape. The same errors apply. Example: C<frame3d_rotation_f32( [0,0,0], [2,3,6], [0,0,1] )>.
+
+=head2 frame3d_local_stiffness
+
+Call: C<frame3d_local_stiffness( $e, $g, $area, $iy, $iz, $j, $l )>. Gives the 12 by 12 stiffness of a space member in its local axes, as a flat array of 144 numbers. All inputs are finite and more than 0, in one consistent set of units. B<Errors:> C<InvalidInput> for inputs outside these limits; C<NoValue> for a result that is not finite. Example: C<frame3d_local_stiffness( 200, 80, 5, 2, 3, 1, 4 )>.
+
+=head2 frame3d_local_stiffness_f32
+
+Single-precision version of L</frame3d_local_stiffness>. Use the same inputs, limits and return shape. The same errors apply. Example: C<frame3d_local_stiffness_f32( 200, 80, 5, 2, 3, 1, 4 )>.
+
+=head2 frame3d_global_stiffness
+
+Call: C<frame3d_global_stiffness( $e, $g, $area, $iy, $iz, $j, $start, $end, $up )>. Gives the stiffness of a space member in global axes, as a flat array of 144 numbers. B<Errors:> C<InvalidInput> for inputs outside these limits; C<NoValue> for a result that is not finite. Example: C<frame3d_global_stiffness( 200, 80, 5, 2, 3, 1, [0,0,0], [2,3,6], [0,0,1] )>.
+
+=head2 frame3d_global_stiffness_f32
+
+Single-precision version of L</frame3d_global_stiffness>. Use the same inputs, limits and return shape. The same errors apply. Example: C<frame3d_global_stiffness_f32( 200, 80, 5, 2, 3, 1, [0,0,0], [2,3,6], [0,0,1] )>.
+
+=head2 frame3d_amplify_p_delta_af
+
+Call: C<frame3d_amplify_p_delta_af( $first_order, $p, $p_cr )>. Returns an array reference of one number, C<$first_order / (1 - $p / $p_cr)>. C<$p> is at least 0 and less than C<$p_cr>. B<Errors:> C<InvalidInput> for inputs outside these limits; C<NoValue> for a result that is not finite. Example: C<frame3d_amplify_p_delta_af( 2, 30, 100 )>.
+
+=head2 frame3d_amplify_p_delta_af_f32
+
+Single-precision version of L</frame3d_amplify_p_delta_af>. Use the same inputs, limits and return shape. The same errors apply. Example: C<frame3d_amplify_p_delta_af_f32( 2, 30, 100 )>.
+
+=head2 frame3d_combine
+
+Call: C<frame3d_combine( $cases, $factors )>. Adds result vectors times factors. C<$cases> is an array of equally long array references and C<$factors> holds one number per case. B<Errors:> C<InvalidInput> for inputs outside these limits; C<NoValue> for a result that is not finite. Example: C<frame3d_combine( [[1,2],[3,4]], [2,-1] )>.
+
+=head2 frame3d_combine_f32
+
+Single-precision version of L</frame3d_combine>. Use the same inputs, limits and return shape. The same errors apply. Example: C<frame3d_combine_f32( [[1,2],[3,4]], [2,-1] )>.
+
+=head2 inclined_rotation
+
+C<inclined_rotation( $cos, $sin )>. Gives the node rotation matrix as nine numbers in row order. cos^2 + sin^2 must be 1.
+
+=head2 inclined_rotation_f32
+
+C<inclined_rotation_f32( $cos, $sin )>. Gives the node rotation matrix as nine numbers in row order. cos^2 + sin^2 must be 1. It works in f32.
+
+=head2 inclined_restrain
+
+C<inclined_restrain( $k, $f, $node, $cos, $sin )>. Rotates node $node (from 0) of the dense row-order system and fixes its local y movement. Returns a hash with new arrays k and f.
+
+=head2 inclined_restrain_f32
+
+C<inclined_restrain_f32( $k, $f, $node, $cos, $sin )>. Rotates node $node (from 0) of the dense row-order system and fixes its local y movement. Returns a hash with new arrays k and f. It works in f32.
+
+=head2 inclined_restore
+
+C<inclined_restore( $v, $node, $cos, $sin )>. Returns a new array with the values of node $node turned back to global axes.
+
+=head2 inclined_restore_f32
+
+C<inclined_restore_f32( $v, $node, $cos, $sin )>. Returns a new array with the values of node $node turned back to global axes. It works in f32.
+
+=head2 half_bandwidth
+
+C<half_bandwidth( $a, $n )>. Gives the half-bandwidth of the symmetric n by n matrix in row order.
+
+=head2 half_bandwidth_f32
+
+C<half_bandwidth_f32( $a, $n )>. Gives the half-bandwidth of the symmetric n by n matrix in row order. It works in f32.
+
+=head2 band_from_dense
+
+C<band_from_dense( $a, $n, $bw )>. Returns the lower band of the matrix, n * (bw + 1) numbers.
+
+=head2 band_from_dense_f32
+
+C<band_from_dense_f32( $a, $n, $bw )>. Returns the lower band of the matrix, n * (bw + 1) numbers. It works in f32.
+
+=head2 band_ldlt_solve
+
+C<band_ldlt_solve( $band, $bw, $b )>. Solves the banded system. Returns a hash with new arrays band (the factors) and b (the solution).
+
+=head2 band_ldlt_solve_f32
+
+C<band_ldlt_solve_f32( $band, $bw, $b )>. Solves the banded system. Returns a hash with new arrays band (the factors) and b (the solution). It works in f32.
 
 =head1 ERRORS
 

@@ -124,9 +124,9 @@ optional: an application that does not use them must not need their dependency.
 
 ## Rough edges
 
-1. **`_initialize_from_cmd` has a sloppy parameter list**: `command_execute_method_name`
-   is listed twice among the private init params and `command_creation_method_name`
-   is missing from it.
+1. **`command_creation_method_name` is missing from `@private_init_params`** in
+   `MooX::Cmd::Role`: given to `new_with_cmd`, it is handed on to the command classes,
+   unlike the other names.
 
 ## Vocabulary
 
@@ -142,11 +142,13 @@ command** is the only one whose `execute` runs.
 
 ## Tests
 
-`t/` holds ten files: `00-load.t` (the modules load), `01-simple.t` (the chain
+`t/` holds twelve files: `00-load.t` (the modules load), `01-simple.t` (the chain
 and the execute contract), `02-moox-options.t` (the creation chain with
 `MooX::Options`), `03-params.t`, `04-moox-configfromfile.t`, `05-text-abbrev.t`,
 `06-abbrev-configfromfile.t`, `07-optional-deps.t`, `08-execute-from-new.t` (commands which do
-not run from the constructor) and `09-args.t` (the arguments arrive as given). The applications live under `t/lib/`, the
+not run from the constructor), `09-args.t` (the arguments arrive as given),
+`10-method-names.t` (renamed execute and return methods) and `11-role-defaults.t` (default
+builders on class and object, a role class without its creation method). The applications live under `t/lib/`, the
 config fixtures under `etc/`. `prove -lr t/` runs the suite, `prove -lr xt/` the
 author tests (perlcritic, pod coverage, changes, kwalitee, perltidy). The tests of
 the optional roles skip when their dependency is absent; a skip is a hole in the

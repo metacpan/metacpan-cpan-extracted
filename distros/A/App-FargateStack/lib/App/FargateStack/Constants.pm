@@ -3,8 +3,7 @@ package App::FargateStack::Constants;
 use strict;
 use warnings;
 
-use App::FargateStack::Builder::Utils qw(choose);
-
+use CLI::Simple::Utils qw(choose);
 use Data::Dumper;
 use English qw(no_match_vars);
 use JSON;
@@ -61,8 +60,9 @@ Readonly::Hash our %ECS_TASK_PROFILE_TYPES => (
 # Poll timeouts
 ########################################################################
 Readonly::Scalar our $DEFAULT_ECS_POLL_TIME       => 5;
-Readonly::Scalar our $DEFAULT_ECS_POLL_LIMIT      => 5 * 60 * 60;  # 5m
+Readonly::Scalar our $DEFAULT_ECS_POLL_LIMIT      => 5 * 60;  # 5m
 Readonly::Scalar our $ACM_REQUEST_SLEEP_TIME      => 5;
+Readonly::Scalar our $ACM_POLL_MAX_TRIES          => 120;
 Readonly::Scalar our $DEFAULT_ALB_MAX_TRIES       => 120;
 Readonly::Scalar our $DEFAULT_ALB_POLL_SLEEP_TIME => 5;
 
@@ -201,21 +201,18 @@ Readonly::Scalar our $DEFAULT_SQS_DELAY_SECONDS                     => 0;
 Readonly::Scalar our $DEFAULT_SQS_MAX_RECEIVE_COUNT                 => 5;
 Readonly::Scalar our $DEFAULT_SQS_MAXIMUM_MESSAGE_SIZE              => 262_144;
 
-require App::FargateStack::Builder::Utils;
-
-Readonly::Scalar our $QUEUE_ATTRIBUTES => App::FargateStack::Builder::Utils::ToCamelCase(
-  [ qw(
-      delay_seconds
-      last_modified_timestamp
-      max_receive_count
-      maximum_message_size
-      message_retention_period
-      receive_message_wait_time_seconds
-      redrive_policy
-      visibility_timeout
-    )
-  ],
-);
+Readonly::Scalar our $QUEUE_ATTRIBUTES => [
+  qw(
+    DelaySeconds
+    LastModifiedTimestamp
+    MaxReceiveCount
+    MaximumMessageSize
+    MessageRetentionPeriod
+    ReceiveMessageWaitTimeSeconds
+    RedrivePolicy
+    VisibilityTimeout
+  )
+];
 
 ########################################################################
 # CloudWatch Logs defaults & constants
@@ -231,6 +228,18 @@ Readonly::Scalar our $DEFAULT_LOG_POLL_TIME      => 5;
 Readonly::Scalar our $SEC_PER_MIN  => 60;
 Readonly::Scalar our $SEC_PER_HOUR => 60 * $SEC_PER_MIN;
 Readonly::Scalar our $SEC_PER_DAY  => 24 * $SEC_PER_HOUR;
+
+########################################################################
+# ANSI Colors
+########################################################################
+Readonly::Scalar our $BRIGHT_RED    => 'bright_red';
+Readonly::Scalar our $BRIGHT_WHITE  => 'bright_white';
+Readonly::Scalar our $BRIGHT_GREEN  => 'bright_green';
+Readonly::Scalar our $BRIGHT_YELLOW => 'bright_yellow';
+Readonly::Scalar our $RED           => 'red';
+Readonly::Scalar our $WHITE         => 'white';
+Readonly::Scalar our $GREEN         => 'green';
+Readonly::Scalar our $YELLOW        => 'yellow';
 
 ########################################################################
 # Default name functions
@@ -348,7 +357,8 @@ Readonly::Hash our %DEFAULT_NAMES => (
 ########################################################################
 # EventBridge defaults & constants
 ########################################################################
-Readonly::Scalar our $EVENT_SCHEDULER_TYPE_URL => 'https://docs.aws.amazon.com/scheduler/latest/UserGuide/schedule-types.html';
+Readonly::Scalar our $EVENT_SCHEDULER_TYPE_URL =>
+  'https://docs.aws.amazon.com/eventbridge/latest/userguide/eb-scheduled-rule-pattern.html';
 
 ########################################################################
 # Help subjects
@@ -357,7 +367,7 @@ Readonly::Hash our %HELP_SUBJECTS => (
   'tbd' => [
     'TBD' => <<'END_OF_TEXT'
 Our current TODO list. Add your request at
-https://github.com/rlauer6/App-Fargate
+https://github.com/rlauer6/App-FargateStack
 END_OF_TEXT
   ],
   'overview' => [
@@ -531,6 +541,19 @@ our @EXPORT = (
     $LOG4PERL_CONF
   ),
   ######################################################################
+  # ANSI Colors
+  ######################################################################
+  qw(
+    $BRIGHT_RED
+    $BRIGHT_WHITE
+    $BRIGHT_GREEN
+    $BRIGHT_YELLOW
+    $RED
+    $WHITE
+    $GREEN
+    $YELLOW
+  ),
+  ######################################################################
   # Help
   ######################################################################
   qw(
@@ -541,6 +564,7 @@ our @EXPORT = (
   ######################################################################
   qw(
     $ACM_REQUEST_SLEEP_TIME
+    $ACM_POLL_MAX_TRIES
     $DEFAULT_ALB_MAX_TRIES
     $DEFAULT_ALB_POLL_SLEEP_TIME
     $DEFAULT_ECS_POLL_LIMIT

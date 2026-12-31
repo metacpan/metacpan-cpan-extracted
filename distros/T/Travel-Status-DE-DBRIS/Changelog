@@ -1,3 +1,7 @@
+Travel::Status::DE::DBRIS 0.42 - Wed Dec 30 2026
+
+    * dbris-m: --date, --time: support relative input
+
 Travel::Status::DE::DBRIS 0.41 - Wed Dec 16 2026
 
     * Send a simple cookie header with bahn.de requests

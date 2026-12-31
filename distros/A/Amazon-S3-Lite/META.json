@@ -4,7 +4,7 @@
       "Rob Lauer <rlauer@treasurersbriefcase.com>"
    ],
    "dynamic_config" : 1,
-   "generated_by" : "ExtUtils::MakeMaker version 7.76, CPAN::Meta::Converter version 2.150010",
+   "generated_by" : "ExtUtils::MakeMaker version 7.7901, CPAN::Meta::Converter version 2.150015",
    "license" : [
       "perl_5"
    ],
@@ -43,7 +43,6 @@
             "Net::SSLeay" : "0",
             "Readonly" : "2.05",
             "Role::Tiny" : "2.002004",
-            "Role::Tiny::With" : "2.002004",
             "URI::Escape" : "5.34",
             "XML::Twig" : "0",
             "perl" : "5.010"
@@ -58,14 +57,15 @@
             "HTTP::Tiny" : "0",
             "IO::Scalar" : "0",
             "JSON" : "4.10",
-            "JSON::PP" : "4.16"
+            "JSON::PP" : "4.16",
+            "XML::Twig" : "3.54"
          }
       }
    },
    "provides" : {
       "Amazon::S3::Lite" : {
          "file" : "lib/Amazon/S3/Lite.pm",
-         "version" : "v1.3.3"
+         "version" : "1.4.0"
       },
       "Amazon::S3::Lite::Constants" : {
          "file" : "lib/Amazon/S3/Lite/Constants.pm",
@@ -73,11 +73,15 @@
       },
       "Amazon::S3::Lite::Credentials" : {
          "file" : "lib/Amazon/S3/Lite/Credentials.pm",
-         "version" : "v1.3.3"
+         "version" : "1.4.0"
+      },
+      "Amazon::S3::Lite::Lifecycle" : {
+         "file" : "lib/Amazon/S3/Lite/Lifecycle.pm",
+         "version" : "0"
       },
       "Amazon::S3::Lite::Lock" : {
          "file" : "lib/Amazon/S3/Lite/Lock.pm",
-         "version" : "v1.3.3"
+         "version" : "1.4.0"
       },
       "Amazon::S3::Lite::Lock::Guard" : {
          "file" : "lib/Amazon/S3/Lite/Lock/Guard.pm",
@@ -85,7 +89,7 @@
       },
       "Amazon::S3::Lite::Logger" : {
          "file" : "lib/Amazon/S3/Lite/Logger.pm",
-         "version" : "v1.3.3"
+         "version" : "1.4.0"
       },
       "Amazon::S3::Lite::Policies" : {
          "file" : "lib/Amazon/S3/Lite/Policies.pm",
@@ -105,6 +109,6 @@
          "web" : "http://github.com/rlauer6/Amazon-S3-Lite.git"
       }
    },
-   "version" : "v1.3.3",
+   "version" : "v1.4.0",
    "x_serialization_backend" : "JSON::PP version 4.16"
 }

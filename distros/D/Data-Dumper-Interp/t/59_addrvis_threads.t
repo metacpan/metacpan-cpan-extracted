@@ -8,6 +8,8 @@ use t_TestCommon ':silent', # Test2::V0 etc.
                      mycheckeq_literal mycheck @quotes
                      $debug/;
 
+use Test2::Require::Threads; # skip entire test if threads is not enabled
+
 use t_DDITestUtil qw/test_addrvis test_addrvis_result parse_addrvis_result
                      get_addrvis_ndigits set_addrvis_ndigits
                      get_addrvis_seen get_addrvis_dec_abbrs
@@ -18,6 +20,7 @@ use Scalar::Util qw(refaddr);
 use List::Util qw(shuffle);
 use Math::BigInt;
 
+
 # NB D:D:I is already loaded via t_Common
 use threads;
 use threads::shared;
@@ -26,8 +29,6 @@ use Data::Dumper::Interp qw/:all alvis addrvis_digits addrvis_forget/;
 $Data::Dumper::Interp::Foldwidth = 0;  # no folding
 
 #$Data::Dumper::Interp::Debug = 1;
-
-use Test2::Require::Threads; # skip entire test if threads is not enabled
 
 $SIG{SEGV} = sub{ confess "Caught segfault" };
 
@@ -40,7 +41,6 @@ my $shared_var :shared = 222;
 my $ref_to_shared = \$shared_var;
 
 my $shared_cloned_var = shared_clone $href;
-
 
 like(dvis('dvis: $ref_to_unshared $ref_to_shared $shared_cloned_var $href'),
      "dvis: ref_to_unshared=\\111 ref_to_shared=\\222 shared_cloned_var={zort => 12345} href={zort => 12345}");

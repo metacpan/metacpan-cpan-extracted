@@ -32,7 +32,7 @@ my $data = FASTX::ReaderPaired->new({
 my $pe = $data->getReads();
 
 my $rc = reverse($revseq->{seq});
-$rc =~tr/ACGTacgt/TGCAtgca/;
+$rc =~tr/ACGTNRYSWKMBDHVacgtnryswkmbdhv/TGCANYRSWMKVHDBtgcanyrswmkvhdb/;
 ok($pe->{seq2} eq $rc, "[REVCOMPL] R2 sequence has been changed to reverse complementary");
 
 

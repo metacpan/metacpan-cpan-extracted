@@ -2,7 +2,7 @@ package MooX::Cmd::Tester;
 # ABSTRACT: Test helper for MooX::Cmd applications
 use strict;
 use warnings;
-our $VERSION = '1.002';
+our $VERSION = '1.003';
 
 require Exporter;
 use Test::More import => ['!pass'];
@@ -55,7 +55,7 @@ sub test_cmd_ok
     my $rv = test_cmd(@_);
 
     my $test_ident = $rv->app . " => [ " . join(" ", @{$_[1]}) . " ]";
-    ok(!$rv->error, "Everythink ok running cmd $test_ident") or diag($rv->error);
+    ok(!$rv->error, "Everything ok running cmd $test_ident") or diag($rv->error);
     # no error and cmd means, we're reasonable successful so far
     $rv
       and not $rv->error
@@ -110,19 +110,29 @@ sub _run_with_capture
             ok(scalar @{$cmd->command_chain} <= 1 + scalar @$argv, "\$#argv vs. command chain length testing $test_ident");
             @$argv and ok($cmd->command_chain_end == $cmd->command_chain->[-1], "command_chain_end ok");
 
-            unless ($execute_rv = $cmd->execute_return)
+            # under a renamed execute_return_method_name the return value is not
+            # what execute_return reads
+            my $rv_name = $cmd->can("command_execute_return_method_name");
+            $rv_name &&= $rv_name->($cmd);
+            my $renamed = $rv_name && $rv_name ne 'execute_return';
+            unless ($execute_rv = $renamed ? $cmd->{$rv_name} : $cmd->execute_return)
             {
-                my ($command_execute_from_new, $command_execute_method_name);
                 my $cce = $cmd->can("command_chain_end");
-                $cce                      and $cce                      = $cce->($cmd);
-                $cce                      and $command_execute_from_new = $cce->can("command_execute_from_new");
-                $command_execute_from_new and $command_execute_from_new = $command_execute_from_new->($cce);
-                $command_execute_from_new or $command_execute_method_name = $cce->can('command_execute_method_name');
-                $command_execute_method_name
-                  and $execute_rv =
-                  [$cce->can($command_execute_method_name->($cce))
-                      ->($cce, refaddr($cce) == refaddr($cmd) ? () : (\@ARGV, $cmd->command_chain))
-                  ];
+                $cce and $cce = $cce->($cmd);
+                if ($cce)
+                {
+                    # a plain command class has no say of its own: its parent
+                    # runs it, or not, as MooX::Cmd::Role does in new_with_cmd;
+                    # what did not run there is run like a script would do it
+                    my $owner = $cce->can("command_execute_from_new") ? $cce : $cmd->command_chain->[-2];
+                    unless ($owner->command_execute_from_new)
+                    {
+                        my $name_of = $cce->can("command_execute_method_name");
+                        my $method  = $name_of ? $name_of->($cce) : $owner->command_execute_method_name;
+                        $execute_rv =
+                          [$cce->$method(refaddr($cce) == refaddr($cmd) ? () : (\@ARGV, $cmd->command_chain))];
+                    }
+                }
             }
             1;
         } or $error = 1;
@@ -188,7 +198,7 @@ MooX::Cmd::Tester - Test helper for MooX::Cmd applications
 
 =head1 VERSION
 
-version 1.002
+version 1.003
 
 =head1 SYNOPSIS
 
@@ -205,7 +215,8 @@ version 1.002
 
   done_testing;
 
-C<MyApp> is the application of the L<MooX::Cmd/SYNOPSIS>.
+C<MyApp> is the application of the L<MooX::Cmd/SYNOPSIS>, saved as
+F<lib/MyApp.pm> with C<1;> in place of the last two lines.
 
 =head1 DESCRIPTION
 
@@ -214,6 +225,35 @@ MooX::Cmd::Tester takes the same approach as L<App::Cmd::Tester> to ease
 writing tests for them: the application runs inside the test process, and
 C<exit> in code compiled after this module is loaded ends the command
 instead of the test.
+
+=head2 Testing a command which fails
+
+Use L</test_cmd>, which does not count an error as a failed test. For this
+command, which dies without a file name and exits with 3 without the file:
+
+  package MyApp::Cmd::Check;
+  use Moo;
+  use MooX::Cmd;
+
+  sub execute {
+    my ( $self, $args_ref ) = @_;
+    die "Which file?\n" unless @$args_ref;
+    exit 3 unless -e $args_ref->[0];
+  }
+
+the test reads:
+
+  my $rv = test_cmd( MyApp => ['check'] );
+  is( $rv->error, "Which file?\n", 'needs a file name' );
+  isnt( $rv->exit_code, 0, 'which is a failure' );
+
+  $rv = test_cmd( MyApp => [qw( check missing.txt )] );
+  is( $rv->exit_code, 3, 'exits with 3 if the file is missing' );
+
+After C<exit>, C<error> holds an object of the class
+C<MooX::Cmd::Tester::Exited>, also for C<exit 0>.
+
+=head1 FUNCTIONS
 
 =head2 result_class
 
@@ -228,7 +268,16 @@ test_cmd invokes the app with the given argv as if it was called from the
 command line and captures the output, the return values and the exit code.
 
 It runs some tests of its own, which check that the class, the command name
-and the command chain fit the arguments.
+and the command chain fit the arguments. They count as tests of your file, so end
+it with C<done_testing> instead of planning a number.
+
+A command which C<new_with_cmd> did not run (see
+L<MooX::Cmd/execute_from_new>) is run by C<test_cmd>, a plain command class
+included. A command which cannot be run ends up in C<error>.
+
+For this the tester runs the end of the chain the way a script does with
+C<command_chain_end-E<gt>execute>. It cannot check whether your own script
+really makes that call.
 
 It returns an object with following attributes/accessors:
 
@@ -236,7 +285,8 @@ It returns an object with following attributes/accessors:
 
 =item app - Name of package of App
 
-=item cmd - The application object; its L<MooX::Cmd::Role/command_chain> holds the commands
+=item cmd - The application object; its L<MooX::Cmd::Role/command_chain> holds the
+commands. C<undef> if C<new_with_cmd> died or the command called C<exit> in it
 
 =item stdout - Content of stdout
 
@@ -246,7 +296,7 @@ It returns an object with following attributes/accessors:
 
 =item error - the exception thrown by running the application (if any)
 
-=item execute_rv - return values from execute
+=item execute_rv - ARRAY-REF of the return values from execute
 
 =item exit_code - the code passed to C<exit>, 0 on success, on an error C<$!> if
 set and -1 otherwise

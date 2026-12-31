@@ -6,13 +6,15 @@ use warnings;
 use Carp qw(croak);
 use Exporter qw(import);
 use File::Temp qw(tempdir);
+use Scalar::Util qw(blessed looks_like_number);
 use Test::More;
 use PDL::Types ();
 
-our $VERSION = '0.007';
+our $VERSION = '0.008';
 our @EXPORT  = qw(
     is_runner_compliant
     is_estimator_compliant
+    is_trainer_compliant
     is_ndarray_backend_compliant
     is_checkpoint_compatible
 );
@@ -191,6 +193,107 @@ sub is_checkpoint_compatible {
     };
 }
 
+sub _extract_finite_loss {
+    my ($loss) = @_;
+    if (blessed($loss) && $loss->isa('PDL') && $loss->nelem == 1) {
+        return undef if $loss->badflag && $loss->isbad->any;
+        $loss = $loss->sclr;
+    }
+    return undef
+        unless defined($loss)
+        && looks_like_number($loss)
+        && $loss == $loss
+        && abs($loss) != 9**9**9;
+    return 0 + $loss;
+}
+
+sub is_trainer_compliant {
+    my ($class, %opts) = @_;
+    croak 'Trainer class name required' unless defined $class && length $class;
+    my $X        = $opts{X}        // croak 'X option is required';
+    my $y        = $opts{y}        // croak 'y option is required';
+    my $X_test   = $opts{X_test}   // $X;
+    my $new_opts = $opts{new_opts} // {};
+    my $steps    = $opts{steps}    // 10;
+    my $tol      = $opts{tol}      // 1e-4;
+    my $ext      = $opts{ext}      // '.ckpt';
+    my $seed_opt = $opts{seed_opt};
+
+    subtest "PDL::ML trainer compliance: $class" => sub {
+        for my $meth (qw(
+            new train_step eval_step predict save_checkpoint load_checkpoint CLONE_SKIP
+        )) {
+            can_ok($class, $meth);
+        }
+        is($class->CLONE_SKIP, 1, 'CLONE_SKIP returns 1');
+
+        my $trainer = $class->new(%{$new_opts});
+        ok(defined $trainer && ref($trainer), "$class->new returned an object");
+
+        # Run 1 init step so lazy-init / unfitted trainers initialize cleanly
+        my $init_loss = _extract_finite_loss($trainer->train_step($X, $y));
+        ok(defined $init_loss, 'initial train_step($X, $y) returned finite numeric loss');
+
+        my $loss_start = _extract_finite_loss($trainer->eval_step($X, $y));
+        ok(defined $loss_start, 'eval_step($X, $y) returned finite numeric loss');
+
+        my $pred_before = $trainer->predict($X_test);
+        isa_ok($pred_before, 'PDL', 'predict($X_test) returns a PDL ndarray');
+
+        my $loss_again = _extract_finite_loss($trainer->eval_step($X, $y));
+        ok(defined $loss_again, 'second eval_step($X, $y) returned finite numeric loss');
+
+        my $pred_after = $trainer->predict($X_test);
+        my $eval_diff  = abs($pred_before->double - $pred_after->double)->max;
+        ok($eval_diff <= $tol, "eval_step does not mutate weights (max diff=$eval_diff)");
+
+        my $all_finite = 1;
+        for (1 .. $steps) {
+            my $l = _extract_finite_loss($trainer->train_step($X, $y));
+            if (!defined $l) {
+                $all_finite = 0;
+                last;
+            }
+        }
+        ok($all_finite, "all $steps train_step iterations returned finite numeric losses");
+
+        my $loss_end = _extract_finite_loss($trainer->eval_step($X, $y));
+        ok(defined($loss_end) && $loss_end < $loss_start,
+            "training decreased loss ($loss_start -> $loss_end)");
+
+        if ($trainer->can('set_lr')) {
+            eval { $trainer->set_lr(1e-4) };
+            ok(!$@, 'set_lr(1e-4) succeeded without croaking');
+        }
+
+        my $dir  = tempdir(CLEANUP => 1);
+        my $path = "$dir/trainer$ext";
+        $trainer->save_checkpoint($path);
+        ok(-f $path && -s $path, 'save_checkpoint wrote a non-empty regular file');
+
+        my $pred_orig = $trainer->predict($X_test);
+        my $reloaded  = $class->new(%{$new_opts});
+        $reloaded->load_checkpoint($path);
+        my $pred_reloaded = $reloaded->predict($X_test);
+        isa_ok($pred_reloaded, 'PDL', 'reloaded predict($X_test) returns a PDL ndarray');
+        my $ckpt_diff = abs($pred_orig->double - $pred_reloaded->double)->max;
+        ok($ckpt_diff <= $tol, "checkpoint round-trip predictions match within $tol (max diff=$ckpt_diff)");
+
+        if (defined $seed_opt) {
+            my $t1 = $class->new(%{$new_opts}, $seed_opt => 42);
+            $t1->train_step($X, $y) for 1 .. $steps;
+            my $p1 = $t1->predict($X_test);
+
+            my $t2 = $class->new(%{$new_opts}, $seed_opt => 42);
+            $t2->train_step($X, $y) for 1 .. $steps;
+            my $p2 = $t2->predict($X_test);
+
+            my $seed_diff = abs($p1->double - $p2->double)->max;
+            ok($seed_diff <= $tol, "deterministic seeding ($seed_opt => 42) matches within $tol (max diff=$seed_diff)");
+        }
+    };
+}
+
 1;
 __END__
 
@@ -328,6 +431,27 @@ Checks that the methods C<save>, C<load>, and C<load_state_dict> exist. With
 C<fixture_path>, it also loads that file, passing C<load_opts> to
 C<< $class->load >>, and checks that the result is a reference. It does not
 call C<save> or C<load_state_dict>.
+
+=head2 is_trainer_compliant
+
+=for ref
+
+Test that a class follows the C<PDL::ML> iterative trainer contract.
+
+=for usage
+
+    is_trainer_compliant('My::Trainer',
+        X        => $X,
+        y        => $y,
+        steps    => 10,
+        seed_opt => 'seed',
+    );
+
+Checks C<new>, C<train_step>, C<eval_step>, C<predict>, C<save_checkpoint>,
+C<load_checkpoint>, and C<CLONE_SKIP>, verifies that C<eval_step> does not
+mutate model weights, verifies loss decreases across C<steps> iterations,
+checks checkpoint save/load round-trip equivalence, and optionally verifies
+deterministic seeding when C<seed_opt> is provided.
 
 =head1 AUTHOR
 

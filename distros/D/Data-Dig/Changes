@@ -1,5 +1,14 @@
 Revision history for Data-Dig
 
+1.001  2026-12-31
+    [Incompatible]
+    - dig and dig_m croak on a method step that names a package, such as
+      Other::name, which could call any loaded function (CVE-2026-162426,
+      #166)
+    - dig and dig_m croak on a step taken on a string, rather than calling a
+      class method. Only dig_m takes a class name, and only as the start
+      (CVE-2026-162426, #166)
+
 1.000  2026-12-30
     [Changed]
     - The interface is stable (#140)

@@ -349,7 +349,7 @@ a[-]?c	ac	y	$&	ac
 '^abc'i	ABCC	y	$&	ABC
 '^abc$'i	AABC	n	-	-
 'abc$'i	AABC	y	$&	ABC
-'^'i	ABC	yp	$&	
+'^'i	ABC	y	$&	
 '$'i	ABC	y	$&	
 'a.c'i	ABC	y	$&	ABC
 'a.c'i	AXC	y	$&	AXC
@@ -402,11 +402,11 @@ a[-]?c	ac	y	$&	ac
 '(a+|b){1,}'i	AB	y	$&-$1	AB-B
 '(a+|b)?'i	AB	y	$&-$1	A-A
 '(a+|b){0,1}'i	AB	y	$&-$1	A-A
-'(a+|b){0,1}?'i	AB	yp	$&-$1	-
+'(a+|b){0,1}?'i	AB	y	$&-$1	-
 ')('i	-	c	-	Unmatched )
 '[^ab]*'i	CDE	y	$&	CDE
 'abc'i		n	-	-
-'a*'i		yp	$&	
+'a*'i		y	$&	
 '([abc])*d'i	ABBBCD	y	$&-$1	ABBBCD-C
 '([abc])*bcd'i	ABCD	y	$&-$1	ABCD-A
 'a|b|c|d|e'i	E	y	$&	E
@@ -575,7 +575,7 @@ x(~~)*(?:(?:F)?)?	x~~	y	-	-
 ((?s)b.)c(?!.)	a\nb\nc\n	y	$1	b\n
 ((?s)b.)c(?!.)	a\nb\nc\n	y	$1:$&	b\n:b\nc
 ((?s)b.)c(?!\N)	a\nb\nc\n	y	$1:$&	b\n:b\nc
-'(b.)c(?!\N)'s	a\nb\nc\n	yp	$1:$&	b\n:b\nc
+'(b.)c(?!\N)'s	a\nb\nc\n	y	$1:$&	b\n:b\nc
 ^b	a\nb\nc\n	n	-	-
 ()^b	a\nb\nc\n	n	-	-
 ((?m)^b)	a\nb\nc\n	y	$1	b
@@ -651,8 +651,8 @@ $(?<=^(a))	a	y	$1	a
 ([[:xdigit:]]+)	ABcd01Xy__--  ${nulnul}${ffff}	y	$1	ABcd01
 ([[:^alpha:]]+)	ABcd01Xy__--  ${nulnul}${ffff}	y	$1	01
 ((?a)[[:^alnum:]]+)	ABcd01Xy__--  ${nulnul}${ffff}	y	$1	__--  ${nulnul}${ffff}
-([[:^ascii:]]+)	ABcd01Xy__--  ${nulnul}${ffff}	yp	$1	${ffff}
-([:[:^ascii:]]+)	ABcd01Xy__--  ${nulnul}${ffff}	yp	$1	${ffff}	RT #120799
+([[:^ascii:]]+)	ABcd01Xy__--  ${nulnul}${ffff}	y	$1	${ffff}
+([:[:^ascii:]]+)	ABcd01Xy__--  ${nulnul}${ffff}	y	$1	${ffff}	RT #120799
 ([[:^cntrl:]]+)	ABcd01Xy__--  ${nulnul}${ffff}	y	$1	ABcd01Xy__--  
 ([[:^digit:]]+)	ABcd01Xy__--  ${nulnul}${ffff}	y	$1	ABcd
 ([[:^lower:]]+)	ABcd01Xy__--  ${nulnul}${ffff}	y	$1	AB
@@ -661,7 +661,7 @@ $(?<=^(a))	a	y	$1	a
 ([[:^space:]]+)	ABcd01Xy__--  ${nulnul}${ffff}	y	$1	ABcd01Xy__--
 ((?a)[[:^word:]]+)	ABcd01Xy__--  ${nulnul}${ffff}	y	$1	--  ${nulnul}${ffff}
 ([[:^upper:]]+)	ABcd01Xy__--  ${nulnul}${ffff}	y	$1	cd01
-([[:^xdigit:]]+)	ABcd01Xy__--  ${nulnul}${ffff}	yp	$1	Xy__--  ${nulnul}${ffff}
+([[:^xdigit:]]+)	ABcd01Xy__--  ${nulnul}${ffff}	y	$1	Xy__--  ${nulnul}${ffff}
 [[:foo:]]	-	c	-	POSIX class [:foo:] unknown
 [[:^foo:]]	-	c	-	POSIX class [:^foo:] unknown
 '[[:^cntrl:]]+'u	a\x80	yp	$&	a	\x80 was matching on EBCDIC platforms
@@ -877,24 +877,24 @@ round\(((?>[^()]+))\)	_I(round(xs * sz),1)	y	$1	xs * sz
 '((?-x:.) )'x	x 	y	$1-	x-
 foo.bart	foo.bart	y	-	-
 '^d[x][x][x]'m	abcd\ndxxx	y	-	-
-.X(.+)+X	bbbbXcXaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa	yp	-	-
-.X(.+)+XX	bbbbXcXXaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa	yp	-	-
-.XX(.+)+X	bbbbXXcXaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa	yp	-	-
-.X(.+)+X	bbbbXXaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa	np	-	-
-.X(.+)+XX	bbbbXXXaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa	np	-	-
-.XX(.+)+X	bbbbXXXaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa	np	-	-
-.X(.+)+[X]	bbbbXcXaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa	yp	-	-
-.X(.+)+[X][X]	bbbbXcXXaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa	yp	-	-
-.XX(.+)+[X]	bbbbXXcXaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa	yp	-	-
-.X(.+)+[X]	bbbbXXaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa	np	-	-
-.X(.+)+[X][X]	bbbbXXXaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa	np	-	-
-.XX(.+)+[X]	bbbbXXXaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa	np	-	-
-.[X](.+)+[X]	bbbbXcXaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa	yp	-	-
-.[X](.+)+[X][X]	bbbbXcXXaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa	yp	-	-
-.[X][X](.+)+[X]	bbbbXXcXaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa	yp	-	-
-.[X](.+)+[X]	bbbbXXaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa	np	-	-
-.[X](.+)+[X][X]	bbbbXXXaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa	np	-	-
-.[X][X](.+)+[X]	bbbbXXXaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa	np	-	-
+.X(.+)+X	bbbbXcXaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa	y	-	-
+.X(.+)+XX	bbbbXcXXaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa	y	-	-
+.XX(.+)+X	bbbbXXcXaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa	y	-	-
+.X(.+)+X	bbbbXXaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa	n	-	-
+.X(.+)+XX	bbbbXXXaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa	n	-	-
+.XX(.+)+X	bbbbXXXaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa	n	-	-
+.X(.+)+[X]	bbbbXcXaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa	y	-	-
+.X(.+)+[X][X]	bbbbXcXXaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa	y	-	-
+.XX(.+)+[X]	bbbbXXcXaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa	y	-	-
+.X(.+)+[X]	bbbbXXaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa	n	-	-
+.X(.+)+[X][X]	bbbbXXXaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa	n	-	-
+.XX(.+)+[X]	bbbbXXXaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa	n	-	-
+.[X](.+)+[X]	bbbbXcXaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa	y	-	-
+.[X](.+)+[X][X]	bbbbXcXXaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa	y	-	-
+.[X][X](.+)+[X]	bbbbXXcXaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa	y	-	-
+.[X](.+)+[X]	bbbbXXaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa	n	-	-
+.[X](.+)+[X][X]	bbbbXXXaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa	n	-	-
+.[X][X](.+)+[X]	bbbbXXXaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa	n	-	-
 tt+$	xxxtt	y	-	-
 ([a-\d]+)	za-9z	y	$1	a-9
 ([a-\d]+)	-	Tc	-	False [] range
@@ -1375,11 +1375,11 @@ foo(\R)bar	foo\r\nbar	y	$1	\r\n
 foo(\R)bar	foo\nbar	y	$1	\n
 foo(\R)bar	foo\rbar	y	$1	\r
 
-foo(\R+)bar	foo\r\n\x{85}\r\n\nbar	yp	$1	\r\n\x{85}\r\n\n
+foo(\R+)bar	foo\r\n\x{85}\r\n\nbar	y	$1	\r\n\x{85}\r\n\n
 (\V+)(\R)	foo\r\n\x{85}\r\n\nbar	y	$1-$2	foo-\r\n
-(\R+)(\V)	foo\r\n\x{85}\r\n\nbar	yp	$1-$2	\r\n\x{85}\r\n\n-b
-foo(\R)bar	foo\x{85}bar	yp	$1	\x{85}
-(\V)(\R)	foo\x{85}bar	yp	$1-$2	o-\x{85}
+(\R+)(\V)	foo\r\n\x{85}\r\n\nbar	y	$1-$2	\r\n\x{85}\r\n\n-b
+foo(\R)bar	foo\x{85}bar	y	$1	\x{85}
+(\V)(\R)	foo\x{85}bar	y	$1-$2	o-\x{85}
 (\R)(\V)	foo\x{85}bar	y	$1-$2	\x{85}-b	# Invalid <5.20
 foo(\R)bar	foo\r\nbar	y	$1	\r\n
 (\V)(\R)	foo\r\nbar	y	$1-$2	o-\r\n
@@ -1391,22 +1391,22 @@ foo(\R)bar	foo\rbar	y	$1	\r
 (\V)(\R)	foo\rbar	y	$1-$2	o-\r
 (\R)(\V)	foo\rbar	y	$1-$2	\r-b
 
-foo(\v+)bar	foo\r\n\x{85}\r\n\nbar	yp	$1	\r\n\x{85}\r\n\n
+foo(\v+)bar	foo\r\n\x{85}\r\n\nbar	y	$1	\r\n\x{85}\r\n\n
 (\V+)(\v)	foo\r\n\x{85}\r\n\nbar	y	$1-$2	foo-\r
-(\v+)(\V)	foo\r\n\x{85}\r\n\nbar	yp	$1-$2	\r\n\x{85}\r\n\n-b
-foo(\v)bar	foo\x{85}bar	yp	$1	\x{85}
-(\V)(\v)	foo\x{85}bar	yp	$1-$2	o-\x{85}
+(\v+)(\V)	foo\r\n\x{85}\r\n\nbar	y	$1-$2	\r\n\x{85}\r\n\n-b
+foo(\v)bar	foo\x{85}bar	y	$1	\x{85}
+(\V)(\v)	foo\x{85}bar	y	$1-$2	o-\x{85}
 (\v)(\V)	foo\x{85}bar	y	$1-$2	\x{85}-b	# Invalid <5.20
 foo(\v)bar	foo\rbar	y	$1	\r
 (\V)(\v)	foo\rbar	y	$1-$2	o-\r
 (\v)(\V)	foo\rbar	y	$1-$2	\r-b
 
 
-foo(\h+)bar	foo\t\x{A0}bar	yp	$1	\t\x{A0}
+foo(\h+)bar	foo\t\x{A0}bar	y	$1	\t\x{A0}
 (\H+)(\h)	foo\t\x{A0}bar	y	$1-$2	foo-\t
-(\h+)(\H)	foo\t\x{A0}bar	yp	$1-$2	\t\x{A0}-b
-foo(\h)bar	foo\x{A0}bar	yp	$1	\x{A0}
-(\H)(\h)	foo\x{A0}bar	yp	$1-$2	o-\x{A0}
+(\h+)(\H)	foo\t\x{A0}bar	y	$1-$2	\t\x{A0}-b
+foo(\h)bar	foo\x{A0}bar	y	$1	\x{A0}
+(\H)(\h)	foo\x{A0}bar	y	$1-$2	o-\x{A0}
 (\h)(\H)	foo\x{A0}bar	y	$1-$2	\x{A0}-b	# Invalid <5.20
 foo(\h)bar	foo\tbar	y	$1	\t
 (\H)(\h)	foo\tbar	y	$1-$2	o-\t
@@ -1430,7 +1430,7 @@ foo(\h)bar	foo\tbar	y	$1	\t
 
 # Two regressions in 5.8.x (only) introduced by change 30638
 # Simplification of the test failure in XML::LibXML::Simple:
-/^\s*i.*?o\s*$/s	io\n io	yp	-	-
+/^\s*i.*?o\s*$/s	io\n io	y	-	-
 # As reported in #59168 by Father Chrysostomos:
 /(.*?)a(?!(a+)b\2c)/	baaabaac	y	$&-$1	baa-ba
 # [perl #60344] Regex lookbehind failure after an (if)then|else in perl 5.10
@@ -1487,7 +1487,7 @@ abc\N{	-	cp	-	Missing right brace on \\N{}
 # Verifies catches hex errors
 /\N{U+0xBEEF}/	-	c	-	Invalid hexadecimal number
 # Used to be an error, but not any more:
-/\N{U+BEEF.BEAD}/	-	cp	-	
+/\N{U+BEEF.BEAD}/	-	c	-	
 
 # Verify works in single quotish context; regex compiler delivers slightly different msg
 # \N{U+BEEF.BEAD} succeeds here, because can't completely hide it from the outside.
@@ -1511,7 +1511,7 @@ abc\N{	-	cp	-	Missing right brace on \\N{}
 \c^	\036	y	$&	\036
 \c_	\037	y	$&	\037
 \c?	\177	ay	$&	\177
-\c?	\x9F	eyp	$&	\x9F		\c? is APC on EBCDIC
+\c?	\x9F	ey	$&	\x9F		\c? is APC on EBCDIC
 \400	\x{100}	y	$&	\x{100}
 \600	\x{180}	y	$&	\x{180}
 \777	\x{1FF}	y	$&	\x{1FF}
@@ -1572,7 +1572,7 @@ a(.)\4294967297	ab\o{42}94967297	ya	$1	b	\d not converted to native; \o{} is
 a(.)\4294967298	ab\o{42}94967298	ya	$1	b	\d not converted to native; \o{} is
 
 # The below was inserting a NULL into the character class.
-[\8\9]	\000	Snp	-	-
+[\8\9]	\000	Sn	-	-
 [\8\9]	-	scp	$&	Unrecognized escape \\8 in character class
 [\8\9]	8	Sy	$&	8
 [\8\9]	9	Sy	$&	9
@@ -1582,7 +1582,7 @@ a(.)\4294967298	ab\o{42}94967298	ya	$1	b	\d not converted to native; \o{} is
 [\0]	-	scp	-	Need exactly 3 octal digits
 [\07]	\007	Sy	$&	\007
 [\07]	-	scp	-	Need exactly 3 octal digits
-[\07]	7\000	Snp	-	-
+[\07]	7\000	Sn	-	-
 [\07]	-	scp	-	Need exactly 3 octal digits
 [\006]	\006	y	$&	\006
 [\006]	6\000	n	-	-
@@ -1596,7 +1596,7 @@ a(.)\4294967298	ab\o{42}94967298	ya	$1	b	\d not converted to native; \o{} is
 (q1|z)*(q2|z)*z{15}-.*?(x(a|bc)*y){2,3}Z	zzzzzzzzzzzzzzzz-xayxayxayxayZ	y	$&	zzzzzzzzzzzzzzzz-xayxayxayxayZ
 
 (?:(?:)foo|bar|zot|rt78356)	foo	y	$&	foo
-/\xe0\pL/i	\xc0a	yp	$&	\xc0a
+/\xe0\pL/i	\xc0a	y	$&	\xc0a
 
 # RT #85528
 (?{})[\x{100}]	\x{100}	y	$&	\x{100}
@@ -1615,7 +1615,7 @@ a(.)\4294967298	ab\o{42}94967298	ya	$1	b	\d not converted to native; \o{} is
 ^m?(\d)(.*)\1$	5b5	y	$1	5
 ^m?(\d)(.*)\1$	aba	n	-	-
 
-^_?[^\W_0-9]\w\z	\xAA\x{100}	yp	$&	\xAA\x{100}		[perl #127537]
+^_?[^\W_0-9]\w\z	\xAA\x{100}	y	$&	\xAA\x{100}		[perl #127537]
 
 # 17F is 'Long s';  This makes sure the a's in /aa can be separate
 /s/ai	\x{17F}	yp	$&	\x{17F}
@@ -1627,7 +1627,7 @@ a(.)\4294967298	ab\o{42}94967298	ya	$1	b	\d not converted to native; \o{} is
 # Normally 1E9E generates a multi-char fold, but not in inverted class;
 # See [perl #89750].  This makes sure that the simple fold gets generated
 # in that case, to DF.
-/[^\x{1E9E}]/i	\x{DF}	Snp	-	-
+/[^\x{1E9E}]/i	\x{DF}	Sn	-	-
 
 # RT #96354
 /^.*\d\H/	X1	n	-	-
@@ -1636,7 +1636,7 @@ a(.)\4294967298	ab\o{42}94967298	ya	$1	b	\d not converted to native; \o{} is
 # \p{L_} was being misinterpreted as \p{L}.  L_ matches cased letters, which
 # the ideograph below isn't, whereas it does match L
 /^\p{L_}/	\x{3400}	n	-	-
-/^\p{L}/	\x{3400}	yp	$&	\x{3400}
+/^\p{L}/	\x{3400}	y	$&	\x{3400}
 
 # RT #89774
 /[s\xDF]a/ui	ssa	Syp	$&	ssa
@@ -1696,23 +1696,23 @@ ab[c\\\](??{"x"})]{3}d	ab\\](d	y	-	-
 [^\p{Alphabetic}]	\x{100}	n	-	-
 
 # [perl #111400].  Tests the first Y/N boundary above 255 for each of these.
-/[[:alnum:]]/	\x{2c1}	yp	-	-
+/[[:alnum:]]/	\x{2c1}	y	-	-
 /[[:alnum:]]/	\x{2c2}	n	-	-
-/[[:alpha:]]/	\x{2c1}	yp	-	-
+/[[:alpha:]]/	\x{2c1}	y	-	-
 /[[:alpha:]]/	\x{2c2}	n	-	-
-/[[:graph:]]/	\x{377}	yp	-	-
+/[[:graph:]]/	\x{377}	y	-	-
 /[[:graph:]]/	\x{378}	n	-	-
 /[[:lower:]]/	\x{100}	n	-	-
-/[[:lower:]]/	\x{101}	yp	-	-
+/[[:lower:]]/	\x{101}	y	-	-
 /[[:lower:]]/	\x{102}	n	-	-
-/[[:print:]]/	\x{377}	yp	-	-
+/[[:print:]]/	\x{377}	y	-	-
 /[[:print:]]/	\x{378}	n	-	-
 /[[:punct:]]/	\x{37D}	n	-	-
-/[[:punct:]]/	\x{37E}	yp	-	-
+/[[:punct:]]/	\x{37E}	y	-	-
 /[[:punct:]]/	\x{388}	n	-	-
-/[[:upper:]]/	\x{100}	yp	-	-
+/[[:upper:]]/	\x{100}	y	-	-
 /[[:upper:]]/	\x{101}	n	-	-
-/[[:word:]]/	\x{2c1}	yp	-	-
+/[[:word:]]/	\x{2c1}	y	-	-
 /[[:word:]]/	\x{2c2}	n	-	-
 
 # [perl #113400]
@@ -1736,17 +1736,17 @@ ab[c\\\](??{"x"})]{3}d	ab\\](d	y	-	-
 
 # $^N, $+ on backtrackracking
 # BRANCH
-^(.)(?:(..)|B)[CX]	ABCDE	yp	$^N-$+	A-A	-
+^(.)(?:(..)|B)[CX]	ABCDE	y	$^N-$+	A-A	-
 # TRIE
-^(.)(?:BC(.)|B)[CX]	ABCDE	yp	$^N-$+	A-A	-
+^(.)(?:BC(.)|B)[CX]	ABCDE	y	$^N-$+	A-A	-
 # CURLYX
-^(.)(?:(.)+)*[BX]	ABCDE	yp	$^N-$+	A-A	-
+^(.)(?:(.)+)*[BX]	ABCDE	y	$^N-$+	A-A	-
 # CURLYM
 ^(.)(BC)*	ABCDE	y	$^N-$+	BC-BC	-
-^(.)(BC)*[BX]	ABCDE	yp	$^N-$+	A-A	-
+^(.)(BC)*[BX]	ABCDE	y	$^N-$+	A-A	-
 # CURLYN
 ^(.)(B)*.[DX]	ABCDE	y	$^N-$+	B-B	-
-^(.)(B)*.[CX]	ABCDE	yp	$^N-$+	A-A	-
+^(.)(B)*.[CX]	ABCDE	y	$^N-$+	A-A	-
 
 # using 'return' in code blocks
 ^(A)(?{"xyz"})B$	AB	y	$1-$^R	A-xyz	-
@@ -1790,9 +1790,9 @@ ab[c\\\](??{"x"})]{3}d	ab\\](d	y	-	-
 
 # [perl #114220]
 /[\h]/	\x{A0}	y	$&	\xA0
-/[\H]/	\x{BF}	yp	$&	\xBF
-/[\H]/	\x{A0}	np	-	-
-/[\H]/	\x{A1}	yp	$&	\xA1
+/[\H]/	\x{BF}	y	$&	\xBF
+/[\H]/	\x{A0}	n	-	-
+/[\H]/	\x{A1}	y	$&	\xA1
 
 [^\n]+	\nb	y	$&	b
 [^\n]+	a\n	y	$&	a
@@ -1815,19 +1815,19 @@ ab[c\\\](??{"x"})]{3}d	ab\\](d	y	-	-
 
 ^\R{2}$	\r\n\r\n	y	$&	\r\n\r\n
 
-/^\D{11}/a	\x{10FFFF}\x{10FFFF}\x{10FFFF}\x{10FFFF}\x{10FFFF}\x{10FFFF}\x{10FFFF}\x{10FFFF}\x{10FFFF}\x{10FFFF}	np	-	-
-/^\S{11}/a	\x{10FFFF}\x{10FFFF}\x{10FFFF}\x{10FFFF}\x{10FFFF}\x{10FFFF}\x{10FFFF}\x{10FFFF}\x{10FFFF}\x{10FFFF}	np	-	-
-/^\W{11}/a	\x{10FFFF}\x{10FFFF}\x{10FFFF}\x{10FFFF}\x{10FFFF}\x{10FFFF}\x{10FFFF}\x{10FFFF}\x{10FFFF}\x{10FFFF}	np	-	-
+/^\D{11}/a	\x{10FFFF}\x{10FFFF}\x{10FFFF}\x{10FFFF}\x{10FFFF}\x{10FFFF}\x{10FFFF}\x{10FFFF}\x{10FFFF}\x{10FFFF}	n	-	-
+/^\S{11}/a	\x{10FFFF}\x{10FFFF}\x{10FFFF}\x{10FFFF}\x{10FFFF}\x{10FFFF}\x{10FFFF}\x{10FFFF}\x{10FFFF}\x{10FFFF}	n	-	-
+/^\W{11}/a	\x{10FFFF}\x{10FFFF}\x{10FFFF}\x{10FFFF}\x{10FFFF}\x{10FFFF}\x{10FFFF}\x{10FFFF}\x{10FFFF}\x{10FFFF}	n	-	-
 
 # [ perl #114272]
-\Vn	\xFFn/	yp	$&	\xFFn		# Missing UTF #15
+\Vn	\xFFn/	y	$&	\xFFn		# Missing UTF #15
 
 # These mostly exercize various paths in the optimizer
 /(?l:a?\w)/	b	y	$&	b
 /(?l:a?\D)/	b	y	$&	b
 ^_?[^\S_0-9]\w*\z	\t	y	$&	\t
 m?^xy\?$?	xy?	y	$&	xy?
-a?\X	a\x{100}	yp	$&	a\x{100}	# Missing UTF #15
+a?\X	a\x{100}	y	$&	a\x{100}	# Missing UTF #15
 a?\R	a\n	y	$&	a\n
 ^a?\N$	a\n	y	$&	a
 \N?a	\na	y	$&	a
@@ -1837,7 +1837,7 @@ a?\R	a\n	y	$&	a\n
 
 # check we have the right utf8ness as we switch back and forth between
 # patterns
-^(\x{100}|a)(??{ qr/.?\xF7/d})	a_\xF7	yp	-	-
+^(\x{100}|a)(??{ qr/.?\xF7/d})	a_\xF7	y	-	-
 
 # [perl #118375]
 /(a|(bc)){0,0}?xyz/	xyz	y	$&	xyz
@@ -1889,8 +1889,8 @@ A+(*PRUNE)BC(?{})	AAABC	y	$&	AAABC
 (?<W>a)(?<BB>(?=(?&W))(?<=(?&W)))(?&BB)	aa	y	$&	a	# test repeated recursive patterns
 
 # This group is from RT #121144
-/^\S+=/d	\x{3a3}=\x{3a0}	yp	$&	\x{3a3}=	# Missing UTF #15
-/^\S+=/u	\x{3a3}=\x{3a0}	yp	$&	\x{3a3}=	# Missing UTF #15
+/^\S+=/d	\x{3a3}=\x{3a0}	y	$&	\x{3a3}=	# Missing UTF #15
+/^\S+=/u	\x{3a3}=\x{3a0}	y	$&	\x{3a3}=	# Missing UTF #15
 
 # utf8 cache length panics. Illegal before 5.20
 \x{100}[xy]\x{100}{2}	\x{100}y\x{100}\x{100}	y	$&	\x{100}y\x{100}\x{100}
@@ -1933,10 +1933,10 @@ A+(*PRUNE)BC(?{})	AAABC	y	$&	AAABC
 (.)(?{$~=$^N})	\x{100}	y	$~	\x{100}		# [perl #123135]
 
 # pat	string	y/n/etc	expr	expected-expr	skip-reason	comment
-/[a-z]/i	\N{KELVIN SIGN}	yp	$&	\N{KELVIN SIGN}
-/[A-Z]/ia	\N{KELVIN SIGN}	yp	$&	\N{KELVIN SIGN}
+/[a-z]/i	\N{KELVIN SIGN}	y	$&	\N{KELVIN SIGN}
+/[A-Z]/ia	\N{KELVIN SIGN}	y	$&	\N{KELVIN SIGN}
 /[A-Z]/iaa	\N{KELVIN SIGN}	n	-	-
-/[A-Z]/i	\N{LATIN SMALL LETTER LONG S}	yp	$&	\N{LATIN SMALL LETTER LONG S}
+/[A-Z]/i	\N{LATIN SMALL LETTER LONG S}	y	$&	\N{LATIN SMALL LETTER LONG S}
 
 # RT #123840: these used to hang in re_intuit_start
 /w\zxy?\z/i	\x{100}a\x{80}a	n	-	-
@@ -1989,8 +1989,8 @@ AB\s+\x{100}	AB \x{100}X	y	-	-
 /[ ^ a b ]/xx	a	n	-	-
 /[ ^ a b ]/xx	b	n	-	-
 /[ ^ a b ]/xx	A	y	$&	A
-/(?x:[a b])/xx	\N{SPACE}	ySp	$&	 	# Note a space char here
+/(?x:[a b])/xx	\N{SPACE}	yS	$&	 	# Note a space char here
 /(?xx:[a b])/x	\N{SPACE}	np	-	-
-/(?x)[a b]/xx	\N{SPACE}	ySp	$&	 	# Note a space char here
+/(?x)[a b]/xx	\N{SPACE}	yS	$&	 	# Note a space char here
 /(?xx)[a b]/x	\N{SPACE}	np	-	-
 /(?-x:[a b])/xx	\N{SPACE}	yS	$&	 	# Note a space char here

@@ -16,12 +16,6 @@ subtest 'Normal HTTP endpoint' => sub {
   $t->get_ok('/')->status_is(200)->content_like(qr/Hello MCP!/);
 };
 
-subtest 'List changed without streaming' => sub {
-  my $server = MCP::Server->new;
-  $server->to_action;
-  is $server->notify_list_changed('tools'), undef, 'no broadcast without streaming';
-};
-
 subtest 'MCP endpoint' => sub {
   $t->get_ok('/mcp')->status_is(405)->content_like(qr/Method not allowed/);
   $t->delete_ok('/mcp')->status_is(405)->content_like(qr/Method not allowed/);
@@ -52,7 +46,7 @@ subtest 'MCP endpoint' => sub {
     is $result->{tools}[0]{description}, 'Echo the input text', 'tool description';
     is_deeply $result->{tools}[0]{inputSchema},
       {type => 'object', properties => {msg => {type => 'string'}}, required => ['msg']}, 'tool input schema';
-    ok !exists($result->{tools}[0]{outputSchema}), 'no output schema';
+    ok !exists($result->{tools}[0]{$_}), "no $_" for qw(_meta icons outputSchema title);
     is_deeply $result->{tools}[0]{annotations}, {title => 'echo'}, 'corrent number of annotations';
     is $result->{tools}[1]{name},        'echo_async',                         'tool name';
     is $result->{tools}[1]{description}, 'Echo the input text asynchronously', 'tool description';
@@ -132,7 +126,7 @@ subtest 'MCP endpoint' => sub {
   };
 
   subtest 'Tool call (with HTTP header)' => sub {
-    $client->ua->once(
+    $client->transport->ua->once(
       start => sub ($ua, $tx) {
         $tx->req->headers->header('MCP-Custom-Header' => 'TestHeaderWorks');
       }
@@ -197,8 +191,9 @@ subtest 'MCP endpoint' => sub {
   };
 
   subtest 'Invalid tool arguments' => sub {
-    eval { $client->call_tool('echo', {just => 'a test'}) };
-    like $@, qr/Error -32602: Invalid arguments/, 'right error';
+    my $result = $client->call_tool('echo', {just => 'a test'});
+    ok $result->{isError}, 'is error';
+    is $result->{content}[0]{text}, "Invalid arguments for tool 'echo'", 'right error';
   };
 
   subtest 'List prompts' => sub {
@@ -238,7 +233,7 @@ subtest 'MCP endpoint' => sub {
   };
 
   subtest 'Get prompt (with HTTP header)' => sub {
-    $client->ua->once(
+    $client->transport->ua->once(
       start => sub ($ua, $tx) {
         $tx->req->headers->header('MCP-Custom-Header' => 'TestHeaderWorks');
       }

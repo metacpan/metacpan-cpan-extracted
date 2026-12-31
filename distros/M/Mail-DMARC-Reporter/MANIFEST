@@ -15,6 +15,7 @@ t/external.t
 t/function.t
 t/import.t
 t/integration.t
+t/logic.t
 t/lib/CleanEnv.pm
 t/lib/FakeSendmail.pm
 t/locales.t

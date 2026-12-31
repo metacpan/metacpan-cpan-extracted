@@ -3,13 +3,6 @@ REGEXP *       T_RX_OBJ
 INPUT
 
 T_RX_OBJ
-        if (SvROK($arg)) {
-            int type = SvTYPE(SvRV($arg));
-            if (type == SVt_REGEXP || type == SVt_PVMG) {
-                $var = ($type)SvRV($arg);
-            }
-            else
-                croak(\"ref to $var is of type %d, not a reference to REGEXP\", type);
-        }
-        else
-              croak(\"$var is of type %d, not a reference to REGEXP\", SvTYPE($arg));
+        /* SvRX() also finds the regexp in the qr magic of 5.10 */
+        if (!($var = SvRX($arg)) || RegSV($var)->engine != &pcre2_engine)
+            croak(\"$var is not a re::engine::PCRE2 regexp\");

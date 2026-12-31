@@ -44,7 +44,7 @@ WriteMakefile(
 		'IO::Compress::Gzip' => 0,
 		'MIME::Base64' => 0,
 		'Net::DNS' => 0,
-		'Object::Configure' => 0,
+		'Object::Configure' => 0.28,
 		'Params::Get' => 0,
 		'Socket' => 0,
 		'Pod::Usage' => 0,

@@ -1,5 +1,56 @@
 Revision history for Perl extension App-nup
 
+2.08 2026-12-31T04:48:49Z
+
+    - [INCOMPATIBLE] -V (--parallel) shows each file in a column, and the
+      next one is always on the right, scrolled sideways, not below.
+      One file and the output of a command are a column in the same way;
+      -V did nothing for them.  -L with it makes no difference
+
+    - -V --paginate divides the columns into pages
+
+    - -L can be used with the number of rows (-C3,2): the screen shows as
+      many files, one above another, scrolled sideways together
+
+    - -A does nothing for more than one file: with one column, the
+      border was not drawn, and nothing told the names of the files nor
+      where a file ends
+
+    - A --label NW= given by --ac is shown in place of the name of the
+      file, which was put over it
+
+    - -C0, -C2,0 and the like are errors, not a division by zero
+
+    - -L with --fillup=page of ansicolumn did not end
+
+    - The manual has a section for the ways to lay out the files, and a
+      table of the keys of less
+
+2.07 2026-12-30T16:29:19Z
+
+    - [INCOMPATIBLE] More than one file are shown one after another,
+      each in pages of its own from a new row.  They are put side by
+      side only with -V (--parallel), which does nothing for one file
+      or a command.  NUP_OPTS=-V shows them as before
+
+    - [INCOMPATIBLE] The page number is at the top right of the border,
+      not at the bottom.  It is at the bottom for a border style
+      without the top line
+
+    - [INCOMPATIBLE] The name of a file is on the border, without the
+      directories; --filename=path shows the path
+
+    - With --lateral and more than one file, each file has a row of its
+      own, and j, k and the other keys which go down and up move to the
+      next and the previous file, J and K to the last and the first.
+      They do nothing with one file
+
+    - The name of a file has a triangle on each side when files are one
+      after another, as "▴ file ▿": filled when there is a page or a
+      file above or below, and open at the end
+
+    - App::ansicolumn 2.03 is required
+
 2.06 2026-12-30T03:43:28Z
 
     - The default pager is less without -F: a text which fits the screen

@@ -1,0 +1,26 @@
+Getopt::Click - Attach command line options to Perl routines
+
+This module is similar to the Python click module: options are described
+just before the routine which implements a command.
+
+INSTALLATION
+
+  perl Makefile.PL
+  make
+  make test
+  make install
+
+DOCUMENTATION
+
+  perldoc Getopt::Click
+
+SOURCE CODE
+
+  https://github.com/pmarguinaud/Getopt-Click
+
+COPYRIGHT AND LICENSE
+
+Copyright (c) 2025-2026 Philippe Marguinaud
+
+This library is free software; you can redistribute it and/or modify it
+under the same terms as Perl itself.

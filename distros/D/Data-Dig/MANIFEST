@@ -19,10 +19,12 @@ t/40-callers-eval-error.t
 t/50-import.t
 t/60-backend.t
 t/70-handover.t
+t/80-security.t
 t/lib/Local/Fixture/Autoloaded.pm
 t/lib/Local/Fixture/BlessedArray.pm
 t/lib/Local/Fixture/DiggableRecord.pm
 t/lib/Local/Fixture/OverloadsArrayDeref.pm
+t/lib/Local/Fixture/OverloadsString.pm
 t/lib/Local/Fixture/OwnDig.pm
 t/lib/Local/Fixture/Record.pm
 t/lib/Local/StandInXS.pm
@@ -30,6 +32,7 @@ t/lib/Local/Test/Dig.pm
 t/lib/Local/TestData.pm
 t/lib/Local/TestData/Definition.pm
 xt/benchmark.t
+xt/caveats.t
 xt/changes.t
 xt/self-audit.t
 META.yml                                 Module YAML meta-data (added by MakeMaker)

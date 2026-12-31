@@ -1,5 +1,11 @@
 Revision history for Perl extension Text-ANSI-Image
 
+0.10 2026-12-30T16:20:59Z
+
+    - TERM_SCREEN_CELL=WxH gives the pixels of a cell of the screen,
+      when the terminal does not tell them, as that of a container:
+      images were sent half as fine on a Retina display
+
 0.09 2026-12-30T03:42:40Z
 
     - The kitty method takes tmux: with tmux => 1 the images are sent to

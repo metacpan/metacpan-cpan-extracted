@@ -1,6 +1,6 @@
 package App::optex::up;
 
-our $VERSION = "2.06";
+our $VERSION = "2.08";
 
 =encoding utf-8
 
@@ -102,16 +102,37 @@ See L<App::ansicolumn> for available styles.
 Disable page mode.  Without pagination, the entire content is
 split evenly across columns.  Page mode is the default.
 
-Note that L<App::ansicolumn> uses parallel layout when multiple
-files are given, which has no page structure.  Specify this option
-in such cases so that C<NUP_PAGE_PAGER> is not used (the L<nup>
-command does this automatically).
+Note that L<App::ansicolumn> puts multiple files side by side by itself.
+The L<nup> command gives C<--no-parallel> without C<-V>, and this
+option with it, unless C<--paginate> is given.
+
+=item B<--name-label>=I<format>
+
+Show the name of each file at the left of the top line of the border, by
+the placeholders of C<--label> of L<App::ansicolumn>, C<%f> or C<%F>:
+once for a page, or on each pane with C<--lateral> and C<-V>.  When the
+border style has no top line, C<--filename> of B<ansicolumn> is used for
+C<-V>.  The L<nup> command gives it.
+
+=item B<--number-label>=I<format>
+
+Show the number of each pane on the border, by the placeholders of
+C<--label> of L<App::ansicolumn>, as C<%n/%N>.  It is at the right of the
+top line, or in the middle of the bottom line when the border style has
+no top line.  The L<nup> command gives it.
 
 =item B<-A>, B<--auto-paginate>
 
 Automatically disable page mode when only one column fits the
 terminal.  The border is not drawn then (C<none>), unless
-C<--bs> is given, and the text takes the whole width.
+C<--bs> is given, and the text takes the whole width.  It does nothing
+for more than one file (C<--no-parallel>, or C<-V> without C<--files=1>).
+
+=item B<--files>=I<N>
+
+The number of the files, for C<-V> of C<ansicolumn>, which makes each a
+column: the screen has no more panes than that.  C<0> is for a number
+not known.  The L<nup> command gives it.
 
 =item B<-L>, B<-->[B<no->]B<lateral>
 
@@ -129,25 +150,29 @@ or those of C<NUP_LESSKEY> in their place, none when it is empty:
 C<h> and C<l>, C<,> and C<.>, and ESC-( and ESC-), move by one page
 as the arrow keys, C<H> and C<L> go to the left and the right end,
 and so do C<g> and C<G>, C<E<lt>> and C<E<gt>>, and space, C<f> and C<b>
-move to the right and to the left by the panes on the screen, as do
-C<j> and C<k>, the down and up arrows, C<d> and C<u>, C<^D> and
-C<^U>, and the return key, and C<J> and C<K> go to the right and the
-left end.  With less 710 or
+move to the right and to the left by the panes on the screen.  Each
+file has a row of its own, and C<j> and C<k>, the down and up arrows,
+C<d> and C<u>, C<^D> and C<^U>, and the return key move to the next and
+the previous file, and C<J> and C<K> to the last and the first one,
+without a shift; they do nothing with one file.  With less 710 or
 later, C<l>, C<.>, the right arrow and ESC-) stop at the right end.
 The build of less in tecolicom/tap does more; see
 L<nup/"LESS INTEGRATION">.
 
-With C<--no-paginate>, it is for the files side by side, as the
-L<nup> command gives it for more than one file: each file is a column
-of its own, the columns go on to the right, and only C<h>, C<l>, C<,>,
+With C<-V> of C<ansicolumn>, each file is a column of the row, and the
+L<nup> command gives this option for it.  Only C<h>, C<l>, C<,>,
 C<.>, the arrow keys, ESC-( and ESC-), C<H>, C<L>, C<E<lt>> and
-C<E<gt>> are put in C<LESSKEY_CONTENT>.  One input without pages
-makes a column of each line.
+C<E<gt>> are put in C<LESSKEY_CONTENT>, and, unless C<--no-paginate> is
+given, the keys to go down and up, to move by the page.
+
+With C<--no-paginate>, one input without C<-V> makes a column of each
+line.
 
 It is ignored with C<--output>, which writes the pages as without it.
-It cannot be used with rows (C<-R>, C<-C2,2>, C<-G>) or PDF output
-(C<--device>).  With C<--auto-paginate>, when only one column fits,
-it is turned off, and the page mode as well: one column has nothing
+With rows (C<-R>, C<-C2,2>, C<-G>), the screen shows as many files, one
+above another.  It cannot be used with PDF output
+(C<--device>).  With C<--auto-paginate>, when only one column fits
+and no rows are given, it is turned off, and the page mode as well: one column has nothing
 to put on the right.
 
 Without this option, when the output has pages and the pager is
@@ -426,6 +451,9 @@ my $config = Getopt::EX::Config->new(
     'pdf-opts'     => '',
     'geometry'     => undef,
     'highlight'    => undef,
+    'number-label' => undef,
+    'name-label'   => undef,
+    'files'        => undef,
     'debug'        => 0,
     'dryrun'       => undef,
 );
@@ -524,6 +552,12 @@ sub ask_geometry {
     map { /^(\w+)=(.*)/ } split ' ', qx($ask </dev/null 2>/dev/null) // '';
 }
 
+# --label or --page-label at the position among the options of ansicolumn
+sub has_label {
+    my $pos = shift;
+    join("\0", '', @_) =~ /\0--(?:page-)?label[=\0]\Q$pos\E=/i;
+}
+
 sub finalize {
     my($mod, $argv) = @_;
     $config->configure('pass_through')->deal_with($argv,
@@ -533,9 +567,15 @@ sub finalize {
         'lateral|L!',
         'pager:s', 'no-pager|nopager',
         'device|T=s', 'output|o=s',
-        'pdf-opts=s', 'geometry', 'highlight=s',
+        'pdf-opts=s', 'geometry', 'highlight=s', 'number-label=s',
+        'name-label=s', 'files=i',
         'debug=i', 'dryrun');
     my @passthru = $config->argv;
+
+    # -V: each file is a column.  --files is the number of them, 0 when
+    # the caller does not know it.
+    my $side_by_side = grep { $_ eq '-V' } @passthru;
+    my $files = $config->{files} // 0;
 
     ##
     ## Panes and rows: -C C[,R] and -G CxR
@@ -553,6 +593,12 @@ sub finalize {
             or die "Invalid grid format: $grid (expected CxR or C,R)\n";
         $config->{pane} //= $c;
         $config->{row}  //= $r;
+    }
+
+    for ([ pane => 'columns' ], [ row => 'rows' ]) {
+        my($key, $name) = @$_;
+        die "Invalid number of $name: $config->{$key}\n"
+            if defined $config->{$key} and $config->{$key} < 1;
     }
 
     ##
@@ -579,18 +625,17 @@ sub finalize {
     ## --lateral
     ##
     ## All the pages are in one row, scrolled sideways by the pager.
-    ## Without pages (--no-paginate), each file is a column of the row.
-    ## There are no rows and no sheet of paper.
+    ## With -V, each file is a column of the row.
+    ## With the number of rows, the screen shows as many files, each
+    ## in a row of its own.  There is no sheet of paper.
     ##
 
     # -o writes the pages as without it: the row out of the screen is
     # for the pager
     my $lateral = defined $output ? undef : $config->{lateral};
     if ($lateral) {
-        my $with = defined $config->{row}  ? 'the number of rows (-R, -C, -G)'
-                 : $device ne 'tty'        ? 'PDF output (-T, -o)'
-                 : undef;
-        die "--lateral cannot be used with $with.\n" if $with;
+        die "--lateral cannot be used with PDF output (-T, -o).\n"
+            if $device ne 'tty';
     }
 
     ##
@@ -641,6 +686,8 @@ sub finalize {
 
     my $pane_width   = $config->{'pane-width'};
     my $cols         = $config->{pane} // max(1, int($term_width / $pane_width));
+    # no more columns than the files
+    $cols = $files if $side_by_side and $files and !defined $config->{pane} and $files < $cols;
     my $rows         = $config->{row};
     my $height       = defined $rows ? int(($term_height - 1) / $rows) : undef;
 
@@ -660,11 +707,19 @@ sub finalize {
     ## Pager
     ##
 
+    # -A is not for more than one file (nup gives --no-parallel for those
+    # one after another): the border has their names, and without it
+    # nothing would tell where a file ends
+    my $auto = $config->{'auto-paginate'}
+        && !($side_by_side && $files != 1)
+        && !grep { $_ eq '--no-parallel' } @passthru;
+
     # -A with --lateral: one column has nothing to put on the right, and
     # --lateral is turned off, so that -A takes the pages away.  The
     # marks of the ends of the row (%L and %R of a label) are taken
-    # away as well (MANPAGER='nup -A -L')
-    if ($lateral and $config->{'auto-paginate'} and $cols <= 1) {
+    # away as well (MANPAGER='nup -A -L').  Not with the number of rows,
+    # which is for the pages.
+    if ($lateral and $auto and $cols <= 1 and !defined $rows) {
         $lateral = undef;
         push @passthru, '--mark', 'LEFT_END=', '--mark', 'RIGHT_END=';
     }
@@ -673,7 +728,7 @@ sub finalize {
     # which is for the pages), and nothing for the border to part,
     # so it is not drawn (none), unless --bs is given, and its margin is
     # not taken (--inset=0), to use the whole width
-    my $single       = $config->{'auto-paginate'} && $cols <= 1 && !$lateral
+    my $single       = $auto && $cols <= 1 && !$lateral
                        && !defined $rows;
     my $no_page      = !$config->{paginate} || $single;
     my @border       = defined $config->{'border-style'} ? "--bs=$config->{'border-style'}"
@@ -753,12 +808,32 @@ sub finalize {
            : $lateral ? '--lateral' : 'default')
         . ") lateral=" . ($lateral ? 1 : 0) . " lateral_width=$lateral_width";
 
+    # Pages which go on below, with less: the keys to go down and up
+    # move by the screen, as space and b do, or by the height of a pane
+    # when the screen has rows of them: a line down would show the pages
+    # cut in the middle.
+    my @page_keys = do {
+        my($fwd, $back) = ($rows // 1) > 1
+            ? ("noaction ${height}e", "noaction ${height}y")
+            : ('forw-screen', 'back-screen');
+        ("j $fwd;k $back",
+         "\\kd $fwd;\\ku $back",
+         "d $fwd;u $back",
+         "^D $fwd;^U $back",
+         "\\r $fwd;\\n $fwd",
+         # the last and the first page
+         "J goto-end;K goto-line");
+    };
+
     if ($lateral and $less) {
 
         # +Gg is not for the row: g and G are its keys below, and G,
         # the key of noaction with --align-shift, would come after g
-        # and leave less at the right end.
-        $pager =~ s/\s\+Gg(?=\s|$)//;
+        # and leave less at the right end.  --file-size (less 590) reads
+        # all the input as well: without it, less goes on past the last
+        # line, with -c, when a key to go down is typed.
+        my $size = $version >= 590 ? ' --file-size' : '';
+        $pager =~ s/\s\+Gg(?=\s|$)/$size/;
         $pager .= " -S --shift=$lateral_width --rscroll=-";
         $pager .= " --align-shift" if $align_shift;
 
@@ -788,29 +863,31 @@ sub finalize {
             # the ends of the row
             "H no-scroll;L end-scroll",
 
-            $config->{paginate} ? (
+            $side_by_side ? (
+
+                # the columns go on downward: g and G are the first and
+                # the last line, and < and > go to the ends.  The keys
+                # move up and down as usual, or by the page.
+                "< no-scroll;> end-scroll",
+                $no_page ? () : @page_keys,
+
+            ) : $config->{paginate} ? (
 
                 # with pages: g G < > go to the ends as H and L
                 "g no-scroll;G $end;< no-scroll;> $end",
 
-                # the panes on the screen: space, f and b, and the keys
-                # to go down and up, since a page has the height of
-                # the screen and there is nothing below it
+                # the panes on the screen: space, f and b
                 "\\  noaction $fwd;f noaction $fwd;b noaction $back",
-                "j noaction $fwd;k noaction $back",
-                "\\kd noaction $fwd;\\ku noaction $back",
-                "d noaction $fwd;u noaction $back",
-                "^D noaction $fwd;^U noaction $back",
-                "\\r noaction $fwd;\\n noaction $fwd",
 
-                # the ends, in the direction of j and k
-                "J $end;K no-scroll",
+                # down and up: a file has a row of its own, as high as
+                # the screen or a part of it, and they move by the
+                # file.  The shift is kept, and nothing moves when all
+                # the files are on the screen.
+                @page_keys,
 
             ) : (
 
-                # without pages: the columns go on downward, and the
-                # keys move up and down as usual.  g and G are the
-                # first and the last line; < and > go to the ends.
+                # without pages: the keys move up and down as usual.
                 "< no-scroll;> end-scroll",
 
             );
@@ -821,25 +898,12 @@ sub finalize {
     ##
     ## Pages without --lateral, with less: keys
     ##
-    ## The pages fill the screen and go on below.  The keys to go down
-    ## and up move by the screen, as space and b do, or by the height
-    ## of a pane when the screen has rows of them: a line down would
-    ## show the pages cut in the middle.  NUP_LESSKEY is for --lateral,
-    ## and when it is set, these keys are not added.
+    ## The pages fill the screen and go on below.  NUP_LESSKEY is for
+    ## --lateral, and when it is set, these keys are not added.
     ##
 
     elsif (!$lateral and !$no_page and !defined $ENV{NUP_LESSKEY} and $less) {
-        my($fwd, $back) = ($rows // 1) > 1
-            ? ("noaction ${height}e", "noaction ${height}y")
-            : ('forw-screen', 'back-screen');
-        add_lesskey(join ';',
-                    "j $fwd;k $back",
-                    "\\kd $fwd;\\ku $back",
-                    "d $fwd;u $back",
-                    "^D $fwd;^U $back",
-                    "\\r $fwd;\\n $fwd",
-                    # the last and the first page
-                    "J goto-end;K goto-line");
+        add_lesskey(join ';', @page_keys);
     }
 
     ##
@@ -871,7 +935,35 @@ sub finalize {
     # on paper, ansi2pdf puts the text in the order of the panes, told
     # where they start, so that a pane is selected as a whole in a PDF
     push @ac_opts, "--pane-osc"       if $ansi2pdf;
+    # The name of the file is at the left of the top line of the border,
+    # and the page number at the right.  For a style without the top
+    # line, the number is in the middle of the bottom line, and the
+    # names of files side by side are in the header of ansicolumn.
+    # ansicolumn is asked only for a style of the user.
+    my($name, $number) = @$config{qw(name-label number-label)};
+    if (defined $name || defined $number and !$config->{geometry}) {
+        my $top = 1;
+        if (defined $config->{'border-style'}) {
+            my %ac = ask_geometry(@border, '--border');
+            $top = $ac{top} // 1;
+        }
+        if (defined $name) {
+            # each pane has a file of its own, or goes out of the screen
+            my $label = $side_by_side || $lateral ? '--label' : '--page-label';
+            # a label of the user at that place is shown in its place
+            push @ac_opts, $label, "NW= $name \@1" if $top and !has_label('NW', @passthru);
+            # ansicolumn shows the header by default
+            push @ac_opts, $top ? '--no-filename' : '--filename' if $side_by_side;
+        }
+        push @ac_opts, '--label', $top ? "NE= $number \@1" : "S= $number " if defined $number;
+    }
     push @ac_opts, @passthru;
+    # -V has pages only with --paginate: -P alone does not make them
+    push @ac_opts, '--no-page' if $side_by_side and $no_page;
+    # the row of --lateral is a page of $LATERAL_PANES panes: it is not
+    # filled to its end
+    push @ac_opts, '--fillup=pane'
+        if $lateral and "@passthru" =~ /(?:^| )--fillup[= ]page(?: |$)/;
 
     ##
     ## --geometry: print the kind and the size of the device, the

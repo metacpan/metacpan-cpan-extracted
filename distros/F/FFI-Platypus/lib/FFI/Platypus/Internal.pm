@@ -12,7 +12,7 @@ _init();
 our @EXPORT = grep /^FFI_PL/, keys %FFI::Platypus::Internal::;
 
 # ABSTRACT: For internal use only
-our $VERSION = '2.17'; # VERSION
+our $VERSION = '2.20'; # VERSION
 
 
 1;
@@ -29,7 +29,7 @@ FFI::Platypus::Internal - For internal use only
 
 =head1 VERSION
 
-version 2.17
+version 2.20
 
 =head1 SYNOPSIS
 
@@ -42,7 +42,7 @@ You have been warned.
 
 =head1 AUTHOR
 
-Author: Graham Ollis E<lt>plicease@cpan.orgE<gt>
+Author: Graham Ollis E<lt>notread@plicease.invalidE<gt>
 
 Contributors:
 
@@ -88,7 +88,7 @@ Lukas Mai (MAUKE)
 
 =head1 COPYRIGHT AND LICENSE
 
-This software is copyright (c) 2015-2022 by Graham Ollis.
+This software is copyright (c) 2015-2026 by Graham Ollis.
 
 This is free software; you can redistribute it and/or modify it under
 the same terms as the Perl 5 programming language system itself.

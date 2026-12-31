@@ -3,7 +3,7 @@ package Data::Dig;
 use strict;
 use warnings;
 
-our $VERSION = '1.000';
+our $VERSION = '1.001';
 
 BEGIN {
     ## no critic (ClassHierarchies::ProhibitExplicitISA Variables::RequireLocalizedPunctuationVars)
@@ -31,6 +31,11 @@ $Carp::Internal{ (__PACKAGE__) }++;    ## no critic (ProhibitPackageVars) the wa
 # compiles it once, so it's as fast as the pattern written out; without /o,
 # matching a qr object costs more on each match than calling a sub.
 my $ARRAY_INDEX_RE = qr/\A-?[0-9]+\z/;
+
+# A method name that names a package, as in Other::name or, the old way,
+# Other'name. Perl calls that package's function, or a CORE:: one, whatever the
+# call is made on. No other character does this. Matched with /o, as above.
+my $NAMES_A_PACKAGE_RE = qr/::|'/;
 
 # Exporter::Tiny takes an unknown tag, such as a misspelled :all, as an
 # option for a subclass, and imports nothing: die instead. Its own tags pass.
@@ -64,7 +69,9 @@ sub dig_m {    ## no critic (RequireArgUnpacking) hands @_ on to _dig_generic
 # Entered by goto from dig and dig_m, in the caller's context, which the last
 # step inherits. Perl's own errors from a step itself are croaked from the
 # caller's line, naming the step; the rest pass untouched.
-sub _dig_generic {    ## no critic (RequireArgUnpacking) shifts off what dig or dig_m added
+#
+# Over the complexity limit for now: its error handling could be a sub of its own
+sub _dig_generic {    ## no critic (RequireArgUnpacking ProhibitExcessComplexity) shifts off what dig or dig_m added
     my $function_name     = shift;
     my $first_step_number = shift;
 
@@ -107,12 +114,21 @@ sub _dig_generic {    ## no critic (RequireArgUnpacking) shifts off what dig or 
                 $step_number++;
                 $step_value = shift @steps;
 
-                # In dig the start decides, in dig_m the step; a non-reference
-                # is a class name to Perl, so can call methods too
+                # To Perl a string is a class name, but it may be text from
+                # anywhere, so only dig_m takes one, and only as the start
+                if ( !ref $start && ( $is_dig || $step_number > 1 ) ) {
+                    die "can't dig into a string or number";
+                }
+
+                # In dig the start decides, in dig_m the step
                 my $is_method_call
                     = $is_dig
-                    ? !ref $start || blessed $start
+                    ? blessed $start
                     : $step_value !~ /$ARRAY_INDEX_RE/o;
+
+                if ( $is_method_call && $step_value =~ /$NAMES_A_PACKAGE_RE/o ) {
+                    die "a step can't name a package";
+                }
 
                 # Steps before the last, in scalar context by assignment; each
                 # result is the next step's start
@@ -345,8 +361,8 @@ the step before. What a step is taken on decides what it does:
 
 =over 4
 
-=item * A B<blessed object>, or a B<string>, which Perl takes as a class name:
-the step is a method call. A blessed hash is never read by key.
+=item * A B<blessed object>: the step is a method call. A blessed hash is never
+read by key.
 
 =item * An unblessed B<hash> reference: the step is a key, even when it looks
 like an integer.
@@ -375,6 +391,8 @@ array references, array-based objects and objects that overload C<@{}>.
 =item * B<Anything else>: the step is a method call.
 
 =back
+
+C<$start> may be a class name.
 
 Use C<dig_m> to walk objects, such as ORM rows, where meeting a plain hash is a
 mistake: it croaks rather than reading a key.
@@ -408,8 +426,7 @@ C<scalar>, so a stop gives C<undef> rather than an empty list:
 
 =head2 Exceptions
 
-C<dig> and C<dig_m> throw what plain Perl would throw for the same step. They
-don't check C<can> first, so C<AUTOLOAD> methods work.
+C<dig> and C<dig_m> don't check C<can> first, so C<AUTOLOAD> methods work.
 
 An error from the step itself, such as a missing method or the wrong kind of
 reference, is rethrown from the caller's line, naming the step and its number,

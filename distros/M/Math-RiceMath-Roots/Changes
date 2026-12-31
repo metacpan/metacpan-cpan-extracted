@@ -1,5 +1,8 @@
 Revision history for Math::RiceMath::Roots
 
+v0.2.0  2026-12-22
+    - The version follows the Rust crate 0.2.0. No change to the functions or their results.
+
 v0.1.2  2026-12-14
     - The version follows the Rust crate 0.1.2. No change to the functions or their results.
 

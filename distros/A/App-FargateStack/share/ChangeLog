@@ -1,3 +1,2600 @@
+Wed Dec 30 07:35:22 2026  Rob Lauer  <rclauer@gmail.com>
+
+	[1.1.2-17]:
+	* docker/Makefile
+	- tag image with latest
+	* docker/app-fargatestack-overview: new
+
+	[1.1.2-16]:
+
+	[code]:
+	* bin/app-fargatestack-docker.in
+	- do not use --user with rootless Docker
+	- use the rootless Docker socket
+	* docker/README.md: generated
+	* docker/README.md.in: describe rootless Docker
+
+	[tests]:
+	* t/docker-launcher.t: test rootless Docker
+
+Mon Dec 28 12:41:56 2026  Rob Lauer  <rclauer@gmail.com>
+
+	[1.1.2-15]:
+
+	[code]:
+	* .gitignore: rename Docker launchers
+	* README-FARGATE.md: fix command name
+	* README-HACKING.md: generated
+	* README-HACKING.md.in: rename Docker launchers
+	* README.md: generated
+	* README.md.in: likewise
+	* bin/app-FargateStack-checker-docker.in: rename to app-fargatestack-checker-docker.in
+	* bin/app-FargateStack-docker.in: rename to app-fargatestack-docker.in
+	* docker/README.md: generated
+	* docker/README.md.in: rename Docker launchers
+	* lib/App/FargateStack.pm.in: fix command name in run-task message
+	* lib/App/FargateStack/Pod.pm.in: rename Docker launchers
+
+	[tests]:
+	* t/docker-launcher.t: rename Docker launchers
+
+	[1.1.2-14]:
+
+	* README-HACKING.md.in: link to instructions for the DNS role
+	* README-HACKING.md: generated
+	* README.md: likewise
+	* lib/App/FargateStack/Pod.pm.in: how to create a role for DNS
+
+	[1.1.2-13]:
+
+	* README-HACKING.md.in
+	- DNS in another account
+	- use docker/dev/run
+	- export credentials with amazon-credentials
+	* README-HACKING.md: generated
+
+	[1.1.2-12]:
+
+	[code]:
+	* lib/App/FargateStack.pm.in
+	- remove route53_profile_saved
+	(cmd_state): show values from the configuration file
+	(fetch_option_defaults): only save the config filename
+	* lib/App/FargateStack/CreateStack.pm.in
+	(remember_stack): likewise
+	* lib/App/FargateStack/Init.pm.in
+	(select_route53_profile): do not use a saved profile
+	* lib/App/FargateStack/Pod.pm.in: update history documentation
+
+	[tests]:
+	* t/create-stack.t: only the config filename is saved
+	* t/credentials.t: remove tests of saved profiles
+
+	[1.1.2-11]:
+
+	[code]:
+	* bin/app-FargateStack-docker.in: pass AWS_ROUTE53_* to the container
+	* docker/README.md.in: document AWS_ROUTE53_*
+	* docker/README.md: generated
+	* docker/dev/run: new
+	* lib/App/AWS/Native.pm.in
+	- new accessor credentials_prefix
+	(_environment_credentials): new
+	(_api): use credentials_prefix
+	* lib/App/FargateStack.pm.in
+	(show_config): show the source of the DNS credentials
+	(fetch_option_defaults): note if the DNS profile is a saved one
+	* lib/App/FargateStack/Checker.pm.in
+	(dns_profile): use route53_credentials()
+	(check_route53): likewise
+	* lib/App/FargateStack/Init.pm.in
+	(select_route53_profile): new
+	(_has_route53_credentials): new
+	(route53_credentials): new
+	(_init_route53): use them
+	* lib/App/FargateStack/Pod.pm.in: document credentials for DNS
+
+	[tests]:
+	* t/checker.t: DNS credentials
+	* t/credentials.t: likewise
+	* t/native-api.t: test credentials_prefix
+	* t/docker-launcher.t: AWS_ROUTE53_*, docker/dev/run
+	* t/route53-safety.t: update mock
+
+	[1.1.2-10]:
+	* README-HACKING.md.in
+	- describe faster builds
+
+	[1.1.2-9]:
+	* README-HACKING.md.in
+	- review changes
+
+	[1.1.2-8]:
+	* README-HACKING.md.in
+	- reorganize the container steps, remove --no-profile
+
+	[code]:
+	* lib/App/FargateStack/Init.pm.in
+	(_select_profile): use exported credentials if there are no profiles
+	(_has_environment_credentials): new
+	(_aws_profile_files): new
+	(route53_no_profile): same profile, same credentials
+	* lib/App/FargateStack/Pod.pm.in
+	- document it
+
+	[tests]:
+	* t/credentials.t: updated
+	[1.1.2-7]:
+	* README-HACKING.md.in
+	- add "Make a change", make runs the unit tests
+	* lib/App/FargateStack/Pod.pm.in
+	- add INSTALLATION
+
+	[1.1.2-6]:
+	* README-HACKING.md.in
+	- show how to pass credentials when starting the container
+	* README-HACKING.md: generated
+
+	[1.1.2-5]:
+	* docker/dev/entrypoint: new
+	* docker/dev/Dockerfile
+	- run entrypoint, ignore CMB version drift
+	* docker/Makefile
+	- the dev image depends on entrypoint
+	* README-HACKING.md.in: updated
+	* README-HACKING.md: generated
+
+	[1.1.2-4]:
+	* README.md: generated
+	* README.md.in: likewise
+
+	[code]:
+	* lib/App/FargateStack/CreateStack.pm.in
+	(parse_efs_option): new
+	(parse_resource_option): new
+	(cmd_create_stack): accept efs, queue and bucket
+	* lib/App/FargateStack/Pod.pm.in
+	- document the new options
+
+	[tests]:
+	* t/create-stack.t: updated
+
+	[1.1.2-3]:
+
+	[code]:
+	* lib/App/FargateStack/Init.pm.in
+	(_config_error): new
+	(_init_config): use _config_error
+
+	[tests]:
+	* t/config-missing.t: new
+
+	[1.1.2-2]:
+
+	[code]:
+	* lib/App/FargateStack/Builder/Cluster.pm.in
+	(tag_cluster): new
+	(build_fargate_cluster): tag the cluster
+	* lib/App/ECS.pm.in
+	(list_tags): new
+	* lib/App/FargateStack/Pod.pm.in
+	- document the cluster tag
+
+	[tests]:
+	* t/cluster-tag.t: new
+
+	[1.1.2-1]:
+	* README-HACKING.md: generated
+	* README-HACKING.md.in: update container steps
+	* project.mk
+	(README-HACKING.md): new
+	(CLEANFILES): +README-HACKING.md
+	* buildspec.yml.in
+	(extra-files): +README-HACKING.md
+
+	[code]:
+	* lib/App/FargateStack/Init.pm.in
+	(_select_profile): new
+	(_has_default_profile): new
+	(route53_no_profile): new
+	(_init_defaults): use _select_profile
+	(_init_account): show the source if there is no profile
+	(_init_route53): don't record an empty profile
+	* lib/App/FargateStack/Checker.pm.in
+	- use a named DNS profile
+	* lib/App/FargateStack.pm.in
+	(show_config): profile may not be set
+	* lib/App/FargateStack/Pod.pm.in
+	- document how credentials are selected
+
+	[tests]:
+	* t/credentials.t: new
+	* t/checker.t, t/route53-safety.t: updated
+
+	[1.1.2]:
+	* .perltidyrc: new
+	* README-HACKING.md: generated
+	* README-HACKING.md.in: modified
+	* README.md: generated
+	* README.md.in: generated
+	* VERSION: bump
+
+	[build system]:
+	* .github/workflows/build.yml: new
+	* .includes/builder.mk: modified
+	* build-requires: new
+	* builder: new
+
+	[code]:
+	* deps.mk: generated
+	* lib/App/FargateStack/Builder/Autoscaling.pm.in
+	- fix broken pod, replace with comments
+	* lib/App/FargateStack/Pod.pm.in: add comment after name
+
+	[docker]:
+	* docker/Makefile: fix tags
+	* docker/README.md.in: refer to README-HACKING.md
+	* docker/dev/Dockerfile: +Pod::Markdown
+
+Mon Dec 28 06:16:40 2026  Rob Lauer  <rclauer@gmail.com>
+
+	[1.1.1-52]:
+	* smoke-tests/smoke-test
+	- answer the prompt instead of using --force
+	* smoke-tests/README.md: updated
+
+	[code]:
+	* lib/App/FargateStack/Builder/Utils.pm.in
+	(confirm): flush the prompt
+
+	[tests]:
+	* t/confirm.t: new
+
+	[1.1.1-51]:
+	* release-notes/release-notes-1.1.1.md: updated
+
+	[code]:
+	* lib/App/FargateStack/Builder/TaskDefinition.pm.in
+	(compare_task_definition)
+	- don't treat a missing taskdef file as a change
+	(write_taskdef): don't pass the file name
+
+	[tests]:
+	* t/taskdef-status.t: new
+	* smoke-tests/smoke-test: --force
+
+	[1.1.1-50]:
+	* smoke-tests/*.yml
+	- keep only the required settings
+	* smoke-tests/smoke-test
+	- run a *-run.yml copy, remove it after a successful --destroy
+	* smoke-tests/README.md
+	- describe the *-run.yml copies
+
+	[1.1.1-49]:
+	* README.md: generated
+	* project.mk
+	- remove unneeded pattern rules
+	- add recipe for README.md.in
+	* README.md.in: new
+	* lib/App/EC2.pm.in: perltidy
+	* lib/App/EC2/VPC.pm.in: perltidy
+	* lib/App/FargateStack/Init.pm.in: perltidy
+	* lib/App/FargateStack.pm.in: perltidy
+	(cmd_check_vpcs)
+	- set the NAT/endpoints label before building the row
+
+	[1.1.1-48]:
+
+	[code]:
+	* lib/App/EC2/VPC.pm.in
+	(vpc_next_step, _private_next_step): new
+	(_missing_endpoints): removed
+	(_endpoints): check private DNS
+	(inventory_vpcs): isolated subnets, endpoints
+	* lib/App/FargateStack.pm.in
+	(cmd_check_vpcs): new columns
+	(_check_vpcs_notes): new
+	(_endpoint_summary): removed
+	* lib/App/FargateStack/Pod.pm.in: check-vpcs
+
+	[tests]:
+	* t/vpc-selection.t: likewise
+
+	[1.1.1-47]:
+	* release-notes/release-notes-1.1.1.md: likewise
+
+	[code]:
+	* deps.mk: generated
+	* lib/App/EC2/VPC.pm.in: new
+	* lib/App/EC2.pm.in
+	- with App::EC2::VPC
+	(new): use select_vpc
+	(_log_selection): new
+	(categorize_subnets): use subnet_routes
+	(find_eligible_vpcs, _vpc_choices, _vpc_label, _vpc_summary): removed
+	* lib/App/FargateStack.pm.in
+	(cmd_check_vpcs, _endpoint_summary, _workload_summary): new
+	* lib/App/FargateStack/Init.pm.in
+	(_vpc_requirements): new
+	(_init_ec2): use it
+	* lib/App/FargateStack/Pod.pm.in: check-vpcs, VPC discovery
+
+	[tests]:
+	* t/ec2.t: find_eligible_vpcs was removed
+	* t/vpc-selection.t: rewritten
+
+	[1.1.1-46]:
+
+	[code]:
+	* lib/App/EC2.pm.in
+	(new): say which VPC is used and why
+	(_vpc_choices, _vpc_label, _vpc_summary): new
+	* lib/App/FargateStack/Init.pm.in
+	(_check_profile): new
+	(_init_defaults): use it
+	* lib/App/FargateStack/Pod.pm.in: VPC discovery
+
+	[tests]:
+	* t/vpc-selection.t: new
+
+	[1.1.1-45]:
+	* lib/App/FargateStack/Pod.pm.in: Commands => Container Commands
+	* release-notes/release-notes-1.1.1.md
+	- command arguments, typo
+
+	[1.1.1-44]:
+
+	[code]:
+	* lib/App/FargateStack/Builder/TaskDefinition.pm.in
+	(task_command): new
+	(create_taskdef_files): use it
+	* lib/App/FargateStack/Pod.pm.in: Commands
+
+	[tests]:
+	* t/task-command.t: new
+
+Sun Dec 27 09:16:38 2026  Rob Lauer  <rclauer@gmail.com>
+
+	[1.1.1-43]: align examples w/tutorial
+	* README.md: generated
+	* README.md.in: updated from App::FargateStack::Pod
+	* examples/.gitignore: deleted
+	* examples/Dockerfile: deleted
+	* examples/README.md: new
+	* examples/README.md.in: deleted
+	* examples/app-fargatestack-docs.css: deleted
+	* examples/backend.yml: new
+	* examples/background.yml: new
+	* examples/daemon/README.md.in: deleted
+	* examples/daemon/daemon.yml: deleted
+	* examples/examples.mk: deleted
+	* examples/hello.yml: new
+	* examples/http/README.md.in: deleted
+	* examples/http/http.yml: deleted
+	* examples/https/README.md.in: deleted
+	* examples/https/https.yml: deleted
+	* examples/multi-task.yml: renamed
+	* examples/multi-task/README.md.in: deleted
+	* examples/nightly.yml: new
+	* examples/scheduled-task/README.md.in: deleted
+	* examples/scheduled-task/scheduled-task.yml: deleted
+	* examples/task/README.md.in: deleted
+	* examples/task/task.yml: deleted
+	* examples/website.yml: new
+	* lib/App/FargateStack/Pod.pm.in: reference tutorial
+	* project.mk: remove include of examples
+	* release-notes/release-notes-1.1.1.md
+	- check-permissions now shows AWS errors
+	- requires Amazon::API 2.8.3
+
+Sat Dec 26 2026
+	[1.1.1-42]:
+
+	[code]:
+	* lib/App/FargateStack.pm.in
+	- do not add empty cpu and memory keys when listing tasks
+	- correct message when a task definition cannot be registered
+	* lib/App/FargateStack/Builder.pm.in
+	(configure_alb)
+	- remove redirect_80 saved in the arn section by earlier versions
+	* lib/App/FargateStack/Builder/TaskDefinition.pm.in
+	(create_taskdef_files)
+	- save container_port only, remove port and host_port
+	* lib/App/FargateStack/Builder/Utils.pm.in
+	(backend_port)
+	- do not add empty port keys to the task
+	- show the conflicting settings
+	* lib/App/FargateStack/Builder/WafV2.pm.in
+	(check_web_acl_state)
+	- print differences on a new line
+
+	[tests]:
+	* t/efs-secrets.t
+	- only container_port is saved, and it can be changed
+	* t/http-configuration.t
+	- resolving a port does not add keys, conflicting settings are named
+	- redirect_80 is removed from the arn section
+	* t/waf-state.t
+	(log_warn): record messages
+	- differences start on a new line
+
+	[doc]:
+	* README.md.in
+	* lib/App/FargateStack/Pod.pm.in: only save config with container_port
+
+Sat Dec 26 2026
+	[1.1.1-41]:
+
+	* docker/cli/Dockerfile: use cpm
+	* docker/dev/Dockerfile: likewise
+	* project.mk: remove tutorial.mk
+
+	[code]:
+	* requires: +Amazon::API 2.8.3
+	* cpanfile: generated
+	* lib/App/FargateStack.pm.in: tidy
+	* lib/App/FargateStack/Builder.pm.in: likewise
+	* lib/App/FargateStack/Builder/Events.pm.in: likewise
+	* lib/App/FargateStack/Builder/HTTPService.pm.in: likewise
+	* lib/App/FargateStack/Builder/TaskDefinition.pm.in: likewise
+	* lib/App/FargateStack/Builder/Utils.pm.in: likewise
+	* lib/App/FargateStack/Checker.pm.in: likewise
+	* lib/App/FargateStack/Constants.pm.in: likewise, fix URLs
+	* lib/App/FargateStack/Pod.pm.in
+	- show errors when checks fail
+	* lib/App/FargateStack/Checker.pm.in
+	(format_error, _reason): new
+	(try_aws)
+	- return the error recorded by the adapter
+	(check_*)
+	- report the AWS error
+	(check_service_linked_roles)
+	- report a role as missing only if IAM returns NoSuchEntity
+	(summarize_capabilities, render_capabilities)
+	- add the reason a capability is not YES
+
+	[tests]:
+	* t/checker.t: check that errors are reported
+
+	[doc]:
+	* README.md.in
+
+Thu Dec 24 2026
+	[1.1.1-40l]:
+
+	[code]:
+	* lib/App/FargateStack/Builder/HTTPService.pm.in
+	(check_elb_names, _validate_elb_name): new
+	- reject invalid load balancer and target group names
+	(create_alb)
+	- validate name before creating the security group
+	(create_alias)
+	- correct message
+	* lib/App/FargateStack/Builder.pm.in
+	(build)
+	- validate names before creating resources
+
+	[tests]:
+	* t/elb-names.t: new
+	* t/name-conflicts.t
+
+Thu Dec 24 2026
+	[1.1.1-40k]:
+
+	[code]:
+	* lib/App/FargateStack/Builder/HTTPService.pm.in
+	(check_domain_conflict, _find_alb_dns_name): new
+	- do not take over a domain that points to another resource
+	* lib/App/Route53.pm.in
+	(find_address_records): new
+	* lib/App/FargateStack/Builder.pm.in
+	(build)
+	- check domain before creating resources
+	(_delete_security_group)
+	- log ENI wait every 30 seconds
+	* lib/App/FargateStack/Builder/Utils.pm.in
+	(display_diffs)
+	- show simple values as old -> new; align tables
+	* lib/App/FargateStack/Builder/TaskDefinition.pm.in
+	* lib/App/FargateStack/Builder/Autoscaling.pm.in
+	- show current value before new value
+	* lib/App/FargateStack/Logs.pm.in
+	(cmd_logs)
+	- suggest retry if there are no log events
+
+	[docs]:
+	* lib/App/FargateStack/Pod.pm.in, README.md.in
+	- domains already in use
+
+	[tests]:
+	* t/domain-conflict.t: new
+	* t/name-conflicts.t
+	- domain is checked before creating resources
+
+Thu Dec 24 2026
+	[1.1.1-40j]:
+
+	[code]:
+	* lib/App/FargateStack.pm.in
+	(check_service_name)
+	- never use a different service when the name is unknown
+	- require a name if there is more than one service
+	(cmd_deploy_service, cmd_redeploy)
+	- use check_service_name
+	(cmd_start_stop_service)
+	- start-service: default to configured desired_count
+	(cmd_update_service)
+	- correct note about replacing containers
+	(get_default_service_name)
+	- remove unused argument
+	* lib/App/FargateStack/Autoscaling.pm.in
+	(cmd_delete_autoscaling_policy)
+	- use check_service_name
+	* lib/App/FargateStack/Builder.pm.in
+	(build)
+	- do not include confirmation prompt in build time
+
+	[docs]:
+	* lib/App/FargateStack/Pod.pm.in, README.md.in
+	- start-service default count
+
+	[tests]:
+	* t/service-name.t: new
+
+Thu Dec 24 2026
+	[1.1.1-40i]:
+
+	[code]:
+	* lib/App/FargateStack/Builder/Events.pm.in
+	(build_events_iam_role)
+	- save events role when apply is run without a previous plan
+	* lib/App/FargateStack/Builder.pm.in
+	(build)
+	- use singular for one resource
+
+	[tests]:
+	* t/schedule.t
+	- cover events role of a new stack
+
+Thu Dec 24 2026
+	[1.1.1-40h]:
+
+	[code]:
+	* lib/App/FargateStack/Builder/TaskDefinition.pm.in
+	(owns_task_definition, check_name_conflicts): new
+	- detect task names in use by another stack
+	* lib/App/FargateStack/Builder/Events.pm.in
+	(rule_cluster_conflict): new
+	(build_events)
+	- preserve state of disabled schedules
+	- correct messages; do not report success during plan
+	(update_rule_state)
+	- reject rule of another stack
+	* lib/App/FargateStack/Builder.pm.in
+	(build)
+	- check for name conflicts before creating resources
+	(_delete_task_definitions, _delete_scheduled_task, _teardown_rule)
+	- retain task definitions and rules of other stacks
+	* lib/App/FargateStack.pm.in
+	(cmd_run_task, cmd_deploy_service, cmd_register_task_definition,
+	 cmd_update_service, cmd_update_target)
+	- check for name conflicts
+
+	[tests]:
+	* t/name-conflicts.t: new
+	* t/stack-teardown.t
+	- cover resources of another stack
+	* t/autoscaling.t, t/task-exit-status.t, t/task-family.t, t/update-target.t
+	- update mocks
+
+	[documentation]:
+	* lib/App/FargateStack/Pod.pm.in, README.md.in
+	- document task names
+
+Thu Dec 24 2026
+	[1.1.1-40g]:
+
+	[code]:
+	* lib/App/Events.pm.in
+	(validate_schedule)
+	- return rate expression instead of a Boolean, which replaced the
+	  schedule in the configuration
+	- accept rate(1 minute), rate(1 hour), rate(1 day) and larger values
+	- correct singular and plural units
+	- use '?' for day of month when day of week is specified
+	- reject at(), which EventBridge rules do not support
+	* lib/App/FargateStack/Constants.pm.in
+	- link to schedule expressions of EventBridge rules
+
+	[tests]:
+	* t/schedule.t: new
+
+	[documentation]:
+	* lib/App/FargateStack/Pod.pm.in, README.md.in
+	- document rate expressions
+
+Thu Dec 24 2026
+	[1.1.1-40f]:
+
+	[code]:
+	* lib/App/FargateStack/Builder/TaskDefinition.pm.in
+	(define_task_size)
+	- use changed size; do not save cpu and memory of profile
+	- reject size that conflicts with cpu and memory
+	(create_taskdef_files)
+	- likewise
+	(register_task_definition)
+	- do not look for images of other registries in ECR
+	* lib/App/FargateStack/Builder/Utils.pm.in
+	(is_ecr_image): new
+	* lib/App/FargateStack.pm.in
+	(check_latest_image, display_task_status, cmd_register_task_definition)
+	- do not look for images of other registries in ECR
+	(cmd_tasks)
+	- show cpu and memory when there is no size
+	* lib/App/FargateStack/Init.pm.in
+	(init)
+	- use current year in copyright
+	(_init_tasks)
+	- validate only ECR images
+	* lib/App/FargateStack/Builder.pm.in
+	(count_resources): new
+	(build)
+	- count individual resources and report result of apply
+	- log benchmarks at debug level
+
+	[docker]:
+	* docker/Makefile
+	- add public-samples target
+
+	[tests]:
+	* t/task-size.t: new
+	* t/image-alignment.t
+	- cover images outside of ECR
+	* t/efs-secrets.t: remove conflicting task size
+
+	[documentation]:
+	* lib/App/FargateStack/Pod.pm.in, README.md.in
+	- document task size and image checks
+	* docker/README.md.in: document public-samples
+
+Thu Dec 24 2026
+	[1.1.1-40e]:
+	* LICENSE: include text of GPL and Artistic License
+
+	[code]:
+	* lib/App/FargateStack/Checker.pm.in
+	(check_egress)
+	- report when one-shot tasks can use a public subnet
+	(summarize_capabilities)
+	- one-shot tasks do not require private egress
+
+	[tests]:
+	* t/checker.t
+	- cover one-shot tasks without NAT or endpoints
+
+	[documentation]:
+	* lib/App/FargateStack/Pod.pm.in, README.md.in
+	- document one-shot readiness
+
+Thu Dec 24 2026
+	[1.1.1-40d]:
+
+	[code]:
+	* lib/App/FargateStack.pm.in
+	(cmd_state)
+	- fix warning when no configuration is specified
+	- append .yml when extension is omitted
+
+	[tests]:
+	* t/create-stack.t: likewise
+
+Thu Dec 24 2026
+	[1.1.1-40c]:
+
+	[code]:
+	* lib/App/FargateStack/CreateStack.pm.in
+	(remember_stack): new
+	- save new configuration filename and explicit profile options
+	- discard profile and region of previous stack
+	(cmd_create_stack)
+	- make new configuration the default
+
+	[tests]:
+	* t/create-stack.t
+	- cover saved defaults, no-history and no-update
+
+	[documentation]:
+	* lib/App/FargateStack/Pod.pm.in, README.md.in
+	- document defaults saved by create-stack
+
+Thu Dec 24 2026
+	[1.1.1-40b]:
+
+	[code]:
+	* lib/App/FargateStack.pm.in
+	(cmd_stop_task)
+	- stop the requested task ARN or ID
+	- refuse ambiguous task names and list running task IDs
+
+	[tests]:
+	* t/task-family.t
+	- cover stop-task by ARN, ID and name
+
+	[documentation]:
+	* lib/App/FargateStack/Pod.pm.in, README.md.in
+	- document stop-task arguments
+
+Thu Dec 24 2026
+	[1.1.1-40a]:
+	* .gitignore: +smoke-tests/*-run.yml
+	* examples/app-fargatestack-docs.css: new
+	* docker/helloworld/EFSProbe.pl: new
+
+	[code]:
+	* requires, cpanfile: replace YAML::Tiny w/YAML
+	* deps.mk: WafV2.pm depends on Ownership.pm
+	* lib/App/FargateStack/CreateStack.pm.in: replace YAML::Tiny w/YAML
+	* lib/App/FargateStack.pm.in: likewise
+	(cmd_run_task, cmd_stop_task)
+	- use configured task definition family
+	(verify_service)
+	- match service name exactly
+	(cmd_remove_service)
+	- fix usage message
+	* lib/App/FargateStack/Init.pm.in: replace YAML::Tiny w/YAML
+	(init)
+	- report failure to save configuration after an unclean shutdown
+	* lib/App/FargateStack/Builder.pm.in: replace YAML::Tiny w/YAML
+	(save_config_file): new
+	- write temporary file beside configuration file
+	- check renames and restore original on failure
+	(update_config)
+	- use save_config_file
+	(_run_teardown)
+	- do not mask teardown exception when save fails
+	* lib/App/FargateStack/Builder/Events.pm.in
+	(add_events_policy)
+	- authorize configured task definition family
+	* lib/App/FargateStack/Builder/HTTPService.pm.in
+	(create_target_group)
+	- reject health_check.enabled: false
+	* lib/App/FargateStack/Builder/IAM.pm.in
+	- import log_die
+	* lib/App/FargateStack/Builder/Service.pm.in
+	(build_service)
+	- use configured task definition family
+	* lib/App/FargateStack/Builder/TaskDefinition.pm.in
+	- remove Test::More
+	* lib/App/FargateStack/Builder/WafV2.pm.in
+	(build_waf)
+	- honor waf.enabled: false
+
+	[examples]:
+	* examples/examples.mk
+	- rebuild only README files that changed
+
+	[tests]:
+	* test-requires: replace YAML::Tiny w/YAML
+	* t/create-stack.t: likewise
+	* t/config-save.t: new
+	- cover inline collections, configuration saves and interrupted	apply
+	* t/docker-launcher.t: new
+	* t/task-family.t: new
+	- cover task definition family, service lookup and IAM role failure
+	* t/waf-state.t: test disabled WAF
+	* t/http-configuration.t: test disabled health check
+
+	[documentation]:
+	* release-notes/release-notes-1.1.1.md: new
+	* release-notes.md: link to 1.1.1
+
+	[1.1.1-40]:
+
+	[docker]:
+	* bin/app-FargateStack-docker.in
+	- use published image unless AFS_IMAGE is set
+	- forward ambient AWS credentials instead of mounting ~/.aws
+	- support non-interactive use
+	- mount Docker socket only when AFS_DOCKER=1
+	* bin/app-FargateStack-checker-docker.in
+	- delegate to app-FargateStack-docker check-permissions
+	* docker/cli/Dockerfile: set AFS_CONTAINER
+
+	[code]:
+	* lib/App/FargateStack/Image.pm.in
+	(cmd_deploy_image)
+	- require AFS_DOCKER=1 when run in CLI container
+
+	[tests]:
+	* t/deploy-image.t: cover container Docker opt-in
+
+	[documentation]:
+	* docker/README.md.in, examples/README.md.in
+	* lib/App/FargateStack/Pod.pm.in, README.md.in
+	- document Docker launcher and ambient credentials
+
+Thu Dec 24 07:02:44 2026  Rob Lauer  <rclauer@gmail.com>
+
+	[1.1.1-39a]:
+	* buildspec.yml: update perl version to 5.016
+	* requires: replace YAML w/YAML::Tiny
+	* lib/App/FargateStack.pm.in: likewise
+	* lib/App/FargateStack/Builder.pm.in: likewise
+	* lib/App/FargateStack/CreateStack.pm.in: likewise
+	* lib/App/FargateStack/Init.pm.in: likewise
+	* cpanfile: generated
+	* lib/App/ECS.pm.in: tidy
+	* requires: likewise
+
+	[tests]:
+	* t/create-stack.t: replace YAML w/YAML::Tiny
+	* test-requires
+	- -JSON::PP, YAML, parent
+	- +YAML::Tiny
+
+	[1.1.1-39]:
+
+	[code]:
+	* deps.mk: generated
+	* cpanfile: likewise
+	* lib/App/FargateStack.pm.in
+	(main)
+	- skip history for create-stack
+	* lib/App/FargateStack/Init.pm.in
+	(init)
+	- bypass AWS defaults for create-stack
+	* lib/App/FargateStack/CreateStack.pm.in
+	(cmd_create_stack)
+	- generate offline configuration from explicit options
+	- preserve image references and reject inconsistent clauses
+	- protect existing configuration files
+	(parse_environment_option)
+	- accumulate variables and preserve values
+	(parse_autoscaling_option, parse_waf_option)\
+	- preserve option values and validate clause syntax
+
+	[tests]:
+	* test-requires; +YAML
+	* t/create-stack.t: new
+	- cover offline generation, file handling and clause consistency
+
+	[documentation]:
+	* README.md.in, lib/App/FargateStack/Pod.pm.in
+	- document offline generation and output options
+
+Wed Dec 23 2026
+	[1.1.1-38a]:
+
+	[code]:
+	* lib/App/ECS.pm.in
+	(run_task, create_service)
+	- retry explicit ECS role assumption failures
+	(_request_with_role_retry, _role_retry_wait): new
+	- bounded backoff for IAM propagation
+	[tests]:
+	* t/ecs.t
+	- cover recovery, retry exhaustion and unrelated errors
+	[documentation]:
+	* lib/App/FargateStack/Pod.pm.in
+	- document IAM propagation retry
+
+Wed Dec 23 2026
+	[1.1.1-38]:
+
+	[examples]:
+	* smoke-tests/resources-smoke.yml, smoke-tests/resource-probe: new
+	- verify S3 and SQS retention, nonempty safeguards and deletion
+	* smoke-tests/README.md
+	- document resource lifecycle smoke test
+
+Wed Dec 23 2026
+	[1.1.1-37a]:
+
+	[code]:
+	* lib/App/FargateStack/Ownership.pm.in
+	(resource_boolean): new
+	- generalize resource Boolean normalization
+	(retain_resource)
+	- use shared Boolean parser
+	* lib/App/FargateStack/Builder/EFS.pm.in
+	(add_volumes)
+	- normalize readonly flag and report mount mode
+
+	[tests]:
+	* t/ownership.t, t/efs-secrets.t
+	- cover omitted, numeric, YAML and JSON Boolean values
+
+Wed Dec 23 2026
+	[1.1.1-37]:
+
+	[examples]:
+	* docker/helloworld/EFSProbe.pl: new
+	- write and verify a persistent EFS marker
+	- verify read-only mount
+	* docker/helloworld/Dockerfile, docker/Makefile
+	- package EFS probe in HelloWorld image
+	* smoke-tests/efs-smoke.yml: new
+	- test EFS provisioning and lifecycle
+	* smoke-tests/README.md, docker/README.md.in
+	- document EFS smoke test
+
+Wed Dec 23 2026
+	[1.1.1-36b]:
+
+	[code]:
+	* deps.mk: generated
+	* lib/App/EFS.pm.in
+	- support native filesystem and mount-target creation, discovery and deletion
+	* lib/App/EC2.pm.in
+	(create_security_group)
+	- support tags at creation
+	* lib/App/FargateStack/Builder/EFS.pm.in
+	(add_volumes)
+	- inherit stack-managed filesystem ID
+	(build_efs): new
+	- provision encrypted filesystem, security group and mount targets
+	- discover and reuse owned resources
+	(efs_creation_token, efs_group_name, find_stack_efs, find_efs_group): new
+	- establish deterministic identity and verify ownership
+	(efs_mount_subnets, stack_efs_targets, efs_wait): new
+	- select subnets by AZ and wait for resources
+	* lib/App/FargateStack/Builder/TaskDefinition.pm.in
+	(create_taskdef_files)
+	- defer definitions requiring an uncreated filesystem during plan
+	* lib/App/FargateStack/Builder.pm.in
+	(build)
+	- provision stack EFS before task definitions
+	- authorize managed filesystem ingress
+	(_teardown_inventory, _destroy_stack, _delete_security_group)
+	- integrate EFS retention and ingress revocation
+	(_delete_efs): new
+	- delete owned filesystem and mount targets when retain is false
+	- retain unverified security groups and report remaining resources
+	* lib/App/FargateStack.pm.in
+	(cmd_destroy)
+	- warn that EFS deletion destroys filesystem contents
+
+	[tests]:
+	* t/ec2.t, t/efs-secrets.t
+	- cover native provisioning requests, inherited volumes and deferred task definitions
+	* t/efs-provisioning.t: new
+	- test provisioning, ownership, repeated apply and teardown
+
+	[documentation]:
+	* lib/App/FargateStack/Pod.pm.in, README.md.in
+	- document stack-managed EFS and retention
+
+Wed Dec 23 2026
+	[1.1.1-36a]:
+
+	[code]:
+	* deps.mk: generated
+	* lib/App/FargateStack/Builder/EFS.pm.in
+	(add_efs_policy): removed
+	- remove unused EFS client permissions
+	* lib/App/FargateStack/Builder/IAM.pm.in
+	(create_fargate_policy)
+	- omit EFS client permissions from execution role
+	* lib/App/FargateStack/Builder.pm.in
+	(get_efs_sgs)
+	- discover mount-target security groups without modifying configuration
+	(authorize_efs_ingress)
+	- validate selected groups before authorizing NFS ingress
+	- report missing mount-target security groups
+	- check existing authorization after discovery
+
+	[tests]:
+	* t/ec2-builder.t, t/efs-secrets.t
+	- cover EFS ingress validation and execution policy
+
+	[documentation]:
+	* lib/App/FargateStack/Pod.pm.in, README.md.in
+	- clarify EFS network and filesystem permissions
+
+Wed Dec 23 2026
+	[1.1.1-35]:
+
+	[code]:
+	* requires, cpanfile
+	- require Amazon::S3::Lite 1.3.4
+	* lib/App/S3Api.pm.in
+	(create_bucket)
+	- pass creation options to S3::Lite
+	(get_bucket_tagging, list_object_versions, delete_bucket): new
+	- expose native bucket ownership and deletion operations
+	* lib/App/FargateStack/Builder/S3Bucket.pm.in
+	(build_bucket)
+	- validate retention policy and tag newly created buckets
+	* lib/App/FargateStack/Builder.pm.in
+	(_teardown_inventory, _destroy_stack)
+	- include optional bucket deletion in full teardown
+	(_inspect_teardown_bucket): new
+	- verify owner, stack tag and empty version listing
+	(_delete_bucket, _retain_bucket): new
+	- retain unverified or nonempty buckets and report reasons
+	* lib/App/FargateStack.pm.in
+	(cmd_destroy)
+	- update retained resources warning
+
+	[tests]:
+	* t/s3.t, t/stack-teardown.t
+	- cover ownership, version checks and bucket deletion outcomes
+
+	[documentation]:
+	* lib/App/FargateStack/Pod.pm.in, README.md.in, README-HACKING.md.in, examples/README.md.in
+	- document bucket retention, permissions and safeguards
+
+Wed Dec 23 2026
+	[1.1.1-34]:
+
+	[code]:
+	* deps.mk: generated
+	* lib/App/SQS.pm.in
+	(create_queue)
+	- tag newly created queues
+	(queue_exists)
+	- reject missing queue URL in successful response
+	(list_queue_tags, list_dead_letter_source_queues, delete_queue): new
+	* lib/App/FargateStack/Builder/SQSQueue.pm.in
+	(build_queue)
+	- validate shared queue retention policy
+	(create_stack_queue)
+	- apply stack ownership tag at creation
+	* lib/App/FargateStack/Builder.pm.in
+	(_teardown_inventory, _destroy_stack)
+	- include optional queue deletion in full teardown
+	(_inspect_teardown_queue, _inspect_queue_group): new
+	- verify ownership, message counts and redrive relationships
+	(_delete_queues, _queue_teardown_wait, _retain_queue_group): new
+	- retain queue pair unless both are safe to delete
+	- observe empty queues for three minutes before deletion
+	- delete main queue before DLQ
+	- report reasons for retention
+	* lib/App/FargateStack.pm.in
+	(cmd_destroy)
+	- update retained resources warning
+
+	[tests]:
+	* t/sqs-teardown.t: new
+	* t/sqs-reconciliation.t, t/sqs-events.t
+	- cover creation tags and native teardown requests
+
+	[documentation]:
+	* lib/App/FargateStack/Pod.pm.in, README.md.in, examples/README.md.in
+	- document queue retention, safeguards and retry
+
+Wed Dec 23 2026
+	[1.1.1-33]:
+
+	[code]:
+	* lib/App/SQS.pm.in
+	(queue_attributes): new
+	- generate explicit or defaulted queue attributes
+	- validate numeric attributes and redrive policy inputs
+	(create_queue)
+	- use shared attribute generator
+	* lib/App/FargateStack/Builder/SQSQueue.pm.in
+	(build_queue)
+	- detect attribute and redrive drift before queue writes
+	- require force to update existing queues
+	- create missing DLQ before attaching redrive policy
+	- retain omitted attributes and existing redrive settings
+	(inspect_queue, planned_queue_arn): new
+	- resolve live queue identity and attributes
+	- predict ARN for missing queue during planning
+	(queue_attribute_changes, update_queue_attributes, create_stack_queue): new
+	- report and reconcile explicit attribute changes
+	- compare redrive policies semantically
+	(queue_exists)
+	- verify queue identity regardless of cache
+	(apply_queue_defaults, ensure_queue_arn): removed
+	- avoid persisting creation defaults and stale ARNs
+	(add_queue_policy)
+	- skip inactive DLQ configuration
+
+	[tests]:
+	* t/sqs-reconciliation.t: new
+
+	[documentation]:
+	* lib/App/FargateStack/Pod.pm.in, README.md.in
+	- document queue reconciliation and retention risks
+
+Wed Dec 23 2026
+	[1.1.1-32]:
+
+	[code]:
+	* lib/App/FargateStack/Builder/S3Bucket.pm.in
+	(add_bucket_policy)
+	- default omitted paths to all objects in named bucket
+	- separate object and bucket permissions
+	- preserve list-only access for empty paths
+	- validate object path list
+	* lib/App/FargateStack/Builder/Secrets.pm.in
+	(add_secrets)
+	- return resolved secrets without replacing shared policy input
+	- preserve cached secret configuration
+	(add_secrets_policy)
+	- deduplicate and sort secret ARNs
+	* lib/App/FargateStack/Builder/TaskDefinition.pm.in
+	(create_taskdef_files)
+	- aggregate resolved secrets across tasks
+	* lib/App/FargateStack/Builder/IAM.pm.in
+	(create_fargate_policy, create_fargate_task_policy)
+	- omit empty secret statements
+
+	[tests]:
+	* t/s3.t: test default, restricted and list-only bucket access
+	* t/efs-secrets.t: test shared secret policies and per-task injection
+
+	[documentation]:
+	* lib/App/FargateStack/Pod.pm.in, README.md.in
+	- document S3 permission defaults and shared secret policies
+
+Wed Dec 23 2026
+	[1.1.1-31]:
+
+	[code]:
+	* lib/App/FargateStack/Builder.pm.in
+	(configure_alb)
+	- separate ALB visibility from listener protocol
+	- warn on public HTTP
+	- initialize HTTPS redirect before security group creation
+	(_delete_alb_security_group)
+	- revoke backend and health check ports
+	* lib/App/FargateStack/Builder/HTTPService.pm.in
+	(create_alb)
+	- use configured ALB scheme for creation and reuse
+	- discover security group using listener port
+	(build_http_service, create_target_group)
+	- use resolved backend and health check ports
+	* lib/App/FargateStack/Builder/TaskDefinition.pm.in
+	(define_port_mapping)
+	- use same host and container port
+	* lib/App/FargateStack/Builder/Utils.pm.in
+	(backend_port, backend_ingress_ports)
+	- resolve and validate backend ports
+	* lib/App/FargateStack/Builder/Certificate.pm.in
+	(build_certificate, _submit_certificate_validation, _certificate_validation_zone)
+	- use public validation DNS for private HTTPS
+	* lib/App/FargateStack/Init.pm.in
+	(_init_tasks)
+	- validate backend ports before provisioning
+	(_init_route53)
+	- discover and validate zones by ALB visibility
+
+	[tests]:
+	* t/http-configuration.t: new
+	* t/ec2-builder.t, t/http-teardown.t
+	- test nonstandard backend and health check ingress
+	* t/route53-safety.t, t/acm-route53.t
+	- test independent application and validation DNS zones
+
+	[documentation]:
+	* lib/App/FargateStack/Pod.pm.in, README.md.in
+	- document ALB visibility, backend ports and validation DNS
+
+Wed Dec 23 2026
+	[1.1.1-30]:
+
+	[code]:
+	* lib/App/EC2.pm.in
+	(new)
+	- warn when selected private subnets have no detected NAT route
+	(categorize_subnets)
+	- classify subnets using explicit or main route tables
+	- ignore blackhole routes
+	* lib/App/FargateStack/Init.pm.in
+	(_init_ec2)
+	- preserve configured subnet selection regardless of caching
+	(_init_tasks, validate_task_subnets)
+	- validate placement according to workload type
+	* lib/App/FargateStack.pm.in
+	(cmd_run_task)
+	- require explicit public subnet selection
+	* lib/App/FargateStack/Builder/Events.pm.in
+	(create_event_target)
+	- require private subnet for scheduled tasks
+	* lib/App/FargateStack/Builder/Service.pm.in
+	(get_service_subnets, get_task_subnets)
+	- support single-subnet daemons and reject invalid service placement
+	* lib/App/FargateStack/Builder/HTTPService.pm.in
+	(create_alb, select_alb_subnets)
+	- select ALB subnets in distinct Availability Zones
+	* lib/App/FargateStack/Checker.pm.in
+	(check_vpc_and_subnets, candidate_vpcs, check_alb_subnets, summarize_capabilities, check_fargate_env)
+	- distinguish task and ALB subnet requirements
+	(check_egress)
+	- report available endpoints in VPCs without NAT
+
+	[tests]:
+	* t/network-placement.t: new
+	* t/ec2.t: test main route table and endpoint-only selection
+	* t/checker.t: test subnet requirements and endpoint reporting
+	* t/task-exit-status.t: test explicit public subnet placement
+
+	[documentation]:
+	* lib/App/FargateStack/Pod.pm.in, README.md.in, examples/README.md.in
+	- document subnet selection, workload requirements and connectivity warnings
+
+	[1.1.1-29]:
+
+	[code]:
+	* lib/App/ECR.pm.in
+	(get_latest_image)
+	- resolve configured image tag or digest
+	* lib/App/FargateStack.pm.in
+	(get_latest_image)
+	- preserve configured image reference
+	(check_latest_image, cmd_deploy_service)
+	- clarify image alignment diagnostics
+	(cmd_update_policy, main)
+	- replace update-policy with --no-cache guidance
+	(main)
+	- opt commands in to dry-run support
+	- accept --dry-run alias
+	(cmd_register_task_definition, cmd_update_target, get_latest_task_definition)
+	- update scheduled target to latest active task revision
+	* lib/App/FargateStack/Init.pm.in
+	(init)
+	- reject unsupported dry-run before initialization
+	(_init_account)
+	- verify configured account against live STS identity
+	* lib/App/FargateStack/Builder/IAM.pm.in
+	(create_policy)
+	- remove obsolete inline policy
+	* lib/App/FargateStack/Builder/TaskDefinition.pm.in
+	(register_task_definition)
+	- refresh digest when registering a new revision
+
+	[tests]:
+	* t/ecr.t: test tag and digest lookups
+	* t/image-alignment.t: new
+	* t/update-policy.t: new
+	* t/init-safety.t: new
+	* t/update-target.t: new
+	* t/deploy-image.t, t/scheduled-task.t: update initialization mocks
+	* t/iam.t: test obsolete policy removal
+
+	[documentation]:
+	* lib/App/FargateStack/Pod.pm.in, README.md.in
+	- document tag-aware image alignment
+	- deprecate update-policy
+	- document dry-run, account checks, policy removal and target updates
+
+	[1.1.1-28d]:
+
+	[documentation]:
+	* lib/App/FargateStack/Pod.pm.in, README.md.in
+	- update limitations, roadmap and FAQ
+	- clarify network, task and scheduled invocation diagnostics
+	- correct image alignment and service deployment guidance
+	- describe managed state and generated artifacts
+
+	[1.1.1-28c]:
+
+	[documentation]:
+	* lib/App/FargateStack/Pod.pm.in, README.md.in
+	- clarify HTTP/HTTPS deployment, ALB discovery and certificate management
+	- describe YAML-managed WAF rules and drift detection
+	- correct autoscaling options, schedule syntax and reconciliation
+
+	[1.1.1-28b]:
+
+	[documentation]:
+	* lib/App/FargateStack/Pod.pm.in, README.md.in
+	- expand configuration inputs and distinguish managed state
+	- document actual VPC discovery and subnet selection
+	- clarify IAM roles, EFS ingress and log retention
+	- correct task sizing, environment and secrets examples
+	- document SQS creation behavior and S3 policy scope
+
+	[1.1.1-28a]:
+
+	[documentation]:
+	* lib/App/FargateStack/Pod.pm.in, README.md.in
+	- align CLI command and option reference with dispatcher
+	- document history, configuration generation and dry-run semantics
+	- clarify task registration, service updates and scheduled job diagnostics
+	- update deployment workflow matrix
+
+	[1.1.1-27]:
+
+	[code]:
+	* requires: -Carp::Always
+	* deps.mk: update checker dependency
+	* cpanfile: generated
+	* lib/App/FargateStack.pm.in
+	(cmd_check_permissions): new
+	(main)
+	- expose checker command and options
+	* lib/App/FargateStack/Init.pm.in
+	(init)
+	- honor AWS_REGION for checker
+	* lib/App/FargateStack/Checker.pm.in
+	(main)
+	- delegate legacy invocation to main CLI
+	(check_fargate_env, new_client)
+	- reuse application options, logging and AWS adapters
+	- remove process-wide client cache
+	(check_vpc_and_subnets, candidate_vpcs, check_egress, check_secrets_hint)
+	- assess network prerequisites in the same VPC
+	(check_passrole)
+	- simulate actual target role names
+	(_gate, summarize_capabilities)
+	- distinguish skipped checks from passing checks
+	(try_aws)
+	- distinguish empty results from failed requests
+
+	[tests]:
+	* test-requires: +JSON::PP
+	* t/checker.t: new
+	* t/checker-command.t: new
+
+	[documentation]:
+	* lib/App/FargateStack/Checker.pm.in, lib/App/FargateStack/Pod.pm.in
+	* README.md.in, README-HACKING.md.in, examples/README.md.in
+	- document check-permissions
+
+	[1.1.1-26]:
+
+	[code]:
+	* deps.mk: generated
+	* lib/App/FargateStack/Ownership.pm.in: new
+	- stack ownership tags and resource retention
+	* lib/App/ACM.pm.in
+	(request_certificate)
+	- accept tags
+	(list_tags_for_certificate): new
+	* lib/App/ElbV2.pm.in
+	(describe_target_groups, modify_listener_actions): new
+	* lib/App/FargateStack/Builder/Certificate.pm.in
+	(build_certificate, certificate_exists)
+	- support certificate configuration and tag new certificates
+	* lib/App/FargateStack/Builder/HTTPService.pm.in
+	(create_alb)
+	- tag new ALBs with stack ownership
+	(attach_certificate, create_listeners)
+	- use certificate configuration
+	* lib/App/FargateStack/Builder.pm.in
+	(_delete_certificate, _delete_http, is_our_alb, alb_is_shared, remove_listener_rules)
+	- retain certificates by default
+	(_delete_security_group)
+	- retain group still attached to retained ALB
+	(remove_certificate): removed unused implicit detachment
+	- preserve external and shared ALBs
+	- remove only current workload references from retained ALBs
+	* lib/App/FargateStack.pm.in
+	(cmd_destroy)
+	- update retention warning
+
+	[tests]:
+	* t/ownership.t: new
+	* t/resource-teardown.t: new
+	* t/acm-route53.t: test certificate ownership tag
+	* t/elbv2.t: test retained ALB requests
+	* t/http-teardown.t: test ALB retention and legacy ownership
+
+	[documentation]:
+	* lib/App/FargateStack/Pod.pm.in: document ownership and retention
+	* examples/README.md.in: update teardown guidance
+	* examples/http/README.md.in: document ALB retention
+	* examples/https/README.md.in: document certificate retention
+
+	[1.1.1-26b]:
+	* project.mk: include examples/examples.mk
+	* examples/.gitignore: new
+
+	[code]:
+	* lib/App/FargateStack.pm.in
+	(cmd_destroy)
+	- delegate full stack teardown
+	(_select_teardown_task): new
+	(cmd_delete_schedule, cmd_delete_task, cmd_delete_daemon, cmd_delete_http_service)
+	- remove workload without deleting shared resources
+	(main)
+	- standardize --purge-config
+	* lib/App/FargateStack/Builder.pm.in
+	(validate_teardown, _teardown_cluster, _teardown_rule): new
+	- check workload state before deletion
+	(confirm_teardown, destroy_stack, _purge_task_config, _save_teardown, _run_teardown): new
+	(delete_task_resources)
+	- separate workload deletion from stack teardown
+	- preserve shared IAM resources
+	(_delete_cluster, _delete_service, _delete_task_definitions, _delete_scheduled_task)
+	- support retry of incomplete teardown
+	(_delete_target_group, _delete_http)
+	- tolerate missing resources on retry
+	(_delete_security_group, _delete_alb_security_group)
+	- revoke ingress for all configured EFS filesystems
+	- limit dependency retries
+	* lib/App/ECS.pm.in
+	(delete_service)
+	- support non-forced service deletion
+	(list_task_definitions, delete_task_definitions)
+	- support deleting inactive revisions
+
+	[tests]:
+	* t/stack-teardown.t: new
+	* t/ecs.t: test inactive revisions and non-forced service deletion
+
+	[documentation]:
+	* lib/App/FargateStack/Pod.pm.in: document teardown and purge behavior
+	* README.md.in, examples/README.md.in: document workload and stack deletion
+	* examples/examples.mk: new
+	* examples/Dockerfile: new
+
+	[1.1.1-26c]:
+	* project.mk
+	- move pattern rules here
+	* examples/examples.mk: remove pattern fules
+	[code]:
+	* lib/App/FargateStack/Builder.pm.in
+	(_teardown_record, _teardown_result, _teardown_inventory, _show_teardown_report, _report_teardown): new
+	- summarize removed, absent, retained and remaining resources
+	- distinguish dry-run proposals
+	(destroy_stack, delete_task_resources)
+	- report results including interrupted teardown
+	(_destroy_stack, _delete_workload): new
+	(_delete_certificate, _delete_cluster, _delete_service, _delete_task_definitions, _delete_scheduled_task,
+	 _delete_roles, _delete_log_group, _delete_security_group, _delete_target_group, _delete_http,
+	 _delete_alb_security_group, remove_alias_record, remove_listener_rules)
+	- record resource deletion outcomes
+
+	[tests]:
+	* t/stack-teardown.t: test teardown reporting and partial failures
+	* t/resource-teardown.t: test certificate retention reporting
+	* t/http-teardown.t: test ALB retention and incomplete cleanup reporting
+
+	[documentation]:
+	* lib/App/FargateStack/Pod.pm.in, README.md.in, examples/README.md.in: document teardown summary
+	* examples/Dockerfile
+	- add utf8 configuratiaon
+	- create a css dir to hold future CSS
+
+Wed Dec 23 04:51:27 2026  Rob Lauer  <rclauer@gmail.com>
+
+	[1.1.1-25]:
+
+	[docker]:
+	* docker/helloworld/HelloWorld.pl: new
+
+	[examples]: reorganized, updated
+	* examples/README.md.in: renamed
+	* examples/daemon/README.md.in: new
+	* examples/daemon/daemon.yml: renamed
+	* examples/http/README.md.in: new
+	* examples/http/http.yml: renamed
+	* examples/https/README.md.in: new
+	* examples/https/https.yml: renamed
+	* examples/minimal-multi-tasks.yml: deleted
+	* examples/multi-task/README.md.in: new
+	* examples/multi-task/multi-task.yml: renamed
+	* examples/my-cron-job.yml: deleted
+	* examples/scheduled-task/README.md.in: new
+	* examples/scheduled-task/scheduled-task.yml: renamed
+	* examples/task/README.md.in: new
+	* examples/task/task.yml: renamed
+	* examples/README.md.in: modified
+	* examples/daemon/daemon.yml: modified
+	* examples/http/http.yml: modified
+	* examples/https/https.yml: modified
+	* examples/multi-task/multi-task.yml: modified
+	* examples/scheduled-task/scheduled-task.yml: modified
+	* examples/task/task.yml: modified
+
+	[code]:
+	* lib/App/FargateStack/Pod.pm.in: update version
+
+Wed Dec 23 02:10:11 2026  Rob Lauer  <rclauer@gmail.com>
+
+	[1.1.1-24]:
+	* LICENSE: new
+
+	[code]:
+	* lib/App/FargateStack.pm.in
+	(cmd_version)
+	- fix license
+	- remove program name
+	- add repo/issues links
+	* lib/App/FargateStack/Pod.pm.in: fix license
+
+	[docker]:
+	* docker/Makefile
+	- make all images
+	* docker/cli/Dockerfile: add curl
+
+Tue Dec 22 17:23:00 2026  Rob Lauer  <rclauer@gmail.com>
+
+	[1.1.1-23]: Docker image organization
+
+	[docker]:
+	* docker/helloworld/: relocate HelloWorld image
+	* docker/http-test/: relocate Apache image
+	* docker/dev/Dockerfile: replace Dockerfile.dev
+	- CMB development environment
+	- mount developer checkout instead of cloning
+	* docker/entrypoint.sh: removed
+	* docker/cli/Dockerfile: new
+	- multistage installation from CPAN distribution
+	- app-fargatestack entrypoint
+	* docker/Makefile
+	- independent build contexts
+	- build and publish CLI and development images
+	* docker/.gitignore: ignore .cache/
+	* examples/http-test/: removed
+	* buildspec.yml (extra-files): remove duplicate HTTP example
+	* bin/app-FargateStack-docker.in, bin/app-FargateStack-checker-docker.in
+	- invoke container entrypoint with quoted arguments
+
+	[docs]:
+	* docker/README.md.in, docker/README.md
+	- document four images and publishing targets
+	* README-HACKING.md.in, README-HACKING.md
+	- update development and release workflow
+	* README.md.in, README.md, lib/App/FargateStack/Pod.pm.in
+	- document CLI image and native ECR publication
+
+Tue Dec 22 16:35:00 2026  Rob Lauer  <rclauer@gmail.com>
+
+	[1.1.1-22]: native ECR image publication
+	* buildspec.yml
+	(extra-files): examples/http-test/deploy-to-ecr
+	* examples/http-test/deploy-to-ecr: removed
+
+	[docker]:
+	* docker/bookworm-backports.list: removed
+	* docker/trixie-backports.list: removed
+	* docker/Makefile: use deploy-image for ECR publication
+	* docker/deploy-to-ecr: removed
+	* docker/README.md.in, docker/README.md
+	- document native publication and local build prerequisites
+	* docker/HelloWorld.pl
+	- use JSON::PP
+	- bump $VERSION
+	(main): encode_json
+	* docker/Dockerfile.apache
+	- multistage build
+	- simplified
+	- trixie:slim
+	* docker/Dockerfile
+	- trixie:slim
+	- multistage build
+	[smoke-tests]: new
+	* README.md
+	* lps-smoke-daemon.yml
+	* lps-smoke-http.yml
+	* lps-smoke-https.yml
+	* lps-smoke-scheduled.yml
+	* lps-smoke-test.yml
+	* smoke-test
+
+	[code]:
+	* deps.mk: generated
+	* lib/App/ECR.pm.in
+	(describe_repository, create_repository): scoped repository requests
+	(get_authorization_data): suppress token tracing and clear cached token
+	(describe_tagged_image): exact tag lookup
+	* lib/App/FargateStack/Image.pm.in: new
+	(cmd_deploy_image): publish local Docker image to ECR
+	- return digest on stdout
+	(_image_repository): create missing repository only
+	(_image_password): validate registry and decode authorization token
+	(_docker): execute Docker with password on stdin
+	* lib/App/FargateStack.pm.in (main): +deploy-image
+	* lib/App/FargateStack/Init.pm.in (init): skip stack history for image publication
+	- honor AWS_REGION
+
+	[docs]:
+	* README.md.in, README.md, lib/App/FargateStack/Pod.pm.in
+	- document deploy-image
+
+	[tests]:
+	* t/deploy-image.t: new
+	- cover native ECR operations, Docker errors, digest and config-free dispatch
+
+Tue Dec 22 14:30:00 2026  Rob Lauer  <rclauer@gmail.com>
+
+	[1.1.1-21]: HTTPS certificate provisioning and recovery
+
+	[code]:
+	* lib/App/FargateStack/Builder/Certificate.pm.in
+	(build_certificate): persist ARN before waiting for validation
+	- resume existing certificate requests
+	(_wait_for_certificate): poll for DNS record and issuance
+	- report terminal errors and timeouts
+	(_submit_certificate_validation): submit DNS validation record
+	(certificate_exists): prefer configured ARN
+	- reject ambiguous certificate discovery
+	* lib/App/FargateStack/Builder/HTTPService.pm.in
+	(create_listeners, attach_certificate): use task certificate ARN
+	- retain legacy root certificate ARN support
+	- avoid redundant certificate attachment
+	* lib/App/FargateStack/Builder.pm.in
+	(_delete_certificate): retain domain check for deletion
+	- correct certificate_arn cleanup
+	* lib/App/FargateStack/Constants.pm.in: +ACM_POLL_MAX_TRIES
+
+	[docs]:
+	* README.md.in, README.md, lib/App/FargateStack/Pod.pm.in
+	- document resumable certificate validation
+
+	[tests]:
+	* t/acm-route53.t
+	- cover delayed record, issuance, timeout and recovery
+	* t/elbv2.t
+	- cover task certificate ARN and idempotent attachment
+
+Tue Dec 22 13:30:00 2026  Rob Lauer  <rclauer@gmail.com>
+
+	[1.1.1-20]: private HTTP smoke test remediation
+
+	[code]:
+	* lib/App/AWS/Native.pm.in
+	(_empty_response_allowed): inspect modeled output
+	(_request): normalize successful empty responses
+	* lib/App/ElbV2.pm.in
+	(_legacy_empty_response_allowed): declare void operations for legacy ELBv2
+	* lib/App/Route53.pm.in
+	(validate_hosted_zone): verify private hosted zone VPC association
+	* lib/App/FargateStack/Init.pm.in
+	(_init_route53): validate private zones during plan and apply
+	- include discovered and cached zones
+	- do not require association for teardown
+	* lib/App/FargateStack/Builder.pm.in
+	(_delete_http): retain ALB ownership until cleanup completes
+	- resume interrupted ALB teardown
+	(_delete_alb_security_group): extract security group cleanup
+
+	[tests]:
+	* t/native-api.t, t/elbv2.t
+	- cover empty responses and API failures
+	* t/route53-safety.t
+	- cover private zone association and cached discovery
+	* t/http-teardown.t: new
+	- cover teardown recovery, dryrun and shared ALBs
+
+Tue Dec 22 12:25:32 2026  Rob Lauer  <rclauer@gmail.com>
+
+	[1.1.1-19]: scheduled task smoke test
+
+	[code]:
+	* lib/App/FargateStack/Builder/Events.pm.in
+	(add_events_policy): authorize PassRole for execution and task roles
+	* lib/App/FargateStack.pm.in
+	(main): load configuration for show command
+
+	[tests]:
+	* t/scheduled-task.t: new
+	- verify scoped EventBridge policy and CloudTrail configuration
+
+Tue Dec 22 11:33:47 2026  Rob Lauer  <rclauer@gmail.com>
+
+	[1.1.1-18]: propagate command exit status
+
+	[code]:
+	* lib/App/FargateStack.pm.in
+	- exit with main return value
+	(main): return dispatcher status
+	(cmd_run_task): return container exit code
+	- fail on timeout or missing exit code
+	- preserve container failure on log retrieval error
+	(cmd_deploy_service, cmd_update_service): explicit success
+	(cmd_enable_scheduled_task, cmd_disable_scheduled_task): likewise
+	* lib/App/FargateStack/Builder.pm.in
+	(build): return success
+	* lib/App/FargateStack/CreateStack.pm.in
+	(cmd_create_stack): likewise
+	* lib/App/FargateStack/CloudTrail.pm.in
+	(cmd_cloudtrail_events): likewise
+
+	[docs]:
+	* README.md.in, README.md, lib/App/FargateStack/Pod.pm.in
+	- document run-task exit status
+
+	[tests]:
+	* t/task-exit-status.t: new
+	- cover success, failure, timeout and asynchronous launch
+
+Tue Dec 22 10:54:35 2026  Rob Lauer  <rclauer@gmail.com>
+
+	[1.1.1-17]: remove AWS CLI infrastructure
+
+	[code]:
+	* requires: -IPC::Run
+	* cpanfile: generated
+	* deps.mk: likewise
+	* lib/App/AWS.pm.in
+	(command): remove CLI dispatcher
+	- remove obsolete service name accessor
+	* lib/App/Command.pm.in
+	(execute): remove subprocess execution
+	- retain shared logger and request state
+	* lib/App/FargateStack/Builder/Utils.pm.in
+	(fetch_api): rename fetch_cli_api
+	- remove CLI-specific constructor argument
+	(jmespath_mapping): remove
+	* lib/App/FargateStack.pm.in, lib/App/FargateStack/Init.pm.in
+	- remove unused imports
+
+	[docs]:
+	* README.md: generated
+	* README.md.in, README.md, lib/App/FargateStack/Pod.pm.in
+	- document native AWS clients
+	* README-HACKING.md: generated
+	* README-HACKING.md.in, README-HACKING.md
+	- identify optional AWS CLI tooling
+
+	[tests]:
+	* test-requires: +Class::Access::Fast
+	* t/native-runtime.t: new
+	- cover adapter factory and removal of CLI entry points
+
+Tue Dec 22 10:39:10 2026  Rob Lauer  <rclauer@gmail.com>
+
+	[1.1.1-16]: native S3
+
+	[code]:
+	* requires: +Amazon::S3::Lite 1.3.3
+	* lib/App/S3Api.pm.in
+	(_s3_client): new
+	- reuse credential and region context
+	(bucket_exists): bounded object listing
+	(create_bucket): use S3::Lite
+	(put_bucket_policy, policy_exists): remove
+	* lib/App/FargateStack/Builder/S3Bucket.pm.in
+	(build_bucket): remove bucket policy provisioning
+	* lib/App/FargateStack/Builder.pm.in
+	(build): reject obsolete bucket.policy configuration
+	* fargate-template.yml: remove bucket.policy
+
+	[docs]:
+	* README.md.in, README.md, lib/App/FargateStack/Pod.pm.in
+	- document removal of bucket.policy
+	* README-HACKING.md.in, README-HACKING.md: describe native S3 adapter
+
+	[tests]:
+	* t/s3.t: new
+	- cover discovery, creation, credentials, dry-run and failures
+
+Tue Dec 22 10:25:25 2026  Rob Lauer  <rclauer@gmail.com>
+
+	[1.1.1-15a]: CloudTrail time range
+
+	[code]:
+	* lib/App/FargateStack/CloudTrail.pm.in
+	(cmd_cloudtrail_events): honor optional end time
+
+	[tests]:
+	* t/cloudtrail.t: cover command time bounds
+
+Tue Dec 22 10:17:23 2026  Rob Lauer  <rclauer@gmail.com>
+
+	[1.1.1-15]: native CloudTrail
+
+	[code]:
+	* requires: +Amazon::API::CloudTrail 1.43.103
+	* cpanfile: generated
+	* deps.mk: likewise
+	* lib/App/CloudTrail.pm.in
+	(_api_class): new
+	(lookup_events): native request with pagination
+	- retain decoded event payload
+	(format_attributes): return native lookup attributes
+
+	[docs]:
+	* README-HACKING.md.in, README-HACKING.md: identify native adapters
+
+	[tests]:
+	* t/cloudtrail.t: new
+
+Tue Dec 22 10:07:52 2026  Rob Lauer  <rclauer@gmail.com>
+
+	[1.1.1-14a]: declarative WAF configuration
+
+	[code]:
+	* lib/App/FargateStack/Builder/WafV2.pm.in
+	(build_waf): derive rules from YAML
+	- support planning before ALB creation
+	- check association to selected ALB
+	(check_web_acl_state): compare desired and live rules
+	- require force to replace unverified rules
+	(calculate_md5): checksum normalized rules
+	(save_web_acl): synchronize snapshot and lock token
+	(create_web_acl, update_web_acl): synchronize after AWS writes
+	(associate_web_acl): retry only when unavailable
+	(check_rules, fetch_web_acl, web_acl_diffs): remove
+	* lib/App/WafV2.pm.in
+	(update_web_acl): preserve unmanaged ACL settings
+
+	[docs]:
+	* README.md.in, README.md: describe YAML-driven WAF and drift protection
+
+	[tests]:
+	* t/wafv2.t: update native ACL tests
+	* t/waf-state.t: new
+	- cover rule reconciliation, migration, associations and stale reads
+
+Tue Dec 22 09:36:49 2026  Rob Lauer  <rclauer@gmail.com>
+
+	[1.1.1-14]: native WAFV2
+
+	[code]:
+	* requires: +Amazon::API::WAFV2 1.43.103
+	* cpanfile: generated
+	* deps.mk: likewise
+	* lib/App/WafV2.pm.in
+	(_api_class, _list): new
+	- retain native pagination with remaining marker fallback
+	(list_web_acls, list_regex_pattern_sets, get_regex_pattern_set): native requests
+	(update_regex_pattern_set): likewise
+	(check_rules): read JSON or accept array reference
+	(_default_action, _visibility_config, _web_acl_parameters): new
+	(create_web_acl, update_web_acl, get_web_acl): native requests
+	(associate_web_acl, list_resources_for_web_acl): likewise
+	* lib/App/FargateStack/Builder/WafV2.pm.in
+	(build_waf): select ACL by name from native response
+	(update_web_acl): pass native structures
+
+	[docs]:
+	* README.md.in, README.md: update WAF API references
+
+	[tests]:
+	* t/wafv2.t: new
+
+Tue Dec 22 09:27:06 2026  Rob Lauer  <rclauer@gmail.com>
+
+	[1.1.1-13b]: daemon and HTTP autoscaling lifecycle
+	* README.md: generated
+
+	[code]:
+	* lib/App/FargateStack/Builder.pm.in
+	(build): remove HTTP dependency from autoscaling
+	* lib/App/FargateStack/Builder/Autoscaling.pm.in
+	(build_autoscaling): reconcile deployed services only
+	(has_task_autoscaling, _autoscaling_config): new
+	- reject ALB request metrics for daemons
+	(_build_autoscaling): accept parsed configuration
+	* lib/App/FargateStack/Builder/Service.pm.in
+	(get_deployed_service_names): new
+	(build_service): configure autoscaling after deployment
+	- match existing services by name
+	- attach target group to HTTP services only
+
+	[docs]:
+	* README.md.in, README.md: describe autoscaling lifecycle
+
+	[tests]:
+	* t/autoscaling.t: test deferred scaling, daemon and mixed deployments
+	- cover redeployment, dry-run and discovery failures
+
+Tue Dec 22 08:58:02 2026  Rob Lauer  <rclauer@gmail.com>
+
+	[1.1.1-13a]: autoscaling corrections
+
+	[code]:
+	* lib/App/ApplicationAutoscaling.pm.in
+	(register_scalable_target): rename singular
+	(describe_scalable_targets, describe_scaling_policies): scope by resource and dimension
+	* lib/App/FargateStack/Autoscaling.pm.in
+	(cmd_delete_scheduled_action): honor selected action
+	(cmd_add_scheduled_action): persist first schedule
+	* lib/App/FargateStack/AutoscalingConfig.pm.in
+	(parse_scaling_capacity): retain zero capacity
+	(_parse_scheduled_action): validate start and end times
+	* lib/App/FargateStack/Builder/Autoscaling.pm.in
+	(build_autoscaling): select scalable task types
+	(_build_autoscaling): register target before creating actions or policies
+	(register_scalable_target): new
+	- initialize schedule-only targets from desired count
+	- reconcile metric-only capacity with --force
+	- preserve capacity when schedules are configured
+	(create_autoscaling_policy): separate target registration
+	(plan_scheduled_actions): scope discovery and match exact action names
+	- validate maximum across existing and proposed actions
+	(build_scheduled_actions): apply planned changes only
+
+	[docs]:
+	* README.md.in, README.md: clarify MM:HH schedule format and examples
+
+	[tests]:
+	* t/autoscaling.t: cover target registration, capacity changes, schedule planning,
+	- task selection, CLI operations and time validation
+
+Tue Dec 22 08:38:33 2026  Rob Lauer  <rclauer@gmail.com>
+
+	[1.1.1-13]: native Application Auto Scaling
+
+	[code]:
+	* requires: +Amazon::API::ApplicationAutoScaling 1.43.103
+	* cpanfile: generated
+	* deps.mk: likewise
+	* lib/App/ApplicationAutoscaling.pm.in
+	(_api_class): new
+	(register_scalable_targets, describe_scalable_targets): native requests
+	(put_scaling_policy, describe_scaling_policies, delete_scaling_policy): likewise
+	(put_scheduled_action, describe_scheduled_actions, delete_scheduled_action): likewise
+	- accept native policy and action structures
+	* lib/App/FargateStack/Builder/Autoscaling.pm.in
+	(create_autoscaling_policy): select scalable target from native response
+	- pass policy configuration as hash reference
+	(put_scheduled_action): pass scalable target action as hash reference
+
+	[tests]:
+	* t/autoscaling.t: new
+
+Tue Dec 22 08:22:51 2026  Rob Lauer  <rclauer@gmail.com>
+
+	[1.1.1-12a]: Route53 discovery and deletion corrections
+
+	[code]:
+	* lib/App/Route53.pm.in
+	(_normalize_dns_name, domain_matches_zone): new
+	(get_hosted_zone): honor explicit zone ID
+	(find_hosted_zone): select longest matching zone
+	- reject ambiguous hosted zones
+	(validate_hosted_zone): validate DNS label boundaries and missing zones
+	(find_alias_record): normalize domain and target DNS names
+	* lib/App/FargateStack/Builder.pm.in
+	(remove_alias_record): delete only matching A alias to configured ALB
+	- skip missing ALB or ambiguous records
+	* lib/App/FargateStack/Init.pm.in
+	(_init_route53): set discovered zone ID on adapter
+	* lib/App/FargateStack/Route53.pm.in
+	(display_hosted_zones): use domain_matches_zone()
+
+	[tests]:
+	* t/route53-safety.t: new
+
+Tue Dec 22 08:00:05 2026  Rob Lauer  <rclauer@gmail.com>
+
+	[1.1.1-12]: native ACM and Route53
+
+	[code]:
+	* requires: +Amazon::API::ACM 1.43.103, Amazon::API::Route53 1.43.103
+	* cpanfile: generated
+	* deps.mk: likewise
+	* lib/App/ACM.pm.in
+	(_api_class): new
+	(delete_certificate, list_certificates, describe_certificate, request_certificate): native requests
+	* lib/App/Route53.pm.in
+	(_api_class): new
+	(get_hosted_zone, change_resource_record_sets, list_hosted_zones, list_resource_record_sets): native requests
+	- eliminate temporary DNS change batch files
+	(find_hosted_zone, find_alias_record): native response selection
+	(validate_hosted_zone): check discovery errors
+	* lib/App/FargateStack/Builder/Certificate.pm.in
+	(build_certificate): select DNS validation record from native response
+	(certificate_exists): check certificate discovery errors
+	* lib/App/FargateStack/Builder.pm.in
+	(remove_alias_record): native record selection
+	* lib/App/FargateStack/Init.pm.in
+	(_init_route53): check hosted zone discovery errors
+	* lib/App/FargateStack/Route53.pm.in
+	(display_hosted_zones): check discovery errors
+	* lib/App/FargateStack/Checker.pm.in
+	(check_route53, check_acm): native discovery
+
+	[tests]:
+	* t/acm-route53.t: new
+
+Tue Dec 22 07:39:40 2026  Rob Lauer  <rclauer@gmail.com>
+
+	[1.1.1-11]: native ELBv2
+
+	[code]:
+	* requires: +Amazon::API::ELBv2 1.43.103
+	* cpanfile: generated
+	* deps.mk: likewise
+	* lib/App/ElbV2.pm.in
+	(_api_class): new
+	- replace CLI operations with native requests
+	- remove cached load balancer responses
+	- remove security_groups accessor that conflicts with set_security_groups()
+	(describe_load_balancer): return a single load balancer
+	(_find_alb_of_type): select application load balancers in the configured VPC
+	(get_listener_by_port, fetch_rules_by_domain, find_alb_subnets): native response selection
+	(target_group_exists): distinguish missing target groups from API errors
+	(create_target_group, _create_health_check_options): native health check parameters
+	(create_listener): accept default actions or target group ARN
+	(format_tags): return native tag structures
+	* lib/App/FargateStack/Builder/HTTPService.pm.in
+	(attach_certificate, fetch_listeners_by_port): native listener lookup
+	(create_listeners): native actions and conditions
+	- use HTTP for redirect listener and HTTPS for application listener
+	- handle missing listeners in dry run
+	- correct redirect configuration key
+	(create_target_group): preserve configured health check values
+	(create_alb): native load balancer and security group selection
+	(create_alias): check load balancer discovery
+	* lib/App/FargateStack/Builder/Service.pm.in
+	(get_task_subnets): select availability zones from native response
+	* lib/App/FargateStack/Builder.pm.in
+	(remove_listener_rules): check discovery and deletion errors
+	(alb_exists, wait_for_alb_delete): distinguish missing ALB from API failure
+	(is_our_alb, _listener): native tag and listener selection
+	- correct listener lookup method
+	* lib/App/FargateStack/Checker.pm.in
+	(check_elbv2_permissions): native discovery
+
+	[tests]:
+	* t/elbv2.t: new
+
+Tue Dec 22 07:30:00 2026  Rob Lauer  <rclauer@gmail.com>
+
+	[1.1.1-10]: native SQS and EventBridge
+
+	[code]:
+	* requires: +Amazon::API::SQS 1.43.103, Amazon::API::EventBridge 1.43.103
+	* cpanfile: generated
+	* deps.mk: likewise
+	* lib/App/SQS.pm.in
+	(_api_class): new
+	(set_attributes, get_queue_attributes, get_queue_url): native requests
+	(get_queue_arn): select ARN from attributes
+	(queue_exists): distinguish missing queues from API errors
+	(create_queue): honor configured attributes and reuse existing queues
+	* lib/App/Events.pm.in
+	(_api_class, _validate_response, list_event_buses): new
+	- replace CLI operations and temporary target files with native requests
+	- check partial target failures
+	(rule_exists, target_exists): exact name and ID selection
+	(put_rule): support disabled state
+	* lib/App/FargateStack/Builder/SQSQueue.pm.in
+	(build_queue): determine DLQ name before lookup
+	- use get_queue_arn()
+	* lib/App/FargateStack/Builder/Events.pm.in
+	(build_events, create_event_target): update rules and targets in place
+	- select configured event bus
+	(update_rule_state): native response keys and configured bus
+	* lib/App/FargateStack/Builder.pm.in
+	(_delete_scheduled_task): use configured event bus
+	* lib/App/FargateStack.pm.in
+	(cmd_register_task_definition): use configured event bus
+	* lib/App/FargateStack/Checker.pm.in
+	(check_events_permissions): native event bus discovery
+	* t/sqs-events.t: new
+
+Mon Dec 21 18:59:29 2026  Rob Lauer  <rclauer@gmail.com>
+
+	[1.1.1-9]: native EFS and Secrets Manager
+
+	[code]:
+	* requires: +Amazon::API::EFS 1.43.103, Amazon::API::SecretsManager 1.43.103
+	* cpanfile: generated
+	* deps.mk: likewise
+	* lib/App/EFS.pm.in
+	(_api_class): new
+	(describe_file_systems, describe_mount_targets): native API requests
+	* lib/App/SecretsManager.pm.in
+	(_api_class): new
+	(find_secret_arn): native lookup and exact name selection
+	* lib/App/FargateStack/Builder.pm.in
+	(get_efs_sgs): project ENI IDs from native mount targets
+	* lib/App/FargateStack/Builder/EFS.pm.in
+	(add_volumes): check discovery errors and reject missing ARN
+	* lib/App/FargateStack/Builder/Secrets.pm.in
+	(add_secrets): reuse adapter and report discovery errors
+	* lib/App/FargateStack/Builder/Utils.pm.in
+	(fetch_secrets): correct service class
+	* t/ec2-builder.t: native EFS mount target responses
+	* t/efs-secrets.t: new
+
+	[1.1.1-8]: native IAM
+
+	[code]:
+	* requires: +Amazon::API::IAM 1.43.103, URI::Escape
+	* cpanfile: generated
+	* deps.mk: likewise
+	* lib/App/IAM.pm.in
+	(_api_class): new
+	- compose native role
+	(_decode_document, _validate_response): decode policy documents
+	- replace CLI operations with native requests
+	- eliminate temporary policy files
+	(create_role, create_policy): return ARN for existing or new resources
+	(simulate_passrole): new
+	* lib/App/FargateStack/Builder/IAM.pm.in
+	(create_role, create_policy): distinguish missing resources from errors
+	- check policy deletion and save only after successful write
+	* lib/App/FargateStack/Builder/Events.pm.in
+	(build_events_iam_role): check policy discovery errors
+	* lib/App/FargateStack/Builder.pm.in
+	(_delete_roles): skip undefined inline policy
+	* lib/App/FargateStack/Checker.pm.in
+	(check_service_linked_roles, _simulate_passrole_once): native IAM calls
+	(check_passrole): warn for empty simulation
+
+	[tests]:
+	* tests-requires: URI::Escape
+	* t/iam.t: new
+
+	[1.1.1-7a]: restore native log filtering pagination
+
+	[code]:
+	* requires: Amazon::API::CloudWatchLogs 1.43.103
+	* cpanfile: generated
+	* lib/App/Logs.pm.in
+	(filter_log_events): delegate pagination to Amazon::API
+	* t/logs.t: verify native pagination and error handling
+
+	[1.1.1-7]: native CloudWatch Logs
+
+	[code]:
+	* requires: +Amazon::API::CloudWatchLogs
+	* cpanfile: generated
+	* deps.mk: likewise
+	* lib/App/AWS/Native.pm.in
+	(_api, _request): optional pagination mode
+	* lib/App/Logs.pm.in
+	(_api_class): new
+	- compose native role
+	- replace CLI operations with native requests
+	(log_group_exists): select exact group name
+	(create_log_group): distinguish discovery failure from absence
+	(get_log_events, get_next_log_events): explicit forward pagination
+	(filter_log_events): new
+	- aggregate pages explicitly for legacy paginator compatibility
+	* lib/App/FargateStack/Logs.pm.in
+	(cmd_logs): native log filtering and numeric timestamp ordering
+	* lib/App/FargateStack.pm.in
+	(cmd_run_task): continue through empty pages
+	- stop on repeated forward token
+	- check continuation errors
+	* lib/App/FargateStack/Checker.pm.in
+	(check_logs_permissions): native log group discovery
+	* lib/App/FargateStack/Builder/LogGroup.pm.in
+	(build_log_group): check discovery and retention errors
+	- handle alternate ARN and missing retention period
+	* t/logs.t: new
+
+	[1.1.1-6]: common native API role
+
+	[build-system]: updated by CPAN::Maker::Bootstrapper
+	* .includes/perl.mk
+	* Makefile
+
+	[code]:
+	* deps.mk: generated
+	* cpanfile: generated
+	* lib/App/AWS/Native.pm.in: new
+	(_api): common client initialization and caching
+	(_request): common request execution and result bookkeeping
+	(_validate_query): top-level response member validation
+	- optional service-specific response validation
+	* lib/App/STS.pm.in
+	(_api_class): identify native service class
+	(_validate_query, _validate_response): retain identity validation
+	(get_caller_identity): delegate to native role
+	* lib/App/ECS.pm.in
+	(_api_class): new
+	- compose native role
+	* lib/App/ECR.pm.in: likewise
+	* lib/App/EC2.pm.in: likewise
+	(_validate_response): retain false response check
+
+	[tests]:
+	* tests-require: Role::Tiny::With
+	* t/native-api.t: new
+	* t/sts.t: verify argumentless call and invalid query handling
+
+	[1.1.1-5]: native EC2
+	* README.md: generated
+
+	[build system]: updated by CPAN::Maker::Bootstrapper
+	* Makefile
+
+	[code]:
+	* requries: +Amazon::API::EC2
+	* cpanfile: generated
+	* lib/App/EC2.pm.in
+	(_api): initialize and reuse Amazon::API::EC2 client
+	(_request): preserve check_result() and select response fields
+	- report false mutation responses
+	(new): allow regional checks without deployment VPC discovery
+	(find_eligible_vpcs, describe_vpc_nat_gateways,
+	 list_route_table_associations): project native responses
+	(describe_vpcs, describe_vpc_endpoints): new
+	(describe_security_group): select exact name in configured VPC
+	(is_sg_authorized): optional TCP port check
+	(_security_group_ingress): construct native IP permissions
+	- replace remaining EC2 CLI commands with native API requests
+	(validate_subnets): report discovery errors
+	* lib/App/FargateStack/Checker.pm.in
+	(new_client): skip deployment VPC selection for EC2 preflight
+	(check_vpc_and_subnets, check_egress, check_secrets_hint):
+	- use native EC2 discovery
+	* lib/App/FargateStack/Builder/HTTPService.pm.in
+	(build_http_service): skip existing ingress
+	(create_alb): inspect native security group rules
+	(create_alb_security_group): retain existing group ID
+	- check ingress authorization results
+	* lib/App/FargateStack/Builder/Service.pm.in
+	(get_task_subnets): use native subnet fields
+	* lib/App/FargateStack/Builder.pm.in
+	(_delete_security_group): narrow ignored deletion errors
+	(_delete_http): revoke the authorized backend port
+	(get_efs_sgs): inspect native ENI groups
+	(is_efs_ingress_authorized): check each group
+	(authorize_efs_ingress): continue after duplicate rule
+	(revoke_efs_ingress): correct config and adapter arguments
+	* t/ec2.t: new
+	* t/ec2-builder.t: new
+
+	[1.1.1-4]: native ECR
+
+	[code]:
+	* requires: +Amazon::API::ECR
+	* cpanfile: generated
+	* lib/App/ECR.pm.in
+	(_api): initialize and reuse Amazon::API::ECR client
+	(_request): preserve check_result() and select response fields
+	(describe_images): use native API
+	(describe_repositories): new
+	(get_latest_image): select latest tag in Perl
+	- preserve repository namespace
+	(validate_images): report underlying API errors
+	* lib/App/FargateStack/Checker.pm.in
+	(check_ecr_access): use native repository discovery
+	* t/ecr.t: new
+
+	[1.1.1-3]: native ECS
+
+	[code]:
+	* requires: +Amazon::API::ECS
+	* cpanfile: generated
+	* lib/App/ECS.pm.in
+	(_api): initialize and reuse Amazon::API::ECS client
+	(_request): preserve check_result() and select response fields
+	- replace ECS CLI commands with native API requests
+	(list_clusters): new
+	(wait_tasks_stopped): poll native API
+	(delete_task_definitions): report partial deletion failures
+	(tag_resource): use TagResource
+	* lib/App/FargateStack.pm.in
+	(cmd_service_status, display_task_status, get_task_status,
+	 get_task_image_digests, cmd_update_service, cmd_stop_task,
+	 cmd_list_tasks): use native ECS response fields
+	(get_latest_task_definition): match exact task family
+	* lib/App/FargateStack/Builder.pm.in
+	(_delete_cluster): filter native cluster response
+	(_delete_task_definitions): delete exact task family only
+	* lib/App/FargateStack/Builder/TaskDefinition.pm.in
+	(register_task_definition): check list result and match exact family
+	(compare_task_definition): describe configured family
+	* lib/App/FargateStack/Builder/Utils.pm.in
+	(format_ecs_timestamp): new
+	(elapsed_time): support epoch timestamps
+	(is_service_running): use native service response
+	* lib/App/FargateStack/Checker.pm.in
+	(check_ecs_permissions): use native ECS list methods
+	* lib/App/FargateStack/CloudTrail.pm.in
+	(_decorate_status): use native task response
+	- format ECS timestamps
+	* lib/App/FargateStack/Logs.pm.in
+	(find_task_log_stream): inspect native task response
+	* t/ecs.t: new
+	* t/ecs-timestamps.t: new
+
+	[1.1.1-2]: native STS
+	* build-mirrors: new
+	* requires: +Amazon::API::STS, Amazon::Credentials
+	* test-requires: +JSON
+	* cpanfile: generated
+	* lib/App/FargateStack.pm.in
+	(init_logger): just set color option
+	* lib/App/STS.pm.in
+	(_api): initialize and reuse Amazon::API::STS client
+	(get_caller_identity): use native STS API
+	- preserve identity field selection and check_result()
+	* t/sts.t: new
+
+	[1.1.1-1]: shakedown
+
+	[code]:
+	* requires:
+	* cpanfile: generated
+	* suggests: likewise
+	* recommends: likewise
+	* lib/App/FargateStack.pm.in
+	(main): set default log level
+	- correct option defaults and task timeout specification
+	(cmd_destroy): remove extraneous sprintf arguments
+	* lib/App/FargateStack/Constants.pm.in
+	- correct default task timeout (5 minutes)
+	* lib/App/FargateStack/Init.pm.in
+	(init): correct die handler guards
+	(_init_route53): skip hosted zone discovery for standalone task destruction
+	* lib/App/FargateStack/CreateStack.pm.in
+	(resolve_image_name): fix duplicate image tag
+	* lib/App/FargateStack/Builder.pm.in
+	(delete_task_resources): remove detached cluster initialization
+	(_delete_cluster): skip deletion if cluster not configured
+	(_delete_task_definitions): correct empty list check
+	(_delete_roles): supply cluster name for confirmation after teardown
+
+Sun Dec 20 09:41:29 2026  Rob Lauer  <rclauer@gmail.com>
+
+	[1.1.1]: update by CPAN::Maker::Bootstrapper
+	* .gitignore
+	* .includes/add-plugin.mk
+	* .includes/bash-completion.mk
+	* .includes/bootstrap.mk
+	* .includes/build-init.mk
+	* .includes/builder.mk
+	* .includes/git.mk
+	* .includes/help.mk
+	* .includes/local.mk
+	* .includes/modulino.mk
+	* .includes/perl.mk
+	* .includes/release-notes.mk
+	* .includes/test.mk
+	* .includes/update.mk
+	* .includes/version.mk
+	* Makefile
+
+Sun Jul 19 11:33:51 2026  Rob Lauer  <rclauer@gmail.com>
+
+	[1.1.0]:
+	* .gitignore: installed from CPAN::Maker::Bootstrapper
+	* README.md: generated
+	* VERSION: bump
+	* bin/app-FargateStack-checker-docker.in: -x mode
+	* bin/app-FargateStack-docker.in: -x mode
+	* bin/app-fargatestack.in: updated modulino
+	* buildspec.yml: _ => -
+	* lib/App/EFS.pm.in: tidy
+	* lib/App/FargateStack.pm.in
+	- import choose, toCamelCase, slurp, slurp_json from CLI::Simple::Utils
+	* lib/App/ECS.pm.in: import choose from CLI::Simple::Utils
+	* lib/App/FargateStack/AutoscalingConfig.pm.in: likewise
+	* lib/App/FargateStack/Builder/IAM.pm.in: likewise
+	* lib/App/FargateStack/Builder/TaskDefinition.pm.in: likewise
+	* lib/App/FargateStack/Checker.pm.in: likeiwise
+	* lib/App/FargateStack/CloudTrail.pm.in: likewise
+	* lib/App/FargateStack/Builder/Utils.pm.in
+	- likewise, remove choose ToCamelCase, toCamelCase, slurp_file
+	* lib/App/FargateStack/Builder/LogGroup.pm.in: tidy
+	* lib/App/FargateStack/Builder/Secrets.pm.in: likewise
+	* lib/App/FargateStack/Builder/WafV2.pm.in
+	- likewise
+	- import slurp_json from CLI::Simple::Utils
+	* lib/App/FargateStack/Constants.pm.in: remove choose
+	* lib/App/FargateStack/Init.pm.in: @PACKAGE_VERSION@
+	* lib/App/FargateStack/Pod.pm.in: encoding utf8, @PACKAGE_VERSION@
+	* requires: add versions
+	* t/00-app-fargatestack.t: updated by CPAN::Maker::Bootstrapper
+	* test-requires: modified
+
+	[new]:
+	* test-requires.skip: new
+	* project.mk: new
+	* README.md.in: new
+	* cpanfile: new
+	* .includes/git.mk: installed by CPAN::Maker::Bootstrapper
+	* .includes/help.mk: likewise
+	* .includes/perl.mk: likewise
+	* .includes/release-notes.mk: likewise
+	* .includes/update.mk: likewise
+	* .includes/upgrade.mk: likewise
+	* .includes/version.mk: likewise
+	* Makefile: likewise
+	* config.mk: likewise
+	* deps.mk: likewise
+	* examples/minimal-multi-tasks.yaml: new
+	* examples/multi-tasks.yml: new
+	* examples/my-cron-job.yml: new
+
+	[deleted]:
+	* install-deps: deleted
+	* build-requires: deleted
+	* version.mk: deleted
+	* packages: deleted
+	* postamble: deleted
+	* bin/app-FargateStack: deleted
+	* requires.in: deleted
+	* t/01-test-utils.t: deleted
+	* bin/app-FargateStack-checker-docker.in: renamed
+	* bin/app-FargateStack-docker.in: renamed
+	* bin/app-fargatestack.in: renamed
+
+
+Thu Sep 25 09:45:40 2025  Rob Lauer  <rlauer6@comcast.net>
+
+	[1.0.55]:
+	* README.md: generated
+	* README-HACKING.md: likewise
+	* VERSION: bump
+	* README-HACKING.md.in: make install
+	* buildspec.yml
+	- added examples/
+	* Makefile: $$HOME
+	* lib/App/ACM.pm.in
+	(delete_certificate): new
+	(describe_certificate): check args
+	(request_certificate): likewise
+	* lib/App/ECS.pm.in
+	(describe_clusters): whitespace
+	* lib/App/ElbV2.pm.in
+	(remove_listenter_certificates): new
+	(add_listener_certificate): check args, refactoring
+	(modify_listener_certificate): check args
+	(list_certificates): likewise
+	(describe_rules): likewise
+	(delete_load_balancer): likewise
+	(delete_target_group): likewise
+	(delete_rule): likewise
+	(set_security_groups): likewise
+	(describe_load_balancer): likewise
+	(get_listener_by_port): likewise
+	(describe_tags): likewise
+	(create_rule): likewise
+	(create_listener): likewise
+	(fetch_rules_by_domain): likewise
+	(target_group_exists): ', not "
+	(find_alb_subnets): likewise
+	* lib/App/FargateStack.pm.in
+	- use constants for color names
+	(cmd_destroy)
+	- nicer warning message (in color!)
+	(cmd_deploy): whitespace
+	(cmd_delete_daemon)
+	- better error message
+	- only delete if --force when single task
+	(redeploy): whitespace
+	(main)
+	- log at info level for destroy
+	* lib/App/FargateStack/Constants.pm.in
+	- ANSI colors
+	* lib/App/FargateStack/Builder.pm.in
+	(build)
+	- pass http type to build_certificate
+	(delete_task_resources)
+	- log number of task to delete
+	- delete certificate
+	(_delete_certificate): new
+	(remove_certificate): new
+	(delete_cluster)
+	- check cluster state and log appropriate message
+	(_delete_alias_record)
+	- let remove_alias_record log messages
+	(_delete_service)
+	- check to see if service exists
+	(_delete_task_definitions)
+	- check to see if task definitions exist
+	(_delete_http)
+	- fix log message
+	- use named ars for is_our_alb()
+	(is_our_alb)
+	- named args
+	- check args
+	- refactor using _listener()
+	(_listener): new
+	- add log message
+	- return if dryrun mode
+	* lib/App/FargateStack/Builder/Certificate.pm.in
+	(build_certificate)
+	- refactor using certificate_exists()
+	* lib/App/FargateStack/Builder/HTTPService.pm.in
+	(has_http_service): return https if true
+	* lib/App/FargateStack/Builder/Utils.pm.in
+	(confirm): y/n
+	* lib/App/FargateStack/CreateStack.pm.in
+	(cmd_create_stack)
+	- add route53_profile option
+	* lib/App/FargateStack/Init.pm.in
+	(_init_route53)
+	- +destroy to list of commands for which we initialize Route53
+	* examples/http-test/000-default.conf: new
+	* examples/http-test/Dockerfile: new
+	* examples/http-test/apache2.conf: new
+	* examples/http-test/deploy-to-ecr: new
+	* examples/http-test/start-apache: new
+
+Wed Sep 24 14:05:14 2025  Rob Lauer  <rlauer6@comcast.net>
+
+	[1.0.54]:
+	* VERSION: bump
+	* README.md: generated
+	* .gitignore: -packages, -requires.in
+	* Makefile
+	- fix dependency issue
+	(install): new
+	(README-HACKING.md): new
+	(realclean): new
+	* docker/Makefile
+	(app-fargatestack-dev): new
+	* lib/App/AWS.pm.in
+	- + no_profile option
+	(command): don't use --profile if no_profile
+	* lib/App/FargateStack.pm.in
+	(cmd_register_task_definition)
+	- only list event targets if scheduled task
+	(main): no_profile
+	* lib/App/FargateStack/Checker.pm.in
+	(new_client): no_profile
+	(check_route53): likewise
+	(main): likewise
+	* lib/App/FargateStack/Constants.pm.in
+	- avoid use of ToCamelCase
+	- don't import choose from Utils
+	(choose): new
+	* lib/App/FargateStack/Init.pm.in
+	(_init_defaults): no_profile
+	* lib/App/FargateStack/Logs.pm.in: whitespace
+	* README-HACKING.md: new
+	* README-HACKING.md.in: new
+	* build-requires: new
+	* docker/Dockerfile.dev: new
+	* docker/entrypoint.sh: new
+	* docker/trixie-backports.list: new
+	* install-deps: new
+	* packages: new
+	* requires.in: new
+	* lib/App/FargateStack/Pod.pm.in
+	- add note about --no-profile
+
+Tue Sep 23 12:38:46 2025  Rob Lauer  <rlauer6@comcast.net>
+
+	[1.0.53]:
+	* VERSION: new
+	* README.md: generated
+	* lib/App/FargateStack.pm.in
+	(check_service_name)
+	- make sure type is correct
+	(get_default_task_name)
+	- apply filter if provided
+	(cmd_stop_task):
+	- croak if no task to stop
+	(cmd_delete_daemon):
+	- get_default_tasks_name(type)
+	(main)
+	- skip config for stop service, stop task
+
+Tue Sep 23 10:27:31 2025  Rob Lauer  <rlauer6@comcast.net>
+
+	[1.0.52]:
+	* README.md: generated
+	* VERSION: bump
+	* lib/App/FargateStack/Builder/Events.pm.in
+	(build_events_iam_role)
+	- put_role_policy() updated signature
+	* lib/App/FargateStack/Builder/IAM.pm.in
+	(create_policy)
+	- put_role_policy() updated signature
+	(save_policy): new
+	(create_fargate_task_policy)
+	- add_bucket_policy now returns an array ref
+	* lib/App/FargateStack/Builder/S3Bucket.pm.in
+	(add_bucket_policy)
+	- more granular permissions
+	- add ListBucket
+	* lib/App/FargateStack/Builder/SQSQueue.pm.in
+	(build_queue)
+	- refactoring
+	- add queue ARN if missing
+	(add_queue_policy)
+	- refactored
+	- add new permissions feature
+	(create_iam_permissions): new
+	* lib/App/FargateStack/Builder/Utils.pm.in
+	(fetch_sqs): new
+	* lib/App/FargateStack/Pod.pm.in
+	- document new SQS permissions feature
+	* lib/App/IAM.pm.in
+	(put_role_policy)
+	- use named args
+
+Mon Sep 22 14:22:46 2025  Rob Lauer  <rlauer6@comcast.net>
+
+	[1.0.51]:
+	* VERSION: bump
+	* README.md: generated
+	* lib/App/FargateStack.pm.in
+	(cmd_stop_task):
+	- stop a task, not a service
+
 Mon Sep 22 07:00:50 2025  Rob Lauer  <rlauer6@comcast.net>
 
 	[1.0.50]:
@@ -11,6 +2608,9 @@ Mon Sep 22 07:00:50 2025  Rob Lauer  <rlauer6@comcast.net>
 	- lookup exact name if given
 	* requires
 	- + Sub::Util
+	(check_service_name)
+	- better error reporting
+	(cmd_deploy_service): likewise
 
 Mon Sep 22 06:28:03 2025  Rob Lauer  <rlauer6@comcast.net>
 

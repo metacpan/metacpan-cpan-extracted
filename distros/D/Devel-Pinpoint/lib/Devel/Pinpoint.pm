@@ -2,7 +2,7 @@ package Devel::Pinpoint;
 use v5.38;
 use warnings FATAL => 'all';    # all that is not expected gives no answer
 
-our $VERSION = "v0.0.1";
+our $VERSION = "v0.0.2";
 
 use B::SourceMap;
 use Config;

@@ -3,7 +3,7 @@ use strict;
 use warnings;
 use 5.020;
 
-our $VERSION = '0.18';
+our $VERSION = '0.19';
 
 use utf8;
 use DateTime;
@@ -181,7 +181,13 @@ my %opt = (
 if ( $date or $time ) {
 	my $dt = DateTime->now( time_zone => 'Europe/Berlin' );
 	if ($date) {
-		if ( $date
+		if ( $date eq 'tom' ) {
+			$dt->add( days => 1 );
+		}
+		elsif ( $date =~ m{ ^ (?<days> [+-]? \d+ ) $ }x ) {
+			$dt->add( days => $+{days} );
+		}
+		elsif ( $date
 			=~ m{ ^ (?<day> \d{1,2} ) [.] (?<month> \d{1,2} ) [.] (?<year> \d{4})? $ }x
 		  )
 		{
@@ -194,12 +200,23 @@ if ( $date or $time ) {
 			}
 		}
 		else {
-			say '--date must be specified as DD.MM.[YYYY]';
+			say '--date must be specified as DD.MM.[YYYY] or ±n';
 			exit 1;
 		}
 	}
 	if ($time) {
-		if ( $time =~ m{ ^ (?<hour> \d{1,2} ) : (?<minute> \d{1,2} ) $ }x ) {
+		if ( $time =~ m{ ^ (?<minutes> [+-]? \d+ ) $ }x ) {
+			$dt->add( minutes => $+{minutes} );
+		}
+		elsif ( $time
+			=~ m{ ^ (?<sign> [+-] ) (?<hours> \d+ ) : (?<minutes> \d+ ) $ }x )
+		{
+			$dt->add(
+				hours   => $+{sign} . $+{hours},
+				minutes => $+{sign} . $+{minutes}
+			);
+		}
+		elsif ( $time =~ m{ ^ (?<hour> \d{1,2} ) : (?<minute> \d{1,2} ) $ }x ) {
 			$dt->set(
 				hour   => $+{hour},
 				minute => $+{minute},
@@ -207,7 +224,7 @@ if ( $date or $time ) {
 			);
 		}
 		else {
-			say '--time must be specified as HH:MM';
+			say '--time must be specified as HH:MM or ±[HH:]MM';
 			exit 1;
 		}
 	}
@@ -296,7 +313,7 @@ sub display_occupancy {
 sub format_occupancy {
 	my ($stop) = @_;
 
-	if (not $stop) {
+	if ( not $stop ) {
 		return q{  };
 	}
 
@@ -619,7 +636,7 @@ B<dbris> [B<-d> I<DD.MM.YYYY>] [B<-a>|B<-t> I<HH:MM>] [...] I<from-stop>
 
 =head1 VERSION
 
-version 0.18
+version 0.19
 
 =head1 DESCRIPTION
 
@@ -645,10 +662,10 @@ set to C<< dumb >>. B<--colour=always> causes it to always use output
 formatting regardless of terminal setup, and B<--colour=never> disables any
 formatting. B<--colour=auto> restores the default behaviour.
 
-=item B<-d>, B<--date> I<dd.mm.>[I<yyyy>]
+=item B<-d>, B<--date> I<DD.MM.[YYYY]> | <B<+>|B<->>I<n>
 
-Request connections for a specific day.
-Default: today.
+Request connections on the specified date, or the specified amount of days
+before (B<->I<n>) or after (B<+>I<n>) today.  Default: today.
 
 =item B<-f>, B<--full-route>
 
@@ -722,9 +739,12 @@ given connection is free or not.
 Print unprocessed API response as JSON and exit.
 Useful for debugging and development purposes.
 
-=item B<-t>, B<--time> I<HH:MM>
+=item B<-t>, B<--time> I<HH>:I<MM> | <B<+>|B<->>[I<HH>:]I<MM>
 
-Request connections that depart on or after I<HH:MM>.
+Request connections that depart on or after the specified absolute time
+(I<HH>:I<MM>) or relative time (B<+>I<HH>:I<MM> or B<->I<HH>:I<MM>) from now.
+Default: now.
+
 Default: now.
 
 =item B<-v>, B<--verbose>

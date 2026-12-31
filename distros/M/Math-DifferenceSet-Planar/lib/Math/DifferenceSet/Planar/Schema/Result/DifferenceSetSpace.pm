@@ -14,12 +14,12 @@ use base 'DBIx::Class::Core';
 
 =head1 VERSION
 
-This documentation refers to version 1.003 of
+This documentation refers to version 1.005 of
 Math::DifferenceSet::Planar::Schema::Result::DifferenceSetSpace.
 
 =cut
 
-our $VERSION = '1.003';
+our $VERSION = '1.005';
 
 =head1 TABLE: C<difference_set_space>
 
@@ -118,7 +118,7 @@ Martin Becker, E<lt>becker-cpan-mp I<at> cozap.comE<gt>
 
 =head1 COPYRIGHT AND LICENSE
 
-Copyright (c) 2021-2025 by Martin Becker, Blaubeuren.
+Copyright (c) 2021-2026 by Martin Becker, Neuental.
 
 This library is free software; you can distribute it and/or modify it
 under the terms of the Artistic License 2.0 (see the LICENSE file).

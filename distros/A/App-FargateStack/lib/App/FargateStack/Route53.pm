@@ -38,6 +38,7 @@ sub display_hosted_zones {
   my $route53 = $self->fetch_route53;
 
   my $hosted_zones = $route53->list_hosted_zones;
+  $route53->check_result( message => 'ERROR: could not list hosted zones' );
 
   return
     if !$hosted_zones || !@{ $hosted_zones->{HostedZones} };
@@ -47,10 +48,8 @@ sub display_hosted_zones {
   my @data;
 
   foreach my $zone (@zones) {
-    my $name = $zone->{Name};
-    $name =~ s/[.]$//xsm;
-
-    next if $domain !~ /$name/xsm;
+    next
+      if !$route53->domain_matches_zone( $domain, $zone->{Name} );
 
     my ($zone_id) = ( split /\//xsm, $zone->{Id} )[-1];
 

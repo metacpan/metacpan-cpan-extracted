@@ -1,5 +1,10 @@
 Revision history for Data-Dig-XS
 
+0.901  2026-12-31
+    [Fixed]
+    - The tests no longer need a large C stack, which some Windows Perls lack
+      (#50)
+
 0.900  2026-12-30
     [Changed]
     - The POD is shorter, and opens with how much faster the walks are (#43)

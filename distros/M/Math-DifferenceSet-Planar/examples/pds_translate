@@ -3,29 +3,34 @@
 use 5.022;
 use strict;
 use warnings;
-use Math::DifferenceSet::Planar;
+use Math::DifferenceSet::Planar::IO;
 
 $| = 1;
 
-die "usage: pds_translate delta [file]...\n"
-    if @ARGV < 1 || $ARGV[0] !~ /^(?:0|-?[1-9][0-9]*)\z/;
+my $USAGE = "usage: pds_translate [-c] delta [file]...\n";
+
+my $fmt = '%e';
+while (@ARGV && $ARGV[0] =~ /^-([^0-9].*)\z/s) {
+    my $opt = $1;
+    shift @ARGV;
+    last              if '-' eq $opt;
+    $fmt = '%d', next if 'c' eq $opt;
+    die $USAGE;
+}
+die $USAGE if @ARGV < 1 || $ARGV[0] !~ /^(?:0|-?[1-9][0-9]*)\z/;
 
 my $d = shift @ARGV;
 
+my $io = Math::DifferenceSet::Planar::IO->new;
 while (<<>>) {
-    s/^\s+//;
-    my @e = split /\s+/;
-    next if !@e;
+    next if !/\S/ || /^\s*\#/;
+    my $ds = $io->parse($_);
+    if (!$ds) {
+        die "strange input: ", $io->error, "\n";
+    }
 
-    die "integer numbers separated by whitespace expected\n"
-        if grep { !/^(?:0|[1-9][0-9]*)\z/ } @e;
-
-    my $s = Math::DifferenceSet::Planar->from_elements(@e);
-
-    my $s2 = $s->translate($d);
-    my @e2 = $s2->elements;
-
-    print "@e2\n";
+    my $s2 = $ds->translate($d);
+    print $io->format($s2, "%d\n");
 }
 
 __END__
@@ -36,7 +41,7 @@ pds_translate - translate planar difference sets
 
 =head1 SYNOPSIS
 
-  pds_translate delta [file]...
+  pds_translate [-c] delta [file]...
 
 =head1 DESCRIPTION
 
@@ -44,13 +49,17 @@ This example program reads planar difference sets, one per line, as
 integer numbers separated by whitespace, translates them by a given delta,
 and writes the result to standard output.
 
+By default, elements are sorted numerically in the output.  With option
+B<-c>, they are sorted conventionally, i.e. starting with the elements
+differing by one.
+
 =head1 AUTHOR
 
 Martin Becker, E<lt>becker-cpan-mp I<at> cozap.comE<gt>
 
 =head1 COPYRIGHT AND LICENSE
 
-Copyright (c) 2019-2025 by Martin Becker, Blaubeuren.
+Copyright (c) 2019-2026 by Martin Becker, Neuental.
 
 This library is free software; you can distribute it and/or modify it
 under the terms of the Artistic License 2.0 (see the LICENSE file).

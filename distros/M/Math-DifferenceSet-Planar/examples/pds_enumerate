@@ -3,31 +3,31 @@
 use 5.022;
 use strict;
 use warnings;
-use Math::DifferenceSet::Planar;
+use Math::DifferenceSet::Planar::IO;
 
 $| = 1;
 
+my $fmt = '%e';
 while (@ARGV && $ARGV[0] =~ /^-(.+)/s) {
+    my $opt = $1;
     shift @ARGV;
-    last if $1 eq '-';
-    die "usage: pds_enumerate [file]...\n";
+    last              if '-' eq $opt;
+    $fmt = '%d', next if 'c' eq $opt;
+    die "usage: pds_enumerate [-c] [file]...\n";
 }
 
+my $io = Math::DifferenceSet::Planar::IO->new;
 while (<<>>) {
-    s/^\s+//;
-    my @e = split /\s+/;
-    next if !@e;
+    next if !/\S/ || /^\s*\#/;
+    my $ds = $io->parse($_);
+    if (!$ds) {
+        die "strange input: ", $io->error, "\n";
+    }
 
-    die "integer numbers separated by whitespace expected\n"
-        if grep { !/^(?:0|[1-9][0-9]*)\z/ } @e;
-
-    my $s = Math::DifferenceSet::Planar->from_elements(@e);
-    my $m = $s->modulus;
-
+    my $m = $ds->modulus;
     foreach my $d (0 .. $m-1) {
-        my $s2 = $s->translate($d);
-        my @e2 = $s2->elements;
-        print "@e2\n";
+        my $s2 = $ds->translate($d);
+        print $io->format($s2, "$fmt\n");
     }
 }
 
@@ -39,7 +39,7 @@ pds_enumerate - enumerate all translates of planar difference sets
 
 =head1 SYNOPSIS
 
-  pds_enumerate [file]...
+  pds_enumerate [-c] [file]...
 
 =head1 DESCRIPTION
 
@@ -47,13 +47,17 @@ This example program reads planar difference sets, one per line, as
 integer numbers separated by whitespace, generates all translates of
 these sets, and writes the result to standard output.
 
+By default, elements are sorted numerically in the output.  With option
+B<-c>, they are sorted conventionally, i.e. starting with the elements
+differing by one.
+
 =head1 AUTHOR
 
 Martin Becker, E<lt>becker-cpan-mp I<at> cozap.comE<gt>
 
 =head1 COPYRIGHT AND LICENSE
 
-Copyright (c) 2019-2025 by Martin Becker, Blaubeuren.
+Copyright (c) 2019-2026 by Martin Becker, Neuental.
 
 This library is free software; you can distribute it and/or modify it
 under the terms of the Artistic License 2.0 (see the LICENSE file).

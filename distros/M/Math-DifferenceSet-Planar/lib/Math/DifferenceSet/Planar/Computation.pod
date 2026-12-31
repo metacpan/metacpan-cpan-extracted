@@ -34,9 +34,9 @@ through powers of I<x> modulo this polynomial from exponent zero up to
 exponent I<kE<178>+k>.  The exponents yielding a remainder with degree
 less than two will be a planar difference set containing zero and one.
 
-The git repository of this library has three Pari/GP scripts
-F<prime_order_samples.gp>, F<nonprime_order_samples.gp>, and
-F<extra_large_sample.gp> working like this.
+The git repository of this library has two Pari/GP scripts
+F<prime_order_samples.gp> and F<nonprime_order_samples.gp> working
+like this.
 
 Another implementation of the algorithm will be included in the examples
 collection of the separate perl library Math-GaloisField (work in progress
@@ -81,17 +81,24 @@ containing 0, 1, and 3.  Thus browsing through principal planes yields
 both zeta-canonical and lex-canonical references (for orders other
 than 4).
 
-The example script F<pds_find_std_ref> generates zeta-canonical reference
-sets from arbitrary samples.  The example script F<pds_find_lex_ref>
-generates lex-canonical reference sets from arbitrary samples.
-The example script F<pds_find_any_ref> generates all three types of
-reference sets employing the search over all rotations of its input sets.
-For standard and lex reference sets, this is of course less efficient than
-the specialized algorithms but can be used for independent verification.
-Indeed one may choose to use only the generic algorithm for lex-canonical
-references as long as we lack a citation for a proof of the principal
-planes property concerning 0-1-3 sets.  The result has been verified for
-orders up to 11069 at least, giving the statement some heuristic support.
+Finding standard, lex, and gap reference sets can be done with scripts in
+the examples section.  The example script F<pds_find_std_ref> generates
+zeta-canonical reference sets from arbitrary samples.  The example
+script F<pds_find_lex_ref> generates lex-canonical reference sets from
+arbitrary samples.  The example script F<pds_find_any_ref> generates all
+three types of reference sets employing the search over all rotations
+of its input sets.  For standard and lex reference sets, this is of
+course less efficient than the specialized algorithms but can be used for
+independent verification.  Indeed one may choose to use only the generic
+algorithm for lex-canonical references as long as we lack a citation
+for a proof of the principal planes property concerning 0-1-3 sets.
+The result has been verified for orders up to 11069 at least, giving
+the statement some heuristic support.
+
+The algorithm for gap references unfortunately is not efficient enough to
+be practical when run as a perl script for orders above a few thousand.
+A significantly faster implementation in C, making use of POSIX threads
+for parallelization, is the program F<gap_reference.c> in the repository.
 
 =head2 Creating databases
 
@@ -106,7 +113,7 @@ Martin Becker, E<lt>becker-cpan-mp I<at> cozap.comE<gt>
 
 =head1 COPYRIGHT AND LICENSE
 
-Copyright (c) 2022-2025 by Martin Becker, Blaubeuren.
+Copyright (c) 2022-2026 by Martin Becker, Neuental.
 
 This library is free software; you can distribute it and/or modify it
 under the terms of the Artistic License 2.0 (see the LICENSE file).

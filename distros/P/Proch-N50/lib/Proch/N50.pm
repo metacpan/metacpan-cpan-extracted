@@ -11,7 +11,7 @@ use FASTX::Reader;
 use File::Basename;
 use Exporter qw(import);
 
-our $VERSION = '1.7.1';
+our $VERSION = '1.7.2';
 our @EXPORT = qw(getStats getN50 jsonStats);
 
 # Configuration
@@ -159,7 +159,7 @@ Proch::N50 - Calculate N50 and related statistics for FASTA/FASTQ files with min
 
 =head1 VERSION
 
-version 1.7.1
+version 1.7.2
 
 =head1 SYNOPSIS
 

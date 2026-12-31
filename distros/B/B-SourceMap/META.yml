@@ -5,7 +5,7 @@ author:
 build_requires:
   Test2::V0: '0.000147'
 configure_requires:
-  Module::Build::Tiny: '0.035'
+  ExtUtils::MakeMaker: '6.64'
 dynamic_config: 0
 generated_by: 'Minilla/v3.3.2, CPAN::Meta::Converter version 2.150010'
 license: perl
@@ -26,14 +26,14 @@ no_index:
 provides:
   B::SourceMap:
     file: lib/B/SourceMap.pm
-    version: v0.0.7
+    version: v0.0.8
 requires:
   perl: v5.38.0
 resources:
   bugtracker: https://github.com/kfly8/B-SourceMap/issues
   homepage: https://github.com/kfly8/B-SourceMap
   repository: https://github.com/kfly8/B-SourceMap.git
-version: v0.0.7
+version: v0.0.8
 x_authority: cpan:KFLY
 x_contributors:
   - 'github-actions[bot] <41898282+github-actions[bot]@users.noreply.github.com>'

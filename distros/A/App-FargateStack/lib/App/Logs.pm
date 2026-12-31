@@ -5,18 +5,24 @@ package App::Logs;
 use strict;
 use warnings;
 
+use Amazon::API::CloudWatchLogs;
 use App::FargateStack::Constants;
 use Carp;
-use Data::Dumper;
+use JSON;
 use List::Util qw(any);
-
-use Role::Tiny::With;
-with 'App::AWS';
 
 use parent qw(App::Command);
 
+use Role::Tiny::With;
+with 'App::AWS';
+with 'App::AWS::Native';
+
 __PACKAGE__->follow_best_practice;
-__PACKAGE__->mk_accessors(qw(log_group_name log_stream_name region profile));
+__PACKAGE__->mk_accessors(qw(log_group_name log_stream_name));
+
+########################################################################
+sub _api_class { return 'Amazon::API::CloudWatchLogs'; }
+########################################################################
 
 ########################################################################
 sub describe_log_groups {
@@ -25,8 +31,7 @@ sub describe_log_groups {
 
   $log_group_name //= $self->get_log_group_name;
 
-  return $self->command( 'describe-log-groups' =>
-      [ $log_group_name ? ( '--log-group-name-prefix' => $log_group_name ) : (), $query ? ( '--query' => $query ) : () ] );
+  return $self->_request( 'DescribeLogGroups', { $log_group_name ? ( logGroupNamePrefix => $log_group_name ) : () }, $query );
 }
 
 ########################################################################
@@ -36,8 +41,7 @@ sub delete_log_group {
 
   $log_group_name //= $self->get_log_group_name;
 
-  return $self->command( 'delete-log-group' =>
-      [ $log_group_name ? ( '--log-group-name' => $log_group_name ) : (), $query ? ( '--query' => $query ) : () ] );
+  return $self->_request( 'DeleteLogGroup', { logGroupName => $log_group_name }, $query );
 }
 
 ########################################################################
@@ -47,13 +51,16 @@ sub log_group_exists {
 
   $log_group_name //= $self->get_log_group_name;
 
-  # Check if log group exists already
-  my $result = $self->describe_log_groups( $log_group_name, sprintf 'logGroups[?logGroupName == `%s`]', $log_group_name );
+  my $groups = $self->describe_log_groups( $log_group_name, 'logGroups' );
 
   return
-    if !$result || !@{$result};
+    if !defined $groups;
 
-  return $result->[0];
+  my @matches = grep { $_->{logGroupName} eq $log_group_name } @{$groups};
+
+  $self->set_last_result( JSON->new->utf8->encode( \@matches ) );
+
+  return $matches[0];
 }
 
 ########################################################################
@@ -68,12 +75,20 @@ sub create_log_group {
   return $log_group
     if $log_group;
 
-  $self->command( 'create-log-group' => [ '--log-group-name' => $log_group_name, ] );
+  $self->check_result( message => 'could not inspect log group %s', $log_group_name );
 
-  croak sprintf "could not create log group %s\n%s", $log_group_name, $self->get_error
-    if $self->get_error;
+  $self->_request( 'CreateLogGroup', { logGroupName => $log_group_name } );
 
-  return $self->log_group_exists($log_group_name);
+  $self->check_result( message => 'could not create log group %s', $log_group_name );
+
+  $log_group = $self->log_group_exists($log_group_name);
+
+  $self->check_result( message => 'could not inspect log group %s', $log_group_name );
+
+  croak sprintf 'log group %s not found after creation', $log_group_name
+    if !$log_group;
+
+  return $log_group;
 }
 
 ########################################################################
@@ -84,13 +99,9 @@ sub get_log_events {
   $log_stream //= $self->get_log_stream_name;
   $log_group  //= $self->get_log_group_name;
 
-  return $self->command(
-    'get-log-events' => [
-      '--log-group-name' => $log_group,
-      '--log-stream'     => $log_stream,
-      $query ? ( '--query' => $query ) : ()
-    ]
-  );
+  return $self->_request( 'GetLogEvents',
+    { logGroupName => $log_group, logStreamName => $log_stream, startFromHead => JSON::true },
+    $query, 0 );
 }
 
 ########################################################################
@@ -99,8 +110,7 @@ sub get_next_log_events {
   my ( $self, $token ) = @_;
 
   my $log_stream = $self->get_log_stream_name;
-
-  my $log_group = $self->get_log_group_name;
+  my $log_group  = $self->get_log_group_name;
 
   croak "set log_stream_name and log_group_name first\n"
     if !$log_stream || !$log_group;
@@ -108,13 +118,17 @@ sub get_next_log_events {
   croak "usage: get_next_log_events(token)\n"
     if !$token;
 
-  return $self->command(
-    'get-log-events' => [
-      '--log-group-name' => $log_group,
-      '--log-stream'     => $log_stream,
-      '--next-token'     => $token,
-    ]
-  );
+  return $self->_request( 'GetLogEvents',
+    { logGroupName => $log_group, logStreamName => $log_stream, startFromHead => JSON::true, nextToken => $token },
+    undef, 0 );
+}
+
+########################################################################
+sub filter_log_events {
+########################################################################
+  my ( $self, $parameters ) = @_;
+
+  return $self->_request( 'FilterLogEvents', $parameters );
 }
 
 ########################################################################
@@ -122,15 +136,10 @@ sub put_retention_policy {
 ########################################################################
   my ( $self, $log_group, $retention_days ) = @_;
 
-  croak "ERROR: %s is not a valid retention period\n"
+  croak sprintf 'ERROR: %s is not a valid retention period', $retention_days
     if !any { $retention_days == $_ } @{$CLOUDWATCH_LOGS_RETENTION_DAYS};
 
-  return $self->command(
-    'put-retention-policy' => [
-      '--log-group-name'    => $log_group,
-      '--retention-in-days' => $retention_days,
-    ]
-  );
+  return $self->_request( 'PutRetentionPolicy', { logGroupName => $log_group, retentionInDays => $retention_days } );
 }
 
 ########################################################################
@@ -138,7 +147,7 @@ sub delete_retention_policy {
 ########################################################################
   my ( $self, $log_group ) = @_;
 
-  return $self->command( 'delete-retention-policy' => [ '--log-group-name' => $log_group, ] );
+  return $self->_request( 'DeleteRetentionPolicy', { logGroupName => $log_group } );
 }
 
 1;

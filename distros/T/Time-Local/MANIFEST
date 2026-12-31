@@ -2,6 +2,7 @@
 CODE_OF_CONDUCT.md
 CONTRIBUTING.md
 Changes
+GOVERNANCE.md
 INSTALL
 LICENSE
 MANIFEST
@@ -9,6 +10,8 @@ META.json
 META.yml
 Makefile.PL
 README.md
+SECURITY.md
+SUPPORT.md
 cpanfile
 dist.ini
 git/hooks/pre-commit.sh
@@ -21,6 +24,7 @@ precious.toml
 t/00-report-prereqs.dd
 t/00-report-prereqs.t
 t/Local.t
+t/day-cache.t
 t/subhour-dst.t
 xt/author/00-compile.t
 xt/author/clean-namespaces.t

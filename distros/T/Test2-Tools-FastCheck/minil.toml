@@ -4,7 +4,7 @@ authority = "cpan:KFLY"
 license = "mit"
 homepage = "https://fastcheck.kobaken.co/"
 
-module_maker="ModuleBuildTiny"
+module_maker = "ExtUtilsMakeMaker"
 static_install = "auto"
 markdown_maker = "Pod::Markdown::Github"
 

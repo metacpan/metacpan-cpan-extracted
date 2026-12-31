@@ -5,7 +5,7 @@ author:
 build_requires:
   Test2::V0: '0.000147'
 configure_requires:
-  Module::Build::Tiny: '0.035'
+  ExtUtils::MakeMaker: '6.64'
 dynamic_config: 0
 generated_by: 'Minilla/v3.3.2, CPAN::Meta::Converter version 2.150010'
 license: perl
@@ -26,7 +26,7 @@ no_index:
 provides:
   Test2::Mutation:
     file: lib/Test2/Mutation.pm
-    version: v0.0.4
+    version: v0.0.5
   Test2::Mutation::Diff:
     file: lib/Test2/Mutation/Diff.pm
   Test2::Mutation::Marks:
@@ -46,7 +46,7 @@ resources:
   bugtracker: https://github.com/kfly8/Test2-Mutation/issues
   homepage: https://github.com/kfly8/Test2-Mutation
   repository: https://github.com/kfly8/Test2-Mutation.git
-version: v0.0.4
+version: v0.0.5
 x_authority: cpan:KFLY
 x_contributors:
   - 'github-actions[bot] <41898282+github-actions[bot]@users.noreply.github.com>'

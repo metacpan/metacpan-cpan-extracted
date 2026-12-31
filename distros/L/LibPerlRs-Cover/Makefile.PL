@@ -8,7 +8,7 @@ use File::Spec;
 # Each failed check prints why and exits 0 without writing a Makefile,
 # which CPAN Testers report as NA instead of FAIL.
 # LIBPERLRS_COVER_FORCE=1 skips the checks that are only heuristics
-# (operating system, shared libperl, libclang lookup).
+# (operating system, libclang lookup).
 my $force = $ENV{LIBPERLRS_COVER_FORCE};
 
 sub na {
@@ -31,10 +31,9 @@ unless (defined $cargo_ver && $? == 0) {
 }
 print "Using $cargo_ver";
 
-# The highest rust-version among the packages that Cargo.lock pins for
-# the build (icu_*, by way of libperl-macrogen). The crate itself needs
-# 1.85 (edition 2024).
-my @cargo_min = (1, 88);
+# The crate needs 1.85 (edition 2024); no package that Cargo.lock pins
+# for the build asks for a later one.
+my @cargo_min = (1, 85);
 if (my ($maj, $min) = $cargo_ver =~ /^cargo (\d+)\.(\d+)/) {
     if ($maj < $cargo_min[0] or $maj == $cargo_min[0] && $min < $cargo_min[1]) {
         na("cargo >= $cargo_min[0].$cargo_min[1] is required (found $maj.$min).\n",
@@ -46,15 +45,6 @@ my $perl_h = File::Spec->catfile($Config{archlibexp}, 'CORE', 'perl.h');
 unless (-e $perl_h) {
     na("$perl_h not found.\n",
        "Install your vendor's perl development package (e.g. `dnf install perl-devel`).");
-}
-
-# libperl-rs links the module against libperl. A static libperl.a is
-# not position independent unless perl was built that way, and then the
-# link fails ("recompile with -fPIC").
-unless ($force or ($Config{useshrplib} // '') eq 'true') {
-    na("this perl has no shared libperl (perl -V:useshrplib is not 'true').\n",
-       "Use a perl built with -Duseshrplib, as the perls of Linux distributions are,\n",
-       "or set LIBPERLRS_COVER_FORCE=1 to try anyway.");
 }
 
 # bindgen (used by libperl-sys at build time) loads libclang
@@ -141,9 +131,8 @@ WriteMakefile(
             },
         },
         x_external_build_requirements => {
-            cargo    => 'Rust toolchain (cargo >= 1.88)',
+            cargo    => 'Rust toolchain (cargo >= 1.85)',
             libclang => 'for bindgen, which libperl-sys runs at build time',
-            libperl  => 'a shared libperl (useshrplib)',
             network  => 'crates.io access at build time',
         },
     },

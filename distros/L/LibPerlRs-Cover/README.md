@@ -49,10 +49,10 @@ You need:
   threads and on 5.42 without threads, and on each of 5.32 to 5.42 it compares the results with
   those of Devel::Cover 1.52 on Devel::Cover's own test scripts. The Plack measurements above
   were made on 5.42 with threads only. Other platforms have not been tested.
-  The perl must have a shared libperl (`perl -V:useshrplib` says `true`), as the perls of Linux
-  distributions do. A perl built from source without `-Duseshrplib` fails at the link step, so
-  `perl Makefile.PL` stops there without writing a Makefile.
-- A Rust toolchain (`cargo` 1.88 or later) and LLVM with libclang, which libperl-rs needs for
+  The libperl may be shared, as in the perls of Linux distributions, or static, as in the perls
+  that perl-build, perlbrew and plenv build by default. With a static libperl CI builds and tests
+  5.42 only, with and without threads, and does not compare with Devel::Cover.
+- A Rust toolchain (`cargo` 1.85 or later) and LLVM with libclang, which libperl-rs needs for
   `bindgen`.
 - Devel::Cover, for the `cover` command. Collecting does not load it.
 - Optionally Pod::Coverage, for pod coverage.
@@ -68,7 +68,7 @@ make install
 `make install` only copies what `make` built, so `sudo make install` does not run cargo as root.
 
 `perl Makefile.PL` checks these requirements and writes no Makefile when one is missing. The
-checks for the operating system, the shared libperl and libclang are guesses:
+checks for the operating system and libclang are guesses:
 `LIBPERLRS_COVER_FORCE=1 perl Makefile.PL` skips them.
 
 ## Usage

@@ -412,8 +412,11 @@ subtest 'configuration from outside' => sub {
 	is(send_day($CLASS->new('db' => $chosen), 'dry_run' => 1)->{'previews'}[0]{'message_count'}, 1,
 		'an environment variable replaces the argument');
 
+	# Older versions of Object::Configure name the class as a section
+	# (Mail__DMARC__Reporter), not as a Perl package (Mail::DMARC::Reporter)
+	(my $section = $CLASS) =~ s/::/__/g;
 	throws_ok { $CLASS->new('db' => ':memory:', 'config_file' => new_path('.yml')) }
-		qr/\Q$CLASS\E: .+/, 'a named file that is missing is an error';
+		qr/(?:\Q$CLASS\E|\Q$section\E): .+/, 'a named file that is missing is an error';
 };
 
 # Strategy: run a workflow with each optional parser of Object::Configure hidden

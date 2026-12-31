@@ -48,11 +48,10 @@ condition を取った場合 (perl 5.42.3、Linux x86_64):
   ビルドとテストを行い、5.32〜5.42 のそれぞれで、Devel::Cover 自身のテスト用スクリプトでの
   結果を Devel::Cover 1.52 と比べている。上に書いた Plack での計測は、スレッド付きの 5.42
   だけで行った。Linux 以外は確認していない。
-  libperl が共有ライブラリの perl であること (`perl -V:useshrplib` が `true`)。Linux の
-  ディストリビューションの perl はそうなっている。`-Duseshrplib` を付けずにソースから
-  ビルドした perl ではリンクの段階で失敗するので、`perl Makefile.PL` が Makefile を
-  書かずに止まる。
-- Rust のツールチェーン (`cargo` 1.88 以降) と、libperl-rs が `bindgen` に使う LLVM と
+  libperl は共有ライブラリ (Linux のディストリビューションの perl) でも、static (perl-build、
+  perlbrew、plenv が既定で作る perl) でもよい。static な libperl については、CI は 5.42 の
+  スレッド有り・無しでビルドとテストだけを行い、Devel::Cover との比較はしていない。
+- Rust のツールチェーン (`cargo` 1.85 以降) と、libperl-rs が `bindgen` に使う LLVM と
   libclang。
 - `cover` コマンドのための Devel::Cover。収集のときには読み込まない。
 - pod カバレッジを取るなら Pod::Coverage。
@@ -68,8 +67,8 @@ make install
 `make install` は `make` が作ったものをコピーするだけなので、`sudo make install` で cargo が
 root として走ることはない。
 
-`perl Makefile.PL` はこれらの要件を調べ、足りないものがあれば Makefile を書かない。OS、共有
-libperl、libclang の検査は推測なので、`LIBPERLRS_COVER_FORCE=1 perl Makefile.PL` で飛ばせる。
+`perl Makefile.PL` はこれらの要件を調べ、足りないものがあれば Makefile を書かない。OS と
+libclang の検査は推測なので、`LIBPERLRS_COVER_FORCE=1 perl Makefile.PL` で飛ばせる。
 
 ## 使い方
 

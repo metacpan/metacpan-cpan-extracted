@@ -10,10 +10,10 @@ publish = false
 crate-type = ["cdylib"]
 
 [dependencies]
-libperl-rs = "0.4.11"
+libperl-rs = "0.4.14"
 
 [build-dependencies]
-libperl-config = "0.3.3"
+libperl-config = "0.3.4"
 
 [profile.release]
 debug = true

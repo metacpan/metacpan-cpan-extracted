@@ -1,6 +1,14 @@
-Revision history for Perl extension utime2.
+Revision history for utime2
 
-0.01  Thu Dec 12 11:14:47 2024
-	- original version; created by h2xs 1.23 with options
-		-A -n utime2
+0.02    2026-12-30
+        - Fix times before 1970 with a fractional part
+        - Read permission on the file is not needed anymore
+        - Do not block on named pipes
+        - Round to the nearest nanosecond instead of truncating
+        - Use utimes on systems without utimensat (eg FreeBSD 9)
+        - Export utime2 on request
+        - Report Windows as unsupported
+        - Add documentation, more tests, license, links to the repository
 
+0.01    2025-01-15
+        - First version

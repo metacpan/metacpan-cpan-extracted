@@ -1,6 +1,6 @@
 use strict;
 
-use Test::More tests => 20;
+use Test::More tests => 21;
 
 use re::engine::PCRE2;
 
@@ -33,8 +33,9 @@ unless ("aoeuhtns" =~ /(.)(.)(.)(.)/g) {
     is($8, undef);
 }
 
-SKIP: {
-    skip "hangs" => 2;
+is(join('|', "abc" =~ /(b)(c)/), 'b|c', 'captures returned in list context');
+
+{
     my ($a, $b) = "ab" =~ /(.)/g;
     is($a, "a");
     is($b, "b");

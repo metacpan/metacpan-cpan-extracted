@@ -1,3 +1,11 @@
+1.04 2026-12-31T07:22:54Z
+  With the help of Claude Code:
+  - Stop dispatching to other matching routes after a failed CSRF check
+  - Compare tokens in constant time on Mojolicious < 9.48
+  - Don't check normal requests against protected websocket routes
+  - Document which token is used since Mojolicious 9.48
+  - Fix documentation typos and the jQuery example
+
 1.03 2026-10-11T12:35:28Z
   - Apply a fix for Mojolicious 9.48+
 

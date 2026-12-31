@@ -1,5 +1,9 @@
 Revision history for Perl extension B-SourceMap
 
+v0.0.8 2026-12-31T00:40:13Z
+
+    - Build with ExtUtils::MakeMaker, so that it installs without Module::Build::Tiny
+
 v0.0.7 2026-12-30T01:32:31Z
 
     - Tell where the operands of functions such as print, join and lc are, and what a pattern is matched against, with "functions"

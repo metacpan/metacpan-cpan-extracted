@@ -21,15 +21,15 @@ use SBOM::CycloneDX::OrganizationalContact;
 use SBOM::CycloneDX::Util qw(cpan_meta_to_spdx_license);
 use Scalar::Util          qw( blessed );
 use Types::Common         qw( Enum HashRef InstanceOf StrMatch );
-use URI::PackageURL 2.24;
-use URI::Template qw( template_process_to_string );
+use URI::PackageURL 2.26;
+use URI::Template 0.24 qw( template_process_to_string );
 use URI;
 
 use version 0.77;
 
 use experimental qw( lexical_subs signatures );
 
-our $VERSION = 'v0.4.4';
+our $VERSION = 'v0.4.5';
 
 use namespace::clean;
 
@@ -355,7 +355,7 @@ Dist::CycloneDX - Generate CycloneDX components from module metadata
 
 =head1 VERSION
 
-version v0.4.4
+version v0.4.5
 
 =head1 SYNOPSIS
 

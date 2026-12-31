@@ -9,7 +9,7 @@ use Exporter 'import';
 our @EXPORT = qw(png gif jpeg);
 
 # the size of a cell of the user is not taken in the tests
-delete $ENV{TERM_CELLSIZE};
+delete @ENV{qw(TERM_CELLSIZE TERM_SCREEN_CELL)};
 
 sub write_file {
     my($file, $data) = @_;

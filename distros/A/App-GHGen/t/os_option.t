@@ -23,7 +23,9 @@ sub generate(@args) {
 	my $file = "$dir/out.yml";
 	my ($out, $err);
 	run3([ $^X, "-I$lib", $bin, 'generate', '--type=perl', "--output=$file", @args ],
-		\undef, \$out, \$err);
+		\undef, \$out, \$err,
+		# Windows: without this, run3 croaks if the child exits 255
+		{ return_if_system_error => 1 });
 	my $status = $? >> 8;
 	my $yaml = path($file)->exists ? path($file)->slurp_utf8 : '';
 	diag "stderr: $err" if $ENV{TEST_VERBOSE} && $err;
@@ -62,8 +64,9 @@ subtest '--os=linux gives a single-OS matrix' => sub {
 	unlike($yaml, qr/macos-latest|windows-latest/, 'no other runners');
 };
 
-subtest '--os=windows uses Strawberry for 5.40, and does not exclude it' => sub {
+subtest '--os=windows uses Strawberry for 5.40 and 5.42, and does not exclude them' => sub {
 	my ($yaml) = generate('--os=windows');
+	like($yaml, qr/matrix\.perl == '5\.40' \|\| matrix\.perl == '5\.42'/, 'both versions in the condition');
 	like($yaml, qr/-\s+\Q$C{windows}\E/, 'windows present');
 	like($yaml, qr/^\s+distribution: .*'strawberry' \|\| 'default'/m, 'Strawberry distribution set');
 	unlike($yaml, qr/\bexclude:/, 'no exclusion');

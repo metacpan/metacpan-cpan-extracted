@@ -9,7 +9,7 @@ build_requires:
 configure_requires:
   Module::Build: '0.4'
 dynamic_config: 1
-generated_by: 'Module::Build version 0.4234, CPAN::Meta::Converter version 2.150010'
+generated_by: 'Module::Build version 0.4234, CPAN::Meta::Converter version 2.150013'
 license: perl
 meta-spec:
   url: http://module-build.sourceforge.net/META-spec-v1.4.html
@@ -18,16 +18,16 @@ name: Travel-Routing-DE-DBRIS
 provides:
   Travel::Routing::DE::DBRIS:
     file: lib/Travel/Routing/DE/DBRIS.pm
-    version: '0.18'
+    version: '0.19'
   Travel::Routing::DE::DBRIS::Connection:
     file: lib/Travel/Routing/DE/DBRIS/Connection.pm
-    version: '0.18'
+    version: '0.19'
   Travel::Routing::DE::DBRIS::Connection::Segment:
     file: lib/Travel/Routing/DE/DBRIS/Connection/Segment.pm
-    version: '0.18'
+    version: '0.19'
   Travel::Routing::DE::DBRIS::Offer:
     file: lib/Travel/Routing/DE/DBRIS/Offer.pm
-    version: '0.18'
+    version: '0.19'
 recommends:
   Cache::File: '0'
 requires:
@@ -48,5 +48,5 @@ requires:
 resources:
   license: http://dev.perl.org/licenses/
   repository: https://github.com/derf/Travel-Routing-DE-DBRIS
-version: '0.18'
+version: '0.19'
 x_serialization_backend: 'CPAN::Meta::YAML version 0.020'

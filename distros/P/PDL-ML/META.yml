@@ -40,5 +40,5 @@ requires:
 resources:
   bugtracker: https://github.com/PDLPorters/PDL-ML/issues
   repository: https://github.com/PDLPorters/PDL-ML.git
-version: '0.007'
+version: '0.008'
 x_serialization_backend: 'CPAN::Meta::YAML version 0.018'

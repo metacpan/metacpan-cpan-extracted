@@ -1,5 +1,13 @@
 Revision history for PDL-ML-Engine-MLPack
 
+{{$NEXT}}
+
+0.019  2026-12-30
+    - Add t/03-tune.t verifying PDL::ML::Tune::cross_validate and grid_search integration (TEST_REQUIRES PDL::ML => 0.006).
+    - Call pdldoc_add in Makefile.PL, so that installing the distribution adds its functions to pdldoc.
+    - Document every public function under FUNCTIONS or METHODS with a =for ref line, so that pdldoc lists it, and test this in t/pdldoc.t.
+    - Add the issue-notify workflow, which reports issues and pull requests in #pdl.
+
 0.018  2026-12-24
     - ci(windows): install ExtUtils::CppGuess configure dep
     - ci(windows): install Alien::MLPack configure dep before cpanm --installdeps

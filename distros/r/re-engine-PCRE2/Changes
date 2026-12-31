@@ -1,5 +1,39 @@
 Revision history for re::engine::PCRE2
 
+0.18 Wed Dec 30 12:58:20 PM CET 2026 rurban
+    - fix //g and s///g starting at the wrong offset (demerphq PR #42, GH #41)
+    - advance past empty matches in //g, s///g and split (demerphq PR #42)
+    - return captures in list context on perl 5.38 and later (demerphq PR #42)
+    - fix memory leak of the matched string copy, share it copy-on-write
+      where possible (demerphq PR #43)
+    - fix memory leak of the stringified pattern and of the private data on
+      fallback to the core engine (demerphq PR #43)
+    - fix crash with patterns shared with threads, requires pcre2 >= 10.22
+      (demerphq PR #43)
+    - CI: restore Linux perl downloads, use PCRE2 10.42 for perl 5.16-5.22
+    - match UTF-8 subjects as UTF-8 and others not, with the rules of perl:
+      compile the pattern for each when needed, set the UTF-8 flag of the
+      captures, map /u, /a, /aa properly (GH #15, #36, #44)
+    - Makefile.PL: find libpcre2-8 with pkg-config, pcre2-config, the
+      default paths or Alien::PCRE2, and check its version (>= 10.22), that
+      header and library match, unicode, JIT and -fPIC (GH #12, #14, #33,
+      #34, #45). t/gh29-segv.t checks the forked child (GH #34)
+    - add import options: bsr, newline, parenslimit, max_pattern_length,
+      matchlimit, depthlimit, heaplimit, offsetlimit for the compile and
+      match contexts of each pattern (GH #6, #19), jit => 0 and dfa => 1
+      (GH #5), and strict => 1 for no fallback to the core engine (GH #30).
+      The limit methods can set them now.
+    - /s was ignored, set PCRE2_DOTALL
+    - a bare qr// object is no longer compiled again, and m//g no longer
+      falls back to the core engine on some perls (GH #2)
+    - \p, \N{} and code points above 255 select Unicode rules, \b{wb} and
+      inline (?aa) fall back to the core engine, set $REGMARK and $REGERROR,
+      and retry a match which exceeds a pcre2 limit with the core engine
+      (GH #7). 40 of the 1996 core regression tests fail now, from 67
+    - the methods crashed on 5.10, DEBUG_r always printed on -DDEBUGGING perls
+    - joined qr// objects like /$qr1$qr2/ were an empty pattern
+    - t/1-basic.t: no experimental warning from core lookbehind (GH #32)
+
 0.17 Mon Sep  8 02:50:56 PM CEST 2025 rurban
     - use savepvn to copy the matched string (demerphq PR #40)
     - set up logical_parens on 5.37.8, and related fixes (demerphq PR #40)

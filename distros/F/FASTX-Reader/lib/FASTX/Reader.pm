@@ -3,7 +3,7 @@ use 5.012;
 use warnings;
 use Carp qw(confess);
 use FASTX::Seq;
-$FASTX::Reader::VERSION = '1.15.0';
+$FASTX::Reader::VERSION = '1.17.0';
 require Exporter;
 our @ISA = qw(Exporter);
 
@@ -147,6 +147,7 @@ sub getRead {
       while ($self->{line} = readline($self->{fh})) {
 
           chomp($self->{line});
+          $self->{line} =~ s/\r\z//;
           if (substr($self->{line}, 0, 1) eq '>' || substr($self->{line}, 0, 1) eq '@') {
               $self->{aux}->[0] = $self->{line};
               last;
@@ -170,6 +171,7 @@ sub getRead {
   while ($self->{line} = readline($self->{fh})) {
      # PARSE SEQx
       chomp($self->{line});
+      $self->{line} =~ s/\r\z//;
       $c = substr($self->{line}, 0, 1);
       last if ($c eq '>' || $c eq '@' || $c eq '+');
       $seq .= $self->{line};
@@ -191,6 +193,7 @@ sub getRead {
   while ($self->{line} = readline($self->{fh})) {
       # PARSE QUALITY
       chomp($self->{line});
+      $self->{line} =~ s/\r\z//;
       $qual .= $self->{line};
       if (length($qual) >= length($seq)) {
           # Trim quality to sequence length if it overshot (issue 2)
@@ -261,6 +264,9 @@ sub getFastqRead {
     chomp($header);
     chomp($seq);
     chomp($qual);
+    $header =~ s/\r\z//;
+    $seq    =~ s/\r\z//;
+    $qual   =~ s/\r\z//;
     # Also control sequence integrity
     if ($seq=~/^[ACGTNacgtn]+$/ and length($seq) == length($qual) ) {
       my ($name, $comment) = $header =~ /^@(\S+)(?:\s+)(.+)/ ? ($1, $2) : $header =~ /^@(\S+)/ ? ($1, '') : ('?', '');
@@ -319,6 +325,9 @@ sub getIlluminaRead {
     chomp($header);
     chomp($seq);
     chomp($qual);
+    $header =~ s/\r\z//;
+    $seq    =~ s/\r\z//;
+    $qual   =~ s/\r\z//;
     # Also control sequence integrity
     if ($seq=~/^[ACGTNacgtn]+$/ and length($seq) == length($qual) ) {
       my ($name, $comment) = $header =~ /^@(\S+)(?:\s+)(.+)/ ? ($1, $2) : $header =~ /^@(\S+)/ ? ($1, '') : ('?', '');
@@ -329,6 +338,7 @@ sub getIlluminaRead {
       if (not defined $y) {
         $self->{message} = "Unknown format: not Illumina naming: <instrument>:<run number>:<flowcell ID>:<lane>:<tile>:<x-pos>:<y-pos>";
         $self->{status} = 0;
+        return undef;
       }
 
       $seq_object->{name} = $name;
@@ -485,7 +495,7 @@ FASTX::Reader - A simple module to parse FASTA and FASTQ files, supporting compr
 
 =head1 VERSION
 
-version 1.15.0
+version 1.17.0
 
 =head1 SYNOPSIS
 

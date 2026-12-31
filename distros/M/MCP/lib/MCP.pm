@@ -1,7 +1,7 @@
 package MCP;
 use Mojo::Base -base, -signatures;
 
-our $VERSION = '0.15';
+our $VERSION = '1.00';
 
 1;
 
@@ -83,10 +83,11 @@ This is a complete MCP server that gives a model access to your local Perl docum
     },
     code => sub ($tool, $args) {
       my $module = $args->{module};
-      return $tool->text_result("Not a module name: $module", 1) unless $module =~ /^\w+(?:::\w+)*\z/;
-      open my $doc, '-|', 'perldoc', '-o', 'text', '-T', $module or return $tool->text_result('Found no perldoc', 1);
+      return $tool->text_result("Not a module name: $module", {is_error => 1}) unless $module =~ /^\w+(?:::\w+)*\z/;
+      open my $doc, '-|', 'perldoc', '-o', 'text', '-T', $module
+        or return $tool->text_result('Found no perldoc', {is_error => 1});
       my $text = do { local $/; <$doc> };
-      return length($text // '') ? $text : $tool->text_result("Found no documentation for $module", 1);
+      return length($text // '') ? $text : $tool->text_result("Found no documentation for $module", {is_error => 1});
     }
   );
 
@@ -95,6 +96,9 @@ This is a complete MCP server that gives a model access to your local Perl docum
 The name and description are how a model decides to call the tool, so write them for the model rather than for a
 human reader. The L<input schema|MCP::Tool/"input_schema"> is enforced before your code runs, so C<$args> is always
 valid by the time you see it. Returning a plain string is shorthand for a text result.
+
+Clients may show your server to a human too, and there are a few more attributes to help with that, such as
+L<MCP::Implementation/"title">, L<MCP::Implementation/"description">, and L<MCP::Implementation/"icons">.
 
 =head2 Talking to your server
 
@@ -162,24 +166,39 @@ Clients reach it with the Streamable HTTP transport, so the same JSON travels in
 
 =head2 Testing
 
-L<MCP::Client> is conformant on the wire, so pointing it at a L<Test::Mojo> application tests a server the way a real
-client sees it.
+L<MCP::Client> can talk directly to your L<MCP::Server> object, which is all you need to test tools, prompts and
+resources.
 
   use Mojo::Base -strict, -signatures;
 
   use Test::More;
-  use Test::Mojo;
   use MCP::Client;
+  use MCP::Server;
 
-  my $t      = Test::Mojo->new('MyApp');
-  my $client = MCP::Client->new(ua => $t->ua, url => $t->ua->server->url->path('/mcp'));
+  my $server = MCP::Server->new;
+  $server->tool(name => 'greet', code => sub ($tool, $args) {"Hello $args->{name}!"});
 
-  my $result = $client->call_tool('perldoc', {module => 'Mojo::JSON'});
-  like $result->{content}[0]{text}, qr/Minimalistic JSON/, 'documentation found';
+  my $client = MCP::Client->new(server => $server);
+  my $result = $client->call_tool('greet', {name => 'Perl'});
+  is $result->{content}[0]{text}, 'Hello Perl!', 'right greeting';
+
+  eval { $client->call_tool('missing') };
+  is $@->code, -32602, 'no such tool';
 
   done_testing;
 
-Sharing the user agent with L<Test::Mojo> keeps requests inside the process, so no port is ever bound.
+To include authentication and everything else about HTTP, use it together with L<Test::Mojo>. Sharing the user agent
+keeps requests inside the process, so you do not have to start a web server.
+
+  my $t      = Test::Mojo->new('MyApp');
+  my $client = MCP::Client->new(ua => $t->ua, url => '/mcp');
+
+And a stdio server can be tested the way a real client would start it.
+
+  my $client = MCP::Client->new(command => ['perl', 'server.pl']);
+
+There are callbacks for everything interactive, such as L<progress reports|MCP::Client/"call_tool"> and
+L<questions for the user|MCP::Client/"elicitation">.
 
 =head2 Validating arguments
 
@@ -204,27 +223,28 @@ afterwards.
 
 =head2 Tool results
 
-Returning a string is shorthand for L<MCP::Tool/"text_result">, and there are constructors for the other content
-types.
+Returning a string is shorthand for L<MCP::Tool/"text_result">, hash and array references are encoded as JSON, and there
+are constructors for the other content types.
 
   # Text
   return $tool->text_result('Hello!');
 
   # Error the model can see and react to
-  return $tool->text_result("Found no documentation for $module", 1);
+  return $tool->text_result("Found no documentation for $module", {is_error => 1});
 
   # Image or audio bytes, base64 encoded for you
   return $tool->image_result($png, {mime_type => 'image/png'});
   return $tool->audio_result($wav);
 
-  # Pointer to a resource, instead of its content
+  # Content of a resource, or just a pointer to it
+  return $tool->resource_result('file:///perl/config', $text);
   return $tool->resource_link_result('file:///perl/config', {name => 'perl_config'});
 
 Anything the model could react to belongs in the result with the error flag set, such as a name that does not exist
-or an argument that makes no sense together with another. A tool that dies is answered with an C<InternalError>
-instead, and the exception goes to L<MCP::Server/"log"> rather than to the caller, since it can easily contain file
-system paths or connection strings. That is a safe fallback and a poor error message, so prefer returning an error
-result for anything you can predict.
+or an argument that makes no sense together with another. If a tool dies, the model only learns that it failed, and the
+exception goes to L<MCP::Server/"log"> rather than to the caller, since it can easily contain file system paths or
+connection strings. That is a safe fallback and a poor error message, so prefer returning an error result for anything
+you can predict.
 
 =head2 Structured results
 
@@ -240,12 +260,13 @@ guarantee about its shape.
       required   => ['version', 'release']
     },
     code => sub ($tool, $args) {
-      return $tool->structured_result({version => "$^V", release => $] + 0});
+      return {version => "$^V", release => $] + 0};
     }
   );
 
 Structured content is validated against the output schema before it is sent, and data that does not match becomes an
-error result, so a tool cannot quietly break its own contract.
+error result, so a tool cannot quietly break its own contract. For structured errors there is
+L<MCP::Tool/"structured_result">.
 
 =head2 Prompts
 
@@ -263,7 +284,16 @@ Prompts are templates a user picks deliberately, usually from a menu in the clie
 
 A plain string becomes a user message, and L<MCP::Prompt/"text_prompt"> gives you control over the role.
 
-  return $prompt->text_prompt('You are a Perl mentor.', 'assistant');
+  return $prompt->text_prompt('You are a Perl mentor.', {role => 'assistant'});
+
+Clients can suggest argument values while the user is typing, if you tell them what to suggest. The same works for the
+values of L</"Resource templates">.
+
+  completions => {
+    module => sub ($prompt, $value, $args) {
+      return [grep {/^\Q$value/i} qw(Mojo::Base Mojo::DOM Mojo::Promise Mojo::UserAgent)];
+    }
+  }
 
 =head2 Resources
 
@@ -283,6 +313,108 @@ Resources are documents a client can read and attach to a conversation, identifi
 
 Resources take no arguments, only the URI they were registered with. For binary content use
 L<MCP::Resource/"binary_resource">, which base64 encodes it for you.
+
+=head2 Resource templates
+
+Documents that are too many to list get a template instead, and your code receives whatever the client filled in.
+
+  $server->resource_template(
+    uri_template => 'perl://config/{key}',
+    name         => 'perl_config_value',
+    description  => 'A single value from the configuration of the Perl interpreter',
+    code         => sub ($resource, $args) {
+      return undef unless exists $Config{$args->{key}};
+      return $Config{$args->{key}} // '';
+    }
+  );
+
+Optional values, such as those for a search, go into a query.
+
+  uri_template => 'perl://modules{?name,limit}',
+  code         => sub ($resource, $args) {
+    my $limit = $args->{limit} // 10;
+    ...
+  }
+
+A template matches every URI of the right shape, so returning C<undef> is how you say that there is nothing there.
+Treat the values like any other user input. C<{key}> does not match a slash, but its value may still contain one that
+was percent-encoded, which matters as soon as it ends up in a file system path.
+
+=head2 Skills
+
+L<Agent Skills|https://agentskills.io> are directories with instructions for the model, which it only loads when they
+are needed. If you have already written some for your project, your server can hand them out together with the tools
+they are about.
+
+  my $skills = $server->extension('Skills');
+  $skills->skill(path => '/home/sri/skills/code-review');
+
+The directory has to contain a C<SKILL.md> file, and is read once at startup, so restart the server after making
+changes. See L<MCP::Skill/"load"> for the details. All files of a skill are also normal resources of the server.
+
+Not every client supports this extension of the protocol yet. It is still in beta, so everything about extensions is
+B<EXPERIMENTAL> and might change without warning!
+
+=head2 Apps
+
+A tool can come with a small web page, which the client shows in the conversation, together with the result of the tool.
+This is useful for everything that is easier to look at than to describe, such as charts, maps, and forms.
+
+  use Mojo::File qw(path);
+
+  my $apps = $server->extension('Apps');
+
+  $apps->resource(
+    uri  => 'ui://release/chart',
+    code => sub ($resource) { path('/home/sri/chart.html')->slurp('UTF-8') }
+  );
+
+  $apps->tool(
+    name => 'release_chart',
+    ui   => {resourceUri => 'ui://release/chart'},
+    code => sub ($tool, $args) {
+      my $result = $tool->text_result('3 releases in May, and 5 in June');
+      return {%$result, structuredContent => {may => 3, june => 5}};
+    }
+  );
+
+The model never sees the page, and neither do clients without support for this extension, so the text has to make sense
+on its own. The page itself receives the result from the client with C<postMessage>, and can ask it to call other tools.
+The L<official library|https://github.com/modelcontextprotocol/ext-apps> takes care of that, and
+L<examples/apps_http.pl|https://github.com/mojolicious/mojo-mcp/blob/main/examples/apps_http.pl> shows how to do it
+without one.
+
+Pages run in a sandbox without access to other servers, see L<MCP::Server::Extension::Apps/"resource"> for how to ask
+for it.
+
+=head2 Writing extensions
+
+You can also extend the protocol yourself, or bundle tools that belong together for more than one server. An extension
+is a subclass of L<MCP::Server::Extension> with a C<register> method.
+
+  package MyApp::Extension::Stats;
+  use Mojo::Base 'MCP::Server::Extension', -signatures;
+
+  has 'app';
+
+  sub register ($self) {
+    my $server = $self->server;
+
+    # Tell clients about it
+    $server->extensions->{'com.example/stats'} = {};
+
+    $server->add_method('com.example/stats' => sub ($server, $params, $context) {
+      $context->require_scope('mcp:stats');
+      return {uptime => time - $^T, mode => $self->app->mode};
+    });
+  }
+
+  1;
+
+It is loaded by name, and all other arguments are attributes. For your tests L<MCP::Client/"request"> can call any
+method.
+
+  $server->extension('MyApp::Extension::Stats', app => app);
 
 =head2 Non-blocking tools
 
@@ -306,18 +438,18 @@ to matter as soon as it talks to the network.
         my $release = $tx->result->json;
         return "$release->{name} was released on $release->{date} by $release->{author}";
       })->catch(sub ($err) {
-        return $tool->text_result("MetaCPAN is unavailable: $err", 1);
+        return $tool->text_result("MetaCPAN is unavailable: $err", {is_error => 1});
       });
     }
   );
 
 The promise resolves to whatever a synchronous tool would have returned. Both transports serve other requests while
-it is pending.
+it is pending, except for stdio on Windows.
 
 Two details are worth copying. The argument becomes a path part instead of being interpolated into the URL, so a
 value containing a slash or a question mark cannot change which endpoint is called. And the chain ends in a
-C<catch>, which turns a failure into an error result; a promise that is rejected instead never produces a response
-at all.
+C<catch>, which turns a failure into an error result the model can read; a promise that is rejected instead is only
+reported as an internal error.
 
 =head2 Progress reports
 
@@ -340,14 +472,13 @@ shares with the transport.
 Notifications travel on the response stream of the request they belong to, which is upgraded from JSON to SSE the
 moment there is something to send. That needs no configuration and works behind a pre-forking web server.
 
-Capture the context in a variable before an async boundary, since L<MCP::Primitive/"context"> is only valid for the
-duration of the call itself.
+Every call gets its own copy of the tool, so the context can also be used after an async boundary. That also means
+you cannot store anything in the tool object for the next call.
 
   code => sub ($tool, $args) {
-    my $context = $tool->context;
     my $promise = Mojo::Promise->new;
     Mojo::IOLoop->timer(1 => sub {
-      $context->notify_progress(1, 1, 'Finished');
+      $tool->context->notify_progress(1, 1, 'Finished');
       $promise->resolve('Done');
     });
     return $promise;
@@ -391,7 +522,8 @@ to completion for nobody.
 
 Code that cannot subscribe to an event polls L<MCP::Server::Context/"is_cancelled"> instead. Both transports feed the
 same signal, a closed response stream over HTTP and a C<notifications/cancelled> notification over stdio, so a tool
-only has to handle it once.
+only has to handle it once. Over stdio that works for tools returning a promise, everything else blocks the server
+until it is done.
 
 =head2 Asking the client for input
 
@@ -404,8 +536,11 @@ calls it again with the answer.
     code         => sub ($tool, $args) {
       my $context = $tool->context;
       my $state   = $context->request_state;
-      my $confirm = ($context->input_responses // {})->{confirm} // {};
-      return $tool->text_result("Deleted $state->{name}") if $state && ($confirm->{action} // '') eq 'accept';
+      my $confirm = $context->input_response('confirm') // {};
+      if ($state && $confirm->{action}) {
+        my $ok = $confirm->{action} eq 'accept' && $confirm->{content}{ok};
+        return $tool->text_result($ok ? "Deleted $state->{name}" : 'Nothing has been deleted');
+      }
 
       return $tool->input_required({
         confirm => {
@@ -420,16 +555,13 @@ calls it again with the answer.
   );
 
 The second argument is state carried across the round trip, and the server remembers nothing. It is sealed with
-HMAC-SHA256, bound to the caller and to this very tool, and given a short lifetime, so a client cannot edit it on the
-way back. L<MCP::Server::Context/"request_state"> returns C<undef> for state that fails any of those checks, which
-your code should treat exactly like a first call and simply ask again.
+HMAC-SHA256, bound to the caller, this very tool and its arguments, and given a short lifetime, so a client cannot edit
+it on the way back, or ask about one release and then delete another. L<MCP::Server::Context/"request_state"> is
+C<undef> for the first call. State that fails any of those checks never reaches your code, the client receives an error
+and has to start over.
 
-Note that the retry acts on C<< $state->{name} >> and not on C<< $args->{name} >>. Only the state is sealed; the
-arguments of the second call are as fresh and as untrusted as those of the first, so a client could ask about one
-release and then present that confirmation with another one named. Whatever the user actually agreed to has to come
-back out of the state.
-
-Only ask for capabilities the client declared in L<MCP::Server::Context/"client_capabilities">, and set
+Clients that did not declare the C<elicitation> capability receive an error instead of the question, so check
+L<MCP::Server::Context/"client_capabilities"> first if your tool can do without an answer. And set
 L<MCP::Server/"state_secret"> if the server runs in more than one process, see L</"Deployment">.
 
 =head2 Authentication and scopes
@@ -442,32 +574,43 @@ L<auth hook|MCP::Server::Transport::HTTP/"auth"> that runs before dispatch.
       return undef unless ($c->req->headers->authorization // '') =~ /^Bearer\s+(\S+)$/;
       return undef unless my $token = validate_token($1);
       $c->stash(role => $token->{role});
-      return {principal => $token->{sub}, scopes => $token->{scopes}};
+
+      # Being allowed to write includes being allowed to read
+      my @scopes = @{$token->{scopes}};
+      push @scopes, 'mcp:read' if grep { $_ eq 'mcp:write' } @scopes;
+
+      return {principal => $token->{sub}, scopes => \@scopes};
     },
-    metadata_url => 'https://example.com/.well-known/oauth-protected-resource'
+    challenge_scopes => ['mcp:read'],
+    metadata_url     => 'https://example.com/.well-known/oauth-protected-resource'
   });
 
 Returning a false value rejects the request with a C<401> and a C<WWW-Authenticate> challenge pointing at the
 metadata document. Validating the token is yours to do, since only your application knows the authorization server.
+The same is true for scopes that include others. They are compared by name, so the hook has to return all of them.
 
-Primitives can then require scopes, which are checked on every call and hide the primitive from callers who are not
-entitled to see it.
+Primitives can then require scopes, which are checked on every call.
 
   $server->tool(name => 'delete_release', scopes => ['mcp:write'], code => sub ($tool, $args) {...});
+
+Callers without the scope still see the tool, but calling it is answered with a C<403> and a challenge that names the
+missing scopes. That is how a client learns to ask the user for more access, and then calls the tool again. If a tool
+should not be visible at all, see L</"Per-caller primitives">.
 
 Scopes are enforced against what the hook granted, so they only protect anything on a server that has one. Without
 it no request carries scopes, and a scoped primitive is as reachable as an unscoped one; over stdio, where the
 caller is whoever started the process, that is the intended behaviour.
 
-Serve the metadata document with L<MCP::Server/"oauth_metadata">, which fills in the scopes your server actually
-uses.
+The metadata document tells clients where to get a token.
 
-  get '/.well-known/oauth-protected-resource' => sub ($c) {
-    $c->render(json => $server->oauth_metadata(
-      resource              => 'https://example.com/mcp',
-      authorization_servers => ['https://auth.example.com']
-    ));
-  };
+  get '/.well-known/oauth-protected-resource' => {json => {
+    resource              => 'https://example.com/mcp',
+    authorization_servers => ['https://auth.example.com'],
+    scopes_supported      => ['mcp:read']
+  }};
+
+Clients may request everything in C<scopes_supported> right away, so only list the scopes needed to get started, just
+like in L<MCP::Server::Transport::HTTP/"challenge_scopes">. The others are requested when a tool needs them.
 
 =head2 Per-caller primitives
 
@@ -486,6 +629,32 @@ L<Mojolicious::Controller> for HTTP requests, which is only there for the HTTP t
 what the context actually says, never from what it fails to say, so an unauthenticated request ends up with the
 smallest list rather than the largest.
 
+To keep a primitive visible, but not let everybody use it, change it instead. The objects are copies made for the
+current request, so other callers are not affected.
+
+  $server->on(tools => sub ($server, $tools, $context) {
+    my $c    = $context->controller;
+    my $role = $c ? $c->stash('role') // '' : '';
+
+    for my $tool (@$tools) {
+
+      # More access can be requested from the user, so name the missing scope
+      if ($tool->name eq 'export_users' && $role ne 'admin') {
+        $tool->scopes(['mcp:export']);
+      }
+
+      # A new token would not help, so tell the model about the reason
+      elsif ($tool->name eq 'delete_release' && $role ne 'admin') {
+        $tool->code(sub ($tool, $args) {
+          return $tool->text_result('Only admins can delete releases', {is_error => 1});
+        });
+      }
+    }
+  });
+
+Always assign new values like that. The data inside of them, such as a property of a schema, is still shared with the
+original. To change something for everybody, use the attributes of the server, such as L<MCP::Server/"tools">.
+
 =head2 Caching
 
 Results that are expensive to produce and rarely change may be cached by clients and gateways, for as long as the
@@ -495,7 +664,8 @@ primitive says.
 
 Times are in milliseconds, and the default of C<0> means every result has to be revalidated. Lists derive their
 hints from the primitives in them, and are marked C<private> as soon as they could differ per caller, which is the
-case for every server using scopes or the events above, so caching never leaks one caller's view to another.
+case for every server using the events above, so caching never leaks one caller's view to another. Results of
+primitives with scopes are always C<private>.
 
 =head2 Notification streams
 
@@ -506,8 +676,10 @@ stream of their own. Clients open one with C<subscriptions/listen>, which has to
 
   # Somewhere else in the application
   $server->notify_list_changed('tools');
+  $server->notify_resource_updated('file:///perl/config');
 
-Every subscription only receives the notification types it asked for. This is the one part of the protocol that
+Every subscription only receives the notification types it asked for, and updates only for resources the caller is
+allowed to read. This is the one part of the protocol that
 keeps per-process state, so it is off by default and not compatible with pre-forking web servers. Progress and log
 notifications do not depend on it.
 
@@ -522,7 +694,8 @@ balancer need no special handling.
 Serve a remote endpoint over HTTPS, which the protocol requires and which is usually the reverse proxy's job. Two
 settings are worth having as well. L<MCP::Server/"state_secret"> has to be shared by every process that could serve
 a retry, or state minted by one worker is rejected by the next, and L<MCP::Server::Transport::HTTP/"origins">
-protects a server bound to localhost from being driven by a web page.
+has to list the web pages that may use your server from a browser. By default those are only the ones on localhost,
+which protects a server running there from being driven by any other web page.
 
   my $server = MCP::Server->new(state_secret => $ENV{MCP_STATE_SECRET});
 

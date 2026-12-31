@@ -52,8 +52,9 @@ Sub::Retry provides the function named 'retry'.
 
     If every attempt is judged a failure, `retry` throws the exception from the
     last attempt if it died. Otherwise (`\&retry_if` kept returning true even
-    though the code did not die) it returns a false value; the return value of the
-    last attempt is **not** returned. If you need it, keep it yourself:
+    though the code did not die) it returns `undef`, or an empty list in list
+    context; the return value of the last attempt is **not** returned. If you need
+    it, keep it yourself:
 
         my $last;
         my $res = retry 3, 1, sub {

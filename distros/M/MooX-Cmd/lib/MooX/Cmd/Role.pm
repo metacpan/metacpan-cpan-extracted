@@ -2,13 +2,12 @@ package MooX::Cmd::Role;
 # ABSTRACT: The role behind MooX::Cmd commands
 use strict;
 use warnings;
-our $VERSION = '1.002';
+our $VERSION = '1.003';
 
 use Moo::Role;
 
 use Carp;
 use Module::Runtime qw/ use_module /;
-use Regexp::Common;
 use Module::Pluggable::Object;
 
 use List::MoreUtils qw/first_index first_result/;
@@ -35,7 +34,9 @@ has 'command_commands' => (is => "lazy");
 sub _build_command_commands
 {
     my ($class, $params) = @_;
-    defined $params->{command_base} or $params->{command_base} = $class->_build_command_base($params);
+    # called on the class by the constructor, on the object by the lazy attribute
+    defined $params->{command_base}
+      or $params->{command_base} = blessed $class ? $class->command_base : $class->_build_command_base($params);
     my $base = $params->{command_base};
 
     # I have no clue why 'only' and 'except' seems to not fulfill what I need or are bugged in M::P - Getty
@@ -57,7 +58,7 @@ sub _build_command_commands
 
 has command_base => (is => "lazy");
 
-sub _build_command_base { $_[0] . '::Cmd'; }
+sub _build_command_base { (blessed $_[0] || $_[0]) . '::Cmd'; }
 
 
 has command_execute_method_name => (is => "lazy");
@@ -97,7 +98,7 @@ sub _mkcommand
 }
 
 my @private_init_params =
-  qw(command_base command_execute_method_name command_execute_return_method_name command_creation_chain_methods command_execute_method_name);
+  qw(command_base command_execute_method_name command_execute_return_method_name command_creation_chain_methods);
 
 my $required_method = sub {
     my ($tgt, $method) = @_;
@@ -123,6 +124,22 @@ my $call_indirect_method = sub {
     return $m->($tgt, @args);
 };
 
+# the name of the parent, for a command class which has none of its own
+my $ask_for_method_name = sub {
+    my ($class, $cmd, $params) = @_;
+    my ($name, $error);
+    {
+        local $@ = q{};
+        eval { $name = $class->_build_command_execute_method_name($params); 1 } or $error = $@;
+    }
+    return $name unless defined $error;
+    croak($error) if ref $error;
+    chomp $error;
+    croak(  "Can't ask $class for the execute method name of $cmd before it is constructed: "
+          . "set it with 'use MooX::Cmd execute_method_name => ...', or with a "
+          . "_build_command_execute_method_name which works on the class. The builder died: $error");
+};
+
 ## no critic qw(ProhibitExcessComplexity)
 sub _initialize_from_cmd
 {
@@ -140,6 +157,7 @@ sub _initialize_from_cmd
     {
         @used_args = splice @args, 0, $cmd_name_index;
         shift @args;    # be careful about relics
+        defined $params{command_base} or $params{command_base} = $class->_build_command_base(\%params);
         $cmd_name = _mkcommand($cmd, $params{command_base});
 
         use_module($cmd);
@@ -148,7 +166,17 @@ sub _initialize_from_cmd
           $call_optional_method->($cmd, "_build_command_execute_method_name", \%cmd_create_params);
         defined $cmd_create_params{command_execute_method_name}
           or $cmd_create_params{command_execute_method_name} = "execute";
-        $required_method->($cmd, $cmd_create_params{command_execute_method_name});
+        my $method = $cmd_create_params{command_execute_method_name};
+        # a class which has no say of its own and no execute either runs under
+        # the method of its parent; asked of the class, the parent does not exist yet
+        if (!$cmd->can("_build_command_execute_method_name") && !$cmd->can($method))
+        {
+            $method = $params{command_execute_method_name} || $ask_for_method_name->($class, $cmd, \%params);
+            $cmd->can($method)
+              or croak("You need an '$method' in $cmd: add that method, or set another name in $class "
+                  . "with 'use MooX::Cmd execute_method_name => ...'");
+        }
+        $required_method->($cmd, $method);
     }
     else
     {
@@ -195,8 +223,10 @@ sub _initialize_from_cmd
             push @{$self->command_chain}, $cmd_plugin;
 
             my $cemn     = $cmd_plugin->can("command_execute_method_name");
-            my $exec_fun = $cemn ? $cemn->() : $self->command_execute_method_name();
-            $self->command_execute_from_new
+            my $exec_fun = $cemn ? $cemn->($cmd_plugin) : $self->command_execute_method_name();
+            # a plain class follows its parent, a class with the role decides itself
+            my $decider = $cmd_plugin->can("command_execute_from_new") ? $cmd_plugin : $self;
+            $decider->command_execute_from_new
               and $self->{$self->command_execute_return_method_name} =
               [$call_required_method->($cmd_plugin, $exec_fun, \@ARGV, $self->command_chain)];
         }
@@ -215,6 +245,7 @@ sub _initialize_from_cmd
 # XXX should be an r/w attribute - can be renamed on loading ...
 sub execute_return { $_[0]->{execute_return} }
 
+
 1;
 
 __END__
@@ -229,125 +260,188 @@ MooX::Cmd::Role - The role behind MooX::Cmd commands
 
 =head1 VERSION
 
-version 1.002
+version 1.003
 
 =head1 SYNOPSIS
 
-=head2 Using the role with the behavior of MooX::Cmd
-
-  package MyFoo;
-
+  package MyApp;
   use Moo;
   with 'MooX::Cmd::Role';
 
-  sub _build_command_execute_from_new { 1 }
+  sub _build_command_base                { 'MyApp::Command' }
+  sub _build_command_execute_method_name { 'run' }
 
-  sub execute { }
+  sub run { print "Try: myapp greet NAME\n" }
 
-  package main;
-
-  my $cmd = MyFoo->new_with_cmd;
-
-=head2 Using the role without executing immediately
-
-  package MyFoo;
-
+  package MyApp::Command::Greet;
   use Moo;
   with 'MooX::Cmd::Role';
 
-  sub _build_command_base { "MyFoo::Command" }
+  sub _build_command_execute_method_name { 'run' }
 
-  sub _build_command_execute_from_new { 0 }
-
-  sub execute { }
-
-  package main;
-
-  my $cmd = MyFoo->new_with_cmd;
-  $cmd->command_chain_end->execute($cmd->command_args, $cmd->command_chain);
-
-=head2 Spelling out the defaults and renaming execute
-
-  package MyFoo;
-
-  use Moo;
-  with 'MooX::Cmd::Role';
-
-  sub _build_command_base { "MyFoo::Command" }
-
-  sub _build_command_execute_method_name { "run" }
-
-  sub _build_command_execute_from_new { 0 }
-
-  sub run { }
+  sub run {
+    my ( $self, $args_ref, $chain_ref ) = @_;
+    print "Hello, @$args_ref!\n";
+  }
 
   package main;
+  my $app = MyApp->new_with_cmd;
+  $app->command_chain_end->run( \@ARGV, $app->command_chain );
 
-  my $cmd = MyFoo->new_with_cmd;
-  $cmd->command_chain_end->run;
+Saved as C<myapp>:
+
+  $ perl myapp greet World
+  Hello, World!
 
 =head1 DESCRIPTION
 
 MooX::Cmd::Role does the work of L<MooX::Cmd>: it finds the command classes,
 builds the chain of command objects for the words in C<@ARGV> and calls
-C<execute> on the last one. Its builders can be overridden to change that.
+C<execute> on the last one. Most applications say C<use MooX::Cmd> and set its
+L<import options|MooX::Cmd/Import Options>; compose the role yourself to
+override the builders instead.
 
 Used directly, it does not execute from the constructor unless
-C<_build_command_execute_from_new> returns true.
+C<_build_command_execute_from_new> returns true:
+
+  sub _build_command_execute_from_new { 1 }
+
+=head2 Overriding the builders
+
+Each attribute with a default takes it from a method named C<_build_> and the
+name of the attribute. The import options of L<MooX::Cmd> wrap the same
+methods. A value can also be given to L</new_with_cmd> or to C<new>.
+
+In a class with C<use MooX::Cmd>, wrap a builder instead of defining it, as the
+role is already composed when Perl compiles the method:
+
+  around _build_command_commands => sub { { greet => 'MyApp::Cmd::Greet' } };
+
+L</new_with_cmd> needs some of the values before the object exists and then
+calls the builder B<on the class>, with a HashRef of the arguments given so far:
+
+=over
+
+=item *
+
+C<_build_command_base>, C<_build_command_commands> and
+C<_build_command_creation_chain_methods>
+
+=item *
+
+C<_build_command_creation_method_name> and C<_build_command_execute_method_name>
+of the selected command class. C<_build_command_execute_method_name> of its
+parent is asked as well when a plain command class has no C<execute>.
+
+=back
+
+Such a builder must not read attributes of the object. It must work on an
+object too, as the attribute of an object which did not get the value calls it
+there.
+
+=head1 ATTRIBUTES
 
 =head2 command_args
 
-ARRAY-REF of the arguments after the matched subcommand word, empty if there is none
+ARRAY-REF of the arguments after the matched subcommand word, empty if there is
+none. Set by L</new_with_cmd>.
 
 =head2 command_chain
 
 ARRAY-REF of the command objects, the application first, the most specific
-command last; all of them share it
+command last; all of them share it. Set by L</new_with_cmd>.
 
 =head2 command_chain_end
 
-The most specific command object in the chain
+The most specific command object: the last element of L</command_chain>.
 
 =head2 command_name
 
 The name of the matched subcommand as plain string, C<undef> for the most
-specific command
+specific command. Set by L</new_with_cmd>.
 
 =head2 command_commands
 
-HASH-REF of the subcommands: name to package
+HASH-REF of the subcommands: name to package. Default: the packages directly
+below L</command_base>, named by the rest of the package name in lower case. Two
+packages with the same name are an error.
+
+Override C<_build_command_commands> to list the commands yourself:
+
+  sub _build_command_commands { { greet => 'MyApp::Cmd::Greet' } }
 
 =head2 command_base
 
-STRING package below which subcommands are searched, default C<CLASS::Cmd>
+STRING package below which subcommands are searched. Default: the class name
+followed by C<::Cmd>. Change it with C<_build_command_base> or the import option
+C<base>.
 
 =head2 command_execute_method_name
 
-STRING name of the method to invoke to execute a command, default "execute"
+STRING name of the method to invoke to execute a command. Default C<execute>.
+Change it with C<_build_command_execute_method_name> or the import option
+C<execute_method_name>.
 
 =head2 command_execute_return_method_name
 
-STRING name of the attribute for storing the return value of execute
+STRING name under which the return value of the command is stored in the object.
+Default C<execute_return>. Change it with
+C<_build_command_execute_return_method_name> or the import option
+C<execute_return_method_name>, which also adds an accessor of that name.
 
 =head2 command_creation_method_name
 
-STRING name of constructor
+STRING name of the constructor which a parent calls to create this command.
+Default C<new_with_cmd>. Change it with C<_build_command_creation_method_name>
+or the import option C<creation_method_name>, which also adds that constructor.
 
 =head2 command_creation_chain_methods
 
-ARRAY-REF names of methods to chain for creating object (from L</command_creation_method_name>)
+ARRAY-REF of constructor names, or a single name; the first one the class has
+creates the object. Default C<['new_with_options', 'new']>. Change it with
+C<_build_command_creation_chain_methods> or the import option
+C<creation_chain_methods>.
 
 =head2 command_execute_from_new
 
-BOOL true when constructor shall invoke L</command_execute_method_name>, false otherwise
+BOOL whether L</new_with_cmd> runs the method L</command_execute_method_name> of
+the command. Default false; with C<use MooX::Cmd> it is true. Change it with
+C<_build_command_execute_from_new> or the import option C<execute_from_new>.
+
+The class of the selected command decides. A plain command class, without this
+role, follows its parent.
+
+=head1 METHODS
 
 =head2 new_with_cmd
 
-Searches C<@ARGV> for commands, builds the command chain and returns the object of the class it is called on
+  my $app = MyApp->new_with_cmd;
+  my $app = MyApp->new_with_cmd( command_base => 'MyApp::Command' );
+
+Searches C<@ARGV> for commands, builds the command chain and returns the object
+of the class it is called on. If L</command_execute_from_new> is true, it also
+runs the command. Afterwards C<@ARGV> holds the arguments of the command.
+
+Named arguments are handed to the constructor of the class. The command classes
+with this role get them as well, except for C<command_base>, C<command_commands>,
+C<command_creation_chain_methods>, C<command_execute_method_name> and
+C<command_execute_return_method_name>.
+
+Dies when the class has none of the L</command_creation_chain_methods>, when the
+command has no method to execute, or when two packages give the same command
+name.
 
 =head2 execute_return
 
-returns the content of $self->{execute_return}
+  my $values = $app->execute_return;
+
+ARRAY-REF of what the command returned, C<undef> if it has not run or if
+L</command_execute_return_method_name> is another name.
+
+=head1 SEE ALSO
+
+L<MooX::Cmd>, L<MooX::Cmd::Tester>, L<MooX::Cmd::Role::AbbrevCmds>,
+L<MooX::Cmd::Role::ConfigFromFile>
 
 =head1 SUPPORT
 

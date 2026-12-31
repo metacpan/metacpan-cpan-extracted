@@ -1,6 +1,18 @@
-Revision history for Perl extension stat2.
+Revision history for File-stat2
 
-0.01  Thu Dec 12 08:00:28 2024
-	- original version; created by h2xs 1.23 with options
-		-A -n stat2
+0.04    2026-12-30
+        - Fix large device numbers, which were negative (FreeBSD)
+        - Return undef or the empty list on failure, instead of 0
+        - Support macOS
+        - Do not rely on the access time of the Makefile in tests (Cygwin)
+        - Report Windows as unsupported
+        - Add documentation, more tests, license, links to the repository
 
+0.03    2025-01-16
+        - Fix the names of files in the distribution
+
+0.02    2025-01-16
+        - Remove the dependency on utime2
+
+0.01    2025-01-15
+        - First version

@@ -7,7 +7,7 @@ use Carp         qw(croak);
 use Scalar::Util qw(blessed);
 use PDL::ML::Engine::LibTorch::Tensor ();
 
-our $VERSION = '0.017';
+our $VERSION = '0.018';
 
 sub new {
     my ($class, %opts) = @_;
@@ -181,6 +181,205 @@ PDL::ML::Engine::LibTorch::LoRA - Low-Rank Adaptation (LoRA) trainable layer on 
 
   # Save adapter weights via PDL::IO::Safetensors
   my $sd = $lora->state_dict;
+
+=head1 METHODS
+
+Dimensions are in PDL order. The tensors are
+L<PDL::ML::Engine::LibTorch::Tensor> objects.
+
+=head2 new
+
+=for ref
+
+Make a LoRA layer around a frozen weight matrix.
+
+=for usage
+
+    my $lora = PDL::ML::Engine::LibTorch::LoRA->new(
+        weight => $weight,
+        rank   => 4,
+        alpha  => 8.0,
+        device => 'cpu',
+    );
+
+C<weight> is required. It is a PDL ndarray or a tensor with the dimensions
+(outputs, inputs), and is copied. C<rank> is 4 by default, and C<alpha> is twice
+the rank. C<device> is C<cpu> by default, and is ignored if the weight is a
+tensor, which stays on its own device.
+
+Matrix A starts with random values, and matrix B with zeros, so a new layer
+gives the same output as the weight alone. Both have the type of the weight,
+which must be a floating-point type.
+
+Dies if the weight is missing, of another class, or not two-dimensional, or if
+the rank is not positive.
+
+=head2 forward
+
+=for ref
+
+Apply the layer to a batch of input.
+
+=for usage
+
+    my $y = $lora->forward($x);
+
+C<$x> is a tensor with the dimensions (inputs, batch), on the device and of the
+type of the weight. The result has the dimensions (outputs, batch). It is
+C<x W + scale * x A B>, and records gradients for A and B.
+
+=head2 parameters
+
+=for ref
+
+The trainable tensors, for an optimizer.
+
+=for usage
+
+    my $params = $lora->parameters;
+
+Returns a reference to an array of L</lora_A> and L</lora_B>.
+
+=head2 weight
+
+=for ref
+
+The frozen weight, as a tensor.
+
+=for usage
+
+    my $weight = $lora->weight;
+
+=head2 lora_A
+
+=for ref
+
+Matrix A, a tensor with the dimensions (rank, inputs).
+
+=for usage
+
+    my $A = $lora->lora_A;
+
+=head2 lora_B
+
+=for ref
+
+Matrix B, a tensor with the dimensions (outputs, rank).
+
+=for usage
+
+    my $B = $lora->lora_B;
+
+=head2 rank
+
+=for ref
+
+Rank of the adapter.
+
+=for usage
+
+    my $rank = $lora->rank;
+
+=head2 alpha
+
+=for ref
+
+The C<alpha> value that the layer was made with.
+
+=for usage
+
+    my $alpha = $lora->alpha;
+
+=head2 scale
+
+=for ref
+
+Factor on the output of the adapter, C<alpha / rank>.
+
+=for usage
+
+    my $scale = $lora->scale;
+
+=head2 merge
+
+=for ref
+
+Add the adapter to the weight.
+
+=for usage
+
+    my $merged = $lora->merge;
+
+Returns C<W + scale * A B> as a new tensor without gradients. The layer is not
+changed.
+
+=head2 state_dict
+
+=for ref
+
+Copy the adapter matrices into PDL ndarrays.
+
+=for usage
+
+    my $state = $lora->state_dict;
+
+Returns a hash reference with the keys C<lora_A> and C<lora_B>. The weight,
+rank, and alpha are not included. Matrices of type C<f16> or C<bf16> come back as raw
+bits in C<ushort>, which L</load_state_dict> does not convert back.
+
+=head2 load_state_dict
+
+=for ref
+
+Replace the adapter matrices.
+
+=for usage
+
+    $lora->load_state_dict($state, strict => 1);
+
+Takes a hash reference like the one from L</state_dict>. By default it dies if
+a key is missing or unknown. With C<< strict => 0 >>, a missing matrix is left
+as it is and unknown keys are ignored. The dimensions and types are not checked.
+Returns the layer.
+
+The matrices become new tensors, so make a new optimizer afterwards. An older
+one still updates the old tensors.
+
+=head2 save
+
+=for ref
+
+Write the adapter to a Safetensors file.
+
+=for usage
+
+    $lora->save('adapter.safetensors');
+
+Writes the matrices, with the rank, alpha, and format name C<pdl-ml-lora-v1> as
+metadata. The weight is not saved. Returns the path. Needs
+L<PDL::IO::Safetensors>. Dies if no path is given.
+
+=head2 load
+
+=for ref
+
+Make a layer from a file written by L</save>.
+
+=for usage
+
+    my $lora = PDL::ML::Engine::LibTorch::LoRA->load(
+        'adapter.safetensors',
+        weight => $weight,
+        device => 'cpu',
+    );
+
+C<weight> is required, and must be the weight that the adapter was trained
+with. C<weight> and C<device> are as for L</new>. Needs L<PDL::IO::Safetensors>.
+
+Dies if the file does not have the format name that L</save> writes, unless
+C<< legacy => 1 >> is given. The rank and alpha come from the file. The options
+C<rank> and C<alpha> are used only if the file does not have them, and
+otherwise the defaults of L</new> apply.
 
 =head1 COPYRIGHT AND LICENSE
 

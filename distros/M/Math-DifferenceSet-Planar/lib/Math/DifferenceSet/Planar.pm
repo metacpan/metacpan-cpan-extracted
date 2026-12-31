@@ -27,13 +27,13 @@ use constant _F_X_GAP       => 12;  # index of max gap element in elements
 use constant _NFIELDS       => 13;
 
 # usable native integer bits, typically 63 or 31
-use constant _NATIVE_BITS     => logint(~0, 2);
+use constant _NATIVE_BITS   => logint(~0, 2);
 # max order safe to use with native integer arithmetic
-use constant _MAX_SMALL_ORDER => int( sqrt(2)*((1<<(_NATIVE_BITS>>1))-0.5) );
+use constant _MAX_ORDER     => int( sqrt(2)*((1<<(_NATIVE_BITS>>1))-0.5) );
 
 *canonize = \&lex_canonize;
 
-our $VERSION = '1.003';
+our $VERSION = '1.005';
 
 our $_MAX_ENUM_COUNT  = 32768;          # limit for stored rotator set size
 our $_MAX_MEMO_COUNT  = 4096;           # limit for memoized values
@@ -222,7 +222,9 @@ sub _pow {
 # check whether order is small enough and calculate modulus
 sub _modulus {
     my ($order) = @_;
-    if ($order > _MAX_SMALL_ORDER) {
+    # uncoverable branch true
+    if ($order > _MAX_ORDER) {
+        # uncoverable statement count:1
         croak "order $order too large for this platform\n";
     }
     return +($order + 1) * $order + 1;
@@ -381,7 +383,7 @@ sub _log {
             last;
         }
     }
-    croak 'unaligned sets' if !$factor;
+    croak 'unaligned sets' if !$factor;         # uncoverable branch true
     my $base = $this->[_F_BASE];
     if ($ref_lambda) {
         $this->[_F_LAMBDA] =
@@ -440,11 +442,11 @@ sub _order_from_params {
         croak "order base $base is not a prime" if !is_prime($base);
         $order = _pow($base, $exponent);
         croak "order $base ** $exponent too large for this platform"
-            if !$order || $order > _MAX_SMALL_ORDER;
+            if !$order || $order > _MAX_ORDER;
     }
     else {
         croak "order $order too large for this platform"
-            if $order > _MAX_SMALL_ORDER;
+            if $order > _MAX_ORDER;
         $exponent = is_prime_power($order, \$base);
         croak "order $order is not a prime power" if !$exponent;
     }
@@ -488,8 +490,8 @@ sub _iterate_refs {
     return sub {
         my $pds = $dit->();
         return undef if !$pds;
-        my $this = eval { $class->_from_pds($pds->order, $pds) };
-        return $this && $this->multiply($pds->$attribute)->$transform;
+        my $this = $class->_from_pds($pds->order, $pds);
+        return $this->multiply($pds->$attribute)->$transform;
     };
 }
 
@@ -664,12 +666,27 @@ sub from_elements_fast {
         $theta = $zeta && divmod($zeta, $order - 1, $modulus);
     }
 
-    my @elems =
-        sort { $a <=> $b } map { addmod($_, -$theta, $modulus) } @{$elements};
+    my $can_els = $elements;
+    if ($theta) {
+        my ($lo, $hi) = (0, 0+@{$elements});
+        while ($lo != $hi) {
+            my $ne = ($lo + $hi) >> 1;
+            if ($elements->[$ne] < $theta) {
+                $lo = $ne+1;
+            }
+            else {
+                $hi = $ne;
+            }
+        }
+        $can_els = [
+            (map { $elements->[$_] - $theta } $lo .. $#{$elements}),
+            (map { $elements->[$_] + $modulus - $theta } 0 .. $lo-1),
+        ];
+    }
     my @princ = ();
     my @suppl = ();
-    my %todo  = map {($_ => 1)} @elems;
-    foreach my $start (@elems) {
+    my %todo  = map {($_ => 1)} @{$can_els};
+    foreach my $start (@{$can_els}) {
         next if !exists $todo{$start};
         delete $todo{$start};
         my $this  = mulmod($start, $base, $modulus);
@@ -733,10 +750,9 @@ sub from_elements {
 # $ds = Math::DifferenceSet::Planar->from_lambda($order, $lambda);
 # $ds = Math::DifferenceSet::Planar->from_lambda($order, $lambda, $theta);
 sub from_lambda {
-    my ($class, $order, $lambda, $theta) = @_;
-    my ($base, $exponent);
-    $exponent = is_prime_power($order, \$base);
-    croak "this implementation cannot handle order $order" if !$exponent;
+    my ($class, $order, $lambda, $theta, $exponent) = @_;
+    my $base;
+    ($order, $base, $exponent) = _order_from_params($order, $exponent);
     my $modulus = _modulus($order);
     croak "impossible lambda value $lambda" if gcd($modulus, $lambda) != 1;
     my $l = mulmod($lambda, $base, $modulus);
@@ -750,6 +766,56 @@ sub from_lambda {
     croak "reference set of order $order not available" if !$ref;
     my $this = $ref->multiply($lambda);
     return $theta? $this->translate($theta): $this;
+}
+
+# $ds = Math::DifferenceSet::Planar->from_main_elements($order, $theta, @elems);
+sub from_main_elements {
+    my ($class, $order, $theta) = splice @_, 0, 3;
+    my ($base, $exponent);
+    my (@princ, @suppl) = ();
+    $exponent = is_prime_power($order, \$base);
+    croak "this implementation cannot handle order $order" if !$exponent;
+    my $modulus = _modulus($order);
+    $theta %= $modulus if $theta < 0 || $modulus <= $theta;
+    foreach my $elem (@_) {
+        if ($elem != _min_factor($elem, $base, $modulus)) {
+            croak "not a valid set of main elements";
+        }
+        if (gcd($elem, $modulus) == 1) {
+            push @princ, $elem;
+        }
+        else {
+            push @suppl, $elem;
+        }
+    }
+    @princ = sort { $a <=> $b } @princ;
+    @suppl = sort { $a <=> $b } @suppl;
+    my $this = bless [
+        $order,
+        $base,
+        $exponent,
+        $modulus,
+        0,                      # zeta
+        0,                      # eta
+        $theta,
+        \@princ,
+        \@suppl,
+        0,                      # lambda,
+        undef,                  # elements
+        undef,                  # index_start
+        undef,                  # index_gap
+    ], $class;
+    eval { $order == $#{ $this->_elements } } or
+        croak 'not a valid set of main elements';
+    if(my $ref = eval { $class->new($order) }) {
+        eval {
+            my ($factor, $delta) = $ref->find_linear_map($this);
+            my $that = $ref->multiply($factor)->translate($delta);
+            !$this->compare($that)
+        } or
+        croak 'not a valid set of main elements';
+    }
+    return $this;
 }
 
 # $bool = Math::DifferenceSet::Planar->verify_elements(
@@ -1190,6 +1256,13 @@ sub eta {
 sub plane_principal_elements    { @{$_[0]->[_F_PRINC_ELEMS]} }
 sub plane_supplemental_elements { @{$_[0]->[_F_SUPPL_ELEMS]} }
 
+sub plane_main_elements {
+    my ($this) = @_;
+    my ($ppe, $pse) = @{$this}[_F_PRINC_ELEMS, _F_SUPPL_ELEMS];
+    return @{$ppe} + @{$pse} if !wantarray;
+    return sort { $a <=> $b } @{$ppe}, @{$pse};
+}
+
 sub plane_fill_elements {
     my ($this) = @_;
     my @fe = _fill_elements(@{$this}[_F_ORDER, _F_MODULUS]);
@@ -1360,7 +1433,7 @@ Math::DifferenceSet::Planar - object class for planar difference sets
 
 =head1 VERSION
 
-This documentation refers to version 1.003 of Math::DifferenceSet::Planar.
+This documentation refers to version 1.005 of Math::DifferenceSet::Planar.
 
 =head1 SYNOPSIS
 
@@ -1376,6 +1449,7 @@ This documentation refers to version 1.003 of Math::DifferenceSet::Planar.
   );
   $ds = Math::DifferenceSet::Planar->from_lambda(9, 1);
   $ds = Math::DifferenceSet::Planar->from_lambda(9, 1, 0);
+  $ds = Math::DifferenceSet::Planar->from_lambda(3, 1, 0, 2);
   $ds = Math::DifferenceSet::Planar->lex_reference(9);
   $ds = Math::DifferenceSet::Planar->gap_reference(9);
   $ds = Math::DifferenceSet::Planar->std_reference(9);
@@ -1409,8 +1483,9 @@ This documentation refers to version 1.003 of Math::DifferenceSet::Planar.
   @es = $ds->plane_supplemental_elements;
   @ef = $ds->plane_fill_elements;
   @ed = $ds->plane_derived_elements_of(@ep, @es);
-  @ue = $ds->plane_unit_elements;
-  @ne = $ds->plane_nonunit_elements;
+  @em = $ds->plane_main_elements;
+  @eu = $ds->plane_unit_elements;
+  @en = $ds->plane_nonunit_elements;
 
   $ds1 = $ds->translate(1);
   $ds2 = $ds->canonize;
@@ -1735,6 +1810,18 @@ fingerprints is possible for orders with stored standard reference sets.
 Otherwise, or for invalid values, an exception is raised.  If I<theta>
 is not specified it is taken as zero, so that the result will be
 zeta-canonical.
+
+If I<order_base> and I<order_exponent> are known, I<from_lambda>
+can be called with parameters I<order_base>, I<lambda\>, I<theta>,
+and I<order_exponent>.
+
+=item I<from_main_elements>
+
+C<Math::DifferenceSet::Planar->from_main_elements($order, $theta, @e)>
+creates a difference set object from its order, its I<theta> value,
+and the main elements of its plane.  C<@e> must contain all principal
+and supplemental elements of the plane in any order, and C<$theta>
+must be an arbitrary integer value that will implicitly be normalized.
 
 =back
 
@@ -2294,6 +2381,11 @@ Calling I<plane_derived_elements_of> with other elements than principal
 or supplemental elements will yield some list with no meaningful relation
 to the plane at hand.
 
+=item I<plane_main_elements>
+
+In list context, principal and supplemental elements of a set's plane
+in numerically ascending order.  In scalar context, their total number.
+
 =item I<plane_unit_elements>
 
 In list context, elements of the zeta-canonical representative of a set's
@@ -2554,6 +2646,16 @@ was called as a class method but without either an I<order> parameter
 or an order I<base> and I<exponent> parameter pair.  Methods describing
 properties of spaces need a specific space to relate to.
 
+=item apparently not a valid set of main elements
+
+The method I<from_main_elements> has been called with a list of elements
+that can not be correct.  If sample sets of the given order are known,
+this will reliably be detected, otherwise some invalid inputs might lead
+to invalid difference set objects.  In general, I<from_main_elements>
+should be called only with data that previously was computed using
+I<plane_main_elements> or the combination of I<plane_principal_elements>
+and I<plane_supplemental_elements>.
+
 =back
 
 =head1 DEPENDENCIES
@@ -2614,7 +2716,7 @@ E<lt>E<lt>E<gt>E<gt> and thus require perl version 5.22 or later to run.
 As this library depends on a database with sample sets, it will not
 generate arbitrarily large sets.  The database packaged with the base
 module is good for sets with at most 4097 elements.  Extensions in various
-sizes are available on GitHub, but not intended to be uploaded to CPAN,
+sizes are available on Codeberg, but not intended to be uploaded to CPAN,
 to save storage space.  To improve efficiency for much larger sets,
 the API should presumably be changed to use PDL vectors rather than
 plain perl arrays.
@@ -2668,8 +2770,8 @@ into separate POD files while keeping API descriptions in the modules
 themselves.
 
 Bug reports and suggestions are welcome.
-Please submit them through the github issue tracker,
-L<https://github.com/mhasch/perl-Math-DifferenceSet-Planar/issues>.
+Please submit them through the Codeberg issue tracker,
+L<https://codeberg.org/mhasch/perl-Math-DifferenceSet-Planar/issues>.
 
 More information for potential contributors can be found in the file
 named F<CONTRIBUTING> in this distribution.
@@ -2699,10 +2801,10 @@ Math::DifferenceSet::Planar::Data::L,
 Math::DifferenceSet::Planar::Data::XL, etc.
 
 For most planes in the larger collections, gap reference sets are not
-yet computed.  At the time of the 1.003 release, we have computed gap
-reference sets for 716 planes only, while standard and lex reference sets
+yet computed.  At the time of the 1.005 release, we have computed gap
+reference sets for 2006 planes only, while standard and lex reference sets
 are available for all of the 12400 planes included in the XL database,
-and even for most of the sets with millions of elements provided as
+and even for all of the sets with millions of elements provided as
 an extra.  Lacking more efficient algorithms, a substantial extension of
 gap reference sets would require massive computing power, but we expect
 to at least gradually increase their number over time.
@@ -2739,11 +2841,11 @@ L<Math::DifferenceSet::Planar::Computation> - origins of pre-computed data.
 
 =item *
 
-L<Math::DifferenceSet::Planar::Data::M|https://github.com/mhasch/perl-Math-DifferenceSet-Planar-Data-M>,
-L<Math::DifferenceSet::Planar::Data::L|https://github.com/mhasch/perl-Math-DifferenceSet-Planar-Data-L>,
+L<Math::DifferenceSet::Planar::Data::M|https://codeberg.org/mhasch/perl-Math-DifferenceSet-Planar-Data-M>,
+L<Math::DifferenceSet::Planar::Data::L|https://codeberg.org/mhasch/perl-Math-DifferenceSet-Planar-Data-L>,
 and
-L<Math::DifferenceSet::Planar::Data::XL|https://github.com/mhasch/perl-Math-DifferenceSet-Planar-Data-XL>
-- data extension modules of various sizes, available on GitHub.  They just
+L<Math::DifferenceSet::Planar::Data::XL|https://codeberg.org/mhasch/perl-Math-DifferenceSet-Planar-Data-XL>
+- data extension modules of various sizes, available on Codeberg.  They just
 contain data and no additional functionality.  We don't intend to upload
 these modules to CPAN, where they would only be dead weight, while users
 actually interested in them should not have much trouble to fetch them
@@ -2782,9 +2884,16 @@ The homepage of this project, L<https://vera.in-ulm.de/planar-diffsets/>.
 
 Martin Becker, E<lt>becker-cpan-mp I<at> cozap.comE<gt>
 
+=head1 ACKNOWLEDGEMENTS
+
+The author acknowledges support by the state of Baden-WE<uuml>rttemberg
+through bwHPC.  High performance computing resources of this institution
+were used to calculate gap reference sets and values of OEIS A401165(n)
+for n > 700.
+
 =head1 COPYRIGHT AND LICENSE
 
-Copyright (c) 2019-2025 by Martin Becker, Blaubeuren.
+Copyright (c) 2019-2026 by Martin Becker, Neuental.
 
 This library is free software; you can distribute it and/or modify it
 under the terms of the Artistic License 2.0 (see the LICENSE file).

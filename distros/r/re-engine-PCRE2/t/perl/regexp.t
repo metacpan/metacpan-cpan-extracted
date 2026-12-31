@@ -303,19 +303,12 @@ my @pcre_fail_ignored = (
     # /xx pcre2 10.30-RC1 regression
     1992, 1994
   );
-# uninitialized stack element st.reg_sv and subsequent heap-buffer-overflow #19
-# "a_\xF7" =~ /^(\x{100}|a)(??{ qr/.?\xF7/d})/
-push @pcre_skip, (1840);
-
 # version-specifics, older perls:
 push @pcre_fail, (
-    1443,1444
-  ) if $] < 5.012;
-push @pcre_fail, (
-    1515..1517, 1522..1523, 1525..1526, 1622..1625, 1638, 1643
+    1622..1625, 1638, 1643
   ) if $] < 5.014;
 push @pcre_fail, (
-    554, 629, 653, 659, 662, 672, 939, 1101..1104,
+    554, 629, 672, 939, 1101..1104,
     1107..1110, 1116..1119, 1122, 1124..1125, 1128..1129,
     1285, 1287..1293, 1322, 1324,
     1329..1330, 1334, 1361, 1364,
@@ -350,16 +343,13 @@ if (!$INC{'re/engine/PCRE2.pm'}) {
 push @pcre_fail, (554, 672) if "$]" =~ /^5\.01[3-6]/;
 push @pcre_fail, (629)      if "$]" =~ /^5\.01[3-8]/;
 
-push @pcre_fail, (1638, 1696) if $] >= 5.013;
-push @pcre_fail, (1561..1563, 1567..1569) if $] >= 5.020;
-push @pcre_fail, (653, 659, 662, 1801..1802) if $] >= 5.024;
+# \b{} falls back to the core engine, which has no \b{lb} before 5.24
+push @pcre_fail, (139) if $] >= 5.022 and $] < 5.024;
+push @pcre_fail, (1638) if $] >= 5.013;
 
 # codeblocks
 push @pcre_fail, (1770..1776, 1778, 1809) if "$]" =~ /^5\.01[56]/;
-push @pcre_fail, (1960..1962, 1966, 1987, 1989..1991)
-  if "$]" =~ /^5\.0(19|20)/;
-push @pcre_fail, (1960..1962, 1966, 1987..1992, 1994, 1996)
-  if "$]" =~ /^5\.02[12]/;
+push @pcre_fail, (1966) if "$]" =~ /^5\.0(19|20|21|22)/;
 push @pcre_fail, (1992, 1994) # cperl only
   if $] >= 5.026 and "$^V" =~ /^v5\.2[67]\.\dc/;
 # return in codeblock
@@ -381,11 +371,8 @@ if ($INC{'re/engine/PCRE2.pm'}) {
         push @pcre_skip, (1957,1958); # skip old pcre2 versions which do crash
     }
     my ($libver) = $pcre2ver =~ /^(\d+\.\d+)/;
-    if ($libver >= 10.32) {
-        #10.32-RC1 regressions: # diag $pcre2ver;
-        push @pcre_fail, (1443, 1444, 1960, 1961); # 10.32-RC1 changed semantics, GH #31
-        # 1443: "a\x{e1}" =~ /\N{U+41}\x{c1}/i
-    }
+    # caseless [[:lower:]] and [[:upper:]] match uncased letters, fixed in 10.42 or before
+    push @pcre_fail, (1692, 1693) if $libver < 10.42;
 }
 if (!$num) {
     @pcre_fail{@pcre_fail} = ();

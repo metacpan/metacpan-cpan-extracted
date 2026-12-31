@@ -3,9 +3,10 @@ package App::FargateStack::CloudTrail;
 use strict;
 use warnings;
 
-use App::FargateStack::Builder::Utils qw(normalize_time_range dmp jmespath_mapping normalize_timestamp choose);
+use App::FargateStack::Builder::Utils qw(normalize_time_range dmp normalize_timestamp format_ecs_timestamp);
 use Carp;
 use CLI::Simple::Constants qw(:booleans);
+use CLI::Simple::Utils qw(choose);
 use Data::Dumper;
 use Date::Parse qw(str2time);
 use English qw(no_match_vars);
@@ -43,14 +44,15 @@ sub cmd_cloudtrail_events {
 
   my $ct = $self->fetch_cloudtrail;
 
-  ($start_time) = normalize_time_range($start_time);
+  ( $start_time, $end_time ) = normalize_time_range( $start_time, $end_time );
 
   die sprintf "ERROR: invalid start-time: %s\n",
     if !$start_time;
 
   # get CloudTrail events, filter on role
   my $events = $ct->lookup_events(
-    start_time => int $start_time / 1000,
+    start_time => int( $start_time / 1000 ),
+    end_time   => defined $end_time ? int( $end_time / 1000 ) : undef,
     attributes => { EventName => 'RunTask' }
   );
 
@@ -98,7 +100,7 @@ sub cmd_cloudtrail_events {
 
   print {*STDOUT} $output;
 
-  return;
+  return $SUCCESS;
 }
 
 ########################################################################
@@ -117,8 +119,8 @@ sub _build_event_data {
     push @data,
       {
       EventTime    => scalar( localtime( $status->{$e}->{eventTime} ) ),
-      StartTime    => $row->{startedAt}  // q{},
-      StopTime     => $row->{stoppedAt}  // q{},
+      StartTime    => format_ecs_timestamp( $row->{startedAt} ),
+      StopTime     => format_ecs_timestamp( $row->{stoppedAt} ),
       LastStatus   => $row->{lastStatus} // q{},
       Task         => $row->{taskDefinitionArn} ? basename( $row->{taskDefinitionArn} ) : q{},
       ErrorCode    => $row->{errorCode},
@@ -133,8 +135,6 @@ sub _decorate_status {
 ########################################################################
   my ( $self, $arns, $status, $cluster_name ) = @_;
 
-  my $query = jmespath_mapping( 'tasks[]' => [qw(taskArn startedAt stoppedAt lastStatus taskDefinitionArn)] );
-
   my $ecs = $self->fetch_ecs;
 
   my @arn_list = @{$arns};
@@ -143,7 +143,9 @@ sub _decorate_status {
 
   # AWS describe-tasks limits tasks to 100
   while ( my @arns = splice @arn_list, 0, 99 ) {
-    push @task_list, @{ $ecs->describe_tasks( $cluster_name, \@arns, $query ) };
+    my $tasks = $ecs->describe_tasks( $cluster_name, \@arns, 'tasks' );
+    $ecs->check_result( message => 'ERROR: could not describe tasks for cluster: [%s]', $cluster_name );
+    push @task_list, @{ $tasks // [] };
   }
 
   my %tasks = map { ( $_->{taskArn} => $_ ) } @task_list;

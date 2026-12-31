@@ -2,7 +2,7 @@ package Sub::Retry;
 use strict;
 use warnings;
 use 5.024;
-our $VERSION = '0.08';
+our $VERSION = '0.09';
 use parent qw/Exporter/;
 use Time::HiRes qw/sleep/;
 
@@ -44,6 +44,7 @@ sub retry {
         sleep $delay if $times; # Do not sleep in last time
     }
     die $err if $err;
+    return;
 }
 
 1;
@@ -107,8 +108,9 @@ return value:
 
 If every attempt is judged a failure, C<retry> throws the exception from the
 last attempt if it died. Otherwise (C<< \&retry_if >> kept returning true even
-though the code did not die) it returns a false value; the return value of the
-last attempt is B<not> returned. If you need it, keep it yourself:
+though the code did not die) it returns C<undef>, or an empty list in list
+context; the return value of the last attempt is B<not> returned. If you need
+it, keep it yourself:
 
     my $last;
     my $res = retry 3, 1, sub {

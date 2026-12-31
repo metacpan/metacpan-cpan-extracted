@@ -10,7 +10,7 @@ To see what the bundle actually loaded for a dist, build it and read
 - `generate_license` - Go back to a generated LICENSE: `@Basic` keeps its License plugin, no LicenseFile check is added. Default 0 — the bundle expects a committed LICENSE
 - `no_podweaver` - Skip PodWeaver
 - `no_changes` - NextRelease writes a blank heading and `Test::ChangesHasContent` is dropped
-- `no_installrelease` - Skip InstallRelease (`cpanm .` after the upload) and the `InstallCheck` before it
+- `no_installrelease` - Skip the local install after the release and the `InstallCheck` before the upload
 - `no_makemaker` - Skip MakeMaker. Implied by `xs`, `xs_alien` and `alien_repo`, not by `alien_build`
 - `xs` - Use ModuleBuildTiny (for XS without Alien deps); implies `no_makemaker`
 - `no_install` - Adds MakeMaker::SkipInstall: the dist can't be installed. Dies together with `no_makemaker` (so also with `xs`/`xs_alien`)
@@ -47,7 +47,6 @@ Three paths, by which of these is set:
 
 ## Build & Release
 - `weaver_config` - PodWeaver `config_plugin` to use (default: the bundle's own, `@Author::GETTY`)
-- `installrelease_command` - Command used to install after release (default `cpanm .`)
 - `Author::GETTY::InstallCheck` - Always on (not an option): `cpanm --test-only` on the tarball before the upload, between TestRelease and ConfirmRelease. A failure stops the release with nothing uploaded and points at `~/.cpanm/build.log`. Off with `no_installrelease` or `alien_repo`
 
 ## Docker

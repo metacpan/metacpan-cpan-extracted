@@ -4,7 +4,7 @@
       "Sebastian Riedel <sri@cpan.org>"
    ],
    "dynamic_config" : 0,
-   "generated_by" : "ExtUtils::MakeMaker version 7.78, CPAN::Meta::Converter version 2.150013",
+   "generated_by" : "ExtUtils::MakeMaker version 7.76, CPAN::Meta::Converter version 2.150010",
    "license" : [
       "mit"
    ],
@@ -35,9 +35,9 @@
       "runtime" : {
          "requires" : {
             "CryptX" : "0.087",
-            "IPC::Run" : "20231003.0",
             "JSON::Schema::Tiny" : "0.034",
             "Mojolicious" : "9.41",
+            "YAML::PP" : "0.036",
             "perl" : "5.020"
          }
       }
@@ -61,6 +61,6 @@
          "web" : "https://web.libera.chat/#mojo"
       }
    },
-   "version" : "0.15",
+   "version" : "1.00",
    "x_serialization_backend" : "JSON::PP version 4.16"
 }

@@ -1,5 +1,32 @@
 Revision history for MooX-Cmd
 
+1.003     2026-12-30 21:55:09Z
+  - command_base and command_commands of an object made with new hold the
+    package below the class and the commands found there.
+  - new_with_cmd accepts command_commands without command_base: command_name is
+    the name of the command below the default base, without a warning.
+  - A command class which composes MooX::Cmd::Role but has no method named by
+    its command_creation_method_name no longer dies. It runs from new_with_cmd
+    if its own command_execute_from_new is true.
+  - Regexp::Common is no longer required.
+  - Documentation: file layout, how command words are found, testing of failing
+    commands, defaults and builders of all attributes, and runnable examples
+    for the optional roles.
+  - A plain command class below a parent with another execute_method_name needs
+    only that method; new_with_cmd no longer dies because it has no execute.
+  - Where the method name of such a class cannot be had from its parent, the
+    error names the parent class and says how to set the name, instead of only
+    a missing execute or an error from inside the builder.
+  - MooX::Cmd::Tester fills execute_rv for a command which ran from
+    new_with_cmd under a renamed execute_return_method_name.
+  - MooX::Cmd::Tester runs a plain command class (neither MooX::Cmd nor
+    MooX::Cmd::Role) which did not run from new_with_cmd, instead of reporting
+    success without running it. execute_rv holds its return value, and its
+    output and errors show up in the result.
+  - MooX::ConfigFromFile is no longer required for the tests, only recommended:
+    its own tests fail on some Windows machines, which stopped the install of
+    MooX::Cmd there. The tests which need it skip when it is missing.
+
 1.002     2026-12-23 20:04:54Z
   - new_with_cmd no longer dies when the selected command class sets
     execute_from_new => 0.

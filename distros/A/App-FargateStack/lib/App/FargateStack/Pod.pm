@@ -10,17 +10,54 @@ __END__
 
 =pod
 
+=encoding utf8
+
 =head1 NAME
 
-App::FargateStack
+App::FargateStack - deploy containers to AWS Fargate from a short YAML file
 
 =head1 SYNOPSIS
 
- # Dry-run and analyze the configuration
- app-FargateStack plan -c my-stack.yml
+Generate a starter configuration, review the plan, provision the
+infrastructure, then launch a one-shot task. The example assumes the
+hello-world image has been published to ECR in your selected account
+and region.
 
- # Provision the full stack
- app-FargateStack apply -c my-stack.yml
+ export AWS_PROFILE=my-profile
+ export AWS_DEFAULT_REGION=us-east-1
+
+ app-fargatestack check-permissions
+ app-fargatestack create-stack my-stack task:helloworld image:app-fargatestack-helloworld env:RUN_ONCE=1
+ app-fargatestack -c my-stack.yml plan
+ app-fargatestack -c my-stack.yml apply
+ app-fargatestack -c my-stack.yml run-task helloworld
+
+Review the resulting YAML for additional configuration and resource IDs.
+The checker is advisory; provisioning requires suitable AWS permissions
+and resources incur charges. See L</GETTING STARTED> and the
+L<App::FargateStack tutorials|https://app-fargatestack.tbcdevelopmentgroup.com/tutorial/index.html>
+for complete deployment walkthroughs.
+
+=head1 INSTALLATION
+
+You need Perl 5.16 or later, a C compiler, C<make>, and the development
+libraries for OpenSSL, expat and libzip. On Debian or Ubuntu:
+
+ sudo apt-get install -y build-essential cpanminus libssl-dev libexpat1-dev libzip-dev
+
+ sudo cpanm --mirror-only \
+   --mirror https://cpan.openbedrock.net/orepan2 \
+   --mirror https://cpan.metacpan.org \
+   App::FargateStack
+
+You need both mirrors. The classes that call AWS, such as
+C<Amazon::API::ECS>, are not on CPAN. They come from the first mirror and
+everything else comes from CPAN. To verify the classes before you install
+them, see
+L<Signatures & Provenance|https://cpan.openbedrock.net/signature/index.html>.
+
+To use App::FargateStack without installing Perl modules, use the Docker
+image. See the L<website|https://app-fargatestack.tbcdevelopmentgroup.com>.
 
 =head1 DESCRIPTION
 
@@ -47,27 +84,20 @@ B<App::FargateStack> is ideal for developers who want the power of ECS
 and Fargate without diving into the deep end of Terraform,
 CloudFormation, or the AWS Console.
 
-=head2 Current Status of App::FargateStack
+=head1 VERSION
 
-I<This is a work in progress.> Versions prior to 1.1.0 are considered usable
-but may still contain issues related to edge cases or uncommon configuration
-combinations.
+This documentation corresponds to version 1.1.2.
 
-This documentation corresponds to version 1.0.50.
+=head1 CURRENT STATUS OF C<App::FargateStack>
 
-The release of version I<1.1.0> will mark the first production-ready release.
-Until then, you're encouraged to try it out and provide feedback. Issues or
-feature requests can be submitted via
+The release of version I<1.1.x> marks the first production-ready release.
+
+Issues or feature requests can be submitted via
 L<GitHub|https://github.com/rlauer6/App-FargateStack/issues>.
 
 =head2 Caveats
 
 =over 4
-
-=item * The documentation may be incomplete or inaccurate.
-
-=item * Features may change, and new ones will be added. See the
-L</ROADMAP> for details.
 
 =item * Deploying resources using this framework may result in AWS charges.
 
@@ -76,7 +106,7 @@ Use at your own risk.
 
 =back
 
-=head2 Features
+=head1 FEATURES
 
 =over 4
 
@@ -87,7 +117,7 @@ and container image
 
 =item *
 
-Supports multiple task types: HTTP, HTTPS, daemon, cron (scheduled)
+Supports multiple task types: HTTP, HTTPS, daemon, scheduled
 
 =item *
 
@@ -134,7 +164,7 @@ Optional support for adding AWS WAF support for your HTTPS site
 
 =item *
 
-Lightweight dependency stack: Perl, AWS CLI, a few CPAN modules
+Native Perl AWS clients - no AWS CLI required for provisioning
 
 =item *
 
@@ -153,268 +183,124 @@ object-oriented use. As such, this section is intentionally omitted.
 
 =head1 USAGE
 
+ app-fargatestack [options] command [arguments]
+
 =head2 Commands
 
- Command                   Arguments                    Description
- -------                   ---------                    -----------
- add-scaling-policy        See Note 12                  adds an autoscaling policy to the configuration
- add-schedule-action       See Note 13                  adds a scheduled scaling action
- apply                                                  reads config and creates resources
- create-stack              app-name service-clauses...  creates a new stack configuration
- delete-scaling-policy     task-name                    deletes the autoscaling policy for a task from your configuration
- delete-scheduled-action   action-name                  deletes a named scheduled action from your configuration
- delete-service            task-name                    alias for remove-service
- delete-task               task-name                    deletes all resources associated with a task (See Note 11)
- delete-autoscaling-policy task-name                    deletes a metric based scaling policy for the task
- delete-scheduled-action   action-name                  deletes an existing autoscaling scheduled action
- delete-scheduled-task     task-name                    deletes all resources associated with a scheduled task (See Note 11)
- delete-daemon             task-name                    deletes all resources associated with a daemon  (See Note 11)
- delete-http-service       task-name                    deletes all resources associated with a http service  (See Note 11)
- deploy-service            task-name                    create a new service (see Note 4)
- destroy                                                removes all resources in your stack that were provisioned by App::FargateStack
- disable-scheduled-task    task-name                    disable a scheduled task
- enable-scheduled-task t   ask-name                     enable a scheduled task
- help                      [subject]                    displays general help or help on a particular subject (see Note 2)
- list-tasks                                             list running or stopped tasks
- list-zones                domain                       list the hosted zones for a domain
- logs                      task-name start end          display CloudWatch logs (see Note 5)
- plan                                                  reads config and reports on resource creation
- register-task-definition  task-name                    creates a new task definition revision
- remove-service            task-name                    removes an existing service but does not delete the task
- run-task                  task-name                    launches an adhoc task
- show                      command args                 output additional info about the stack or run states
-  cloudtrail-events task-name start-time [end-time]  show cloudtrail events for a scheduled task (useful for debugging)
-  stack                                                shows a summary of the stack configuration
- start-service             task-name [count]            starts a service
- status                    task-name                    provides the current status for a task
- stop-service              task-name                    stops a running service
- tasks                                                  displays a summary of all tasks in your stack
- update-policy                                          updates the ECS policy in the event of resource changes
- update-target             task-name                    force update of target definition
- version                                                display the current version number
+ Command                  Arguments                                Description
+ -------                  ---------                                -----------
+ add-scaling-policy       [task] metric value ...                  configure metric scaling
+ add-scheduled-action     [task] name start end days ...           configure scheduled scaling
+ apply                                                             provision resources
+ check-permissions        [role-name ...]                          check environment and permissions
+ check-vpcs                                                        show what each VPC can run
+ create-stack             app-name service-clauses...              generate starter YAML
+ delete-daemon            task-name                                delete daemon resources
+ delete-http-service      task-name                                delete web workload resources
+ delete-scaling-policy    [task-name]                              delete metric scaling policy
+ delete-schedule          task-name                                delete scheduled task resources
+ delete-scheduled-action  [action-name]                            delete scaling window
+ delete-service           service-name                             remove ECS service
+ delete-task              task-name                                delete task resources
+ deploy-image             repository[:tag]                         publish image to ECR
+ deploy-service           [service-name] [count]                   create ECS service
+ destroy                                                           tear down stack
+ disable-scheduled-task   [task-name]                              disable schedule
+ enable-scheduled-task    [task-name]                              enable schedule
+ help                     [subject]                                display help
+ list-tasks               [running|stopped]                        list ECS tasks
+ list-zones               domain                                   list hosted zones
+ logs                     [task-name] [start [end]]                display/follow logs
+ plan                                                              preview provisioning
+ redeploy                 [service-name]                           force service deployment
+ register-task            [task-name]                              register generated task definition
+ remove-service           service-name                             remove ECS service
+ reset-history                                                     forget the current stack
+ run-task                 [task-name]                              launch one-shot task
+ show                     cloudtrail-events task start [end]       inspect scheduled launches
+ start-service            [service-name] [count]                   start service
+ state                    [config-file]                            show/select current stack
+ status                   [service-name]                           show service status
+ stop-service             [service-name]                           stop service
+ stop-task                [task-arn|task-id|task-name]             stop running task
+ tasks                                                             summarize stack tasks
+ update-policy                                                     deprecated; use --no-cache
+ update-service           [service-name]                           use latest task definition
+ update-target            [task-name]                              update scheduled target
+ version                                                           display version
+
+Aliases: C<create-service> for C<deploy-service> and
+C<delete-autoscaling-policy> for C<delete-scaling-policy>.
+See L</COMMAND LIST> for detailed descriptions.
 
 =head2 Options
 
- -h, --help                 help
- --cache, --no-cache        use the configuration file as the source of truth (see Note 8)
- -c, --config               path to the .yml configuration
- -C, --create-alb           forces creation of a new ALB, prevents use of an existing ALB
- --color, --no-color        default: color
- --confirm-all              confirm deletion of all resources
- -d, --dryrun               just report actions, do not apply
- --dns-profile              alias for --route53-profile
- -f, --force                force action (depends on context)
- --history, --no-history    save cli parameters to .fargatestack/defaults.json
- --log-level                'trace', 'debug', 'info', 'warn', 'error', default: info (See Note 6)
- --log-time, --no-log-time  for logs command, output CloudWatch timestamp (default: --no-log-time)
- --log-wait, --no-log-wait  for logs command, continue to monitor logs (default: --log-wait)
- --log-poll-time            amount of time in seconds to sleep between requesting new log events
- --max-events, -m           maximum number of events to show for status command (default: 5)
- --output                   output type for some commands, valid values: text|json
- -p, --profile              AWS profile (see Note 1)
- --purge-config             remove deleted tasks from multi-task configs
- --route53-profile          set this if your Route 53 zones are in a different account (See Note 10)
- -s, --skip-register        skips registering a new task definition when using update-target (See Note 7)
- -u, --update, --no-update  update config (See Note 9)
- -U, --unlink, --no-unlink  delete or keep temp files (default: --unlink)
- -w, --wait, --no-wait      wait for tasks to complete and then dump the log (applies to adhoc tasks)
- -v, --version              script version
+ -h, --help                  display help
+ -c, --config FILE           stack configuration file
+ --cache, --no-cache         reuse cached discovery (default: cache)
+ --color, --no-color         colorize output (default: color)
+ --confirm-all               confirm individual resource deletions
+ -C, --create-alb            create rather than discover an ALB
+ -d, --dryrun, --dry-run     preview supported operations (see Notes)
+ -f, --force                 context-specific override
+ -H, --history, --no-history use the last config file (default: history)
+ --log-level LEVEL           trace, debug, info, warn, error
+ --log-time, --no-log-time   show log timestamps (default: log-time)
+ --log-wait, --no-log-wait   follow logs (default: log-wait)
+ --log-poll-time SECONDS     log polling interval (default: 5)
+ -m, --max-events NUMBER     service events to display (default: 5)
+ --output text|json          output format where supported
+ --no-profile               ignore profiles (see AWS Credentials)
+ -p, --profile PROFILE       AWS profile
+ --purge-config              remove deleted workload entries
+ -r, --region REGION         AWS region
+ -R, --route53-profile NAME  separate DNS account profile
+ --dns-profile NAME          alias for --route53-profile
+ -s, --skip-register         skip task registration
+ --subnet-id ID              subnet selection for run-task
+ -t, --task-timeout SECONDS  run-task wait limit (default: 300)
+ -u, --update, --no-update   update configuration (default: update)
+ -U, --unlink, --no-unlink   remove temporary files (default: unlink)
+ -w, --wait, --no-wait       wait for one-shot task (default: wait)
+ -v, --version               display version
+
+Checker-specific options (all enabled by default):
+
+ --dns, --no-dns
+ --https, --no-https
+ --check-secrets, --no-check-secrets
 
 =head2 Notes
 
-=over 4
-
-=item (1) Use the C<--profile> option to override the profile defined in
-the configuration file.
-
-I<Note: The Route 53 service uses the same profile unless you specify
-C<--route53-profile> or set a profile name in the C<route53> section
-of the configuration file.>
-
-=item (2) You can get help using the C<--help> option or use the help
-command with a subject or one of the commands.
-
- app-FargateStack help overview
- app-FargateStack help redeploy
-
-If you do not provide a subject then you will get the same information
-as C<--help>. Use C<help help> to get a list of available subjects.
-
-=item (3) You must log at least at the 'info' level to report
-progress. This is set for you when your C<plan> or C<apply>.
-
-=item (4) By default an ECS service is NOT created for you by default
-for daemon and http tasks. Instead, after creating all of the
-necessary resources using C<apply>, run C<app-FargateStack
-deploy-service task-name>. This will launch your service with a count
-of 1 task. You can optionally specify a different count after the task
-name.
-
-=item (5) You can tail or display a set of log events from a task's
-log stream:
-
- app-Fargate logs [--log-wait] [--log-time] start end
-
-=over 8
-
-=item --log-wait --no-log-wait (optional)
-
-Continue to monitor stream and dump logs to STDOUT
-
-default: --log-wait
-
-=item --log-time, --no-log-time (optional)
-
-Output the CloudWatch timestamp of the message.
-
-default: --log-time
-
-=item task-name
-
-The name of the task whose logs you want to view.
-
-=item start
-
-Starting date and optionally time of the log events to display. Format can be one
-of:
-
- Nd => N days ago
- Nm => N minutes ago
- Nh => N hours ago
-
- mm/dd/yyyy
- mm/dd/yyyy hh:mm::ss
-
-=item end
-
-If provided both start and end must date-time strings.
-
-=back
-
-=item (6) The default log level is 'info' which will create an audit
-trail of resource provisioning. Certain commands log at the 'error'
-level to reduce console noise. Logging at lower levels will prevent
-potential useful messages from being displayed. To see the AWS CLI
-commands being executed, log at the 'debug' level. The 'trace' level
-will output the result of the AWS CLI commands.
-
-=item (7) Use C<--skip-register> if you want to update a tasks target
-rule without registering a new task definition. This is typically done
-if for some reason your target rule is out of sync with your task
-definition version.
-
-=item (8) To speed up processing and avoid unnecessary API calls the
-framework considers the configuration file the source of truth and a
-reliable representation of the state of the stack. If you want to
-re-sync the configuration file set C<--no-cache> and run C<plan>. In
-most cases this should not be necessary as the framework will
-invalidate the configuration if an error occurs forcing a re-sync on
-the next run of C<plan> or C<apply>.
-
-=item (9) C<--no-update> is not permitted with C<apply>. If you need a
-dry plan without applying or updating the config, use C<--dryrun> (and
-optionally C<--no-update>) with C<plan>.
-
-=item (10) Set C<--route53-profile> to the profile that has
-permissions to manage your hosted zones. By default the script will
-use the default profile.
-
-=item (11) Deleting a task, daemon, or http service will delete all of
-the resources associated with that task.
-
-=over 4
-
-=item * For scheduled tasks you can disable the job from running instead of
-deleting its resources.
-
-=item * For services (daemons or HTTP services) you
-can stop them or delete the service (C<delete-service>) instead of
-deleting all of the resources. 
-
-=item * These resources will B<NOT> be removed:
-
- - ECR image associated with a task
- - An ACM certificate provisioned by App::FargateStack
-
-=back
-
-=item (12) This command will add a scaling policy to an HTTP, HTTPS or
-daemon task. In order to apply the policy you must run C<plan> &
-C<apply>. You provide the following arguments in order:
-
- [task-name] metric-type metric-value [min-capacity max-capacity [scale-out-cooldown scale-in-cooldown]]
-
-=over 4
-
-=item * C<task-name> is optional if you only have 1 scalable task.
-
-=item * C<min-capacity>, C<max-capacity> are optional and will default to 1 and 2 respectively.
-
-=item * C<scale-out-cooldown>, C<scale-in-cooldown> are optional. If
-you provided you must include the capacity paramters.
-
- app-FargateStack apache requests 500 2 3 60 300
-
-=back
-
-=item (13) This command will add a schedule scaling action to your
-configuration. In order to activate the schedule you must run C<plan>
-and C<apply>. You provide the following arguments in order:
-
- [task-name] action-name start-time end-time days scale-out-capacity scale-in-capacity
-
-=over 4
-
-=item * C<task-name> is optional if you only have 1 scalable task.
-
-=item * C<action-name> is a name for your schedule. It must be
-unique within your entire configuration.
-
-=item C<start-time> is UTC. The format for the staring time is
-MM::HH. (Example: 00:18)
-
-=item C<days> is the day or days of the week for the scheduled action.
-
-I<Note: Days should be one of MON,TUE,WED,THU,FRI,SAT or 1-7>
-
-Example:
-
-Scale out to 4 tasks at 10pm (EDT) for 30 minutes to run a batch job
-on Friday night.
-
- 00:02 30:02 SAT 4/1 4/1
-
-I<Note that the cron specification is in UTC, hence we run at 2am for
-30 minutes on Saturday morning in UTC.>
-
-=item C<end-time> time t scale back in. Same format as C<start-time>
-
-=item C<scale-out-capacity>, C<scale-in-capacity> - These options
-represent the scale out and scale in capacities.
-
-Each value should be a tuple separated by '/', ',', ':' or '-'. The
-first value represents the minimum or maximum capacity for scaling out
-or in at the specified starting time of schedule action. The second
-value represents the minimum or maximum capacity for scaling in or out
-at the ending time of the action.
-
-Example to scale out to 2 tasks during business hours of 8:30am and
-5:30pm and scale in to 1 task during non-business hours.
-
- app-FargateStack add-scheduled-action business_hours 30:12 30:21 MON-FRI 2/1 2/1
-
-If you had a scaling policy, your scaling policies C<max_capacity>
-must be greater than or equal to the largest maximum capacity of your
-all of you scheduled actions for that task.
-
- app-FargateStack add-scheduled-action business_hours 30:12 30:21 2/1 4/1
-
-In this case, your scaling policy C<max_capacity> value must be at least
-4.
-
-=back
-
-=back
+Use C<help help> to list help subjects and C<help command-name> to
+display a specific command. The default logging level varies by command.
+Debug enables native API diagnostics; trace includes detailed request
+and response data and may expose secrets.
+
+Use C<plan> for an AWS read-only preview of provisioning. It can update
+local configuration and generate JSON files. Use C<--no-update> when
+you do not wish to update the YAML. C<--dry-run> is an alias for
+C<--dryrun>. Dry-run is supported by plan, deploy-image, deploy-service,
+run-task, register-task, update-target, enable-scheduled-task,
+disable-scheduled-task, delete-daemon, delete-http-service,
+delete-schedule, delete-service, delete-task, remove-service and destroy.
+Other commands reject the option before stack initialization.
+Use C<plan> instead of C<apply --dry-run>.
+
+The live STS account is verified before using a stack configuration,
+even when cached discovery is enabled. An account mismatch is an error;
+use a configuration belonging to the selected account.
+
+Cached resource identifiers are not a live inventory. Use
+C<--no-cache plan> to rediscover supported resources when necessary.
+
+Provisioning does not start HTTP, HTTPS or daemon services. Use
+C<deploy-service> after apply. Scheduled tasks are configured by apply;
+one-shot tasks are launched using C<run-task>.
+
+Use C<--force> only with an understanding of the individual command.
+It does not universally disable safety checks. See destroy and Notes
+on Deletion of Resources for retention and confirmation behavior.
 
 =head1 OVERVIEW
 
@@ -429,7 +315,7 @@ defaults based on the common uses for Fargate based applications. You
 can however customize many of the resources being built by the script.
 
 Using a YAML based configuration file, you specify your required
-resources and their attributes, run the C<app-FargateStack> script and
+resources and their attributes, run the C<app-fargatestack> script and
 launch your application.
 
 Using this framework you can:
@@ -455,11 +341,11 @@ Using this framework you can:
 =item * ...use a dryrun mode to report the resources that will be built
 before building them
 
-=item * ...run C<app-FargateStack> multiple times (idempotency)
+=item * ...run C<app-fargatestack> multiple times (idempotency)
 
 =item * ...create daemon services
 
-=item * ...create scheduled jobs
+=item * ...create scheduled tasks
 
 =item * ...execute adhoc jobs
 
@@ -470,7 +356,7 @@ before building them
 =over 4
 
 =item inject secrets into the container's environment using a simple
-syntax (See L</INJECTING SECRETS FROM SECRETS MANAGER>)
+syntax (See L</Injecting Secrets from Secrets Manager>)
 
 =item detection and re-use of existing resources like EFS files systems, load balancers, buckets and queues
 
@@ -510,7 +396,7 @@ while allowing our development workflow to go something like:
 
 =item Execute the framework's script and create the necessary AWS infrastructure
 
-=item Launch the http server, daemon, scheduled job, or adhoc worker
+=item Launch the http server, daemon, scheduled task, or adhoc worker
 
 =back
 
@@ -527,14 +413,14 @@ Fargate worker? How's this for minimal?
    my-worker:
      type: task
      image: my-worker:latest
-     schedule: cron(50 12 * * * *)
+     schedule: cron(50 12 * * ? *)
 
 I<TIP: You can use the L</create-stack> command to create minimal
 configuration files for various Fargate application scenarios.>
 
-Using this minimal configuration and running C<app-FargateStack> like this:
+Using this minimal configuration and running C<app-fargatestack> like this:
 
- app-FargateStack plan
+ app-fargatestack plan
 
 ...the framework would create the following resources in your VPC:
 
@@ -565,7 +451,7 @@ Using this minimal configuration and running C<app-FargateStack> like this:
 ...so as you can see, rolling all of this by hand could be a daunting
 task and one made even more difficult when you decide to use other AWS
 resources inside your task like buckets, queues or an EFS file
-systems!
+system!
 
 =head2 Web Applications
 
@@ -622,23 +508,26 @@ Currently the framework supports adding a single SQS queue, a single
 S3 bucket, volumes using EFS mount points, environment variables and
 secrets from AWS Secrets Manager.
 
- my-worker:
-   image: my-worker:latest
-   command: /usr/local/bin/my-worker.pl
-   type: task
-   schedule: cron(00 15 * * * *)   
-   bucket:
-     name: my-worker-bucket
-   queue:
-     name: my-worker-queue
-   environment:
-     ENVIRONMENT=prod
-   secrets:
-     db_password:DB_PASSWORD
-   efs:
-     id: fs-abcde12355
-     path: /
-     mount_point: /mnt/my-worker
+ bucket:
+   name: my-worker-bucket
+   paths:
+     - "*"
+ queue:
+   name: my-worker-queue
+ tasks:
+   my-worker:
+     image: my-worker:latest
+     command: /usr/local/bin/my-worker.pl
+     type: task
+     schedule: cron(00 15 * * ? *)
+     environment:
+       ENVIRONMENT: prod
+     secrets:
+       - /my-stack/db_password:DB_PASSWORD
+     efs:
+       id: fs-abcde12355
+       path: /
+       mount_point: /mnt/my-worker
 
 Adding new resources would normally require you to update your
 policies to allow your worker to access these resource. However, the
@@ -646,117 +535,234 @@ framework automatically detects that the policy needs to be updated
 when new resources are added (even secrets) and takes care of that for
 you.
 
-See C<app-Fargate help configuration> for more information about
+See C<app-fargatestack help configuration> for more information about
 resources and options.
 
 =head2 Configuration as State
 
-The framework attempts to be as transparent as possible regarding what
-it is doing, how long it takes, what the result was and most
-importantly I<what defaults were used during resource
-provisioning>. Every time the framework is run, the configuration file
-is updated based on any new resources provisioned or configured.  For
-example, if you did not specify subnets, they are inferred by
-inspecting your VPC and automatically added to the configuration file.
+The YAML file contains both desired configuration and the resource
+identifiers discovered or provisioned by the framework. Plan normally
+adds discovered values and defaults; apply saves details of newly
+created resources. Later commands use this state to identify the
+resources associated with the stack.
 
-This gives you a single view into your Fargate application
+This provides a single view of the application, not a continuously
+updated inventory of all AWS resources.
 
 =head1 CLI OPTION DEFAULTS
 
-When enabled, C<App::FargateStack> automatically remembers the most recently
-used values for several CLI options between runs. This feature helps streamline
-repetitive workflows by eliminating the need to re-specify common arguments
-such as the AWS profile, region, or config file.
+The CLI remembers the last configuration file that you used in
+C<.fargatestack/defaults.json> in the current working directory, so that
+you do not need C<--config> for each command. If you have more than one
+stack in a directory, use C<state> to see which one is current.
 
-The following options are tracked and persisted:
+This is the only value that is saved. The profile, DNS profile and region
+of a stack are in its configuration file, where C<plan> and C<apply>
+record them. Versions before 1.1.2 also saved these, and the maximum
+number of service events, in F<defaults.json>. Those values are no longer
+used.
+
+The region is the one in the configuration file. If there is none, it is
+C<--region>, C<AWS_DEFAULT_REGION>, or us-east-1.
+
+=head2 AWS Credentials
+
+The first of these that is set selects the credentials:
 
 =over 4
 
-=item * C<--profile>
+=item 1.
 
-=item * C<--region>
+C<--profile>
 
-=item * C<--config>
+=item 2.
 
-=item * C<--route53-profile>
+C<profile> in the configuration file
 
-=item * C<--max-events>
+=item 3.
+
+C<AWS_PROFILE>
+
+=item 4.
+
+C<AWS_ACCESS_KEY_ID> and C<AWS_SECRET_ACCESS_KEY>, with
+C<AWS_SESSION_TOKEN> for temporary credentials
+
+=item 5.
+
+The C<default> profile, if you have one. You will see a warning.
+
+=item 6.
+
+The role of the container or EC2 instance
 
 =back
 
-These values are stored in F<.fargatestack/defaults.json> within your current
-project directory. If you omit any of these options on subsequent runs, the
-most recently used value will be reused.
+If there are no profiles at all, for example in a container, the
+credentials in the environment replace the C<profile> in the configuration
+file. You will see a warning.
 
-Typically, you would create a dedicated project directory for your
-stack and place your configuration file there. Once you invoke a
-command that includes any of the tracked CLI options, the
-F<.fargatestack/defaults.json> file will be created
-automatically. Future commands run from that directory can then omit
-those options. A typical workflow to create a new stack with a
-scheduled job might look like this:
+Use C<--no-profile> to use the credentials in the environment even if a
+profile is set in the configuration file. A profile is only recorded in
+the configuration file if it was used.
 
- mkdir my-project
- cd my-project
- app-FargateStack create-stack foo task:my-cron image:my-project 'schedule:cron(0 10 * * * *)'
- app-FargateStack plan
- app-FargateStack apply
+=head2 AWS Credentials for DNS
 
-That's it...you just created a scheduled job that will run at 10 AM every day!
+Many companies have a separate account for managing DNS. If the account
+that you are working in does not manage its own DNS, you need to select a
+profile or environment credentials that can use the Route 53 API in the
+account that does.
+
+The first of these that is set selects the credentials that are used for
+Route 53:
+
+=over 4
+
+=item 1.
+
+C<--dns-profile> (or C<--route53-profile>)
+
+=item 2.
+
+C<AWS_ROUTE53_ACCESS_KEY_ID> and C<AWS_ROUTE53_SECRET_ACCESS_KEY>,
+with C<AWS_ROUTE53_SESSION_TOKEN> for temporary credentials
+
+=item 3.
+
+C<route53.profile> in the configuration file
+
+=item 4.
+
+The credentials that are used for the stack
+
+=back
+
+C<plan> and C<apply> show which credentials are used for Route 53.
+
+=head3 Create a Role for DNS
+
+Best practice is to create a role specifically for managing DNS, so that
+C<App::FargateStack> cannot do anything else in that account. In this
+example the stack is in the C<sandbox> account and DNS is in the C<prod>
+account. Use a C<prod> profile that has IAM permissions to create the role.
+
+First, create the role with a trust policy that allows your C<sandbox>
+user to assume it. Replace C<SANDBOX_ACCOUNT> and C<YOUR_USER>. This
+command shows the ARN of your user:
+
+ aws sts get-caller-identity --profile sandbox
+
+ cat >trust.json <<'EOT'
+ {
+   "Version": "2012-10-17",
+   "Statement": [
+     { "Effect": "Allow",
+       "Principal": { "AWS": "arn:aws:iam::SANDBOX_ACCOUNT:user/YOUR_USER" },
+       "Action": "sts:AssumeRole" }
+   ]
+ }
+ EOT
+
+ aws iam create-role \
+   --profile prod \
+   --role-name fargatestack-dns \
+   --assume-role-policy-document file://trust.json
+
+Then set the permissions of the role. C<App::FargateStack> only requires
+four. Replace C<YOUR_ZONE_ID>, or use a list if you have more than one
+zone. The role can change any record in these zones.
+
+ cat >route53-policy.json <<'EOT'
+ {
+   "Version": "2012-10-17",
+   "Statement": [
+     { "Effect": "Allow",
+       "Action": "route53:ListHostedZones",
+       "Resource": "*" },
+     { "Effect": "Allow",
+       "Action": [
+         "route53:GetHostedZone",
+         "route53:ListResourceRecordSets",
+         "route53:ChangeResourceRecordSets"
+       ],
+       "Resource": [ "arn:aws:route53:::hostedzone/YOUR_ZONE_ID" ] }
+   ]
+ }
+ EOT
+
+ aws iam put-role-policy \
+   --profile prod \
+   --role-name fargatestack-dns \
+   --policy-name route53 \
+   --policy-document file://route53-policy.json
+
+Your sandbox user also needs a policy, in the sandbox account, that
+allows sts:AssumeRole for this role. AdministratorAccess and
+PowerUserAccess already include it.
+
+Finally, add a profile for the role to F<~/.aws/config> and test it:
+
+ [profile dns]
+ role_arn       = arn:aws:iam::PROD_ACCOUNT:role/fargatestack-dns
+ source_profile = sandbox
+
+ aws route53 list-hosted-zones --profile dns
+
+ app-fargatestack plan --dns-profile dns
+
+=head3 Environment Variables
+
+The C<AWS_ROUTE53_*> variables are for environments that do not have
+profiles, such as a container. They are only used for Route 53, and are
+not recorded in the configuration file. To set them from a profile:
+
+ eval "$(aws configure export-credentials --profile dns --format env | \
+   sed 's/AWS_/AWS_ROUTE53_/')"
+
+or, using C<amazon-credentials> version 2.1.0 or later:
+
+ eval "$(amazon-credentials --profile dns --prefix AWS_ROUTE53_)"
 
 =head2 Disabling and Resetting
 
-Use the C<--no-history> option to temporarily disable this feature for a single
-run. This allows you to override stored values without modifying or deleting
-them.
-
-To clear all saved defaults entirely, use the C<reset-history> command. This
-removes all of the tracked values from the F<.fargatestack/defaults.json> file,
-but preserves the file itself.
+Use C<--no-history> to ignore the saved filename and leave it unchanged.
+The C<state> command always uses it.
+The C<create-stack> command saves the filename of the new configuration.
+Use C<state> to select a different configuration file and
+C<reset-history> to clear the saved filename.
 
 =head2 Notes
 
-Only explicitly provided CLI options are tracked. Values derived from
-environment variables or configuration files are not saved.
+The standalone C<check-permissions> and C<deploy-image> commands do
+not read or update stack history. They accept C<AWS_REGION> in
+addition to C<AWS_DEFAULT_REGION>. Specify C<--profile> and
+C<--region> explicitly when checking or publishing to a different
+AWS account.
 
-This feature is enabled by default.
+History is a convenience, not a record of provisioned AWS resources.
+Review the effective profile, region and configuration before
+provisioning or deleting resources.
 
 =head1 COMMAND LIST
 
-The basic syntax of the framework's CLI is:
-
- app-FargateStack command --config fargate-stack.yml [options] command-args
-
-You must provide at least a command.
+ app-fargatestack [options] command [arguments]
 
 =head2 Configuration File Naming
 
-Your configuration file can be named anything, but by convention your
-configuration file should have a F<.yml> extension. If you don't
-provide a configuration filename the default configuration file
-F<fargate-stack.yml> will be used. You can also set the
-C<FARGATE_STACK_CONFIG> environment variable to the name of your
-configuration file.
+Use C<--config FILE> to choose a YAML file. Otherwise, the CLI uses
+the saved configuration filename (if history is enabled),
+C<FARGATE_STACK_CONFIG>, or C<fargate-stack.yml>, in that order.
+Standalone commands such as check-permissions and deploy-image do not
+require a configuration. For create-stack, the config option names the
+output file rather than an input file.
 
 =head2 Command Logging
 
-=over 4
-
-=item Commands will generally produce log output at the default level
-(C<info>). You can see what AWS commands are being executed using the
-C<debug> level. If you'd like see the results of the AWS CLI commands use the
-C<trace> level.
-
-=item Commands that are expected to produce informational output
-(e.g. C<status>, C<logs>, C<list-tasks>, C<list-zone>, etc) will log
-at the C<error> level which will eliminate log noise on the console.
-
-=item Logs are written to STDERR.
-
-=item The default is to colorize log
-messages. Use C<--no-color> if you don't like color.
-
-=back
+Progress messages are written to STDERR. Commands such as plan and
+apply normally log at info level; commands producing informational
+output use a quieter default. Use C<--log-level debug> for native API
+diagnostics, or trace for detailed requests and responses that may
+expose sensitive data. Use C<--no-color> to disable colored output.
 
 =head2 Command Descriptions
 
@@ -764,463 +770,337 @@ messages. Use C<--no-color> if you don't like color.
 
  help [subject]
 
-Displays basic usage or help on a particular subject. To see a list of
-help subject use C<help help>. The script will attemp to do a regexp
-match if you do provide the exact help topic, so you can cheat and use
-shortened versions of the topic.
+Display general help or help for a specific command or topic. Use
+C<help help> for the subject index. If an exact subject is unavailable,
+the implementation can match a shortened topic.
 
- help cloudwatch
-
-=head3 add-autoscaling-policy
+ app-fargatestack help cloudwatch
 
 =head3 add-scaling-policy
 
-This command will add a scaling policy to an HTTP, HTTPS or
-daemon task. In order to apply the policy you must run C<plan> &
-C<apply>. You provide the following arguments in order:
+ add-scaling-policy [task] cpu|requests value [min-capacity max-capacity [scale-out-cooldown scale-in-cooldown]]
 
- [task-name] metric-type metric-value [min-capacity max-capacity [scale-out-cooldown scale-in-cooldown]]
+Add a target-tracking policy to the YAML for an HTTP, HTTPS or daemon
+service. Use CPU utilization or, for an ALB-backed HTTP/HTTPS service,
+requests per target. Capacity defaults to 1/2; cooldowns default to
+60 seconds out and 300 seconds in. Review with plan and apply to
+configure the policy in AWS.
 
-Example:
-
- app-FargateStack add-scaling-policy cpu 60 1 3
-
-=over 4
-
-=item task-name
-
-The task in your configuration that will contain the new scaling
-policy. This is optional if you only have 1 scalable task.
-
-=item metric-type (required)
-
-One of C<cpu> or C<requests>
-
-=item metric-value (required)
-
-The metric value. For C<cpu> it should be an integer between 1 and
-100. For C<requests> it should be a count representing the number of
-requests your ALB receives per minute.
-
-=item min-capacity
-
-The minimum number of tasks to maintain.
-
-default: 1
-
-=item max-capacity
-
-The maximum number of tasks to scale up.
-
-default: 2
-
-=item scale-out-cooldown
-
-The number of seconds to wait before scaling up another task.
-
-default: 60
-
-=item scale-in-cooldown
-
-The number of seconds to wait until scaling down a task.
-
-default: 300 (5 minutes)
-
-=back
+ app-fargatestack add-scaling-policy apache cpu 60 1 3
 
 =head3 add-scheduled-action
 
-This command will add a schedule scaling action to your
-configuration. In order to activate the schedule you must run C<plan>
-and C<apply>. You provide the following arguments in order:
+ add-scheduled-action [task] name start-time end-time days min-capacity max-capacity
 
- [task-name] action-name start-time end-time days scale-out-capacity scale-in-capacity
+Add a scheduled scaling window to the YAML for a service. Times use
+MM:HH in UTC (minutes first). Days may be a single day or a range
+such as MON-FRI, with Sunday=1 through Saturday=7.
 
-=over 4
+Both capacity arguments are required tuples: the first value is
+used at the start of the window and the second at its end.
+With no metric-based policy, minimum and maximum capacity must
+match at each boundary. With a metric policy, the scheduled maximum
+must not exceed its configured maximum.
 
-=item task-name (optional)
+ app-fargatestack add-scheduled-action apache business_hours 30:12 30:21 MON-FRI 2/1 2/1
 
-The task in your configuration that will contain the new scheduled action configuration.
-This is optional if you only have 1 scalable task.
+Review with plan and apply. This changes service capacity; it does not
+schedule a one-shot task.
 
-=item action-name
+=head3 delete-scaling-policy
 
-C<action-name> is a name for your schedule. It must be
-unique within your entire configuration.
+ delete-scaling-policy [task-name]
 
-=item start-time
+Remove the metric-based scaling policy from AWS and the YAML after
+confirmation (unless force is specified). The alias
+C<delete-autoscaling-policy> is also accepted. Scheduled actions are
+managed separately.
 
-The starting time of the scheduled action as MM::HH (UTC).
+=head3 delete-scheduled-action
 
- Example: 00:18
+ delete-scheduled-action [action-name]
 
-=item end-time
-
-The time to scale back in. Same format as C<start-time>.
-
-=item days
-
-The the day or days of the week for the scheduled action.
-
-I<Note: Days should be one of MON,TUE,WED,THU,FRI,SAT or 1-7>
-
-Example 1:
-
-Scale out to 4 tasks at 10pm (EDT) for 30 minutes to run a batch job
-on Friday night.
-
- 00:02 30:02 SAT 4/1 4/1
-
-I<Note that the cron specification is in UTC, hence we run at 2am for
-30 minutes on Saturday morning in UTC.>
-
-=item scale-out-capacity
-
-=item scale-in-capacity
-
-These options represent the scale out and scale in capacities.
-
-Each value should be a tuple separated by '/', ',', ':' or '-'. The
-first value represents the minimum or maximum capacity for scaling out
-or in at the specified starting time of schedule action. The second
-value represents the minimum or maximum capacity for scaling in or out
-at the ending time of the action.
-
-B<Example 1:>
-
-To scale out to 2 tasks during business hours of 8:30am and 5:30pm and
-scale in to 1 task during non-business hours (with no metric based
-scaling policy):
-
- app-FargateStack add-scheduled-action business_hours 30:12 30:21 2/1 2/1
-
-I<Note that without a scaling policy your minimum and maximum
-capacities for scaling in and out must be equal.>
-
-B<Example 2:>
-
-If your task includes a scaling policy, your scaling policy's C<max_capacity>
-must be greater than or equal to the largest maximum capacity of your
-scheduled action.
-
- app-FargateStack add-scheduled-action business_hours 30:12 30:21 2/1 3/1
-
-In this case, your scaling policy C<max_capacity> value must be at least
-4. You C<autoscaling:> section will look like this:
-
- tasks:
-   apache:
-     type: https
-     autoscaling:
-       min_capacity: 1
-       max_capacity: 3
-       requests: 1000
-       scale_in_cooldown: 300
-       scale_out_cooldown: 60
-       scheduled:
-         business_hours:
-           start_time: 30:12
-           end_time: 21:30
-           min_capacity: 2/1
-           max_capacity: 3/1
-
-=back
-
-B<Note:>
-
-I<Scheduled actions are only for HTTP, HTTPS and daemon tasks. If you
-need to run a one-shot job at a particular time use a L<scheduled
-task|/SCHEDULED JOBS>.>
+Delete both AWS scheduled actions associated with the named scaling
+window, then remove that window from the YAML. The name must identify
+the intended schedule; it can be omitted if there is exactly one.
+These two delete commands make live AWS changes and reject
+C<--dry-run>.
 
 =head3 apply
 
-Reads the configuration file and determines what actions to perform
-and what resources will be built.  Builds resources incrementally and
-updates configuration file with resource details.
+ apply
+
+Provision or update infrastructure from the current YAML. Generates
+task definition JSON and registers new or changed definitions in ECS.
+Updates the YAML with resource details. HTTP, HTTPS and daemon services
+are deployed separately; scheduled rules are configured during apply.
+
+Use plan to preview changes before apply. Apply rejects C<--dry-run>
+and requires configuration updates to be enabled.
+
+=head3 check-permissions
+
+ check-permissions [role-name ...]
+
+Run a read-only preflight check of credentials, regional networking,
+common AWS list/describe permissions and IAM PassRole simulation where
+target roles are supplied. No stack configuration is read or required.
+The command does not create, modify or delete AWS resources. It is
+advisory and does not automatically gate C<plan> or C<apply>.
+
+ app-fargatestack --profile sandbox --region us-east-1 check-permissions
+
+Optional positional arguments are exact IAM role names or paths (not ARNs)
+for PassRole simulation against ECS tasks and EventBridge:
+
+ app-fargatestack --profile sandbox check-permissions FargateExampleRole FargateExampleTaskRole
+
+Without target roles PassRole reports WARN rather than simulating
+invented roles. A denied or incomplete simulation requires review of the
+actual roles and services. Simulation does not guarantee authorization.
+
+Checker-specific options:
+
+=over 4
+
+=item C<--no-dns>
+
+Skip Route 53 checks (enabled by default). Use C<--route53-profile>
+or its alias C<--dns-profile> for a separate DNS account. See
+L</AWS Credentials for DNS>.
+
+=item C<--no-https>
+
+Skip ACM checks (enabled by default).
+
+=item C<--no-check-secrets>
+
+Skip Secrets Manager network checks (enabled by default). The checker
+does not read any secret values or validate task-role secret permissions.
+
+=back
+
+The result includes PASS, WARN and FAIL rows and a YES, MAYBE or NO
+capability summary for HTTP, HTTPS, scheduled tasks, one-shot tasks and
+daemons. The Reason column names the checks that prevent a YES, and a
+failed check shows the error returned by AWS.
+A skipped required check yields MAYBE rather than YES; an
+explicitly disabled DNS check is excluded from HTTP and HTTPS readiness.
+Regional networking checks are preliminary: they look for candidate
+VPCs and common NAT or endpoint prerequisites within a VPC, not proof
+that individual subnet routes, security groups or endpoint policies
+permit access. A successful list or describe call does not prove write
+permissions.
+
+Without a NAT gateway or the common endpoints, the Egress check fails and
+workloads report NO. One-shot tasks report MAYBE if a candidate VPC has an
+internet gateway, because C<run-task --subnet-id> can place them in a
+public subnet.
+
+Exit codes:
+
+  0  All performed checks PASS
+  1  At least one WARN and no FAIL
+  2  At least one FAIL
+
+Use the same command via C<app-fargatestack-docker> for the Docker CLI
+image. The former checker entry point and Docker checker wrapper remain
+available for compatibility (C<--secrets> and C<--no-secrets> are accepted
+by the former Perl entry point).
+
+=head3 check-vpcs
+
+ check-vpcs
+
+Show every VPC in the region and the kinds of tasks and services that a new
+stack could run in it. No stack configuration is read or required, and
+nothing is changed.
+
+ app-fargatestack --profile sandbox --region us-east-1 check-vpcs
+
+ | VPC          | Name          | Private | Public | Can run                     | To run more, add         |
+ | vpc-11111111 | sandbox       | 4 (NAT) |      4 | all                         |                          |
+ | vpc-22222222 | (AWS default) | 0       |      3 | one-shot *                  | private subnets, with... |
+ | vpc-33333333 | small         | 1 (NAT) |      1 | one-shot, scheduled, daemon | subnets in a second zone |
+ | vpc-44444444 | old           | 0       |      0 | none                        | endpoint: logs           |
+
+The subnets are counted by where they are routed. A gateway that no subnet is
+routed to does not count, and neither does an interface endpoint without
+private DNS. The last column is the next step, not everything that could be
+added. Use C<--output json> for the details, including subnet IDs and
+endpoints.
+
+Most of the rules come from AWS:
+
+=over 4
+
+=item * A task must be able to reach its image registry and CloudWatch Logs.
+
+=item * Endpoints for C<ecr.api>, C<ecr.dkr>, C<logs> and C<s3> can replace a
+NAT gateway, but they reach only images in ECR.
+
+=item * A new load balancer needs subnets in two Availability Zones.
+
+=item * A public load balancer needs public subnets.
+
+=back
+
+One is a choice made by App::FargateStack: services and scheduled tasks run
+only in private subnets, without a public IP address. AWS allows them in public
+subnets. A C<*> marks a VPC that could run more if it were not for that rule.
+
+The security groups of the endpoints are not checked. They must allow port 443
+from your tasks.
+
+C<plan> uses the same rules to select a VPC for a new stack.
 
 =head3 create-stack
 
  create-stack app-name service-clauses...
 
-Parses a compact, positional CLI grammar and emits a ready-to-edit YAML
-configuration for your Fargate framework. The command B<does not> create any
-AWS resources; it only synthesizes a configuration based on the clauses you pass.
-
-Examples:
-
-  # One task service
-  app-fargate create-stack foo task:job image:myrepo:1.2.3
-
-  # HTTP service (ALB) + image
-  app-fargate create-stack foo http:web image:site:2025-08-14 domain:api.example.com
-
-  # HTTPS service (ALB + ACM; config only, no deploy)
-  app-fargate create-stack foo https:web image:site:stable domain:api.example.com
-
-  # Scheduled task (EventBridge schedule expression)
-  app-fargate create-stack foo scheduled:bar 'schedule:cron(0 10 * * * *)' image:helloworld
-
-  # Multiple services in one run
-  app-fargate create-stack foo \
-    task:ingest image:etl:42 \
-    scheduled:nightly 'schedule:rate(1 day)' image:etl:42 \
-    http:api image:rest:latest domain:api.example.com
+Generate a starter YAML configuration without AWS credentials or API
+calls. The command checks clause syntax and consistency; resource
+discovery and deployment validation are the responsibility of plan.
+Review the resulting YAML before running plan.
 
 =head4 Service clause grammar
 
-Each service is introduced by C<< <type>:<name> >> followed by its required
-key:value pairs. You may specify multiple services in one command.
+Each clause begins with a workload type and name, followed by
+key:value arguments:
 
-I<Note: You must start each task definition set with a task type (one of
-daemon, task, scheduled, http or https).>
+ task:NAME       image:IMAGE
+ scheduled:NAME  image:IMAGE schedule:EXPRESSION
+ daemon:NAME     image:IMAGE
+ http:NAME       image:IMAGE domain:FQDN
+ https:NAME      image:IMAGE domain:FQDN
 
-Valid C<type> values and minimum keys:
+A scheduled clause produces a task with a schedule property.
+You can also use task with a schedule. A stack may contain multiple
+independent workloads, but only one HTTP or HTTPS service.
 
-=over 4
+Specify the image for every workload. Image references are written
+verbatim; repository discovery and image validation occur during
+planning. Task names must be unique within a stack. Unknown clause
+options and duplicate singleton options are rejected.
 
-=item C<environment>
+Optional clause arguments:
 
-  environment:RUN_ONCE=1
+ env:NAME=VALUE               set an environment variable
+ environment:NAME=VALUE       equivalent to env
+ autoscaling:cpu[=VALUE]      enable CPU target tracking
+ autoscaling:requests[=VALUE] enable ALB request target tracking
+ waf:default                  enable default WAF rules
+ waf:base,sql,-admin          choose WAF rule keywords
+ efs:/MOUNT                   mount the stack's EFS filesystem
+ efs:FILESYSTEM-ID:/MOUNT     mount an existing EFS filesystem
+ queue:NAME                   use or create an SQS queue
+ bucket:NAME                  use or create an S3 bucket
 
-Sets an environment variable in the task. You can use C<env:> as an
-abbreviation for C<environment:>.
-
-=item C<task>
-
-  task:<name> image:<repo[:tag]>
-
-Non-daemon task that can be run on demand.
-
-=item C<http>
-
-  http:<name> image:<repo[:tag]> domain:<fqdn>
-
-ALB-backed HTTP service.
-
-=item C<https>
-
-  https:<name> image:<repo[:tag]> domain:<fqdn>
-
-ALB-backed HTTPS service (certificate discovery/validation is out of scope for
-this command; see the env checker).
-
-=item C<scheduled>
-
-  scheduled:<name> image:<repo[:tag]> schedule:<expr>
-
-EventBridge-scheduled task. C<schedule> must be a valid C<cron(...)> or
-C<rate(...>) expression. Quote it in the shell, for example:
-C<'schedule:cron(0 10 * * * *)'>.
-
-I<Note: You can use C<task:> or C<scheduled:> to indicate a scheduled task
-as long as you include a C<schedule:> term.>
-
-=item C<daemon>
-
-  daemon:<name>
-
-Long-running service without a load balancer.
-
-
-=item C<image>
-
- image:<repo[:tag]>
-
-If C<image> is given as C<< repo[:tag] >> without a registry host:
+Any task can use C<efs>, C<queue> and C<bucket>:
 
 =over 4
 
-=item *
+=item * C<efs:/data> adds an EFS filesystem to the stack, named after the
+application, and mounts it at F</data>. Other tasks with C<efs:/MOUNT>
+mount the same filesystem.
 
-The command I<assumes> the image lives in the current account's ECR and will
-format the Docker reference as:
+Add C<,readonly> to mount it read-only. An existing filesystem must accept
+connections from the stack. Add C<,authorize_ingress> to let C<apply> add
+the rule to its security groups:
 
-  <account_id>.dkr.ecr.<region>.amazonaws.com/<repo>:<tag>
+ efs:fs-0123456789abcdef0:/data,readonly,authorize_ingress
 
-=item *
+See L</FILESYSTEM SUPPORT>.
 
-If ECR lookup does not find the repository+tag, the tool emits a warning and
-leaves the image string as-is (allowing public registries like Docker Hub to
-work). This preserves convenience while making the fallback explicit.
-
-=item *
-
-Fully-qualified images (e.g., C<public.ecr.aws/namespace/image:tag>,
-C<docker.io/library/nginx:1.27>) are accepted as-is.
-
-=back
-
-=item C<autoscaling>
-
- autoscaling:cpu|request[=value]
-
-For services of type C<https>, C<http>, or C<daemon>, you can enable
-and configure autoscaling directly from the command line. This provides a
-quick-start method to make your service elastic from the moment it's created.
-
-The C<autoscaling:> keyword accepts a metric and an optional target value:
-
-=over 4
-
-=item * B<Enable with a specific target value:>
-
- autoscaling:requests=500
- autoscaling:cpu=60
-
-This will enable autoscaling and set the target for either ALB requests per
-task or average CPU utilization.
-
-=item * B<Enable with default target value:>
-
- autoscaling:requests
- autoscaling:cpu
-
-If you omit the target value, a sensible default will be used (e.g.,
-C<500> for requests, C<60> for CPU).
+=item * A stack has one queue and one bucket. They are written at the root
+of the configuration and every task in the stack can use them, so you only
+need to name them once. Use C<bucket:NAME,readonly> to only allow reading.
+See L</SQS QUEUES> and L</S3 BUCKETS> for the other settings, such as a
+dead letter queue.
 
 =back
 
-When the C<create-stack> command sees the C<autoscaling:> keyword, it
-will generate a complete C<autoscaling> block in your configuration
-file. This block will be populated with safe defaults (C<min_capacity: 1>,
-C<max_capacity: 2>), the specified metric, and all other necessary fields,
-making it easy to review and customize later. See L</AUTOSCALING> for
-a full list of configuration options.
+Use autoscaling for HTTP/HTTPS and daemon services; requests applies
+only to HTTP/HTTPS. WAF is available on HTTPS clauses. Edit the YAML
+for additional parameters. Repeat env or environment to set multiple
+variables. Values may be empty or contain colons and equals signs.
+When a variable is repeated, the last value wins. Quote values
+containing shell metacharacters or spaces.
 
-=item C<waf>
+Examples (assuming the example images have been published to ECR):
 
- waf:true|enabled|default|rule...
+ app-fargatestack create-stack hello task:worker image:app-fargatestack-helloworld env:RUN_ONCE=1
 
-For C<https> services, you can enable and configure an AWS Web
-Application Firewall (WAF) directly from the command line. This
-provides a powerful shortcut to bootstrapping a secure,
-production-ready WAF with minimal configuration.
+ app-fargatestack create-stack nightly scheduled:report image:app-fargatestack-helloworld 'schedule:cron(0 10 * * ? *)' env:RUN_ONCE=1
 
-The C<waf:> keyword is highly flexible and accepts several forms:
+ app-fargatestack create-stack web https:website image:app-fargatestack-http-test domain:website.example.com
 
-=over 4
+ app-fargatestack create-stack reports \
+   scheduled:nightly image:reports 'schedule:cron(0 2 * * ? *)' efs:/data queue:report-jobs \
+   daemon:worker image:report-worker efs:/data,readonly bucket:my-finished-reports
 
-=item * B<Enable with defaults:>
-
-  waf:true
-  waf:enabled
-  waf:default
-
-Any of these will enable WAF and apply the C<default> managed rule
-bundle, which provides a strong security baseline including
-protections against the OWASP Top 10 and SQL injection.
-
-=item * B<Enable with specific rule sets:>
-
-You can specify a comma-separated list of rule set keywords. This
-allows you to tailor the protection to your application's specific
-needs from the very first command.
-
-  waf:base,php,admin
-
-=item * B<Enable with bundles and subtractive syntax:>
-
-For more complex configurations, you can use pre-configured bundles
-and the subtractive syntax (prefixing a keyword with a C<->) to remove
-unwanted rule sets.
-
-  waf:all,-windows,-php
-
-=back
-
-When the C<create-stack> command sees the C<waf:> keyword, it will
-automatically generate the corresponding C<waf> block in your
-F<fargate-stack.yml> file, including C<enabled: true> and the
-specified C<managed_rules>. See L</Configuring Managed Rules> for a
-full list of available keywords and bundles.
-
-For more information see L</AWS WAF Support>.
-
-=back
+ app-fargatestack create-stack mixed \
+   daemon:worker image:app-fargatestack-helloworld \
+   task:job image:app-fargatestack-helloworld env:RUN_ONCE=1
 
 =head4 Output
 
-Emits YAML to STDOUT that includes:
-
-=over 4
-
-=item *
-
-C<account>, C<profile>, C<region>
-
-=item *
-
-C<app.name> set from the first positional C<< <app-name> >>
-
-=item *
-
-Optional C<domain> (for HTTP/HTTPS stacks)
-
-=item *
-
-C<tasks> map keyed by service C<< <name> >> with fields such as C<type>,
-C<image>, and C<schedule> (when applicable)
-
-=back
+Prints YAML to STDOUT with the application name and workload
+definitions. By default also writes the YAML to APP-NAME.yml, or to
+the explicitly specified configuration filename. An existing file
+is not overwritten unless --force is supplied.
 
 =head4 Options
 
-=over 4
+ --config FILE             choose output filename
+ --no-update               emit YAML without writing the YAML file
+ --force                   permit overwriting an existing file
+ --profile PROFILE         record AWS profile
+ --region REGION           record AWS region
+ --route53-profile PROFILE record DNS profile selection
 
-=item B<--route53-profile> I<STR>
+Only explicitly supplied profile, region and DNS profile options are
+recorded. The DNS profile is written as C<route53.profile>;
+C<--dns-profile> is an alias for C<--route53-profile>.
+No account ID or discovered resources are added.
 
-AWS profile to use when performing Route 53 API calls. Many environments
-use a separate account for DNS management; this option lets you target
-that account. If not provided, the tool uses B<--profile>.
+The new file becomes the default configuration, so you can run C<plan>
+without C<--config>. Use C<--no-history> to leave the default unchanged.
 
-This option is only consulted when the command needs Route 53 (for example,
-HTTP/HTTPS stacks that require hosted zone lookups or record creation).
-
-=item B<--dns-profile> I<STR>
-
-Alias for B<--route53-profile>.
-
-=item B<--region> I<STR>
-
-AWS region used when expanding ECR shorthand.
-
-=item B<--out> I<FILE>
-
-Write YAML to a file instead of STDOUT.
-
-=item B<--force>
-
-Proceed even if some validations warn (for example, missing ECR repo).
-
-=back
+C<--no-update> emits YAML without writing a configuration file or
+making it the default, even if the output file exists.
 
 =head4 Exit Status
 
-  0 on success
-  non-zero on argument or validation errors
+Returns zero on success and nonzero on an error.
 
 =head4 NOTES
 
-=over 4
+Always quote schedule expressions in the shell. The generator is
+a convenience, not a substitute for planning, validating resources
+or reviewing the YAML.
 
-=item *
+=head3 deploy-image
 
-This command generates config; it does not deploy. Run your normal "plan/apply"
-flow after reviewing the YAML.
+ deploy-image repository[:tag]
 
-=item *
+Publish a locally built Docker image to private ECR in the selected AWS
+account and region. The repository is created if it does not exist. The tag
+defaults to C<latest>. No stack configuration or VPC is required; saved stack
+history is not used. Select credentials and region with C<--profile> and
+C<--region> or C<AWS_PROFILE> and C<AWS_REGION> (also C<AWS_DEFAULT_REGION>).
 
-For HTTP/HTTPS, C<domain:> is required at creation time in this shorthand.
+ docker build -t my-app:latest .
+ app-fargatestack --profile sandbox --region us-east-1 deploy-image my-app:latest
 
-=item *
-
-Always quote C<schedule:...> to avoid shell interpretation of parentheses.
-
-=back
+Docker must be available locally. Progress is sent to stderr; stdout contains
+only the published ECR image digest. C<--dryrun> resolves the destination
+account without creating a repository, logging in or pushing an image.
+The command does not build or deploy an ECS service.
 
 =head3 deploy-service
 
- deploy-service service-name
+ deploy-service [service-name] [count]
 
 When you provision an HTTP, HTTPS, or daemon service, the framework
 sets up all the necessary infrastructure components -- but it B<does not>
@@ -1228,12 +1108,17 @@ automatically create and start the ECS service.
 
 Use this command to start the service:
 
-  app-FargateTask deploy-service service-name
+  app-fargatestack deploy-service service-name
 
-If you want to start multiple tasks for the service, you can include a
-count argument:
+If the stack has exactly one service, you may omit its name.
+The count defaults to the configured desired_count or 1. To start
+multiple tasks, include a count argument:
 
-  app-FargateTask deploy-service service-name 2
+  app-fargatestack deploy-service service-name 2
+
+If ECS rejects service creation because it cannot assume the task role,
+the command retries the request for up to 75 seconds of backoff.
+Other errors are reported immediately. See L</run-task>.
 
 =head3 delete-daemon
 
@@ -1247,9 +1132,9 @@ resources.
 
 See L</Notes on Deletion of Resources> for additional details.
 
-=head3 delete-scheduled-task
+=head3 delete-schedule
 
- delete-scheduled-task task-name
+ delete-schedule task-name
 
 Deletes the AWS resources associated with a task of type C<task> that
 includes a C<schedule:> key.
@@ -1268,27 +1153,40 @@ See L</Notes on Deletion of Resources> for additional details.
 
 Deletes the AWS resources associated with a task of type C<http> or C<https>.
 
-If the Application Load Balancer (ALB) used by the service was
-provisioned by C<App::FargateStack>, it will be automatically
-deleted. However, if the ALB was discovered but not created by
-C<App::FargateStack>, it will be preserved. In that case, only the listener
-rules provisioned by C<App::FargateStack> will be removed.
-
-This command will also not delete any ACM certificate that was
-provisioned by C<App::FargateStack>.
+An ALB is deleted only when ownership is established, it is not shared,
+and retention is not enabled. Certificates are retained by default.
 
 See L</Notes on Deletion of Resources> for additional details.
 
 =head3 destroy
 
-Removes all resources provisioned by App::FargateStack. This command
-will confirm deletion before removing any resources. Use C<--force> to
-prevent confirmation.  Use C<--confirm-all> to confirm deletion of
-every resource.
+Removes workload resources, then shared stack resources (log group,
+IAM roles and policies, task security group and cluster). Before
+deleting any resources, all services must be stopped, schedules
+disabled and outstanding tasks stopped. Retention rules still apply.
 
-After this command is executed a skeleton of the tasks will
-remain. You can run C<--plan> again and then C<--apply> to reprovision
-the stack.
+Use C<--force> to skip confirmation, or C<--confirm-all> to confirm each
+resource deletion. Neither option bypasses the preflight checks.
+Declining an individual deletion aborts the operation.
+
+After teardown, the task definitions in the YAML remain as reusable
+configuration skeletons. C<--purge-config> removes the deleted task
+entries instead. It does not change which AWS resources are deleted.
+
+Use C<--dryrun> to review the resources to be removed without deleting
+resources or purging configuration. If a deletion fails, correct the
+problem and repeat the command using the updated configuration.
+
+Individual workload deletion and C<destroy> report removed or already
+absent resources, intentionally retained resources (with reasons), and
+remaining resources whose deletion was not confirmed. Dry runs report
+proposed removals rather than successful deletions. A partial failure
+still produces a summary and returns the original error.
+
+The summary is based on the configuration and the results of operations
+performed during teardown, not a fresh AWS inventory. A successful
+deletion request may still be completing asynchronously. Verify
+remaining resources and any continuing AWS charges.
 
 =head3 disable-scheduled-task
 
@@ -1331,108 +1229,80 @@ Lists running or stopped tasks and outputs a table of information about the task
 
  list-zones domain-name
 
-This command will list the hosted zones for a specific domain. The
-framework automatically detects the appropriate hosted zone for your
-domain if the C<zone_id:> key is missing from your configuration when
-you have an HTTP or HTTPS task defined.
+List visible hosted zones matching the specified domain. Use a
+separate Route 53 profile when appropriate. Like other stack commands
+this uses the stack configuration.
 
-Example:
-
- app-FargateStack list-zones --profile prod
+ app-fargatestack -c web.yml --route53-profile prod list-zones example.com
 
 =head3 logs
 
- logs start-time end-time
+ logs [task-name] [start-time [end-time]]
 
-To view your log streams use the C<logs> command. This command will
-display the logs for the most recent log stream in the log group. By
-default the start time is the time of the first event.
+Display CloudWatch log events across streams matching the stack/task
+prefix, rather than a single most recent stream. The task can be
+omitted for a single-task stack. The default is to continue polling;
+use C<--no-log-wait> for a bounded listing and
+C<--no-log-time> to hide CloudWatch timestamps.
 
-=over 4
+ app-fargatestack -c web.yml --no-log-wait logs website 15m
 
-=item Use C<--log-wait> to continuously poll the log stream.
+Relative start times use Nd, Nh or Nm (days, hours, minutes ago).
+Absolute dates and times can be provided as date/time strings.
+An explicit end time limits the initial query; use no-log-wait for
+historical windows. The default polling interval is five seconds.
 
-=item Use C<--no-log-time> if your logs already have timestamps and do
-not want to see CloudWatch timestamps. This is useful when you are
-logging time in your time zone and do not want to be confused seeing
-times that don't line up.
+=head3 show
 
-=item C<start-time> can be a "Nh", "Nm", "Nd" where N is an integer
-and h=hours ago, m=minutes ago and d=days ago.
+ show cloudtrail-events task-name start-time [end-time]
 
-=item C<start-time> and C<end-time> can be "mm/dd/yyyy hh:mm:ss" or just "mm/dd/yyyy"
+Inspect CloudTrail RunTask events for the stack's EventBridge role
+and correlate successful launches with ECS task status where available.
+Useful when a scheduled job never starts and nothing is logged.
 
-=item C<end-time> must always be a date-time string.
+ app-fargatestack -c nightly.yml show cloudtrail-events report 15m
 
-=back
+The stack must still contain a scheduled event. Events can take time
+to appear in CloudTrail. In a multi-schedule stack, the results are
+filtered by the shared EventBridge role, not guaranteed to be exclusive
+to the named task. Use C<--output json> for structured results.
 
-=head3 plan              
+=head3 plan
 
-Reads the configuration file and determines what actions to perform
-and what resources will be built. Only updates configuration file with
-resource details but DOES NOT build them.
+ plan
+
+Discover the resources and report proposed changes without
+provisioning. Generates or updates local task definition JSON and
+normally updates configuration with discovered values and defaults.
+Use no-cache to refresh supported cached resources, and no-update
+to avoid changing the YAML.
 
 =head3 redeploy
 
-  redeploy service-name
+ redeploy [service-name]
 
-Forces a new deployment of the specified ECS service without registering a new
-task definition. This triggers ECS to stop the currently running task and
-launch a new one using the same task definition revision.
+Request an ECS forced deployment using the service's current task
+definition revision. This does not regenerate JSON or register a new
+revision. For a definition that references a mutable image tag, use
+this after publishing a new image under the same tag. If the definition
+references a digest, redeploy cannot change that digest.
 
-If you omit C<service-name>, the command will attempt to determine the
-target service by selecting the task of type C<daemon>, C<http>, or
-C<https>, but only if exactly one such service is defined in your
-configuration file.
+Use update-service instead to move the service to a newly registered
+task definition. Redeploy changes the live service.
 
-If the task definition references an image by tag (such as C<:latest>), this
-command ensures ECS re-pulls the image from ECR at deployment time. This allows
-you to deploy a newly pushed image without needing to create a new revision of
-the task definition.
+=head3 register-task
 
-This command is especially useful when:
+ register-task [task-name]
 
-=over 4
+Register a new revision from the existing taskdef-NAME.json file.
+This does not regenerate the file from YAML. Run plan first if you
+changed the YAML, or use apply to generate and register changed task
+definitions automatically. Use explicit registration when you need
+a new revision even if the JSON has not changed.
 
-=item *
-
-You have pushed a new version of an image using the same tag (e.g. C<:latest>)
-
-=item *
-
-You want to roll the service without changing other configuration
-
-=item *
-
-You want to confirm ECS tasks are using the most up-to-date image tag from ECR
-
-=back
-
-Note that if your task definition references an image by digest
-(e.g. C<@sha256:...>), ECS will continue to use that exact image. In that case,
-you must register a new task definition to update the image.
-
-For best results, use this command as a shortcut to avoid
-C<register-task>, C<update-service> steps and only when your service's
-task definition uses an image tag that can be re-resolved, such as
-C<:latest> or a CI-generated version tag.
-
-=head3 register-task-definition
-
- register-task-definition task-name
-
-Creates a new task definition revision in ECS for the specified task.
-
-Under normal circumstances, you should not need to run this command
-manually. Task definitions are automatically registered when you
-execute C<plan> or C<apply>.
-
-This command is provided for exceptional cases where you need to force
-a new revision using a previously generated task definition file.
-
-B<Warning:> You should not manually modify the generated file
-(F<taskdef-{task-name}.json>), as doing so may cause
-C<App::FargateStack> to lose track of your task's configuration.
+Do not hand-edit generated task definition JSON. After registration,
+use update-service for an existing daemon or HTTP/HTTPS service.
+For scheduled tasks, registration also updates the target when one exists.
 
 =head3 remove-service
 
@@ -1454,43 +1324,43 @@ L</delete-http-service>, depending on the task type.
  run-task task-name
 
 Launches a one-shot Fargate task. By default, the command waits for the
-task to complete and streams the task's logs to STDERR. Use the C<--no-wait>
+task to complete and streams the task's logs to STDOUT. Use the C<--no-wait>
 option to launch the task and return immediately.
 
-When you register a task definition, ECS records the image digest of the
-image specified in your configuration file. If you later push a new image
-tagged with the same name (e.g., C<latest>) without updating the task
-definition, ECS will continue to use the original image digest.
+The waiting command returns the container exit code. A launch failure,
+wait timeout, or missing container exit code returns a nonzero status.
+A timeout does not stop the running task. An unsuccessful log retrieval
+also returns a nonzero status, preserving a nonzero container exit code.
+Without waiting, a successful launch returns zero.
 
-To detect this kind of drift, C<app-FargateStack> records the image digest
-at the time of task registration and compares it to the current digest
-associated with the tag (typically C<latest>) at runtime.
+New IAM roles may take time to become available to ECS. If ECS explicitly
+rejects the launch because it cannot assume a role, the command retries
+after delays of 5, 10, 20 and 40 seconds. If the rejection persists, the
+AWS error is reported; check the role trust policy and iam:PassRole
+permissions. Other launch errors are not retried by this mechanism.
 
-If the digests do not match, the default behavior is to abort execution
-and warn you about the mismatch. To override this safety check and proceed
-anyway, use the C<--force> option.
+The application records an ECR image digest in the YAML and checks
+it against the configured image tag (default C<latest>) or digest
+before launching a task. If they differ,
+the command aborts unless force is supplied. Run plan and
+register-task to refresh the recorded image baseline when needed.
+This check does not pin a mutable image tag to a digest. Images in
+other registries, such as Docker Hub, are not checked.
 
 =head3 state
 
- state config-name
+ state [config-file]
 
-You can use this command to switch the default configuration that
-C<app-FargateStack> will use when run without arguments.
+Shows the configuration file that is used by commands without
+C<--config>, and the profile, DNS profile and region in it. Pass a
+filename to select a different one. The .yml extension is optional.
 
-The default configuration controls which task profile, region, and
-configuration file are considered "current." This allows you to run
-commands without repeatedly specifying the same options.
+=head3 reset-history
 
-This command will output the table below that shows the currently
-active defaults:
+ reset-history
 
-  .--------------------------------------------------------------------------------------------------.
-  |                                    Current Defaults: http-test                                   |
-  +---------+-------------+-----------+-------------------------------------------------+------------+
-  | Profile | DNS Profile | Region    | Config                                          | Max Events |
-  +---------+-------------+-----------+-------------------------------------------------+------------+
-  | sandbox | prod        | us-east-1 | /home/rlauer/git/App-FargateStack/http-test.yml |          5 |
-  '---------+-------------+-----------+-------------------------------------------------+------------'
+Clear the saved configuration filename in .fargatestack/defaults.json. Does not
+modify AWS resources or the stack YAML.
 
 =head3 status
 
@@ -1509,10 +1379,16 @@ The default is 5.
 
 =head3 stop-task
 
- stop-task task-arn|task-id
+ stop-task [task-arn|task-id|task-name]
 
 Stops a running task. To get the task id, use the C<list-tasks>
 command.
+
+You can use the task name if only one copy started by C<run-task> is
+running. If more than one is running, the command lists their ids and
+does not stop any of them. If you omit the argument, the command uses
+the task of type C<task>, but only if exactly one is defined in your
+configuration file.
 
 =head3 stop-service
 
@@ -1530,7 +1406,7 @@ configuration file.
  start-service service-name [count]
 
 Start a service. C<count> is the desired count of tasks. The default
-count is 1.
+is the configured desired_count or 1.
 
 If you omit C<service-name>, the command will attempt to determine the
 target service by selecting the task of type C<daemon>, C<http>, or
@@ -1545,82 +1421,38 @@ Displays a table that summarizes your stack resources.
 
  update-policy
 
-Forces the framework to re-evaluate resources and align the
-policy. Will not apply changes in C<--dryrun> mode. Under normal
-circumstances you should not need to run this command, however if you
-find that your Fargate policy lacks permissions for resources you have
-configure, this will make sure that all configured resources are
-included in your policy.
+Deprecated. This command displays a message and exits with a nonzero
+status without modifying the stack. Use C<--no-cache> to rediscover
+resources and reconcile policies through the normal plan and apply
+workflow. Review the policy differences before applying changes:
 
-If C<update-policy> identifies a need to update your role policy, you
-can view the changes before they are applied by running the C<plan>
-command at the C<trace> log level.
-
- app-Fargate --log-level trace plan
+ app-fargatestack --no-cache --log-level trace plan
+ app-fargatestack --no-cache apply
 
 =head3 update-service
 
-update-service [service-name]
+ update-service [service-name]
 
-Updates an ECS service's configuration to use the latest registered
-task definition. This is the primary command for deploying any changes
-to your application, including new container images, environment
-variables, or resource allocations.
+Update an existing service to use the latest registered ECS task
+definition. This does not regenerate JSON or register a definition.
+After changes to YAML, run plan and apply, then update-service.
+Alternatively, after generating JSON with plan, explicitly register
+a new revision with register-task and then update-service.
 
-When an ECS service is launched, it is "pinned" to a specific revision
-of a task definition (e.g., my-task:9). If you later push a new
-container image or change the task's configuration in your
-configuration file, the running service B<will not> automatically pick up
-those changes.
-
-This command is the essential final step in the deployment process.
-
-=over 4
-
-=item * If the service is running, this command will trigger a rolling
-deployment to replace the existing tasks with new ones based on the
-new task definition.
-
-=item * If the service is stopped, this command updates its
-configuration. The next time you run start-service, it will launch
-tasks using the new task definition.
-
-=back
-
-B<When to use C<update-service> vs. C<redeploy>>
-
-While both commands can result in a new deployment, they serve
-different purposes:
-
-Use C<update-service> when you have made any change to your
-configuration file that affect the task definition. This is the
-correct command for deploying a new image, adding environment
-variables, injecting secrets, changing CPU/memory, or adding EFS mount
-points. The workflow is:
-
-Update your configuration file.
-
-Run C<app-FargateStack register-task-definition task-name>
-
-Run C<app-FargateStack update-service task-name>
-
-Use C<redeploy> as a shortcut only when you have pushed a new image using
-the same tag (e.g., :latest) and have made no other configuration
-changes. redeploy forces a new deployment using the existing task
-definition, which is simpler but will not apply any other updates.
-
-The status command can help you detect drift by showing if the running
-task definition is out of sync with your latest configuration.
+If the task definition revision has not changed, update-service does
+not force a deployment. For a service using the same image tag, use
+redeploy to request a fresh deployment.
 
 =head3 update-target
 
- update-target task-name
+ update-target [task-name]
 
-Updates an EventBridge rule and rule target. For tasks of type "task"
-(typically scheduled jobs) when you change the schedule the rule must
-be deleted, re-created and associated with the target task. This
-command will detect the drift in your configuration and apply the
-changes if not in C<--dryrun> mode.
+Update an existing scheduled EventBridge target to use the latest
+active ECS task definition revision for its configured family. No
+task definition JSON or registration is required. Other target settings
+are preserved. The recorded task ARN is updated after success.
+C<--dry-run> previews the update without changing the target or saving
+the ARN. Use plan and apply to reconcile changes to the schedule itself.
 
 =head3 version              
 
@@ -1637,12 +1469,16 @@ deleted.
 
 =item *
 
-If the specified task is the only one defined in your configuration
-file, its configuration will not be fully removed. Instead, the task's
-provisioned resource ARNs and names will be deleted, leaving behind a
-minimal configuration skeleton. This allows you to re-provision the
-task later by running C<plan> against the skeleton, avoiding the need
-to recreate it from scratch.
+Individual delete commands remove only the selected workload, even if
+it is the last task in the configuration. Shared resources remain until
+C<destroy>. IAM roles and policies are not rebuilt during deletion;
+review them separately using C<--no-cache plan> if appropriate.
+
+=item *
+
+Task entries remain as configuration skeletons unless C<--purge-config>
+is specified. Stop the workload and disable its schedule, if applicable,
+before deleting it.
 
 =item *
 
@@ -1650,237 +1486,278 @@ C<App::FargateStack> does not delete ECR images associated with tasks.
 
 =item *
 
-ACM certificates provisioned by C<App::FargateStack> will not be
-deleted.
+ACM certificates are retained by default. External or shared ALBs and
+certificates still in use are retained. EFS filesystems, buckets and
+queues are retained by default; see Bucket Retention and Deletion and
+Queue Retention and Deletion and EFS retention and deletion.
 
 =back
 
 =head1 DEPLOYMENT WORKFLOW GUIDE
 
-One of the most common questions when managing a stack is, "I changed
-X, what command(s) do I need to run now?" This guide provides a
-quick-reference matrix to help you choose the correct workflow for the
-most common changes.
-
 =head2 How to Use This Matrix
 
-Find the change you made in the "Change Description" column and follow
-the row across to see which commands are required. Commands should be
-run in order from left to right.
+Start by reviewing the stack configuration. Publish any changed images
+before planning. Use the workflow appropriate to your change:
 
- +---------------------------------------------+---------+---------+----------+----------+
- | Change Description                          | apply   | register| update-  | redeploy |
- |                                             |         | -task   | service  |          |
- +---------------------------------------------+---------+---------+----------+----------+
- | Updated container image (new tag/digest)    |         |    X    |    X     |          |
- |---------------------------------------------+---------+---------+----------+----------|
- | Updated container image (same :latest tag)  |         |         |          |    X     |
- |---------------------------------------------+---------+---------+----------+----------|
- | Added/changed environment variables         |         |    X    |    X     |          |
- |---------------------------------------------+---------+---------+----------+----------|
- | Added/changed secrets                       |    X    |    X    |    X     |          |
- |---------------------------------------------+---------+---------+----------+----------|
- | Added/changed CPU, memory, or size          |         |    X    |    X     |          |
- |---------------------------------------------+---------+---------+----------+----------|
- | Changed a scheduled task's cron/rate        |    X    |         |          |          |
- |---------------------------------------------+---------+---------+----------+----------|
- | Added a new S3 bucket or SQS queue          |    X    |    X    |    X     |          |
- |---------------------------------------------+---------+---------+----------+----------|
- | Added or changed an EFS mount point         |    X    |    X    |    X     |          |
- +---------------------------------------------+---------+---------+----------+----------+
+ Change                             Commands (in order)
+ ---------------------------------  -----------------------------------------------
+ New one-shot task                  plan, apply, run-task
+ New daemon or HTTP/HTTPS service   plan, apply, deploy-service
+ New scheduled task                 plan, apply
+ Existing service, new image tag    plan, apply, update-service
+ Existing service, same mutable tag redeploy
+ Change service CPU, memory, env    plan, apply, update-service
+ Change service secrets or EFS      plan, apply, update-service
+ Add bucket or queue                plan, apply (update-service if definition changes)
+ Change scheduled rule              plan, apply
+ Force a new task revision          plan, register-task
+ Point service at latest revision   update-service
+ Stop/restart service               stop-service / start-service
 
 =head2 Notes on the Workflow
 
-=over 4
+Plan generates task definition JSON from YAML and reports resource and
+definition changes. Apply performs provisioning and registers new or
+changed task definitions; it is not normally necessary to register
+the same definition again.
 
-=item * 
-C<plan> is Your Best Friend: Before running apply or any command that
-makes changes, it is always a good practice to run app-FargateStack
-plan first. This will give you a dry-run preview of the changes and
-help you catch any configuration errors.
+Register-task uses previously generated JSON; it does not read edited
+YAML to regenerate it. Explicit registration is useful to refresh
+the recorded image baseline or create a new revision on demand.
+Run-task and deploy-service compare the recorded image digest with
+the configured ECR image and may require explicit registration
+or a deliberate force override. Force only bypasses that check; it
+does not pin or change the image.
 
-=item * Why apply is Sometimes Needed: Changes that affect AWS
-resources beyond the ECS task definition itself -- like IAM
-permissions for a new secret, EventBridge rules for a new schedule, or
-provisioning a new S3 bucket -- require running apply to create or
-update that infrastructure.
+For existing services, registration alone does not move the service
+to the new revision. Use update-service. Redeploy only forces a new
+deployment of the existing revision, and is appropriate for refreshing
+a mutable image tag rather than applying other configuration changes.
 
-=item * redeploy is a Shortcut: The redeploy command is a special
-case. It's a convenient shortcut for the common scenario where you've
-pushed a new image to the :latest tag and need to force a deployment
-without changing the task definition itself. For all other changes,
-the register-task and update-service workflow is the correct and safer
-path.
-
-=back
+Changes to shared resources or IAM permissions may not require a new
+task definition; plan reports definition changes separately. AWS state
+is not reconciled simply by editing the local YAML.
 
 =head1 CLOUDWATCH LOG GROUPS
 
-A CloudWatch log group is automatically provisioned for each
-application stack. By default, the log group name is
-/ecs/<application-name>, and log streams are created per task.
+Each stack uses a shared CloudWatch log group. By default it is named
+/ecs/app-fargatestack/APP-NAME. The stream prefix is the application
+name; ECS creates streams in the form APP-NAME/TASK-NAME/TASK-ID
+using the container name from the task definition.
 
-For example, given the following configuration:
+Configure the log group at stack level, not inside a task:
 
  app:
    name: my-stack
- ...
- tasks:
-   apache:
-     type: https
-
-The framework will:
-
-=over 4
-
-=item * ...create a log group named /ecs/my-stack
-
-=item * ...configure the apache task to write log streams with a prefix
-like my-stack/apache/*
-
-=back
-
-By default, the log group is set to retain logs for 14 days if
-C<retention_days> is not specified. You can override this by
-specifying a custom retention period using the C<retention_days> key
-in the task's log_group section:
-
  log_group:
+   name: /ecs/app-fargatestack/my-stack
    retention_days: 30
+ tasks:
+   worker:
+     type: daemon
+     image: my-worker
 
 =head2 Log Group Notes
 
-=over 4
+A new log group defaults to 14 days of retention if not specified.
+An existing group is reused. Set retention_days explicitly to keep
+the desired retention policy: omitting it (or providing zero) for an
+existing group causes apply to remove the retention policy, storing
+logs indefinitely. Omitting it on first creation does not request
+indefinite retention.
 
-=item * The log group is reused if it already exists.
+Choose a retention period supported by CloudWatch. Changing the YAML
+and running plan/apply reconciles retention for an existing group.
+Be careful when sharing a log group: retention and stack teardown
+can affect logs from other workloads.
 
-=item * Only numeric values accepted by CloudWatch are valid for
-retention_days (e.g., 1, 3, 5, 7, 14, 30, 60, 90, etc.).
-
-=item * You can customize the log group name by setting the name in
-the C<log_group:> section (not recommended).
-
- log_group:
-   retention_days: 14
-   name: /ecs/my-stack
-
-=item * You can change the retention period by updating the
-configuration file and re-running C<apply>.
-
-=item * To retain logs indefinitely, remove the C<retention_days>
-entry in your configuration file.
-
-=back
+Use the logs command to read or follow events for a task. See the
+command reference for its options and time-range syntax.
 
 =head1 IAM PERMISSIONS
 
-This framework uses a single IAM role for all tasks defined within an
-application stack.  The assumption is that services within the stack
-share a trust boundary and operate on shared infrastructure.  This
-simplifies IAM management while maintaining strict isolation between
-stacks.
-
-IAM roles and policies are automatically created based on your
-configuration.  Only the minimum required permissions are granted.
-For example, if your configuration defines an S3 bucket, the ECS task
-role will be permitted to access only that specific bucket - not all
-buckets in your account. The policy is updated when new resources are
-added to the configuration file.
-
-The task execution role name and role policy name are found under the
-C<role:> key in the configuration. The task role is found under the
-C<task_role:> key. Role names and role policy names are automatically
-fabricated for you from the name you specified under the C<app:> key.
+The credentials used to run the CLI, the ECS execution role, and the
+ECS task role serve different purposes. Scheduled workloads also
+have a shared EventBridge role. By default the framework creates the
+roles and their inline policies; names are derived from app.name.
 
 =head2 Task Execution Role vs. Task Role
 
-It's important to understand that App::FargateStack provisions two
-distinct IAM roles for your service. The Task Role, which is detailed
-above, grants your application the specific permissions it needs to
-interact with other AWS services like S3 or SQS. In addition, the
-framework also creates a Task Execution Role. This second role is used
-by the Amazon ECS container agent itself and grants it permission to
-perform essential actions, such as pulling container images from ECR
-and sending logs to CloudWatch. You typically won't need to modify the
-Task Execution Role, as the framework manages its permissions
-automatically.
+The execution role (role in YAML) is used by ECS to pull images,
+write logs and retrieve configured secrets at container startup.
+The current execution policy also includes EFS client permissions
+when EFS is configured.
+
+The task role (task_role in YAML) is used by the application inside
+the container. Its generated policy includes configured S3 and SQS
+resources and permissions for the configured Secrets Manager ARNs.
+Review the generated policies rather than assuming that permissions
+have been verified for every resource and task.
+
+For a scheduled task, events_role is the role that EventBridge assumes
+to launch the task and pass the ECS roles.
+
+=head2 Task Names
+
+Task definition families and schedule rules are named after the task and
+are shared by all stacks in the same account and region. Use distinct task
+names in different stacks. Plan reports a name that is in use by another
+stack and apply stops before creating resources, unless force is
+supplied. A different family can be specified for a task definition.
+
+=head2 Single IAM Task Role
+
+All tasks in a stack share the same task role and the same execution
+role. This simplifies resource provisioning and suits closely related
+workloads in a common trust boundary. However, a task that does not
+need access to a configured bucket or queue can still receive the
+same access as the task that does.
+
+Separate stacks are appropriate when workloads should have independent
+permissions. The shared roles do not provide least privilege for each individual
+task.
+
+=head2 Policy Management
+
+Plan reports differences in generated inline policies; apply can
+replace the managed policies. Changes to the same
+inline policies outside App::FargateStack may be overwritten. If no
+task policy is required, plan reports removal of the obsolete inline
+policy and apply deletes it. Other policies attached to the role are
+not affected.
+
+The check-permissions command is advisory. It probes selected read
+permissions and optionally simulates PassRole for named roles; it
+does not certify that the calling principal can provision or delete
+every resource. Use a deployment identity with the permissions
+required for your intended operations rather than granting broad
+permissions to application tasks.
 
 =head1 SECURITY GROUPS
 
-A security group is automatically provisioned for your Fargate
-cluster.  If you define a task of type C<http> or C<https>, the
-security group attached to your Application Load Balancer (ALB) is
-automatically authorized for ingress to your Fargate task. This is a
-rule allowing ALB-to-Fargate traffic.
+The framework creates or reuses a stack security group for task ENIs
+(security_groups.fargate). HTTP and HTTPS tasks receive traffic from
+the ALB security group, not directly from an internet-facing client.
+The current ALB-to-task ingress rule uses the default application
+port (80); review ingress when using a non-default container port.
+
+Use security_groups.fargate.group_name to customize the generated
+name, or use a known group ID in an existing configuration. When
+using cached IDs, ensure the group belongs to the selected VPC.
+The ALB group is recorded under security_groups.alb.
+
+EFS requires NFS connectivity between the task and EFS mount targets.
+You can opt in to managing that ingress rule as described below.
 
 =head1 FILESYSTEM SUPPORT
 
-EFS volumes are defined per task and mounted according to the task
-definition. This design provides fine-grained control over EFS usage,
-rather than treating it as a global, stack-level resource.
+A task can mount one EFS filesystem, either an existing filesystem
+specified by ID or a shared filesystem provisioned for the stack.
+ECS volumes use encryption in transit. The framework does not create
+directories inside a filesystem.
 
-Each task that requires EFS support must include both a volume and
-mountPoint configuration. The ECS task role is automatically updated
-to allow EFS access based on your specification.
+Example:
 
-To specify EFS support in a task:
-
- efs:
-   id: fs-1234567b
-   mount_point: /mnt/my-stack
-   path: /
-   readonly:
-
-Acceptable values for C<readonly> are "true" and "false".
+ tasks:
+   website:
+     type: daemon
+     image: my-website
+     efs:
+       id: fs-0123456789abcdef0
+       path: /
+       mount_point: /mnt/website
+       readonly: true
+       authorize_ingress: true
 
 =head2 Field Descriptions
 
-=over 4
-
-=item id:
-
-The ID of an existing EFS filesystem. The framework does not provision
-the EFS, but will validate its existence in the current AWS account
-and region.
-
-=item mount_point:
-
-The container path to which the EFS volume will be mounted.
-
-=item path:
-
-The path on the EFS filesystem to map to your container's mount point.
-
-=item readonly:
-
-Optional. Set to C<true> to mount the EFS as read-only. Defaults to
-C<false>.
-
-=back
+ id                 existing filesystem ID (omit to use stack EFS)
+ path               directory on EFS (default: /)
+ mount_point        mount path in container (default: /mnt)
+ readonly           read-only container mount (default: false)
+ authorize_ingress  opt in to managing NFS ingress (default: false)
+ security_groups    optional list of EFS mount-target group IDs
 
 =head2 Additional Notes
 
-=over 4
+Ensure that mount targets are reachable from the selected task subnets
+and the relevant filesystem permissions permit the intended access.
 
-=item * The ECS role's policy for your task is automatically modified
-to allow read/write EFS access. Set C<readonly:> in your task's
-C<efs:> section to "true" if only want read support.
+With authorize_ingress enabled, App::FargateStack discovers the EFS
+mount-target security groups and adds a TCP 2049 ingress rule
+referencing the stack's task security group. If security_groups is
+specified, only those groups are authorized and each must be attached
+to a mount target of the filesystem. Authorization fails if no
+mount-target security groups are found. This requires permission to
+describe mount targets and network interfaces and to describe and
+modify security groups. The
+tracked ingress is revoked when removing the stack security group
+during teardown. Without the opt-in, configure access yourself.
 
-=item * Your EFS security group must allow access from private subnets
-where the Fargate tasks are placed.
+The readonly setting controls the container mount. The generated volume
+uses encryption in transit but does not configure EFS access points or
+IAM authorization, nor does it grant EFS client IAM permissions.
+Access depends on network connectivity, the filesystem policy and POSIX
+permissions. A filesystem that requires IAM-authorized clients is not
+supported by this configuration.
 
-=item * No changes are made to the EFS security group; the framework
-assumes access is already configured
+The above example uses an external filesystem; destroy never deletes
+such a filesystem.
 
-=item * Only one EFS volume is currently supported per task configuration.
+=head2 Stack-managed EFS
 
-=item * EFS volumes are task-scoped and reused only where explicitly configured.
+Specify one named filesystem at the root of the stack configuration.
+Tasks with an efs section and no id mount this filesystem:
 
-=item * The framework does not automatically provision an EFS
-filesystem for you. The framework does however validate that the
-filesystem exists in the current account and region.
+ efs:
+   name: website-data
+   retain: true
+ tasks:
+   website:
+     type: daemon
+     image: my-website
+     efs:
+       mount_point: /mnt/website
+       readonly: true
 
-=back
+The framework creates an encrypted Regional filesystem using General
+Purpose performance and Bursting throughput, a dedicated tagged
+security group and one mount target per Availability Zone represented
+by the configured private and public task subnets (preferring private
+subnets). Ingress from the stack task security group is authorized
+automatically. For these managed mounts, the task-level authorize_ingress
+and security_groups settings are unnecessary; use them only for
+external filesystems specified by id.
+
+The filesystem is identified by a deterministic creation token and
+stack ownership tag. Apply waits for the filesystem and mount targets
+to become available before workloads can start. It reuses matching
+resources and creates missing mount targets. An existing target with
+an unexpected security group is not modified. The resolved id and ARN
+are recorded in the root efs section. Plan reports uncreated resources
+and defers task definition files requiring a new filesystem ID.
+
+Provisioning credentials need EFS DescribeFileSystems, CreateFileSystem,
+DescribeMountTargets, CreateMountTarget and DescribeMountTargetSecurityGroups
+permissions, plus tagging and the EC2 security group and subnet permissions.
+Deletion additionally requires DeleteMountTarget, DeleteFileSystem and
+DeleteSecurityGroup permissions.
+
+=head2 EFS retention and deletion
+
+Retain defaults to true. Destroy retains the filesystem, mount targets
+and EFS security group, while removing ingress from the departing task
+security group. An individual workload teardown never deletes the
+shared filesystem.
+
+WARNING: efs.retain: false permits permanent deletion of the stack-owned
+filesystem and ALL its contents, whether or not it is empty. Destroy
+verifies ownership, removes mount targets, waits for their removal,
+deletes the filesystem and then attempts to remove the dedicated
+security group. External or unverified resources are not deleted.
+Review the teardown report for any remaining resources.
+
 
 =head1 CONFIGURATION
 
@@ -1896,6 +1773,42 @@ The fastest way to get up and running with C<App::FargateStack> is to
 use the C<create-stack> command to generate a configuration file,
 inspect the deployment plan, and then apply it.
 
+=head3 Prerequisites
+
+=over 4
+
+=item * B<AWS credentials> - configure a profile or use an IAM role. The AWS CLI
+is not required for provisioning or image publication.
+
+=item * Perl >= 5.16.3
+
+I<NOTE: If you use C<app-fargatestack-docker> you only need
+B<Docker>. You only need Perl and the required Perl modules if you
+install C<App::FargateStack> from the CPAN repository.>
+
+See L<https://app-fargatestack.tbcdevelopmentgroup.com> for more
+detailed installation instructions.
+
+=item * B<Docker> - required for building and pushing container images or
+for using the C<app-fargatestack-docker> implementation
+
+=item * An appropriately configured B<AWS account>
+
+You can check your current environment's suitability for building
+Fargate applications using L</check-permissions>.
+
+ app-fargatestack --profile my-profile check-permissions
+ app-fargatestack-docker --region us-east-1 check-permissions
+
+Your profile should allow creation of the resources you wish to
+provision, including the ability to create IAM roles and policies. Grant only
+the permissions required for the intended deployment.
+
+=item * A B<Route53 Hosted Zone> if you are planning to deploy HTTP or HTTPS
+services.
+
+=back
+
 =head3 Step 1: Create a Configuration Stub
 
 First, generate a minimal YAML configuration file. The C<create-stack>
@@ -1903,23 +1816,24 @@ command provides a shorthand syntax to do this. You only need to
 provide an overall application name, a service type, a service name,
 and the container image to use.
 
-This command will create a file named F<my-stack.yml> in your current
-directory. Make sure you have your AWS profile configured in your
-environment or pass it using the C<--profile> option.
+The command below creates F<my-stack.yml> in the current directory.
+No AWS credentials are required for this step. The optional
+C<--profile> records the profile for subsequent deployment.
 
-  app-FargateStack create-stack my-stack daemon:my-stack-daemon image:my-stack-daemon:latest
+  app-fargatestack --profile my-profile create-stack my-stack daemon:my-stack-daemon image:app-fargatestack-helloworld
 
-This will produce a configuration stub that looks like this:
+This will produce a configuration stub that looks something like this:
 
   app:
     name: my-stack
+  profile: my-profile
   tasks:
     my-stack-daemon:
-      image: my-stack-daemon:latest
+      image: app-fargatestack-helloworld
       type: daemon
 
-This file contains the three key pieces of information you provided:
-the application name, the task name, and the image to use.
+This file contains the key pieces of information you provided:
+the B<application name>, the B<task name>, and the B<image> to use.
 
 =head3 Step 2: Plan the Deployment (Dry Run)
 
@@ -1930,9 +1844,11 @@ dry run. The framework will:
 
 =item * Read your minimal configuration file.
 
-=item * Intelligently discover resources in your AWS account (like your VPC and subnets).
+=item * Intelligently discover resources in your AWS account (like
+your VPC and subnets).
 
-=item * Determine what new resources need to be created (like IAM roles, a security group, an ECS cluster and a CloudWatch log group).
+=item * Determine what new resources need to be created (like IAM
+roles, a security group, an ECS cluster and a CloudWatch log group).
 
 =item * Report a full plan of action without making any actual changes.
 
@@ -1941,7 +1857,7 @@ sensible defaults.
 
 =back
 
-  app-FargateStack plan
+  app-fargatestack -c my-stack.yml plan
 
 After this command completes, your F<my-stack.yml> file will be fully
 populated with all the information needed to provision your stack.
@@ -1952,7 +1868,7 @@ Once you have reviewed the plan and are satisfied with the proposed
 changes, run the C<apply> command. This will execute the plan and
 create all the necessary AWS resources.
 
-  app-FargateStack apply
+  app-fargatestack -c my-stack.yml apply
 
 =head3 Step 4: Deploy and Start the Service
 
@@ -1964,373 +1880,577 @@ independently.
 To create the ECS service and start your container, use the
 C<deploy-service> command.
 
-  app-FargateStack deploy-service my-stack-daemon
+  app-fargatestack -c my-stack.yml deploy-service my-stack-daemon
 
 By default, this will start one instance of your task. To check its
 status, use the C<status> command:
 
-  app-FargateStack status my-stack-daemon
+  app-fargatestack -c my-stack.yml status my-stack-daemon
 
 And to stop the service, simply run:
 
-  app-FargateStack stop-service my-stack-daemon
+  app-fargatestack -c my-stack.yml stop-service my-stack-daemon
 
 To restart a stopped service, run:
 
-  app-FargateStack start-service my-stack-daemon
+  app-fargatestack -c my-stack.yml start-service my-stack-daemon
+
+=head3 Resource Configuration
+
+A stack has one ECS cluster and shared roles; each task entry generates
+its own ECS task definition containing a single container.
+
+The cluster is tagged C<CreatedBy=App::FargateStack:stack-name>. C<apply>
+adds the tag to the cluster of an existing stack too, unless you chose the
+cluster's name. This uses C<ecs:ListTagsForResource> and
+C<ecs:TagResource>. Without these permissions you will see a warning and
+the stack is deployed without the tag.
+
+ Resource                    Configuration level    Scope
+ --------                    -------------------    -----
+ SQS queue and optional DLQ  stack                  shared
+ S3 bucket                   stack                  shared
+ Log group                   stack                  shared
+ ECS roles/security group    stack                  shared
+ Environment variables       task                   container
+ Secrets injection           task                   container*
+ EFS mount                   task                   container*
+
+* The task definition is task-specific, but generated IAM permissions
+and the task security group are shared. A read-only EFS mount does
+not imply a read-only role policy. Separate task definitions cannot
+communicate using localhost simply because they belong to one stack.
 
 =head2 VPC AND SUBNET DISCOVERY
 
-If you do not specify a C<vpc_id> in your configuration, the framework will attempt
-to locate a usable VPC automatically.
-
-A VPC is considered usable if it meets the following criteria:
+If the configuration does not have a C<vpc_id>, C<plan> looks for a VPC that
+can run every task and service in the stack:
 
 =over 4
 
-=item * It is attached to an Internet Gateway (IGW)
+=item * If there is one, it is used and saved in the configuration.
 
-=item * It has at least one available NAT Gateway
+=item * If there is none, or more than one, C<plan> stops. Use
+L</check-vpcs> to see what each VPC can run, then set C<vpc_id>.
 
 =back
 
-If no eligible VPCs are found, the process will fail with an error. If multiple
-eligible VPCs are found, the framework will abort and list the candidate VPC IDs.
-You must then explicitly set the C<vpc_id:> in your configuration to resolve
-the ambiguity.
+A public subnet is enough for a one-shot task. If the stack has only one-shot
+tasks, VPCs with private subnets are considered first, and VPCs that have
+only public subnets are considered if there are no others.
 
-If exactly one eligible VPC is found, it will be used automatically,
-and a warning will be logged to indicate that the selection was
-inferred.
+A VPC with endpoints but no NAT gateway is considered only if all of the
+images in the stack are in ECR. A VPC that reaches the internet some other
+way, such as through a transit gateway, is not found. Set C<vpc_id> and
+C<subnets> to use it.
+
+Selection is not proof of network connectivity. The checker can report
+potential egress via NAT or endpoints but does not validate all routes
+or security group rules. For candidate VPCs without a detected NAT
+gateway, it lists available VPC endpoints and warns that access to
+other services may be unavailable. Plan still performs its own discovery.
 
 =head2 SUBNET SELECTION
 
-If no subnets are specified in the configuration, the framework will query all
-subnets in the selected VPC and categorize them as either public or private.
+Subnet requirements depend on the workload. One private subnet is
+sufficient for a one-shot task, scheduled task or daemon. A new internal
+ALB requires two private subnets in different Availability Zones; a new
+internet-facing ALB requires two public subnets in distinct zones and
+private task placement in at least one of those zones. Reusing an
+existing ALB does not require a new pair of ALB subnets.
 
-The task will be placed in a private subnet by default. For this to succeed,
-your VPC must have at least one private subnet with a route to a NAT Gateway,
-or have appropriate VPC endpoints configured for ECR, S3, STS, CloudWatch Logs,
-and any other services your task needs.
+Automatic classification inspects the effective route table for each
+subnet, including implicit associations with the VPC main route table,
+and classifies active IPv4 default routes:
 
-If subnets are explicitly specified in your configuration, the
-framework will validate them and warn if they are not reachable or are
-not usable for Fargate tasks.
+ public     default route via an internet gateway
+ private    default route via a NAT gateway
+ isolated   neither default route exists
+
+This is a discovery heuristic, not a connectivity test. If you set
+C<vpc_id> to a VPC that has endpoints and no NAT gateway, list the intended
+subnets under private.
+A private selection without a detected NAT route produces a warning.
+A VPC without an Internet Gateway can be selected explicitly.
+
+Example (replace these IDs with your own):
+
+ vpc_id: vpc-0123456789abcdef0
+ subnets:
+   private:
+     - subnet-00000000000000001
+     - subnet-00000000000000002
+   public:
+     - subnet-00000000000000003
+     - subnet-00000000000000004
+
+Configured subnet lists are authoritative, even with C<--no-cache>.
+Membership in the selected VPC is checked on initialization. Discovered
+lists are saved in the YAML and become the selection on subsequent
+invocations. Remove the C<subnets> section to rediscover subnets.
 
 =head3 Task placement and Availability Zones
 
-The framework places each task's ENI into exactly one subnet, which fixes
-that task in a single AZ. A service can span multiple AZs by listing
-subnets from at least two AZs.
+One-shot tasks use the first configured private subnet by default.
+C<run-task> accepts C<--subnet-id> to select another configured subnet.
+Selecting a public subnet explicitly enables public IP assignment.
+A stack containing only one-shot tasks can be provisioned with public
+subnets alone, but launching a task then requires explicit selection.
 
-What the framework does:
+Scheduled tasks use the first configured private subnet; daemon
+services use up to the first two private subnets. Neither falls back to
+public subnets, and public IP assignment is disabled.
 
-=over 4
+HTTP/HTTPS services require private task subnets. The framework selects
+private subnets matching the ALB's Availability Zones. An
+internet-facing ALB uses public subnets. Traffic to the task is through
+the ALB, not the public IP of the task.
 
-=item * Prefers private subnets
-
-If private subnets are defined in the configuration, tasks are placed
-there. If no private subnets are defined, the framework falls back to
-public subnets.
-
-=item * Aligns ALB AZs with task placement
-
-When a load balancer is used, the framework enables the ALB in the same
-AZ set it selects for tasks (best practice). This is for resilience and
-to avoid unnecessary cross-AZ hops; it is not a hard technical requirement.
-
-=item * Requires two subnets
-
-The configuration must specify at least two subnets in different AZs.
-If subnets are not specified, the framework attempts to discover them,
-but still requires at least two usable subnets (either both private or
-both public). If fewer than two are available, it errors with guidance.
-
-=back
-
-Notes on internet access and ALBs:
-
-=over 4
-
-=item * Internet-facing ALB
-
-An internet-facing ALB must be created in public subnets. Tasks may (and
-usually should) remain in private subnets behind it.
-
-=item * Egress from private subnets
-
-For image pulls and outbound calls, use either a NAT Gateway in each AZ
-or VPC endpoints for ECR (api and dkr) and S3.
-
-=item * Egress from public subnets
-
-If tasks are placed in public subnets without endpoints or NAT, they
-require C<assignPublicIp=ENABLED> to reach ECR/S3.
-
-=back
+Tasks require network access to image registries and logging endpoints,
+and any application dependencies. NAT or suitable private endpoints
+may provide that access; ensure routes, endpoint policies, security
+groups and DNS work in the selected subnets. In particular, a subnet
+being public does not by itself provide a public IP to a task.
 
 =head2 REQUIRED SECTIONS
 
-At minimum, your configuration must include the following:
+Start with an application name, a tasks mapping, and an image for
+each named workload. Specify the type (task, daemon, http or https);
+the task-definition generator defaults an omitted type to task, but
+explicit types are recommended. An HTTP or HTTPS workload also needs
+a stack-level domain.
 
-  app:
-    name: my-stack
+ app:
+   name: my-stack
+ tasks:
+   worker:
+     type: task
+     image: my-worker
 
-  tasks:
-    my-task:
-      image: my-image
-      type: daemon | task | http | https
-
-For task types C<http> or C<https>, you must also specify a domain name:
-
-  domain: example.com
+A task with a schedule is a scheduled job. The stack may have multiple
+tasks and daemon services, but at most one HTTP or HTTPS service.
 
 =head2 FULL SCHEMA OVERVIEW
 
-The framework will expand and update your configuration file with default values as needed.
-Here is the full schema outline. All keys are optional unless otherwise noted:
+The following is an outline of supported configuration inputs; it is
+not a complete YAML file to copy and apply. Specify only sections
+needed by your application. Detailed semantics are in the resource
+and deployment sections of this manual.
 
-  ---
-  account:
-  alb:
-    arn:
-    name:
-    port:
-    type:
-  app:
-    name:             # required
-    version:
-  certificate_arn:
-  cluster:
-    arn:
-    name:
-  default_log_group:
-  domain:              # required for http/https tasks
-  id:
-  last_updated:
-  region:
-  role:
-    arn:
-    name:
-    policy_name:
-  route53:
-    profile:
-    zone_id:
-  security_groups:
-    alb:
-      group_id:
-      group_name:
-    fargate:
-      group_id:
-      group_name:
-  subnets:
-    private:
-    public:
-  tasks:
-    my-task:
-      arn:
-      cpu:
-      family:
-      image:           # required
-      log_group:
-        arn:
-        name:
-        retention_days:
-      memory:
-      name:
-      size:
-      target_group_arn:
-      target_group_name:
-      task_definition_arn:
-      type:            # required (daemon, task, http, https)
-  vpc_id:
+ app:
+   name:                 # required
+ profile:
+ region:
+ vpc_id:
+ domain:                 # required for HTTP/HTTPS
+ subnets:
+   private: []
+   public: []
+ log_group:
+   name:
+   retention_days:
+ cluster:
+   name:
+ role:
+   name:
+   policy_name:
+ task_role:
+   name:
+   policy_name:
+ events_role:
+   name:
+   policy_name:
+ security_groups:
+   fargate:
+     group_name:
+     group_id:
+   alb:
+     group_name:
+     group_id:
+ route53:
+   profile:
+   zone_id:
+ alb:
+   arn:
+   name:
+   type:
+   port:
+   create:
+   retain:
+   redirect_80:
+   waf:
+     enabled:
+     managed_rules: []
+ certificate:
+   arn:
+   retain:
+ efs:
+   name:
+   retain:
+ bucket:
+   name:
+   readonly:
+   paths: [] # listing only; omit for all objects
+ queue:
+   name:
+   visibility_timeout:
+   delay_seconds:
+   receive_message_wait_time_seconds:
+   message_retention_period:
+   maximum_message_size:
+   max_receive_count:
+   permissions:
+     profile:
+     include: []
+     exclude: []
+ dlq:
+   name:
+   # same queue attributes and permissions, except max_receive_count
+ tasks:
+   worker:
+     type:
+     image:
+     name:
+     family:
+     size:
+     cpu:
+     memory:
+     command:
+     environment: {}
+     secrets: []
+     efs:
+       id:
+       path:
+       mount_point:
+       readonly:
+       authorize_ingress:
+       security_groups: []
+     schedule:
+     event_bus_name:
+     tags: {}            # scheduled task launch tags
+     desired_count:
+     port:
+     container_port:
+     health_check:
+       enabled:
+       path:
+       port:
+       matcher:
+       interval_seconds:
+       timeout_seconds:
+       healthy_threshold_count:
+       unhealthy_threshold_count:
+     autoscaling:
+       cpu:
+       requests:
+       min_capacity:
+       max_capacity:
+       scale_in_cooldown:
+       scale_out_cooldown:
+       scheduled:
+         window:
+           start_time:
+           end_time:
+           days:
+           min_capacity:
+           max_capacity:
+
+=head3 Managed State
+
+During plan and apply the framework adds names, IDs and ARNs of
+discovered or provisioned resources. Examples include account, id,
+last_updated, cluster.arn, role.arn, task_role.arn, events_role.arn,
+log_group.arn, queue.arn, queue.url, dlq.arn, task arn, image_digest,
+target_group_arn, listener rules, EFS ARN and WAF state.
+
+These are managed state, not inputs required for a fresh deployment.
+Do not copy resource IDs or state from another account or region.
+Keep the YAML and generated task definition JSON distinct; edit
+configuration inputs rather than the generated task definition.
 
 =head1 TASK SIZE
 
-To simplify task configuration, the framework supports a shorthand key called
-C<size> that maps to common CPU and memory combinations supported by Fargate.
+Use size to select a CPU and memory profile:
 
-If specified, the C<size> parameter should be one of the following profile names:
+ Profile      CPU units    Memory (MiB)
+ -------      ---------    ------------
+ tiny              256              512
+ small             512             1024
+ medium           1024             2048
+ large            2048             4096
+ xlarge           4096             8192
+ 2xlarge          8192            16384
 
-  tiny     => 256 CPU, 512 MB memory
-  small    => 512 CPU, 1 GB memory
-  medium   => 1024 CPU, 2 GB memory
-  large    => 2048 CPU, 4 GB memory
-  xlarge   => 4096 CPU, 8 GB memory
-  2xlarge  => 8192 CPU, 16 GB memory
+Default profiles:
 
-When a C<size> is provided, the framework will automatically populate the
-corresponding C<cpu> and C<memory> values in the task definition. If you
-manually specify C<cpu> or C<memory> alongside C<size>, those manual values
-will take precedence and override the defaults from the profile.
+ task (without schedule)    tiny
+ scheduled task             medium
+ daemon                     medium
+ http/https                 medium
 
-B<Important:> If you change the C<size> after an initial deployment, you should
-remove any manually defined C<cpu> and C<memory> keys in your configuration.
-This ensures that the framework can correctly apply the new profile values
-without conflict.
+To change the profile, change size and run plan again.
 
-If neither C<size>, C<cpu>, nor C<memory> are provided, the framework will infer
-a sensible default size based on the task type. For example:
+To use other values, specify cpu and memory instead of size. CPU is
+specified in CPU units (1024 units = 1 vCPU), memory in MiB. Use a
+supported Fargate CPU/memory combination. If only one of them is
+specified, the other is taken from the profile.
 
-  - "http" or "https" => "medium"
-  - "task"            => "small"
-  - "task" + schedule => "medium"
-  - "daemon"          => "medium"
-
-This behavior helps minimize configuration boilerplate while still providing
-sane defaults.
+It is an error to specify a size together with a different cpu and
+memory. Earlier versions saved cpu and memory in the YAML along with
+size. Plan and apply remove them if they match the profile.
+The generated task definition has a single container.
 
 =head1 ENVIRONMENT VARIABLES
 
-The Fargate stack framework allows you to define environment variables for each
-task. These variables are included in the ECS task definition and made available
-to your container at runtime.
+=head2 Basic Usage
 
-Environment variables are specified under the C<environment:> key within the task
-configuration.
+Use the environment mapping inside the task definition. Values
+should be quoted strings, including numbers and boolean-like values:
 
-=head2 BASIC USAGE
+ tasks:
+   worker:
+     type: daemon
+     image: my-worker
+     command: /usr/local/bin/worker
+     environment:
+       ENVIRONMENT: prod
+       LOG_LEVEL: info
+       DEBUG_MODE: "0"
 
-  task:
-    apache:
-      environment:
-        ENVIRONMENT: prod
-        LOG_LEVEL: info
-        DEBUG_MODE: 0
+Values are passed literally to the container; shell substitutions
+are not performed.
 
-Each key/value pair will be passed to the container as an environment
-variable.
+=head2 Container Commands
 
-Environment variable values are treated literally; shell-style
-expressions such as ${VAR} are not interpolated. If you need dynamic
-values, populate them explicitly in the configuration or use the
-C<secrets:> block for sensitive data.
+C<command> replaces the image's default command. It can have arguments,
+and quotes work the way they do in a shell:
 
-This mechanism is ideal for non-sensitive configuration such as
-runtime flags, environment names, or log levels.
+ command: /usr/local/bin/report.pl --days 7 --title "Daily Report"
 
-=head2 SECURITY NOTE
+You can also use a list, which is passed to the container exactly as it
+is:
 
-Avoid placing secrets (such as passwords, tokens, or private keys) directly in the
-C<environment:> section. That mechanism is intended for non-sensitive configuration
-data.
+ command:
+   - /usr/local/bin/report.pl
+   - --days
+   - 7
+   - --title
+   - Daily Report
 
-To securely inject secrets into the task environment, use the C<secrets:> section
-of your task configuration. This integrates with AWS Secrets Manager and ensures
-secrets are passed securely to your container.
+No shell runs your command, so pipes, redirection and variables do not
+work. If you need them, run a shell:
 
-=head2 INJECTING SECRETS FROM SECRETS MANAGER
+ command: [/bin/sh, -c, 'extract.pl | report.pl > /mnt/reports/daily.txt']
 
-To inject secrets into your ECS task from AWS Secrets Manager, define a C<secrets:>
-block in the task configuration. Each entry in this list maps a Secrets Manager
-secret path to an environment variable name using the following format:
+If the image has an C<ENTRYPOINT>, the command is passed to it as
+arguments. If that entrypoint is C<sh -c>, which expects one argument, use a
+list with one item.
 
-  /secret/path:ENV_VAR_NAME
+=head2 Security Note
 
-Example:
+Environment settings are written to generated JSON and sent to ECS.
+Do not put passwords or tokens in the plaintext mapping. Use
+existing Secrets Manager secrets instead.
 
-  task:
-    apache:
-      secrets:
-        - /my-stack/mysql-password:DB_PASSWORD
+=head2 Injecting Secrets from Secrets Manager
 
-This configuration retrieves the secret value from C</my-stack/mysql-password>
-and injects it into the container environment as C<DB_PASSWORD>.
+Use a list of secret paths with environment variable names:
 
-Secrets are referenced via their ARN using ECS's native secrets mechanism,
-which securely injects them without placing plaintext values in the task definition.
+ tasks:
+   worker:
+     type: daemon
+     image: my-worker
+     secrets:
+       - /my-stack/mysql-password:DB_PASSWORD
 
-=head2 BEST PRACTICES
+The framework looks up the secret's ARN and generates an ECS secrets
+entry containing the name and ARN, not the plaintext value. If an
+environment name is omitted, it derives an uppercase name from the
+last component of the secret path. Prefer specifying the name
+explicitly. Existing secret values are not provisioned or rotated
+by the framework.
 
-Avoid placing secrets in the C<environment:> block. That block is for non-sensitive
-configuration values and exposes data in plaintext.
+The container agent retrieves the secret at task startup using the
+execution role. The generated task policy also grants access to
+resolved secret ARNs for programmatic retrieval. Both shared IAM
+policies include the distinct secret ARNs resolved across all tasks
+in the stack. Each task definition contains only its configured
+secret environment variables. Use separate stacks when workloads
+require independent secret permissions.
 
-Use clear, descriptive environment variable names (e.g., C<DB_PASSWORD>, C<API_KEY>)
-and organize your Secrets Manager paths consistently with your stack naming.
+=head2 Environment Variable Best Practices
+
+Use descriptive environment variable names. Never log secret values.
+Ensure task network access to Secrets Manager and review IAM and
+KMS permissions for your secrets. New tasks are needed to pick up
+changes to injected secret values; this is not a live configuration
+update inside an already running container.
 
 =head1 SQS QUEUES
 
-The Fargate stack framework supports configuring and provisioning a
-single AWS SQS queue, including an optional dead letter queue (DLQs).
+The framework supports one stack-level SQS queue and an optional
+dead-letter queue (DLQ). Both are shared by the stack's task role.
 
-A queue is defined at the stack level and is accessible to all tasks
-and services within the same stack. IAM permissions are automatically
-scoped to include only the explicitly configured queue and its
-associated DLQ (if any).
+=head2 Basic Queue Configuration
 
-I<Only one queue and one optional DLQ may be configured per stack.>
+ queue:
+   name: my-worker-queue
 
-=head2 BASIC CONFIGURATION
+Include max_receive_count to request a DLQ when creating the main
+queue. The default DLQ name is the main queue name followed by -dlq.
+The optional dlq mapping can override its name and attributes.
 
-At minimum, a queue requires a name:
+ queue:
+   name: my-worker-queue
+   max_receive_count: 5
+ dlq:
+   name: my-worker-dlq
 
-  queue:
-    name: fu-man-q
+=head2 Customizing IAM Permissions
 
-If you define C<max_receive_count> in the queue configuration, a DLQ
-will be created automatically. You can optionally override its name
-and attributes using the top-level C<dlq> key:
+Each queue may have a permissions mapping with profile, include and
+exclude. The selected profile defines the initial allowed actions;
+include adds actions and exclude removes actions from that list
+(not an explicit IAM Deny).
 
-  queue:
-    name: fu-man-q
-    max_receive_count: 5
+ Profile    Allowed actions
+ -------    ---------------
+ consumer   ReceiveMessage, DeleteMessage, ChangeMessageVisibility
+ producer   SendMessage, GetQueueAttributes
+ admin      sqs:*
+ none       no base actions; specify needed actions in include
 
-  dlq:
-    name: custom-dlq-name
+Both queues default to consumer if no profile is specified. Actions
+are granted on the configured queue ARN. Include or exclude uses
+full IAM action names with the sqs: prefix.
 
-If you do not specify a C<dlq.name>, the framework defaults to appending C<-dlq> to
-the main queue name (e.g., C<fu-man-q-dlq>).
+=head3 Example
 
-=head2 DEFAULT QUEUE ATTRIBUTES
+ queue:
+   name: my-worker-queue
+   max_receive_count: 5
+   permissions:
+     profile: consumer
+     include:
+       - sqs:GetQueueAttributes
+ dlq:
+   name: my-worker-dlq
+   permissions:
+     profile: producer
 
-If not specified, the framework applies default values to match AWS's standard SQS behavior:
+Choose permissions appropriate to the application's actual use of
+the queue and DLQ. With the none profile, specify at least one action
+if you require a generated policy; check the resulting statement.
 
-  queue:
-    name: fu-man-q
-    visibility_timeout: 30
-    delay_seconds: 0
-    receive_message_wait_time_seconds: 0
-    message_retention_period: 345600
-    maximum_message_size: 262144
-    max_receive_count: 5  # triggers DLQ creation
+=head2 Default Queue Attributes
 
-  dlq:
-    visibility_timeout: 30
-    delay_seconds: 0
-    receive_message_wait_time_seconds: 0
-    message_retention_period: 345600
-    maximum_message_size: 262144
+For new queues, App::FargateStack uses these defaults unless
+overridden in the relevant queue or dlq mapping:
 
-=head2 DLQ DESIGN NOTE
+ visibility_timeout: 30
+ delay_seconds: 0
+ receive_message_wait_time_seconds: 0
+ message_retention_period: 345600
+ maximum_message_size: 262144
 
-A dead letter queue is not a special type - it is simply another queue used
-to receive messages that have been unsuccessfully processed. It is modeled
-as a standalone queue and defined at the top level of the stack configuration.
+Time values are in seconds and message size is in bytes.
+The max_receive_count key is optional; if present but zero/empty,
+the default is 5. Do not include that key unless a DLQ is desired.
+Creation defaults are not written back as configured attributes.
 
-The C<dlq> block is defined at the same level as C<queue>, not nested within it.
-If no overrides are provided, DLQ attributes default to AWS attribute defaults.
+=head2 Queue Attribute and DLQ Reconciliation
 
-=head2 IAM POLICY UPDATES
+Plan and apply inspect live queue attributes, including when cached
+queue identifiers are available. Plan reports the current and desired
+values for explicitly configured attributes that differ. Existing
+queues are updated only with --force; creating a new queue does not
+require force. Unspecified attributes retain their live values.
 
-Adding a new queue to an existing stack will not only create the queue, but
-also update the IAM policy associated with your stack to include permissions
-for the newly defined queue and DLQ (if applicable).
+For older configurations, the framework previously recorded creation
+defaults in YAML. These existing keys are treated as configured values.
+Remove any attributes you do not want the framework to manage.
 
-=head1 SCHEDULED JOBS
+For example, to attach a DLQ to an existing main queue:
+
+ queue:
+   name: my-worker-queue
+   max_receive_count: 5
+
+After reviewing plan, run apply --force. The framework creates a
+missing DLQ before attaching its redrive policy to the main queue.
+It can also update explicitly configured DLQ attributes or retry
+counts. The comparison ignores differences in JSON key order and
+numeric string representation. Plans use the anticipated ARN for a
+queue not yet created; apply discovers the actual ARN.
+
+Removing max_receive_count stops managing the DLQ and its redrive
+policy; the framework does not detach the policy or delete queues.
+A remaining dlq mapping is inactive for provisioning and generated
+DLQ IAM permissions. Changing the DLQ target does not delete the old
+queue.
+
+Reducing message retention can expire existing messages. Review the
+proposed changes and use credentials authorized for GetQueueAttributes
+and SetQueueAttributes before applying them. Changes to several queues
+are not atomic; rerun plan if an update fails partway through.
+
+=head2 Queue Retention and Deletion
+
+Queues, including the DLQ, are retained by default. To request deletion
+during full stack teardown:
+
+ queue:
+   name: my-worker-queue
+   max_receive_count: 3
+   retain: false
+
+New queues receive a CreatedBy=App::FargateStack:stack-name tag in the
+create request. Existing queues are never tagged or adopted. Untagged
+or externally owned queues are retained, even with --force.
+
+The main queue and its configured DLQ share a retention policy; do
+not specify dlq.retain. Both must be owned by the stack, have no
+messages and have no other source queues. An unexpected redrive target
+or incomplete verification prevents deletion of either queue. Individual
+workload teardown never deletes queues.
+
+Stop all producers, including producers outside the stack, before
+destroying queues. Actual teardown checks visible, delayed and in-flight
+message counts four times over three minutes. The dry run checks once
+and reports a conditional deletion. SQS counts are approximate and
+the checks cannot prevent concurrent sends or configuration changes.
+No messages are purged, and --force does not bypass these checks.
+
+The main queue is deleted first. If deleting the DLQ subsequently
+fails, rerun destroy after resolving the error. Review the teardown
+summary for retained resources. The provisioning credentials need
+sqs:TagQueue in addition to sqs:CreateQueue for new queues, and
+sqs:ListQueueTags, sqs:ListDeadLetterSourceQueues, sqs:GetQueueAttributes,
+sqs:GetQueueUrl and sqs:DeleteQueue for optional deletion.
+
+=head2 IAM Policy Updates for Queues
+
+Generated task-role permissions for configured queue ARNs are
+reconciled during apply. Review the proposed policy with plan and
+ensure it grants the actions required by your worker.
+
+=head1 SCHEDULED TASKS
 
 The Fargate stack framework allows you to schedule container-based jobs
 using AWS EventBridge. This is useful for recurring tasks like report generation,
 batch processing, database maintenance, and other periodic workflows.
 
-A scheduled job is defined like any other task, using C<type: task>, and
-adding a C<schedule:> key in AWS EventBridge cron format.
+A scheduled task is defined like any other task, using C<type: task>, and
+adding a C<schedule:> key containing an EventBridge cron or rate
+expression.
 
-=head2 SCHEDULING A JOB
+=head2 Scheduling a Task
 
-To schedule a job, add a C<schedule:> key to your task definition. The
-value must be a valid AWS cron expression, such as:
+To schedule a task, add a C<schedule:> key to your task definition. The
+value must be a valid AWS cron or rate expression, such as:
 
   cron(0 2 * * ? *)   # every day at 2:00 AM UTC
+  rate(15 minutes)    # every 15 minutes
 
 Example:
 
@@ -2348,13 +2468,20 @@ task based on the configuration. The EventBridge rule is named using
 the pattern "<task>-schedule".
 
 All scheduled tasks support environment variables, secrets, and other
-standard task features.
+standard task features. A rate expression (such as rate(1 day)) is
+also accepted. The optional tags mapping supplies tags for scheduled
+task launches. The rule is enabled when created or replaced by apply.
 
-=head2 RUNNING AN ADHOC JOB
+Disable the schedule with disable-scheduled-task and enable it with
+enable-scheduled-task. Use show cloudtrail-events to diagnose failed
+launches, including missing PassRole authorization when no task or
+container logs are produced. See the command reference for syntax.
+
+=head2 Running an Adhoc Task
 
 You can run a scheduled (or unscheduled) task manually at any time using:
 
-  app-FargateStack run-task task-name
+  app-fargatestack run-task task-name
 
 By default, this will:
 
@@ -2371,10 +2498,10 @@ By default, this will:
 This is ideal for debugging, re-running failed jobs, or triggering
 occasional maintenance tasks on demand.
 
-=head2 SERVICES VS TASKS
+=head2 Services vs Tasks
 
 A task of type C<daemon> is launched as a long-running ECS service
-and benefits from restart policies and availability guarantees.
+and ECS attempts to maintain the configured desired task count.
 
 A task of type C<task> is run using C<run-task> and may run once,
 forever, or periodically - but it will not be automatically restarted
@@ -2382,641 +2509,450 @@ if it fails.
 
 =head1 S3 BUCKETS
 
-The Fargate stack framework supports creating a new S3 bucket or
-using an existing one. The bucket can be used by your ECS tasks
-and services, and the framework will configure the necessary IAM
-permissions for access.
+The framework creates or reuses one stack-level bucket. Its access
+policy is generated as part of the shared ECS task role. Bucket
+policies are not created or modified; the obsolete bucket.policy
+option is no longer supported.
 
-By default, full read/write access is granted unless you specify
-restrictions (e.g., read-only or path-level constraints). In this model,
-no bucket policy is required or modified.
+=head2 Basic Bucket Configuration
 
-I<Note: Full access includes s3:GetObject, s3:PutObject, s3:DeleteObject, and
-s3:ListBucket.  Readonly access is limited to s3:GetObject and
-s3:ListBucket.>
+ bucket:
+   name: my-app-bucket
 
-=head2 BASIC CONFIGURATION
+This specifies a bucket to provision or reuse. When paths is omitted,
+the generated task policy grants read/write object access to all keys
+in the named bucket. To specify the same scope explicitly:
 
-You define a bucket in your configuration like this:
+ bucket:
+   name: my-app-bucket
+   paths:
+     - "*"
 
-  bucket:
-    name: my-app-bucket
+The generated policy allows GetObject and PutObject on matching
+object ARNs and ListBucket on the bucket. It does not grant
+DeleteObject. Quote the wildcard in YAML.
 
-By default, this grants full read/write access to the entire bucket via the
-IAM role attached to your ECS task definition.
+=head2 Restricted Bucket Access
 
-=head2 RESTRICTED ACCESS
+ bucket:
+   name: my-app-bucket
+   readonly: true
+   paths:
+     - public/*
+     - logs/*
 
-You can limit access to a subset of the bucket using the C<readonly:> and
-C<paths:> keys:
+With readonly enabled, the generated object permissions include
+GetObject but not PutObject. Each path is appended literally to
+the bucket ARN to construct an IAM object resource pattern. Include
+the wildcard as appropriate. With paths omitted, object access defaults
+to the whole bucket. An explicit empty list (paths: []) grants bucket
+listing only. A null value or a non-list paths value is invalid.
 
-  bucket:
-    name: my-app-bucket
-    readonly: true
-    paths:
-      - public/*
-      - logs/*
+Existing stacks that omitted paths previously received no effective
+object access. Review the proposed IAM policy with plan when upgrading;
+specify paths: [] to preserve list-only access.
 
-This will:
+ListBucket is granted on the bucket itself and is not restricted by
+the paths list. The paths option restricts object operations, not
+the set of keys that can be listed.
 
-=over 4
+=head2 IAM Based Bucket Access Enforcement
 
-=item * Grant only C<s3:GetObject> and C<s3:ListBucket> permissions
+The framework relies on generated role permissions and does not
+maintain a bucket policy. Review the policy for scope and any
+additional actions your application needs.
 
-=item * Limit access to the specified path prefixes
+=head2 Using Existing Buckets
 
-=back
+Existing bucket policies, KMS requirements and other AWS permissions
+can affect access. An explicit deny can override an allow in the
+task-role policy. Verify access using the role and resource the
+application actually uses.
 
-The C<paths:> values are interpreted as S3 key prefixes and inserted
-directly into the role policy.
+=head2 Bucket Retention and Deletion
 
-If you specify C<readonly: true> but omit C<paths:>, read-only access will
-apply to the entire bucket. If you omit both keys, full read/write access
-is granted.
+Buckets are retained by default. To request deletion of an empty,
+stack-owned bucket during full teardown:
 
-=head2 IAM-BASED ENFORCEMENT
+ bucket:
+   name: my-app-bucket
+   retain: false
 
-Bucket access is enforced exclusively through IAM role permissions. The
-framework does not modify or require an S3 bucket policy. This keeps your
-configuration simpler and avoids potential conflicts with externally
-managed bucket policies.
+New buckets receive a CreatedBy=App::FargateStack:stack-name tag
+in the create request. Existing buckets are reused without adding
+or changing their tags. Buckets created by older releases without
+an ownership tag are retained.
 
-=head2 USING EXISTING BUCKETS
+The account owner must match the stack's AWS account and the live
+ownership tag must match the stack name. A bounded version listing
+checks for current objects, historical versions and delete markers.
+A nonempty bucket or incomplete verification prevents deletion,
+even with --force. S3 also rejects deletion if objects or versions
+appear after the emptiness check.
 
-If you reference an existing bucket not created by the framework, be aware
-that the bucket's own policy may still restrict access.
+The framework never empties a bucket or deletes object versions or
+delete markers. Individual workload teardown always retains the
+stack bucket. Use --dryrun destroy to review proposed deletions.
 
-In particular:
+Stop any external writers and avoid concurrent resource creation,
+tag changes or deletion during teardown. The ownership check and
+deletion are separate requests. In us-east-1, S3 has legacy behavior
+when a create request names an existing bucket; do not concurrently
+provision the same bucket name.
 
-=over 4
-
-=item * The IAM role created by the framework may permit access to a path
-
-=item * But a bucket policy with an explicit C<Deny> will override that and block access
-
-=item * This restriction will only be discovered at runtime when your task attempts access
-
-=back
-
-To avoid surprises, ensure that any bucket policy on an external bucket
-permits access from the IAM role you're configuring.
+Provisioning credentials require s3:CreateBucket and s3:TagResource
+to create a tagged bucket. Optional deletion requires
+s3:GetBucketTagging, s3:ListBucketVersions and s3:DeleteBucket.
+These are provisioning permissions, not application task-role
+permissions. The generated application access policy is unchanged.
 
 =head1 HTTP SERVICES
 
 =head2 Overview
 
-To create a Fargate HTTP service set the C<type:> key in your task's
-configuration section to "http" or "https".
+Set a task's type to C<http> or C<https> to provision an ECS service behind
+an Application Load Balancer (ALB). A stack can expose one such service.
+Other daemon and one-off tasks can coexist in the same stack.
 
-The task type ("http" or "https") determines:
-
-=over 4 
-
-=item *  the B<type of load balancer> that will be used or created
-
-=item * whether or not a B<certificate will be used or created>
-
-=item * what B<default port> will be configured in your ALB's listener
-rule
-
-=back
-
-=head2 Key Assumptions When Creating HTTP Services
-
-=over 4
-
-=item * Your domain is managed in Route 53 and your profile can create
-Route 53 record sets.
-
-I<Note: If your domain is managed in a different AWS account, set a
-separate C<profile:> value in the C<route53:> section of the
-configuration file.  Your profile should have sufficient permissions
-to manage Route 53 recordsets.>
-
-=item * Your Fargate task will be deployed in a private subnet and
-will listen on port 80.
-
-=item * No certificate will be provisioned for internal facing
-applications. Traffic by default to internal facing applications
-(those that use an internal ALB) will be insecure. I<This may become
-an option in the future.>
-
-=back
-
-=head2 Architecture
-
-When you set your task type to "http" or "https" a default
-architecture depicted below will be provisioned.
-
-                            (optional)
-                        +------------------+
-                        |  Internet Client |
-                        +--------+---------+
-                                 |
-                      [only if ALB is external]
-                                 |
-                    +------------v--------------+
-                    |  Route 53 Hosted Zone     |
-                    |  Alias: myapp.example.com |
-                    |     --> ALB DNS Name      |
-                    +----------+----------------+
-                                 |
-                      +----------v----------+
-                      | Application Load    |
-                      | Balancer (ALB)      |
-                      | [internal or        |
-                      |  internet-facing]   |
-                      |                     |
-                      | Listeners:          |
-                      |   - Port 80         |
-                      |   - Port 443 w/ TLS |
-                      |     + ACM Cert      |
-                      |       (TLS/SSL)     |
-                      |     [if external]   |
-                      +----------+----------+
-                                 |
-                          +------v-------+
-                          | Target Group |
-                          +------+-------+
-                                 |
-                         +-------v---------+
-                         | ECS Service     |
-                         | (Fargate Task)  |
-                         +-------+---------+
-                                 |
-                       +---------v----------+
-                       | VPC Private Subnet |
-                       +--------------------+
-
-This default architecture provides a repeatable, production-ready
-deployment pattern for HTTP services with minimal configuration.
+The task type determines the default listener protocol, ALB scheme and
+Route 53 hosted zone. TLS terminates at the ALB; the backend
+container receives HTTP traffic.
 
 =head2 Behavior by Task Type
 
-For HTTP services, you set the task type to either "http" or "https"
-(these are the only options that will trigger a task to be configured
-for HTTP services). The table below summarizes the configurations by
-task type.
+ Type     ALB              Listener             Route 53 zone
+ http     internal         HTTP 80              private
+ https    internet-facing  HTTPS 443            public
+                           HTTP 80 redirect
 
- +-------+----------+-------------+-----------+---------------+
- | Type  | ALB type | Certificate |    Port   |  Hosted Zone  |
- +-------+----------+-------------+-----------+---------------+
- | http  | internal |    No       |    80     |   private     |
- | https | external |   Yes       |   443     |   public      |
- |       |          |             | 80 => 443 |               |
- +-------+----------+-------------+-----------+---------------+
+A service needs a domain and a hosted zone matching C<alb.type>.
+Private zones must be associated with the VPC from which clients resolve
+the name. New ACM public certificates require public DNS validation even
+for a private HTTPS service.
 
-I<NOTE: You must provide a domain name for both an internal and
-external facing HTTP service. This also implies you must have a
-both a B<private> and B<public> hosted zone for your domain.>
+The Fargate service runs in private subnets. A new internet-facing ALB
+uses public subnets; a new internal ALB uses private subnets. Provide
+suitable subnets in different Availability Zones for the ALB. The
+framework selects private task subnets in the ALB's Availability Zones.
 
-Your task type will also determine which type of subnet is required
-and where to search for an existing ALB to use. If you want to prevent
-re-use of an existing ALB and force the creation of a new one use the
-C<--create-alb> option when you run your first plan.
+The C<alb.type> field controls ALB creation, discovery and hosted-zone
+selection independently of the listener protocol. Set it to C<private>
+for a private HTTPS service or C<public> for a public HTTP service.
+An explicitly supplied ALB must match this setting. Public HTTP produces
+a warning because traffic is unencrypted.
 
-In your initial configuration you do not need to specify the subnets
-or the hosted zone id.  The framework will discover those and report
-if any required resources are unavailable. If the task type is
-"https", the script looks for a public zone, public subnets and an
-internet-facing ALB otherwise it looks for a private zone, private
-subnets and an internal ALB.
+=head2 Architecture
 
-=head2 ACM Certificate Management
-
-If the task type is "https" and no ACM certificate currently exists
-for your domain, the framework will automatically provision one. The
-certificate will be created in the same region as the ALB and issued
-via AWS Certificate Manager. If the certificate is validated  via DNS
-and subsequently attached to the listener on port 443.
-
-=head2 Port and Listener Rules
-
-For external-facing apps, a separate listener on port 80 is
-created. It forwards traffic to port 443 using a default redirect rule
-(301). If you do not want a redirect rule, set the C<redirect_80:> in
-the C<alb:> section to "false".
-
-If you want your internal application to listen on a port other than
-80, set the C<port:> key in the C<alb:> section to a new port
-value.
+ Client
+   |
+   | domain resolved through Route 53
+   v
+ Application Load Balancer
+   | host-header listener rule
+   v
+ Target group (HTTP)
+   |
+   v
+ ECS service (Fargate tasks in private subnets)
 
 =head2 Example Minimal Configuration
 
  app:
    name: http-test
  domain: http-test.example.com
- task:
-   apache:
+ tasks:
+   http-test:
      type: http
      image: http-test:latest
 
-Based on this minimal configuration C<app-FargateStack> will enrich
-the configuration with appropriate defaults and proceed to provision
-your HTTP service.
+For HTTPS, change the task type to C<https> and use a domain in a public
+hosted zone.
 
-To do that, the framework attempts to discover the resources required
-for your service. If your environment is not compatible with creating
-the service, the framework will report the missing resources and
-abort the process.
+VPC, subnet, ALB and hosted-zone discovery can reduce the amount of
+configuration required. If discovery is ambiguous or unsuitable, specify
+the resource explicitly. In particular, use C<vpc_id> to identify the
+VPC and C<route53.zone_id> to select the hosted zone. Use
+C<route53.profile> when the hosted zone is managed in another account;
+that profile must have the permissions needed to manage its records.
 
-Given this minimal configuration for an internal ("http") or
-external ("https") HTTP service, discovery entails:
+ app-fargatestack -c http-test.yml plan
+ app-fargatestack -c http-test.yml apply
+ app-fargatestack -c http-test.yml deploy-service http-test
 
-=over 4
+Review the plan before applying it. Applying the stack provisions the
+infrastructure and registers the task definition; deploy the ECS
+service separately. Stop the service before destroying its resources.
 
-=item  ...determining your VPC's ID
+Plan reports an error if the domain already has an address record or a
+CNAME that does not point to the stack's ALB, and apply stops before
+creating anything. Use C<--force> to replace an existing A record. The
+previous value is not saved. A CNAME must be removed first.
 
-=item  ...identifying the private subnet IDs
-
-=item ...determining if there is and existing load balancer with the
-correct scheme
-
-=item  ...finding your load balancer's security group (if an ALB exists)
-
-=item  ...looking for a listener rule on port 80 (and 443 if type is
-"https"), including a default forwarding redirect rule
-
-=item  ...validating that you have a private or public hosted zone
-in Route 53 that supports your domain
-
-=item  ...setting other defaults for additional resources to be built (log
-groups, cluster, target group, etc)
-
-=item  ...determining if an ACM certificate exists for your domain
-(if type is "https")
-
-=back
-
-I<Note: Discovery of these resources is only done when they are
-missing from your configuration. If you have multiple VPCs for example
-you can should explicitly set C<vpc_id:> in the configuration to
-identify the target VPC.  Likewise you can explicitly set other
-resource configurations (subnets, ALBs, Route 53, etc).>
-
-Resources are provisioned and your configuration file is updated
-incrementally as C<app-FargateStack> compares your environment to the
-environment required for your stack. When either plan or
-apply complete your configuration is updated giving you complete
-insight into what resources were found and what resources will be
-provisioned. See L<CONFIGURATION> for complete details on resource
-configurations.>
-
-Your environment will be validated against the criteria described
-below.
-
-=over 4
-
-=item * You have at least 2 private subnets available for deployment
-
-Technically you can launch a task with only 1 subnet but for services
-behind an ALB Fargate requires 2 subnets.
-
-I<When you create a service with a load balancer, you must specify
-two or more subnets in different Availability Zones. - AWS Docs>
-
-=item * You have a hosted zone for your domain of the appropriate type
-(private for type "http", public for type "https")
-
-=back
-
-As discovery progresses, existing and required resources are logged
-and your configuration file is updated. If you are B<NOT> running in
-dryrun mode, resources will be created immediately as they are
-discovered to be missing from your environment.
+An ALB may respond with HTTP 503 until its targets become healthy.
+Allow time for DNS changes and health checks. If the public name
+resolves outside the VPC but not inside it, check for a private
+hosted zone that shadows the public domain. Also check private hosted
+zone associations when internal names fail to resolve.
 
 =head2 Application Load Balancer
 
-When you provision an HTTP service, whether or not it is secure, the
-service will placed behind an application load balancer. Your Fargate
-service is created in private subnets, so your VPC must contain at
-least two private subnets.  Your load balancer can either be
-I<internally> or I<externally facing>.
+You can supply an existing ALB ARN:
 
-By default, the framework looks for and will reuse a load balancer
-with the correct scheme (internal or internet-facing), in a subnet
-aligned with your task type. The ALB will be placed in public subnets
-if it is internet-facing. You can override that behavior by either
-explicitly setting the ALB arn in the C<alb:> section of the
-configuration or pass C<--create-alb> when you run our plan and apply.
+ alb:
+   arn: arn:aws:elasticloadbalancing:us-east-1:123456789012:loadbalancer/app/example/0123456789abcdef
 
-If no ALB is found or you passed the C<--create-alb> option, a new ALB
-is provisioned. When creating a new ALB, C<app-FargateStack> will also
-create the necessary listeners and listener rules for the ports you
-have configured.
+When no ARN is supplied, the framework searches for a compatible ALB.
+If several candidates exist, select one explicitly or request a new ALB
+with C<--create-alb> (or C<alb.create: true>). The creation option bypasses
+discovery, not an explicitly configured ARN.
 
-=head3 Why Does the Framework Force the Use of a Load Balancer?
+Reusing an ALB can reduce costs but changes shared infrastructure:
+listener rules, security groups, certificates and WAF associations may
+affect other applications. Ensure the ALB is suitable for the stack's VPC,
+subnets, scheme and listener ports. A dedicated ALB is preferable when
+isolation is required.
 
-While it is possible to avoid the use or the creation of a load balancer
-for your service, the framework forces you to use one for at least two
-reasons. Firstly, the IP address of your service may not be stable and
-is not friendly for development or production purposes. The framework
-is, after all trying its best to promote best practices while
-preventing you from having to know how all the sausage is made.
+ALBs created by the stack are tagged C<CreatedBy=App::FargateStack:stack-name>.
+To retain an owned ALB after teardown, set C<alb.retain: true>. External
+or shared ALBs are retained regardless of this setting. The framework
+removes the current application's listener rules and target group where
+safe; attached security groups and certificates required by a retained
+ALB remain available. See the resource deletion notes.
 
-Secondly, it is almost guaranteed that you will eventually want
-a domain name for your production service - whether it is an
-internally facing microservice or an externally facing web
-application.
+=head3 Port and Listener Rules
 
-Creating an alias in Route 53 for your domain pointing to the ALB
-ensures you don't need to update application configurations with the
-service's dynamic IP address. Additionally, using a load balancer
-allows you to create custom routing rules to your service. If you want
-to run multiple tasks for your service to support handling more
-traffice a load balancer is required.
+The C<alb.port> option controls the main listener port. HTTPS also
+creates a port 80 redirect to the HTTPS listener by default. Set
+C<alb.redirect_80: false> to omit that redirect when provisioning.
 
-With those things in mind the framework automatically uses an ALB for
-HTTP services and creates an alias record (A) for your domain for both
-internal and external facing services.
+The task C<container_port> setting defaults to 80 and is independent
+of the ALB listener port. It controls both ECS port mappings, the target
+group port, and ALB-to-task security group ingress. The legacy C<port>
+and C<host_port> settings are accepted but must agree if specified.
+The configuration is saved with C<container_port> only.
+An explicit health check port also receives ALB-to-task ingress.
+Existing target groups are not recreated when the port changes.
+
+=head3 Target Health Checks
+
+The framework creates an HTTP target group. By default, health checks
+use the container port, path C</> and HTTP status C<200>. To customize
+checks at target-group creation, configure the task's C<health_check>
+block with C<enabled: true>.
+
+ tasks:
+   http-test:
+     type: http
+     image: http-test:latest
+     health_check:
+       enabled: true
+       path: /health
+       port: 80
+       matcher: "200"
+       interval_seconds: 30
+       timeout_seconds: 5
+       healthy_threshold_count: 5
+       unhealthy_threshold_count: 2
+
+An existing target group is reused; do not assume changing the health
+check configuration will update it in place.
+
+=head2 ACM Certificate Management
+
+For HTTPS, the framework uses an existing certificate or requests one
+in the ALB's region. Supply C<certificate.arn> to choose a certificate;
+legacy task-level and top-level C<certificate_arn> settings remain
+supported, in that order of precedence after C<certificate.arn>.
+
+When no ARN is specified, discovery looks for the configured domain.
+Specify the ARN when discovery cannot identify a unique suitable
+certificate, or when using a certificate that covers the domain via
+a wildcard.
+
+New certificates use DNS validation. The ARN is saved before waiting
+for issuance, and the framework attempts to create the required DNS
+validation record. For a private HTTPS service, the application alias
+remains in the private hosted zone; the validation CNAME is written to a
+separately discovered public zone. Set C<route53.validation_zone_id>
+to select the public zone explicitly. An already issued certificate does
+not need a validation DNS write. If validation does not complete in the polling
+window, correct any DNS or permission problems and run C<apply> again
+to resume the request. An issued certificate is required for HTTPS.
+
+Certificates are retained by default. To request deletion of an unused
+certificate created by this stack, configure:
+
+ certificate:
+   retain: false
+
+External, unverified or in-use certificates are retained even when
+retention is disabled. Newly requested certificates have the same
+stack ownership tag as ALBs. A tag identifying only the provisioning
+tool does not establish stack ownership.
 
 =head2 AWS WAF Support
 
-For external-facing HTTPS services, C<App::FargateStack> can automate
-the creation and association of an AWS Web Application Firewall (WAF)
-to provide an essential layer of security. This protects your
-application from common web exploits and bots that could affect
-availability or compromise security.
-
-The framework follows a "Hybrid Management Model" for WAF, designed to
-provide a secure, sensible baseline out-of-the-box while giving you
-full control over fine-grained rule customization.
+AWS WAF can protect an ALB using AWS-managed rule groups. A web ACL
+applies to the entire ALB, not just one hostname or listener rule.
+Take particular care when reusing a shared ALB.
 
 =head3 Enabling WAF Protection
 
-To enable WAF, simply add a C<waf> block with C<enabled: true> to your
-C<alb> configuration:
+ alb:
+   waf:
+     enabled: true
+     managed_rules: [linux-app, admin]
 
-  alb:
-    # ... existing alb configuration ...
-    waf:
-      enabled: true
+If C<managed_rules> is omitted, the C<default> bundle is used. You
+can also specify C<alb.waf.name> to select a regional web ACL by name.
+The framework creates the ACL if necessary and associates it with
+the ALB. The C<create-stack> WAF shorthand is available for HTTPS.
+
+Setting C<enabled: false> skips WAF provisioning; it is not a request
+to disassociate or delete an existing ACL. Web ACLs are retained during
+stack teardown and may require separate administrative cleanup.
 
 =head3 Configuring Managed Rules
 
-To simplify configuration, C<App::FargateStack> uses a keyword-based
-system for enabling AWS Managed Rule Groups. You can specify a list of
-keywords under the C<managed_rules> key in your C<waf> configuration.
-
-If the C<managed_rules> key is omitted, the framework will apply the
-C<default> bundle, which provides a strong and cost-effective security
-baseline.
-
-  waf:
-    enabled: true
-    managed_rules: [linux-app, admin, -php]
-
-The framework supports both individual rule sets and pre-configured
-"bundles" for common application types. It also supports a subtractive
-syntax (prefixing a keyword with a C<->) to remove rule sets from a
-bundle.
+The YAML list is the source of truth for the managed rule list.
+Use individual keywords or bundles. Avoid overlapping bundles that
+select the same rule group more than once.
 
 =head4 Rule Set Keywords
 
 =over 4
 
-=item * B<base>: A strong baseline including C<AWSManagedRulesCommonRuleSet>, C<AWSManagedRulesAmazonIpReputationList>, and C<AWSManagedRulesKnownBadInputsRuleSet>.
+=item * C<base>: common rules, Amazon IP reputation and known bad inputs.
 
-=item * B<admin>: Protects exposed administrative pages (C<AWSManagedRulesAdminProtectionRuleSet>).
+=item * C<admin>: administrative page protection.
 
-=item * B<sql>: Protects against SQL injection attacks (C<AWSManagedRulesSQLiRuleSet>).
+=item * C<sql>: SQL injection protection.
 
-=item * B<linux>: Includes rules for Linux and Unix-like environments.
+=item * C<linux>: Linux and Unix rule groups.
 
-=item * B<php>: Includes rules for applications running on PHP.
+=item * C<php>, C<wordpress>, C<windows>: platform-specific rules.
 
-=item * B<wordpress>: Includes rules specific to WordPress sites.
+=item * C<anonymous>: anonymous IP list; may block legitimate users.
 
-=item * B<windows>: Includes rules for Windows Server environments.
+=item * C<ddos>: application-layer DDoS rule group.
 
-=item * B<anonymous>: B<Use with caution.> Blocks traffic from anonymous sources like VPNs and proxies, which may block legitimate users.
-
-=item * B<ddos>: Mitigates application-layer (Layer 7) DDoS attacks like HTTP floods.
-
-=item * B<premium>: B<Warning: Extra Cost.> Enables advanced, paid protections for bot control and account takeover prevention.
+=item * C<premium>: account creation fraud, account takeover and bot control; additional charges apply.
 
 =back
+
 
 =head4 Rule Bundles
 
 =over 4
 
-=item * B<default>: Includes C<base> and C<sql>. This is the recommended starting point for most applications.
+=item * C<default>: base and sql.
 
-=item * B<linux-app>: Includes C<default> and C<linux>.
+=item * C<linux-app>: default and linux.
 
-=item * B<wordpress-app>: Includes C<default>, C<linux>, and C<wordpress>.
+=item * C<wordpress-app>: default, linux and wordpress.
 
-=item * B<windows-app>: Includes C<default> and C<windows>.
+=item * C<windows-app>: default and windows.
 
-=item * B<all>: Includes all standard, non-premium rule sets. B<Warning:> This will likely exceed the default WCU quota and may incur additional costs.
+=item * C<all>: base, linux, wordpress, php, windows, sql and admin. May exceed the WAF capacity quota.
 
 =back
+
+
+To exclude a rule group, prefix its full AWS rule-group name with a
+minus sign. Exclusions are applied after expanding the bundles.
+
+ alb:
+   waf:
+     enabled: true
+     managed_rules: [linux-app, "-AWSManagedRulesUnixRuleSet"]
 
 =head3 The Bootstrap Process (First Run)
 
-On the first C<apply> run with WAF enabled, the framework will perform
-a one-time bootstrap:
-
-=over 4
-
-=item 1.
-
-It generates a default F<web-acl.json> file in your project
-directory. This file contains the complete definition of your Web ACL,
-including the rules generated from your C<managed_rules> keywords.
-
-=item 2.
-
-It calls C<aws wafv2 create-web-acl> to create a new Web ACL.
-
-=item 3.
-
-It calls C<aws wafv2 associate-web-acl> to link the new Web ACL to
-your Application Load Balancer.
-
-=item 4.
-
-It updates your configuration file with the state of the new
-WAF resources, including its Name, ID, ARN, LockToken, and a checksum
-of the F<web-acl.json> file.
-
-=item 5.
-
-The C<waf> block in your F<fargate-stack.yml> is updated to reflect
-the bootstrapped state. If the C<managed_rules> key was not present,
-it will be added with the default value of C<[default]>.
-
-=back
+Review the desired rules with C<plan>, then run C<apply> to create
+or update the ACL and associate it with the ALB. The framework saves
+the retrieved AWS ACL in C<web-acl.json> and records its ARN, ID,
+rule checksum and lock token in the configuration.
 
 =head3 Ongoing Management (Subsequent Runs)
 
-After the initial creation, you take full control of the rules. To
-add, remove, or modify rules, you simply edit the F<web-acl.json> file
-directly.
-
-On subsequent runs of C<apply>, C<App::FargateStack> will:
-
-=over 4
-
-=item *
-
-Calculate a checksum of your F<web-acl.json> file.
-
-=item *
-
-If the checksum has changed, it will safely update the remote Web ACL
-with your new rule set.
-
-=item *
-
-If the checksum has not changed, it will skip the update to avoid
-unnecessary API calls.
-
-=back
-
-This model gives you the best of both worlds: the "minimal
-configuration, maximum results" of a secure default, and the full
-"transparent box" control to customize your security posture as your
-application's needs evolve.
+Edit C<alb.waf.managed_rules> in the YAML file and run C<plan> and
+C<apply> again. The generated C<web-acl.json> is a snapshot for
+inspection, not an input file. Manual edits to it are not applied.
 
 =head3 Conflict and Drift Management
 
-The framework includes robust safety checks to prevent accidental data
-loss. If it detects that the Web ACL has been modified in the AWS
-Console I<and> you have also modified your local F<web-acl.json> file,
-it will detect the state conflict, refuse to make any changes, and
-provide a clear error message with instructions on how to resolve it.
+If the live rule list already matches the desired rules, no rule
+update is required. Otherwise, the framework checks the saved
+version-2 rule checksum and lock token. If they match AWS, the YAML
+change can be applied normally.
+
+If the baseline is missing, unverified or differs from AWS,
+C<plan> reports the conflict and C<apply> refuses to overwrite the
+rule list unless C<--force> is specified. Review the existing ACL
+and the proposed differences before using force; rules added outside
+the framework may be lost. A legacy checksum alone is not a verified
+baseline. If an update has not propagated, run C<plan> again before
+retrying.
 
 =head3 Estimated Cost
 
-The default WAF configuration is designed to provide a strong security
-baseline while remaining cost-effective. When you enable WAF without
-specifying any C<managed_rules>, the framework applies the C<default>
-bundle, which includes the C<base> and C<sql> rule sets.
-
-The approximate monthly cost for this default configuration is
-B<~$9.00 per month>, plus per-request charges.
-
-The cost is broken down as follows:
-
-=over 4
-
-=item * B<$5.00 / month> for the Web ACL itself.
-
-=item * B<$4.00 / month> for the four AWS Managed Rule Groups included
-in the C<default> bundle (3 in 'base', 1 in 'sql').
-
-=item * B<$0.60 / per 1 million requests> processed by the Web ACL.
-
-=back
-
-B<Warning:> Enabling the C<premium> rule set will incur significant
-additional monthly and per-request fees for services like Bot Control
-and Account Takeover Prevention. Always review the L<AWS WAF
-pricing|https://aws.amazon.com/waf/pricing/> page before enabling
-premium features.
+WAF incurs charges for web ACLs, rules and requests. Some managed
+rule groups, including premium features, incur additional charges.
+Check https://aws.amazon.com/waf/pricing/ before provisioning.
 
 =head2 Roadmap for HTTP Services
 
-=over 4
-
-=item * path based routing on ALB listeners
-
-=back
+Path-based routing on ALB listeners is not currently implemented.
 
 =head1 AUTOSCALING
 
 =head2 Overview
 
-For services that experience variable load, such as HTTP applications or
-background job processors, C<App::FargateStack> can automate the process of
-scaling the number of running tasks up or down to meet demand. This ensures
-high availability during traffic spikes and saves costs during quiet periods.
+AWS Application Auto Scaling can adjust the desired count of an ECS
+service through target tracking, scheduled actions or both. Autoscaling
+is supported for HTTP, HTTPS and daemon services, not one-off or
+scheduled standalone tasks. Daemons support CPU and scheduled scaling,
+not ALB request-based scaling.
 
-The framework integrates with AWS Application Auto Scaling to provide target
-tracking scaling policies. This allows you to define a target metric - such as
-average CPU utilization or the number of requests per minute - and the framework
-will automatically manage the number of Fargate tasks to keep that metric at
-your desired level.
+Autoscaling requires a deployed service. During C<plan> and C<apply>,
+autoscaling for undeployed services is deferred. C<deploy-service>
+configures it after service creation; subsequent C<apply> runs
+reconcile the deployed services.
 
 =head2 Enabling Autoscaling
 
-To enable autoscaling for a service, add an C<autoscaling> block to its task
-configuration in your .yml configuration file.
-
-tasks:
-  my-service:
-    # ... other task settings ...
-    autoscaling:
-      min_capacity: 1
-      max_capacity: 10
-      cpu: 60
+Add an C<autoscaling> block to the task configuration. Choose a CPU
+or ALB request target, a schedule, or a metric together with a schedule.
 
 =head2 Configuration Parameters
 
-The C<autoscaling> block accepts the following keys:
+=over 4
 
-=over
+=item * C<cpu>: target average CPU utilization percentage (use a positive value up to 100).
 
-=item * B<min_capacity> (Required)
+=item * C<requests>: target ALB requests per target per minute, for HTTP/HTTPS services.
 
-The minimum number of tasks to keep running at all times. The service will
-never scale in below this number.
+=item * C<min_capacity>: minimum task count for metric scaling (default 1).
 
-=item * B<max_capacity> (Required)
+=item * C<max_capacity>: maximum task count for metric scaling (default 2).
 
-The maximum number of tasks that the service can scale out to. This acts as
-a safeguard to control costs.
+=item * C<scale_in_cooldown>: scale-in cooldown in seconds (default 300).
 
-=item * B<cpu> OR B<requests> (Required, mutually exclusive)
+=item * C<scale_out_cooldown>: scale-out cooldown in seconds (default 60).
 
-You must specify exactly one scaling metric.
-
-=over
-
-=item * C<cpu>: The target average CPU utilization percentage across all tasks in
-the service. Valid values are between 1 and 100.
-
-=item * C<requests>: The target number of requests per minute for each task. This
-is only valid for tasks of type C<http> or C<https> that are behind an
-Application Load Balancer.
+=item * C<scheduled>: named capacity schedules, described below.
 
 =back
 
-=item * B<scale_in_cooldown> (Optional)
 
-The amount of time, in seconds, to wait after a scale-in activity before
-another scale-in activity can start. This prevents the service from scaling
-in too aggressively.
-
-Default: C<300>
-
-=item * B<scale_out_cooldown> (Optional)
-
-The amount of time, in seconds, to wait after a scale-out activity before
-another scale-out activity can start. This allows new tasks time to warm up
-and start accepting traffic before the service decides to scale out again.
-
-Default: C<60>
-
-=item * B<policy_name> (Managed by CApp::FargateStack)
-
-This is a unique name for the scaling policy generated by the framework. It
-is written to your configuration file and used to detect drift between your
-configuration and the live environment in AWS. You should not modify this
-value.
-
-=back
+Choose only one metric. Use positive metric targets and sensible
+nonnegative capacity bounds, with minimum no greater than maximum.
+Policy names and ARNs recorded by the framework are managed state.
 
 =head2 Example: Scaling on CPU Utilization
 
-This configuration will maintain at least 1 task, scale up to a maximum of 5
-tasks, and will add or remove tasks to keep the average CPU utilization at or
-near 60%.
-
  tasks:
-   my-cpu-intensive-worker:
+   worker:
      type: daemon
      image: my-worker:latest
      autoscaling:
@@ -3026,10 +2962,9 @@ near 60%.
 
 =head2 Example: Scaling on ALB Requests
 
-This configuration will maintain at least 2 tasks, scale up to a maximum of 20
-tasks, and will add or remove tasks to keep the number of requests per minute
-for each task at or near 1000. It also specifies custom cooldown periods.
-
+ app:
+   name: my-website
+ domain: my-website.example.com
  tasks:
    my-website:
      type: https
@@ -3043,500 +2978,512 @@ for each task at or near 1000. It also specifies custom cooldown periods.
 
 =head2 Scheduled Scaling Configuration
 
-To configure predictive, time-based scaling, add a C<scheduled> block
-inside the main C<autoscaling> configuration. This allows you to
-define named time windows for scaling.
-
-Example:
-
- autoscaling:
-   ...
-   scheduled:
-     business_hours:
-       start_time: 00:18
-       end_time: 00:02
-       min_capacity: 2/1
-       max_capacity: 3/2
-
-I<Note: B<start_time> and B<end_time> are UTC>
-
-=over
-
-=item * B<scheduled> (Optional)
-
-A hash where each key is a unique, descriptive name for the schedule
-group (e.g., C<business_hours>). Each group defines a time window and
-the capacity changes for that window.
-
-=over
-
-=item * B<start_time> (Required): The time to scale up, in HH:MM
-format (24-hour clock, UTC).
-
-=item * B<end_time> (Required): The time to scale down, in HH:MM
-format (24-hour clock, UTC).
-
-=item * B<days> (Required): The days of the week for the schedule. Can
-be a range (e.g., C<MON-FRI>) or comma-separated values.
-
-=item * B<min_capacity> (Optional): The minimum capacity during and
-outside the window. The two values should be separated by a slash,
-comma, colon, hyphen, or space (e.g., C<2/1> or C<2,1>).
-
-=item * B<max_capacity> (Optional): The maximum capacity during and
-outside the window, using the same C<in/out> format as
-C<min_capacity>.
-
-=back
-
-=back
-
-The parser will generate two scheduled actions from this block: one to
-apply the "in" capacity at the C<start_time> and one to apply the
-"out" capacity at the C<end_time>.
-
-=head2 Example: Combined Metric and Scheduled Scaling
-
-This configuration creates a robust scaling strategy. The service will
-reactively scale based on CPU load at all times, but the capacity
-"guardrails" will be adjusted automatically for business hours.
-
- tasks:
-   my-website:
-     type: https
-     image: my-website:latest
-     autoscaling:
-       # Default metric-based scaling policy
-       min_capacity: 1
-       max_capacity: 10
-       cpu: 75
- 
-       # Scheduled scaling actions to adjust the guardrails
-       schedule:
-         business_hours:
-           start_time: "09:00"
-           end_time: "18:00"
-           days: MON-FRI
-           min_capacity: 2/1
-           max_capacity: 10/2
-
-=head2 Drift Detection and Management
-
-CApp::FargateStack treats your YAML configuration as the single source of
-truth. On every C<plan> or C<apply> run, it will compare the C<autoscaling>
-configuration in your file with the live scaling policy in AWS.
-
-If it detects any differences (e.g., someone manually changed the max capacity
-in the AWS Console), it will report the drift and will not apply any changes.
-To overwrite the live settings and enforce the configuration from your file,
-you must re-run the C<apply> command with the C<--force> flag. This provides a
-critical safety check against accidental configuration changes.
-
-=head3 The C<autoscaling> keyword
-
-For any service type (C<https>, C<http>, C<daemon>, or C<task>), you can enable
-and configure autoscaling directly from the command line. This provides a
-quick-start method to make your service elastic from the moment it's created.
-
-The Cautoscaling: keyword accepts a metric and an optional target value:
-
-=over
-
-=item * B<Enable with a specific target value:>
-
-autoscaling:requests=500
-autoscaling:cpu=60
-
-This will enable autoscaling and set the target for either ALB requests per
-task or average CPU utilization.
-
-=item * B<Enable with default target value:>
-
-autoscaling:requests
-autoscaling:cpu
-
-If you omit the target value, a sensible default will be used (e.g.,
-C<500> for requests, C<60> for CPU).
-
-=back
-
-When the C<create-stack> command sees the Cautoscaling: keyword, it
-will generate a complete C<autoscaling> block in your F<fargate-stack.yml>
-file. This block will be populated with safe defaults (C<min_capacity: 1>,
-C<max_capacity: 2>), the specified metric, and all other necessary fields,
-making it easy to review and customize later. See L<"AUTOSCALING"> for
-a full list of configuration options.
-
-=head1 CURRENT LIMITATIONS
+Each entry under C<scheduled> generates two recurring AWS scheduled
+actions, one at the start of the window and one at the end.
 
 =over 4
 
-=item * Stacks may contain multiple daemon services, but only one task
-may be exposed as an HTTP/HTTPS service via an ALB.
+=item * C<start_time> and C<end_time>: required, in B<MM:HH UTC> (minute first, then hour, matching AWS cron field order). Quote these values.
 
-=item * Limited configuration options for some resources such as
-advanced load balancer listener rules, custom CloudWatch metrics, or
-task health check tuning.
+=item * C<days>: required, a single day or non-wrapping inclusive range, such as MON-FRI or 2-6 (SUN=1, SAT=7).
 
-=item * Some out of band infrastructure changes may break the ability
-to re-run C<app-FargateStack> without manually updating the
-configuration
+=item * C<min_capacity> and C<max_capacity>: required pairs in start/end order, such as 2/1 and 4/2.
 
-=item * Support for only 1 EFS filesystem per task
+=back
 
-=item * This framework assumes that the
-L<operatingSystemFamily|https://docs.aws.amazon.com/AmazonECS/latest/developerguide/task_definition_parameters_ec2.html#runtime-platform_ec2>
-is "LINUX" and the C<cpuArchitecture> is "X86_64" LINUX. This is
-unlikely to change.
+
+Both actions use the same day range. Specify a same-day window; do not
+assume an overnight window automatically advances the end day.
+
+For schedule-only scaling, minimum and maximum must equal each other
+at each boundary. Initial capacity is the service's desired count
+until a scheduled action runs.
+
+ tasks:
+   worker:
+     type: daemon
+     image: my-worker:latest
+     desired_count: 1
+     autoscaling:
+       scheduled:
+         business_hours:
+           start_time: "00:09"
+           end_time: "00:18"
+           days: MON-FRI
+           min_capacity: "3/1"
+           max_capacity: "3/1"
+
+This sets the desired count to three at 09:00 UTC and one at 18:00 UTC
+on weekdays.
+
+=head2 Example: Combined Metric and Scheduled Scaling
+
+When metric scaling is also enabled, the scheduled actions change the
+minimum and maximum bounds within which target tracking operates.
+The scheduled maximum must not exceed the top-level maximum.
+
+ tasks:
+   worker:
+     type: daemon
+     image: my-worker:latest
+     autoscaling:
+       min_capacity: 1
+       max_capacity: 10
+       cpu: 75
+       scheduled:
+         business_hours:
+           start_time: "00:09"
+           end_time: "00:18"
+           days: MON-FRI
+           min_capacity: "2/1"
+           max_capacity: "10/2"
+
+The service tracks CPU continuously, with capacity bounds of 2 to 10
+during the weekday window and 1 to 2 after the end action runs.
+
+=head2 Drift Detection and Management
+
+Review changes with C<plan> before applying them. Existing metric
+policy changes require C<--force>. Without schedules, changes to
+registered capacity bounds also require force. When a schedule is
+configured, the framework preserves live capacity bounds rather than
+resetting them to the metric configuration on every apply.
+
+Scheduled actions are created or updated when their schedule or
+capacity settings differ. Removing an entry from YAML does not
+automatically delete the existing AWS scheduled action or metric
+policy. Use the separate C<delete-scheduled-action> and
+C<delete-scaling-policy> commands when retiring them.
+
+=head3 The C<autoscaling> keyword
+
+The C<create-stack> command supports the C<autoscaling:cpu> and
+C<autoscaling:requests> shorthand for compatible services. Append
+a target value to override the defaults:
+
+ autoscaling:cpu=60
+ autoscaling:requests=500
+
+Omitting the value uses 60 for CPU or 500 for requests. The generator
+also supplies the metric capacity and cooldown defaults listed above.
+Review and customize the resulting YAML before provisioning.
+
+=head1 CURRENT LIMITATIONS
+
+App::FargateStack is intended for small, closely related applications
+and tasks, rather than as a general-purpose orchestration framework.
+
+=over 4
+
+=item * A stack may contain multiple standalone tasks, scheduled tasks and daemon services, but only one HTTP/HTTPS service.
+
+=item * Each task definition contains one container. Separate tasks do not share a network namespace or communicate over localhost.
+
+=item * Each task supports one EFS filesystem and mount configuration.
+
+=item * Generated task definitions use Fargate's default Linux/x86-64 runtime; other operating systems and CPU architectures are not configurable.
+
+=item * All workloads in a stack share the ECS execution role and task role. Separate stacks are appropriate for workloads requiring independent permissions.
+
+=item * Load balancer routing, WAF rules, health checks and autoscaling expose a limited set of configuration options. Not all settings on reused AWS resources are reconciled in place.
+
+=item * Out-of-band changes may require manual reconciliation. The tool is not a continuous infrastructure controller.
 
 =back
 
 =head1 TROUBLESHOOTING
 
+=head2 Check the environment first
+
+Check the effective AWS profile, region and stack configuration before
+diagnosing a deployment. The current stack, shown by C<state>, may
+not be the one that you expect.
+
+ app-fargatestack --profile sandbox --region us-east-1 check-permissions
+
+This independent, read-only check helps identify missing permissions
+and networking prerequisites. A PASS result is not a guarantee that a
+particular workload will run: routes, security groups, endpoint
+policies and the actual ECS roles must still be correct.
+
+Use C<--log-level debug> for more detail. Trace output may contain
+sensitive data; do not publish unredacted logs.
+
 =head2 Warning: task placed in a public subnet
 
-When running a task you may see:
+A public subnet provides a route to an Internet Gateway, not
+automatically a public IP for every task. Prefer private task subnets,
+with a public ALB for an internet-facing HTTPS service.
 
-  [2025/08/05 03:40:58] run-task: subnet-id: [subnet-7c160c37] is in a public subnet...consider running your jobs in a private subnet
+For a one-shot task, C<run-task> normally selects the first private
+subnet. An explicitly selected public subnet enables public IP
+assignment and logs a warning or error-level diagnostic:
 
-This means the task is being scheduled in a subnet that has a
-0.0.0.0/0 route to an Internet Gateway (a public subnet).
+ app-fargatestack -c job.yml --subnet-id subnet-0123456789abcdef0 run-task worker
 
-While not fatal, placing tasks in public subnets is discouraged unless
-you have a specific need.
+Use this only when you intend to assign a public IP to the task.
+Keep its security group appropriately restricted.
 
-=head3 Why this matters
+There is no automatic public-subnet fallback. Scheduled tasks, daemon
+services and HTTP/HTTPS services require private task subnets. Configure
+NAT, suitable VPC endpoints or other private connectivity to reach
+required services.
 
-Running tasks in public subnets can introduce risk and operational
-surprises:
+=head2 Why does my task fail with a "ResourceInitializationError" message?
 
-=over 4
-
-=item * Accidental exposure
-
-If the task is assigned a public IP and the security group allows
-inbound access, it may be reachable from the internet.
-
-=item * Unintended dependency
-
-Public-subnet egress typically relies on a public IP and the Internet
-Gateway. That can bypass intended egress controls, logging, or central
-inspection.
-
-=item * Narrow security margin
-
-Safety depends entirely on security groups and NACLs. A small
-misconfiguration can expose services or data.
-
-=back
-
-=head3 Recommended pattern
-
-Use private subnets for most Fargate workloads. Private subnets do not
-route directly to the internet.
-
-If the task needs outbound access (for example, to pull images from
-ECR or call external APIs), use one of:
-
-=over 4
-
-=item * A NAT Gateway (private subnet egress to the internet)
-
-=item * VPC interface endpoints for ECR (ecr.api and ecr.dkr) and a
-gateway endpoint for S3, so image pulls stay inside the VPC with no
-public IPs
-
-=back
-
-For public-facing applications, the common pattern is: tasks in
-private subnets, fronted by a public Application Load Balancer in
-public subnets.
-
-=head3 When is a public subnet acceptable?
-
-Use a public subnet only when the task itself must have a public IP
-and terminate client connections directly (uncommon). If you do:
-
-=over 4
-
-=item * Set assignPublicIp=ENABLED so the task can reach the internet
-via the Internet Gateway
-
-=item * Keep security groups locked down and monitor egress on TCP 443
-
-=back
-
-=head3 Note on image pulls
-
-To pull from ECR, the task needs a path to ECR API, ECR DKR, and S3:
-
-=over 4
-
-=item * Public subnet: requires a public IP (assignPublicIp=ENABLED),
-unless you provision VPC endpoints
-
-=item * Private subnet: works via a NAT Gateway, or entirely private
-via VPC endpoints (no public IPs)
-
-=back
-
-=head2 My task fails with this message:
+A task can fail before the container starts. For example:
 
  ResourceInitializationError: unable to pull secrets or registry auth:
- The task cannot pull registry auth from Amazon ECR: There is a
- connection issue between the task and Amazon ECR. Check your task
- network configuration. operation error ECR: GetAuthorizationToken,
- exceeded maximum number of attempts, 3, https response error
- StatusCode: 0, RequestID: , request send failed, Post
- "https://api.ecr.us-east-1.amazonaws.com/": dial tcp 44.213.79.10:443:
- i/o timeout
+ The task cannot pull registry auth from Amazon ECR:
+ ... dial tcp ...:443: i/o timeout
 
-This error usually occurs when your task is launched in a subnet that
-does not have outbound access to the internet. Internet access - or a
-properly configured VPC endpoint - is required for Fargate to
-authenticate with ECR and pull your container image.
-
-=head3 Common causes
+Check the actual subnet and security group used by the task, including:
 
 =over 4
 
-=item * The task was placed in a public subnet but was not assigned a
-public IP.
+=item * Routes and NAT access, or ECR API and ECR Docker interface endpoints and an S3 gateway endpoint for private ECR image pulls.
 
-=item * The task was placed in a private subnet without access to a
-NAT gateway or VPC endpoints.
+=item * Connectivity to CloudWatch Logs, Secrets Manager and other required services. For external registries or internet APIs, private AWS endpoints alone may not suffice.
 
-=back
+=item * Endpoint DNS, endpoint policies and security group rules.
 
-Even though the subnet may have a route to an Internet Gateway (i.e.,
-it is technically a "public" subnet), if the task does not receive a
-public IP, it cannot use that route to reach external services like
-ECR or Secrets Manager.
+=item * The ECS execution role's permissions to pull the image, write logs and retrieve startup secrets. Application permissions belong to the task role.
 
-=head3 How to fix it
+=item * The image reference and availability of the image for the generated task's runtime architecture.
 
-=over 4
-
-=item * If using public subnets, ensure the task is assigned a public
-IP.
-
-=item * If using private subnets, ensure a NAT gateway is available
-and the subnet has a route to it.
-
-=item * Alternatively, configure VPC endpoints for ECR, Secrets
-Manager, and related services to avoid needing internet access
-altogether.
+=item * EFS mount targets, TCP 2049 ingress from the task security group and the configured EFS path.
 
 =back
 
-=head3 Note on Subnet Selection
 
-C<App::FargateStack> attempts to prevent this situation by analyzing
-your VPC configuration during planning. It categorizes subnets as
-private or public and evaluates whether they provide the necessary
-network access to launch a Fargate task successfully. The framework
-warns if you attempt to use a subnet that lacks internet or endpoint
-access.
+Planning discovers subnets and related resources, but does not verify
+end-to-end task connectivity. Use the permission checker as a starting
+point, not as proof that the workload can start.
 
 =head2 My task failed to start and the reason is unclear
 
-This is one of the most common and frustrating scenarios when working
-with Fargate. You run C<start-service> or C<run-task>, the command
-seems to succeed, but then the task quickly stops. The C<status>
-command shows the desired count is 1 but the running count is 0, and
-the logs are empty.
+If a service is not reaching its desired count, inspect its ECS events
+and then list recently stopped tasks:
 
-This often happens due to a B<resource initialization error>. The
-problem isn't with your container image itself, but with the
-infrastructure Fargate is trying to set up for it.
+ app-fargatestack -c web.yml status website
+ app-fargatestack -c web.yml list-tasks stopped
 
-Common causes include:
-
-=over 4
-
-=item *
-
-B<Networking Issues>: The task is in a subnet that can't pull the
-image from ECR (e.g., no NAT Gateway or VPC endpoints).
-
-=item *
-
-B<Permissions Errors>: The task's IAM role is missing a required
-permission.
-
-=item *
-
-B<EFS Mount Failures>: The task cannot mount an EFS volume, often due
-to a misconfigured security group or incorrectly specified path.
-
-=back
-
-These errors are opaque because they happen deep inside the
-AWS-managed environment. The high-level ECS API only reports a generic
-failure, and since it's not an API call error, it won't appear in
-CloudTrail.
-
-=head3 The Solution: Finding the C<stoppedReason>
-
-To solve this, C<App-FargateStack> provides an optional argument to
-the C<list-tasks> command. By default, this command only shows
-C<RUNNING> tasks. However, if you add the C<stopped> argument, it will
-show recently stopped tasks and, most importantly, the reason they
-stopped.
-
-B<The Command:>
-
- app-FargateStack list-tasks stopped
-
-This will display a table of stopped tasks, including a C<Stopped
-Reason> column. This column often contains the detailed, multi-line
-error message from the underlying AWS service that caused the failure,
-giving you the exact information you need to debug the problem.
-
-For example, if an EFS mount failed, the C<stoppedReason> might
-contain:
+The stopped-task table includes a Stopped Reason column. For example:
 
  ResourceInitializationError: failed to invoke EFS utils
- commands... mount.nfs4: mounting failed, reason given by server: No
- such file or directory
+ commands... mount.nfs4: mounting failed, reason given by server:
+ No such file or directory
 
-This tells you immediately that the problem is with the EFS path, not
-a generic "task failed" message.
+This is a useful starting point for investigating the EFS path.
+An empty application log may simply mean the container never started.
+
+For a one-shot job, run with the default waiting behavior to see the
+task state, stopped reason and container exit code:
+
+ app-fargatestack -c job.yml run-task worker
+
+A wait timeout does not stop the task. A failure before the container
+starts may have no exit code or CloudWatch log stream.
+
+To review application logs without following the stream:
+
+ app-fargatestack -c web.yml --no-log-wait logs website 15m
+
+=head2 My scheduled task never starts
+
+If a scheduled task produces neither logs nor stopped tasks, the
+EventBridge invocation itself may have failed before ECS accepted it.
+
+ app-fargatestack -c nightly.yml show cloudtrail-events report 15m
+
+For example, a CloudTrail entry may show:
+
+ Error Code     Error Message
+ AccessDenied   ... not authorized to perform iam:PassRole ...
+
+Check the EventBridge role's permission to run the task and pass its
+execution and task roles. CloudTrail events may take time to appear.
+The command requires a stack still configured with a scheduled task;
+run it before removing the schedule or destroying the stack.
+
+CloudTrail helps diagnose failed RunTask API calls. When a launch
+succeeds but the task stops during initialization, ECS stopped reasons
+and service events are the more relevant diagnostic.
+
+=head2 My HTTP/HTTPS service is not reachable
+
+Start with service status and logs. An ALB can return HTTP 503 while
+no healthy targets are registered. Check the container port, security
+groups and target-group health check path and response.
+
+If DNS lookup fails, check the selected Route 53 hosted zone and the
+VPC association for a private zone. A private zone can shadow a
+public zone for the same domain within a VPC. Compare resolution
+inside and outside the VPC where appropriate.
+
+For HTTPS, also verify that the certificate is issued, the correct
+listener is configured and the certificate covers the requested name.
+See the HTTP SERVICES section for the provisioning workflow.
 
 =head2 Why is my task or service still using an old image?
 
-This is one of the most common points of confusion when working with
-ECS and Fargate.
+Distinguish three things: the image reference in the generated ECS
+task definition, the ECR digest recorded in the YAML, and the digest
+actually running in an ECS container.
 
-You may have just built and pushed a new image to ECR using the same
-tag (e.g. C<latest>), but when you launch a task or deploy a service,
-ECS appears to continue using the old image.  Here's why.
+The framework normally registers a tagged ECR image reference, not
+a digest-pinned reference. The recorded digest is bookkeeping used
+by the image-alignment check, not a guarantee of the image ECS pulls.
+The check resolves the configured ECR tag (default C<latest>) or
+digest, rather than assuming all tasks use the latest tag.
 
-=head3 One-off tasks: C<run-task> uses a fixed image digest
+If C<run-task> or C<deploy-service> reports that the recorded image
+does not match the configured ECR image, review the discrepancy before
+using C<--force>. For an updated image under the same tag,
+refresh the baseline by registering a task definition:
 
-When you run a task using:
+ app-fargatestack -c job.yml plan
+ app-fargatestack -c job.yml register-task worker
+ app-fargatestack -c job.yml run-task worker
 
-  app-FargateStack run-task my-task
+The registration command reads the generated JSON and records the
+current ECR digest. It does not change an existing running service.
 
-ECS uses the exact task definition revision as registered. If the
-image was specified using a tag like C<:latest>, ECS resolves that tag
-once -- at the time the task starts -- and stores the resolved digest
-(e.g. C<sha256:...>).
+For a changed task configuration or image reference, modify the YAML,
+review the plan and apply the changes:
 
-This means:
+ app-fargatestack -c web.yml plan
+ app-fargatestack -c web.yml apply
+ app-fargatestack -c web.yml update-service website
 
-=over 4
+The update command points an existing service at the latest registered
+task definition. If the revision is unchanged and the service references
+a mutable tag whose image has been republished, request a fresh
+deployment:
 
-=item *
+ app-fargatestack -c web.yml redeploy website
 
-Tasks launched this way will continue to run the old image, even if
-the C<latest> tag in ECR now points to a newer image.
+Redeploy uses the service's current revision; it cannot change a
+digest-pinned image reference. The service status table shows the task
+definition revision and running image digest where available.
 
-=item *
+For scheduled tasks, ensure the EventBridge target points to the
+intended registered revision. Registering a task also updates its
+existing scheduled target. Review the appropriate deployment workflow
+before making changes.
 
-The only way to run a task with the new image is to register a new
-task definition that references the updated image. You can force a new
-task definition by registering the definition.
-
- app-FargateStack register my-task
-
-=back
-
-=head3 Services: C<create-service> and C<update-service> use frozen images too
-
-When you create or update a service, ECS also resolves any image tags
-to their current digest and stores that in the registered task
-definition.
-
-This means that ECS services are also tied to the image that existed
-at the time of task definition registration.
-
-If you push a new image to ECR using the same tag (e.g. C<:latest>),
-the service will not automatically use it.  ECS does not re-resolve
-the tag unless you explicitly tell it to.
-
-=head3 C<--force-new-deployment> re-pulls image tags (if not pinned by digest)
-
-If your task definition references the image by tag
-(e.g. C<http-service:latest>), and not by digest, then running:
-
-  app-FargateStack redeploy my-service
-
-will cause ECS to:
-
-=over 4
-
-=item *
-
-Stop the currently running tasks
-
-=item *
-
-Start new tasks using the same task definition revision
-
-=item *
-
-Re-resolve and pull the image tag from ECR
-
-=back
-
-This allows your service to pick up a newly pushed image without
-registering a new task definition, as long as the task definition used
-a tag (not a digest).
-
-=head3 Confirm what your task definition is using
-
-To see whether your task definition uses a tag or a digest, run:
-
-  aws ecs describe-task-definition --task-definition my-task:42
-
-Look at the C<image> field under C<containerDefinitions>. It will either be:
-
-  image: http-service:latest     # tag -- will be re-resolved by --force-new-deployment
-  image: http-service@sha256:... # digest -- frozen, cannot be re-resolved
-
-=head3 Best practices
-
-=over 4
-
-=item *
-
-Avoid using C<:latest> in production. Use immutable tags
-(e.g. C<:v1.2.3>) or digests.
-
-=item *
-
-If you want to deploy a new image, the safest and most deterministic approach is to:
-
-  - Build and push the image using a new tag or digest
-  - Register a new task definition revision referencing that tag or digest
-  - Update your service to use the new task definition
-
-=item *
-
-Use C<--force-new-deployment> only if your task definition uses a tag
-and you want to re-resolve it without changing the task definition
-itself.
-
-=back
+Use versioned images where practical.
 
 =head1 ROADMAP
 
+Possible future enhancements include:
+
 =over 4
 
-=item * Scaling configuration
+=item * Multiple HTTP/HTTPS services in a stack.
 
-=item * Service Connect, including certificates for internal HTTP services
+=item * Path-based routing on ALB listeners.
 
-=item * Multiple HTTP services
+=item * Multiple containers within a task definition, allowing closely related containers to communicate over localhost.
 
-=item * Path based routing
+=item * Lightweight service discovery for related services in separate tasks.
 
 =back
 
+
+These are directions for investigation, not promised functionality
+or release dates.
+
+=head1 FAQ
+
+=head2 Can I configure multiple tasks and daemons in the same cluster using a single configuration file?
+
+Yes. A stack may contain one-shot tasks, scheduled tasks, daemon
+services and one HTTP/HTTPS service. Each entry in C<tasks> generates
+its own task definition with one container.
+
+EFS mounts and injected secrets are configured per task. S3 buckets
+and SQS queues are configured at stack level. Tasks share the stack's
+execution and application IAM roles, so define separate stacks if
+their permissions need to be isolated.
+
+Sharing a stack does not imply that containers share localhost.
+Multi-container task definitions and automatic service discovery
+are not currently implemented.
+
+=head2 Do I need to know (or install) Perl to use this?
+
+No. The CLI image bundles Perl and its dependencies. Users who do
+not want to install Perl can use the Docker image
+C<rlauer/app-fargatestack:latest>; installing the distribution directly
+is also supported.
+
+The Docker launcher C<app-fargatestack-docker> uses the published
+image by default. It can also be installed as a standalone Bash
+executable without Perl. Set C<AFS_IMAGE> to select another image.
+
+ app-fargatestack-docker --version
+
+The launcher uses ambient AWS credentials supplied by the host
+environment and does not mount credential files. Offline commands
+do not require credentials. See the Docker README for installation,
+temporary credentials and the explicit Docker socket opt-in required
+for C<deploy-image>.
+
+=head2 Can I modify the generated task definition file manually?
+
+No. Edit the YAML and regenerate the JSON with C<plan> or C<apply>.
+The JSON is generated configuration, and edits may be overwritten.
+
+The explicit C<register-task> command reads the existing JSON without
+regenerating it. Run C<plan> first if you have changed the YAML.
+This distinction matters when diagnosing a task definition that
+does not reflect your latest configuration.
+
+=head2 Will App::FargateStack delete resources it doesn't manage?
+
+The framework aims to limit teardown to the configured stack, but
+it also discovers and uses existing resources. Reusing an ALB,
+IAM role, bucket or other resource can change shared infrastructure.
+Review the plan and ownership before applying or destroying a stack.
+
+External/shared ALBs and in-use or unverified certificates are
+retained. A stack-owned certificate is retained by default, but
+C<certificate.retain: false> requests its deletion if it is unused.
+SQS queues are retained by default and may be deleted using queue.retain:
+false subject to the checks described under Queue Retention and Deletion.
+S3 buckets are retained by default; bucket.retain: false requests
+deletion subject to the ownership and emptiness checks described
+under Bucket Retention and Deletion. Stack-managed EFS filesystems
+are retained by default; efs.retain: false requests deletion of the
+filesystem and all data. External EFS filesystems, ECR images and WAF
+web ACLs are retained by teardown and may require separate cleanup.
+
+Use C<--dryrun destroy> to review a proposed teardown. Review the
+reported retained resources and configuration afterwards; retention
+does not mean that those resources stop incurring charges.
+See the Notes on Deletion of Resources section for details.
+
+=head2 How can I contribute?
+
+Feedback on real-world deployments, documentation improvements and
+reproducible bug reports are welcome. Submit issues or pull requests
+to the project repository.
+
+When reporting a problem, include the App::FargateStack version,
+a minimal configuration, the command and relevant diagnostics.
+Remove credentials, secret values and other sensitive data.
+
+The project favors lightweight deployment patterns and small,
+incremental improvements over features that require a full
+orchestration platform.
+
+=head1 BACKGROUND
+
+This framework is the logical evolution of many projects that required
+provisioning resources for ECS. Those early projects typically avoided
+heavy IaaC tools like Terraform in favor of a lighter approach using
+I<bash> scripts and the AWS CLI.
+
+Naturally, as a Perl developer, I eventually concluded that Perl is a
+superior "glue" language than I<bash>. That led me to write C<App::AWS>, a
+lightweight Perl wrapper around the AWS CLI that eschewed the heavier
+PAWS module. This wrapper proved to be a convenient and powerful way
+to interact with the AWS CLI, combining Perl's magnificent data
+structures with the CLI's JMESPath query capabilities.
+
+What started as a simpler way to write provisioning scripts has now
+evolved into the framework you see today: C<App::FargateStack>.
+
+In version 1.1.1, native AWS APIs have replaced the AWS CLI wrappers
+for stack operations. The service adapters remain as a boundary between
+the framework and the AWS API.
+
+=head1 HOW IT WORKS
+
+While C<App::FargateStack> is designed to be a high-level abstraction,
+this section provides a brief overview of its internal mechanics for
+users who wish to understand its behavior more deeply for debugging or
+contribution purposes.
+
+=head2 Native AWS API Clients
+
+C<App::FargateStack> uses native C<Amazon::API> service classes and
+C<Amazon::S3::Lite> rather than shelling out to the AWS CLI. The service
+adapters use Perl data structures for requests and responses, and
+C<Amazon::Credentials> resolves the selected credentials.
+
+Use C<--log-level debug> for API diagnostics or C<trace> for detailed
+request and response logging. Trace logs may contain sensitive data.
+
+=head2 The YAML File as a State Record
+
+The YAML holds desired settings together with discovered and provisioned
+resource identifiers. Plan normally writes discovered values and defaults;
+apply records resources as they are created. The saved identifiers can
+reduce discovery calls on subsequent runs, but do not establish that
+every resource still exists or matches its configuration.
+
+Keep a protected copy of each stack configuration. If using version
+control, review the contents before committing; never commit plaintext
+secrets or credentials. Use C<--no-cache> to refresh supported cached
+resource details, and C<--no-update> on plan to avoid rewriting the YAML.
+
+=head2 Intermediate Artifacts
+
+The framework generates local JSON files such as
+C<taskdef-{task-name}.json> before registering task definitions.
+These are generated from the YAML during plan and apply.
+The explicit register-task command consumes the existing JSON.
+
+The generated C<web-acl.json> is a snapshot of the AWS web ACL, not a
+desired-state input file. Manage WAF rules in the YAML. Neither
+generated JSON file is intended for manual editing.
+
+=head1 ADDITIONAL RESOURCES
+
+=over 4
+
+=item * Repository
+
+L<https://github.com/rlauer6/App-FargateStack>
+
+=item * Docker Hub
+
+L<https://hub.docker.com/r/rlauer/app-fargatestack>
+
+=item * Website
+
+L<https://app-fargatestack.tbcdevelopmentgroup.com>
+
+=item * CPAN
+
+L<https://metacpan.org/pod/App::FargateStack::Pod>
+
+=item * AWS Links
+
+=over 4
+
+=item L<AWS Fargate|https://aws.amazon.com/fargate/>
+
+=item L<AWS ECS|https://aws.amazon.com/ecs/>
+
+=item L<AWS ECR|https://aws.amazon.com/ecr/>
+
+=back
+
+=back
+
+=head1 CONTRIBUTING
+
+To build App::FargateStack from source, or to contribute a change, see
+L<README-HACKING.md|https://github.com/rlauer6/App-FargateStack/blob/main/README-HACKING.md>.
+It describes how to use the development image, which has everything you
+need except Docker and C<git>.
+
 =head1 SEE ALSO
 
-L<IPC::Run>, L<App::Command>, L<App::AWS>, L<CLI::Simple>
+L<Amazon::API>, L<Amazon::S3::Lite>, L<Amazon::Credentials>, L<CLI::Simple>
 
 =head1 AUTHOR
 
@@ -3544,6 +3491,9 @@ Rob Lauer - rclauer@gmail.com
 
 =head1 LICENSE
 
-This script is released under the same terms as Perl itself.
+This module is free software; you can redistribute it and/or modify it
+under the same terms as Perl itself.  See
+L<https://dev.perl.org/licenses/> for more information.
+
 
 =cut

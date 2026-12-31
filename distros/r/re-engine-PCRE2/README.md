@@ -22,7 +22,7 @@ It is typically 50% faster than the core regex engine. See ["BENCHMARKS"](#bench
 
 The goal is to pass the full core re testsuite, identify all
 problematic patterns and fall-back to the core re engine.  From the
-1330 core tests, 46 currently fail. 90% of the most popular cpan
+1996 core tests, 40 currently fail with perl 5.44. 90% of the most popular cpan
 modules do work fine already. Note that older perl version do fail
 more regression tests. See ["FAILING TESTS"](#failing-tests).
 
@@ -139,11 +139,12 @@ E.g. hasbackslashc and framesize.
 
 - heaplimit (RX, \[INT\])
 
-    Get or set the backtracking heap limit in a match context.  If the
-    option is not set, build-time 'HEAPLIMIT' option is in effect, which
-    is 20000000.  See ["config (OPTION)"](#config-option).  Added only since 10.30, with
-    earlier versions it will return undef.  The setter method is not yet
-    implemented.
+    Get or set the backtracking heap limit in KiB of the match context of
+    the pattern. The getter returns the limit set in the pattern with
+    `(*LIMIT_HEAP=nnnn)`, else the one set with ["import"](#import) or this method,
+    else undef, for the build-time 'HEAPLIMIT' option, 20000000. See
+    ["config (OPTION)"](#config-option). Only since 10.30, the setter dies with earlier
+    versions.
 
 - jchanged (RX)
 
@@ -183,10 +184,12 @@ E.g. hasbackslashc and framesize.
 
 - matchlimit (RX, \[INT\])
 
-    Get or set the match\_limit match context.  Corresponds to the
-    pcre-specific `(*LIMIT_MATCH=nnnn)` option. If the option is not set,
-    build-time 'MATCHLIMIT' option is in effect, which is 10000000.
-    See ["config (OPTION)"](#config-option).
+    Get or set the match\_limit of the match context of the pattern. The
+    getter returns the limit set in the pattern with `(*LIMIT_MATCH=nnnn)`,
+    else the one set with ["import"](#import) or this method, else undef, for the
+    build-time 'MATCHLIMIT' option, 10000000. See ["config (OPTION)"](#config-option).
+    A match which exceeds the limit dies with "PCRE2 match error: match
+    limit exceeded".
 
 - maxlookbehind (RX)
 
@@ -231,20 +234,27 @@ E.g. hasbackslashc and framesize.
 
     The nametable itself is not yet returned.
 
-- newline (RX, \[INT\]))
+- newline (RX)
 
-    Get or set the newline regime.
+    Get the newline regime.
     The default is the build-time 'NEWLINE' option, i.e. 2 on non-windows systems.
-    See ["config (OPTION)"](#config-option).
-    The setter method is not yet implemented.
+    See ["config (OPTION)"](#config-option). Set it with the newline option of ["import"](#import).
 
+- depthlimit (RX, \[INT\])
 - recursionlimit (RX, \[INT\])
 
-    Get or set a recursion limit, i.e. the pcre specific
-    `(*LIMIT_RECURSION=nnnn)` option.
-    The default is the build-time 'RECURSIONLIMIT' option.
-    See ["config (OPTION)"](#config-option).
-    The setter method is not yet implemented.
+    Get or set the depth limit of the match context of the pattern, which
+    was called recursion limit before 10.30. The getter returns the limit
+    set in the pattern with `(*LIMIT_DEPTH=nnnn)`, else the one set with
+    ["import"](#import) or this method, else undef, for the build-time 'DEPTHLIMIT'
+    option. See ["config (OPTION)"](#config-option).
+
+- offsetlimit (RX, \[INT\])
+
+    Get or set the offset limit of the match context of the pattern: how
+    far in the subject an unanchored match may start. Only for patterns
+    compiled in the scope of `use re::engine::PCRE2 offsetlimit => N`,
+    which sets PCRE2\_USE\_OFFSET\_LIMIT. Returns undef if not set.
 
 - size (RX)
 
@@ -259,38 +269,47 @@ E.g. hasbackslashc and framesize.
 
 # FUNCTIONS
 
-- import
+- import (OPTION => INT, ...)
 
-    import lexically sets the PCRE2 engine to be active.
+    import lexically sets the PCRE2 engine to be active, and the options for
+    the patterns compiled in its scope. The options of an outer scope stay
+    in effect. The names may have a leading `-`, like `-strict => 1`.
 
-    import will later accept compile context options.
-    See [PCRE2 NATIVE API COMPILE CONTEXT FUNCTIONS](http://www.pcre.org/current/doc/html/pcre2api.html#SEC4).
+        use re::engine::PCRE2 matchlimit => 100_000, strict => 1;
 
-        bsr            => INT (default: 1)
+    The options of the compile context, see [PCRE2 NATIVE API COMPILE
+    CONTEXT FUNCTIONS](http://www.pcre.org/current/doc/html/pcre2api.html#SEC4):
+
+        bsr            => INT  1 for \R matching any Unicode line ending,
+                               2 for only CR, LF, or CRLF (default: 1)
         max_pattern_length => INT
-        newline        => INT (default: 2)
-        parenslimit    => INT (default: 250)
-        matchlimit     => INT (default: 10000000)
-        offsetlimit    => INT (default: ?)
-        recursionlimit => INT (default: 10000000) i.e. the depthlimit
-        heaplimit      => INT (default: 20000000) ony since 10.30
+        newline        => INT  see config NEWLINE below (default: 2)
+        parenslimit    => INT  nesting depth of parentheses (default: 250)
+
+    The options of the match context, see [PCRE2 NATIVE API MATCH
+    CONTEXT FUNCTIONS](http://www.pcre.org/current/doc/html/pcre2api.html#SEC5),
+    and the methods of the same name:
+
+        matchlimit     => INT  (default: 10000000)
+        depthlimit     => INT  (default: 10000000), also recursionlimit
+        heaplimit      => INT  in KiB (default: 20000000), since 10.30
+        offsetlimit    => INT  how far in the subject a match may start
+
+    And for the engine:
+
+        jit    => 0  Do not use the JIT compiler.
+        dfa    => 1  Match with pcre2_dfa_match(): the longest of the matches
+                     at the leftmost position, and no captures. Patterns which
+                     the DFA matcher does not support, like ones with back
+                     references, are matched as usual.
+        strict => 1  Die instead of falling back to the core regex engine for
+                     patterns or modifiers which PCRE2 does not support, with
+                     the reason, e.g. the PCRE2 compilation error.
 
 - unimport
 
-    unimport sets the regex engine to the previous one.
-    If PCRE2 with the previous context options.
-
-- offsetlimit (\[INT\])
-
-    Get or set the offset\_limit in the match context.
-    The method is not yet implemented.
-
-- parenslimit (\[INT\])
-
-    Get or set the parens\_nest\_limit in the match context.
-    The default is the build-time 'PARENSLIMIT' option, 250.
-    See ["config (OPTION)"](#config-option).
-    The method is not yet implemented.
+    unimport sets the regex engine to the previous one, and deletes the
+    options.
 
 - ENGINE
 
@@ -367,8 +386,13 @@ With PCRE2:
 
 About 90% of all core tests and cpan modules do work with re::engine::PCRE2
 already, but there are still some unresolved problems.
-Esp. when the pattern is not detectable or marked as UTF-8 but the subject is,
-the match will be performed without UTF-8.
+
+A pattern is compiled for UTF-8 subjects and for subjects which are not
+UTF-8, each when it is first needed. So both are matched by the same
+rules as with the core engine, with Unicode rules for UTF-8 subjects, UTF-8
+patterns and `/u`, and ASCII rules for `/a` and `/aa`. With libpcre2
+before 10.43, `/aa` with `/i` falls back to the core engine. Multi-character
+case folds like `"ss" =~ /\xDF/i` are not supported by PCRE2.
 
 Try the new faster matcher with `export PERL5OPT=-Mre::engine::PCRE2`.
 
@@ -380,148 +404,38 @@ _(local charset)_, Module-Install-1.18 _unrecognized character after
 (?  or (?-_, Text-CSV\_XS-1.28 _(unicode)_, YAML-Syck-1.29, MD5-2.03,
 XML-Parser-2.44, Module-Build-0.4222, libwww-perl-6.25.
 
-As of 0.05 the following core regression tests still fail:
+Patterns which PCRE2 can not compile, or handles differently, fall back
+to the core engine: code blocks, `/l`, inline `(?aa)`, `\b{wb}` and
+such, and with older libpcre2 `/xx` and `/aai`. So does a match which
+exceeds a resource limit of PCRE2, like the match limit, unless a limit
+was set with ["import"](#import) or a method, or `strict => 1`.
+
+As of 0.18, with perl 5.44 and libpcre2 10.49, these 40 of the 1996 core
+regression tests still fail:
 
     perl -C -Mblib t/perl/regexp.t | grep -a TODO
 
-    # new patterns and pcre2 fails: need to fallback
-    143..146, # \B{gcb} \B{lb} \B{sb} \B{wb}
-    352,      # '^'i:ABC:y:$&:
-    402,      # '(a+|b){0,1}?'i
-    409,      # 'a*'i $&
-    578,      # '(b.)c(?!\N)'s:a
-    654,655,664, # unicode
-    667,      # '[[:^cntrl:]]+'u:a\x80:y:$&:a
+    # compile errors with perl specific messages, or not errors in PCRE2
+    671, 900..910, 1446, 1478, 1484, 1485, 1495, 1496, 1576, 1582..1586,
+    1964
 
-    # Pathological patterns that run into run-time PCRE_ERROR_MATCHLIMIT,
-    # even with huge set_match_limit 512mill
-    880 .. 897, # .X(.+)+[X][X]:bbbbXXXaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+    # captures in repeated groups are not reset, like $2 in "aba" =~ /^(a(b)?)+$/
+    941, 942
 
-    # aba =~ ^(a(b)?)+$ and aabbaa =~ ^(aa(bb)?)+$
-    941, # ^(a(b)?)+$:aba:y:-$1-$2-:-a-- => `-a-b-', match=1
-    942, # ^(aa(bb)?)+$:aabbaa:y:-$1-$2-:-aa-- => `-aa-bb-', match=1
-    947, # ^(a\1?){4}$:aaaaaa:y:$1:aa => `', match=
+    # an empty (??{}) code block
+    1005
 
-    # empty codeblock
-    1005, #TODO (??{}):x:y:-:- => error `Eval-group not allowed at runtime, use re 'eval' in regex m/(??{})/ at (eval 5663) line 1.'
+    # \p{L_}
+    1638
 
-    # XXX: <<<>>> pattern
-    1096, # ^(<(?:[^<>]+|(?3)|(?1))*>)()(!>!>!>)$:<<!>!>!>><>>!>!>!>:y:$1:<<!>!>!>><>> => `', match=
-    1126, # /^(?'main'<(?:[^<>]+|(?&crap)|(?&main))*>)(?'empty')(?'crap'!>!>!>)$/:<<!>!>!>><>>!>!>!>:yM:$+{main}:<<!>!>!>><>> => `', match=
+    # multi-character case folds, like "ss" =~ /\xDF/i and ligatures
+    1642, 1648..1651, 1669, 1670, 1672, 1673, 1683..1685
 
-    # XXX: \R doesn't match an utf8::upgraded \x{85}, we need to
-    # always convert the subject and pattern to utf-8 for these cases
-    # to work
-    1378, # (utf8::upgrade($subject)) foo(\R+)bar:foo\r
-    1380, # (utf8::upgrade($subject)) (\R+)(\V):foo\r
-    1381, # (utf8::upgrade($subject)) foo(\R)bar:foo\x{85}bar:y:$1:\x{85} => `', match=
-    1382, # (utf8::upgrade($subject)) (\V)(\R):foo\x{85}bar:y:$1-$2:o-\x{85} => `�-�', match=1
-    1394, # (utf8::upgrade($subject)) foo(\v+)bar:foo\r
-    1396..1398, # (utf8::upgrade($subject)) (\v+)(\V):foo\r
-    1405,1407..1409, # (utf8::upgrade($subject)) foo(\h+)bar:foo\t\x{A0}bar:y:$1:\t\x{A0} => `', match=
+    # caseless [[:lower:]] and [[:upper:]] above latin-1
+    1678, 1679
 
-    # regressions in 5.8.x (only) introduced by change 30638
-    1433, # /^\s*i.*?o\s*$/s:io
-    
-    1446, #/\N{}\xe4/i:\xc4:y:$&:\xc4 => error `Unknown charname '' is deprecated. Its use will be fatal in Perl 5.28 at (eval 7892) line 2.'
-    1484, # /abc\N {U+41}/x:-:c:-:Missing braces => `-', match=
-    1485, # /abc\N {SPACE}/x:-:c:-:Missing braces => `-', match=
-    1490, # /\N{U+BEEF.BEAD}/:-:c:-: => `-', match=
-    
-    1495, # \c`:-:ac:-:\"\\c`\" is more clearly written simply as \"\\ \" => `-', match=
-    1496, # \c1:-:ac:-:\"\\c1\" is more clearly written simply as \"q\" => `-', match=
-    
-    1514, # \c?:\x9F:ey:$&:\x9F => `\', match=
-    
-    1575, # [\8\9]:\000:Sn:-:- => `-', match=
-    1576, # [\8\9]:-:sc:$&:Unrecognized escape \\8 in character class => `[', match=
-    
-    1582, # [\0]:-:sc:-:Need exactly 3 octal digits => `-', match=
-    1584, # [\07]:-:sc:-:Need exactly 3 octal digits => `-', match=
-    1585, # [\07]:7\000:Sn:-:- => `-', match=
-    1586, # [\07]:-:sc:-:Need exactly 3 octal digits => `-', match=
-    
-    1599, # /\xe0\pL/i:\xc0a:y:$&:\xc0a => `/', match=
-    
-    1618, # ^_?[^\W_0-9]\w\z:\xAA\x{100}:y:$&:\xAA\x{100} => `^', match=
-    1621, # /s/ai:\x{17F}:y:$&:\x{17F} => `/', match=
-    
-    1630, # /[^\x{1E9E}]/i:\x{DF}:Sn:-:- => `-', match=
-    1639, # /^\p{L}/:\x{3400}:y:$&:\x{3400} => `�', match=1
-    1642, # /[s\xDF]a/ui:ssa:Sy:$&:ssa => `sa', match=1
-    
-    1648, # /ff/i:\x{FB00}\x{FB01}:y:$&:\x{FB00} => `/', match=
-    1649, # /ff/i:\x{FB01}\x{FB00}:y:$&:\x{FB00} => `/', match=
-    1650, # /fi/i:\x{FB01}\x{FB00}:y:$&:\x{FB01} => `/', match=
-    1651, # /fi/i:\x{FB00}\x{FB01}:y:$&:\x{FB01} => `/', match=
-
-    # These test that doesn't cut-off matching too soon in the string for
-    # multi-char folds
-    1669, # /ffiffl/i:abcdef\x{FB03}\x{FB04}:y:$&:\x{FB03}\x{FB04} => `/', match=
-    1670, # /\xdf\xdf/ui:abcdefssss:y:$&:ssss => `/', match=
-    1672, # /st/i:\x{DF}\x{FB05}:y:$&:\x{FB05} => `/', match=
-    1673, # /ssst/i:\x{DF}\x{FB05}:y:$&:\x{DF}\x{FB05} => `/', match=
-    # [perl #101970]
-    1678, # /[[:lower:]]/i:\x{100}:y:$&:\x{100} => `/', match=
-    1679, # /[[:upper:]]/i:\x{101}:y:$&:\x{101} => `/', match=
-    # Was matching 'ss' only and failing the entire match, not seeing the
-    # alternative that would succeed
-    1683, # /s\xDF/ui:\xDFs:y:$&:\xDFs => `/', match=
-    1684, # /sst/ui:s\N{LATIN SMALL LIGATURE ST}:y:$&:s\N{LATIN SMALL LIGATURE ST} => `/', match=
-    1685, # /sst/ui:s\N{LATIN SMALL LIGATURE LONG S T}:y:$&:s\N{LATIN SMALL LIGATURE LONG S T} => `/', match=
-    
-    # [perl #111400].  Tests the first Y/N boundary above 255 for each of these.
-    1699, # /[[:alnum:]]/:\x{2c1}:y:-:- => `-', match=
-    1701, # /[[:alpha:]]/:\x{2c1}:y:-:- => `-', match=
-    1703, # /[[:graph:]]/:\x{377}:y:-:- => `-', match=
-    1706, # /[[:lower:]]/:\x{101}:y:-:- => `-', match=
-    1708, # /[[:print:]]/:\x{377}:y:-:- => `-', match=
-    1711, # /[[:punct:]]/:\x{37E}:y:-:- => `-', match=
-    1713, # /[[:upper:]]/:\x{100}:y:-:- => `-', match=
-    1715, # /[[:word:]]/:\x{2c1}:y:-:- => `-', match=
-
-    # $^N, $+ on backtrackracking
-    # BRANCH
-    1739, # ^(.)(?:(..)|B)[CX]:ABCDE:y:$^N-$+:A-A => `-', match=1
-    # TRIE
-    1741, # ^(.)(?:BC(.)|B)[CX]:ABCDE:y:$^N-$+:A-A => `-', match=1
-    # CURLYX
-    1743, # ^(.)(?:(.)+)*[BX]:ABCDE:y:$^N-$+:A-A => `-', match=1
-    # CURLYM
-    1746, # ^(.)(BC)*[BX]:ABCDE:y:$^N-$+:A-A => `-', match=1
-    # CURLYN
-    1749, # ^(.)(B)*.[CX]:ABCDE:y:$^N-$+:A-A => `-', match=1
-
-    # [perl #114220]
-    1793, # (utf8::upgrade($subject)) /[\H]/:\x{BF}:y:$&:\xBF => `�', match=1
-    1794, # (utf8::upgrade($subject)) /[\H]/:\x{A0}:n:-:- => false positive
-    1795, # (utf8::upgrade($subject)) /[\H]/:\x{A1}:y:$&:\xA1 => `�', match=1
-
-    # \W in pattern -> !UTF8: add UTF if subject is UTF8 [#15]
-    1804..1807, # \w:\x{200C}:y:$&:\x{200C} => `\', match=
-    #1805, # \W:\x{200C}:n:-:- => false positive
-    #1806, # \w:\x{200D}:y:$&:\x{200D} => `\', match=
-    #1807, # \W:\x{200D}:n:-:- => false positive
-    
-    # again missing UTF [#15]
-    1818..1820, # /^\D{11}/a:\x{10FFFF}\x{10FFFF}\x{10FFFF}\x{10FFFF}\x{10FFFF}\x{10FFFF}\x{10FFFF}\x{10FFFF}\x{10FFFF}\x{10FFFF}:n:-:- => false positive
-    1823, # (utf8::upgrade($subject)) \Vn:\xFFn/:y:$&:\xFFn => `�n', match=1
-    1830, # a?\X:a\x{100}:y:$&:a\x{100} => `a�', match=1
-    1892, # /^\S+=/d:\x{3a3}=\x{3a0}:y:$&:\x{3a3}= => `Σ=', match=1
-    1893, # /^\S+=/u:\x{3a3}=\x{3a0}:y:$&:\x{3a3}= => `Σ=', match=1
-    1936, # /[a-z]/i:\N{KELVIN SIGN}:y:$&:\N{KELVIN SIGN} => `/', match=
-    1937, # /[A-Z]/ia:\N{KELVIN SIGN}:y:$&:\N{KELVIN SIGN} => `/', match=
-    1939, # /[A-Z]/i:\N{LATIN SMALL LETTER LONG S}:y:$&:\N{LATIN SMALL LETTER LONG S} => `/', match=
-    
-    1964, # \N(?#comment){SPACE}:A:c:-:Missing braces on \\N{} => `-', match=
-    1983, # /(?xx:[a b])/x:\N{SPACE}:n:-:- => false positive
-    1985, # /(?xx)[a b]/x:\N{SPACE}:n:-:- => false positive
-
-    # [perl #125825]
-    1945, # /(a+){1}+a/:aaa:n:-:- => false positive
-    
-    # [perl 128420] recursive matches
-    1976, # aa$|a(?R)a|a:aaa:y:$&:aaa => `a', match=1
+    # \w with the join controls U+200C and U+200D
+    1804..1807
 
 Note that core tests suite also reveals that about a similar number of
 fails occur with older perls, without PCRE2. Many of them pass with PCRE2.

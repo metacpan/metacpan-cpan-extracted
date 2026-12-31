@@ -7,7 +7,7 @@ use Carp qw(croak);
 use Exporter qw(import);
 use Scalar::Util qw(looks_like_number);
 
-our $VERSION = '0.007';
+our $VERSION = '0.008';
 
 our @EXPORT_OK = qw(
     redact_pii

@@ -6,6 +6,7 @@ lib/Math/RiceMath/Frame.pm
 t/00-dist.t
 lib/Math/RiceMath/Frame/FFI.pm
 lib/Math/RiceMath/Frame/Error.pm
+lib/Math/RiceMath/Frame/UncertainTable.pm
 t/02-part2.t
 t/03-part3.t
 t/10-replay.t
@@ -18,5 +19,8 @@ LICENSE
 README.md
 t/01-smoke.t
 t/22-pod.t
+t/04-inclined-band.t
+t/05-uncertain.t
+t/inclined_band.tsv
 META.yml                                 Module YAML meta-data (added by MakeMaker)
 META.json                                Module JSON meta-data (added by MakeMaker)

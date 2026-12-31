@@ -99,6 +99,7 @@ PDL_TORCH_API pdl_torch_optim*  pdl_torch_adamw_new(
                     double lr, double beta1, double beta2, double eps, double weight_decay,
                     char* errbuf, size_t errlen);
 PDL_TORCH_API int               pdl_torch_adamw_step(pdl_torch_optim* opt, char* errbuf, size_t errlen);
+PDL_TORCH_API int               pdl_torch_adamw_set_lr(pdl_torch_optim* opt, double lr, char* errbuf, size_t errlen);
 PDL_TORCH_API void              pdl_torch_adamw_zero_grad(pdl_torch_optim* opt);
 PDL_TORCH_API void              pdl_torch_adamw_free(pdl_torch_optim* opt);
 

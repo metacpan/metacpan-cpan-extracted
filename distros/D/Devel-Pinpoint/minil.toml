@@ -2,7 +2,7 @@ name = "Devel-Pinpoint"
 badges = ["github-actions/test.yml", "metacpan"]
 authority = "cpan:KFLY"
 
-module_maker="ModuleBuildTiny"
+module_maker = "ExtUtilsMakeMaker"
 static_install = "auto"
 # Without colors: Pod::Markdown::Github marks the messages as Perl, and then the ' of a "Can't" starts a string
 markdown_maker = "Pod::Markdown"

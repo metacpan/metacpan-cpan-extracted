@@ -1,0 +1,14 @@
+Changes
+lib/Alien/RiceMath.pm
+lib/Alien/RiceMath/Install.pm
+LICENSE
+Makefile.PL
+MANIFEST
+.perlcriticrc
+.perltidyrc
+README.md
+share/manifest.tsv
+t/01-install.t
+sources/ricemath-aero-basic-c-v0.1.2-SHA256SUMS.txt
+META.yml                                 Module YAML meta-data (added by MakeMaker)
+META.json                                Module JSON meta-data (added by MakeMaker)

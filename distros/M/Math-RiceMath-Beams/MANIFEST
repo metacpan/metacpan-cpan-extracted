@@ -1,0 +1,25 @@
+Changes
+examples/example.pl
+lib/Math/RiceMath/Beams/Error.pm
+lib/Math/RiceMath/Beams/FFI.pm
+lib/Math/RiceMath/Beams.pm
+LICENSE
+Makefile.PL
+MANIFEST
+.perlcriticrc
+.perltidyrc
+README.md
+t/00-dist.t
+t/01-smoke.t
+t/02-part2.t
+t/05-alien.t
+t/10-replay.t
+t/20-docs.t
+t/21-dist.t
+t/22-pod.t
+t/30-stiffness.t
+t/lib/Replay.pm
+t/31-uncertain.t
+t/32-loaded.t
+META.yml                                 Module YAML meta-data (added by MakeMaker)
+META.json                                Module JSON meta-data (added by MakeMaker)

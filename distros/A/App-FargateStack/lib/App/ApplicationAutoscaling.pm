@@ -4,18 +4,14 @@ package App::ApplicationAutoscaling;
 use strict;
 use warnings;
 
-use App::FargateStack::Constants;
-use Carp;
-use Data::Dumper;
-use List::Util qw(any);
+use Amazon::API::ApplicationAutoScaling;
+use JSON;
 
 use Role::Tiny::With;
 with 'App::AWS';
+with 'App::AWS::Native';
 
 use parent qw(App::Command);
-
-__PACKAGE__->follow_best_practice;
-__PACKAGE__->mk_accessors(qw(region profile));
 
 # This command defines the "what" and "how" of scaling.
 # It tells Auto Scaling to keep the requests per task at 500.
@@ -52,22 +48,26 @@ __PACKAGE__->mk_accessors(qw(region profile));
 =cut
 
 ########################################################################
-sub register_scalable_targets {
+sub _api_class { return 'Amazon::API::ApplicationAutoScaling'; }
+########################################################################
+
+########################################################################
+sub register_scalable_target {
 ########################################################################
   my ( $self, %args ) = @_;
 
   my ( $query, $service_namespace, $resource_id, $min_capacity, $max_capacity, $scalable_dimension )
     = @args{qw(query service_namespace resource_id min_capacity max_capacity scalable_dimension)};
 
-  return $self->command(
-    'register_scalable_targets' => [
-      $query ? ( '--query' => $query ) : (),
-      '--service-namespace'  => $service_namespace,
-      '--scalable-dimension' => $scalable_dimension,
-      '--resource_id'        => $resource_id,
-      '--min-capacity'       => $min_capacity,
-      '--max-capacity'       => $max_capacity,
-    ]
+  return $self->_request(
+    'RegisterScalableTarget',
+    { ServiceNamespace  => $service_namespace,
+      ScalableDimension => $scalable_dimension,
+      ResourceId        => $resource_id,
+      defined $min_capacity ? ( MinCapacity => 0 + $min_capacity ) : (),
+      defined $max_capacity ? ( MaxCapacity => 0 + $max_capacity ) : (),
+    },
+    $query,
   );
 }
 
@@ -79,16 +79,19 @@ sub put_scaling_policy {
   my ( $query, $policy_name, $service_namespace, $scalable_dimension, $resource_id, $policy_type, $policy_configuration )
     = @args{qw(query policy_name service_namespace scalable_dimension resource_id policy_type policy_configuration)};
 
-  return $self->command(
-    'put-scaling-policy' => [
-      '--policy-name'                                  => $policy_name,
-      '--service-namespace'                            => $service_namespace,
-      '--scalable-dimension'                           => $scalable_dimension,
-      '--resource-id'                                  => $resource_id,
-      '--policy-type'                                  => $policy_type,
-      '--target-tracking-scaling-policy-configuration' => $policy_configuration,
-      $query ? ( '--query' => $query ) : ()
-    ]
+  $policy_configuration = decode_json($policy_configuration)
+    if defined $policy_configuration && !ref $policy_configuration;
+
+  return $self->_request(
+    'PutScalingPolicy',
+    { PolicyName                               => $policy_name,
+      ServiceNamespace                         => $service_namespace,
+      ScalableDimension                        => $scalable_dimension,
+      ResourceId                               => $resource_id,
+      PolicyType                               => $policy_type,
+      TargetTrackingScalingPolicyConfiguration => $policy_configuration,
+    },
+    $query,
   );
 }
 
@@ -100,14 +103,14 @@ sub delete_scaling_policy {
   my ( $query, $service_namespace, $policy_name, $scalable_dimension, $resource_id )
     = @args{qw(query service_namespace policy_name scalable_dimension resource_id)};
 
-  return $self->command(
-    'delete-scaling-policy' => [
-      '--policy-name'        => $policy_name,
-      '--service-namespace'  => $service_namespace,
-      '--scalable-dimension' => $scalable_dimension,
-      '--resource-id'        => $resource_id,
-      $query ? ( '--query' => $query ) : ()
-    ]
+  return $self->_request(
+    'DeleteScalingPolicy',
+    { PolicyName        => $policy_name,
+      ServiceNamespace  => $service_namespace,
+      ScalableDimension => $scalable_dimension,
+      ResourceId        => $resource_id,
+    },
+    $query,
   );
 }
 
@@ -120,18 +123,20 @@ sub put_scheduled_action {
     $scalable_target_action )
     = @args{qw(query service_namespace scalable_dimension resource_id name schedule scalable_target_action)};
 
-  return $self->command(
-    'put-scheduled-action' => [
-      '--service-namespace'      => $service_namespace // 'ecs',
-      '--resource-id'            => $resource_id,
-      '--scalable-dimension'     => $scalable_dimension // 'ecs:service:DesiredCount',
-      '--schedule'               => $schedule,
-      '--scheduled-action-name'  => $scheduled_action_name,
-      '--scalable-target-action' => $scalable_target_action,
-      $query ? ( '--query' => $query ) : ()
-    ]
-  );
+  $scalable_target_action = decode_json($scalable_target_action)
+    if defined $scalable_target_action && !ref $scalable_target_action;
 
+  return $self->_request(
+    'PutScheduledAction',
+    { ServiceNamespace     => $service_namespace // 'ecs',
+      ResourceId           => $resource_id,
+      ScalableDimension    => $scalable_dimension // 'ecs:service:DesiredCount',
+      Schedule             => $schedule,
+      ScheduledActionName  => $scheduled_action_name,
+      ScalableTargetAction => $scalable_target_action,
+    },
+    $query,
+  );
 }
 
 ########################################################################
@@ -139,14 +144,20 @@ sub describe_scaling_policies {
 ########################################################################
   my ( $self, %args ) = @_;
 
-  my ( $service_namespace, $policy_names, $query ) = @args{qw(service_namespace policy_names query)};
+  my ( $service_namespace, $policy_names, $resource_id, $scalable_dimension, $query )
+    = @args{qw(service_namespace policy_names resource_id scalable_dimension query)};
 
-  return $self->command(
-    'describe-scaling-policies' => [
-      '--service-namespace' => $service_namespace,
-      $policy_names ? ( '--policy-names' => $policy_names ) : (),
-      $query        ? ( '--query'        => $query )        : ()
-    ]
+  $policy_names = [$policy_names]
+    if defined $policy_names && !ref $policy_names;
+
+  return $self->_request(
+    'DescribeScalingPolicies',
+    { ServiceNamespace => $service_namespace,
+      $policy_names       ? ( PolicyNames       => $policy_names )       : (),
+      $resource_id        ? ( ResourceId        => $resource_id )        : (),
+      $scalable_dimension ? ( ScalableDimension => $scalable_dimension ) : (),
+    },
+    $query,
   );
 }
 
@@ -155,13 +166,16 @@ sub describe_scalable_targets {
 ########################################################################
   my ( $self, %args ) = @_;
 
-  my ( $service_namespace, $query ) = @args{qw(service_namespace query)};
+  my ( $service_namespace, $resource_id, $scalable_dimension, $query )
+    = @args{qw(service_namespace resource_id scalable_dimension query)};
 
-  return $self->command(
-    'describe-scalable-targets' => [
-      '--service-namespace' => $service_namespace,
-      $query ? ( '--query' => $query ) : ()
-    ]
+  return $self->_request(
+    'DescribeScalableTargets',
+    { ServiceNamespace => $service_namespace,
+      $resource_id        ? ( ResourceIds       => [$resource_id] )      : (),
+      $scalable_dimension ? ( ScalableDimension => $scalable_dimension ) : (),
+    },
+    $query,
   );
 }
 
@@ -171,18 +185,18 @@ sub describe_scheduled_actions {
   my ( $self, %args ) = @_;
 
   my ( $service_namespace, $scheduled_action_name, $resource_id, $scalable_dimension, $query )
-    = @args{qw(service_namespace scheduled_action_name resource_id scalable_dimension query )};
+    = @args{qw(service_namespace scheduled_action_name resource_id scalable_dimension query)};
 
   $service_namespace //= 'ecs';
 
-  return $self->command(
-    'describe-scheduled-actions' => [
-      '--service-namespace' => $service_namespace,
-      ($scheduled_action_name) ? ( '--scheduled-action-name' => $scheduled_action_name ) : (),
-      ($resource_id)           ? ( '--resource-id'           => $resource_id )           : (),
-      ($scalable_dimension)    ? ( '--scalable-dimension'    => $scalable_dimension )    : (),
-      $query                   ? ( '--query'                 => $query )                 : ()
-    ]
+  return $self->_request(
+    'DescribeScheduledActions',
+    { ServiceNamespace => $service_namespace,
+      $scheduled_action_name ? ( ScheduledActionNames => [$scheduled_action_name] ) : (),
+      $resource_id           ? ( ResourceId           => $resource_id )             : (),
+      $scalable_dimension    ? ( ScalableDimension    => $scalable_dimension )      : (),
+    },
+    $query,
   );
 }
 
@@ -192,18 +206,18 @@ sub delete_scheduled_action {
   my ( $self, %args ) = @_;
 
   my ( $service_namespace, $scheduled_action_name, $resource_id, $scalable_dimension, $query )
-    = @args{qw(service_namespace scheduled_action_name resource_id scalable_dimension query )};
+    = @args{qw(service_namespace scheduled_action_name resource_id scalable_dimension query)};
 
   $service_namespace //= 'ecs';
 
-  return $self->command(
-    'delete-scheduled-action' => [
-      '--service-namespace'      => $service_namespace,
-      '--scheduled-action-name', => $scheduled_action_name,
-      '--resource-id'            => $resource_id,
-      '--scalable-dimension'     => $scalable_dimension,
-      $query ? ( '--query' => $query ) : ()
-    ]
+  return $self->_request(
+    'DeleteScheduledAction',
+    { ServiceNamespace    => $service_namespace,
+      ScheduledActionName => $scheduled_action_name,
+      ResourceId          => $resource_id,
+      ScalableDimension   => $scalable_dimension,
+    },
+    $query,
   );
 }
 

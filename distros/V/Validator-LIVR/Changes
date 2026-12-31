@@ -111,3 +111,9 @@ v2.22 2026-11-08
    than 63 characters, ports above 65535 and a ":" without a port. Hosts without a dot,
    such as "intranet", any IPv4 address and a user with a password pass as before
  - Updated the LIVR 2.5 test suite to the current one, with the new "url" cases
+
+v2.23 2026-12-31
+ - Fix: "max_number", "min_number" and "number_between" accepted "NaN" within any bounds, and
+   "Infinity" when there was no bound on that side. Now "NaN", "Infinity" and numbers too large
+   for Perl, such as "1e999", give NOT_NUMBER
+ - Updated the LIVR test suite, with the new cases for these strings

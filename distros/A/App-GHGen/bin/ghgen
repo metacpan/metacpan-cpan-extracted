@@ -189,12 +189,20 @@ sub cmd_analyze() {
 	say colored(['cyan'], "=" x 50);
 	say '';
 
+	# Load every file first: the estimator and the analyzer must only be given
+	# files that can be read as workflows
+	my (%workflow, %invalid);
+	for my $file (@workflow_files) {
+		($workflow{$file}, $invalid{$file}) = load_workflow($file);
+	}
+	my @valid_files = grep { !defined $invalid{$_} } @workflow_files;
+
 	# Get cost estimate first if requested
 	my $current_usage;
 	if ($opts{estimate}) {
 		say colored(['bold'], "📊 Estimating current CI usage...");
 		say '';
-		$current_usage = estimate_current_usage(\@workflow_files);
+		$current_usage = estimate_current_usage(\@valid_files);
 
 		say colored(['bold'], "Current Monthly Usage:");
 		say "  Total CI minutes: " . colored(['yellow'], $current_usage->{total_minutes});
@@ -226,14 +234,13 @@ sub cmd_analyze() {
 		$total_workflows++;
 		say colored(['bold'], "📄 Analyzing: ") . $file->basename;
 
-		my $workflow;
-		eval { $workflow = LoadFile($file) };
-		if ($@) {
-			say colored(['red'], "  ✗ Failed to parse YAML: $@");
+		if (defined $invalid{$file}) {
+			say colored(['red'], "  ✗ $invalid{$file}");
+			say '';
 			next;
 		}
 
-		my @issues = analyze_workflow($workflow, $file->basename);
+		my @issues = analyze_workflow($workflow{$file}, $file->basename);
 
 		if (@issues) {
 			# Filter to auto-fixable issues if in fix mode
@@ -241,12 +248,16 @@ sub cmd_analyze() {
 
 			if ($opts{fix} && @fixable) {
 				say "  " . colored(['yellow'], "⚙ ") . "Applying " . scalar(@fixable) . " fix(es)...";
+				my $had_comments = $file->slurp_raw =~ /^\s*#/m;
 
 				my $fixes = fix_workflow($file, \@fixable);
 				$total_fixes += $fixes;
 
 				if ($fixes > 0) {
 					say "  " . colored(['green'], "✓ ") . "Applied $fixes fix(es)";
+					if ($had_comments) {
+						say "  " . colored(['yellow'], "⚠ ") . "The file was rewritten and its comments were removed";
+					}
 				} else {
 					say "  " . colored(['yellow'], "⚠ ") . "Could not apply some fixes automatically";
 				}
@@ -276,6 +287,10 @@ sub cmd_analyze() {
 	say colored(['bold'], "Summary:");
 	say "  Workflows analyzed: $total_workflows";
 	say "  Total issues found: " . scalar(@all_issues);
+	my $invalid_files = @workflow_files - @valid_files;
+	if ($invalid_files) {
+		say "  Invalid files: " . colored(['red'], $invalid_files);
+	}
 
 	if ($opts{fix}) {
 		say "  Fixes applied: " . colored(['green'], $total_fixes);
@@ -284,7 +299,7 @@ sub cmd_analyze() {
 	# Cost savings estimate
 	if ($opts{estimate} && @all_issues) {
 		say '';
-		my $savings = estimate_savings(\@all_issues, \@workflow_files);
+		my $savings = estimate_savings(\@all_issues, \@valid_files);
 
 		if ($savings->{minutes} > 0) {
 			say colored(['bold'], "💰 Potential Savings:");
@@ -328,7 +343,37 @@ sub cmd_analyze() {
 		}
 	}
 
-	exit(@all_issues ? 1 : 0);
+	# With --fix, findings are not a failure: a caller running under "sh -e",
+	# such as action.yml, would abort before it could show the report
+	exit(((@all_issues || $invalid_files) && !$opts{fix}) ? 1 : 0);
+}
+
+# Load a workflow file.  Return (workflow, undef), or (undef, reason) if the
+# file is not YAML or is not shaped like a workflow
+sub load_workflow($file) {
+	my $workflow;
+	eval { $workflow = LoadFile($file); 1 } or return (undef, "Failed to parse YAML: $@");
+
+	my $problem = workflow_problem($workflow);
+	return defined $problem ? (undef, "Not a workflow: $problem") : ($workflow, undef);
+}
+
+# Check the parts of a parsed workflow that the analyzer dereferences
+sub workflow_problem($workflow) {
+	return 'the file is not a mapping' unless ref $workflow eq 'HASH';
+
+	my $jobs = $workflow->{jobs} // {};
+	return '"jobs" is not a mapping' unless ref $jobs eq 'HASH';
+
+	for my $name (sort keys %$jobs) {
+		my $job = $jobs->{$name};
+		return "job \"$name\" is not a mapping" unless ref $job eq 'HASH';
+
+		my $steps = $job->{steps} // [];
+		return "the steps of job \"$name\" are not a list of mappings"
+			unless ref $steps eq 'ARRAY' && !grep { ref ne 'HASH' } @$steps;
+	}
+	return;
 }
 
 sub list_types() {
@@ -547,6 +592,15 @@ Checks for:
 - Missing concurrency controls
 - Outdated runner versions
 - Missing or excessive job timeouts (use --timeout to control Perl workflows)
+
+A file that is not valid YAML, or is not shaped like a workflow, is reported
+and left unchanged, and the other files are still analyzed.
+
+C<--fix> rewrites each file that it changes, so its comments are lost.
+
+Exit status: C<ghgen analyze> exits 1 if it finds any issue or invalid file,
+so that it can be used as a check.  C<ghgen analyze --fix> exits 0 when it runs to completion,
+even if some issues could not be fixed.
 
 =head1 OPTIONS
 

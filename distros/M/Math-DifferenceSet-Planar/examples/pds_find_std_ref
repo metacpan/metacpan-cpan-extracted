@@ -12,14 +12,22 @@ use Math::DifferenceSet::Planar 0.016;
 $| = 1;
 
 my $BAR_WIDTH = 64;
-my $USAGE = "usage: pds_find_std_ref [-p] [file]...\n";
+my $USAGE = "usage: pds_find_std_ref [-p] [-t] [-nnn/nnn] [file]...\n";
 
 my $pro_b = 0;
+my $terse = 0;
+my $part  = 1;
+my $parts = 1;
 while (@ARGV && $ARGV[0] =~ /^-(.+)/s) {
     my $opt = $1;
     shift @ARGV;
     last if '-' eq $opt;
     $pro_b = 1, next if 'p' eq $opt;
+    $terse = 1, next if 't' eq $opt;
+    if ($opt =~ m{^([1-9][0-9]*)/([1-9][0-9]*)\z}) {
+        ($part, $parts) = ($1, $2);
+        next if $part <= $parts;
+    }
     die $USAGE;
 }
 
@@ -70,6 +78,11 @@ while(<<>>) {
         while (my $r = $it->()) {
             push @divs, $r;
         }
+    }
+    if (1 < $parts) {
+        my $lo = int( @divs * ($part - 1) / $parts );
+        my $hi = int( @divs * $part / $parts );
+        @divs = @divs[$lo .. $hi-1];
     }
 
     my $run = 0;
@@ -134,8 +147,16 @@ while(<<>>) {
         }
         die "assertion failed: non-unique principal rotations";
     }
-    my @e = $s1->multiply($bf)->elements_sorted;
-    print "@e\n";
+    if ($terse) {
+        my $info = 1 < $parts? " in part $part/$parts": q[];
+        my $impl = @princ? q[ 1]: q[];
+        print "# best factor$info: $bf\n";
+        print "$order M$impl @best\n";
+    }
+    else {
+        my @e = $s1->multiply($bf)->elements_sorted;
+        print "@e\n";
+    }
 }
 
 sub progress_bar {
@@ -154,7 +175,7 @@ pds_find_std_ref - find lambda one planar difference sets
 
 =head1 SYNOPSIS
 
-  pds_find_std_ref [-p] [file]...
+  pds_find_std_ref [-p] [-t] [-nnn/nnn] [file]...
 
 =head1 DESCRIPTION
 
@@ -187,13 +208,23 @@ components of the algorithm in one place.
 
 Option C<-p> displays a progress bar during the search.
 
+An option in the form of two decimal numbers separated by a slash reduces
+the search space to part number I<first number> of I<second number>
+parts in total.
+
+Option C<-t> activates terse output in the form of a comment line
+reporting the best factor and, if applicable, the part of the search
+space, and a line with the actual result consisting of the order as
+decimal number, the letter 'M', and the main elements as decimal numbers,
+all separated by blanks.
+
 =head1 AUTHOR
 
 Martin Becker, E<lt>becker-cpan-mp I<at> cozap.comE<gt>
 
 =head1 COPYRIGHT AND LICENSE
 
-Copyright (c) 2019-2025 by Martin Becker, Blaubeuren.
+Copyright (c) 2019-2026 by Martin Becker, Neuental.
 
 This library is free software; you can distribute it and/or modify it
 under the terms of the Artistic License 2.0 (see the LICENSE file).

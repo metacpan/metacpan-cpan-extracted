@@ -1,3 +1,7 @@
+1.7.2	2026-12-31
+	* Minor fixes
+        * More tests
+
 1.7.1	2026-12-29
 	* Fixed auN calculation when multiple sequences share the same length (inflated by count**2 instead of count)
 	* Fixed custom Nx metric (-e flag) in bin/n50 always returning undef due to wrong hash key ({Ne} vs {Nx})
@@ -8,7 +12,7 @@
 	* Improved has_seqfu() handling when seqfu is not installed
 	* Updated docs
 	* Updated dist.ini with copyrights
-  	* Fixed bug in fu-grep (-n was attempting to reverse complement the string; invalid operation but output was fine)
+	* Fixed bug in fu-grep (-n was attempting to reverse complement the string, output was fine)
 
 1.6.1	2024-01-20
 	* Seqfu.pm updates

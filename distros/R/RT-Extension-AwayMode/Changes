@@ -1,5 +1,11 @@
 Revision history for RT-Extension-AwayMode
 
+0.06  (unreleased)
+      - Fix "Can't locate inc/Module/Install.pm in @INC" when running
+        "perl Makefile.PL" by hand on Perl 5.26 and newer.
+      - Fix "make install" from a git checkout, which failed because of the
+        missing META.yml. The file is now checked in.
+
 0.05  2026-09-30
       - Lower the minimum Perl version from 5.36 to 5.20. The modules
         declared "use v5.36;" only to get non-experimental subroutine

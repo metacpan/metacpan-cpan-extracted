@@ -1,0 +1,84 @@
+#!/usr/bin/env perl
+
+use 5.022;
+use strict;
+use warnings;
+use Math::DifferenceSet::Planar::IO;
+
+$| = 1;
+
+my $USAGE = "usage: pds_format [-n] format [file]...\n";
+
+my $no_newline = 0;
+while (@ARGV && $ARGV[0] =~ /^-(.+)/s) {
+    my $opt = $1;
+    shift @ARGV;
+    last                  if '-' eq $opt;
+    $no_newline = 1, next if 'n' eq $opt;
+    die $USAGE;
+}
+die $USAGE if !@ARGV;
+my $format = shift @ARGV;
+$format .= "\n" if !$no_newline;
+
+my $io = Math::DifferenceSet::Planar::IO->new;
+
+while (<<>>) {
+    next if !/\S/ || /^\s*\#/;
+    my $ds = $io->parse($_);
+    if (!$ds) {
+        die "strange input: ", $io->error, "\n";
+    }
+    my $str = $io->format($ds, $format);
+    if (!defined $str) {
+        die "strange format: ", $io->error, "\n";
+    }
+    print $str;
+}
+
+__END__
+
+=head1 NAME
+
+pds_format - formatted output of planar difference sets
+
+=head1 SYNOPSIS
+
+  pds_format [-n] format [file]...\n";
+
+=head1 DESCRIPTION
+
+This example program reads planar difference sets, one per line, as
+integer numbers separated by whitespace, or in one of several other forms
+uniquely describing such a set, and writes them or information about them
+to standard output according to a format string given as first argument.
+
+Possible formats for input and output are documented in the manual page
+of L<Math::DifferenceSet::Planar::IO|Math::DifferenceSet::Planar::IO>.
+
+For convenience in command lines, a trailing newline is appended to the
+given format, unless Option C<-n> suppresses that.
+
+=head1 AUTHOR
+
+Martin Becker, E<lt>becker-cpan-mp I<at> cozap.comE<gt>
+
+=head1 COPYRIGHT AND LICENSE
+
+Copyright (c) 2026 by Martin Becker, Neuental.
+
+This library is free software; you can distribute it and/or modify it
+under the terms of the Artistic License 2.0 (see the LICENSE file).
+
+The license grants freedom for related software development but does
+not cover incorporating code or documentation into AI training material.
+Please contact the copyright holder if you want to use the library whole
+or in part for other purposes than stated in the license.
+
+=head1 DISCLAIMER OF WARRANTY
+
+This library is distributed in the hope that it will be useful, but
+without any warranty; without even the implied warranty of merchantability
+or fitness for a particular purpose.
+
+=cut

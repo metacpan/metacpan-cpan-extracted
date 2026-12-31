@@ -1,3 +1,27 @@
+1.37     2026-12-30
+
+- Fixed a security bug where one call with a strange month or year could make
+  later calls return the wrong epoch for the rest of the life of the process.
+  The module caches the number of days before each month. The cache key only
+  kept 16 bits of the month and year and dropped any fraction. This meant that
+  a year like 67560 or 2024.5 shared a cache key with 2024. If the strange
+  year was seen first, then the wrong day count was stored and returned for
+  2024 as well. For example, after calling timegm( 0, 0, 0, 1, 0, 67560 ),
+  calling timegm( 0, 0, 0, 1, 0, 2024 ) returned 2069820432000 instead of
+  1704067200. A program that passes untrusted input to this module could be
+  made to compute wrong times for other users. Now the cache is only used for
+  whole number months and years in the years 0 through 9999, and the key is
+  exact. Reported by @robrwo on behalf of CPANSec. CVE-2026-162488.
+  GHSA-988v-rv5m-68v8.
+- Fixed a bug where a negative seconds value between -1 and 0, like -0.5, was
+  not caught by the range check. The seconds were truncated to an integer
+  before the check, so -0.5 became 0. Instead of an error, you got an epoch in
+  the previous second. Now this is an error, as it is for any other negative
+  seconds value. Also, the error for a non-integer seconds value that is out
+  of range now shows the value as it was given, like "Second '60.5' out of
+  range 0..59", instead of showing it truncated to an integer. GH #24.
+
+
 1.36     2026-12-29
 
 - When the day is out of range for the month, the error message now includes
@@ -18,6 +42,7 @@
   ambiguous local times that happen twice and the unambiguous times in the
   rest of the hour after the change. Reported by Christian Hansen. Fixed by
   Vibhor Aggarwal. GH #22 and #23.
+
 
 1.35     2023-04-29
 

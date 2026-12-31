@@ -40,7 +40,7 @@ sub restrict_bucket_access_to_vpc {
   die "ERROR: usage: restrict_bucket_access_to_vpc(bucket, vpc_id)\n"
     if !$bucket || !$vpc_id;
 
-  $action //= 's3:GetObject';  # read-only default â see note
+  $action //= 's3:GetObject';  # read-only default — see note
 
   $self->put_bucket_policy(
     $bucket,

@@ -289,8 +289,8 @@ SKIP: {
 	mkdir "$links/sub";
 	skip 'symlink() is not available here', 3 unless eval { symlink "$links/file", "$links/to_file" };
 	symlink "$links/sub", "$links/to_sub";
-	is_deeply( [dir(dir => $links, tests => $_)], ["$links/to_file"], "tests => $_ finds a link to a file" ) for 'lf', 'fl';
-	is_deeply( [dir(dir => $links, tests => 'ld')], ["$links/to_sub"], 'tests => ld finds a link to a directory' );
+	is_deeply( [dir(dir => $links, tests => $_)], [fwd("$links/to_file")], "tests => $_ finds a link to a file" ) for 'lf', 'fl';
+	is_deeply( [dir(dir => $links, tests => 'ld')], [fwd("$links/to_sub")], 'tests => ld finds a link to a directory' );
 }
 
 {
@@ -465,9 +465,15 @@ END
 	}
 }
 {
+	# Last in the file, because newdir stays replaced.  With `local` on the glob,
+	# the workers, which on Windows are clones of this interpreter, died of "Free
+	# to wrong pool" as they exited (CPAN Testers reports
+	# 244b2fb6-03d6-11f2-8c61-bcd7f3233ead and 27396b16-03d6-11f2-8c61-bcd7f3233ead).
+	# That `local` is the cause is inferred: the other listings with cpu => 2 that
+	# Windows runs here have no localized glob around them, and passed.
 	my ($newdir, $tmp) = \&File::Temp::newdir;
 	no warnings 'redefine';
-	local *File::Temp::newdir = sub { my $d = $newdir->(@_); $tmp = "$d"; $d };
+	*File::Temp::newdir = sub { my $d = $newdir->(@_); $tmp = "$d"; $d };
 	my @x = dir(dir => $wide, recursive => 1, cpu => 2);
 	ok( defined $tmp && !-d $tmp, 'the directory the workers wrote to is removed' );
 }

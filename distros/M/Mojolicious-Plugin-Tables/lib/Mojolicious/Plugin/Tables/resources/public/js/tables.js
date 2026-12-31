@@ -73,6 +73,7 @@ function tables() {
                 dom: dtJqUiTableDom,
                 buttons: [ 'columnsToggle'],
                 columns: columns,
+                pageLength: 30,
                 serverSide: true,
                 ajax: (document.location.pathname + '/' + dtTableTabName + '.json'),
                 stateSave: true,
@@ -85,6 +86,7 @@ function tables() {
 }
 
 function dtTableEvents() {
+    $('tbody tr', $dtTable).addClass('ui-state-default').css({'font-weight':'normal'});
     $('tbody tr', $dtTable).hover(
         function(){$(this).css({cursor:'pointer','font-weight':'normal'}).addClass('ui-state-active')},
         function(){$(this).css({cursor:''}).removeClass('ui-state-active')}

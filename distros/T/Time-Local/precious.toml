@@ -1,9 +1,9 @@
 exclude = [
-    ".build/**/*",
+    ".build/**",
     "META.yml",
     "MYMETA.yml",
-    "Time-Local-*/**/*",
-    "blib/**/*",
+    "Time-Local-*",
+    "blib/**",
     "t/00-*",
     "t/author-*",
     "t/release-*",
@@ -77,6 +77,22 @@ tidy-flags = "--write"
 ok-exit-codes = 0
 lint-failure-exit-codes = 1
 
+[commands.shellcheck]
+type = "lint"
+include = "**/*.sh"
+cmd = "shellcheck"
+ok_exit_codes = 0
+lint_failure_exit_codes = 1
+
+[commands.shfmt]
+type = "both"
+include = "**/*.sh"
+cmd = ["shfmt", "--simplify", "--indent", "4"]
+lint_flags = "--diff"
+tidy_flags = "--write"
+ok_exit_codes = 0
+lint_failure_exit_codes = 1
+
 [commands.typos]
 type = "both"
 include = "**/*"
@@ -86,3 +102,18 @@ tidy_flags = "--write-changes"
 invoke = "once"
 ok-exit-codes = 0
 lint-failure-exit-codes = 2
+
+[commands.zizmor]
+type = "lint"
+include = ".github/**/*.yml"
+invoke = "once"
+path-args = "none"
+working-dir = "root"
+# The config is passed explicitly so that this does not depend on zizmor's config auto-discovery.
+cmd = ["zizmor", "--persona", "pedantic", "--config", ".github/zizmor.yml", "."]
+ok-exit-codes = 0
+# zizmor exits with 11-14 depending on the severity of the worst finding. Every other non-zero code
+# means zizmor itself failed - 1 for an audit error, 2 for bad arguments, 3 for collecting no inputs
+# at all - and none of those are lint failures, so precious should treat them as hard errors.
+lint-failure-exit-codes = [11, 12, 13, 14]
+expect-stderr = true

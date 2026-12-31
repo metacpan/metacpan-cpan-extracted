@@ -11,6 +11,7 @@ my @files = (
     't/00-report-prereqs.dd',
     't/00-report-prereqs.t',
     't/Local.t',
+    't/day-cache.t',
     't/subhour-dst.t'
 );
 

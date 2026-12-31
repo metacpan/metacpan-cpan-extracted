@@ -5,11 +5,11 @@ use warnings;
 
 use App::FargateStack::Builder::Utils qw(log_die);
 use App::FargateStack::Constants;
-use App::SecretsManager;
 use Carp;
 use Data::Dumper;
 use English qw(-no_match_vars);
 use File::Basename qw(basename);
+use List::Util qw(uniq);
 
 use Role::Tiny;
 
@@ -21,13 +21,12 @@ sub add_secrets {
   return
     if !$task->{secrets};
 
-  require App::SecretsManager;
-
-  my $secrets_manager = App::SecretsManager->new( $self->get_global_options );
+  my $secrets_manager = $self->fetch_secrets;
 
   my @secrets;
 
-  foreach my $secret ( @{ $task->{secrets} } ) {
+  foreach my $entry ( @{ $task->{secrets} } ) {
+    my $secret = $entry;
     my ( $path, $env_name, $secret_arn );
 
     if ( !$self->get_cache || !ref $secret ) {
@@ -39,6 +38,8 @@ sub add_secrets {
       $env_name = uc( defined $env_name ? $env_name : $secret_name );
 
       $secret_arn = $secrets_manager->find_secret_arn($path);
+
+      $secrets_manager->check_result( message => 'ERROR: could not inspect secret [%s]', $path );
 
       log_die( $self, 'Secret not found in Secrets Manager: %s (env var: %s)', $path, $env_name )
         if !$secret_arn;
@@ -54,8 +55,6 @@ sub add_secrets {
     push @secrets, { name => $env_name, valueFrom => $secret_arn };
   }
 
-  $self->set_secrets( \@secrets );  # adding new secrets should
-                                    # trigger updating policy
   return \@secrets;
 }
 
@@ -66,7 +65,7 @@ sub add_secrets_policy {
 
   return if !$secrets || !@{$secrets};
 
-  my @secret_arns = map { $_->{valueFrom} } @{$secrets};
+  my @secret_arns = sort { $a cmp $b } uniq map { $_->{valueFrom} } @{$secrets};
 
   return {
     'Effect'   => 'Allow',

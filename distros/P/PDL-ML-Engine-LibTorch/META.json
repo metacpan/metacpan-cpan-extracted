@@ -35,7 +35,8 @@
       "runtime" : {
          "requires" : {
             "Alien::LibTorch" : "0.003",
-            "PDL" : "2.093"
+            "PDL" : "2.093",
+            "PDL::ML" : "0.008"
          }
       }
    },
@@ -50,6 +51,6 @@
          "web" : "https://github.com/PDLPorters/PDL-ML-Engine-LibTorch"
       }
    },
-   "version" : "0.017",
+   "version" : "0.018",
    "x_serialization_backend" : "JSON::PP version 4.16"
 }

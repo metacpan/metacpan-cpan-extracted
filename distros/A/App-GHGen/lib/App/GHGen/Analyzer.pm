@@ -15,7 +15,7 @@ our @EXPORT_OK = qw(
 	get_cache_suggestion
 );
 
-our $VERSION = '0.14';
+our $VERSION = '0.15';
 
 =encoding utf-8
 
@@ -24,6 +24,9 @@ our $VERSION = '0.14';
 App::GHGen::Analyzer - Analyze GitHub Actions workflows
 
 =head1 SYNOPSIS
+
+=for test_synopsis
+my $workflow_hashref;
 
     use App::GHGen::Analyzer qw(analyze_workflow);
 
@@ -522,6 +525,37 @@ sub find_outdated_actions($workflow) {
 
 	return @outdated;
 }
+
+=head1 INTERNAL FUNCTIONS
+
+Not exported; described for maintainers.
+
+=head2 has_caching
+
+True if any step uses C<actions/cache>.
+
+=head2 find_unpinned_actions
+
+The C<uses> values that are pinned to C<master> or C<main>.
+
+=head2 has_broad_triggers
+
+True if C<push> has neither a path nor a branch filter.
+
+=head2 has_outdated_runners
+
+True if any job runs on a retired Ubuntu or macOS runner.
+
+=head2 detect_project_type
+
+Guess the package manager from the C<run> commands: C<npm>, C<pip>,
+C<cargo>, C<bundler> or C<unknown>.
+
+=head2 min
+
+The smaller of two numbers.
+
+=cut
 
 =head1 AUTHOR
 

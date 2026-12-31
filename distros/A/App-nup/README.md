@@ -5,7 +5,7 @@ nup - n-up, multi-column paged output for commands and files
 
 # VERSION
 
-Version 2.06
+Version 2.08
 
 # SYNOPSIS
 
@@ -18,12 +18,13 @@ Version 2.06
      -n  --dryrun           dry-run mode
      -e  --exec             execute command mode
          --alias=CMD=OPTS   set command alias
-     -V  --parallel         parallel view mode
+     -V  --[no-]parallel    each file in a column, the next one on the right
      -D  --document         document mode (default: on)
+         --paginate         divide the columns of -V into pages
      -F  --no-paginate      disable page mode
      -A  --auto-paginate    auto disable page mode for single column
-     -L  --lateral          pages or files in one row, scrolled sideways
-     -H  --filename         show filename headers (default: on)
+     -L  --lateral          each file in a row, the next one below
+     -H  --filename[=path]  file name, or path, on border (default: on)
      -C  --pane=#[,#]       number of columns, and rows (e.g., 2,2)
      -1 .. -9               same as -C1 .. -C9
      -P  --page=#           page height in lines
@@ -84,6 +85,81 @@ command, and `nup` does not look at them.
 Up to version 1.x, the arguments after the first file name were given
 to `ansicolumn` as they were; give them by `--ac` now.
 
+# LAYOUT
+
+There are three ways to lay out the files.  The number of files makes no
+difference: one file, the standard input and the output of a command are
+laid out as each of the files is.
+
+## Pages
+
+A file is divided into pages, which fill the width of the screen and go
+on below.  The next file starts below it, on a new row.
+
+    nup a b c
+
+        a1 a2
+        a3
+        b1 b2
+        c1 c2
+        c3
+
+## A row for each file: -L
+
+With `-L` (`--lateral`), all the pages of a file are in one row, as
+high as the screen.  Scroll sideways to read on.  The next file is
+below.
+
+    nup -L a b c
+
+        a1 a2 a3 ->
+        b1 b2
+        c1 c2 c3 ->
+
+With the number of rows, as `-C3,2`, the screen shows as many files,
+one above another, and they are scrolled sideways together: a text and its
+translation, or two versions of a book, can be read on one screen.
+
+    nup -L -C3,2 alice.en.txt alice.ja.txt
+
+## A column for each file: -V
+
+With `-V` (`--parallel`), a file is one column, as long as the file,
+not divided into pages.  Scroll down to read on.  The next file is on the
+right.  It is good for comparing files, as a text and its translation.
+
+    nup -V a b c
+
+        a  b  c  ->
+        |  |  |
+        v  v  v
+
+With `--paginate`, the columns are divided into pages, as high as the
+screen, and it is `-L` with the rows and the columns exchanged.
+
+    nup -V --paginate a b c
+
+        a1 b1 c1 ->
+        a2 b2 c2
+        a3    c3
+
+## The names and the numbers
+
+The name of the file is at the left of the top border, when there is more
+than one, and the page number at the right.  A triangle on each side
+tells where there is more: those of the name are for above and below,
+and those of the number for the left and the right.  It is filled when
+there is a page or a file in that direction, and open at the end.
+
+    ▴ file ▿              ◂ 2/12 ▸
+
+Without pages (`-V`), the number is that of the file.
+
+## The keys of less
+
+`j` and `k` move down and up, and `h` and `l` to the left and the right,
+by a page or a file.  See ["Keys"](#keys) for all.
+
 # OPTIONS
 
 ## General Options
@@ -141,13 +217,22 @@ to `ansicolumn` as they were; give them by `--ac` now.
 
         nup --alias='grep=ggrep --color=always' grep pattern file
 
-- **-V**, **--parallel**
+- **-V**, **--**\[**no-**\]**parallel**
 
-    Enable parallel view mode for ansicolumn.  In this mode, each file
-    is displayed in its own column without pagination, similar to
-    `--no-paginate`.  Automatically enabled when multiple files are
-    specified.  Single file or stdin input results in single column
-    output.
+    Show each file in a column of its own, and the next one on the right.
+    See ["LAYOUT"](#layout).
+
+    The screen shows as many columns as fit, but no more than the files, or
+    the number given by `-C`, and the others are seen by scrolling sideways.
+    The files are not divided into pages, unless `--paginate` is given.
+    `-L` makes no difference.
+
+    With `-o` and `-T`, which are not scrolled, the files which do not fit
+    are below.
+
+    `--no-parallel` turns it off when it is in `NUP_OPTS`:
+
+        export NUP_OPTS=-V
 
 - **-D**, **--document**
 
@@ -155,11 +240,11 @@ to `ansicolumn` as they were; give them by `--ac` now.
     viewing documents with n-up page-based layout.  Enabled by default.
     Use `--no-document` to disable.
 
-- **-F**, **--no-paginate**
+- **-F**, **--**\[**no-**\]**paginate**
 
-    Disable page mode.  Without pagination, the entire content is
-    split evenly across columns.  Page mode is the default; use
-    **--paginate** to re-enable if needed.
+    `-F` or `--no-paginate` disables page mode: the entire content is split
+    evenly across columns.  Page mode is the default, but for `-V`, whose
+    columns are divided into pages by `--paginate`.
 
 - **-A**, **--auto-paginate**
 
@@ -169,76 +254,26 @@ to `ansicolumn` as they were; give them by `--ac` now.
     (`-C1,2`) are kept.  The border is not drawn
     then (`none`), unless `--bs` is given, and the text takes the whole width.
 
+    It does nothing for more than one file: the border, which has the name
+    of each file, is kept, and so are the pages.
+
 - **-L**, **--lateral**
 
-    Put all the pages in one row, however wide it becomes, instead of
-    filling the screen with as many panes as fit and going on below.
-    The row is as high as the screen, and it is seen by scrolling
-    sideways in the pager.
+    Put all the pages of a file in one row, however wide it becomes, and the
+    next file below.  See ["LAYOUT"](#layout).
 
     The screen shows the same number of panes as without this option:
     as many as fit, or the number given by `-C`.  With `-C4`, four
     pages are on the screen at a time, each a quarter of it wide.
 
-    The page number has a triangle on each side, as `◂ 2/12 ▸`, which
-    tells that the row can be scrolled in that direction: the triangle is
-    filled when there is a page there, and open at the end of the row
-    (`◃ 1/12 ▸`).  They are the `%L` and `%R` of the `--label` option
+    The triangles on the sides of the page number are the `%L` and `%R` of the `--label` option
     of `ansicolumn`; give other marks by its `--mark`
     (`--ac --mark RIGHT=>> --mark RIGHT_END= --`).
 
     When the pager is `less`, `nup` adds
     `-S --shift=_N_ --rscroll=-` to it, where _N_ is the width of
     a pane: the lines are not wrapped, and the right and left arrow keys
-    move by one page.
-
-    `nup` also gives these keys to `less` 661 or later:
-
-        , h left                     one page to the left
-        . l right                    one page to the right
-        space f j d ^D down return   the next screen
-        b k u ^U up                  the previous screen
-        < H K g                      the left end of the row
-        > L J G                      the right end of the row
-
-    The pages have the height of the screen, and there is nothing to
-    scroll down to, so the keys to go down and up go on to the next and
-    the previous screen, as space and `b` do.  The help of `less` on
-    `h` and `H` is then on no key, and `g` and `G` no longer go to the
-    first and the last line, which are on the screen all the time anyway.
-    A count before `.` is taken for a decimal point of the number by
-    `less`; give it to the right arrow instead, as `3` and the right
-    arrow.
-
-    The keys are put in the `LESSKEY_CONTENT` environment variable.  When
-    it is set, they are added after it, in a `#command` section, so that
-    they win over the same keys there and in `~/.lesskey`; the other keys
-    stay as they are.
-
-    `NUP_LESSKEY` gives the keys in place of those of `nup`, in the
-    same way, and they do not change with the panes or the `less`.  Set
-    it empty not to add any keys, and `LESSKEY_CONTENT` is left as it
-    is:
-
-        export NUP_LESSKEY=
-
-    To write your own, these are the actions `nup` uses, with three panes
-    on the screen:
-
-        left-scroll           one page to the left
-        right-scroll          one page to the right
-        noaction \e)\e)\e)    the next screen
-        noaction \e(\e(\e(    the previous screen
-        no-scroll             the left end of the row
-        end-scroll            the right end of the row
-
-    `noaction` does nothing and then types the keys after it, here
-    ESC-) or ESC-( three times.  It cannot type the arrow keys, so ESC-)
-    and ESC-( are given the same actions as the right and left arrow.
-    With `less` 710 or later, `right-limit-scroll`, which stops at the
-    right end, is used in place of `right-scroll`.  The keys are written
-    in one line, joined by `;`, as `h left-scroll;l right-scroll;...`,
-    and space is written `\ `, a backslash and a space.
+    move by one page.  See ["Keys"](#keys) for the keys.
 
     The options are added to `NUP_PAGER`, `NUP_PAGE_PAGER` and
     `--pager` as well when the command is `less`; another pager is used
@@ -250,29 +285,33 @@ to `ansicolumn` as they were; give them by `--ac` now.
 
         nup -L man perlfunc
         nup -L -C4 README.md
+        nup -L -C3,2 alice.en.txt alice.ja.txt
 
-    With more than one file, or `-V`, the files side by side go on to
-    the right in the same way, instead of going on below: each file is a
-    column of its own, without pages, and as many columns as without this
-    option are on the screen.  The lines move up and down as usual, and
-    only `h`, `l`, `,`, `.`, the arrow keys, ESC-( and ESC-), `H`,
-    `L`, `<` and `>` are put in `LESSKEY_CONTENT`, to move by one column and to
-    the ends; `g` and `G` go to the first and the last line.
-
-        nup -L *.txt
+    With rows (`-R`, `-C3,2`, `-G`), a row is as high as the screen
+    divided by the number of them, and the screen shows as many files.
+    One file takes one of them.
 
     With `--no-paginate` and one input, which has nothing to put on the
     right, and with `-o`, which writes the pages as without it, this
-    option is ignored.  It cannot be used with rows (`-R`, `-C2,2`,
-    `-G`) or PDF output (`-T`).
-    With `-A`, when only one column fits, it is turned off, and the
+    option is ignored.  It cannot be used with PDF output (`-T`).
+    With `-A`, when only one column fits and no rows are given, it is turned off, and the
     page mode as well (`MANPAGER='nup -A -L'`).  The pages are laid out
     once, for the height of the terminal at that time.
 
-- **-H**, **--filename**
+- **-H**, **--**\[**no-**\]**filename**\[=**name**|**path**\]
 
-    Show filename headers in file view mode. Enabled by default.
-    Use `--no-filename` to disable.
+    Show the name of each file at the left of the top border, when there is
+    more than one: once for a page, or on each pane with `-V` and `-L`.  It is the name without the directories; `--filename=path`
+    shows the path as it is given.  Enabled by default.  Use
+    `--no-filename` to disable.
+
+    With a border style without the top line, as `frame:bc`, the paths are
+    in a line above the files side by side, and not shown otherwise.
+
+    The triangles on the sides of the name are for the pages and the files
+    above and below.  They are the `%U` and `%D`
+    of the `--label` option of `ansicolumn`; give other marks by its
+    `--mark`.  They are not put with `-o` and `-T`.
 
 ## Layout Options
 
@@ -300,7 +339,8 @@ to `ansicolumn` as they were; give them by `--ac` now.
 
 - **-P** _N_, **--page**=_N_
 
-    Set the page height in lines.
+    Set the page height in lines.  With `-V`, it is used with
+    `--paginate`.
 
 - **-S** _N_, **--pane-width**=_N_
 
@@ -365,11 +405,10 @@ to `ansicolumn` as they were; give them by `--ac` now.
 
 - **--**\[**no-**\]**page-number**
 
-    Show page number on the bottom border of each column, with the number
-    of all the pages, as `3/12`.  With the
-    files side by side (more than one file, or `-V`), which can be long,
-    it is shown on the top border as well, at the left, under the file
-    name.  Enabled by default.  Use
+    Show page number on the top border of each column, at the right, with
+    the number of all the pages, as `3/12`.  With a border style without
+    the top line, as `frame:bc`, it is in the middle of the bottom line.
+    Enabled by default.  Use
     `--no-page-number` to disable.
 
 - **--white-board**, **--black-board**, **--green-board**, **--slate-board**
@@ -437,9 +476,7 @@ to `ansicolumn` as they were; give them by `--ac` now.
     Set the pager command. Default is `NUP_PAGER` or `less +Gg`.
     When page mode is active, `NUP_PAGE_PAGER` takes precedence over
     `NUP_PAGER`.
-    Viewing multiple files (or `-V` parallel view) produces parallel
-    layout which has no page structure, so `nup` disables page mode
-    and `NUP_PAGE_PAGER` is not used there.
+    It is not active with `-V`, unless `--paginate` is given.
     The `PAGER` variable is not used to avoid an infinite loop when
     `PAGER` is set to `nup`.
     `+Gg` makes `less` read all input before displaying, so that the
@@ -572,18 +609,76 @@ variables for `less` (see ["ENVIRONMENT"](#environment)), and adds options to it
 for `-L`.  Some of them need a recent version, and a patched build
 of `less` does more for the pages of `nup`.
 
+## Keys
+
+`nup` gives these keys to `less` 661 or later.  The arrow keys do the
+same as `h`, `j`, `k` and `l`.
+
+                      pages       -L          -V          -V --paginate
+    j d ^D return     screen      next file   as usual    next page
+    k u ^U            screen      prev file   as usual    prev page
+    h ,               as usual    prev page   prev file   prev file
+    l .               as usual    next page   next file   next file
+    space f           as usual    right by    as usual    as usual
+    b                 as usual    left by     as usual    as usual
+    < H               as usual    left end    left end    left end
+    > L               as usual    right end   right end   right end
+    g                 as usual    left end    as usual    as usual
+    G                 as usual    right end   as usual    as usual
+    J                 last page   last file   as usual    last page
+    K                 first page  first file  as usual    first page
+
+With `-L`, space and `b` move by all the pages on the screen.  The keys
+to go down and up keep the place in the row: a file with fewer pages may
+have none there, and `H` goes back to the left end.  With rows (`-C3,2`),
+they move by one file.  When all the files are on the screen, there is
+nothing to go down to, and they do nothing.
+
+The help of `less` on `h` and `H` is then on no key, and `g` and
+`G` no longer go to the first and the last line; `K` and `J` do.
+A count before `.` is taken for a decimal point of the number by
+`less`; give it to the right arrow instead, as `3` and the right
+arrow.
+
 The pages fill the screen and go on below, and a line down would show
-them cut in the middle.  So `j` and `k`, the down and up arrows,
-`d` and `u`, `^D` and `^U`, and the return key
-move by the screen, as space and `b` do, when the output has pages
-and the pager is `less` 661 or later.  With rows (`-C2,2`), they move
+them cut in the middle.  So `j`, `k` and the like move by the screen, as space and `b`
+do.  `e` and `y` are left to move by the line.  With rows (`-C2,2`), they move
 by the height of a pane, so that the lower pages come to the top.
 `LESS_LINES` is set, unless it is set already, when the rows leave some
-lines of the screen, so that the pages stay in place.  `J` and `K` go to the
-last and the first page, as `G` and `g`.  The keys are put in
-`LESSKEY_CONTENT`, in the way `-L` does, and not when `NUP_LESSKEY`
-is set.  Without pages (`-F`, or the files side by side), they move
-by the line as usual.  `e` and `y` are left to move by the line.
+lines of the screen, so that the pages stay in place.
+
+The keys are put in the `LESSKEY_CONTENT` environment variable.  When
+it is set, they are added after it, in a `#command` section, so that
+they win over the same keys there and in `~/.lesskey`; the other keys
+stay as they are.
+
+`NUP_LESSKEY` gives the keys in place of those of `nup`, in the
+same way, and they do not change with the panes or the `less`.  Set
+it empty not to add any keys, and `LESSKEY_CONTENT` is left as it
+is:
+
+    export NUP_LESSKEY=
+
+To write your own, these are the actions `nup` uses, with three panes
+on the screen:
+
+    left-scroll           one page to the left
+    right-scroll          one page to the right
+    noaction \e)\e)\e)    the next screen
+    noaction \e(\e(\e(    the previous screen
+    no-scroll             the left end of the row
+    end-scroll            the right end of the row
+
+`noaction` does nothing and then types the keys after it, here
+ESC-) or ESC-( three times.  It cannot type the arrow keys, so ESC-)
+and ESC-( are given the same actions as the right and left arrow.
+With `less` 710 or later, `right-limit-scroll`, which stops at the
+right end, is used in place of `right-scroll`.  The keys are written
+in one line, joined by `;`, as `h left-scroll;l right-scroll;...`,
+and space is written `\ `, a backslash and a space.
+
+`NUP_LESSKEY` is for the row of `-L` and `-V`; when it is set, the keys
+of the pages without them are not added either.
 
 ## Versions
 
@@ -643,7 +738,7 @@ two options:
     the screen and move by the screens to the next page that has one.
     `l`, `.` and the right arrow go on until the last page is at the left
     edge.  For this, the keys of `-L` are given a count instead of being repeated:
-    with three panes, space and `b`, and the keys which do the same, are
+    with three panes, space and `b` are
     `3` ESC-) and `3` ESC-(, and
     `G` and `>` are `3L`, while `L` shows the end of the row at
     the right edge of the screen.
@@ -716,9 +811,8 @@ The file is read by `getoptex` in its own process: the section after
 
 - `NUP_LESSKEY`
 
-    The keys that `-L` gives to `less`, in place of those of `nup`.
-    Empty for no keys.  See `-L` in ["General Options"](#general-options).  When it is
-    set, the keys of the pages without `-L` are not added either.
+    The keys that `-L` and `-V` give to `less`, in place of those of `nup`.
+    Empty for no keys.  See ["Keys"](#keys).
 
 - `COLUMNS`, `LINES`
 
@@ -773,9 +867,10 @@ Typical n-up usage:
     nup -F man perl            # no pagination
     nup -L man perl            # one row of pages, scrolled sideways
     nup -L -C4 man perl        # four pages on the screen at a time
-    nup -L *.txt               # files side by side, scrolled sideways
-    nup file1.txt file2.txt    # view files side by side
-    nup -C2 -w 170 a.txt b.txt # 2 columns, width 170
+    nup file1.txt file2.txt    # view files one after another
+    nup -V file1.txt file2.txt # view files side by side
+    nup -V --paginate *.txt    # ... divided into pages
+    nup -C2 -w 170 file.txt    # 2 columns, width 170
     nup -e ./script.sh         # force command mode for a file
     nup -o nup.pdf man nup     # print to PDF (requires ansi2pdf)
     nup -T a4p -C1 file | lpr  # print on A4 in portrait

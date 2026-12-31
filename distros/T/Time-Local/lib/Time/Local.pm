@@ -5,7 +5,7 @@ use strict;
 use Carp ();
 use Exporter;
 
-our $VERSION = '1.36';
+our $VERSION = '1.37';
 
 use parent 'Exporter';
 
@@ -94,21 +94,48 @@ else {
 
 sub _daygm {
 
-    # This is written in such a byzantine way in order to avoid
-    # lexical variables and sub calls, for speed
-    return $_[3] + (
-        $Cheat{ pack( 'ss', @_[ 4, 5 ] ) } ||= do {
-            my $month = ( $_[4] + 10 ) % 12;
-            my $year  = $_[5] + 1900 - int( $month / 10 );
+    # We only use the cache when the month and year are whole numbers in a
+    # sane range. The cache key must be different for every month and year
+    # that gives a different result. If two of them share a key, then one call
+    # with a strange value would store a wrong day count that later calls for
+    # a real year would get back. The pack() call only keeps 16 bits of each
+    # number and drops any fraction, so without these checks a year like
+    # 2024.5 or 67560 would share a key with 2024. With them, the key is
+    # exact.
+    #
+    # We use pack() and not a string like "$month $year" because pack() looks
+    # at the numeric value, as the checks and the math do. A string key could
+    # differ from the numeric value for a dualvar or an overloaded object, and
+    # it would give "3", "03", and "3.0" their own cache entries.
+    #
+    # The limits also stop the cache from growing without bound when the
+    # caller passes many different values. The year here is an offset from
+    # 1900, so the limits are the years 0 and 9999.
+    #
+    # This is written without lexical variables, and without a sub call when
+    # the value is in the cache, for speed.
+    return $_[3]
+        + ( $Cheat{ pack( 'ss', @_[ 4, 5 ] ) } ||= &_days_before_month )
+        if $_[5] >= -1900
+        && $_[5] <= 8099
+        && $_[4] >= 0
+        && $_[4] <= 11
+        && $_[4] == int( $_[4] )
+        && $_[5] == int( $_[5] );
 
-            ( ( 365 * $year )
-                + int( $year / 4 )
-                    - int( $year / 100 )
-                    + int( $year / 400 )
-                    + int( ( ( $month * 306 ) + 5 ) / 10 ) )
-                - $Epoc;
-        }
-    );
+    return $_[3] + &_days_before_month;
+}
+
+sub _days_before_month {
+    my $month = ( $_[4] + 10 ) % 12;
+    my $year  = $_[5] + 1900 - int( $month / 10 );
+
+    return ( ( 365 * $year )
+        + int( $year / 4 )
+            - int( $year / 100 )
+            + int( $year / 400 )
+            + int( ( ( $month * 306 ) + 5 ) / 10 ) )
+        - $Epoc;
 }
 
 sub _timegm {
@@ -121,9 +148,22 @@ sub _timegm {
 }
 
 sub timegm {
+    my ( $epoch, $subsec ) = &_timegm_parts;
+
+    # Adding in the $subsec value last seems to prevent floating point errors
+    # from creeping in.
+    return $epoch + $subsec;
+}
+
+# This returns the epoch for the whole seconds and the fractional part of the
+# seconds as two separate values. We need this because timelocal() has to do
+# its time zone math on a whole number of seconds, but the range check has to
+# see the seconds value exactly as it was given. If we truncated first, a
+# value like -0.5 would turn into 0 and pass the check.
+sub _timegm_parts {
     my ( $sec, $min, $hour, $mday, $month, $year ) = @_;
-    my $subsec = $sec - int($sec);
-    $sec = int($sec);
+    my $int_sec = int($sec);
+    my $subsec  = $sec - $int_sec;
 
     if ( $Options{no_year_munging} ) {
         $year -= 1900;
@@ -162,7 +202,9 @@ sub timegm {
 
     my $days = _daygm( undef, undef, undef, $mday, $month, $year );
 
-    if ( abs($days) > $MaxDay && !$Options{no_range_check} ) {
+    # We write the check this way so that it is also true when $days is NaN,
+    # which is what we get for a month or year that is NaN or infinite.
+    if ( !( abs($days) <= $MaxDay ) && !$Options{no_range_check} ) {
         my $msg = "Day too big - abs($days) > $MaxDay\n";
 
         $year += 1900;
@@ -172,15 +214,14 @@ sub timegm {
         Carp::croak($msg);
     }
 
-    # Adding in the $subsec value last seems to prevent floating point errors
-    # from creeping in.
     return (
         (
-                  $sec + $SecOff
+                  $int_sec + $SecOff
                 + ( SECS_PER_MINUTE * $min )
                 + ( SECS_PER_HOUR * $hour )
                 + ( SECS_PER_DAY * $days )
-        ) + $subsec
+        ),
+        $subsec
     );
 }
 
@@ -232,12 +273,9 @@ sub timegm_posix {
 }
 
 sub timelocal {
-    my $sec    = shift;
-    my $subsec = $sec - int($sec);
-    $sec = int($sec);
-    unshift @_, $sec;
+    my ( $ref_t, $subsec ) = &_timegm_parts;
+    my $int_sec = int( $_[0] );
 
-    my $ref_t         = &timegm;
     my $loc_for_ref_t = _timegm( localtime($ref_t) );
 
     my $zone_off = $loc_for_ref_t - $ref_t
@@ -272,7 +310,7 @@ sub timelocal {
     # If the original date was a non-existent gap in a forward DST jump, we
     # should now have the wrong answer - undo the DST adjustment
     my ( $s, $m, $h ) = localtime($loc_t);
-    $loc_t -= $dst_off if $s != $_[0] || $m != $_[1] || $h != $_[2];
+    $loc_t -= $dst_off if $s != $int_sec || $m != $_[1] || $h != $_[2];
 
     return $loc_t + $subsec;
 }
@@ -308,7 +346,7 @@ Time::Local - Efficiently compute time from local and GMT time
 
 =head1 VERSION
 
-version 1.36
+version 1.37
 
 =head1 SYNOPSIS
 
@@ -500,10 +538,10 @@ time_t for the system.
 
 These routines are quite efficient and yet are always guaranteed to agree with
 C<localtime()> and C<gmtime()>. We manage this by caching the start times of
-any months we've seen before. If we know the start time of the month, we can
-always calculate any time within the month.  The start times are calculated
-using a mathematical formula. Unlike other algorithms that do multiple calls to
-C<gmtime()>.
+any months we've seen before, for the years 0 through 9999. If we know the
+start time of the month, we can always calculate any time within the month. The
+start times are calculated using a mathematical formula. Unlike other
+algorithms that do multiple calls to C<gmtime()>.
 
 The C<timelocal()> function is implemented using the same cache. We just assume
 that we're translating a GMT time, and then fudge it when we're done for the

@@ -94,7 +94,7 @@ $max_tries = _MAX_OTH_TRIES if $max_tries > _MAX_OTH_TRIES;
 while (1) {
     my $best = 0;
     my $best_exp = 0;
-    my $tries = $max_tries;
+    my $o_tries = $max_tries;
     NELEM:
     for (my $elem = 2; $elem < $modulus; $elem = next_prime($elem)) {
         next if exists $reached{$elem};
@@ -117,7 +117,7 @@ while (1) {
             $best_exp = $exp;
             last if $best_exp == $to_do;
         }
-        last if !--$tries;
+        last if !--$o_tries;
     }
     push @rot_base, [$best, $best_exp];
     if ($best_exp == $to_do) {
@@ -208,7 +208,7 @@ Martin Becker, E<lt>becker-cpan-mp I<at> cozap.comE<gt>
 
 =head1 COPYRIGHT AND LICENSE
 
-Copyright (c) 2022-2025 by Martin Becker, Blaubeuren.
+Copyright (c) 2022-2026 by Martin Becker, Neuental.
 
 This library is free software; you can distribute it and/or modify it
 under the terms of the Artistic License 2.0 (see the LICENSE file).

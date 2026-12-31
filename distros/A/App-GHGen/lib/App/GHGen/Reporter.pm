@@ -11,7 +11,7 @@ our @EXPORT_OK = qw(
 	estimate_savings
 );
 
-our $VERSION = '0.14';
+our $VERSION = '0.15';
 
 =encoding utf-8
 
@@ -20,6 +20,9 @@ our $VERSION = '0.14';
 App::GHGen::Reporter - Generate reports for GitHub integration
 
 =head1 SYNOPSIS
+
+=for test_synopsis
+my (@issues, @fixes);
 
     use App::GHGen::Reporter qw(generate_github_comment);
 
@@ -428,6 +431,20 @@ sub get_severity_badge($severity) {
 
 	return $badges{$severity} // '⚪';
 }
+
+=head1 INTERNAL FUNCTIONS
+
+Not exported; described for maintainers.
+
+=head2 get_type_emoji
+
+The emoji shown for an issue type.
+
+=head2 get_severity_badge
+
+The badge shown for a severity.
+
+=cut
 
 =head1 AUTHOR
 

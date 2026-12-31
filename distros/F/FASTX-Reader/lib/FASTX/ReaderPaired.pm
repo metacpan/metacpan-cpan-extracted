@@ -4,7 +4,6 @@ package FASTX::ReaderPaired;
 use 5.012;
 use warnings;
 use Carp qw(confess cluck);
-use Data::Dumper;
 use FASTX::Reader;
 use File::Basename;
 $FASTX::ReaderPaired::VERSION = $FASTX::Reader::VERSION;
@@ -49,6 +48,7 @@ sub new {
         nocheck     => $args->{nocheck} // 0,
         revcompl    => $args->{revcompl} // 0,
         verbose     => $args->{verbose} // 0,
+        status      => 1,
     };
 
 
@@ -136,29 +136,28 @@ sub getReads {
     return;
   } elsif (!defined $r1 || !defined $r2) {
     my $r = defined $r1 ? ($r1->{name} // 'unknown') : ($r2->{name} // 'unknown');
-    $self->{error} = "Premature termination, missing read mate for \"$r\"";
+    $self->{error}  = "Premature termination, missing read mate for \"$r\"";
+    $self->{status} = 0;
     return;
   }
 
-  my $name_1;
-  my $name_2;
+  # ReaderPaired is FASTQ-only: always require quality strings
+  if (not $r1->{qual} or not $r2->{qual}) {
+    confess("FASTX::ReaderPaired requires FASTQ input: missing quality for read \""
+        . ($r1->{name} // $r2->{name}) . "\"\n");
+  }
+
+  # Strip PE suffixes to get the canonical pair name (always, for consistent output)
+  (my $pe_name = $r1->{name}) =~ s/${for_suffix_re}$//;
 
   if ($self->{nocheck} != 1) {
-    $name_1 = $r1->{name};
-    $name_2 = $r2->{name};
-    $name_1 =~s/${for_suffix_re}$//;
-    $name_2 =~s/${rev_suffix_re}$//;
-    if ($name_1 ne $name_2) {
-      confess("Read name different in PE:\n[$r1->{name}] !=\n[$r2->{name}]\n");
-    }
-
-    if (not $r1->{qual} or  not $r2->{qual}) {
-      confess("Missing quality for one of the two reads ($name_1, $name_2)");
+    (my $name_2 = $r2->{name}) =~ s/${rev_suffix_re}$//;
+    if ($pe_name ne $name_2) {
+      confess("Read name mismatch in PE pair:\n  R1: $r1->{name}\n  R2: $r2->{name}\n");
     }
   }
 
-
-  $pe->{name} = $name_1 // $r1->{name};
+  $pe->{name} = $pe_name;
   $pe->{seq1} = $r1->{seq};
   $pe->{qual1} = $r1->{qual};
 
@@ -181,10 +180,15 @@ sub getReads {
 
 
 
+sub next {
+  my $self = shift;
+  return $self->getReads();
+}
+
 sub _rc {
   my $sequence = shift @_;
   $sequence = reverse($sequence);
-  $sequence =~tr/ACGTRYSWKMBDHVacgtryswkmbdhv/TGCAYRSWMKVHDBtgcayrswmkvhdb/;
+  $sequence =~tr/ACGTNRYSWKMBDHVacgtnryswkmbdhv/TGCANYRSWMKVHDBtgcanyrswmkvhdb/;
   return $sequence;
 }
 1;
@@ -201,73 +205,142 @@ FASTX::ReaderPaired - Warning, Experimental Paired-End FASTQ files reader, based
 
 =head1 VERSION
 
-version 1.15.0
+version 1.17.0
 
 =head1 SYNOPSIS
 
   use FASTX::ReaderPaired;
-  my $filepath = '/path/to/assembly_R1.fastq';
-  # Will automatically open "assembly_R2.fastq"
-  my $fq_reader = FASTX::Reader->new({
-    filename => "$filepath",
+
+  my $reader = FASTX::ReaderPaired->new({
+      filename => '/path/to/sample_R1.fastq.gz',
+      rev      => '/path/to/sample_R2.fastq.gz',
   });
 
-  while (my $seq = $fasta_reader->getRead() ) {
-    print $seq->{name}, "\t", $seq->{seq1}, "\t", $seq->{qual1}, "\n";
-    print $seq->{name}, "\t", $seq->{seq2}, "\t", $seq->{qual2}, "\n";
+  while (my $pe = $reader->getReads()) {
+      print $pe->{name}, "\t", $pe->{seq1}, "\t", $pe->{seq2}, "\n";
   }
+
+B<Note:> This module is FASTQ-only. Both R1 and R2 must have quality strings;
+passing FASTA input raises an error.
 
 =head1 METHODS
 
-=head2 new()
+=head2 new(\%args)
 
-Initialize a new FASTX::Reader object passing 'B<filename>' argument for the first pairend,
-and optionally 'B<rev>' for the second (otherwise can be guessed substituting 'R1' with 'R2' and
-'_1.' with '_2.')
+Initialise a paired-end reader. Accepted keys:
 
-  my $pairend = FASTX::Reader->new({
-      filename => "$file_R1",
-      rev      => "$file_R2"
+=over 4
+
+=item B<filename>
+
+Path to the R1 (forward) file. Required unless reading from STDIN.
+Gzipped files (C<.gz>) are supported.
+
+=item B<rev>
+
+Path to the R2 (reverse) file. If omitted, the module tries to derive it by
+substituting C<_R1> → C<_R2> or C<_1.> → C<_2.> in the R1 filename.
+If neither is found the file is parsed as interleaved.
+
+=item B<interleaved>
+
+Set to C<1> to treat a single file (or STDIN) as an interleaved paired-end
+stream: even reads are R1, odd reads are R2.
+
+=item B<tag1> / B<tag2>
+
+Custom string substitution for auto-detecting the R2 filename.
+If both are set, C<tag1> is replaced with C<tag2> in the R1 basename to
+derive the R2 path (overrides the default C<_R1>→C<_R2> heuristic).
+
+=item B<nocheck>
+
+Set to C<1> to disable read-name matching between R1 and R2.
+By default C<getReads()> confesses when the base names differ.
+Quality checking is I<not> affected: both mates must always have quality strings.
+
+=item B<revcompl>
+
+Set to C<1> to return R2 as its reverse complement (sequence reversed and
+complemented, quality string reversed). Supports full IUPAC ambiguity codes
+including C<N>.
+
+=item B<verbose>
+
+Set to C<1> to print informational messages to STDERR (e.g. when R2 is
+auto-detected or the reader falls back to interleaved mode).
+
+=back
+
+  # Explicit R1/R2
+  my $reader = FASTX::ReaderPaired->new({
+      filename => $file_R1,
+      rev      => $file_R2,
   });
 
-To read from STDIN either pass C<{{STDIN}}> as filename, or don't pass a filename at all.
-In this case the module will expect an interleaved pairedend file.
+  # Auto-detect R2 from R1 filename
+  my $reader = FASTX::ReaderPaired->new({ filename => $file_R1 });
 
-  my $seq_from_stdin = FASTX::Reader->new();
-
-If a '_R2' file is not found, the module will try parsing as B<interleaved>. This can be forced with:
-
-  my $seq_from_file = FASTX::Reader->new({
-    filename    => "$file",
-    interleaved => 1,
-  });
+  # Interleaved file or STDIN
+  my $reader = FASTX::ReaderPaired->new({ filename => $file, interleaved => 1 });
+  my $stdin  = FASTX::ReaderPaired->new();   # STDIN, interleaved assumed
 
 =head2 getReads()
 
-Will return the next pair of sequences as a hashref, or C<undef> at end-of-file.
-If one mate is missing (premature EOF), returns C<undef> and sets C<< $reader->{error} >>
-with a description including the orphaned read name.
-The returned object has these attributes:
+Returns the next pair of sequences as a hashref, or C<undef> at end-of-file or
+on error.
+
+On B<premature EOF> (one mate missing), returns C<undef>, sets
+C<< $reader->{error} >> to a description of the problem, and sets
+C<< $reader->{status} >> to C<0>.
+
+Both mates must be FASTQ records. If either lacks a quality string the method
+confesses immediately.
+
+The returned hashref has the following keys:
 
 =over 4
 
 =item I<name>
 
-header of the sequence (identifier)
+The canonical read name with any PE suffix stripped (C</1>, C<_1>, C<_R1>,
+C</2>, C<_2>, C<_R2>). This is consistent regardless of whether C<nocheck>
+is set.
 
 =item I<comment1> and I<comment2>
 
-any string after the first whitespace in the header, for the first and second paired read respectively.
+Any text after the first whitespace in the header of R1 and R2 respectively.
 
 =item I<seq1> and I<seq2>
 
-DNA sequence for the first and the second pair, respectively
+Sequence strings for R1 and R2. If C<revcompl =E<gt> 1> was set, C<seq2> is
+returned as the reverse complement of the raw R2 sequence (full IUPAC support,
+including C<N>).
 
 =item I<qual1> and I<qual2>
 
-quality for the first and the second pair, respectively
+Quality strings for R1 and R2. If C<revcompl =E<gt> 1> was set, C<qual2> is
+the reverse of the raw R2 quality string.
 
 =back
+
+=head2 next()
+
+Alias for C<getReads()>. Provided for consistency with C<FASTX::Reader>.
+
+  while (my $pe = $reader->next()) { ... }
+
+=head1 ERROR HANDLING
+
+After a successful read loop C<< $reader->{status} >> is C<1> and
+C<< $reader->{error} >> is not set.  After a premature EOF both fields
+are updated: C<status> is set to C<0> and C<error> contains a human-readable
+message.
+
+  while (my $pe = $reader->getReads()) { ... }
+  if ($reader->{status} == 0) {
+      warn "Incomplete pair: ", $reader->{error}, "\n";
+  }
 
 =head1 SEE ALSO
 
@@ -276,6 +349,10 @@ quality for the first and the second pair, respectively
 =item L<FASTX::Reader>
 
 The FASTA/FASTQ parser this module is based on.
+
+=item L<FASTX::Seq>
+
+Sequence object returned by C<FASTX::Reader::next()>.
 
 =back
 

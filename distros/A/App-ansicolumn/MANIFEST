@@ -40,6 +40,8 @@ t/19_border_combine.t
 t/20_border_inset.t
 t/21_border_styles.t
 t/22_border_gap.t
+t/23_file_name.t
+t/24_parallel_pages.t
 t/90_help_status.t
 t/App/cdif/Command.pm
 t/App/cdif/Tmpfile.pm

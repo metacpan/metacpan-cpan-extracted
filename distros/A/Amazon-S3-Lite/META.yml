@@ -9,11 +9,12 @@ build_requires:
   IO::Scalar: '0'
   JSON: '4.10'
   JSON::PP: '4.16'
+  XML::Twig: '3.54'
 configure_requires:
   ExtUtils::MakeMaker: '6.64'
   File::ShareDir::Install: '0'
 dynamic_config: 1
-generated_by: 'ExtUtils::MakeMaker version 7.76, CPAN::Meta::Converter version 2.150010'
+generated_by: 'ExtUtils::MakeMaker version 7.7901, CPAN::Meta::Converter version 2.150015'
 license: perl
 meta-spec:
   url: http://module-build.sourceforge.net/META-spec-v1.4.html
@@ -26,22 +27,25 @@ no_index:
 provides:
   Amazon::S3::Lite:
     file: lib/Amazon/S3/Lite.pm
-    version: v1.3.3
+    version: 1.4.0
   Amazon::S3::Lite::Constants:
     file: lib/Amazon/S3/Lite/Constants.pm
     version: '0'
   Amazon::S3::Lite::Credentials:
     file: lib/Amazon/S3/Lite/Credentials.pm
-    version: v1.3.3
+    version: 1.4.0
+  Amazon::S3::Lite::Lifecycle:
+    file: lib/Amazon/S3/Lite/Lifecycle.pm
+    version: '0'
   Amazon::S3::Lite::Lock:
     file: lib/Amazon/S3/Lite/Lock.pm
-    version: v1.3.3
+    version: 1.4.0
   Amazon::S3::Lite::Lock::Guard:
     file: lib/Amazon/S3/Lite/Lock/Guard.pm
     version: '0'
   Amazon::S3::Lite::Logger:
     file: lib/Amazon/S3/Lite/Logger.pm
-    version: v1.3.3
+    version: 1.4.0
   Amazon::S3::Lite::Policies:
     file: lib/Amazon/S3/Lite/Policies.pm
     version: '0'
@@ -55,7 +59,6 @@ requires:
   Net::SSLeay: '0'
   Readonly: '2.05'
   Role::Tiny: '2.002004'
-  Role::Tiny::With: '2.002004'
   URI::Escape: '5.34'
   XML::Twig: '0'
   perl: '5.010'
@@ -63,5 +66,5 @@ resources:
   bugtracker: http://github.com/rlauer6/Amazon-S3-Lite/issues
   homepage: http://github.com/rlauer6/Amazon-S3-Lite.git
   repository: git://github.com/rlauer6/Amazon-S3-Lite.git
-version: v1.3.3
+version: v1.4.0
 x_serialization_backend: 'CPAN::Meta::YAML version 0.018'

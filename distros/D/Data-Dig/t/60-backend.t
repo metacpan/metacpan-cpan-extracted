@@ -5,7 +5,7 @@ use warnings;
 # or Data::Dig's own (#109). It is chosen once, as Data::Dig loads, so each
 # case runs in a perl of its own. Local::StandInXS stands in for Data::Dig::XS
 
-use Test::More tests => 3;
+use Test::More tests => 4;
 
 use Carp qw(confess);
 use File::Spec ();
@@ -171,6 +171,51 @@ END_CODE
 
         my $test_name = format_setting( $data_dig_xs, undef ) . q{ leaves nothing in $@, and calls no __DIE__ handler};
         is( $output, "PP: \$\@ is '', and __DIE__ handled ''\n", $test_name );
+    }
+};
+
+subtest 'PERL_DATA_DIG_BACKEND is read once, as Data::Dig loads' => sub {
+    my @cases = (
+        {   forced_backend   => undef,
+            changed_backend  => 'PP',
+            expected_backend => 'XS',
+        },
+        {   forced_backend   => 'PP',
+            changed_backend  => 'XS',
+            expected_backend => 'PP',
+        },
+    );
+
+    plan tests => scalar @cases;
+
+    for my $case (@cases) {
+        my $forced_backend   = delete $case->{forced_backend};
+        my $changed_backend  = delete $case->{changed_backend};
+        my $expected_backend = delete $case->{expected_backend};
+
+        confess "Unrecognized keys: @{[ keys %$case ]}" if keys %$case;
+
+        my $output = run_perl(
+            data_dig_xs    => 'installed',
+            forced_backend => $forced_backend,
+            code           => <<"END_CODE",
+use Data::Dig qw(dig);
+
+\$ENV{PERL_DATA_DIG_BACKEND} = '$changed_backend';
+
+my \$city = dig( { customer => { city => 'Oakland' } }, qw(customer city) );
+
+print Data::Dig->backend, ": \$city, ", Local::StandInXS->steps_taken, " steps\\n";
+END_CODE
+        );
+
+        # The stand-in takes every step but the last
+        my $expected_steps_taken = $expected_backend eq 'XS' ? 1 : 0;
+        my $expected_output      = "$expected_backend: Oakland, $expected_steps_taken steps\n";
+
+        my $test_name = format_setting( 'installed', $forced_backend )
+            . " still uses $expected_backend after the variable is changed to $changed_backend";
+        is( $output, $expected_output, $test_name );
     }
 };
 

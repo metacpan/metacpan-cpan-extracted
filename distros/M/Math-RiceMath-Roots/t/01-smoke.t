@@ -12,7 +12,7 @@ use version;
 my $loaded = eval { require Math::RiceMath::Roots; 1; };
 my $error  = $@;
 ok( version::is_strict($Math::RiceMath::Roots::VERSION), 'strict CPAN version' );
-is( $Math::RiceMath::Roots::VERSION, 'v0.1.2', 'release version' );
+is( $Math::RiceMath::Roots::VERSION, 'v0.2.0', 'release version' );
 my $names = Math::RiceMath::Roots::FFI->can('_library_names');
 ok( $names, 'platform filename helper exists' );
 

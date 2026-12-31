@@ -3,13 +3,14 @@ package App::FargateStack::Builder::HTTPService;
 use strict;
 use warnings;
 
+use Carp;
 use Data::Dumper;
 use English qw(-no_match_vars);
 use List::Util qw(none any);
-use JSON;
 
 use App::FargateStack::Constants;
-use App::FargateStack::Builder::Utils qw(log_die);
+use App::FargateStack::Ownership qw(owner_tag certificate_arn resource_boolean retain_resource);
+use App::FargateStack::Builder::Utils qw(log_die backend_port backend_ingress_ports);
 
 use Role::Tiny;
 
@@ -29,21 +30,29 @@ sub build_http_service {
 
   my $ec2 = $self->fetch_ec2;
 
-  if ( $fargate_sg && $alb_sg && $ec2->is_sg_authorized( $fargate_sg, $alb_sg ) ) {
-    $self->log_info( q{http-service: security-group-ingress: ALB's security group: [%s] already authorized...skipping},
-      $alb_sg );
-  }
-  else {
+  my $task = $config->{tasks}->{ $self->get_http };
+
+  foreach my $port ( backend_ingress_ports($task) ) {
+    if ( $fargate_sg && $alb_sg && $ec2->is_sg_authorized( $fargate_sg, $alb_sg, $port ) ) {
+      $self->log_info( 'http-service: ALB ingress on port [%s] already authorized...skipping', $port );
+      next;
+    }
 
     $self->log_warn(
-      q{http-service: security-group-ingress: ALB's security group: [%s] will be authorized to Fargate's: [%s]...%s},
-      $alb_sg // '???',
-      $fargate_sg // '???', $dryrun
+      'http-service: security-group-ingress: ALB [%s] to Fargate [%s] on port [%s]...%s',
+      $alb_sg     // '???',
+      $fargate_sg // '???',
+      $port, $dryrun
     );
-  }
 
-  if ( !$dryrun ) {
-    $ec2->authorize_security_group_ingress( group_id => $fargate_sg, source_group => $alb_sg );
+    if ( !$dryrun ) {
+      $ec2->authorize_security_group_ingress( group_id => $fargate_sg, source_group => $alb_sg, port => $port );
+      $ec2->check_result(
+        message => 'ERROR: could not authorize ingress from ALB security group: [%s]',
+        params  => [$alb_sg],
+        regexp  => qr/InvalidPermission\.Duplicate|already\sexists/xsmi,
+      );
+    }
   }
 
   $self->create_target_group();
@@ -77,12 +86,13 @@ sub attach_certificate {
     return;
   }
 
-  my $listener = $elb->describe_listeners( $alb_arn, 'Listeners[?Port == `443`]' );
+  my $port = $alb->{port} // 443;
+  my ($listener) = $elb->get_listener_by_port( $alb_arn, $port );
 
-  log_die( $self, 'ERROR: could not find a 443 listener for ALB: [%s]', $alb_arn )
-    if !$listener || !@{$listener};
+  log_die( $self, 'ERROR: could not find listener for ALB [%s] on port [%s]', $alb_arn, $port )
+    if !$listener;
 
-  my $listener_arn = $listener->[0]->{ListenerArn};
+  my $listener_arn = $listener->{ListenerArn};
 
   my $certificates = $elb->list_certificates($listener_arn);
 
@@ -91,7 +101,7 @@ sub attach_certificate {
 
   $self->log_trace( sub { return Dumper( [ certificates => $certificates ] ); } );
 
-  my $certificate_arn = $config->{certificate_arn};
+  my $certificate_arn = certificate_arn( $config, $config->{tasks}->{ $self->get_http } );
 
   if ($certificate_arn) {
     if ( any { $_ eq $certificate_arn } @{$certificates} ) {
@@ -126,6 +136,7 @@ sub fetch_listeners_by_port {
   my $elb = $self->get_elbv2;
 
   my $listeners = $elb->describe_listeners( $alb_arn, q{Listeners} );
+  $elb->check_result( message => 'ERROR: could not describe listeners for [%s]', $alb_arn );
 
   return $listeners ? map { ( $_->{Port} => $_ ) } @{$listeners} : ();
 }
@@ -142,7 +153,7 @@ sub create_listeners {
   my ( $alb_arn, $alb_type, $alb_port, $alb_redirect ) = @{ $config->{alb} }{qw(arn type port redirect_80)};
 
   if ( !defined $alb_redirect && $self->is_https ) {
-    $config->{arn}->{redirect_80} = $alb_redirect = $TRUE;
+    $config->{alb}->{redirect_80} = $alb_redirect = $TRUE;
   }
 
   if ( !$alb_arn ) {
@@ -153,6 +164,7 @@ sub create_listeners {
   my $service = $config->{tasks}->{ $self->get_http };
 
   my $target_group_arn = $service->{target_group_arn};
+  my $certificate_arn  = certificate_arn( $config, $service );
 
   my %listeners_by_port = $self->fetch_listeners_by_port($alb_arn);
 
@@ -163,7 +175,7 @@ sub create_listeners {
       { Type           => 'redirect',
         RedirectConfig => {
           Protocol   => 'HTTPS',
-          Port       => $alb_port,
+          Port       => sprintf( '%s', $alb_port ),
           StatusCode => 'HTTP_301'
         }
       }
@@ -175,10 +187,13 @@ sub create_listeners {
 
   my $needs_cert = $self->has_https_service;
 
-  foreach my $port (@ports) {
-    $default_actions{$port} = encode_json( $default_actions{$port} );
+  log_die( $self, 'ERROR: no certificate ARN for HTTPS listener' )
+    if $needs_cert && !$dryrun && !$certificate_arn;
 
-    # create listener returns listener configuration (uses --query)
+  foreach my $port (@ports) {
+    my $https = $needs_cert && $port == $alb_port;
+
+    # create listener returns listener configuration
     if ( !$listeners_by_port{$port} ) {
       $self->log_warn( 'http-service: listener for port [%s] will be created...%s', $port, $dryrun );
 
@@ -187,7 +202,12 @@ sub create_listeners {
           sub {
             my ($dryrun) = @_;
 
-            return $dryrun ? 'arn:???' : $self->get_listeners_by_port( $alb_arn, $port );
+            return 'arn:???'
+              if $dryrun;
+
+            my ($listener) = $elb->get_listener_by_port( $alb_arn, $port );
+
+            return $listener ? $listener->{ListenerArn} : q{};
           }
         ]
       );
@@ -197,8 +217,8 @@ sub create_listeners {
           alb_arn         => $alb_arn,
           port            => $port,
           default_actions => $default_actions{$port},
-          query           => 'Listeners[0]',
-          $needs_cert ? ( certificate_arn => $config->{certificate_arn} ) : (),
+          protocol        => $https ? 'HTTPS' : 'HTTP',
+          $https ? ( certificate_arn => $certificate_arn ) : (),
         );
 
         $elb->check_result( message => 'ERROR: could not create listener for port: [%s]', $port );
@@ -208,10 +228,7 @@ sub create_listeners {
       $self->log_info( 'http-service: listener for port [%s] exists...skipping', $port );
       $self->inc_existing_resources( listeners => [ $listeners_by_port{$port}->{ListenerArn} ] );
 
-      # add certificate...https
-      if ( $needs_cert && !$dryrun ) {
-        $elb->add_listener_certificate( $listeners_by_port{$port}->{ListenerArn}, $config->{certificate_arn} );
-      }
+      # attach_certificate checks existing listener certificates after rule creation.
     }
   }
 
@@ -227,7 +244,7 @@ sub create_listeners {
       )
     );
 
-    my $rules = $elb->fetch_rules_by_domain( $domain, $listener->{ListenerArn} );
+    my $rules = $listener ? $elb->fetch_rules_by_domain( $domain, $listener->{ListenerArn} ) : [];
 
     $self->log_trace( sub { return Dumper( [ rules => $rules ] ); } );
 
@@ -237,7 +254,9 @@ sub create_listeners {
       next;
     }
 
-    $rules = $elb->describe_rules( $listener->{ListenerArn}, 'Rules' );
+    $rules = $listener ? $elb->describe_rules( $listener->{ListenerArn}, 'Rules' ) : [];
+    $elb->check_result( message => 'ERROR: could not describe rules on port [%s]', $port )
+      if $listener;
 
     # find next priority
     my @priorities
@@ -266,7 +285,7 @@ sub create_listeners {
     );
 
     if ( !$dryrun ) {
-      my $conditions = "Field=host-header,Values=$domain";
+      my $conditions = [ { Field => 'host-header', Values => [$domain] } ];
 
       $elb->create_rule(
         listener_arn   => $listener->{ListenerArn},
@@ -274,6 +293,7 @@ sub create_listeners {
         conditions     => $conditions,
         default_action => $default_actions{$port}
       );
+      $elb->check_result( message => 'ERROR: could not create listener rule on port [%s]', $port );
     }
   }
 
@@ -315,17 +335,17 @@ sub create_target_group {
 
     my $health_check = $task->{health_check} // {};
 
-    if ( !defined $task->{health_check} || $health_check->{enabled} ) {
+    if ( !defined $task->{health_check} || resource_boolean( $health_check, 'enabled', $FALSE ) ) {
       $health_check->{enabled} //= 'true';
-      $health_check->{port}    //= $task->{container_port};
+      $health_check->{port}    //= backend_port($task);
       $health_check->{path}    //= q{/};
 
-      $health_check->{interval_seconds} //= $DEFAULT_HEALTH_CHECK_INTERVAL;
-      $health_check->{timeout_seconds}  //= $DEFAULT_HEALTH_CHECK_TIMEOUT;
-      $health_check->{healthy_threshold_count}   = $DEFAULT_HEALTH_HEALTHY_CHECK_THRESHOLD;
-      $health_check->{unhealthy_threshold_count} = $DEFAULT_HEALTH_UNHEALTHY_CHECK_THRESHOLD;
+      $health_check->{interval_seconds}          //= $DEFAULT_HEALTH_CHECK_INTERVAL;
+      $health_check->{timeout_seconds}           //= $DEFAULT_HEALTH_CHECK_TIMEOUT;
+      $health_check->{healthy_threshold_count}   //= $DEFAULT_HEALTH_HEALTHY_CHECK_THRESHOLD;
+      $health_check->{unhealthy_threshold_count} //= $DEFAULT_HEALTH_UNHEALTHY_CHECK_THRESHOLD;
 
-      $health_check->{matcher} = '200';
+      $health_check->{matcher} //= '200';
     }
     else {
       log_die( $self, 'ERROR: health checks must be enabled' );
@@ -339,6 +359,7 @@ sub create_target_group {
 
       $task->{target_group_arn} = $elb->create_target_group(
         name         => $target_group_name,
+        port         => backend_port($task),
         health_check => $health_check,
       );
 
@@ -365,7 +386,7 @@ sub has_https_service {
   return
     if !$http_service;
 
-  return $services->{$http_service}->{type} eq 'https';
+  return $services->{$http_service}->{type} eq 'https' ? $http_service : $EMPTY;
 }
 
 ########################################################################
@@ -388,11 +409,22 @@ sub create_alb {
   my $elb = $self->fetch_elbv2();
   my $ec2 = $self->fetch_ec2;
 
+  retain_resource( $alb, $FALSE );
+
+  my $alb_type = $alb->{type} // ( $self->is_https ? 'public' : 'private' );
+  my $scheme   = $alb_type eq 'public' ? 'internet-facing' : 'internal';
+
   # if we have defined one in the config, verify
   if ( my $alb_arn = $alb->{arn} ) {
 
-    my $alb_info = $elb->describe_load_balancer( $alb_arn, 'LoadBalancers[0]' );
+    my $alb_info = $elb->describe_load_balancer($alb_arn);
     $elb->check_result( message => 'ERROR: could not describe load balancer: [%s]', $alb_arn );
+
+    log_die( $self, 'ERROR: load balancer [%s] not found', $alb_arn )
+      if !$alb_info;
+
+    log_die( $self, 'ERROR: load balancer [%s] is not an application ALB of scheme [%s]', $alb_arn, $scheme )
+      if ( $alb_info->{Type} // q{} ) ne 'application' || ( $alb_info->{Scheme} // q{} ) ne $scheme;
 
     $self->set_alb($alb_info);
 
@@ -406,33 +438,41 @@ sub create_alb {
 
     my $alb_sg = $security_groups->{alb}->{group_id};
 
+    my $listener_port = $alb->{port} // ( $self->is_https ? 443 : 80 );
+
     if ( !$alb_sg ) {
       $self->log_info('http-service: no ALB security group in configuration...looking...');
 
-      # find the security group that allows 443 ingress
-
-      my $query = 'SecurityGroupRules[?IsEgress == `false` && ToPort == `443`]';
+      # Find a security group allowing the configured listener port.
 
       foreach my $group_id ( @{$alb_security_groups} ) {
-        my $sg = $ec2->describe_security_group_rules( group_id => $group_id, $query );
+        my $rules = $ec2->describe_security_group_rules( group_id => $group_id, query => 'SecurityGroupRules' );
+        $ec2->check_result( message => 'ERROR: could not describe security group rules for: [%s]', $group_id );
 
-        next if !@{$sg};
+        my ($rule)
+          = grep { defined $_->{IsEgress} && !$_->{IsEgress} && defined $_->{ToPort} && $_->{ToPort} == $listener_port }
+          @{ $rules // [] };
 
-        $alb_sg = $sg->[0]->{GroupId};  # or $group_id
+        next if !$rule;
+
+        $alb_sg = $rule->{GroupId};
         last;
       }
 
       if ($alb_sg) {
-        $self->log_warn( 'http-service: found a security group for ALB [%s] with 443 ingress, using [%s]',
-          $alb_info->{LoadBalancerName}, $alb_sg );
+        $self->log_warn(
+          'http-service: found a security group for ALB [%s] with port [%s] ingress, using [%s]',
+          $alb_info->{LoadBalancerName},
+          $listener_port, $alb_sg
+        );
       }
     }
 
     if ( !$alb_sg ) {
       $alb_sg = $alb_security_groups->[0];
 
-      $self->log_warn( 'http-service: could not find a security group for ALB [%s] with 443 ingress, using [%s]',
-        $alb_name, $alb_sg );
+      $self->log_warn( 'http-service: could not find a security group for ALB [%s] with port [%s] ingress, using [%s]',
+        $alb_name, $listener_port, $alb_sg );
     }
 
     $security_groups->{alb}->{group_id}   = $alb_sg;
@@ -445,19 +485,17 @@ sub create_alb {
 
   # --create-alb forces creation of a new ALB
   if ( !$self->get_create_alb && !$alb->{create} ) {
-    my $alb_type = $alb->{type};
-
     $self->log_error( 'http-service: WARNING - no ALB ARN defined in configuration...looking for %s ALB', $alb_type );
 
     my ( $alb_arn, $security_group_id ) = eval { return $elb->find_alb($alb_type); };
     my $err = $EVAL_ERROR;
 
     if ( !$alb_arn || $err ) {
-      if ( $err =~ /no\salbs/xsm ) {
+      if ( $err =~ /no\salbs/xsmi ) {
         $self->log_error( 'http-service: no %s ALBs were found in this VPC...a new ALB will be created...%s',
           $alb_type, $dryrun );
       }
-      elsif ( $err =~ /more\sthan\sone/xsm ) {
+      elsif ( $err =~ /more\sthan\sone/xsmi ) {
         $self->log_die(
           'http-service: more than 1 %s ALBs were found...add the ARN to your configuration file or use the --create-alb option.',
           $alb_type
@@ -486,7 +524,7 @@ sub create_alb {
 
       $is_valid_alb = $elb->validate_alb(
         arn    => $alb_arn,
-        scheme => $self->is_https ? 'internet-facing' : 'internal'
+        scheme => $scheme
       );
     }
 
@@ -508,9 +546,7 @@ sub create_alb {
       # me may still need to attach Fargate's security group to this ALB
       # check to see if fargate's security group is already attached
 
-      my $query = sprintf 'LoadBalancers[?LoadBalancerArn == `%s`]|[0].SecurityGroups', $alb_arn;
-
-      my $alb_security_groups = $elb->describe_load_balancers( query => $query );
+      my $alb_security_groups = $is_valid_alb->{SecurityGroups};
 
       my $fargate_sg = $security_groups->{fargate}->{group_id} // 'not-provisioned-yet';
 
@@ -519,6 +555,8 @@ sub create_alb {
 
         if ( !$dryrun ) {
           $elb->set_security_groups( $alb_arn, @{$alb_security_groups}, $fargate_sg );
+          $elb->check_result( message => 'ERROR: could not set security groups for [%s]', $alb_arn );
+          $alb->{attached_task_sg} = $fargate_sg;
         }
       }
       else {
@@ -538,13 +576,13 @@ sub create_alb {
       'http-service: no ALB defined in your configuration and no usable ALB found...an ALB will be created...%s', $dryrun );
   }
 
-  my $alb_sg   = $self->create_alb_security_group;
-  my $alb_type = $self->is_https ? 'public' : 'private';
-
-  my $subnets = [ @{ $self->get_subnets->{$alb_type} }[ ( 0, 1 ) ] ];
-
   my $alb_name = $alb->{name} // $self->create_default('alb-name');
+  _validate_elb_name( 'load balancer', $alb_name, 'alb.name' );
   $alb->{name} = $alb_name;
+
+  my $subnets = $self->select_alb_subnets($alb_type);
+
+  my $alb_sg = $self->create_alb_security_group;
 
   $self->inc_required_resources(
     alb => sub {
@@ -558,19 +596,77 @@ sub create_alb {
     my $alb_info = $elb->create_load_balancer(
       name            => $alb_name,
       subnets         => $subnets,
-      scheme          => $alb_type eq 'public' ? 'internet-facing' : 'internal',
+      scheme          => $scheme,
       security_groups => [$alb_sg],
-      tags            => { CreatedBy => 'FargateStack' },
+      tags            => { CreatedBy => owner_tag($config) },
     );
 
     $elb->check_result( message => 'ERROR: could not create load balancer: [%s]', $alb_name );
 
-    $alb->{arn} = $alb_info->{LoadBalancers}->[0]->{LoadBalancerArn};
+    my ($created) = @{ $alb_info->{LoadBalancers} // [] };
 
-    $self->set_alb($alb_info);
+    log_die( $self, 'ERROR: no ARN returned for load balancer [%s]', $alb_name )
+      if !$created || !$created->{LoadBalancerArn};
+
+    $alb->{arn}   = $created->{LoadBalancerArn};
+    $alb->{owner} = owner_tag($config);
+
+    $self->set_alb($created);
   }
 
   return;
+}
+
+########################################################################
+sub select_alb_subnets {
+########################################################################
+  my ( $self, $type ) = @_;
+
+  my $configured = $self->get_subnets;
+  my @ids        = @{ $configured->{$type} // [] };
+
+  croak sprintf 'ERROR: a new ALB requires two %s subnets in different Availability Zones', $type
+    if @ids < 2;
+
+  my @private = @{ $configured->{private} // [] };
+
+  croak 'ERROR: HTTP/HTTPS services require private task subnets'
+    if !@private;
+
+  my %requested = map { $_ => 1 } ( @ids, @private );
+
+  my $ec2 = $self->fetch_ec2;
+
+  my $result = $ec2->describe_subnets( { subnets => [ sort keys %requested ], query => 'Subnets' } );
+  $ec2->check_result( message => 'ERROR: could not describe ALB and task subnets' );
+
+  my %zones = map { $_->{SubnetId} => $_->{AvailabilityZone} } @{ $result // [] };
+
+  my %private_zones = map { $zones{$_} => 1 } grep { $zones{$_} } @private;
+
+  # Prefer ALB zones that can also host the service. Reuse the configured
+  # subnet order within each group.
+  my @preferred = grep { $zones{$_} && $private_zones{ $zones{$_} } } @ids;
+  my @other     = grep { $zones{$_} && !$private_zones{ $zones{$_} } } @ids;
+
+  croak 'ERROR: no private task subnet matches the proposed ALB Availability Zones'
+    if !@preferred;
+
+  my %seen;
+  my @selected;
+
+  foreach my $id ( @preferred, @other ) {
+    next if $seen{ $zones{$id} }++;
+
+    push @selected, $id;
+
+    last if @selected == 2;
+  }
+
+  croak sprintf 'ERROR: a new ALB requires two %s subnets in different Availability Zones', $type
+    if @selected < 2;
+
+  return \@selected;
 }
 
 ########################################################################
@@ -588,8 +684,7 @@ sub create_alb_security_group {
 
   my $sg_name = $self->create_default('alb-security-group-name');
 
-  my $query  = sprintf 'SecurityGroups[?GroupName == `%s`].{group_id: GroupId}', $sg_name;
-  my $result = $ec2->describe_security_group( $sg_name, $query );
+  my $result = $ec2->describe_security_group($sg_name);
   $ec2->check_result( message => 'ERROR: could not describe security group: [%s]', $sg_name );
 
   $self->log_debug( [ result => $result, error => $ec2->get_error ] );
@@ -602,7 +697,7 @@ sub create_alb_security_group {
     $self->log_info( 'http-service: ALB security group [%s] exists...skipping', $sg_name );
   }
 
-  my $sg = $result->{group_id};
+  my $sg = $result ? $result->{GroupId} : undef;
 
   my @allow_ports = ( $config->{alb}->{port}, $config->{alb}->{redirect_80} ? 80 : () );
 
@@ -612,11 +707,15 @@ sub create_alb_security_group {
     $sg = $ec2->create_security_group( $sg_name, $sg_description );
     $ec2->check_result( message => 'ERROR: could not create security group: [%s]', $sg_name );
 
+    log_die( $self, 'ERROR: no ALB security group ID returned for: [%s]', $sg_name )
+      if !$sg;
+  }
+
+  $sg //= 'sg-????';
+
+  if ( !$dryrun ) {
     $security_groups->{alb}->{group_id} = $sg;
     $security_groups->{alb}->{name}     = $sg_name;
-  }
-  else {
-    $sg = 'sg-????';
   }
 
   $self->log_info( 'http-service: authorizing ingress for [%s] on port(s): [%s]...%s',
@@ -629,10 +728,139 @@ sub create_alb_security_group {
         port     => $port,
         cidr     => '0.0.0.0/0',
       );
+      $ec2->check_result(
+        message => 'ERROR: could not authorize ALB security group: [%s]',
+        params  => [$sg],
+        regexp  => qr/InvalidPermission\.Duplicate|already\sexists/xsmi,
+      );
     }
   }
 
   return $sg;
+}
+
+########################################################################
+sub check_elb_names {
+########################################################################
+  my ($self) = @_;
+
+  my $config = $self->get_config;
+  my $task   = $config->{tasks}->{ $self->get_http };
+  my $alb    = $config->{alb} // {};
+
+  _validate_elb_name( 'target group', $task->{target_group_name} // $self->create_default('target-group-name'),
+    'target_group_name' )
+    if !$task->{target_group_arn};
+
+  # Without this option an existing ALB may be used, see create_alb.
+  _validate_elb_name( 'load balancer', $alb->{name} // $self->create_default('alb-name'), 'alb.name' )
+    if !$alb->{arn} && ( $self->get_create_alb || $alb->{create} );
+
+  return $TRUE;
+}
+
+########################################################################
+sub _validate_elb_name {
+########################################################################
+  my ( $type, $name, $setting ) = @_;
+
+  my $reason;
+
+  if ( length $name > 32 ) {
+    $reason = sprintf 'it has %d characters and the maximum is 32', length $name;
+  }
+  elsif ( $name !~ /\A[[:alnum:]](?:[[:alnum:]-]*[[:alnum:]])?\z/xsm ) {
+    $reason = 'it may only have letters, digits and hyphens, and may not begin or end with a hyphen';
+  }
+  elsif ( $type eq 'load balancer' && $name =~ /\Ainternal-/xsmi ) {
+    $reason = 'AWS does not allow names that begin with "internal-"';
+  }
+
+  return $TRUE
+    if !$reason;
+
+  croak sprintf 'ERROR: invalid %s name [%s]: %s; change the app name or set %s', $type, $name, $reason, $setting;
+}
+
+########################################################################
+sub check_domain_conflict {
+########################################################################
+  my ($self) = @_;
+
+  my ( $config, $dryrun ) = $self->common_args(qw(config dryrun));
+
+  my $domain  = $config->{domain};
+  my $route53 = $self->fetch_route53;
+
+  my $records = $route53->find_address_records( $config->{route53}->{zone_id}, $domain );
+  $route53->check_result( message => 'ERROR: could not list DNS records for: [%s]', $domain );
+
+  return $TRUE
+    if !@{ $records // [] };
+
+  my $alb_dns_name = lc( $self->_find_alb_dns_name // q{} );
+
+  my ( @conflicts, $has_cname );
+
+  foreach my $record ( @{$records} ) {
+    my $alias = ( $record->{AliasTarget} // {} )->{DNSName};
+
+    if ( defined $alias ) {
+      ( my $target = lc $alias ) =~ s/\A(?:dualstack[.])?(.*?)[.]?\z/$1/xsm;
+
+      next
+        if length $alb_dns_name && $target eq $alb_dns_name;
+    }
+
+    $has_cname ||= $record->{Type} eq 'CNAME';
+
+    push @conflicts, sprintf '%s %s', $record->{Type}, $alias // join q{,},
+      map { $_->{Value} } @{ $record->{ResourceRecords} // [] };
+  }
+
+  return $TRUE
+    if !@conflicts;
+
+  my $message = sprintf 'ERROR: [%s] already has a DNS record (%s); choose another domain or remove the record', $domain,
+    join '; ', @conflicts;
+
+  if ( !$dryrun ) {
+    # Route 53 does not permit another record for the same name as a CNAME.
+    croak $message
+      if $has_cname;
+
+    croak "$message\nUse --force to replace its A record"
+      if !$self->get_force;
+  }
+
+  $self->log_error($message);
+
+  return $FALSE;
+}
+
+########################################################################
+sub _find_alb_dns_name {
+########################################################################
+  my ($self) = @_;
+
+  my $alb = $self->get_config->{alb} // {};
+  my $elb = $self->fetch_elbv2;
+
+  if ( $alb->{arn} ) {
+    my $alb_info = $elb->describe_load_balancer( $alb->{arn} );
+    $elb->check_result( message => 'ERROR: could not describe load balancer [%s]', $alb->{arn} );
+
+    return ( $alb_info // {} )->{DNSName};
+  }
+
+  return
+    if $self->get_create_alb || $alb->{create};
+
+  # The domain may already point to the ALB that create_alb will select. It
+  # reports any problem finding one.
+  my ($arn) = eval { return $elb->find_alb( $alb->{type} ); };
+
+  return $arn ? ( $elb->get_alb // {} )->{DNSName} : undef;
 }
 
 ########################################################################
@@ -657,7 +885,9 @@ sub create_alias {
 
   if ($alb_arn) {
 
-    my $alb = $elb->describe_load_balancer( $alb_arn, 'LoadBalancers[0]' );
+    my $alb = $elb->describe_load_balancer($alb_arn);
+
+    $elb->check_result( message => 'ERROR: could not describe load balancer [%s]', $alb_arn );
 
     ( $alb_dns_name, $alb_zone_id ) = @{$alb}{qw(DNSName CanonicalHostedZoneId)};
 
@@ -694,7 +924,7 @@ sub create_alias {
 
   $route53->check_result( message => 'ERROR: could not create alias record for [%s]', $domain );
 
-  $self->log_warn( 'http-service: successfully create alias record for [%s]', $domain );
+  $self->log_warn( 'http-service: successfully created alias record for [%s]', $domain );
 
   return;
 }

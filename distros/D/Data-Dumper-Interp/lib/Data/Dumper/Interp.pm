@@ -3,33 +3,26 @@
 # The author, Jim Avera (jim.avera at gmail) has waived all copyright and
 # related or neighboring rights.  Attribution is requested but is not required.
 
-##FIXME: Refaddr(1) has no effect inside Blessed structures
-##  ---> bug is in in visit_object
-#
-
 ##use strict; use warnings FATAL => 'all'; use utf8;
 use strict; use warnings; use utf8;
 #use 5.010; # say, state
 #use 5.011; # cpantester gets warning that 5.11 is the minimum acceptable
 #use 5.014; # /r for non-destructive substitution
 use 5.018;  # lexical_subs
-use feature qw(say state lexical_subs current_sub);
-use feature 'lexical_subs';
-use feature 'unicode_strings';
+use feature qw(say state lexical_subs current_sub unicode_strings);
 
-package
-  # newline so Dist::Zilla::Plugin::PkgVersion won't add $VERSION
-        DB {
-  sub DB_Vis_Evalwrapper {
-    eval $Data::Dumper::Interp::string_to_eval; ## no critic
-  }
+package # so Dist::Zilla::Plugin::PkgVersion won't add $VERSION
+  DB {
+    sub DB_Vis_Evalwrapper {
+      eval $Data::Dumper::Interp::string_to_eval; ## no critic
+    }
 }
 
 package Data::Dumper::Interp;
 
 { no strict 'refs'; ${__PACKAGE__."::VER"."SION"} = 997.999; }
-our $VERSION = '8.008'; # VERSION from Dist::Zilla::Plugin::OurPkgVersion
-our $DATE = '2026-12-29'; # DATE from Dist::Zilla::Plugin::OurDate
+our $VERSION = '8.009'; # VERSION from Dist::Zilla::Plugin::OurPkgVersion
+our $DATE = '2026-12-30'; # DATE from Dist::Zilla::Plugin::OurDate
 
 # Arrgh!  Moose forcibly enables experimental feature warnings!
 # So import Moose first and then adjust warnings...
@@ -41,31 +34,25 @@ extends 'Data::Visitor' => { -version => 0.32 },
 
 no warnings "experimental::lexical_subs";
 
-use constant _SUPPORTS_CORE_BOOLS => defined &builtin::is_bool;
-my $bitwise_supported;
-BEGIN {
-  $bitwise_supported = eval "use feature 'bitwise'";
-  warnings->unimport("experimental::builtin") if _SUPPORTS_CORE_BOOLS;
-}
-use if $bitwise_supported, "feature", "bitwise";
+use builtin::compat qw/weaken reftype refaddr/;
+  # is_bool is_weak created_as_string created_as_number stringify trim
+  # Moose re-defines 'blessed'
 
 use re qw/is_regexp regexp_pattern/;
 use Data::Dumper ();
 use Carp;
 use POSIX qw(INT_MAX);
-use Scalar::Util qw(blessed reftype refaddr looks_like_number weaken);
+use Scalar::Util qw(looks_like_number);
 use List::Util 1.45 qw(min max first none all any sum0);
 use Data::Structure::Util qw/circular_off/;
 use Regexp::Common qw/RE_balanced RE_quoted/;
-#use Term::ReadKey ();
 use Term::Size 0.211 ();
 use Sub::Identify qw/sub_name sub_fullname get_code_location/;
 use File::Basename qw/basename/;
 use overload ();
 
-# Not a constant because it is too difficult to ensure that we are
-# not loaded by some library module loaded by the user (or a test!)
-# before loading threads.
+# Not a constant because it is too difficult to ensure that threads are
+# loaded before we are compiled.
 sub _USING_THREADS_SHARED() { $threads::threads && $threads::shared::threads_shared }
 
 ############################ Exports #######################################
@@ -438,6 +425,7 @@ sub _refaddrdechex($;$) {  # Returns just "<hex:dec>" (possibly marked as shared
 
   my $r = '<'._dechex($addr, $hd);
   $r .= '[S:'._dechex($shared_id, $hd).']' if defined $shared_id;
+  $r .= '(W)' if builtin::is_weak($arg);
   $r .= '>';
   return $r # NB result (with $hb="hb") must be matched my $addrvis_re !
 }#_refaddrdechex
@@ -578,7 +566,6 @@ sub _EnabUseqqFeature {
   return $self if length($curr//"") <= 1
                     || substr($curr,0,1) ne "<"
                     || substr($curr,-1,1) ne ">";
-#btw '###ENABLE CHANGING Useqq; curr=', _dbvis($curr), "  \$Useqq=$Useqq";
   $self->Useqq($curr.$feature)
 }
 
@@ -857,10 +844,7 @@ sub _Do {
 
   my $modified = $self->visit($original); # see Data::Visitor
 
-  (  $maxstringwidth,$truncsuffix,$trunctailwidth,$objects,$opt_refaddr,
-     $listform,$debug,$maxdepth   ) = @{ $self->{_VisitState} }{
-   qw/maxstringwidth  truncsuffix  trunctailwidth  objects  opt_refaddr
-      listform  debug  maxdepth/ };
+  ( $debug,$maxdepth ) = @{ $self->{_VisitState} }{ qw/ debug  maxdepth/ };
 
   $dd->Values([$modified]);
 
@@ -875,9 +859,8 @@ sub _Do {
   # NB the Maxdepth method is implemented in Data::Dumper
   $self->Maxdepth($maxdepth);
 
-  btw "## DD input : ",_dbvis($modified),
-      ($maxdepth > 0 ? (" md=",$maxdepth) : ()),
-      " uMd=",u($users_Maxdepth),
+  btw "## DD input : ", _dbrawstr($modified),
+      ($maxdepth > 0 ? (" md=$maxdepth uMd=".u($users_Maxdepth)) : ())
     if $debug;
 
   my ($dd_result, $our_result);
@@ -986,7 +969,7 @@ btw '@@@repl Objects not enabled, calling visit_ref' if $debug;
         last CHECKObject;
       }
       if ($ovopt ne "ignore" && overload::Overloaded($item)) {
-btw '@@@repl obj is overloaded' if $debug;
+btw '@@@repl obj is overloaded ref=',ref($item) if $debug;
         # N.B. Overloaded(...) also returns true if it's a NAME of an
         # overloaded package; should not happen in this case.
         warn("Recursive overloads on $item ?\n"),last
@@ -1327,97 +1310,27 @@ btw '##         orig=",addrvis($orig_itemref)," -> ",_dbvis($$orig_itemref)' if 
 }
 
 sub _is_bool(_) {
-  _SUPPORTS_CORE_BOOLS && builtin::is_bool($_[0])
+  builtin::is_bool($_[0])
 }
 
 sub _show_as_number(_) {
-  my $value = shift;
+  return 1 if builtin::created_as_number($_[0]);
+  my $class = blessed($_[0]);
+  return 0 unless $class && overload::Overloaded($_[0]);
+  # Some kind of overloaded object
+  return 1 if overload::Method($class,'0+'); # numify
 
-  # IMPORTANT: We must not do any numeric ops or comparisions
-  # on $value because that may set some magic which defeats our attempt
-  # to try bitstring unary & below (after a numeric compare, $value is
-  # apparently assumed to be numeric or dual-valued even if it
-  # is/was just a "string").
+  # There was a Perl < v5.36 (actually bigrat) bug where looks_like_number()
+  # provoked a warning from BigRat.pm if it is called under 'use bigrat;'
+  # So we must not do that.    https://github.com/Perl/perl5/issues/20685
+  #return 1 if looks_like_number($_[0]);
 
-  return 0 if !defined $value;
+  return 1 if overload::Method($class,'&');  # bitwise AND
 
-  # if the utf8 flag is on, it almost certainly started as a string
-  return 0 if (ref($value) eq "") && utf8::is_utf8($value);
+  #??? overload::Method($class,'""') && looks_like_number("$_[0]");
 
-  return 0 if _is_bool($value);
-
-  # There was a Perl bug where looks_like_number() provoked a warning from
-  # BigRat.pm if it is called under 'use bigrat;' so we must not do that.
-  #   https://github.com/Perl/perl5/issues/20685
-  #return 0 unless looks_like_number($value);
-
-  # JSON::PP uses these tricks:
-  # string & "" -> ""  # bitstring AND, truncating to shortest operand
-  # number & "" -> 0 (with warning)
-  # number * 0 -> 0 unless number is nan or inf
-
-  ### FIXME: Rewrite this to test objects using if overload::Method($class,'&') ...
-
-  # Attempt & with "string" and see what happens
-  my $and_str_result = eval {
-    use warnings "FATAL" => "all"; # Convert warnings into exceptions
-    no if $bitwise_supported, "feature", "bitwise";
-    no warnings "once";
-    # Use FF... so we can see what $value was in debug messages
-    my $dummy = ($value & "\x{FF}\x{FF}\x{FF}\x{FF}\x{FF}\x{FF}\x{FF}\x{FF}");
-  };
-  btw '##_san $value \$@=$@' if $Debug;
-  if ($@) {
-    if ($@ =~ /".*" isn't numeric/) {
-      return 1; # Ergo $value must be numeric
-    }
-    if ($@ =~ /\& not supported/) {
-      # If it is an object then it probably (but not necessarily)
-      # is numeric but just doesn't support bitwise operators,
-      # for example BigRat.
-      return 1 if defined blessed($value);
-    }
-    if ($@ =~ /no method found/) { # overloaded but does not do '&'
-      # It must use overloads, but does not implement '&'
-      # Assume it is string-ish
-      return 0 if defined blessed($value); # else our mistake, isn't overloaded
-    }
-    warn "# ".__PACKAGE__." : value=",_dbshow($value),
-         "\n    Unhandled warn/exception from unary & :$@\n"
-      if $Debug;
-    # Unknown problem, treat as a string
-    return 0;
-  }
-  elsif (ref($and_str_result) ne "" && $and_str_result =~ /NaN|Inf/) {
-    # unary & returned an object representing Nan or Inf
-    # (e.g. Math::BigFloat) so $value must be numberish.
-    return 1;
-  }
-  warn "# ".__PACKAGE__." : (value & \"...\") succeeded\n",
-       "    value=", _dbshow($value), "\n",
-       "    and_str_result=", _dbvis($and_str_result),"\n"
-    if $Debug;
-  # Sigh.  With Perl 5.32 (at least) $value & "..." stringifies $value
-  # or so it seems.
-  if (blessed($value)) {
-    # If $value is garbage perl will print compile-error warnings
-    # but not die, so eval won't swallow them
-    local $SIG{__WARN__} = sub {die @_};
-    if (blessed( eval{ $value+42 } )) {
-      warn "    Object and value+42 is still an object, so probably numberish\n"
-        if $Debug;
-      return 1
-    } else {
-      warn "    Object and value+42 is NOT an object, so it must be stringish\n"
-        if $Debug;
-      return 0
-    }
-  } else {
-    warn "    NOT an object, so must be a string\n",
-      if $Debug;
-    return 0;
-  }
-}# _show_as_number
+  return 0
+}
 
 # Split keys into "components" (e.g. 2_16.A has 3 components) and sort
 # components containing only digits numerically.
@@ -1679,7 +1592,8 @@ sub _postprocess_DD_result {
 
   if ($debug) {
     our $_dbmaxlen = INT_MAX;
-    btw "## DD result: fw1=",u($foldwidth1)," fw=",u($foldwidth)," pad='${pad}' maxll=$maxlinelen maxlNl=$maxlineNlen\n   result=",_dbrawstr($_);
+    btw "## DD result: ", _dbrawstr($_), #_dbvis($_),
+       " fw1=",u($foldwidth1)," fw=",u($foldwidth)," pad='${pad}' maxll=$maxlinelen maxlNl=$maxlineNlen\n";
   }
 
   my $top = { tlen => 0, children => [] };

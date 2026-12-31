@@ -1,10 +1,12 @@
-Build.PL
 Changes
 LICENSE
 META.json
+Makefile.PL
+Mutation.xs
 README.md
 cpanfile
 docs/design.md
+docs/pre-commit.md
 eg/price/lib/Price.pm
 eg/price/t/price.t
 lib/Test2/Mutation.pm
@@ -14,7 +16,6 @@ lib/Test2/Mutation/Mutators.pm
 lib/Test2/Mutation/Pool.pm
 lib/Test2/Mutation/Report.pm
 lib/Test2/Mutation/Worker.pm
-lib/Test2/Mutation/Worker.xs
 minil.toml
 script/test2-mutation
 t/00_compile.t
@@ -29,6 +30,7 @@ t/09_share.t
 t/10_other_processes.t
 t/11_in_diff.t
 t/12_diff.t
+t/13_pre_commit.t
 t/every/lib/Every.pm
 t/every/test.pl
 t/lib/Project.pm

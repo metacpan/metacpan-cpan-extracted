@@ -3,18 +3,28 @@
 use 5.022;
 use strict;
 use warnings;
+use Math::Prime::Util qw(addmod mulmod divmod);
 
 $| = 1;
 
+my %OPS = (
+    s => \&sum_mod,
+    d => \&diff_mod,
+    p => \&prod_mod,
+    q => \&quot_mod,
+);
+
 my $mod = 0;
+my $op  = $OPS{'d'};
 while (@ARGV && $ARGV[0] =~ /^-(.+)/s) {
     my $opt = $1;
     shift @ARGV;
-    last if $opt eq '-';
-    $mod = $1, next if $opt =~ /^m([1-9][0-9]*)\z/;
-    $mod = $1, next
-        if $opt eq 'm' && @ARGV && shift(@ARGV) =~ /^([1-9][0-9]*)\z/;
-    die "usage: pds_optable [-m modulus] [file]...\n";
+    last                   if $opt eq '-';
+    $op = $OPS{$opt}, next if $opt =~ /^[sdpq]\z/;
+    $mod = $1,        next if $opt =~ /^m([1-9][0-9]*)\z/;
+    $mod = shift(@ARGV), next
+        if $opt eq 'm' && @ARGV && $ARGV[0] =~ /^([1-9][0-9]*)\z/;
+    die "usage: pds_optable [-s|-d|-p|-q] [-m modulus] [file]...\n";
 }
 
 while (<<>>) {
@@ -34,31 +44,62 @@ while (<<>>) {
         (map {
             my $a = $_;
             '|', sprintf($fmt, $a), ' |',
-            (map { sprintf $fmt, ($a - $_) % $m } @e),
+            (map { $op->($a, $_, $m, $fmt) } @e),
             " |\n"
         } @e),
         '+-----+', '----' x @e, "-+\n";
+}
+
+sub sum_mod {
+    my ($a, $b, $m, $f) = @_;
+    return sprintf $f, addmod($a, $b, $m);
+}
+
+sub diff_mod {
+    my ($a, $b, $m, $f) = @_;
+    return sprintf $f, addmod($a, -$b, $m);
+}
+
+sub prod_mod {
+    my ($a, $b, $m, $f) = @_;
+    return sprintf $f, mulmod($a, $b, $m);
+}
+
+sub quot_mod {
+    my ($a, $b, $m, $f) = @_;
+    my $q = divmod($a, $b, $m);
+    if (!defined $q) {
+        $f =~ s/[dx]/s/;
+        return sprintf $f, q[*];
+    }
+    return sprintf $f, $q;
 }
 
 __END__
 
 =head1 NAME
 
-pds_optable - print difference table for planar difference sets
+pds_optable - print operator table for planar difference sets
 
 =head1 SYNOPSIS
 
-  pds_optable [-m modulus] [file]...
+  pds_optable [-s|-d|-p|-q] [-m modulus] [file]...
 
 =head1 DESCRIPTION
 
 This example program reads lists of non-negative integer numbers, one
 per line, separated by whitespace, converts them to ASCII-formatted
-difference tables, and writes the results to standard output.
+operator tables, and writes the results to standard output.
 
 The modulus can be specified with an optional B<-m> parameter.
 If omitted, it is calculated from the number of elements of each line,
 assuming they are planar difference sets.
+
+By default, the operator is modular minus for a difference table.
+With an additional option B<-s>/<-d>/<-p>/<-q> the operator can be
+specified for a sum, difference, product, or quotient table, respectively.
+
+Undefined quotient results are displayed as an asterisk.
 
 =head1 AUTHOR
 
@@ -66,7 +107,7 @@ Martin Becker, E<lt>becker-cpan-mp I<at> cozap.comE<gt>
 
 =head1 COPYRIGHT AND LICENSE
 
-Copyright (c) 2019-2025 by Martin Becker, Blaubeuren.
+Copyright (c) 2019-2026 by Martin Becker, Neuental.
 
 This library is free software; you can distribute it and/or modify it
 under the terms of the Artistic License 2.0 (see the LICENSE file).

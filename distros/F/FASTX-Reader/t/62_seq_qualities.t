@@ -34,4 +34,19 @@ ok($after->seq eq 'CAGATA', "Trimming after $min_qual removes Ns: " . $after->se
 
 $until->trim_until(40);
 ok($until->seq eq 'GATANN', "Trimming until qual $min_qual only Ns: " . $until->seq);
+
+# min_qual / max_qual on FASTA (no qual) must confess
+{
+    my $fasta = FASTX::Seq->new('ACGT', 'fa1');
+    eval { $fasta->min_qual() };
+    ok($@ ne '', 'min_qual on FASTA record (no qual) confesses');
+    like($@, qr/min_qual/, 'min_qual confess message is informative');
+}
+{
+    my $fasta = FASTX::Seq->new('ACGT', 'fa1');
+    eval { $fasta->max_qual() };
+    ok($@ ne '', 'max_qual on FASTA record (no qual) confesses');
+    like($@, qr/max_qual/, 'max_qual confess message is informative');
+}
+
 done_testing();

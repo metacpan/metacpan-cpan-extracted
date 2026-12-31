@@ -15,10 +15,10 @@ name: Proch-N50
 provides:
   Proch::N50:
     file: lib/Proch/N50.pm
-    version: 1.7.1
+    version: 1.7.2
   Proch::Seqfu:
     file: lib/Proch/Seqfu.pm
-    version: 1.7.1
+    version: 1.7.2
 requires:
   FASTX::Reader: v1.8.0
   Getopt::Long: '2.39'
@@ -30,7 +30,7 @@ requires:
 resources:
   homepage: https://metacpan.org/release/Proch-N50
   repository: https://github.com/telatin/proch-n50.git
-version: 1.7.1
+version: 1.7.2
 x_generated_by_perl: v5.40.0
 x_serialization_backend: 'YAML::Tiny version 1.73'
 x_spdx_expression: MIT

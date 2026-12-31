@@ -1,0 +1,13 @@
+Changes
+examples/clickable.pm
+examples/clickme.pl
+lib/Getopt/Click.pm
+Makefile.PL
+MANIFEST
+README
+t/click.t
+t/hook.t
+t/lib/Demo.pm
+t/lib/DemoHook.pm
+META.yml                                 Module YAML meta-data (added by MakeMaker)
+META.json                                Module JSON meta-data (added by MakeMaker)

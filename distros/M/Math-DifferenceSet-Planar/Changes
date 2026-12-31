@@ -1,5 +1,16 @@
 Revision history for Perl extension Math::DifferenceSet::Planar.
 
+1.005   Thu, 31 Dec 2026 02:06:35 +0100
+        - minor edits in documentation
+
+1.004   Tue, 29 Dec 2026 17:42:34 +0100
+        - add methods from_main_elements and plane_main_elements
+        - add base/exponent call variant of from_lambda method
+        - add module Math::DifferenceSet::Planar::IO
+        - extend examples and tests
+        - move repositories and issue trackers to Codeberg
+        - discourage generative AI contributions
+
 1.003   Fri, 18 Jul 2025 07:47:22 +0200
         - small performance improvement in multiply
         - extended examples

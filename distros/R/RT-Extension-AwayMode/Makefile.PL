@@ -1,3 +1,6 @@
+# Perl 5.26 removed "." from @INC, which is needed to find the bundled inc/.
+# Added last so that author mode still prefers an installed Module::Install.
+BEGIN { push @INC, '.' }
 use inc::Module::Install;
 
 # Set before all_from, which would otherwise derive this from the `use v5.20;`

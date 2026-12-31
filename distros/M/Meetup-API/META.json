@@ -43,6 +43,7 @@
             "Moo" : "2",
             "Net::CalDAVTalk" : "0.10",
             "POSIX" : "0",
+            "Text::JSCalendar" : "0.13",
             "URI::Escape" : "0",
             "URI::URL" : "0",
             "perl" : "5.014"
@@ -63,7 +64,7 @@
          "web" : "https://github.com/Corion/Meetup-API"
       }
    },
-   "version" : "0.03",
+   "version" : "0.04",
    "x_serialization_backend" : "JSON::PP version 4.16",
    "x_static_install" : 1
 }

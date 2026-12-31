@@ -6,7 +6,7 @@ use File::Spec::Functions 'catdir';
 
 use Mojolicious::Plugin::Tables::Model;
 
-our $VERSION = '1.09';
+our $VERSION = '1.10';
 
 sub register {
     my ($self, $app, $conf) = @_;
@@ -34,8 +34,8 @@ sub register {
         @$shipped{keys %$values} = values %$values;
     });
 
-    $app->config(default_theme=>'redmond');
-    $app->defaults(layout => $conf->{layout} || 'tables');
+    $app->config  (default_theme=> $conf->{default_theme} || 'redmond');
+    $app->defaults(layout       => $conf->{layout}        || 'tables' );
 
     my $model_class = $conf->{model_class} ||= 'Mojolicious::Plugin::Tables::Model';
     eval "require $model_class" or die;

@@ -214,21 +214,19 @@ SKIP: {
     is($pe->{qual2}, 'DCBA', 'revcompl plain: quality string reversed');
 }
 
-# ---- 12. nocheck=1 with FASTA (quality-less) paired reads ------------------
+# ---- 12. FASTA input always raises an error (ReaderPaired is FASTQ-only) ----
 
 {
     my $r1 = catfile($tmpdir, 'fa_R1.fq.gz');
     my $r2 = catfile($tmpdir, 'fa_R2.fq.gz');
-    make_fasta_gz($r1, ['read1', 'ACGT'], ['read2', 'TGCA']);
-    make_fasta_gz($r2, ['read1', 'CCCC'], ['read2', 'GGGG']);
+    make_fasta_gz($r1, ['read1', 'ACGT']);
+    make_fasta_gz($r2, ['read1', 'CCCC']);
 
+    # Must confess even with nocheck=1 — quality check is unconditional
     my $reader = FASTX::ReaderPaired->new({ filename => $r1, rev => $r2, nocheck => 1 });
-    isa_ok($reader, 'FASTX::ReaderPaired');
-    my $pe = $reader->getReads();
-    ok(defined $pe,           'nocheck=1 FASTA: pair returned from quality-less files');
-    is($pe->{seq1}, 'ACGT',   'nocheck=1 FASTA: seq1 correct');
-    is($pe->{seq2}, 'CCCC',   'nocheck=1 FASTA: seq2 correct');
-    ok(!defined $pe->{qual1}, 'nocheck=1 FASTA: qual1 is undef (no quality in FASTA)');
+    eval { $reader->getReads() };
+    ok($@ ne '', 'FASTA input confesses even with nocheck=1 (FASTQ-only module)');
+    like($@, qr/FASTQ/i, 'FASTA confess message mentions FASTQ');
 }
 
 # ---- 13. interleaved: both reads from one file, full iteration --------------
@@ -250,6 +248,53 @@ SKIP: {
     is($pe2->{seq1}, 'TGCA',   'interleaved: pair2 seq1 correct');
     is($pe2->{seq2}, 'CCCC',   'interleaved: pair2 seq2 correct');
     ok(!defined $reader->getReads(), 'interleaved: returns undef at EOF');
+}
+
+# ---- 14. next() is an alias for getReads() ----------------------------------
+
+{
+    my $r1 = catfile($tmpdir, 'next_R1.fq.gz');
+    my $r2 = catfile($tmpdir, 'next_R2.fq.gz');
+    make_fastq_gz($r1, ['read1', 'ACGT', 'IIII'], ['read2', 'TGCA', 'IIII']);
+    make_fastq_gz($r2, ['read1', 'CCCC', 'BBBB'], ['read2', 'GGGG', 'BBBB']);
+
+    my $reader = FASTX::ReaderPaired->new({ filename => $r1, rev => $r2 });
+    my $pe = $reader->next();
+    ok(defined $pe,          'next(): returns a pair');
+    is($pe->{seq1}, 'ACGT',  'next(): seq1 correct');
+    is($pe->{seq2}, 'CCCC',  'next(): seq2 correct');
+    ok(defined $reader->next(), 'next(): second pair returned');
+    ok(!defined $reader->next(), 'next(): returns undef at EOF');
+}
+
+# ---- 15. status=0 after premature EOF ---------------------------------------
+
+{
+    my $r1 = catfile($tmpdir, 'st_R1.fq.gz');
+    my $r2 = catfile($tmpdir, 'st_R2.fq.gz');
+    make_fastq_gz($r1, ['read1', 'ACGT', 'IIII'], ['read2', 'TGCA', 'IIII']);
+    make_fastq_gz($r2, ['read1', 'CCCC', 'BBBB']);
+
+    my $reader = FASTX::ReaderPaired->new({ filename => $r1, rev => $r2, nocheck => 1 });
+    is($reader->{status}, 1, 'status: initialised to 1');
+    $reader->getReads();                      # pair 1 — OK
+    $reader->getReads();                      # pair 2 — premature EOF
+    is($reader->{status}, 0, 'status: set to 0 after premature EOF');
+}
+
+# ---- 16. nocheck=1 still strips suffix from pe->{name} ----------------------
+
+{
+    my $r1 = catfile($tmpdir, 'nc_name_R1.fq.gz');
+    my $r2 = catfile($tmpdir, 'nc_name_R2.fq.gz');
+    make_fastq_gz($r1, ['read1/1', 'ACGT', 'IIII']);
+    make_fastq_gz($r2, ['MISMATCH/2', 'CCCC', 'BBBB']);
+
+    my $reader = FASTX::ReaderPaired->new({ filename => $r1, rev => $r2, nocheck => 1 });
+    my $pe = $reader->getReads();
+    ok(defined $pe, 'nocheck=1 suffix strip: pair returned despite name mismatch');
+    is($pe->{name}, 'read1',
+        'nocheck=1 suffix strip: pe->{name} has /1 stripped (not raw with suffix)');
 }
 
 done_testing();

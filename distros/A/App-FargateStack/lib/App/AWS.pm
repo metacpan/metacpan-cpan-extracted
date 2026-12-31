@@ -5,18 +5,13 @@ use warnings;
 
 use App::FargateStack::Constants;
 use Carp;
-use Data::Dumper;
-use English qw(-no_match_vars);
-use List::Util qw(none);
-
-use JSON;
 
 use Role::Tiny;
 
 use parent qw(Class::Accessor::Fast);
 
 __PACKAGE__->follow_best_practice();
-__PACKAGE__->mk_accessors(qw(_service_name));
+__PACKAGE__->mk_accessors(qw(no_profile));
 
 ########################################################################
 sub profile {
@@ -32,50 +27,6 @@ sub region {
   my ($self) = @_;
 
   return $self->get_region // 'us-east-1';
-}
-
-########################################################################
-sub command {
-########################################################################
-  my ( $self, $command, $extra ) = @_;
-
-  my $service = $self->get__service_name;
-
-  if ( !$service ) {
-    ($service) = ref($self) =~ /App::(.*)$/xsm;
-    $service = lc $service;
-  }
-
-  my @cmd = ( 'aws', $service, $command );
-
-  my @args = (
-    '--profile' => $self->profile,
-    '--region'  => $self->region,
-    @{ $extra || [] },
-  );
-
-  my $result = $self->execute( @cmd, @args );
-
-  $self->get_logger->trace( sub { return Dumper( [ result => $result ] ); } );
-
-  return
-    if !$result;
-
-  chomp $result;
-
-  my $obj = eval {
-    return $result
-      if join( q{}, @args ) =~ /outputtext/xsm;
-
-    return JSON->new->utf8->decode($result);
-  };
-
-  if ( !$obj || $EVAL_ERROR ) {
-    $self->get_logger->error($EVAL_ERROR);
-    $self->get_logger->error( join q{ }, @cmd, @args );
-  }
-
-  return $obj ? $obj : $result;
 }
 
 ########################################################################

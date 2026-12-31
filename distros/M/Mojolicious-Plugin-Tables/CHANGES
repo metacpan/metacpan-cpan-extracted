@@ -1,3 +1,21 @@
+commit ce29453d1e1e822505de513161ac6230e12a0c29
+Author: Frank Carnovale <frankc@dbnet.com.au>
+Date:   Wed Dec 30 12:09:52 2026 +0000
+
+    Built version 1.10
+
+commit 7001d3eb9948b17001d973d42d500629157d8784
+Author: Frank Carnovale <frankc@dbnet.com.au>
+Date:   Tue Dec 29 23:07:10 2026 +0000
+
+    styling tweaks going to darkscreen
+
+commit ec93dede71aba46c11994eaa424f3f7bf3c271b3
+Author: Frank Carnovale <frankc@dbnet.com.au>
+Date:   Fri Nov 27 19:18:08 2026 +0000
+
+    Built version 1.09
+
 commit c5ad1b9d1c015b3d5ee42f96f21eef2794e0cd04
 Author: Frank Carnovale <frankc@dbnet.com.au>
 Date:   Fri Nov 27 19:17:46 2026 +0000

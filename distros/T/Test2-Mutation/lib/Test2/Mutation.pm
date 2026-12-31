@@ -11,7 +11,7 @@ use Test2::Mutation::Mutators qw(changed_lines describe);
 use Test2::Mutation::Pool;
 use Test2::Mutation::Report qw(STATUSES rank_of read_report);
 
-our $VERSION = "v0.0.4";
+our $VERSION = "v0.0.5";
 
 # How long a mutant takes at most, in seconds of the CPU, to be tried before the other tests are known
 use constant QUICK => 0.1;

@@ -24,8 +24,8 @@ indexes and member names.
 =item * B<A missing method> dies, since it is a mistake in the code. Ruby's
 C<Struct#dig> and C<OpenStruct#dig> return C<nil> for a missing member.
 
-=item * B<A value that can't be walked> throws the error that plain Perl would,
-naming the step; see L<Data::Dig/Exceptions>. Ruby raises
+=item * B<A value that can't be walked>, such as a string, throws an error naming
+the step; see L<Data::Dig/Exceptions>. Ruby raises
 C<TypeError: X does not have #dig method>.
 
 =item * B<A numeric string>, such as C<'1'>, is an array index, since steps often

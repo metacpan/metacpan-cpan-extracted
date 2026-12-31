@@ -1,0 +1,5 @@
+6776a8e37df899405ffe895580d5eb833592c0c28d2b6ccbcaec118bcac0f8c4  ricemath-aero-basic-capi-0.1.2-aarch64-apple-darwin.tar.gz
+910681a307147dc3dcab67498af3dcc91679a4fe2bc4fbff4ddfef4a4b5036b6  ricemath-aero-basic-capi-0.1.2-aarch64-unknown-linux-gnu.tar.gz
+b114cee58c382d8f7d4fb3c599a98afc377c7c6551469c4f88831662c3e37e47  ricemath-aero-basic-capi-0.1.2-x86_64-apple-darwin.tar.gz
+cf62b1ed70a40b29838940cde5a7c5af66a5e66a6267d1b43293e9397cecc1af  ricemath-aero-basic-capi-0.1.2-x86_64-pc-windows-msvc.zip
+a097388c9f6b744d45fe75754cce346a577e56c2cf4d7a2bdbff9b4c7baee2fc  ricemath-aero-basic-capi-0.1.2-x86_64-unknown-linux-gnu.tar.gz

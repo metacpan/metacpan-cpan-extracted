@@ -1,0 +1,14 @@
+Revision history for Math-RiceMath-Qinfo
+
+v0.2.0  (no date)
+    - The version follows the Rust crate 0.2.0. No change to the functions or their results.
+
+v0.1.2  2026-12-14
+    - The version follows the Rust crate 0.1.2. No change to the functions or their results.
+
+v0.1.1  2026-12-14
+    - Use a strict version string.
+    - Find the C library on Linux (.so), macOS (.dylib) and Windows (.dll).
+    - Search RICEMATH_QINFO_LIB, Alien::RiceMath, the share directory and the system.
+    - Add CPAN metadata, Changes, LICENSE and README.md.
+    - Make the tests run from an unpacked tarball.

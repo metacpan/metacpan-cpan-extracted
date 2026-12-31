@@ -1,4 +1,4 @@
-# Copyright (c) 2009-2025 Martin Becker, Blaubeuren.
+# Copyright (c) 2009-2026 Martin Becker, Neuental.
 # This package is free software; you can distribute it and/or modify it
 # under the terms of the Artistic License 2.0 (see LICENSE file).
 
@@ -175,6 +175,7 @@ foreach my $file (@pm_files) {
     ok($chronological);
 
     if ($old_checksum && $old_checksum ne $cs_value) {
+        print "# old checksum: $old_checksum, new: $cs_value\n";
         print
             "# $file has been changed without version update --\n",
             "# please increase ", '$', "$module", "::VERSION\n";

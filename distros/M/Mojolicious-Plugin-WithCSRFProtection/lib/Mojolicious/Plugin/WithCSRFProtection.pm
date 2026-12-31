@@ -3,8 +3,10 @@ package Mojolicious::Plugin::WithCSRFProtection;
 # ABSTRACT: Mojolicious plugin providing CSRF protection at the routing level
 
 use Mojo::Base 'Mojolicious::Plugin';
+use Mojo::Util ();
+use Mojolicious::Routes::Match;
 
-our $VERSION = '1.03';
+our $VERSION = '1.04';
 
 sub register {
     my ( $self, $app ) = @_;
@@ -25,19 +27,23 @@ sub register {
         with_csrf_protection => sub {
             my ( $route, $c ) = @_;
 
+            # Conditions are checked before Mojolicious skips websocket routes
+            # for normal requests, so leave those requests to other routes.
+            return if $route->is_websocket && !$c->tx->is_websocket;
+
             if ( $Mojolicious::VERSION >= 9.48 ) {
                 if ( $c->validation->csrf_protect->has_error('csrf_token') ) {
-                    $c->reply->bad_csrf unless $c->stash->{'mojo.finished'};
-                    return;
+                    return _reject($c);
                 }
             }
             else {
                 my $csrf = $c->req->headers->header('X-CSRF-Token')
                     || $c->param('csrf_token');
 
-                unless ( $csrf && $csrf eq $c->csrf_token ) {
-                    $c->reply->bad_csrf unless $c->stash->{'mojo.finished'};
-                    return;
+                unless ( $csrf
+                    && Mojo::Util::secure_compare( $csrf, $c->csrf_token ) )
+                {
+                    return _reject($c);
                 }
             }
 
@@ -56,6 +62,19 @@ sub register {
             }
         }
     );
+
+    return;
+}
+
+sub _reject {
+    my ($c) = @_;
+
+    $c->reply->bad_csrf unless $c->stash->{'mojo.finished'};
+
+    # A failed condition only makes Mojolicious try the remaining routes, and
+    # one of them may match too. Replace the match object, so that whatever is
+    # found from here on is not dispatched to.
+    $c->match( Mojolicious::Routes::Match->new( root => $c->app->routes ) );
 
     return;
 }
@@ -82,7 +101,15 @@ C<with_csrf_protection>) that can be used to protect against cross site request
 forgery.
 
 Adding the condition to the route checks a valid CSRF token was passed, either
-in the C<X-CSRF-Token> HTTP header or in the C<crsf_token> parameter.
+in the C<X-CSRF-Token> HTTP header or in the C<csrf_token> parameter.
+
+Which token is used depends on the version of Mojolicious. Since 9.48, the
+C<csrf_token> parameter takes precedence over the header, so a wrong or empty
+parameter fails the check even if the header is valid, and so does passing the
+parameter more than once (for example in both the query and the form). With
+older versions, the header takes precedence. Always get the token from the
+C<csrf_token> helper, not from the session: since 9.48, the helper returns a
+masked token, and the raw value in the session is not accepted.
 
 Failing the CSRF check causes a 403 error and the C<bad_csrf> template to be
 rendered, or if no such template is found a simple error string to be
@@ -171,7 +198,7 @@ It's possible to configure jQuery to add additional headers on each request:
    <script>
       $.ajaxSetup({ headers:
    %  use Mojo::JSON qw( to_json );
-   %= to_json({ 'X-CSRF-Token' => $c->crsf_token })
+   %== to_json({ 'X-CSRF-Token' => $c->csrf_token })
       });
    </script>
 

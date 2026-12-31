@@ -11,6 +11,7 @@ use Carp qw(croak);
 use Data::Dumper;
 use Digest::MD5 qw(md5_base64 md5);
 use Digest::SHA qw(sha256_hex);
+use Encode qw(encode);
 use English qw(-no_match_vars);
 use HTTP::Tiny;
 use List::Util qw(pairs);
@@ -21,9 +22,10 @@ use XML::Twig;
 use JSON::PP;
 
 use Role::Tiny::With;
+with 'Amazon::S3::Lite::Lifecycle';
 with 'Amazon::S3::Lite::Policies';
 
-our $VERSION = '1.3.3';
+our $VERSION = '1.4.0';
 
 ########################################################################
 sub new {
@@ -260,7 +262,7 @@ sub _request {
 
   my $content_is_coderef = ref $content eq 'CODE';
 
-  # sign â returns merged headers ready for HTTP::Tiny
+  # sign — returns merged headers ready for HTTP::Tiny
   my $signed = $self->_signer($region)->sign(
     method       => $method,
     url          => $url,
@@ -269,7 +271,7 @@ sub _request {
     payload_hash => $extra->{payload_hash},
   );
 
-  # HTTP::Tiny sets Host itself â remove to avoid duplicate header error
+  # HTTP::Tiny sets Host itself — remove to avoid duplicate header error
   delete $signed->{host};
 
   $self->logger->debug("$method $url");
@@ -407,7 +409,7 @@ sub get_object {
 
     $self->_croak_on_error( $response, 'get_object' );
 
-    # Return metadata only â content is on disk
+    # Return metadata only — content is on disk
     return $self->_extract_object_metadata( $response->{headers} );
   }
 
@@ -432,7 +434,7 @@ sub get_object {
 #   version_id => $vid    delete a specific version
 #
 # Returns true on success. Note S3 returns 204 for both successful
-# deletes and deletes of non-existent keys â no distinction is made.
+# deletes and deletes of non-existent keys — no distinction is made.
 # Croaks on network or server errors.
 ########################################################################
 sub delete_object {
@@ -463,11 +465,10 @@ sub delete_object {
 #
 # Creates a new S3 bucket.
 #
-# us-east-1 is the S3 default region â the CreateBucketConfiguration
-# body must NOT be sent for us-east-1 (S3 will error). All other regions
-# require it with LocationConstraint set to the target region.
+# us-east-1 is the default region; omit LocationConstraint there.
+# Other regions require it in CreateBucketConfiguration.
 #
-# Options: acl, region
+# Options: acl, region, tags
 #
 # Returns true on success. Croaks on failure.
 ########################################################################
@@ -488,15 +489,25 @@ sub create_bucket {
 
   my $content = q{};
 
-  # us-east-1 is the implicit default â sending LocationConstraint for it
-  # causes an error. All other regions require it.
-  if ( $region ne 'us-east-1' ) {
-    $content
-      = sprintf '<CreateBucketConfiguration '
-      . 'xmlns="http://s3.amazonaws.com/doc/2006-03-01/">'
-      . '<LocationConstraint>%s</LocationConstraint>'
-      . '</CreateBucketConfiguration>',
-      $region;
+  my $tags = exists $options{tags} ? _tag_set( 'Tags', $options{tags} ) : undef;
+
+  $tags = undef
+    if $tags && !keys %{ $options{tags} };
+
+  # Only send a configuration body when a location or tags are needed.
+  if ( $region ne 'us-east-1' || $tags ) {
+    my $root = XML::Twig::Elt->new( 'CreateBucketConfiguration', { xmlns => 'http://s3.amazonaws.com/doc/2006-03-01/' } );
+
+    if ( $region ne 'us-east-1' ) {
+      my $location = XML::Twig::Elt->new('LocationConstraint');
+      $location->set_text($region);
+      $location->paste( last_child => $root );
+    }
+
+    $tags->paste( last_child => $root )
+      if $tags;
+
+    $content                   = encode( 'UTF-8', $root->sprint );
     $headers{'Content-Type'}   = 'application/xml';
     $headers{'Content-Length'} = length $content;
   }
@@ -519,9 +530,164 @@ sub delete_bucket {
   my $region = $options{region} // $self->region;
   my $url    = $self->_endpoint($bucket);
 
-  my $response = $self->_request( 'DELETE', $url, {}, q{}, {}, $region );
+  my $response = $self->_request( 'DELETE', $url, _bucket_owner_headers( \%options ), q{}, {}, $region );
 
   $self->_croak_on_error( $response, 'delete_bucket' );
+
+  return $TRUE;
+}
+
+########################################################################
+sub _bucket_owner_headers {
+########################################################################
+  my ($options) = @_;
+
+  return {}
+    if !exists $options->{expected_bucket_owner};
+
+  my $owner = $options->{expected_bucket_owner};
+
+  croak 'expected_bucket_owner must be a 12-digit AWS account ID'
+    if !defined $owner || ref $owner || $owner !~ /\A[0-9]{12}\z/xsm;
+
+  return { 'x-amz-expected-bucket-owner' => $owner };
+}
+
+########################################################################
+sub _tag_set {
+########################################################################
+  my ( $name, $tags ) = @_;
+
+  croak 'tags must be a hash reference'
+    if !ref $tags || reftype($tags) ne 'HASH';
+
+  croak 'a bucket may have at most 50 tags'
+    if keys %{$tags} > 50;
+
+  my $set = XML::Twig::Elt->new($name);
+
+  foreach my $key ( sort keys %{$tags} ) {
+    my $value = $tags->{$key};
+
+    croak 'tag keys must be nonempty and tag values must be defined scalars'
+      if !length $key || !defined $value || ref $value;
+
+    my $tag = XML::Twig::Elt->new('Tag');
+    my $k   = XML::Twig::Elt->new('Key');
+    my $v   = XML::Twig::Elt->new('Value');
+
+    $k->set_text($key);
+    $v->set_text($value);
+    $k->paste( last_child => $tag );
+    $v->paste( last_child => $tag );
+    $tag->paste( last_child => $set );
+  }
+
+  return $set;
+}
+
+########################################################################
+sub put_bucket_tagging {
+########################################################################
+  my ( $self, $bucket, $tags, %options ) = @_;
+
+  croak 'bucket is required'
+    if !defined $bucket || !length $bucket;
+
+  my $root = XML::Twig::Elt->new( 'Tagging', { xmlns => 'http://s3.amazonaws.com/doc/2006-03-01/' } );
+  my $set  = _tag_set( 'TagSet', $tags );
+
+  $set->paste( last_child => $root );
+
+  my $xml = encode( 'UTF-8', $root->sprint );
+  my $url = $self->_endpoint($bucket) . q{?tagging=};
+
+  my %headers = (
+    %{ _bucket_owner_headers( \%options ) },
+    'Content-Type'   => 'application/xml',
+    'Content-Length' => length $xml,
+    'Content-MD5'    => encode_base64( md5($xml), q{} ),
+  );
+
+  my $response = $self->_request( 'PUT', $url, \%headers, $xml );
+
+  $self->_croak_on_error( $response, 'put_bucket_tagging' );
+
+  return $TRUE;
+}
+
+########################################################################
+sub get_bucket_tagging {
+########################################################################
+  my ( $self, $bucket, %options ) = @_;
+
+  croak 'bucket is required'
+    if !defined $bucket || !length $bucket;
+
+  my $url      = $self->_endpoint($bucket) . q{?tagging=};
+  my $response = $self->_request( 'GET', $url, _bucket_owner_headers( \%options ) );
+
+  if ( _is_not_found($response) ) {
+    my $code = eval {
+      my $root = XML::Twig->new->parse( $response->{content} )->root;
+
+      return $root->gi eq 'Error' ? $root->first_child_text('Code') : undef;
+    };
+
+    return {}
+      if ( $code // q{} ) eq 'NoSuchTagSet';
+
+    return undef ## no critic (Subroutines::ProhibitExplicitReturnUndef)
+      if ( $code // q{} ) eq 'NoSuchBucket';
+  }
+
+  $self->_croak_on_error( $response, 'get_bucket_tagging' );
+
+  return $self->_parse_bucket_tagging( $response->{content} );
+}
+
+########################################################################
+sub _parse_bucket_tagging {
+########################################################################
+  my ( $self, $xml ) = @_;
+
+  my $root = XML::Twig->new->parse($xml)->root;
+
+  croak 'invalid bucket tagging response'
+    if $root->gi ne 'Tagging';
+
+  my $set = $root->first_child('TagSet');
+
+  croak 'missing TagSet in bucket tagging response'
+    if !$set;
+
+  my %tags;
+
+  foreach my $tag ( $set->children('Tag') ) {
+    my $key   = $tag->first_child_text('Key');
+    my $value = $tag->first_child('Value');
+
+    croak 'invalid tag in bucket tagging response'
+      if !defined $key || !length $key || !$value || exists $tags{$key};
+
+    $tags{$key} = $value->text;
+  }
+
+  return \%tags;
+}
+
+########################################################################
+sub delete_bucket_tagging {
+########################################################################
+  my ( $self, $bucket, %options ) = @_;
+
+  croak 'bucket is required'
+    if !defined $bucket || !length $bucket;
+
+  my $url      = $self->_endpoint($bucket) . q{?tagging=};
+  my $response = $self->_request( 'DELETE', $url, _bucket_owner_headers( \%options ) );
+
+  $self->_croak_on_error( $response, 'delete_bucket_tagging' );
 
   return $TRUE;
 }
@@ -630,7 +796,7 @@ sub copy_object {
 
   # S3 can return HTTP 200 with an XML error body for copies that fail
   # after the headers have been sent. Detect this by checking the root
-  # element â a success response has <CopyObjectResult>, an error has <Error>.
+  # element — a success response has <CopyObjectResult>, an error has <Error>.
   return $self->_parse_copy_response( $response->{content}, 'copy_object' );
 }
 
@@ -693,7 +859,7 @@ sub put_object {
     $headers{'x-amz-acl'} = $options{acl};
   }
 
-  # User metadata â prefix bare keys with x-amz-meta-
+  # User metadata — prefix bare keys with x-amz-meta-
   if ( my $meta = $options{metadata} ) {
     for my $k ( keys %{$meta} ) {
       my $header = $k =~ /^x-amz-meta-/xsm ? $k : "x-amz-meta-$k";
@@ -831,7 +997,7 @@ sub list_objects_v2 {
 
   my $url = $self->_endpoint($bucket) . q{?} . $query;
 
-  my $response = $self->_request( 'GET', $url );
+  my $response = $self->_request( 'GET', $url, _bucket_owner_headers( \%options ) );
 
   return undef ## no critic (Subroutines::ProhibitExplicitReturnUndef)
     if _is_not_found($response);
@@ -894,17 +1060,137 @@ sub _parse_list_objects_v2 {
 }
 
 ########################################################################
+sub list_object_versions {
+########################################################################
+  my ( $self, $bucket, %options ) = @_;
+
+  croak 'bucket is required'
+    if !defined $bucket || !length $bucket;
+
+  my %param_map = (
+    prefix            => 'prefix',
+    delimiter         => 'delimiter',
+    max_keys          => 'max-keys',
+    key_marker        => 'key-marker',
+    version_id_marker => 'version-id-marker',
+  );
+
+  my %params = ( versions => q{} );
+
+  foreach my $opt ( keys %param_map ) {
+    $params{ $param_map{$opt} } = $options{$opt}
+      if defined $options{$opt};
+  }
+
+  my $query = join q{&}, map { uri_escape_utf8($_) . q{=} . uri_escape_utf8( $params{$_} ) }
+    sort keys %params;
+
+  my $url      = $self->_endpoint($bucket) . q{?} . $query;
+  my $response = $self->_request( 'GET', $url, _bucket_owner_headers( \%options ) );
+
+  return undef ## no critic (Subroutines::ProhibitExplicitReturnUndef)
+    if _is_not_found($response);
+
+  $self->_croak_on_error( $response, 'list_object_versions' );
+
+  return $self->_parse_list_object_versions( $response->{content}, $bucket );
+}
+
+########################################################################
+sub _parse_list_object_versions {
+########################################################################
+  my ( $self, $xml, $bucket ) = @_;
+
+  my $root = XML::Twig->new->parse($xml)->root;
+
+  croak 'invalid object versions response'
+    if $root->gi ne 'ListVersionsResult' || ( $root->first_child_text('Name') // q{} ) ne $bucket;
+
+  my $truncated = $root->first_child_text('IsTruncated');
+
+  croak 'missing or invalid IsTruncated in object versions response'
+    if !defined $truncated || $truncated !~ /\A(?:true|false)\z/xsm;
+
+  my ( @versions, @delete_markers );
+
+  foreach my $node ( $root->children('Version'), $root->children('DeleteMarker') ) {
+    my $key    = $node->first_child_text('Key');
+    my $id     = $node->first_child_text('VersionId');
+    my $latest = $node->first_child_text('IsLatest');
+
+    croak 'invalid version or delete marker in object versions response'
+      if !defined $key
+      || !length $key
+      || !defined $id
+      || !length $id
+      || !defined $latest
+      || $latest !~ /\A(?:true|false)\z/xsm;
+
+    my $entry = {
+      key           => $key,
+      version_id    => $id,
+      is_latest     => $latest eq 'true' ? $TRUE : $FALSE,
+      last_modified => $node->first_child_text('LastModified'),
+    };
+
+    if ( my $owner = $node->first_child('Owner') ) {
+      my $id   = $owner->first_child('ID');
+      my $name = $owner->first_child('DisplayName');
+
+      $entry->{owner_id}   = $id   ? $id->text   : undef;
+      $entry->{owner_name} = $name ? $name->text : undef;
+    }
+
+    if ( $node->gi eq 'DeleteMarker' ) {
+      push @delete_markers, $entry;
+      next;
+    }
+
+    my $size = $node->first_child_text('Size');
+
+    croak 'missing or invalid Size in object versions response'
+      if !defined $size || $size !~ /\A[0-9]+\z/xsm;
+
+    my $etag = $node->first_child_text('ETag') // q{};
+    $etag =~ s/\A"|"\z//gxsm;
+
+    $entry->{size}          = 0 + $size;
+    $entry->{etag}          = $etag;
+    $entry->{storage_class} = $node->first_child_text('StorageClass');
+
+    push @versions, $entry;
+  }
+
+  my $next_key     = $root->first_child_text('NextKeyMarker');
+  my $next_version = $root->first_child_text('NextVersionIdMarker');
+
+  croak 'missing NextKeyMarker in truncated object versions response'
+    if $truncated eq 'true' && ( !defined $next_key || !length $next_key );
+
+  return {
+    bucket                 => $bucket,
+    prefix                 => $root->first_child_text('Prefix'),
+    is_truncated           => $truncated eq 'true' ? $TRUE : $FALSE,
+    next_key_marker        => length( $next_key     // q{} ) ? $next_key     : undef,
+    next_version_id_marker => length( $next_version // q{} ) ? $next_version : undef,
+    versions               => \@versions,
+    delete_markers         => \@delete_markers,
+    common_prefixes        => [ map { $_->first_child_text('Prefix') } $root->children('CommonPrefixes') ],
+  };
+}
+
+########################################################################
 # list_all_objects_v2( $bucket, %options )
 #
 # Convenience wrapper that auto-paginates list_objects_v2 and returns
 # a flat list of all matching object hashrefs.
-# delimiter is ignored â use list_objects_v2 directly for that.
+# delimiter is ignored — use list_objects_v2 directly for that.
 ########################################################################
 sub list_all_objects_v2 {
 ########################################################################
   my ( $self, $bucket, %options ) = @_;
 
-  # delimiter is meaningless here â silently remove it
+  # delimiter is meaningless here — silently remove it
   delete $options{delimiter};
 
   my @all_objects;
@@ -1409,7 +1695,7 @@ sub _croak_on_error {
     my ($msg)  = $response->{content} =~ m{<Message>([^<]+)</Message>}xsm;
 
     if ( $code || $msg ) {
-      $detail = " - $code: $msg";
+      $detail = sprintf ' - %s', join q{: }, grep { defined $_ && length $_ } ( $code, $msg );
     }
   }
 
@@ -1740,6 +2026,11 @@ C<next_continuation_token>.
 
 Return only keys lexicographically after this value.
 
+=item expected_bucket_owner
+
+The 12-digit account ID that must own the bucket. S3 rejects requests
+when the owner does not match.
+
 =back
 
 Returns a hashref:
@@ -1762,6 +2053,57 @@ Returns a hashref:
     ],
     common_prefixes        => [],            # populated when delimiter is set
   }
+
+=head2 list_object_versions
+
+  my $result = $s3->list_object_versions($bucket, max_keys => 1,
+    expected_bucket_owner => '123456789012',
+  );
+
+Lists object versions and delete markers in a general purpose bucket.
+Unlike L</list_objects_v2>, this includes historical versions and
+delete markers that are not visible in an ordinary object listing.
+An unversioned object has the version ID C<null>.
+
+Accepts the C<prefix>, C<delimiter>, C<max_keys> and
+C<expected_bucket_owner> options of C<list_objects_v2>. Use
+C<key_marker> and C<version_id_marker> to resume a truncated listing.
+
+Returns a hashref on success, or C<undef> for a missing bucket:
+
+  {
+    bucket                 => 'my-bucket',
+    prefix                 => '',
+    is_truncated           => 0,
+    next_key_marker        => undef,
+    next_version_id_marker => undef,
+    versions               => [
+      {
+        key           => 'logs/old.txt',
+        version_id    => 'abc123',
+        is_latest     => 0,
+        size          => 42,
+        etag          => 'abc...',
+        storage_class => 'STANDARD',
+        last_modified => '2026-01-01T00:00:00.000Z',
+      },
+    ],
+    delete_markers         => [
+      {
+        key           => 'logs/old.txt',
+        version_id    => 'def456',
+        is_latest     => 1,
+        last_modified => '2026-01-02T00:00:00.000Z',
+      },
+    ],
+    common_prefixes        => [],
+  }
+
+Entries include C<owner_id> and C<owner_name> when returned by S3.
+Use both next marker values when present to request the next page.
+This method does not automatically paginate or remove objects, versions
+or delete markers. An empty, non-truncated result with no common prefixes
+and no filtering options indicates that no versions or markers were found.
 
 =head2 list_all_objects_v2
 
@@ -2007,18 +2349,30 @@ Creates a new S3 bucket. Options:
 
 The region in which to create the bucket. Defaults to the region the
 object was constructed with. B<Note:> C<us-east-1> is S3's implicit
-default - the C<CreateBucketConfiguration> body is intentionally
-omitted for that region as including it causes a C<InvalidLocationConstraint>
-error. For all other regions the C<LocationConstraint> element is
-sent automatically.
+default - the C<LocationConstraint> element is omitted in that region.
+Without tags, the entire configuration body is omitted for
+C<us-east-1>. Other regions require the C<LocationConstraint> element.
 
 =item acl
 
 Canned ACL string, e.g. C<private> (the S3 default), C<public-read>.
 
+=item tags
+
+Optional hashref of tag names and values, included in the
+CreateBucketConfiguration request. Supported for general purpose
+buckets and requires the C<s3:TagResource> permission in addition
+to C<s3:CreateBucket>.
+
+  $s3->create_bucket($bucket,
+    tags => { CreatedBy => 'my-application', Environment => 'dev' },
+  );
+
 =back
 
-Returns true on success. Croaks on failure.
+Returns true on success. Croaks on failure. Do not use this method
+as an existence check. In C<us-east-1>, S3 can return success when
+a bucket already exists in the caller's account.
 
 =head2 delete_bucket
 
@@ -2026,9 +2380,9 @@ Returns true on success. Croaks on failure.
   $s3->delete_bucket($bucket, region => 'us-west-2');
 
 Deletes an empty bucket. Returns a true value on success. S3 refuses
-to delete a bucket that still contains objects, so callers must empty
-the bucket first (for example by iterating L</list_all_objects_v2> and
-calling L</delete_object> on each key).
+to delete a bucket containing objects, historical versions or delete
+markers. This method never deletes any of those entries. See
+L</list_object_versions> to inspect the bucket before deletion.
 
 =over 4
 
@@ -2037,7 +2391,47 @@ calling L</delete_object> on each key).
 Override the region the delete is signed against. Defaults to the
 region the object was constructed with.
 
+=item expected_bucket_owner
+
+The 12-digit AWS account ID that must own the bucket. S3 rejects
+requests when the owner does not match.
+
 =back
+
+=head2 get_bucket_tagging
+
+  my $tags = $s3->get_bucket_tagging($bucket,
+    expected_bucket_owner => '123456789012',
+  );
+
+Returns the bucket's tag set as a hashref of names and values.
+Returns an empty hashref for C<NoSuchTagSet> and C<undef> for
+C<NoSuchBucket>. Other errors, including access denied, croak.
+
+=head2 put_bucket_tagging
+
+  $s3->put_bucket_tagging($bucket, {
+    CreatedBy   => 'my-application',
+    Environment => 'dev',
+  }, expected_bucket_owner => '123456789012');
+
+Replaces the entire bucket tag set. This is not a merge operation.
+Returns true on success and croaks on failure. Use
+L</delete_bucket_tagging> to remove the tag set.
+
+=head2 delete_bucket_tagging
+
+  $s3->delete_bucket_tagging($bucket,
+    expected_bucket_owner => '123456789012',
+  );
+
+Removes all tags from the bucket, not the bucket itself.
+Returns true on success and croaks on failure.
+
+All three tagging methods support the optional C<expected_bucket_owner>
+account ID. These methods use the general purpose bucket tagging APIs;
+C<put_bucket_tagging> and C<delete_bucket_tagging> do not support buckets
+with attribute-based access control (ABAC) enabled.
 
 =head2 put_public_access_block
 
@@ -2153,6 +2547,68 @@ When true, return the policy as its raw JSON string rather than a
 decoded hashref.
 
 =back
+
+=head2 put_bucket_lifecycle_rule
+
+  # delete mail after 30 days
+  $s3->put_bucket_lifecycle_rule(
+    $bucket,
+    { ID         => 'expire-mail',
+      Status     => 'Enabled',
+      Filter     => { Prefix => 'incoming/' },
+      Expiration => { Days   => 30 },
+    }
+  );
+
+Adds a lifecycle rule to the bucket, or replaces the rule that has the
+same C<ID>. The bucket's other rules are kept. Returns a true value on
+success.
+
+A rule is the same data structure that AWS documents for
+C<aws s3api put-bucket-lifecycle-configuration>, so everything that AWS
+supports can be used: C<Expiration>, C<Transitions>,
+C<NoncurrentVersionExpiration>, C<NoncurrentVersionTransitions>,
+C<AbortIncompleteMultipartUpload>, and filters by prefix, tag or size.
+
+A rule must have a C<Filter>, so that you can't expire a whole bucket by
+leaving it out. To do that on purpose use C<< { Prefix => q{} } >>.
+
+I<AWS can only replace all of the rules at once, so this reads them and
+writes them back. Don't change a bucket's rules from two places at the
+same time.>
+
+=head2 delete_bucket_lifecycle_rule
+
+  $s3->delete_bucket_lifecycle_rule($bucket, $id);
+
+Deletes one rule and keeps the others. Returns false if the bucket has no
+such rule.
+
+=head2 get_bucket_lifecycle_configuration
+
+  my $configuration = $s3->get_bucket_lifecycle_configuration($bucket);
+
+  foreach my $rule ( @{ $configuration->{Rules} } ) {
+    print $rule->{ID};
+  }
+
+Returns the bucket's lifecycle configuration, or C<undef> if it has none.
+It has the same structure as the output of
+C<aws s3api get-bucket-lifecycle-configuration>.
+
+=head2 put_bucket_lifecycle_configuration
+
+  $s3->put_bucket_lifecycle_configuration($bucket, { Rules => \@rules });
+
+Replaces B<all> of the bucket's lifecycle rules. To change one rule use
+L</put_bucket_lifecycle_rule>. Returns a true value on success.
+
+=head2 delete_bucket_lifecycle_configuration
+
+  $s3->delete_bucket_lifecycle_configuration($bucket);
+
+Deletes all of the bucket's lifecycle rules. Returns a true value on
+success.
 
 =head2 put_bucket_notification_configuration
 

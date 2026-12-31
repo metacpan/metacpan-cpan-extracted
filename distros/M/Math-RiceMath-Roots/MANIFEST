@@ -6,6 +6,9 @@ lib/Math/RiceMath/Roots.pm
 t/00-dist.t
 t/02-solvers.t
 t/03-derivatives.t
+t/04-sturm.t
+t/04-polynomial.t
+t/04-systems.t
 t/10-replay.t
 t/lib/Replay.pm
 examples/example.pl

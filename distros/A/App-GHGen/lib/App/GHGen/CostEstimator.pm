@@ -13,7 +13,7 @@ our @EXPORT_OK = qw(
 	estimate_workflow_cost
 );
 
-our $VERSION = '0.14';
+our $VERSION = '0.15';
 
 =encoding utf-8
 
@@ -22,6 +22,9 @@ our $VERSION = '0.14';
 App::GHGen::CostEstimator - Estimate CI costs and savings
 
 =head1 SYNOPSIS
+
+=for test_synopsis
+my @workflows;
 
     use App::GHGen::CostEstimator qw(estimate_current_usage);
 
@@ -536,10 +539,11 @@ sub estimate_matrix_factor($workflow) {
 	my $max_matrix_size = 1;
 
 	for my $job (values %$jobs) {
-		next unless $job->{strategy};
-		next unless $job->{strategy}->{matrix};
-
-		my $matrix = $job->{strategy}->{matrix};
+		# The matrix may be an expression such as ${{ fromJson(...) }}, whose
+		# size is unknown, so only a mapping can be counted
+		next unless ref $job->{strategy} eq 'HASH';
+		my $matrix = $job->{strategy}{matrix};
+		next unless ref $matrix eq 'HASH';
 		my $size = 1;
 
 		# Calculate matrix size
@@ -556,6 +560,32 @@ sub estimate_matrix_factor($workflow) {
 
 	return $max_matrix_size;
 }
+
+=head1 INTERNAL FUNCTIONS
+
+Not exported; described for maintainers.
+
+=head2 estimate_runs_per_month
+
+Monthly runs implied by the triggers; 50 if there are none.
+
+=head2 estimate_trigger_frequency
+
+Monthly runs for one trigger, reduced for branch and path filters.
+
+=head2 estimate_duration
+
+Minutes per run, allowing for job dependencies and the matrix.
+
+=head2 estimate_job_duration
+
+Minutes for one job, judged from its steps; 3 if there are none.
+
+=head2 estimate_matrix_factor
+
+The number of combinations in the largest job matrix.
+
+=cut
 
 =head1 AUTHOR
 

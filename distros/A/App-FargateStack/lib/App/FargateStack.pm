@@ -1,21 +1,23 @@
 package App::FargateStack;
 
 ########################################################################
-# Copyright (C) 2025, TBC Development Group, LLC All rights reserved.  #
+# Copyright (C) 2026, TBC Development Group, LLC All rights reserved.  #
 # This is free software and may be modified or redistributed under the #
 # same terms as Perl itself.                                           #
 #                                                                      #
-# Repository: https://github.com/rlauer6/App-Fargate                   #
+# Repository: https://github.com/rlauer6/App-FargateStack                   #
 ########################################################################
 
 use strict;
 use warnings;
 
-use App::FargateStack::Builder::Utils qw(jmespath_mapping toCamelCase dmp choose confirm);
+use App::FargateStack::Builder::Utils qw(format_ecs_timestamp dmp confirm is_ecr_image);
 use App::FargateStack::Constants;
+use App::FargateStack::Checker ();
 use App::FargateStack::Pod;
 use Carp;
 use CLI::Simple;
+use CLI::Simple::Utils qw(choose slurp slurp_json);
 use CLI::Simple::Constants qw(:booleans :chars %LOG_LEVELS);
 use Cwd qw(realpath);
 use Data::Dumper;
@@ -26,6 +28,7 @@ use List::Util qw(none any);
 use Log::Log4perl;
 use Pod::Usage;
 use Scalar::Util qw(reftype looks_like_number);
+use JSON ();
 use Text::ASCIITable::EasyTable;
 use Term::ANSIColor;
 use YAML qw(LoadFile);
@@ -35,6 +38,7 @@ use Role::Tiny::With;
 # command methods
 with 'App::FargateStack::Init';
 with 'App::FargateStack::Logs';
+with 'App::FargateStack::Image';
 with 'App::FargateStack::Route53';
 with 'App::FargateStack::CloudTrail';
 with 'App::FargateStack::CreateStack';
@@ -61,30 +65,21 @@ with 'App::FargateStack::Builder::TaskDefinition';
 with 'App::FargateStack::Builder::Utils';
 with 'App::FargateStack::Builder::WafV2';
 
-our $VERSION = '1.0.50';
+our $VERSION = '1.1.2';
 
 use parent qw(CLI::Simple);
 
-__PACKAGE__->use_log4perl( config => $LOG4PERL_CONF );
+__PACKAGE__->use_log4perl( config => $LOG4PERL_CONF, log_level => 'info' );
 
-caller or __PACKAGE__->main;
+caller or exit __PACKAGE__->main;
 
 ########################################################################
 sub init_logger {
 ########################################################################
   my ($self) = @_;
 
-  my $log4perl_conf = $self->get_log4perl_conf;
-
-  if ( !$self->get_color ) {
-    $log4perl_conf =~ s/ColoredLevels//xsm;
-
-    if ( $self->get_log_level && $self->get_log_level =~ /debug|trace/xsm ) {
-      $log4perl_conf =~ s/ConversionPattern(.*?)$/ConversionPattern = [%d] (%M:%L) %m%n/xsm;
-    }
-  }
-
-  $self->set_log4perl_conf($log4perl_conf);
+  my $color = $self->get_color // $TRUE;
+  $self->set_color($color);
 
   return $self->SUPER::init_logger;
 }
@@ -103,12 +98,18 @@ sub show_config {
   $self->section_break;
 
   $self->log_info( '           account: [%s]', $self->get_account );
-  $self->log_info( '           profile: [%s]', $self->get_profile );
+  $self->log_info( '           profile: [%s]', $self->get_profile // q{-} );
   $self->log_info( '    profile source: [%s]', $self->get_profile_source );
   $self->log_info( '            region: [%s]', $self->get_region );
   $self->section_break;
 
-  $self->log_info( '   route53 profile: [%s]', $config->{route53}->{profile} // q{-} );
+  my $route53_source = $self->get_route53_source // q{-};
+
+  # the profile in the configuration file is not used with these
+  my $route53_profile = $route53_source =~ /\AAWS_ROUTE53_/xsm ? undef : $config->{route53}->{profile};
+
+  $self->log_info( '   route53 profile: [%s]', $route53_profile // q{-} );
+  $self->log_info( '    route53 source: [%s]', $route53_source );
   $self->log_info( '   route53 zone_id: [%s]', $config->{route53}->{zone_id} // q{-} );
   $self->section_break;
 
@@ -135,32 +136,27 @@ sub show_config {
 ########################################################################
 sub check_service_name {
 ########################################################################
-  my ( $self, $service_name, $return_on_missing ) = @_;
+  my ( $self, $service_name ) = @_;
 
   my $tasks = $self->common_args('tasks');
 
-  return $service_name
-    if $service_name && $tasks->{$service_name};
+  my @services = sort grep { ( $tasks->{$_}->{type} // q{} ) =~ /\A(?:daemon|https?)\z/xsm } keys %{$tasks};
 
-  # if only 1 service in config, then let's stat that
-  my ( $default_service, $error ) = grep { $tasks->{$_}->{type} =~ /daemon|http/xsm } keys %{$tasks};
+  die "ERROR: no services defined in configuration\n"
+    if !@services;
 
-  return
-    if $default_service || ( !$default_service && $return_on_missing );
+  # Never fall back to a different service when a name was given.
+  if ( defined $service_name && length $service_name ) {
+    return $service_name
+      if any { $_ eq $service_name } @services;
 
-  if ($error) {
-    $self->log_error('ERROR: multiple service defined in configuration.');
-  }
-  elsif ($service_name) {
-    $self->log_error( 'ERROR: no such service: [%s] in configuration', $service_name );
-  }
-  else {
-    $self->log_error('ERROR: no services defined in configuration');
+    die sprintf "ERROR: no service named [%s] in configuration; services: [%s]\n", $service_name, join q{, }, @services;
   }
 
-  die sprintf "usage: %s status service-name\n", $ENV{SCRIPT_NAME};
+  die sprintf "ERROR: more than one service in configuration; specify one of: [%s]\n", join q{, }, @services
+    if @services > 1;
 
-  return $service_name;
+  return $services[0];
 }
 
 ########################################################################
@@ -179,7 +175,7 @@ sub cmd_state {
 
     $path = realpath($path);
 
-    my $fqp = sprintf '%s/%s%s', $path, $name, $ext || 'yml';
+    my $fqp = sprintf '%s/%s%s', $path, $name, $ext || '.yml';
 
     die sprintf "ERROR: file not found: [%s]\n", $fqp
       if !-s $fqp;
@@ -189,20 +185,25 @@ sub cmd_state {
     $self->write_json_file( $defaults_file, $options );
     $config_name = $name;
   }
+  elsif ( defined $options->{config} ) {
+    ($config_name) = fileparse( $options->{config}, qr/[.][^.]+$/xsm );
+  }
+
+  # the file may have been removed since it was used
+  my $config = defined $options->{config} && -s $options->{config} ? LoadFile( $options->{config} ) : {};
 
   my $data = [
-    { Profile       => $options->{profile},
-      'DNS Profile' => $options->{route53_profile},
-      'Max Events', => $options->{max_events},
-      'Config'      => $options->{config},
-      'Region'      => $options->{region},
+    { Config        => $options->{config},
+      Profile       => $config->{profile},
+      'DNS Profile' => ( $config->{route53} // {} )->{profile},
+      Region        => $config->{region},
     }
   ];
 
-  my @columns = ( 'Profile', 'DNS Profile', 'Region', 'Config', 'Max Events' );
+  my @columns = ( 'Config', 'Profile', 'DNS Profile', 'Region' );
 
   print {*STDOUT} easy_table(
-    table_options => { headingText => sprintf 'Current Defaults: %s', $config_name },
+    table_options => { headingText => sprintf 'Current Defaults: %s', $config_name // q{-} },
     columns       => \@columns,
     data          => $data,
   );
@@ -247,40 +248,39 @@ sub cmd_service_status {
     $Text::Wrap::columns = 100;
   }
 
-  my @elems = qw(running_count desired_count status pending_count events task_definition);
+  my $ecs = $self->fetch_ecs;
 
-  my $query = jmespath_mapping 'services[0]' => \@elems;
-  my $ecs   = $self->fetch_ecs;
-
-  my $result = $ecs->describe_services(
+  my $services = $ecs->describe_services(
     cluster_name => $cluster_name,
     service_name => $service_name,
-    query        => $query,
+    query        => 'services',
   );
+
+  my ($result) = @{ $services // [] };
 
   log_die( $self, "ERROR: could not describe service [%s]\n%s", $service_name, $self->get_ecs->get_error )
     if !$result;
 
   my ( $running_count, $desired_count, $status, $pending_count, $events, $task_definition_arn )
-    = @{$result}{@elems};
+    = @{$result}{qw(runningCount desiredCount status pendingCount events taskDefinition)};
 
   $pending_count //= q{-};
 
-  $status = $self->maybe_color( $status eq 'ACTIVE' ? 'bright_green' : 'bright_yellow' => $status );
+  $status = $self->maybe_color( $status eq 'ACTIVE' ? $BRIGHT_GREEN : $BRIGHT_YELLOW => $status );
 
-  my $title = sprintf "Service:[%s]\n", $self->maybe_color( bright_white => $service_name );
+  my $title = sprintf "Service:[%s]\n", $self->maybe_color( $BRIGHT_WHITE => $service_name );
 
   $title .= sprintf "Status:[%s] Running:[%s] Pending:[%s] Desired:[%s]\n",
     $status,
-    $self->maybe_color( green        => $running_count ),
-    $self->maybe_color( yellow       => $pending_count ),
-    $self->maybe_color( bright_white => $desired_count );
+    $self->maybe_color( $GREEN        => $running_count ),
+    $self->maybe_color( $YELLOW       => $pending_count ),
+    $self->maybe_color( $BRIGHT_WHITE => $desired_count );
 
-  $title .= sprintf 'Task Definition: [%s]', $self->maybe_color( 'bright_white' => $task_definition_arn );
+  $title .= sprintf 'Task Definition: [%s]', $self->maybe_color( $BRIGHT_WHITE => $task_definition_arn );
 
   my @events = grep {defined} @{ $result->{events} }[ 0 .. ( $self->get_max_events - 1 ) ];
 
-  my @data = map { { 'Time' => $_->{createdAt}, Event => wrap( q{}, q{}, $_->{message} ) } } @events;
+  my @data = map { { 'Time' => format_ecs_timestamp( $_->{createdAt} ), Event => wrap( q{}, q{}, $_->{message} ) } } @events;
 
   print {*STDOUT} easy_table(
     table_options => { headingText => $title, allowANSI => $TRUE },
@@ -310,30 +310,30 @@ sub display_task_status {
 
   $task_arns = [ map { basename($_) } @{$task_arns} ];
 
-  my $query
-    = sprintf
-    'tasks[?group == `service:%s`].{started_at:startedAt, task_definition_arn:taskDefinitionArn, last_status:lastStatus, image_digest:containers[0].imageDigest}',
-    $service_name;
-
-  my $service_tasks = $ecs->describe_tasks( $cluster_name, $task_arns, $query );
+  my $service_tasks = $ecs->describe_tasks( $cluster_name, $task_arns, 'tasks' );
   $ecs->check_result( message => 'ERROR: Could not describe tasks: [%s]', join q{,}, @{$task_arns} );
 
-  $self->log_debug( sub { return Dumper( [ service_tasks => $service_tasks ] ) } );
+  my $group         = sprintf 'service:%s', $service_name;
+  my @service_tasks = grep { ( $_->{group} // q{} ) eq $group } @{ $service_tasks // [] };
+
+  $self->log_debug( sub { return Dumper( [ service_tasks => \@service_tasks ] ) } );
 
   my @data;
 
-  foreach my $task ( @{$service_tasks} ) {
-    my ( $image_digest, $task_definition_arn, $started_at, $last_status )
-      = @{$task}{qw(image_digest task_definition_arn started_at last_status)};
+  foreach my $task (@service_tasks) {
+    my ( $task_definition_arn, $started_at, $last_status ) = @{$task}{qw(taskDefinitionArn startedAt lastStatus)};
+    my $image_digest = $task->{containers}->[0]->{imageDigest} // q{};
 
     my $short_image_digest        = abbrev( $image_digest, 16 );
     my $short_task_definition_arn = ( split m{/}xsm, $task_definition_arn )[-1];
 
     my $latest_task_definition_arn = $self->get_latest_task_definition($service_name);
 
-    my $latest_image_digest = $self->get_latest_image($service_name)->{imageDigest};
+    my $latest_image_digest;
+    $latest_image_digest = ( $self->get_latest_image($service_name) // {} )->{imageDigest}
+      if is_ecr_image( $self->get_config->{tasks}->{$service_name}->{image} );
 
-    $last_status = $self->maybe_color( $last_status eq 'RUNNING' ? 'green' : 'yellow' => $last_status );
+    $last_status = $self->maybe_color( $last_status eq 'RUNNING' ? $GREEN : $YELLOW => $last_status );
 
     $self->log_debug(
       sub {
@@ -346,24 +346,27 @@ sub display_task_status {
     );
 
     my $task_definition_status = choose {
-      return $self->maybe_color( green => 'Current' )
+      return $self->maybe_color( $GREEN => 'Current' )
         if $task_definition_arn eq $latest_task_definition_arn;
 
-      return $self->maybe_color( red => ( split m{/}xsm, $latest_task_definition_arn )[-1] );
+      return $self->maybe_color( $RED => ( split m{/}xsm, $latest_task_definition_arn )[-1] );
     };
 
     $image_digest //= q{};
 
     my $image_digest_status = choose {
-      return $self->maybe_color( green => 'Current' )
+      return q{-}
+        if !defined $latest_image_digest;
+
+      return $self->maybe_color( $GREEN => 'Current' )
         if $image_digest eq $latest_image_digest;
 
-      return $self->maybe_color( red => abbrev( $latest_image_digest, 16 ) );
+      return $self->maybe_color( $RED => abbrev( $latest_image_digest, 16 ) );
     };
 
     push @data,
       {
-      'Started At'             => $started_at,
+      'Started At'             => format_ecs_timestamp($started_at),
       'Status'                 => $last_status,
       'Task Definition'        => $short_task_definition_arn,
       'Task Definition Status' => $task_definition_status,
@@ -387,28 +390,36 @@ sub get_default_task_name {
 ########################################################################
   my ( $self, $type, $filter ) = @_;
 
+  $type //= $EMPTY;
+
   my $tasks = $self->common_args('tasks');
 
   my ($task_name) = $self->get_args;
+  $task_name //= $EMPTY;
 
-  return $task_name
-    if $task_name;
+  if ($task_name) {
+    return $task_name
+      if !$type && $tasks->{$task_name};
+
+    return $task_name
+      if $tasks->{$task_name} && $tasks->{$task_name}->{type} eq $type;
+  }
 
   my @task_names = keys %{$tasks};
 
-  return $task_names[0]
-    if @task_names == 1;
-
-  $type //= 'task';
-
-  my @tasks = grep { $tasks->{$_}->{type} eq $type } keys %{$tasks};
-
-  if ($filter) {
-    @tasks = grep { defined $tasks->{$_}->{$filter} } @tasks;
+  if ($type) {
+    @task_names = grep { $tasks->{$_}->{type} eq $type } @task_names;
   }
 
-  # more than 1, error or we found just 1
-  return $tasks[1] ? $EMPTY : $tasks[0];
+  return
+    if @task_names != 1;
+
+  return $task_names[0]
+    if !$filter;
+
+  @task_names = grep { defined $tasks->{$_}->{$filter} } @task_names;
+
+  return $task_names[1] ? $EMPTY : $task_name;
 }
 
 ########################################################################
@@ -438,15 +449,13 @@ sub cmd_run_task {
   if ( !$subnet_id ) {
     my @subnets = @{ $self->get_subnets->{private} // [] };
 
-    if ( !@subnets ) {
-      $self->log_warn('run-task: using public subnets is not recommended...');
-      @subnets = @{ $self->get_subnets->{public} // [] };
-    }
+    croak 'ERROR: no private subnet available; specify a public --subnet-id to opt in to public IP assignment'
+      if !@subnets;
 
     $subnet_id = $subnets[0];
   }
   elsif ( any { $subnet_id eq $_ } @{ $self->get_subnets->{public} // [] } ) {
-    $self->log_error( 'run-task: subnet-id: [%s] is in a public subnet...consider running your jobs in a private subnet',
+    $self->log_warn( 'run-task: subnet-id: [%s] is in a public subnet...consider running your jobs in a private subnet',
       $subnet_id );
     $is_public = $TRUE;
   }
@@ -461,6 +470,8 @@ sub cmd_run_task {
       assignPublicIp => $is_public ? 'ENABLED' : 'DISABLED',
     }
   };
+
+  $self->check_name_conflicts($task_name);
 
   # check for latest image...
   $self->check_latest_image($task_name);
@@ -486,34 +497,37 @@ sub cmd_run_task {
 
   my $result = $self->get_ecs->run_task(
     cluster               => $cluster->{name},
-    task_definition       => $task_name,
+    task_definition       => $task->{family} // $task_name,
     network_configuration => $network_configuration,
   );
 
   log_die( $self, "ERROR: could not run task [%s]\n%s\n", $task_name, $self->get_ecs->get_error )
     if !$result;
 
-  my @failures = @{ $result->{failures} };
+  my @failures = @{ $result->{failures} // [] };
 
   log_die( $self, 'ERROR: task failed to launch: %s', Dumper( \@failures ) )
     if @failures;
 
-  ($tasks) = @{ $result->{tasks} };
+  ($tasks) = @{ $result->{tasks} // [] };
 
-  my $task_arn = $tasks->{taskArn};
+  my $task_arn = $tasks && $tasks->{taskArn};
+
+  log_die( $self, 'ERROR: run-task did not return a task ARN' )
+    if !$task_arn;
 
   my $should_wait = $self->get_wait ? '(waiting)' : $EMPTY;
 
   $self->log_warn( 'run-task: task [%s] launched. ARN: [%s]...%s', $task_name, $task_arn, $should_wait );
 
-  my $poll_limit = $self->get_task_timeout / $DEFAULT_ECS_POLL_TIME;
-
   if ($should_wait) {
+    my $poll_limit = $self->get_task_timeout / $DEFAULT_ECS_POLL_TIME;
     my $poll_count = 0;
+    my ( $status, $stopped_reason, $exit_code );
 
     while ( $poll_count++ < $poll_limit ) {
 
-      my ( $status, $stopped_reason, $exit_code ) = $self->get_task_status( $cluster_name, $task_arn );
+      ( $status, $stopped_reason, $exit_code ) = $self->get_task_status( $cluster_name, $task_arn );
 
       $self->log_warn( 'run-task: task [%s] status: [%s], exit code:[%s], reason: [%s]',
         $task_name, map { $_ // q{-} } ( $status, $exit_code, $stopped_reason ) );
@@ -521,6 +535,18 @@ sub cmd_run_task {
       last if $status eq 'STOPPED';
 
       sleep $DEFAULT_ECS_POLL_TIME;
+    }
+
+    if ( ( $status // $EMPTY ) ne 'STOPPED' ) {
+      $self->log_error( 'run-task: timed out waiting for task [%s] to stop', $task_arn );
+
+      return $FAILURE;
+    }
+
+    if ( !defined $exit_code ) {
+      $self->log_error( 'run-task: task [%s] stopped without a container exit code', $task_arn );
+
+      return $FAILURE;
     }
 
     my $log_group = $config->{log_group}->{name};
@@ -538,11 +564,16 @@ sub cmd_run_task {
 
     my $events = $logs->get_log_events();
 
-    log_die( $self, "run-task: unable to get logs from log group: [%s], stream: [%s]\n%s",
-      $log_group, $log_stream, $logs->get_error )
-      if !$events;
+    if ( !$events ) {
+      $self->log_error( "run-task: unable to get logs from log group: [%s], stream: [%s]\n%s",
+        $log_group, $log_stream, $logs->get_error );
 
-    while ( $events && @{ $events->{events} } ) {
+      return $exit_code || $FAILURE;
+    }
+
+    my $token;
+
+    while ($events) {
 
       foreach my $e ( @{ $events->{events} } ) {
 
@@ -552,8 +583,20 @@ sub cmd_run_task {
         print {*STDOUT} sprintf "%s - %s\n", $timestamp, $message;
       }
 
-      $events = $logs->get_next_log_events( $events->{nextForwardToken} );
+      my $next_token = $events->{nextForwardToken};
+
+      last if !$next_token || ( defined $token && $token eq $next_token );
+
+      $token  = $next_token;
+      $events = $logs->get_next_log_events($token);
+      if ( !$events ) {
+        $self->log_error( 'ERROR: could not read next log events for [%s]: %s', $log_stream, $logs->get_error );
+
+        return $exit_code || $FAILURE;
+      }
     }
+
+    return $exit_code;
   }
 
   return $SUCCESS;
@@ -566,14 +609,18 @@ sub check_latest_image {
 
   my $tasks = $self->common_args('tasks');
 
+  # There is no recorded digest to compare for images outside of ECR.
+  return $TRUE
+    if !is_ecr_image( $tasks->{$task_name}->{image} );
+
   my $latest_image   = $self->get_latest_image($task_name);
-  my $latest_digest  = $latest_image->{imageDigest};
+  my $latest_digest  = $latest_image->{imageDigest}         // $EMPTY;
   my $current_digest = $tasks->{$task_name}->{image_digest} // $EMPTY;
 
   if ( $current_digest && $current_digest ne $latest_digest ) {
-    $self->log_error('run-task: You are not running the latest image!');
+    $self->log_error('run-task: Recorded digest does not match the configured image!');
     $self->log_error( 'run-task: [%s] != [%s]', $latest_digest, $current_digest );
-    $self->log_error('run-task: run "app-FargateStack register-task" to align the latest image with your task');
+    $self->log_error('run-task: run "app-fargatestack register-task" to align the configured image with your task');
 
     log_die( $self, 'run-task: use --force to force service creation or align your task with new image' )
       if !$self->get_force;
@@ -587,31 +634,31 @@ sub get_task_status {
 ########################################################################
   my ( $self, $cluster_name, $task_arn ) = @_;
 
-  my @elems = qw(last_status stopped_reason containers);
+  my $ecs = $self->fetch_ecs;
 
-  my $query = jmespath_mapping 'tasks[0]' => \@elems;
-  my $ecs   = $self->fetch_ecs;
-
-  my $result = $ecs->describe_tasks( $cluster_name, $task_arn, $query );
+  my $tasks = $ecs->describe_tasks( $cluster_name, $task_arn, 'tasks' );
   $ecs->check_result( message => 'ERROR: unable to describe task: [%s]', $task_arn );
 
-  my ( $status, $stopped_reason, $containers ) = @{$result}{@elems};
+  my ($task) = @{ $tasks // [] };
 
-  return ( $status, $stopped_reason, $containers->[0]->{exitCode} );
+  return ('UNKNOWN')
+    if !$task;
+
+  my ( $status, $stopped_reason, $containers ) = @{$task}{qw(lastStatus stoppedReason containers)};
+  my ($container) = @{ $containers // [] };
+
+  return ( $status, $stopped_reason, $container ? $container->{exitCode} : undef );
 }
 
 ########################################################################
 sub get_default_service_name {
 ########################################################################
-  my ( $self, $skip_arg ) = @_;
+  my ($self) = @_;
 
-  # skip retrieving the arg (used when we want to allow a count as the first arg)
-  if ( !$skip_arg ) {
-    my ($service_name) = $self->get_args;
+  my ($service_name) = $self->get_args;
 
-    return $service_name
-      if $service_name;
-  }
+  return $service_name
+    if $service_name;
 
   my $tasks = $self->get_config->{tasks};
 
@@ -623,7 +670,7 @@ sub cmd_deploy_service {
 ########################################################################
   my ($self) = @_;
 
-  my ( $config, $tasks ) = $self->common_args(qw(config tasks));
+  my $tasks = $self->common_args('tasks');
 
   my ( $task_name, $desired_count ) = $self->get_args;
 
@@ -632,31 +679,21 @@ sub cmd_deploy_service {
     $task_name     = $EMPTY;
   }
 
-  if ( !$task_name || !exists $tasks->{$task_name} ) {
-    ( $task_name, my $err ) = $self->get_default_service_name($TRUE);  # skip arg
-
-    if ( $err || !$task_name ) {
-      if ($err) {
-        $self->log_error('ERROR: multiple services in configuration.');
-      }
-      elsif ( !$task_name ) {
-        $self->log_error( 'ERROR: %s',
-          $task_name ? "service: [$task_name] not found in configuration" : 'no service types in configuration' );
-      }
-
-      die sprintf "usage: %s deploy-service service-name\n", $ENV{SCRIPT_NAME};
-    }
-  }
+  $task_name = $self->check_service_name($task_name);
 
   if ( !$desired_count || !looks_like_number $desired_count ) {
     $desired_count = $tasks->{$task_name}->{desired_count} // 1;
   }
 
-  $self->log_info('service: checking to see if task and latest image are aligned...');
+  $self->check_name_conflicts($task_name);
+
+  $self->log_info('service: checking to see if task and configured image are aligned...');
 
   $self->check_latest_image($task_name);
 
-  return $self->build_service( $task_name, $desired_count );
+  $self->build_service( $task_name, $desired_count );
+
+  return $SUCCESS;
 }
 
 ########################################################################
@@ -686,7 +723,7 @@ sub cmd_remove_service {
 
   my ( $task_name, $err ) = $self->get_default_service_name();
 
-  die "usage: %s remove-service task-name\n", $ENV{SCRIPT_NAME}
+  die sprintf "usage: %s remove-service task-name\n", $ENV{SCRIPT_NAME}
     if !$task_name || $err;
 
   my ( $config, $cluster, $dryrun ) = $self->common_args(qw(config cluster dryrun));
@@ -730,7 +767,7 @@ sub verify_service {
     if !@{$services};
 
   die sprintf "ERROR: service [%s] is not running in cluster: [%s]\n", $service_name, $cluster_name
-    if none { $_ =~ /$service_name/xsm } @{$services};
+    if none { ( split m{/}xsm, $_ )[-1] eq $service_name } @{$services};
 
   return;
 }
@@ -748,12 +785,15 @@ sub get_task_image_digests {
 
   my $group = sprintf 'service:%s', $task_name;
 
-  my $query = sprintf 'tasks[?group == `%s`].containers[].{imageDigest:imageDigest}[].imageDigest', $task_name;
+  return []
+    if !@{$task_arns};
 
-  my $image_digests = $ecs->describe_tasks( $cluster_name, $task_arns, $query );
+  my $tasks = $ecs->describe_tasks( $cluster_name, $task_arns, 'tasks' );
   $ecs->check_result( message => 'ERROR: could not describe tasks for task arns: [%s]', join q{,}, @{$task_arns} );
 
-  return $image_digests;
+  my @containers = map { @{ $_->{containers} // [] } } grep { ( $_->{group} // q{} ) eq $group } @{ $tasks // [] };
+
+  return [ map { $_->{imageDigest} } grep { defined $_->{imageDigest} } @containers ];
 }
 
 ########################################################################
@@ -763,23 +803,20 @@ sub get_latest_task_definition {
 
   my $tasks = $self->get_config->{tasks};
 
-  my $task_definition_arn = $tasks->{$task_name};
+  my $family = $tasks->{$task_name}->{family} // $task_name;
 
   my $ecs = $self->fetch_ecs;
 
-  my $task_definitions = $ecs->list_task_definitions( $task_name, 'taskDefinitionArns' );
-  $ecs->check_result( message => 'ERROR: could list task definitions for [%s]', $task_name );
+  my $task_definitions = $ecs->list_task_definitions( $family, 'taskDefinitionArns', 'ACTIVE' );
+  $ecs->check_result( message => 'ERROR: could not list task definitions for [%s]', $task_name );
 
   my ($latest_task_definition) = sort {
     my ($num_a) = $a =~ /:(\d+)$/xsm;
     my ($num_b) = $b =~ /:(\d+)$/xsm;
     $num_b <=> $num_a
-  } @{$task_definitions};
+  } grep {m{/\Q$family\E:\d+\z}xsm} @{ $task_definitions // [] };
 
-  my ($latest_task_definition_version) = $latest_task_definition =~ /(:\d+)$/xsm;
-  my ($task_definition_version)        = $task_definition_arn    =~ /(:\d+)$/xsm;
-
-  return $latest_task_definition,;
+  return $latest_task_definition;
 }
 
 ########################################################################
@@ -797,15 +834,15 @@ sub cmd_update_service {
 
   my $ecs = $self->fetch_ecs;
 
-  my $task_definition_arn = $self->get_latest_task_definition($service_name);
+  $self->check_name_conflicts($service_name);
 
-  my @elems = qw(status running_count desired_count pending_count task_definition);
+  my $task_definition_arn = $self->get_latest_task_definition($service_name);
 
   my $result = $ecs->update_service(
     cluster_name    => $cluster_name,
     service_name    => $service_name,
     task_definition => basename($task_definition_arn),
-    query           => jmespath_mapping( service => \@elems ),
+    query           => 'service',
   );
 
   $ecs->check_result( message => 'ERROR: could not update service: [%s]', $service_name );
@@ -813,30 +850,31 @@ sub cmd_update_service {
   $self->log_debug( sub { return Dumper( [ result => $result ] ) } );
 
   my @data = {
-    'Status'        => $self->maybe_color( bright_white => $result->{status} ),
-    'Running Count' => $self->maybe_color( green        => $result->{running_count} ),
-    'Desired Count' => $self->maybe_color( bright_white => $result->{desired_count} ),
-    'Pending Count' => $self->maybe_color( yellow       => $result->{pending_count} ),
+    'Status'        => $self->maybe_color( $BRIGHT_WHITE => $result->{status} ),
+    'Running Count' => $self->maybe_color( $GREEN        => $result->{runningCount} ),
+    'Desired Count' => $self->maybe_color( $BRIGHT_WHITE => $result->{desiredCount} ),
+    'Pending Count' => $self->maybe_color( $YELLOW       => $result->{pendingCount} ),
   };
 
   print {*STDOUT} easy_table(
     table_options => {
       allowANSI   => $TRUE,
       headingText => sprintf "Service Status\nTask Definition: %s",
-      $result->{task_definition}
+      $result->{taskDefinition}
     },
     data    => \@data,
     columns => [ 'Status', 'Running Count', 'Pending Count', 'Desired Count' ]
   );
 
-  print {*STDOUT} <<'END_OF_NOTE';
-* Note that this command will not force redeployment of your services! To force redeployment of your servicce:
+  print {*STDOUT} sprintf <<'END_OF_NOTE', $service_name;
+Containers are replaced only if the task definition has changed. To
+replace them anyway, for example to use a new image with the same tag:
 
- app-FargateStack redeploy [service-name]
+ app-fargatestack redeploy %s
 
 END_OF_NOTE
 
-  return;
+  return $SUCCESS;
 }
 
 ########################################################################
@@ -879,24 +917,12 @@ sub cmd_start_stop_service {
   $task_name = $self->check_service_name($task_name);
   my $command = $self->command;
 
-  if ( $command eq 'start-service' ) {
-    $count ||= 1;
-  }
-  elsif ( $command eq 'update-service' ) {
-  }
-  else {
-    $count = 0;
-  }
+  $count
+    = $command eq 'start-service'
+    ? $count || $self->common_args('tasks')->{$task_name}->{desired_count} || 1
+    : 0;
 
-  if ( !$task_name ) {
-    if ( $count == 0 ) {
-      die sprintf "usage: %s -c config-name stop-service task-name\n", $ENV{SCRIPT_NAME};
-    }
-
-    die sprintf "usage: %s -c config-name start-service task-name [count]\n", $ENV{SCRIPT_NAME};
-  }
-
-  my $result = $self->update_task_count( $task_name, $count );
+  $self->update_task_count( $task_name, $count );
 
   sleep 2;  # wait a few seconds for status to be updated
 
@@ -908,13 +934,14 @@ sub cmd_register_task_definition {
 ########################################################################
   my ($self) = @_;
 
-  my ( $config, $tasks, $dryrun ) = $self->common_args(qw(config tasks dryrun));
+  return $self->cmd_update_target
+    if $self->get_skip_register;
+
+  my ( $tasks, $dryrun ) = $self->common_args(qw(tasks dryrun));
 
   my $task_name = $self->get_default_task_name;
 
-  my $action = $self->get_skip_register ? 'update-target' : 'register';
-
-  log_die( $self, 'usage: %s %s task-name', $action, $ENV{SCRIPT_NAME} )
+  log_die( $self, 'usage: %s register-task task-name', $ENV{SCRIPT_NAME} )
     if !$task_name;
 
   my $task_definition_file = sprintf 'taskdef-%s.json', $task_name;
@@ -924,57 +951,52 @@ sub cmd_register_task_definition {
   log_die( $self, "ERROR: no task definition file found for %s\n", $task_name )
     if !-s $task_definition_file;
 
+  $self->check_name_conflicts($task_name);
+
   my $task_definition_arn;
 
   my $ecs = $self->fetch_ecs;
 
-  if ( !$self->get_skip_register ) {
-    $self->log_warn( 'register: registering task definition for: [%s]...%s', $task_name, $dryrun );
+  $self->log_warn( 'register: registering task definition for: [%s]...%s', $task_name, $dryrun );
 
-    if ( !$dryrun ) {
-      my $task_definition = $ecs->register_task_definition($task_definition_file);
-      $ecs->check_result( message => 'ERROR: register: could not register [%s]\n%s', $task_definition_file );
-      $self->log_trace( sub { return Dumper( [ task_definition => $task_definition ] ) } );
+  if ( !$dryrun ) {
+    my $task_definition = $ecs->register_task_definition($task_definition_file);
+    $ecs->check_result( message => 'ERROR: register: could not register [%s]', $task_definition_file );
+    $self->log_trace( sub { return Dumper( [ task_definition => $task_definition ] ) } );
 
-      $task_definition_arn = $task_definition->{taskDefinition}->{taskDefinitionArn};
+    $task_definition_arn = $task_definition->{taskDefinition}->{taskDefinitionArn};
 
-      log_die( $self, 'register: no taskDefinitionArn found? %s', Dumper( [ task_definition => $task_definition ] ) )
-        if !$task_definition_arn;
+    log_die( $self, 'register: no taskDefinitionArn found? %s', Dumper( [ task_definition => $task_definition ] ) )
+      if !$task_definition_arn;
 
-      $self->log_warn( 'register: registered...[%s]', $task_definition_arn );
+    $self->log_warn( 'register: registered...[%s]', $task_definition_arn );
 
-      $tasks->{$task_name}->{arn} = $task_definition_arn;
+    $tasks->{$task_name}->{arn} = $task_definition_arn;
 
+    if ( is_ecr_image( $tasks->{$task_name}->{image} ) ) {
       my $latest_image = $self->get_latest_image($task_name);
 
       $self->log_info( 'register: updating image digest: [%s]', $latest_image->{imageDigest} );
       $tasks->{$task_name}->{image_digest} = $latest_image->{imageDigest};
-
-      $self->update_config;  # record new task definition arn
     }
+    else {
+      delete $tasks->{$task_name}->{image_digest};
+    }
+
+    $self->update_config;  # record new task definition arn
   }
 
   ## - events -
-  if ( $tasks->{$task_name}->{type} eq 'task' ) {
-    require App::Events;
-
+  if ( $tasks->{$task_name}->{type} eq 'task' && $tasks->{$task_name}->{schedule} ) {
     my $event = $self->fetch_events;
+    $event->set_event_bus_name( $tasks->{$task_name}->{event_bus_name} // 'default' );
 
     my $rule_name = sprintf '%s-schedule', $task_name;
 
     my $target = $event->list_targets_by_rule( $rule_name, 'Targets' );
-    $self->check_result( message => 'ERROR: could not list targets for: [%s]', $rule_name );
+    $event->check_result( message => 'ERROR: could not list targets for: [%s]', $rule_name );
 
     if ( $target && @{$target} ) {
-
-      # we only need to update the config if we skipped
-      # registration...this is to allow for updating an event target
-      # with a new task definition manually
-      if ( !$dryrun && $self->get_skip_register ) {
-        $config->{tasks}->{$task_name}->{arn} = $task_definition_arn;
-        $self->update_config;
-      }
-
       $self->create_event_target($task_name);
     }
   }
@@ -991,9 +1013,7 @@ sub get_latest_image {
 
   my $ecr = $self->fetch_ecr;
 
-  my ($repo_name) = split /:/xsm, $tasks->{$task_name}->{image};
-
-  my ($latest) = $ecr->get_latest_image($repo_name);
+  my ($latest) = $ecr->get_latest_image( $tasks->{$task_name}->{image} );
 
   return $latest;
 }
@@ -1011,19 +1031,20 @@ sub cmd_explain {
 ########################################################################
 sub cmd_version {
 ########################################################################
+  my $year = 1900 + (localtime)[5];
 
-  my $version_stmt = <<'END_OF_TEXT';
-%s %s
-Copyright 2025 (c) TBC Development Group, LLC.
+  print <<"END_OF_TEXT";
+App::FargateStack $VERSION
 
-License GPLv3+: GNU GPL version 3 or later <http://gnu.org/licenses/gpl.html>
-This is free software: you are free to change and redistribute it.
-There is NO WARRANTY, to the extent permitted by law.
+Copyright $year (c) TBC Development Group, LLC.
+
+This module is free software; you can redistribute it and/or modify it
+under the same terms as Perl itself.  See
+https://dev.perl.org/licenses/ for more information.
+
+Repository: https://github.com/rlauer6/App-FargateStack
+Report bugs at: https://github.com/rlauer6/App-FargateStack/issues
 END_OF_TEXT
-
-  my $pgm = $ENV{SCRIPT_NAME} // $PROGRAM_NAME;
-
-  print {*STDOUT} sprintf $version_stmt, $pgm, $VERSION;
 
   return $SUCCESS;
 }
@@ -1051,11 +1072,57 @@ sub cmd_apply {
 ########################################################################
 sub cmd_update_target {
 ########################################################################
-  my ( $self, @args ) = @_;
+  my ($self) = @_;
 
-  $self->set_skip_register($TRUE);
+  my ( $tasks, $dryrun ) = $self->common_args(qw(tasks dryrun));
 
-  return $self->cmd_register_task_definition(@args);
+  my ($task_name) = $self->get_args;
+  if ( !$task_name ) {
+    my @scheduled = grep { $tasks->{$_}->{type} eq 'task' && $tasks->{$_}->{schedule} } keys %{$tasks};
+    $task_name = $scheduled[0]
+      if @scheduled == 1;
+  }
+
+  my $task = $task_name ? $tasks->{$task_name} : undef;
+
+  croak 'ERROR: specify a configured scheduled task'
+    if !$task || $task->{type} ne 'task' || !$task->{schedule};
+
+  $self->check_name_conflicts($task_name);
+
+  my $arn = $self->get_latest_task_definition($task_name);
+
+  croak sprintf 'ERROR: no active task definition for [%s]', $task_name
+    if !$arn;
+
+  my $event = $self->fetch_events;
+  $event->set_event_bus_name( $task->{event_bus_name} // 'default' );
+
+  my $rule_name = $self->create_default( 'rule-name', $task_name );
+  my $target_id = $self->create_default( 'rule-id',   $task_name );
+  my $target    = $event->target_exists( $rule_name, $target_id );
+
+  croak sprintf 'ERROR: no ECS target [%s] for rule [%s]; run plan and apply first', $target_id, $rule_name
+    if !$target || !$target->{EcsParameters};
+
+  $self->log_info( 'update-target: [%s] => [%s] %s', $task_name, $arn, $dryrun );
+
+  return $SUCCESS
+    if $dryrun;
+
+  if ( ( $target->{EcsParameters}->{TaskDefinitionArn} // $EMPTY ) ne $arn ) {
+    $target->{EcsParameters}->{TaskDefinitionArn} = $arn;
+
+    $event->put_targets( $rule_name, [$target] );
+    $event->check_result( message => 'ERROR: could not update target for [%s]', $rule_name );
+  }
+
+  if ( ( $task->{arn} // $EMPTY ) ne $arn ) {
+    $task->{arn} = $arn;
+    $self->update_config;
+  }
+
+  return $SUCCESS;
 }
 
 ########################################################################
@@ -1065,23 +1132,62 @@ sub cmd_stop_task {
 
   my ( $config, $tasks ) = $self->common_args(qw(config tasks));
 
-  my ($task_id) = $self->get_args;
+  my ($target) = $self->get_args;
 
-  my ($task_name) = $self->check_service_name( $task_id, $TRUE );
+  # A configured task name takes precedence; anything else must be the ARN
+  # or ID of a running task. Never fall back to a different task.
+  my $task_name = $target;
 
-  if ($task_name) {
-    $task_id = $tasks->{$task_name}->{arn};
+  if ( !defined $target ) {
+    $task_name = $self->get_default_task_name('task');
+
+    croak 'ERROR: specify a task ARN, task ID or task name'
+      if !$task_name;
   }
 
-  my $ecs = $self->get_ecs;
+  my $by_name = exists $tasks->{$task_name} && ( $tasks->{$task_name}->{type} // 'task' ) eq 'task';
 
-  die sprintf "usage: %s stop-task task-name|task-id|task-arn\n", $ENV{SCRIPT_NAME}
-    if none { length $task_id == $_ } ( 32, 36 );
+  my $cluster_name = $config->{cluster}->{name};
 
-  my $result = $ecs->stop_task( $config->{cluster}->{name}, $task_id );
+  my $ecs = $self->fetch_ecs;
 
-  log_die( $self, "ERROR: could not stop task: [%s]\n%s", $task_id, $ecs->get_error )
+  my $task_arns = $ecs->list_tasks( $cluster_name, 'taskArns' );
+  $ecs->check_result( message => 'ERROR: could not list tasks for cluster: [%s]', $cluster_name );
+
+  my @candidates = @{ $task_arns // [] };
+
+  croak sprintf 'ERROR: no running tasks in cluster: [%s]', $cluster_name
+    if !@candidates;
+
+  if ($by_name) {
+    my $running = $ecs->describe_tasks( $cluster_name, \@candidates, 'tasks' );
+    $ecs->check_result( message => 'ERROR: could not describe tasks for: [%s]', join q{,}, @candidates );
+
+    my $group = sprintf 'family:%s', $tasks->{$task_name}->{family} // $task_name;
+    @candidates = map { $_->{taskArn} } grep { ( $_->{group} // q{} ) eq $group } @{ $running // [] };
+
+    croak sprintf 'ERROR: no running task for: [%s]', $task_name
+      if !@candidates;
+
+    croak sprintf "ERROR: [%s] has %d running tasks; specify a task ID:\n%s\n", $task_name, scalar(@candidates),
+      join "\n", map { '  ' . basename($_) } @candidates
+      if @candidates > 1;
+  }
+  else {
+    @candidates = grep { $_ eq $target || basename($_) eq $target } @candidates;
+
+    croak sprintf 'ERROR: [%s] is not a configured task or a running task in cluster: [%s]', $target, $cluster_name
+      if @candidates != 1;
+  }
+
+  my ($task_arn) = @candidates;
+
+  my $result = $ecs->stop_task( $cluster_name, $task_arn );
+
+  log_die( $self, "ERROR: could not stop task: [%s]\n%s", $task_arn, $ecs->get_error )
     if !$result;
+
+  $self->log_warn( 'stop-task: stopping task [%s]', $task_arn );
 
   return $SUCCESS;
 }
@@ -1125,11 +1231,7 @@ sub cmd_list_tasks {
     $Text::Wrap::columns = 100;
   }
 
-  my @elems = qw(status task_definition_arn last_status started_at memory cpu attachments task_arn stopped_reason);
-
-  my $query = jmespath_mapping 'tasks[]' => \@elems;
-
-  $result = $ecs->describe_tasks( $cluster_name, $task_list, $query );
+  $result = $ecs->describe_tasks( $cluster_name, $task_list, 'tasks' );
 
   croak sprintf "ERROR: could not list describe tasks: [%s]\n%s", $cluster_name, $ecs->get_error
     if !$result;
@@ -1140,11 +1242,11 @@ sub cmd_list_tasks {
 
   foreach ( @{$result} ) {
     my ( $status, $last_status, $start_time, $memory, $cpu, $arn, $stopped_reason )
-      = @{$_}{qw(status last_status started_at memory cpu task_arn stopped_reason)};
+      = @{$_}{qw(status lastStatus startedAt memory cpu taskArn stoppedReason)};
 
     $stopped_reason = wrap( q{}, q{}, $stopped_reason // q{} );
 
-    my $task_name = basename( $_->{task_definition_arn} );
+    my $task_name = basename( $_->{taskDefinitionArn} );
     $task_name =~ s/:\d+$//;
 
     $status //= $last_status;
@@ -1152,7 +1254,7 @@ sub cmd_list_tasks {
 
     push @data,
       {
-      'Start Time'     => $start_time,
+      'Start Time'     => format_ecs_timestamp($start_time),
       Status           => $status // $last_status,
       Memory           => $memory,
       CPU              => $cpu,
@@ -1180,7 +1282,9 @@ sub cmd_enable_scheduled_task {
 ########################################################################
   my ($self) = @_;
 
-  return $self->update_rule_state($TRUE);
+  $self->update_rule_state($TRUE);
+
+  return $SUCCESS;
 }
 
 ########################################################################
@@ -1188,17 +1292,23 @@ sub cmd_disable_scheduled_task {
 ########################################################################
   my ( $self, @args ) = @_;
 
-  return $self->update_rule_state($FALSE);
+  $self->update_rule_state($FALSE);
+
+  return $SUCCESS;
 }
 
 ########################################################################
 sub cmd_update_policy {
 ########################################################################
-  my ( $self, @args ) = @_;
+  print {*STDERR} <<'END_OF_TEXT';
+update-policy is deprecated. No changes were applied.
+Use --no-cache with plan and apply instead:
 
-  $self->set_cache($FALSE);
+  app-fargatestack --no-cache --log-level trace plan
+  app-fargatestack --no-cache apply
+END_OF_TEXT
 
-  return $self->build(@args);
+  return $FAILURE;
 }
 
 ########################################################################
@@ -1206,33 +1316,36 @@ sub cmd_destroy {
 ########################################################################
   my ( $self, @args ) = @_;
 
-  my $config = $self->get_config;
-
   $self->set_dryrun( $self->get_dryrun ? '(dryrun)' : $EMPTY );
-
-  my %tasks = %{ $config->{tasks} };
 
   if ( !$self->get_force ) {
     my $warning = <<'END_OF_WARNING';
-** WARNING ** 
-
-This command will remove ALL resources provisioned for the cluster: [%s]!
-
-Resources that were not provisioned by App::FargateStack will NOT be removed.
-
++-------------------------------------------------------+
+|                   ** WARNING **                       |
++-------------------------------------------------------+
+| This command will remove most resources provisioned   |
+| for the cluster by App::FargateStack.                 |
++-------------------------------------------------------+
+|        Resources that will not be removed             |
++-------------------------------------------------------+
+|        - Bucket unless owned, empty and               |
+|          bucket.retain is false                       |
+|        - Queues unless owned, unused and empty        |
+|          and queue.retain is false                    |
+|        - EFS unless owned and efs.retain is false     |
+|          (deletion destroys all filesystem contents)  |
+|        - Shared, external or retained ALBs            |
+|        - Retained or in-use certificates              |
++-------------------------------------------------------+
 END_OF_WARNING
-    print {*STDOUT} sprintf $warning, $config->{cluster}->{name}, scalar %tasks;
+
+    print {*STDOUT} $self->maybe_color( $BRIGHT_RED, $warning );
 
     log_die( $self, 'Aborting...' )
       if !confirm( sprintf 'Are you sure you want to delete the entire stack?' );
   }
 
-  foreach my $task_name ( keys %tasks ) {
-    $self->log_warn( 'destroy: deleting resources for: [%s]', $task_name );
-    $self->delete_task_resources($task_name);
-  }
-
-  return $SUCCESS;
+  return $self->destroy_stack;
 }
 
 ########################################################################
@@ -1272,7 +1385,13 @@ END_OF_TITLE
 
     my $environment = join "\n", map { sprintf '%s: %s', $_, $task->{environment}->{$_} } keys %{ $task->{environment} // {} };
 
-    push @data, { Task => $task_name, Type => $task->{type}, Size => $task->{size}, Environment => $environment };
+    push @data,
+      {
+      Task        => $task_name,
+      Type        => $task->{type},
+      Size        => $task->{size} // sprintf( '%s/%s', map { $task->{$_} // q{-} } qw(cpu memory) ),
+      Environment => $environment
+      };
   }
 
   print {*STDOUT} easy_table(
@@ -1285,43 +1404,35 @@ END_OF_TITLE
 }
 
 ########################################################################
+sub _select_teardown_task {
+########################################################################
+  my ( $self, $type, $scheduled ) = @_;
+
+  my $tasks = $self->get_config->{tasks};
+  my ($name) = $self->get_args;
+
+  my @matches = grep { $tasks->{$_}->{type} =~ $type && ( !defined $scheduled || !!$tasks->{$_}->{schedule} == $scheduled ) }
+    keys %{$tasks};
+
+  if ( defined $name ) {
+    croak sprintf 'ERROR: invalid task [%s] for %s', $name, $self->command
+      if !any { $_ eq $name } @matches;
+
+    return $name;
+  }
+
+  croak sprintf 'Usage: %s %s task-name', $ENV{SCRIPT_NAME}, $self->command
+    if @matches != 1;
+
+  return $matches[0];
+}
+
+########################################################################
 sub cmd_delete_schedule {
 ########################################################################
   my ($self) = @_;
 
-  my $tasks = $self->get_config->{tasks};
-
-  my $task_name = $self->get_default_task_name( 'task', 'schedule' );
-
-  die sprintf "usage: %s delete-schedule task-name\n", $ENV{SCRIPT_NAME}
-    if !$task_name;
-
-  die sprintf "ERROR: %s is not a schedule task\n", $task_name
-    if $tasks->{$task_name}->{type} ne 'task' || !$tasks->{$task_name}->{schedule};
-
-  # $task_name must be a schedule because we filtered above
-  if ( !$self->get_force && scalar keys %{$tasks} == 1 ) {
-
-    print {*STDERR} <<"END_OF_ERROR";
-This is the only task in your configuration.
-
-If you want to stop the task from running, consider:
-  * Running: disable-scheduled-task $task_name
-    (This leaves the task in place but disables the EventBridge rule.)
-
-If you're sure you want to delete this stack use the --force option.
-
-Deletion aborted to prevent unintended removal of the entire stack.
-END_OF_ERROR
-    exit 1;
-  }
-
-  if ( !$self->get_force ) {
-    log_die( $self, 'Aborting...' )
-      if !confirm( sprintf 'Are you sure you want to delete the %s scheduled task', $task_name );
-  }
-
-  return $self->delete_task_resources($task_name);
+  return $self->delete_task_resources( $self->_select_teardown_task( qr/\Atask\z/xsm, $TRUE ) );
 }
 
 ########################################################################
@@ -1329,33 +1440,7 @@ sub cmd_delete_task {
 ########################################################################
   my ($self) = @_;
 
-  my $tasks = $self->get_config->{tasks};
-
-  my $task_name = $self->get_default_task_name('task');
-
-  die sprintf "usage: %s delete-task task-name\n", $ENV{SCRIPT_NAME}
-    if !$task_name;
-
-  die sprintf "ERROR: [%s] is a not a task\n", $task_name
-    if $tasks->{$task_name}->{type} ne 'task';
-
-  die sprintf "ERROR: [%s] is a scheduled task...use 'delete-schedule'\n", $task_name
-    if $tasks->{$task_name}->{schedule};
-
-  if ( !$self->get_force && scalar keys %{$tasks} == 1 ) {
-    print {*STDERR} <<"END_OF_ERROR";
-This is the only task in your configuration.
-
-If you're finished with this task and want to remove all artifacts,
-you can run:
-  * destroy
-
-Deletion aborted to prevent unintended removal of the entire stack.
-END_OF_ERROR
-    exit 1;
-  }
-
-  return $self->delete_task_resources($task_name);
+  return $self->delete_task_resources( $self->_select_teardown_task( qr/\Atask\z/xsm, $FALSE ) );
 }
 
 ########################################################################
@@ -1363,25 +1448,7 @@ sub cmd_delete_daemon {
 ########################################################################
   my ($self) = @_;
 
-  my $tasks     = $self->get_config->{tasks};
-  my $task_name = $self->get_default_task_name( 'task', 'daemon' );
-
-  die "usage: $ENV{SCRIPT_NAME} delete-daemon task-name\n"
-    if !$task_name;
-
-  die sprintf "ERROR: [%s] is not a daemon\n", $task_name
-    if $tasks->{$task_name}->{type} ne 'daemon';
-
-  if ( scalar keys %{$tasks} == 1 ) {
-    my $msg = <<'END_OF_ERROR';
-This is the only task in your configuration.
-
-You can stop the daemon from running with the "stop-service" command.
-END_OF_ERROR
-    print {*STDERR} colored( $msg, 'bright_red' );
-  }
-
-  return $self->delete_task_resources($task_name);
+  return $self->delete_task_resources( $self->_select_teardown_task(qr/\Adaemon\z/xsm) );
 }
 
 ########################################################################
@@ -1389,28 +1456,7 @@ sub cmd_delete_http_service {
 ########################################################################
   my ($self) = @_;
 
-  my $tasks = $self->get_config->{tasks};
-
-  my ( $task_name, $err ) = $self->get_default_service_name();
-
-  die "usage: $ENV{SCRIPT_NAME} delete-http task-name\n"
-    if !$task_name || $err;
-
-  die "ERROR: [$task_name] is not an http task"
-    if !$tasks->{$task_name}->{type} =~ /^https?/xsm;
-
-  if ( scalar keys %{$tasks} == 1 ) {
-    my $msg = <<'END_OF_WARNING';
-WARNING: This is the only task in your configuration.
-
- - You can stop the http service from running with the "stop-service" command.
- - You can delete only the service with the "delete-service" command.
-
-END_OF_WARNING
-    print {*STDERR} colored( $msg, 'bright_red' );
-  }
-
-  return $self->delete_task_resources($task_name);
+  return $self->delete_task_resources( $self->_select_teardown_task(qr/\Ahttps?\z/xsm) );
 }
 
 ########################################################################
@@ -1418,13 +1464,11 @@ sub cmd_redeploy {
 ########################################################################
   my ( $self, @args ) = @_;
 
-  my $cluster      = $self->common_args('cluster');
+  my $cluster = $self->common_args('cluster');
+
   my $cluster_name = $cluster->{name};
 
-  my ( $service_name, $err ) = $self->get_default_service_name;
-
-  die sprintf "usage: %s redeploy service-name\n", $ENV{SCRIPT_NAME}
-    if !$service_name || $err;
+  my $service_name = $self->check_service_name( $self->get_args );
 
   my $ecs = $self->get_ecs;
 
@@ -1462,7 +1506,7 @@ sub fetch_option_defaults {
   my $defaults_file = '.fargatestack/defaults.json';
 
   if ( -s $defaults_file ) {
-    $options = slurp_file( $defaults_file, $TRUE );
+    $options = slurp_json( $defaults_file, $TRUE );
   }
   else {
     mkdir '.fargatestack';
@@ -1471,16 +1515,12 @@ sub fetch_option_defaults {
   return $self->write_json_file( $defaults_file, {} )
     if $reset;
 
-  $options->{profile}         = $self->get_profile     // $options->{profile};
-  $options->{config}          = $self->get_config_name // $options->{config};
-  $options->{region}          = $self->default_region( $options->{region} );
-  $options->{route53_profile} = $self->get_route53_profile // $options->{route53_profile};
-  $options->{max_events}      = $self->get_max_events      // $options->{max_events};
+  # Only remember which stack was used. Its profile, DNS profile and region
+  # are in the configuration file. Those saved by earlier versions are
+  # discarded, they may belong to another stack.
+  $options = { config => $self->get_config_name // $options->{config} };
 
-  $self->set_profile( $options->{profile} );
   $self->set_config_name( $options->{config} );
-  $self->set_route53_profile( $options->{route53_profile} );
-  $self->set_max_events( $options->{max_events} );
 
   $self->write_json_file( $defaults_file, $options );
 
@@ -1502,7 +1542,7 @@ sub build_section_paths {
     $level = int $level;  # Normalize level
 
     # Adjust the stack to this level
-    $#stack = $level - 2;               # level 1 means index 0, so -2 to truncate above
+    $#stack = $level - 2;  # level 1 means index 0, so -2 to truncate above
     $stack[ $level - 1 ] = $title;
 
     # Join the stack up to this level
@@ -1516,7 +1556,7 @@ sub build_section_paths {
 ########################################################################
 sub parse_pod_sections {
 ########################################################################
-  my $pod = slurp_file( $INC{'App/FargateStack/Pod.pm'} );
+  my $pod = slurp( $INC{'App/FargateStack/Pod.pm'} );
   my @sections;
 
   while ( $pod =~ /=head(\d+)\s+(.*?)$/gxsm ) {
@@ -1614,6 +1654,135 @@ sub help {
 }
 
 ########################################################################
+sub cmd_check_permissions {
+########################################################################
+  my ($self) = @_;
+
+  return App::FargateStack::Checker::check_fargate_env($self);
+}
+
+########################################################################
+sub cmd_check_vpcs {
+########################################################################
+  my ($self) = @_;
+
+  my $ec2 = $self->fetch_ec2( skip_discovery => $TRUE );
+
+  my @vpcs = $ec2->inventory_vpcs;
+
+  if ( $self->get_output eq 'json' ) {
+    my @data = map {
+      { vpc_id            => $_->{vpc_id},
+        name              => $_->{name},
+        nat_subnets       => $_->{nat},
+        endpoint_subnets  => $_->{private},
+        public_subnets    => $_->{public},
+        isolated_subnets  => $_->{isolated},
+        endpoints         => $_->{endpoints},
+        missing_endpoints => $_->{missing_endpoints},
+        can_run           => [ $ec2->vpc_workloads($_) ],
+        to_run_more       => scalar $ec2->vpc_next_step($_),
+      }
+    } @vpcs;
+
+    print {*STDOUT} JSON->new->canonical->pretty->encode( \@data );
+
+    return $SUCCESS;
+  }
+
+  my @data;
+
+  foreach my $vpc (@vpcs) {
+    my @private = App::EC2::VPC::private_subnets($vpc);
+    my $route   = @{ $vpc->{nat} } ? q{ (NAT)} : q{ (endpoints)};
+
+    push @data,
+      {
+      'VPC'              => $vpc->{vpc_id},
+      'Name'             => $vpc->{name},
+      'Private'          => @private . ( @private ? $route : q{} ),
+      'Public'           => scalar @{ $vpc->{public} },
+      'Can run'          => _workload_summary( $vpc, $ec2->vpc_workloads($vpc) ),
+      'To run more, add' => $ec2->vpc_next_step($vpc) // q{},
+      };
+  }
+
+  my @columns = ( 'VPC', 'Name', 'Private', 'Public', 'Can run', 'To run more, add' );
+
+  my $table = easy_table(
+    table_options => {
+      headingText => join q{, },
+      'VPCs in ' . $self->get_region, $self->get_no_profile ? () : 'profile ' . $self->get_profile
+    },
+    data    => \@data,
+    columns => \@columns,
+  );
+
+  $table->alignCol( 'Private', 'left' );
+
+  print {*STDOUT} $table, _check_vpcs_notes( map { join q{ }, @{$_}{@columns} } @data );
+
+  return $SUCCESS;
+}
+
+########################################################################
+# Only the notes that the table needs
+########################################################################
+sub _check_vpcs_notes {
+########################################################################
+  my (@rows) = @_;
+
+  my $notes = <<'END_OF_TEXT';
+
+Private  subnets that can reach AWS through a NAT gateway or endpoints
+Public   subnets with a route to an internet gateway
+END_OF_TEXT
+
+  if ( any {/endpoints?\b/xsm} @rows ) {
+    $notes .= <<'END_OF_TEXT';
+
+Endpoints can replace a NAT gateway if your images are in ECR. The ones that
+are needed are ecr.api, ecr.dkr, logs and s3.
+END_OF_TEXT
+  }
+
+  if ( any {/[*]/xsm} @rows ) {
+    $notes .= <<'END_OF_TEXT';
+
+* AWS allows services and scheduled tasks in public subnets, but
+  App::FargateStack runs them only in private subnets.
+END_OF_TEXT
+  }
+
+  return $notes;
+}
+
+########################################################################
+sub _workload_summary {
+########################################################################
+  my ( $vpc, @workloads ) = @_;
+
+  no warnings 'once'; ## no critic
+
+  my @all = @App::EC2::VPC::WORKLOADS;
+
+  return 'none'
+    if !@workloads;
+
+  return 'all'
+    if @workloads == @all;
+
+  # Only here is it our rule, not one of AWS's, that sets the limit
+  return join( q{, }, @workloads ) . q{ *}
+    if !App::EC2::VPC::private_subnets($vpc);
+
+  my %can_run = map  { $_ => 1 } @workloads;
+  my @cannot  = grep { !$can_run{$_} } @all;
+
+  return @cannot == 1 ? "all but $cannot[0]" : join q{, }, @workloads;
+}
+
+########################################################################
 sub main {
 ########################################################################
 
@@ -1638,6 +1807,7 @@ sub main {
     profile_source
     required_resources
     route53
+    route53_source
     sts
     secrets
     subnets
@@ -1650,22 +1820,26 @@ sub main {
     color!
     confirm-all!
     create-alb|C
-    dryrun|d
+    dryrun|dry-run|d
+    dns!
+    https!
+    check-secrets!
     force|f
     history|H!
-    log-level=s
+    log-level|log_level=s
     log-time!
     log-wait!
     log-poll-time=s
     max-events|m=i
     output=s
     profile|p=s
-    purge_config
+    no-profile
+    purge-config|purge_config
     region|r=s
     route53-profile|R=s
     skip-register|s
     subnet-id=s
-    task-timeout|t
+    task-timeout|t=i
     update|u!
     unlink|U!
     cache!
@@ -1674,58 +1848,67 @@ sub main {
   );
 
   my %default_options = (
-    wait            => $TRUE,
-    unlink          => $TRUE,
-    color           => $TRUE,
-    cache           => $TRUE,
-    'log-time'      => $TRUE,
-    'log-wait'      => $TRUE,
-    'log-poll-time' => $DEFAULT_LOG_POLL_TIME,
-    'task-timeout'  => $DEFAULT_ECS_POLL_LIMIT,
-    history         => $TRUE,
-    update          => $TRUE,
-    'max-events'    => $DEFAULT_MAX_EVENTS,
-    output          => 'text',
+    dryrun        => $FALSE,
+    dns           => $TRUE,
+    https         => $TRUE,
+    check_secrets => $TRUE,
+    wait          => $TRUE,
+    unlink        => $TRUE,
+    color         => $TRUE,
+    cache         => $TRUE,
+    log_time      => $TRUE,
+    log_wait      => $TRUE,
+    log_poll_time => $DEFAULT_LOG_POLL_TIME,
+    task_timeout  => $DEFAULT_ECS_POLL_LIMIT,
+    history       => $TRUE,
+    update        => $TRUE,
+    max_events    => $DEFAULT_MAX_EVENTS,
+    output        => 'text',
   );
 
   my %commands = (
-    'add-scaling-policy'      => [ \&cmd_add_scaling_policy,   'error', { skip_init => $TRUE, skip_config => $FALSE } ],
-    'add-scheduled-action'    => [ \&cmd_add_scheduled_action, 'error', { skip_init => $TRUE, skip_config => $FALSE } ],
-    'create-stack'            => [ \&cmd_create_stack,         'error', { skip_init => $TRUE, skip_config => $TRUE } ],
-    'delete-daemon'           => \&cmd_delete_daemon,
-    'delete-http-service'     => \&cmd_delete_http_service,
+    'add-scaling-policy'   => [ \&cmd_add_scaling_policy,   'error', { skip_init => $TRUE, skip_config => $FALSE } ],
+    'add-scheduled-action' => [ \&cmd_add_scheduled_action, 'error', { skip_init => $TRUE, skip_config => $FALSE } ],
+    'check-permissions'    =>
+      [ \&cmd_check_permissions, 'info', { skip_init => $TRUE, skip_config => $TRUE, skip_history => $TRUE } ],
+    'check-vpcs'   => [ \&cmd_check_vpcs,   'error', { skip_init => $TRUE, skip_config => $TRUE, skip_history => $TRUE } ],
+    'create-stack' => [ \&cmd_create_stack, 'error', { skip_init => $TRUE, skip_config => $TRUE, skip_history => $TRUE } ],
+    'delete-daemon'           => [ \&cmd_delete_daemon,             'info',  { dryrun    => $TRUE } ],
+    'delete-http-service'     => [ \&cmd_delete_http_service,       'info',  { dryrun    => $TRUE } ],
     'delete-scaling-policy'   => [ \&cmd_delete_autoscaling_policy, 'error', { skip_init => $TRUE, skip_config => $FALSE } ],
-    'delete-schedule'         => \&cmd_delete_schedule,
-    'delete-scheduled-action' => [ \&cmd_delete_scheduled_action, 'error', { skip_init => $TRUE, skip_config => $FALSE } ],
-    'delete-service'          => [ \&cmd_remove_service, 'info' ],
-    'delete-task'             => \&cmd_delete_task,
-    'deploy-service'          => [ \&cmd_deploy_service, 'info' ],
-    'disable-scheduled-task'  => \&cmd_disable_scheduled_task,
-    'enable-scheduled-task'   => \&cmd_enable_scheduled_task,
-    'list-tasks'              => [ \&cmd_list_tasks, 'error' ],
-    'list-zones'              => [ \&cmd_list_zones, 'error' ],
-    'register-task'           => \&cmd_register_task_definition,
-    'remove-service'          => [ \&cmd_remove_service, 'info' ],
-    'reset-history'           => [ \&cmd_reset_history,  'info', { skip_init => $TRUE, skip_config => $TRUE } ],
-    'run-task'                => \&cmd_run_task,
-    'start-service'           => [ \&cmd_start_stop_service, 'info' ],
-    'stop-service'            => [ \&cmd_start_stop_service, 'error' ],
-    'stop-task'               => [ \&cmd_stop_task,          'error' ],
-    'update-policy'           => \&cmd_update_policy,
-    'update-service'          => [ \&cmd_update_service, 'error', { skip_init => $TRUE } ],
-    'update-target'           => \&cmd_update_target,
-    apply                     => \&cmd_apply,
-    default                   => [ \&cmd_explain, 'error' ],
-    destroy                   => [ \&cmd_destroy, 'error', { skip_init => $TRUE, skip_config => $FALSE } ],
-    help                      => [ \&help,        'error', { skip_init => $TRUE, skip_config => $TRUE } ],
-    logs                      => [ \&cmd_logs,    'error' ],
-    plan                      => \&cmd_plan,
-    redeploy                  => \&cmd_redeploy,
-    show                      => [ \&cmd_show,           'error', { skip_init => $TRUE, skip_config => $TRUE } ],
-    state                     => [ \&cmd_state,          'error', { skip_init => $TRUE, skip_config => $TRUE } ],
-    status                    => [ \&cmd_service_status, 'error' ],
-    tasks                     => [ \&cmd_tasks,          'error', { skip_init => $TRUE, skip_config => $FALSE } ],
-    version                   => [ \&cmd_version,        'error', { skip_init => $TRUE, skip_config => $TRUE } ],
+    'delete-schedule'         => [ \&cmd_delete_schedule,           'info',  { dryrun    => $TRUE } ],
+    'delete-scheduled-action' => [ \&cmd_delete_scheduled_action,   'error', { skip_init => $TRUE, skip_config => $FALSE } ],
+    'delete-service'          => [ \&cmd_remove_service,            'info',  { dryrun    => $TRUE } ],
+    'delete-task'             => [ \&cmd_delete_task,               'info',  { dryrun    => $TRUE } ],
+    'deploy-image'            =>
+      [ \&cmd_deploy_image, 'info', { dryrun => $TRUE, skip_init => $TRUE, skip_config => $TRUE, skip_history => $TRUE } ],
+    'deploy-service'         => [ \&cmd_deploy_service,           'info', { dryrun => $TRUE } ],
+    'disable-scheduled-task' => [ \&cmd_disable_scheduled_task,   'info', { dryrun => $TRUE } ],
+    'enable-scheduled-task'  => [ \&cmd_enable_scheduled_task,    'info', { dryrun => $TRUE } ],
+    'list-tasks'             => [ \&cmd_list_tasks,               'error' ],
+    'list-zones'             => [ \&cmd_list_zones,               'error' ],
+    'register-task'          => [ \&cmd_register_task_definition, 'info', { dryrun    => $TRUE } ],
+    'remove-service'         => [ \&cmd_remove_service,           'info', { dryrun    => $TRUE } ],
+    'reset-history'          => [ \&cmd_reset_history,            'info', { skip_init => $TRUE, skip_config => $TRUE } ],
+    'run-task'               => [ \&cmd_run_task,                 'info', { dryrun    => $TRUE } ],
+    'start-service'          => [ \&cmd_start_stop_service,       'info' ],
+    'stop-service'           => [ \&cmd_start_stop_service,       'error', { skip_init => $TRUE, skip_config => $FALSE } ],
+    'stop-task'              => [ \&cmd_stop_task,                'error', { skip_init => $TRUE, skip_config => $FALSE } ],
+    'update-policy'  => [ \&cmd_update_policy,  'error', { skip_init => $TRUE, skip_config => $TRUE, skip_history => $TRUE } ],
+    'update-service' => [ \&cmd_update_service, 'error', { skip_init => $TRUE } ],
+    'update-target'  => [ \&cmd_update_target,  'info',  { dryrun    => $TRUE } ],
+    apply            => \&cmd_apply,
+    default          => [ \&cmd_explain, 'error' ],
+    destroy          => [ \&cmd_destroy, 'info',  { dryrun    => $TRUE } ],
+    help             => [ \&help,        'error', { skip_init => $TRUE, skip_config => $TRUE } ],
+    logs             => [ \&cmd_logs,    'error' ],
+    plan             => [ \&cmd_plan,    'info', { dryrun => $TRUE } ],
+    redeploy         => \&cmd_redeploy,
+    show             => [ \&cmd_show,           'error', { skip_init => $TRUE, skip_config => $FALSE } ],
+    state            => [ \&cmd_state,          'error', { skip_init => $TRUE, skip_config => $TRUE } ],
+    status           => [ \&cmd_service_status, 'error' ],
+    tasks            => [ \&cmd_tasks,          'error', { skip_init => $TRUE, skip_config => $FALSE } ],
+    version          => [ \&cmd_version,        'error', { skip_init => $TRUE, skip_config => $TRUE } ],
   );
 
   my $fargate_stack = App::FargateStack->new(
@@ -1747,9 +1930,7 @@ sub main {
     },
   );
 
-  $fargate_stack->run();
-
-  return 0;
+  return $fargate_stack->run();
 }
 
 1;

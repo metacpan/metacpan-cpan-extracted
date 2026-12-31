@@ -1,0 +1,54 @@
+XML::LibXML::MoreFunctions
+==========================
+
+libxml2 implements XPath 1.0. This module adds some functions of later versions
+of XPath to an XML::LibXML::XPathContext:
+
+  matches (string, pattern, flags?)
+  replace (string, pattern, replacement, flags?)
+  lower-case (string)
+  upper-case (string)
+  compare (string, string)
+  contains-token (node-set or string, token)
+  ends-with (string, string)
+  string-join (node-set, string?)
+  distinct-values (node-set)
+  min (node-set)
+  max (node-set)
+  avg (node-set)
+  abs (number)
+  round-half-to-even (number, precision?)
+
+EXAMPLE
+
+  use XML::LibXML;
+  use XML::LibXML::MoreFunctions;
+
+  my $xpc = 'XML::LibXML::XPathContext'->new ();
+  $xpc->registerNs (f => 'http://fxtran.net/#syntax');
+
+  &XML::LibXML::MoreFunctions::registerFunctions ($xpc);
+
+  my @expr = $xpc->findnodes ('.//f:named-E[string-join (./f:N/f:n/text ())="PQLCONV"]', $doc);
+
+See perldoc XML::LibXML::MoreFunctions for the details.
+
+INSTALLATION
+
+  perl Makefile.PL
+  make
+  make test
+  make install
+
+DEPENDENCIES
+
+  XML::LibXML
+  libxml2 and its header files (the same library as the one used by XML::LibXML)
+
+COPYRIGHT AND LICENCE
+
+Copyright (C) 2021-2026 by Philippe Marguinaud
+
+This library is free software; you can redistribute it and/or modify
+it under the same terms as Perl itself, either Perl version 5.30.0 or,
+at your option, any later version of Perl 5 you may have available.

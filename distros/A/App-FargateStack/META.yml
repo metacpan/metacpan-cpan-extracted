@@ -3,14 +3,18 @@ abstract: App::FargateStack
 author:
   - 'Rob Lauer <rclauer@gmail.com>'
 build_requires:
+  Class::Accessor::Fast: '0.51'
   ExtUtils::MakeMaker: '6.64'
   File::ShareDir::Install: '0'
-  Test::More: '0'
+  JSON: '4.12'
+  Role::Tiny::With: '2.002005'
+  URI::Escape: '5.40'
+  YAML: '1.31'
 configure_requires:
   ExtUtils::MakeMaker: '6.64'
   File::ShareDir::Install: '0'
 dynamic_config: 1
-generated_by: 'ExtUtils::MakeMaker version 7.64, CPAN::Meta::Converter version 2.150010'
+generated_by: 'ExtUtils::MakeMaker version 7.7901, CPAN::Meta::Converter version 2.150015'
 license: perl
 meta-spec:
   url: http://module-build.sourceforge.net/META-spec-v1.4.html
@@ -27,6 +31,9 @@ provides:
   App::AWS:
     file: lib/App/AWS.pm
     version: '0'
+  App::AWS::Native:
+    file: lib/App/AWS/Native.pm
+    version: '0'
   App::ApplicationAutoscaling:
     file: lib/App/ApplicationAutoscaling.pm
     version: '0'
@@ -41,6 +48,9 @@ provides:
     version: '0'
   App::EC2:
     file: lib/App/EC2.pm
+    version: '0'
+  App::EC2::VPC:
+    file: lib/App/EC2/VPC.pm
     version: '0'
   App::ECR:
     file: lib/App/ECR.pm
@@ -59,7 +69,7 @@ provides:
     version: '0'
   App::FargateStack:
     file: lib/App/FargateStack.pm
-    version: v1.0.50
+    version: 1.1.2
   App::FargateStack::Autoscaling:
     file: lib/App/FargateStack/Autoscaling.pm
     version: '0'
@@ -129,11 +139,17 @@ provides:
   App::FargateStack::CreateStack:
     file: lib/App/FargateStack/CreateStack.pm
     version: '0'
+  App::FargateStack::Image:
+    file: lib/App/FargateStack/Image.pm
+    version: '0'
   App::FargateStack::Init:
     file: lib/App/FargateStack/Init.pm
-    version: v1.0.50
+    version: 1.1.2
   App::FargateStack::Logs:
     file: lib/App/FargateStack/Logs.pm
+    version: '0'
+  App::FargateStack::Ownership:
+    file: lib/App/FargateStack/Ownership.pm
     version: '0'
   App::FargateStack::Pod:
     file: lib/App/FargateStack/Pod.pm
@@ -166,30 +182,42 @@ provides:
     file: lib/App/WafV2.pm
     version: '0'
 requires:
-  CLI::Simple: '0'
-  CLI::Simple::Constants: '0'
-  Carp::Always: '0'
-  Class::Accessor::Fast: '0'
+  Amazon::API: v2.8.3
+  Amazon::API::ACM: v1.43.103
+  Amazon::API::ApplicationAutoScaling: v1.43.103
+  Amazon::API::CloudTrail: v1.43.103
+  Amazon::API::CloudWatchLogs: v1.43.103
+  Amazon::API::EC2: v1.43.103
+  Amazon::API::ECR: '0'
+  Amazon::API::ECS: '0'
+  Amazon::API::EFS: v1.43.103
+  Amazon::API::ELBv2: v1.43.103
+  Amazon::API::EventBridge: v1.43.103
+  Amazon::API::IAM: v1.43.103
+  Amazon::API::Route53: v1.43.103
+  Amazon::API::SQS: v1.43.103
+  Amazon::API::STS: v1.43.90
+  Amazon::API::SecretsManager: v1.43.103
+  Amazon::API::WAFV2: v1.43.103
+  Amazon::Credentials: v2.0.1
+  Amazon::S3::Lite: v1.3.4
+  CLI::Simple: v2.1.0
+  Class::Accessor::Fast: '0.51'
   Data::Compare: '0'
-  Date::Parse: '0'
-  IO::Pager: '0'
-  IPC::Run: '0'
-  JSON: '0'
-  List::Util: '0'
-  Log::Log4perl: '0'
-  Log::Log4perl::Level: '0'
-  Readonly: '0'
-  Role::Tiny: '0'
-  Role::Tiny::With: '0'
-  Sub::Util: '0'
-  Text::ASCIITable::EasyTable: '0'
+  Date::Parse: '2.33'
+  JSON: '4.10'
+  Log::Log4perl: '1.57'
+  Readonly: '2.05'
+  Role::Tiny: '2.002004'
+  Sub::Util: '1.70'
+  Text::ASCIITable::EasyTable: '1.006'
   Text::Diff: '0'
-  Time::Piece: '0'
-  YAML: '0'
-  perl: '5.010'
+  URI::Escape: '0'
+  YAML: '1.31'
+  perl: '5.016'
 resources:
-  bugtracker: http://github.com/rlauer6/App-FargateStack
-  homepage: http://github.com/rlauer6/App-FargateStack
-  repository: git://github.com/rlauer6/App-FargateStack
-version: v1.0.50
+  bugtracker: https://github.com/rlauer6/App-FargateStack/issues
+  homepage: https://github.com/rlauer6/App-FargateStack
+  repository: https://github.com/rlauer6/App-FargateStack
+version: v1.1.2
 x_serialization_backend: 'CPAN::Meta::YAML version 0.018'

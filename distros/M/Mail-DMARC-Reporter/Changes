@@ -1,5 +1,25 @@
 Revision history for Mail-DMARC-Reporter
 
+0.001.1	Wed Dec 30 12:45:19 PM EST 2026
+	[ Security ]
+	- Refuse addresses whose local part has characters such as ":" or ";",
+	  which a mail program could read as two recipients.  A waiting report
+	  addressed to one is now listed as failed on each run.
+	- A crafted rua line could make a run take minutes.
+
+	[ Bug Fixes ]
+	- A report was skipped when an external override had a space before ";".
+	- A DNS failure could be reported with no reason.
+	- On Haiku, a sendmail path such as /dev/null marked reports as sent.
+	  Fixes https://www.cpantesters.org/cpan/report/ef2640a8-03ff-11f2-b062-8cf108c1e369
+	- Importing and sending failed under taint mode.
+	- Bump minimum version of Object::Configure
+	  Fixes https://matrix.perl-magpie.org/results/eaf11cb0-03ff-11f2-b062-8cf108c1e369
+
+	[ Performance ]
+	- Building reports no longer slows down as stored messages accumulate.
+	  New indexes are made the first time an existing database is opened.
+
 0.001.0	Tue Dec 29 09:59:08 PM EST 2026
 	- First version: import OpenDMARC history into SQLite and send RFC 7489
 	  aggregate reports through sendmail.

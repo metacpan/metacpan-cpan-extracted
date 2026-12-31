@@ -3,7 +3,7 @@
 use 5.022;
 use strict;
 use warnings;
-use Math::DifferenceSet::Planar;
+use Math::DifferenceSet::Planar::IO;
 use Math::Prime::Util qw(gcd urandomm);
 
 $| = 1;
@@ -11,41 +11,47 @@ $| = 1;
 my $mult       = 1;
 my $canonical  = 0;
 my $same_plane = 0;
+my $fmt        = '%e';
 while (@ARGV && $ARGV[0] =~ /^-(.+)\z/s) {
     my $opt = $1;
     shift @ARGV;
     last if '-' eq $opt;
     $mult = $opt, next  if $opt =~ /^[1-9][0-9]*\z/;
-    if ($opt =~ /^[cs]+\z/) {
-        $canonical  = 1 if $opt =~ /c/;
-        $same_plane = 1 if $opt =~ /s/;
+    if ($opt =~ /^[czlgs]+\z/) {
+        $canonical  = 'zeta_canonize' if $opt =~ /z[^lg]*\z/;
+        $canonical  = 'lex_canonize'  if $opt =~ /l[^zg]*\z/;
+        $canonical  = 'gap_canonize'  if $opt =~ /g[^zl]*\z/;
+        $same_plane = 1               if $opt =~ /s/;
+        $fmt        = '%d'            if $opt =~ /c/;
         next;
     }
-    die "usage: pds_randomize [-c|-s] [-nnn] [file]...\n";
+    die "usage: pds_randomize [-c] [-z|-l|-g] [-s] [-nnn] [file]...\n";
 }
 
+my $io = Math::DifferenceSet::Planar::IO->new;
 while (<<>>) {
-    chomp;
-    my @e = split /\s+/;
-    my $s = Math::DifferenceSet::Planar->from_elements(@e);
-    my $modulus = $s->modulus;
+    next if !/\S/ || /^\s*\#/;
+    my $ds = $io->parse($_);
+    if (!$ds) {
+        die "strange input: ", $io->error, "\n";
+    }
+    my $modulus = $ds->modulus;
     foreach my $i (1 .. $mult) {
-        my $s1 = $s;
+        my $s1 = $ds;
         if (!$same_plane) {
             my $t  = 1 + urandomm($modulus - 1);
             while (gcd($t, $modulus) != 1) {
                 $t  = 1 + urandomm($modulus - 1);
             }
-            $s1 = $s->multiply($t);
+            $s1 = $ds->multiply($t);
         }
         if ($canonical) {
-            $s1 = $s1->canonize;
+            $s1 = $s1->$canonical;
         }
         else {
             $s1 = $s1->translate(urandomm($modulus));
         }
-        my @e = $s1->elements;
-        print "@e\n";
+        print $io->format($s1, "$fmt\n");
     }
 }
 
@@ -57,7 +63,7 @@ pds_randomize - generate random planar difference sets using given sets
 
 =head1 SYNOPSIS
 
-  pds_randomize [-c|-s] [-nnn] [file]...
+  pds_randomize [-z|-l|-g] [-s] [-nnn] [file]...
 
 =head1 DESCRIPTION
 
@@ -70,10 +76,15 @@ in the form of a negative integer defines the absolute value of the
 integer as multiplicity, which means that for each set in the input
 that many random sets are generated.
 
-Option B<-c> makes the output canonical, so that start elements will
-always be zero and one.  Option B<-s> makes each output stay within
-the same plane as the input, resulting in random translates rather than
-completely random sets.
+Option B<-z> makes the output zeta-canonical, option B<-l> makes it
+lex-canonical, so that the smallest elements are zero and one, and B<-g>
+makes it gap-canonical.  Option B<-s> makes each output stay within the
+same plane as the input, resulting in random translates rather than sets
+from random planes.
+
+By default, elements are sorted numerically in the output.  With option
+B<-c>, they are sorted conventionally, i.e. starting with the elements
+differing by one.
 
 =head1 BUGS AND LIMITATIONS
 
@@ -95,7 +106,7 @@ Martin Becker, E<lt>becker-cpan-mp I<at> cozap.comE<gt>
 
 =head1 COPYRIGHT AND LICENSE
 
-Copyright (c) 2022-2025 by Martin Becker, Blaubeuren.
+Copyright (c) 2022-2026 by Martin Becker, Neuental.
 
 This library is free software; you can distribute it and/or modify it
 under the terms of the Artistic License 2.0 (see the LICENSE file).

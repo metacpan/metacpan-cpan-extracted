@@ -1,0 +1,16 @@
+Revision history for Perl extension MoreFunctions.
+
+0.03  Wed Dec 30 2026
+	- new functions: matches, replace, lower-case, upper-case, compare,
+	  contains-token, distinct-values, min, max, avg, abs, round-half-to-even
+
+0.02  Wed Dec 30 2026
+	- string-join: fix heap overflow, crashes and memory leak; use the string
+	  value of all kinds of nodes (elements and attributes were not handled)
+	- registerFunctions: die if the argument is not an XML::LibXML::XPathContext
+	- real tests, documentation, dependency on XML::LibXML, use xml2-config
+
+0.01  Tue Mar  9 07:21:01 2021
+	- original version; created by h2xs 1.23 with options
+		-A -n MoreFunctions
+

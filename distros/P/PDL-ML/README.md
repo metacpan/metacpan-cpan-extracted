@@ -84,6 +84,24 @@ is_runner_compliant(
 done_testing();
 ```
 
+## Training & Local-to-Cloud Workflow
+
+`PDL::ML::Train` provides a pure-Perl epoch/mini-batch driver (`train_loop`,
+`lr_cosine`, `lr_step`) with early stopping, per-batch NaN/Inf/BAD guards,
+atomic checkpoint/resume, and optional `PDL::ML::Registry` registration.
+
+- **Local training:** Use `PDL::ML::Train::train_loop` with any
+  `is_trainer_compliant` trainer (e.g. `PDL::ML::Engine::LibTorch::Trainer`),
+  or `PDL::ML::Tune` (`cross_validate`, `grid_search`) with any
+  `is_estimator_compliant` estimator (`PDL::ML::Engine::MLPack`,
+  `PDL::ML::Engine::XGBoost`, `PDL::ML::Engine::LibTorch::Trainer`).
+- **Cloud scale-out (GPU/TPU):** Offload large training runs to GCP via
+  `PDL::ML::Cloud::VertexAI->create_custom_job(...)` or
+  `PDL::ML::Cloud::BigQueryML->create_model(...)`.
+- **Register & Serve:** Register the best checkpoint in `PDL::ML::Registry`,
+  load locally with `PDL::ML->load(...)`, or serve over HTTP with
+  `PDL::ML::Serve`.
+
 ## Design Discussion & RFCs
 
 Architecture proposals, draft RFCs, and cross-distribution design discussions

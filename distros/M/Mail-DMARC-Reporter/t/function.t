@@ -537,7 +537,7 @@ subtest '_build_xml' => sub {
 
 # Strategy: identical messages merge, and nothing else does
 subtest '_group_messages' => sub {
-	my @signatures = ({ 'domain' => 'b', 'selector' => undef, 'result' => 0 }, { 'domain' => 'a', 'selector' => 's', 'result' => 7 });
+	my @signatures = ({ 'domain' => 'a', 'selector' => 's', 'result' => 7 }, { 'domain' => 'b', 'selector' => undef, 'result' => 0 });
 	my @mocks = (
 		mock_scoped("${CLASS}::_signatures_for" => sub { return @signatures }),
 		mock_scoped("${CLASS}::_normalize_ip" => sub { return $_[0] }),
@@ -547,7 +547,7 @@ subtest '_group_messages' => sub {
 	my @groups = $object->_group_messages([ {%base}, {%base}, { %base, 'ip' => 'a' } ]);
 	dump_state('groups', \@groups);
 	is_deeply([ map { "$_->{'source_ip'}$_->{'count'}" } @groups ], [ 'a1', 'b2' ], 'grouped and sorted');
-	is_deeply([ map { $_->{'domain'} } @{$groups[0]{'signatures'}} ], [ 'a', 'b' ], 'signatures are sorted');
+	is_deeply([ map { $_->{'domain'} } @{$groups[0]{'signatures'}} ], [ 'a', 'b' ], 'signatures keep the order of _signatures_for');
 	memory_cycle_ok(\@groups, 'no cycle');
 	is_deeply([ $object->_group_messages([]) ], [], 'no messages, no groups');
 
@@ -816,7 +816,7 @@ subtest 'code mapping helpers' => sub {
 	foreach my $value (@junk) {
 		my $shown = $value // 'undef';
 		like(Mail::DMARC::Reporter::_policy_name($value, 'reject'), qr/\A(?:reject|none|quarantine)\z/, "policy $shown");
-		like(Mail::DMARC::Reporter::_sp_policy_name($value, 'reject'), qr/\A(?:reject|none|quarantine)\z/, "sp $shown");
+		like(Mail::DMARC::Reporter::_policy_name($value, 'reject'), qr/\A(?:reject|none|quarantine)\z/, "sp $shown");
 		is(Mail::DMARC::Reporter::_alignment_name($value), 'r', "alignment $shown");
 	}
 	foreach my $value (undef, $config{'huge'}) {
@@ -830,7 +830,7 @@ subtest 'code mapping helpers' => sub {
 	is_deeply([ map { Mail::DMARC::Reporter::_disposition($_) } 0, 1, 2, 4 ], [qw(reject reject none quarantine)], 'dispositions');
 	is_deeply([ map { Mail::DMARC::Reporter::_policy_name($_) } 110, 113, 114, 'REJECT', undef ],
 		[qw(none quarantine reject reject none)], 'policies');
-	is(Mail::DMARC::Reporter::_sp_policy_name(0, 'reject'), 'reject', 'sp 0 is unset');
+	is(Mail::DMARC::Reporter::_policy_name(0, 'reject'), 'reject', 'sp 0 is unset');
 	is(Mail::DMARC::Reporter::_alignment_name(115), 's', 'strict');
 	is(Mail::DMARC::Reporter::_spf_result(2), 'softfail', 'SPF 2');
 	is(Mail::DMARC::Reporter::_dkim_result(8), 'policy', 'DKIM 8');
@@ -920,4 +920,69 @@ subtest 'helpers leave caller data alone' => sub {
 };
 
 restore_all();
+# Strategy: speed that is easy to lose by changing a query or a loop
+subtest 'no work that grows with history or repeats itself' => sub {
+	my $object = reporter();
+	my $dbh = $object->{'_dbh'};
+	my $plan = sub { return join(' ', map { $_->[3] } @{ $dbh->selectall_arrayref("EXPLAIN QUERY PLAN $_[0]") }) };
+	my $policy = q{COALESCE(NULLIF(policy_domain, ''), header_from)};
+	like($plan->('SELECT * FROM messages WHERE received >= 1 AND received < 2'), qr/USING INDEX idx_messages_/, 'a day');
+	SKIP: {
+		skip('SQLite cannot index an expression', 1) if($dbh->{'sqlite_version'} =~ /\A3\.[0-8]\./);
+		like($plan->("SELECT * FROM messages WHERE $policy = 'x' AND received >= 1 AND received < 2"),
+			qr/idx_messages_policy_received \(<expr>=\? AND received/, 'a domain on a day');
+	}
+
+	my $asked = 0;
+	my $dns = mock_scoped("${CLASS}::_report_records" => sub { $asked++; return ([ 'v=DMARC1' ], undef) });
+	$object->_authorized_recipients('a.example', [ map { { 'address' => "$_\@b.example" } } qw(x y z) ]);
+	is($asked, 1, 'one DNS question for one address domain');
+
+	my $built = 0;
+	my $build = mock_scoped("${CLASS}::_build_message" => sub { $built++; return '' });
+	Mail::DMARC::Reporter::_fit_rua_recipients({}, [ { 'address' => 'a@b' } ]);
+	is($built, 0, 'no limit, so no message is built');
+	Mail::DMARC::Reporter::_fit_rua_recipients({}, [ map { { 'address' => $_, 'limit' => 9 } } qw(a@b c@d) ]);
+	is($built, 1, 'one message for addresses of one length');
+};
+
+# Strategy: inputs that made a pattern take quadratic time, and the spaces
+# that an override may have before its ";"
+subtest 'patterns: long runs and stray spaces' => sub {
+	my $run = 200_000;
+	my $start = time();
+	my @found = Mail::DMARC::Reporter::_rua_recipients('mailto:a@b.example' . (' ' x $run) . 'x,y');
+	is_deeply(\@found, [], 'spaces inside an address make it invalid');
+	my $resolver = mock_scoped('Net::DNS::Resolver::send' => sub { die ' at ' x ($run / 4) . " line x\n" });
+	like((reporter('resolver' => Net::DNS::Resolver->new())->_report_records('a.example', 'b.example'))[1], qr/ line x\z/, 'a long exception');
+	cmp_ok(time() - $start, '<', 10, 'both in linear time');
+
+	@found = Mail::DMARC::Reporter::_rua_recipients(" mailto:a\@b.example , mailto:c\@d.example\t");
+	is_deeply([ map { $_->{'address'} } @found ], [ 'a@b.example', 'c@d.example' ], 'spaces around URIs');
+	@found = Mail::DMARC::Reporter::_apply_override({ 'address' => 'a@x.example' }, 'x.example',
+		[ 'v=DMARC1; rua=mailto:b@x.example ; fo=1' ]);
+	is_deeply([ map { $_->{'address'} } @found ], [ 'b@x.example' ], 'a space before the semicolon');
+
+	undef $resolver;
+	my $other = mock_scoped('Net::DNS::Resolver::send' => sub { die "cannot connect at all at /a/b.pm line 3.\n" });
+	like((reporter('resolver' => Net::DNS::Resolver->new())->_report_records('a.example', 'b.example'))[1], qr/: cannot connect at all\z/,
+		'only the place thrown from is removed');
+};
+
+# Strategy: configuration and code are kept apart, so outside settings win; and
+# addresses that a mail program could read as two
+subtest 'outside settings and ambiguous addresses' => sub {
+	my $chosen = "$dir/chosen";
+	local $ENV{'Mail__DMARC__Reporter__db'} = $chosen;
+	local $ENV{'Mail__DMARC__Reporter__max_recipients'} = 1000;
+	my $object = $CLASS->new('db' => "$dir/passed", 'max_recipients' => 3);
+	is($object->{'db'}, $chosen, 'the db from outside wins');
+	is($object->{'max_recipients'}, 1000, 'so does the cap');
+
+	foreach my $address ('g:root;x@b.example', 'a;b@b.example', 'a:b@b.example') {
+		is(Mail::DMARC::Reporter::_valid_address($address), 0, "refused: $address");
+	}
+	is(Mail::DMARC::Reporter::_valid_address(q{a.b+c_d=e'f!#$%&*/?^`{|}~@b.example}), 1, 'every atext character');
+};
+
 done_testing();

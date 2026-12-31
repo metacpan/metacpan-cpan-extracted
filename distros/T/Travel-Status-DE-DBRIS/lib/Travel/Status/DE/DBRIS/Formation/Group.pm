@@ -8,7 +8,7 @@ use utf8;
 use parent 'Class::Accessor';
 use List::Util qw(uniq);
 
-our $VERSION = '0.41';
+our $VERSION = '0.42';
 
 Travel::Status::DE::DBRIS::Formation::Group->mk_ro_accessors(
 	qw(designation name train_no train_type description desc_short destination has_sectors model series start_percent end_percent)
@@ -269,6 +269,7 @@ my %ice_name = (
 	4898 => 'Lahntal',
 	8007 => 'Rheinland',
 	8011 => 'Köln',
+	8018 => 'Hamm (Westf.)',
 	8019 => 'Düsseldorf',
 	8020 => 'Amsterdam',
 	8022 => 'Waldecker Land',

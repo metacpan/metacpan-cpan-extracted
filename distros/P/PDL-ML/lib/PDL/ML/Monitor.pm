@@ -8,7 +8,7 @@ use Exporter qw(import);
 use PDL::LiteF;
 use Scalar::Util qw(blessed looks_like_number);
 
-our $VERSION = '0.007';
+our $VERSION = '0.008';
 
 our @EXPORT_OK = qw(
     js_divergence

@@ -1,6 +1,6 @@
 ---
 name: kanban-issues-karr-coordination
-description: Use when reading a karr board, picking or claiming cards, creating cards, handing cards to subagents, filing on another repository's board, or configuring and syncing karr. For working one card you were handed: kanban-issues-karr-ticket.
+description: "Use when reading a karr board, picking or claiming cards, creating cards, handing cards to subagents, filing on another repository's board, or configuring and syncing karr. For working one card you were handed: kanban-issues-karr-ticket."
 ---
 
 # karr — Kanban Assignment & Responsibility Registry
@@ -23,8 +23,8 @@ leave `--claim` off: `pick`, `handoff` and `list --claimed-by` default to it,
 and `move` and `edit` know a card you hold by it. `create`, `move` and `edit`
 write it onto a card only when the card ends up in a `require_claim` column:
 filing a card, promoting it to `todo` or adding a note leaves it free.
-`archive` and `delete` ignore it — a card you hold needs `--claim NAME` there.
-An explicit `--claim NAME` still wins. Agents in separate worktrees already
+`archive` and `delete` also use it to identify the holder of a live claim.
+An explicit `--claim NAME` takes precedence. Agents in separate worktrees already
 differ by name; several agents in the **same** directory take
 `karr agent-name --unique` (`karr-8fa`).
 
@@ -69,7 +69,9 @@ What a failed push says, and what to do:
 ## Read the board
 
 ```bash
-karr list --compact                      # open cards, one line each
+karr list --compact                      # open cards claimed by $KARR_CLAIM
+karr list --claimed-by NAME              # open cards claimed by NAME
+( unset KARR_CLAIM; karr list --compact ) # all open cards, session claim preserved
 karr board                               # per-column summary; --done shows the final column too
 karr show 12                             # one card in full, body included
 karr list --unclaimed --status todo      # todo cards no live claim holds
@@ -78,7 +80,8 @@ karr show --me                           # the card you last touched (re-orient)
 ```
 
 `list` hides the final column (`done`) and the archive unless asked for by
-name (`--status done`, `--archived`).
+name (`--status done`, `--archived`). With `KARR_CLAIM` set, `list` defaults
+to that claim; `--unclaimed` suppresses that filter and includes expired claims.
 
 ## Hand out and close cards
 
@@ -90,7 +93,7 @@ card yourself.
 karr pick --status todo --move in-progress       # most urgent free card, claimed as $KARR_CLAIM
 karr move 12 in-progress                         # or take a specific one
 karr move 12 in-progress --claim NAME            # explicit claim, wins over KARR_CLAIM
-karr list --status review                        # what workers handed back
+karr list --unclaimed --status review            # released handoffs and expired claims
 karr edit 12 --release && karr move 12 done      # close it once the work is committed
 ```
 

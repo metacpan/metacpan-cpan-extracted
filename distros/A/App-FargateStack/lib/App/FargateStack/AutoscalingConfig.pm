@@ -4,8 +4,8 @@ use strict;
 use warnings;
 
 use App::FargateStack::Constants;
-use App::FargateStack::Builder::Utils qw(dmp choose);
-
+use App::FargateStack::Builder::Utils qw(dmp);
+use CLI::Simple::Utils qw(choose);
 use Data::Dumper;
 use English qw(no_match_vars);
 use List::Util qw(none uniq);
@@ -148,8 +148,8 @@ sub parse_scaling_capacity {
   my $min_capacity = $self->get_min_capacity // $config->{min_capacity};
   my $max_capacity = $self->get_max_capacity // $config->{max_capacity};
 
-  $min_capacity ||= $DEFAULT_AUTOSCALING_MIN_CAPACITY;
-  $max_capacity ||= $DEFAULT_AUTOSCALING_MAX_CAPACITY;
+  $min_capacity //= $DEFAULT_AUTOSCALING_MIN_CAPACITY;
+  $max_capacity //= $DEFAULT_AUTOSCALING_MAX_CAPACITY;
 
   die sprintf 'autoscaling: min_capacity [%s] must be less than max_capacity [%s]', $min_capacity, $max_capacity
     if $min_capacity > $max_capacity;
@@ -271,9 +271,9 @@ configuration. It is expected to contain the following keys:
 
 =over 8
 
-=item * C<start_time> (e.g., "09:00")
+=item * C<start_time> (e.g., "00:09", MM:HH UTC)
 
-=item * C<end_time> (e.g., "17:00")
+=item * C<end_time> (e.g., "00:17", MM:HH UTC)
 
 =item * C<days> (e.g., "MON-FRI", "2-6")
 
@@ -303,21 +303,19 @@ sub _parse_scheduled_action {
   die 'autoscaling: you must include start_time, end_time, and days for a scheduled action'
     if !$start_time || !$end_time || !$days;
 
-  my (@start_times) = split /:/xsm, $start_time;
+  my @start_times = split /:/xsm, $start_time, -1;
+  my @end_times   = split /:/xsm, $end_time,   -1;
 
-  my (@end_times) = split /:/xsm, $end_time;
+  foreach my $time ( [ $start_time, \@start_times ], [ $end_time, \@end_times ] ) {
+    my ( $value, $fields ) = @{$time};
 
-  die sprintf 'autoscaling: invalid start time: [%s]', $start_time
-    if $start_times[0] < 0 || $start_times[0] > 59;
-
-  die sprintf 'autoscaling: invalid start time: [%s]', $start_time
-    if $start_times[1] < 0 || $start_times[1] > 23;
-
-  die sprintf 'autoscaling: invalid end time: [%s]', $end_time
-    if $start_times[0] < 0 || $start_times[0] > 59;
-
-  die sprintf 'autoscaling: invalid end time: [%s]', $end_time
-    if $start_times[1] < 0 || $start_times[1] > 23;
+    die sprintf 'autoscaling: invalid time: [%s] (expected MM:HH UTC)', $value
+      if @{$fields} != 2
+      || $fields->[0] !~ /\A[0-9]{1,2}\z/xsm
+      || $fields->[1] !~ /\A[0-9]{1,2}\z/xsm
+      || $fields->[0] > 59
+      || $fields->[1] > 23;
+  }
 
   my @days_parsed = split /[\/\-: ,]/xsmi, $days;
 

@@ -1,0 +1,102 @@
+NAME
+    RT::Extension::ClickToCopy - Copy ticket numbers and other values with
+    one click
+
+DESCRIPTION
+    Define regular expressions in RT's configuration, and every piece of
+    text in RT's web interface that matches one of them can be copied to the
+    clipboard with a single click.
+
+    For example, if another system assigns you incidents with numbers like
+    "INC0012345", configure a pattern for them and the number becomes
+    clickable wherever it shows up: in ticket subjects, search results,
+    messages in the ticket history, custom field values and so on. Matching
+    values have a dotted underline and are highlighted on mouse over.
+
+RT VERSION
+    Works with RT 6.0.
+
+INSTALLATION
+    "perl Makefile.PL"
+    "make"
+    "make install"
+        May need root permissions.
+
+    Edit your /opt/rt6/etc/RT_SiteConfig.pm
+        Add this line:
+
+            Plugin('RT::Extension::ClickToCopy');
+
+        and configure your patterns, see "CONFIGURATION".
+
+    Clear your mason cache
+            rm -rf /opt/rt6/var/mason_data/obj
+
+    Restart your webserver
+
+CONFIGURATION
+    $ClickToCopyPatterns
+        An arrayref of regular expressions. Nothing is clickable until you
+        set it.
+
+            Set( $ClickToCopyPatterns, [
+                qr/\bINC\d+\b/,
+                qr/\bCVE-\d{4}-\d{4,}\b/i,
+            ] );
+
+        The complete match is copied. Patterns can also be plain strings, in
+        which case single quotes keep the backslashes intact: '\bINC\d+\b'.
+
+        If matches of several patterns overlap, the one starting first wins,
+        and the longest one if they start at the same position.
+
+  Supported syntax
+    The patterns are evaluated by the browser, so they have to be valid in
+    both Perl and JavaScript. Everyday syntax (character classes,
+    quantifiers, groups, alternations, "\b", "\d", "\w", "\s", look-ahead
+    and look-behind) works the same in both. The modifiers "/i", "/m" and
+    "/s" are supported.
+
+    Patterns using the "/x" or "/n" modifiers or Perl-only syntax (such as
+    "\A", "\z", "\h", "\p{...}", "[[:alpha:]]", "(?i)", possessive
+    quantifiers, or a "qr//" interpolated into another one) are skipped, and
+    an error is written to RT's log.
+
+    Avoid patterns with nested quantifiers like "(a+)+": they can freeze the
+    browser on unfortunate input.
+
+NOTES
+    *   When a value is part of a link, such as a subject in search results,
+        clicking the value copies it and clicking the rest of the link
+        follows it. If the value is the entire link, use the ticket id next
+        to it, or Ctrl+click (Cmd+click on a Mac) to open the link in a new
+        tab.
+
+    *   Menus, buttons, form fields and the message editor are left alone.
+
+    *   A value is only found if it isn't split up by formatting: "INC123"
+        with only the digits in bold does not match. For the same reason "^"
+        and "$" refer to such an uninterrupted run of text and not to the
+        entire subject or message.
+
+    *   The patterns are sent to the browser of every logged in user,
+        including unprivileged ones using the self service interface.
+
+METHODS
+  ConvertPattern
+    Takes a "qr//" object or string and converts it for use in JavaScript.
+    Returns a hashref with the keys "source" and "flags", or "undef" and an
+    error message if the pattern is not supported.
+
+  Patterns
+    Returns an arrayref of all usable patterns in $ClickToCopyPatterns, as
+    returned by "ConvertPattern". Unsupported ones are logged once per
+    process.
+
+AUTHOR
+    Christian Mehlmauer
+
+LICENSE AND COPYRIGHT
+    This is free software, licensed under version 3 of the GNU General
+    Public License.
+

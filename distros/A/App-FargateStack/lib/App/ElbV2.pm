@@ -3,16 +3,17 @@ package App::ElbV2;
 use strict;
 use warnings;
 
-use App::EC2;
+use Amazon::API::ELBv2;
 use Carp;
-use Data::Dumper;
-use List::Util qw(first any);
+use List::Util qw(any);
 use JSON;
+use Scalar::Util qw(reftype);
+
+use parent 'App::Command';
 
 use Role::Tiny::With;
 with 'App::AWS';
-
-use parent 'App::Command';
+with 'App::AWS::Native';
 
 __PACKAGE__->follow_best_practice;
 __PACKAGE__->mk_accessors(
@@ -21,26 +22,48 @@ __PACKAGE__->mk_accessors(
     certificate_arn
     ec2
     name
-    profile
-    region
-    security_groups
     subnets
     tags
     vpc_id
-    _alb_cache
   )
 );
+
+########################################################################
+sub _api_class { return 'Amazon::API::ELBv2'; }
+########################################################################
+
+########################################################################
+sub _legacy_empty_response_allowed {
+########################################################################
+  my ( $self, $operation ) = @_;
+
+  # Amazon::API::ELBv2 is a legacy client without Botocore output metadata.
+  return any { $operation eq $_ } qw(DeleteLoadBalancer DeleteTargetGroup DeleteRule RemoveListenerCertificates);
+}
 
 ########################################################################
 sub add_listener_certificate {
 ########################################################################
   my ( $self, $listener_arn, $certificate_arn ) = @_;
 
-  return $self->command(
-    'add-listener-certificates' => [
-      '--listener-arn' => $listener_arn,
-      '--certificates' => "CertificateArn=$certificate_arn",
-    ]
+  croak 'usage: add_listener_certificate(listener-arn, certificate-arn)'
+    if !$listener_arn || !$certificate_arn;
+
+  return $self->_request( 'AddListenerCertificates',
+    { ListenerArn => $listener_arn, Certificates => [ { CertificateArn => $certificate_arn } ] },
+  );
+}
+
+########################################################################
+sub remove_listener_certificates {
+########################################################################
+  my ( $self, $listener_arn, $certificate_arn ) = @_;
+
+  croak 'usage: remove_listener_certificates(listener-arn, certificate-arn)'
+    if !$listener_arn || !$certificate_arn;
+
+  return $self->_request( 'RemoveListenerCertificates',
+    { ListenerArn => $listener_arn, Certificates => [ { CertificateArn => $certificate_arn } ] },
   );
 }
 
@@ -49,41 +72,48 @@ sub modify_listener_certificate {
 ########################################################################
   my ( $self, $listener_arn, $certificate_arn, $default_action ) = @_;
 
+  croak 'usage: modify_listener_certificate(listener-arn, certificate-arn, [default-action])'
+    if !$listener_arn || !$certificate_arn;
+
   if ( !$default_action ) {
-    my $response = $self->command( 'describe-listeners' => [ '--listener-arns' => $listener_arn ] );
+    my $listeners = $self->_request( 'DescribeListeners', { ListenerArns => [$listener_arn] }, 'Listeners' );
 
-    my ($listener) = ref $response eq 'HASH' ? @{ $response->{Listeners} || [] } : ();
+    $self->check_result( message => 'ERROR: could not describe listener [%s]', $listener_arn );
 
-    if ( $listener && $listener->{DefaultActions} ) {
-      $default_action = $listener->{DefaultActions};
-    }
-    else {
-      die "Unable to retrieve existing default actions for listener $listener_arn\n";
-    }
+    my ($listener) = @{ $listeners // [] };
+
+    croak sprintf 'Unable to retrieve existing default actions for listener [%s]', $listener_arn
+      if !$listener || !$listener->{DefaultActions};
+
+    $default_action = $listener->{DefaultActions};
   }
 
-  return $self->command(
-    'modify-listener' => [
-      '--listener-arn'    => $listener_arn,
-      '--certificates'    => "CertificateArn=$certificate_arn",
-      '--default-actions' => encode_json($default_action),
-    ]
+  return $self->_request(
+    'ModifyListener',
+    { ListenerArn    => $listener_arn,
+      Certificates   => [ { CertificateArn => $certificate_arn } ],
+      DefaultActions => $default_action,
+    },
   );
 }
 
 ########################################################################
 sub list_certificates {
 ########################################################################
-  my ( $self, $listener_arn ) = @_;
+  my ( $self, $listener_arn, $query ) = @_;
 
-  my $query = 'Certificates[].CertificateArn';
+  croak 'usage: list_certificates(listener-arn, [query])'
+    if !$listener_arn;
 
-  return $self->command(
-    'describe-listener-certificates' => [
-      '--listener-arn' => $listener_arn,
-      '--query'        => $query,
-    ]
-  );
+  return $self->_request( 'DescribeListenerCertificates', { ListenerArn => $listener_arn }, $query )
+    if defined $query;
+
+  my $certificates = $self->_request( 'DescribeListenerCertificates', { ListenerArn => $listener_arn }, 'Certificates' );
+
+  return
+    if !$certificates;
+
+  return [ map { $_->{CertificateArn} } @{$certificates} ];
 }
 
 ########################################################################
@@ -97,22 +127,46 @@ sub create_load_balancer {
   $scheme  //= 'internet-facing';
   $lb_name //= $self->get_name;
 
-  croak "ERROR: subnets must be an array ref\n"
-    if !$subnets || !ref $subnets;
+  croak 'ERROR: subnets must be an array ref'
+    if !ref $subnets || reftype($subnets) ne 'ARRAY';
 
-  croak "ERROR: security_groups must be an array ref\n"
-    if !$security_groups || !ref $security_groups;
+  croak 'ERROR: security_groups must be an array ref'
+    if !ref $security_groups || reftype($security_groups) ne 'ARRAY';
 
-  return $self->command(
-    'create-load-balancer' => [
-      '--name'            => $lb_name,
-      '--type'            => $type,
-      '--scheme'          => $scheme,
-      '--subnets'         => @{$subnets},
-      '--security-groups' => @{$security_groups},
-      $tags ? ( '--tags' => $self->format_tags($tags) ) : ()
-    ]
+  $tags = $self->format_tags($tags);
+
+  return $self->_request(
+    'CreateLoadBalancer',
+    { Name           => $lb_name,
+      Type           => $type,
+      Scheme         => $scheme,
+      Subnets        => $subnets,
+      SecurityGroups => $security_groups,
+      @{$tags} ? ( Tags => $tags ) : (),
+    },
   );
+}
+
+########################################################################
+sub describe_target_groups {
+########################################################################
+  my ( $self, $arn, $query ) = @_;
+
+  croak 'usage: describe_target_groups(alb-arn, [query])'
+    if !$arn;
+
+  return $self->_request( 'DescribeTargetGroups', { LoadBalancerArn => $arn }, $query );
+}
+
+########################################################################
+sub modify_listener_actions {
+########################################################################
+  my ( $self, $arn, $actions ) = @_;
+
+  croak 'usage: modify_listener_actions(listener-arn, actions)'
+    if !$arn || !$actions;
+
+  return $self->_request( 'ModifyListener', { ListenerArn => $arn, DefaultActions => $actions } );
 }
 
 ########################################################################
@@ -120,15 +174,10 @@ sub describe_listeners {
 ########################################################################
   my ( $self, $alb_arn, $query ) = @_;
 
-  croak "no ALB arn\n"
+  croak 'usage: describe_listeners(alb-arn, [query])'
     if !$alb_arn;
 
-  return $self->command(
-    'describe-listeners' => [
-      '--load-balancer-arn' => $alb_arn,
-      $query ? ( '--query' => $query ) : (),
-    ]
-  );
+  return $self->_request( 'DescribeListeners', { LoadBalancerArn => $alb_arn }, $query );
 }
 
 ########################################################################
@@ -136,15 +185,10 @@ sub describe_rules {
 ########################################################################
   my ( $self, $listener_arn, $query ) = @_;
 
-  croak "no listener arn\n"
+  croak 'usage: describe_rules(listener-arn, [query])'
     if !$listener_arn;
 
-  return $self->command(
-    'describe-rules' => [
-      '--listener-arn' => $listener_arn,
-      $query ? ( '--query' => $query ) : (),
-    ]
-  );
+  return $self->_request( 'DescribeRules', { ListenerArn => $listener_arn }, $query );
 }
 
 ########################################################################
@@ -153,22 +197,8 @@ sub describe_load_balancers {
   my ( $self, %args ) = @_;
 
   my ( $query, $arn ) = @args{qw(query arn)};
-  $query //= q{};
-  $arn   //= q{};
 
-  my $alb_cache = $self->get__alb_cache // {};
-  my $cache_key = sprintf '%s|%s', $arn, $query;
-
-  return $alb_cache->{$cache_key}
-    if $alb_cache->{$cache_key} && !$args{no_cache};
-
-  my $result = $self->command(
-    'describe-load-balancers' => [ $arn ? ( '--load-balancer-arns' => $arn ) : (), $query ? ( '--query' => $query ) : (), ] );
-
-  $alb_cache->{$cache_key} = $result;
-  $self->set__alb_cache($alb_cache);
-
-  return $result;
+  return $self->_request( 'DescribeLoadBalancers', { $arn ? ( LoadBalancerArns => [$arn] ) : () }, $query );
 }
 
 ########################################################################
@@ -176,10 +206,10 @@ sub delete_load_balancer {
 ########################################################################
   my ( $self, $alb_arn, $query ) = @_;
 
-  my $result
-    = $self->command( 'delete-load-balancer' => [ '--load-balancer-arn' => $alb_arn, $query ? ( '--query' => $query ) : (), ] );
+  croak 'usage: delete_load_balancer(alb-arn, [query])'
+    if !$alb_arn;
 
-  return $result;
+  return $self->_request( 'DeleteLoadBalancer', { LoadBalancerArn => $alb_arn }, $query );
 }
 
 ########################################################################
@@ -187,8 +217,10 @@ sub delete_target_group {
 ########################################################################
   my ( $self, $target_group_arn, $query ) = @_;
 
-  return $self->command(
-    'delete-target-group' => [ '--target-group-arn' => $target_group_arn, $query ? ( '--query' => $query ) : (), ] );
+  croak 'usage: delete_target_group(target-group-arn, [query])'
+    if !$target_group_arn;
+
+  return $self->_request( 'DeleteTargetGroup', { TargetGroupArn => $target_group_arn }, $query );
 }
 
 ########################################################################
@@ -196,7 +228,10 @@ sub delete_rule {
 ########################################################################
   my ( $self, $rule_arn, $query ) = @_;
 
-  return $self->command( 'delete-rule' => [ '--rule-arn' => $rule_arn, $query ? ( '--query' => $query ) : (), ] );
+  croak 'usage: delete_rule(rule-arn, [query])'
+    if !$rule_arn;
+
+  return $self->_request( 'DeleteRule', { RuleArn => $rule_arn }, $query );
 }
 
 ########################################################################
@@ -204,27 +239,23 @@ sub set_security_groups {
 ########################################################################
   my ( $self, $arn, @security_groups ) = @_;
 
-  return $self->command(
-    'set-security-groups' => [
-      '--load-balancer-arn' => $arn,
-      '--security-groups'   => join( q{ }, @security_groups ),
-    ]
-  );
+  croak 'usage: set_security_groups(arn, security-groups)'
+    if !$arn || !@security_groups;
 
+  return $self->_request( 'SetSecurityGroups', { LoadBalancerArn => $arn, SecurityGroups => \@security_groups } );
 }
 
 ########################################################################
 sub describe_load_balancer {
 ########################################################################
-  my ( $self, $arn, $query, @filters ) = @_;
+  my ( $self, $arn ) = @_;
 
-  return $self->command(
-    'describe-load-balancers' => [
-      '--load-balancer-arn' => $arn,
-      $query ? ( '--query' => $query ) : (),
-      map { ( '--filters' => $_ ) } @filters
-    ]
-  );
+  croak 'usage: describe_load_balancer(arn)'
+    if !$arn;
+
+  my $albs = $self->describe_load_balancers( arn => $arn, query => 'LoadBalancers' );
+
+  return ( $albs // [] )->[0];
 }
 
 ########################################################################
@@ -232,12 +263,10 @@ sub describe_tags {
 ########################################################################
   my ( $self, $arn, $query ) = @_;
 
-  return $self->command(
-    'describe-tags' => [
-      '--resource-arns' => $arn,
-      $query ? ( '--query' => $query ) : (),
-    ]
-  );
+  croak 'usage: describe_tags(arn, [query])'
+    if !$arn;
+
+  return $self->_request( 'DescribeTags', { ResourceArns => [$arn] }, $query );
 }
 
 ########################################################################
@@ -269,33 +298,34 @@ sub _find_alb_of_type {
 ########################################################################
   my ( $self, $type, $no_error ) = @_;
 
-  croak "usage: find_alb(internal|internet-facing)\n"
-    if !$type || $type !~ /internal|internet\-facing/xsm;
+  croak 'usage: find_alb(internal|internet-facing)'
+    if !$type || $type !~ /\A(?:internal|internet-facing)\z/xsm;
 
-  my $ec2 = $self->get_ec2;
+  my $ec2    = $self->get_ec2;
+  my $vpc_id = $self->get_vpc_id // ( $ec2 ? $ec2->get_vpc_id : undef );
 
-  my $vpc_id = $ec2->get_vpc_id;
-
-  croak "no vpc_id found\n"
+  croak 'no vpc_id found'
     if !$vpc_id;
 
-  my $query = sprintf 'LoadBalancers[?Scheme == `%s` && VpcId == `%s`]', $type, $vpc_id;
+  my $albs = $self->describe_load_balancers( query => 'LoadBalancers' );
 
-  my $albs = $self->describe_load_balancers( query => $query );
+  $self->check_result( message => 'ERROR: could not describe load balancers' );
 
-  $self->get_logger->debug( Dumper( [ albs => $albs ] ) );
+  my @albs = grep { $_->{Scheme} eq $type && $_->{VpcId} eq $vpc_id && $_->{Type} eq 'application' } @{ $albs // [] };
 
-  croak "ERROR: No ALBs of type: $type\n"
-    if !$no_error && !$albs || !@{$albs};
+  if ( !@albs ) {
+    return
+      if $no_error;
 
-  croak sprintf "ERROR: More than one ALBs of type: $type\n%s\n", join "\n", map { $_->{LoadBalancerName} } @{$albs}
-    if !$no_error && @{$albs} > 1;
+    croak sprintf 'ERROR: No ALBs of type: %s', $type;
+  }
 
-  my $alb = $albs->[0];
+  croak sprintf "ERROR: More than one ALBs of type: %s\n%s", $type, join "\n", map { $_->{LoadBalancerName} } @albs
+    if !$no_error && @albs > 1;
+
+  my $alb = $albs[0];
 
   $self->set_alb($alb);
-
-  $self->get_logger->debug( sub { return Dumper( [ alb => $alb ] ) } );
 
   return ( $alb->{LoadBalancerArn}, $alb->{SecurityGroups}->[0] );
 }
@@ -305,16 +335,14 @@ sub get_listener_by_port {
 ########################################################################
   my ( $self, $alb_arn, $port ) = @_;
 
-  my $query = sprintf 'Listeners[?Port == `%s`]', $port;
+  croak 'usage: get_listener_by_port(alb-arn, port)'
+    if !$alb_arn || !$port;
 
-  my $result = $self->command(
-    'describe-listeners' => [
-      '--load-balancer' => $alb_arn,
-      '--query',        => $query,
-    ]
-  );
+  my $listeners = $self->describe_listeners( $alb_arn, 'Listeners' );
 
-  return @{$result};
+  $self->check_result( message => 'ERROR: could not describe listeners for [%s]', $alb_arn );
+
+  return grep { $_->{Port} == $port } @{ $listeners // [] };
 }
 
 ########################################################################
@@ -324,13 +352,12 @@ sub create_rule {
 
   my ( $listener_arn, $priority, $conditions, $default_action ) = @args{qw(listener_arn priority conditions default_action)};
 
-  return $self->command(
-    'create-rule' => [
-      '--listener-arn' => $listener_arn,
-      '--priority'     => $priority,
-      '--conditions'   => $conditions,
-      '--actions'      => $default_action,
-    ]
+  croak
+    'usage: create_rule(listener_arn => listener-arn, priority => priority, conditions => conditions, default_action => actions)'
+    if !$listener_arn || !defined $priority || !$conditions || !$default_action;
+
+  return $self->_request( 'CreateRule',
+    { ListenerArn => $listener_arn, Priority => 0 + $priority, Conditions => $conditions, Actions => $default_action },
   );
 }
 
@@ -341,17 +368,14 @@ sub validate_alb {
 
   my ( $alb_arn, $scheme ) = @args{qw(arn scheme)};
 
-  croak "usage: validate_alb(alb-arn, [ vpc-id ])\n"
-    if !$alb_arn;
+  my $alb = $self->describe_load_balancer($alb_arn);
 
-  my $query = sprintf 'LoadBalancers[?LoadBalancerArn == `%s` && Scheme == `%s`]', $alb_arn, $scheme;
+  $self->check_result( message => 'ERROR: unable to find ALB [%s]', $alb_arn );
 
-  my $albs = $self->describe_load_balancers( query => $query );
+  return
+    if !$alb || $alb->{Type} ne 'application' || ( defined $scheme && $alb->{Scheme} ne $scheme );
 
-  croak "ERROR: unable to find ALB: %s\n%s", $alb_arn, $self->get_error
-    if !$albs;
-
-  return $albs;
+  return $alb;
 }
 
 ########################################################################
@@ -359,17 +383,12 @@ sub find_alb_subnets {
 ########################################################################
   my ( $self, $alb_arn ) = @_;
 
-  my $query = sprintf "LoadBalancers[?LoadBalancerArn == `%s`] | [0].AvailabilityZones[].SubnetId", $alb_arn;
+  my $alb = $self->describe_load_balancer($alb_arn);
 
-  my @cmd = qw(aws elbv2 describe-load-balancers);
+  return
+    if !$alb;
 
-  push @cmd,
-    '--profile' => $self->profile,
-    '--query'   => $query;
-
-  my $result = $self->execute(@cmd);
-
-  return $result ? decode_json($result) : $result;
+  return [ map { $_->{SubnetId} } @{ $alb->{AvailabilityZones} // [] } ];
 }
 
 ########################################################################
@@ -377,19 +396,15 @@ sub target_group_exists {
 ########################################################################
   my ( $self, $target_group_name ) = @_;
 
-  my $query = sprintf "TargetGroups[?TargetGroupName == `%s`]|[0]", $target_group_name;
+  my $groups = $self->_request( 'DescribeTargetGroups', { Names => [$target_group_name] }, 'TargetGroups' );
 
-  my @cmd = qw(aws elbv2 describe-target-groups);
+  $self->check_result(
+    message => 'ERROR: could not describe target group [%s]',
+    params  => [$target_group_name],
+    regexp  => qr/\bTargetGroupNotFound(?:Exception)?\b/xsm,
+  );
 
-  push @cmd,
-    (
-    '--query'   => $query,
-    '--profile' => $self->profile,
-    );
-
-  my $result = $self->execute(@cmd);
-
-  return $result ? decode_json($result) : $result;
+  return ( $groups // [] )->[0];
 }
 
 ########################################################################
@@ -397,40 +412,39 @@ sub create_target_group {
 ########################################################################
   my ( $self, %args ) = @_;
 
-  my ( $port, $protocol, $name, $vpc_id, $target_type, $health_check )
-    = @args{qw(port protocol name vpc_id target_type health_check)};
+  my ( $port, $protocol, $name, $vpc_id, $target_type, $health_check, $tags )
+    = @args{qw(port protocol name vpc_id target_type health_check tags)};
 
-  $port        //= '80';
+  $port        //= 80;
   $protocol    //= 'HTTP';
   $target_type //= 'ip';
   $vpc_id      //= $self->get_vpc_id;
 
-  my $tags = $self->format_tags;
+  $tags = $self->format_tags($tags);
 
-  my @health_check_options = _create_health_check_options($health_check);
-
-  $self->get_logger->trace(
-    sub {
-      return Dumper(
-        [ health_check         => $health_check,
-          health_check_options => \@health_check_options
-        ]
-      );
-    }
+  my $groups = $self->_request(
+    'CreateTargetGroup',
+    { Name       => $name,
+      Protocol   => $protocol,
+      Port       => 0 + $port,
+      VpcId      => $vpc_id,
+      TargetType => $target_type,
+      @{$tags} ? ( Tags => $tags ) : (),
+      _create_health_check_options($health_check),
+    },
+    'TargetGroups',
   );
 
-  return $self->command(
-    'create-target-group' => [
-      '--name'        => $name,
-      '--protocol'    => $protocol,
-      '--port'        => $port,
-      '--vpc-id'      => $vpc_id,
-      '--target-type' => $target_type,
-      $tags ? ( '--tags' => $tags ) : (),
-      '--query' => 'TargetGroups[0].TargetGroupArn',
-      @health_check_options,
-    ]
-  );
+  return
+    if !$groups;
+
+  my ($group) = @{$groups};
+  my $arn = $group ? $group->{TargetGroupArn} : undef;
+
+  croak 'ERROR: no ARN returned for created target group'
+    if !$arn;
+
+  return $arn;
 }
 
 ########################################################################
@@ -441,31 +455,33 @@ sub _create_health_check_options {
   return
     if !$health_check || !keys %{$health_check};
 
-  my @health_check_options;
+  my %options = ( HealthCheckEnabled => $health_check->{enabled} ? JSON::true : JSON::false );
 
-  if ( $health_check && $health_check->{enabled} ) {
-    push @health_check_options, '--health-check-enabled';
+  return %options
+    if !$health_check->{enabled};
 
-    my @args = qw(port interval_seconds timeout_seconds matcher);
-    my @normalized_args;
+  my %integer_options = (
+    interval_seconds          => 'HealthCheckIntervalSeconds',
+    timeout_seconds           => 'HealthCheckTimeoutSeconds',
+    healthy_threshold_count   => 'HealthyThresholdCount',
+    unhealthy_threshold_count => 'UnhealthyThresholdCount',
+  );
 
-    foreach ( @args, qw(healthy_threshold_count unhealthy_threshold_count) ) {
-      my $k = $_;
-      $k =~ s/_/-/gxsm;
-
-      if ( !/threshold|matcher/xsm ) {
-        $k = "health-check-$k";
-      }
-
-      my $value = /matcher/xsm ? "HttpCode=$health_check->{$_}" : $health_check->{$_};
-      push @health_check_options, "--$k" => $value;
-    }
-  }
-  else {
-    push @health_check_options, '--no-health-check-enabled';
+  foreach my $key ( keys %integer_options ) {
+    $options{ $integer_options{$key} } = 0 + $health_check->{$key}
+      if defined $health_check->{$key};
   }
 
-  return @health_check_options;
+  $options{HealthCheckPort} = sprintf '%s', $health_check->{port}
+    if defined $health_check->{port};
+
+  $options{HealthCheckPath} = $health_check->{path}
+    if defined $health_check->{path};
+
+  $options{Matcher} = { HttpCode => sprintf '%s', $health_check->{matcher} }
+    if defined $health_check->{matcher};
+
+  return %options;
 }
 
 ########################################################################
@@ -473,25 +489,37 @@ sub create_listener {
 ########################################################################
   my ( $self, %args ) = @_;
 
-  my ( $alb_arn, $tg_arn, $port, $default_actions, $certificate_arn, $query )
-    = @args{qw(alb_arn target_group_arn port default_actions certificate_arn query)};
+  my ( $alb_arn, $tg_arn, $port, $default_actions, $certificate_arn, $protocol )
+    = @args{qw(alb_arn target_group_arn port default_actions certificate_arn protocol)};
+
+  croak 'usage: create_listener(alb_arn => alb-arn, port => port, default_actions => actions or target_group_arn => arn)'
+    if !$alb_arn || !$port || ( !$default_actions && !$tg_arn );
+
+  $default_actions //= [ { Type => 'forward', TargetGroupArn => $tg_arn } ];
 
   $certificate_arn //= $self->get_certificate_arn;
-  my $protocol = $certificate_arn ? 'HTTPS' : 'HTTP';
+  $protocol        //= $certificate_arn ? 'HTTPS' : 'HTTP';
 
-  croak "port is a required argument\n"
-    if !$port;
-
-  return $self->command(
-    'create-listener' => [
-      '--load-balancer-arn' => $alb_arn,
-      '--protocol'          => $protocol,
-      '--port'              => $port,
-      $default_actions ? ( '--default-actions' => $default_actions )                              : (),
-      $query           ? ( '--query'           => $query )                                        : (),
-      $certificate_arn ? ( '--certificates'    => sprintf 'CertificateArn=%s', $certificate_arn ) : (),
-    ]
+  my $listeners = $self->_request(
+    'CreateListener',
+    { LoadBalancerArn => $alb_arn,
+      Protocol        => $protocol,
+      Port            => 0 + $port,
+      DefaultActions  => $default_actions,
+      $protocol eq 'HTTPS' && $certificate_arn ? ( Certificates => [ { CertificateArn => $certificate_arn } ] ) : (),
+    },
+    'Listeners',
   );
+
+  return
+    if !$listeners;
+
+  my ($listener) = @{$listeners};
+
+  croak 'ERROR: no ARN returned for created listener'
+    if !$listener || !$listener->{ListenerArn};
+
+  return $listener;
 }
 
 ########################################################################
@@ -499,15 +527,25 @@ sub fetch_rules_by_domain {
 ########################################################################
   my ( $self, $domain, $listener_arn ) = @_;
 
-  my $query = sprintf 'Rules[?Conditions[?Field == `host-header` && contains(Values,`%s`)]]', $domain;
+  croak 'usage: fetch_rules_by_domain(domain, listener_arn)'
+    if !$domain || !$listener_arn;
 
-  return $self->command(
-    'describe-rules' => [
-      '--listener-arn' => $listener_arn,
-      '--query'        => $query
-    ]
-  );
+  my $rules = $self->describe_rules( $listener_arn, 'Rules' );
 
+  $self->check_result( message => 'ERROR: could not describe rules for [%s]', $listener_arn );
+
+  my @matching = grep {
+    any {
+      my $condition = $_;
+      my $config    = $condition->{HostHeaderConfig} // {};
+
+      $condition->{Field} eq 'host-header'
+        && any { $_ eq $domain }
+        @{ $config->{Values} // $condition->{Values} // [] }
+    } @{ $_->{Conditions} // [] }
+  } @{ $rules // [] };
+
+  return \@matching;
 }
 
 ########################################################################
@@ -528,10 +566,9 @@ sub format_tags {
 ########################################################################
   my ( $self, $tags ) = @_;
 
-  return
-    if !$tags || !keys %{$tags};
+  $tags //= $self->get_tags // {};
 
-  return join q{ }, map { sprintf 'Key=%s,Value=%s', $_, $tags->{$_} } keys %{$tags};
+  return [ map { { Key => $_, Value => sprintf '%s', $tags->{$_} } } sort keys %{$tags} ];
 }
 
 1;

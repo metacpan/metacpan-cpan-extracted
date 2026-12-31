@@ -66,15 +66,21 @@ use ThirdTestApp;
 {
     local @ARGV = qw(foo);
     my $cmd = ThirdTestApp->new_with_cmd(command_execute_from_new => undef);
-    my $rv  = test_cmd_ok($cmd, [qw(foo)]);
-    is($rv->execute_rv, undef, 'Checking result of "ThirdTestApp(command_execute_from_new => undef) => []"');
+    is($cmd->execute_return, undef, 'new_with_cmd did not run the command');
+    my $rv = test_cmd_ok($cmd, [qw(foo)]);
+    my ($self, undef, $chain) = @{$rv->execute_rv || []};
+    is($self,  $cmd->command_chain_end, 'the plain command ran for "ThirdTestApp(command_execute_from_new => undef)"');
+    is($chain, $cmd->command_chain,     'and got the chain');
 }
 
 {
     local @ARGV = qw(foo);
     my $cmd = ThirdTestApp->new_with_cmd(command_execute_from_new => 0);
-    my $rv  = test_cmd_ok($cmd, [qw(foo)]);
-    is_deeply($rv->execute_rv, undef, 'Checking result of "ThirdTestApp(command_execute_from_new => 0) => []"');
+    is($cmd->execute_return, undef, 'new_with_cmd did not run the command');
+    my $rv = test_cmd_ok($cmd, [qw(foo)]);
+    my ($self, undef, $chain) = @{$rv->execute_rv || []};
+    is($self,  $cmd->command_chain_end, 'the plain command ran for "ThirdTestApp(command_execute_from_new => 0)"');
+    is($chain, $cmd->command_chain,     'and got the chain');
 }
 
 {

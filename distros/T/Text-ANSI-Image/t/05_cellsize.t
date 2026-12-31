@@ -63,4 +63,26 @@ for my $wrong ('large', '8', '0x17', '8x17x2') {
     is_deeply([ $n->(size => [ 4000 ]) ], [ 200, 48 ], 'size: not wider than the terminal');
 }
 
+# TERM_SCREEN_CELL: the pixels of the screen in a cell, where the tty
+# does not tell them, as in a container; not the size of an image
+{
+    no warnings "redefine";
+    my @tty = (100, 30, 0, 0);
+    local *Text::ANSI::Image::tty_size = sub { @tty };
+    my $new = sub { Text::ANSI::Image->new(method => "kitty", @_) };
+    is_deeply([ $new->()->screen_cell ], [], "screen_cell: not told");
+    local $ENV{TERM_SCREEN_CELL} = "16x34.5";
+    is_deeply([ $new->()->screen_cell ], [ 16, 34.5 ], "TERM_SCREEN_CELL: taken when the tty does not tell");
+    is_deeply([ $new->()->cells(640, 340) ], [ 80, 20 ], "... an image takes the same cells");
+    is_deeply([ $new->(term => "100x30")->screen_cell ], [], "... not with term");
+    @tty = (100, 30, 14, 30);
+    is_deeply([ $new->()->screen_cell ], [ 14, 30 ], "... the tty is taken over it");
+    @tty = (100, 30, 0, 0);
+    $ENV{TERM_SCREEN_CELL} = "large";
+    my @warn;
+    local $SIG{__WARN__} = sub { push @warn, @_ };
+    is_deeply([ $new->()->screen_cell ], [], "a wrong one is not taken");
+    like($warn[0] // "", qr/WxH expected for TERM_SCREEN_CELL/, "... and warned");
+}
+
 done_testing;

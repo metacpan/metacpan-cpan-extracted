@@ -454,6 +454,13 @@ sub _test_invalid_values {
         'hour < bounds'   => [ 1995,  2, 10, -1,  1, 1 ],
         'minute < bounds' => [ 1995,  2, 10,  1, -1, 1 ],
         'second < bounds' => [ 1995,  2, 10,  1,  1, -1 ],
+
+        # These must be checked before the seconds are truncated to an
+        # integer. Otherwise a value between -1 and 0 turns into 0 and passes
+        # the check.
+        'fractional second > bounds'    => [ 1995, 2, 10, 1, 1,  60.5 ],
+        'fractional second < bounds'    => [ 1995, 2, 10, 1, 1, -0.5 ],
+        'fractional second just < zero' => [ 1995, 2, 10, 1, 1, -0.001 ],
     );
 
     # The posix subs treat the year as an offset from 1900, so the year in the
@@ -477,6 +484,12 @@ sub _test_invalid_values {
             qr/Minute '-1' out of range 0\.\.59 in the time 01:-1:01/,
         'second < bounds' =>
             qr/Second '-1' out of range 0\.\.59 in the time 01:01:-1/,
+        'fractional second > bounds' =>
+            qr/Second '60\.5' out of range 0\.\.59 in the time 01:01:60\.5/,
+        'fractional second < bounds' =>
+            qr/Second '-0\.5' out of range 0\.\.59 in the time 01:01:-0\.5/,
+        'fractional second just < zero' =>
+            qr/Second '-0\.001' out of range 0\.\.59 in the time 01:01:-0\.001/,
     );
 
     for my $sub ( grep { !/nocheck/ } @local_subs, @gm_subs ) {

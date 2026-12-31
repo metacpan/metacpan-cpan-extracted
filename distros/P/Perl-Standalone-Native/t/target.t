@@ -21,7 +21,6 @@ for my $case (
     [usedl => 0, 'usedl is disabled'],
     [ptrsize => 2, 'unsupported ptrsize 2'],
     [uvsize => 4, 'unsupported uvsize 4'],
-    [ccflags => '-DPERL_RC_STACK', '-DPERL_RC_STACK'],
     [sizesize => 4, 'sizesize != ptrsize'],
     [i32size => 8, 'i32size != 4'],
     [intsize => 8, 'intsize != 4'],
@@ -44,6 +43,8 @@ if (${^TAINT}) {
     like target_or_error('linux'), qr/^Unsupported native CPU: riscv64/, 'machine architecture';
     $machine = 'amd64';
     is target_or_error('freebsd'), 'freebsd_amd64', 'FreeBSD amd64';
+    is target_or_error('linux', ccflags => '-DPERL_RC_STACK'), 'linux_amd64',
+        'a reference-counted stack uses the same bridge';
     $machine = 'arm64';
     is target_or_error('freebsd'), 'freebsd_arm64', 'FreeBSD arm64';
 

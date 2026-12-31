@@ -1,5 +1,11 @@
 Revision history for Perl extension Sub::Retry
 
+0.09 2026-12-30T23:19:29Z
+
+    - Return an empty list in list context (undef in scalar context) when
+      retry_if kept returning true on every attempt. It used to return an
+      empty string, which made a one-element list (xzsxhcs, #16)
+
 0.08 2026-12-22T00:24:51Z
 
     - Pass the return value of the main callback to a custom retry_if callback

@@ -1,3 +1,27 @@
+Version 3.986001 (2026-12-31)
+
+  [NEW FEATURES]
+
+  * #720 MikroTik: detect supported CSS106, CSS326 and CSS610 switches
+    running SwOS, report Layer 2 and preserve device MAC and PoE data
+  * #761 AvayaGateway: add a class for Avaya media gateways (netdisco#1881)
+
+  [ENHANCEMENTS]
+
+  * #759 SONiC: report tagged and untagged VLANs on Enterprise SONiC (#541)
+  * #760 ArubaInstant: read SSIDs, radios, clients and serial number on AOS-10
+    access points (netdisco#1879)
+  * #762 Meraki: list CDP neighbors (netdisco#1905)
+  * #763 Meraki: read SSIDs and radio channels on MR access points
+    (netdisco#1879)
+
+  [BUG FIXES]
+
+  * #757 Extreme, Foundry: list the master port of a LAG as a member of its
+    own LAG in agg_ports (netdisco#1897)
+  * #758 VOSS: report MAC addresses learned on an MLT at the master port of
+    the MLT
+
 Version 3.986000 (2026-12-26)
 
   [ENHANCEMENTS]

@@ -29,7 +29,7 @@ use warnings;
 use B qw(class ppname main_cv main_root);
 use B::Deparse;
 
-our $VERSION = '0.02';
+our $VERSION = '0.03';
 
 our $Cop;      # Address of the statement we are in (localised),
                # where Devel::Cover has $File and $Line.

@@ -5,7 +5,14 @@ use warnings;
 
 use Scalar::Util qw/looks_like_number/;
 
-our $VERSION = '2.22';
+our $VERSION = '2.23';
+
+# looks_like_number() accepts "NaN" and "Infinity". NaN is inside any bounds, as every
+# comparison with it is false, and JSON has no infinity ("1e999" is infinite too)
+sub _is_finite_number {
+    my $value = shift;
+    return looks_like_number($value) && $value - $value == 0;
+}
 
 sub integer {
     return sub {
@@ -74,7 +81,7 @@ sub max_number {
         my $value = shift;
         return if !defined($value) || $value eq '';
         return 'FORMAT_ERROR' if ref($value);
-        return 'NOT_NUMBER' unless looks_like_number($value);
+        return 'NOT_NUMBER' unless _is_finite_number($value);
 
         return 'TOO_HIGH' if $value > $max_number;
         return;
@@ -89,7 +96,7 @@ sub min_number {
         my $value = shift;
         return if !defined($value) || $value eq '';
         return 'FORMAT_ERROR' if ref($value);
-        return 'NOT_NUMBER' unless looks_like_number($value);
+        return 'NOT_NUMBER' unless _is_finite_number($value);
 
         return 'TOO_LOW' if $value < $min_number;
         return;
@@ -104,7 +111,7 @@ sub number_between {
         my $value = shift;
         return if !defined($value) || $value eq '';
         return 'FORMAT_ERROR' if ref($value);
-        return 'NOT_NUMBER' unless looks_like_number($value);
+        return 'NOT_NUMBER' unless _is_finite_number($value);
 
         return 'TOO_LOW' if $value < $min_number;
         return 'TOO_HIGH' if $value > $max_number;

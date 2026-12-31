@@ -25,4 +25,5 @@ t/cases/negative-tests.json
 t/cases/spec-examples-by-section.json
 t/cases/spec-examples.json
 t/cases/transform-json-tests.xslt
+t/gh-13.t
 t/gh-4.t

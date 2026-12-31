@@ -1,0 +1,72 @@
+#!/usr/bin/env bash
+# -*- mode: sh; -*-
+
+set -euo pipefail
+
+if ! DOCKER="$(command -v docker)"; then
+    echo "ERROR: Docker is required" >&2
+    exit 1
+fi
+
+IMAGE="${AFS_IMAGE:-rlauer/app-fargatestack:latest}"
+
+# Rootless Docker maps you to root in the container. Any other user
+# cannot write to your directory.
+ROOTLESS=0
+if [[ "$("$DOCKER" info --format '{{.SecurityOptions}}' 2>/dev/null)" == *name=rootless* ]]; then
+    ROOTLESS=1
+fi
+
+OPTIONS=(
+    --rm
+    --interactive
+    --env HOME=/tmp
+    --env AWS_ACCESS_KEY_ID
+    --env AWS_SECRET_ACCESS_KEY
+    --env AWS_SESSION_TOKEN
+    --env AWS_ROUTE53_ACCESS_KEY_ID
+    --env AWS_ROUTE53_SECRET_ACCESS_KEY
+    --env AWS_ROUTE53_SESSION_TOKEN
+    --env AWS_REGION
+    --env AWS_DEFAULT_REGION
+    --volume "$PWD:/work"
+    --workdir /work
+)
+
+if [[ "$ROOTLESS" == 0 ]]; then
+    OPTIONS+=(--user "$(id -u):$(id -g)")
+fi
+
+if [[ -t 0 && -t 1 ]]; then
+    OPTIONS+=(--tty)
+fi
+
+# Access to the host Docker daemon is an explicit opt-in.
+if [[ "${AFS_DOCKER:-0}" == 1 ]]; then
+    SOCKET=/var/run/docker.sock
+
+    if [[ "$ROOTLESS" == 1 ]]; then
+        SOCKET="${XDG_RUNTIME_DIR:-/run/user/$(id -u)}/docker.sock"
+
+        if [[ "${DOCKER_HOST:-}" == unix://* ]]; then
+            SOCKET="${DOCKER_HOST#unix://}"
+        fi
+    elif GROUP="$(stat -c '%g' "$SOCKET")"; then
+        OPTIONS+=(--group-add "$GROUP")
+    else
+        echo "ERROR: cannot determine Docker socket group: $SOCKET" >&2
+        exit 1
+    fi
+
+    OPTIONS+=(
+        --env AFS_DOCKER=1
+        --mount "type=bind,source=$SOCKET,target=/var/run/docker.sock"
+    )
+fi
+
+if [[ "$#" -eq 0 ]]; then
+    set -- help
+fi
+
+# No profile files are mounted. Resolve ambient credentials in AFS.
+exec "$DOCKER" run "${OPTIONS[@]}" "$IMAGE" --no-profile "$@"

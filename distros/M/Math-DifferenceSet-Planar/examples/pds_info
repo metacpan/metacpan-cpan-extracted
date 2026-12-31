@@ -4,7 +4,8 @@ use 5.022;
 use strict;
 use warnings;
 use Math::DifferenceSet::Planar 1.000;
-use Math::Prime::Util qw(euler_phi);
+use Math::DifferenceSet::Planar::IO;
+use Math::Prime::Util qw(euler_phi gcd);
 
 $| = 1;
 
@@ -14,7 +15,7 @@ $USAGE   .= "       pds_info -k\n";
 my @KEYS = qw(
     order order_base order_exponent modulus n_planes n_sets
     start_element peak_elements min_element max_element largest_gap
-    eta zeta theta lambda n_mult phi_modulus sigma tau_zero
+    eta zeta theta lambda n_mult phi_modulus sigma tau tau_zero
     n_elems n_princ n_suppl n_deriv n_princ_deriv n_suppl_deriv n_fill
     elems
 );
@@ -63,21 +64,16 @@ push @cols, missing_keys(@cols)                if $all;
 @cols = @KEYS[0..4]                            if !@cols;
 Math::DifferenceSet::Planar->set_database($db) if defined $db;
 
+my $io = Math::DifferenceSet::Planar::IO->new;
 print join(q[ ], map {$_, ('_') x ($keys{$_} - 1)} @cols), "\n" if $head;
 while (<<>>) {
-    s/^\s+//;
-    my @e = split /\s+/;
-    next if !@e;
-
-    die "integer numbers separated by whitespace expected\n"
-        if grep { !/^(?:0|[1-9][0-9]*)\z/ } @e;
-
-    my $s = eval { Math::DifferenceSet::Planar->from_elements(@e) };
-    if (!$s) {
+    next if !/\S/ || /^\s*\#/;
+    my $ds = $io->parse($_);
+    if (!$ds) {
         print "unknown\n";
         next;
     }
-    my @res = map { $_ || 0 } map { $s->$_ } @cols;
+    my @res = map { $_ || 0 } map { $ds->$_ } @cols;
     print "@res\n";
 }
 
@@ -146,6 +142,12 @@ sub sigma {
     return euler_phi(3 * $order - 3) * 3 * $exponent / 2;
 }
 
+sub tau {
+    my ($this) = @_;
+    my $modulus = $this->modulus;
+    my $res = grep { gcd($_, $modulus) == 1 } $this->elements_sorted;
+}
+
 sub elems {
     my ($this) = @_;
     if (!$limit || $this->order < $limit) {
@@ -190,7 +192,7 @@ attribute names preceded by two dashes.  In addition to the default
 attributes, these are: n_sets, start_element, peak_elements (yielding two
 output columns), min_element, max_element, largest_gap (yielding three
 output colums of two elements and their difference), eta, zeta, theta,
-lambda, n_mult, phi_modulus, sigma, tau_zero, n_elems, n_princ, n_suppl,
+lambda, n_mult, phi_modulus, sigma, tau, tau_zero, n_elems, n_princ, n_suppl,
 n_deriv, n_princ_deriv, n_suppl_deriv, n_fill, elems.  An unkown value
 of lambda is replaced by zero (which is not an otherwise possible value).
 
@@ -359,6 +361,10 @@ The number of different primitive monic third-degree polynomials over
 GF(order) generating the plane of this difference set.  Equal to Euler
 phi(3 * order - 3) * n_mult / 2.
 
+=item tau
+
+The number of elements of this set that are coprime to the modulus.
+
 =item tau_zero
 
 The number of elements of the zeta-canonical representative of this
@@ -379,7 +385,7 @@ Martin Becker, E<lt>becker-cpan-mp I<at> cozap.comE<gt>
 
 =head1 COPYRIGHT AND LICENSE
 
-Copyright (c) 2022-2025 by Martin Becker, Blaubeuren.
+Copyright (c) 2022-2026 by Martin Becker, Neuental.
 
 This library is free software; you can distribute it and/or modify it
 under the terms of the Artistic License 2.0 (see the LICENSE file).

@@ -1,0 +1,15 @@
+<%ARGS>
+$Config  => {}
+$Catalog => {}
+</%ARGS>
+<%INIT>
+# This component is also rendered on the login page: don't expose the
+# configured patterns to anonymous visitors.
+return unless $session{'CurrentUser'} && $session{'CurrentUser'}->Id;
+
+$Config->{'ClickToCopyPatterns'} = RT::Extension::ClickToCopy->Patterns;
+
+$Catalog->{'click_to_copy_title'}  = loc('Click to copy');
+$Catalog->{'click_to_copy_copied'} = loc('Copied to clipboard:');
+$Catalog->{'click_to_copy_failed'} = loc('Could not copy to clipboard:');
+</%INIT>

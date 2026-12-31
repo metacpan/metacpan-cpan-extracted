@@ -6,7 +6,7 @@ use Test2::Mutation::Mutators qw(mutations_of range_of);
 use Test2::Mutation::Report qw(read_report);
 require XSLoader;
 
-XSLoader::load();
+XSLoader::load('Test2::Mutation');
 
 my %files;     # what "require" is given => the paths that it may be
 my %lines;     # the ones to change of each path, when it is not all of them

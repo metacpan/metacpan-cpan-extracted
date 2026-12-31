@@ -4,12 +4,12 @@ use Test::More;
 
 use Mojolicious::Lite;
 use Test::Mojo;
+use MCP::Client;
 use MCP::Constants qw(HEADER_MISMATCH META_CLIENT_CAPABILITIES META_PROTOCOL_VERSION METHOD_NOT_FOUND),
   qw(PROTOCOL_VERSION);
 use MCP::Server;
 use Mojo::File qw(curfile);
-use lib curfile->dirname->child('lib')->to_string;
-use MCPStdioTest;
+use Mojo::JSON qw(true);
 
 my $server = MCP::Server->new(name => 'LegacyServer', version => '2.0.0');
 $server->tool(
@@ -17,6 +17,11 @@ $server->tool(
   description  => 'Echo the input text',
   input_schema => {type => 'object', properties => {msg => {type => 'string'}}, required => ['msg']},
   code         => sub ($tool, $args) {"Echo: $args->{msg}"}
+);
+$server->tool(
+  name         => 'region',
+  input_schema => {type => 'object', properties => {region => {type => 'string', 'x-mcp-header' => 'Region'}}},
+  code         => sub ($tool, $args) {"Region: $args->{region}"}
 );
 $server->prompt(
   name      => 'greet',
@@ -65,7 +70,16 @@ subtest 'Tools' => sub {
 
   legacy(5, 'tools/call', {name => 'echo', arguments => {}})
     ->status_is(200)
-    ->json_is('/error/message' => 'Invalid arguments');
+    ->json_is('/result/isError'        => true)
+    ->json_is('/result/content/0/text' => "Invalid arguments for tool 'echo'");
+
+  legacy(5, 'tools/call', {name => 'echo', arguments => 'hi'})->status_is(200)->json_is('/error/code' => -32602);
+};
+
+subtest 'Tool with header parameters' => sub {
+  legacy(6, 'tools/call', {name => 'region', arguments => {region => 'eu'}})
+    ->status_is(200)
+    ->json_is('/result/content/0/text' => 'Region: eu', 'old clients do not send the header');
 };
 
 subtest 'Prompts and resources' => sub {
@@ -138,25 +152,41 @@ subtest 'Current clients are unaffected' => sub {
     ->json_is('/result/supportedVersions/0' => PROTOCOL_VERSION);
 };
 
+subtest 'Capabilities' => sub {
+  my $server     = MCP::Server->new;
+  my $initialize = sub {
+    my $context = MCP::Server::Context->new(protocol_version => '2025-11-25');
+    return $server->handle({jsonrpc => '2.0', id => 1, method => 'initialize'}, $context)->{result}{capabilities};
+  };
+  is_deeply $initialize->(), {}, 'no capabilities';
+  $server->resource_template;
+  is_deeply $initialize->(), {resources => {}}, 'templates are resources';
+  $server->on(tools => sub { });
+  is_deeply $initialize->(), {resources => {}, tools => {}}, 'tools added by events';
+};
+
 subtest 'Stdio' => sub {
   plan skip_all => 'set TEST_STDIO to enable this test (developer only!)' unless $ENV{TEST_STDIO} || $ENV{TEST_ALL};
 
-  my $test = MCPStdioTest->new;
-  $test->run($^X, curfile->dirname->child('apps', 'stdio.pl')->to_string);
+  my $client = MCP::Client->new(command => [$^X, curfile->sibling('apps', 'stdio.pl')->to_string]);
 
-  my $res = $test->send({jsonrpc => '2.0', id => 1, method => 'initialize', params => {}});
+  my $res = $client->send_request({jsonrpc => '2.0', id => 1, method => 'initialize', params => {}});
   is $res->{id},                       1,            'request id';
   is $res->{result}{protocolVersion},  '2025-11-25', 'protocol version';
   is $res->{result}{serverInfo}{name}, 'PerlServer', 'server name';
 
   $res
-    = $test->send({
+    = $client->send_request({
     jsonrpc => '2.0', id => 2, method => 'tools/call', params => {name => 'echo', arguments => {msg => 'hi'}}
     });
   is $res->{id}, 2, 'request id';
   is_deeply $res->{result}{content}, [{text => 'Echo: hi', type => 'text'}], 'tool call result';
 
-  ok $test->stop, 'process stopped';
+  $client->send_request({jsonrpc => '2.0', id => 3, method => 'initialize', params => {protocolVersion => '2025-03-26'}
+  });
+  $res = $client->send_request({jsonrpc => '2.0', id => 4, method => 'tools/call', params => {name => 'version'}});
+  is $res->{result}{content}[0]{text},                  '2025-03-26',     'version from handshake';
+  is $client->call_tool('version')->{content}[0]{text}, PROTOCOL_VERSION, 'current requests still work';
 };
 
 done_testing;

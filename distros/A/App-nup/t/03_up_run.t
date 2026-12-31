@@ -103,6 +103,55 @@ subtest 'no erase line for a pager' => sub {
          'erase line with ANSICOLOR_NO_RESET_EL=0');
 };
 
+# --number-label: at the right of the top line of the border, or in the
+# middle of the bottom line when the style has no top line
+subtest 'number-label' => sub {
+    my $edge = sub {
+        my $out = optex('-Mup', '--no-pager', '-w60', '-C2', '-P5', @_, '--number-label', '%n/%N',
+                        '--', 'perl', '-e', 'print "$_\n" for 1..8')->run->stdout;
+        my @line = split /\n/, $out =~ s/\e\[[\d;]*[mK]//gr;
+        @line[0, -1];
+    };
+    for (['default'], ['frame', '--bs=frame']) {
+        my($name, @opt) = @$_;
+        my($top, $bottom) = $edge->(@opt);
+        like($top, qr{ 1/\d+ \S{1,2}\S+ 2/\d+ \S$}, "$name: at the right of the top line");
+        unlike($bottom, qr{/}, "$name: not at the bottom");
+    }
+    my($top, $bottom) = $edge->('--bs=frame:bc');
+    unlike($top, qr{/}, 'frame:bc: no top line');
+    like($bottom, qr{\S 1/\d+ \S+ 2/\d+ \S}, 'frame:bc: in the middle of the bottom line');
+};
+
+# --name-label: at the left of the top line, once for a page, or on each
+# pane with --lateral and for files side by side; the header of
+# ansicolumn for these when the style has no top line
+subtest 'name-label' => sub {
+    use File::Temp ();
+    my $dir = File::Temp->newdir;
+    for my $n (qw(a b)) {
+        open my $fh, '>', "$dir/$n.txt" or die;
+        print $fh "$n$_\n" for 1 .. 8;
+    }
+    my @file = map "$dir/$_.txt", qw(a b);
+    my $line = sub {
+        my $out = optex('-Mup', '--no-pager', '-w200', '-C2', '-P7', @_, '--name-label', '%f',
+                        '--', 'ansicolumn', @file)->run->stdout;
+        [ grep /\.txt/, split /\n/, $out =~ s/\e\[[\d;]*[mK]//gr ];
+    };
+    my $l = $line->('--no-parallel');
+    is(@$l, 2, 'one after another: a line for each');
+    like($l->[0], qr/^\S a\.txt (?!.*txt)/, '... once for a page');
+    like($line->('--no-parallel', '-L')->[0], qr/ a\.txt .* a\.txt /, '--lateral: on each pane');
+    $l = $line->('-V', '--no-paginate');
+    is(@$l, 1, 'side by side: one line');
+    like($l->[0], qr/^\S a\.txt .* b\.txt /, '... on each pane');
+    unlike($l->[0], qr/^:/, '... not the header');
+    $l = $line->('-V', '--no-paginate', '--bs=frame:bc');
+    like($l->[0], qr/^: .*a\.txt .*b\.txt/, 'no top line, side by side: the header');
+    is(@{$line->('--no-parallel', '--bs=frame:bc')}, 0, 'no top line, one after another: none');
+};
+
 # Test --lateral: all the pages in one row, however wide it becomes
 subtest 'lateral' => sub {
     use File::Temp ();
@@ -153,6 +202,14 @@ SH
          'less shifts by the width of a pane');
     unlike(optex('-Mup', '-S20', @cmd)->run->stdout, qr/--shift/,
            'no shift without --lateral');
+    # +Gg would leave less at the right end: --file-size reads all the
+    # input as well, without which less goes on past the last line
+    for (['590', ' --file-size'], ['581', '']) {
+        my($version, $size) = @$_;
+        local @ENV{qw(NUP_PAGER FAKE_LESS)} = ('less +Gg', $version);
+        like(optex('-Mup', '--lateral', '-S20', @cmd)->run->stdout,
+             qr/^ARGS:\Q$size\E -S --shift/m, "less $version: +Gg is replaced");
+    }
     unlike(optex('-Mup', '--lateral', '--no-lateral', '-S20', @cmd)->run->stdout,
            qr/--shift/, '--no-lateral turns it off');
 
@@ -181,9 +238,9 @@ SH
     # The arrow keys, and ESC-) and ESC-( with the same actions, scroll
     # to the right and to the left, H, L, g, G, < and > go to the ends,
     # and space and b move by the panes on the screen: a count of ESC-)
-    # and ESC-( with --align-shift, them as many times without.  So
-    # do j and k and the down and up arrows: the pages have the height
-    # of the screen, and there is nothing to scroll down to.
+    # and ESC-( with --align-shift, them as many times without.
+    # j and k and the other keys to go down and up move by the screen,
+    # which is the row of a file, and do nothing with one file.
     my $on_screen = sub { my $w = shift; int($width / $fit->($w)) };
     my $keys = sub {
         my($right, $align) = @_;
@@ -193,10 +250,10 @@ SH
         "h left-scroll;l $right;, left-scroll;. $right;\\kl left-scroll;\\kr $right;\\e( left-scroll;\\e) $right;H no-scroll;L end-scroll;"
         . "g no-scroll;G $end;< no-scroll;> $end;"
         . "\\  noaction $fwd;f noaction $fwd;b noaction $back;"
-        . "j noaction $fwd;k noaction $back;\\kd noaction $fwd;\\ku noaction $back;"
-        . "d noaction $fwd;u noaction $back;^D noaction $fwd;^U noaction $back;"
-        . "\\r noaction $fwd;\\n noaction $fwd;"
-        . "J $end;K no-scroll";
+        . "j forw-screen;k back-screen;\\kd forw-screen;\\ku back-screen;"
+        . "d forw-screen;u back-screen;^D forw-screen;^U back-screen;"
+        . "\\r forw-screen;\\n forw-screen;"
+        . "J goto-end;K goto-line";
     };
     like(optex('-Mup', '--lateral', '-S20', @cmd)->run->stdout,
          qr/^KEYS: \Q@{[ $keys->('right-scroll', 0) ]}\E$/m,
@@ -229,6 +286,17 @@ SH
             like($out, qr/^KEYS: \Q$row_keys\E$/m, "$rows rows: keys by the height of a pane");
             like($out, $rest ? qr/^LINES: -$rest$/m : qr/^LINES: $/m,
                  "$rows rows: $rest lines of $body are left");
+
+            # with --lateral, the row of a file is as high as a pane
+            for my $with ("-C2,$rows", "-C1,$rows -A") {
+                my $row = optex('-Mup', '--lateral', split(' ', $with), @cmd)->run->stdout;
+                like($row, qr/^KEYS: h left-scroll;.*;\Qj noaction ${h}e;k noaction ${h}y;\E/m,
+                     "--lateral $with: j and k by the height of a pane");
+                like($row, $rest ? qr/^LINES: -$rest$/m : qr/^LINES: $/m,
+                     "--lateral $with: $rest lines of $body are left");
+            }
+            is(scalar(() = run("-Mup --lateral -C2,$rows --no-pager -- seq 1000")->stdout =~ /\n/g),
+               $h, "--lateral with $rows rows: one row of the pages");
         }
         like(optex('-Mup', "-C1,$rows", '-A', @cmd)->run->stdout,
              qr/^LINES: -$left$/m, 'pages with one pane, rows and --auto-paginate');
@@ -361,10 +429,8 @@ SH
     is($other->status, 0, 'another pager gets no option of less');
 
     # what makes no sense with one row of pages
-    for my $with ('-R2', '-C2,2', '-G2x2', '-T a4') {
-        isnt(run("-Mup --lateral $with --no-pager -- true")->status, 0,
-             "--lateral with $with fails");
-    }
+    isnt(run("-Mup --lateral -T a4 --no-pager -- true")->status, 0,
+         "--lateral with -T a4 fails");
 
     # -o writes the pages as without --lateral
     use File::Temp ();
@@ -635,6 +701,88 @@ subtest 'auto-paginate without border' => sub {
     like $r->stdout, qr/ --bs=heavy-box /, 'two columns: the border is heavy-box';
     $r = run_apart('-Mup --dryrun -C1 -w 80 -- ansicolumn FILE');
     like $r->stdout, qr/ --bs=heavy-box /, 'one column without -A: the border is heavy-box';
+};
+
+# -A does nothing for files one after another (--no-parallel, by nup):
+# without the border and the pages, nothing would tell where a file ends
+subtest 'auto-paginate with files one after another' => sub {
+    my $r = run_apart('-Mup --debug=1 --dryrun -A -w 80 --no-parallel -- ansicolumn FILE FILE');
+    like $r->stderr, qr/^debug: paginate=1 /m, 'one column: the pages are kept';
+    like $r->stdout, qr/ --bs=heavy-box /, '... with the border';
+    unlike $r->stdout, qr/--no-page/, '... and ansicolumn makes the pages';
+    $r = run_apart('-Mup --debug=1 --dryrun -A -L -w 80 --no-parallel -- ansicolumn FILE FILE');
+    like $r->stderr, qr/^debug: paginate=1 \(--lateral\) lateral=1 /m, '-L is kept';
+    unlike $r->stdout, qr/--mark LEFT_END= /, '... with the marks';
+};
+
+# -V: each file is a column, and with pages they go on below
+subtest 'files side by side' => sub {
+    use File::Temp ();
+    my $dir = File::Temp->newdir;
+    my %n = (a => 12, b => 3);
+    for my $n (keys %n) {
+        open my $fh, '>', "$dir/$n" or die;
+        print $fh "$n$_\n" for 1 .. $n{$n};
+    }
+    my $run = sub {
+        my $out = optex('-Mup', '--no-pager', '-w60', @_)->run->stdout;
+        $out =~ s/\e\[[\d;]*[mK]//gr;
+    };
+    my @file = ('--', 'ansicolumn', "$dir/a", "$dir/b");
+    my @v = (qw(-V --files=2 --lateral -C2 -P7 --number-label %n/%N));
+    my $out = $run->(@v, '--no-paginate', @file);
+    is(() = $out =~ m{/2 }g, 2, 'no pages, with -P: the number of the file');
+    $out = $run->(@v, @file);
+    is_deeply([ $out =~ m{ (\d/\d) }g ], [ qw(1/3 1/1 2/3 3/3) ], 'pages: the number of the page of the file');
+    like($out, qr/a6 .*\n.*a7|a5 .*\n/, '... of the file');
+    # no more columns than the files
+    for ([2, 400, 2], [1, 400, 1], [0, 400, 4], [3, 200, 2]) {
+        my($files, $w, $panes) = @$_;
+        like(run_apart("-Mup --dryrun -w $w -V --files=$files --no-paginate -- ansicolumn FILE")->stdout,
+             qr/ -w$w -C$panes /, "$files files in $w columns: $panes panes");
+    }
+};
+
+# -A does nothing for more than one file side by side either
+subtest 'auto-paginate with files side by side' => sub {
+    my $r = run_apart('-Mup --debug=1 --dryrun -A -w 80 -V --files=2 --lateral --no-paginate -- ansicolumn FILE FILE');
+    like $r->stdout, qr/ --bs=heavy-box /, 'one column: the border is kept';
+    like $r->stderr, qr/ lateral=1 /m, '... and the row';
+    $r = run_apart('-Mup --dryrun -A -w 80 -V --files=1 --no-lateral --no-paginate -- ansicolumn FILE');
+    like $r->stdout, qr/ --bs=none /, 'one file: no border';
+};
+
+subtest 'labels of the user' => sub {
+    for (['--label', 'NW=USER'], ['--label=nw=USER'], ['--page-label', 'NW=USER']) {
+        my $r = run_apart("-Mup --dryrun --no-parallel --name-label=%f @$_ -- ansicolumn FILE FILE");
+        unlike $r->stdout, qr/%f/, "@$_: in place of the name";
+    }
+    my $r = run_apart('-Mup --dryrun --no-parallel --name-label=%f --label NE=USER -- ansicolumn FILE FILE');
+    like $r->stdout, qr/%f/, 'at another place: with the name';
+};
+
+subtest 'numbers of panes' => sub {
+    for (['-C0', 'columns'], ['-C2,0', 'rows'], ['-R0', 'rows'], ['-G0x2', 'columns']) {
+        my $r = run_apart("-Mup --dryrun $_->[0] -- ansicolumn FILE");
+        like $r->stderr, qr/^Invalid number of $_->[1]: 0$/m, $_->[0];
+    }
+    unlike run_apart('-Mup --dryrun -C2,2 -V --files=2 --lateral -- ansicolumn FILE FILE')->stderr,
+        qr/cannot/, 'rows with -V --lateral';
+    like run_apart('-Mup --dryrun -L --fillup=page -- ansicolumn FILE')->stdout, qr/--fillup=pane /,
+        '--lateral: the row is not filled to its end';
+};
+
+subtest 'keys with files side by side' => sub {
+    my $key = sub {
+        run_apart("-Mup --debug=1 --dryrun --pager=less -V --files=2 --lateral @_ -- ansicolumn FILE FILE")->stderr
+            =~ /^debug: lesskey=(.*)/m ? $1 : '';
+    };
+    my $k = $key->('--no-paginate');
+    like $k, qr/(?:^|;)h left-scroll;/, 'h and l move by the file';
+    unlike $k, qr/(?:^|;)(?:j|g|\\ ) /, 'the other keys as usual';
+    $k = $key->('');
+    like $k, qr/;j forw-screen;k back-screen;/, 'pages: j and k move by the page';
+    unlike $k, qr/(?:^|;)(?:g|\\ ) /, '... g and space as usual';
 };
 
 done_testing;

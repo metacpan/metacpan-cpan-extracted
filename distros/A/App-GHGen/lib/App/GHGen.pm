@@ -22,13 +22,17 @@ App::GHGen - GitHub Actions workflow generator, analyzer, and optimizer
 
 =head1 VERSION
 
-Version 0.14
+Version 0.15
 
 =cut
 
-our $VERSION = '0.14';
+our $VERSION = '0.15';
 
 =head1 SYNOPSIS
+
+=for test_synopsis
+1;
+__END__
 
     # Generate workflows
     ghgen generate --auto                   # Auto-detect project type
@@ -193,7 +197,7 @@ C<--versions> replaces the version matrix.  The defaults are:
 
 =item * node 18.x, 20.x, 22.x
 
-=item * python 3.9, 3.10, 3.11, 3.12
+=item * Python 3.9, 3.10, 3.11, 3.12
 
 =item * ruby 3.1, 3.2, 3.3
 
@@ -444,13 +448,17 @@ The auto-fix feature is safe:
 
 =item * Only fixes well-understood issues
 
-=item * Preserves YAML structure and comments
+=item * Leaves settings that are not part of an issue as they were
 
 =item * Changes are easily reviewable with C<git diff>
 
 =item * Can be reverted if needed
 
 =back
+
+B<Warning:> C<--fix> rewrites each file that it changes.  Comments are lost,
+and keys and layout are reordered.  Commit your work first, and review the
+result before committing it.
 
 =head2 Cost Estimation
 
@@ -508,6 +516,18 @@ The cost estimator considers:
 
 =back
 
+=head2 Invalid Files
+
+A file that is not valid YAML, or is not shaped like a workflow, is
+reported and left unchanged.  The other files are still analyzed, and the
+summary counts the invalid ones.
+
+=head2 Exit Status
+
+C<ghgen analyze> exits 1 if it finds any issue or invalid file, and 0
+otherwise.  C<ghgen analyze --fix> exits 0 when it runs to completion,
+even if some issues or invalid files remain.
+
 =head1 GITHUB ACTION INTEGRATION
 
 Use GHGen as a GitHub Action to analyze workflows automatically.
@@ -533,7 +553,7 @@ Automatically comment on PRs that modify workflows:
         runs-on: ubuntu-latest
         steps:
           - uses: actions/checkout@v6
-          - uses: nigelhorne/App-GHGen@v1
+          - uses: nigelhorne/App-GHGen@v15
             with:
               github-token: ${{ secrets.GITHUB_TOKEN }}
               mode: comment
@@ -575,7 +595,7 @@ Automatically create PRs with fixes on a schedule:
         runs-on: ubuntu-latest
         steps:
           - uses: actions/checkout@v6
-          - uses: nigelhorne/App-GHGen@v1
+          - uses: nigelhorne/App-GHGen@v15
             with:
               github-token: ${{ secrets.GITHUB_TOKEN }}
               auto-fix: true
@@ -603,7 +623,7 @@ Fail builds if workflow issues are found:
         runs-on: ubuntu-latest
         steps:
           - uses: actions/checkout@v6
-          - uses: nigelhorne/App-GHGen@v1
+          - uses: nigelhorne/App-GHGen@v15
             id: check
           - name: Fail if issues found
             if: steps.check.outputs.issues-found > 0
@@ -1054,7 +1074,8 @@ Auto-detect project type from repository contents.
 
 =item C<--type=TYPE, -t TYPE>
 
-Specify project type: perl, node, python, rust, go, ruby, docker, static.
+Specify project type: C<perl>, C<node>, C<python>, C<rust>, C<go>, C<ruby>,
+C<docker>, C<static>.
 
 =item C<--customize, -c>
 
@@ -1447,7 +1468,7 @@ interface lives in the submodules, each documented in its own POD:
 
 =head3 FORMAL SPECIFICATION
 
-    VERSION : seq CHAR           (the release version, e.g. "0.14")
+    VERSION : seq CHAR           (the release version, e.g. "0.15")
 
     ∀ m ∈ { App::GHGen::* } • m.VERSION = App::GHGen.VERSION
 

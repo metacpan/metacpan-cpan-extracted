@@ -11,7 +11,7 @@ use PDL::Core;
 use PDL::Types;
 use PDL::Slices;
 
-our $VERSION = '0.018';
+our $VERSION = '0.019';
 
 our @EXPORT_OK = qw(
     onnx_version
@@ -98,13 +98,17 @@ sub _normalize_coreml_opts {
     return \%out;
 }
 
+my %DEVICE_USED;
+
 sub load_session {
     my ($path, $threads, $use_coreml, $coreml_opts) = @_;
     croak 'load_session requires a model path' unless defined $path && length $path;
     my $norm_coreml = $use_coreml ? _normalize_coreml_opts($coreml_opts) : undef;
-    return PDL::ML::Engine::ONNX::Session::_xs_create(
+    my $sess = PDL::ML::Engine::ONNX::Session::_xs_create(
         $path, $threads // 0, $use_coreml ? 1 : 0, $norm_coreml,
     );
+    $DEVICE_USED{$$sess} = $use_coreml ? undef : 'cpu';
+    return $sess;
 }
 
 my %ORT_TYPE_TO_PDL = (
@@ -140,8 +144,8 @@ sub integer_type    { return PDL::longlong(); }
 sub available_devices {
     my %provs = map { $_ => 1 } available_providers();
     my @devs;
-    push @devs, 'cuda'   if $provs{CUDAExecutionProvider};
-    push @devs, 'coreml' if $provs{CoreMLExecutionProvider};
+    push @devs, 'cuda'          if $provs{CUDAExecutionProvider};
+    push @devs, 'coreml', 'ane' if $provs{CoreMLExecutionProvider};
     push @devs, 'cpu';
     return @devs;
 }
@@ -153,7 +157,7 @@ sub load {
 
     my %avail  = map { $_ => 1 } $class->available_devices;
     my $req    = $opts{device} // 'auto';
-    my ($device, $use_coreml) = ('cpu', 0);
+    my ($device, $use_coreml, $ane_mode) = ('cpu', 0, 0);
     if ($req eq 'auto') {
         if ($avail{cuda}) {
             $device = 'cuda:0';
@@ -170,6 +174,13 @@ sub load {
         croak "Device '$req' is not available in this ONNX Runtime build"
             unless $avail{cuda} && $ord == 0;
         $device = "cuda:$ord";
+    } elsif ($req =~ /\Aane(?::([0-9]+))?\z/) {
+        my $ord = $1 // 0;
+        croak "Device '$req' is not available in this ONNX Runtime build"
+            unless $avail{coreml} && $ord == 0;
+        $device     = "ane:$ord";
+        $use_coreml = 1;
+        $ane_mode   = 1;
     } elsif ($req =~ /\A(?:coreml|metal|mps)(?::([0-9]+))?\z/) {
         my $ord = $1 // 0;
         croak "Device '$req' is not available in this ONNX Runtime build"
@@ -180,9 +191,16 @@ sub load {
         croak "Device '$req' is not supported by PDL::ML::Engine::ONNX";
     }
 
-    my $coreml_opts = exists $opts{coreml} ? _normalize_coreml_opts($opts{coreml}) : undef;
-    my $threads     = $opts{threads} // 0;
-    my $sess        = load_session($path, $threads, $use_coreml, $use_coreml ? $opts{coreml} : undef);
+    my $raw_coreml = $opts{coreml};
+    if ($ane_mode) {
+        $raw_coreml = {
+            compute_units => 'CPUAndNeuralEngine',
+            (ref($raw_coreml) eq 'HASH' ? %{$raw_coreml} : ()),
+        };
+    }
+    my $coreml_opts = defined $raw_coreml ? _normalize_coreml_opts($raw_coreml) : undef;
+    my $threads     = exists $opts{threads} ? $opts{threads} : ($use_coreml ? 1 : 0);
+    my $sess        = load_session($path, $threads, $use_coreml, $use_coreml ? $raw_coreml : undef);
     return bless {
         _session => $sess,
         path     => $path,
@@ -193,6 +211,12 @@ sub load {
 }
 
 sub device { return $_[0]->{device}; }
+
+sub device_used {
+    my ($self) = @_;
+    return undef unless defined $self->{_session};
+    return $self->{_session}->device_used;
+}
 
 sub run_dlpack {
     my ($self, $in_capsules, $out_specs) = @_;
@@ -257,6 +281,20 @@ sub predict {
 sub CLONE_SKIP { 1 }
 sub PDL::ML::Engine::ONNX::Session::CLONE_SKIP { 1 }
 
+sub PDL::ML::Engine::ONNX::Session::device_used {
+    my ($self) = @_;
+    return undef unless defined $$self && $$self;
+    return $DEVICE_USED{$$self};
+}
+
+sub PDL::ML::Engine::ONNX::Session::DESTROY {
+    my ($self) = @_;
+    local ($@, $!);
+    delete $DEVICE_USED{$$self} if defined $$self && $$self;
+    $self->_xs_destroy();
+    return;
+}
+
 1;
 
 __END__
@@ -286,6 +324,8 @@ C<PDL::ML::Engine::ONNX> binds L<PDL> to ONNX Runtime's pure-C API
 and inference (PyTorch, TensorFlow, XGBoost, scikit-learn).
 
 =head1 FUNCTIONS
+
+Nothing is exported by default.
 
 =head2 onnx_version
 
@@ -319,6 +359,21 @@ Load an C<.onnx> model file into a C<PDL::ML::Engine::ONNX::Session>.
     $sess = load_session($path);
     $sess = load_session($path, $threads, $use_coreml, \%coreml_opts);
 
+The session can only list its inputs and outputs, with L</input_names> and
+L</output_names>. Use L</load> to run a model.
+
+C<$threads> is the number of threads for one operation. With 0, the default, ONNX
+Runtime chooses. If C<$use_coreml> is true, the CoreML provider is used, with the
+options that L</load> describes. Dies if the model cannot be loaded.
+
+=head1 METHODS
+
+L</input_names> and L</output_names> are methods of the session that
+L</load_session> returns. The others are methods of C<PDL::ML::Engine::ONNX>.
+
+PDL dimensions are in the reverse of the order that ONNX uses, so a model input
+of shape (1, 3, 224, 224) is an ndarray of dimensions (224, 224, 3, 1).
+
 =head2 load
 
 =for ref
@@ -329,13 +384,23 @@ Load an C<.onnx> model file into a C<PDL::ML::Engine::ONNX> runner object.
 
     my $eng = PDL::ML::Engine::ONNX->load(
         $path,
-        device  => 'auto', # 'auto', 'cpu', 'cuda', 'coreml'
+        device  => 'auto', # 'auto', 'cpu', 'cuda', 'coreml', 'metal', 'mps'
         threads => 0,
         coreml  => {
             model_format  => 'MLProgram', # or 'NeuralNetwork'
             compute_units => 'ALL',       # or 'CPUAndGPU', 'CPUAndNeuralEngine', 'CPUOnly'
         },
     );
+
+C<auto>, the default, is the first of C<cuda>, C<coreml>, and C<cpu> that ONNX
+Runtime was built with. C<metal> and C<mps> mean C<coreml>. A device number may
+follow, as in C<cuda:0>, but only 0 is accepted. Dies if the device is not
+available or the model cannot be loaded.
+
+C<cuda> does not add the CUDA provider to the session yet, so the model runs on
+the CPU although L</device> returns C<cuda:0>.
+
+C<threads> is as for L</load_session>.
 
 When CoreML is selected (or auto-selected on macOS), C<ModelFormat> defaults to
 C<MLProgram> (via C<SessionOptionsAppendExecutionProvider> on ONNX Runtime 1.21+
@@ -345,6 +410,175 @@ C<coreml>: C<model_format>, C<compute_units>, C<require_static_input_shapes>,
 C<enable_on_subgraphs>, C<specialization_strategy>, C<model_cache_directory>,
 and C<allow_low_precision_accumulation_on_gpu>. These options are passed to
 ONNX Runtime only on 1.21 and later; on older versions they are not used.
+Dies if an option is unknown, or a model format or compute unit is not valid.
+
+=head2 run
+
+=for ref
+
+Run the model on named inputs.
+
+=for usage
+
+    my $outputs = $eng->run({ $name => $input, ... });
+
+Takes a hashref with an ndarray for every input, and returns a hashref of all
+output ndarrays by name. Inputs are not converted, so they must already have the
+types and dimensions that L</inputs> gives. Boolean outputs become C<byte>.
+
+Dies if an input is missing, unknown, not an ndarray, or of a type that is not
+supported, or if ONNX Runtime reports an error.
+
+=head2 predict
+
+=for ref
+
+Run a model that has a single input.
+
+=for usage
+
+    my $output  = $eng->predict($input);
+    my @outputs = $eng->predict($input);
+    $eng->predict($input, $buffer);
+
+Returns the first output in scalar context, and all outputs in the order of
+L</outputs> in list context. If C<$buffer> is given, the first output is assigned
+to it, and it is returned in place of that output. Dies if the model does not
+have exactly one input.
+
+=head2 run_dlpack
+
+=for ref
+
+Run the model on DLPack capsules.
+
+=for usage
+
+    my $capsules = $eng->run_dlpack({ $name => $capsule, ... });
+
+Takes a hashref of DLPack capsules in CPU memory by input name, and returns a
+hashref of capsules by output name. The model is run with L</run>. Needs
+L<PDL::ML::NDArray>. A second argument is accepted, but ignored.
+
+=head2 inputs
+
+=for ref
+
+Describe the inputs of the model.
+
+=for usage
+
+    for my $input (@{ $eng->inputs }) {
+        print "$input->{name}: $input->{type} (@{ $input->{dims} })\n";
+    }
+
+Returns an arrayref of hashrefs with C<name>, C<dims> (an arrayref in PDL order),
+and C<type> (a PDL type, or undef if it is not supported). A dimension that is
+not fixed is -1. The type of a boolean input is given as C<byte>.
+
+=head2 outputs
+
+=for ref
+
+Describe the outputs of the model.
+
+=for usage
+
+    my $outputs = $eng->outputs;
+
+Returns the same structure as L</inputs>.
+
+=head2 input_names
+
+=for ref
+
+List the names of the inputs of a session.
+
+=for usage
+
+    my @names = $sess->input_names;
+
+=head2 output_names
+
+=for ref
+
+List the names of the outputs of a session.
+
+=for usage
+
+    my @names = $sess->output_names;
+
+=head2 device
+
+=for ref
+
+Return the name of the device that was chosen when the model was loaded.
+
+=for usage
+
+    my $device = $eng->device;
+
+C<cpu>, C<cuda:0>, or C<coreml:0>. See L</load> about C<cuda:0>.
+
+=head2 device_used
+
+=for ref
+
+Return the execution device actually used by the session, or C<undef> if
+unknown.
+
+=for usage
+
+    my $used = $eng->device_used;
+    my $used = $sess->device_used;
+
+Available on both C<PDL::ML::Engine::ONNX> and
+C<PDL::ML::Engine::ONNX::Session> objects. Returns C<cpu> for CPU sessions,
+and C<undef> for CoreML sessions (where ONNX Runtime does not expose node
+placement programmatically) or before session initialization.
+
+=head2 available_devices
+
+=for ref
+
+List the devices that ONNX Runtime was built for.
+
+=for usage
+
+    my @devices = PDL::ML::Engine::ONNX->available_devices;
+
+C<cuda> and C<coreml> if their providers are present, and always C<cpu>, in that
+order. This does not check that the hardware is there.
+
+=head2 engine_name
+
+=for ref
+
+Return the name of this engine, C<onnx>.
+
+=for usage
+
+    my $name = PDL::ML::Engine::ONNX->engine_name;
+
+=head2 backend_version
+
+=for ref
+
+Return the version of ONNX Runtime, as L</onnx_version> does.
+
+=for usage
+
+    my $version = PDL::ML::Engine::ONNX->backend_version;
+
+=head2 integer_type
+
+=for ref
+
+Return the PDL type that this engine prefers for integers, C<longlong>.
+
+=for usage
+
+    my $type = PDL::ML::Engine::ONNX->integer_type;
 
 =head1 TUTORIAL
 

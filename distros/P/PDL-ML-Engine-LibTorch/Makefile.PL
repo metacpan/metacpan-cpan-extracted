@@ -101,7 +101,7 @@ WriteMakefile(
   AUTHOR        => 'C.J. Collier <cjac@google.com>',
   LICENSE       => 'perl_5',
   CONFIGURE_REQUIRES => { 'Alien::LibTorch' => '0.003', 'ExtUtils::CppGuess' => '0.26', 'PDL' => '2.093' },
-  PREREQ_PM     => { 'Alien::LibTorch' => '0.003', 'PDL' => '2.093' },
+  PREREQ_PM     => { 'Alien::LibTorch' => '0.003', 'PDL' => '2.093', 'PDL::ML' => '0.008' },
   INC           => $win_msvc_bridge
                      ? ('-I. ' . PDL::Core::Dev::PDL_INCLUDE())
                      : ('-I. ' . PDL::Core::Dev::PDL_INCLUDE() . ' ' . $cflags),
@@ -123,6 +123,7 @@ WriteMakefile(
 
 package MY;
 sub postamble {
+  my $pdldoc = PDL::Core::Dev->can('pdldoc_add') ? PDL::Core::Dev::pdldoc_add() : '';
   if ($win_msvc_bridge) {
     (my $vc_win  = $vcvars64)       =~ s{/}{\\}g;
     (my $dll_win = $win_bridge_dll) =~ s{/}{\\}g;
@@ -134,7 +135,7 @@ sub postamble {
     print {$bfh} "if errorlevel 1 exit /b 1\r\n";
     print {$bfh} "cl /nologo /LD /O2 /EHsc /std:c++20 /MD /DPDL_TORCH_BRIDGE_EXPORTS /I. $win_inc_flags libtorch_bridge.cc /link /LIBPATH:\"$ld_win\" $win_lib_files $win_cuda_inc_flag /OUT:\"$dll_win\"\r\n";
     close $bfh;
-    return <<"MAKE";
+    return $pdldoc . <<"MAKE";
 $win_bridge_dll: libtorch_bridge.cc libtorch_bridge.h _build_libtorch_bridge.bat
 \t\$(NOECHO) \$(MKPATH) blib/arch/auto/PDL/ML/Engine/LibTorch
 \tcmd /c _build_libtorch_bridge.bat
@@ -142,7 +143,7 @@ $win_bridge_dll: libtorch_bridge.cc libtorch_bridge.h _build_libtorch_bridge.bat
 \$(INST_DYNAMIC): $win_bridge_dll
 MAKE
   }
-  return <<"MAKE";
+  return $pdldoc . <<"MAKE";
 libtorch_bridge\$(OBJ_EXT): libtorch_bridge.cc libtorch_bridge.h
 \t$cxx $cxxflags -O2 -fPIC $cflags -I. -c libtorch_bridge.cc -o libtorch_bridge\$(OBJ_EXT)
 MAKE

@@ -234,7 +234,7 @@ fu-uniq - Dereplicate sequences and generate abundance information
 
 =head1 VERSION
 
-version 1.7.1
+version 1.7.2
 
 =head1 SYNOPSIS
 

@@ -1,0 +1,29 @@
+---
+abstract: 'More XPath functions for XML::LibXML'
+author:
+  - 'Philippe Marguinaud <PHILOU@cpan.org>'
+build_requires:
+  ExtUtils::MakeMaker: '0'
+  Test::More: '0.88'
+configure_requires:
+  ExtUtils::MakeMaker: '6.64'
+dynamic_config: 1
+generated_by: 'ExtUtils::MakeMaker version 7.70, CPAN::Meta::Converter version 2.150010'
+license: perl
+meta-spec:
+  url: http://module-build.sourceforge.net/META-spec-v1.4.html
+  version: '1.4'
+name: XML-LibXML-MoreFunctions
+no_index:
+  directory:
+    - t
+    - inc
+requires:
+  XML::LibXML: '0'
+  perl: '5.030000'
+resources:
+  bugtracker: https://github.com/pmarguinaud/libxml2-morefunctions-perl/issues
+  homepage: https://github.com/pmarguinaud/libxml2-morefunctions-perl
+  repository: https://github.com/pmarguinaud/libxml2-morefunctions-perl.git
+version: '0.03'
+x_serialization_backend: 'CPAN::Meta::YAML version 0.018'

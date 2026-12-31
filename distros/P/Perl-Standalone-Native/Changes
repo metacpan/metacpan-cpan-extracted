@@ -1,5 +1,8 @@
 Revision history for Perl-Standalone-Native
 
+v0.2.1  2026-12-31 11:27:48 JST
+  - Support Perl builds with -DPERL_RC_STACK.
+
 v0.2.0  2026-12-30 12:27:12 JST
   - Breaking change: generate one module per target and use names like
     linux_amd64. Regenerate images and pass the module prefix to load.

@@ -24,5 +24,28 @@ is($revcompl->seq, "BDHVKMWSRYACGT", "rc original sequence is BDHVKMWSRYACGT, go
 ok($revcompl->qual ne $original->qual, "rc quality is changed: " . $revcompl->qual . " != " . $original->qual);
 ok($revcompl->qual eq $newseq->qual, "rc quality is reversed: " . $revcompl->qual . " = " . $newseq->qual);
 
+# rc(): N/n must complement to N/n (not pass through silently wrong)
+{
+    my $r = FASTX::Seq->new('NACGT', 'seq1', undef, 'IIIII');
+    $r->rc();
+    is($r->seq, 'ACGTN', 'rc: leading N becomes trailing N after reverse complement');
+}
+{
+    my $r = FASTX::Seq->new('ACGTN', 'seq1', undef, 'IIIII');
+    $r->rc();
+    is($r->seq, 'NACGT', 'rc: trailing N becomes leading N after reverse complement');
+}
+{
+    # reverse of 'nACGT' is 'TGCAn'; complement: T→A, G→C, C→G, A→T, n→n
+    my $r = FASTX::Seq->new('nACGT', 'seq1', undef, 'IIIII');
+    $r->rc();
+    is($r->seq, 'ACGTn', 'rc: lowercase n placed correctly, uppercase bases complemented');
+}
+{
+    # Sequence with only Ns
+    my $r = FASTX::Seq->new('NNN', 'seq1', undef, 'III');
+    $r->rc();
+    is($r->seq, 'NNN', 'rc: all-N sequence stays NNN');
+}
 
 done_testing();

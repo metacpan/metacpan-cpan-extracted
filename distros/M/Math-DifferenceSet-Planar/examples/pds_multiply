@@ -3,29 +3,34 @@
 use 5.022;
 use strict;
 use warnings;
-use Math::DifferenceSet::Planar;
+use Math::DifferenceSet::Planar::IO;
 
 $| = 1;
 
-die "usage: pds_multiply factor [file]...\n"
-    if @ARGV < 1 || $ARGV[0] !~ /^(?:0|-?[1-9][0-9]*)\z/;
+my $USAGE = "usage: pds_multiply [-c] factor [file]...\n";
+
+my $fmt = '%e';
+while (@ARGV && $ARGV[0] =~ /^-(.+)\z/s) {
+    my $opt = $1;
+    shift @ARGV;
+    last              if '-' eq $opt;
+    $fmt = '%d', next if 'c' eq $opt;
+    die $USAGE;
+}
+die $USAGE if @ARGV < 1 || $ARGV[0] !~ /^[1-9][0-9]*\z/;
 
 my $f = shift @ARGV;
 
+my $io = Math::DifferenceSet::Planar::IO->new;
 while (<<>>) {
-    s/^\s+//;
-    my @e = split /\s+/;
-    next if !@e;
+    next if !/\S/ || /^\s*\#/;
+    my $ds = $io->parse($_);
+    if (!$ds) {
+        die "strange input: ", $io->error, "\n";
+    }
 
-    die "integer numbers separated by whitespace expected\n"
-        if grep { !/^(?:0|[1-9][0-9]*)\z/ } @e;
-
-    my $s = Math::DifferenceSet::Planar->from_elements(@e);
-
-    my $s2 = $s->multiply($f);
-    my @e2 = $s2->elements;
-
-    print "@e2\n";
+    my $s2 = $ds->multiply($f);
+    print $io->format($s2, "$fmt\n");
 }
 
 __END__
@@ -36,7 +41,7 @@ pds_multiply - multiply a list of planar difference sets by a factor
 
 =head1 SYNOPSIS
 
-  pds_multiply factor [file]...
+  pds_multiply [-c] factor [file]...
 
 =head1 DESCRIPTION
 
@@ -48,13 +53,17 @@ The factor has to be either a multiplier or a rotator for each difference
 set, so that the results are also difference sets, or the program will
 fail with an error message.
 
+By default, elements are sorted numerically in the output.  With option
+B<-c>, they are sorted conventionally, i.e. starting with the elements
+differing by one.
+
 =head1 AUTHOR
 
 Martin Becker, E<lt>becker-cpan-mp I<at> cozap.comE<gt>
 
 =head1 COPYRIGHT AND LICENSE
 
-Copyright (c) 2019-2025 by Martin Becker, Blaubeuren.
+Copyright (c) 2019-2026 by Martin Becker, Neuental.
 
 This library is free software; you can distribute it and/or modify it
 under the terms of the Artistic License 2.0 (see the LICENSE file).

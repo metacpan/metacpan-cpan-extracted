@@ -17,7 +17,7 @@ use constant _F_VERSION  => 2;  # PDS space result set object or undef
 use constant _F_PATH     => 3;  # database path name
 use constant _NFIELDS    => 4;
 
-our $VERSION  = '1.003';
+our $VERSION  = '1.005';
 our @CARP_NOT = qw(Math::DifferenceSet::Planar);
 
 our $DATABASE_DIR = dist_dir('Math-DifferenceSet-Planar');
@@ -205,7 +205,7 @@ Math::DifferenceSet::Planar::Data - storage of sample planar difference sets
 
 =head1 VERSION
 
-This documentation refers to version 1.003 of
+This documentation refers to version 1.005 of
 Math::DifferenceSet::Planar::Data.
 
 =head1 SYNOPSIS
@@ -508,7 +508,7 @@ Martin Becker, E<lt>becker-cpan-mp I<at> cozap.comE<gt>
 
 =head1 COPYRIGHT AND LICENSE
 
-Copyright (c) 2019-2025 by Martin Becker, Blaubeuren.
+Copyright (c) 2019-2026 by Martin Becker, Neuental.
 
 This library is free software; you can distribute it and/or modify it
 under the terms of the Artistic License 2.0 (see the LICENSE file).

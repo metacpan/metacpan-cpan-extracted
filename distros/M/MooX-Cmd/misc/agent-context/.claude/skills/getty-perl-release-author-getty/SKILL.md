@@ -72,7 +72,7 @@ What it does, in order — each step can stop it, and nothing is uploaded before
    only in the checkout or a requirement missing from `cpanfile`. Then
    `ConfirmRelease` asks; `Git::CheckFor::CorrectBranch` refuses any branch but
    `release_branch` (`main`).
-3. Upload to CPAN (or the `no_cpan` releaser), `cpanm .` install (`InstallRelease`).
+3. Upload to CPAN (or the `no_cpan` releaser), then the dist is installed locally.
 4. Release commit, tag, version bump commit, `git push origin` with the tag.
 5. GitHub release (with a GitHub remote): created as draft, tarball attached, then
    published, with the `{{$NEXT}}` section as notes (`notes_from = ChangeLog`).

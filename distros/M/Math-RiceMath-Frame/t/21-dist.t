@@ -57,7 +57,7 @@ is( run_in(qw(make distmeta)),    0, 'make distmeta works' );
 
 # Given generated metadata, when validated, then meta-spec 2 and release resources agree.
 my $meta = CPAN::Meta->load_file(
-    File::Spec->catfile( $dir, 'Math-RiceMath-Frame-v0.1.2', 'META.json' ) );
+    File::Spec->catfile( $dir, 'Math-RiceMath-Frame-v0.2.0', 'META.json' ) );
 my $data      = $meta->as_struct;
 my $validator = CPAN::Meta::Validator->new($data);
 ok( $validator->is_valid, 'CPAN metadata validates' );
@@ -80,7 +80,7 @@ is( $data->{resources},
 );
 my @tar = glob File::Spec->catfile( $dir, '*.tar.gz' );
 is( scalar @tar, 1, 'make dist made one tarball' );
-ok( -f File::Spec->catfile( $dir, 'Math-RiceMath-Frame-v0.1.2.tar.gz' ),
+ok( -f File::Spec->catfile( $dir, 'Math-RiceMath-Frame-v0.2.0.tar.gz' ),
     'strict version tarball name' );
 
 # Given an unpacked tarball, when it runs outside the checkout, then its tests pass.
@@ -91,7 +91,7 @@ ok( -f File::Spec->catfile( $dir, 'Math-RiceMath-Frame-v0.1.2.tar.gz' ),
     chdir $tmp or croak "cannot enter temporary directory: $!";
     ok( $tarball->extract, 'tarball extracts outside the checkout' );
     chdir $cwd or croak "cannot restore directory: $!";
-    $dir = File::Spec->catdir( $tmp, 'Math-RiceMath-Frame-v0.1.2' );
+    $dir = File::Spec->catdir( $tmp, 'Math-RiceMath-Frame-v0.2.0' );
     is( run_in( $^X, 'Makefile.PL' ), 0, 'standalone configuration works' );
     is( run_in(qw(make test)),        0, 'standalone tests pass with supplied native inputs' );
 }

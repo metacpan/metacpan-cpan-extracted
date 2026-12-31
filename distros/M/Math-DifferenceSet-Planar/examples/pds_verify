@@ -9,11 +9,13 @@ $| = 1;
 
 my $NUM = qr/(?:0|[1-9][0-9]*)/;
 
+my $quiet = 0;
 while (@ARGV && $ARGV[0] =~ /^-(.+)/s) {
     my $opt = $1;
     shift @ARGV;
-    last if $opt eq q[-];
-    die "usage: pds_verify [file]...\n";
+    last             if '-' eq $opt;
+    $quiet = 1, next if 'q' eq $opt;
+    die "usage: pds_verify [-q] [file]...\n";
 }
 
 my $syntax  = 0;
@@ -33,10 +35,12 @@ while (<<>>) {
     print "@e\n";
 }
 
-warn "$syntax set(s) syntactically wrong\n"  if $syntax;
-warn "$range set(s) not normalized\n"        if $range;
-warn "$not set(s) proven to be wrong\n"      if $not;
-warn "$proven set(s) proven to be correct\n" if $proven;
+if (!$quiet) {
+    warn "$syntax set(s) syntactically wrong\n"  if $syntax;
+    warn "$range set(s) not normalized\n"        if $range;
+    warn "$not set(s) proven to be wrong\n"      if $not;
+    warn "$proven set(s) proven to be correct\n" if $proven;
+}
 
 exit($syntax + $range + $not ? 1 : 0);
 
@@ -58,6 +62,9 @@ those of them them back to standard output that are correct.  The program
 concludes with a summary of the check results on standard error.  The exit
 code is 0 (success) if no lines had to be filtered out, otherwise 1.
 
+A summary of the verification results is printed on stderr unless option
+B<-q> suppresses it.
+
 =head1 BUGS AND LIMITATIONS
 
 The verification method of this tool is based on a full operator table
@@ -77,7 +84,7 @@ Martin Becker, E<lt>becker-cpan-mp I<at> cozap.comE<gt>
 
 =head1 COPYRIGHT AND LICENSE
 
-Copyright (c) 2019-2025 by Martin Becker, Blaubeuren.
+Copyright (c) 2019-2026 by Martin Becker, Neuental.
 
 This library is free software; you can distribute it and/or modify it
 under the terms of the Artistic License 2.0 (see the LICENSE file).

@@ -1,6 +1,61 @@
 This is the changelog for FASTX::Reader. Version prior to v 0.1 are preliminary (alpha) release, not to be used in production.
 Some APIs *can change* with the release of the first stable release (v 1.0).
 
+1.17.0 2026-12-30
+  * Fix issue (https://github.com/telatin/FASTX-Reader/issues/3):
+    Gzipped CRLF files retain trailing \r (breaking getFastqRead/getRead), and getIlluminaRead() returns a record when status is set to 0
+
+1.16.0 2026-12-29
+  ReaderPaired fixes:
+  * Fix _rc(): add N/n to the IUPAC complement table; previously any N in a
+    read was silently passed through un-complemented
+  * Fix _rc(): extend IUPAC table (R↔Y, K↔M, B↔V, D↔H, S/W self-complement,
+    lowercase variants) to match Seq::rc()
+  * Fix: remove unused Data::Dumper import
+  * Fix: FASTA input (missing quality) now always raises an error;
+    ReaderPaired is explicitly FASTQ-only
+  * Fix: nocheck=1 now only skips read-name matching; previously it also
+    suppressed the quality check, masking FASTA input silently
+  * Fix: pe->{name} now always has the R1 suffix stripped even when
+    nocheck=1 (previously returned the raw name e.g. read1/1)
+  * Fix: premature EOF now sets status=0 in addition to error, mirroring
+    the FASTX::Reader convention
+  * Add: next() as an alias for getReads()
+  * Update POD: document all new() parameters, FASTQ-only constraint,
+    name stripping, status/error fields, and next()
+
+  Seq fixes and improvements:
+  * Fix rc(): add N/n to both DNA and RNA IUPAC complement tables;
+    previously N was silently passed through un-complemented
+  * Fix min_qual() / max_qual(): now confess when called on a FASTA record
+    (no quality string); previously returned undef silently
+  * Fix trim_after() / trim_until(): now confess on FASTA records (no
+    quality string); trim_after() previously silently zeroed the sequence
+  * Fix trim_after() / trim_until(): removed : lvalue declaration (in-place
+    mutators do not benefit from lvalue semantics)
+  * Fix trim_after() / trim_until(): eliminated intermediate slice() object;
+    now directly substrings seq/qual in place
+  * Improve qualities(): replaced per-character char2qual() loop with
+    unpack('C*', ...) for significantly better performance on long reads
+  * Improve copy(): replaced reconstruction via new() with bless { %{$self} }
+    — copies all attributes correctly without triggering seq/qual validation
+  * Fix new(): improved positional-form error message to name the four
+    accepted arguments and suggest named form for extended options
+  * Remove unused Data::Dumper and File::Basename imports
+
+  Tests:
+  * Add t/20_rc_iupac.t: full IUPAC unit tests for ReaderPaired::_rc()
+    and integration test through getReads(revcompl => 1)
+  * Update t/19_parse_pe_rev.t: validation tr uses full IUPAC table
+  * Update t/21_pe_comprehensive.t: FASTA confess, next(), status after
+    premature EOF, name stripping under nocheck=1
+  * Update t/52_methods_seq.t: rc() N/n cases including lowercase
+  * Update t/54_copy.t: attribute preservation, isolation, FASTA copy;
+    remove stray say Dumper debug line
+  * Update t/62_seq_qualities.t: min_qual/max_qual confess on FASTA
+  * Update t/64_seq_trim.t: no-qual guard, return value identity,
+    single-base edge cases for trim_after/trim_until
+
 1.15.0 2026-12-26
   * Fix Seq::is_fasta()/is_fastq(): replace fragile (defined ...) > 0 with plain defined check
   * Fix Seq::seq()/qual() setters: now validate seq/qual length consistency so asfastq()

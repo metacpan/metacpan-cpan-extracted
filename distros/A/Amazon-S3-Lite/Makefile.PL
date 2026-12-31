@@ -33,7 +33,6 @@ WriteMakefile(
       'Net::SSLeay' => '0',
       'Readonly' => '2.05',
       'Role::Tiny' => '2.002004',
-      'Role::Tiny::With' => '2.002004',
       'URI::Escape' => '5.34',
       'XML::Twig' => '0'
     },
@@ -49,7 +48,8 @@ WriteMakefile(
       'HTTP::Tiny' => '0',
       'IO::Scalar' => '0',
       'JSON' => '4.10',
-      'JSON::PP' => '4.16'
+      'JSON::PP' => '4.16',
+      'XML::Twig' => '3.54'
     },
   META_MERGE =>    {
       'meta-spec'=>{
@@ -66,7 +66,7 @@ WriteMakefile(
       'provides'=>{
                       'Amazon::S3::Lite'=>{
                                               'file'=>'lib/Amazon/S3/Lite.pm',
-                                              'version'=>'1.3.3'
+                                              'version'=>'1.4.0'
                                             },
                       'Amazon::S3::Lite::Constants'=>{
                                                          'file'=>'lib/Amazon/S3/Lite/Constants.pm',
@@ -74,11 +74,15 @@ WriteMakefile(
                                                        },
                       'Amazon::S3::Lite::Credentials'=>{
                                                            'file'=>'lib/Amazon/S3/Lite/Credentials.pm',
-                                                           'version'=>'1.3.3'
+                                                           'version'=>'1.4.0'
                                                          },
+                      'Amazon::S3::Lite::Lifecycle'=>{
+                                                         'file'=>'lib/Amazon/S3/Lite/Lifecycle.pm',
+                                                         'version'=>'undef'
+                                                       },
                       'Amazon::S3::Lite::Lock'=>{
                                                     'file'=>'lib/Amazon/S3/Lite/Lock.pm',
-                                                    'version'=>'1.3.3'
+                                                    'version'=>'1.4.0'
                                                   },
                       'Amazon::S3::Lite::Lock::Guard'=>{
                                                            'file'=>'lib/Amazon/S3/Lite/Lock/Guard.pm',
@@ -86,7 +90,7 @@ WriteMakefile(
                                                          },
                       'Amazon::S3::Lite::Logger'=>{
                                                       'file'=>'lib/Amazon/S3/Lite/Logger.pm',
-                                                      'version'=>'1.3.3'
+                                                      'version'=>'1.4.0'
                                                     },
                       'Amazon::S3::Lite::Policies'=>{
                                                         'file'=>'lib/Amazon/S3/Lite/Policies.pm',

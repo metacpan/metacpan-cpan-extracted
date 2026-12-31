@@ -1,34 +1,39 @@
 package MCP::Resource;
 use Mojo::Base 'MCP::Primitive', -signatures;
 
-use Mojo::Util   qw(b64_encode);
-use Scalar::Util qw(blessed);
+use MCP::Constants qw(INVALID_PARAMS);
+use MCP::Exception;
+use Mojo::Util qw(b64_encode);
 
+has annotations => sub { {} };
 has code        => sub { die 'Resource code not implemented' };
 has description => 'Generic MCP resource';
 has mime_type   => 'text/plain';
 has name        => 'resource';
-has uri         => 'file://unknown';
+has 'size';
+has uri => 'file://unknown';
 
-sub binary_resource ($self, $data) {
-  my $result = {contents => [{uri => $self->uri, mimeType => $self->mime_type, blob => b64_encode($data, '')}]};
-  return $result;
+sub binary_resource ($self, $data) { return $self->_contents(blob => b64_encode($data, '')) }
+
+sub call ($self, $context) { return $self->_call($context) }
+
+sub entry ($self) {
+  my $info     = {uri => $self->uri, name => $self->name, mimeType => $self->mime_type};
+  my %optional = (annotations => $self->annotations, description => $self->description, size => $self->size);
+  return $self->_entry($info, %optional);
 }
 
-sub call ($self, $context) {
-  local $self->{context} = $context;
-  my $result = $self->code->($self);
-  return $result->then(sub { $self->_type_check($_[0]) }) if blessed($result) && $result->isa('Mojo::Promise');
-  return $self->_type_check($result);
-}
+sub text_resource ($self, $text) { return $self->_contents(text => $self->_text($text)) }
 
-sub text_resource ($self, $text) {
-  my $result = {contents => [{uri => $self->uri, mimeType => $self->mime_type, text => $text}]};
-  return $result;
+sub _contents ($self, %contents) {
+  my $meta = $self->meta;
+  $contents{_meta} = $meta if keys %$meta;
+  return {contents => [{%contents, uri => $self->uri, mimeType => $self->mime_type}]};
 }
 
 sub _type_check ($self, $result) {
-  return $result if ref $result eq 'HASH' && (exists $result->{contents} || exists $result->{resultType});
+  MCP::Exception->throw_error(INVALID_PARAMS, 'Resource not found') unless defined $result;
+  return $result if ref $result eq 'HASH' && (ref $result->{contents} eq 'ARRAY' || exists $result->{resultType});
   return $self->text_resource($result);
 }
 
@@ -54,12 +59,20 @@ L<MCP::Resource> is a container for resources.
 
 L<MCP::Resource> implements the following attributes.
 
+=head2 annotations
+
+  my $annotations = $resource->annotations;
+  $resource       = $resource->annotations({audience => ['user'], priority => 0.8});
+
+Optional annotations for the resource, telling clients who it is for, how important it is, and when it was last
+modified.
+
 =head2 code
 
   my $code  = $resource->code;
   $resource = $resource->code(sub { ... });
 
-Resource code.
+Resource code. Returning C<undef> tells the client that the resource was not found.
 
 =head2 description
 
@@ -82,6 +95,13 @@ MIME type of the resource.
 
 Name of the resource.
 
+=head2 size
+
+  my $size  = $resource->size;
+  $resource = $resource->size(1024);
+
+Size of the resource in bytes, if known.
+
 =head2 uri
 
   my $uri  = $resource->uri;
@@ -103,13 +123,20 @@ Returns a binary resource in the expected format.
 
   my $result = $resource->call($context);
 
-Calls the resource with context, returning a result. The result can be a promise or a direct value.
+Calls the resource with context, returning a result. The result can be a promise or a direct value. Throws an
+L<MCP::Exception> if L</"code"> returned C<undef>, because the resource was not found.
+
+=head2 entry
+
+  my $entry = $resource->entry;
+
+The entry for this resource in the C<resources/list> result.
 
 =head2 text_resource
 
   my $result = $resource->text_resource('Some text');
 
-Returns a text resource in the expected format.
+Returns a text resource in the expected format. Hash and array references are encoded as JSON.
 
 =head1 SEE ALSO
 

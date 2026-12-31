@@ -1,4 +1,4 @@
-# Copyright (c) 2019-2024 Martin Becker, Blaubeuren.
+# Copyright (c) 2019-2026 Martin Becker, Neuental.
 #
 # This package is free software; you can distribute it and/or modify it
 # under the terms of the Artistic License 2.0 (see LICENSE file).
@@ -9,6 +9,7 @@
 # or in part for other purposes than stated in the licence.
 
 use strict;
+use warnings qw(all -once);
 use ExtUtils::MakeMaker;
 use File::ShareDir::Install;
 use File::Spec;
@@ -30,6 +31,7 @@ my %versions = map {
 } qw(
     Math::DifferenceSet::Planar
     Math::DifferenceSet::Planar::Data
+    Math::DifferenceSet::Planar::IO
     Math::DifferenceSet::Planar::Schema
     Math::DifferenceSet::Planar::Schema::Result::DatabaseVersion
     Math::DifferenceSet::Planar::Schema::Result::DifferenceSet
@@ -57,15 +59,15 @@ WriteMakefile(
         dynamic_config  => 0,
         resources       => {
             bugtracker      => {
-                web => "https://github.com/mhasch/perl-$DN/issues",
+                web => "https://codeberg.org/mhasch/perl-$DN/issues",
             },
             homepage        => 'https://vera.in-ulm.de/planar-diffsets/',
             license         => [
                 'https://www.perlfoundation.org/artistic-license-20.html',
             ],
             repository      => {
-                url  => "git://github.com/mhasch/perl-$DN.git",
-                web  => "https://github.com/mhasch/perl-$DN",
+                url  => "git://codeberg.org/mhasch/perl-$DN.git",
+                web  => "https://codeberg.org/mhasch/perl-$DN",
                 type => 'git',
             },
         },

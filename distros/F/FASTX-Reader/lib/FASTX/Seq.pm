@@ -4,9 +4,6 @@ package FASTX::Seq;
 use 5.012;
 use warnings;
 use Carp qw(confess);
-use Data::Dumper;
-$Data::Dumper::Sortkeys = 1;
-use File::Basename;
 
 $FASTX::Seq::VERSION           = $FASTX::Reader::VERSION;
 $FASTX::Seq::DEFAULT_QUALITY   = 'I';
@@ -48,9 +45,12 @@ sub new {
             }
         }
     } elsif (not defined $seq) {
-        # Positional instantiation
-        # check number of arguments
-        confess "ERROR FASTX::Seq: Wrong number of arguments\n" if (scalar(@_) < 1 || scalar(@_) > 4);
+        # Positional instantiation: (seq, name, comment, qual)
+        # For offset, line_len, default_quality use named parameters instead.
+        confess "ERROR FASTX::Seq: Wrong number of arguments (positional form accepts 1–4: "
+            . "seq, name, comment, qual). Use named parameters "
+            . "(-seq, -offset, -line_len, ...) for additional options.\n"
+            if (scalar(@_) < 1 || scalar(@_) > 4);
         ($seq, $name, $comment, $qual) = @_;
     }
  
@@ -85,11 +85,7 @@ sub new {
 
 sub copy {
     my ($self) = @_;
-    my $copy = __PACKAGE__->new($self->seq, $self->name, $self->comment, $self->qual);
-    $copy->{default_quality} = $self->default_quality;
-    $copy->line_len = $self->line_len;
-    $copy->offset = $self->offset;
-    return $copy;
+    return bless { %{$self} }, ref($self);
 }
 
 
@@ -185,15 +181,13 @@ sub rev {
 
 
 sub rc {
-    # Update comment
     my ($self) = @_;
-    $self->rev();    
+    $self->rev();
     if ($self->{seq} =~ /U/i) {
-        $self->{seq} =~ tr/ACGURYSWKMBDHVacguryswkmbdhv/UGCAYRSWMKVHDBugcayrswmkvhdb/;
-    } else {                      
-        $self->{seq} =~ tr/ACGTRYSWKMBDHVacgtryswkmbdhv/TGCAYRSWMKVHDBtgcayrswmkvhdb/;
+        $self->{seq} =~ tr/ACGUNRYSWKMBDHVacgunryswkmbdhv/UGCANYRSWMKVHDBugcanyrswmkvhdb/;
+    } else {
+        $self->{seq} =~ tr/ACGTNRYSWKMBDHVacgtnryswkmbdhv/TGCANYRSWMKVHDBtgcanyrswmkvhdb/;
     }
-    #$self->{qual} = reverse($self->{qual}) if (defined reverse($self->{qual}));
     return $self;
 }
 
@@ -234,71 +228,49 @@ sub qual2char {
 
 sub qualities {
     my ($self) = @_;
-    my @qualities;
-    if (defined $self->{qual}) {
-        for (my $i = 0; $i < length($self->{qual}); $i++) {
-            push @qualities, $self->char2qual(substr($self->{qual}, $i, 1), $self->{offset});
-        }
-    }
-    return @qualities;
+    return () unless defined $self->{qual};
+    return map { $_ - $self->{offset} } unpack('C*', $self->{qual});
 }
 
 
 sub min_qual {
     my ($self) = @_;
-    my @qualities = $self->qualities();
-    # Calculate minimum quality
-    @qualities = sort {$a <=> $b} @qualities;
+    confess "Cannot call min_qual: record has no quality string" unless defined $self->{qual};
+    my @qualities = sort { $a <=> $b } $self->qualities();
     return $qualities[0];
 }
-
 
 
 sub max_qual {
     my ($self) = @_;
-    my @qualities = $self->qualities();
-    # Calculate minimum quality
-    @qualities = sort {$b <=> $a} @qualities;
+    confess "Cannot call max_qual: record has no quality string" unless defined $self->{qual};
+    my @qualities = sort { $b <=> $a } $self->qualities();
     return $qualities[0];
 }
 
 
-sub trim_after  : lvalue {
+sub trim_after {
     my ($self, $qual_value) = @_;
     confess "Quality integer must be an integer value" if ($qual_value !~ /^\d+$/);
-    # Detect first base with quality lower or equal than $qual_value
-    my $i = 0;
+    confess "Cannot trim_after: record has no quality string" unless defined $self->{qual};
     my @qualities = $self->qualities();
-    for ($i = 0; $i < scalar(@qualities); $i++) {
-        if ($qualities[$i] <= $qual_value) {
-            last;
-        }
-    }
-    # Trim sequence and quality
-    my $slice = $self->slice(0, $i);
-    $self->{seq} = $slice->{seq};
-    $self->{qual} = $slice->{qual};
+    my $i = 0;
+    $i++ while $i < @qualities && $qualities[$i] > $qual_value;
+    $self->{seq}  = substr($self->{seq},  0, $i);
+    $self->{qual} = substr($self->{qual}, 0, $i);
     return $self;
 }
 
 
-
-sub trim_until  : lvalue {
+sub trim_until {
     my ($self, $qual_value) = @_;
     confess "Quality integer must be an integer value" if ($qual_value !~ /^\d+$/);
-    # Detect first base with quality lower or equal than $qual_value
-    my $i = 0;
+    confess "Cannot trim_until: record has no quality string" unless defined $self->{qual};
     my @qualities = $self->qualities();
-    for ($i = 0; $i < scalar(@qualities); $i++) {
-        if ($qualities[$i] >= $qual_value) {
-            last;
-        }
-    }
-    # Trim sequence and quality
-    my $slice = $self->slice($i);
-    $self->{seq} = $slice->{seq};
-    $self->{qual} = $slice->{qual};
-    
+    my $i = 0;
+    $i++ while $i < @qualities && $qualities[$i] < $qual_value;
+    $self->{seq}  = substr($self->{seq},  $i);
+    $self->{qual} = substr($self->{qual}, $i);
     return $self;
 }
 
@@ -510,7 +482,7 @@ FASTX::Seq - A class for representing a sequence for FASTX::Reader
 
 =head1 VERSION
 
-version 1.15.0
+version 1.17.0
 
 =head1 SYNOPSIS
 
@@ -570,26 +542,30 @@ Stored in each record as C<offset>.
 Create a new instance of C<FASTX::Seq>.
 The sequence is the only required field.
 
-Positional arguments (order matters, only the first is mandatory, 
-but comment must be I<undef> if qual is not provided):
+B<Positional form> (1–4 args: seq, name, comment, qual).
+Pass C<undef> as a placeholder if you need to supply a later argument:
 
   my $record = FASTX::Seq->new($seq, $name, $comment, $qual);
 
-Named arguments (order does not matter, only C<-seq> is mandatory, other can be omitted):
+B<Named form> (C<-param =E<gt> value>; order does not matter).
+Use this form to set C<offset>, C<line_len>, or C<default_quality>,
+which are not available positionally:
 
   my $fastq_record = FASTX::Seq->new(
-    -seq => "CACCA",                       # -sequence is also valid
-    -name => $name,                        # -id is also valid
-    -comment => $comment,
-    -qual => "IFIGH",                      # -quality is also valid
-    -offset => 33,
-    -line_len => $line_len,
+    -seq             => "CACCA",   # -sequence is also valid
+    -name            => $name,     # -id is also valid
+    -comment         => $comment,
+    -qual            => "IFIGH",   # -quality is also valid
+    -offset          => 33,
+    -line_len        => $line_len,
     -default_quality => $default_quality,
   );
 
 =head2 copy()
 
-Create a copy of the current instance.
+Return a shallow copy of the record. All attributes (seq, name, comment, qual,
+offset, line_len, default_quality) are copied. Mutating the copy does not affect
+the original.
 
     my $copy = $fastq->copy();
 
@@ -655,8 +631,10 @@ Reverse (no complement) the sequence B<in place>.
 
 =head2 rc()
 
-Reverse and complement the sequence B<in place> (as it's revesible).
-Supports IUPAC degenerate bases.
+Reverse and complement the sequence B<in place>.
+Supports full IUPAC degenerate bases including C<N> (DNA/RNA).
+RNA sequences (containing C<U>) use the RNA complement table.
+Returns C<$self>.
 
     my $rc = $fastq->rc();
 
@@ -701,31 +679,40 @@ If offset is not provided, will use the default offset.
 
 =head2 qualities()
 
-Returns an array of quality values for each base of the record.
+Returns a list of integer Phred quality scores for each base.
+Returns an empty list for FASTA records (no quality string).
 
     my @qualities = $fastq->qualities();
 
 =head2 min_qual()
 
-Return the lowest quality score in the record.
+Return the minimum Phred quality score in the record.
+Confesses if the record has no quality string (FASTA input).
 
-    my @qualities = $fastq->min_qual();
+    my $min = $fastq->min_qual();
 
 =head2 max_qual()
 
-Return the lowest quality score in the record.
+Return the maximum Phred quality score in the record.
+Confesses if the record has no quality string (FASTA input).
 
-    my @qualities = $fastq->max_qual();
+    my $max = $fastq->max_qual();
 
 =head2 trim_after(quality_integer)
 
-Trim the record in place after the first base with a quality score lower or equal than the provided integer.
+Trim the record B<in place> from the first base whose quality score is lower than
+or equal to the provided integer. Bases before that position are kept.
+Returns C<$self> so calls can be chained.
+Confesses if the record has no quality string (FASTA input).
 
     $fastq->trim_after(20);
 
 =head2 trim_until(quality_integer)
 
-Trim the record B<in place up to the the first base with a quality score higher or equal than the provided integer>.
+Trim the record B<in place>, removing leading bases until the first base whose
+quality score is greater than or equal to the provided integer.
+Returns C<$self> so calls can be chained.
+Confesses if the record has no quality string (FASTA input).
 
     $fastq->trim_until(20);
 

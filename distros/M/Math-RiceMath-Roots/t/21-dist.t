@@ -57,7 +57,7 @@ for my $command ( [ $^X, 'Makefile.PL' ], [ $executable, 'distcheck' ], [ $execu
         ) or diag $text;
     }
 }
-ok( -f 'Math-RiceMath-Roots-v0.1.2.tar.gz', 'dist creates the versioned tarball' );
+ok( -f 'Math-RiceMath-Roots-v0.2.0.tar.gz', 'dist creates the versioned tarball' );
 chdir $original or croak $!;
 done_testing();
 1;

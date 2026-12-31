@@ -56,6 +56,6 @@
          "web" : "https://github.com/tmhall/perl-Data-Dig-XS"
       }
    },
-   "version" : "0.900",
+   "version" : "0.901",
    "x_serialization_backend" : "JSON::PP version 4.06"
 }

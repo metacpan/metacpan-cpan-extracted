@@ -4,14 +4,16 @@ use strict;
 use warnings;
 
 use App::WafV2;
-use App::FargateStack::Builder::Utils qw(dmp slurp_file log_die display_diffs);
+use App::FargateStack::Builder::Utils qw(log_die);
 use App::FargateStack::Constants;
+use App::FargateStack::Ownership qw(resource_boolean);
 use Carp;
-use CLI::Simple::Constants qw(:booleans :chars);
+use CLI::Simple::Constants qw(:booleans);
 use Data::Dumper;
 use Digest::MD5 qw(md5_hex);
 use English qw(no_match_vars);
 use JSON;
+use List::Util qw(none min);
 use Storable qw(dclone);
 
 use Role::Tiny;
@@ -105,89 +107,85 @@ sub build_waf {
   my $waf_config = $alb->{waf};
 
   return
-    if !$waf_config->{enabled};
+    if !resource_boolean( $waf_config, 'enabled', $FALSE );
 
-  log_die( $self, 'ERROR: no ALB ARN? you cannot have a WAF without an ALB' )
-    if !$alb->{arn};
+  my $alb_arn = $alb->{arn};
+  my $has_alb = $alb_arn && $alb_arn =~ m{\Aarn:[^:]+:elasticloadbalancing:[^:]+:[0-9]{12}:loadbalancer/app/}xsm;
+
+  log_die( $self, 'ERROR: no valid ALB ARN for WAF association' )
+    if !$dryrun && !$has_alb;
 
   $waf_config->{name} //= $self->create_default('web-acl-name');
   my $name = $waf_config->{name};
 
-  my $waf = $self->fetch_wafv2;
+  my $rules = $self->create_rule_list($waf_config);
+  my $waf   = $self->fetch_wafv2;
 
-  ######################################################################
-  ## create or update web-acl
-  ######################################################################
-  my $web_acl = $waf->list_web_acls(
-    scope => 'REGIONAL',
-    query => sprintf 'WebACLs[?Name==`%s`]',
-    $name
-  );
-
+  my $web_acls = $waf->list_web_acls( scope => 'REGIONAL', query => 'WebACLs' );
   $waf->check_result( message => 'ERROR: could not list web acls' );
 
-  if ( $web_acl && @{$web_acl} ) {
-    my $web_acl_id = $web_acl->[0]->{Id};
+  my ($summary) = grep { $_->{Name} eq $name } @{ $web_acls // [] };
 
-    $web_acl = $waf->get_web_acl( name => $name, id => $web_acl_id );
+  if ($summary) {
+    my $web_acl = $waf->get_web_acl( name => $name, id => $summary->{Id} );
     $waf->check_result( message => 'ERROR: could not get web-acl: [%s]', $name );
 
-    my $web_acl_arn = $web_acl->{WebACL}->{ARN};
-
-    # check to see if rules have been updated
-    my $new_rules = $self->check_rules( waf => $waf, waf_config => $waf_config );
-
-    # check to see if someone has mucked with web-acl.json
     my $needs_update = $self->check_web_acl_state(
       name       => $name,
-      id         => $web_acl_id,
       waf_config => $waf_config,
-      waf        => $waf,
       web_acl    => $web_acl,
-      rules      => $new_rules,
+      rules      => $rules,
     );
 
-    # we would have died already if there was a conflict, so now we
-    # have either FALSE = no update needed or TRUE = need to update web-acl
     if ($needs_update) {
       $self->log_warn( 'waf: web-acl: [%s] has changed...will be updated...%s', $name, $dryrun );
+      $self->inc_required_resources( waf => [ $web_acl->{WebACL}->{ARN} ] );
 
       if ( !$dryrun ) {
-        $self->update_web_acl( $waf_config->{lock_token} );
+        my $next_lock_token = $self->update_web_acl(
+          name    => $name,
+          web_acl => $web_acl,
+          rules   => $rules,
+          waf     => $waf,
+        );
 
         $self->save_web_acl(
-          id         => $waf_config->{id},
-          scope      => 'REGIONAL',
-          name       => $name,
-          waf_config => $waf_config,
-          waf        => $waf,
+          id                  => $summary->{Id},
+          scope               => 'REGIONAL',
+          name                => $name,
+          waf_config          => $waf_config,
+          waf                 => $waf,
+          expected_lock_token => $next_lock_token,
         );
       }
     }
     else {
+      $self->save_web_acl( name => $name, web_acl => $web_acl, waf_config => $waf_config );
       $self->log_info( 'waf: web-acl: [%s] has not changed...skipping', $name );
-      $self->inc_existing_resources( waf => $waf_config->{arn} );
+      $self->inc_existing_resources( waf => $web_acl->{WebACL}->{ARN} );
     }
 
-    my $arns = $waf->list_resources_for_web_acl( $web_acl_arn, 'ResourceArns' );
+    my $web_acl_arn = $web_acl->{WebACL}->{ARN};
+    my $arns        = $waf->list_resources_for_web_acl( $web_acl_arn, 'ResourceArns' );
     $waf->check_result( message => 'ERROR: could not list resources for web acl: [%s]', $web_acl_arn );
 
-    if ( !@{$arns} ) {
-      $self->log_warn( 'waf: web-acl: [%s] not associated...will be associated with ALB: [%s]...%s',
-        $name, $alb->{name}, $dryrun );
+    if ( !$has_alb || none { $_ eq $alb_arn } @{ $arns // [] } ) {
+      $self->log_warn( 'waf: web-acl: [%s] will be associated with ALB: [%s]...%s', $name, $alb->{name}, $dryrun );
+      $self->inc_required_resources( 'waf:association' => [ $alb->{name} ] );
 
       if ( !$dryrun ) {
         $self->associate_web_acl(
           web_acl_arn  => $web_acl_arn,
-          resource_arn => $alb->{arn},
+          resource_arn => $alb_arn,
           waf          => $waf,
-          name         => $name
+          name         => $name,
         );
       }
     }
   }
   else {
     $self->log_warn( 'waf: web-acl: [%s] does not exist...will be created...%s', $name, $dryrun );
+    $self->log_warn( 'waf: web-acl: [%s] will be associated with ALB: [%s]...%s', $name, $alb->{name}, $dryrun );
 
     $self->inc_required_resources(
       waf => [
@@ -198,8 +196,7 @@ sub build_waf {
       ]
     );
 
-    my $rules = $self->create_rule_list($waf_config);
-
+    $self->inc_required_resources( 'waf:association' => [ $alb->{name} ] );
     $self->log_warn( 'waf: rule list from: [%s]', join q{,}, @{ $waf_config->{managed_rules} } );
     $self->log_debug( "waf: managed rules: %s\n", join "\n", Dumper $rules );
 
@@ -208,7 +205,7 @@ sub build_waf {
         name       => $name,
         waf_config => $waf_config,
         waf        => $waf,
-        rules      => $rules
+        rules      => $rules,
       );
     }
   }
@@ -217,99 +214,38 @@ sub build_waf {
 }
 
 ########################################################################
-sub check_rules {
-########################################################################
-  my ( $self, %args ) = @_;
-
-  my ( $waf, $waf_config ) = @args{qw(waf waf_config web_acl)};
-
-  my $web_acl = $self->fetch_web_acl;
-
-  my $current_rules = $web_acl->{WebACL}->{Rules};
-
-  my $rules = $self->create_rule_list($waf_config);
-
-  return $rules
-    if JSON->new->pretty->canonical->encode($rules) ne JSON->new->pretty->canonical->encode($current_rules);
-
-  return;
-}
-
-########################################################################
 sub check_web_acl_state {
 ########################################################################
   my ( $self, %args ) = @_;
 
-  my ( $name, $id, $waf_config, $waf, $web_acl, $rules ) = @args{qw(name id waf_config waf web_acl rules)};
+  my ( $name, $waf_config, $web_acl, $rules ) = @args{qw(name waf_config web_acl rules)};
 
-  my ( $aws_id, $aws_arn ) = @{ $web_acl->{WebACL} }{qw(Id ARN)};
-  my $aws_lock_token = $web_acl->{LockToken};
+  my $current = $self->calculate_md5($web_acl);
+  my $desired = $self->calculate_md5( { WebACL => { Rules => $rules } } );
 
-  my $local_web_acl = $self->fetch_web_acl;
+  return $FALSE
+    if $current eq $desired;
 
-  if ($rules) {
-    $self->log_warn('waf: rules have changed, updating web-acl.json');
-    $local_web_acl->{WebACL}->{Rules} = $rules;
-    $self->save_web_acl( name => $name, web_acl => $local_web_acl, waf => $waf, waf_config => $waf_config );
+  my $baseline = $waf_config->{md5}         // q{};
+  my $version  = $waf_config->{md5_version} // 1;
+
+  # The old checksum included rules that might have been edited manually.
+  # Only the new checksum can establish a YAML-managed baseline.
+  my $match = $version == 2 && $current eq $baseline;
+
+  # A changed lock token indicates intervening AWS writes.
+  $match = $match && $web_acl->{LockToken} && $web_acl->{LockToken} eq ( $waf_config->{lock_token} // q{} );
+
+  if ( !$match ) {
+    my $diff    = $self->display_diffs( $web_acl->{WebACL}->{Rules} // [], $rules );
+    my $message = sprintf 'waf: [%s] has out-of-band changes or no verified baseline; use --force to overwrite with YAML rules',
+      $name;
+
+    $self->log_warn( "%s\n%s", $message, $diff // q{} );
+
+    croak $message
+      if !$self->get_dryrun && !$self->get_force;
   }
-
-  # determine if the web-acl has been modified "out-of-band"
-  # and/or our local web-acl.json file has been modified
-
-  my $md5 = $self->calculate_md5($web_acl);
-
-  my $md5_match = $md5 eq $waf_config->{md5};
-
-  if ( $md5 ne $waf_config->{md5} ) {
-    $self->log_warn( 'waf: MD5 hashes do not match: [%s] != [%s]', $waf_config->{md5}, $md5 );
-  }
-
-  my $lock_token_match = $aws_lock_token eq $waf_config->{lock_token};
-
-  return $FALSE  # no need to update, everything OK
-    if $md5_match && $lock_token_match;
-
-  return $TRUE   # update OK
-    if !$md5_match && $lock_token_match;
-
-  if ( $md5_match && !$lock_token_match ) {
-    my $err_msg = <<'END_OF_ERR_MESSAGE';
-WAF configuration appears to be in sync, but the remote resource has
-abeen modified out-of-band. The local configuration file is being updated with
-the latest LockToken. Please run 'plan' again to confirm.
-END_OF_ERR_MESSAGE
-    $waf_config->{id}         = $aws_id;
-    $waf_config->{arn}        = $aws_arn;
-    $waf_config->{lock_token} = $aws_lock_token;
-
-    return $FALSE;  # no need to update, just update local state
-  }
-
-  # if we are here, then conflict !$md5_match && !$lock_token_match
-
-  # rut-roh...conflict
-  my $diff = $self->web_acl_diffs($web_acl);
-
-  my $err_msg = <<'END_OF_ERR_MESSAGE';
-ERROR: State conflict detected for Web ACL %s 
-
-A change has been made to the local 'web-acl.json' file, but the
-Web ACL has also been modified in AWS since the last run.
-
-Applying local changes now would overwrite the remote modifications.
-
-%s
-
-To resolve this conflict:
-1. Review the diff above to understand the remote changes.
-2. Manually merge the desired remote changes into your local 'web-acl.json' file.
-3. Once the local file represents the true desired state, run 'app-FargateStack plan' again.
-END_OF_ERR_MESSAGE
-
-  log_die( $self, $err_msg, $name, $diff, $name )
-    if !$self->get_force;
-
-  $waf_config->{lock_token} = $aws_lock_token;
 
   return $TRUE;
 }
@@ -331,21 +267,20 @@ sub create_web_acl {
 
   $waf->check_result( message => 'ERROR: unable to create web-acl: [%s]', $name );
 
-  @{$waf_config}{qw(id lock_token arn)} = @{$web_acl_summary}{qw(Id LockToken ARN)};
-
-  my $web_acl = $self->save_web_acl(
-    id         => $waf_config->{id},
-    scope      => 'REGIONAL',
-    name       => $name,
-    waf_config => $waf_config,
-    waf        => $waf,
+  $self->save_web_acl(
+    id                  => $web_acl_summary->{Id},
+    scope               => 'REGIONAL',
+    name                => $name,
+    waf_config          => $waf_config,
+    waf                 => $waf,
+    expected_lock_token => $web_acl_summary->{LockToken},
   );
 
   $self->associate_web_acl(
     web_acl_arn  => $waf_config->{arn},
     resource_arn => $self->get_config->{alb}->{arn},
     name         => $name,
-    waf          => $waf
+    waf          => $waf,
   );
 
   return;
@@ -371,13 +306,17 @@ sub associate_web_acl {
       regexp  => qr/WAFUnavailableEntityException/xmsi
     );
 
+    last
+      if !$waf->get_error || $timeout <= 0;
+
+    my $delay = min $WAF_AVAILABILITY_SLEEP_TIME, $timeout;
+
     $self->log_warn( 'waf: waiting for resource to become available...sleeping for %s seconds - %s until timeout',
-      $WAF_AVAILABILITY_SLEEP_TIME, $timeout );
+      $delay, $timeout );
 
-    sleep $WAF_AVAILABILITY_SLEEP_TIME;
+    sleep $delay;
 
-    $timeout -= $WAF_AVAILABILITY_SLEEP_TIME;
-    last if $timeout <= 0 || !$waf->get_error;
+    $timeout -= $delay;
   }
 
   log_die( $self, 'ERROR: unable to associate web-acl to ALB: %s', $waf->get_error )
@@ -391,17 +330,24 @@ sub calculate_md5 {
 ########################################################################
   my ( $self, $web_acl ) = @_;
 
-  my $json = JSON->new->pretty->canonical->encode($web_acl);
+  # Priority, not array order, determines rule evaluation order.
+  my $rules = dclone( $web_acl->{WebACL}->{Rules} // [] );
 
-  return md5_hex($json);
-}
+  foreach my $rule ( @{$rules} ) {
+    my $managed = $rule->{Statement}->{ManagedRuleGroupStatement};
 
-########################################################################
-sub fetch_web_acl {
-########################################################################
-  my ($self) = @_;
+    next
+      if !$managed;
 
-  return slurp_file( 'web-acl.json', $TRUE );
+    foreach my $key (qw(ExcludedRules RuleActionOverrides)) {
+      delete $managed->{$key}
+        if ref $managed->{$key} eq 'ARRAY' && !@{ $managed->{$key} };
+    }
+  }
+
+  my @sorted = sort { $a->{Priority} <=> $b->{Priority} } @{$rules};
+
+  return md5_hex( JSON->new->canonical->encode( \@sorted ) );
 }
 
 ########################################################################
@@ -409,72 +355,67 @@ sub save_web_acl {
 ########################################################################
   my ( $self, %args ) = @_;
 
-  my ( $id, $name, $scope, $waf_config, $waf, $web_acl ) = @args{qw(id name scope waf_config waf web_acl)};
+  my ( $id, $name, $scope, $waf_config, $waf, $web_acl, $expected_lock_token )
+    = @args{qw(id name scope waf_config waf web_acl expected_lock_token)};
 
-  $web_acl //= $waf->get_web_acl(
-    scope => $scope,
-    id    => $id,
-    name  => $name,
-  );
+  if ( !$web_acl ) {
+    $web_acl = $waf->get_web_acl( scope => $scope, id => $id, name => $name );
+    $waf->check_result( message => 'ERROR: could not get web-acl: [%s]', $name );
+  }
 
-  $waf->check_result( message => 'ERROR: could not get web-acl: [%s]', $name );
+  my ( $actual_id, $arn ) = @{ $web_acl->{WebACL} // {} }{qw(Id ARN)};
+  my $lock_token = $web_acl->{LockToken};
 
-  $waf_config->{md5} = $self->calculate_md5($web_acl);
+  croak sprintf 'ERROR: incomplete ACL state for [%s]', $name
+    if !$actual_id || !$arn || !$lock_token;
+
+  croak sprintf 'ERROR: ACL [%s] update has not propagated; run plan again before updating', $name
+    if defined $expected_lock_token && $lock_token ne $expected_lock_token;
 
   my $json = JSON->new->pretty->canonical->encode($web_acl);
 
   open my $fh, '>', 'web-acl.json'
     or croak "ERROR: could not open web-acl.json for writing\n";
 
-  print {$fh} $json;
+  print {$fh} $json
+    or croak "ERROR: could not write web-acl.json\n";
 
-  close $fh;
+  close $fh
+    or croak "ERROR: could not close web-acl.json\n";
+
+  @{$waf_config}{qw(id arn lock_token md5 md5_version)}
+    = ( $actual_id, $arn, $lock_token, $self->calculate_md5($web_acl), 2 );
 
   return;
-}
-
-# produce a diff between the stored web-acl and the current AWS web-acl
-########################################################################
-sub web_acl_diffs {
-########################################################################
-  my ( $self, $web_acl ) = @_;
-
-  my $current_web_acl = slurp_file( 'web-acl.json', $TRUE );
-
-  return $self->display_diffs( $current_web_acl, $web_acl );
 }
 
 ########################################################################
 sub update_web_acl {
 ########################################################################
-  my ( $self, $lock_token ) = @_;
+  my ( $self, %args ) = @_;
 
-  my $web_acl = $self->fetch_web_acl;
+  my ( $name, $web_acl, $rules, $waf ) = @args{qw(name web_acl rules waf)};
 
-  my ( $id, $visibility_config, $rules, $description, $default_action )
-    = @{ $web_acl->{WebACL} }{qw(Id VisibilityConfig Rules Description DefaultAction)};
-
-  my $scope = 'REGIONAL';
-
-  my $name = $self->get_config->{alb}->{waf}->{name};
-
-  my $waf = $self->fetch_wafv2;
+  my $remote = $web_acl->{WebACL};
 
   my $result = $waf->update_web_acl(
-    scope             => $scope,
+    scope             => 'REGIONAL',
     name              => $name,
-    visibility_config => encode_json($visibility_config),
+    visibility_config => $remote->{VisibilityConfig},
     rules             => $rules,
-    lock_token        => $lock_token,
-    default_action    => encode_json($default_action),
-    description       => $description,
-    metric_name       => $self->get_config->{app}->{name},
-    id                => $id,
+    lock_token        => $web_acl->{LockToken},
+    default_action    => $remote->{DefaultAction},
+    description       => $remote->{Description} // q{},
+    id                => $remote->{Id},
+    web_acl           => $remote,
   );
 
   $waf->check_result( message => 'ERROR: could not update web-acl: [%s]', $name );
 
-  return;
+  croak sprintf 'ERROR: no next lock token returned for web ACL [%s]', $name
+    if !$result->{NextLockToken};
+
+  return $result->{NextLockToken};
 }
 
 1;

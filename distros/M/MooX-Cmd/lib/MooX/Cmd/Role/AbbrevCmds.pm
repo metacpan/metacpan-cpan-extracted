@@ -2,7 +2,7 @@ package MooX::Cmd::Role::AbbrevCmds;
 # ABSTRACT: Text::Abbrev support role for MooX::Cmd
 use strict;
 use warnings;
-our $VERSION = '1.002';
+our $VERSION = '1.003';
 
 use Moo::Role;
 
@@ -40,27 +40,62 @@ MooX::Cmd::Role::AbbrevCmds - Text::Abbrev support role for MooX::Cmd
 
 =head1 VERSION
 
-version 1.002
+version 1.003
 
-=head1 DESCRIPTION
+=head1 SYNOPSIS
 
-When this role is applied, the subcommands of a class can be called by any
-unambiguous prefix. For example, if your app has the commands C<frobnicate>
-and C<format>, typing C<fro> will run C<frobnicate>. It needs L<Text::Abbrev>.
-
-Enable it through L<MooX::Cmd> in every class whose subcommands should be
-abbreviated:
-
+  #!/usr/bin/env perl
   package MyApp;
   use Moo;
   use MooX::Cmd with_abbrev_cmds => 1;
 
-Or apply the role explicitly:
+  sub execute {
+    my ( $self, $args_ref ) = @_;
+    print "no command in: @$args_ref\n";
+  }
+
+  package MyApp::Cmd::Format;
+  use Moo;
+  use MooX::Cmd;
+
+  sub execute { print "formatting\n" }
+
+  package MyApp::Cmd::Frobnicate;
+  use Moo;
+  use MooX::Cmd;
+
+  sub execute { print "frobnicating\n" }
+
+  package main;
+  MyApp->new_with_cmd;
+
+Saved as C<myapp>:
+
+  $ perl myapp fro
+  frobnicating
+  $ perl myapp f
+  no command in: f
+
+=head1 DESCRIPTION
+
+When this role is applied, the subcommands of a class can be called by any
+unambiguous prefix. An ambiguous one, as C<f> above, is no command and stays an
+argument. The role needs L<Text::Abbrev>, which comes with Perl.
+
+It applies to the subcommands of one class: enable it in every class whose
+subcommands should be abbreviated. L<MooX::Cmd::Role/command_commands> then
+also lists the prefixes.
+
+Without C<use MooX::Cmd>, apply the role after L<MooX::Cmd::Role>:
 
   package MyApp;
   use Moo;
   with 'MooX::Cmd::Role';
   with 'MooX::Cmd::Role::AbbrevCmds';
+
+=head1 SEE ALSO
+
+L<MooX::Cmd>, L<Text::Abbrev>
 
 =head1 SUPPORT
 

@@ -94,7 +94,7 @@ Default alias options:
 
 # VERSION
 
-Version 2.02
+Version 2.04
 
 # DESCRIPTION
 
@@ -267,11 +267,27 @@ default, from the standard input.
     Parallel view mode.  Implicitly enabled when multiple files are
     specified.  Use `--no-parallel` to disable.
 
-    Sets the following options and cancels all pagination behavior:
+    Sets the following options:
 
         --widen
         --linestyle=wrap
         --border
+
+    Each file is a column, which is not divided into pages.  With the
+    `-P` option, it is divided into pages of that height, which go on
+    below, and form feeds and the options for the layout of pages work as
+    they do without this option:
+
+        ansicolumn -V a b c          ansicolumn -V -P a b c
+
+            a  b  c                      a1 b1 c1
+            |  |  |                      a2    c2
+            |     |                      a3    c3
+
+    The labels are then those of the pages of each file: `%n` is the
+    number of the page in the file and `%N` that of all its pages, and
+    `%U` and `%D` are for the pages above and below.  `%L` and `%R`
+    are for the files at the left and the right.
 
     By default, all files are displayed in parallel.  In other words,
     the number of panes is set to the number of files.  You can use the `-C` option
@@ -712,8 +728,11 @@ default, from the standard input.
         %F    filename (path as given)
         %L    mark of a pane on the left in the row
         %R    mark of a pane on the right in the row
-        %U    mark of a page above
-        %D    mark of a page below
+        %U    mark of a page above, or a file above
+        %D    mark of a page below, or a file below
+
+    A name for which a label does not fit in the pane, with the other labels
+    of the line, is shortened with `…`: `%f` at its end, `%F` at its start.
 
     Next command shows the number of the pane with the number of all:
 
@@ -1035,6 +1054,18 @@ private OSC sequence at the start of the line:
     When the line is folded, the lines added by folding are needed as
     well.  It is ignored when all the rest of the text fits in the pane,
     and when _N_ is more than the height of a pane.
+
+- **file**=_NAME_
+
+    The name of the file which the text comes from, for `%f` and `%F` of
+    a label and the header of `--filename`, in place of that of the command
+    line.  It is given at the start of the text, or of each part of `--pages`,
+    in a sequence of its own, ahead of the other.  _NAME_ is
+    percent-encoded UTF-8: `%`, `;`, control characters and those not in
+    ASCII are written as `%XX`.
+
+        $ printf '\033]2674;file=a.txt\033\\a\n\f\033]2674;file=b.txt\033\\b\n' |
+            ansicolumn --pages -P10 --label 'NW= %f '
 
 The sequence has no width, and is not left in the output.  Fields are
 separated by `;`, and unknown ones are ignored.

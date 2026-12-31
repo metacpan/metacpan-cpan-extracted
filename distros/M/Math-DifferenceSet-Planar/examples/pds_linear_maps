@@ -2,12 +2,16 @@
 
 use strict;
 use warnings;
-use Math::DifferenceSet::Planar 0.016;
+use Math::DifferenceSet::Planar::IO;
 
 $| = 1;
 
+my $USAGE =
+    "usage: pds_linear_maps [-E max_elems|-N name_scheme] [-f] [file]...\n";
+
 my $full      = 0;
 my $max_elems = 5;
+my $name_sch  = undef;
 while (@ARGV && $ARGV[0] =~ /^-(.+)\z/s) {
     my $opt = $1;
     shift @ARGV;
@@ -16,26 +20,41 @@ while (@ARGV && $ARGV[0] =~ /^-(.+)\z/s) {
     $max_elems = $1,          next if $opt =~ /^E(0|[1-9][0-9]*)\z/;
     $max_elems = shift @ARGV, next
         if 'E' eq $opt && @ARGV && $ARGV[0] =~ /^(0|[1-9][0-9]*)\z/;
-    die "usage: pds_linear_maps [-E max_elems] [-f] [file]...\n";
+    $name_sch  = $1,          next if $opt =~ /^N(.+)\z/s;
+    $name_sch  = shift @ARGV, next
+        if 'N' eq $opt && @ARGV && $ARGV[0] =~ /^(.+)\z/s;
+    die $USAGE;
+}
+if (defined $name_sch) {
+    my $n = $name_sch;
+    ++$n;
+    die "$name_sch: bogus name scheme\n" if !$name_sch || $n eq $name_sch;
 }
 
 my @sets    = ();
+my @names   = ();
 my $modulus = 0;
+my $name    = $name_sch;
+my $io = Math::DifferenceSet::Planar::IO->new;
 while (<<>>) {
-    die "lists of integers expected\n" if !/^[0-9]+(?:\s+[0-9]+){1,1000}/;
-    chomp;
-    my @e = split /\s+/;
-    my $s = Math::DifferenceSet::Planar->from_elements(@e);
-    my $order = $s->order;
+    next if !/\S/ || /^\s*\#/;
+    my $ds = $io->parse($_);
+    if (!$ds) {
+        die "strange input: ", $io->error, "\n";
+    }
+    my $order = $ds->order;
     die "sets have different order\n" if @sets && $sets[0]->order != $order;
-    push @sets, $s;
-    $modulus ||= $s->modulus;
+    push @sets, $ds;
+    push @names, $name++ if $name_sch;
+    $modulus ||= $ds->modulus;
 }
-foreach my $s2 (@sets) {
-    my $ps2 = fmt_set($s2);
-    foreach my $s1 (@sets) {
-        last if !$full && $s1 == $s2;
-        my $ps1 = fmt_set($s1);
+foreach my $sx2 (0 .. $#sets) {
+    my $s2 = $sets[$sx2];
+    my $ps2 = $name_sch? $names[$sx2]: fmt_set($s2);
+    foreach my $sx1 (0 .. $#sets) {
+        last if !$full && $sx1 == $sx2;
+        my $s1 = $sets[$sx1];
+        my $ps1 = $name_sch? $names[$sx1]: fmt_set($s1);
         my ($f, $d);
         if ($full) {
             my @m =
@@ -52,12 +71,8 @@ foreach my $s2 (@sets) {
 }
 
 sub fmt_set {
-    my ($set) = @_;
-    my @e = $set->elements_sorted;
-    if ($max_elems && @e > $max_elems) {
-        splice @e, $max_elems, @e - $max_elems, '...';
-    }
-    return '{' . join(',', @e) . '}';
+    my ($ds) = @_;
+    return $io->format($ds, "{%-${max_elems}e}");
 }
 
 __END__
@@ -68,7 +83,7 @@ pds_linear_maps - find linear map functions between planar difference sets
 
 =head1 SYNOPSIS
 
-  pds_linear_maps [-E max_elems] [-f] [file]...
+  pds_linear_maps [-E max_elems|-N name_scheme] [-f] [file]...
 
 =head1 DESCRIPTION
 
@@ -82,6 +97,12 @@ mapping for each combination of two different input lines is displayed.
 With option B<-E> and a parameter I<max_elements>, sets with more
 than I<max_elements> elements will be abbreviated.  A zero value of
 I<max_elements> means no limitation.  Default is 5 elements.
+
+With option B<-N> and a parameter I<name_scheme>, sets are represented
+by name in the output rather than by enumerating their elements.
+I<name_scheme> must be a string that will be used as the name of the first
+set and increments of it as the names of further sets.  Examples are C<A>
+for C<A>, C<B>, C<C>, ..., and C<S01> for C<S01>, C<S02>, C<S03>, ... .
 
 Sets in the input must be equally long.
 
@@ -97,7 +118,7 @@ Martin Becker, E<lt>becker-cpan-mp I<at> cozap.comE<gt>
 
 =head1 COPYRIGHT AND LICENSE
 
-Copyright (c) 2022-2025 by Martin Becker, Blaubeuren.
+Copyright (c) 2022-2026 by Martin Becker, Neuental.
 
 This library is free software; you can distribute it and/or modify it
 under the terms of the Artistic License 2.0 (see the LICENSE file).

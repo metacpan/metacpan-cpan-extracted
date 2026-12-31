@@ -63,7 +63,7 @@ our %MESSAGES = (
 	unknown_message  => "Internal error: unknown message key '%s'",
 );
 
-our $VERSION = '0.14';
+our $VERSION = '0.15';
 
 =encoding utf-8
 
@@ -113,7 +113,7 @@ matrix.  Each entry may contain only letters, digits, C<.>, C<->, C<+>,
 C<*> and C<_>; anything else croaks.
 
 Defaults when C<versions> is not given: perl 5.36, 5.38, 5.40, 5.42;
-node 18.x, 20.x, 22.x; python 3.9-3.12; ruby 3.1-3.3; java 11, 17, 21;
+node 18.x, 20.x, 22.x; Python 3.9-3.12; ruby 3.1-3.3; java 11, 17, 21;
 php 8.1-8.3; go 1.22; rust stable.
 
 =back
@@ -1180,7 +1180,7 @@ catch a broken rewrite.
 =item * Default versions are fixed in the templates
 
 The defaults are not validated against what the setup actions support today,
-and some are end of life (node 18, python 3.9, ruby 3.1).  They are kept so
+and some are end of life (node 18, Python 3.9, ruby 3.1).  They are kept so
 existing output does not change.
 
 =item * One version list per run

@@ -30,10 +30,9 @@ requires:
 resources:
   bugtracker: https://github.com/hkoba/perl-LibPerlRs-Cover/issues
   repository: https://github.com/hkoba/perl-LibPerlRs-Cover.git
-version: '0.02'
+version: '0.03'
 x_external_build_requirements:
-  cargo: 'Rust toolchain (cargo >= 1.88)'
+  cargo: 'Rust toolchain (cargo >= 1.85)'
   libclang: 'for bindgen, which libperl-sys runs at build time'
-  libperl: 'a shared libperl (useshrplib)'
   network: 'crates.io access at build time'
 x_serialization_backend: 'CPAN::Meta::YAML version 0.022'

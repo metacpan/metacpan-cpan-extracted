@@ -28,8 +28,8 @@ while (<<>>) {
     my @olt = split /\s+/;
     next if !@olt;
 
-    die "lines with two or three integers separated by whitespace expected\n"
-        if @olt < 2 || @olt > 3 || grep { !/^(?:0|[1-9][0-9]*)\z/ } @olt;
+    die "lines with two to four integers separated by whitespace expected\n"
+        if @olt < 2 || @olt > 4 || grep { !/^(?:0|[1-9][0-9]*)\z/ } @olt;
 
     my $ds = eval { Math::DifferenceSet::Planar->from_lambda(@olt) };
     if (!defined $ds) {
@@ -80,7 +80,7 @@ Martin Becker, E<lt>becker-cpan-mp I<at> cozap.comE<gt>
 
 =head1 COPYRIGHT AND LICENSE
 
-Copyright (c) 2023-2025 by Martin Becker, Blaubeuren.
+Copyright (c) 2023-2026 by Martin Becker, Neuental.
 
 This library is free software; you can distribute it and/or modify it
 under the terms of the Artistic License 2.0 (see the LICENSE file).

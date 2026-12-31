@@ -1,4 +1,4 @@
-# Copyright (c) 2022-2025 Martin Becker, Blaubeuren.
+# Copyright (c) 2022-2026 Martin Becker, Neuental.
 # This package is free software; you can distribute it and/or modify it
 # under the terms of the Artistic License 2.0 (see LICENSE file).
 
@@ -22,7 +22,7 @@ use constant MDP => Math::DifferenceSet::Planar::;
 
 use Test::More;
 if (MDP->can('plane_principal_elements')) {
-    plan tests => 106;
+    plan tests => 125;
 }
 else {
     plan skip_all => 'principal elements not yet implemented';
@@ -43,13 +43,13 @@ is($dz->theta, 0, 'zeta-canonical theta');
 my $it = $ds->iterate_planes_zc;
 is(ref($it), 'CODE', 'iterate planes using zeta-canonical sets');
 
-my $di = $it->();
-is($di->compare($dz), 0, 'first set');
+my $fi = $it->();
+is($fi->compare($dz), 0, 'first set');
 
-$di = $it->();
-is($di->zeta,  0, 'second set zeta');
-is($di->eta,   0, 'second set eta');
-is($di->theta, 0, 'second set theta');
+my $si = $it->();
+is($si->zeta,  0, 'second set zeta');
+is($si->eta,   0, 'second set eta');
+is($si->theta, 0, 'second set theta');
 
 my $c = 2;
 while ($it->()) {
@@ -150,6 +150,12 @@ is("@fe", "91 182", 'fill elements');
 my @de = sort { $a <=> $b } $nr->plane_derived_elements_of(@pe, @se);
 is("@de", '2 4', 'derived elements');
 
+my @me = $nr->plane_main_elements;
+is("@me", '1', 'main elements');
+
+my $nme = $nr->plane_main_elements;
+is("$nme", '1', 'main elements');
+
 my @ue = $dp->plane_unit_elements;
 is("@ue", '1 5 25 125 625 521 128 640 596 376 578 286', 'unit elements');
 my $ue = $dp->plane_unit_elements;
@@ -162,7 +168,7 @@ is($ne, 0+@ne, 'nonunit elements scalar');
 
 my $ds2 = eval { MDP->from_lambda(6, 1) };
 is($ds2, undef, 'no from_lambda non-prime-power order');
-like($@, qr/^this implementation cannot handle order 6/);
+like($@, qr/^order 6 is not a prime power/);
 
 $ds2 = eval { MDP->from_lambda(4, 3) };
 is($ds2, undef, 'no from_lambda lambda and modulus not coprime');
@@ -197,6 +203,63 @@ if (defined $ds2) {
 else {
     like($@, qr/^reference set of order 3 not available/, 'no ref');
 }
+
+$ds2 = eval { MDP->from_main_elements(3, 1, 2) };
+if (defined $ds2) {
+    my @e = $ds2->elements_sorted;
+    is("@e", '1 3 6 7', 'from_main_elements Ia');
+} else {
+    fail('from_main_elements Ib');
+}
+
+$ds2 = eval { MDP->from_main_elements(7, 9, 8, 15) };
+if (defined $ds2) {
+    my @e = $ds2->elements_sorted;
+    is("@e", '0 2 3 8 17 24 28 47', 'from_main_elements IIa');
+} else {
+    fail('from_main_elements IIb');
+}
+
+$ds2 = eval { MDP->from_main_elements(7, -48, 8, 15) };
+if (defined $ds2) {
+    my @e = $ds2->elements_sorted;
+    is("@e", '0 2 3 8 17 24 28 47', 'from_main_elements IIc');
+} else {
+    fail('from_main_elements IId');
+}
+
+$ds2 = eval { MDP->from_main_elements(7, 66, 8, 15) };
+if (defined $ds2) {
+    my @e = $ds2->elements_sorted;
+    is("@e", '0 2 3 8 17 24 28 47', 'from_main_elements IIe');
+} else {
+    fail('from_main_elements IIf');
+}
+
+$ds2 = eval { MDP->from_main_elements(7, 9, 8, 28) };
+ok(!defined($ds2), 'from_main_elements III');
+
+$ds2 = eval { MDP->from_main_elements(6, 0, 1, 2) };
+ok(!defined($ds2), 'from_main_elements IV');
+
+$ds2 = eval { MDP->from_main_elements(13, 0, 7, 56, 58, 6) };
+ok(!defined($ds2), 'from_main_elements V');
+
+$ds2 = eval { MDP->from_main_elements(19, 29, 199, 179, 87, 65, 48, 39) };
+if (defined $ds2) {
+    my $lambda = $ds2->lambda;
+    my $theta  = $ds2->theta;
+    is("$lambda $theta", '179 29', 'from_main_elements VIa');
+}
+else {
+    fail('from_main_elements VIb');
+}
+
+$ds2 = eval { MDP->from_main_elements(19, 29, 199, 179, 87, 65, 48) };
+ok(!defined($ds2), 'from_main_elements VII');
+
+$ds2 = eval { MDP->from_main_elements(11, 0, 1, 8, 9, 68) };
+ok(!defined($ds2), 'from_main_elements VIII');
 
 my $ref19 = MDP->std_reference(19);
 SKIP: {
@@ -235,7 +298,7 @@ else {
 SKIP: {
     my $db    = File::Spec->catfile($FindBin::Bin, 'db', 'extra.db');
     my $count = eval { MDP->set_database($db) };
-    skip 'test database not regognized', 44 if !$count;
+    skip 'test database not recognized', 44 if !$count;
     my $ds    = eval { MDP->new(11) };
     ok(defined($ds), 'found test record 11');
     my $sds   = MDP->std_reference(11);
@@ -308,3 +371,29 @@ SKIP: {
     is(MDP->known_gap_ref_max_order, undef, 'no gap ref max order');
     is(MDP->known_gap_ref_count, 0, 'no gap ref count');
 }
+
+SKIP: {
+    my $db    = File::Spec->catfile($FindBin::Bin, 'db', 'pds.db');
+    my $count = eval { MDP->set_database($db) };
+    skip 'small test database not recognized', 5 if !$count;
+    my $ds1 =
+        MDP->from_elements(
+            1, 8, 9, 11, 25, 37, 69, 88, 94, 99, 103, 121
+        );
+    ok(defined($ds1), 'sets without pre-computed data 1');
+    is($ds1->lambda, undef, 'unknown lambda value');
+    my $ds2 =
+        MDP->from_elements(
+            0, 2, 6, 24, 29, 40, 43, 55, 68, 75, 76, 85
+        );
+    ok(defined($ds2), 'sets without pre-computed data 2');
+    my ($f, $d) = $ds1->find_linear_map($ds2);
+    like($f, qr/^(?:15|32|86)$/, 'linear map, factor');
+    is($d, 53, 'linear map, constant');
+
+    my $ds3 = MDP->from_main_elements(11, 93, 1, 16, 40, 60);
+    ok(defined($ds3), 'sets without pre-computed data 3');
+    my @pe  = $ds3->plane_principal_elements;
+    is("@pe", '1 16 40 60', 'principal elements');
+}
+

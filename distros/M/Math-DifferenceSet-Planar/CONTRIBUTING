@@ -5,22 +5,21 @@ Thank you for your interest in contributing to this Perl 5
 library.  Currently, it is in active development and maintained
 by its original author.  Bug reports (with or without patch),
 suggestions, feature requests, and comments are welcome.  You may
-submit them through this distribution's bug tracker on github:
-https://github.com/mhasch/perl-Math-DifferenceSet-Planar/issues
+submit them through this distribution's bug tracker on Codeberg:
+https://codeberg.org/mhasch/perl-Math-DifferenceSet-Planar/issues
 
 You can also reach the author by e-mail:
 Martin Becker, <becker-cpan-mp (at) cozap.com>
 
-The code for this distribution is hosted at GitHub.  The repository is:
-https://github.com/mhasch/perl-Math-DifferenceSet-Planar
+The code for this distribution is hosted at Codeberg.  The repository is:
+https://codeberg.org/mhasch/perl-Math-DifferenceSet-Planar
 
 If your contribution is accepted, you will be mentioned by name under
 ACKNOWLEDGEMENTS in the documentation.  Please indicate if you prefer
 an alias or to stay anonymous.
 
-Data extensions are currently hosted on GitHub, too, but urgently
-need a more cost-efficient download location than that.  Expect
-an announcement as well as new data before long.
+The software and a small amount of data are available on CPAN.  Data
+extensions are currently only hosted on Codeberg, but easy to install.
 
 Development Guidelines
 ----------------------
@@ -31,6 +30,22 @@ quality aspects.  The second most important goal is a documentation and
 over-all presentation that makes it useful for experts and informative
 for anybody interested in the field.  Thirdly, it should be easy to
 integrate correctly and efficiently with other software.
+
+The code base is genuinely hand-crafted, free and open source, and should
+stay so.  Contributions created with substantial use of generative AI are
+discouraged, as contributors are supposed to own the copyright of their
+contribution, so that it can be placed under this project's license, and
+be personally responsible for its intent and quality of implementation.
+Third-party code or other material will only be included with permission
+from the original authors and with appropriate attribution.
+
+Security Policy
+---------------
+
+Vulnerability reports are welcome and should be filed as bugs in this
+project's issue tracker.  The warranty disclaimer in the license agreement
+not withstanding, we want to keep this library safe to install and use
+for everyone.
 
 Topics of Interest
 ------------------
@@ -52,29 +67,30 @@ We also want to add more functionality for geometric aspects, like
 line intersection, collinearity, and coordinate mapping.
 
 An XS implementation could increase performance with large sets.
-Computation of more data will be included as soon as a prerequisite Perl
-library, Math-GaloisField, is publicly available.
+Switching from perl arrays to PDL structures could improve memory
+efficiency.  Computation of more data with Perl rather than Pari/GP
+programs will be included as soon as a prerequisite Perl library,
+Math-GaloisField, is publicly available.
 
 An interface to remote databases may provide a good alternative to
 distributing ever larger databases for local use.
 
 As it can be expected that downloading sets will always be faster than
 generating them, a non-programmer contribution could be to host a large
-database of sample sets.  Especially helpful would be a solution that even
-allows to submit more data.  The author so far has collected and published
-sets with all orders up to 2 ** 17 and some single examples up to
-2 ** 23.  Extending this list would require massive computing power
-and be conceivable as a project for distributed computation.  Not much
-scientific merit, alas, is going to be earned for such an effort, as the
-existence as well as most of the "interesting" properties of these sets
-are already known facts.  Future applications of planar difference sets,
-however, might benefit from larger sample sets than currently available.
+database of sample sets.  Especially helpful would be a solution that
+even allows to submit more data.  The author so far has collected and
+published sets with all orders up to 2 ** 17 and some single examples
+up to 2 ** 24.  Extending this list would require massive computing
+power and be conceivable as a project for distributed computation.
+This could be beneficial for further research and new applications.
 
 On the other hand, the data already present requires double- and perhaps
 triple-checking before it can be regarded as scientifically acceptable.
 For each order, we used Singer's construction to generate a sample set,
-wich is provably valid, and iterated through its multiples to find
-reference sets with their respective optimality properties.
+which is provably valid, and iterated through its multiples to find
+reference sets with their respective optimality properties.  Lexical
+references of orders above 10000 additionally require a correctness
+proof of the algorithm in examples/pds_find_lex_ref.
 
 Better scripts to generate the data should be included in the examples
 collection to aid verification and extension.
@@ -136,13 +152,15 @@ The git repository contains these files the CPAN release does not:
 
 .gitignore
 compute/even_order_sample.c
-compute/extra_large_sample.gp
+compute/gap_reference.c
+compute/make_data
+compute/nonprime_order_samples.gp
 compute/prime_order_samples.gp
 maint/create_cpan_db
 maint/create_extra_db
 maint/create_larger_dbs
 maint/create_test_db
-maint/dump_pds_old
+maint/dump_pds_v2
 maint/dump_spaces
 maint/fill_pds
 maint/fill_spaces
@@ -160,8 +178,8 @@ we have included a script to dump the contents of an old-style database
 that might be handy for a migration.  Dumping new-style databases is
 already covered in the pds_iterate_* example scripts.
 
-The compute folder contains helper scripts in other languages to
-generate data from scratch.  Ultimately, the library should become
+The compute folder contains helper scripts in other programming languages
+to generate data from scratch.  Ultimately, the library should become
 capable of self-reproducing.
 
 Author's Note
@@ -170,4 +188,4 @@ Author's Note
 Thanks again for your interest.
 I am looking forward to your report or e-mail.
 
-Martin Becker, July 14, 2024.
+Martin Becker, September 27, 2026.

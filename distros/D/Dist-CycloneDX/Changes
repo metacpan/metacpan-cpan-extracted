@@ -1,5 +1,12 @@
 Revision history for Dist-CycloneDX:
 
+v0.4.5    2026-12-30 11:35:10+00:00 Europe/London
+  [Bug Fixes]
+  - Bumped the minimum version of URI::PackageURL and URI::Template.
+
+  [Security]
+  - Added recommended minimum versions of some prerequisites.
+
 v0.4.4    2026-12-26 14:45:55+00:00 Europe/London
   [Bug Fixes]
   - Specified a minimum version of URI::PackageURL.

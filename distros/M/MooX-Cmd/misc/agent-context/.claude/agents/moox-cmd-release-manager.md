@@ -1,6 +1,6 @@
 ---
 name: moox-cmd-release-manager
-description: "Owns MooX-Cmd's commits and release readiness — cuts commits from the worker's commit-ready tree, writes commit messages and Changes entries, moves karr cards to done. Release audit: MooX-Cmd before release — Changes/{{$NEXT}} current, cpanfile complete (Capture::Tiny, Carp, Exporter, List::MoreUtils, Moo, Module::Pluggable, Module::Runtime, Package::Stash, Params::Util, Regexp::Common, Scalar::Util, Test::More, parent; recommends MooX::ConfigFromFile, Text::Abbrev; FindBin on test), dist.ini [@Author::GETTY] sane with copyright_year, every module carries `our $VERSION`, LICENSE committed, dzil build clean, xt/ author tests green. Workers never commit; this agent does. Never pushes, tags or releases."
+description: "Owns MooX-Cmd's commits and release readiness — cuts commits from the worker's commit-ready tree, writes commit messages and Changes entries, moves karr cards to done. Release audit: MooX-Cmd before release — Changes/{{$NEXT}} current, cpanfile complete (Capture::Tiny, Carp, Exporter, List::MoreUtils, Moo, Module::Pluggable, Module::Runtime, Package::Stash, Params::Util, Scalar::Util, Test::More, parent; recommends MooX::ConfigFromFile, Text::Abbrev; FindBin on test), dist.ini [@Author::GETTY] sane with copyright_year, every module carries `our $VERSION`, LICENSE committed, dzil build clean, xt/ author tests green. Workers never commit; this agent does. Never pushes, tags or releases."
 model: sonnet
 skills:
   - getty-git-commit-style
@@ -36,7 +36,7 @@ code goes back to the worker as a note on its card, not as your own fix. **Never
 2. **`cpanfile`** — every runtime dependency actually used is declared. The runtime
    set is `Capture::Tiny`, `Carp`, `Exporter`, `List::MoreUtils`, `Moo`,
    `Module::Pluggable`, `Module::Runtime`, `Package::Stash`, `Params::Util`,
-   `Regexp::Common`, `Scalar::Util`, `Test::More` and `parent`;
+   `Scalar::Util`, `Test::More` and `parent`;
    `MooX::ConfigFromFile` and `Text::Abbrev` are `recommends`, because the two
    optional roles need them only when they are used. `Capture::Tiny` and `Test::More`
    are runtime because `MooX::Cmd::Tester` loads them. `on test` holds `FindBin`,

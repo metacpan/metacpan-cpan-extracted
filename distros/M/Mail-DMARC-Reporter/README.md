@@ -264,6 +264,10 @@ entry in a general section (`global` or `UNIVERSAL`) counts too.
 This is also true for `--db` on the command line.  If the wrong database is
 being used, look at the environment and these files first.
 
+Some configuration files are looked for in the directories `conf` and
+`config` below the current directory.  Run the programs from a directory
+that other users cannot write to.
+
 Settings for this module are single values.  Sources are not combined: a
 later source replaces the whole value of an earlier one.
 
@@ -313,7 +317,9 @@ usual way to write characters as bytes.
 - `email`, `from` and `rua` addresses
 
     **Printable ASCII only.**  Other characters and emoji are refused, or, in a
-    `rua`, the address is ignored.
+    `rua`, the address is ignored.  The part before the `@` may contain only
+    letters, digits, dots and `` ! # $ % & ' * + - / = ? ^ _ ` { | } ~ ``, and must
+    not start with `-`.
 
 - Domain names
 
@@ -563,7 +569,8 @@ Deliver each message's result to its domain owner once.
 #### Arguments
 
 A list of name and value pairs.  The text values must be strings, or objects
-that stringify.  An email address must be printable ASCII.
+that stringify.  An email address must be printable ASCII, with only the
+characters listed under ["ENCODING"](#encoding) before the `@`.
 
 - `org_name`
 
@@ -585,7 +592,9 @@ that stringify.  An email address must be printable ASCII.
 
 - `sendmail`
 
-    The sendmail program.  Default `/usr/sbin/sendmail`.
+    The sendmail program.  Default `/usr/sbin/sendmail`.  A path to something
+    that is not an executable file is not run, and the report is listed in
+    `failed`.
 
 - `dry_run`
 
@@ -747,6 +756,12 @@ The SQLite database has these tables:
     The messages included in each report, so that a message is never reported
     twice.
 
+Imported messages are never deleted.  Indexes keep the time to report one day
+independent of how many older messages are stored, when SQLite is version 3.9
+or later.  With an older SQLite, reports are the same but slower to build when
+many domains send mail.  A large database takes a while to open the first time
+a new index is made.
+
 ## Code Mappings
 
 OpenDMARC stores numeric result codes in its history file.  This module maps
@@ -891,6 +906,10 @@ another state.
                                        (still failing: stays FAILED)
 ```
 
+Before a PENDING or FAILED report is tried again, outside addresses not yet
+reached are asked for permission once more.  If none still agrees, and no
+address is left, the report becomes SKIPPED (final).
+
 If the program stops during sending, the report stays PENDING and the next run
 sends it.  A damaged report row (see MESSAGES under send\_reports) is listed in
 `failed` and keeps its state.
@@ -911,6 +930,8 @@ sends it.  A damaged report row (see MESSAGES under send\_reports) is listed in
     PENDING     sendmail accepts all         SENT        time of sending saved
     PENDING     sendmail fails               FAILED      error saved
     FAILED      later send_reports succeeds  SENT        listed with retried => 1
+    PENDING or  send_reports, no address     SKIPPED     reason saved
+    FAILED      still agrees to receive it
     any report  pending_reports              (same)      PENDING and FAILED listed
 ```
 

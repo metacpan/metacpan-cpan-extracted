@@ -435,6 +435,14 @@ _xs_adamw_step(IV ptr)
     if (rc != 0) croak("PDL::ML::Engine::LibTorch::AdamW: %s", err[0] ? err : "step failed");
 
 void
+_xs_adamw_set_lr(IV ptr, double lr)
+  CODE:
+    if (!ptr) croak("PDL::ML::Engine::LibTorch::AdamW: handle is closed");
+    char err[512] = {0};
+    int rc = pdl_torch_adamw_set_lr(INT2PTR(pdl_torch_optim*, ptr), lr, err, sizeof(err));
+    if (rc != 0) croak("PDL::ML::Engine::LibTorch::AdamW: %s", err[0] ? err : "set_lr failed");
+
+void
 _xs_adamw_zero_grad(IV ptr)
   CODE:
     if (ptr) pdl_torch_adamw_zero_grad(INT2PTR(pdl_torch_optim*, ptr));

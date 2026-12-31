@@ -20,9 +20,11 @@ Bjarmason
 CRLF
 DBD
 DBI
+DEPTHLIMIT
 EUMM
 JIT
 JITTARGET
+KiB
 LF
 LibXML
 MD5
@@ -53,6 +55,8 @@ hasbackslashc
 hascrorlf
 heapframe
 heaplimit
+depthlimit
+getter
 jchanged
 jit
 jitsize
@@ -79,6 +83,7 @@ recursionlimit
 set'able
 subpattern
 testsuite
+unanchored
 unicode
 xffff
 xffffffff

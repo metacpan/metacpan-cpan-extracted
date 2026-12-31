@@ -54,4 +54,40 @@ subtest 'the tester runs a command which did not run itself' => sub {
     is_deeply($rv->execute_rv, [qw(hallo welt NoExecApp NoExecApp::Cmd::echo)], 'execute got args and chain');
 };
 
+subtest 'the tester runs a plain command class which did not run itself' => sub {
+    local @NoExecApp::EXECUTED;
+
+    my $rv = test_cmd_ok(NoExecApp => [qw(noexec plain hallo)]);
+    is($rv->error, undef, 'no error');
+    is_deeply(\@NoExecApp::EXECUTED, ['NoExecApp::Cmd::noexec::Cmd::plain'], 'only the plain command ran');
+    is_deeply($rv->execute_rv,       ['ran'],                                'its return value');
+};
+
+subtest 'the tester does not run a plain command class twice' => sub {
+    for my $argv ([qw(plain hallo)], [qw(plain)])
+    {
+        local @NoExecApp::EXECUTED;
+
+        my $rv = test_cmd_ok(NoExecApp => $argv);
+        is_deeply(\@NoExecApp::EXECUTED, ['NoExecApp::Cmd::plain'], 'ran once, from new_with_cmd');
+        is_deeply($rv->execute_rv,       ['ran'],                   'its return value');
+    }
+
+    local @NoExecApp::EXECUTED;
+    local @ARGV = qw(plain);
+    my $app = NoExecApp->new_with_cmd(command_execute_return_method_name => 'was_haste');
+    @NoExecApp::EXECUTED = ();
+    test_cmd_ok($app, [qw(plain)]);
+    is_deeply(\@NoExecApp::EXECUTED, [], 'a renamed return value does not run it again');
+};
+
+subtest 'the tester reports a plain command which dies' => sub {
+    no warnings qw(redefine once);
+    local *NoExecApp::Cmd::noexec::Cmd::plain::execute = sub { die "boom\n" };
+
+    my $rv = test_cmd(NoExecApp => [qw(noexec plain)]);
+    is($rv->error, "boom\n", 'the error is returned');
+    isnt($rv->exit_code, 0, 'no success');
+};
+
 done_testing;

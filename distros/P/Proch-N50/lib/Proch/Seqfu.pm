@@ -136,7 +136,7 @@ Proch::Seqfu - SeqFu utilities
 
 =head1 VERSION
 
-version 1.7.1
+version 1.7.2
 
 =head1 SYNOPSIS
 

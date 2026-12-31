@@ -48,7 +48,7 @@ for (@tests)
 
 {
     my $rv = test_cmd(FailTestApp => [qw(nothing)]);
-    like($rv->error, qr/need.*execute.*nothing/, "Load fails for FailTestApp => [nothing]");
+    like($rv->error, qr/need.*run.*nothing/, "Load fails for FailTestApp => [nothing]");
 }
 
 {

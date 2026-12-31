@@ -8,7 +8,7 @@ use Scalar::Util qw(blessed);
 use PDL::LiteF;
 use XSLoader;
 
-our $VERSION = '0.017';
+our $VERSION = '0.018';
 
 BEGIN {
   if ($^O eq 'MSWin32') {
@@ -198,6 +198,205 @@ available, otherwise the CPU). MPS is used only when asked for by name.
 
 MPS has no float64. C<double> input is converted to C<float> before it is sent
 to an MPS model, and a model with float64 parameters cannot be loaded there.
+
+=head1 FUNCTIONS
+
+Nothing is exported. Call these with the full package name.
+
+=head2 has_cuda
+
+=for ref
+
+Tell whether LibTorch can use a CUDA device.
+
+=for usage
+
+    my $flag = PDL::ML::Engine::LibTorch::has_cuda();
+
+Returns 1 or 0. It takes no arguments, so it cannot be called as a method.
+
+=head2 has_mps
+
+=for ref
+
+Tell whether LibTorch can use the GPU on Apple Silicon.
+
+=for usage
+
+    my $flag = PDL::ML::Engine::LibTorch::has_mps();
+
+Returns 1 or 0. It takes no arguments, so it cannot be called as a method.
+
+=head2 manual_seed
+
+=for ref
+
+Seed LibTorch's random number generators.
+
+=for usage
+
+    PDL::ML::Engine::LibTorch::manual_seed(42);
+
+This affects L<PDL::ML::Engine::LibTorch::Tensor/randn> and the initial weights
+of L<PDL::ML::Engine::LibTorch::LoRA>. It does not affect PDL's own generator.
+It cannot be called as a method.
+
+=head1 METHODS
+
+=head2 load
+
+=for ref
+
+Load a TorchScript model for inference.
+
+=for usage
+
+    my $model = PDL::ML::Engine::LibTorch->load('model.pt', device => 'cpu');
+
+The file must come from C<torch.jit.script> or C<torch.jit.trace>. A file with
+only a C<state_dict> does not work. The model is put in evaluation mode.
+
+See L</DEVICES> for C<device>. Dies if the device is not available, or if the
+file cannot be loaded. The only CUDA device that it accepts is number 0.
+
+=head2 new
+
+=for ref
+
+Load a TorchScript model, with less checking of the device than L</load>.
+
+=for usage
+
+    my $model = PDL::ML::Engine::LibTorch->new(
+        model  => 'model.pt',
+        device => 'cuda:1',
+    );
+
+C<model> is the path and is required. C<device> is passed to LibTorch as it is,
+so C<auto> is not allowed. Without C<device>, the model goes on the CPU, or on
+C<cuda:0> if C<< cuda => 1 >> is given and CUDA is available. Dies if the model
+cannot be loaded.
+
+=head2 run
+
+=for ref
+
+Run the model on named input.
+
+=for usage
+
+    my $out = $model->run({ input_0 => $pdl })->{output_0};
+
+The hash must have the key C<input_0> and no other, so only models with one
+input can be used. The model must return one tensor, which comes back as
+C<output_0>. No gradients are recorded.
+
+Dimensions are reversed on the way in and out: PDL dimensions (3, 2) are the
+Torch shape [2, 3].
+
+Input of type C<long>, C<longlong>, C<float>, or C<double> keeps its type, and
+other types are converted to C<float>. On MPS, C<double> is converted to
+C<float> too. Output keeps its type if it is C<uint8>, C<int8>, C<int32>,
+C<int64>, C<float32>, or C<float64>. C<bool> becomes C<byte>, and other types
+become C<float>.
+
+Dies if the input is wrong or the model fails.
+
+=head2 predict
+
+=for ref
+
+Run the model on one ndarray.
+
+=for usage
+
+    my $out = $model->predict($pdl);
+    $model->predict($pdl, $buffer);
+
+Does the same as L</run> without the hashes. If a buffer is given, the output is
+assigned to it by the rules of PDL's C<.=>, and the buffer is returned.
+
+=head2 device
+
+=for ref
+
+Name of the device that the model is on, such as C<cpu> or C<cuda:0>.
+
+=for usage
+
+    my $device = $model->device;
+
+=head2 inputs
+
+=for ref
+
+Describe the inputs of the model.
+
+=for usage
+
+    my $inputs = $model->inputs;
+
+Returns a reference to an array with a hash for each argument of the model's
+C<forward>, with the keys C<name>, C<dims>, and C<type>. Only the number of
+inputs comes from the model. The names are C<input_0>, C<input_1>, and so on,
+C<dims> is always C<[-1]>, and C<type> is always C<float>.
+
+=head2 outputs
+
+=for ref
+
+Describe the output of the model.
+
+=for usage
+
+    my $outputs = $model->outputs;
+
+Returns the same for every model: an array reference with one hash, with the
+name C<output_0>, C<dims> of C<[-1]>, and the type C<float>.
+
+=head2 available_devices
+
+=for ref
+
+List of the kinds of device that can be used.
+
+=for usage
+
+    my @devices = PDL::ML::Engine::LibTorch->available_devices;
+
+Returns C<cuda> and C<mps> if they are available, and then always C<cpu>.
+
+=head2 engine_name
+
+=for ref
+
+Name of the engine, C<libtorch>.
+
+=for usage
+
+    my $name = PDL::ML::Engine::LibTorch->engine_name;
+
+=head2 backend_version
+
+=for ref
+
+Version of this Perl module.
+
+=for usage
+
+    my $version = PDL::ML::Engine::LibTorch->backend_version;
+
+This is not the version of LibTorch.
+
+=head2 integer_type
+
+=for ref
+
+PDL type that suits integer input such as token numbers: C<longlong>.
+
+=for usage
+
+    my $type = PDL::ML::Engine::LibTorch->integer_type;
 
 =head1 COPYRIGHT AND LICENSE
 

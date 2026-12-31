@@ -52,6 +52,7 @@ my %module = (
         'URI::Escape'              => 0,
         'POSIX'                    => 0, # for strftime
         'Net::CalDAVTalk'          => '0.10',
+        'Text::JSCalendar'         => '0.13', # changed behaviour, treats "url" property as "attach"
         'Data::ICal::Entry::Event' => 0,
         'Date::ICal'               => 0,
         'JSON::PP'                 => 0,

@@ -2,7 +2,7 @@ package MooX::Cmd;
 # ABSTRACT: Easy Moo way to build command organized CLI apps
 use strict;
 use warnings;
-our $VERSION = '1.002';
+our $VERSION = '1.003';
 
 use Carp qw(croak);
 use Package::Stash;
@@ -18,8 +18,6 @@ sub import
     #don't add this to a role
     #ISA of a role is always empty !
     @caller_isa or return;
-
-    my $execute_return_method_name = $import_options{execute_return_method_name};
 
     exists $import_options{execute_from_new} or $import_options{execute_from_new} = 1;    # set default until we want other way
 
@@ -80,22 +78,19 @@ MooX::Cmd - Easy Moo way to build command organized CLI apps
 
 =head1 VERSION
 
-version 1.002
+version 1.003
 
 =head1 SYNOPSIS
 
   #!/usr/bin/env perl
-  # myapp
+  # save as myapp
   package MyApp;
   use Moo;
   use MooX::Cmd;    # always after "use Moo"
 
   has greeting => ( is => 'ro', default => 'Hello' );
 
-  sub execute {
-    my ( $self, $args_ref, $chain_ref ) = @_;
-    print "Try: myapp greet NAME\n";
-  }
+  sub execute { print "Try: myapp greet NAME\n" }
 
   # myapp greet NAME
   package MyApp::Cmd::Greet;
@@ -104,7 +99,7 @@ version 1.002
 
   sub execute {
     my ( $self, $args_ref, $chain_ref ) = @_;
-    my $app = $chain_ref->[0];    # the chain ends with $self
+    my $app = $chain_ref->[0];    # the chain starts with the application
     print $app->greeting, ", @$args_ref!\n";
   }
 
@@ -121,60 +116,128 @@ version 1.002
   package main;
   MyApp->new_with_cmd;
 
-In a real application every package lives in its own file below C<lib/>.
+And on the command line:
+
+  $ perl myapp
+  Try: myapp greet NAME
+  $ perl myapp greet World
+  Hello, World!
+  $ perl myapp greet twice World
+  Hello, World!
+  Hello, World!
 
 =head1 DESCRIPTION
 
-Eases writing command line utilities with commands, subcommands and
-so on. The commands form a tree which is mirrored in the package
-structure: the package C<MyApp::Cmd::Greet> is the command C<greet>
-of C<MyApp>. On invocation every command along the path through the
-tree (from the toplevel command to the most specific one) is
-instantiated.
+MooX::Cmd turns a tree of L<Moo> classes into a command line application with
+commands, subcommands and so on. The package name is the command name: the
+class C<MyApp::Cmd::Greet> is the command C<greet> of C<MyApp>, in lower case.
+There is nothing to register.
 
-C<use MooX::Cmd> belongs after C<use Moo>.
+C<use MooX::Cmd> belongs after C<use Moo>; before it, it does nothing. It adds
+the constructor C<new_with_cmd>, which reads C<@ARGV>, creates an object of
+every class on the path to the command and runs the last one.
 
-Each command needs to have an C<execute> function, accepting three
-parameters:
+=head2 File layout
+
+One file is enough for a small script. In a larger application every class
+lives in its own file, where it is found and loaded when it is called:
+
+  bin/myapp
+  lib/MyApp.pm                        # myapp
+  lib/MyApp/Cmd/Greet.pm              # myapp greet
+  lib/MyApp/Cmd/Greet/Cmd/Twice.pm    # myapp greet twice
+
+Each F<.pm> file holds one package of the L</SYNOPSIS> and ends with C<1;>.
+The script F<bin/myapp> only starts the application:
+
+  #!/usr/bin/env perl
+  use FindBin qw( $Bin );
+  use lib "$Bin/../lib";
+  use MyApp;
+
+  MyApp->new_with_cmd;
+
+=head2 How the command is found
+
+The first word in C<@ARGV> which names a subcommand of the application selects
+it. The words after it are searched in the same way for a subcommand of that
+command. With the application of the L</SYNOPSIS>:
+
+  Command line               Class which runs                 Its arguments
+  myapp                      MyApp
+  myapp greet World          MyApp::Cmd::Greet                World
+  myapp greet twice World    MyApp::Cmd::Greet::Cmd::Twice    World
+  myapp grete World          MyApp                            grete World
+  myapp foo greet World      MyApp::Cmd::Greet                World
+
+=over
+
+=item *
+
+A word that is no command is not an error. When no command follows it, it
+stays an argument of the command it was given to, as C<grete> above. To reject
+such words, check the arguments in C<execute>:
+
+  die "Unknown command: $args_ref->[0]\n" if @$args_ref;
+
+=item *
+
+Words before a command word belong to the parent. They are in C<@ARGV> while the
+parent is constructed, which is how L<MooX::Options> reads them, and are not
+handed to the command, as C<foo> above.
+
+=item *
+
+Command words are found before any option is parsed: an option value which
+equals the name of a subcommand, as in C<--file greet>, is read as that
+command. Writing C<--file=greet> avoids this.
+
+=back
+
+=head2 The execute method
+
+Each command has an C<execute> method. B<Only the one of the last command on
+the command line is called>; the commands before it are created, but not run.
+It gets three parameters:
 
 =over
 
 =item C<self>
 
-A reference to the specific L<MooX::Cmd> object that is executing.
+The object of the command.
 
 =item C<args>
 
-An ArrayRef of the arguments after the command word of the most
-specific (read: right-most) command, including its options.
+An ArrayRef of the arguments after its command word, including its options.
 
 =item C<chain>
 
-An ArrayRef of C<MooX::Cmd>s along the tree path, as specified on
-the command line.
+An ArrayRef of the objects along the path, from the application to C<self>.
+This is how a command reaches the attributes of its parents.
 
 =back
 
-B<Note that only the execute function of the most specific command is executed.>
+What it returns is kept as an ArrayRef in C<execute_return> of the application,
+the object C<new_with_cmd> returns.
 
-The constructor C<new_with_cmd> runs that function itself and keeps what
-it returns as an ArrayRef in C<execute_return>.
+A command class can also be a plain class with a constructor C<new> and an
+C<execute> method, without C<use MooX::Cmd>. It then has no subcommands.
 
-=head2 L<MooX::Cmd> Attributes
+=head2 Attributes
 
-Each command has some attributes set by L<MooX::Cmd> during
-initialization:
+These are set in every class with C<use MooX::Cmd>. L<MooX::Cmd::Role>
+describes them all, with their defaults.
 
 =over
 
 =item C<command_chain>
 
-Same as C<chain> argument to C<execute>.
+Same as the C<chain> argument of C<execute>.
 
 =item C<command_name>
 
-The name of the subcommand found below this command, C<undef> for the
-most specific command.
+The name of the subcommand found below this command, C<undef> for the last
+one.
 
 =item C<command_commands>
 
@@ -182,12 +245,12 @@ HashRef of the available subcommands: name to package.
 
 =item C<command_args>
 
-ArrayRef of the arguments after the subcommand word, empty for the most
-specific command. Use the C<args> parameter of C<execute>.
+ArrayRef of the arguments after the subcommand word, empty for the last
+command. In C<execute>, use its C<args> parameter instead.
 
 =item C<command_base>
 
-The base namespace for searching subcommand plugins.
+The package below which the subcommands are searched.
 
 =back
 
@@ -249,135 +312,9 @@ L<MooX::Cmd::Role::AbbrevCmds>. Needs L<Text::Abbrev>. Off by default.
 
 =back
 
-=head2 Examples
+=head2 Options for each command
 
-=head3 A Single Toplevel Command
-
-  #!/usr/bin/env perl
-  package MyApp;
-  use Moo;
-  use MooX::Cmd;
-
-  sub execute {
-    my ($self,$args,$chain) = @_;
-    printf("%s.execute(\$self,[%s],[%s])\n",
-      ref($self),                       # which command is executing?
-      join(", ", @$args ),              # what were the arguments?
-      join(", ", map { ref } @$chain)   # what's in the command chain?
-    );
-  }
-
-  package main;
-  MyApp->new_with_cmd();
-
-Some sample invocations:
-
- $ ./MyApp.pl
- MyApp.execute($self,[],[MyApp])
-
- $./MyApp.pl --opt1
- MyApp.execute($self,[--opt1],[MyApp])
-
- $ ./MyApp.pl --opt1 arg
- MyApp.execute($self,[--opt1, arg],[MyApp])
-
-=head3 Toplevel Command with Subcommand
-
-  #!/usr/bin/env perl
-  # let's define a base class containing our generic execute
-  # function to save some typing...
-  package CmdBase;
-  use Moo;
-
-  sub execute {
-    my ($self,$args,$chain) = @_;
-    printf("%s.execute(\$self,[%s],[%s])\n",
-      ref($self),
-      join(", ", @$args ),
-      join(", ", map { ref } @$chain)
-    );
-  }
-
-  package MyApp;
-  # toplevel command/app
-  use Moo;
-  use MooX::Cmd;
-  extends 'CmdBase';
-
-  package MyApp::Cmd::frobnicate;
-  # can be called via ./MyApp.pl frobnicate
-  use Moo;
-  use MooX::Cmd;
-  extends 'CmdBase';
-
-  package main;
-  MyApp->new_with_cmd();
-
-And some sample invocations:
-
-  $ ./MyApp.pl frobnicate
-  MyApp::Cmd::frobnicate.execute($self,[],[MyApp, MyApp::Cmd::frobnicate])
-
-As you can see the chain contains our toplevel command object and
-then the specific one.
-
-  $ ./MyApp.pl frobnicate arg1
-  MyApp::Cmd::frobnicate.execute($self,[arg1],[MyApp, MyApp::Cmd::frobnicate])
-
-Arguments are passed via the C<args> parameter.
-
-  $ ./MyApp.pl some --stuff frobnicate arg1
-  MyApp::Cmd::frobnicate.execute($self,[arg1],[MyApp, MyApp::Cmd::frobnicate])
-
-Arguments to commands higher in the tree get ignored if they don't
-match a command.
-
-=head3 Access Toplevel Attributes via Chain
-
-  #!/usr/bin/env perl
-  package CmdBase;
-  use Moo;
-
-  sub execute {
-    my ($self,$args,$chain) = @_;
-    printf("%s.execute(\$self,[%s],[%s])\n",
-      ref($self),
-      join(", ", @$args ),
-      join(", ", map { ref } @$chain)
-    );
-  }
-
-  package MyApp;
-  use Moo;
-  use MooX::Cmd;
-  extends 'CmdBase';
-
-  has somevar => ( is => 'ro', default => 'someval' );
-
-  package MyApp::Cmd::frobnicate;
-  use Moo;
-  use MooX::Cmd;
-  extends 'CmdBase';
-
-  around execute => sub {
-    my ($orig,$self,$args,$chain) = @_;
-    $self->$orig($args,$chain);
-    # we can access toplevel attributes via the chain...
-    printf("MyApp->somevar = '%s'\n", $chain->[0]->somevar);
-  };
-
-  package main;
-  MyApp->new_with_cmd();
-
-A sample invocation
-
-  $ ./MyApp.pl some --stuff frobnicate arg1
-  MyApp::Cmd::frobnicate.execute($self,[arg1],[MyApp, MyApp::Cmd::frobnicate])
-  MyApp->somevar = 'someval'
-
-=head2 L<MooX::Options> integration
-
-To get option parsing, use L<MooX::Options> and declare some options:
+Add L<MooX::Options> to every class that has options:
 
   #!/usr/bin/env perl
   package MyApp;
@@ -385,26 +322,70 @@ To get option parsing, use L<MooX::Options> and declare some options:
   use MooX::Cmd;
   use MooX::Options;
 
-  option debug => ( is => 'ro' );
+  option shout => ( is => 'ro', doc => 'Greet loudly' );
+
+  sub execute { print "Try: myapp greet\n" }
+
+  package MyApp::Cmd::Greet;
+  use Moo;
+  use MooX::Cmd;
+  use MooX::Options;
+
+  option times => ( is => 'ro', format => 'i', default => 1, doc => 'How often' );
 
   sub execute {
-    my ($self,$args,$chain) = @_;
-    print "debugging enabled!\n" if $self->debug;
+    my ( $self, $args_ref, $chain_ref ) = @_;
+    my $text = $chain_ref->[0]->shout ? 'HELLO!' : 'Hello!';
+    print "$text\n" for 1 .. $self->times;
   }
 
   package main;
-  MyApp->new_with_cmd();
+  MyApp->new_with_cmd;
 
-A sample invocation
+B<Each command has its own options>, written after its command word:
 
-  $ ./MyApp-Options.pl --debug
-  debugging enabled!
+  $ perl myapp --shout greet --times 2
+  HELLO!
+  HELLO!
 
-B<Note that each command and subcommand has its own options.> They are
-written after the command word they belong to and are used to instantiate
-that command:
+C<myapp --help> lists the options and the subcommands of the application,
+C<myapp greet --help> those of C<greet>.
 
-  $ ./MyApp.pl --argformyapp command --argformyappcmdcommand ...
+=head2 Testing
+
+L<MooX::Cmd::Tester> runs the application inside a test and returns its output,
+return value and exit code:
+
+  use Test::More;
+  use MooX::Cmd::Tester;    # before the application, to catch its exit
+  use MyApp;
+
+  my $rv = test_cmd_ok( MyApp => [qw( greet World )] );
+  is( $rv->stdout, "Hello, World!\n", 'greets' );
+
+  done_testing;
+
+=head1 SEE ALSO
+
+=over
+
+=item L<MooX::Cmd::Role>
+
+The attributes and the builders behind the import options.
+
+=item L<MooX::Cmd::Tester>
+
+Tests for applications.
+
+=item L<MooX::Cmd::Role::AbbrevCmds>, L<MooX::Cmd::Role::ConfigFromFile>
+
+Abbreviated commands and config files.
+
+=item L<Moo>, L<MooX::Options>, L<MooX::ConfigFromFile>
+
+The object system, and the modules for options and config files.
+
+=back
 
 =head1 THANKS
 

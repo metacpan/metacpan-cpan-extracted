@@ -80,15 +80,17 @@ or generate when working on cards programmatically.
 ## File view (kanban-md interop)
 
 ```bash
-karr materialize            # refs -> tasks/ + config.yml on disk
-karr materialize --force    # overwrite git-tracked cards there
-karr import --yes           # tasks/ on disk -> refs (destructive)
+karr materialize ../board           # refs -> ../board/tasks/ + config.yml
+karr materialize ../board --force   # replace the config.yml and cards there
+karr import ../board --yes          # ../board/tasks/ -> refs (destructive)
 ```
 
-`tasks/` is a gitignored view for grepping or for kanban-md, never the source
-of truth: losing it costs nothing, editing it costs nothing until `import`.
-`materialize` refuses to write over paths the project tracks in git unless
-`--force` is given.
+The directory is required and relative to the current one; `--dir` names the
+board's repository. Use one outside the repository. It is a view for grepping or
+for kanban-md, never the source of truth: losing it costs nothing, editing it
+costs nothing until `import`. `materialize` writes nothing when the directory
+already holds a `config.yml` or cards, unless `--force` is given. Other files
+there are never touched, and no `.gitignore` is read or written.
 
 ## repair
 

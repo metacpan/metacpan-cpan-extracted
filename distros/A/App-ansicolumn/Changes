@@ -1,5 +1,30 @@
 Revision history for Perl extension App-ansicolumn
 
+2.04 2026-12-31T04:33:18Z
+
+    - Labels on a very wide line, as nup -L makes, are put all at once: it
+      took 26 seconds for 556 panes, and takes half a second
+
+    - [INCOMPATIBLE] -V (--parallel) with -P divides each file into pages,
+      which go on below in its column.  -P was ignored with -V; use
+      --no-page for files without pages
+
+    - A name of --page-label is shortened so that it does not go over the
+      labels of the panes given by --label
+
+2.03 2026-12-30T16:20:59Z
+
+    - ESC ] 2674 ; file=NAME ESC \ at the start of the text, or of a
+      page of --pages, tells the name of the file, percent-encoded, for
+      %f and %F of --label: a program can give several files through one
+      input
+
+    - %U and %D of --label tell the files above and below as well, when
+      files are laid out one after another
+
+    - A file name too long for the pane is shortened with "…" in a label
+      on the border, not to go over the next pane
+
 2.02 2026-12-30T03:42:40Z
 
     - A number at the end of a part of the border style is the gap

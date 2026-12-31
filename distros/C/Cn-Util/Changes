@@ -1,5 +1,17 @@
 Revision history for Cn-Util
 
+0.0245 2026-12-30 CST (Claude Opus 5.6 helped)
+
+ [`execute`]
+
+ - An `execute` that fails because too few file descriptors are free no longer leaves another one open with perl 5.44 on FreeBSD 15 and 16, in a locale other than `C`, such as `C.UTF-8`. Perl opens the locale's file there to make the text of `$!`, and died of "panic: Can't change locale" because no descriptor was free, before `execute` had closed its copy of fd 0. The module was at fault: CPAN Testers reports ab4ac7ee-03d4-11f2-a4cb-9a4f138f3ecf, 2beef928-03d6-11f2-8c61-bcd7f3233ead and afcba22a-03d4-11f2-a4cb-9a4f138f3ecf failed test 64 of `t/execute.t`. The copy is now closed before `$!` is read.
+
+ [Tests]
+
+ - The tests were at fault in the other seven failures of 0.0244. `t/execute.t` no longer assumes that a limit on file descriptors is enforced (it is not on the Hurd and Cygwin), that closing any descriptor at the limit makes one free (it does not on DragonFly), or that the kernel reaps the children of a program that ignores `SIGCHLD` (it does not on the Hurd and Cygwin). It has 76 tests, up from 75: the one that runs out of descriptors also runs with `LC_ALL=C.UTF-8`.
+
+ - `t/dir.t` expects `/` in the paths of symbolic links on Windows, as `dir` returns them. It also no longer has a localized glob in effect while `dir` runs its workers there, which appears to be why perl died of "Free to wrong pool"; that has not been checked on Windows.
+
 0.0244 2026-12-29 CST (Claude Opus 5.6 and Kimi K3.1 Pro helped)
 
  [Incompatible changes]

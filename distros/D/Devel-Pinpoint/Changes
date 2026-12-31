@@ -1,5 +1,9 @@
 Revision history for Perl extension Devel-Pinpoint
 
+v0.0.2 2026-12-31T00:40:12Z
+
+    - Build with ExtUtils::MakeMaker, so that it installs without Module::Build::Tiny
+
 v0.0.1 2026-12-30T06:13:11Z
 
     - First version: points at the value that a warning about an undefined or not numeric value is about, for operators, strings and functions, an error of a dereference or a method call, and others such as a division by zero or a wide character

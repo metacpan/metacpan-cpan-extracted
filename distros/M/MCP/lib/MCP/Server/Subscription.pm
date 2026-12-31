@@ -1,6 +1,7 @@
 package MCP::Server::Subscription;
 use Mojo::Base -base, -signatures;
 
+use List::Util     qw(first);
 use MCP::Constants qw(META_SUBSCRIPTION_ID);
 use Mojo::JSON     qw(true);
 
@@ -19,9 +20,17 @@ sub acknowledgement ($self) {
   return {jsonrpc => '2.0', method => 'notifications/subscriptions/acknowledged', params => $params};
 }
 
+sub filter_resources ($self, $cb) {
+  my @uris = grep { defined $_ && !ref $_ && $cb->($_) } @{$self->_uris};
+  return $self->notifications({%{$self->notifications}, resourceSubscriptions => \@uris});
+}
+
 sub honoured ($self) {
   my $requested = $self->notifications;
-  return {map { $_ => true } grep { $requested->{$_} } sort values %{(FILTERS)}};
+  my $honoured  = {map { $_ => true } grep { $requested->{$_} } values %{(FILTERS)}};
+  my $uris      = $self->_uris;
+  $honoured->{resourceSubscriptions} = $uris if @$uris;
+  return $honoured;
 }
 
 sub notification ($self, $method, $params = {}) {
@@ -29,9 +38,23 @@ sub notification ($self, $method, $params = {}) {
   return {jsonrpc => '2.0', method => $method, params => {%$params, _meta => $meta}};
 }
 
-sub wants ($self, $method) {
+sub notify ($self, $method, $params = {}) {
+  return 0 unless $self->wants($method, $params) && (my $stream = $self->stream);
+  $stream->($self->notification($method, $params));
+  return 1;
+}
+
+sub wants ($self, $method, $params = {}) {
+  if ($method eq 'notifications/resources/updated') {
+    return defined(first { $_ eq $params->{uri} } @{$self->_uris}) ? 1 : 0;
+  }
   return undef unless my $key = FILTERS->{$method};
   return $self->notifications->{$key} ? 1 : 0;
+}
+
+sub _uris ($self) {
+  my $uris = $self->notifications->{resourceSubscriptions};
+  return ref $uris eq 'ARRAY' ? $uris : [];
 }
 
 1;
@@ -76,9 +99,9 @@ never delivered.
 =head2 stream
 
   my $stream    = $subscription->stream;
-  $subscription = $subscription->stream(Mojolicious::Controller->new);
+  $subscription = $subscription->stream(sub ($message) { ... });
 
-The L<Mojolicious::Controller> serving the SSE stream for this subscription, when the HTTP transport is in use.
+Callback installed by the transport, to be called with every message for this subscription.
 
 =head1 METHODS
 
@@ -90,6 +113,12 @@ L<MCP::Server::Subscription> inherits all methods from L<Mojo::Base> and impleme
 
 The C<notifications/subscriptions/acknowledged> notification a server has to send as the very first message on a
 subscription stream, listing the notification types it will actually deliver.
+
+=head2 filter_resources
+
+  $subscription = $subscription->filter_resources(sub ($uri) { ... });
+
+Only keep the resources in L</"notifications"> for which the callback returns true.
 
 =head2 honoured
 
@@ -105,11 +134,20 @@ The subset of L</"notifications"> the server actually supports.
 Build a JSON-RPC notification for this subscription, tagged with L</"id"> in
 C<_meta.io.modelcontextprotocol/subscriptionId>.
 
+=head2 notify
+
+  my $bool = $subscription->notify($method);
+  my $bool = $subscription->notify($method, {foo => 'bar'});
+
+Send a notification to L</"stream">, if this subscription L</"wants"> it.
+
 =head2 wants
 
   my $bool = $subscription->wants('notifications/tools/list_changed');
+  my $bool = $subscription->wants('notifications/resources/updated', {uri => 'file:///path/to/resource.txt'});
 
-Returns true if the given notification method was requested in L</"notifications">.
+Returns true if the given notification method was requested in L</"notifications">. Resource updates have to be
+requested for the exact URI.
 
 =head1 SEE ALSO
 

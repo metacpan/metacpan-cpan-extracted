@@ -9,5 +9,7 @@ lib/Mojolicious/Plugin/WithCSRFProtection.pm
 minil.toml
 t/basic.t
 t/custom.t
+t/overlapping_routes.t
+xt/token_sources.t
 META.yml
 MANIFEST

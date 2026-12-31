@@ -3,38 +3,38 @@
 use 5.022;
 use strict;
 use warnings;
-use Math::DifferenceSet::Planar 0.016;
+use Math::DifferenceSet::Planar::IO;
 
 $| = 1;
 
-my $USAGE = "usage: pds_canonize [-l|-g|-z] [file]...\n";
+my $USAGE = "usage: pds_canonize [-c] [-l|-g|-z] [file]...\n";
 
-my $type  = 'lex';
+my $type = 'lex';
+my $fmt  = '%e';
 while (@ARGV && $ARGV[0] =~ /^-(.+)/s) {
     my $opt = $1;
     shift @ARGV;
     last                 if '-' eq $opt;
-    $type = 'zeta', next if 'z' eq $opt;
-    $type = 'lex',  next if 'l' eq $opt;
-    $type = 'gap',  next if 'g' eq $opt;
+    if ($opt =~ /^[zlgc]+\z/) {
+        $type = 'zeta' if $opt =~ /z[^lg]*\z/;
+        $type = 'lex'  if $opt =~ /l[^zg]*\z/;
+        $type = 'gap'  if $opt =~ /g[^zl]*\z/;
+        $fmt  = '%d'   if $opt =~ /c/;
+        next;
+    }
     die $USAGE;
 }
 my $method = $type . '_canonize';
 
+my $io = Math::DifferenceSet::Planar::IO->new;
 while (<<>>) {
-    s/^\s+//;
-    my @e = split /\s+/;
-    next if !@e;
-
-    die "integer numbers separated by whitespace expected\n"
-        if grep { !/^(?:0|[1-9][0-9]*)\z/ } @e;
-
-    my $s = Math::DifferenceSet::Planar->from_elements(@e);
-
-    my $s2 = $s->$method;
-    my @e2 = $s2->elements_sorted;
-
-    print "@e2\n";
+    next if !/\S/ || /^\s*\#/;
+    my $ds = $io->parse($_);
+    if (!$ds) {
+        die "strange input: ", $io->error, "\n";
+    }
+    my $s2 = $ds->$method;
+    print $io->format($s2, "$fmt\n");
 }
 
 __END__
@@ -45,7 +45,7 @@ pds_canonize - translate planar difference sets into canonical form
 
 =head1 SYNOPSIS
 
-  pds_canonize [-l|-g|-z] [file]...
+  pds_canonize [-c] [-l|-g|-z] [file]...
 
 =head1 DESCRIPTION
 
@@ -68,13 +68,17 @@ Option C<-z> chooses the zeta-canonical set.  This set has zeta and
 eta values both equal to zero and no zero element unless its order is
 a multiple of three.
 
+By default, elements are sorted numerically in the output.  With option
+B<-c>, they are sorted conventionally, i.e. starting with the elements
+differing by one.
+
 =head1 AUTHOR
 
 Martin Becker, E<lt>becker-cpan-mp I<at> cozap.comE<gt>
 
 =head1 COPYRIGHT AND LICENSE
 
-Copyright (c) 2019-2025 by Martin Becker, Blaubeuren.
+Copyright (c) 2019-2026 by Martin Becker, Neuental.
 
 This library is free software; you can distribute it and/or modify it
 under the terms of the Artistic License 2.0 (see the LICENSE file).

@@ -46,7 +46,10 @@ sub new {
     }, $class;
 }
 
-sub name { $_[0]->{name} }
+sub name {
+    my $obj = shift;
+    @_ ? ($obj->{name} = shift) : $obj->{name};
+}
 
 # the width of the longest line, which the reader sets
 sub width {

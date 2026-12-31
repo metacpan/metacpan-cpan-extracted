@@ -25,6 +25,7 @@ sub cmd_logs {
   my ($self) = @_;
 
   my ( $config, $tasks ) = $self->common_args(qw(config tasks));
+
   my ( $task_name, $start, $end ) = $self->get_args;
 
   $task_name //= $self->get_default_task_name;
@@ -48,13 +49,13 @@ sub cmd_logs {
   my $log_stream_prefix = sprintf '%s/%s', $config->{app}->{name}, $task_name;
 
   my %base_args = (
-    '--log-group-name'         => $log_group_name,
-    '--log-stream-name-prefix' => $log_stream_prefix,
-    ( $start_time ? ( '--start-time' => $start_time ) : () ),
-    ( $end_time   ? ( '--end-time'   => $end_time )   : () ),
+    logGroupName        => $log_group_name,
+    logStreamNamePrefix => $log_stream_prefix,
+    ( $start_time ? ( startTime => $start_time ) : () ),
+    ( $end_time   ? ( endTime   => $end_time )   : () ),
   );
 
-  my $events = $logs->command( 'filter-log-events' => [%base_args] );
+  my $events = $logs->filter_log_events( \%base_args );
 
   if ( !$events ) {
     croak sprintf "ERROR: could not get log events for log group: [%s], prefix: [%s]\n%s",
@@ -67,22 +68,23 @@ sub cmd_logs {
 
   if ( @{$log_events} ) {
     $self->show_log_events($events);
-    $next_timestamp = ( sort map { $_->{timestamp} } @{$log_events} )[-1];
+    $next_timestamp = ( sort { $a <=> $b } map { $_->{timestamp} } @{$log_events} )[-1];
   }
   elsif ( !$self->get_log_wait ) {
-    croak sprintf "ERROR: no log events found for [%s] with prefix [%s]", $log_group_name, $log_stream_prefix;
+    die sprintf "ERROR: no log events found for [%s] with prefix [%s]; if the task just started, try again in a few seconds\n",
+      $log_group_name, $log_stream_prefix;
   }
 
   while ( $self->get_log_wait ) {
     sleep $self->get_log_poll_time;
 
-    my @poll_args = (
-      '--log-group-name'         => $log_group_name,
-      '--log-stream-name-prefix' => $log_stream_prefix,
-      '--start-time'             => $next_timestamp + 1,
+    my %poll_args = (
+      logGroupName        => $log_group_name,
+      logStreamNamePrefix => $log_stream_prefix,
+      startTime           => $next_timestamp + 1,
     );
 
-    $events = $logs->command( 'filter-log-events' => \@poll_args );
+    $events = $logs->filter_log_events( \%poll_args );
 
     if ( !$events ) {
       $self->log_warn( 'WARNING: failed to poll logs: %s', $logs->get_error );
@@ -96,7 +98,7 @@ sub cmd_logs {
 
     if ( @{$polled} ) {
       $self->show_log_events($events);
-      $next_timestamp = ( sort map { $_->{timestamp} } @{$polled} )[-1];
+      $next_timestamp = ( sort { $a <=> $b } map { $_->{timestamp} } @{$polled} )[-1];
     }
   }
 
@@ -129,13 +131,20 @@ sub find_task_log_stream {
 
   my $ecs = $self->get_ecs;
 
-  my $query = 'tasks[].{task_name: overrides.containerOverrides[0].name}[0].task_name';
-
   my $task_list = $ecs->list_tasks( $cluster_name, 'taskArns' );
+  $ecs->check_result( message => 'ERROR: could not list tasks for cluster: [%s]', $cluster_name );
+
   my $stream_name;
 
   foreach my $task_arn ( @{$task_list} ) {
-    my $running_task_name = $ecs->describe_tasks( $cluster_name, $task_arn, $query );
+    my $tasks = $ecs->describe_tasks( $cluster_name, $task_arn, 'tasks' );
+    $ecs->check_result( message => 'ERROR: could not describe task: [%s]', $task_arn );
+
+    my ($task) = @{ $tasks // [] };
+    next if !$task;
+
+    my $running_task_name = $task->{overrides}->{containerOverrides}->[0]->{name} // q{};
+
     if ( $running_task_name eq $task_name ) {
       $stream_name = sprintf '%s/%s/%s', $config->{app}->{name}, $task_name, basename($task_arn);
       last;

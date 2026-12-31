@@ -1,5 +1,9 @@
 Revision history for Perl extension Test2-Tools-FastCheck
 
+v0.0.6 2026-12-31T00:49:18Z
+
+    - Build with ExtUtils::MakeMaker, so that cpanm installs it without Module::Build::Tiny
+
 v0.0.5 2026-12-28T03:23:58Z
 
 v0.0.4 2026-12-25T23:58:19Z

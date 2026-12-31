@@ -45,6 +45,15 @@
       }
    },
    "release_status" : "stable",
-   "version" : "v4.0.3",
+   "resources" : {
+      "bugtracker" : {
+         "web" : "https://github.com/strling-lang/strling/issues"
+      },
+      "homepage" : "https://strling-lang.github.io/",
+      "repository" : {
+         "url" : "https://github.com/strling-lang/strling"
+      }
+   },
+   "version" : "v4.0.4",
    "x_serialization_backend" : "JSON::PP version 4.16"
 }

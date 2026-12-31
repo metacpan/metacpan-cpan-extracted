@@ -1,4 +1,4 @@
-# Math::RiceMath::Frame v0.1.2
+# Math::RiceMath::Frame v0.2.0
 This Perl module calls the ricemath-frame C library through FFI::Platypus.
 It calculates displacements, reactions, and member forces for linear elastic
 plane frames and trusses. It makes no design check.

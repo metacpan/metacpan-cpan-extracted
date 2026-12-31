@@ -30,7 +30,7 @@ sub cmd_delete_scheduled_action {
   croak "ERROR: usage: delete-scheduled-action scheduled-action-name\n"
     if !$scheduled_action && @all_scheduled_actions != 1;
 
-  $scheduled_action = $all_scheduled_actions[0];
+  $scheduled_action //= $all_scheduled_actions[0];
 
   croak sprintf "ERROR: no scheduled action: %s in configuration\n", $scheduled_action
     if none { $scheduled_action eq $_ } $self->get_scheduled_action_names;
@@ -83,10 +83,7 @@ sub cmd_delete_autoscaling_policy {
 
   my ( $config, $tasks ) = $self->common_args(qw(config tasks));
 
-  my ($task_name) = $self->get_default_service_name;
-
-  croak sprintf "usage: delete-autoscaling-policy task-name\n"
-    if !$task_name;
+  my $task_name = $self->check_service_name( $self->get_args );
 
   my $app_autoscaling = $self->fetch_application_autoscaling;
 
@@ -165,7 +162,7 @@ sub cmd_add_scheduled_action {
 
   my $schedule_name = shift @args;
 
-  my $scheduled = $tasks->{$task_name}->{autoscaling}->{scheduled} // {};
+  my $scheduled = $tasks->{$task_name}->{autoscaling}->{scheduled} //= {};
 
   # plan will verify these values
   $scheduled->{$schedule_name} = {

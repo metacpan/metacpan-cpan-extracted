@@ -20,9 +20,12 @@ t/30-basics.t
 t/detector.t
 t/eof.t
 t/eol.t
+t/exit_status.t
+t/fix_roundtrip.t
 t/extended_tests.t
 t/function.t
 t/integration.t
+t/invalid_workflow.t
 t/kwalitee.t
 t/linter.t
 t/mutant_killers.t

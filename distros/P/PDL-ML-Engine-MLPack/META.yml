@@ -4,7 +4,7 @@ author:
   - 'C.J. Collier <cjac@google.com>'
 build_requires:
   ExtUtils::MakeMaker: '0'
-  PDL::ML: '0.002'
+  PDL::ML: '0.006'
   Test::More: '0.88'
 configure_requires:
   Alien::MLPack: '0.011'
@@ -28,5 +28,5 @@ requires:
 resources:
   bugtracker: https://github.com/PDLPorters/PDL-ML-Engine-MLPack/issues
   repository: https://github.com/PDLPorters/PDL-ML-Engine-MLPack.git
-version: '0.018'
+version: '0.019'
 x_serialization_backend: 'CPAN::Meta::YAML version 0.018'

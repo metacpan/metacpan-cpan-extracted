@@ -3,10 +3,11 @@
 requires 'perl', '5.036';
 
 requires 'Getopt::Long';
+requires 'List::Util';
 requires 'Path::Tiny';
 requires 'Readonly';
 requires 'Term::ANSIColor';
-requires 'YAML::XS';
+requires 'YAML::XS', '0.89';   # writes Perl booleans as YAML booleans
 
 on 'test' => sub {
 	requires 'Capture::Tiny';
@@ -23,6 +24,12 @@ on 'test' => sub {
 on 'develop' => sub {
 	requires 'Devel::Cover';
 	requires 'Perl::Critic';
+	requires 'Pod::Coverage';
+	requires 'Test::EOF';
+	requires 'Test::EOL';
+	requires 'Test::Kwalitee';
 	requires 'Test::Pod';
 	requires 'Test::Pod::Coverage';
+	requires 'Test::Pod::Spelling::CommonMistakes';
+	requires 'Test::Synopsis';
 };

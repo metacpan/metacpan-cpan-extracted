@@ -10,5 +10,7 @@ lib/PDL/ML/Engine/MLPack.pm
 mlpack_bridge.cc
 mlpack_bridge.h
 t/02-estimator-compliance.t
+t/03-tune.t
+t/pdldoc.t
 META.yml                                 Module YAML meta-data (added by MakeMaker)
 META.json                                Module JSON meta-data (added by MakeMaker)

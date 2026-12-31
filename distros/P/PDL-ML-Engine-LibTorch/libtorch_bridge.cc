@@ -580,6 +580,23 @@ int pdl_torch_adamw_step(pdl_torch_optim* opt, char* errbuf, size_t errlen) {
   }
 }
 
+int pdl_torch_adamw_set_lr(pdl_torch_optim* opt, double lr, char* errbuf, size_t errlen) {
+  if (!opt || !opt->opt) { set_err(errbuf, errlen, "optimizer handle is null"); return -1; }
+  if (!(lr >= 0.0) || std::isinf(lr)) {
+    set_err(errbuf, errlen, "learning rate must be finite and >= 0");
+    return -1;
+  }
+  try {
+    for (auto& group : opt->opt->param_groups()) {
+      static_cast<torch::optim::AdamWOptions&>(group.options()).lr(lr);
+    }
+    return 0;
+  } catch (const std::exception& e) {
+    set_err(errbuf, errlen, e.what());
+    return -1;
+  }
+}
+
 void pdl_torch_adamw_zero_grad(pdl_torch_optim* opt) {
   if (opt && opt->opt) opt->opt->zero_grad();
 }

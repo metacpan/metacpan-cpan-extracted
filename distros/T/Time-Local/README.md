@@ -4,7 +4,7 @@ Time::Local - Efficiently compute time from local and GMT time
 
 # VERSION
 
-version 1.36
+version 1.37
 
 # SYNOPSIS
 
@@ -184,10 +184,10 @@ time\_t for the system.
 
 These routines are quite efficient and yet are always guaranteed to agree with
 `localtime()` and `gmtime()`. We manage this by caching the start times of
-any months we've seen before. If we know the start time of the month, we can
-always calculate any time within the month.  The start times are calculated
-using a mathematical formula. Unlike other algorithms that do multiple calls to
-`gmtime()`.
+any months we've seen before, for the years 0 through 9999. If we know the
+start time of the month, we can always calculate any time within the month. The
+start times are calculated using a mathematical formula. Unlike other
+algorithms that do multiple calls to `gmtime()`.
 
 The `timelocal()` function is implemented using the same cache. We just assume
 that we're translating a GMT time, and then fudge it when we're done for the

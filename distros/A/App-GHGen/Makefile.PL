@@ -21,11 +21,12 @@ WriteMakefile(
 		? ('LICENSE'=> 'gpl_2')
 		: ()),
 	PREREQ_PM => {
-		'YAML::XS' => 0,
+		'YAML::XS' => '0.89',	# writes Perl booleans as YAML booleans
 		'Path::Tiny' => 0,
 		'Term::ANSIColor'=> 0,
 		'Getopt::Long' => 0,
 		'Readonly' => 0,
+		'List::Util' => 0,
 	}, TEST_REQUIRES => {
 		'Capture::Tiny' => 0,
 		'IPC::Run3' => 0,
@@ -53,7 +54,6 @@ WriteMakefile(
 		resources => {
 			homepage => 'https://metacpan.org/pod/App::GHGen',
 			repository => {
-				repository => 'https://github.com/nigelhorne/App-GHGen',
 				type => 'git',
 				url => 'git://github.com/nigelhorne/App-GHGen.git',
 				web => 'https://github.com/nigelhorne/App-GHGen',

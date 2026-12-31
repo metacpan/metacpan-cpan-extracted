@@ -33,7 +33,7 @@ no_index:
 provides:
   Mail::DMARC::Reporter:
     file: lib/Mail/DMARC/Reporter.pm
-    version: 0.001.0
+    version: 0.001.1
 requires:
   Carp: '0'
   DBD::SQLite: '0'
@@ -48,7 +48,7 @@ requires:
   IO::Compress::Gzip: '0'
   MIME::Base64: '0'
   Net::DNS: '0'
-  Object::Configure: '0'
+  Object::Configure: '0.28'
   Params::Get: '0'
   Pod::Usage: '0'
   Scalar::Util: '0'
@@ -60,5 +60,5 @@ resources:
   bugtracker: https://rt.cpan.org/Public/Dist/Display.html?Name=Mail-DMARC-Reporter
   homepage: https://metacpan.org/pod/Mail::DMARC::Reporter
   repository: https://github.com/nigelhorne/Mail-DMARC-Reporter.git
-version: 0.001.0
+version: 0.001.1
 x_serialization_backend: 'CPAN::Meta::YAML version 0.022'

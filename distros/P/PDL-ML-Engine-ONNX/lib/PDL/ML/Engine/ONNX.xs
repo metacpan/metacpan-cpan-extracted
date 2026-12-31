@@ -500,7 +500,7 @@ PPCODE:
     }
 
 void
-DESTROY(SV* self)
+_xs_destroy(SV* self)
 CODE:
     if (SvROK(self)) {
         SV* iv = SvRV(self);

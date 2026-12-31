@@ -3,7 +3,7 @@ package URI::Template;
 use strict;
 use warnings;
 
-our $VERSION = '0.25';
+our $VERSION = '0.26';
 
 use URI;
 use URI::Escape        ();
@@ -297,6 +297,12 @@ sub _compile_expansion {
             if ( exists $variables->{ $var->{ name } } ) {
                 $value = $variables->{ $var->{ name } };
             }
+
+            # RFC 6570 section 2.3: empty lists and maps are undefined
+            undef $value
+                if ( ref $value eq 'ARRAY' && !@$value )
+                || ( ref $value eq 'HASH'  && !keys %$value );
+
             $value = $var->{ default } if !defined $value;
 
             next unless defined $value;
